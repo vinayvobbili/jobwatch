@@ -393,6 +393,11 @@ _AGENCY_INDUSTRY = re.compile(r"\bstaffing (?:and|&) recruiting\b|\bstaffing age
 _COLLEGE_INDUSTRY = re.compile(r"\bhigher education\b", re.I)
 
 
+def agency_named(name: str) -> bool:
+    """A staffing or recruiting agency's name ("Initech Staffing", "Globex Talent Partners"), by the name alone."""
+    return bool(_AGENCY_NAME.search(name))
+
+
 def unwatchable(cfg: Config, s: Suggestion) -> str | None:
     """Why auto_watch leaves a company's board alone whatever its jobs: on suggestions.never_watch, a staffing or
     recruiting agency, or a college or university. None: it may be watched."""

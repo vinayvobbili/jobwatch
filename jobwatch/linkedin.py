@@ -167,6 +167,21 @@ def _near(job: Job, location: str) -> tuple[float, int]:
     return best if want else 0, -len(job.locations)
 
 
+# Words that say where in the broadest terms, which no other place contradicts: "Remote - United States"
+_ANYWHERE = {"remote", "united", "states", "us", "usa", "u", "s", "america", "north", "anywhere", "nationwide",
+             "virtual", "distributed", "work", "from", "home", "wfh"}
+
+
+def places_agree(locations: list[str], other: list[str]) -> bool:
+    """Whether two lists of a job's places can be the same job's: either says nothing more than "Remote" or "United
+    States" (or nothing at all), or one place of each shares a word ("Boulder, CO" and "Boulder, Colorado"). "Boulder,
+    CO" and "London, UK" don't: the same title in another country is another opening."""
+    def specific(places: list[str]) -> list[set[str]]:
+        return [w for p in places if (w := _place_words(p) - _ANYWHERE)]
+    mine, theirs = specific(locations), specific(other)
+    return not mine or not theirs or any(a & b for a in mine for b in theirs)
+
+
 def _pick(found: dict[str, tuple[int, Job]], location: str = "", title: str = "") -> Job | None:
     """The one job on the board that is this title's: of the closest-spelled titles, the posting nearest the
     place asked for. None if two different titles tie, or two postings of one title can't be told apart by place

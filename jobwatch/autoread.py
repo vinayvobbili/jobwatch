@@ -8,7 +8,10 @@ person's signed-in account from looking automated (see the "Reading postings by 
 - only jobs worth reading: the server decides (`queue`) and hands the extension a short list. A job on it has no
   posting text, comes from an alert or a list, passes every filter Today uses (title, place, pay, age, fit), isn't a
   duplicate of a job already acted on, isn't snoozed, skipped, closed or being checked, wasn't tried lately and
-  doesn't belong to a company whose own board jobwatch watches (that board gives the text). The best come first.
+  doesn't belong to a company whose own board jobwatch watches (that board gives the text). The company's own board
+  comes first for the rest too (boardfirst.py): the alerts backfill looks for each job there, a board found under
+  the company's name included, and a job it finds gets the board's text and link and so never reaches the queue; a
+  job it hasn't looked for yet waits for it (boardfirst.held). The best come first.
 - one job at a time, slowly and a few a day: the extension's scheduler (chrome-extension/auto-read.js) keeps the
   pace and the daily caps, and enforces the same hard ceilings as `limits` here, whatever any setting says.
 - the text is stored exactly as Read posting stores it (POST /ext/posting, with `auto`), and scoring follows the
@@ -31,7 +34,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime, timedelta
 
-from . import closed_notice, dupes, filltext, jobpass
+from . import boardfirst, closed_notice, dupes, filltext, jobpass
 from .config import (
     AUTOREAD_DAILY_MAX,
     AUTOREAD_PAUSE_FLOOR,
@@ -80,10 +83,12 @@ def candidates(cfg: Config, store: Store, now: datetime | None = None) -> list[E
     """The jobs worth reading, best first: the open queued ones (oldest first: they are about to be applied to), then
     Today's, most relevant first, one per company and title (the same role posted per region reads the same). Each
     has no posting text and a LinkedIn or Indeed job page, and none is a duplicate, closed or being checked, tried
-    lately, or at a company whose own board is watched."""
+    lately, at a company whose own board is watched, or still waiting for the backfill to look for it on its
+    company's board (boardfirst.held)."""
     now = now or datetime.now(UTC)
     tried = store.read_tried()
     boards = _own_boards(cfg)
+    waiting = boardfirst.held(store, now)  # the company's own board is looked at first (see boardfirst.py)
     index = jobpass.acted_index(store)
     queued = []
     for job, rec in sorted(store.jobs(("queued",)), key=lambda r: r[1]["status_at"] or ""):
@@ -95,7 +100,7 @@ def candidates(cfg: Config, store: Store, now: datetime | None = None) -> list[E
     for e in line:
         job = e.job
         if (job.source != MANUAL or job.description.strip() or not filltext.browser_site(job.url) or e.duplicate
-                or e.record.get("closed") or _recent(tried, job.key, now)
+                or e.record.get("closed") or _recent(tried, job.key, now) or job.key in waiting
                 or dupes.companies(job) & boards):
             continue
         out.append(e)
@@ -118,9 +123,11 @@ def recheck_candidates(cfg: Config, store: Store, now: datetime | None = None,
     """The jobs to re-check for being closed: (yours, Today's). Yours: open applications first, then queued jobs, each
     the longest unlooked-at first. Today's (the jobs Today lists, past the filters, none a duplicate of a job acted
     on): fit 70 and up first, best first, then the rest, newest first. `unread`: jobs about to be read, which a read
-    covers. Each is due (`_due`)."""
+    covers. Each is due (`_due`), and none is waiting for the check to look for it on its company's board
+    (boardfirst.held): a job found there is the board check's to close."""
     now = now or datetime.now(UTC)
     done, tried = store.posting_checked(), store.read_tried()
+    unread = set(unread) | boardfirst.held(store, now)
 
     def mine(statuses: tuple[str, ...]) -> list[Job]:
         rows = [(j, r) for j, r in store.jobs(statuses, include_closed=True)

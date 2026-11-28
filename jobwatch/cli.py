@@ -31,6 +31,7 @@ from . import (
     answers,
     ats,
     backup,
+    boardfirst,
     chat,
     closed_notice,
     company,
@@ -1108,6 +1109,14 @@ def cmd_resolve(args, cfg, store):
         for job, lines in resolve.near_misses(store, found):
             print(f"\nno match: {job.title}  {job.pay()}  `{job.key}`")
             print("\n".join(f"  {line}" for line in lines))
+
+
+def cmd_board_first(args, cfg, store):
+    """The LinkedIn and Indeed jobs with no text, by what's known of their company's own board (boardfirst.report)."""
+    if args.probe < 0:
+        raise SystemExit("--probe takes a number of companies, 0 or more")
+    r = boardfirst.report(cfg, store, probe=args.probe, bucket=args.bucket or "")
+    print(json.dumps(boardfirst.to_dict(r), indent=2) if args.format == "json" else boardfirst.text(r))
 
 
 def cmd_advice(args, cfg, store):
@@ -3291,6 +3300,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--explain", action="store_true", help="for each row with no twin, the same-title jobs at named "
                    "companies and how each differs (pay, remote setting)")
     p.set_defaults(func=cmd_resolve, read_only=True)
+
+    p = sub.add_parser("board-first", help="the LinkedIn and Indeed jobs with no posting text (what the browser "
+                       "extension would read), by what jobwatch knows of their company's own board, where the "
+                       "alerts backfill looks for each first: watched (and whether the jobs kept from it have the "
+                       "title), a board found before, looked up with none found, not looked up yet, or an agency's "
+                       "listing that can't be placed. Read-only: nothing is written")
+    p.add_argument("--probe", type=int, default=0, metavar="N", help="also look at up to N companies live, the way "
+                   "the backfill would (their board's listing; a look-up under the name for one with no board "
+                   "known), and say what it finds. Reads the companies' own boards, never LinkedIn or Indeed")
+    p.add_argument("--bucket", choices=list(boardfirst.BUCKETS)[:-1], help="with --probe, look only at companies "
+                   "in this bucket (watched, known, none, unknown)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_board_first, read_only=True)
 
     p = sub.add_parser("advice", help="how the page's Queue/Skip suggestions fall across Today's jobs: how many "
                        "of each, and which rule said so how often; with job keys, those jobs' own suggestion and "

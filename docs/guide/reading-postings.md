@@ -9,6 +9,33 @@ thing without you pressing the button, one job at a time, slowly, and only for t
 
 It is off until you turn it on. Read the risk first.
 
+## The company's own board comes first
+
+jobwatch first looks for the job on the company's own board; only the rest is read from LinkedIn/Indeed. The company's
+posting is the better copy: its text is the original, its link is where you apply (not Easy Apply), jobwatch's board
+check notices when it closes, and reading it costs your LinkedIn account nothing. At every check, for each LinkedIn or
+Indeed job with no text:
+
+- at a company whose board you watch, its listing is searched for the title;
+- at a company you don't watch, the board found for it before is searched, or one is looked up under its name. A few
+  companies are looked up a check (each look-up asks a board system or two dozen times), and what's found, or that
+  nothing was, is kept: a company with no board found isn't looked up again for a week;
+- a recruiter's or staffing agency's listing that doesn't name its client is never looked up: no board is the client's.
+
+A match needs the same company and one posting there whose title agrees, in a place that doesn't contradict the
+alert's. Two postings that could both be it is no match. A board only guessed from the company's name (no job of
+theirs is known to be on it yet) counts only for a title of three words or more, word for word: a guessed name can be
+another company's. A job found gets the company's posting (its text and link; the LinkedIn or Indeed link stays in its
+note), a small **On the company's board** chip on its card, and leaves the extension's reading and re-checking:
+jobwatch's own check covers it now. Activity says "Matched 3 LinkedIn/Indeed jobs to the company's own board (1 found
+a new board)": a board you don't watch becomes a suggestion in Companies to watch, joining the watchlist only by the
+`suggestions.auto_watch` rules. A job not looked for yet waits for that look (two days at most) before the extension
+may read it.
+
+`jobwatch board-first` shows how the jobs the extension would read fall today: at a watched company (and whether its
+board has the title), at a company with a board found before, looked up with none found, not looked up yet, or an
+agency's listing. `--probe 20` also looks at 20 companies live, the way the check would, and writes nothing.
+
 ## The risk
 
 **LinkedIn may restrict accounts that look automated. These limits keep reading slow and small; you can turn it off
@@ -24,7 +51,8 @@ extension:
 
 - a job that passes your title, place, pay and fit filters (what Today shows), best first;
 - with no posting text yet, and not closed, a duplicate, snoozed, skipped or read recently;
-- at a company whose own job board jobwatch doesn't already watch (a job on a board gets its text from there).
+- at a company whose own job board jobwatch doesn't already watch (a job on a board gets its text from there), and not
+  found on the company's board by the look above (one not looked for yet waits for it).
 
 The extension then opens that job's page in a tab behind the one you are using, copies the posting to jobwatch and
 closes the tab. The text is saved exactly as **Read posting** saves it. Scoring follows your usual scoring settings

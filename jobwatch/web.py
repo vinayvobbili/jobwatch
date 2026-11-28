@@ -49,6 +49,7 @@ from . import (
     autofill,
     autoread,
     backup,
+    boardfirst,
     chat,
     closed_notice,
     company,
@@ -712,7 +713,9 @@ class App:
                 "same_title": len(e.same_title), "keys": e.keys,
                 "find_referral": contacts.linkedin_search(j.display_company), "salary_max": j.salary_max,
                 "pay_per": j.pay_per or None, "warnings": e.warnings, "link_note": j.link_note or None,
-                "duplicate_of": e.duplicate.to_dict() if e.duplicate else None}
+                "duplicate_of": e.duplicate.to_dict() if e.duplicate else None,
+                # from a LinkedIn or Indeed alert or list, and found on the company's own board: its posting there
+                "company_posting": boardfirst.company_posting(j, e.record) or None}
 
     def _pay(self, cfg, store, rows: list[tuple], most: int = 1000) -> dict[str, dict]:
         """{key: {"expected_pay": …}} for (job, result) pairs from what's kept, asking Levels.fyi for nothing here.

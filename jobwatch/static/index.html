@@ -535,6 +535,16 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .badge.round { background: var(--grad); color: #fff; text-transform: none; letter-spacing: 0; margin-left: 8px;
   vertical-align: 2px; }
 .badge.dupe { background: var(--warn); color: #fff; text-transform: none; letter-spacing: 0; }
+/* a LinkedIn or Indeed job found on the company's own board: a quiet glossy green chip linking to the company's posting */
+.boardchip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 9px; border-radius: 999px; font-size: 11.5px;
+  font-weight: 600; color: var(--good); text-decoration: none; white-space: nowrap; vertical-align: 1px;
+  border: 1px solid color-mix(in srgb, var(--good) 38%, transparent);
+  background: var(--gloss-sheen-chip, none), color-mix(in srgb, var(--good) 11%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); transition: transform .12s, box-shadow .15s; }
+.boardchip:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45),
+  0 6px 14px -8px color-mix(in srgb, var(--good) 80%, transparent); }
+.boardchip:focus-visible { outline: 2px solid var(--good); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .boardchip, .boardchip:hover { transition: none; transform: none; } }
 .badge.dupe.maybe { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
 .fitbox { text-align: center; padding-left: 4px; }
 .ring { width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto;
@@ -3942,7 +3952,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
         stage,
         job.status === "new" ? h("span", { class: "badge new" }, "new") : null,
         closedBadge(job),
-        dupeBadge(job.duplicate_of), worthChip(job),
+        dupeBadge(job.duplicate_of), boardChip(job), worthChip(job),
         job.same_title ? h("span", { class: "chip", title: `${job.same_title} more posting${job.same_title > 1 ? "s" : ""} with this title` },
           `+${job.same_title}`) : null,
         Object.assign(link(job.url, job.title, "title"), { title: job.title })),
@@ -3952,6 +3962,16 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     above ? h("div", { class: "jc-note" }, above) : null,
     h("div", { class: "row jc-foot" }, corner ? actions.flat(Infinity).filter(a => a !== scorer) : actions),
     fitBox(job.fit, job.key, stay) || noFitBox(job, corner));
+}
+
+// A LinkedIn or Indeed job found on the company's own board (boardfirst.py): a small chip linking to the company's posting,
+// the one to read and apply through.
+function boardChip(job) {
+  if (!job.company_posting) return null;
+  return h("a", { class: "boardchip", href: job.company_posting, target: "_blank", rel: "noopener",
+    title: "This job came from a LinkedIn or Indeed alert or list, and jobwatch found the same posting on the company's own " +
+      "job board. Its text comes from there, you apply there (not through Easy Apply), and jobwatch's board check notices " +
+      "when it closes. Opens the company's posting." }, "✓ On the company's board");
 }
 
 // The same opening (or maybe) as a job already applied to, queued or skipped: flagged, never hidden.
@@ -9303,6 +9323,9 @@ function autoreadCard(s) {
     h("p", { class: "small muted lead" }, "For a job that came from a LinkedIn or Indeed alert or list and has no text, the jobwatch " +
       "extension opens the job's page in a tab behind your others, copies the posting to jobwatch and closes the tab: what the Read " +
       "posting button does, without pressing it. Nothing but the posting's text goes to jobwatch, which keeps it on this computer."),
+    h("p", { class: "small muted lead", id: "autoread-board-first" }, "jobwatch first looks for the job on the company's own board; " +
+      "only the rest is read from LinkedIn/Indeed. A job found there gets the company's own posting (its text, and its link to " +
+      "apply through), and the board's check notices when it closes."),
     h("p", { class: "small muted lead" }, "It also re-checks the LinkedIn and Indeed jobs you already have, for a posting taken down, " +
       "because jobwatch's own daily check can't read those pages: your open applications and queued jobs first, then the jobs on " +
       "Today you are most likely to act on, each at most once a day and never one already marked closed. A re-check only looks for the " +

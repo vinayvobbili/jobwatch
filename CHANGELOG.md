@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Changed: **the company's own board comes before reading LinkedIn or Indeed.** A LinkedIn or Indeed job with no
+  posting text is looked for on the company's own board before the browser extension may read it: the company's posting
+  is the original text, its link is where you apply (not Easy Apply), the board check notices when it closes, and it
+  costs your LinkedIn account nothing. At every check, the alerts backfill now matches a job at a watched company to
+  the board's jobs jobwatch already keeps (at once, asking nothing), looks up a board under the name of a company with
+  none known (5 companies a check) and keeps what it finds, or that it found nothing, so a company with no board isn't
+  looked up again for a week (before, every check looked again and kept nothing). A match needs the same company and
+  the one posting with the title, in a place that doesn't contradict the alert's; two candidates is no match, and a
+  board only guessed from the name counts only for a title of three words or more, word for word. An agency's listing
+  that doesn't name its client is never looked up. A matched job gets the posting's text and link (the LinkedIn link
+  stays in its note), an "On the company's board" chip on its card, and leaves the extension's read queue and re-check
+  list; a board you don't watch becomes a suggestion (Companies to watch, with the job on it), joining the watchlist
+  only by the `suggestions.auto_watch` rules. A job not looked for yet waits for that look, two days at most, before the
+  extension reads or re-checks it. Activity: "Matched 3 LinkedIn/Indeed jobs to the company's own board (1 found a new
+  board)", linked to your jobs (the old "Found N alert jobs" line linked to the board's copies). New
+  `jobwatch board-first` shows how the jobs the extension would read fall (watched board, a board found before, none
+  found, not looked up yet, an agency's listing), and `--probe N [--bucket B]` looks at N companies live, writing
+  nothing. docs/guide/reading-postings.md.
+
 - Added: **`jobwatch profile-gaps`: gaps your profile already covers.** A fit score reads only the resume file, so a
   skill resume-kit's `profile.yaml` states but the resume leaves out comes up as a gap job after job. The command reads
   every scored job's gaps, pulls out the skill and tool names (the learning catalog's skills, and names in a list:

@@ -45,7 +45,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlparse
 
 from . import dupes, linkedin, sources, suggest
-from .filters import reject_reason, rejection
+from .filters import reject_reason, rejection, unnamed_client
 from .models import Job
 from .store import MANUAL, Store, _slug
 from .text import annual, html_to_text, parse_pay, parse_salary, pay_period, split_locations
@@ -880,40 +880,75 @@ LABELS = {"linkedin-alert": "LinkedIn", "builtin-alert": "Built In", "indeed-ale
           "linkedin-list": "LinkedIn job list", "indeed-list": "Indeed job list", "ladders-list": "Ladders job list"}
 
 
+LOOKUP_AGAIN = timedelta(days=7)  # a company looked up under its name with no board found isn't looked up sooner
+
+
 class _Resolver:
     """Finds each alert's job where the application goes, reading as little as it can: robots.txt first for
-    any job site's page, each company's boards looked for once."""
+    any job site's page, each company's boards looked for once.
 
-    def __init__(self, boards, page=None, store: Store | None = None):
+    `lookups`: how many companies may be looked up under their name (sources.probe, dozens of requests each) this
+    run; None for no limit. A company past it is `deferred`: no board is said for it, and it isn't kept as looked
+    for. `remember`: keep what a look-up finds (a board, or that there is none) with the company's suggestion
+    (suggest.py), so the next run doesn't look again: a board found is used from then on, and none found holds for
+    LOOKUP_AGAIN."""
+
+    def __init__(self, boards, page=None, store: Store | None = None, lookups: int | None = None,
+                 remember: bool = False, now: datetime | None = None):
         self.boards = boards
         self.page = page
         self.robots = Robots(page)
+        self.store, self.lookups, self.remember = store, lookups, remember
         self.found_boards: dict[str, list[tuple[str, str, str]]] = {}
         # The boards already known for companies that aren't watched, whose slug the name may not give away
         # ("doordashusa"), by company id: first the board one of the company's jobs added by hand or from an alert
         # links to (a posting's own link is the surest), then the one suggest.py found for it
         self.known: dict[str, str] = {}
+        self.guessed: set[str] = set()     # companies whose board is a guess from the name: no job of theirs is on it
+        self.none_found: set[str] = set()  # looked up under the name lately, and no board found: not looked up again
+        self.deferred: set[str] = set()    # not looked up this run: past `lookups`
+        self.looked_up: set[str] = set()   # looked up under the name this run
         for job in store.manual_jobs() if store else []:
             for entry in suggest.posted_on(job):
                 self.known.setdefault(linkedin._bare(job.display_company), entry)
+        lately = (now or datetime.now(UTC)) - LOOKUP_AGAIN
         for u in store.unwatched(dismissed=True) if store else []:
-            if u["entry"]:
-                self.known.setdefault(u["company"], u["entry"])
+            if u["entry"] and u["company"] not in self.known:
+                self.known[u["company"]] = u["entry"]
+                if u["found_by"] != "posting":
+                    self.guessed.add(u["company"])
+            elif u["entry"] == "" and u["found_at"] and datetime.fromisoformat(u["found_at"]) > lately:
+                self.none_found.add(u["company"])
+
+    def watched(self, company: str) -> list[tuple[str, str, str]]:
+        """The company's boards on the watchlist (source, board, company)."""
+        return [(b.source, b.board, company) for b in self.boards
+                if linkedin.same_company(b.name or b.board, company) or linkedin.same_company(b.board, company)]
 
     def company_boards(self, company: str) -> list[tuple[str, str, str]]:
         """The company's boards: watched ones under its name, else the one already found for it, else the ones
-        found by looking (once a run)."""
+        found by looking (once a run, and not for a company looked up lately with none found)."""
         key = linkedin._bare(company)
         if key not in self.found_boards:
-            hits = [(b.source, b.board, company) for b in self.boards
-                    if linkedin.same_company(b.name or b.board, company) or linkedin.same_company(b.board, company)]
+            hits = self.watched(company)
             source, _, board = self.known.get(key, "").partition(":")
             if not hits and source in sources.SOURCES and board:
                 hits = [(source, board, company)]
-            for name in linkedin.company_names(company) if not hits else []:
-                hits = [(s, b, company) for s, b, _ in sources.probe(name, None, self.page)]
-                if hits:
-                    break
+            elif not hits and key and key not in self.none_found:
+                if self.lookups is not None and self.lookups <= 0:
+                    self.deferred.add(key)
+                    return []
+                if self.lookups is not None:
+                    self.lookups -= 1
+                for name in linkedin.company_names(company):
+                    hits = [(s, b, company) for s, b, _ in sources.probe(name, None, self.page)]
+                    if hits:
+                        break
+                self.looked_up.add(key)
+                self.guessed.add(key)
+                if self.remember and self.store:
+                    self.store.set_board_lookup(key, linkedin.unrated(company),
+                                                f"{hits[0][0]}:{hits[0][1]}" if hits else "")
             self.found_boards[key] = hits
         return self.found_boards[key]
 
@@ -921,15 +956,31 @@ class _Resolver:
         """The company's boards found this run, or None if they weren't looked for."""
         return self.found_boards.get(linkedin._bare(company))
 
-    def on_board(self, title: str, company: str, location: str, description: str = "") -> Job | None:
+    def on_board(self, title: str, company: str, location: str, description: str = "",
+                 strict: bool = False) -> Job | None:
+        """The job on the company's board (see linkedin.on_board), or None. `strict`: a board only guessed from the
+        company's name (no job of theirs is known to be on it, and a guessed name can be another company's) counts
+        only for a title of GUESS_TITLE_WORDS words or more ("Software Engineer" is on anybody's board) found there
+        word for word."""
         boards = self.company_boards(company)
-        if not boards:
+        if not boards or (strict and self.refused(company, title)):
             return None
         p = linkedin.Posting(id="", title=title, company=company, location=location, description=description)
         job = linkedin.on_board(p, boards, None, self.page)
+        if job and strict and self.refused(company, title, job):
+            return None
         if job and sources.SOURCES[job.source].search:  # a searched board names only its tenant ("acme")
             job.company_name = company
         return job
+
+    def refused(self, company: str, title: str, found: Job | None = None) -> str:
+        """Why a strict on_board turns down a title (or the posting `found` for it) on a board only guessed from the
+        company's name: "short title", "not word for word", or "" when it doesn't."""
+        if linkedin._bare(company) not in self.guessed or self.watched(company):
+            return ""
+        if len(dupes.title_key(title)[0].split()) < suggest.GUESS_TITLE_WORDS:
+            return "short title"
+        return "not word for word" if found and linkedin.title_tier(found.title, title) != 0 else ""
 
     def resolve(self, f: Found):
         a, job = f.alert, f.job
@@ -1123,41 +1174,110 @@ BACKFILL_CAP = 25  # jobs looked for per run: each costs a few requests, and the
 BACKFILL_EVERY = timedelta(days=1)  # a job not found isn't looked for again sooner
 
 
+BACKFILL_LOOKUPS = 5  # companies with no known board looked up under their name per run: dozens of requests each
+
+
 @dataclass
 class Backfill:
     tried: int = 0
     filled: list[Job] = field(default_factory=list)  # the jobs, as found on the company's board
+    keys: list[str] = field(default_factory=list)    # the tracked jobs filled in (theirs keep their keys)
+    new_board: int = 0  # of those, the ones on a board that isn't watched (a suggestion to watch it)
     waiting: int = 0  # text-less jobs not tried: looked for lately, or past the cap
+    agency: int = 0   # an agency's listing that doesn't name its client: no board is the client's, none looked for
     dry_run: bool = False
+    vias: set[str] = field(default_factory=set)  # where the filled-in jobs came from (linkedin-alert, indeed-list...)
+
+
+def kept_match(store: Store, boards: list[tuple[str, str, str]], job: Job) -> tuple[str, Job | None]:
+    """The job among those kept from its company's watched boards, asking no board: (how it went, the posting).
+    listed: the one open posting with the title (see linkedin.on_board's rules), in a place that agrees; ambiguous:
+    two that can't be told apart; elsewhere: the title in another place; closed: the title only on closed ones; not
+    listed: no posting kept there has the title (a searched board keeps only the watchlist's titles)."""
+    title = job.title
+    rows = store.board_rows([(s, b) for s, b, _ in boards],
+                            title_ok=lambda _s, _c, t: linkedin.title_tier(t, title) is not None)
+    live = {j.key: (linkedin.title_tier(j.title, title), j) for j, rec in rows if not rec.get("closed")}
+    if not live:
+        return ("closed" if rows else "not listed"), None
+    pick = linkedin._pick(live, ", ".join(job.locations), title)
+    if not pick:
+        return "ambiguous", None
+    return ("listed", pick) if linkedin.places_agree(job.locations, pick.locations) else ("elsewhere", None)
+
+
+def unresolvable(job: Job) -> bool:
+    """A recruiter's or staffing agency's listing: its own name, not its client's (filters.unnamed_client, or an
+    agency's name suggest.py knows). Its client's board is unknown, and the agency's isn't where the job is."""
+    return unnamed_client(job) or suggest.agency_named(job.display_company)
 
 
 def backfill(cfg, store: Store, page=None, limit: int = BACKFILL_CAP, dry_run: bool = False,
-             every: timedelta = BACKFILL_EVERY) -> Backfill:
-    """Look again for the open jobs that came in from alert emails with no posting text on their company's own
-    board (a watched one, the one already found for the company, or one guessed from its name: a company is
-    looked for once), and give each one found its posting's text, pay, places and link, keeping its key,
-    status and notes. Up to `limit` jobs a run, none looked for within `every`. dry_run: nothing is recorded."""
+             every: timedelta = BACKFILL_EVERY, lookups: int = BACKFILL_LOOKUPS) -> Backfill:
+    """Look again for the open jobs that came in from alert emails or lists with no posting text on their company's
+    own board, before the browser extension reads them from LinkedIn or Indeed (see autoread.candidates): a watched
+    board, the one already found for the company, or one looked up under its name (up to `lookups` companies a run;
+    what's found, or that nothing is, is kept, and a company with none isn't looked up again for LOOKUP_AGAIN).
+    Each one found, the one posting there with the same title (linkedin.on_board: two is none) in a place that
+    doesn't contradict the alert's, gets its posting's text, pay, places and link, keeping its key, status and notes
+    (fill_from_board); a board that isn't watched becomes a suggestion to watch it, with the job on it (suggest.py:
+    auto_watch decides whether it joins the watchlist). An agency's listing that doesn't name its client is left
+    alone (unresolvable). Up to `limit` jobs a run, none looked for within `every`; a job whose company was past
+    `lookups` waits for the next run. dry_run: nothing is recorded."""
     result = Backfill(dry_run=dry_run)
-    resolver = _Resolver(cfg.boards, page, store)
+    resolver = _Resolver(cfg.boards, page, store, lookups=lookups, remember=not dry_run)
     now = datetime.now(UTC)
+
+    def fill(job: Job, rec: dict, found: Job):
+        result.filled.append(found)
+        result.keys.append(job.key)
+        result.vias.add(rec.get("via") or "")
+        watched = bool(resolver.watched(job.display_company))
+        result.new_board += not watched
+        if not dry_run:
+            fill_from_board(store, job, found)
+            if not watched and (filled := store.job(job.key)):
+                suggest.record(store, cfg.boards, filled)  # its board, with a job of theirs on it: a suggestion
+
     for job, rec in store.textless_alert_jobs():
+        if unresolvable(job):
+            result.agency += 1
+            continue
+        # A watched board's jobs are kept: the one with the title is found there at once, every run, asking nothing
+        if (watched := resolver.watched(job.display_company)) and \
+                (kept := kept_match(store, watched, job)[1]) and kept.description.strip():
+            fill(job, rec, kept)
+            if not dry_run:
+                store.set_backfill_tried(job.key)
+            continue
         if (rec["tried_at"] and now - datetime.fromisoformat(rec["tried_at"]) < every) or result.tried >= limit:
             result.waiting += 1
             continue
-        result.tried += 1
         try:
-            found = resolver.on_board(job.title, job.display_company, ", ".join(job.locations))
+            found = resolver.on_board(job.title, job.display_company, ", ".join(job.locations), strict=True)
         except sources.SourceError:
             found = None
-        if dry_run:
-            if found:
-                result.filled.append(found)
+        if not found and linkedin._bare(job.display_company) in resolver.deferred:
+            result.waiting += 1  # its company wasn't looked up: next run
             continue
-        store.set_backfill_tried(job.key)
+        result.tried += 1
+        if found and not linkedin.places_agree(job.locations, found.locations):
+            found = None  # the same title somewhere else: another opening, or nobody can tell
+        if not dry_run:
+            store.set_backfill_tried(job.key)
         if found:
-            fill_from_board(store, job, found)
-            result.filled.append(found)
+            fill(job, rec, found)
     return result
+
+
+def backfill_line(r: Backfill) -> str:
+    """The Activity line for what the backfill filled in: "Matched 3 LinkedIn/Indeed jobs to the company's own board
+    (1 found a new board)"."""
+    what = "LinkedIn/Indeed job" if r.vias and all(v.startswith(("linkedin", "indeed")) for v in r.vias) else \
+        "alert job"
+    n = len(r.filled)
+    return (f"Matched {n} {what}{'s' * (n != 1)} to the company's own board"
+            + (f" ({r.new_board} found a new board)" if r.new_board else ""))
 
 
 def fill_from_board(store: Store, job: Job, found: Job):

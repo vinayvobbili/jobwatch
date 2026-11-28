@@ -25,13 +25,16 @@ def turn_on(watchlist, **autoread_settings):
     watchlist.write_text(yaml.safe_dump(raw))
 
 
-def add(store, title, company="Umbrella", url=None, location="Remote (US)", site="linkedin"):
-    """A job from an alert, with only its title, company and place."""
+def add(store, title, company="Umbrella", url=None, location="Remote (US)", site="linkedin", looked=True):
+    """A job from an alert, with only its title, company and place. looked: the check has looked for it on its company's
+    board already, in vain (a job not looked for yet waits for that, see boardfirst.held)."""
     n = len(store.manual_jobs()) + 1
     url = url or (LI.format(4000000000 + n) if site == "linkedin" else IN.format(f"{n:016x}"))
     job = alerts.email_job(alerts.Alert(title, company, location, url=url, site=site, via=f"{site}-alert"))
     store.keep(job)
     store.set_via(job.key, f"{site}-alert")
+    if looked:
+        store.set_backfill_tried(job.key)
     return job.key
 
 

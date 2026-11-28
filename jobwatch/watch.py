@@ -215,9 +215,9 @@ def _read_mailbox(cfg: Config, store: Store, report: FetchReport, mail, page, by
         report.warnings["alerts.backfill"] = str(e)
     else:
         if filled.filled:
-            store.log("mail", f"Found {plural(len(filled.filled), 'alert job')} on the company's own board",
+            store.log("mail", alerts.backfill_line(filled),
                       detail=[f"{j.display_company}: {j.title}" for j in filled.filled][:ACTIVITY_LINES], by=by,
-                      jobs=[j.key for j in filled.filled][:ACTIVITY_LINES])
+                      jobs=filled.keys[:ACTIVITY_LINES])
 
 
 def read_mail(cfg: Config, store: Store, page=None, mail=None, by: str = "") -> FetchReport:

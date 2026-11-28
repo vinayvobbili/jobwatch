@@ -1933,6 +1933,16 @@ class Store:
                 self.db.execute("UPDATE unwatched SET entry=?, found_by=?, found_at=? WHERE company=?",
                                 (entry, found_by if entry else None, _now(), company))
 
+    def set_board_lookup(self, company: str, name: str, entry: str):
+        """Keep what looking a company up under its name found (alerts._Resolver): its board (source:board), or ""
+        for none, as of now, so the look-up isn't repeated daily. A board already known is kept (set_unwatched_board);
+        none found again moves found_at to now, which is what holds the next look-up off."""
+        self.note_company(company, name)
+        self.set_unwatched_board(company, entry, "name" if entry else None)
+        if not entry:
+            with self.db:
+                self.db.execute("UPDATE unwatched SET found_at=? WHERE company=? AND entry=''", (_now(), company))
+
     def unwatched(self, dismissed: bool = False) -> list[dict]:
         """The companies recorded (not the dismissed ones, unless asked): company, name, entry, found_by,
         dismissed_at, and jobs: (job, when it came in) pairs, newest first."""
