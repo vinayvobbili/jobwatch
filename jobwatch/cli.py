@@ -2408,7 +2408,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--details", action="store_true", help="each one's detail lines too")
     p.add_argument("--width", type=int, default=0, metavar="N",
                    help="cut each line to N characters, ending in … (default: 0, no cutting)")
-    p.add_argument("--count", action="store_true", help="only how many entries match (all of them, whatever --limit says)")
+    p.add_argument("--count", action="store_true",
+                   help="only how many entries match (all of them, whatever --limit says)")
     p.set_defaults(func=cmd_activity, read_only=True)
 
     p = sub.add_parser("show", help="a job's full posting text")
