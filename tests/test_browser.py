@@ -57,6 +57,13 @@ def browser():
         b.close()
 
 
+def assert_no_object_text(page):
+    """A page never shows what JavaScript prints for an object put where text or nodes belong ("[object
+    HTMLCollection]", "[object Object]"). Checked as each browser test's page closes."""
+    shown = page.locator("body").inner_text()
+    assert "[object " not in shown, f"the page shows a stringified object: {shown[shown.index('[object '):][:60]!r}"
+
+
 @pytest.fixture
 def page(browser, server):
     """The page, open on Today; `page.errors` collects script errors and failed requests from then on. A company
@@ -68,6 +75,7 @@ def page(browser, server):
     page.goto(f"http://127.0.0.1:{server}/#today")
     page.wait_for_load_state("networkidle")
     yield page
+    assert_no_object_text(page)
     page.close()
 
 

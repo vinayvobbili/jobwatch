@@ -11,6 +11,19 @@
   checks a rebuilt resume first; `--format json`, `--min-jobs`, `--top`, `--profile`. Scores nothing.
   docs/guide/skills.md.
 
+- Fixed: **a failed pay lookup showed "[object HTMLCollection]" where Today's cards go, and a page opened while jobwatch
+  was starting gave up at once.** With Top pay or Worth it picked (or a pay chip on) while the pay-and-advice call had not
+  come, the list placeholders were handed to the page as a live DOM list, which printed as that text; lists like it now
+  flatten to their nodes (and `tests` fail any browser page whose text holds "[object "). A read that can't reach jobwatch
+  at all (the server still starting) is tried again after 2s, 4s, 8s, 8s and 8s, with a pill that says so and counts the
+  seconds, before the inline "Couldn't load..." with Retry shows (in plain words, not "Failed to fetch"); the list or
+  placeholders stay.
+
+- Fixed: **the morning digest failed with "table morning_digests has no column named total" on an older state file.** The
+  column was never added to files made before it existed; it is now (older digests get their count from the matches they
+  listed), and a test checks that every column of every table is in its first shape or has a migration, and that the
+  oldest shape of every table opens.
+
 - Fixed: **prod's virtualenv has the scoring add-on.** `jobwatch deploy --install` built prod's `.venv` with the base
   dependencies alone, so after the switch Settings listed Claude API and Antigravity as "Set up" and every score
   failed ("scoring needs shortlist-ai"). Prod's virtualenv now gets the `dev`, `score`, `local` and `lca` extras, `video`

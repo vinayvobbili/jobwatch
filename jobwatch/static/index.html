@@ -2581,14 +2581,19 @@ function h(tag, attrs, ...kids) {
     else if (k === "href") el.href = safeUrl(v);
     else el.setAttribute(k, v === true ? "" : v);
   }
-  for (const kid of kids.flat(Infinity)) {
+  for (const kid of flatKids(kids)) {
     if (kid === null || kid === undefined || kid === false) continue;
     el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
   }
   return el;
 }
+// Arrays flatten to their items, and so do the live lists the DOM hands out (`children`, querySelectorAll): left whole
+// they print as "[object HTMLCollection]" where the nodes belong.
+function flatKids(kids) {
+  return kids.flatMap(k => Array.isArray(k) ? flatKids(k) : k instanceof HTMLCollection || k instanceof NodeList ? [...k] : [k]);
+}
 // replaceChildren doesn't flatten arrays of cards
-function fill(el, ...kids) { el.replaceChildren(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false)); }
+function fill(el, ...kids) { el.replaceChildren(...flatKids(kids).filter(k => k !== null && k !== undefined && k !== false)); }
 
 // -- spinner clock: every spinner and busy state shows how long it has been running ("12s", then "1m 05s"), so a wait
 // never looks stuck and says how long to expect. ONE timer drives every ticker on the page (spinnerClock registers
@@ -2924,8 +2929,35 @@ function abortTab() {
   tabCtl?.abort();
   tabCtl = new AbortController();
   main.removeAttribute("data-shell");
-  refreshing = 0; refreshFailed = false;
+  refreshing = 0; refreshFailed = false; reconnecting = 0; reconnectTry = 0;
   showUpdating();
+}
+// A read that can't reach jobwatch at all (it is still starting, or was just restarted: the browser says "Failed to
+// fetch") is tried again after 2s, 4s, 8s, 8s and 8s before it counts as failed; the pill below counts the seconds
+// meanwhile. An answer of any kind, an error too, is not retried: jobwatch is up and said what it said.
+const RETRY_AFTER = [2, 4, 8, 8, 8];
+let reconnecting = 0, reconnectTry = 0;   // reads waiting to try again, and the latest try number among them
+const pause = (seconds, signal) => new Promise((resolve, reject) => {
+  const timer = setTimeout(resolve, seconds * 1000);
+  signal.addEventListener("abort", () => { clearTimeout(timer); reject(abortError()); }, { once: true });
+});
+async function reaching(call, signal) {
+  let counted = false;
+  try {
+    for (let n = 0; ; n++) {
+      try { return await call(); }
+      catch (e) {
+        if (!(e instanceof TypeError) || signal.aborted) throw e;
+        if (n >= RETRY_AFTER.length) throw new Error("jobwatch isn't answering. It may still be starting: try again in a moment.");
+      }
+      if (!counted) { counted = true; reconnecting++; }
+      reconnectTry = Math.max(reconnectTry, n + 1);
+      showUpdating();
+      await pause(RETRY_AFTER[n], signal);
+    }
+  } finally {
+    if (counted && !signal.aborted) { reconnecting--; if (!reconnecting) reconnectTry = 0; showUpdating(); }
+  }
 }
 // The "Updating…" pill: shown while any part drawn from its last data is being fetched again, and, when one of those
 // couldn't be, "Couldn't refresh this tab" with Retry, until the next try.
@@ -2934,13 +2966,15 @@ let refreshing = 0, refreshFailed = false, updatingStop = null;
 const updatingTick = h("span", {});
 function showUpdating() {
   const el = document.getElementById("updating");
-  const failed = refreshFailed && !refreshing;
-  el.hidden = !refreshing && !failed;
+  const busy = refreshing > 0 || reconnecting > 0;
+  const failed = refreshFailed && !busy;
+  el.hidden = !busy && !failed;
   el.classList.toggle("failed", failed);
   fill(el, failed ? ["Couldn't refresh this tab", h("button", { class: "btn ghost", onclick: () => render() }, "Retry")]
+    : reconnecting ? [h("i"), `Can't reach jobwatch yet (it may be starting). Trying again, try ${reconnectTry} of ${RETRY_AFTER.length}… `, updatingTick]
     : refreshing ? [h("i"), "Updating… ", updatingTick] : null);
-  if (refreshing && !updatingStop) updatingStop = spinnerClock(updatingTick, { say: "Updating" });
-  if (!refreshing && updatingStop) { updatingStop(); updatingStop = null; }
+  if (busy && !updatingStop) updatingStop = spinnerClock(updatingTick, { say: reconnecting ? "Reconnecting" : "Updating" });
+  if (!busy && updatingStop) { updatingStop(); updatingStop = null; }
 }
 // What a tab's renderer uses to load: `get` (cancelled when the tab is left), `shell` (draw the head and placeholders now),
 // `swr` (draw the last data at once if there is any, then the fresh copy when it differs) and `live`.
@@ -2949,7 +2983,7 @@ function loadCtx() {
   const ctx = {
     live: () => !ctl.signal.aborted,
     has: path => memo.has(path),
-    get: path => api(path, undefined, undefined, ctl.signal),
+    get: path => reaching(() => api(path, undefined, undefined, ctl.signal), ctl.signal),
     // Draws the page now, its parts still placeholders, and returns `place`: call it before filling a part (it does
     // nothing the second time). A refresh of the tab already open keeps what's drawn until its data lands (no flash
     // of placeholders): there `place` is what draws it, at the first part.
@@ -6979,7 +7013,7 @@ function drawTodayPage(d, state) {
     // rather than a short, wrong one. Nothing else waits for it.
     if (!extraObj && (v.pay || v.sort === "pay" || v.sort === "worth")) {
       fill(showing, h("span", { class: "muted" }, v.sort === "worth" ? "Working out what each is worth…" : "Looking up pay…"));
-      fill(list, skelCards(6).children);
+      fill(list, [...skelCards(6).children]);
       fill(pager, null);
       return;
     }

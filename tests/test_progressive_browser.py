@@ -11,7 +11,7 @@ import pytest
 from jobwatch import config
 from jobwatch.store import Store
 
-from .test_browser import browser, jobs, sync_api, watchlist  # noqa: F401  (the same two fake boards and browser)
+from .test_browser import assert_no_object_text, browser, jobs, sync_api, watchlist  # noqa: F401  (the same fake boards and browser)
 
 expect = sync_api.expect
 
@@ -33,6 +33,12 @@ class Held:
         routes, self.routes = self.routes, []
         for r in routes:
             r.continue_()
+
+    def refuse(self):
+        """The connection fails, as when the server isn't up yet (the browser's "Failed to fetch")."""
+        routes, self.routes = self.routes, []
+        for r in routes:
+            r.abort("connectionrefused")
 
     def fail(self, error):
         routes, self.routes = self.routes, []
@@ -58,6 +64,7 @@ def opened(browser, server, jobs):  # noqa: F811
     for p in pages:
         for held in p.held.values():
             held.release()
+        assert_no_object_text(p)
         p.close()
 
 
@@ -174,6 +181,68 @@ def test_a_part_that_fails_says_so_where_it_goes_with_retry_and_the_rest_stays(o
     page.locator("main .part-error button", has_text="Retry").click()
     expect(page.locator("main .part-error")).to_have_count(0, timeout=10000)
     assert page.locator("main .card.job").count() > 0
+
+
+def test_a_failed_pay_lookup_leaves_placeholders_not_object_text_and_retry_fills_the_list(opened):
+    """Sorting by Top pay needs the second call: until it comes the list is placeholders. When it failed, the page
+    once printed "[object HTMLCollection]" there."""
+    page = opened("today", hold=["part=extra"])
+    page.held["part=extra"].seen(page)
+    expect(page.locator("main .card.job").first).to_be_visible(timeout=10000)
+    page.get_by_role("button", name="Top pay", exact=True).first.click()
+    expect(page.locator("main .skel-card").first).to_be_visible()
+    page.held["part=extra"].fail("the scorer is busy")
+    expect(page.locator("main .part-error")).to_contain_text("Couldn't load each job's pay and advice", timeout=10000)
+    assert page.locator("main .skel-card").count() >= 1                  # placeholders, never a wiped list or text
+    assert "[object" not in page.locator("main").inner_text()
+    page.unroute_all()
+    page.locator("main .part-error button", has_text="Retry").click()
+    expect(page.locator("main .part-error")).to_have_count(0, timeout=10000)
+    expect(page.locator("main .card.job").first).to_be_visible()
+    assert page.locator("main .skel-card").count() == 0 and page.errors == []
+
+
+def test_a_server_still_starting_is_tried_again_with_the_seconds_counting_until_it_answers(opened):
+    page = opened("today", hold=["part=extra"])
+    held = page.held["part=extra"]
+    held.seen(page)
+    expect(page.locator("main .card.job").first).to_be_visible(timeout=10000)
+    page.clock.install()
+    held.refuse()                                                        # no answer yet: the server isn't up
+    expect(page.locator("#updating")).to_contain_text("Can't reach jobwatch yet", timeout=10000)
+    expect(page.locator("#updating")).to_contain_text("try 1 of 5")
+    expect(page.locator("#updating .spin-clock")).to_be_visible()        # the seconds
+    assert page.locator("main .part-error").count() == 0                 # no error while it still tries
+    page.clock.run_for(2000)
+    held.seen(page)
+    held.refuse()
+    expect(page.locator("#updating")).to_contain_text("try 2 of 5")
+    page.clock.run_for(4000)
+    held.seen(page)
+    held.release()                                                       # the server is up
+    expect(page.locator("#updating")).to_be_hidden(timeout=10000)
+    assert page.locator("main .part-error").count() == 0 and page.errors == []
+
+
+def test_a_server_that_never_answers_shows_the_error_inline_after_five_tries(opened):
+    page = opened("today", hold=["part=extra"])
+    held = page.held["part=extra"]
+    held.seen(page)
+    expect(page.locator("main .card.job").first).to_be_visible(timeout=10000)
+    page.clock.install()
+    held.refuse()
+    for wait in (2000, 4000, 8000, 8000, 8000):                          # the backoff: 2s, 4s, 8s, then 8s twice
+        expect(page.locator("#updating")).to_contain_text("Can't reach jobwatch yet", timeout=10000)
+        page.clock.run_for(wait - 1000)
+        assert page.locator("main .part-error").count() == 0             # not yet: the next try is a second away
+        page.clock.run_for(1000)
+        held.seen(page)
+        held.refuse()
+    error = page.locator("main .part-error")
+    expect(error).to_contain_text("Couldn't load each job's pay and advice", timeout=10000)
+    assert "Failed to fetch" not in error.inner_text() and "isn't answering" in error.inner_text()
+    expect(page.locator("#updating")).to_be_hidden()
+    expect(page.locator("main .card.job").first).to_be_visible()         # the list is still there
 
 
 def test_a_tab_that_cannot_load_is_never_a_blank_pane(opened):

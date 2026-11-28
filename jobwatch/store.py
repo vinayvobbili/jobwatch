@@ -377,6 +377,18 @@ _BOARD_CHECK_COLUMNS = (("board_checks", "fail_kind", "TEXT"), ("board_checks", 
                         ("board_checks", "fail_told", "TEXT"), ("board_checks", "history", "TEXT NOT NULL DEFAULT ''"),
                         ("board_checks", "paused_at", "TEXT"), ("board_checks", "paused_kind", "TEXT"),
                         ("board_checks", "retried_at", "TEXT"))
+# Columns added to the other tables after they were first made (a state file from before lacks them), in the order they
+# were added: (table, column, how it is declared). A column put in a CREATE TABLE of _SCHEMA (or scorestate.SCHEMA)
+# after its table first shipped needs a line here, or `CREATE TABLE IF NOT EXISTS` leaves an older file without it
+# (tests/test_store_migrations.py fails until it has one). jobs' own are _ADDED, activity.job_keys is added by hand.
+_LATER_COLUMNS = (("pay_pages", "gone", "INTEGER NOT NULL DEFAULT 0"),
+                  ("activity", "notable", "INTEGER NOT NULL DEFAULT 0"),
+                  ("comps", "role", "TEXT"), ("comps", "career_note", "TEXT"), ("comps", "glassdoor", "TEXT"),
+                  ("company_health", "kind", "TEXT"), ("company_health", "lca_page", "TEXT"),
+                  ("unwatched", "looked_at", "TEXT"), *_BOARD_CHECK_COLUMNS,
+                  ("morning_digests", "total", "INTEGER NOT NULL DEFAULT 0"))
+# What fills such a column in the rows already there (the default fits the others)
+_LATER_BACKFILLS = {("morning_digests", "total"): "UPDATE morning_digests SET total=json_array_length(items)"}
 HISTORY_KEPT = 10  # how many checks of a board's outcomes are remembered (the page shows the last 5)
 
 
@@ -557,14 +569,6 @@ class Store:
                         continue
                     if backfill:
                         self.db.execute(backfill)
-            if "gone" not in {r["name"] for r in self.db.execute("PRAGMA table_info(pay_pages)")}:
-                self.db.execute("ALTER TABLE pay_pages ADD COLUMN gone INTEGER NOT NULL DEFAULT 0")
-            if "notable" not in {r["name"] for r in self.db.execute("PRAGMA table_info(activity)")}:
-                try:
-                    self.db.execute("ALTER TABLE activity ADD COLUMN notable INTEGER NOT NULL DEFAULT 0")
-                except sqlite3.OperationalError as e:  # another connection added it just now
-                    if "duplicate column" not in str(e):
-                        raise
             activity_keyless = "job_keys" not in {r["name"] for r in self.db.execute("PRAGMA table_info(activity)")}
             if activity_keyless:
                 try:
@@ -573,16 +577,16 @@ class Store:
                     activity_keyless = False
                     if "duplicate column" not in str(e):
                         raise
-            for table, column, kind in (("comps", "role", "TEXT"), ("comps", "career_note", "TEXT"),
-                                        ("comps", "glassdoor", "TEXT"), ("company_health", "kind", "TEXT"),
-                                        ("company_health", "lca_page", "TEXT"),
-                                        ("unwatched", "looked_at", "TEXT"), *_BOARD_CHECK_COLUMNS):
+            for table, column, kind in _LATER_COLUMNS:
                 if column not in {r["name"] for r in self.db.execute(f"PRAGMA table_info({table})")}:
                     try:
                         self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
                     except sqlite3.OperationalError as e:  # another connection added it just now
                         if "duplicate column" not in str(e):
                             raise
+                        continue
+                    if (table, column) in _LATER_BACKFILLS:
+                        self.db.execute(_LATER_BACKFILLS[table, column])
             if older:  # a state file from before suggestions: what alerts and `add` brought in so far counts
                 self._backfill_unwatched()
         if activity_keyless:  # rows from before they kept their jobs: the ones they name, when one job matches
@@ -2149,8 +2153,12 @@ class Store:
         """The digest of that local day, else the latest one: {day, at (a datetime), items, total}."""
         row = self.db.execute("SELECT * FROM morning_digests WHERE day=?", (day,)).fetchone() if day else \
             self.db.execute("SELECT * FROM morning_digests ORDER BY day DESC LIMIT 1").fetchone()
-        return {"day": row["day"], "at": datetime.fromisoformat(row["at"]), "items": json.loads(row["items"]),
-                "total": row["total"]} if row else None
+        if not row:
+            return None
+        items = json.loads(row["items"])
+        # (a read-only open doesn't upgrade an older file: no `total` there yet)
+        return {"day": row["day"], "at": datetime.fromisoformat(row["at"]), "items": items,
+                "total": row["total"] if "total" in row.keys() else len(items)}
 
     # -- referral feedback: whom to use and whom not to, per person (contacts.person_key: profile slug, else name)
 
