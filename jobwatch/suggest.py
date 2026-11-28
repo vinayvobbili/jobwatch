@@ -252,15 +252,29 @@ def find(store: Store, which: str) -> Suggestion:
     row = next((r for r in rows if r["company"] == company_id(which)), None) or next(
         (r for r in rows if r["entry"] and r["entry"] == which.strip()), None)
     if not row:
-        raise KeyError(f"no suggested company matches {which!r}: see `jobwatch suggest`")
+        raise KeyError(f"no suggested company matches {which!r}")
     return Suggestion(row["company"], row["name"], row["entry"], row["found_by"], [j for j, _ in row["jobs"]],
                       looked_at=row["looked_at"])
 
 
-def accept(cfg: Config, store: Store, which: str, page=None) -> tuple[Config, Suggestion]:
+class BoardNotFound(ValueError):
+    """A company's board isn't found from its name. Many boards (Workday, Oracle, Jibe, Avature, an iCIMS or sitemap
+    one on the company's own host) can't be: the tenant isn't guessable, only a link to the careers page or to one of
+    the jobs names it. The message is plain words for any caller; the CLI adds what to run."""
+    code = "board_not_found_by_name"
+
+    def __init__(self, company: str):
+        super().__init__(f"I couldn't find {company}'s job board from its name. Many companies' boards can only be "
+                         "found from a link: paste a link to the company's careers page or to any one of its jobs.")
+        self.company = company
+
+
+def accept(cfg: Config, store: Store, which: str, page=None, create: bool = False) -> tuple[Config, Suggestion]:
     """Add a suggested company's board to the watchlist (as add_board does: the file is rewritten, the old one
-    kept as .bak), looking for it first if nobody has. Returns the new watchlist and the suggestion."""
-    s = find(store, which)
+    kept as .bak), looking for it first if nobody has. create: a company not recorded yet is recorded (as
+    `suggest --add` does for watch_always), so its name is looked up too. Raises BoardNotFound when nothing is found
+    under the name. Returns the new watchlist and the suggestion."""
+    s = always_suggestion(store, which) if create else find(store, which)
     # A job of theirs linked to its posting since (a LinkedIn alert's job, found on the company's own board)
     if not s.entry and (linked := next((e for j in s.jobs for e in posted_on(j)), None)):
         s.entry, s.found_by = linked, "posting"
@@ -268,9 +282,46 @@ def accept(cfg: Config, store: Store, which: str, page=None) -> tuple[Config, Su
     if s.entry is None:
         look_up(store, s, page)
     if not s.entry:
-        raise ValueError(f"no board found for {s.name} under its name: give `jobwatch find` a link to its careers "
-                         "page or one of its jobs, and add what it finds")
+        raise BoardNotFound(s.name)
     return config.add_board(cfg.path, s.entry, s.board_name), s
+
+
+_BOARD_WORDS = {"jibe": "Jibe careers site", "oracle": "Oracle Recruiting Cloud board",
+                "smartrecruiters": "SmartRecruiters board", "avature": "Avature careers portal",
+                "icims": "iCIMS careers site", "google": "Google Careers board", "sitemap": "careers site",
+                "hn": "Hacker News hiring thread", "vc": "venture fund's portfolio board"}
+
+
+def board_words(source: str) -> str:
+    """What a kind of board is called to a person: "Workday board", "careers site" (never the key). A system named
+    as its key is written with a capital ("Greenhouse board")."""
+    return _BOARD_WORDS.get(source) or f"{source.capitalize()} board"
+
+
+# Sites that list jobs without being the company's own posting: a link there doesn't name the company's board
+_LISTING_SITES = ("ziprecruiter.com", "glassdoor.com", "simplyhired.com", "builtin.com", "builtinsf.com",
+                  "wellfound.com", "monster.com", "dice.com", "jooble.org", "adzuna.com", "careerbuilder.com",
+                  "lensa.com", "workatastartup.com", "ycombinator.com")
+
+
+def watch_offer(cfg: Config, job: Job, link: str | None) -> dict | None:
+    """What the page offers after a job was added from a link: to watch the company's board, using that link. None
+    when the link says nothing about a board (none given; LinkedIn, Indeed or a listing site's) or the company's
+    board is watched. entry: the board, when the link names it outright (a Greenhouse or Workday job link: the job
+    was read from it) so a click adds it; None when the board has to be found from the link first (a company's own
+    careers site). Never watches anything itself: boards join by suggestions.auto_watch's rule, or by the person's
+    click."""
+    from .alerts import UNREAD_SITES  # alerts imports this module
+
+    link = (link or "").strip()
+    host = urlparse(link if "//" in link else f"https://{link}").netloc.lower()
+    if not link or not host or any(host == u or host.endswith(f".{u}") for u in (*UNREAD_SITES, *_LISTING_SITES)):
+        return None
+    name = job.display_company
+    if not company_id(name) or any(watched(cfg.boards, name, e) for e in posted_on(job) or [""]):
+        return None
+    found = sources.detect(link)
+    return {"company": name, "link": link, "entry": f"{found[0]}:{found[1]}" if found else None}
 
 
 def dismiss(store: Store, which: str) -> Suggestion:

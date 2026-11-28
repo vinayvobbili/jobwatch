@@ -152,9 +152,10 @@ EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders
 
 
 class ApiError(Exception):
-    def __init__(self, message: str, status: int = HTTPStatus.BAD_REQUEST):
+    def __init__(self, message: str, status: int = HTTPStatus.BAD_REQUEST, code: str | None = None):
         super().__init__(message)
         self.status = status
+        self.code = code  # a name the page keys on (board_not_found_by_name), beside the words it shows
 
 
 def _part(q) -> str:
@@ -1219,10 +1220,34 @@ class App:
         query = (body.get("company") or "").strip()
         if not query:
             raise ApiError("Type a company name or paste a job link.")
-        return [{"source": s, "board": b, "name": next((j.company_name for j in jobs if j.company_name), ""),
+        return [{"source": s, "board": b, "entry": f"{s}:{b}", "what": suggest.board_words(s),
+                 "name": next((j.company_name for j in jobs if j.company_name), ""),
                  "open_roles": sources.open_roles(jobs), "careers": sources.careers_url(s, b),
                  "sample_titles": list(dict.fromkeys(j.title for j in jobs))[:5]}
                 for s, b, jobs in sources.probe(query)]
+
+    def post_board_watch(self, body) -> dict:
+        """Put a board on the watchlist (as add_board does: the file is rewritten, the old one kept as .bak, its
+        comments and layout kept). `entry` is the board as post_find gives it, `name` the company's. added is false
+        when it was on the list already (only its name is updated): the page offers Undo only for a board it added."""
+        entry, name = (body.get("entry") or "").strip(), (body.get("name") or "").strip()
+        if not entry:
+            raise ApiError("Pick a board to watch.")
+        with self.lock:
+            cfg = self._cfg()
+            new = config.add_board(cfg.path, entry, name)
+        return {"added": len(new.boards) > len(cfg.boards), "entry": entry, "name": name, "companies": len(new.boards)}
+
+    def post_board_unwatch(self, body) -> dict:
+        """Take a board off the watchlist: Undo of post_board_watch. Jobs already recorded from it are kept."""
+        entry = (body.get("entry") or "").strip()
+        with self.lock:
+            cfg = self._cfg()
+            try:
+                new = config.remove_board(cfg.path, entry)
+            except ConfigError:
+                raise ApiError("That board isn't on your watchlist any more.") from None
+        return {"entry": entry, "companies": len(new.boards)}
 
     def get_suggestions(self, q) -> dict:
         """Companies to watch (see suggest.py), the best `limit` (by default suggestions.limit, 5 at most: Today's
@@ -1239,10 +1264,18 @@ class App:
         return self._with_store(run)
 
     def post_suggestion_add(self, body) -> dict:
-        """Watch a suggested company's board: added to the watchlist the way add_board does."""
+        """Watch a company's board, looked for under its name (a company jobwatch hasn't seen jobs from is recorded
+        first): added to the watchlist the way add_board does. Nothing found under the name is the code
+        board_not_found_by_name: the page then asks for a link to the company's careers page or to one of its jobs."""
+        if not (body.get("company") or "").strip():
+            raise ApiError("Say which company.")
+
         def run(cfg, store):
             with self.lock:
-                cfg, s = suggest.accept(cfg, store, body.get("company") or "")
+                try:
+                    cfg, s = suggest.accept(cfg, store, body.get("company") or "", create=True)
+                except suggest.BoardNotFound as e:
+                    raise ApiError(str(e), code=e.code) from None
             return {"added": s.entry, "name": s.name, "companies": len(cfg.boards)}
         return self._with_store(run)
 
@@ -1825,7 +1858,9 @@ class App:
             store.track(job.key, next_step=body.get("next_step"), follow_up=body.get("follow_up"),
                         round=body.get("round"))
             reminders.refresh(cfg, store, [job.key])
-            return {"key": job.key, "company": job.display_company, "title": job.title, "read": read}
+            offer = suggest.watch_offer(cfg, job, link)  # only when there is one: the answer is as it was otherwise
+            return {"key": job.key, "company": job.display_company, "title": job.title, "read": read,
+                    **({"board_offer": offer} if offer else {})}
         return self._with_store(run)
 
     def post_track(self, body) -> dict:
@@ -2003,8 +2038,10 @@ class App:
                 raise ApiError("send a link to the posting, or its text")
             job, _ = store.find(key)
             self.score_in_background()  # it may have text to score now (a closed job is left out of the line)
+            offer = suggest.watch_offer(cfg, job, body.get("url"))
             return autofill.not_scored(store, {"key": key, "said": "; ".join(said),
-                                               "has_text": bool(job.description.strip())})
+                                               "has_text": bool(job.description.strip()),
+                                               **({"board_offer": offer} if offer else {})})
         got = self._with_store(run)
         if got.pop("board", False):  # text was just read for a board job: asking for it is asking for its score
             got["scoring"] = self.score_posted_in_background(got["key"], replaced=True)
@@ -2538,8 +2575,8 @@ class App:
         sid = (q.get("id") or [""])[0]
         found = next((s for s in stories.load(self._cfg().stories) if s.id == sid), None)
         if not found:
-            raise ApiError(f"No story {sid!r} in your story file (it may have been renamed or removed since the "
-                           "check: run `jobwatch scores --story-check --apply` again).", HTTPStatus.NOT_FOUND)
+            raise ApiError(f"No story {sid!r} in your story file: it may have been renamed or removed since the "
+                           "last story check.", HTTPStatus.NOT_FOUND)
         return {"story": found.to_dict()}
 
     def post_story(self, body) -> dict:
@@ -2608,6 +2645,8 @@ ROUTES = {
     ("POST", "/api/find"): App.post_find,
     ("GET", "/api/suggestions"): App.get_suggestions,
     ("POST", "/api/suggestions/add"): App.post_suggestion_add,
+    ("POST", "/api/boards/watch"): App.post_board_watch,
+    ("POST", "/api/boards/unwatch"): App.post_board_unwatch,
     ("POST", "/api/suggestions/dismiss"): App.post_suggestion_dismiss,
     ("GET", "/api/referrals"): App.get_referrals,
     ("POST", "/api/referrals/rate"): App.post_referral_rate,
@@ -3071,7 +3110,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 if url.path in TAB_CALLS:
                     app.first_data.set()
             except ApiError as e:
-                self._json(e.status, {"error": str(e)})
+                self._json(e.status, {"error": str(e), **({"code": e.code} if e.code else {})})
             except KeyError as e:
                 self._json(HTTPStatus.NOT_FOUND, {"error": e.args[0]})
             except (ConfigError, ScoringUnavailable, chat.ChatUnavailable, sources.SourceError, ValueError) as e:

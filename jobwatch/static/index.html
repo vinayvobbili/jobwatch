@@ -1246,6 +1246,8 @@ input[type=url] { font: inherit; color: var(--text); background: var(--panel-sol
 input[type=url]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .post-form { flex-basis: 100%; display: grid; gap: 8px; }
 .post-form label { margin: 4px 0 0; }
+.post-offer { flex-basis: 100%; display: grid; gap: 8px; }
+.post-offer:empty { display: none; }
 .post-msg { flex-basis: 100%; font-size: 13.5px; line-height: 1.45; padding: 8px 12px; border-radius: 10px; color: var(--bad);
   border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); background: color-mix(in srgb, var(--bad) 9%, transparent); }
 .post-msg[data-tone=ok] { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent);
@@ -1839,6 +1841,16 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .to-watch .hint { font-size: 12.5px; overflow-wrap: anywhere; }
 .to-watch .acts { display: flex; gap: 6px; margin-top: 6px; }
 .to-watch .acts .btn { font-size: 13px; padding: 3px 10px; }
+/* Watching a company's board in place (boardWatch): a button, then, where it was, the link box or the board found.
+   Everything it says, errors included, stays here until the next try. */
+.board-watch { display: grid; gap: 8px; font-size: 13.5px; line-height: 1.45; }
+.board-watch .bw-box { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+  border-left: 3px solid var(--accent); background: var(--panel-solid); box-shadow: var(--gloss-edge, none); }
+.board-watch .bw-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.board-watch .bw-row input { flex: 1; min-width: 200px; }
+.board-watch .bw-titles { margin: 0; padding-left: 18px; color: var(--muted); }
+.board-watch .bw-why, .board-watch .bw-note { font-size: 12.5px; color: var(--muted); }
+.board-watch .bw-err { color: var(--bad); }
 .chip.toggle { cursor: pointer; border: 0; font: inherit; font-size: 12.5px; font-weight: 500; transition: transform .12s; }
 .chip.toggle:hover { transform: translateY(-1px); }
 .chip.toggle.on { background: var(--grad); color: #fff; }
@@ -2863,7 +2875,7 @@ async function api(path, body, raw, signal) {
   if (saving && r.status === 409) {  // the file changed since the page read it: read it again, then show why
     try { settings = await api("/api/settings"); } catch { /* the next read will */ }
   }
-  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { code: data.code });  // code: a name to key on
   if (opts.method === "POST" && !QUIET_POSTS.test(path)) memo.clear();  // an action changed something: no stale copy of any tab
   return data;
 }
@@ -3986,6 +3998,7 @@ function postingControls(job, done) {
   // Under the buttons, until the next try: what went wrong, in words (also a toast, which is gone in seconds)
   const msg = h("div", { class: "post-msg", role: "alert", hidden: true });
   const say = (text, tone) => { msg.textContent = text || ""; msg.dataset.tone = tone || ""; msg.hidden = !text; };
+  const offerBox = h("div", { class: "post-offer" });  // "Watch <company>'s board", after a link was read
   // The one call every button of this form makes: spinner while it works, the answer shown, then the card changes.
   const send = async (body, button, idle, working) => {
     button.disabled = true;
@@ -3998,7 +4011,12 @@ function postingControls(job, done) {
       button.replaceChildren(saved);
       say(`${saved}. ${r.said}`, "ok");
       toast(readToast(r));
-      setTimeout(() => done(r, "form"), SAVED_SHOWN_MS);
+      if (!r.board_offer) return void setTimeout(() => done(r, "form"), SAVED_SHOWN_MS);
+      // The link names the company's unwatched board: offer to watch it here, and change the card when they're done
+      const o = r.board_offer;
+      fill(offerBox, h("div", { class: "small muted" }, `${o.company}'s board isn't on your watchlist, so new roles there aren't checked.`),
+        boardWatch(o.company, { label: `Watch ${o.company}'s board`, link: o.link, entry: o.entry || "" }),
+        h("div", {}, h("button", { class: "btn", onclick: () => done(r, "form") }, "Done")));
     } catch (e) {
       stop();
       const text = postingFailure(job, e.message);
@@ -4030,7 +4048,7 @@ function postingControls(job, done) {
     open.replaceWith(form);
     (url || text).focus();
   };
-  return [offer.browser ? readButton(job, (r) => done(r, "extension")) : read, open, msg];
+  return [offer.browser ? readButton(job, (r) => done(r, "extension")) : read, open, msg, offerBox];
 }
 
 // A job from a LinkedIn alert: opens its LinkedIn page in a new tab (jobwatch never reads linkedin.com itself). There,
@@ -6958,10 +6976,13 @@ function toWatchPanel() {
         h("div", { class: "hint" }, "e.g. " + s.sample_titles.slice(0, 2).join(" · ")),
         h("div", { class: "hint" }, s.board
           ? [link(s.careers, s.board), s.board_found === "name" ? " (found by name: check it's theirs)" : null]
-          : s.looked_up ? "No board found by name: try a link to its careers page in Settings." : "Looking for its board…"),
+          : s.looked_up ? "I couldn't find its board from its name." : "Looking for its board…"),
+        s.board || !s.looked_up ? null : boardWatch(s.company, { label: "Find it from a link", ghost: true,
+          onWatched: async () => { try { draw(await load(false)); } catch { /* the next visit will */ } } }),
         h("div", { class: "acts" },
           s.board ? h("button", { class: "btn primary", title: `Watch ${s.board}`, onclick: () => act("add", s, row) }, "Add") : null,
-          h("button", { class: "btn ghost", title: "Don't suggest it again", onclick: () => act("dismiss", s, row) }, "Dismiss")));
+          h("button", { class: "btn ghost", title: "Don't suggest it again", onclick: () => act("dismiss", s, row) }, "Dismiss")),
+        h("div", { class: "error small err", role: "alert", hidden: true }));
       return row;
     }));
   };
@@ -6975,7 +6996,8 @@ function toWatchPanel() {
       } else toast(`${s.company} won't be suggested again.`);
       draw(await load(false));
     } catch (e) {
-      toast(e.message);
+      const err = row.querySelector(".err");  // in the row, until the next try
+      err.textContent = e.message; err.hidden = false;
       for (const b of row.querySelectorAll("button")) b.disabled = false;
     }
   };
@@ -7156,14 +7178,17 @@ function onboardCompanies(ctx) {
     try {
       const list = (await api("/api/suggestions")).companies.filter(c => c.entry);
       if (!list.length) return;
-      fill(also, h("div", { class: "help" }, "Companies jobwatch has seen in your job alerts:"), list.slice(0, 5).map(c =>
-        h("div", { class: "list-item" }, h("div", { style: "flex:1" }, h("b", {}, c.name)),
+      fill(also, h("div", { class: "help" }, "Companies jobwatch has seen in your job alerts:"), list.slice(0, 5).map(c => {
+        const err = h("div", { class: "error small", role: "alert", hidden: true });
+        return h("div", {}, h("div", { class: "list-item" }, h("div", { style: "flex:1" }, h("b", {}, c.name)),
           h("button", { class: "btn", onclick: async e => {
-            e.target.disabled = true;
+            const b = e.currentTarget;
+            b.disabled = true; err.hidden = true;
             try { await api("/api/suggestions/add", { company: c.company }); settings = await api("/api/settings");
-              drawWatching(); e.target.replaceWith(h("span", { class: "muted small" }, "added")); }
-            catch (err) { e.target.disabled = false; toast(err.message); }
-          } }, "Add"))));
+              drawWatching(); b.replaceWith(h("span", { class: "muted small" }, "added")); }
+            catch (ex) { b.disabled = false; err.textContent = ex.message; err.hidden = false; }
+          } }, "Add")), err);
+      }));
     } catch { /* a suggestion, not the step */ }
   })();
   const actions = onboardActions(ctx, async () => {});  // nothing left to save: each company was saved when added
@@ -8433,7 +8458,15 @@ function addForm(d) {
       const r = await api("/api/add", { url: url.value, company: company.value, title: title.value, text: text.value,
         status: queued ? "queued" : stage.value, ...(f ? f.values() : {}) });
       confetti(add, { count: 60, power: .8 });
-      toast(`${queued ? "📌 Queued" : "🎉 Added"} ${r.company}: ${r.title}${r.read ? " (read from the link)" : ""}`); render();
+      const said = `${queued ? "📌 Queued" : "🎉 Added"} ${r.company}: ${r.title}${r.read ? " (read from the link)" : ""}`;
+      toast(said);
+      if (!r.board_offer) return render();
+      // Its company's board isn't watched, and the link just given points at it: offer to watch it, here, until Done
+      const o = r.board_offer;
+      fill(card, h("h3", {}, said),
+        h("p", { class: "small muted" }, `${o.company}'s board isn't on your watchlist, so new roles there aren't checked. Watch it to catch new roles, and a repost of this one.`),
+        boardWatch(o.company, { label: `Watch ${o.company}'s board`, link: o.link, entry: o.entry || "" }),
+        h("div", { class: "row actions" }, h("button", { class: "btn primary", onclick: () => render() }, "Done")));
     } catch (e) { msg.textContent = e.message; add.disabled = false; }
   };
   const card = h("div", { class: "card" },
@@ -8561,6 +8594,114 @@ function uploadField(kind, accept, current, help) {
   };
   return h("div", {}, h("div", { class: "row upload" }, input, status),
     h("details", { class: "howto" }, h("summary", {}, "How does this work?"), h("div", { class: "help" }, help)));
+}
+
+// Watching a company's board, in place. The button looks for the board under the company's name. Many boards
+// (Workday, Oracle, Jibe, Avature, an iCIMS or careers-site one on the company's own address) can't be found that way:
+// the name doesn't give their address. Then, where the button was, a box asks for a link to the company's careers page
+// or to one of its jobs, and what that finds is shown (the kind of board, how many roles, a few job titles to check it
+// is the right company) before "Watch this board". Every message, errors included, stays in place until the next try;
+// the only toast is the Undo after adding. opts: label, title, ghost (a quieter button); link: a link just given for a
+// job there (the box opens with it and looks at once); entry: the board that link names outright, so one click adds it;
+// onWatched(): after it is added, and after Undo; onClose(): after Cancel.
+function boardWatch(company, { label = "Watch its board", title = "", ghost = false, link: jobLink = "", entry = "",
+    onWatched = () => {}, onClose = null } = {}) {
+  const root = h("div", { class: "board-watch" });
+  const button = h("button", { class: ghost ? "btn ghost" : "btn", title }, label);
+  const problem = h("div", { class: "bw-err", role: "alert", hidden: true });
+  const say = (text, el = problem) => { el.textContent = text || ""; el.hidden = !text; };
+  let stopButton = () => {};  // ends the seconds on the main button
+  const home = () => { stopButton(); button.disabled = false; button.replaceChildren(label); fill(root, button, problem); };
+  // r: what the server added ({entry, added}); what: the kind of board, when known ("Workday board")
+  const watched = async (r, what) => {
+    try { settings = await api("/api/settings"); } catch { /* the next page read will */ }
+    fill(root, h("div", { class: "bw-note", role: "status" },
+      `Watching ${company}${what ? `'s ${what}` : ""}. Press “Check for new jobs” to see its roles.`));
+    toast(`Watching ${company}. Press “Check for new jobs” to see its roles.`, r.added === false ? null : async () => {
+      try {
+        await api("/api/boards/unwatch", { entry: r.entry });
+        settings = await api("/api/settings");
+        home();
+        onWatched();
+      } catch (e) { toast(e.message); }
+    }, null, "Undo", 8000);
+    onWatched();
+  };
+  const hitBox = (hit, drop) => {
+    const watch = h("button", { class: "btn primary" }, "Watch this board");
+    const err = h("div", { class: "bw-err", role: "alert", hidden: true });
+    watch.onclick = async () => {
+      watch.disabled = true; say("", err);
+      const stop = buttonBusy(watch, "Adding…");
+      try { await watched(await api("/api/boards/watch", { entry: hit.entry, name: company }), hit.what); }
+      catch (e) { stop(); watch.disabled = false; watch.replaceChildren("Watch this board"); say(e.message, err); }
+    };
+    const no = h("button", { class: "btn ghost", onclick: drop }, "Not this one");
+    return h("div", { class: "bw-box" },
+      h("div", {}, h("b", {}, `${hit.what}, ${hit.open_roles} open role${hit.open_roles === "1" ? "" : "s"}`), " · ",
+        link(hit.careers, "see its careers page")),
+      hit.sample_titles.length
+        ? [h("div", { class: "bw-note" }, "A few of its jobs, to check it's the right company:"),
+          h("ul", { class: "bw-titles" }, hit.sample_titles.map(t => h("li", {}, t)))]
+        : h("div", { class: "bw-note" }, "It lists no open roles right now, so there's nothing to check it by."),
+      h("div", { class: "bw-row" }, watch, no),
+      h("div", { class: "bw-note" }, "Watching adds it to your watchlist file. Comments and layout in the file are kept, and the old file is saved next to it with .bak added."),
+      err);
+  };
+  const showHits = hits => {
+    const left = [...hits];
+    const draw = () => left.length ? fill(root, left.map(hit => hitBox(hit, () => { left.splice(left.indexOf(hit), 1); draw(); })))
+      : askLink("Okay. Paste a different link, and I'll look again.");
+    draw();
+  };
+  const askLink = (intro, auto = false, given = "") => {
+    const id = "bw-" + Math.random().toString(36).slice(2, 8);
+    const input = h("input", { type: "url", id, placeholder: "https://…" });
+    input.value = given;
+    const go = h("button", { class: "btn primary" }, "Find board");
+    const err = h("div", { class: "bw-err", role: "alert", hidden: true });
+    const lookup = async () => {
+      const url = input.value.trim();
+      if (!url) { say("Paste a link first.", err); input.focus(); return; }
+      go.disabled = true; say("", err);
+      const stop = buttonBusy(go, "Looking…");
+      try {
+        const hits = await api("/api/find", { company: url });
+        if (hits.length) return showHits(hits);
+        say(`I couldn't find a job board at that link. Try the link to ${company}'s careers page, or to one of its job postings. Some companies use a system jobwatch can't read yet.`, err);
+      } catch (e) { say(`I couldn't read that link: ${e.message}`, err); }
+      stop();
+      go.disabled = false; go.replaceChildren("Find board");
+    };
+    go.onclick = lookup;
+    input.addEventListener("keydown", e => { if (e.key === "Enter") lookup(); });
+    fill(root, h("div", { class: "bw-box" },
+      h("div", {}, intro),
+      h("div", {}, h("label", { for: id }, `Link to ${company}'s careers page or to one of its jobs`),
+        h("div", { class: "bw-row" }, input, go,
+          h("button", { class: "btn ghost", onclick: () => { home(); onClose?.(); } }, "Cancel"))),
+      err,
+      h("div", { class: "bw-why" }, "Why: a board's address can be guessed from the company's name for some systems (Greenhouse, Lever, Ashby and a few more). " +
+        "Others (Workday, Oracle, Jibe, Avature, and careers sites a company runs itself) put a code in the address that the name doesn't give, " +
+        "but a link to any of their pages does.")));
+    if (auto) lookup(); else input.focus();
+  };
+  button.onclick = async () => {
+    say("");
+    if (jobLink && !entry) return askLink(`Looking at the link you gave for ${company}'s job…`, true, jobLink);
+    button.disabled = true;
+    stopButton = buttonBusy(button, entry ? "Adding…" : "Looking…");
+    try {
+      if (entry) await watched(await api("/api/boards/watch", { entry, name: company }));
+      else { const r = await api("/api/suggestions/add", { company }); await watched({ entry: r.added, added: true }); }
+    } catch (e) {
+      home();
+      if (e.code === "board_not_found_by_name") askLink(e.message);
+      else say(e.message);
+    }
+  };
+  fill(root, button, problem);
+  return root;
 }
 
 // Looking up a company's board by name or job link (/api/find), with an Add button on each board found. has(hit):
@@ -11212,15 +11353,6 @@ async function renderCompany() {
 function drawCompany(c) {
   const v = companyView;
   const w = c.watch;
-  const watch = async b => {
-    b.disabled = true;
-    try {
-      await api("/api/suggestions/add", { company: c.company });
-      settings = await api("/api/settings");
-      toast(`Watching ${c.company}. Press “Check for new jobs” to see its roles.`);
-      render();
-    } catch (e) { b.disabled = false; toast(e.message); }
-  };
   const tiles = h("div", {}), list = h("div", { class: "cards grid-cards top-aligned" }), showing = h("div", { class: "showing" }), pager = h("div", {});
   const closedBox = h("div", {});
   drawCompanyTiles = () => fill(tiles, companyTiles(c));
@@ -11248,9 +11380,8 @@ function drawCompany(c) {
       tiles,
       c.contacts.length || c.find_referral ? panel("People you know", peopleRow(c, 8), h("div", { class: "pmore" }, addPersonButton(c.company))) : null,
       w.watched ? null : panel("Not watched", h("div", { class: "warns" }, "Its board isn't on your watchlist, so new roles there aren't checked. "),
-        w.suggested ? h("button", { class: "btn", onclick: e => watch(e.currentTarget),
-          title: w.entry ? `Watch ${w.entry}` : "Look for its board by name and watch it" }, "Watch its board")
-          : h("div", { class: "hint" }, w.entry ? `Add ${w.entry} in Settings.` : "Look for its board with Settings → Add a company.")),
+        boardWatch(c.company, { title: w.entry ? `Watch ${w.entry}` : "Look for its board by name and watch it",
+          onWatched: () => render() })),
       more.length ? panel("Not listed", more) : null,
       c.also.length ? panel("Also matches", h("div", { class: "chips" },
         c.also.map(n => h("button", { class: "chip toggle", onclick: () => openCompany(n) }, n)))) : null,

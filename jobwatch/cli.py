@@ -1376,7 +1376,12 @@ def cmd_inbox(args, cfg, store):
 
 def cmd_suggest(args, cfg, store):
     for which in args.add or []:
-        cfg, s = suggest.accept(cfg, store, which)
+        try:
+            cfg, s = suggest.accept(cfg, store, which)
+        except suggest.BoardNotFound as e:
+            raise ValueError(f"{e} Run `jobwatch find` with that link, then add what it finds.") from None
+        except KeyError as e:
+            raise KeyError(f"{e.args[0]}: see `jobwatch suggest`") from None
         print(f"Watching {s.name}: {s.entry} is on {cfg.path} now (the old file is kept as {cfg.path.name}.bak). "
               "`jobwatch fetch` checks it with the rest.")
     for which in args.dismiss or []:

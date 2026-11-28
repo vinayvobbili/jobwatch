@@ -270,7 +270,7 @@ def add_board(
     (list_suggested_boards gives entries for companies whose jobs keep coming in from alerts or HN). Adding
     one that's already there only updates its name and careers link. For Google, leave name empty: each role
     keeps its own employer (Google, YouTube, DeepMind). Creates the watchlist when there is none yet. The
-    watchlist is rewritten (a copy of the old one is kept as .bak; comments in a hand-written file are not
+    watchlist is rewritten (a copy of the old one is kept as .bak; comments and layout in a hand-written file are
     kept)."""
     cfg = config.add_board(config.locate(os.environ.get("JOBWATCH_CONFIG")), entry, name, careers)
     return {"watchlist": str(cfg.path), "boards": _boards(cfg)}

@@ -373,7 +373,7 @@ def test_accept_looks_for_the_board_when_nobody_has(web, watchlist):
     added(cfg, store, "Vandelay Industries", "Python Developer")
     cfg, s = suggest.accept(cfg, store, "Hooli")
     assert s.entry == "lever:hooli" and "lever:hooli" in {b.entry for b in cfg.boards}
-    with pytest.raises(ValueError, match="no board found for Vandelay Industries"):
+    with pytest.raises(suggest.BoardNotFound, match="couldn't find Vandelay Industries's job board from its name"):
         suggest.accept(cfg, store, "Vandelay Industries")
     with pytest.raises(KeyError, match="no suggested company matches 'Nobody'"):
         suggest.accept(cfg, store, "Nobody")
@@ -383,7 +383,7 @@ def test_accept_takes_the_board_a_jobs_link_is_on_when_its_name_finds_none(web, 
     cfg = config.load(watchlist)
     store = Store(cfg.state)
     job = added(cfg, store, "Vandelay Industries", "Python Developer")
-    with pytest.raises(ValueError, match="no board found"):
+    with pytest.raises(suggest.BoardNotFound, match="couldn't find Vandelay Industries's job board"):
         suggest.accept(cfg, store, "Vandelay Industries")
     # Its posting found later, on a board named differently from the company
     store.set_url(job.key, "https://vandelay.wd1.myworkdayjobs.com/vandelaycareers/job/Remote/Python-Developer_R123")

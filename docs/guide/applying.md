@@ -469,9 +469,33 @@ to), else one found under the
 company's name the way `jobwatch find` looks (check its titles: a guessed name can belong to another company).
 Each company is looked for once, and what's found, or that nothing was, is kept in the state file. `--no-lookup`
 lists what's known without looking. When no board turns up, give `jobwatch find` a link to its careers page.
-`--add` rewrites the watchlist the way Settings does, keeping the old one as `.bak` (comments in a hand-written
-file aren't kept). On the page, the same list is on Today with **Add** and **Dismiss**; in Claude,
+`--add` rewrites the watchlist the way Settings does, keeping the old one as `.bak` (comments and layout in a
+hand-written file are kept). On the page, the same list is on Today with **Add** and **Dismiss**; in Claude,
 `list_suggested_boards` gives each company's `add_board` arguments, and `dismiss_suggested_board` drops one.
+
+### When a board can only be found from a link
+
+For some systems jobwatch can find a company's board from its name: Greenhouse, Lever, Ashby and a few more put the
+company's name in the address. Others don't. A Workday board's address has a tenant code and a site name, an Oracle
+Recruiting Cloud or Jibe site is on a host of its own, an Avature portal or an iCIMS site may be on the company's own
+domain, and a careers site that lists its jobs in a sitemap is just its host. None of those can be guessed from
+"Initech", but a link to any page on them (the company's careers page, or one of its jobs) names the board.
+
+So when you press **Watch its board** on a company's page (or **Find it from a link** on a company in Companies to
+watch) and the name finds nothing, the page says so in place and asks for a link: paste the company's careers page or
+any one of its jobs and press **Find board**. It shows what it found in plain words ("Workday board, 100+ open
+roles") with a few of the board's job titles, so you can tell it's the right company, and two buttons: **Watch this
+board** adds it to your watchlist (comments and layout in the file are kept; the old file is saved next to it with
+`.bak` added), **Not this one** drops it and asks for another link. Right after adding, an **Undo** button stays
+for eight seconds. Nothing is added until you press **Watch this board**.
+
+When you add a job from a link (Add a job, Add an application, or a link given to a job added by hand), and its
+company's board isn't on your watchlist, the same offer appears right there as **Watch <company>'s board**. If the
+link is a job on a board jobwatch reads (a Greenhouse, Lever or Workday job link, say), one click adds that board; for
+a company's own careers site the link is looked at first and shown for you to confirm. With `suggestions.auto_watch`
+on, a job you added from a link also counts as the proof the rule asks for ("one of their jobs is on the board"): each
+check looks at the link, and watches the board when the company meets the rest of the rule (you applied, an office
+near you, or `suggestions.min_jobs` matching jobs).
 
 To stop adding boards by hand, turn on `suggestions.auto_watch`. Each check then adds a company's board when you've
 applied there (and haven't heard no), it has an office near you (`filters.nearby_offices`), or it has

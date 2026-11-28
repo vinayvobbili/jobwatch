@@ -35,6 +35,24 @@
   don't shift. Skip is unchanged: that card still goes at once, with its Undo. The tiles and the hidden-by-filters counts
   are not held back. Guide: The page, Today.
 
+- Fixed: **"no board found for <company> under its name: give `jobwatch find` a link…" was a toast with a command
+  you can't run from the page.** Many boards (Workday, Oracle, Jibe, Avature, an iCIMS or careers-site one on the
+  company's own address) can't be found from a company's name, only from a link. Now, when a company's board isn't
+  found by name, where **Watch its board** was (the Company page, and **Find it from a link** on a company in
+  Companies to watch) a box says so in plain words, with the reason, and asks for a link to the careers page or to
+  any one of its jobs. **Find board** (with the seconds ticking) shows what it found ("Workday board, 100+ open
+  roles") with a few of its job titles to check it by; **Watch this board** adds it (comments and layout in your
+  watchlist file are kept, the old file saved as `.bak`), **Not this one** asks for another link, and an **Undo**
+  stays for eight seconds. Errors stay in the box. Adding a job from a link (Add a job, Add an application, or a link
+  given to a job added by hand) whose company's board isn't watched offers **Watch <company>'s board** right there:
+  one click when the link names the board (a Greenhouse or Workday job), looked at first when it is the company's own
+  site; never automatic. Companies you add from Today and onboarding show a failure in place, not as a toast. The
+  API says `board_not_found_by_name` (a `code` beside `error`) for the name that finds nothing; the command line keeps
+  its own wording. New: `POST /api/boards/watch` and `/api/boards/unwatch`; `/api/find` also gives each board's
+  `entry` and `what`; `/api/add` and `/api/posting` give `board_offer`. The story chip's missing-story message no
+  longer tells the page to run a command. add_board's help and the guide said comments in a hand-written watchlist
+  aren't kept; they are. Guide: Companies to watch, "When a board can only be found from a link".
+
 - Changed: **the LCA chip opens the filings behind the figure, not the DOL's generic page.** The DOL publishes H-1B
   filings only as spreadsheets per fiscal year and quarter and has no page per filing, so the chip now opens
   h1bdata.info (an independent site that republishes those files) on its search for the employer and job title, with
