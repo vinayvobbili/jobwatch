@@ -12,6 +12,13 @@
   version, the Claude client), and the safety gate fails, leaving prod as it is, when prod's virtualenv still lacks the
   add-on after the install step. docs/guide/prod-and-dev.md.
 
+- Added: **`jobwatch company` and `jobwatch list` show each job's location, and `--where TEXT` filters by it.** A job's
+  status line (`company`) or title (`list`) ends with ` · Denver, CO` when its place is known (two places, then `+N`).
+  `jobwatch company NAME --where TEXT` lists every job there whose location holds the text as a whole word, in any case
+  (closed postings and roles the filters leave out too, like `--status`, which it combines with); repeat it for any of
+  several places. `jobwatch list --where TEXT` does the same across all companies. `--count` on either prints just
+  how many jobs it lists. docs/guide/tracking.md.
+
 - Changed: **posted pay hides the estimates (LCA, Levels, Glassdoor).** When a posting lists its pay (a range, a single
   figure or one end of it, hourly included), the job's pay row is the Posted chip with Recruiter and Ask beside it: no
   LCA, Levels or Glassdoor chip or dashed placeholder on the card, in the Details dialog or in "How the pay was worked

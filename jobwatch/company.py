@@ -30,6 +30,8 @@ from .watch import _fits, load_contacts
 MIN_KEY = 2     # a shorter search ("a") would match nearly everything
 OPEN_SHOWN = 25  # open roles listed that you haven't acted on: a watched board can have hundreds
 
+PLACES_SHOWN = 2  # a job's places on its text line before "+N"
+
 _HOST = re.compile(r"(?:https?://)?(?:[\w-]+\.)+[a-z]{2,}(?:[/?#:]\S*)?", re.I)
 _SECOND_LEVEL = {"co", "com", "org", "net", "gov", "ac"}  # acme.co.uk: the name is "acme", not "co"
 
@@ -136,6 +138,20 @@ def _day(value: str | None) -> str | None:
     return local_day(value) or None
 
 
+def located(job: Job, where: tuple[str, ...] | list[str]) -> bool:
+    """Whether the job's location holds any of the texts, whole words in any case ("lakeside" finds "Lakeside, MO"
+    and "NC" finds "Fairview, NC", not "Financial Center"). No text: every job."""
+    if not (terms := [w.strip() for w in where if w.strip()]):
+        return True
+    return any(re.search(rf"(?<!\w){re.escape(w)}(?!\w)", place, re.I) for w in terms for place in job.places)
+
+
+def place_text(places: list[str] | None) -> str:
+    """A job's places for one text line: the first PLACES_SHOWN, then "+N" for the rest ("" when it has none)."""
+    places = places or []
+    return "; ".join(places[:PLACES_SHOWN]) + (f" +{len(places) - PLACES_SHOWN}" if len(places) > PLACES_SHOWN else "")
+
+
 def _job(store: Store, job: Job, rec: dict, index: dupes.Index) -> dict:
     same = index.match(job, rec)
     pkg = Package(store.packages, job.key).summary()
@@ -188,7 +204,7 @@ def _mine(store: Store, key: str) -> list[tuple[Job, dict]]:
 
 
 def view(cfg: Config, store: Store, text: str, every: bool | None = None,
-         statuses: tuple[str, ...] = ()) -> dict | None:
+         statuses: tuple[str, ...] = (), where: tuple[str, ...] = ()) -> dict | None:
     """Everything tracked at the company a name or domain matches best (None when none matches): each job with
     its status and dates, next step, follow-up, note, whether a package was saved, and a duplicate warning;
     people you know there; and whether its board is watched. Roles that closed without being acted on are only
@@ -196,7 +212,8 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
     board lists roles in other cities, a pharmacy chain's lists nurses), are only counted too: left_out, with
     left_out_by (filter -> count); `every` (by default display.company: all) lists them as well. The rest are
     listed up to OPEN_SHOWN (more_open). Other companies the name matched are in `also`. With `statuses`, every job
-    at one of them is listed instead (closed postings and the ones the filters leave out too, none cut)."""
+    at one of them is listed instead (closed postings and the ones the filters leave out too, none cut); `where`
+    (see located) does the same for the jobs in those places, alone or with statuses."""
     found = search(store, text, limit=6)
     if not found:
         return None
@@ -214,8 +231,8 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
     listed = acted + open_
     shown = acted + open_[:OPEN_SHOWN]
     closed_unacted = len(mine) - len(acted) - len(unacted)
-    if statuses:
-        listed = shown = [r for r in mine if r[1]["status"] in statuses]
+    if statuses or where:
+        listed = shown = [r for r in mine if (not statuses or r[1]["status"] in statuses) and located(r[0], where)]
         hide, every, closed_unacted = {}, True, 0
     by = Counter(hide.values())
     jobs = [j for j, _ in mine]
@@ -225,6 +242,7 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
     return {"company": best["name"], "query": text.strip(), "key": key,
             "counts": {s: counts[s] for s in counts}, "jobs": [_job(store, j, rec, index) for j, rec in shown],
             "closed_unacted": closed_unacted, "more_open": len(listed) - len(shown), "statuses": list(statuses),
+            "where": [w for w in where if w.strip()],
             "left_out": len(hide), "left_out_by": {k: by[k] for k in KINDS if by[k]}, "every": every,
             "contacts": known.at(*names) if known else [],
             "find_referral": people.linkedin_search(best["name"]), "watch": _watch(cfg, store, best["name"], jobs),
@@ -290,6 +308,8 @@ def _line(j: dict) -> list[str]:
                      else f"posting may have closed {j['closed']} (checking)")
     if j["has_package"]:
         facts.append("package saved")
+    if place := place_text(j.get("locations")):
+        facts.append(place)
     out = [f"  {j['company'] + ': ' if j.get('company') else ''}{j['title']}", f"    {' · '.join(facts)}"]
     if j["next_step"] or j["follow_up"]:
         step = " · ".join(x for x in (j["next_step"], f"follow up {j['follow_up']}" if j["follow_up"] else "") if x)
@@ -417,8 +437,9 @@ def text(v: dict | None, query: str = "") -> str:
     if not v:
         return f"No tracked job is at a company matching {query!r}: nothing new, queued, applied to or skipped."
     n = sum(v["counts"].values())
-    if v.get("statuses") and not n:
-        return f"No {' or '.join(v['statuses'])} job at {v['company']}."
+    if (v.get("statuses") or v.get("where")) and not n:
+        kind = f"{' or '.join(v['statuses'])} job" if v.get("statuses") else "job"
+        return f"No {kind} at {v['company']}" + (f" in {' or '.join(v['where'])}" if v.get("where") else "") + "."
     by = ", ".join(f"{c} {s}" for s, c in sorted(v["counts"].items(), key=lambda x: _order({"status": x[0]})))
     out = [f"# {v['company']}", f"{n} job{'s' * (n != 1)}: {by}.", ""]
     for j in v["jobs"]:

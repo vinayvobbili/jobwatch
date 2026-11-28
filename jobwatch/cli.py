@@ -1233,13 +1233,17 @@ def cmd_lca(args, cfg, store):
 def cmd_company(args, cfg, store):
     """Everything tracked at one company, whatever status its jobs are in: read-only."""
     name = " ".join(args.name)
-    if args.keys and args.format == "json":
-        raise ValueError("--keys prints the keys alone: leave --format json out")
-    v = company.view(cfg, store, name, every=True if args.all else None, statuses=tuple(args.status or ()))
-    if args.keys:  # for scripts: one key a line, nothing else; a name that matches no company is an error
+    if (args.keys or args.count) and args.format == "json":
+        raise ValueError(f"{'--keys' if args.keys else '--count'} prints its answer alone: leave --format json out")
+    v = company.view(cfg, store, name, every=True if args.all else None, statuses=tuple(args.status or ()),
+                     where=tuple(args.where or ()))
+    if args.keys or args.count:  # for scripts: one key a line (or how many jobs), nothing else; no company is an error
         if not v:
             raise ValueError(f"no tracked job is at a company matching {name!r}")
-        print("".join(f"{j['key']}\n" for j in v["jobs"]), end="")
+        if args.count:
+            print(len(v["jobs"]) + v["more_open"])
+        else:
+            print("".join(f"{j['key']}\n" for j in v["jobs"]), end="")
     elif args.format == "json":
         print(json.dumps(v, indent=2, ensure_ascii=False))
     else:
@@ -2323,12 +2327,17 @@ def cmd_dev(args):
 
 
 def cmd_list(args, cfg, store):
-    rows = store.jobs(tuple(args.status) if args.status else None, include_closed=True)
+    rows = [(job, rec) for job, rec in store.jobs(tuple(args.status) if args.status else None, include_closed=True)
+            if company.located(job, args.where or ())]
+    if args.count:
+        print(len(rows))
+        return
     for job, rec in rows:
         closed = {"closed": " [closed]", "checking": " [checking: closed once]"}.get(closed_state(rec), "")
+        place = f" · {p}" if (p := company.place_text(job.places)) else ""
         note = f"  ({rec['note']})" if rec.get("note") else ""
         print(f"{rec['status']:8} {local_day(rec['status_at'] or rec['first_seen'])}  {job.display_company}: "
-              f"{job.title}{closed}{note}  `{job.key}`")
+              f"{job.title}{place}{closed}{note}  `{job.key}`")
     if not rows:
         print("no jobs")
 
@@ -3213,6 +3222,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("list", help="jobs by status, e.g. `jobwatch list --status applied`")
     p.add_argument("--status", choices=STATUSES, action="append")
+    p.add_argument("--where", action="append", metavar="TEXT", help="only jobs whose location holds this text (a "
+                   "whole word, any case: denver, CO; repeatable: any of them)")
+    p.add_argument("--count", action="store_true", help="print only how many jobs are listed")
     p.set_defaults(func=cmd_list)
 
     p = sub.add_parser("dupes", help="jobs tracked twice: pairs that are the same opening (a shared req or posting "
@@ -3253,6 +3265,10 @@ def build_parser() -> argparse.ArgumentParser:
                    f"leave out too ({', '.join(STATUSES)})")
     p.add_argument("--keys", action="store_true", help="print only the jobs' keys, one a line, for scripts "
                    "(with --status, every job in it)")
+    p.add_argument("--where", action="append", metavar="TEXT", help="only jobs whose location holds this text (a "
+                   "whole word, any case: denver, CO, 'Fort Collins'; repeatable: any of them): every one, "
+                   "closed postings and the roles the filters leave out too; combines with --status")
+    p.add_argument("--count", action="store_true", help="print only how many jobs would be listed, for scripts")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_company, read_only=True)
 
