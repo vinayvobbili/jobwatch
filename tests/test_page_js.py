@@ -1122,10 +1122,11 @@ def test_a_job_being_scored_shows_a_spinner_in_the_ring_spot_and_no_small_print(
     """While a posting just read (or the background scorer's job) is scored, the card shows a ring spinner where the
     score goes: "Scoring…" is only its tooltip and name, no visible note; any other state is as it was."""
     js = tmp_path / "scoringnow.js"
-    js.write_text(page_const("SCORING_WORD") + page_const("scoringNow") + page_function("unscoredNote")
-                  + page_function("noFitBox") + """
+    js.write_text(page_const("SCORING_WORD") + page_const("scoringNow") + page_const("SCORING_CEILING_MIN")
+                  + page_function("unscoredNote") + page_function("noFitBox") + """
 const h = (tag, attrs, ...kids) =>
   ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false) });
+const usualSeconds = () => null;
 const ticking = [];
 const spinnerClock = (el, opts) => { ticking.push([el.tag, opts.short, opts.say]); return () => {}; };
 const say = el => ({ cls: el.attrs.class, title: el.attrs.title, name: el.attrs["aria-label"], role: el.attrs.role,

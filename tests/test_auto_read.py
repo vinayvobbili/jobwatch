@@ -354,7 +354,8 @@ console.log(JSON.stringify({ none, opened, count, afterWait, posting: posts()[0]
     assert got["none"] == 0 and got["count"] == 1 and got["afterWait"] == 1  # never two tabs at once
     assert got["opened"]["active"] is False and got["opened"]["windowId"] == 9
     assert got["opened"]["url"] == "https://www.linkedin.com/jobs/view/4000000001/#jobwatch-read"
-    assert got["posting"] == {"linkedin": "4000000001", "company": "Umbrella", "title": "Job", "text": got["posting"]["text"], "closed": False, "auto": True}
+    assert got["posting"] == {"linkedin": "4000000001", "company": "Umbrella", "title": "Job", "text": got["posting"]["text"], "closed": False,
+                               "closed_text": "", "auto": True}
     assert got["removed"] == [100]  # closed right after the text was copied
     assert (got["state"]["linkedin"], got["state"]["indeed"], got["state"]["current"]) == (1, 0, None)
     assert got["query"] == "/ext/read-queue?linkedin=25&indeed=25&limit=5"

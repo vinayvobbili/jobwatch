@@ -3445,7 +3445,8 @@ function showAdvice(said) {
 // In a job's details, where the ring would be: why there's no score yet (no posting text, still in line, ...).
 // On a job card, `corner` is its Score button (scoreButton's): the button takes the place of the dash, with the
 // "not scored yet" note beneath it.
-const SCORING_CEILING_MIN = 90;  // seconds: a card's scoring ring never runs longer than this without an answer
+// seconds: a card's scoring ring never runs longer than this (or three times a score's usual) without an answer
+const SCORING_CEILING_MIN = 90;
 function giveUpScoring(job, box, s) {
   if (!box.isConnected) return;
   RESCORING.delete(job.key);
