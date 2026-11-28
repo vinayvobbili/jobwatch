@@ -58,6 +58,7 @@ from . import (
     paysources,
     prep,
     profile,
+    profilegaps,
     prune,
     questions,
     quiet,
@@ -1872,6 +1873,34 @@ def cmd_skills(args, cfg, store):
     _write(learn.markdown(learn.gather(cfg, store, args.timeline), include_covered=args.all), args.out)
 
 
+def cmd_profile_gaps(args, cfg, store):
+    """Names the fit scorer lists as gaps that the profile states but the resume doesn't show, and the real gaps."""
+    from .degrees import profile_file
+    from .resume import resume_text
+    path = args.profile or profile_file(cfg.path)
+    if not path or not path.is_file():
+        raise ConfigError("no profile.yaml found (next to the watchlist or in resume-kit's content folder): "
+                          "pass --profile FILE")
+    resume = args.resume or cfg.resume
+    text = resume_text(resume)
+    if not text.strip():
+        raise ConfigError(f"can't read the resume at {resume}: set `resume:` or pass --resume FILE "
+                          "(a PDF needs jobwatch[score])")
+    facts = profilegaps.load_facts(path)
+    if args.job:
+        job, _ = store.find(args.job)
+        fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts)) if cfg.resume and cfg.resume.is_file() \
+            else None
+        rows = profilegaps.job_view(fit, facts, text)
+        _write(json.dumps(rows, indent=2, ensure_ascii=False) if args.format == "json"
+               else profilegaps.render_job(job.key, rows), args.out)
+        return
+    scored = [(r["key"], json.loads(r["result"])) for r in store.newest_scores()]
+    found = profilegaps.audit(scored, facts, text, args.min_jobs)
+    _write(profilegaps.to_json(found, len(scored)) if args.format == "json"
+           else profilegaps.render(found, len(scored), args.top), args.out)
+
+
 def cmd_queue(args, cfg, store):
     if args.keys:
         args.status = "queued"
@@ -2953,6 +2982,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all", action="store_true", help="also skills your resume already shows")
     p.add_argument("-o", "--out", type=Path)
     p.set_defaults(func=cmd_skills)
+
+    p = sub.add_parser("profile-gaps", help="names fit scores list as gaps, checked against your resume-kit profile "
+                       "(profile.yaml) and your resume: the ones your profile states but your resume doesn't show "
+                       "(fix candidates), the ones on your resume that still come up, and the real gaps; with how "
+                       "many jobs list each. Scores nothing")
+    p.add_argument("--job", metavar="KEY", help="only this job's gaps, each with the names it asks for")
+    p.add_argument("--min-jobs", type=int, default=2, metavar="N", help="only names at least N jobs list (default 2)")
+    p.add_argument("--top", type=int, default=15, metavar="N", help="names shown per list (default 15)")
+    p.add_argument("--profile", type=Path, metavar="FILE",
+                   help="the profile to check (default: profile.yaml next to the watchlist, else resume-kit's)")
+    p.add_argument("--resume", type=Path, metavar="FILE",
+                   help="check this resume instead of `resume:` (say, a rebuilt one before it replaces it)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("-o", "--out", type=Path)
+    p.set_defaults(func=cmd_profile_gaps, read_only=True)
 
     p = sub.add_parser("stories", help="check your story file (after editing it by hand) and list its stories")
     p.set_defaults(func=cmd_stories, read_only=True)

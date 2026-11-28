@@ -33,3 +33,25 @@ learning:
 
 The chat knows the top gaps too ("what should I learn this month?"), and a job's details list the skills
 that posting asks for that your resume doesn't show.
+
+## Gaps your profile already covers
+
+A fit score reads only your resume file, never resume-kit's fact library (`profile.yaml`) or your stories. A
+skill your profile states but your resume leaves out is scored a gap in job after job. `profile-gaps` reads the
+gaps of every scored job, pulls out the skill and tool names they ask for, counts the jobs that list each, and
+checks each name against your profile's facts (by id) and your resume's text:
+
+```
+jobwatch profile-gaps                      # three lists, 15 names each, most jobs first
+jobwatch profile-gaps --job 4012345        # one job's gaps, with the scorer's reason for each
+jobwatch profile-gaps --resume rebuilt.pdf # check a rebuilt resume before it replaces yours
+jobwatch profile-gaps --format json --min-jobs 5 --top 30
+```
+
+- **In your profile, not on your resume**: fix candidates. Pick the fact into your base resume.
+- **On your resume, still a gap**: the scorer wants more than the name (a depth, daily use, a number), so
+  listing it again won't help; a fact that shows the depth will, if it's true.
+- **In neither**: real gaps. Add one to your profile only when it's true.
+
+It reads `profile.yaml` next to the watchlist, else in resume-kit's content folder (`--profile` for another).
+Gaps no resume line closes (a clearance, a degree, travel) are left out. Nothing is scored, sent or changed.

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Added: **`jobwatch profile-gaps`: gaps your profile already covers.** A fit score reads only the resume file, so a
+  skill resume-kit's `profile.yaml` states but the resume leaves out comes up as a gap job after job. The command reads
+  every scored job's gaps, pulls out the skill and tool names (the learning catalog's skills, and names in a list:
+  "FooQL, Barpy, bazkit"), counts the jobs that list each and sorts them into three lists: in your profile but not on
+  your resume (fix candidates, with the fact ids), on your resume but still a gap (the scorer wants more than the
+  name), and in neither (real gaps). `--job KEY` shows one job's gaps with the scorer's reason for each, `--resume FILE`
+  checks a rebuilt resume first; `--format json`, `--min-jobs`, `--top`, `--profile`. Scores nothing.
+  docs/guide/skills.md.
+
 - Fixed: **prod's virtualenv has the scoring add-on.** `jobwatch deploy --install` built prod's `.venv` with the base
   dependencies alone, so after the switch Settings listed Claude API and Antigravity as "Set up" and every score
   failed ("scoring needs shortlist-ai"). Prod's virtualenv now gets the `dev`, `score`, `local` and `lca` extras, `video`
