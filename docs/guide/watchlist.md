@@ -130,7 +130,11 @@ keeps only the certified, full-time filings and the columns an estimate needs in
 file. Yearly wages are used as filed; hourly, weekly, bi-weekly and monthly ones become yearly (x 2080, 52, 26, 12).
 The cache also keeps each filing's case number and which file (fiscal year and quarter) it came from, and each
 file's address, so a figure can be traced to its filings (see [Pay chips link to their
-sources](comps.md)). The Excel files are deleted once read, and a failed update keeps the cache it had. `jobwatch ui` refreshes the
+sources](comps.md)). A cache made before the files were kept gets them back with `jobwatch lca update --links`, which
+reads the DOL's page once (robots.txt first, the page's own links) and downloads nothing: each filing is matched to the
+newest file the page has for its fiscal year, which is the one `update` read, as long as that file's quarter ended
+before the cache was made; a year that does not match is said and left unlinked. The Excel files are deleted once
+read, and a failed update keeps the cache it had. `jobwatch ui` refreshes the
 cache about every 30 days, but only once you have run `jobwatch lca update` yourself.
 
 A job's estimate comes from filings by its company (matched the way `contacts.py` matches company names, so

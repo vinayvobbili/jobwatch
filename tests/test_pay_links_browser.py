@@ -183,3 +183,21 @@ def acme_card_with(page, key):
     sync_api.expect(card).to_be_visible()
     sync_api.expect(card.locator(f".psrcs a.psrc[data-src={key}]")).to_be_visible(timeout=15000)
     return card
+
+
+def test_a_cache_from_before_files_were_kept_links_nowhere_to_the_dols_page_of_every_file(filed, quiet, tmp_path):
+    """The DOL's performance page lists every year's files for every employer and shows no figure: with no file
+    address known, the working says where the figure comes from in words, and no link on the page goes to it."""
+    from .test_lca import forget_files
+    forget_files(tmp_path / "lca.db")
+    show(quiet)
+    card = acme_card_with(quiet, "lca")
+    card.get_by_role("button", name="Details", exact=True).click()
+    dialog = quiet.locator("#dialog")
+    sync_api.expect(dialog.locator(".psrcs a.psrc[data-src=lca]")).to_be_visible(timeout=15000)
+    dialog.locator("[data-paywhy] summary").click()
+    working = dialog.locator("[data-paywhy]").inner_text()
+    assert "Source: Data: U.S. DOL LCA disclosures (no single page shows it" in working and "Source file" not in working
+    hrefs = quiet.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
+    assert hrefs and not [h for h in hrefs if "foreign-labor/performance" in h]
+    assert quiet.outside == [] and quiet.errors == []

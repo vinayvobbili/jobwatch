@@ -12,6 +12,18 @@
   Standard, Wide and Full page widths, 900px and 360px, in both themes, with the sidebar's scrollbar present, and with
   a pay label as long as "$1,000K+".
 
+- Fixed: **no LCA chip links to the DOL's page of every file any more.** The page that lists every fiscal year's
+  files for every employer shows no figure, so a pay chip that opened it looked like proof and was not. With no
+  specific destination (the h1bdata.info search, or the DOL file the filings are in) the LCA chip is a plain one:
+  its hover says in words where the figure comes from ("U.S. DOL LCA disclosure data: no single page shows it"), and
+  "How the pay was worked out" says the same with no link. Other employers' filings in your home state link nothing,
+  unless the DOL file is known (then it is the file, labelled so). New: **`jobwatch lca update --links`** fills in,
+  for a cache made before each filing's file was kept, the address of each file and which file each filing is in,
+  from one read of the DOL's page (robots.txt first, the page's own links, nothing downloaded or re-indexed); a year
+  the page no longer lists, or whose newest file is for a quarter that ended after the cache was made, is said and left
+  unlinked. `jobwatch lca` says how many filings have no file address. `lca_pay.url` is `null` when no file is known.
+  Tests render every LCA chip state and require the page's address in no link, tip or report line.
+
 - Fixed: **the count on the Applications tab (follow-ups due) was white on near-white (1.08:1), unreadable.** The gloss
   layer had replaced the pill's amber gradient with a sheen and left nothing behind it. Every tab count is now a
   tinted pill with a visible edge, 12px bold tabular digits and text of 7:1 or better in the light and dark themes

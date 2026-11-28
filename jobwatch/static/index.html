@@ -3632,7 +3632,7 @@ function payWhy(job) {
 // are marked as third-party; they are only addresses: nothing is fetched until one is clicked.
 function lcaWhy(l) {
   const ok = u => /^https?:\/\/\S+$/i.test(u || ""), ex = (l.examples || []).filter(e => e.case);
-  const files = (l.files || []).filter(f => ok(f.url));
+  const files = (l.files || []).filter(f => ok(f.url) && !/\/foreign-labor\/performance\/?(?:[?#]|$)/i.test(f.url));
   const copy = text => h("button", { class: "btn ghost casecopy", type: "button", title: "Copy the case number", "aria-label": `Copy case number ${text}`,
     onclick: async e => { e.preventDefault(); try { await navigator.clipboard.writeText(text); toast("Copied the case number"); } catch { /* it is on the page to select */ } } },
     icon("copy", 11));
@@ -3646,7 +3646,9 @@ function lcaWhy(l) {
     h("li", {}, l.label + ". ",
       files.length ? [h("b", {}, "Source file: "), files.map((f, i) => [i ? " · " : null, link(f.url, `DOL ${f.label} ↗`)]),
         ex.length ? " (the DOL has no page per filing: find each case number in the file's CASE_NUMBER column)" : null]
-        : [link(l.url, l.credit + " ↗"), " (the page that lists the DOL's files; run jobwatch lca update to keep the file each filing is in)"]),
+        // no file known: say where the figure comes from in words; the DOL's page that lists every year's files shows no figure, so it is no link
+        : [h("b", {}, "Source: "), l.credit, " (no single page shows it; ", h("code", {}, "jobwatch lca update --links"),
+          " finds the file each filing is in)"]),
     ok(l.search_url) ? h("li", {}, link(l.search_url, "See these filings on h1bdata.info ↗", "third"),
       " (a third-party site, not the DOL: it republishes the DOL's files and may lag the newest)") : null];
 }

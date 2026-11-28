@@ -19,6 +19,11 @@ filings are in (the cache keeps each file's address and which file each filing c
 filings by case number, to find in that file's CASE_NUMBER column. h1bdata.info, an independent site that republishes
 the same files, has a page per case and a search by employer and title; those links are built here too, never
 fetched (see search_url and case_url).
+
+The DOL's performance page itself (PAGE) lists every fiscal year's files for every employer and shows no figure, so
+nothing links to it as evidence: an estimate with no file address and no search has no link at all. PAGE is only
+read, by `update` and by `update --links` (link_files), which fills in the file addresses of a cache built before
+they were kept with one request to that page and no download.
 """
 
 from __future__ import annotations
@@ -41,7 +46,7 @@ from .models import Job
 from .text import us_states
 
 SITE = "https://www.dol.gov"
-PAGE = f"{SITE}/agencies/eta/foreign-labor/performance"
+PAGE = f"{SITE}/agencies/eta/foreign-labor/performance"  # where the DOL publishes its files: read, never linked to
 THIRD_PARTY = "h1bdata.info"  # not the DOL: an independent site indexing the DOL's files, with a page per case
 THIRD_PARTY_SITE = f"https://{THIRD_PARTY}"
 CREDIT = "Data: U.S. DOL LCA disclosures"
@@ -84,14 +89,20 @@ def cache_path(cfg) -> Path:
 _LINK = re.compile(r"""href=["']([^"']*LCA_Disclosure_Data_FY(\d{4})_Q([1-4])\.xlsx)["']""", re.I)
 
 
-def find_files(html: str) -> list[tuple[int, int, str]]:
-    """(fiscal year, quarter, link) of the newest file of each of the last YEARS fiscal years on the page, newest
-    first. Quarters are cumulative, so the last one out for a year has all of it."""
+def find_files(html: str, years: int | None = YEARS) -> list[tuple[int, int, str]]:
+    """(fiscal year, quarter, link) of the newest file of each of the last `years` fiscal years on the page (all of
+    them for None), newest first. Quarters are cumulative, so the last one out for a year has all of it."""
     best: dict[int, tuple[int, str]] = {}
     for href, fy, q in _LINK.findall(html):
         if (int(q), href) > best.get(int(fy), (0, ""))[:2]:
             best[int(fy)] = (int(q), urljoin(PAGE, href))
-    return [(fy, best[fy][0], best[fy][1]) for fy in sorted(best, reverse=True)[:YEARS]]
+    return [(fy, best[fy][0], best[fy][1]) for fy in sorted(best, reverse=True)[:years]]
+
+
+def quarter_ends(fy: int, quarter: int) -> datetime:
+    """The day a fiscal quarter ends (fiscal year FY runs Oct 1 of FY-1 to Sep 30): its file can't come out before."""
+    year, month, day = (fy - 1, 12, 31) if quarter == 1 else (fy, *{2: (3, 31), 3: (6, 30), 4: (9, 30)}[quarter])
+    return datetime(year, month, day, tzinfo=UTC)
 
 
 def file_label(fy: int, quarter: int) -> str:
@@ -308,6 +319,61 @@ def update(path: Path, say=print, get_text=None, fetch=None, robots=None, pause:
     return {"files": done, "rows": rows, "bytes": path.stat().st_size}
 
 
+def link_files(path: Path, say=print, get_text=None, robots=None, pause: float | None = None) -> dict:
+    """Fill in, for a cache built before it kept them, each file's address and which file each filing is in, from one
+    read of the DOL's performance page (robots.txt first, the page's own links, nothing downloaded and nothing
+    re-indexed). A filing with no quarter kept is matched to the newest file the page has for its fiscal year: what
+    `update` read then. That holds only when the cache was made after that file's quarter ended (a file can't be
+    older than its quarter), so a year whose newest file is for a later quarter than the cache can have read, or
+    that the page no longer lists, is left as it was: its chips stay unlinked. Returns {"fetched": pages read,
+    "linked": [{fy, quarter, url, rows}], "unlinked": [{fy, rows, why}]}."""
+    from .alerts import Robots
+    if not path.is_file():
+        raise LcaError(f"no LCA data at {path}: run `jobwatch lca update` first")
+    db = sqlite3.connect(path)
+    try:
+        if "q" not in {r[1] for r in db.execute("PRAGMA table_info(filings)")}:
+            db.execute("ALTER TABLE filings ADD COLUMN q INTEGER")
+        todo = dict(db.execute("SELECT fy, COUNT(*) FROM filings WHERE q IS NULL GROUP BY fy"))
+        if not todo:
+            say("Every filing's file is already known: nothing to fill in")
+            return {"fetched": 0, "linked": [], "unlinked": []}
+        row = db.execute("SELECT v FROM meta WHERE k='updated'").fetchone()
+        built = datetime.fromisoformat(row[0]) if row else None
+        get_text = get_text or sources.get_text
+        robots = robots or Robots(get_text)
+        if not robots.allowed(PAGE):
+            raise LcaError(f"{SITE}/robots.txt asks robots not to read {PAGE}")
+        _pause(PAUSE if pause is None else pause)
+        say(f"Reading {PAGE}")
+        newest = {fy: (q, url) for fy, q, url in find_files(get_text(PAGE), None)}
+        linked, unlinked = [], []
+        for fy, rows in sorted(todo.items(), reverse=True):
+            if fy not in newest:
+                unlinked.append({"fy": fy, "rows": rows, "why": f"the page lists no FY{fy} file"})
+            elif built is None or quarter_ends(fy, newest[fy][0]) > built:
+                newest_label = file_label(fy, newest[fy][0])
+                unlinked.append({"fy": fy, "rows": rows, "why": f"the page's newest file ({newest_label}) is for a "
+                                 "quarter that ended after this cache was made, so it is not the one read"})
+            else:
+                q, url = newest[fy]
+                db.execute("UPDATE filings SET q=? WHERE fy=? AND q IS NULL", (q, fy))
+                linked.append({"fy": fy, "quarter": q, "url": url, "rows": rows})
+        if linked:
+            kept = db.execute("SELECT v FROM meta WHERE k='files'").fetchone()
+            files = {(f["fy"], f["quarter"]): f for f in json.loads(kept[0])} if kept else {}
+            files.update({(f["fy"], f["quarter"]): {k: f[k] for k in ("fy", "quarter", "url")} for f in linked})
+            db.execute("INSERT OR REPLACE INTO meta VALUES ('files', ?)", (json.dumps(list(files.values())),))
+        db.commit()
+    finally:
+        db.close()
+    for f in linked:
+        say(f"  {file_label(f['fy'], f['quarter'])}: {f['rows']:,} filings linked to {f['url']}")
+    for f in unlinked:
+        say(f"  FY{f['fy']}: {f['rows']:,} filings left unlinked: {f['why']}")
+    return {"fetched": 1, "linked": linked, "unlinked": unlinked}
+
+
 # -- matching a job
 
 # Words that say the level, which levels.seniority reads, and filler, left out of a title when comparing titles.
@@ -387,7 +453,7 @@ class Estimate:
     examples: list[dict]        # the newest few: case, employer, title, city, state, wage, level, year, file, case_url
     why: list[str]
     years: tuple[int, int] | None = None  # the years the jobs start in
-    url: str = PAGE             # the newest disclosure file the filings are in, else the DOL's page of all of them
+    url: str | None = None      # the newest disclosure file the filings are in; None when no file is known (never PAGE)
     files: list[dict] = field(default_factory=list)  # {fy, quarter, label, url} of each file they are in, newest first
     search_url: str | None = None  # h1bdata.info's search for this employer and title (never other employers')
     credit: str = CREDIT
@@ -442,12 +508,17 @@ class Index:
     def info(self) -> dict:
         row = self.db.execute("SELECT v FROM meta WHERE k='updated'").fetchone()
         years = self.db.execute("SELECT fy, COUNT(*) n FROM filings GROUP BY fy ORDER BY fy DESC").fetchall()
-        return {"updated": row[0] if row else None, "rows": sum(r["n"] for r in years),
-                "years": {r["fy"]: r["n"] for r in years}}
+        rows = sum(r["n"] for r in years)
+        try:
+            unlinked = self.db.execute("SELECT COUNT(*) FROM filings WHERE q IS NULL").fetchone()[0]
+        except sqlite3.Error:  # a cache from before the quarter was kept
+            unlinked = rows
+        return {"updated": row[0] if row else None, "rows": rows, "years": {r["fy"]: r["n"] for r in years},
+                "unlinked": unlinked}
 
     def files(self) -> dict[tuple[int, int], str]:
         """{(fiscal year, quarter): address} of the files the cache was built from; empty for a cache from before
-        it kept them (the next `jobwatch lca update` fills them in)."""
+        it kept them (`jobwatch lca update --links` fills them in without downloading anything)."""
         if self._files is None:
             self._files = {}
             try:
@@ -535,7 +606,7 @@ class Index:
                         median=percentile(wages, 0.5), p25=percentile(wages, 0.25), p75=percentile(wages, 0.75),
                         levels=levels, examples=examples, why=why,
                         years=(min(years), max(years)) if years else None, rows=near,
-                        url=files[0]["url"] if files else PAGE, files=files,
+                        url=files[0]["url"] if files else None, files=files,
                         # other employers' filings in the home state are no one employer's: no search to offer
                         search_url=None if where.endswith(MARKET) else search_url(company, common("title")))
 

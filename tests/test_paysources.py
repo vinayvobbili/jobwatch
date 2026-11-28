@@ -1,8 +1,11 @@
 """One job's pay as labelled sources (paysources.py). Every figure here is made up."""
 
+import json
+from pathlib import Path
+
 import pytest
 
-from jobwatch import cli, config, lca, levels, paysources
+from jobwatch import cli, config, lca, levels, paysources, report
 from jobwatch.models import Job
 from jobwatch.store import Store
 from jobwatch.web import App
@@ -165,9 +168,9 @@ def test_each_source_links_to_where_its_figure_can_be_checked():
     assert s["posted"]["tip"] == "Open the posting to verify: the posting's own range"
     assert s["levels"]["href"] == "https://example.com/levels"  # the page the estimate was read from
     assert s["levels"]["tip"].startswith("Open Levels.fyi to verify: L5 median $170K base for Software Engineer")
-    assert s["lca"]["href"] == lca.PAGE
-    assert s["lca"]["tip"] == ("Open the U.S. Department of Labor's H-1B (LCA) disclosure data to verify: 14 certified "
-                               "filings for Initech (Boulder, CO); base pay only, not total compensation")
+    assert "href" not in s["lca"]  # no search and no file known: a plain chip, never the DOL's page of every file
+    assert s["lca"]["tip"] == ("14 certified filings for Initech (Boulder, CO); base pay only, not total compensation; "
+                               "from U.S. DOL LCA disclosure data: no single page shows it")
     assert s["glassdoor"]["href"] == ("https://www.glassdoor.com/Search/results.htm"
                                       "?keyword=Initech%20Senior%20Software%20Engineer%20salary")
     assert "Glassdoor salary search for Initech, Senior Software Engineer" in s["glassdoor"]["tip"]
@@ -195,7 +198,7 @@ def test_the_lca_tip_names_the_filing_count_and_years_and_says_when_it_is_other_
     market = lca.Estimate(**{**FILINGS.__dict__, "where": f"CO, {lca.MARKET}", "count": 40})
     s = by_key(paysources.sources(linked_job(), est=market, lca_cached=True))["lca"]
     assert "40 certified filings by other employers in CO, not this employer's" in s["tip"]
-    assert s["href"] == lca.PAGE
+    assert "href" not in s and s["tip"].endswith("no single page shows it")  # no one employer to search, no file known
 
 
 FILE26 = "https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Disclosure_Data_FY2026_Q4.xlsx"
@@ -239,13 +242,21 @@ def test_without_a_search_the_lca_chip_opens_the_dol_file_its_filings_are_in_and
     market = by_key(paysources.sources(linked_job(), lca_cached=True,
                                        est=filed(where=f"CO, {lca.MARKET}", count=40)))["lca"]
     assert market["href"] == FILE26 and "not this employer's" in market["tip"] and market["market"]
+    assert market["tip"].startswith("Open the DOL's FY2026 Q4 disclosure file")  # labelled as the file, no search
 
 
-def test_without_a_recorded_file_the_lca_chip_falls_back_to_the_page_that_lists_them():
-    s = by_key(paysources.sources(linked_job(), est=filed(url=lca.PAGE, files=[]), lca_cached=True))["lca"]
-    assert s["href"] == lca.PAGE
-    assert s["tip"].startswith("Open the U.S. Department of Labor's H-1B (LCA) disclosure data to verify: 14 certified")
-    assert "case number" not in s["tip"]  # no file to find them in
+def test_without_a_recorded_file_the_lca_chip_is_plain_and_says_in_words_where_the_figure_comes_from():
+    s = by_key(paysources.sources(linked_job(), est=filed(url=None, files=[]), lca_cached=True))["lca"]
+    assert "href" not in s  # the DOL's page of every year's files shows no figure: never the chip's link
+    assert s["tip"] == ("14 certified filings for Initech (Boulder, CO); base pay only, not total compensation; "
+                        "from U.S. DOL LCA disclosure data: no single page shows it")  # no file to find cases in
+    assert not s["tip"].startswith("Open")
+    # even an address left over from an older cache (the DOL's performance page) is no link
+    stale = by_key(paysources.sources(linked_job(), est=filed(url=lca.PAGE, files=[]), lca_cached=True))["lca"]
+    assert "href" not in stale and stale["url"] is None
+    legacy = [{"fy": 2026, "quarter": 4, "label": "FY2026 Q4", "url": lca.PAGE}]
+    assert "href" not in by_key(paysources.sources(linked_job(), est=filed(url=lca.PAGE, files=legacy),
+                                                   lca_cached=True))["lca"]
     odd = by_key(paysources.sources(linked_job(), est=filed(search_url="javascript:alert(1)"), lca_cached=True))["lca"]
     assert odd["href"] == FILE26  # a search address that is no web address is never the link
 
@@ -295,3 +306,50 @@ def test_only_full_web_addresses_count_as_links():
     assert paysources.web_url("http://a.example") == "http://a.example"
     for bad in (None, "", "ftp://a.example", "//a.example", "a.example/x", "mailto:a@b.example", "javascript:1"):
         assert paysources.web_url(bad) is None
+
+
+PERFORMANCE = "foreign-labor/performance"  # the DOL page that lists every year's files for every employer
+
+
+def every_lca_state():
+    """An estimate in each state a chip can be in: own filings or other employers', with a search, a file, both or
+    neither, and a cache built before files were kept (whose address was the DOL's performance page)."""
+    market = {"where": f"CO, {lca.MARKET}", "count": 40}
+    page = [{"fy": 2026, "quarter": 4, "label": "FY2026 Q4", "url": lca.PAGE}]
+    return {"search+file": filed(search_url=SEARCH), "file only": filed(),
+            "search only": filed(url=None, files=[], search_url=SEARCH), "nothing": filed(url=None, files=[]),
+            "market+file": filed(**market), "market, nothing": filed(url=None, files=[], **market),
+            "old cache": filed(url=lca.PAGE, files=[]), "old cache, page as a file": filed(url=lca.PAGE, files=page)}
+
+
+def test_no_lca_chip_in_any_state_links_to_the_dols_page_of_every_file():
+    for name, est in every_lca_state().items():
+        chip = by_key(paysources.sources(linked_job(), est=est, lca_cached=True))["lca"]
+        assert PERFORMANCE not in (chip.get("href") or ""), name
+        assert PERFORMANCE not in (chip.get("url") or ""), name
+        for text in (chip["tip"], chip["detail"], chip["value"]):
+            assert PERFORMANCE not in text, name
+        if "href" not in chip:  # a plain chip says in words where the figure comes from
+            assert "U.S. DOL LCA disclosure data" in chip["tip"] and "no single page shows it" in chip["tip"], name
+            assert not chip["tip"].startswith("Open"), name
+        else:
+            assert chip["href"] in (SEARCH, FILE26), name
+
+
+def test_the_estimate_a_chip_is_built_from_never_carries_the_performance_page_either():
+    for name, est in every_lca_state().items():
+        if "old cache" in name:
+            continue  # built by hand to stand for an older cache's leftovers; the paysources guard handles those
+        assert PERFORMANCE not in json.dumps(est.to_dict()), name
+        assert PERFORMANCE not in "\n".join(report.lca_lines(est)), name
+
+
+def test_the_performance_page_is_named_only_where_the_dols_files_are_read():
+    """Only lca.py (the update that reads that page) may name the page: not another module, not the page's own
+    script. paysources.py is the one other file that mentions lca.PAGE, to refuse it as a link."""
+    root = Path(__file__).resolve().parent.parent / "jobwatch"
+    named = sorted(p.name for p in [*root.rglob("*.py"), *root.rglob("*.html"), *root.rglob("*.js")]
+                   if PERFORMANCE in p.read_text(encoding="utf-8"))
+    assert named == ["lca.py"], named
+    uses = [p.name for p in root.glob("*.py") if p.name != "lca.py" and "lca.PAGE" in p.read_text(encoding="utf-8")]
+    assert uses == ["paysources.py"]

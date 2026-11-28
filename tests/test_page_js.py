@@ -772,7 +772,10 @@ const items = [
     tip: "Open the posting to verify: the posting's own range" },
   { key: "levels", label: "Levels", value: "$170K base", href: LEVELS, tip: "Open Levels.fyi to verify: L5" },
   { key: "lca", label: "LCA", value: "$165K median (14 filings)", short: "$165K med",
-    href: "https://www.dol.gov/agencies/eta/foreign-labor/performance", tip: "Open the DOL" },
+    href: "https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Disclosure_Data_FY2026_Q4.xlsx",
+    tip: "Open the DOL's FY2026 Q4 disclosure file to verify" },
+  { key: "lca", label: "LCA", value: "$165K median (14 filings)", short: "$165K med",
+    tip: "from U.S. DOL LCA disclosure data: no single page shows it" },
   { key: "recruiter", label: "Recruiter", value: "base 165-195K", tip: "From your notes: base 165-195K" },
   { key: "glassdoor", label: "Glassdoor", value: "170-210K", tip: "Open Glassdoor to verify: salary search",
     href: "https://www.glassdoor.com/Search/results.htm?keyword=Initech%20salary" },
@@ -789,13 +792,15 @@ console.log(JSON.stringify({ chips: chips(paySources({ key: "k", salary_max: 196
     got = json.loads(r.stdout)
     linked = {"tag": "a", "target": "_blank", "rel": "noopener noreferrer", "icon": ["external"], "stops": True}
     plain = {"tag": "span", "icon": [], "stops": None}
-    posted, levels_, lca_, recruiter, glassdoor, ask = got["chips"]
+    posted, levels_, lca_, lca_plain, recruiter, glassdoor, ask = got["chips"]
     assert posted == {**linked, "href": "https://boards.example.com/initech/1", "label": "Posted",
                       "title": "Open the posting to verify: the posting's own range"}
     assert levels_ == {**linked, "href": "https://www.levels.fyi/companies/initech/salaries/software-engineer",
                        "label": "Levels", "title": "Open Levels.fyi to verify: L5"}
-    assert lca_ == {**linked, "href": "https://www.dol.gov/agencies/eta/foreign-labor/performance", "label": "LCA",
-                    "title": "Open the DOL"}
+    assert lca_ == {**linked, "href": "https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Disclosure_Data_FY2026_Q4.xlsx",
+                    "label": "LCA", "title": "Open the DOL's FY2026 Q4 disclosure file to verify"}
+    # an LCA figure with no file and no search is a plain chip: the words say where it comes from, nothing links
+    assert lca_plain == {**plain, "label": "LCA", "title": "from U.S. DOL LCA disclosure data: no single page shows it"}
     assert glassdoor["href"].startswith("https://www.glassdoor.com/Search/") and glassdoor["tag"] == "a"
     assert recruiter == {**plain, "label": "Recruiter", "title": "From your notes: base 165-195K"}  # no href at all
     assert ask == {**plain, "label": "Ask", "title": "$180K"}  # an empty address is no link
@@ -1275,8 +1280,9 @@ console.log(JSON.stringify({
 def test_the_h1b_working_lists_the_example_filings_by_case_number_and_the_file_they_are_in(tmp_path):
     """The worked-out view names each example filing (case number with a copy button, employer, title, place, wage,
     level, start year, file), the DOL source file as a link, and, as third-party links marked so, each case and the
-    search on h1bdata.info; a cache with no examples keeps the one-line version and the DOL page, and a case with
-    no usable address is plain text."""
+    search on h1bdata.info; a cache with no examples keeps the one-line version, and one with no file address says
+    in words where the figure comes from with no link (never the DOL's page of every file), and a case with no usable
+    address is plain text."""
     js = tmp_path / "lcawhy.js"
     js.write_text(page_function("lcaWhy") + """
 const h = (tag, attrs, ...kids) =>
@@ -1289,7 +1295,7 @@ const text = n => n == null ? "" : typeof n === "string" ? n : (n.kids || []).ma
 const find = (n, test, out = []) => { if (n == null || typeof n === "string") return out; if (test(n)) out.push(n);
   (n.kids || []).forEach(k => find(k, test, out)); return out; };
 const base = { line: "H-1B filings: median $165K", label: "Base pay filed", credit: "Data: U.S. DOL LCA disclosures",
-  why: ["14 filings by Initech", "Examples: Senior Software Engineer, Boulder CO, $160,000"], url: "https://www.dol.gov/p",
+  why: ["14 filings by Initech", "Examples: Senior Software Engineer, Boulder CO, $160,000"], url: null,
   examples: [
     { case: "I-200-26044-639140", employer: "Initech Inc", title: "Senior Engineer", city: "BOULDER", state: "CO",
       wage: 160000, level: "II", year: 2026, file: "FY2026 Q4",
@@ -1304,7 +1310,9 @@ const view = l => { const root = { tag: "ul", kids: lcaWhy(l).flat(Infinity) };
     hrefs: find(root, n => n.tag === "a").map(a => [a.attrs.href, a.attrs.class || null, text(a)]),
     cases: find(root, n => n.attrs && n.attrs["data-case"]).map(li => [li.attrs["data-case"], text(li)]),
     copy: find(root, n => n.tag === "button").map(b => b.attrs["aria-label"]) }; };
-console.log(JSON.stringify({ full: view(base), old: view({ ...base, files: [], search_url: null, examples: [] }) }));
+const PAGE = "https://www.dol.gov/agencies/eta/foreign-labor/performance";
+console.log(JSON.stringify({ full: view(base), old: view({ ...base, files: [], search_url: null, examples: [] }),
+  listed: view({ ...base, files: [{ label: "FY2026 Q4", url: PAGE }], search_url: null, url: PAGE }) }));
 """, encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
@@ -1328,8 +1336,12 @@ console.log(JSON.stringify({ full: view(base), old: view({ ...base, files: [], s
     assert "14 filings by Initech" in full["text"]
     old = got["old"]  # a cache from before the examples carried case numbers
     assert "Examples: Senior Software Engineer" in old["text"] and old["cases"] == []
-    assert old["hrefs"] == [["https://www.dol.gov/p", None, "Data: U.S. DOL LCA disclosures ↗"]]
-    assert "no page per filing" not in old["text"] and "run jobwatch lca update" in old["text"]
+    assert old["hrefs"] == []  # no file and no search: words only, no link
+    assert "Source: Data: U.S. DOL LCA disclosures (no single page shows it" in old["text"]
+    assert "jobwatch lca update --links" in old["text"] and "Source file" not in old["text"]
+    # the DOL's page that lists every year's files is refused even when a stale payload carries it
+    assert not [h for h in got["listed"]["hrefs"] if "foreign-labor/performance" in h[0]]
+    assert "Source file" not in got["listed"]["text"]
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")

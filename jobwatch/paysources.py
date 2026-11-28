@@ -11,10 +11,11 @@ A source with a figure also has a `tip`, the hover sentence, and, when a reader 
 `href`: Posted links to the posting itself, Levels to the Levels.fyi page the figure came from, LCA to the Department of
 Labor's data. The DOL has no page per filing, so the chip opens h1bdata.info's page of the employer's filings with
 the title (marked third-party in its tip; `site` names it) when it has one, else the DOL's disclosure file the filings
-are in (its fiscal year and quarter), else the page that lists the DOL's files. Glassdoor to Glassdoor's salary
-search for the company and title (the figure is typed in, and Glassdoor has no stable page per company, so it is a
-search link). Recruiter and Ask come from the person's own notes: never a link. An unknown address is no `href`,
-never an empty one. Building a link looks nothing up.
+are in (its fiscal year and quarter), else nothing: the DOL's page that lists every year's files shows no figure, so a
+chip with no specific destination is a plain one whose tip says where the figure comes from. Glassdoor to
+Glassdoor's salary search for the company and title (the figure is typed in, and Glassdoor has no stable page per
+company, so it is a search link). Recruiter and Ask come from the person's own notes: never a link. An unknown
+address is no `href`, never an empty one. Building a link looks nothing up.
 """
 from __future__ import annotations
 
@@ -101,31 +102,43 @@ def _lca(est: lca.Estimate | None, cached: bool) -> dict:
     # The chip goes to the most specific page there is. The DOL has no page per filing, only its spreadsheets, so that
     # is h1bdata.info's page listing this employer's filings with this title (an independent site that republishes
     # the DOL's files; the figure itself is still computed from the DOL's data). Without one (other employers'
-    # filings, or an address that is no link) it is the DOL file the filings are in (the newest, when they span two),
-    # else, for a cache that kept no file addresses, the page that lists the DOL's files.
-    file = est.files[0] if est.files and web_url(est.files[0]["url"]) else None
-    source = (f"the DOL's {file['label']} disclosure file" if file else "the DOL's disclosure data")
+    # filings, or an address that is no link) it is the DOL file the filings are in (the newest, when they span two).
+    # With neither it is a plain chip: the DOL's page that lists every year's files for every employer shows no figure,
+    # so it is never the destination, and the tip says in words where the figure comes from.
+    file = est.files[0] if est.files and _file_url(est.files[0]["url"]) else None
+    fiscal = sorted({r["fy"] for r in est.rows}) if est.rows else []
+    source = (f"the DOL's {file['label']} disclosure file" if file else
+              "U.S. DOL LCA disclosure data" + (f" (FY{fiscal[-1]})" if len(fiscal) == 1 else
+                                                f" (FY{fiscal[0]}–FY{fiscal[-1]})" if fiscal else ""))
     search = web_url(est.search_url)
-    href = search or web_url(est.url)
+    href = search or _file_url(file["url"] if file else est.url)
     cases = [e["case"] for e in est.examples if e.get("case")]
     find = f"; examples by case number: {', '.join(cases)}" if cases else ""
     if search:
         where = f"{lca.THIRD_PARTY}, a third-party site that republishes the DOL's data (not the DOL)"
         find = f"{find}; the figure itself comes from {source}, and the site may lag its newest filings"
-    elif file:
+    elif href:
         where = source + (f" (the newest of {len(est.files)} files it draws on)" if len(est.files) > 1 else "")
     else:
-        where = "the U.S. Department of Labor's H-1B (LCA) disclosure data"
-        find = ""
+        where = source
+        find = f"; from {source}: no single page shows it"
     extra = {"site": lca.THIRD_PARTY} if search else {}
     if est.where.endswith(lca.MARKET):  # other employers' filings in the home state: never read as this one's pay
         return _src("lca", f"{_k(est.median)} median ({est.count} filings, {est.where}; not this employer's)",
-                    detail=est.line(), amount=est.median, short=f"{_k(est.median)} mkt", market=True, url=est.url,
-                    href=href, tip=_tip(href, where, f"{filings} by other employers in {est.where.split(',')[0]}, "
-                                                     f"not this employer's; {base}{find}"), **extra)
+                    detail=est.line(), amount=est.median, short=f"{_k(est.median)} mkt", market=True,
+                    url=_file_url(est.url), href=href,
+                    tip=_tip(href, where, f"{filings} by other employers in {est.where.split(',')[0]}, "
+                                          f"not this employer's; {base}{find}"), **extra)
     return _src("lca", f"{_k(est.median)} median ({est.count} filings)", detail=est.line(), amount=est.median,
-                short=f"{_k(est.median)} med", url=est.url, href=href,
+                short=f"{_k(est.median)} med", url=_file_url(est.url), href=href,
                 tip=_tip(href, where, f"{filings} for {est.company} ({est.where}); {base}{find}"), **extra)
+
+
+def _file_url(url: str | None) -> str | None:
+    """A DOL disclosure file's address, or None: for no address, no web address, or the DOL's page that lists every
+    year's files for every employer (lca.PAGE), which shows no figure and so is never where a pay chip goes."""
+    url = web_url(url)
+    return None if not url or url.rstrip("/") == lca.PAGE else url
 
 
 def _recruiter(comp: dict | None) -> dict:

@@ -1179,8 +1179,14 @@ def cmd_lca(args, cfg, store):
     tracked jobs that have an estimate; `lca` says what's kept."""
     path = lca.cache_path(cfg)
     what = args.what
+    say = lambda line: print(line, flush=True)  # noqa: E731  (a progress line shows at once, even piped)
+    if args.links and what != ["update"]:
+        raise ValueError("--links goes with update: `jobwatch lca update --links`")
     if what[:1] == ["update"]:
-        lca.update(path, say=lambda line: print(line, flush=True))  # a progress line shows at once, even piped
+        if args.links:  # one read of the DOL's page, no download: the address of each file the cache was built from
+            lca.link_files(path, say=say)
+        else:
+            lca.update(path, say=say)
         return
     index = lca.Index.open(path)
     if index is None:
@@ -1190,6 +1196,9 @@ def cmd_lca(args, cfg, store):
             info = index.info()
             print(f"{info['rows']:,} certified full-time filings in {path}, updated {(info['updated'] or '?')[:10]}; "
                   + ", ".join(f"FY{fy}: {n:,}" for fy, n in info["years"].items()))
+            if info["unlinked"]:
+                print(f"{info['unlinked']:,} filings have no file address kept, so no DOL file is linked for them: "
+                      "run `jobwatch lca update --links`")
             return
         if what == ["jobs"]:  # which tracked jobs have an estimate, the way the page and `show` work it out
             rows = [(job, rec) for job, rec in store.jobs() if rec["status"] not in LCA_DONE]
@@ -3127,6 +3136,8 @@ def build_parser() -> argparse.ArgumentParser:
                        "them (pip install 'jobwatch[lca]'), `lca COMPANY [TITLE]` looks filings up, `lca jobs` "
                        "lists the tracked jobs that have them")
     p.add_argument("what", nargs="*", help="update, jobs, or a company and optionally a job title")
+    p.add_argument("--links", action="store_true", help="with update: only fill in the file each filing is in (one "
+                   "read of the DOL's page, nothing downloaded), for a cache made before they were kept")
     p.set_defaults(func=cmd_lca, read_only=True)
     return ap
 

@@ -81,7 +81,8 @@ def lca_lines(est: lca.Estimate | None) -> list[str]:
     if not est:
         return []
     label = est.label[0].lower() + est.label[1:]
-    return [f"{est.line()} ({label})", *(f"  - {w}" for w in est.why), f"  {est.credit}: {est.url}"]
+    return [f"{est.line()} ({label})", *(f"  - {w}" for w in est.why),
+            f"  {est.credit}" + (f" ({est.files[0]['label']} file): {est.url}" if est.url else "")]
 
 
 def _line(e: Entry) -> list[str]:
@@ -117,7 +118,8 @@ def _line(e: Entry) -> list[str]:
     if e.est:  # a guess, said as one, and only for a posting that lists no pay
         out.append(f"{e.est.label()} (an estimate: {e.est.detail})")
     if e.lca:
-        out.append(f"{e.lca.line()} ({e.lca.label[0].lower() + e.lca.label[1:]}; {e.lca.credit}: {e.lca.url})")
+        out.append(f"{e.lca.line()} ({e.lca.label[0].lower() + e.lca.label[1:]}; {e.lca.credit}"
+                   + (f": {e.lca.url}" if e.lca.url else "") + ")")
     if e.warnings:
         out.append(f"**Check:** {'; '.join(e.warnings)}")
     if e.keywords:

@@ -350,26 +350,131 @@ def test_an_estimate_in_one_file_names_only_that_file(cache):
     index.close()
 
 
-def test_a_cache_from_before_files_were_kept_falls_back_to_the_page(cache):
-    path, *_ = cache
+def forget_files(path, built=None):
+    """Make `path` a cache from before the files were kept: no quarter per filing and no file addresses; `built`
+    (an ISO time) is when it says it was made."""
     db = sqlite3.connect(path)
     db.execute("ALTER TABLE filings DROP COLUMN q")
     db.execute("DELETE FROM meta WHERE k='files'")
+    if built:
+        db.execute("UPDATE meta SET v=? WHERE k='updated'", (built,))
     db.commit()
     db.close()
+
+
+def test_a_cache_from_before_files_were_kept_has_no_file_and_never_links_the_dols_page(cache):
+    path, *_ = cache
+    forget_files(path)
     index = lca.Index.open(path)
     assert index.files() == {}
     est = lca.for_job(index, job())
-    assert est.url == lca.PAGE and est.files == [] and est.count == 4  # still an estimate, just no file to open
+    assert est.url is None and est.files == [] and est.count == 4  # still an estimate, just no file to open
     assert [e["file"] for e in est.examples] == [None] * 3 and est.examples[0]["case"]
     assert est.search_url and "Examples: " in est.why[-1] and " in FY" not in est.why[-1]
+    assert lca.PAGE not in json.dumps(est.to_dict()) and lca.PAGE not in "\n".join(report.lca_lines(est))
+    assert report.lca_lines(est)[-1] == f"  {lca.CREDIT}"  # said, with no address after it
+    assert index.info()["unlinked"] == 15
     index.close()
+
+
+# -- `lca update --links`: the files of a cache from before they were kept, from one read of the DOL's page
+
+def link(path, page=None, **kw):
+    fake = FakeWeb({ROBOTS: "User-agent: *\nAllow: /\n", lca.PAGE: LINKS if page is None else page})
+    said = []
+    out = lca.link_files(path, say=said.append, get_text=fake, pause=0, **kw)
+    return out, said, fake
+
+
+def test_links_are_filled_in_from_one_read_of_the_page_and_nothing_is_downloaded(cache):
+    path, *_ = cache
+    forget_files(path)
+    out, said, fake = link(path)
+    assert fake.calls == [ROBOTS, lca.PAGE]  # robots.txt, then the one page; no file was asked for
+    assert out == {"fetched": 1, "unlinked": [], "linked": [{"fy": 2026, "quarter": 2, "url": FY26, "rows": 15}]}
+    assert any("FY2026 Q2: 15 filings linked" in s for s in said)
+    index = lca.Index.open(path)
+    assert index.files() == {(2026, 2): FY26} and index.info()["unlinked"] == 0 and index.info()["rows"] == 15
+    est = lca.for_job(index, job())
+    assert est.url == FY26 and [f["label"] for f in est.files] == ["FY2026 Q2"]
+    assert est.examples[0]["file"] == "FY2026 Q2" and est.search_url
+    index.close()
+    again, _, quiet = link(path)  # nothing left to fill in: not even the robots.txt is asked for
+    assert again == {"fetched": 0, "linked": [], "unlinked": []} and quiet.calls == []
+
+
+def test_a_cache_with_files_already_known_is_left_alone(cache):
+    path, *_ = cache
+    before = path.read_bytes()
+    out, _, fake = link(path)
+    assert out["fetched"] == 0 and fake.calls == [] and path.read_bytes() == before
+
+
+def test_a_year_the_page_no_longer_lists_stays_unlinked_and_is_said(cache):
+    path, *_ = cache
+    forget_files(path)
+    out, said, _ = link(path, page=LINKS.replace("FY2026_Q2", "FY2027_Q1"))
+    assert out["linked"] == [] and out["unlinked"][0]["fy"] == 2026 and out["unlinked"][0]["rows"] == 15
+    assert "page lists no FY2026 file" in out["unlinked"][0]["why"] and any("left unlinked" in s for s in said)
+    index = lca.Index.open(path)
+    assert index.files() == {} and lca.for_job(index, job()).url is None
+    index.close()
+
+
+def test_a_newer_file_than_the_cache_could_have_read_is_not_matched_to_it(cache):
+    """The cache says it was made in January 2026; the page's FY2026 file is for the quarter that ends in March, which
+    did not exist then: it can't be the file those filings were read from, so they stay unlinked."""
+    path, *_ = cache
+    forget_files(path, built="2026-01-15T00:00:00+00:00")
+    out, _, _ = link(path)
+    assert out["linked"] == [] and "ended after this cache was made" in out["unlinked"][0]["why"]
+    index = lca.Index.open(path)
+    assert lca.for_job(index, job()).files == []
+    index.close()
+    assert lca.quarter_ends(2026, 1).date().isoformat() == "2025-12-31"
+    ends = [lca.quarter_ends(2026, q).date().isoformat() for q in (2, 3, 4)]
+    assert ends == ["2026-03-31", "2026-06-30", "2026-09-30"]
+
+
+def test_robots_txt_is_obeyed_when_linking_and_a_missing_cache_is_said(cache, tmp_path):
+    path, *_ = cache
+    forget_files(path)
+    fake = FakeWeb({ROBOTS: "User-agent: *\nDisallow: /agencies/\n", lca.PAGE: LINKS})
+    with pytest.raises(lca.LcaError, match="robots"):
+        lca.link_files(path, say=lambda s: None, get_text=fake, pause=0)
+    assert fake.calls == [ROBOTS] and lca.Index.open(path).files() == {}
+    with pytest.raises(lca.LcaError, match="lca update"):
+        lca.link_files(tmp_path / "never.db", say=lambda s: None, get_text=fake, pause=0)
+
+
+def test_the_cli_links_a_cache_with_one_page_read_and_says_what_it_filled(web, watchlist, tmp_path, capsys,
+                                                                         monkeypatch):
+    cli.main(["-c", str(watchlist), "fetch"])
+    path, *_ = _cache_next_to_state(watchlist, tmp_path)
+    forget_files(path)
+    fake = FakeWeb({ROBOTS: "User-agent: *\nAllow: /\n", lca.PAGE: LINKS})
+    monkeypatch.setattr(sources, "get_text", fake)
+    capsys.readouterr()
+    cli.main(["-c", str(watchlist), "lca"])
+    assert "15 filings have no file address kept" in capsys.readouterr().out
+    cli.main(["-c", str(watchlist), "lca", "update", "--links"])
+    out = capsys.readouterr().out
+    assert "FY2026 Q2: 15 filings linked" in out and fake.calls == [ROBOTS, lca.PAGE]
+    cli.main(["-c", str(watchlist), "lca"])
+    assert "no file address kept" not in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="--links goes with update"):
+        cli.main(["-c", str(watchlist), "lca", "acme", "--links"])
 
 
 def test_other_employers_filings_get_no_search_link(cache):
     index = lca.Index.open(cache[0])
     market = lca.for_job(index, job(company="Umbrella", where=("Remote - United States",)), home_state="TX")
     assert market.where.endswith(lca.MARKET) and market.search_url is None and market.url == FY26
+    index.close()
+    forget_files(cache[0])  # with no file known either, other employers' filings link to nothing at all
+    index = lca.Index.open(cache[0])
+    bare = lca.for_job(index, job(company="Umbrella", where=("Remote - United States",)), home_state="TX")
+    assert bare.where.endswith(lca.MARKET) and bare.url is None and bare.search_url is None and bare.files == []
     index.close()
 
 

@@ -48,9 +48,12 @@ with a small arrow-out icon, that opens the page where you can check it, in a ne
   listed (case number with a copy button, employer, title, place, wage, level, start year, file), so each can be found
   by case number in the file's CASE_NUMBER column; each also links to its page on h1bdata.info, and a "See these
   filings" link repeats the search. When the figure is other employers' filings in your home state, there is no one
-  employer to search for, so the chip opens the DOL file instead. A cache made before jobwatch kept each filing's file
-  (run `jobwatch lca update` again) opens the DOL page that lists the files, the way this chip used to. It is base pay
-  only.
+  employer to search for, so the chip opens the DOL file instead (labelled as the file). When no specific page is
+  known, the chip is a plain one with no link: its hover says in words where the figure comes from ("U.S. DOL LCA
+  disclosure data: no single page shows it"). It never opens the DOL's page that lists every year's files for every
+  employer, which shows no figure and so would only look like proof. A cache made before jobwatch kept each filing's
+  file has no DOL file to link until you run `jobwatch lca update --links`: one read of the DOL's page, no download,
+  that fills in each file's address and which file each filing is in. It is base pay only.
 - **Glassdoor** opens a Glassdoor salary search for the company and job title. The figure on the chip is the one you
   typed in, and Glassdoor has no fixed page for a company that jobwatch could promise, so this is a search that you
   read yourself, not the page the number came from. The link is built from the company and title already on the
