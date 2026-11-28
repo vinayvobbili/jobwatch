@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **the count on the Applications tab (follow-ups due) was white on near-white (1.08:1), unreadable.** The gloss
+  layer had replaced the pill's amber gradient with a sheen and left nothing behind it. Every tab count is now a
+  tinted pill with a visible edge, 12px bold tabular digits and text of 7:1 or better in the light and dark themes
+  (colours in `--pill-*` and `--due-*`): indigo for Interviews, amber for the follow-ups due, and the Queue, the list
+  to act on, stays the solid purple with white text (5.2:1, from a slightly deeper purple). `tests/test_tab_counts.py`
+  reads the painted pixels in Chromium (system, forced, at rest, open tab, hovered) and requires 4.5:1.
+
 - Changed: **the LCA chip opens the filings behind the figure, not the DOL's generic page.** The DOL publishes H-1B
   filings only as spreadsheets per fiscal year and quarter and has no page per filing, so the chip now opens
   h1bdata.info (an independent site that republishes those files) on its search for the employer and job title, with

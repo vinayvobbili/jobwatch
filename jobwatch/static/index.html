@@ -25,6 +25,8 @@
   /* a dialog's Close chip: a solid tint (light) or a white wash (dark), its edge and X in the accent; tests/test_close_chip.py
      checks the contrast against the dialog (text 4.5:1, edge and X 3:1) */
   --close-bg: #eceeff; --close-fg: #141a2e; --close-edge: #5457f0; --close-x: #5457f0;
+  --pill-fg: #26299e; --pill-bg: #e3e5ff; --pill-edge: #6a6cf2; --pill-grad: linear-gradient(135deg, #4b4ee0, #7a35d8);
+  --due-fg: #5c3000; --due-bg: #ffe6b8; --due-edge: #c26d00;
   color-scheme: light;
 }
 /* dark: set by the Theme setting, or by the computer's when that is System (applyDisplay) */
@@ -36,6 +38,8 @@
     --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 32px -20px rgba(0, 0, 0, .9);
     --shadow-hover: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 22px 48px -20px rgba(110, 100, 255, .5);
     --close-bg: rgba(255, 255, 255, .10); --close-fg: #f4f6ff; --close-edge: #7f81f5; --close-x: #a9abff;
+    --pill-fg: #e1e3ff; --pill-bg: #2c3068; --pill-edge: #8d8fff;
+    --due-fg: #ffe3a3; --due-bg: #4d3205; --due-edge: #fbbf24;
     color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -98,10 +102,14 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
   animation: spin .8s linear infinite; }
 #updating.failed { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
 @media (prefers-reduced-motion: reduce) { #updating i { animation: none; border-right-color: var(--accent); } }
-.count { font-size: 11.5px; font-weight: 700; min-width: 19px; height: 19px; padding: 0 6px; border-radius: 10px;
-  display: inline-grid; place-items: center; color: #fff;
-  background: var(--grad); }
-#duecount .count { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+/* a tab's count: a tinted pill with a visible edge and dark (light theme) or light (dark theme) text, 4.5:1 or better
+   in every state of the tab (tests/test_tab_counts.py reads the painted pixels); the Queue's, the list to act on,
+   is the solid purple one with white text, and the follow-ups due on Applications are amber */
+.count { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 20px; height: 20px;
+  padding: 0 6px; border-radius: 10px; display: inline-grid; place-items: center;
+  color: var(--pill-fg); background: var(--pill-bg); border: 1px solid var(--pill-edge); }
+#qcount .count { color: #fff; background: var(--pill-grad); border-color: transparent; }
+#duecount .count { color: var(--due-fg); background: var(--due-bg); border-color: var(--due-edge); }
 .spacer { flex: 1; }
 .status { color: var(--muted); font-size: 13.5px; }
 
@@ -2348,12 +2356,13 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
   .chip:not(.gap), .hchip, .fitchip, .section .n, .prep-chip, .seg-ctl button.on { background-image: var(--gloss-sheen-chip);
     box-shadow: var(--gloss-edge-panel); }
   .fitchip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
-  .badge.new, .badge.round, .badge.snooze, .section.live .n, .stat.lead, .count:not(#duecount .count) {
+  .badge.new, .badge.round, .badge.snooze, .section.live .n, .stat.lead {
     background-image: var(--gloss-fill), var(--grad); }
+  #qcount .count { background-image: var(--gloss-fill), var(--pill-grad); }
   .badge.snooze { background-image: var(--gloss-fill), linear-gradient(135deg, #0ea5e9, #6366f1); }
-  .badge.new, .badge.round, .badge.snooze, .count, .section.live .n { box-shadow: var(--gloss-edge); }
+  .badge.new, .badge.round, .badge.snooze, #qcount .count, .section.live .n { box-shadow: var(--gloss-edge); }
   .badge.new { box-shadow: var(--gloss-edge), 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); }
-  #duecount .count { background-image: var(--gloss-sheen-chip); box-shadow: var(--gloss-edge); }
+  #ivcount .count, #duecount .count { background-image: var(--gloss-sheen-chip); box-shadow: var(--gloss-edge-panel); }
   .stat.lead { box-shadow: var(--gloss-edge), 0 16px 34px -18px color-mix(in srgb, var(--accent) 80%, transparent); }
   /* score rings: a glow in the band's colour, a lit disc */
   .ring { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 4px 14px -5px color-mix(in srgb, var(--rc, var(--accent)) 70%, transparent); }
