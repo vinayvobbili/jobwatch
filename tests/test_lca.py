@@ -372,7 +372,10 @@ def test_a_cache_from_before_files_were_kept_has_no_file_and_never_links_the_dol
     assert [e["file"] for e in est.examples] == [None] * 3 and est.examples[0]["case"]
     assert est.search_url and "Examples: " in est.why[-1] and " in FY" not in est.why[-1]
     assert lca.PAGE not in json.dumps(est.to_dict()) and lca.PAGE not in "\n".join(report.lca_lines(est))
-    assert report.lca_lines(est)[-1] == f"  {lca.CREDIT}"  # said, with no address after it
+    last = report.lca_lines(est)[-1]  # the credit, then h1bdata.info as a third-party site: no DOL file to download
+    assert last == f"  {lca.CREDIT}; browse the filings on h1bdata.info, a third-party site that republishes it " \
+                   f"(not the DOL): {est.search_url}"
+    assert est.downloads() == []
     assert index.info()["unlinked"] == 15
     index.close()
 
@@ -466,15 +469,24 @@ def test_the_cli_links_a_cache_with_one_page_read_and_says_what_it_filled(web, w
         cli.main(["-c", str(watchlist), "lca", "acme", "--links"])
 
 
-def test_other_employers_filings_get_no_search_link(cache):
+def test_other_employers_filings_get_the_titles_search_never_an_employers(cache):
     index = lca.Index.open(cache[0])
+    # a remote posting names no city: the title's search over every state (h1bdata.info has no state field)
     market = lca.for_job(index, job(company="Umbrella", where=("Remote - United States",)), home_state="TX")
-    assert market.where.endswith(lca.MARKET) and market.search_url is None and market.url == FY26
+    assert market.where.endswith(lca.MARKET) and market.url == FY26 and market.search_city == ""
+    assert market.search_url == "https://h1bdata.info/index.php?em=&job=Senior+Software+Engineer&city=&year=All+Years"
+    assert market.downloads()[0]["url"] == FY26 and market.downloads()[0]["label"] == "FY2026 Q2"
+    # a posting in a city of the home state: the search is limited to that city, by name alone
+    here = lca.for_job(index, job(company="Umbrella", where=("Austin, TX",)), home_state="TX")
+    assert here.where.endswith(lca.MARKET) and here.search_city == "Austin"
+    assert here.search_url == ("https://h1bdata.info/index.php?em=&job=Senior+Software+Engineer&city=Austin"
+                               "&year=All+Years")
     index.close()
-    forget_files(cache[0])  # with no file known either, other employers' filings link to nothing at all
+    forget_files(cache[0])  # with no file known the search is the same
     index = lca.Index.open(cache[0])
     bare = lca.for_job(index, job(company="Umbrella", where=("Remote - United States",)), home_state="TX")
-    assert bare.where.endswith(lca.MARKET) and bare.url is None and bare.search_url is None and bare.files == []
+    assert bare.where.endswith(lca.MARKET) and bare.url is None and bare.files == [] and bare.downloads() == []
+    assert bare.search_url == market.search_url
     index.close()
 
 
@@ -484,6 +496,11 @@ def test_third_party_links_are_encoded_and_only_built_from_what_is_known():
     assert lca.search_url("  Globex   Corp ", " Data  Analyst ").startswith(
         "https://h1bdata.info/index.php?em=Globex+Corp&job=Data+Analyst&")
     assert lca.search_url("", "Data Analyst") is None and lca.search_url("Globex", None) is None
+    # every employer's filings for a title: the site's city field takes the city's name alone ("Boulder, CO" finds none)
+    assert lca.title_search_url("  Data   Analyst ", "Boulder, CO") == (
+        "https://h1bdata.info/index.php?em=&job=Data+Analyst&city=Boulder&year=All+Years")
+    assert lca.title_search_url("Data Analyst") == "https://h1bdata.info/index.php?em=&job=Data+Analyst&city=&year=All+Years"
+    assert lca.title_search_url("", "Boulder") is None and lca.title_search_url(None) is None
     assert lca.case_url("I-200-26044-639140") == "https://h1bdata.info/details.php?id=I-200-26044-639140"
     assert lca.case_url(" I-200-26044-639140 ") == "https://h1bdata.info/details.php?id=I-200-26044-639140"
     for bad in ("", None, "not a case", "I-200-26044-639140/../x", "javascript:alert(1)", "I-200-1&x=2"):

@@ -8,11 +8,13 @@ show` as one line, get_job as the `pay_sources` object. Nothing here looks anyth
 have (levels.py's result, lca.py's estimate, the store's comp row).
 
 A source with a figure also has a `tip`, the hover sentence, and, when a reader can check the figure somewhere, an
-`href`: Posted links to the posting itself, Levels to the Levels.fyi page the figure came from, LCA to the Department of
-Labor's data. The DOL has no page per filing, so the chip opens h1bdata.info's page of the employer's filings with
-the title (marked third-party in its tip; `site` names it) when it has one, else the DOL's disclosure file the filings
-are in (its fiscal year and quarter), else nothing: the DOL's page that lists every year's files shows no figure, so a
-chip with no specific destination is a plain one whose tip says where the figure comes from. Glassdoor to
+`href`: Posted links to the posting itself, Levels to the Levels.fyi page the figure came from, LCA to a search of the
+filings on h1bdata.info. The DOL has no page per filing and its files are 100 MB+ Excel ones a browser cannot open, so
+the chip opens h1bdata.info's page of the employer's filings with the title, or, for other employers' filings in the
+home state, of the title's filings in the job's city (marked third-party in its tip; `site` names it), else nothing: a
+DOL file is never the link (it is a labelled download in the working view) and neither is the DOL's page that lists
+every year's files, which shows no figure, so a chip with no search is a plain one whose tip says where the figure
+comes from. Glassdoor to
 Glassdoor's salary search for the company and title (the figure is typed in, and Glassdoor has no stable page per
 company, so it is a search link). Recruiter and Ask come from the person's own notes: never a link. An unknown
 address is no `href`, never an empty one. Building a link looks nothing up.
@@ -90,7 +92,7 @@ def _levels(job: Job, result, on: bool) -> dict:
                                              f"({result.where}), the page this figure was read from"))
 
 
-def _lca(est: lca.Estimate | None, cached: bool) -> dict:
+def _lca(est: lca.Estimate | None, cached: bool, page: str | None = None) -> dict:
     if est is None and not cached:
         return _src("lca", reason="no H-1B filings cache yet; run jobwatch lca update", blank="off")
     if est is None:
@@ -99,38 +101,55 @@ def _lca(est: lca.Estimate | None, cached: bool) -> dict:
         else f", starting {est.years[0]}–{est.years[1]}"
     filings = f"{est.count} certified filing{'s' if est.count != 1 else ''}{years}"
     base = "base pay only, not total compensation"
-    # The chip goes to the most specific page there is. The DOL has no page per filing, only its spreadsheets, so that
-    # is h1bdata.info's page listing this employer's filings with this title (an independent site that republishes
-    # the DOL's files; the figure itself is still computed from the DOL's data). Without one (other employers'
-    # filings, or an address that is no link) it is the DOL file the filings are in (the newest, when they span two).
-    # With neither it is a plain chip: the DOL's page that lists every year's files for every employer shows no figure,
-    # so it is never the destination, and the tip says in words where the figure comes from.
-    file = est.files[0] if est.files and _file_url(est.files[0]["url"]) else None
+    # The chip is always an h1bdata.info search, never a DOL file: the DOL has no page per filing, only spreadsheets of
+    # 100 MB+ that a browser cannot open. h1bdata.info is an independent site that republishes the DOL's files (the
+    # figure itself is still computed from the DOL's data): an employer's chip opens its search by employer and
+    # title, a market chip (other employers' filings in the home state) the title's search, in the job's city when it
+    # names one (the site has no state field). The DOL files are only `downloads`, labelled so, for the working view.
+    # With no search (no title) it is a plain chip: the DOL's page that lists every year's files for every employer
+    # shows no figure, so it is never the destination, and the tip says in words where the figure comes from.
+    files = [{"label": f["label"], "url": _file_url(f["url"])} for f in est.files if _file_url(f["url"])]
     fiscal = sorted({r["fy"] for r in est.rows}) if est.rows else []
-    source = (f"the DOL's {file['label']} disclosure file" if file else
+    source = ("U.S. DOL LCA disclosure data " + ", ".join(f["label"] for f in files) if files else
               "U.S. DOL LCA disclosure data" + (f" (FY{fiscal[-1]})" if len(fiscal) == 1 else
                                                 f" (FY{fiscal[0]}–FY{fiscal[-1]})" if fiscal else ""))
     search = web_url(est.search_url)
-    href = search or _file_url(file["url"] if file else est.url)
+    href = search
     cases = [e["case"] for e in est.examples if e.get("case")]
     find = f"; examples by case number: {', '.join(cases)}" if cases else ""
+    market = est.where.endswith(lca.MARKET)  # other employers' filings in the home state: never read as this one's pay
+    state = est.where.split(",")[0]
     if search:
         where = f"{lca.THIRD_PARTY}, a third-party site that republishes the DOL's data (not the DOL)"
+        if market:
+            scope = (f"the page lists every employer's filings for this title in {est.search_city}; the figure covers "
+                     f"{state}" if est.search_city else
+                     f"the page lists every employer's filings for this title in any state; the figure covers {state}")
+            find = f"; {scope}{find}"
         find = f"{find}; the figure itself comes from {source}, and the site may lag its newest filings"
-    elif href:
-        where = source + (f" (the newest of {len(est.files)} files it draws on)" if len(est.files) > 1 else "")
+        if files:
+            find += (f"; the DOL's own file ({', '.join(f['label'] for f in files)}, Excel, 100 MB+) is too large for "
+                     "a browser to open: download it from How the pay was worked out")
     else:
         where = source
         find = f"; from {source}: no single page shows it"
     extra = {"site": lca.THIRD_PARTY} if search else {}
-    if est.where.endswith(lca.MARKET):  # other employers' filings in the home state: never read as this one's pay
+    # The employer's own page on h1bgrader.com, beside the search, when the person pasted its address (its slug has an
+    # id the site makes, so it is never guessed), for the fiscal year the figure uses. Not for other employers' filings.
+    year = fiscal[-1] if fiscal else None
+    grader = None if market else lca.grader_url(page, year)
+    if grader:
+        what = f"this employer's FY{year} filings" if year else "this employer's filings"
+        extra["also"] = [{"site": lca.GRADER, "href": grader, "label": f"{lca.GRADER}, {what}"}]
+        find += (f"; also: {lca.GRADER}, {what} (another third-party site that republishes the DOL's data, "
+                 "not the DOL)")
+    if market:
         return _src("lca", f"{_k(est.median)} median ({est.count} filings, {est.where}; not this employer's)",
-                    detail=est.line(), amount=est.median, short=f"{_k(est.median)} mkt", market=True,
-                    url=_file_url(est.url), href=href,
-                    tip=_tip(href, where, f"{filings} by other employers in {est.where.split(',')[0]}, "
-                                          f"not this employer's; {base}{find}"), **extra)
+                    detail=est.line(), amount=est.median, short=f"{_k(est.median)} mkt", market=True, href=href,
+                    tip=_tip(href, where, f"{filings} by other employers in {state}, not this employer's; "
+                                          f"{base}{find}"), **extra)
     return _src("lca", f"{_k(est.median)} median ({est.count} filings)", detail=est.line(), amount=est.median,
-                short=f"{_k(est.median)} med", url=_file_url(est.url), href=href,
+                short=f"{_k(est.median)} med", href=href,
                 tip=_tip(href, where, f"{filings} for {est.company} ({est.where}); {base}{find}"), **extra)
 
 
@@ -175,7 +194,7 @@ def _ask(comp: dict | None, result, on: bool) -> dict:
 
 
 def sources(job: Job, *, comp: dict | None = None, result=None, levels_on: bool = False,
-            est: lca.Estimate | None = None, lca_cached: bool = False) -> list[dict]:
+            est: lca.Estimate | None = None, lca_cached: bool = False, lca_page: str | None = None) -> list[dict]:
     """The six sources for a job, in order. `result` is levels.py's answer (an Estimate, PENDING, REFUSED, LATER or
     None), `est` lca.py's, `comp` what store.comp kept."""
     top = job.salary_max or job.salary_min  # the page reads the posted top from here
@@ -187,14 +206,15 @@ def sources(job: Job, *, comp: dict | None = None, result=None, levels_on: bool 
               if job.is_rate else _src("posted", job.pay(), reason="the posting lists no pay", amount=top, href=href,
                                        tip=own))
     return [posted,
-            _levels(job, result, levels_on), _lca(est, lca_cached), _recruiter(comp), _glassdoor(comp, job),
+            _levels(job, result, levels_on), _lca(est, lca_cached, lca_page), _recruiter(comp), _glassdoor(comp, job),
             _ask(comp, result, levels_on)]
 
 
 def gather(cfg, store, job: Job, result, est: lca.Estimate | None) -> list[dict]:
-    """sources() with the watchlist's settings and the job's kept comp."""
+    """sources() with the watchlist's settings, the job's kept comp and its company's kept LCA page."""
     return sources(job, comp=store.comp(job.key), result=result, levels_on=cfg.pay.levels, est=est,
-                   lca_cached=lca.cache_path(cfg).is_file())
+                   lca_cached=lca.cache_path(cfg).is_file(),
+                   lca_page=(store.health(job.display_company) or {}).get("lca_page"))
 
 
 def as_dict(items: list[dict]) -> dict:

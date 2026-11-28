@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- Fixed: **the LCA chip opens a search on h1bdata.info, never a DOL spreadsheet.** A click on a chip with no employer
+  to search for opened `dol.gov/media/LCA_Disclosure_Data_FY2026_Q4.xlsx` in Chrome's viewer, which fails ("Whoops. We
+  ran out of memory") on a 100,000-row Excel file, and "Source file" linked it too: a link a reader cannot open is not a
+  source. Now an employer's chip opens h1bdata.info's search for that employer and title (all years), and a market
+  chip (other employers' filings in your home state) opens the title's search over every employer, in the job's city
+  when the posting names one: h1bdata.info's city field takes a city's name alone and it has no state field (checked
+  once, with its robots.txt: "Software Engineer" in Boulder lists 275 filings, and a title alone lists them across
+  every state), so the hover says what the page lists ("every employer's filings for this title in Boulder; the figure
+  covers CO", or "in any state"). The hover and "How the pay was worked out" say the figure is U.S. DOL LCA disclosure
+  data (FY2026 Q4) and that h1bdata.info is a third-party site that republishes it, not the DOL. The DOL file is now
+  only a labelled download at the end of the working ("Download the DOL file: FY2026 Q4 (Excel, 100 MB+): too large
+  for a browser to open"), with `download` set, and `jobwatch lca` / `show` print it as a download line; the chip's
+  `url` field is gone from `pay_sources`. Still no link anywhere to the DOL's page of every file. Tests render every
+  chip state, with and without an h1bgrader page, and require no `.xlsx`, `dol.gov` or `/agencies/` in any chip link.
+
+- Added: **a company's page on h1bgrader.com, beside the h1bdata.info search on its LCA chip.** h1bgrader.com is a
+  second third-party site that republishes the DOL data, with a page per employer and year; its addresses carry an id
+  the site makes (`/h1b-sponsors/initech-4l0y3do1kx/lca/2026`), so jobwatch cannot build one from a name (and never
+  fetches the site). Paste the company's page address once, in the Company tab's health form ("H-1B (LCA) page on
+  h1bgrader.com") or with `jobwatch health COMPANY --lca-page URL`; it is checked (https, h1bgrader.com,
+  `/h1b-sponsors/<slug>`), kept without its year in your state file with the company's other notes, and the employer's
+  chip then says "also: h1bgrader.com, this employer's FY2026 filings" in its hover and lists the link in the working,
+  for the newest fiscal year the figure uses. With none kept, nothing is shown (no address is guessed), and market chips
+  never get it.
+
 - Fixed: **the last button of Today's "Top pay" choice ($300K+) spilled out of its rounded box.** The five buttons were
   wider than the 310px sidebar (less its panel padding and scrollbar), and a button could not shrink below its text. Every
   segmented control in the app (Where, Fit score, Top pay, Posted within, the sort, Skills' How soon, Activity's Show,

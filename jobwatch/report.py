@@ -81,8 +81,15 @@ def lca_lines(est: lca.Estimate | None) -> list[str]:
     if not est:
         return []
     label = est.label[0].lower() + est.label[1:]
-    return [f"{est.line()} ({label})", *(f"  - {w}" for w in est.why),
-            f"  {est.credit}" + (f" ({est.files[0]['label']} file): {est.url}" if est.url else "")]
+    return [f"{est.line()} ({label})", *(f"  - {w}" for w in est.why), f"  {est.credit}" + lca_browse(est),
+            *(f"  Download the DOL file ({f['label']}, Excel, 100 MB+; too large for a browser to open): {f['url']}"
+              for f in est.downloads())]
+
+
+def lca_browse(est: lca.Estimate) -> str:
+    """Where the filings can be browsed: h1bdata.info's search, named as the third-party site it is (no DOL file)."""
+    return (f"; browse the filings on {lca.THIRD_PARTY}, a third-party site that republishes it (not the DOL): "
+            f"{est.search_url}" if est.search_url else "")
 
 
 def _line(e: Entry) -> list[str]:
@@ -119,7 +126,7 @@ def _line(e: Entry) -> list[str]:
         out.append(f"{e.est.label()} (an estimate: {e.est.detail})")
     if e.lca:
         out.append(f"{e.lca.line()} ({e.lca.label[0].lower() + e.lca.label[1:]}; {e.lca.credit}"
-                   + (f": {e.lca.url}" if e.lca.url else "") + ")")
+                   + lca_browse(e.lca) + ")")
     if e.warnings:
         out.append(f"**Check:** {'; '.join(e.warnings)}")
     if e.keywords:

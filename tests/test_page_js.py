@@ -772,8 +772,8 @@ const items = [
     tip: "Open the posting to verify: the posting's own range" },
   { key: "levels", label: "Levels", value: "$170K base", href: LEVELS, tip: "Open Levels.fyi to verify: L5" },
   { key: "lca", label: "LCA", value: "$165K median (14 filings)", short: "$165K med",
-    href: "https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Disclosure_Data_FY2026_Q4.xlsx",
-    tip: "Open the DOL's FY2026 Q4 disclosure file to verify" },
+    href: "https://h1bdata.info/index.php?em=Initech&job=Senior+Software+Engineer&city=&year=All+Years",
+    tip: "Open h1bdata.info, a third-party site that republishes the DOL's data (not the DOL) to verify" },
   { key: "lca", label: "LCA", value: "$165K median (14 filings)", short: "$165K med",
     tip: "from U.S. DOL LCA disclosure data: no single page shows it" },
   { key: "recruiter", label: "Recruiter", value: "base 165-195K", tip: "From your notes: base 165-195K" },
@@ -797,8 +797,9 @@ console.log(JSON.stringify({ chips: chips(paySources({ key: "k", salary_max: 196
                       "title": "Open the posting to verify: the posting's own range"}
     assert levels_ == {**linked, "href": "https://www.levels.fyi/companies/initech/salaries/software-engineer",
                        "label": "Levels", "title": "Open Levels.fyi to verify: L5"}
-    assert lca_ == {**linked, "href": "https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Disclosure_Data_FY2026_Q4.xlsx",
-                    "label": "LCA", "title": "Open the DOL's FY2026 Q4 disclosure file to verify"}
+    assert lca_ == {**linked, "href": "https://h1bdata.info/index.php?em=Initech&job=Senior+Software+Engineer&city=&year=All+Years",
+                    "label": "LCA", "title": "Open h1bdata.info, a third-party site that republishes the DOL's data "
+                                             "(not the DOL) to verify"}
     # an LCA figure with no file and no search is a plain chip: the words say where it comes from, nothing links
     assert lca_plain == {**plain, "label": "LCA", "title": "from U.S. DOL LCA disclosure data: no single page shows it"}
     assert glassdoor["href"].startswith("https://www.glassdoor.com/Search/") and glassdoor["tag"] == "a"
@@ -1306,13 +1307,19 @@ const base = { line: "H-1B filings: median $165K", label: "Base pay filed", cred
   files: [{ label: "FY2026 Q4", url: "https://www.dol.gov/f26.xlsx" },
     { label: "FY2025 Q4", url: "https://www.dol.gov/f25.xlsx" }],
   search_url: "https://h1bdata.info/index.php?em=Initech+Inc&job=Senior+Engineer&city=&year=All+Years" };
-const view = l => { const root = { tag: "ul", kids: lcaWhy(l).flat(Infinity) };
+const GRADER = { site: "h1bgrader.com", href: "https://h1bgrader.com/h1b-sponsors/initech-4l0y3do1kx/lca/2026",
+  label: "h1bgrader.com, this employer's FY2026 filings" };
+const view = (l, src) => { const root = { tag: "ul", kids: lcaWhy(l, src).flat(Infinity) };
   return { text: text(root),
+    downloads: find(root, n => n.tag === "a" && n.attrs.download !== undefined)
+      .map(a => [a.attrs.href, a.attrs.download]),
     hrefs: find(root, n => n.tag === "a").map(a => [a.attrs.href, a.attrs.class || null, text(a)]),
     cases: find(root, n => n.attrs && n.attrs["data-case"]).map(li => [li.attrs["data-case"], text(li)]),
     copy: find(root, n => n.tag === "button").map(b => b.attrs["aria-label"]) }; };
 const PAGE = "https://www.dol.gov/agencies/eta/foreign-labor/performance";
-console.log(JSON.stringify({ full: view(base), old: view({ ...base, files: [], search_url: null, examples: [] }),
+console.log(JSON.stringify({ full: view(base, { also: [GRADER] }), nograder: view(base, { also: [] }),
+  market: view({ ...base, where: "CO, all employers", search_city: "Boulder" }, { market: true }),
+  old: view({ ...base, files: [], search_url: null, examples: [] }),
   listed: view({ ...base, files: [{ label: "FY2026 Q4", url: PAGE }], search_url: null, url: PAGE }) }));
 """, encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
@@ -1325,24 +1332,36 @@ console.log(JSON.stringify({ full: view(base), old: view({ ...base, files: [], s
                                 f"Boulder CO · $160,000 · level II · starts 2026 · FY2026 Q4 file · {case}"]
     assert full["cases"][1][1].endswith("Initech Inc · Senior Engineer · Denver CO · $150,000")  # no more to say
     assert full["copy"] == ["Copy case number I-200-26044-639140", "Copy case number I-200-26044-639141"]
+    # the browsable pages first; the DOL's files only at the end, as labelled downloads (never a "source" link)
     assert full["hrefs"] == [
         ["https://h1bdata.info/details.php?id=I-200-26044-639140", "third", case],
-        ["https://www.dol.gov/f26.xlsx", None, "DOL FY2026 Q4 ↗"],
-        ["https://www.dol.gov/f25.xlsx", None, "DOL FY2025 Q4 ↗"],
         ["https://h1bdata.info/index.php?em=Initech+Inc&job=Senior+Engineer&city=&year=All+Years", "third",
-         "See these filings on h1bdata.info ↗"]]
-    assert "Source file: " in full["text"] and "find each case number in the file's CASE_NUMBER column" in full["text"]
-    assert "a third-party site, not the DOL" in full["text"]
+         "Browse these filings on h1bdata.info ↗"],
+        ["https://h1bgrader.com/h1b-sponsors/initech-4l0y3do1kx/lca/2026", "third",
+         "h1bgrader.com, this employer's FY2026 filings ↗"],
+        ["https://www.dol.gov/f26.xlsx", "dl", "FY2026 Q4 ↓ (Excel, 100 MB+)"],
+        ["https://www.dol.gov/f25.xlsx", "dl", "FY2025 Q4 ↓ (Excel, 100 MB+)"]]
+    assert full["downloads"] == [["https://www.dol.gov/f26.xlsx", ""], ["https://www.dol.gov/f25.xlsx", ""]]
+    assert "Source: U.S. DOL LCA disclosure data FY2026 Q4, FY2025 Q4" in full["text"]
+    assert "Source file" not in full["text"] and "Download the DOL file: " in full["text"]
+    assert "too large for a browser to open: save it, then find a case number in its CASE_NUMBER column" in full["text"]
+    assert "a third-party site that republishes the DOL's data, not the DOL" in full["text"]
+    assert "Also: h1bgrader.com, this employer's FY2026 filings" in full["text"]
+    assert not [h for h in full["hrefs"] if h[0].endswith(".xlsx") and h[2].startswith("DOL")]
+    nograder = got["nograder"]
+    assert not [h for h in nograder["hrefs"] if "h1bgrader" in h[0]] and "Also:" not in nograder["text"]
+    market = got["market"]  # other employers' filings: the title's search, in the job's city
+    assert "every employer's filings for this title in Boulder" in market["text"] and "Also:" not in market["text"]
     assert "Examples: Senior Software Engineer" not in full["text"]  # the list replaces the one-line version
     assert "14 filings by Initech" in full["text"]
     old = got["old"]  # a cache from before the examples carried case numbers
     assert "Examples: Senior Software Engineer" in old["text"] and old["cases"] == []
     assert old["hrefs"] == []  # no file and no search: words only, no link
-    assert "Source: Data: U.S. DOL LCA disclosures (no single page shows it" in old["text"]
-    assert "jobwatch lca update --links" in old["text"] and "Source file" not in old["text"]
+    assert "Source: U.S. DOL LCA disclosure data (no single page shows it" in old["text"]
+    assert "jobwatch lca update --links" in old["text"] and "Download" not in old["text"]
     # the DOL's page that lists every year's files is refused even when a stale payload carries it
     assert not [h for h in got["listed"]["hrefs"] if "foreign-labor/performance" in h[0]]
-    assert "Source file" not in got["listed"]["text"]
+    assert "Download" not in got["listed"]["text"]
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")

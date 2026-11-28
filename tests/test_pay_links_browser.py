@@ -160,7 +160,8 @@ def test_the_lca_chip_opens_the_filings_page_and_says_it_is_third_party_with_the
     assert chip.get_attribute("href") == want and want.startswith("https://h1bdata.info/index.php?em=Acme+Corp&job=")
     tip = chip.get_attribute("title")
     assert tip.startswith("Open h1bdata.info, a third-party site that republishes the DOL's data (not the DOL)")
-    assert "the figure itself comes from the DOL's FY2026 Q2 disclosure file" in tip
+    assert "the figure itself comes from U.S. DOL LCA disclosure data FY2026 Q2" in tip
+    assert "too large for a browser to open" in tip and ".xlsx" not in tip
     assert "I-200-00004" in tip  # each example by case number, to find in the file
     assert chip.get_attribute("target") == "_blank" and chip.get_attribute("rel") == "noopener noreferrer"
     card.get_by_role("button", name="Details", exact=True).click()
@@ -172,8 +173,13 @@ def test_the_lca_chip_opens_the_filings_page_and_says_it_is_third_party_with_the
     assert cases.first.get_attribute("data-case") == "I-200-00004"
     assert "Acme Corp · Senior Software Engineer · Austin TX · $166,400" in cases.first.inner_text()
     hrefs = [a.get_attribute("href") for a in dialog.locator("[data-paywhy] a").all()]
-    assert FY26 in hrefs  # "Source file: DOL FY2026 Q2", the authoritative one
     assert want in hrefs and "https://h1bdata.info/details.php?id=I-200-00004" in hrefs
+    # the DOL's file is only a labelled download (100 MB+ of Excel: no browser opens it), never a source link
+    download = dialog.locator("[data-paywhy] a[download]")
+    assert [a.get_attribute("href") for a in download.all()] == [FY26]
+    assert "FY2026 Q2 ↓ (Excel, 100 MB+)" in download.first.inner_text()
+    assert "Download the DOL file" in dialog.locator("[data-paywhy]").inner_text()
+    assert chip.get_attribute("href") != FY26 and not chip.get_attribute("href").endswith(".xlsx")
     assert dialog.locator("[data-paywhy] button.casecopy").count() == 3
     assert quiet.outside == [] and quiet.errors == []  # drawing every link, third-party ones too, sent nothing
 
@@ -197,7 +203,8 @@ def test_a_cache_from_before_files_were_kept_links_nowhere_to_the_dols_page_of_e
     sync_api.expect(dialog.locator(".psrcs a.psrc[data-src=lca]")).to_be_visible(timeout=15000)
     dialog.locator("[data-paywhy] summary").click()
     working = dialog.locator("[data-paywhy]").inner_text()
-    assert "Source: Data: U.S. DOL LCA disclosures (no single page shows it" in working and "Source file" not in working
+    assert "Source: U.S. DOL LCA disclosure data" in working and "no single page shows it" in working
+    assert "Source file" not in working and "Download the DOL file" not in working
     hrefs = quiet.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
     assert hrefs and not [h for h in hrefs if "foreign-labor/performance" in h]
     assert quiet.outside == [] and quiet.errors == []

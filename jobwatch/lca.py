@@ -14,16 +14,18 @@ every 30 days, once it has been asked for by hand. Nothing here is asked of the 
 An estimate is what an employer filed as the base wage for a title like the job's: a floor the employer promised
 an H-1B hire, not total compensation (no bonus or stock), and not a posted range.
 
-The DOL has no web page per filing: its Excel files are the public record. So an estimate links to the file its
-filings are in (the cache keeps each file's address and which file each filing came from) and names its example
-filings by case number, to find in that file's CASE_NUMBER column. h1bdata.info, an independent site that republishes
-the same files, has a page per case and a search by employer and title; those links are built here too, never
-fetched (see search_url and case_url).
+The DOL has no web page per filing: its Excel files are the public record, but a file is 100 MB+ and too large for a
+browser to open, so no link a reader clicks goes to one. An estimate links to h1bdata.info, an independent site that
+republishes the same files, which has a page per case and a search by employer, title and city (no state field): an
+employer's filings are searched by employer and title, a market figure (every employer's filings in the home state)
+by title alone, in the job's city when it names one. Those links are built here, never fetched (see search_url,
+title_search_url and case_url). The cache still keeps each file's address and which file each filing came from, so an
+estimate names its example filings by case number and offers each file only as a labelled download, to find a case in
+its CASE_NUMBER column.
 
 The DOL's performance page itself (PAGE) lists every fiscal year's files for every employer and shows no figure, so
-nothing links to it as evidence: an estimate with no file address and no search has no link at all. PAGE is only
-read, by `update` and by `update --links` (link_files), which fills in the file addresses of a cache built before
-they were kept with one request to that page and no download.
+nothing links to it as evidence. PAGE is only read, by `update` and by `update --links` (link_files), which fills in
+the file addresses of a cache built before they were kept with one request to that page and no download.
 """
 
 from __future__ import annotations
@@ -37,7 +39,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote, urlencode, urljoin
+from urllib.parse import quote, urlencode, urljoin, urlsplit
 
 from . import sources
 from .contacts import company_key
@@ -49,6 +51,8 @@ SITE = "https://www.dol.gov"
 PAGE = f"{SITE}/agencies/eta/foreign-labor/performance"  # where the DOL publishes its files: read, never linked to
 THIRD_PARTY = "h1bdata.info"  # not the DOL: an independent site indexing the DOL's files, with a page per case
 THIRD_PARTY_SITE = f"https://{THIRD_PARTY}"
+GRADER = "h1bgrader.com"  # a second independent site republishing the DOL's data: one page per employer and year
+GRADER_SITE = f"https://{GRADER}"
 CREDIT = "Data: U.S. DOL LCA disclosures"
 LABEL = "Base pay filed for H-1B hires (not total compensation)"
 FILE = "lca.db"
@@ -116,6 +120,42 @@ def search_url(employer: str | None, title: str | None) -> str | None:
     if not (employer and title):
         return None
     return f"{THIRD_PARTY_SITE}/index.php?" + urlencode({"em": employer, "job": title, "city": "", "year": "All Years"})
+
+
+def title_search_url(title: str | None, city: str | None = None) -> str | None:
+    """h1bdata.info's search for every employer's filings with a title (and in one city, when given), for a figure
+    that is no one employer's. Its city field takes a city name alone ("Boulder": "Boulder, CO" finds nothing) and it
+    has no state field, so a state can't be asked for: with no city the search covers every state. None without a
+    title. Never fetched here."""
+    title, city = " ".join((title or "").split()), " ".join((city or "").split(",")[0].split())
+    if not title:
+        return None
+    return f"{THIRD_PARTY_SITE}/index.php?" + urlencode({"em": "", "job": title, "city": city, "year": "All Years"})
+
+
+def grader_page(url: str | None) -> str:
+    """An employer's page on h1bgrader.com, as the person pasted it (https://h1bgrader.com/h1b-sponsors/<slug>/lca/2026
+    or the page without the tail), kept as `https://h1bgrader.com/h1b-sponsors/<slug>`. The slug carries an id the site
+    makes (initech-4l0y3do1kx), so jobwatch can't build it from a name: the person pastes it. ValueError for anything
+    else. Never fetched."""
+    parts = urlsplit((url or "").strip())
+    path = [p for p in parts.path.split("/") if p]
+    if (parts.scheme != "https" or (parts.hostname or "").lower() not in (GRADER, f"www.{GRADER}") or parts.port
+            or len(path) < 2 or path[0] != "h1b-sponsors"
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,120}", path[1])):
+        raise ValueError(f"an LCA page address looks like https://{GRADER}/h1b-sponsors/<company>-<id>/lca/2026 "
+                         "(open the company's page there and copy its address)")
+    return f"{GRADER_SITE}/h1b-sponsors/{path[1].lower()}"
+
+
+def grader_url(page: str | None, year: int | None = None) -> str | None:
+    """The person's h1bgrader.com page of one employer's LCA filings for a fiscal year (the trailing /lca/<year>
+    swapped in); the employer's page itself without a year; None when no page was pasted (never guessed)."""
+    try:
+        base = grader_page(page) if page else None
+    except ValueError:
+        return None
+    return base and (f"{base}/lca/{year}" if year else base)
 
 
 def case_url(case: str | None) -> str | None:
@@ -455,7 +495,8 @@ class Estimate:
     years: tuple[int, int] | None = None  # the years the jobs start in
     url: str | None = None      # the newest disclosure file the filings are in; None when no file is known (never PAGE)
     files: list[dict] = field(default_factory=list)  # {fy, quarter, label, url} of each file they are in, newest first
-    search_url: str | None = None  # h1bdata.info's search for this employer and title (never other employers')
+    search_url: str | None = None  # h1bdata.info's search: this employer and title, or (market) the title alone
+    search_city: str = ""       # the one city a market search is limited to ("" = every state: no state field)
     credit: str = CREDIT
     label: str = LABEL
     rows: list[dict] = field(default_factory=list, repr=False)  # every match, newest first (not in to_dict)
@@ -465,6 +506,12 @@ class Estimate:
         k = lambda n: f"${n / 1000:.0f}K"  # noqa: E731
         return (f"H-1B filings: median {k(self.median)} base (25th–75th {k(self.p25)}–{k(self.p75)}), "
                 f"{self.count} filing{'s' if self.count != 1 else ''} ({self.where})")
+
+    def downloads(self) -> list[dict]:
+        """{label, url} of each DOL file the filings are in, to offer as a labelled download only: a file is 100 MB+
+        of Excel, too large for a browser to open. Never the performance page (PAGE), which is no file."""
+        return [{"label": f["label"], "url": f["url"]} for f in self.files
+                if f.get("url") and f["url"].rstrip("/") != PAGE]
 
     def to_dict(self) -> dict:
         return {**{k: v for k, v in asdict(self).items() if k != "rows"}, "line": self.line()}
@@ -561,6 +608,7 @@ class Index:
         if there are MIN_FILINGS, else in one of the states, else (when `market`) every employer's in those states,
         else (when `anywhere`) the employer's anywhere in the US; None when even that is fewer than MIN_FILINGS."""
         words = title_words(title)
+        home_city = next((c.split(",")[0].strip() for c in cities if c), "")
         rank = (seniority(title) or (None,))[0]
         alike = lambda rows: [r for r in rows if r["rank"] == rank and same_work(words, r["words"])]  # noqa: E731
         matches = alike(self.employer_rows(keys))
@@ -602,13 +650,17 @@ class Index:
                *([f"Prevailing wage levels filed: {seen}"] if levels else []),
                "Examples: " + "; ".join(describe(e) for e in examples)]
         company = common("employer")
+        market_tier = where.endswith(MARKET)
         return Estimate(company=company, title=common("title"), where=where, count=len(near),
                         median=percentile(wages, 0.5), p25=percentile(wages, 0.25), p75=percentile(wages, 0.75),
                         levels=levels, examples=examples, why=why,
                         years=(min(years), max(years)) if years else None, rows=near,
                         url=files[0]["url"] if files else None, files=files,
-                        # other employers' filings in the home state are no one employer's: no search to offer
-                        search_url=None if where.endswith(MARKET) else search_url(company, common("title")))
+                        # other employers' filings in the home state are no one employer's: the search is the title's
+                        # (in the job's city, if it names one), never an employer's
+                        search_url=(title_search_url(common("title"), home_city) if market_tier
+                                    else search_url(company, common("title"))),
+                        search_city=home_city if market_tier else "")
 
 
 def places(job: Job, home_state: str = "") -> tuple[list[str], list[str]]:

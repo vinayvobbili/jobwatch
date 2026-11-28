@@ -217,35 +217,50 @@ def filed(**kw):
 SEARCH = lca.search_url("Initech", "Senior Software Engineer")
 
 
-def test_the_lca_chip_opens_the_third_party_page_of_these_filings_and_says_the_figure_is_the_dols():
+def test_an_employers_lca_chip_opens_h1bdata_info_and_says_the_figure_is_the_dols_and_where_its_file_is():
     s = by_key(paysources.sources(linked_job(), est=filed(search_url=SEARCH), lca_cached=True))["lca"]
-    assert s["href"] == SEARCH and s["url"] == FILE26 and s["site"] == "h1bdata.info"
+    assert s["href"] == SEARCH and s["site"] == "h1bdata.info"
+    assert s["href"].startswith("https://h1bdata.info/index.php?em=Initech&job=Senior+Software+Engineer&")
+    assert s["href"].endswith("&year=All+Years") and ".xlsx" not in s["href"]
     assert s["tip"] == ("Open h1bdata.info, a third-party site that republishes the DOL's data (not the DOL) to "
                         "verify: 14 certified filings for Initech (Boulder, CO); base pay only, not total "
                         "compensation; examples by case number: I-200-26044-639140, I-200-26044-639141, "
-                        "I-200-26044-639142; the figure itself comes from the DOL's FY2026 Q4 disclosure file, "
-                        "and the site may lag its newest filings")
+                        "I-200-26044-639142; the figure itself comes from U.S. DOL LCA disclosure data FY2026 Q4, "
+                        "and the site may lag its newest filings; the DOL's own file (FY2026 Q4, Excel, 100 MB+) "
+                        "is too large for a browser to open: download it from How the pay was worked out")
+    assert "also" not in s  # no h1bgrader page pasted: nothing guessed
 
 
-def test_without_a_search_the_lca_chip_opens_the_dol_file_its_filings_are_in_and_names_it_and_the_cases():
-    s = by_key(paysources.sources(linked_job(), est=filed(), lca_cached=True))["lca"]  # no employer to search for
-    assert s["href"] == FILE26 and "site" not in s
-    assert s["tip"] == ("Open the DOL's FY2026 Q4 disclosure file to verify: 14 certified filings for Initech "
-                        "(Boulder, CO); base pay only, not total compensation; examples by case number: "
-                        "I-200-26044-639140, I-200-26044-639141, I-200-26044-639142")
-    two = by_key(paysources.sources(linked_job(), lca_cached=True, est=filed(
-        files=[{"fy": 2026, "quarter": 4, "label": "FY2026 Q4", "url": FILE26},
-               {"fy": 2025, "quarter": 4, "label": "FY2025 Q4", "url": FILE25}])))["lca"]
-    assert two["href"] == FILE26
-    assert two["tip"].startswith("Open the DOL's FY2026 Q4 disclosure file (the newest of 2 files it draws on) "
-                                 "to verify")
-    market = by_key(paysources.sources(linked_job(), lca_cached=True,
-                                       est=filed(where=f"CO, {lca.MARKET}", count=40)))["lca"]
-    assert market["href"] == FILE26 and "not this employer's" in market["tip"] and market["market"]
-    assert market["tip"].startswith("Open the DOL's FY2026 Q4 disclosure file")  # labelled as the file, no search
+def test_a_market_chip_opens_the_titles_search_in_the_jobs_city_and_says_what_the_page_lists():
+    market = {"where": f"CO, {lca.MARKET}", "count": 40}
+    city = lca.title_search_url("Senior Software Engineer", "Boulder")
+    s = by_key(paysources.sources(linked_job(), lca_cached=True,
+                                  est=filed(search_url=city, search_city="Boulder", **market)))["lca"]
+    assert s["href"] == city and s["market"] and s["site"] == "h1bdata.info"
+    assert "city=Boulder" in s["href"] and "em=&" in s["href"] and ".xlsx" not in s["href"]
+    assert ("40 certified filings by other employers in CO, not this employer's; base pay only, not total "
+            "compensation; the page lists every employer's filings for this title in Boulder; the figure covers CO;"
+            ) in s["tip"]
+    anywhere = by_key(paysources.sources(linked_job(), lca_cached=True,
+                                         est=filed(search_url=lca.title_search_url("Senior Software Engineer"),
+                                                   **market)))["lca"]
+    assert "city=&" in anywhere["href"]
+    assert "every employer's filings for this title in any state; the figure covers CO" in anywhere["tip"]
 
 
-def test_without_a_recorded_file_the_lca_chip_is_plain_and_says_in_words_where_the_figure_comes_from():
+def test_the_dol_file_is_named_in_words_in_the_tip_but_never_the_chips_link():
+    two = by_key(paysources.sources(linked_job(), lca_cached=True, est=filed(search_url=SEARCH, files=[
+        {"fy": 2026, "quarter": 4, "label": "FY2026 Q4", "url": FILE26},
+        {"fy": 2025, "quarter": 4, "label": "FY2025 Q4", "url": FILE25}])))["lca"]
+    assert two["href"] == SEARCH
+    assert "U.S. DOL LCA disclosure data FY2026 Q4, FY2025 Q4" in two["tip"]
+    assert "(FY2026 Q4, FY2025 Q4, Excel, 100 MB+) is too large for a browser to open" in two["tip"]
+    assert ".xlsx" not in two["tip"] and "dol.gov" not in two["tip"]  # words only: no address in the hover
+    with_file_only = by_key(paysources.sources(linked_job(), est=filed(), lca_cached=True))["lca"]
+    assert "href" not in with_file_only  # a file and no search: a plain chip, never the file
+
+
+def test_without_a_search_the_lca_chip_is_plain_and_says_in_words_where_the_figure_comes_from():
     s = by_key(paysources.sources(linked_job(), est=filed(url=None, files=[]), lca_cached=True))["lca"]
     assert "href" not in s  # the DOL's page of every year's files shows no figure: never the chip's link
     assert s["tip"] == ("14 certified filings for Initech (Boulder, CO); base pay only, not total compensation; "
@@ -253,12 +268,73 @@ def test_without_a_recorded_file_the_lca_chip_is_plain_and_says_in_words_where_t
     assert not s["tip"].startswith("Open")
     # even an address left over from an older cache (the DOL's performance page) is no link
     stale = by_key(paysources.sources(linked_job(), est=filed(url=lca.PAGE, files=[]), lca_cached=True))["lca"]
-    assert "href" not in stale and stale["url"] is None
+    assert "href" not in stale and "url" not in stale
     legacy = [{"fy": 2026, "quarter": 4, "label": "FY2026 Q4", "url": lca.PAGE}]
-    assert "href" not in by_key(paysources.sources(linked_job(), est=filed(url=lca.PAGE, files=legacy),
-                                                   lca_cached=True))["lca"]
+    old = by_key(paysources.sources(linked_job(), est=filed(url=lca.PAGE, files=legacy), lca_cached=True))["lca"]
+    assert "href" not in old and "performance" not in old["tip"]
     odd = by_key(paysources.sources(linked_job(), est=filed(search_url="javascript:alert(1)"), lca_cached=True))["lca"]
-    assert odd["href"] == FILE26  # a search address that is no web address is never the link
+    assert "href" not in odd  # a search address that is no web address is never the link, and the file isn't either
+
+
+GRADER = "https://h1bgrader.com/h1b-sponsors/initech-4l0y3do1kx/lca/2026"
+
+
+def test_an_employers_chip_also_offers_the_pasted_h1bgrader_page_for_the_fiscal_year_the_figure_uses():
+    rows = [{"fy": 2025, "wage": 1}, {"fy": 2026, "wage": 2}]
+    s = by_key(paysources.sources(linked_job(), est=filed(search_url=SEARCH, rows=rows), lca_cached=True,
+                                  lca_page=lca.grader_page(GRADER)))["lca"]
+    assert s["href"] == SEARCH  # the chip is still the h1bdata.info search
+    assert s["also"] == [{"site": "h1bgrader.com", "href": GRADER,
+                          "label": "h1bgrader.com, this employer's FY2026 filings"}]
+    assert s["tip"].endswith("; also: h1bgrader.com, this employer's FY2026 filings (another third-party site that "
+                             "republishes the DOL's data, not the DOL)")
+    older = by_key(paysources.sources(linked_job(), est=filed(search_url=SEARCH, rows=rows[:1]), lca_cached=True,
+                                      lca_page=GRADER))["lca"]
+    assert older["also"][0]["href"].endswith("/h1b-sponsors/initech-4l0y3do1kx/lca/2025")  # the year is swapped in
+    # nothing pasted, or a pasted address that is no h1bgrader page, or other employers' filings: nothing offered
+    for page, est in ((None, filed(search_url=SEARCH, rows=rows)), ("https://evil.example/h1b-sponsors/x/lca/2026",
+                                                                   filed(search_url=SEARCH, rows=rows)),
+                      (GRADER, filed(search_url=SEARCH, rows=rows, where=f"CO, {lca.MARKET}"))):
+        got = by_key(paysources.sources(linked_job(), est=est, lca_cached=True, lca_page=page))["lca"]
+        assert "also" not in got and "h1bgrader" not in got["tip"]
+
+
+def test_the_lca_page_is_kept_per_company_validated_and_cleared_like_the_rest_of_its_health(watchlist, capsys):
+    cfg = config.load(watchlist)
+    cli.main(["-c", str(watchlist), "health", "Initech", "--lca-page",
+              "https://www.h1bgrader.com/h1b-sponsors/Initech-4l0y3do1kx/lca/2024?tab=x#top"])
+    assert "LCA page https://h1bgrader.com/h1b-sponsors/initech-4l0y3do1kx" in capsys.readouterr().out
+    store = Store(cfg.state)
+    assert store.health("initech, inc.")["lca_page"] == "https://h1bgrader.com/h1b-sponsors/initech-4l0y3do1kx"
+    assert store.health("Initech")["as_of"] is None  # a page address is no health fact: it makes no "as of today"
+    got = by_key(paysources.gather(cfg, store, linked_job(), None, filed(search_url=SEARCH,
+                                                                          rows=[{"fy": 2026, "wage": 1}])))["lca"]
+    assert got["also"][0]["href"] == GRADER and got["href"] == SEARCH
+    for bad in ("https://evil.example/h1b-sponsors/initech-4l0y3do1kx/lca/2026",
+                "http://h1bgrader.com/h1b-sponsors/initech-4l0y3do1kx",
+                "https://h1bgrader.com.evil.example/h1b-sponsors/initech-4l0y3do1kx",
+                "https://h1bgrader.com/h1b-sponsors/", "https://h1bgrader.com/other/initech-4l0y3do1kx",
+                "https://h1bgrader.com/h1b-sponsors/ini tech", "initech-4l0y3do1kx", "javascript:alert(1)"):
+        with pytest.raises(ValueError, match="an LCA page address looks like"):
+            store.set_health("Initech", lca_page=bad)
+    assert store.health("Initech")["lca_page"] == "https://h1bgrader.com/h1b-sponsors/initech-4l0y3do1kx"
+    store.set_health("Initech", lca_page="")  # an empty one clears it
+    assert store.health("Initech") is None
+    nothing = by_key(paysources.gather(cfg, store, linked_job(), None, filed(search_url=SEARCH,
+                                                                             rows=[{"fy": 2026, "wage": 1}])))["lca"]
+    assert "also" not in nothing and "h1bgrader" not in nothing["tip"]
+    store.close()
+
+
+def test_h1bgrader_urls_are_built_from_the_pasted_page_and_never_guessed():
+    page = lca.grader_page(GRADER)
+    assert page == "https://h1bgrader.com/h1b-sponsors/initech-4l0y3do1kx"
+    assert lca.grader_page(page + "/") == page and lca.grader_page(page + "/lca/2019") == page
+    assert lca.grader_url(page, 2024) == "https://h1bgrader.com/h1b-sponsors/initech-4l0y3do1kx/lca/2024"
+    assert lca.grader_url(GRADER, 2025) == "https://h1bgrader.com/h1b-sponsors/initech-4l0y3do1kx/lca/2025"
+    assert lca.grader_url(page) == page  # no year known: the employer's page
+    assert lca.grader_url(None, 2026) is None and lca.grader_url("", 2026) is None
+    assert lca.grader_url("https://evil.example/h1b-sponsors/x-1/lca/2026", 2026) is None
 
 
 @pytest.mark.parametrize("url", ["", "u", "#", "javascript:alert(1)", "/relative/path", "https://", "manual:1"])
@@ -316,24 +392,38 @@ def every_lca_state():
     neither, and a cache built before files were kept (whose address was the DOL's performance page)."""
     market = {"where": f"CO, {lca.MARKET}", "count": 40}
     page = [{"fy": 2026, "quarter": 4, "label": "FY2026 Q4", "url": lca.PAGE}]
+    title = "Senior Software Engineer"
+    here = {"search_url": lca.title_search_url(title, "Boulder"), "search_city": "Boulder"}
+    anywhere = {"search_url": lca.title_search_url(title)}
     return {"search+file": filed(search_url=SEARCH), "file only": filed(),
             "search only": filed(url=None, files=[], search_url=SEARCH), "nothing": filed(url=None, files=[]),
-            "market+file": filed(**market), "market, nothing": filed(url=None, files=[], **market),
-            "old cache": filed(url=lca.PAGE, files=[]), "old cache, page as a file": filed(url=lca.PAGE, files=page)}
+            "market in a city+file": filed(**market, **here), "market anywhere+file": filed(**market, **anywhere),
+            "market in a city, no file": filed(url=None, files=[], **market, **here),
+            "market, nothing": filed(url=None, files=[], **market),
+            "old cache": filed(url=lca.PAGE, files=[]), "old cache, page as a file": filed(url=lca.PAGE, files=page),
+            "old cache, search": filed(url=lca.PAGE, files=page, search_url=SEARCH)}
 
 
-def test_no_lca_chip_in_any_state_links_to_the_dols_page_of_every_file():
+def test_no_lca_chip_in_any_state_links_to_the_dols_page_of_every_file_or_to_any_file():
     for name, est in every_lca_state().items():
-        chip = by_key(paysources.sources(linked_job(), est=est, lca_cached=True))["lca"]
-        assert PERFORMANCE not in (chip.get("href") or ""), name
-        assert PERFORMANCE not in (chip.get("url") or ""), name
-        for text in (chip["tip"], chip["detail"], chip["value"]):
-            assert PERFORMANCE not in text, name
-        if "href" not in chip:  # a plain chip says in words where the figure comes from
-            assert "U.S. DOL LCA disclosure data" in chip["tip"] and "no single page shows it" in chip["tip"], name
-            assert not chip["tip"].startswith("Open"), name
-        else:
-            assert chip["href"] in (SEARCH, FILE26), name
+        for page in (None, GRADER):
+            chip = by_key(paysources.sources(linked_job(), est=est, lca_cached=True, lca_page=page))["lca"]
+            assert PERFORMANCE not in (chip.get("href") or ""), name
+            assert "url" not in chip, name  # the file's address is not on the chip at all
+            for text in (chip["tip"], chip["detail"], chip["value"]):
+                assert PERFORMANCE not in text, name
+                assert ".xlsx" not in text and "dol.gov" not in text, name  # the file is named, never addressed
+            href = chip.get("href") or ""
+            assert ".xlsx" not in href and "dol.gov" not in href and "/agencies/" not in href, name
+            if "href" not in chip:  # a plain chip says in words where the figure comes from
+                assert "U.S. DOL LCA disclosure data" in chip["tip"] and "no single page shows it" in chip["tip"], name
+                assert not chip["tip"].startswith("Open"), name
+            else:  # a chip with a link opens h1bdata.info's search for the employer, or the title's for a market
+                assert href.startswith("https://h1bdata.info/index.php?"), name
+                assert ("em=&" in href) == bool(chip.get("market")), name
+                assert chip["tip"].startswith("Open h1bdata.info, a third-party site that republishes the DOL's"), name
+            for also in chip.get("also", []):  # h1bgrader: the pasted page of an employer's own filings only
+                assert also["href"].startswith("https://h1bgrader.com/h1b-sponsors/") and not chip.get("market"), name
 
 
 def test_the_estimate_a_chip_is_built_from_never_carries_the_performance_page_either():
@@ -342,6 +432,15 @@ def test_the_estimate_a_chip_is_built_from_never_carries_the_performance_page_ei
             continue  # built by hand to stand for an older cache's leftovers; the paysources guard handles those
         assert PERFORMANCE not in json.dumps(est.to_dict()), name
         assert PERFORMANCE not in "\n".join(report.lca_lines(est)), name
+
+
+def test_the_report_names_h1bdata_info_for_browsing_and_the_dol_file_only_as_a_labelled_download():
+    lines = report.lca_lines(filed(search_url=SEARCH))
+    assert lines[-2] == ("  Data: U.S. DOL LCA disclosures; browse the filings on h1bdata.info, a third-party site "
+                         f"that republishes it (not the DOL): {SEARCH}")
+    assert lines[-1] == ("  Download the DOL file (FY2026 Q4, Excel, 100 MB+; too large for a browser to open): "
+                         f"{FILE26}")
+    assert FILE26 not in lines[-2]
 
 
 def test_the_performance_page_is_named_only_where_the_dols_files_are_read():

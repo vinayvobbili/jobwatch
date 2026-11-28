@@ -543,7 +543,8 @@ def health_lines(h: dict | None) -> list[tuple[str, str]]:
     rows = [("company", " / ".join(x for x in (h["listing"], h["stage"]) if x)),
             ("kind", KIND_WORDS.get(h["kind"])), ("raised", h["raised"]),
             ("revenue", h["revenue"]), ("headcount", h["headcount"]), ("layoffs", h["layoffs"]),
-            ("rating", h["rating"]), ("risk", h["risk"]), ("sources", h["sources"]), ("health", when)]
+            ("rating", h["rating"]), ("risk", h["risk"]), ("sources", h["sources"]),
+            ("LCA page", h.get("lca_page")), ("health", when)]
     return [(label, value) for label, value in rows if value]
 
 

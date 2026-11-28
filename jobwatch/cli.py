@@ -2952,6 +2952,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--rating", help="employee rating, e.g. 4.1 (Glassdoor)")
     p.add_argument("--risk", help="a short risk note")
     p.add_argument("--sources", help="links the above came from")
+    p.add_argument("--lca-page", dest="lca_page", metavar="URL", help="the company's page on h1bgrader.com, copied "
+                   "from your browser (https://h1bgrader.com/h1b-sponsors/<company>-<id>/lca/2026: the id is the "
+                   "site's, so jobwatch can't guess it); the LCA chip then links it beside h1bdata.info, for the "
+                   "year its figure uses. Never fetched")
     p.add_argument("--as-of", dest="as_of", metavar="DAY", help="when it was true: YYYY-MM-DD (default: today)")
     p.add_argument("--clear", action="store_true", help="forget everything kept for this company first")
     p.set_defaults(func=cmd_health)

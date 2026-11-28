@@ -37,23 +37,36 @@ with a small arrow-out icon, that opens the page where you can check it, in a ne
 - **Levels** opens the Levels.fyi page jobwatch read the figure from (the company's salary page for that kind of work,
   or its regional page when your region is set), so you can see the level and median it picked. It only appears with
   `pay.levels` on, which is off unless you turn it on.
-- **LCA** opens a page of the filings behind the figure. The Department of Labor publishes H-1B filings only as big
-  spreadsheets, one per fiscal year and quarter, and has no web page for a single filing, so there is nothing more
-  specific on the DOL's own site to open. The chip therefore opens [h1bdata.info](https://h1bdata.info), an independent
-  site that republishes the DOL's files, on its search for that employer and job title: one row per filing, and a
-  page per case number. The hover says plainly that this is a third-party site, not the DOL, that the figure itself is
-  computed from the DOL's data (and which file: "FY2026 Q4 disclosure file"), how many filings and from which years,
-  and the case numbers of the examples. The site may lag the DOL's newest quarter, so the authoritative source is the
-  DOL file, linked in "How the pay was worked out" as **Source file: DOL FY2026 Q4**. There the example filings are
-  listed (case number with a copy button, employer, title, place, wage, level, start year, file), so each can be found
-  by case number in the file's CASE_NUMBER column; each also links to its page on h1bdata.info, and a "See these
-  filings" link repeats the search. When the figure is other employers' filings in your home state, there is no one
-  employer to search for, so the chip opens the DOL file instead (labelled as the file). When no specific page is
-  known, the chip is a plain one with no link: its hover says in words where the figure comes from ("U.S. DOL LCA
-  disclosure data: no single page shows it"). It never opens the DOL's page that lists every year's files for every
-  employer, which shows no figure and so would only look like proof. A cache made before jobwatch kept each filing's
-  file has no DOL file to link until you run `jobwatch lca update --links`: one read of the DOL's page, no download,
-  that fills in each file's address and which file each filing is in. It is base pay only.
+- **LCA** always opens a search on [h1bdata.info](https://h1bdata.info), an independent site that republishes the DOL's
+  H-1B filings: one row per filing, and a page per case number. The Department of Labor publishes them only as
+  spreadsheets of 100 MB or more, one per fiscal year and quarter, which a browser cannot open (Chrome's viewer runs
+  out of memory), and has no web page for a single filing; so the chip never links to a DOL file. For an employer's
+  own filings the search is that employer and job title, all years. For other employers' filings in your home state
+  (the "mkt" chip) there is no one employer, so it is the job title's search over every employer, limited to the job's
+  city when the posting names one (h1bdata.info's city field takes a city's name; it has no state field, so a state
+  can't be asked for): the hover says what the page lists and that the figure covers the state. The hover also says
+  plainly that h1bdata.info is a third-party site, not the DOL; that the figure is computed from the U.S. DOL LCA
+  disclosure data (and which file, "FY2026 Q4"); how many filings and from which years; and the case numbers of the
+  examples. The site may lag the DOL's newest quarter. In "How the pay was worked out" the example filings are listed
+  (case number with a copy button, employer, title, place, wage, level, start year, file), each with its page on
+  h1bdata.info, a "Browse these filings" link, and last a labelled **Download the DOL file** (FY2026 Q4, Excel, 100 MB+:
+  save it and find a case number in its CASE_NUMBER column), which is a download, never what a click on the chip does.
+  When there is no search to offer, the chip is a plain one with no link: its hover says in words where the figure
+  comes from ("U.S. DOL LCA disclosure data: no single page shows it"). It never opens the DOL's page that lists every
+  year's files for every employer either, which shows no figure and so would only look like proof. A cache made
+  before jobwatch kept each filing's file has no file to offer for download until you run `jobwatch lca update
+  --links`: one read of the DOL's page, no download, that fills in each file's address and which file each filing is
+  in. It is base pay only.
+  **Also h1bgrader.com.** [h1bgrader.com](https://h1bgrader.com) is a second third-party site that republishes the
+  same data, with a page per employer and year. Its page addresses carry an id the site makes
+  (`.../h1b-sponsors/initech-4l0y3do1kx/lca/2026`), so jobwatch can't build one from a name and never fetches the
+  site: paste the address of the company's page once, in the Company tab's health form ("H-1B (LCA) page on
+  h1bgrader.com") or with `jobwatch health Initech --lca-page https://h1bgrader.com/h1b-sponsors/initech-4l0y3do1kx/lca/2026`
+  (any year works: it is kept without the year, and an address that isn't an https h1bgrader.com
+  `/h1b-sponsors/<slug>` one is refused). The employer's LCA chip then mentions it in its hover and lists it in "How the
+  pay was worked out" as "Also: h1bgrader.com, this employer's FY2026 filings", for the newest fiscal year the figure
+  uses. Without one, nothing is shown (no address is guessed), and other employers' filings never get it. It is
+  kept with the company's other health notes in your state file, never in the repository.
 - **Glassdoor** opens a Glassdoor salary search for the company and job title. The figure on the chip is the one you
   typed in, and Glassdoor has no fixed page for a company that jobwatch could promise, so this is a search that you
   read yourself, not the page the number came from. The link is built from the company and title already on the

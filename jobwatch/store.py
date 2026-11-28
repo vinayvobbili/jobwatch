@@ -39,9 +39,11 @@ COMP_FIELDS = ("base", "bonus", "equity", "signon", "asked", "offered", "note", 
 ROLES = ("product", "customer", "internal")  # builds the company's product; customer-facing engineering; internal tools
 # What is known of a company's health, per company: public or private, stage and last round, total raised, revenue
 # or growth, headcount trend, recent layoffs, employee rating, a risk note, source links, and the day it was true;
-# and the kind of company it is (COMPANY_KINDS), for the career part of the Comps suggestion.
+# and the kind of company it is (COMPANY_KINDS), for the career part of the Comps suggestion. lca_page is the address of
+# the company's page on h1bgrader.com (pasted by the person: its slug has an id the site makes), for the LCA chip.
 HEALTH_FIELDS = ("listing", "stage", "raised", "revenue", "headcount", "layoffs", "rating", "risk", "sources", "as_of",
-                 "kind")
+                 "kind", "lca_page")
+NO_AGE = ("kind", "lca_page")  # what a company is and where its page is don't age: changing them leaves as_of alone
 LISTINGS = ("public", "private")
 # a technology company; consulting; a non-tech business whose IT builds for itself
 COMPANY_KINDS = ("tech", "consulting", "enterprise")
@@ -289,6 +291,7 @@ CREATE TABLE IF NOT EXISTS company_health (
     sources TEXT,
     as_of TEXT,
     kind TEXT,
+    lca_page TEXT,
     set_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS activity (
@@ -556,6 +559,7 @@ class Store:
                         raise
             for table, column, kind in (("comps", "role", "TEXT"), ("comps", "career_note", "TEXT"),
                                         ("comps", "glassdoor", "TEXT"), ("company_health", "kind", "TEXT"),
+                                        ("company_health", "lca_page", "TEXT"),
                                         ("unwatched", "looked_at", "TEXT"), *_BOARD_CHECK_COLUMNS):
                 if column not in {r["name"] for r in self.db.execute(f"PRAGMA table_info({table})")}:
                     try:
@@ -2066,6 +2070,9 @@ class Store:
             raise ValueError(f"listing must be {' or '.join(LISTINGS)}")
         if fields.get("kind") and fields["kind"].strip().lower() not in COMPANY_KINDS:
             raise ValueError(f"kind must be {', '.join(COMPANY_KINDS[:-1])} or {COMPANY_KINDS[-1]}")
+        if fields.get("lca_page") and fields["lca_page"].strip():
+            from .lca import grader_page  # a pasted address, kept as the company's page without its year tail
+            fields = {**fields, "lca_page": grader_page(fields["lca_page"])}
         given = {k: v.strip() or None for k, v in fields.items() if v is not None}
         if given.get("listing"):
             given["listing"] = given["listing"].lower()
@@ -2073,8 +2080,8 @@ class Store:
             given["kind"] = given["kind"].lower()
         if "as_of" in given:
             given["as_of"] = day(given["as_of"])
-        elif any(v for k, v in given.items() if k != "kind"):  # new facts are true as of today unless the person
-            # says when they were read (what kind of company it is doesn't age)
+        elif any(v for k, v in given.items() if k not in NO_AGE):  # new facts are true as of today unless the person
+            # says when they were read (what kind of company it is, and where its page is, don't age)
             given["as_of"] = date.today().isoformat()
         have = self.health(company) or {}
         merged = {k: given.get(k, have.get(k)) for k in HEALTH_FIELDS}
