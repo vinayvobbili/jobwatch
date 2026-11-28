@@ -273,6 +273,57 @@ scoreable again at once: nothing about it stays marked.
 once a day however often something asked for it) and, if Claude's cost per score is recorded, about what that saved.
 Settings > Scoring says the same in one line, and `jobwatch score --cost` ends with it.
 
+## What the fit score sees
+
+By default the fit scorer reads your **resume and nothing else**. A one- or two-page resume leaves out things you
+have done, so the same gap can come back job after job. If you keep a fact library for
+[resume-kit](https://github.com/vinayvobbili/resume-kit) (`profile.yaml`) and a story file, you can let the scorer
+read more. Settings → AI & fit scores → **What the scorer reads about you**, or `scoring.context` in the watchlist:
+
+- **Resume only** (`resume`, the default): nothing else is sent.
+- **+ Profile facts** (`resume_facts`): the lines of your profile that are resume wording already: skills lines,
+  role bullets (with the role's title and employer, never its town), project items, degrees and coursework,
+  certifications. Never your name, contact details, or anything under a key that reads private, personal, family,
+  immigration, pay, salary or notes. A line that trips a `forbidden` rule in the `guardrails.yaml` beside your
+  profile is left out, so the scorer is never told a claim your own guardrails forbid. Lines the resume already says
+  are left out, and so is the shorter of two near copies.
+- **+ Facts and story digest** (`resume_facts_stories`): and each story reduced to a resume-style line: its title,
+  its skills, and one outcome sentence from its result. The digest is made by plain code, never a model.
+  Parenthetical notes and quoted speech are removed first; then a title, tag or sentence is dropped when it trips a
+  guardrail, names an internal name (a guardrail whose id says "internal", or a word in `scoring.context_deny`), says
+  one of the story's `avoid` details, reads like a note to yourself ("ask before using one"), has a capitalised word
+  (a person, a team, a system) that neither your resume nor the facts sent use, or has a figure (a number, a
+  percentage, a number word) they don't state. When in doubt a story gives only its skills. **Full stories never
+  leave your computer**: what you did, the hard part and the rest of the result stay in your file.
+
+```yaml
+scoring:
+  context: resume_facts_stories
+  context_deny: [Bluebox, Project Falcon]   # words no fact or digest line sent may carry (internal names, say)
+```
+
+**See it first.** Switching to more than the resume on the page opens a preview of exactly what would be sent, with
+its size in tokens, and only **Send this** saves the setting (Cancel or Esc leaves it as it was). **What the scorer
+sees** shows it any time, and **Copy** copies it. From the shell, `jobwatch scores --show-context` prints the same:
+the resume text, then what is added to it, then what was left out and why (that part is never sent).
+`--context resume_facts` shows another setting before you switch; `--json` gives it as data.
+
+**Try it on one job.** `jobwatch score KEY --force --context resume_facts_stories --dry-run` scores one job with that
+setting and prints the new score and gaps beside the stored ones. Nothing is saved and the watchlist keeps its
+setting (the call is still paid for).
+
+**Your scores stay as made.** Each score records what its scorer read (the setting, and a short fingerprint of the
+text added), shown under "Why this score" and in the ring's tooltip. A change of setting never makes a score stale and
+nothing is scored again on its own: new scores read the new setting, and `jobwatch scores` says how many were made
+with another one. Score again the ones that matter with **Mark stale** (below) or the ↻ button.
+
+**Where it goes.** The added text goes to whichever scorer runs: Claude's API, agy, a provider. If even a sanitized
+digest is more than you want a hosted model to read, keep **Resume only** there and use the
+[story check](#your-stories-and-the-gaps), which runs on your computer, or score with the local model
+(`scoring.backend: local`), where nothing leaves it. It needs a shortlist-ai whose `match_jobs` takes `context`
+(the release after 0.3.0); with an older one, scoring stops and says so rather than scoring the resume alone under
+the new setting.
+
 ## A new resume and the scores you already have
 
 A rebuilt resume doesn't change a score, hide one or ask for a new one. Every job keeps the score it has, and
@@ -333,14 +384,16 @@ difference to aim down. Nothing is kept, the prompts included: put them in Setti
 
 ## Your stories and the gaps
 
-A fit score reads your resume and nothing else. Something you did that lives in one of your stories (the story
+A fit score reads your resume and nothing else (unless [you let it read more](#what-the-fit-score-sees)). Something
+you did that lives in one of your stories (the story
 file you keep with **Find a story** or the `save_story` tool, see [interview prep](interview-prep.md)) and not in a
 resume line comes back as a gap: "driving adoption of new engineering practices" marked missing, when a story of
 yours is exactly that. The story check is a second look at those gaps, against your stories.
 
 It's optional. With no story file nothing changes, and nothing is shown.
 
-**Private by design.** Your stories never go to the fit scorer (Claude, agy or a provider): that stays resume-only.
+**Private by design.** Your stories never go to the fit scorer (Claude, agy or a provider); with
+[`scoring.context: resume_facts_stories`](#what-the-fit-score-sees) only a sanitized digest line per story does.
 The check runs on your computer:
 
 - **By tags**: each story's skills, title and words against the requirement's words (with word endings and common

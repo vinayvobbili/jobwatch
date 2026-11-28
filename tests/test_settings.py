@@ -49,7 +49,7 @@ def test_the_defaults_are_the_values_once_fixed_in_the_code(watchlist):
     assert d["suggestions"] == {"half_life": 30, "limit": 10, "auto_watch": False, "min_jobs": 2, "never_watch": (),
                                "watch_always": ()}
     assert d["learning"]["jobs"] == 5
-    assert d["scoring"] == {"backend": "local", "top": 0} and d["fetch_every"] == "6h"
+    assert d["scoring"] == {"backend": "local", "top": 0, "context": "resume"} and d["fetch_every"] == "6h"
     assert d["alerts"]["imap"]["senders"] == list(config.ALERT_SENDERS)
 
 

@@ -8,6 +8,22 @@
   only signal. The freed space shows the job's Worth it score under "must-haves 10/14" ("worth it 74", the Comps tab's
   own score, with its parts on hover), on Today and the Queue once the pay and the rest have loaded, and on every
   card whatever the order (before, only while the Worth it order was on, as a chip by the title).
+
+- Added: **what the fit score sees, and an opt-in to show it more than the resume.** New `scoring.context`:
+  `resume` (the default: nothing changes), `resume_facts` (adds your resume-kit profile's skills lines, role bullets,
+  projects, degrees and certifications; never contact details, private keys, or a line your `guardrails.yaml`
+  forbids; lines the resume already says are left out) or `resume_facts_stories` (also a digest of your stories: one
+  resume-style line each, made by plain code, never a model; a title, tag or sentence with a name, an internal name, a
+  figure or a capitalised word the resume and facts don't use, an `avoid` detail or a note to yourself is dropped,
+  down to the story's skills alone; full stories never leave your computer). `scoring.context_deny` lists words no
+  fact or digest line may carry. Settings → AI & fit scores → What the scorer reads about you previews exactly what is
+  sent, with its size in tokens and a Copy button, and switching to more asks first (only **Send this** saves).
+  `jobwatch scores --show-context [--context MODE] [--json]` prints the same; `jobwatch score KEY --context MODE
+  --dry-run` tries one job without saving. Each score records what it read (under "Why this score"); a change of
+  setting stales no score, and `jobwatch scores` counts the ones made with another. The dev snapshot copies the
+  profile's guardrails. Needs a shortlist-ai that takes `context` (`shortlist-ai jobs --context FILE`).
+  docs/guide/fit-scores.md#what-the-fit-score-sees.
+
 - Changed: **the company's own board comes before reading LinkedIn or Indeed.** A LinkedIn or Indeed job with no
   posting text is looked for on the company's own board before the browser extension may read it: the company's posting
   is the original text, its link is where you apply (not Easy Apply), the board check notices when it closes, and it

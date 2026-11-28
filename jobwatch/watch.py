@@ -24,6 +24,7 @@ from . import (
     lca,
     levels,
     linkedin,
+    scorecontext,
     sources,
     suggest,
 )
@@ -557,7 +558,7 @@ def queue(cfg: Config, store: Store, pay_budget: int = 0) -> list[Entry]:
 
 def entries_for(cfg: Config, store: Store, rows: list[tuple[Job, dict]], pay_budget: int = 0) -> list[Entry]:
     """Any tracked jobs as the queue describes its own (see queue), whatever their status."""
-    rid = resume_id(cfg.resume, cfg.prompts) if cfg.resume and cfg.resume.is_file() else None
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
     contacts = load_contacts(cfg)
     reader = levels.Reader(store, pay_budget) if cfg.pay.levels else None
     index = jobpass.acted_index(store)
@@ -1039,7 +1040,7 @@ def unscored_reasons(cfg: Config, store: Store, failed: dict[str, str] | None = 
     scorer; without them, a job is described by where it stands in the scorer's line."""
     failed = {**failed_scores(cfg, store), **(failed or {})}
     has_resume = bool(cfg.resume and cfg.resume.is_file())
-    fits = store.scores(resume_id(cfg.resume, cfg.prompts)) if has_resume else {}
+    fits = store.scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id)) if has_resume else {}
     groups = scoring_line(cfg, store)  # the scorer's order
     line = [e.job.key for e in groups if _scorable(e) and e.job.key not in failed and e.job.key != current]
     line, capped = _split_capped(cfg, store, groups, line)
@@ -1097,7 +1098,7 @@ def unscored_reason(cfg: Config, store: Store, job: Job, reasons: dict[str, dict
     if (why := (unscored_reasons(cfg, store) if reasons is None else reasons).get(job.key)) is not None:
         return why
     has_resume = bool(cfg.resume and cfg.resume.is_file())
-    if has_resume and store.score(job.key, resume_id(cfg.resume, cfg.prompts)):
+    if has_resume and store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id)):
         return None
     if record is None:
         record = store.rows([job.key]).get(job.key, (job, {}))[1]
@@ -1162,20 +1163,20 @@ def job_fits(cfg: Config, store: Store) -> dict[str, dict]:
     """Every job's fit score as the page shows it (see _fits), read once for a list; none without a resume."""
     if not (cfg.resume and cfg.resume.is_file()):
         return {}
-    return _fits(store, resume_id(cfg.resume, cfg.prompts))
+    return _fits(store, resume_id(cfg.resume, cfg.prompts, cfg.context_id))
 
 
 def job_fit(cfg: Config, store: Store, key: str) -> dict | None:
     """One job's fit score as the page shows it: its newest, flagged "stale" when it is (see _fits)."""
     if not (cfg.resume and cfg.resume.is_file()):
         return None
-    return _fits(store, resume_id(cfg.resume, cfg.prompts)).get(key)
+    return _fits(store, resume_id(cfg.resume, cfg.prompts, cfg.context_id)).get(key)
 
 
 def judged_pass(cfg: Config, store: Store) -> jobpass.Pass:
     """Every new and shown job judged by the filters with its stored fit score, run once and remembered until
     something is written (see jobpass.py): what Today, hidden, the scorer's line, Skills and Referrals share."""
-    rid = resume_id(cfg.resume, cfg.prompts) if cfg.resume and cfg.resume.is_file() else None
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
     return jobpass.judged(cfg, store, rid, lambda: _fits(store, rid))
 
 
@@ -1189,7 +1190,7 @@ def _matching(cfg: Config, store: Store, statuses: tuple[str, ...],
     under an older resume counts as any other."""
     rejected: dict[str, int] = {}
     entries = []
-    rid = resume_id(cfg.resume, cfg.prompts) if cfg.resume and cfg.resume.is_file() else None
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
     fits = _fits(store, rid) if rid else {}
     index = jobpass.acted_index(store)
     # The filters have judged every job already (see jobpass.py, remembered until something is written). Only
@@ -1236,7 +1237,7 @@ def failed_scores(cfg: Config, store: Store) -> dict[str, str]:
     left alone until then (a restart doesn't try them again), unless the resume, the prompts or the model change."""
     if not (cfg.resume and cfg.resume.is_file()):
         return {}
-    return store.score_failures(resume_id(cfg.resume, cfg.prompts), cfg.score_model, SCORE_RETRY)
+    return store.score_failures(resume_id(cfg.resume, cfg.prompts, cfg.context_id), cfg.score_model, SCORE_RETRY)
 
 
 def unscored(cfg: Config, store: Store, skip: set[str] = frozenset(), again: set[str] = frozenset()) -> list[Entry]:
@@ -1323,7 +1324,7 @@ def scoring_line(cfg: Config, store: Store) -> list[Entry]:
     """The jobs the background scorer works through, in its order: the open queued ones first, oldest first,
     since they're the ones about to be applied to (queued by hand, they never passed the filters), then
     Today's, most relevant first, one per company and title (the same role posted per region scores the same)."""
-    rid = resume_id(cfg.resume, cfg.prompts) if cfg.resume and cfg.resume.is_file() else None
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
     fits = _fits(store, rid) if rid else {}
     queued = []
     for job, rec in sorted(store.jobs(("queued",)), key=lambda r: r[1]["status_at"] or ""):
@@ -1529,7 +1530,7 @@ def _step(cfg: Config, store: Store, jobs: list[Job], backend: str, model: str, 
         results, errors = _score_jobs(store, jobs, cfg.resume, backend, cfg.cache, workers=cfg.score_workers,
                                       progress=progress, prompts=cfg.prompts, model=model, keychain=cfg.api_keychain,
                                       batch=batch, key_command=cfg.api_key_command, on_usage=on_usage,
-                                      **_provider_kwarg(cfg, backend))
+                                      **_provider_kwarg(cfg, backend), **context_kwargs(cfg))
     except ScoringUnavailable as e:
         if found := paused_until(str(e)):
             _pause(store, sid, *found)
@@ -1606,6 +1607,13 @@ def pause_end(until: str) -> str:
     clock ends (the credit's total cap)."""
     end = datetime.fromisoformat(until)
     return "resumed" if end >= UNTIL_RESUMED else end.astimezone().strftime("%a %b %-d %-I:%M %p")
+
+
+def context_kwargs(cfg: Config) -> dict:
+    """score_jobs' context= and context_mode=, for a scoring.context beyond the resume (none for the resume alone,
+    or when nothing passed the checks: see scorecontext)."""
+    ctx = scorecontext.current(cfg)
+    return {"context": ctx.text, "context_mode": ctx.mode} if ctx.text else {}
 
 
 def _provider_kwarg(cfg: Config, backend: str) -> dict:
@@ -1691,7 +1699,7 @@ def score_entries(cfg: Config, store: Store, entries: list[Entry], progress: Cal
         entries = without_closed(store, entries, by, skipped)
     if not entries:
         return 0, {}
-    rid = resume_id(cfg.resume, cfg.prompts)
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
     before = {e.job.key: store.score(e.job.key, rid) for e in entries}  # a re-score's old result, for news()
     progress = progress or (lambda m: print(f"  {m}", file=sys.stderr))
     results, errors = score_with_fallback(cfg, store, [e.job for e in entries], progress=progress,
@@ -1762,7 +1770,7 @@ def compare_picks(cfg: Config, store: Store, n: int, by: str = "") -> list[tuple
     """n open jobs with a fit score for the current resume (by: only ones that backend made), spread evenly from
     the lowest score to the highest, so a comparison with another model or prompts (see compare_scores) covers
     the whole range and filters.min_fit. One per company and title: the same role posted twice scores the same."""
-    rid = resume_id(cfg.resume, cfg.prompts)
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
     fits = store.scores(rid)
     seen, scored = set(), []
     for job, _ in store.jobs():
@@ -1791,7 +1799,7 @@ def compare_scores(cfg: Config, picks: list[tuple[Job, dict]], backend: str, mod
     return score_jobs([job for job, _ in picks], cfg.resume, backend, cfg.cache, workers=cfg.score_workers,
                       progress=progress, prompts=cfg.prompts if prompts is None else prompts, model=model,
                       keychain=cfg.api_keychain, batch=batch, key_command=cfg.api_key_command,
-                      **_provider_kwarg(cfg, backend))
+                      **_provider_kwarg(cfg, backend), **context_kwargs(cfg))
 
 
 def build_digest(cfg: Config, store: Store, include_seen: bool = False, score_top: int | None = None,

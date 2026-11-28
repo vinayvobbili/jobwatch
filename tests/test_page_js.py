@@ -1175,6 +1175,7 @@ def test_a_stale_score_is_a_small_clock_by_the_ring_with_the_reason_on_hover(tmp
     rose one for a score marked stale, each with its reason as the tooltip."""
     js = tmp_path / "stale.js"
     js.write_text(page_function("staleNote") + page_function("fitBox") + page_function("storyMust") + """
+const contextRead = () => "the resume only";
 const h = (tag, attrs, ...kids) =>
   ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false) });
 const icon = name => ({ svg: name });

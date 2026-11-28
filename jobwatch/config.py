@@ -210,6 +210,9 @@ def _pay(raw, path: Path) -> Pay:
 
 BACKENDS = ("claude", "local", "agy")  # Anthropic's API, the on-device model (Apple Silicon), or Google's agy CLI
 CHAT_BACKENDS = ("claude", "local")  # what the assistant can run on (agy only scores)
+# What the fit scorer reads about you (scoring.context, see scorecontext.py): the resume alone, the resume and your
+# profile's confirmed facts, or those and a sanitized digest of your stories.
+SCORE_CONTEXTS = ("resume", "resume_facts", "resume_facts_stories")
 
 
 _UNTIL = re.compile(r"\s+until\s+(\S+)\s*$")
@@ -959,6 +962,11 @@ class Config:
     score_rest: int = 10       # scoring.rest: minutes it rests between batches
     unload_after: int = 5      # scoring.unload_after: read and ignored (the local model server unloads when idle)
     prompts: dict[str, str] = field(default_factory=dict)  # scoring.prompts: the edited fit-score prompts
+    # scoring.context: what the fit scorer reads about you (see scorecontext.py): resume (the default), resume_facts
+    # or resume_facts_stories; scoring.context_deny: words no fact or story line may carry to it (beside the
+    # profile's guardrails).
+    score_context: str = "resume"
+    context_deny: tuple[str, ...] = ()
     chat: Chat = field(default_factory=lambda: Chat(backend="local"))
     prep: Prep = field(default_factory=Prep)
     reply: Reply = field(default_factory=Reply)
@@ -1009,6 +1017,14 @@ class Config:
         """The degrees in your profile (profile.yaml: see degrees.py), whose requirements a fit score's gaps
         drop; none when there is no profile or it has no education."""
         return degrees.load(degrees.profile_file(self.path))
+
+    @property
+    def context_id(self) -> str:
+        """The id of what scoring.context adds to the resume, "" for the resume alone (scorecontext.context_id): the
+        last part of the id each fit score is stored under (score.resume_id)."""
+        from .scorecontext import context_id
+
+        return context_id(self)
 
     @property
     def backends(self) -> tuple[str, ...]:
@@ -1492,6 +1508,11 @@ def load(explicit: str | Path | None = None) -> Config:
         raise ConfigError(f"{path}: scoring.same_as is a backend:model (claude:claude-sonnet-5-5) whose scores count "
                           f"as scoring.backend's, or a list of them, got {scoring.get('same_as')!r}")
     same_as = [":".join(fallback_entry(s)) for s in same_as]
+    score_context = str(scoring.get("context") or "resume")
+    if score_context not in SCORE_CONTEXTS:
+        raise ConfigError(f"{path}: scoring.context is what the fit scorer reads about you: "
+                          f"{', '.join(SCORE_CONTEXTS)} (see `jobwatch scores --show-context`), got {score_context!r}")
+    context_deny = _texts(scoring.get("context_deny"), "scoring.context_deny", path)
     learning = raw.get("learning") or {}
     timeline = str(learning.get("timeline", "quarter"))
     if timeline not in TIMELINES:
@@ -1549,6 +1570,7 @@ def load(explicit: str | Path | None = None) -> Config:
         backend=backend, score_providers=providers, score_model=str(scoring.get("model") or "").strip(),
         score_top=_whole(scoring.get("top", 0), "scoring.top", path, "0 scores none when the digest is made"),
         auto_score=auto_score, prompts=_prompts(scoring.get("prompts"), path),
+        score_context=score_context, context_deny=tuple(s for e in context_deny if (s := e.strip())),
         score_batch=_whole(scoring.get("batch", 10), "scoring.batch", path, "0 scores everything in one go"),
         score_batch_api=batch_api,
         score_rest=_whole(scoring.get("rest", 10), "scoring.rest", path, "0 rests not at all"),
@@ -1590,7 +1612,7 @@ def load(explicit: str | Path | None = None) -> Config:
 def defaults() -> dict:
     """What each setting is when the watchlist leaves it out, as Settings shows it (by section, as written)."""
     imap = Imap("", "")
-    return {"scoring": {"backend": "local", "top": 0},
+    return {"scoring": {"backend": "local", "top": 0, "context": "resume"},
             "chat": {k: v for k, v in asdict(Chat()).items()
                      if k not in ("backend", "prompt", "keychain", "key_command")},
             "learning": {"timeline": "quarter", "jobs": Config.learn_jobs},
@@ -1739,6 +1761,10 @@ scoring:
   # batch: 10            # ...this many jobs in a row, then rests (0: no rests)
   # rest: 10             # ...for this many minutes
   # prompts: {}          # edited fit-score prompts, by name (Settings > Fit score prompt; see --show-prompts)
+  # context: resume      # what the scorer reads about you: resume, resume_facts (+ your profile's confirmed facts)
+  #                      # or resume_facts_stories (+ a sanitized digest of your stories); see
+  #                      # `jobwatch scores --show-context`
+  # context_deny: []     # words no fact or story line may carry to the scorer (internal tool names, say)
 
 # The assistant (`jobwatch ask`, Ask jobwatch on the page). Leave a setting out for its default.
 # chat:

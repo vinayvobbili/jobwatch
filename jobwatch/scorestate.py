@@ -20,7 +20,7 @@ import re
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from .score import resume_family, resume_id
+from .score import context_of, resume_family, resume_id
 
 if TYPE_CHECKING:
     from .config import Config
@@ -116,7 +116,7 @@ def decisions(db, limit: int = 20) -> list[dict]:
 
 
 def _current(cfg: Config) -> str:
-    return resume_family(resume_id(cfg.resume, cfg.prompts))
+    return resume_family(resume_id(cfg.resume, cfg.prompts, cfg.context_id))
 
 
 def _has_resume(cfg: Config) -> bool:
@@ -128,24 +128,28 @@ def status(cfg: Config, store: Store) -> dict:
     jobs have a score (`scored`), how many of those were made under an older resume (`older`) or marked (`marked`),
     and of the older ones how many are open (`older_open`: on Today or queued), queued (`older_queued`) or at least
     filters.min_fit (`older_min`); which resumes they were made under (`by_resume`), how many by another version
-    of the scorer (`other_scorer`, nothing makes them stale) and the last decision (`last`). With no resume,
-    `resume` is None."""
+    of the scorer (`other_scorer`, nothing makes them stale), how many with another scoring.context than the one now
+    (`other_context`, nor does that: see scorecontext), the context now (`context`: its setting and id) and the last
+    decision (`last`). With no resume, `resume` is None."""
     if not _has_resume(cfg):
         return {"resume": None}
-    rid = resume_id(cfg.resume, cfg.prompts)
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
     current = resume_family(rid)
     scorer = re.search(r":scorer-([0-9a-f]{8})", rid)[1]
+    context = context_of(rid)
     kept, marked_keys = kept_map(store.db), marks(store.db)
     open_keys = {r["key"]: r["status"] for r in store.db.execute(f"SELECT key, status FROM jobs WHERE {OPEN}")}
     cut = cfg.filters.min_fit or 0
     out = {"resume": current, "scored": 0, "older": 0, "marked": 0, "older_open": 0, "older_queued": 0,
-           "older_min": 0, "min_fit": cut, "other_scorer": 0}
+           "older_min": 0, "min_fit": cut, "other_scorer": 0, "other_context": 0,
+           "context": {"mode": cfg.score_context, "id": context}}
     by: dict[str, dict] = {}
     for r in store.newest_scores():
         out["scored"] += 1
         family = resume_family(r["resume"])
         if (made := re.search(r":scorer-([0-9a-f]{8})", r["resume"])) and made[1] != scorer:
             out["other_scorer"] += 1
+        out["other_context"] += context_of(r["resume"]) != context
         if r["key"] in marked_keys:
             out["marked"] += 1
         if not older(family, current, kept):

@@ -8,7 +8,8 @@ What keeps it apart from the real data:
 - A SNAPSHOT, made the first time and again on `--refresh-data`, in home() (~/.local/share/jobwatch-dev): the store
   copied with SQLite's own backup, the small files beside it (what you sent with applications, letters, the resume),
   the watchlist with its `state:` and `cache:` pointed into the snapshot, and the files the watchlist names next to it
-  (stories, connections, the profile, prep sheets without their videos). Settings saved on dev change the copy.
+  (stories, connections, the profile and its guardrails, prep sheets without their videos). Settings saved on dev
+  change the copy.
 - The dev process refuses to start pointed at the real store's folder or watchlist (check_isolated), and sets
   store.PROD_STATE_ENV so no Store in it opens a file there, whatever its watchlist is edited to say.
 - No background work: no fit scoring, no scheduled board checks or mail reading, no Reminders sync, no pay or logo
@@ -117,7 +118,9 @@ def _sidecars(cfg, base: Path) -> list[Path]:
     """The files the watchlist names next to it (copied with it, so its relative paths still work on dev)."""
     from .contacts import TIES_FILE
 
-    named = [cfg.stories, cfg.connections, cfg.resume, getattr(cfg.prep, "sheets", None), base / "profile.yaml"]
+    # the profile's guardrails too: scoring.context never sends a fact they forbid (see scorecontext.py)
+    named = [cfg.stories, cfg.connections, cfg.resume, getattr(cfg.prep, "sheets", None), base / "profile.yaml",
+             base / "guardrails.yaml"]
     if cfg.connections:
         named.append(Path(cfg.connections).parent / TIES_FILE)
     return [Path(p) for p in named if p and Path(p).exists() and _inside(Path(p), base)]

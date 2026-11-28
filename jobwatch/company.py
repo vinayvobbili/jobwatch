@@ -187,7 +187,8 @@ def _left_out(cfg: Config, store: Store, rows: list[tuple[Job, dict]]) -> dict[s
     """The open roles not acted on that Today's filters would hide, each key -> its filter (filters.KINDS): what
     view() leaves out under display.company: matches. Not their age: an older role still open at a company you
     looked up is one to see. Nor one you wrote a note, next step or follow-up on: you're keeping an eye on it."""
-    fits = _fits(store, resume_id(cfg.resume, cfg.prompts)) if cfg.resume and cfg.resume.is_file() else {}
+    fits = (_fits(store, resume_id(cfg.resume, cfg.prompts, cfg.context_id))
+            if cfg.resume and cfg.resume.is_file() else {})
     return {job.key: r[0] for job, rec in rows
             if not (rec.get("note") or rec.get("next_step") or rec.get("follow_up"))
             and (r := rejection(job, replace(cfg.filters_for(job), max_age_days=None), fits.get(job.key)))}

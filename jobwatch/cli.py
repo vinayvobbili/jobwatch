@@ -71,6 +71,7 @@ from . import (
     resolve,
     rolekinds,
     scan,
+    scorecontext,
     scorestate,
     scorestats,
     sources,
@@ -142,6 +143,7 @@ from .watch import (
     save_job,
     scorable,
     score_entries,
+    score_with_fallback,
     scoring_line,
     set_link,
     unscored,
@@ -320,6 +322,10 @@ def cmd_score(args, cfg, store):
         return _cost(cfg, store)
     if not (cfg.resume and cfg.resume.is_file()):
         raise ConfigError("set `resume:` in the watchlist to a resume file to score fit")
+    if args.context:  # this run only; the watchlist keeps its own scoring.context
+        cfg = replace(cfg, score_context=args.context)
+    if args.dry_run and not args.key:
+        raise ValueError("--dry-run goes with a job: jobwatch score KEY --dry-run")
     if args.backend or args.model:  # this run only; the watchlist keeps its own
         backend = args.backend or cfg.backend
         if backend not in cfg.backends:
@@ -340,7 +346,7 @@ def cmd_score(args, cfg, store):
         args.batch_api = args.batch_api and cfg.backend == "claude"  # a comparison runs on one backend
         return _compare(args, cfg, store)
     if args.keep_old is not None:
-        n, scorer = store.keep_old_scores(resume_id(cfg.resume, cfg.prompts), args.keep_old)
+        n, scorer = store.keep_old_scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id), args.keep_old)
         print(f"Kept {n} score{'s' * (n != 1)} from scorer {scorer} as current." if n else
               f"No scores from scorer {scorer} to keep." if scorer else
               "No scores from an earlier scorer to keep.")
@@ -364,7 +370,7 @@ def cmd_score(args, cfg, store):
                       "`jobwatch scores --stale` marks them to be scored again, `--keep` keeps them.")
             return
     elif args.incomplete or args.redo_kept:
-        rid = resume_id(cfg.resume, cfg.prompts)
+        rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
         dropped = set(store.drop_incomplete_scores(rid) if args.incomplete else store.drop_kept_scores(rid))
         what = "left requirements unjudged" if args.incomplete else "were kept from an earlier scorer"
         todo = [e for e in unscored(cfg, store, again=dropped) if e.job.key in dropped]
@@ -422,7 +428,7 @@ def _score_one(args, cfg, store):
         raise ValueError(f"{job.key}: {MANY_ROLES[1]}")
     if not job.description.strip():
         raise ValueError(f"{job.key}: no posting text to score")
-    rid = resume_id(cfg.resume, cfg.prompts)
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
     if not args.force:
         if why := closed_why(rec):
             store.add_score_skipped(job.key, why["code"], "cli")
@@ -433,6 +439,8 @@ def _score_one(args, cfg, store):
             print(f"{job.display_company}: {job.title}: already scored {fit['score']:.0f}/100 "
                   f"(`jobwatch score {job.key} --force` scores it again).")
             return
+    if args.dry_run:
+        return _score_dry(cfg, store, job, rid)
     entry = next((e for e in scoring_line(cfg, store) if job.key in e.keys), None) or Entry(job, rec, 0.0, [])
     _, errors = score_entries(cfg, store, [entry], by="cli", force=True, progress=lambda m: None)
     if errors:
@@ -440,6 +448,30 @@ def _score_one(args, cfg, store):
     fit = entry.fit
     print(f"{job.display_company}: {job.title}: {fit['score']:.0f}/100, must-haves "
           f"{fit['must_haves_met']}/{fit['must_haves_total']}")
+
+
+def _fit_lines(label: str, fit: dict | None) -> list[str]:
+    """A score as `score KEY --dry-run` prints it: the number, the must-haves, what made it and its gaps."""
+    if not fit:
+        return [f"{label}: no score"]
+    made = fit.get("context") or {}
+    how = scorecontext.LABELS.get(made.get("mode") or "resume", made.get("mode")) if made else "resume only"
+    out = [f"{label}: {fit['score']:.0f}/100, must-haves {fit['must_haves_met']}/{fit['must_haves_total']} "
+           f"(by {fit.get('scored_by') or 'an unnamed scorer'}; read: {how}"
+           + (f", context {made['id']}" if made.get("id") else "") + ")"]
+    gaps = fit.get("gaps") or fit.get("soft_gaps") or []
+    out += [f"  gap: {g}" for g in gaps] or ["  no gaps"]
+    return out + [f"  flag: {f}" for f in fit.get("flags") or []]  # a core cap says why the number is low
+
+
+def _score_dry(cfg, store, job, rid):
+    """`score KEY --dry-run`: the job scored now (with --context, --backend and --model as given), printed beside the
+    score it has; nothing is saved (the call's cost is still counted, as every paid call is)."""
+    results, errors = score_with_fallback(cfg, store, [job], progress=lambda m: None)
+    if job.key in errors and job.key not in results:
+        raise ValueError(f"{job.key}: {errors[job.key]}")
+    print(f"{job.display_company}: {job.title} (dry run: nothing saved)")
+    print("\n".join(_fit_lines("stored", store.score(job.key, rid)) + _fit_lines("now", results[job.key])))
 
 
 def _compare(args, cfg, store):
@@ -555,7 +587,7 @@ def cmd_credit(args, cfg, store):
         raise ConfigError("set `resume:` in the watchlist to a resume file to score fit")
     if args.job:  # a job `unscored` leaves to the button (same role scored already): this one, by its key
         job = store.job(args.job)
-        rid = resume_id(cfg.resume, cfg.prompts)
+        rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
         if job is None or not job.description.strip():
             raise SystemExit(f"{args.job}: no such job, or it has no posting text to score")
         if store.score(job.key, rid):
@@ -579,7 +611,7 @@ def cmd_credit(args, cfg, store):
         if paused_until(err):  # the account refused it (_step paused the step): a caller looping over jobs stops
             raise SystemExit(f"Claude couldn't score: {err[:300]}")
         raise SystemExit(f"Claude failed on {key}: {err[:300]}")
-    rid = resume_id(cfg.resume, cfg.prompts)
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
     fit = results[pick.job.key]
     for key in pick.keys:
         store.save_score(key, rid, fit)
@@ -738,7 +770,8 @@ def cmd_scored(args, cfg, store):
     if not (cfg.resume and cfg.resume.is_file()):
         raise ConfigError("set `resume:` in the watchlist to a resume file to score fit")
     since = datetime.fromisoformat(day(args.since)).date()
-    rows = [(key, at, fit) for key, at, fit in store.scored_since(resume_id(cfg.resume, cfg.prompts), since)
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
+    rows = [(key, at, fit) for key, at, fit in store.scored_since(rid, since)
             if (fit.get("score") or 0) >= args.min
             and (not args.by or str(fit.get("scored_by") or "").startswith(args.by + ":"))]
     if not rows:
@@ -775,6 +808,12 @@ def _scores_status(cfg, store):
     if s["other_scorer"]:
         print(f"{s['other_scorer']} were made by another version of shortlist-ai: that alone never makes a score "
               "stale.")
+    mode = s["context"]["mode"]
+    print(f"The scorer reads: {scorecontext.LABELS[mode]} (scoring.context: {mode}"
+          + (f", context {s['context']['id']}" if s["context"]["id"] else "") + "); `--show-context` shows it all.")
+    if s["other_context"]:
+        print(f"{s['other_context']} were made with another scoring.context: they stand as made (a context change "
+              "never makes a score stale); `jobwatch scores --stale --min N` scores the ones you pick again.")
     if s["last"]:
         print(f"Last decision: {s['last']['action']} on {s['last']['at'][:10]}, {s['last']['jobs']} jobs"
               + (f" ({s['last']['reason']})" if s["last"]["reason"] else "") + ".")
@@ -810,7 +849,7 @@ def _story_check(args, cfg, store):
         return
     if args.apply and not (args.keys or args.all):
         raise ValueError("--apply keeps the evidence for the jobs you name: give KEY ... or --all")
-    fits = store.scores(resume_id(cfg.resume, cfg.prompts))
+    fits = store.scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id))
     keys = [store.find(k)[0].key for k in args.keys] if args.keys else sorted(fits)
     model = args.by == "local" or (args.by == "auto" and bool(args.keys))
     run = storyfit.run(store, keys, {k: fits[k] for k in keys if k in fits}, bank, model=model,
@@ -856,7 +895,15 @@ def cmd_scores(args, cfg, store):
         raise ConfigError("set `resume:` in the watchlist to a resume file to score fit")
     if (args.keys or args.all or args.apply) and not args.story_check:
         raise ValueError("KEY, --all and --apply go with --story-check")
-    if args.story_check:
+    if args.context and not args.show_context:
+        raise ValueError("--context goes with --show-context (to score with one: jobwatch score KEY --context ...)")
+    if args.show_context:
+        ctx = scorecontext.build(cfg, args.context)
+        if args.json:
+            print(json.dumps(scorecontext.as_dict(ctx), indent=2))
+        else:
+            print(scorecontext.render(ctx))
+    elif args.story_check:
         _story_check(args, cfg, store)
     elif args.stale:
         n = scorestate.mark_stale(cfg, store, args.reason, args.min, args.queued)
@@ -866,6 +913,9 @@ def cmd_scores(args, cfg, store):
     elif args.keep:
         n = scorestate.keep(cfg, store, args.reason)
         print(f"Kept {plural(n, 'score')} as made: the current resume is their baseline. Nothing was scored.")
+        if other := scorestate.status(cfg, store)["other_context"]:
+            print(f"{plural(other, 'score')} made with another scoring.context stand as made too (each says which "
+                  "context made it); new scores use the context now.")
     elif args.unmark:
         n = scorestate.unmark(store)
         print(f"Took back {plural(n, 'mark')}: those scores stand as they are.")
@@ -936,7 +986,7 @@ def cmd_show(args, cfg, store):
         print(f"You know: {report.people(known, most=10)}")
     if home := store.candidate_home(job):
         print(f"Your applications there (sign in): {home}")
-    fit = (store.score(job.key, resume_id(cfg.resume, cfg.prompts))
+    fit = (store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id))
            if scorable(job) and cfg.resume and cfg.resume.is_file() else None)
     # Why a job that came in isn't on Today: the first filter it fails.
     if hidden := rejection(job, cfg.filters_for(job), fit):
@@ -1898,8 +1948,8 @@ def cmd_profile_gaps(args, cfg, store):
     facts = profilegaps.load_facts(path)
     if args.job:
         job, _ = store.find(args.job)
-        fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts)) if cfg.resume and cfg.resume.is_file() \
-            else None
+        fit = (store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id))
+               if cfg.resume and cfg.resume.is_file() else None)
         rows = profilegaps.job_view(fit, facts, text)
         _write(json.dumps(rows, indent=2, ensure_ascii=False) if args.format == "json"
                else profilegaps.render_job(job.key, rows), args.out)
@@ -2478,6 +2528,12 @@ def build_parser() -> argparse.ArgumentParser:
                    help="with KEY: score it even though its posting is closed or being checked, or it has a score "
                    "already; one call, your choice")
     p.add_argument("--limit", type=int, default=None, metavar="N", help="stop after N jobs")
+    p.add_argument("--context", choices=config.SCORE_CONTEXTS, default=None,
+                   help="what the scorer reads about you this time (default: scoring.context in the watchlist): "
+                   "resume, resume_facts or resume_facts_stories; see `jobwatch scores --show-context`")
+    p.add_argument("--dry-run", action="store_true",
+                   help="with KEY: score it and print the new score and gaps beside the stored one; nothing is saved "
+                   "(the call is still paid for)")
     p.add_argument("--show-prompts", action="store_true",
                    help="print the prompts scoring sends (edited ones from scoring.prompts) and stop")
     p.add_argument("--backend", default=None, metavar="BACKEND",
@@ -2590,6 +2646,14 @@ def build_parser() -> argparse.ArgumentParser:
                       help="check the gaps fit scores found against your stories, on this computer only (a dry run "
                       "unless --apply): how many jobs your stories would cover gaps for, the top 10 by change. "
                       "Scores are never changed")
+    what.add_argument("--show-context", action="store_true",
+                      help="print exactly what the fit scorer is sent about you (scoring.context: the resume text, and "
+                      "the profile facts and story digest when on), with its size in tokens and what was left out "
+                      "and why; nothing is sent")
+    p.add_argument("--context", choices=config.SCORE_CONTEXTS, default=None,
+                   help="with --show-context: show this setting instead of the watchlist's (to see it before "
+                   "switching it on)")
+    p.add_argument("--json", action="store_true", help="with --show-context: as JSON")
     p.add_argument("keys", nargs="*", metavar="KEY", help="with --story-check: only these jobs")
     p.add_argument("--all", action="store_true", help="with --story-check --apply: every scored job")
     p.add_argument("--apply", action="store_true",

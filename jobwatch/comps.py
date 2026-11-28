@@ -454,7 +454,7 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
         found = [r for r in store.jobs(stages, include_closed=True) if r[1]["status"] in stages]
         found.sort(key=lambda r: (ORDER.index(r[1]["status"]) if r[1]["status"] in ORDER else len(ORDER),
                                   r[1]["applied_at"] or ""))
-    rid = resume_id(cfg.resume, cfg.prompts) if cfg.resume and cfg.resume.is_file() else None
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
     fits = _fits(store, rid) if rid else {}
     known, kept, healths = load_contacts(cfg), store.comps(), store.healths()
     filings = lca.Index.open(lca.cache_path(cfg))

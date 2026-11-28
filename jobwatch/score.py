@@ -87,11 +87,14 @@ def scorer_id() -> str:
     return hashlib.sha256(json.dumps([version, built_in, scoring], sort_keys=True).encode()).hexdigest()[:8]
 
 
-def resume_id(resume: Path, prompts: Mapping[str, str] | None = None) -> str:
+def resume_id(resume: Path, prompts: Mapping[str, str] | None = None, context: str = "") -> str:
     """Scores are tied to the resume's content, to the scorer that made them (scorer_id: shortlist-ai's version
     and built-in prompts) and to any edited prompts (scoring.prompts), so an edited resume or prompt, or a
     changed scorer, is scored afresh. With no prompt edited there's no prompts part: putting the prompts back
-    brings back the scores made with them."""
+    brings back the scores made with them. context: the id of what scoring.context adds to the resume
+    (scorecontext.context_id), recorded as a last part; "" (the resume alone) adds none, so scores made before
+    the setting keep their id. Like the scorer part, it records what made a score and never makes one stale (see
+    resume_family)."""
     try:
         data = resume.read_bytes()
     except PermissionError:
@@ -102,13 +105,40 @@ def resume_id(resume: Path, prompts: Mapping[str, str] | None = None) -> str:
     rid = f"{resume.name}:{hashlib.sha256(data).hexdigest()[:12]}:scorer-{scorer_id()}"
     if prompts:
         rid += ":prompts-" + hashlib.sha256(json.dumps(dict(prompts), sort_keys=True).encode()).hexdigest()[:12]
+    if context:
+        rid += f":context-{context}"
     return rid
 
 
+_CONTEXT_PART = re.compile(r":context-([0-9a-f]{12})")
+
+
 def resume_family(rid: str) -> str:
-    """A resume id without its scorer part: the resume's content and the edited prompts, whoever scored it. Ids
-    made before the scorer part existed are their own family already."""
-    return re.sub(r":scorer-[0-9a-f]{8}", "", rid, count=1)
+    """A resume id without its scorer and context parts: the resume's content and the edited prompts, whoever
+    scored it and with whatever scoring.context. Ids made before the scorer part existed are their own family
+    already."""
+    return _CONTEXT_PART.sub("", re.sub(r":scorer-[0-9a-f]{8}", "", rid, count=1), count=1)
+
+
+def context_of(rid: str) -> str:
+    """The context id a score was made with (see resume_id), "" for the resume alone."""
+    m = _CONTEXT_PART.search(rid or "")
+    return m[1] if m else ""
+
+
+def takes_context() -> bool:
+    """Can the installed shortlist-ai add context to the profile it scores (match_jobs' context)?"""
+    import inspect
+
+    try:
+        from shortlist_ai.pipeline import match_jobs
+    except ImportError:
+        return False
+    try:
+        params = inspect.signature(match_jobs).parameters
+    except (TypeError, ValueError):
+        return False
+    return "context" in params or any(p.kind is p.VAR_KEYWORD for p in params.values())
 
 
 # The prompts shortlist-ai had before they could be edited (0.1.1): shown read-only (see prompt_info).
@@ -253,7 +283,8 @@ def score_jobs(jobs: list[Job], resume: Path, backend: str, cache_dir: Path, wor
                progress: Callable[[str], None] | None = None,
                prompts: Mapping[str, str] | None = None, model: str = "",
                keychain: str = "", batch: bool = False,
-               key_command: str = "", provider: Provider | None = None) -> tuple[dict[str, dict], dict[str, str]]:
+               key_command: str = "", provider: Provider | None = None,
+               context: str = "", context_mode: str = "") -> tuple[dict[str, dict], dict[str, str]]:
     """({job key: result}, {job key: error}). A result has score, must_haves_met/total, gaps, summary,
     requirements (see requirement_rows; results saved before it have none) and scored_by ("backend:model").
     prompts: the edited ones (scoring.prompts) in place of shortlist-ai's own; results belong under
@@ -262,7 +293,9 @@ def score_jobs(jobs: list[Job], resume: Path, backend: str, cache_dir: Path, wor
     command that prints it instead (scoring.key_command).
     workers: model calls at once (scoring.workers), for Claude; the local model takes one at a time.
     batch: Claude through the Message Batches API, half price, waiting for each batch (minutes, at most a day).
-    provider: the scoring.providers entry that `backend` names (an OpenAI-compatible API; `model` is required)."""
+    provider: the scoring.providers entry that `backend` names (an OpenAI-compatible API; `model` is required).
+    context: what scoring.context adds to the resume (scorecontext.Context.text), sent as shortlist-ai's context;
+    context_mode names the setting it came from. Each result says which (its `context`: mode and id)."""
     try:
         from shortlist_ai.backends import get_backend
         from shortlist_ai.extract import Cache, extract_job
@@ -280,6 +313,13 @@ def score_jobs(jobs: list[Job], resume: Path, backend: str, cache_dir: Path, wor
     if prompts and (problem := check_prompts(prompts)):
         raise ScoringUnavailable(f"scoring.prompts: {problem}")
     edits = {"prompts": dict(prompts)} if prompts else {}  # none: works with a shortlist-ai from before prompts
+    # Never score with the resume alone what will be stored as scored with more (see scorecontext).
+    if context and not takes_context():
+        raise ScoringUnavailable(f"scoring.context is {context_mode or 'set'}, and this shortlist-ai can't add "
+                                 f"facts to the resume: {UPDATE_HINT}, or set scoring.context: resume")
+    told = {"context": context} if context else {}
+    made_with = {"mode": (context_mode or "custom") if context else "resume",
+                 "id": hashlib.sha256(context.encode()).hexdigest()[:12] if context else ""}
     if backend == "claude" and (problem := load_api_key(keychain, key_command)):
         raise ScoringUnavailable(problem)
     if backend == "local" and (problem := local_loads_in_process()):
@@ -357,7 +397,7 @@ def score_jobs(jobs: list[Job], resume: Path, backend: str, cache_dir: Path, wor
             specs = {}
         if not specs:
             return {}, errors
-        matches = match_jobs(resume, specs, model, cache=cache, workers=workers, progress=progress, **edits)
+        matches = match_jobs(resume, specs, model, cache=cache, workers=workers, progress=progress, **edits, **told)
         errors.update({by_name[k].key: v for k, v in matches.errors.items()})
         results = {}
         for m in matches.matches:
@@ -371,6 +411,7 @@ def score_jobs(jobs: list[Job], resume: Path, backend: str, cache_dir: Path, wor
                 "gaps": m.gaps, "summary": r.summary, "flags": r.flags,
                 "requirements": requirement_rows(r, specs.get(m.job_id)),
                 "scored_by": f"{getattr(model, 'name', backend)}:{getattr(model, 'model', '')}",
+                "context": made_with,
             }
         return results, errors
 

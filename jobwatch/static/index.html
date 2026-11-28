@@ -2325,6 +2325,33 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
 .story-dialog .sd-part { margin: 0 0 14px; } .story-dialog .sd-part h3 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase;
   letter-spacing: .06em; color: var(--muted); }
 @media (max-width: 700px) { .dialog.story-dialog { width: 96vw; max-height: 94vh; } .story-dialog .sd-body { padding: 14px 16px; } }
+/* What the scorer sees (scoring.context): a reading dialog, the resume and what is added side by side on wide screens */
+.dialog.context-dialog { max-width: 1240px; height: 88vh; }
+:root[data-width="wide"] .dialog.context-dialog, :root[data-width="full"] .dialog.context-dialog { max-width: none; }
+.context-dialog .ctx-tiles { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
+.context-dialog .ctx-tiles .tile { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); min-width: 120px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, transparent), color-mix(in srgb, #0ea5e9 6%, transparent));
+  animation: rise .35s ease both; }
+.context-dialog .ctx-tiles .tile b { display: block; font-size: 19px; font-variant-numeric: tabular-nums; }
+.context-dialog .ctx-tiles .tile.with b { background: linear-gradient(135deg, #10b981, #0ea5e9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.context-dialog .ctx-mode { margin: 0 0 6px; }
+.context-dialog .ctx-local { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; margin: 0 0 10px;
+  font-weight: 600; background: linear-gradient(135deg, color-mix(in srgb, var(--good) 14%, transparent), color-mix(in srgb, #0ea5e9 8%, transparent));
+  border: 1px solid color-mix(in srgb, var(--good) 35%, var(--line)); }
+.context-dialog .ctx-actions { gap: 8px; align-items: center; margin: 4px 0 14px; flex-wrap: wrap; }
+.context-dialog .ctx-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.context-dialog .ctx-cols.one { grid-template-columns: 1fr; }
+.context-dialog .ctx-pane { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column;
+  border-top: 3px solid var(--accent); }
+.context-dialog .ctx-pane.added { border-top-color: #10b981; }
+.context-dialog .ctx-pane h3 { margin: 0; padding: 8px 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  border-bottom: 1px solid var(--line); }
+.context-dialog .ctx-text { margin: 0; padding: 12px; white-space: pre-wrap; word-break: break-word; font-size: 13.5px; line-height: 1.55;
+  max-height: 58vh; overflow: auto; font-family: inherit; }
+.context-dialog .ctx-left { margin-top: 14px; } .context-dialog .ctx-left summary { cursor: pointer; color: var(--muted); }
+.context-dialog .ctx-notes { margin: 0 0 10px; }
+.context-pick { gap: 8px; }
+@media (max-width: 900px) { .context-dialog .ctx-cols { grid-template-columns: 1fr; } .dialog.context-dialog { height: auto; } }
 
 /* GLOSS. One layer over the page's own look, last so it wins: a top-edge highlight and a soft diagonal sheen on the
    chrome and containers (buttons, chips, badges, tiles, cards, panels, rings, the open tab, Close, dialogs), a sheen
@@ -2762,6 +2789,7 @@ function link(url, text, cls) {
 }
 
 const ICONS = {
+  eye: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   eyeoff: "M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22",
   refresh: "M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5",
   calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
@@ -3274,7 +3302,7 @@ function fitBox(fit, key, stay = 0, worth = null) {
                     "data-fit": key || null,
                     title: `${word}: ${s}/100` + (fit.stale ? ` (stale: ${staleNote(fit)})` : "") +
                       (fit.scored_by ? `, scored by ${scorerLabel(fit.scored_by)}` : "") +
-                      (fit.fallback ? ` as a fallback (${fit.fallback})` : "") },
+                      (fit.fallback ? ` as a fallback (${fit.fallback})` : "") + `, read: ${contextRead(fit)}` },
     h("div", { class: `ring ${fitClass(s)}`, style: `--p:${s}` },
       h("span", { role: "img", "aria-label": `Fit ${s} out of 100, ${word}` }, s),
       fit.stale ? h("i", { class: "stale-badge" + (fit.stale_why === "marked" ? " marked" : ""), title: staleNote(fit),
@@ -3659,11 +3687,20 @@ async function openStory(r) {
   } catch (e) { fill(body, why, h("p", { class: "error" }, e.message)); }
 }
 
+// What a score's scorer read about you (fit.context, scoring.context when it was made): a score made before the
+// setting read the resume alone.
+function contextRead(fit) {
+  const c = fit && fit.context, mode = c && c.mode || "resume";
+  const label = (CONTEXT_MODES.find(([k]) => k === mode) || [mode, mode])[1].replace(/^\+ /, "the resume and ");
+  return mode === "resume" ? "the resume only" : label.toLowerCase() + (c.id ? ` (context ${c.id})` : "");
+}
 // Each requirement the fit score judged: its verdict and the resume's words behind it.
 const VERDICT = { met: "met", partial: "partly", not_met: "missing" };
 function whyScore(fit) {
   if (!fit || !fit.requirements || !fit.requirements.length) return null;
   return h("details", { class: "whyfit" }, h("summary", {}, "Why this score"),
+    h("p", { class: "muted small", "data-context-read": "1" }, `How this was scored: ${fit.scored_by ? scorerLabel(fit.scored_by) + " read " : "the scorer read "}` +
+      `${contextRead(fit)}.`),
     fit.reconciled ? h("p", { class: "muted small", "data-reconciled-note": "1" },
       "Reconciled with your profile (the score itself was not made again): " + fit.reconciled.join("; ") + ".") : null,
     h("ul", {}, fit.requirements.map(r => h("li", {},
@@ -6059,6 +6096,7 @@ function segmented(options, value, onpick) {
     fit();
   };
   draw(value);
+  el.set = draw;  // shows another choice as picked, without calling onpick (a choice taken back)
   return el;
 }
 // `toggle`, when given ({hidden: name -> count, onhide, onshow}): a checkbox on each row, ticked while its jobs
@@ -6230,6 +6268,99 @@ function scoresCard() {
     e => fill(body, h("p", { class: "small error" }, e.message)));
   draw();
   return el;
+}
+
+// What the fit scorer reads about you (scoring.context, scorecontext.py): the resume alone (the default), and your
+// profile's confirmed facts, and a sanitized digest of your stories. Switching to more opens the preview of exactly
+// what would be sent, and only its Send this click saves the setting; back to the resume alone saves at once. A
+// switch never makes a score stale: scores stand as made, each saying what it read, and new ones use the new setting.
+const CONTEXT_MODES = [["resume", "Resume only"], ["resume_facts", "+ Profile facts"], ["resume_facts_stories", "+ Facts and story digest"]];
+function contextField(s) {
+  const scoring = s.scoring || (s.scoring = {});
+  const msg = h("span", { class: "small muted", role: "status", "data-context-msg": "1" });
+  const save = async mode => {
+    fill(msg, busyNote("Saving…")); msg.className = "small muted";
+    const next = { ...scoring, context: mode === "resume" ? null : mode };
+    await api("/api/settings", { scoring: next });
+    if (mode === "resume") delete scoring.context; else scoring.context = mode;  // the page's Save keeps it
+    msg.textContent = "Saved. Scores you have stand as made; new scores read this."; msg.className = "small muted";
+  };
+  const seg = segmented(CONTEXT_MODES, scoring.context || "resume", async mode => {
+    const was = scoring.context || "resume";
+    if (mode === was) return;
+    try {
+      if (mode === "resume" || await openContextPreview(mode, true)) await save(mode);
+      else seg.set(was);
+    } catch (e) { seg.set(was); msg.textContent = e.message; msg.className = "small error"; }
+  });
+  const look = h("button", { class: "btn", type: "button", "data-context-preview": "1",
+    onclick: () => openContextPreview(scoring.context || "resume", false, look) }, icon("eye", 13), "What the scorer sees");
+  return field("What the scorer reads about you", h("div", { class: "stack context-pick" }, seg,
+    h("div", { class: "row", style: "align-items:center;gap:10px;flex-wrap:wrap" }, look, msg)),
+    "Fit scores judge a posting against what the scorer is sent. Resume only is the default. Profile facts adds the " +
+    "confirmed lines from your profile (profile.yaml) that your guardrails allow; the story digest adds each story's " +
+    "title, tags and one outcome line, cleaned of names, internal names and figures not on your resume. Full stories " +
+    "never leave your computer. Switching shows exactly what would be sent first.", "span3");
+}
+// The preview: the resume text and what is added to it, as sent, with its size; what was left out and why (never
+// sent) below. `confirm`: it asks to send this, and resolves true only on that click (Esc, Cancel or the backdrop:
+// false). Focus goes back to `from` when it closes.
+function openContextPreview(mode, confirm = false, from = document.activeElement) {
+  return new Promise(resolve => {
+    const shade = h("div", { class: "overlay story-shade", style: "display:flex", onclick: e => { if (e.target === shade) done(false); } });
+    const box = h("div", { class: "dialog story-dialog context-dialog", role: "dialog", "aria-modal": "true",
+      "aria-label": "What the scorer sees", tabindex: "-1" });
+    let finished = false;
+    const done = ok => {
+      if (finished) return;
+      finished = true; shade.remove(); document.removeEventListener("keydown", keys, true);
+      if (from && from.focus) from.focus({ preventScroll: true });
+      resolve(ok);
+    };
+    const keys = e => { if (e.key === "Escape") { e.stopImmediatePropagation(); done(false); } else if (e.key === "Tab") trapTab(box, e); };
+    document.addEventListener("keydown", keys, true);
+    const title = h("h2", {}, confirm ? "Send this to the fit scorer?" : "What the fit scorer sees");
+    const body = h("div", { class: "sd-body" }, h("p", { class: "muted" }, busyNote("Reading your resume, profile and stories…")));
+    box.append(h("div", { class: "sd-head" }, icon("eye", 18), title, closeButton(() => done(false))), body);
+    shade.append(box);
+    document.body.append(shade);
+    box.focus();
+    api(`/api/scoring-context?mode=${encodeURIComponent(mode)}`).then(d => {
+      const payload = d.resume + (d.sent ? "\n\n" + d.sent : "");
+      const tile = (num, lbl, cls = "") => h("div", { class: "tile " + cls }, h("b", {}, num), h("span", { class: "small muted" }, lbl));
+      const copy = h("button", { class: "btn", type: "button", "data-context-copy": "1", onclick: async () => {
+        try { await navigator.clipboard.writeText(payload); toast("Copied what the scorer is sent"); } catch { /* the text is on the page to select */ }
+      } }, icon("copy", 13), "Copy");
+      const pane = (head, text, cls) => h("section", { class: "ctx-pane " + cls },
+        h("h3", {}, head), h("pre", { class: "ctx-text", tabindex: "0" }, text));
+      const actions = confirm
+        ? h("div", { class: "row ctx-actions" },
+            h("button", { class: "btn primary", type: "button", "data-context-confirm": "1", onclick: () => done(true) },
+              icon("check", 13), "Send this"),
+            h("button", { class: "btn ghost", type: "button", onclick: () => done(false) }, "Cancel"), copy)
+        : h("div", { class: "row ctx-actions" }, copy);
+      fill(body,
+        h("div", { class: "tiles ctx-tiles" },
+          tile(`~${d.tokens.toLocaleString()}`, "tokens in all"),
+          tile(`~${d.resume_tokens.toLocaleString()}`, "the resume"),
+          d.mode !== "resume" ? tile(`~${d.sent_tokens.toLocaleString()}`, "added to it", "with") : null,
+          d.mode !== "resume" ? tile(`${d.facts.length} · ${d.stories.length}`, "facts · story lines", "with") : null),
+        h("p", { class: "ctx-mode" }, h("b", {}, d.label), d.id ? h("span", { class: "muted small" }, ` · context ${d.id}`) : null),
+        d.local_only ? h("p", { class: "ctx-local", "data-context-local": "1" }, icon("lock", 14), d.local_only) : null,
+        d.mode === "resume" ? h("p", { class: "small muted" }, "Only your resume is sent: no profile facts, no stories.") : null,
+        d.notes.length ? h("ul", { class: "small error ctx-notes" }, d.notes.map(n => h("li", {}, n))) : null,
+        confirm ? h("p", { class: "small muted" }, "Scores you have stand as made, each saying what it read; new scores " +
+          "read this. Nothing is sent until a job is scored.") : null,
+        actions,
+        h("div", { class: "ctx-cols" + (d.mode === "resume" ? " one" : "") },
+          pane("The resume, as read", d.resume || "(no resume text)", "resume"),
+          d.mode !== "resume" ? pane("Added to the resume", d.sent || "(nothing passed the checks)", "added") : null),
+        d.left.length ? h("details", { class: "ctx-left" }, h("summary", {}, `Left out, and why (${d.left.length}): shown here only, never sent`),
+          h("ul", { class: "small muted" }, d.left.map(x => h("li", {}, x)))) : null);
+      if (confirm) box.querySelector("[data-context-confirm]")?.focus();
+    }, e => fill(body, h("p", { class: "error" }, e.message),
+      h("div", { class: "row ctx-actions" }, h("button", { class: "btn ghost", type: "button", onclick: () => done(false) }, "Close"))));
+  });
 }
 
 // The daily backup runs where nobody's looking and a failure only reaches its log, so Today says when it has stopped.
@@ -11200,6 +11331,7 @@ function renderSettings() {
         "They need the scoring add-on: pip install 'jobwatch[score]'."),
       aiS.el,
       h("div", { class: "fields" },
+        contextField(s),
         field("Score per digest", top, "jobwatch digest scores this many new jobs; 0 none."),
         field("Per company a day", perCompany, "The most jobs from one company the page scores by itself a day; " +
           "Score still scores any. 0: no cap.")),

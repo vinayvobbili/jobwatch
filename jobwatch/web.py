@@ -87,6 +87,7 @@ from . import (
     reply,
     report,
     rolekinds,
+    scorecontext,
     scorestate,
     scorestats,
     sources,
@@ -1993,7 +1994,7 @@ class App:
             job, rec = store.find(key)
             known = load_contacts(cfg)
             resume = bool(cfg.resume and cfg.resume.is_file())
-            fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts)) if resume else None
+            fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id)) if resume else None
             return {"key": job.key, "title": job.title, "company": job.display_company, "url": job.url,
                     "link_note": job.link_note or None,
                     "pay": job.pay(), "salary_max": job.salary_max, "pay_per": job.pay_per or None,
@@ -2123,7 +2124,7 @@ class App:
         cards show: the job's newest score, flagged when it's stale (see scorestate). A job applied to or further is
         past advice (both null). wait_for_pay: leave out a job whose expected pay is still being looked up (asked
         again then)."""
-        rid = resume_id(cfg.resume, cfg.prompts) if cfg.resume and cfg.resume.is_file() else None
+        rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
         known, index, history = load_contacts(cfg), dupes.Index(store), advice.History(store, quiet=cfg.quiet)
         fits = _fits(store, rid) if rid else {}
         said = {}
@@ -2317,7 +2318,7 @@ class App:
                 raise ApiError(MANY_ROLES[1] + ".")
             if not (cfg.resume and cfg.resume.is_file()):
                 raise ApiError("Add your resume in Settings to score fit.")
-            rid = resume_id(cfg.resume, cfg.prompts)
+            rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
             if (cached := store.score(job.key, rid)) and not cached.get("stale"):
                 return cached  # a stale one is scored again: pressing Score on it is the decision
             # through score_entries, so the score is an Activity row like every other (it saved none before).
@@ -2524,6 +2525,16 @@ class App:
     def post_scores_unmark(self, body) -> dict:
         """Take back the marks still waiting: those jobs' scores stand as they are."""
         return self._decide_scores(lambda cfg, store: scorestate.unmark(store))
+
+    def get_scoring_context(self, q) -> dict:
+        """What the fit scorer is sent about you (scorecontext.as_dict), for Settings' "What the scorer sees"
+        preview: for scoring.context, or for `mode` (resume, resume_facts, resume_facts_stories) before it is
+        switched on. Reads files only; nothing is sent."""
+        mode = (q.get("mode") or [""])[0] or None
+        if mode and mode not in config.SCORE_CONTEXTS:
+            raise ApiError(f"mode is one of {', '.join(config.SCORE_CONTEXTS)}")
+        cfg = self._cfg()
+        return {**scorecontext.as_dict(scorecontext.build(cfg, mode)), "saved": cfg.score_context}
 
     def get_scoring_usage(self, q) -> dict:
         """Settings' Fit scoring panel: the backend in effect, what each backend scored and the Claude cost (see
@@ -2810,6 +2821,7 @@ ROUTES = {
     ("GET", "/api/scoring"): App.get_scoring,
     ("GET", "/api/scoring/usage"): App.get_scoring_usage,
     ("GET", "/api/scores"): App.get_scores,
+    ("GET", "/api/scoring-context"): App.get_scoring_context,
     ("POST", "/api/scores/stale"): App.post_scores_stale,
     ("POST", "/api/scores/keep"): App.post_scores_keep,
     ("POST", "/api/scores/unmark"): App.post_scores_unmark,

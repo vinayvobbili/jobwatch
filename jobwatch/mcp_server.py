@@ -412,7 +412,8 @@ def get_job(key: Key) -> dict:
     try:
         job, rec = store.find(key)
         known = load_contacts(cfg)
-        fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts)) if cfg.resume and cfg.resume.is_file() else None
+        fit = (store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id))
+               if cfg.resume and cfg.resume.is_file() else None)
         same = dupes.check(store, job.key)
         result, est = levels.for_one_job(cfg, store, job), lca.for_one_job(cfg, job, unposted_only=True)
         return {"key": job.key, "company": job.display_company, "title": job.title, "url": job.url,
