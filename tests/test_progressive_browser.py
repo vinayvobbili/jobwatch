@@ -202,6 +202,32 @@ def test_a_failed_pay_lookup_leaves_placeholders_not_object_text_and_retry_fills
     assert page.locator("main .skel-card").count() == 0 and page.errors == []
 
 
+@pytest.mark.parametrize("tab, calls", [("today", ["part=list", "part=extra", "/api/hidden"]),
+                                        ("queue", ["/api/queue?part=list", "/api/queue?part=extra"]),
+                                        ("company/Acme", ["/api/company"]),
+                                        ("applied", ["/api/applications"])])
+@pytest.mark.parametrize("state", ["waiting", "loaded", "failed", "refused"])
+def test_no_page_shows_object_text_waiting_loaded_or_failed(opened, watchlist, tab, calls, state):  # noqa: F811
+    """"[object HTMLCollection]" once filled Today's list while the pay call was on its way (no error at all)."""
+    queue_two(watchlist)
+    page = opened(tab, hold=calls)
+    for call in calls:
+        page.held[call].seen(page)
+    if tab == "today":   # sorted by Top pay, the list waits for the second call: placeholders where the cards go
+        page.held["part=list"].release()
+        expect(page.locator("main .card.job").first).to_be_visible(timeout=10000)
+        page.get_by_role("button", name="Top pay", exact=True).first.click()
+        expect(page.locator("main .skel-card").first).to_be_visible()
+        calls = calls[1:]
+    assert_no_object_text(page)                      # while the calls are on their way
+    for call in calls:
+        held = page.held[call]
+        {"failed": lambda h: h.fail("made-up failure"), "refused": lambda h: h.refuse(),
+         "loaded": lambda h: h.release(), "waiting": lambda h: None}[state](held)
+    page.wait_for_timeout(700)
+    assert_no_object_text(page)
+
+
 def test_a_server_still_starting_is_tried_again_with_the_seconds_counting_until_it_answers(opened):
     page = opened("today", hold=["part=extra"])
     held = page.held["part=extra"]
