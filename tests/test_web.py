@@ -170,7 +170,8 @@ def test_page_has_an_activity_tab(server):
             '["prep", "Prep sheets"]]') in page
     status, body = request(server, "GET", "/api/activity?kind=boards&notable=1&since=0",
                            headers={"X-Jobwatch-Token": TOKEN})
-    assert status == 200 and json.loads(body)["events"] == [] and set(json.loads(body)) == {"events", "now"}
+    assert status == 200 and json.loads(body)["events"] == []
+    assert set(json.loads(body)) == {"events", "attention", "now"}
 
 
 def test_the_app_icons_and_manifest_are_served_for_installing_the_page(server):

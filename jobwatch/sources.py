@@ -30,12 +30,15 @@ import contextvars
 import html
 import http.client
 import json
+import random
 import re
+import socket
 import threading
 import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+import zlib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -60,20 +63,49 @@ USER_AGENT = f"jobwatch/{__version__} (+https://github.com/vinayvobbili/jobwatch
 
 
 class SourceError(RuntimeError):
-    pass
+    """A board or page couldn't be read. `kind` says how, in a word failures.py puts in plain words ("slow",
+    "not_found", "blocked"...); "" when the message is all there is (failures.classify then reads the message)."""
+    kind = ""
 
 
 class NotFound(SourceError):
-    pass
+    kind = "not_found"
 
 
 class Refused(SourceError):
-    """The site won't answer jobwatch (HTTP 401 or 403): asking again soon won't help."""
+    """The site won't answer jobwatch (HTTP 401 or 403, or a bot challenge): asking again soon won't help."""
+    kind = "blocked"
 
 
 class Unavailable(SourceError):
     """The site answered, but not with the page: maintenance, an outage, a bot challenge, or a redirect to its home
     page. It says nothing about whether a posting is still up (see unavailable_page)."""
+    kind = "unavailable"
+
+
+class Slow(SourceError):
+    """The site didn't answer in time (a timeout, after the retries)."""
+    kind = "slow"
+
+
+class Busy(SourceError):
+    """The site kept saying slow down (HTTP 429, or 503 busy) after the retries."""
+    kind = "busy"
+
+
+class ServerError(SourceError):
+    """The site answered with an error of its own (HTTP 5xx) after the retries."""
+    kind = "server"
+
+
+class Unreachable(SourceError):
+    """No connection to the site (a dropped or refused connection, a name that doesn't resolve)."""
+    kind = "network"
+
+
+class Unreadable(SourceError):
+    """The site answered, but what it sent can't be read as the job list it should be (a malformed file)."""
+    kind = "unreadable"
 
 
 # Pages that stand in for the real one while a site is down or wary of us. Read from the page's title and, when the
@@ -87,6 +119,25 @@ _DOWN_TEXT = re.compile(
     r"will be back (shortly|soon)|be right back|checking your browser|verify you are (a )?human|"
     r"enable javascript and cookies|are you a robot|unusual traffic|access denied|too many requests", re.I)
 _SHORT_PAGE = 3000  # characters of visible text: longer than this and the page is a real one
+
+# A bot-protection challenge (AWS WAF, DataDome, PerimeterX and the like) is served in place of the page, often with
+# HTTP 200 or 202, so a file that should be XML or JSON arrives as a short HTML page of scripts. Its headers or its
+# markup give it away.
+_CHALLENGE_HEADERS = (("x-amzn-waf-action", ("challenge", "captcha")), ("cf-mitigated", ("challenge",)))
+_CHALLENGE_MARKUP = re.compile(
+    r"AwsWafIntegration|awswaf\.com|challenge-container|_cf_chl_opt|cdn-cgi/challenge-platform|"
+    r"captcha-delivery\.com|px-captcha|Incapsula incident", re.I)
+CHALLENGED = "the site asks visitors to prove they are human (a bot challenge), so jobwatch can't read it"
+
+
+def challenge_page(text: str) -> bool:
+    """Whether this is a bot-protection challenge page rather than the page asked for."""
+    return isinstance(text, str) and bool(_CHALLENGE_MARKUP.search(text[:20000]))
+
+
+def _challenged(headers) -> bool:
+    """Whether an answer's headers say it is a bot challenge (none, for a test double that has no headers)."""
+    return bool(headers) and any((headers.get(name) or "").lower() in values for name, values in _CHALLENGE_HEADERS)
 
 
 _CLOSED_TEXT = re.compile(
@@ -160,6 +211,30 @@ def _wait(e: urllib.error.HTTPError, attempt: int, most: float = MAX_WAIT) -> fl
     return min(float(after) if after.strip().isdigit() else 2 ** (attempt + 1), most)
 
 
+# A timeout, a dropped connection or a server error (HTTP 500, 502, 503, 504) is asked again, twice at most, after a few
+# seconds that double and are jittered, so a board that just hiccuped isn't failed, and boards that all hiccup at once
+# (the network came back) don't all ask again at the same moment. The server's Retry-After is honoured, up to MAX_WAIT.
+# A 404 or 410 (the board is gone), a 401 or 403 (a refusal) and an unreadable answer are never asked again.
+TRANSIENT_RETRIES = 2
+HICCUP_WAIT = 3.0  # seconds before the first new try, doubled for the second
+
+
+def _hiccup_wait(e: urllib.error.HTTPError | None, attempt: int, most: float = MAX_WAIT) -> float:
+    """Seconds to wait before a transient failure's retry: the server's Retry-After if it gives one, else ~3 then ~6,
+    each +-25% so concurrent boards spread out."""
+    after = ((e.headers if e is not None else None) or {}).get("Retry-After", "")
+    if after.strip().isdigit():
+        return min(float(after), most)
+    return min(HICCUP_WAIT * 2 ** attempt * random.uniform(0.75, 1.25), most)
+
+
+def _no_such_host(e: Exception) -> bool:
+    """Whether this connection failure says the name doesn't exist (a typo, a closed site): asking again won't help."""
+    reason = getattr(e, "reason", e)
+    missing = (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", -1))
+    return isinstance(reason, socket.gaierror) and reason.errno in missing
+
+
 def _not_home(asked: str, answered: str):
     """Raise Unavailable when a link to one page was answered by the site's home page (a redirect): a site that
     can't serve a page often sends everyone home, so it is no sign the page was taken down."""
@@ -179,7 +254,9 @@ def _read(url: str, timeout: float, body: dict | None, accept: str, headers: dic
         headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookies.items())
     req = urllib.request.Request(url, data=data, headers=headers)
     retries, most = _patience.get()
-    for attempt in range(retries + 1):
+    flaky = TRANSIENT_RETRIES if retries > PROBE_RETRIES else 0  # a guess or a turn-taking source isn't asked twice
+    busy = hiccups = 0
+    while True:
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 if cookies is not None:
@@ -187,22 +264,50 @@ def _read(url: str, timeout: float, body: dict | None, accept: str, headers: dic
                         name, _, value = c.split(";", 1)[0].partition("=")
                         cookies[name.strip()] = value.strip()
                 _not_home(url, getattr(resp, "geturl", lambda: url)())
-                return resp.read()
+                if _challenged(getattr(resp, "headers", None)):  # a challenge page often arrives as HTTP 200 or 202
+                    raise Refused(f"{url}: {CHALLENGED}")
+                return _unzipped(resp.read(), url)
         except urllib.error.HTTPError as e:
             if e.code in (404, 410):  # 410: iCIMS's answer for a job that has closed
                 raise NotFound(f"{url}: HTTP {e.code}") from None
             if e.code in (401, 403):
-                raise Refused(f"{url}: HTTP {e.code}") from None
-            if e.code in (429, 503) and attempt < retries:
-                time.sleep(_wait(e, attempt, most))
+                raise Refused(f"{url}: {CHALLENGED if _challenged(e.headers or {}) else f'HTTP {e.code}'}") from None
+            if e.code in (429, 503) and busy < retries:
+                time.sleep(_wait(e, busy, most))
+                busy += 1
                 continue
-            raise SourceError(f"{url}: HTTP {e.code}") from None
+            if e.code in (500, 502, 504) and hiccups < flaky:
+                time.sleep(_hiccup_wait(e, hiccups, most))
+                hiccups += 1
+                continue
+            raise (Busy if e.code == 429 else ServerError if e.code >= 500 else SourceError)(
+                f"{url}: HTTP {e.code}") from None
         except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as e:
-            raise SourceError(f"{url}: {e}") from None  # a dropped connection (RemoteDisconnected) is one too
+            # a dropped connection (RemoteDisconnected) is one too
+            if hiccups < flaky and not _no_such_host(e):
+                time.sleep(_hiccup_wait(None, hiccups, most))
+                hiccups += 1
+                continue
+            slow = isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError) \
+                or "timed out" in str(e)
+            raise (Slow if slow else Unreachable)(f"{url}: {e}") from None
         except UnicodeError as e:  # a host the resolver can't encode (a label over 63 characters, an empty one)
             why = e.reason if isinstance(e, UnicodeEncodeError) else e
             raise SourceError(f"{url}: not a valid host ({why})") from None
-    raise SourceError(f"{url}: no answer")  # not reached: the last attempt returns or raises
+
+
+def _unzipped(raw: bytes, url: str) -> bytes:
+    """A gzipped file (a sitemap.xml.gz, or a reply compressed without being asked) as the bytes inside it. A file cut
+    short gives what could be read of it: a sitemap missing its end still lists the postings before it."""
+    if raw[:2] != b"\x1f\x8b":
+        return raw
+    try:
+        out = zlib.decompressobj(31).decompress(raw)
+    except zlib.error as e:
+        raise Unreadable(f"{url}: can't unzip the file ({e})") from None
+    if not out:
+        raise Unreadable(f"{url}: the zipped file is empty or cut short")
+    return out
 
 
 def get_json(url: str, timeout: float = 30, body: dict | None = None):
@@ -211,13 +316,17 @@ def get_json(url: str, timeout: float = 30, body: dict | None = None):
     try:
         return json.loads(raw)
     except json.JSONDecodeError as e:
-        raise SourceError(f"{url}: {e}") from None
+        if challenge_page(raw[:20000].decode("utf-8", "replace")):  # HTML where JSON should be
+            raise Refused(f"{url}: {CHALLENGED}") from None
+        raise Unreadable(f"{url}: {e}") from None
 
 
 def get_text(url: str, timeout: float = 30) -> str:
     """A web page, as text (a careers page to look for job-board links in, a LinkedIn posting). Raises Unavailable
     for a maintenance, outage or challenge page (see unavailable_page): that isn't the page."""
     text = _read(url, timeout, None, "text/html,application/xhtml+xml,*/*").decode("utf-8", "replace")
+    if challenge_page(text):
+        raise Refused(f"{url}: {CHALLENGED}")
     if why := unavailable_page(text):
         raise Unavailable(f"{url}: {why}")
     return text
@@ -869,10 +978,11 @@ def _google_feed(get) -> ET.Element:
             if not _google_feed_cache or time.monotonic() - _google_feed_cache[0][0] > GOOGLE_KEEP:
                 _google_feed_cache[:] = [(time.monotonic(), get_text(GOOGLE_FEED, timeout=120))]
             text = _google_feed_cache[0][1]
+    _not_a_page(text, GOOGLE_FEED, "a feed")
     try:
         return ET.fromstring(text)
     except ET.ParseError as e:
-        raise SourceError(f"{GOOGLE_FEED}: {e}") from None
+        raise Unreadable(f"{GOOGLE_FEED}: the feed isn't readable ({e})") from None
 
 
 def _google_anywhere(board: str) -> bool:
@@ -1013,13 +1123,33 @@ def _avature_slug_title(url: str) -> str:
     return " ".join(rest[0].split("-")).strip() if len(rest) == 2 else ""
 
 
+_LOC = re.compile(r"<(?:\w+:)?loc\b[^>]*>\s*(?:<!\[CDATA\[(.*?)\]\]>|(.*?))\s*</(?:\w+:)?loc\s*>", re.S | re.I)
+_HTML_START = re.compile(r"\s*(?:<\?xml[^>]*>\s*)?(?:<!doctype\s+html|<html\b)", re.I)
+
+
+def _not_a_page(text: str, url: str, what: str):
+    """Raise for what came back where an XML file was asked for, when it is a web page: a bot challenge is Blocked,
+    any other page is Unreadable (an error page served with a 200, say). Does nothing for XML."""
+    if challenge_page(text):
+        raise Refused(f"{url}: {CHALLENGED}")
+    if _HTML_START.match(text[:300]):
+        why = unavailable_page(text)
+        raise Unreadable(f"{url}: a web page came back, not {what}" + (f" ({why})" if why else ""))
+
+
 def _sitemap_locs(text: str, url: str) -> list[str]:
+    """The links in a sitemap (or an index of sitemaps). A file that isn't well-formed XML (cut short, a stray
+    character, an unclosed tag, which big careers sites' generators produce) is still read: the <loc> entries are
+    taken from the text, the standard fallback. A web page in its place is Blocked or Unreadable, not an XML error."""
     if not (text or "").strip():  # some portals answer with an empty sitemap
         return []
+    _not_a_page(text, url, "a sitemap")
     try:
         root = ET.fromstring(text)
     except ET.ParseError as e:
-        raise SourceError(f"{url}: {e}") from None
+        if locs := [html.unescape(cdata or plain).strip() for cdata, plain in _LOC.findall(text)]:
+            return [loc for loc in locs if loc]
+        raise Unreadable(f"{url}: the sitemap isn't readable ({e})") from None
     return [(e.text or "").strip() for e in root.iter() if e.tag.rsplit("}", 1)[-1] == "loc"]
 
 
@@ -1040,10 +1170,11 @@ def _avature_feed(base: str, term: str, get) -> list[tuple[str, str, datetime | 
     text = _avature_get(url, get)
     if not (text or "").strip():  # a portal that lists its roles elsewhere (Intuit's) answers with nothing
         return []
+    _not_a_page(text, url, "a feed")
     try:
         root = ET.fromstring(text)
     except ET.ParseError as e:
-        raise SourceError(f"{url}: {e}") from None
+        raise Unreadable(f"{url}: the feed isn't readable ({e})") from None
     found = []
     for item in root.iter("item"):
         link = (item.findtext("link") or "").strip()
@@ -1221,6 +1352,7 @@ def _avature_read(j: Job, get) -> Job:
 ICIMS_LIST = "https://{host}/jobs/search?ss=1&in_iframe=1&pr={page}"
 ICIMS_JOB = "https://{host}/jobs/{id}/job?in_iframe=1"
 ICIMS_WORKERS = 2  # postings are web pages: read a couple at a time
+ICIMS_TIMEOUT = 60  # seconds: a tenant's list page can be slow to build (a 30 s read timed out, 11/27), and is retried
 _ICIMS_HOST = re.compile(r"([\w-]+)\.icims\.com")
 _ICIMS_NOT_SITES = {"www", "api", "login", "app", "admin", "static"}
 _ICIMS_CARD = re.compile(r'<li class="iCIMS_JobCardItem">(.*?)</li>', re.S)
@@ -1297,7 +1429,7 @@ def _icims_listed(host: str, get, cap: int) -> tuple[list[tuple[str, str, str, l
 def fetch_icims(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     """Every role on an iCIMS careers site (up to `cap`), reading in full the ones whose titles pass `wanted` and
     aren't `known`. The site's list has no title search of its own, so `search` isn't used."""
-    get = get or get_text
+    get = get or (lambda url: get_text(url, timeout=ICIMS_TIMEOUT))
     listed, name = _icims_listed(_icims_host(board), get, cap)
     name = name or _icims_company(board)
 

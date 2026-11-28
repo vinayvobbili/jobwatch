@@ -25,6 +25,27 @@
   "(?!.*?:product, program)..."; it now reads "engineer, without “product”, “program”", `\b(intern|new grad)\b` reads
   "intern, new grad", and a pattern that is more than words (a count, a character class) stays whole in a code box
   instead of being cut up.
+- New: **failing boards are handled, not just repeated** (guide: The watchlist, "When a board fails"). Before, a board
+  that failed only had a counter, and Activity listed the same raw line at every check for as long as it did ("Failed:
+  lever:acme: https://...: HTTP 404"). Now a timeout, a dropped connection or a server error (500, 502, 504) is
+  asked again within the check, twice at most, after about 3 and 6 seconds (jittered; Retry-After honoured; a 429 or 503
+  is waited out as before); a 404, 410,
+  refusal or unreadable answer never is. Every failure has a kind said in plain words in Activity and Settings ("Not
+  found (404): this board no longer exists at that address", "Slow: timed out", "Blocked", "Unreadable: the site's job
+  list is malformed"), the raw error one click away. Each failure is said when it starts and when it changes, not at
+  every check; **Boards needing attention** on Activity's Job Boards list holds every board that needs you. A board
+  that is not found or blocked in 3 checks in a row over at least 2 days is **paused**: kept on the watchlist, skipped,
+  asked again once a week, resumed by itself when it answers. A slow or erroring board is never paused; it shows "slow
+  2 of last 5 checks". Retry now (one board, with a ticker), Resume and Remove (each with Undo) are on Activity and on
+  the board in Settings. State is in the database (new columns on board_checks); the watchlist file is never changed
+  by a pause.
+- Fixed: **a site's bot challenge is "Blocked", not an XML error**. A careers site behind a bot-protection check (AWS
+  WAF and the like) answers a sitemap request with a short HTML page of scripts, often as HTTP 200 or 202; that read
+  as "mismatched tag: line 21, column 2" at every check. It is now recognised by its headers or markup and reported
+  as Blocked. A sitemap that really is malformed (cut short, an unescaped `&`, a stray tag) is read link by link
+  instead of failing; a gzipped sitemap is unzipped, and one cut short gives what was read.
+- iCIMS list pages are read with a 60 second timeout (was 30): a tenant's list can be slow to build, and timeouts
+  are now retried too.
 
 - New: **the pay chips link back to their sources**, so a figure can be checked and trusted. On every card and in a
   job's details, the Posted chip opens the posting, Levels the Levels.fyi page the figure was read from, LCA the U.S.

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from datetime import date
 
-from . import lca, levels, storyfit
+from . import failures, lca, levels, storyfit
 from .alerts import LABELS
 from .localday import local_day
 from .models import Job
@@ -24,7 +24,10 @@ def fetch_summary(r: FetchReport) -> str:
         out[0] += f" {len(r.not_due)} slow board(s) wait for a later check (`jobwatch fetch --all` reads them now)."
     if r.watching:
         out.append(f"  now watching: {', '.join(r.watching)}")
-    out += [f"  failed {board}: {err}" for board, err in r.errors.items()]
+    out += [f"  failed {board}: {failures.plain(r.kinds[board], err)} ({err})" if board in r.kinds
+            else f"  failed {board}: {err}" for board, err in r.errors.items()]
+    out += [f"  paused {board}: it stays on the watchlist and is asked again once a week" for board in r.paused]
+    out += [f"  resumed {board}: it answers again" for board in r.resumed]
     out += [f"  warning {board}: {text}" for board, text in r.warnings.items()]
     return "\n".join(out)
 

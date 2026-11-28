@@ -18,6 +18,7 @@ from . import (
     credit,
     dupes,
     estimate,
+    failures,
     filltext,
     jobpass,
     lca,
@@ -64,6 +65,9 @@ class FetchReport:
     not_due: list[str] = field(default_factory=list)  # slow boards left for a later check (see slow_boards)
     watching: list[str] = field(default_factory=list)  # boards added by this check (see suggest.auto_watch)
     quiet: list[str] = field(default_factory=list)  # boards that just went quiet (see QUIET_CHECKS)
+    kinds: dict[str, str] = field(default_factory=dict)  # "source:board" -> why it failed (see failures.classify)
+    paused: list[str] = field(default_factory=list)  # boards this check paused (see failures.should_pause)
+    resumed: list[str] = field(default_factory=list)  # paused boards whose weekly retry found them answering
 
 
 MAILBOX = "alerts.imap"  # the errors key for a mailbox that couldn't be read
@@ -74,19 +78,22 @@ QUIET_CHECKS = 3
 QUIET_FOR = timedelta(days=3)
 
 
-def boards_due(cfg: Config, store: Store, again: set[str] = frozenset(), now: datetime | None = None) -> list[Board]:
-    """The boards to read now: all but the slow ones (slow_boards) read within the last every_days days. A board
-    that isn't answering is always due, and so are the ones named in `again`."""
+def boards_due(cfg: Config, store: Store, again: set[str] = frozenset(), now: datetime | None = None,
+               every_board: bool = False) -> list[Board]:
+    """The boards to read now: all but the slow ones (slow_boards) read within the last every_days days (every_board:
+    those too). A board that isn't answering is always due, and so are the ones named in `again`. A paused board (see
+    failures.should_pause) is left alone, but for its weekly retry and when it is named in `again`."""
     every = timedelta(days=cfg.slow_boards.every_days)
-    if not every:
-        return list(cfg.boards)
     now, checks = now or datetime.now(UTC), store.board_checks()
 
     def due(b: Board) -> bool:
         c = checks.get(b.entry)
-        return (not c or not c["read_at"] or c["quiet"] > 0 or c["seconds"] < cfg.slow_boards.seconds
-                or now - datetime.fromisoformat(c["read_at"]) >= every
-                or bool(again & {b.entry.lower(), b.board.lower(), (b.name or "").lower()}))
+        named = bool(again & {b.entry.lower(), b.board.lower(), (b.name or "").lower()})
+        if c and c["paused_at"]:
+            return named or failures.retry_due(c, now)
+        return (not every or every_board or not c or not c["read_at"] or c["quiet"] > 0
+                or c["seconds"] < cfg.slow_boards.seconds
+                or now - datetime.fromisoformat(c["read_at"]) >= every or named)
     return [b for b in cfg.boards if due(b)]
 
 
@@ -222,11 +229,16 @@ def read_mail(cfg: Config, store: Store, page=None, mail=None, by: str = "") -> 
 
 
 def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, mail=None,
-              reread: tuple[str, ...] = (), by: str = "", every_board: bool = False) -> FetchReport:
+              reread: tuple[str, ...] = (), by: str = "", every_board: bool = False, only: str = "") -> FetchReport:
     """Pull the boards in the watchlist that are due (see boards_due; every_board: all of them) and record what is
-    new. Boards that fail are reported and skipped; one that keeps failing or coming back empty is said once to have
-    gone quiet (see just_quiet). With suggestions.auto_watch on, boards that meet its rules join the watchlist at
-    the end, read from the next check on (see suggest.auto_watch).
+    new. Boards that fail are reported and skipped, each failure said in plain words (see failures.py) the first time
+    and when it changes, not at every check; a board whose address is gone is paused after a few checks and asked
+    again once a week; one that keeps failing or coming back empty is said once to have gone quiet (see just_quiet).
+    With suggestions.auto_watch on, boards that meet its rules join the watchlist at the end, read from the next
+    check on (see suggest.auto_watch).
+
+    `only`: read just this board (by entry, board or name), paused or not, and nothing else (no mailbox, no other
+    postings checked): the page's "Retry now". A paused board that answers is resumed.
 
     A searched board's postings are read in full once; the boards named in `reread` (by entry, board or name) have
     every matching posting read again, as after a fix to how their pages are read.
@@ -244,13 +256,24 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
     report = FetchReport()
     for b in cfg.unknown:  # a source this version can't read: say so, and check the rest
         report.errors[b.entry] = UNKNOWN_SOURCE
+        report.kinds[b.entry] = "unsupported"
     # Big boards are searched for the watchlist's titles (a board's own, when its entry has filters), and a
     # posting is read in full once: the store has it.
     again = {r.lower() for r in reread}
     if missing := again - {n.lower() for b in cfg.boards for n in (b.entry, b.board, b.name) if n}:
         raise ValueError(f"no watched board named {', '.join(sorted(missing))}: see `jobwatch list`")
-    to_read = list(cfg.boards) if every_board else boards_due(cfg, store, again)
-    report.not_due = [b.entry for b in cfg.boards if b not in to_read]
+    checks = store.board_checks()
+    if only:
+        to_read = [b for b in cfg.boards if only.lower() in {b.entry.lower(), b.board.lower(), (b.name or "").lower()}]
+        if not to_read:
+            raise ValueError(f"no watched board named {only}: see `jobwatch list`")
+        report.errors, report.kinds = {}, {}  # a retry says nothing of the boards it left alone
+    else:
+        to_read = boards_due(cfg, store, again, every_board=every_board)
+    # the slow boards left for a later check; a paused board isn't one of them (it waits for its weekly retry)
+    report.not_due = [b.entry for b in cfg.boards
+                      if b not in to_read and not only and not (checks.get(b.entry) or {}).get("paused_at")]
+    paused_before = {b.entry for b in to_read if (checks.get(b.entry) or {}).get("paused_at")}
     known = {b: store.known_jobs(b.source, b.board) for b in to_read if sources.SOURCES[b.source].search
              and not again & {b.entry.lower(), b.board.lower(), (b.name or "").lower()}}
     hosted = HostedPages(store, page)
@@ -266,6 +289,7 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
             took[b.entry] = time.monotonic() - started
             return b, e.jobs, None, None
         except sources.SourceError as e:
+            report.kinds[b.entry] = failures.classify(e)
             return b, None, str(e), None
         took[b.entry] = time.monotonic() - started
         return b, jobs, None, hosted.ask(b.source, b.board) if (b.source, b.board) in due else None
@@ -313,32 +337,40 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
                 except Exception as e:  # a suggestion is a hint: it never fails a check
                     report.warnings[b.entry] = f"companies to watch not noted: {e}"
     checked = len(report.new)  # the boards' new jobs; the mailbox's come next
-    _read_mailbox(cfg, store, report, mail, page, by)
-    # Queued jobs, open applications and Today's alert and hand-added jobs are checked to still be posted (a few a
-    # run, none more than once a day): a posting taken down leaves Today, as a watched board's jobs do.
-    try:
-        closed = [c for c in check_daily(store, get, page, cfg.boards)
-                  if c.result == "closed" and not c.detail.startswith("since ")]
-    except Exception as e:  # a closed posting noticed a day later is fine: it never fails a check
-        report.warnings["check_postings"] = str(e)
-    else:
-        if closed:
-            store.log("boards", f"Found {plural(len(closed), 'posting')} taken down",
-                      detail=[f"{c.job.display_company}: {c.job.title}" for c in closed][:ACTIVITY_LINES], by=by,
-                      jobs=[c.job.key for c in closed][:ACTIVITY_LINES])
-    try:  # a posting of yours taken down (by this check or a board's own fetch) becomes a notice (closed_notice.py)
-        closed_notice.collect(store)
-    except Exception as e:
-        report.warnings["closed_notices"] = str(e)
+    if not only:
+        _read_mailbox(cfg, store, report, mail, page, by)
+        # Queued jobs, open applications and Today's alert and hand-added jobs are checked to still be posted (a few a
+        # run, none more than once a day): a posting taken down leaves Today, as a watched board's jobs do.
+        try:
+            closed = [c for c in check_daily(store, get, page, cfg.boards)
+                      if c.result == "closed" and not c.detail.startswith("since ")]
+        except Exception as e:  # a closed posting noticed a day later is fine: it never fails a check
+            report.warnings["check_postings"] = str(e)
+        else:
+            if closed:
+                store.log("boards", f"Found {plural(len(closed), 'posting')} taken down",
+                          detail=[f"{c.job.display_company}: {c.job.title}" for c in closed][:ACTIVITY_LINES], by=by,
+                          jobs=[c.job.key for c in closed][:ACTIVITY_LINES])
+        try:  # a posting of yours taken down (by this check or a board's own fetch) becomes a notice (closed_notice.py)
+            closed_notice.collect(store)
+        except Exception as e:
+            report.warnings["closed_notices"] = str(e)
     # A new posting of a job already applied to (or queued, or skipped) is marked as its duplicate.
     report.duplicates = dupes.record(store, new) if new else {}
-    # How each board's read went. With no board answering the network is down: that says nothing about any board.
-    if answered:
+    # How each board's read went. With no board answering the network is down: that says nothing about any board
+    # (a retry of one board is asked for, so it counts).
+    recorded = bool(answered) or bool(only)
+    if recorded:
         for b, count in answered:
             store.save_board_read(b.entry, took.get(b.entry, 0.0), count)
-        for b in to_read:
-            if b.entry in report.errors:
-                store.save_board_failure(b.entry)
+        for entry in [b.entry for b in to_read] + [b.entry for b in cfg.unknown if not only]:
+            if entry in report.errors:
+                store.save_board_failure(entry, report.kinds.get(entry) or failures.classify(report.errors[entry]),
+                                         report.errors[entry])
+        report.resumed = [b.entry for b, _ in answered if b.entry in paused_before]
+        report.paused = _pause_dead_boards(store, report, by)
+        for entry in report.resumed:
+            store.log("boards", f"Resumed {entry}: it answers again", by=by, notable=True)
     report.quiet = just_quiet(store, to_read) if answered else []
     if report.quiet:
         for entry in report.quiet:
@@ -347,30 +379,80 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
         store.log("boards", f"{plural(len(report.quiet), 'board')} went quiet", ok=False,
                   detail=[f"{e}: {report.errors.get(e, 'no open roles')}" for e in report.quiet], by=by, notable=True)
     # Boards that meet the rules join the watchlist, read from the next check on (see suggest.auto_watch).
-    try:
-        _, added = suggest.auto_watch(cfg, store, get, page)
-    except Exception as e:  # a board watched a day later is fine: it never fails a check
-        report.warnings["suggestions.auto_watch"] = str(e)
-    else:
-        report.watching = [s.entry for s in added]
-        if added:
-            store.log("boards", f"Now watching {plural(len(added), 'more board')}",
-                      detail=[f"{s.name}: {s.entry} ({suggest.why_watched(cfg, s)})" for s in added], by=by)
-    store.record_fetch(report.boards, report.jobs, len(report.new), report.errors, report.warnings)
+    if not only:
+        try:
+            _, added = suggest.auto_watch(cfg, store, get, page)
+        except Exception as e:  # a board watched a day later is fine: it never fails a check
+            report.warnings["suggestions.auto_watch"] = str(e)
+        else:
+            report.watching = [s.entry for s in added]
+            if added:
+                store.log("boards", f"Now watching {plural(len(added), 'more board')}",
+                          detail=[f"{s.name}: {s.entry} ({suggest.why_watched(cfg, s)})" for s in added], by=by)
+        store.record_fetch(report.boards, report.jobs, len(report.new), report.errors, report.warnings)
     boards = {k: v for k, v in report.errors.items() if k != MAILBOX}
+    failed, repeated = failure_lines(store, report, recorded, paused_before)
     # What the check found that Today shows leads; the thousands of new postings the filters hide are a detail.
     yours = for_you(cfg, new)
-    store.log("boards", (f"Checked {plural(report.boards, 'board')}: {found_line(len(yours))}" if report.boards
-                         else "Couldn't check the boards") + (f", {len(boards)} failed" if boards else ""),
+    head = (f"Retried {to_read[0].entry}" if only else
+            f"Checked {plural(report.boards, 'board')}: {found_line(len(yours))}" if report.boards
+            else "Couldn't check the boards")
+    if only and report.boards:
+        head += f": {found_line(len(yours))}"
+    elif only:
+        head += ": still failing"
+    store.log("boards", head + (f", {len(boards)} failed" if boards and not only else ""),
               ok=bool(report.boards) or not boards,
               detail=[f"New: {j.display_company}: {j.title}" for j in yours][:ACTIVITY_LINES]
-              + [f"Failed: {b}: {e}" for b, e in boards.items()]
+              + failed
+              + ([f"{plural(len(repeated), 'board')} still failing the same way as before: {', '.join(repeated)}. "
+                  "They are listed under Boards needing attention."] if repeated else [])
               + [f"Look at: {b}: {w}" for b, w in report.warnings.items()]
               + ([f"{report.jobs:,} open jobs, {checked} new, {checked - len(yours)} hidden by your filters"]
                  if report.boards else []), by=by,
-              notable=not report.boards and bool(boards),  # every board failed: no network, or worse
+              notable=not report.boards and bool(boards) and not only,  # every board failed: no network, or worse
               jobs=[j.key for j in yours][:ACTIVITY_LINES])
     return report
+
+
+def _pause_dead_boards(store: Store, report: FetchReport, by: str, now: datetime | None = None) -> list[str]:
+    """Pause the boards whose address has been gone for long enough (see failures.should_pause), each said once in
+    Activity with what to do. Nothing is deleted: the board stays on the watchlist, Resume or Remove is the person's."""
+    now, paused = now or datetime.now(UTC), []
+    for entry, c in store.board_checks().items():
+        if entry in report.errors and failures.should_pause(c, now):
+            store.pause_board(entry, now)
+            paused.append(entry)
+            why = failures.label(c["fail_kind"], c["fail_raw"]).split(" (")[0].lower()
+            store.log("boards", f"Paused {entry}: {why} for {c['fail_streak']} checks. Resume or Remove it under "
+                                "Boards needing attention.", ok=False,
+                      detail=[failures.plain(c["fail_kind"], c["fail_raw"]), f"Details: {c['fail_raw']}",
+                              "It stays on your watchlist and is asked again once a week, in case the company "
+                              "is back."],
+                      by=by, notable=True)
+    return paused
+
+
+def failure_lines(store: Store, report: FetchReport, recorded: bool, retried: set[str]) -> tuple[list[str], list[str]]:
+    """The failed boards of a check as Activity lines, plain words first and the raw error after: (lines, repeated).
+    A board failing the way Activity already said (fail_told) isn't listed again: it is `repeated` (a count in the
+    entry, and a row under Boards needing attention). It is listed when it starts failing, when its kind changes
+    and at its weekly retry (`retried`: paused boards read this time). `recorded`: what is said is remembered; with
+    no network nothing is, and every failure is listed."""
+    checks = store.board_checks() if recorded else {}
+    lines, repeated = [], []
+    for entry, raw in report.errors.items():
+        if entry == MAILBOX:
+            continue
+        kind = report.kinds.get(entry) or failures.classify(raw)
+        if recorded and (checks.get(entry) or {}).get("fail_told") == kind and entry not in retried:
+            repeated.append(entry)
+            continue
+        lead = "Still failing at its weekly retry" if entry in retried else "Failed"
+        lines.append(f"{lead}: {entry}: {failures.plain(kind, raw)} (details: {raw})")
+        if recorded:
+            store.set_failure_told(entry, kind)
+    return lines, repeated
 
 
 ACTIVITY_LINES = 25  # at most this many jobs named in one Activity entry

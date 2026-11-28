@@ -160,6 +160,57 @@ through the company's own careers site (on Today, in a job's details, in `jobwat
 assistant). Add the company's careers site to the board, `{board: ashby:acme, careers:
 https://acme.example/careers}`, and its jobs link there instead. If the page can't be read, nothing changes.
 
+## When a board fails
+
+Every check reads each board once. When a read fails, jobwatch says why in plain words, tries again where trying
+again can help, and stops asking a board that is gone, so a dead board doesn't fill Activity with the same line forever.
+
+**What it says.** Each failure has a kind. The raw error stays in the details (Activity's "Details", the board's
+"Details" fold, `jobwatch fetch`'s brackets).
+
+- **Not found (404)**: this board no longer exists at that address. The company usually moved to another job system:
+  find its new board (`jobwatch find "Initech"`) and remove the old one.
+- **Slow**: timed out. The site took too long to answer.
+- **Busy (429)**: the site asked jobwatch to slow down.
+- **Server error (502)**: the site had a problem on its side.
+- **Blocked**: the site refuses programs, or shows visitors a "prove you're human" page (a bot challenge). jobwatch
+  doesn't try to get past it. Some big careers sites do this to every program; their jobs come in through your
+  job-alert emails instead.
+- **Unreadable**: the site's job list is malformed or isn't the file it should be. A sitemap that is merely broken
+  (cut short, a stray character) is still read link by link; a web page where a file should be is "Unreadable", or
+  "Blocked" when it is a challenge page.
+- **No connection**, **Unavailable** (maintenance, or a redirect to the home page) and **Wrong address** (the board's
+  name isn't in the form its source expects).
+
+**What it does about it.**
+
+- A timeout, a dropped connection or a server error (HTTP 500, 502, 504) is asked again within the same check, up
+  to twice, after about 3 and then about 6 seconds (jittered, so boards that failed together don't ask again
+  together; a `Retry-After` from the site is honoured, up to 30 seconds). A "slow down" (429 or 503) is waited out
+  as before. A 404, a 410, a refusal (401, 403) and an unreadable answer are never asked again: asking won't change
+  them.
+- Said once. A failure is listed in Activity's check entry when it starts and when it changes, not at every check.
+  Boards still failing the same way are counted ("1 board still failing the same way") and listed under **Boards
+  needing attention** on Activity's Job Boards list, with what's wrong, how long, and the actions that fit.
+- Only a board that keeps failing the same hard way is paused: **not found or blocked in 3 checks in a row, over at
+  least 2 days**. Activity says so once ("Paused lever:initech: not found for 3 checks. Resume or Remove it under
+  Boards needing attention."). A paused board stays on your watchlist and is skipped by every check; it is asked
+  again **once a week**, in case the company is back, and resumes by itself if it answers. A slow or erroring
+  board is never paused: it shows how often it failed lately ("slow 2 of last 5 checks"), and only once it has
+  failed two checks in a row.
+
+**What you can do.** On Activity (Job Boards) and in Settings (Companies you watch) a board that needs you has a
+badge ("Paused: not found", "Slow") and buttons:
+
+- **Retry now** reads just that board, with a ticker of the seconds, and says the result next to the button. A paused
+  board that answers is resumed.
+- **Resume** reads a paused board again from the next check on. Undo for 8 seconds pauses it again.
+- **Remove** takes the board off your watchlist (its jobs stay). Undo for 8 seconds puts it back where it was,
+  paused if it was paused.
+
+Nothing is deleted without you: pausing only skips the board, and your `jobwatch.yaml` is never changed by it. The
+counts live in jobwatch's own database; `jobwatch fetch` lists failed, paused and resumed boards the same way.
+
 ## Filters for one board
 
 A board can have filters of its own, for jobs your usual ones would hide: a college's adjunct openings, say,

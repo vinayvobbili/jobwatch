@@ -54,6 +54,7 @@ from . import (
     cover,
     dupes,
     estimate,
+    failures,
     followup,
     ics,
     interviews,
@@ -750,13 +751,19 @@ class App:
 
     def get_settings(self, q) -> dict:
         raw = (yaml.safe_load(self.path.read_text()) or {}) if self.path.is_file() else {}
+        try:  # how each board's reads have gone (failures.py): a state file that can't be read says nothing
+            checks = self._with_store(lambda cfg, store: store.board_checks())
+        except (ApiError, ConfigError):
+            checks = {}
         companies = []
         for c in raw.get("companies") or []:
             # A source this version doesn't know shows as an error on that board, so it can be removed here.
             b = config._board(c, self.path, strict=False)
+            health = failures.status(b.entry, b.name or b.board, checks.get(b.entry))
             companies.append({"source": b.source, "board": b.board, "name": b.name,
                               **({"careers": b.careers} if b.careers else {}),
                               **({"filters": b.filters} if b.filters else {}),
+                              **({"health": health} if health else {}),
                               **({} if b.source in sources.SOURCES else {"error": config.UNKNOWN_SOURCE})})
         every = raw.get("fetch_every")
         scoring = raw.get("scoring") or {}
@@ -1370,8 +1377,94 @@ class App:
         def run(cfg, store):
             return {"events": store.activity(int(arg("limit", "200")), arg("kind"), arg("since"),
                                              arg("notable") in ("1", "true")),
+                    "attention": failures.attention([*cfg.boards, *cfg.unknown], store.board_checks()),
                     "now": {"boards": self.refresher.running, "score": self.scorer.status(),
                             "pay": self.pay.running}}
+        return self._with_store(run)
+
+    # -- boards that fail (see failures.py): retry one now, resume a paused one, remove one (and take it back)
+
+    def _board_named(self, cfg, body) -> config.Board:
+        entry = str(body.get("entry") or "")
+        found = next((b for b in [*cfg.boards, *cfg.unknown] if b.entry == entry), None)
+        if not found:
+            raise ApiError(f"{entry or 'That board'} isn't on the watchlist.", HTTPStatus.NOT_FOUND)
+        return found
+
+    def post_board_retry(self, body) -> dict:
+        """Read one board now ("Retry now"), paused or not, and nothing else. A paused board that answers is resumed.
+        Returns whether it answered, the raw error if not, and the board's status (null when it needs nothing)."""
+        if self.refresher.running:
+            raise ApiError("A check is running now: try again when it finishes.", HTTPStatus.CONFLICT)
+
+        def run(cfg, store):
+            b = self._board_named(cfg, body)
+            if b in cfg.unknown:
+                raise ApiError("This version of jobwatch can't read that source: update jobwatch or remove the board.")
+            started = time.monotonic()
+            r = fetch_all(cfg, store, only=b.entry, by="page")
+            checks = store.board_checks()
+            return {"entry": b.entry, "ok": b.entry not in r.errors, "jobs": r.jobs, "new": len(r.new),
+                    "error": failures.plain(r.kinds.get(b.entry, ""), r.errors[b.entry]) if b.entry in r.errors else "",
+                    "seconds": round(time.monotonic() - started, 1),
+                    "status": failures.status(b.entry, b.name or b.board, checks.get(b.entry))}
+        out = self._with_store(run)
+        if out["new"]:
+            self.score_in_background()
+        return out
+
+    def post_board_resume(self, body) -> dict:
+        """Read a paused board again from the next check on."""
+        def run(cfg, store):
+            b = self._board_named(cfg, body)
+            store.resume_board(b.entry)
+            store.log("boards", f"Resumed {b.entry}", by="page")
+            return {"resumed": b.entry}
+        return self._with_store(run)
+
+    def post_board_pause(self, body) -> dict:
+        """Pause a board again (the Undo of Resume), for the `kind` and `raw` error it had."""
+        def run(cfg, store):
+            b = self._board_named(cfg, body)
+            kind = str(body.get("kind") or "")
+            store.pause_board(b.entry, kind=kind if kind in failures.KINDS else "error", raw=str(body.get("raw") or ""))
+            return {"paused": b.entry}
+        return self._with_store(run)
+
+    def post_board_remove(self, body) -> dict:
+        """Take a board off the watchlist (its jobs stay). Returns the entry as the file had it and where it was, for
+        /api/board/restore, and the watchlist's new file_version."""
+        def run(cfg, store):
+            b = self._board_named(cfg, body)
+            with self.lock:
+                before = config._companies(self.path)
+                at = next(i for i, e in enumerate(before) if config._same(e, b, self.path))
+                config.remove_board(self.path, b.entry)
+                version = self._file_version()
+            state = store.board_checks().get(b.entry)
+            store.forget_board(b.entry)
+            store.log("boards", f"Removed {b.entry} from your watchlist", by="page")
+            return {"removed": b.entry, "board": before[at], "at": at, "state": state, "file_version": version}
+        return self._with_store(run)
+
+    def post_board_restore(self, body) -> dict:
+        """Put back a board /api/board/remove took off (`board`, `at` and `state` as it returned them): in its old
+        place, with the counts it had, so a paused board comes back paused."""
+        raw, at, state = body.get("board"), body.get("at"), body.get("state")
+        if not isinstance(raw, (str, dict)) or not isinstance(at, int) or not isinstance(state, (dict, type(None))):
+            raise ApiError("send the board, its place and state, as /api/board/remove gave them")
+
+        def run(cfg, store):
+            with self.lock:
+                companies = config._companies(self.path)
+                back = config._board(raw, self.path)
+                if not any(config._same(e, back, self.path) for e in companies):
+                    companies.insert(max(0, min(at, len(companies))), raw)
+                    config.save(self.path, {"companies": companies})
+                    if state:
+                        store.set_board_state(back.entry, state)
+                version = self._file_version()
+            return {"restored": back.entry, "file_version": version}
         return self._with_store(run)
 
     def get_activity_logs(self, q) -> dict:
@@ -2528,6 +2621,11 @@ ROUTES = {
     ("POST", "/api/fetch"): App.post_fetch,
     ("GET", "/api/checked"): App.get_checked,
     ("GET", "/api/activity"): App.get_activity,
+    ("POST", "/api/board/retry"): App.post_board_retry,
+    ("POST", "/api/board/resume"): App.post_board_resume,
+    ("POST", "/api/board/pause"): App.post_board_pause,
+    ("POST", "/api/board/remove"): App.post_board_remove,
+    ("POST", "/api/board/restore"): App.post_board_restore,
     ("GET", "/api/activity-logs"): App.get_activity_logs,
     ("GET", "/api/digest"): App.get_digest,
     ("GET", "/api/contact"): App.get_contact,

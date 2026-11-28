@@ -172,7 +172,16 @@ CREATE TABLE IF NOT EXISTS board_checks (
     read_at TEXT,
     seconds REAL NOT NULL DEFAULT 0,
     quiet INTEGER NOT NULL DEFAULT 0,
-    told INTEGER NOT NULL DEFAULT 0
+    told INTEGER NOT NULL DEFAULT 0,
+    fail_kind TEXT,
+    fail_raw TEXT,
+    fail_since TEXT,
+    fail_streak INTEGER NOT NULL DEFAULT 0,
+    fail_told TEXT,
+    history TEXT NOT NULL DEFAULT '',
+    paused_at TEXT,
+    paused_kind TEXT,
+    retried_at TEXT
 );
 CREATE TABLE IF NOT EXISTS unwatched_jobs (
     company TEXT NOT NULL,
@@ -357,6 +366,16 @@ _ADDED = {"applied_at": "UPDATE jobs SET applied_at=substr(status_at, 1, 10) WHE
           "slim": None}  # '1': the posting's text was dropped to save space (prune.py), and a fetch keeps it dropped
 
 
+# The columns a state file from before failures were classified (failures.py) lacks in board_checks
+_BOARD_CHECK_COLUMNS = (("board_checks", "fail_kind", "TEXT"), ("board_checks", "fail_raw", "TEXT"),
+                        ("board_checks", "fail_since", "TEXT"),
+                        ("board_checks", "fail_streak", "INTEGER NOT NULL DEFAULT 0"),
+                        ("board_checks", "fail_told", "TEXT"), ("board_checks", "history", "TEXT NOT NULL DEFAULT ''"),
+                        ("board_checks", "paused_at", "TEXT"), ("board_checks", "paused_kind", "TEXT"),
+                        ("board_checks", "retried_at", "TEXT"))
+HISTORY_KEPT = 10  # how many checks of a board's outcomes are remembered (the page shows the last 5)
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="microseconds")  # orders actions within a second
 
@@ -535,11 +554,12 @@ class Store:
                     activity_keyless = False
                     if "duplicate column" not in str(e):
                         raise
-            for table, column in (("comps", "role"), ("comps", "career_note"), ("comps", "glassdoor"),
-                                  ("company_health", "kind"), ("unwatched", "looked_at")):
+            for table, column, kind in (("comps", "role", "TEXT"), ("comps", "career_note", "TEXT"),
+                                        ("comps", "glassdoor", "TEXT"), ("company_health", "kind", "TEXT"),
+                                        ("unwatched", "looked_at", "TEXT"), *_BOARD_CHECK_COLUMNS):
                 if column not in {r["name"] for r in self.db.execute(f"PRAGMA table_info({table})")}:
                     try:
-                        self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+                        self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
                     except sqlite3.OperationalError as e:  # another connection added it just now
                         if "duplicate column" not in str(e):
                             raise
@@ -1898,29 +1918,105 @@ class Store:
     # How each watched board's reads go, for the check: when it last answered with jobs, how long that read took,
     # how many checks since found it failing or empty, and whether the person has been told it went quiet.
 
+    # A failed read (see failures.py) also keeps what kind it was, its raw error, since when the board has been failing
+    # that way and in how many checks in a row, what Activity was last told about it (fail_told: a kind), and the
+    # outcome of its last few checks (history: "ok,slow,ok"). A board whose address is gone is paused (paused_at):
+    # it isn't read until it is resumed, or its weekly retry (retried_at) finds it answering.
+
     def board_checks(self) -> dict[str, dict]:
-        """{entry: {read_at (ISO, or None), seconds, quiet, told}}."""
+        """{entry: {read_at (ISO, or None), seconds, quiet, told, fail_kind, fail_raw, fail_since, fail_streak,
+        fail_told, history (a list of "ok" and failure kinds, oldest first), paused_at, paused_kind, retried_at}}."""
         return {r["entry"]: {"read_at": r["read_at"], "seconds": r["seconds"], "quiet": r["quiet"],
-                             "told": bool(r["told"])} for r in self.db.execute("SELECT * FROM board_checks")}
+                             "told": bool(r["told"]), "fail_kind": r["fail_kind"], "fail_raw": r["fail_raw"] or "",
+                             "fail_since": r["fail_since"], "fail_streak": r["fail_streak"],
+                             "fail_told": r["fail_told"], "history": [h for h in r["history"].split(",") if h],
+                             "paused_at": r["paused_at"], "paused_kind": r["paused_kind"],
+                             "retried_at": r["retried_at"]}
+                for r in self.db.execute("SELECT * FROM board_checks")}
+
+    def _remember(self, entry: str, outcome: str):
+        old = self.db.execute("SELECT history FROM board_checks WHERE entry=?", (entry,)).fetchone()["history"]
+        kept = ([h for h in old.split(",") if h] + [outcome])[-HISTORY_KEPT:]
+        self.db.execute("UPDATE board_checks SET history=? WHERE entry=?", (",".join(kept), entry))
 
     def save_board_read(self, entry: str, seconds: float, jobs: int):
-        """A read that came back with jobs clears what's held against the board; an empty one counts against it."""
+        """A read that came back, with jobs or none, ends a run of failures and un-pauses the board. One with jobs
+        clears what's held against the board; an empty one counts against it."""
         with self.db:
             self.db.execute("INSERT OR IGNORE INTO board_checks (entry) VALUES (?)", (entry,))
+            self.db.execute("UPDATE board_checks SET fail_kind=NULL, fail_raw=NULL, fail_since=NULL, fail_streak=0, "
+                            "fail_told=NULL, paused_at=NULL, paused_kind=NULL, retried_at=NULL WHERE entry=?", (entry,))
+            self._remember(entry, "ok")
             if jobs:
                 self.db.execute("UPDATE board_checks SET read_at=?, seconds=?, quiet=0, told=0 WHERE entry=?",
                                 (_now(), seconds, entry))
             else:
                 self.db.execute("UPDATE board_checks SET seconds=?, quiet=quiet+1 WHERE entry=?", (seconds, entry))
 
-    def save_board_failure(self, entry: str):
+    def save_board_failure(self, entry: str, kind: str = "error", raw: str = "", now: datetime | None = None):
+        """A read that failed, of this kind (failures.classify) with this error: a run of the same kind goes on
+        (fail_streak), a different kind starts a new run. A paused board that fails its weekly retry stays paused."""
+        at = (now or datetime.now(UTC)).isoformat(timespec="microseconds")
         with self.db:
             self.db.execute("INSERT OR IGNORE INTO board_checks (entry) VALUES (?)", (entry,))
+            row = self.db.execute("SELECT fail_kind, paused_at FROM board_checks WHERE entry=?", (entry,)).fetchone()
+            if row["fail_kind"] == kind:
+                self.db.execute("UPDATE board_checks SET fail_streak=fail_streak+1, fail_raw=? WHERE entry=?",
+                                (raw, entry))
+            else:
+                self.db.execute("UPDATE board_checks SET fail_kind=?, fail_raw=?, fail_since=?, fail_streak=1 "
+                                "WHERE entry=?", (kind, raw, at, entry))
+            if row["paused_at"]:
+                self.db.execute("UPDATE board_checks SET retried_at=? WHERE entry=?", (at, entry))
             self.db.execute("UPDATE board_checks SET quiet=quiet+1 WHERE entry=?", (entry,))
+            self._remember(entry, kind)
 
     def set_board_told(self, entry: str):
         with self.db:
             self.db.execute("UPDATE board_checks SET told=1 WHERE entry=?", (entry,))
+
+    def set_failure_told(self, entry: str, kind: str):
+        """Activity has said that this board is failing this way: it isn't said again while it goes on."""
+        with self.db:
+            self.db.execute("UPDATE board_checks SET fail_told=? WHERE entry=?", (kind, entry))
+
+    def pause_board(self, entry: str, now: datetime | None = None, kind: str = "", raw: str = ""):
+        """Stop reading a board whose address is gone, until it is resumed or its weekly retry finds it back. The
+        watchlist is untouched. `kind` and `raw`: why, for a board paused by hand (Undo of a Resume); a board paused
+        by a check keeps the failure it has."""
+        at = (now or datetime.now(UTC)).isoformat(timespec="microseconds")
+        with self.db:
+            self.db.execute("INSERT OR IGNORE INTO board_checks (entry) VALUES (?)", (entry,))
+            if kind:
+                self.db.execute("UPDATE board_checks SET fail_kind=?, fail_raw=?, fail_since=COALESCE(fail_since, ?), "
+                                "fail_streak=MAX(fail_streak, 1), fail_told=? WHERE entry=?",
+                                (kind, raw, at, kind, entry))
+            self.db.execute("UPDATE board_checks SET paused_at=?, paused_kind=fail_kind, retried_at=NULL, told=1 "
+                            "WHERE entry=?", (at, entry))
+
+    def resume_board(self, entry: str):
+        """Read a paused board again from the next check on, with a clean slate."""
+        with self.db:
+            self.db.execute("UPDATE board_checks SET paused_at=NULL, paused_kind=NULL, retried_at=NULL, "
+                            "fail_kind=NULL, fail_raw=NULL, fail_since=NULL, fail_streak=0, fail_told=NULL, quiet=0, "
+                            "told=0 WHERE entry=?", (entry,))
+
+    def forget_board(self, entry: str):
+        """A board taken off the watchlist keeps no counts: added again later, it starts afresh."""
+        with self.db:
+            self.db.execute("DELETE FROM board_checks WHERE entry=?", (entry,))
+
+    def set_board_state(self, entry: str, c: dict):
+        """Put a board's counts back as board_checks() gave them (the Undo of a removal)."""
+        with self.db:
+            self.db.execute(
+                "INSERT OR REPLACE INTO board_checks (entry, read_at, seconds, quiet, told, fail_kind, fail_raw, "
+                "fail_since, fail_streak, fail_told, history, paused_at, paused_kind, retried_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (entry, c.get("read_at"), c.get("seconds") or 0, c.get("quiet") or 0, int(bool(c.get("told"))),
+                 c.get("fail_kind"), c.get("fail_raw"), c.get("fail_since"), c.get("fail_streak") or 0,
+                 c.get("fail_told"), ",".join(c.get("history") or []), c.get("paused_at"), c.get("paused_kind"),
+                 c.get("retried_at")))
 
     # -- compensation details learned from recruiters, per job (see comps.py)
 
