@@ -99,6 +99,7 @@ def page(browser, queued, steps):  # the fakes are in place before the page asks
     page.on("response", lambda r: r.status >= 400 and page.errors.append(f"{r.status} {r.url}"))
     page.goto(f"http://127.0.0.1:{queued}/#queue")
     page.locator(CARD).wait_for(timeout=15000)
+    page.wait_for_load_state("networkidle")  # the card comes with the first call, its chips with the second
     yield page
     page.close()
 
@@ -164,6 +165,7 @@ def test_prepare_runs_resume_then_ats_check_then_cover_letter_and_keeps_them(pag
     # a reload shows what is saved (all three here); a second press rebuilds the resume, checks it and writes version 2
     page.reload()
     page.locator(CARD).wait_for(timeout=15000)
+    page.wait_for_load_state("networkidle")
     assert [c.inner_text() for c in page.locator(f"{CARD} .prep-chip:visible").all()] == [
         "Resume", states[1][1], "Cover letter v1"]
     assert "Jordan_Rivera_Resume_X.pdf" in shown(page.locator(CARD), "tailor").inner_text()
@@ -181,6 +183,7 @@ def test_a_step_that_cannot_run_says_why_and_the_steps_after_it_still_run(page, 
     monkeypatch.setattr(chat, "check", unavailable)
     page.reload()
     page.locator(CARD).wait_for(timeout=15000)
+    page.wait_for_load_state("networkidle")
     card = page.locator(CARD)
     card.get_by_role("button", name="Prepare", exact=True).click()
     sync_api.expect(card.get_by_role("button", name="Prepare again")).to_be_visible(timeout=60000)
@@ -373,6 +376,7 @@ def seed(watchlist, *, resume=True, check=True, letters=1):
 def reload_card(page):
     page.reload()
     page.locator(CARD).wait_for(timeout=15000)
+    page.wait_for_load_state("networkidle")
     return page.locator(CARD)
 
 
@@ -432,7 +436,9 @@ def test_a_check_made_before_the_posting_changed_is_marked_older_not_hidden(page
         store.close()
     card = reload_card(page)
     chip = card.locator('button.prep-chip[data-step="ats"]')
-    assert chip.inner_text().endswith("· older") and chip.get_attribute("data-older") == ""
+    # (the chip's state comes with the queue's second call, after the card is drawn from the first)
+    sync_api.expect(chip).to_have_attribute("data-older", "", timeout=15000)
+    assert chip.inner_text().endswith("· older")
     assert "changed since" in chip.get_attribute("title")
     assert "press Prepare again" in shown(card, "ats").inner_text()  # still opens: the old result and why it's old
     assert shown(card, "ats").locator(".badge").inner_text().startswith("ATS ")
