@@ -12,6 +12,11 @@ CI tests on Python 3.11 and 3.13. `scripts/check` runs the same checks on 3.13 l
 every push. To run it on another Python (or several) for one run, `scripts/check --python 3.11`; repeat the option
 for more, as in `--python 3.11 --python 3.13`. CI is unchanged.
 
+To try a change in the page without restarting the one you use, run it on the dev page: `jobwatch dev --tree <your
+worktree>` serves it at `jobwatch-dev.localhost:8888` on a copy of your data, with nothing going out; the page you use
+moves only with `jobwatch deploy`. See [Prod and dev](prod-and-dev.md). Agents follow the same rule: test on dev
+(`jobwatch dev --tree <your worktree>`), never restart or touch prod; deploys are `jobwatch deploy`.
+
 Tests use canned board responses and never touch the network, except the check that every curated course
 link still resolves: `JOBWATCH_LINK_TESTS=1 pytest tests/test_learn.py`. To see how `jobwatch ui` looks after a change,
 `scripts/screenshots.py` captures every tab in light and dark, at wide, desktop and phone widths, plus the

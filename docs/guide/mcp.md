@@ -52,6 +52,9 @@ already told the assistant you saw the proof.
 
 It's listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.vinayvobbili/jobwatch`.
 
+An assistant that changes jobwatch's own code tries the change on the dev page (`jobwatch dev --tree <its worktree>`)
+and never restarts the page you use; that page moves with `jobwatch deploy` (see [Prod and dev](prod-and-dev.md)).
+
 [plugin/skills/jobwatch/SKILL.md](../../plugin/skills/jobwatch/SKILL.md) is an agent skill that tells an assistant
 when and how to use these tools (setup, the daily loop, status emails, interview prep, and what never to do for
 you). Copy the folder into `~/.claude/skills/`, or zip it for a skills marketplace: `cd plugin/skills && python -m

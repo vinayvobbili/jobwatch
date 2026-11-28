@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Added: **prod and dev pages, so a change being tried never restarts the page you use.** Prod
+  (`jobwatch.localhost:8765`) and the scheduled jobs run from a checkout of their own (`jobwatch-prod`, a git worktree
+  with its own virtualenv), set up with `jobwatch deploy --install` and switched over with `jobwatch deploy --switch`.
+  `jobwatch deploy` fast-forwards it to origin/main (or a tag or commit) after a quick safety gate on a temporary
+  checkout of that commit (it compiles, `jobwatch --version` runs, the new `tests/test_page_smoke.py` passes), restarts
+  the page alone, waits for it and prints the changes; a failing gate, or a prod checkout that is dirty or diverged,
+  changes nothing and exits non-zero. `--status`, `--dry-run` and `--rollback` (the last ten deploys are kept), and a
+  daily launchd job at 6:00, `jobwatch deploy --if-idle`, which skips while the page was used in the last 10 minutes;
+  both say what they did in Activity ("Deployed prod: 3 changes", "Deploy skipped: you are in the page"). The prod
+  page's header shows "3 updates ready · Deploy now" when origin/main is ahead: a dialog of the changes, with Deploy
+  (its seconds counting, the page reloading when prod is back) and Later. `jobwatch dev [--tree PATH]` starts the dev
+  page (`jobwatch-dev.localhost:8888`, the launchd job `io.github.jobwatch.ui-dev`) from any checkout, on a snapshot
+  of the store and watchlist (`--refresh-data` takes a new one): it refuses to start on the real store, no store in it
+  opens a file in the real store's folder, there is no background work, and connections off this computer and programs
+  that reach accounts (`osascript`, `security`, `agy`, `claude`) are refused unless `--online`. It says DEV in its tab
+  title, an amber icon and an amber strip that stays in view. See docs/guide/prod-and-dev.md.
+
 - Fixed: **the LCA chip opens a search on h1bdata.info, never a DOL spreadsheet.** A click on a chip with no employer
   to search for opened `dol.gov/media/LCA_Disclosure_Data_FY2026_Q4.xlsx` in Chrome's viewer, which fails ("Whoops. We
   ran out of memory") on a 100,000-row Excel file, and "Source file" linked it too: a link a reader cannot open is not a

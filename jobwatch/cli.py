@@ -2046,7 +2046,8 @@ def cmd_ui(args):
             server.server_close()
             scratch.cleanup()
         return
-    server = serve(config.locate(args.config), port=args.port, open_browser=not args.no_browser)
+    server = serve(config.locate(args.config), port=args.port, open_browser=not args.no_browser,
+                   role="prod" if getattr(args, "prod", False) else "")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -2101,13 +2102,13 @@ def cmd_timing(args):
     print(timing.to_json(rows) if args.json else timing.render(rows))
 
 
-def ui_running(port: int) -> bool:
+def ui_running(port: int, host: str = APP_HOST) -> bool:
     """Whether a jobwatch page already answers on this port (a quick probe, as the browser would reach it)."""
     import http.client
 
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
     try:
-        conn.request("GET", "/", headers={"Host": f"{APP_HOST}:{port}"})
+        conn.request("GET", "/", headers={"Host": f"{host}:{port}"})
         return conn.getresponse().getheader("Server", "").startswith("jobwatch/")
     except (OSError, http.client.HTTPException):
         return False
@@ -2169,6 +2170,144 @@ def cmd_service(args):
                 if s.get("hint"):
                     print(s["hint"])
     except service.ServiceError as e:
+        raise SystemExit(f"jobwatch: {e}") from None
+
+
+def _prod_watchlist(args) -> Path:
+    """The real watchlist: -c, else the one the page's launchd job runs with, else the usual places."""
+    from . import service
+
+    if args.config:
+        return Path(args.config).expanduser()
+    try:
+        import plistlib
+
+        run = plistlib.loads(service.plist_path().read_bytes()).get("ProgramArguments", [])
+        return Path(run[run.index("-c") + 1])
+    except (OSError, ValueError, IndexError, plistlib.InvalidFileException):
+        return config.locate(None)
+
+
+def _deploy_activity(cfg_path: Path, text: str, ok: bool = True, detail=(), by: str = "deploy"):
+    """A plain line in the page's Activity (kind "deploy"); never fails the deploy."""
+    try:
+        cfg = config.load(cfg_path)
+        store = Store(cfg.state)
+        try:
+            store.log("deploy", text, ok=ok, detail=[str(d) for d in detail][:30], by=by)
+        finally:
+            store.close()
+    except Exception as e:  # the deploy is done either way
+        print(f"jobwatch: not noted in Activity: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def _switch_steps(staged: list[Path]) -> str:
+    domain = f"gui/{os.getuid()}"
+    agents = Path.home() / "Library" / "LaunchAgents"
+    by_hand = [f"  cp {p} {agents}/" for p in staged]
+    for p in sorted(staged, key=lambda p: p.stem == "io.github.jobwatch.ui"):
+        by_hand.append(f"  launchctl bootout {domain}/{p.stem}; launchctl bootstrap {domain} {agents / p.name}")
+    return ("Prod is set up; nothing that runs was changed. To switch over (when you're not in the page: it restarts "
+            "once), run\n  jobwatch deploy --switch\nwhich does this (keeping each job's old plist as "
+            ".plist.before-prod), the page last:\n" + "\n".join(by_hand))
+
+
+def cmd_deploy(args):
+    """`jobwatch deploy`: move the prod page to origin/main (see deploy.py)."""
+    from . import deploy, service
+
+    prod = Path(args.prod).expanduser() if args.prod else deploy.prod_dir()
+    history = deploy.history_path()
+    cfg_path = _prod_watchlist(args)
+    port = service.installed_port() or 8765
+    target = args.target or deploy.REF
+    by = "schedule" if args.if_idle else "deploy"
+
+    def restart() -> str:
+        if not deploy.loaded(deploy.PROD_LABEL):
+            return f"{deploy.PROD_LABEL} isn't loaded, so nothing was restarted"
+        deploy.kickstart(deploy.PROD_LABEL)
+        time.sleep(1)  # the old page lets go of the port
+        if deploy.wait_for(lambda: ui_running(port)):
+            return f"the page is back at http://{APP_HOST}:{port}/"
+        return f"the page hasn't answered on port {port} yet: see ~/Library/Logs/jobwatch-ui.log"
+
+    try:
+        if args.install:
+            print(_switch_steps(deploy.install(prod, cfg_path, history=history, target=target)))
+            return
+        if args.switch:
+            deploy.switch(history, wait=lambda: deploy.wait_for(lambda: ui_running(port)))
+            return
+        if args.status:
+            print(deploy.status(prod, target).line())
+            return
+        if args.if_idle and not args.dry_run:
+            free, since = deploy.idle(deploy.used_file(config.load(cfg_path).state), args.idle_minutes)
+            if not free:
+                print(f"Deploy skipped: you are in the page (last used {since:.0f} min ago)")
+                _deploy_activity(cfg_path, "Deploy skipped: you are in the page", by=by)
+                return
+        if args.rollback:
+            r = deploy.rollback(prod, history=history, restart=None if args.dry_run else restart)
+            print(r.line)
+            _deploy_activity(cfg_path, f"Rolled prod back to {r.commit[:7]}", detail=r.changes, by=by)
+            return
+        r = deploy.deploy(prod, target, history=history, dry_run=args.dry_run, restart=restart)
+        print(r.line)
+        if r.deployed:
+            _deploy_activity(cfg_path, f"Deployed prod: {deploy.plural(len(r.changes), 'change')}",
+                             detail=[deploy.short(t) for t in r.changes], by=by)
+    except deploy.GateFailed as e:
+        print("\n".join(e.lines), file=sys.stderr)
+        _deploy_activity(cfg_path, "Deploy stopped: the safety gate failed", ok=False, detail=e.lines[-12:], by=by)
+        raise SystemExit(f"jobwatch: {e}") from None
+    except deploy.DeployError as e:
+        raise SystemExit(f"jobwatch: {e}") from None
+
+
+def cmd_dev(args):
+    """`jobwatch dev`: the dev page on a copy of the data, from a tree you name (see devmode.py)."""
+    from . import DEV_HOST, deploy, devmode
+
+    try:
+        if args.serve:
+            return devmode.serve_dev(args.port, online=args.online)
+        if args.stop:
+            print("Stopped the dev page." if devmode.stop() else "The dev page wasn't installed.")
+            return
+        where = devmode.home()
+        if args.screenshot:
+            for path in devmode.screenshot(devmode.url(args.port), Path(args.screenshot).expanduser()):
+                print(f"saved {path}")
+            return
+        if args.status:
+            job = devmode.installed()
+            run = (job or {}).get("ProgramArguments", [])
+            port = int(run[run.index("--port") + 1]) if "--port" in run else args.port
+            print(f"dev page: {devmode.url(port)} ({'answering' if ui_running(port, DEV_HOST) else 'not answering'})"
+                  if job else "dev page: not installed (`jobwatch dev` starts it)")
+            if job:
+                print(f"from: {job.get('WorkingDirectory')}" + ("  (online)" if "--online" in run else ""))
+            try:
+                snap = devmode.load_snapshot(where)
+                print(f"data: a copy taken {snap.taken_day}, in {where}")
+            except devmode.DevError as e:
+                print(f"data: {e}")
+            return
+        tree = Path(args.tree).expanduser().resolve() if args.tree else (deploy.main_repo() or deploy.own_tree())
+        if not (tree / "jobwatch" / "cli.py").is_file():
+            raise devmode.DevError(f"{tree} isn't a jobwatch checkout (no jobwatch/cli.py in it)")
+        if args.refresh_data or not (where / devmode.SNAPSHOT).exists():
+            devmode.stop()  # the copy is replaced under it
+            devmode.snapshot(_prod_watchlist(args), where)
+        devmode.start(tree, args.port, args.online, where)
+        up = deploy.wait_for(lambda: ui_running(args.port, DEV_HOST), seconds=60)
+        print(f"dev page: {devmode.url(args.port)} from {tree}" if up else
+              f"the dev page hasn't answered on port {args.port} yet: see {devmode.log_path()}")
+        if not up:
+            raise SystemExit(1)
+    except (devmode.DevError, deploy.DeployError, ConfigError) as e:
         raise SystemExit(f"jobwatch: {e}") from None
 
 
@@ -2987,7 +3126,44 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--copy", action="store_true", help="try the page on a temporary copy of your store, with no "
                    "background work (no scoring, no board checks, nothing written to your data): for looking at a "
                    "change to the page")
+    p.add_argument("--prod", action="store_true", help="run as the prod page (what `jobwatch deploy --install` sets "
+                   "up): its header offers the updates waiting on origin/main")
     p.set_defaults(func=cmd_ui, needs_config=False)
+
+    p = sub.add_parser("deploy", help="move the prod page (jobwatch.localhost:8765, run from a checkout of its own) "
+                       "to origin/main: a quick safety gate first, then the page alone is restarted; nothing changes "
+                       "if the gate fails. --status, --dry-run, --rollback; --install sets prod up")
+    p.add_argument("target", nargs="?", help="a tag, branch or commit to deploy (default: origin/main)")
+    p.add_argument("--dry-run", action="store_true", help="list what would deploy, and change nothing")
+    p.add_argument("--status", action="store_true", help="where prod stands: its commit, and the changes it lacks")
+    p.add_argument("--rollback", action="store_true", help="back to the commit deployed before this one")
+    p.add_argument("--if-idle", action="store_true", help="skip (and say so in Activity) when the page was used in "
+                   "the last --idle-minutes: what the daily 6:00 job runs")
+    p.add_argument("--idle-minutes", type=float, default=10, metavar="N", help="with --if-idle (default 10)")
+    p.add_argument("--install", action="store_true", help="set prod up without touching what runs: the checkout "
+                   "(a git worktree), its virtualenv, and the launchd jobs staged for --switch (safe to run again)")
+    p.add_argument("--switch", action="store_true", help="point the page's and the scheduled jobs' launchd jobs at "
+                   "prod (restarts the page once)")
+    p.add_argument("--prod", metavar="PATH", help="the prod checkout (default: $JOBWATCH_PROD, else jobwatch-prod "
+                   "beside the main checkout)")
+    p.set_defaults(func=cmd_deploy, needs_config=False)
+
+    p = sub.add_parser("dev", help="start or restart the dev page (jobwatch-dev.localhost:8888) from a checkout you "
+                       "name, on a copy of your data, with background work and outbound calls off: where a change "
+                       "is tried, never on the page you use")
+    p.add_argument("--tree", metavar="PATH", help="the checkout or worktree to run (default: the main checkout)")
+    p.add_argument("--port", type=int, default=8888)
+    p.add_argument("--refresh-data", action="store_true", help="copy the real store and watchlist again first")
+    p.add_argument("--online", action="store_true", help="let dev make outbound calls and start programs that reach "
+                   "accounts (for a test that needs one); background work stays off")
+    p.add_argument("--install", action="store_true", help="install the dev page's launchd job and start it (the "
+                   "same as plain `jobwatch dev`; safe to run again)")
+    p.add_argument("--status", action="store_true", help="where the dev page runs from, and when its data was copied")
+    p.add_argument("--stop", action="store_true", help="stop the dev page and remove its launchd job")
+    p.add_argument("--screenshot", metavar="FILE", help="save a picture of the running dev page's top (its DEV strip "
+                   "and header, none of your data), light and dark (FILE and FILE-dark); needs Playwright")
+    p.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)  # what the launchd job runs
+    p.set_defaults(func=cmd_dev, needs_config=False)
 
     p = sub.add_parser("timing", help="time what each tab of the page takes to load, slowest first: the page's own "
                        "API calls, N times each, against a running page (--url) or the watchlist's store in a server "

@@ -13,11 +13,14 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import html as html_mod
 import json
+import os
 import queue as queue_mod
 import re
 import secrets
 import socketserver
+import subprocess
 import sys
 import threading
 import time
@@ -37,6 +40,7 @@ import yaml
 
 from . import (
     APP_HOST,
+    DEV_HOST,
     __version__,
     actjobs,
     advice,
@@ -52,6 +56,7 @@ from . import (
     config,
     contacts,
     cover,
+    deploy,
     dupes,
     estimate,
     failures,
@@ -618,8 +623,16 @@ class App:
     With `background`, fit scores are worked out behind the scenes (see Scorer), and so is expected pay (PayLookup).
     The boards are checked on a schedule once `refresher.start()` is called (serve does)."""
 
-    def __init__(self, config_path: Path, background: bool = False):
+    def __init__(self, config_path: Path, background: bool = False, role: str = "", note: str = ""):
         self.path = config_path
+        # "prod": the page you use, run from the prod checkout (deploy.py): it offers the updates on origin/main.
+        # "dev": the page for trying a change (devmode.py), on a copy of the data: a strip across the top says so.
+        self.role, self.note = role, note
+        self._used_at = 0.0  # when the page was last marked used (mark_used)
+        self._deploy_proc: subprocess.Popen | None = None  # the deploy the page started, and where its output begins
+        self._deploy_log_from = 0
+        self._deploy_seen: tuple[float, dict] | None = None  # (when, status) of the last look at prod's checkout
+        self._fetched_at = 0.0
         self.lock = threading.Lock()  # one fetch or save at a time
         self.looking = threading.Lock()  # one look for suggested companies' boards at a time
         self.events = Events()
@@ -2393,6 +2406,80 @@ class App:
             with self._rescoring_lock:
                 self.rescoring.discard(key)
 
+    # -- prod and dev (deploy.py, devmode.py)
+
+    def mark_used(self):
+        """The prod page is being used: touch deploy.USED_FILE beside the store (at most every USED_EVERY seconds),
+        so the daily `jobwatch deploy --if-idle` never restarts it under you. Never fails a request."""
+        if self.role != "prod" or time.monotonic() - self._used_at < deploy.USED_EVERY:
+            return
+        self._used_at = time.monotonic()
+        try:
+            path = deploy.used_file(self._cfg().state)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        except (OSError, ApiError, ConfigError):
+            pass
+
+    def _fetch_quietly(self, tree: Path):
+        deploy._run(["git", "-C", str(tree), "fetch", "--quiet", "origin"], timeout=120)
+        self._deploy_seen = None  # look again with what came
+
+    def get_deploy(self, q) -> dict:
+        """The prod page's updates: how many commits origin/main has that prod hasn't, with their titles, and the deploy
+        the page started (running, its exit code and its last lines). Read from git here, no network: origin is
+        fetched behind the answer at most every half hour. Nothing on any other page (dev, or a page not run as
+        prod)."""
+        if self.role != "prod":
+            return {"role": self.role}
+        out = {"role": "prod", "behind": 0, "changes": [], "commit": "", "error": ""}
+        now = time.monotonic()
+        if self._deploy_seen and now - self._deploy_seen[0] < 60:
+            out.update(self._deploy_seen[1])
+        else:
+            tree = deploy.own_tree()
+            try:
+                st = deploy.status(tree, fetch=False)
+                seen = {"behind": 0 if st.ahead or st.dirty else len(st.behind), "changes": st.behind[:50],
+                        "commit": st.commit[:7], "title": deploy.short(st.title, 80)}
+            except deploy.DeployError as e:
+                seen = {"error": str(e)}
+            self._deploy_seen = (now, seen)
+            out.update(seen)
+            if now - self._fetched_at > 1800:
+                self._fetched_at = now
+                threading.Thread(target=self._fetch_quietly, args=(tree,), name="jobwatch-fetch-origin",
+                                 daemon=True).start()
+        proc = self._deploy_proc
+        if proc:
+            out["running"] = proc.poll() is None
+            out["exit"] = proc.returncode
+            try:
+                with deploy.log_path().open("rb") as f:
+                    f.seek(self._deploy_log_from)
+                    out["output"] = f.read().decode("utf-8", "replace").strip().splitlines()[-30:]
+            except OSError:
+                out["output"] = []
+        return out
+
+    def post_deploy(self, body) -> dict:
+        """Deploy now (the header's "N updates ready"): `jobwatch deploy` in a process of its own, outside this page's
+        process group, since it restarts this page. The page asks get_deploy until it's done or the page is back."""
+        if self.role != "prod":
+            raise ApiError("only the prod page deploys (jobwatch.localhost:8765)", HTTPStatus.CONFLICT)
+        if self._deploy_proc and self._deploy_proc.poll() is None:
+            return {"started": False, "running": True}
+        log = deploy.log_path()
+        log.parent.mkdir(parents=True, exist_ok=True)
+        self._deploy_log_from = log.stat().st_size if log.exists() else 0
+        with log.open("ab") as out:
+            self._deploy_proc = subprocess.Popen(
+                [sys.executable, "-m", "jobwatch.cli", "-c", str(self.path), "deploy"], cwd=deploy.own_tree(),
+                stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                env={**os.environ, deploy.PROD_ENV: os.environ.get(deploy.PROD_ENV) or str(deploy.own_tree())})
+        self._deploy_seen = None
+        return {"started": True, "running": True}
+
     def get_scoring(self, q) -> dict:
         """Background fit scoring: running, how many done and left, the job being scored, the last error."""
         return {**self.scorer.status(), "enabled": self.background}
@@ -2645,6 +2732,8 @@ class App:
 ROUTES = {
     ("GET", "/api/settings"): App.get_settings,
     ("POST", "/api/settings"): App.post_settings,
+    ("GET", "/api/deploy"): App.get_deploy,
+    ("POST", "/api/deploy"): App.post_deploy,
     ("GET", "/api/ai"): App.get_ai,
     ("POST", "/api/ai/test"): App.post_ai_test,
     ("POST", "/api/ai/key"): App.post_ai_key,
@@ -2745,8 +2834,10 @@ ROUTES = {
 APP_FILES = {
     "icon.svg": "image/svg+xml", "icon-192.png": "image/png", "icon-512.png": "image/png",
     "icon-maskable-512.png": "image/png", "apple-touch-icon.png": "image/png",
-    "manifest.webmanifest": "application/manifest+json",
+    "manifest.webmanifest": "application/manifest+json", "icon-dev.svg": "image/svg+xml",
 }
+# The names a request may give as its Host (see _host_ok): this machine's, the page's own, and the dev page's.
+HOSTS = ("127.0.0.1", "localhost", APP_HOST, DEV_HOST)
 
 
 def accepts_gzip(header: str) -> bool:
@@ -2759,9 +2850,21 @@ def accepts_gzip(header: str) -> bool:
     return False
 
 
-def page(token: str) -> bytes:
+def page(token: str, role: str = "", note: str = "") -> bytes:
+    """The page, with its token and role. The dev page (role "dev") is dressed so it is never taken for the real one:
+    "jobwatch (dev)" in the tab, an amber icon, and a strip across the top with `note` (where its data is from, what's
+    off)."""
     html = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
-    return html.replace("__JOBWATCH_TOKEN__", token).encode()
+    html = html.replace("__JOBWATCH_TOKEN__", token).replace("__JOBWATCH_ROLE__", role)
+    if role == "dev":
+        html = (html.replace("<title>jobwatch</title>", "<title>jobwatch (dev)</title>", 1)
+                .replace('<link rel="icon" href="/icon.svg"', '<link rel="icon" href="/icon-dev.svg"', 1)
+                .replace('<link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">\n', "", 1)
+                .replace('name="theme-color" content="#5a5cf2"', 'name="theme-color" content="#e8590c"', 1)
+                .replace("<html lang=\"en\">", '<html lang="en" data-role="dev">', 1)
+                .replace("<body>\n", '<body>\n<div class="devstrip" role="note"><b>DEV</b><span>'
+                         f"{html_mod.escape(note or 'Dev copy: not your real data')}</span></div>\n", 1))
+    return html.encode()
 
 
 def make_handler(app: App, token: str, port_ref: list[int]):
@@ -2805,7 +2908,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             """The origin a /rehearse/ call may come from: none (a program on this computer), "null" (the rehearsal
             page, opened from a file) or this server's own page; None for any other site's page."""
             origin = self.headers.get("origin", "")  # the lookup ignores case
-            own = {f"http://{h}:{port_ref[0]}" for h in ("127.0.0.1", "localhost", APP_HOST)}
+            own = {f"http://{h}:{port_ref[0]}" for h in HOSTS}
             return origin if origin in ("", "null") or origin in own else None
 
         def _rehearse(self, method: str, url):
@@ -3010,15 +3113,16 @@ def make_handler(app: App, token: str, port_ref: list[int]):
 
         def _host_ok(self) -> bool:
             # Blocks DNS rebinding: a page on evil.example resolving to 127.0.0.1 still sends its own Host.
-            # APP_HOST is as safe: browsers and macOS send every *.localhost name to this machine, never the web.
-            return self.headers.get("Host", "") in {f"{h}:{port_ref[0]}" for h in ("127.0.0.1", "localhost", APP_HOST)}
+            # APP_HOST and DEV_HOST are as safe: browsers and macOS send every *.localhost name to this machine, never
+            # the web.
+            return self.headers.get("Host", "") in {f"{h}:{port_ref[0]}" for h in HOSTS}
 
         def _handle(self, method: str):
             if not self._host_ok():
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "unexpected Host"})
             url = urlparse(self.path)
             if method == "GET" and url.path in ("/", "/index.html"):
-                return self._send(HTTPStatus.OK, page(token), "text/html; charset=utf-8")
+                return self._send(HTTPStatus.OK, page(token, app.role, app.note), "text/html; charset=utf-8")
             if method == "GET" and url.path.startswith("/calendar/") and url.path.endswith(".ics"):
                 # A calendar app can't send the token header: the secret in the address stands in for it.
                 feed = app.calendar_feed(url.path[len("/calendar/"):-len(".ics")])
@@ -3076,6 +3180,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             if not secrets.compare_digest(self.headers.get("X-Jobwatch-Token", ""), token):
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "missing or wrong token; reload the page"})
+            app.mark_used()
             try:
                 length = int(self.headers.get("Content-Length") or 0)
                 if length > MAX_UPLOAD:
@@ -3203,21 +3308,26 @@ class _Server(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
-def serve(config_path: Path, port: int = 8765, open_browser: bool = True, token: str | None = None
-          ) -> ThreadingHTTPServer:
+def serve(config_path: Path, port: int = 8765, open_browser: bool = True, token: str | None = None,
+          role: str = "", background: bool = True, note: str = "") -> ThreadingHTTPServer:
     """Start the server (port 0 picks a free one), and the background work: fit scores, and checking the boards
-    on the watchlist's schedule (see Refresher). Call serve_forever() on the result; its `app` is the App."""
+    on the watchlist's schedule (see Refresher). Call serve_forever() on the result; its `app` is the App.
+    role: "prod" or "dev" (see App). Without `background` (the dev page) there is none of that work: only the
+    store's indexes are built."""
     token = token or secrets.token_urlsafe(24)
     port_ref = [port]
-    app = App(config_path, background=True)
+    app = App(config_path, background=background, role=role, note=note)
     server = _Server(("127.0.0.1", port), make_handler(app, token, port_ref))
     server.app = app
     port_ref[0] = app.port = server.server_address[1]
-    url = f"http://{APP_HOST}:{port_ref[0]}/"
-    print(f"jobwatch is running at {url}  (watchlist: {config_path}). Press Ctrl+C to stop.", file=sys.stderr)
+    url = f"http://{DEV_HOST if role == 'dev' else APP_HOST}:{port_ref[0]}/"
+    print(f"jobwatch{' (dev)' if role == 'dev' else ''} is running at {url}  (watchlist: {config_path}). "
+          "Press Ctrl+C to stop.", file=sys.stderr)
     if open_browser:
         threading.Timer(0.3, webbrowser.open, (url,)).start()
-    if STARTUP_WAIT > 0:  # the page first: this work follows its first answers
+    if not background:
+        threading.Thread(target=app.warm, name="jobwatch-indexes", daemon=True).start()
+    elif STARTUP_WAIT > 0:  # the page first: this work follows its first answers
         threading.Thread(target=app.start_background, name="jobwatch-startup", daemon=True).start()
     else:
         app.start_background()

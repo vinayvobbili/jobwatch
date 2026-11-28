@@ -5,6 +5,8 @@ __version__ = "0.12.0"
 # The local page's own name, so it doesn't read as just "localhost" beside other local apps. Every *.localhost
 # name reaches this machine without setup (macOS resolves them, as do browsers), and never the web.
 APP_HOST = "jobwatch.localhost"
+# The dev page's name (`jobwatch dev`, on its own port and a copy of the data), so it never reads as the real one.
+DEV_HOST = "jobwatch-dev.localhost"
 
 # The guide (docs/guide in the repo): where messages send people for the details.
 GUIDE = "https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide"

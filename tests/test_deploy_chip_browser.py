@@ -1,0 +1,137 @@
+"""In a real browser: the prod page's header has "N updates ready · Deploy now" when origin/main is ahead, opening a
+dialog of the changes with Deploy and Later; with nothing waiting, or on the dev page, there is no chip. The dev page
+says DEV in its tab title and in an amber strip that stays in view. Skipped where Playwright or its browser isn't
+installed."""
+
+# ruff: noqa: F811  (the `browser` argument is the fixture imported from test_browser)
+from __future__ import annotations
+
+import os
+import struct
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+
+from jobwatch import deploy, devmode
+from jobwatch.web import serve
+
+from .conftest import TOKEN
+from .test_browser import browser, sync_api  # noqa: F401 (fixtures)
+
+CHANGES = ["Show pay on the card", "Add the Globex board", "Calmer spinners"]
+
+
+@pytest.fixture
+def open_page(browser, watchlist, web, popped, monkeypatch):
+    """open_page(role, behind): the page served with that role, prod `behind` commits; the Playwright page."""
+    made = []
+    monkeypatch.setattr("jobwatch.web.App._fetch_quietly", lambda self, tree: None)
+
+    def start(role, behind=()):
+        monkeypatch.setattr(deploy, "status", lambda tree, target=deploy.REF, fetch=True: deploy.Status(
+            tree, "a" * 40, "Start the watcher", target, "b" * 40, list(behind)))
+        if "fetch_every" not in watchlist.read_text():
+            watchlist.write_text(watchlist.read_text() + "fetch_every: off\n")
+        srv = serve(watchlist, port=0, open_browser=False, token=TOKEN, role=role, background=role != "dev",
+                    note="Dev copy · data from Nov 3 · scoring, scheduled checks, mail and outbound calls are off")
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        page = browser.new_page()
+        page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        made.append((srv, page))
+        page.goto(f"http://127.0.0.1:{srv.server_address[1]}/#today")
+        page.wait_for_load_state("networkidle")
+        return page
+    yield start
+    for srv, page in made:
+        page.close()
+        srv.app.refresher.stop(10)
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_the_prod_page_offers_the_waiting_updates_and_later_closes(open_page):
+    page = open_page("prod", CHANGES)
+    chip = page.locator("#deployChip")
+    sync_api.expect(chip).to_have_text("3 updates ready·Deploy now")
+    chip.click()
+    dialog = page.get_by_role("dialog", name="Updates ready")
+    sync_api.expect(dialog).to_be_visible()
+    sync_api.expect(dialog.locator(".deploy-list li")).to_have_text(CHANGES)
+    sync_api.expect(dialog.get_by_role("button", name="Deploy")).to_be_focused()
+    dialog.get_by_role("button", name="Later").click()
+    sync_api.expect(dialog).to_have_count(0)
+    sync_api.expect(chip).to_be_focused()
+    chip.click()
+    page.keyboard.press("Escape")
+    sync_api.expect(page.get_by_role("dialog", name="Updates ready")).to_have_count(0)
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("width", [1280, 900, 390])
+def test_the_chip_takes_no_room_from_the_header(open_page, width):
+    """It hangs from the header's bottom edge: the tabs and the check button stay where they are, the page is no wider
+    with it, and it is inside the window."""
+    page = open_page("prod", CHANGES)
+    page.set_viewport_size({"width": width, "height": 800})
+    sync_api.expect(page.locator("#deployChip")).to_be_visible()
+    button = page.locator("#fetchBtn").bounding_box()
+    wide = page.evaluate("document.documentElement.scrollWidth")
+    page.evaluate("document.getElementById('deployChip').style.display = 'none'")
+    assert page.locator("#fetchBtn").bounding_box() == button
+    assert page.evaluate("document.documentElement.scrollWidth") == wide
+    page.evaluate("document.getElementById('deployChip').style.display = ''")
+    chip = page.locator("#deployChip").bounding_box()
+    assert chip["x"] >= 0 and chip["x"] + chip["width"] <= width
+
+
+def test_no_chip_when_prod_is_up_to_date(open_page):
+    page = open_page("prod", [])
+    page.wait_for_timeout(300)
+    sync_api.expect(page.locator("#deployChip")).to_have_count(0)
+    assert page.errors == []
+
+
+def shots(page, name):
+    """With JOBWATCH_SHOTS=<folder>, the views these tests reach are saved there, light and dark, for a look."""
+    if not (folder := os.environ.get("JOBWATCH_SHOTS")):
+        return
+    page.wait_for_timeout(400)  # a dialog's rise
+    for theme in ("light", "dark"):
+        page.emulate_media(color_scheme=theme)
+        page.evaluate("t => document.documentElement.dataset.theme = t", theme)
+        page.screenshot(path=str(Path(folder) / f"{name}-{theme}.png"))
+
+
+def test_the_chip_and_dialog_look(open_page):
+    page = open_page("prod", CHANGES)
+    shots(page, "deploy-chip")
+    page.locator("#deployChip").click()
+    shots(page, "deploy-dialog")
+    assert page.errors == []
+
+
+def test_a_dev_screenshot_shows_its_top_band_alone(open_page, tmp_path):
+    page = open_page("dev")
+    port = page.url.split(":")[2].split("/")[0]
+    with ThreadPoolExecutor(1) as pool:  # a Playwright of its own, outside this thread's (the `browser` fixture's)
+        made = pool.submit(devmode.screenshot, f"http://jobwatch-dev.localhost:{port}/", tmp_path / "dev.png").result()
+    assert [p.name for p in made] == ["dev.png", "dev-dark.png"]
+    for p in made:
+        png = p.read_bytes()
+        assert png[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", png[16:24]) == (1280, devmode.SHOT_BAND)
+
+
+def test_the_dev_page_says_dev_and_offers_no_deploy(open_page):
+    page = open_page("dev", CHANGES)
+    assert page.title() == "jobwatch (dev)"
+    strip = page.locator(".devstrip")
+    sync_api.expect(strip).to_contain_text("DEV")
+    sync_api.expect(strip).to_contain_text("outbound calls are off")
+    page.mouse.wheel(0, 2000)
+    page.wait_for_timeout(200)
+    assert strip.bounding_box()["y"] == 0  # stays in view
+    sync_api.expect(page.locator("#deployChip")).to_have_count(0)
+    assert page.errors == []

@@ -2471,6 +2471,35 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
   .snav > span:empty { display: none; }
   .snav .btn { padding: 6px 10px; }
 }
+/* PROD AND DEV (docs/guide/prod-and-dev.md). The dev page has an amber strip across the top, always in view, so it is
+   never taken for the real page; the prod page's header has a calm chip when updates are waiting on origin/main. */
+.devstrip { position: sticky; top: 0; z-index: 6; height: 30px; display: flex; align-items: center; justify-content: center;
+  gap: 10px; padding: 0 16px; font-size: 13px; font-weight: 600; color: #3b1d00; white-space: nowrap; overflow: hidden;
+  background: var(--gloss-sheen), repeating-linear-gradient(135deg, #ffb020 0 18px, #ffa20a 18px 36px);
+  box-shadow: var(--gloss-edge), 0 6px 18px -10px #e8590c; }
+.devstrip b { padding: 2px 10px; border-radius: 999px; color: #fff; background: linear-gradient(135deg, #c2410c, #9a3412);
+  box-shadow: var(--gloss-edge); letter-spacing: .1em; font-size: 12px; }
+.devstrip span { overflow: hidden; text-overflow: ellipsis; }
+:root[data-role="dev"] header { top: 30px; border-bottom-color: #f59f00; }
+/* it hangs from the header's bottom edge, under the "Check for new jobs" button, so it takes no room from the tabs */
+.bar { position: relative; }
+.deploy-chip { position: absolute; right: 32px; top: 100%; transform: translateY(-50%); z-index: 1;
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font: inherit;
+  font-size: 12.5px; cursor: pointer; white-space: nowrap; color: var(--pill-fg); border: 1px solid var(--pill-edge);
+  background: var(--gloss-sheen-chip), var(--pill-bg); box-shadow: var(--gloss-edge-panel), var(--gloss-glow);
+  transition: transform .15s, box-shadow .15s; }
+.deploy-chip:hover { transform: translateY(calc(-50% - 1px)); box-shadow: var(--gloss-edge-panel), var(--gloss-glow-hover); }
+@media (max-width: 760px) { .deploy-chip { right: 16px; } }
+.deploy-chip .sep { opacity: .55; }
+.deploy-shade { z-index: 30; align-items: center; }
+.deploy-dialog { max-width: 760px; width: min(760px, calc(100vw - 32px)); }
+.deploy-dialog h3 { margin: 0 0 4px; }
+.deploy-list { margin: 12px 0 14px; padding-left: 22px; max-height: 52vh; overflow: auto; }
+.deploy-list li { margin: 5px 0; line-height: 1.45; }
+.deploy-out { margin: 10px 0 0; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap;
+  max-height: 30vh; overflow: auto; padding: 8px 10px; border-radius: 10px; background: var(--chip); color: var(--chip-text); }
+.deploy-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .deploy-chip { transition: none; } .deploy-chip:hover { transform: translateY(-50%); } }
 </style>
 </head>
 <body>
@@ -2522,6 +2551,9 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
 <script>
 "use strict";
 const TOKEN = "__JOBWATCH_TOKEN__";
+// "prod" (the page you use, run from the prod checkout: it offers the updates waiting), "dev" (a copy for trying a
+// change: the strip across the top) or "" (a page run any other way). See docs/guide/prod-and-dev.md.
+const ROLE = "__JOBWATCH_ROLE__";
 
 // Theme and page width from the watchlist's display settings. The last ones used are kept in this browser too,
 // so the page opens in the right colors before the settings arrive.
@@ -11571,6 +11603,90 @@ document.getElementById("fetchBtn").onclick = async () => {
   btn.disabled = false; btn.classList.remove("spin"); btn.style.minWidth = "";
 };
 
+// -- prod: the updates waiting on origin/main (docs/guide/prod-and-dev.md). The prod page's header gets a calm chip,
+// "3 updates ready · Deploy now", opening a dialog of the changes with Deploy and Later; Deploy runs `jobwatch deploy`
+// (the safety gate first) and the page reloads when prod is back. Every other page (dev, or one not run as prod) shows
+// nothing of this.
+let deployInfo = null, deployAsked = 0;
+const DEPLOY_RECHECK_MS = 10 * 60 * 1000;
+async function checkDeploy() {
+  if (ROLE !== "prod") return;
+  deployAsked = Date.now();
+  try { deployInfo = await api("/api/deploy"); } catch { return; }
+  drawDeployChip();
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && ROLE === "prod" && Date.now() - deployAsked > DEPLOY_RECHECK_MS) checkDeploy();
+});
+function drawDeployChip() {
+  let chip = document.getElementById("deployChip");
+  const n = (deployInfo && deployInfo.behind) || 0;
+  if (!n) { if (chip) chip.remove(); return; }
+  if (!chip) {
+    chip = h("button", { id: "deployChip", class: "deploy-chip", type: "button", onclick: () => openDeploy(chip) });
+    document.querySelector("header .bar").append(chip);
+  }
+  fill(chip, icon("sparkle", 13), `${n} update${n === 1 ? "" : "s"} ready`, h("span", { class: "sep" }, "·"), h("b", {}, "Deploy now"));
+  chip.title = `origin/main has ${n} change${n === 1 ? "" : "s"} this page doesn't run yet: see them, and deploy when you like`;
+}
+function openDeploy(from) {
+  const d = deployInfo || { behind: 0, changes: [] };
+  const shade = h("div", { class: "overlay deploy-shade", style: "display:flex" });
+  let busy = false;  // deploying: the dialog stays until the page reloads or the deploy fails
+  const close = () => {
+    if (busy) return;
+    shade.remove(); document.removeEventListener("keydown", esc); if (from && from.isConnected) from.focus();
+  };
+  const esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  shade.onclick = e => { if (e.target === shade) close(); };
+  document.addEventListener("keydown", esc);
+  const n = d.behind;
+  const more = n - d.changes.length;
+  const go = h("button", { class: "btn primary", type: "button" }, icon("zap", 13), "Deploy");
+  const later = h("button", { class: "btn", type: "button", onclick: close }, "Later");
+  const msg = h("p", { class: "small muted", role: "status" },
+    "A quick safety gate runs first; if it fails, nothing changes. The page restarts once, then reloads by itself.");
+  const out = h("pre", { class: "deploy-out", hidden: true });
+  const box = h("div", { class: "dialog deploy-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Updates ready" },
+    h("div", { class: "pagehead" }, h("div", {}, h("h3", {}, `${n} update${n === 1 ? "" : "s"} ready for this page`),
+      h("p", { class: "sub" }, `It runs ${d.commit || "an older commit"}${d.title ? `: ${d.title}` : ""}. These are on origin/main, newest first.`)),
+      closeButton(close)),
+    h("ol", { class: "deploy-list" }, d.changes.map(t => h("li", {}, t))),
+    more > 0 ? h("p", { class: "small muted" }, `… and ${more} more`) : null,
+    msg, out, h("div", { class: "deploy-actions" }, go, later));
+  shade.append(box);
+  document.body.append(shade);
+  go.focus();
+  go.onclick = async () => {
+    busy = true; go.disabled = later.disabled = true; out.hidden = true;
+    msg.className = "small muted";
+    msg.textContent = "Running the safety gate, then restarting the page…";
+    const stop = buttonBusy(go, "Deploying…", { usual: "deploy" });
+    const failed = (text, lines) => {
+      stop(); busy = false;
+      fill(go, icon("zap", 13), "Try again"); go.disabled = later.disabled = false;
+      msg.className = "small error"; msg.textContent = text;
+      if (lines && lines.length) { out.textContent = lines.join("\n"); out.hidden = false; }
+    };
+    try { await api("/api/deploy", {}); } catch (e) { return failed(e.message); }
+    const deadline = Date.now() + 5 * 60 * 1000;
+    while (Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 1500));
+      let s = null;
+      try {
+        const r = await fetch("/api/deploy", { headers: { "X-Jobwatch-Token": TOKEN }, cache: "no-store" });
+        if (r.ok) s = await r.json();
+      } catch { /* the page is restarting */ }
+      if (s && s.running) continue;
+      if (s && s.exit) return failed("The deploy stopped: this page runs what it ran before.", s.output);
+      // done (the page restarted, so this one's token is stale) or not answering yet: reload once it serves the page
+      try { if ((await fetch("/", { cache: "no-store" })).ok && (!s || s.exit === 0)) { stop(true); location.reload(); return; } }
+      catch { /* not back yet */ }
+    }
+    failed("The page hasn't come back after five minutes: see ~/Library/Logs/jobwatch-deploy.log.");
+  };
+}
+
 (async () => {
   // The page is served the moment the server listens; the API may need a few seconds more after a restart. The shell
   // in the HTML says so, with the seconds, and the page tries again until the server answers.
@@ -11592,6 +11708,7 @@ document.getElementById("fetchBtn").onclick = async () => {
   if (tab === "company" && start.sub) companyView.q = start.sub;
   render();
   watchNotices();
+  checkDeploy();
 })();
 </script>
 </body>

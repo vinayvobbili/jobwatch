@@ -17,3 +17,4 @@ The details behind the [README](../../README.md), one topic a page.
 - [MCP server](mcp.md) - the tools, setup, and agent skill for AI assistants
 - [Getting more interviews](more-interviews.md) - what moves an application out of the pile
 - [Development](development.md) - tests, checks, screenshots, and releasing
+- [Prod and dev](prod-and-dev.md) - the page you use on a checkout of its own, a dev page on a copy of your data, deploys

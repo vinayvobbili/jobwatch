@@ -1,0 +1,92 @@
+# Prod and dev
+
+[← jobwatch guide](README.md)
+
+For anyone running jobwatch from a git checkout and changing it (or letting AI agents change it). The page you use
+should not restart every time a change is tried. So there are two pages:
+
+- **Prod**, `http://jobwatch.localhost:8765/`: the page you use, and the scheduled jobs (alert mail, the closed-postings
+  popup, the backup), all run from a checkout of their own, `jobwatch-prod` beside your main checkout. It changes only
+  when you deploy.
+- **Dev**, `http://jobwatch-dev.localhost:8888/`: where a change is tried, from the main checkout or any worktree, on a
+  copy of your data. Restarting it is always fine.
+
+Both are macOS launchd jobs: `io.github.jobwatch.ui` (prod), `io.github.jobwatch.ui-dev` (dev) and
+`io.github.jobwatch.deploy` (the daily deploy).
+
+## Dev
+
+```
+jobwatch dev                         # start or restart dev from the main checkout
+jobwatch dev --tree ../my-worktree   # ... from a worktree, to try a branch
+jobwatch dev --refresh-data          # copy your data again first
+jobwatch dev --status                # where it runs from, and how old its data is
+jobwatch dev --stop
+```
+
+Dev never touches your real data or accounts:
+
+- It runs on a **snapshot** in `~/.local/share/jobwatch-dev` (`$JOBWATCH_DEV_HOME`), made the first time and on
+  `--refresh-data`: the store copied with SQLite's own backup, the files kept beside it, and the watchlist with its
+  `state:` and `cache:` pointed into the snapshot, plus the files it names next to it (stories, connections, the
+  profile, prep sheets without their videos). What you change on dev changes the copy.
+- It refuses to start pointed at the real watchlist or the real store's folder, and no store in a dev process opens a
+  file in that folder, whatever its watchlist is edited to say.
+- No background work: no fit scoring, no scheduled board checks or mail reading, no Reminders sync, no pay or logo
+  look-ups. Every connection off this computer is refused (the local model, on this computer, still answers), and so are
+  the programs that reach accounts or the screen (`osascript`, `security`, `agy`, `claude`). `jobwatch dev --online`
+  lifts that for a test that needs it; the background work stays off.
+- The page says so: "jobwatch (dev)" in the tab, an amber icon, and an amber strip across the top that stays in view.
+
+Dev runs the tree's own `.venv` when it has one, else the Python `jobwatch` was installed with, with the tree first on
+its path. A tree with new dependencies needs a `.venv` of its own.
+
+## Deploy
+
+```
+jobwatch deploy --status     # prod's commit, and the changes it lacks ("3 commits behind origin/main: ...")
+jobwatch deploy --dry-run    # what would deploy
+jobwatch deploy              # fast-forward prod to origin/main
+jobwatch deploy v0.13.0      # ... or to a tag or commit
+jobwatch deploy --rollback   # back to the commit deployed before
+```
+
+A deploy:
+
+1. fetches origin, and refuses (changing nothing) when prod's checkout has changes of its own or commits origin/main
+   hasn't: it only fast-forwards;
+2. runs a quick **safety gate** on a temporary checkout of the new commit: it compiles, `jobwatch --version` runs, and
+   `tests/test_page_smoke.py` (the page loads and answers) passes; a changed `pyproject.toml` installs its dependencies
+   into prod's virtualenv first. A gate that fails exits non-zero and leaves prod as it was;
+3. moves prod to the commit, restarts the page's launchd job alone and waits until it answers. The scheduled jobs run
+   prod's Python, so they pick the new code up on their next run;
+4. prints what changed and adds a line to Activity ("Deployed prod: 3 changes").
+
+The last ten deploys are kept in `~/.local/state/jobwatch/deploys.json` (`$JOBWATCH_DEPLOY_STATE`) for `--rollback`,
+which skips the gate: those commits passed it when they were deployed.
+
+**Daily.** `io.github.jobwatch.deploy` runs `jobwatch deploy --if-idle` at 6:00. It skips (and says so in Activity:
+"Deploy skipped: you are in the page") when the page was used in the last 10 minutes (`--idle-minutes`): the prod page
+touches `page-used` beside the store while you use it.
+
+**From the page.** When origin/main has changes prod hasn't, the prod page's header shows "3 updates ready · Deploy now".
+It opens the list of changes, with Deploy (the same deploy, gate first, with its seconds counting; the page reloads
+when prod is back) and Later. Dev, and a page not run as prod, show nothing of this.
+
+## Setting prod up
+
+```
+jobwatch deploy --install    # safe to run again; changes nothing that runs
+jobwatch deploy --switch     # when you're not in the page: it restarts once
+jobwatch dev --install       # the dev job (the same as `jobwatch dev`)
+```
+
+`--install` makes the prod checkout (a git worktree, detached at origin/main), its virtualenv (with
+[uv](https://docs.astral.sh/uv/)), and the launchd jobs prod runs, staged beside the deploy history: the jobs you have
+installed now (the page, alerts, notify-closed, backup), with their own arguments, run by prod's Python from prod's
+folder, the page with `--prod`, plus the daily deploy. It prints what `--switch` will do. `--switch` copies them into
+`~/Library/LaunchAgents` (each old one kept as `.plist.before-prod`) and loads each again, the page last.
+
+## For agents
+
+Test on dev (`jobwatch dev --tree <your worktree>`), never restart or touch prod; deploys are `jobwatch deploy`.

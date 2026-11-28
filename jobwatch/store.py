@@ -4,6 +4,7 @@ one SQLite file."""
 from __future__ import annotations
 
 import json
+import os
 import re
 import secrets
 import sqlite3
@@ -494,6 +495,20 @@ class KnownJobs(Mapping):
         return len(self._keys)
 
 
+# Set by the dev page (`jobwatch dev`, see devmode.py) to the real store's folder: a dev process opens no store in it,
+# whatever its watchlist says, so a test on dev can't change the real data.
+PROD_STATE_ENV = "JOBWATCH_PROD_STATE"
+
+
+def refuse_prod_state(path: Path):
+    """Raise when this process is a dev page and `path` is in the real store's folder (PROD_STATE_ENV)."""
+    if not (prod := os.environ.get(PROD_STATE_ENV)):
+        return
+    if Path(path).expanduser().resolve().is_relative_to(Path(prod).expanduser().resolve()):
+        raise ValueError(f"this is the dev page: it never opens the real store ({path}); `jobwatch dev --refresh-data` "
+                         "copies it instead")
+
+
 class Store:
     def __init__(self, path: Path | str, read_only: bool = False, education: tuple = (), story_fit: bool = False):
         """read_only opens an existing state file without changing it, not even to add a newer version's columns
@@ -502,6 +517,7 @@ class Store:
         (display.story_fit): a fit score read back with story evidence also carries the score with your stories,
         which the fit minimum compares (storyfit.annotate); without it the evidence is shown, never counted."""
         path = Path(path).expanduser()
+        refuse_prod_state(path)
         self.path = path
         self.education = education
         self.story_fit = story_fit
