@@ -145,7 +145,8 @@ setting up. Settings → Your goals also has `pay.target`, a private `pay.floor`
 five weights as sliders.
 
 **Worth it.** Today and the apply queue can also be ordered by the same score, with the **Worth it** button (kept
-per browser). Each card then shows `worth N`, and hovering it lists the parts. A job isn't applied to yet, so the
+per browser). Every scored card on those two pages shows "worth it N" under its must-haves (once the pay and
+the rest have loaded, whatever the order), and hovering it lists the parts. A job isn't applied to yet, so the
 progress part is left out and the other weights are scaled up to add to 1; pay is the middle of the posted range
 (or what a recruiter told you, if kept), career and health come from the company's kept `kind` and health, and
 anything with no real value takes the default 50 (the chip's hover says "not found, default 50 assumed"). Only the order changes: fit scores and `filters.min_fit` work as before.

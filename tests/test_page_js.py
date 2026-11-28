@@ -987,21 +987,16 @@ def test_the_prep_buttons_are_spelled_the_american_way():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
-def test_fit_chip_words_the_score_by_band(tmp_path):
-    """The rounded fit chip reads '84/100 Strong fit' and takes the ring's green/amber/red band."""
-    js = tmp_path / "chip.js"
+def test_fit_word_and_band_follow_the_score(tmp_path):
+    """The ring's colour band and its fit word (its title and aria-label, no pill beside it) follow the score."""
+    js = tmp_path / "word.js"
     js.write_text(page_function("fitClass") + page_function("fitWord") + """
-const h = (tag, attrs, ...kids) => ({ cls: attrs.class, text: kids.join("") });
-""" + page_function("fitChip") + """
-console.log(JSON.stringify([92, 84.4, 60, 20].map(s => fitChip(s))));
+console.log(JSON.stringify([92, 84, 60, 20].map(s => [fitClass(s), fitWord(s)])));
 """, encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout) == [
-        {"cls": "fitchip hi", "text": "92/100 Excellent fit"},
-        {"cls": "fitchip hi", "text": "84/100 Strong fit"},
-        {"cls": "fitchip mid", "text": "60/100 Fair fit"},
-        {"cls": "fitchip lo", "text": "20/100 Weak fit"}]
+    assert json.loads(r.stdout) == [["hi", "Excellent fit"], ["hi", "Strong fit"], ["mid", "Fair fit"],
+                                    ["lo", "Weak fit"]]
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
@@ -1183,7 +1178,8 @@ def test_a_stale_score_is_a_small_clock_by_the_ring_with_the_reason_on_hover(tmp
 const h = (tag, attrs, ...kids) =>
   ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false) });
 const icon = name => ({ svg: name });
-const RESCORING = new Set(), fitClass = () => "hi", fitChip = () => null, scorerTag = () => null, scorerLabel = x => x;
+const RESCORING = new Set(), fitClass = () => "hi", fitWord = () => "Strong fit", worthLine = () => null;
+const scorerTag = () => null, scorerLabel = x => x;
 const rescoreButton = () => null;
 const ring = f => fitBox({ score: 85, must_haves_met: 3, must_haves_total: 4, ...f }, "k").kids[0];
 const badge = f => ring(f).kids.find(k => k.attrs?.class?.startsWith("stale-badge"));
@@ -1255,7 +1251,7 @@ def test_the_job_card_puts_the_corner_score_button_in_the_score_slot_and_drops_t
 def test_home_page_carries_the_hero_headline_and_mono_captions():
     page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
     assert 'heroHead("Today"' in page and "h1 .grad-text" in page
-    assert ".stat:not(.lead)" in page and ".mono-cap" in page and "fitChip(s)" in page
+    assert ".stat:not(.lead)" in page and ".mono-cap" in page and "fitChip" not in page
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")

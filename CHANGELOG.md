@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Changed: **the job card's score box no longer says the number twice.** The "86/100 Excellent fit" pill beside the
+  score ring is gone: the ring already shows the number and the green, amber or red band. The fit word ("Excellent
+  fit", "Strong fit", "Fair fit", "Weak fit") is now the ring's tooltip and its screen-reader label, so colour is not the
+  only signal. The freed space shows the job's Worth it score under "must-haves 10/14" ("worth it 74", the Comps tab's
+  own score, with its parts on hover), on Today and the Queue once the pay and the rest have loaded, and on every
+  card whatever the order (before, only while the Worth it order was on, as a chip by the title).
 - Changed: **the company's own board comes before reading LinkedIn or Indeed.** A LinkedIn or Indeed job with no
   posting text is looked for on the company's own board before the browser extension may read it: the company's posting
   is the original text, its link is where you apply (not Easy Apply), the board check notices when it closes, and it
