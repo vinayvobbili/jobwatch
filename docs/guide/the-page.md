@@ -165,6 +165,13 @@ scorer), plus what's running right now. It shows one list at a time, **Job Board
 jobs scored, with the pay and logo lookups), so the many jobs scored don't bury the rest. It updates by itself while
 it's open, and keeps the last 1,000 entries of each kind.
 
+The same list is on the command line, oldest first so the newest ends it: `jobwatch activity --since today --kind
+mail --details`. **`--match REGEX`** keeps only the entries whose text matches (case-insensitive; with `--details`,
+their detail lines too; repeat it for any of several): `jobwatch activity --since today --match 'automatic|auto-read'`.
+`--limit` counts after the match, so `--match failed --limit 5` is the newest five that failed. **`--width N`** cuts
+each line to N characters, ending in `…` (0, the default, cuts nothing), and **`--count`** prints only how many
+entries match, however many `--limit` would show.
+
 A row about a job links to it: the company and title in the line open that job's card (on Today, Queue or
 Applications, scrolled to and highlighted for a moment) or, when it has no card there, its details; a row about several
 jobs ("Found 3 postings taken down") folds out a list of them, and a button beside the row (it shows when you hover it

@@ -881,18 +881,36 @@ def cmd_scores(args, cfg, store):
 def cmd_activity(args, cfg, store):
     """What the page and the schedule did (board checks, mail read, scores, failures), as the page's Activity
     lists it, the oldest first so the newest ends the list."""
+    try:
+        wanted = [re.compile(p, re.IGNORECASE) for p in args.match]
+    except re.error as e:
+        raise ValueError(f"--match: not a valid regex ({e})") from None
     since = day_start(datetime.fromisoformat(day(args.since)).date()) if args.since else ""
-    rows = store.activity(limit=args.limit, kind=args.kind, since=since, notable=args.notable)
-    if not rows:
-        print("No activity" + (f" since {args.since}" if args.since else "") + ".")
+    # the limit counts matches, so a text search reads every entry that --since, --kind and --notable leave
+    rows = store.activity(limit=-1 if wanted or args.count else args.limit, kind=args.kind, since=since,
+                          notable=args.notable)
+    if wanted:
+        def says(a):
+            text = "\n".join([a["text"], *(a["detail"] if args.details else [])])
+            return any(w.search(text) for w in wanted)
+        rows = [a for a in rows if says(a)]
+    if args.count:  # all of them, not the newest --limit
+        print(len(rows))
         return
+    rows = rows[:args.limit]
+    if not rows:
+        print("No activity" + (f" since {args.since}" if args.since else "") + (" matching" if wanted else "") + ".")
+        return
+
+    def say(line):
+        print(line if args.width <= 0 or len(line) <= args.width else line[:max(args.width - 1, 0)] + "…")
     for a in reversed(rows):
         at = datetime.fromisoformat(a["at"]).astimezone()
         first, *rest = a["text"].splitlines() or [""]
-        print(f"{at:%m-%d %H:%M}  {a['kind']:<7}{'' if a['ok'] else 'FAILED '}{'* ' if a['notable'] else ''}{first}"
-              + (f"  ({a['by']})" if a["by"] else ""))
+        say(f"{at:%m-%d %H:%M}  {a['kind']:<7}{'' if a['ok'] else 'FAILED '}{'* ' if a['notable'] else ''}{first}"
+            + (f"  ({a['by']})" if a["by"] else ""))
         for line in (rest + a["detail"]) if args.details else []:
-            print(f"{'':21}{line}")
+            say(f"{'':21}{line}")
 
 
 def cmd_show(args, cfg, store):
@@ -2382,8 +2400,15 @@ def build_parser() -> argparse.ArgumentParser:
                    help="from this day on: YYYY-MM-DD, today, yesterday or -N days")
     p.add_argument("--kind", default="", help="only this kind, or kinds (score,mail,boards...)")
     p.add_argument("--notable", action="store_true", help="only what the page alerts about")
-    p.add_argument("--limit", type=int, default=50, metavar="N", help="the newest N (default: 50)")
+    p.add_argument("--match", action="append", default=[], metavar="REGEX",
+                   help="only entries whose text matches (case-insensitive; with --details, their detail lines "
+                   "too); repeat for any of several: --match 'automatic|auto-read' --match failed")
+    p.add_argument("--limit", type=int, default=50, metavar="N",
+                   help="the newest N, after --since, --kind and --match (default: 50)")
     p.add_argument("--details", action="store_true", help="each one's detail lines too")
+    p.add_argument("--width", type=int, default=0, metavar="N",
+                   help="cut each line to N characters, ending in … (default: 0, no cutting)")
+    p.add_argument("--count", action="store_true", help="only how many entries match (all of them, whatever --limit says)")
     p.set_defaults(func=cmd_activity, read_only=True)
 
     p = sub.add_parser("show", help="a job's full posting text")

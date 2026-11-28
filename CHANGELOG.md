@@ -9,6 +9,13 @@
   to act on, stays the solid purple with white text (5.2:1, from a slightly deeper purple). `tests/test_tab_counts.py`
   reads the painted pixels in Chromium (system, forced, at rest, open tab, hovered) and requires 4.5:1.
 
+- Added: **`jobwatch activity` searches, trims and counts, so it needs no grep, cut or tail.** `--match REGEX`
+  keeps the entries whose text matches (case-insensitive; with `--details`, their detail lines too; repeat it for any
+  of several; an invalid regex is a plain error). `--limit` now applies after the match: the newest N matches, still
+  listed oldest first. `--width N` cuts each line to N characters with an ellipsis (0, the default, cuts nothing) and
+  `--count` prints only how many entries match. All of them combine with `--since`, `--kind`, `--notable` and
+  `--details`. The page's Activity tab has no search box, so it is unchanged. Guide: The page, Activity.
+
 - Changed: **the LCA chip opens the filings behind the figure, not the DOL's generic page.** The DOL publishes H-1B
   filings only as spreadsheets per fiscal year and quarter and has no page per filing, so the chip now opens
   h1bdata.info (an independent site that republishes those files) on its search for the employer and job title, with
