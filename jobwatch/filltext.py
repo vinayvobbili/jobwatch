@@ -22,7 +22,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
-from . import alerts, sources
+from . import alerts, closed_phrases, sources
 from .models import Job
 from .store import MANUAL, Store
 
@@ -37,11 +37,8 @@ _LINKEDIN_END = re.compile(r"^(?:[….]{1,3}\s*more|Benefits found in job post|S
                            r"About the company|More jobs)\s*$", re.M)
 _INDEED_START = re.compile(r"^Full job description\s*$", re.M)
 _INDEED_END = re.compile(r"^(?:Report job|Hiring Lab|Career advice)\s*$", re.M)
-# The banner line saying the posting is closed (LinkedIn's red line under the title, Indeed's "expired" notice), on a
-# line of its own: a stray space, icon text or a closing dot around it doesn't hide it. chrome-extension/
-# read-posting.js has the same pattern.
-_CLOSED = re.compile(r"^[^\w\n]*(?:Not currently accepting applications|No longer accepting applications|"
-                     r"This job (?:has expired(?: on Indeed)?|is no longer available))[^\w\n]*$", re.M | re.I)
+# The banner saying the posting is closed (LinkedIn's red line under the title, Indeed's "expired" notice): its words
+# are closed_phrases', the one list the extension's reader (chrome-extension/read-posting.js) shares.
 _WALL = [
     (re.compile(r"verify you are (?:a )?human|are you a robot|captcha|security check|just a moment|"
                 r"additional verification required", re.I), "it shows a captcha or a security check"),
@@ -58,6 +55,7 @@ class PagePosting:
     site: str
     text: str
     closed: bool = False  # the site says it's not taking applications any more
+    notice: str = ""  # its words ("No longer accepting applications")
 
 
 def browser_site(url: str) -> str:
@@ -84,7 +82,8 @@ def posting_from_page(site: str, page_text: str) -> PagePosting:
         e = end.search(rest)
         text = (rest[:e.start()] if e else rest).strip()
         if len(text) >= MIN_TEXT:
-            return PagePosting(site, text, bool(_CLOSED.search(page_text[:s.start()])))
+            said = closed_phrases.notice_in(page_text[:s.start()])  # the top card: everything above the description
+            return PagePosting(site, text, bool(said), said)
     for pattern, why in _WALL:
         if pattern.search(page_text[:3000]):
             raise PageError(f"{SITES[site]} didn't show the posting: {why}")

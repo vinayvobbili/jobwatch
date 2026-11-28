@@ -19,6 +19,7 @@
   const MIN_TEXT = 200; // a description shorter than this is not a posting
   const WAIT_MS = 20000; // for the page to draw the description
   const POLL_MS = 500;
+  const SETTLE_MS = 800; // an open-looking page is read once more after this, for a top card drawn late
   const CLOSE_MS = 2500; // the banner is on screen this long before the tab closes
   const CLOSE_CLOSED_MS = 6000; // ... and this long when the posting is closed
 
@@ -26,9 +27,30 @@
   const LINKEDIN_END = /^(?:[….]{1,3}\s*more|Benefits found in job post|Set alert for similar jobs|Show more|About the company|More jobs)\s*$/m;
   const INDEED_START = /^Full job description\s*$/m;
   const INDEED_END = /^(?:Report job|Hiring Lab|Career advice)\s*$/m;
-  // The banner line saying the posting is closed (LinkedIn's red line under the title, Indeed's expired notice), on a line
-  // of its own; a stray space, icon text or a closing dot around it doesn't hide it. Same as jobwatch/filltext.py's _CLOSED.
-  const CLOSED = /^[^\w\n]*(?:Not currently accepting applications|No longer accepting applications|This job (?:has expired(?: on Indeed)?|is no longer available))[^\w\n]*$/im;
+  // The words that say the posting is closed (LinkedIn's red line under the title, Indeed's expired notice). The SAME list
+  // as jobwatch/closed_phrases.py's FRAGMENTS (tests/test_closed_phrases.py compares them): add a wording to both.
+  const CLOSED_FRAGMENTS = [
+    '(?:not currently|no longer|not) accepting applications',
+    'this (?:job|position|posting|role|listing)(?: posting)? (?:is|was|has been) no longer (?:accepting applications|available|open)',
+    'this (?:job|position|posting|role|listing)(?: posting)? (?:is|has been|was) (?:closed|filled|removed)',
+    'this (?:job|position|posting|role|listing)(?: posting)? has expired(?: on indeed)?',
+    '(?:job|posting|position) (?:has )?expired',
+    'applications? (?:(?:are|is|have|has) )?(?:now |already )?closed',
+    '(?:job|position|posting|role) (?:is )?(?:now )?closed',
+    'this job is no longer being advertised',
+  ];
+  // As a line of its own; a stray space, icon text or a closing dot around it doesn't hide it
+  const CLOSED = new RegExp(`^[^\\w\\n]*(?:${CLOSED_FRAGMENTS.join('|')})[^\\w\\n]*$`, 'im');
+  // The same words anywhere in a line: for a page's top card, above the description ("Remote · No longer accepting applications")
+  const CLOSED_LOOSE = new RegExp(CLOSED_FRAGMENTS.join('|'), 'i');
+  const TRIM = /^[\s.·•]+|[\s.·•]+$/g;
+  // The page's top card, where LinkedIn and Indeed write the notice (class names change: the page's text is read as well)
+  const TOP_CARD = [
+    '.job-details-jobs-unified-top-card__container--two-pane', '.job-details-jobs-unified-top-card', '.jobs-unified-top-card',
+    '.jobs-details-top-card', '.artdeco-inline-feedback', '[class*="closed-job"]', '[class*="top-card"]',
+    '[class*="JobInfoHeader"]', '[class*="HeaderContainer"]', '[class*="expired"]',
+  ].join(', ');
+  const TOP_CARD_CHARS = 1200; // a top card is short: more than this is a container that holds the description too
   // What a page with no posting on it says instead: [pattern, why, kind]. The kind is for automatic reading, which stops
   // for the day at the first of these (auto-read.js); a manual Read posting only shows the why. A restriction notice
   // is looked for first: it names the account, which a sign-in wall does not.
@@ -87,8 +109,33 @@
     return a.protocol === 'http:' && local(a.hostname) && local(b.hostname) && (a.port || '80') === (b.port || '80');
   }
 
-  /** The description in a page's text: { text, closed }, or { error: 'why' } when the page has none (a sign-in wall, a
-   * captcha, or not the posting). `closed`: LinkedIn says it is not taking applications any more. */
+  /** The closed notice on a line of its own in `text`, as written ('No longer accepting applications'), else ''. */
+  function closedNotice(text) {
+    const m = CLOSED.exec(String(text || ''));
+    return m ? m[0].replace(TRIM, '') : '';
+  }
+
+  /** The notice in a page's top card: the same words, even inside a line of chips, else ''. */
+  function closedNoticeIn(top) {
+    const m = CLOSED_LOOSE.exec(String(top || ''));
+    return closedNotice(top) || (m ? m[0] : '');
+  }
+
+  /** The notice in the page's top card elements (LinkedIn writes it in a line under the title, Indeed in the header),
+   * else ''. `doc.querySelectorAll` may be missing (a test's page), and no element is read past its first TOP_CARD_CHARS. */
+  function topCardNotice(doc) {
+    let els = [];
+    try { els = doc && doc.querySelectorAll ? Array.from(doc.querySelectorAll(TOP_CARD)).slice(0, 30) : []; } catch { return ''; }
+    for (const el of els) {
+      const n = closedNoticeIn(textOf(el).slice(0, TOP_CARD_CHARS));
+      if (n) return n;
+    }
+    return '';
+  }
+
+  /** The description in a page's text: { text, closed, closed_text }, or { error: 'why' } when the page has none (a
+   * sign-in wall, a captcha, or not the posting). `closed`: the site says it is not taking applications any more, in the
+   * words above the description (`closed_text`). */
   function postingFromText(site, pageText) {
     const [start, end] = site === 'linkedin' ? [LINKEDIN_START, LINKEDIN_END] : [INDEED_START, INDEED_END];
     const s = start.exec(pageText);
@@ -96,7 +143,10 @@
       const rest = pageText.slice(s.index + s[0].length);
       const e = end.exec(rest);
       const text = (e ? rest.slice(0, e.index) : rest).trim();
-      if (text.length >= MIN_TEXT) return { text, closed: CLOSED.test(pageText.slice(0, s.index)) };
+      if (text.length >= MIN_TEXT) {
+        const closed_text = closedNoticeIn(pageText.slice(0, s.index));
+        return { text, closed: !!closed_text, closed_text };
+      }
     }
     for (const [pattern, why, wall] of WALLS) {
       if (pattern.test(pageText.slice(0, 3000))) return { error: `the page doesn't show the posting: ${why}`, wall };
@@ -116,16 +166,22 @@
     // Indeed keeps the description in one element; LinkedIn's class names change, so its text is cut by its headings.
     const own = site === 'indeed' ? textOf(doc.querySelector('#jobDescriptionText')) : '';
     const page = String((doc.body && doc.body.innerText) || '');
-    const read = own.length >= MIN_TEXT ? { text: own, closed: CLOSED.test(page.replace(own, '')) } : postingFromText(site, page);
+    let read = postingFromText(site, page);
+    if (own.length >= MIN_TEXT) {
+      const closed_text = closedNotice(page.replace(own, ''));
+      read = { text: own, closed: !!closed_text, closed_text };
+    }
     if (read.error) return { error: read.error, wall: read.wall || '' };
+    // the top card's own elements too: the banner can be in a line the page's text puts after the description's marker
+    if (!read.closed && (read.closed_text = topCardNotice(doc))) read.closed = true;
     const title = textOf(doc.querySelector('h1')).split('\n')[0];
     const company = textOf(doc.querySelector(site === 'indeed'
       ? '[data-testid="inlineHeader-companyName"], [data-company-name="true"]'
       : '.job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__company-name, a[href*="/company/"]')).split('\n')[0];
-    return { site, id, title, company, text: read.text, closed: read.closed };
+    return { site, id, title, company, text: read.text, closed: read.closed, closed_text: read.closed_text || '' };
   }
 
-  const api = { siteOf, jobId, postingFromText, readPage, readUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH };
+  const api = { CLOSED_FRAGMENTS, closedNotice, closedNoticeIn, topCardNotice, siteOf, jobId, postingFromText, readPage, readUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JWRead = api;
 
@@ -169,10 +225,17 @@
       chrome.runtime.sendMessage({ type: 'readFailed', error: `${read.error}.`, status, wall: read.wall || '' }).catch(() => {});
       return banner(`${read.error}. Sign in to the site in this tab if needed, then press Read posting again.`, false);
     }
+    // The page draws its top card after the description sometimes: an open-looking page is looked at once more, a moment
+    // later, before it is called open (a closed notice that arrives late is as good as one that was there)
+    if (!read.closed) {
+      await new Promise((r) => setTimeout(r, SETTLE_MS));
+      const again = readPage(document, location.href);
+      if (!again.error && again.closed) read = again;
+    }
     try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the page is going away */ }
     let r;
     try {
-      r = await chrome.runtime.sendMessage({ type: 'readPosting', site: read.site, id: read.id, title: read.title, company: read.company, text: read.text, closed: read.closed, url: location.href });
+      r = await chrome.runtime.sendMessage({ type: 'readPosting', site: read.site, id: read.id, title: read.title, company: read.company, text: read.text, closed: read.closed, closed_text: read.closed_text, url: location.href });
     } catch (e) {
       return banner(`couldn't reach the extension: ${e.message}`, false);
     }

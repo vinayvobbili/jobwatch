@@ -1087,7 +1087,21 @@ class App:
                 # unless its posting is closed (got["not_scored"], from this read or an earlier one): nobody can
                 # apply to it. The check inside counts the score spared.
                 got["scoring"] = self.score_posted_in_background(got["key"], replaced=got["saved"])
+        self._publish_read_finished(got)
         return got
+
+    def _publish_read_finished(self, got: dict):
+        """Tell every open page that this read ended without a score coming: the posting is closed (or being
+        checked), it has no text, or nothing was lined up to score. The page stops the card's "scoring" spinner and
+        shows why instead of waiting for a score event that will not come (a read that did start scoring ends with
+        the score, or score-failed). An extension that does not pass `not_scored` on to the page needs this."""
+        if got.get("scoring"):
+            return
+        why = got.get("not_scored") or {}
+        self.events.publish("read-finished", {
+            "key": got["key"], "scored": False, "closed": bool(got.get("closed") or why.get("code") == "closed"),
+            "has_text": bool(got.get("has_text")), "code": why.get("code", ""), "text": why.get("text", ""),
+            "said": why.get("said", "")})
 
     def score_posted_in_background(self, key: str, replaced: bool = True) -> bool:
         """Score one job whose posting text was just read, in the background, with the scoring chain (scoring.backend,

@@ -14,7 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import alerts, answers, chat, filltext, linkedin, sources, stories, tailor
+from . import alerts, answers, chat, closed_phrases, filltext, linkedin, sources, stories, tailor
 from .config import Config
 from .models import Job
 from .resume import resume_text
@@ -431,10 +431,14 @@ def posting(cfg: Config, store: Store, body: dict, get=None) -> dict:
     got = _posting(cfg, store, body, get)
     gone = got.pop("gone", "")  # what reading the posting itself showed (a 404 or 410, a page that says so)
     site = filltext.SITES["indeed" if not body.get("linkedin") and body.get("indeed") else "linkedin"]
-    if body.get("closed"):
+    # the extension's own report, or a closed notice on a line of its own in the text it sent (an older extension, or a
+    # page whose top card the reader missed, still gets the job marked and not scored)
+    said = str(body.get("closed_text") or "").strip()[:200] if body.get("closed") is True else ""
+    notice = said or closed_phrases.notice(str(body.get("text") or "")[:MAX_TEXT])
+    if body.get("closed") is True or notice:
         filltext.mark_closed(store, got["key"], site)
         got["closed"] = True
-        got["said"] += f"; {site} says this posting is closed"
+        got["said"] += f"; {site} says this posting is closed" + (f" ({notice})" if notice else "")
     elif body.get("closed") is False and _by_its_id(store, body, got["key"]) and store.set_closed(got["key"], False):
         store.add_note(got["key"], f"{site} shows it taking applications again: reopened")
         got["reopened"] = True

@@ -10,7 +10,8 @@
  *
  * Messages (window.postMessage, same page only):
  *   page -> bridge   { type: 'jobwatch:read-posting', key, url }
- *   bridge -> page   { type: 'jobwatch:read-posting-done', key, ok, said?, closed?, has_text?, error? }
+ *   bridge -> page   { type: 'jobwatch:read-posting-done', key, ok, said?, closed?, has_text?, scoring?, reopened?,
+ *                      not_scored?: { code, text, said }, error? }
  *   page -> bridge   { type: 'jobwatch:auto-read', command: 'status' | 'pause' | 'resume' | 'off' | 'on' }
  *   bridge -> page   { type: 'jobwatch:auto-read-status', status: { state, done, planned, nextAt, reason, buttons } | null }
  * (the last two: reading postings by itself, see auto-reader.js; the page shows its status and the buttons)
@@ -31,7 +32,13 @@
     const r = result || {};
     const out = { type: DONE, key: String(r.key || ''), ok: r.ok !== false && !r.error };
     for (const f of ['said', 'error']) if (typeof r[f] === 'string') out[f] = r[f];
-    for (const f of ['closed', 'has_text']) if (typeof r[f] === 'boolean') out[f] = r[f];
+    for (const f of ['closed', 'has_text', 'scoring', 'reopened']) if (typeof r[f] === 'boolean') out[f] = r[f];
+    // Why the posting was read but not scored (closed, or being checked): the page's card says so instead of "scoring it now"
+    const n = r.not_scored;
+    if (n && typeof n === 'object') {
+      out.not_scored = {};
+      for (const f of ['code', 'text', 'said']) out.not_scored[f] = typeof n[f] === 'string' ? n[f].slice(0, 300) : '';
+    }
     return out;
   }
 

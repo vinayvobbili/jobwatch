@@ -5,10 +5,11 @@
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; the listing shows 0.12.0, updated 2026-11-18)
 
-**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.13.2**
-(`dist/jobwatch-extension-0.13.2.zip`, built by `python chrome-extension/tools/package.py`): reading postings by itself, with
-the new `alarms` and `idle` permissions. Its paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for
-0.13.2" below, and the developer's manual-test checklist in "Manual test checklist for 0.13.2".
+**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.13.3**
+(`dist/jobwatch-extension-0.13.3.zip`, built by `python chrome-extension/tools/package.py`; it carries 0.13.2's reading postings
+by itself, with the new `alarms` and `idle` permissions, and a fix to how a closed posting is read: no new permission). Its paste
+blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.13.3" below, and the developer's manual-test
+checklist in "Manual test checklist for 0.13.3".
 
 Everything the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) asks for, in the order it asks.
 This file is for the developer and is not packaged (`tools/package.py` leaves out `.md` files). Build the upload and
@@ -121,15 +122,22 @@ card with Pages to read, Note jobs while I browse and the seen-while-browsing ba
 were regenerated for 0.12.0. All data is made up (Jordan Rivera, Initech,
 Dana Whitfield).
 
-## Paste blocks for 0.13.2
+## Paste blocks for 0.13.3
 
 One block per dashboard field (Privacy practices tab; the Package tab has no What's new field). Checked against `manifest.json`,
 `passive.js`, `read-posting.js`, `page-bridge.js`, `auto-read.js`, `auto-reader.js`, `job-lists.js`, `reply.js`, `background.js`
-and `sidepanel.js` on 2026-11-28. What is submitted is exactly `dist/jobwatch-extension-0.13.2.zip`
+and `sidepanel.js` on 2026-11-28. What is submitted is exactly `dist/jobwatch-extension-0.13.3.zip`
 (`python chrome-extension/tools/package.py`). **Order of submissions:** 0.13.0 is in review; 0.13.1 waits on it (its own notes are
-not in this file); 0.13.2 is built on top of both and is submitted only after 0.13.0 is approved, so these blocks are the full set
-for the dashboard and their changes from the live 0.12.0 are 0.13.0's plus 0.13.2's. The developer's manual-test checklist for
-0.13.2 is under "Manual test checklist for 0.13.2", after the blocks.
+not in this file); 0.13.2 was prepared but never submitted and 0.13.3 replaces it (0.13.3 is 0.13.2 plus the closed-posting fix
+below, **no new permission, host permission or content script**); 0.13.3 is built on top of all of them and is submitted only after
+0.13.0 is approved, so these blocks are the full set for the dashboard and their changes from the live 0.12.0 are 0.13.0's plus
+0.13.2's. The developer's manual-test checklist for 0.13.3 is under "Manual test checklist for 0.13.3", after the blocks.
+
+0.13.3 changes only how Read posting treats a posting that LinkedIn or Indeed says is closed: the page's top card is read as well
+as its text (more wordings: "No longer accepting applications", "This job is no longer available", "Applications closed", "Job
+expired", Indeed's "This job has expired"), the notice's words go to the user's own jobwatch with the read, an open-looking page
+is looked at once more a moment later in case the notice is drawn late, and the answer jobwatch gives (closed, so not scored) now
+reaches jobwatch's own page, which showed "scoring" for a posting that was not being scored. Nothing else is read or sent.
 
 0.13.2 adds **Read postings automatically** (auto-read): off by default, opt-in in the user's own jobwatch Settings; the extension
 reads LinkedIn and Indeed job pages by itself, slowly and a few a day, for jobs the user's jobwatch picks. Manifest changes from
@@ -160,6 +168,14 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 ### Justification: idle
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
+
+### What's new (0.13.3)
+
+No dashboard field (see 0.13.0's note); for the GitHub release notes and the listing description:
+
+Fixed: Read posting and a closed posting. It now finds LinkedIn's and Indeed's notice that a job is no longer accepting applications
+in the page's top card too, in all the ways they word it, and jobwatch's page says the posting is closed and was not scored instead
+of "scoring it now". Nothing new is read, stored or asked for.
 
 ### What's new (0.13.2)
 
@@ -267,9 +283,13 @@ New: ATS check and Cover letter, on a job's page. ATS check shows which of the p
 
 New: import the jobs from a LinkedIn or Indeed list into your own jobwatch. Press "Read the jobs on this list" on a list you have open, or tick "Note jobs while I browse" in the side panel (it is off by default) and import the jobs noted while you browsed. The jobs go only to the jobwatch on your own computer. Also: one side panel per tab, and list imports can run in several tabs at once. This version adds LinkedIn and Indeed (job-list pages) as a site the extension runs on; the privacy policy is updated.
 
-## Manual test checklist for 0.13.2
+## Manual test checklist for 0.13.3
 
-For the developer, before submitting 0.13.2. An agent must never run auto-read against real LinkedIn or Indeed; its tests use
+For the developer, before submitting 0.13.3 (it carries 0.13.2's feature). Also: open jobwatch's page, press Read posting on a job
+whose LinkedIn page says "No longer accepting applications": the toast says the posting is closed and was not scored, the card
+shows the Closed chip with a small Score anyway, and no spinner runs.
+
+For 0.13.2's feature: An agent must never run auto-read against real LinkedIn or Indeed; its tests use
 fake pages. Do this yourself, with an account you can afford to have a check shown on:
 1. Build and load unpacked: `python chrome-extension/tools/package.py`, then load `chrome-extension/` in chrome://extensions; run this jobwatch (the branch or the release). Options > Test says "Connected to jobwatch".
 2. In jobwatch Settings > Applying, find "Read postings automatically": it is **off**, the limits are in plain words and the risk note is shown. Set Reads a day to 3 and Save.
@@ -399,6 +419,7 @@ The extension fills job application forms from the jobwatch app, which runs on t
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 0.13.3 | 2026-11-28 (prepared) | Upload: `dist/jobwatch-extension-0.13.3.zip`, replacing 0.13.2 (never submitted; everything in its row below is in 0.13.3). Closed postings: Read posting reads the page's top card as well as its text and sends the notice's words with `closed: true` (`closed_text`); one list of wordings shared with jobwatch's server; an open-looking page is read once more after 0.8 s for a notice drawn late; the page bridge passes `not_scored`, `scoring` and `reopened` on to jobwatch's page, which showed "scoring it now" for a posting the server had found closed. **No new permission, host permission or content script.** | prepared |
 | 0.13.2 | 2026-11-28 (prepared) | Upload: `dist/jobwatch-extension-0.13.2.zip` (after 0.13.0 is approved; 0.13.1 is separate). Read postings automatically (`auto-read.js` scheduler, `auto-reader.js` service-worker loop, `/ext/read-queue` and `/ext/read-report`, a status line with Pause / Resume / Off in the side panel and on jobwatch's Today, a kill switch on the options page; off by default, opt-in in jobwatch's Settings). **New permissions: `alarms`, `idle`.** No new host permission, no new content script. Limits: one job at a time, a random 2 to 3 minute pause, 25 a day per site and 50 in all, stops for the day at the first sign of trouble. Data types and certifications unchanged; `PRIVACY.md` has a new paragraph. Not yet tried against real LinkedIn or Indeed (the developer's manual checklist is in "Manual test checklist for 0.13.2"). | Prepared (not submitted; waits for 0.13.0) |
 | 0.13.0 | 2026-11-25 (prepared) | Upload: `dist/jobwatch-extension-0.13.0.zip` (built with `python chrome-extension/tools/package.py`; 81,098 bytes, 21 files, nothing else is in it). Ladders lists for Read the jobs on this list (`job-lists.js` already read Ladders; the panel, `listMode` in `logic.js` and the service worker now offer it, reached through activeTab: **no new permission and no new host**, no `theladders.com` in the manifest; the panel offers it only to a jobwatch that lists `list-ladders` in `/ext/ping`). Also in this version, never submitted before: Read posting (`read-posting.js` on the LinkedIn/Indeed content-script entry, `page-bridge.js` on the local addresses, a background tab, the capability `ping`, and a fallback for an older extension), ATS check and Cover letter, the panel as a popup window for installed web apps, Draft reply (frames, shadow roots, InMail, message bubble). Permissions and `host_permissions` are the same as 0.12.0; the content scripts changed (see "Paste blocks for 0.13.0"). The privacy practices answers (data types, certifications) are unchanged; the privacy policy (`PRIVACY.md`) now names Ladders. | Ready to submit (not submitted) |
 | 0.12.0 | 2026-11-17 (submitted), live 2026-11-18 | Covers 0.11.0 (below), which was never submitted. Upload: `dist/jobwatch-extension-0.12.0.zip` (65,245 bytes, 19 files). Side panel redesign: a lead card chosen from the tab's address and title (`pageContext` in `logic.js`) with the page's one action, every action as a dimmable tile in Apply / Messages / Jobs groups, a paired-status chip in the header, and a System / Light / Dark theme kept in `chrome.storage.local` and set on the options page (`look.js`). Same buttons, same messages to the service worker, no new permission (the `tabs` permission already gave the tab title; it is used only to read a company, role or conversation name for the card, and is never sent anywhere). Draft reply: reads the one open LinkedIn conversation when the user presses the button, shows jobwatch's draft with warnings and "check this" notes and whether it was written on this computer, and types it into the message box (never presses Send). Adds Personal communications to the data-use ticks and the privacy policy's LinkedIn messages paragraph. Also in 0.12.0: the side panel shows a spinner with elapsed seconds while a draft or import runs, and the project's fonts; Draft reply finds the open thread on the current LinkedIn page, says when your message is last and offers a follow-up; list-import fixes (the board lookups have a time budget, the extension keeps its worker alive and says what to do when jobwatch doesn't answer). No new permission. Built and tested against a demo page only (`demo/linkedin-messages.html`), not yet against the real LinkedIn. | Published (listing shows 0.12.0, updated 2026-11-18) |
@@ -412,6 +433,8 @@ Fill in the 0.10.0 date from the dashboard. The 0.9.0 date is the listing's "Upd
 
 - 0.10.0 submitted for review 2026-11-14; live.
 - 0.12.0 submitted for review 2026-11-17 (auto-publish when approved; the host-permission banner warned of an in-depth review); live 2026-11-18.
+- 0.13.3 prepared 2026-11-28 in place of 0.13.2 (the same, plus a closed-posting fix that adds no permission, host permission or
+  content script: it reads the same page's top card and passes jobwatch's answer on to jobwatch's own page).
 - 0.13.2 prepared 2026-11-28, to be submitted after 0.13.0 is approved (0.13.1 is separate). Notes to the reviewer: it adds two
   permissions, `alarms` and `idle`, and nothing else in the manifest (no host permission, no content script). The feature they
   serve, reading LinkedIn and Indeed postings by itself, is off by default, needs the user's own opt-in in their local jobwatch

@@ -329,3 +329,47 @@ await read(tab);
 const r = await send({ type: 'closeReadTab' }, tab);
 console.log(JSON.stringify({ ok: r.ok, closed }));""")
     assert got == {"ok": True, "closed": [8]}
+
+
+@needs_node
+def test_the_bridge_passes_the_pages_closed_answer_through_not_scored_and_scoring(tmp_path):
+    """The bug of 11/28: the bridge dropped `not_scored` and `scoring`, so a card whose posting the server had found
+    closed and not scored still said "Posting read: scoring it now…" and its spinner ran."""
+    bridge = SCRIPT.parent / "page-bridge.js"
+    js = tmp_path / "bridge.js"
+    js.write_text(f"""const B = require({json.dumps(str(bridge))});
+console.log(JSON.stringify([B.doneMessage({{ key: 'k', ok: true, closed: true, has_text: true, scoring: false, reopened: false,
+  said: 'done', not_scored: {{ code: 'closed', text: 'Closed Dec 3: not scored.', said: 'the posting is closed (Dec 3), so it was not scored', token: 'x' }} }}),
+  B.doneMessage({{ key: 'k', ok: true, not_scored: 'closed' }})]));""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    done = "jobwatch:read-posting-done"
+    assert json.loads(r.stdout) == [
+        {"type": done, "key": "k", "ok": True, "closed": True, "has_text": True, "scoring": False, "reopened": False,
+         "said": "done", "not_scored": {"code": "closed", "text": "Closed Dec 3: not scored.",
+                                        "said": "the posting is closed (Dec 3), so it was not scored"}},
+        {"type": done, "key": "k", "ok": True}]
+
+
+@needs_node
+def test_a_closed_notice_that_the_page_draws_a_moment_late_is_still_reported(tmp_path):
+    """An open-looking page is read once more after a moment: the top card may be drawn after the description. The
+    notice then goes to jobwatch as `closed: true` with its words, in the one message."""
+    late = LINKEDIN_PAGE.replace("Not currently accepting applications\n\n", "")
+    got = run_js(tmp_path, f"""const sent = [];
+globalThis.chrome = {{ runtime: {{ id: 'x', sendMessage: async (m) => {{ sent.push(m); return {{ ok: true, said: 'saved' }}; }} }} }};
+globalThis.location = {{ href: {json.dumps(LI)}, hash: '#jobwatch-read', pathname: '/jobs/view/4000000001/', search: '' }};
+const banner = {{ style: {{}}, setAttribute() {{}} }};
+const doc = {{ body: {{ innerText: {json.dumps(late)} }}, querySelector: () => null, getElementById: () => null,
+  createElement: () => banner, documentElement: {{ appendChild() {{}} }} }};
+globalThis.document = doc;
+globalThis.history = {{ replaceState() {{}} }};
+globalThis.window = {{ close() {{}} }};
+const later = globalThis.setTimeout;
+globalThis.setTimeout = (f, ms) => later(f, ms >= 500 ? 5 : ms);
+later(() => {{ doc.body.innerText = {json.dumps(LINKEDIN_PAGE)}; }}, 2);  // the banner arrives during the settle wait
+delete require.cache[require.resolve({json.dumps(str(SCRIPT))})];
+require({json.dumps(str(SCRIPT))});
+later(() => {{ console.log(JSON.stringify(sent[0])); process.exit(0); }}, 300);""")
+    assert got["closed"] is True and got["closed_text"] == "Not currently accepting applications"
+    assert got["text"].startswith("We are hiring a Platform Engineer")

@@ -26,8 +26,9 @@ window.addEventListener('message', (e) => {
   const ok = window.bridgeOk !== false;
   // an extension from before the request existed: its service worker answers every message it does not know like this
   const error = window.bridgeOld ? 'Something went wrong: unknown message readInBackground' : 'sign in first';
+  // an open posting by default; window.bridgeAnswer adds what a test wants to say (closed, not_scored, scoring...)
   const answer = { type: 'jobwatch:read-posting-done', key: e.data.key, ok: ok && !window.bridgeOld, error,
-    closed: true, has_text: true, said: 'Filled in from the pages text; scoring now' };
+    closed: false, has_text: true, said: 'Filled in from the pages text; scoring now', ...(window.bridgeAnswer || {}) };
   setTimeout(() => window.postMessage(answer, location.origin), window.bridgeOld ? 50 : 1500);
 });
 """
@@ -66,13 +67,15 @@ def browser():
         b.close()
 
 
-def open_today(browser, server, bridge: bool, caps: str = "", old: bool = False):
+def open_today(browser, server, bridge: bool, caps: str = "", old: bool = False, answer: dict | None = None,
+               view: str = "today"):
     """Today with the bridge stand-in (`caps`: "new" or "old" for what the ping said, "" for no answer yet; `old`: its
-    service worker doesn't know the read request) or without the bridge."""
+    service worker doesn't know the read request; `answer`: fields its answer to a read adds) or without the bridge."""
     page = browser.new_page(viewport={"width": 1100, "height": 600})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     if bridge:
+        page.add_init_script(f"window.bridgeAnswer = {json.dumps(answer or {})};")
         page.add_init_script(BRIDGE)
         if old:
             page.add_init_script("window.bridgeOld = true;")
@@ -81,12 +84,12 @@ def open_today(browser, server, bridge: bool, caps: str = "", old: bool = False)
             page.add_init_script(
                 f"document.addEventListener('readystatechange', () => {{ {set_caps} }}, {{ once: true }});"
                 f" if (document.documentElement) {{ {set_caps} }}")
-    page.goto(f"http://127.0.0.1:{server}/#today")
+    page.goto(f"http://127.0.0.1:{server}/#{view}")
     page.wait_for_load_state("networkidle")
     try:
         page.locator("button", has_text="Read posting").first.wait_for(timeout=5000)
     except sync_api.Error:
-        raise AssertionError(f"no card offers Read posting; Today shows:\n{page.inner_text('main')[:1500]}") from None
+        raise AssertionError(f"no card offers Read posting; {view} shows:\n{page.inner_text('main')[:1500]}") from None
     return page
 
 
@@ -99,7 +102,8 @@ def scroll_to_a_lower_card(page):
 
 
 def test_with_the_bridge_only_that_card_changes_and_the_place_is_kept(browser, server, alert_jobs):
-    page = open_today(browser, server, bridge=True)
+    # an extension from before 0.13.3: it reports `closed` but drops not_scored on its way to the page
+    page = open_today(browser, server, bridge=True, answer={"closed": True})
     try:
         card, key, before = scroll_to_a_lower_card(page)
         assert before > 0 and page.evaluate("() => document.documentElement.dataset.jobwatchBridge") == "1", page.errors
@@ -107,8 +111,9 @@ def test_with_the_bridge_only_that_card_changes_and_the_place_is_kept(browser, s
         page.evaluate("(ids) => ids.forEach((i) => { document.getElementById(i).dataset.same = '1'; })", others)
         card.locator("button", has_text="Read posting").click()
         sync_api.expect(card.locator("button", has_text="Reading")).to_be_visible()
-        sync_api.expect(page.locator("#toast")).to_contain_text("scoring now")
+        sync_api.expect(page.locator("#toast")).to_contain_text("so it was not scored")
         sync_api.expect(page.locator(f'[id="{key}"] .badge.closed')).to_be_visible()  # the card says it is closed
+        sync_api.expect(page.locator(f'[id="{key}"] .fitbox.scoring-now')).to_have_count(0)  # and is not scoring
         requests = page.evaluate("() => window.requests")
         assert len(requests) == 1 and requests[0]["url"].startswith("https://www.linkedin.com/jobs/view/")
         assert "#" not in requests[0]["url"]  # the extension adds its own marker (see JWRead.readUrl)
@@ -244,6 +249,123 @@ def test_a_card_read_says_it_is_scoring_and_shows_the_score_when_it_arrives(brow
         assert status == 200 and json.loads(data)["scoring"] is True
         sync_api.expect(page.locator(f'[id="{card_id}"] [data-fit]')).to_be_visible(timeout=10000)
         sync_api.expect(page.locator(f'[id="{card_id}"] .score-spin')).to_have_count(0)  # the score took its place
+        assert page.errors == []
+    finally:
+        page.close()
+
+
+# -- a read that ends closed: no score, no spinner (a card that spun for 7 minutes and said "Score it first") ----
+
+@pytest.fixture
+def scorer_calls(monkeypatch):
+    """Stand in for the scorer: the job keys it was asked to score. A closed posting must never reach it."""
+    keys = []
+
+    def fake(jobs, resume, backend, cache_dir, model="", **kw):
+        keys.extend(j.key for j in jobs)
+        return {j.key: {"score": 70, "must_haves_met": 2, "must_haves_total": 3, "gaps": [], "summary": "",
+                        "scored_by": f"{backend}:{model}"} for j in jobs}, {}
+    monkeypatch.setattr(watch, "score_jobs", fake)
+    return keys
+
+
+def extension_posting(server, pid: str, **body):
+    """What the extension does on the server when it has read a posting: POST /ext/posting."""
+    token = json.loads(request(server, "GET", "/api/extension", headers={"X-Jobwatch-Token": TOKEN})[1])["token"]
+    status, data = request(server, "POST", "/ext/posting", {"linkedin": pid, "company": "Initech",
+                           "title": "Platform Engineer", "text": "Requirements: Python", **body},
+                           headers={"X-Jobwatch-Extension": token})
+    assert status == 200, data
+    return json.loads(data)
+
+
+def job_pid(watchlist, card_id: str) -> str:
+    store = Store(config.load(watchlist).state)
+    try:
+        return linkedin.job_id(store.find(card_id.removeprefix("job-"))[0].url)
+    finally:
+        store.close()
+
+
+def test_a_read_that_ends_closed_shows_why_it_was_not_scored_with_score_anyway(browser, server, alert_jobs,
+                                                                               scorer_calls):
+    """The extension's answer carries not_scored through its bridge (0.13.3): the card says so, calmly, with no
+    spinner and no score, and Score is a small "Score anyway"."""
+    said = "the posting is closed (Dec 3), so it was not scored"
+    page = open_today(browser, server, bridge=True, caps="new", answer={
+        "closed": True, "scoring": False, "not_scored": {
+            "code": "closed", "text": "Closed Dec 3: not scored. Press Score to score it anyway.", "said": said}})
+    try:
+        card = page.locator("[id^=job-]").nth(2)
+        card.scroll_into_view_if_needed()
+        card.locator("button", has_text="Read posting").click()
+        sync_api.expect(page.locator("#toast")).to_contain_text(f"Read it: {said}.")
+        sync_api.expect(card).to_contain_text(f"Read: {said}")
+        sync_api.expect(card.locator(".badge.closed")).to_be_visible()
+        sync_api.expect(card.locator("button", has_text="Score anyway").first).to_be_visible()
+        sync_api.expect(card.locator(".fitbox.scoring-now")).to_have_count(0)
+        sync_api.expect(card).not_to_contain_text("Score it first")
+        assert card.locator("[data-fit]").count() == 0 and scorer_calls == []
+        assert page.errors == []
+    finally:
+        page.close()
+
+
+def test_the_server_says_a_read_finished_closed_and_the_spinner_stops(browser, server, alert_jobs, watchlist,
+                                                                      scorer_calls):
+    """Whatever the extension's answer left on the card ("scoring it now": an older extension drops not_scored), the
+    server's own read-finished event ends the spinner and the card says the posting is closed and was not scored."""
+    store = Store(config.load(watchlist).state)
+    try:
+        store.set_status([j.key for j, _ in store.jobs(("new", "shown"))], "queued")  # the Queue keeps a closed card
+    finally:
+        store.close()
+    page = open_today(browser, server, bridge=True, caps="new", view="queue")  # the answer says: open, scoring now
+    try:
+        card = page.locator("[id^=job-]").nth(2)
+        card.scroll_into_view_if_needed()
+        card_id = card.get_attribute("id")
+        card.locator("button", has_text="Read posting").click()
+        sync_api.expect(card.locator(".fitbox.scoring-now")).to_be_visible()  # the spinner that used to run on
+        got = extension_posting(server, job_pid(watchlist, card_id), closed=True,
+                                closed_text="No longer accepting applications")
+        assert got["closed"] is True and got["not_scored"]["code"] == "closed" and not got.get("scoring")
+        sync_api.expect(page.locator(f'[id="{card_id}"] .fitbox.scoring-now')).to_have_count(0, timeout=10000)
+        sync_api.expect(page.locator(f'[id="{card_id}"] .badge.closed')).to_be_visible()
+        sync_api.expect(page.locator(f'[id="{card_id}"]')).to_contain_text("not scored")
+        sync_api.expect(page.locator(f'[id="{card_id}"] button', has_text="Score anyway").first).to_be_visible()
+        sync_api.expect(page.locator(f'[id="{card_id}"]')).not_to_contain_text("Score it first")
+        assert page.locator(f'[id="{card_id}"] [data-fit]').count() == 0 and scorer_calls == []
+        assert page.errors == []
+    finally:
+        page.close()
+
+
+def test_a_scoring_ring_that_hears_nothing_gives_up_in_plain_words(browser, server, alert_jobs, scorer_calls):
+    """No score and no event for far longer than a score takes: the ring stops, says so and offers Score, instead of
+    spinning for minutes."""
+    page = browser.new_page(viewport={"width": 1100, "height": 600})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.clock.install()
+    page.add_init_script(BRIDGE)
+    page.add_init_script("window.bridgeAnswer = {};")
+    page.add_init_script("document.addEventListener('readystatechange', () => { "
+                         "document.documentElement.dataset.jobwatchCaps = 'readInBackground'; }, { once: true });")
+    try:
+        page.goto(f"http://127.0.0.1:{server}/#today")
+        page.wait_for_load_state("networkidle")
+        card = page.locator("[id^=job-]").nth(2)
+        card.locator("button", has_text="Read posting").first.wait_for(timeout=5000)
+        card.locator("button", has_text="Read posting").click()
+        page.clock.run_for(2000)  # the stand-in answers after a beat: "scoring now", and no score ever comes
+        sync_api.expect(card.locator(".fitbox.scoring-now")).to_be_visible()
+        page.clock.run_for("04:00")  # four minutes with nothing heard
+        sync_api.expect(card.locator(".fitbox.scoring-now")).to_have_count(0)
+        sync_api.expect(card.locator(".fitbox.stalled")).to_contain_text("no answer")
+        sync_api.expect(card.locator(".fitbox.stalled")).to_have_attribute(
+            "title", re.compile(r"^No answer after .*Press Score"))
+        sync_api.expect(card.locator(".fitbox.stalled button", has_text="Score")).to_be_visible()
         assert page.errors == []
     finally:
         page.close()

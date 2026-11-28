@@ -24,6 +24,25 @@
   unlinked. `jobwatch lca` says how many filings have no file address. `lca_pay.url` is `null` when no file is known.
   Tests render every LCA chip state and require the page's address in no link, tip or report line.
 
+- Fixed: **Read posting on a closed LinkedIn or Indeed posting still looked like it was scoring.** The server did the
+  right thing (it marked the job closed, kept the text and scored nothing), but the extension's page bridge dropped
+  its `not_scored` and `scoring` fields on the way to jobwatch's page, so the card said "Posting read: scoring it now…",
+  its ring spun for minutes ("taking longer than usual") and its advice said "Score it first". Now the bridge passes
+  them through (extension 0.13.3), the page treats a read that reports `closed` as not scored even from an older
+  extension, the server sends every open page a `read-finished` event when a read ends with no score coming (closed, no
+  text, nothing lined up), and the card says "Read: the posting is closed (Nov 28), so it was not scored" with a
+  small secondary **Score anyway** (it still scores that one job on purpose), the advice asked for again. A card's
+  scoring ring that hears nothing for three times a score's usual time (at least 90 seconds) stops and says so, with
+  a Score button, instead of spinning on. A job found closed that already has a score shows a calm "Scored while
+  closed" note next to the Closed chip; the score is never removed.
+  The extension (0.13.3, no new permission) also reads the page's top card as well as its text, looks once more a moment
+  later for a notice drawn late, and sends the notice's words (`closed_text`). The server marks a job closed from an
+  extension's `closed: true` or from any closed notice on a line of its own in the text it is sent. The wordings
+  ("No longer accepting applications", "Not currently accepting applications", "This job is no longer available",
+  "This job has expired (on Indeed)", "Job expired", "Applications closed", "This position has been filled"...) are one
+  list, `jobwatch/closed_phrases.py`, repeated word for word in the extension and checked against it by a test.
+  Reload the extension on chrome://extensions after pulling.
+
 - Fixed: **the count on the Applications tab (follow-ups due) was white on near-white (1.08:1), unreadable.** The gloss
   layer had replaced the pill's amber gradient with a sheen and left nothing behind it. Every tab count is now a
   tinted pill with a visible edge, 12px bold tabular digits and text of 7:1 or better in the light and dark themes

@@ -248,7 +248,11 @@ Nothing is taken from LinkedIn's pages: `linkedin` is the job's address or numbe
 
 Every field is optional but one of `linkedin`, `indeed`, `page_url` or `company` with `title` is needed. `indeed` is an
 Indeed job's key (the `jk` of its address), sent by Read posting (`read-posting.js`) with the page's description as `text`,
-and `closed: true` when LinkedIn says the posting takes no more applications (kept as a note, nothing is closed). The job is
+and `closed: true` when the site says the posting takes no more applications, with `closed_text` the notice's words
+("No longer accepting applications"). The job is then marked closed (a confirmed mark), keeps the text and is not scored;
+the same notice on a line of its own in `text` does the same without `closed`. The answer has `closed: true` and
+`not_scored: {code, text, said}`, and every open page of jobwatch hears a `read-finished` event when a read ends with no
+score coming. The job is
 found by its LinkedIn number (its link, or the note saying where it was found) or Indeed key (its link), else by
 `page_url`, else by company and title. It is
 filled in, keeping its key, status and notes: from `page_url` when that is a posting on a supported board (read as for

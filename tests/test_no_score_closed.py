@@ -14,7 +14,7 @@ from importlib import resources
 import pytest
 import yaml
 
-from jobwatch import autofill, cli, config, scorestats, sources, watch
+from jobwatch import autofill, cli, closed_phrases, config, scorestats, sources, watch
 from jobwatch.store import Store, closed_state
 from jobwatch.web import ApiError, App
 
@@ -234,6 +234,84 @@ def test_read_posting_on_a_closed_page_reads_it_and_does_not_score(env, asked):
     assert store.scores_skipped() == {"closed": 1}  # the score this read would have asked for
 
 
+@pytest.mark.parametrize("phrase", closed_phrases.SAMPLES)
+def test_a_read_whose_text_holds_a_closed_notice_is_closed_and_not_scored(env, asked, phrase):
+    """The extension sent no `closed` (an older one, or a top card it could not see) but the text has the notice on a
+    line of its own: every wording the sites use closes the job, keeps the text and scores nothing."""
+    cfg, store = env
+    key = alert_job(store)
+    app = App(cfg.path)
+    got = app.ext_posting({"linkedin": "4000000001", "company": "Globex", "title": "Machine Learning Engineer",
+                           "text": f"{phrase}.\n\n" + "Train machine learning models for Globex. " * 8})
+    assert got["closed"] is True and got["not_scored"]["code"] == "closed" and got["scoring"] is False, phrase
+    assert phrase in got["said"] and "scoring now" not in got["said"]
+    assert store.find(key)[0].description and closed_state(store.find(key)[1]) == "closed"
+    assert asked == [] and not app.rescoring
+
+
+def test_the_extension_reporting_closed_with_its_notice_closes_the_job_and_says_the_words(env, asked):
+    cfg, store = env
+    key = alert_job(store)
+    got = read(App(cfg.path), closed=True, closed_text="No longer accepting applications")
+    assert got["closed"] and "(No longer accepting applications)" in got["said"] and got["scoring"] is False
+    assert closed_state(store.find(key)[1]) == "closed" and asked == []
+
+
+def test_a_read_with_no_notice_scores_as_before(env, asked):
+    cfg, store = env
+    key = alert_job(store)
+    app = App(cfg.path)
+    got = read(app, closed=False, closed_text="")
+    assert "closed" not in got and "not_scored" not in got and got["scoring"] is True
+    join("jobwatch-score-posted")
+    assert asked == [key]
+
+
+def test_a_closed_notice_inside_a_sentence_of_the_description_is_not_the_notice(env, asked):
+    cfg, store = env
+    key = alert_job(store)
+    text = ("We stay open: applications closed in March are reopened each quarter, and "
+            "the position is not accepting applications from agencies. ") * 4
+    got = App(cfg.path).ext_posting({"linkedin": "4000000001", "company": "Globex",
+                                     "title": "Machine Learning Engineer", "text": text})
+    assert "not_scored" not in got and not closed_state(store.find(key)[1])
+    join("jobwatch-score-posted")
+    assert asked == [key]
+
+
+def test_the_read_then_score_path_holds_for_a_job_closed_before_the_read(env, asked):
+    """Read posting on a job already marked closed whose page said nothing (the gate sits in the read-then-score path
+    itself, not only in the line): nothing is asked of the scorer; `force` (the Score button) still scores it."""
+    cfg, store = env
+    key = alert_job(store)
+    close(store, key)
+    app = App(cfg.path)
+    assert read(app)["scoring"] is False and app.score_posted_in_background(key, replaced=True) is False
+    assert asked == []
+    done, _ = watch.score_entries(cfg, store, [entry(cfg, store, key)], force=True)
+    assert done and asked == [key]  # the person's own press
+
+
+def test_the_server_tells_every_page_when_a_read_ends_with_no_score_coming(env, asked):
+    """read-finished: the page stops the card's "scoring" spinner and shows why. A read that did start scoring says
+    nothing here: its score (or score-failed) event ends it."""
+    cfg, store = env
+    alert_job(store)
+    app = App(cfg.path)
+    heard = app.events.subscribe()
+    got = read(app, closed=True)
+    kind, data = heard.get(timeout=2)
+    assert kind == "read-finished" and data["key"] == got["key"] and data["closed"] is True and data["scored"] is False
+    assert data["code"] == "closed" and "so it was not scored" in data["said"] and heard.empty()
+    app2 = App(cfg.path)
+    heard2 = app2.events.subscribe()
+    store.add("Globex", "Staff Engineer", url="https://www.linkedin.com/jobs/view/4000000002/", status="queued")
+    assert app2.ext_posting({"linkedin": "4000000002", "company": "Globex", "title": "Staff Engineer",
+                             "text": "Build the Globex platform. " * 10})["scoring"] is True
+    join("jobwatch-score-posted")
+    assert all(kind != "read-finished" for kind, _ in [heard2.get_nowait() for _ in range(heard2.qsize())])
+
+
 def test_read_posting_on_a_job_already_marked_closed_does_not_score(env, asked):
     """The card says closed, Read posting is pressed and the page says nothing about it (an older extension): still
     closed, not scored."""
@@ -435,7 +513,7 @@ def page_text():
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_the_toast_and_the_card_say_a_closed_posting_was_not_scored(tmp_path):
     js = tmp_path / "read.js"
-    js.write_text(page_const("readToast") + page_function("afterRead") + """
+    js.write_text(page_const("readToast") + page_const("READ_FINISHED") + page_function("afterRead") + """
 const closed = { has_text: true, said: "Filled in; scoring now",
   not_scored: { code: "closed", text: "Closed Nov 28: not scored. Press Score to score it anyway.",
                 said: "the posting is closed (Nov 28), so it was not scored" } };
@@ -449,8 +527,35 @@ console.log(JSON.stringify({ closed: readToast(closed), open: readToast(open), a
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
     assert out["closed"] == "Read it: the posting is closed (Nov 28), so it was not scored."
-    assert out["a"] == {"code": "closed", "text": "Closed Nov 28: not scored. Press Score to score it anyway."}
+    assert out["a"] == {"code": "closed", "text": "Read: the posting is closed (Nov 28), so it was not scored"}
     assert out["open"] == "Filled in from Lever; scoring now" and out["b"]["code"] == "scoring" and "c" not in out
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_regression_a_read_that_ended_closed_never_leaves_a_scoring_card(tmp_path):
+    """The 11/28 bug: an extension that reports `closed` but drops `not_scored` left the card at "Posting read:
+    scoring it now…" (a spinner for minutes, "Score it first"). The page now reads a closed answer as not scored, and
+    the server's read-finished event stands in when the answer says nothing."""
+    js = tmp_path / "closed.js"
+    js.write_text(page_const("readToast") + page_const("closedRead") + page_const("READ_FINISHED")
+                  + page_function("afterRead") + """
+const old = { has_text: true, closed: true, said: "Filled in; scoring now" };   // what 0.13.2's bridge sends
+const a = { key: "a" }, b = { key: "b" }, c = { key: "c" };
+const seen = closedRead(old);
+afterRead(a, seen);
+READ_FINISHED.set("b", { key: "b", code: "closed", said: "the posting is closed (Nov 28), so it was not scored",
+  text: "Closed Nov 28: not scored.", at: Date.now() });
+afterRead(b, { has_text: true, said: "Filled in; scoring now" });  // no closed flag at all: the event decides
+afterRead(c, { has_text: true, scoring: false, said: "Saved" });   // saved, nothing lined up to score
+console.log(JSON.stringify({ toast: readToast(seen), a: a.unscored.code, b: b.unscored, c: c.unscored.code }));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert re.fullmatch(r"Read it: the posting is closed \([A-Z][a-z]{2} \d{1,2}\), so it was not scored\.",
+                        out["toast"])
+    assert out["a"] == "closed" and out["c"] == "unscored"
+    assert out["b"] == {"code": "closed", "text": "Read: the posting is closed (Nov 28), so it was not scored"}
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")

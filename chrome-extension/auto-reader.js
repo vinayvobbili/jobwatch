@@ -184,7 +184,8 @@ export function onPosting(msg, sender) {
       await end(s, { kind: 'no_text', site: cur.site, reason: "the page wasn't the job's posting" }, { close: true });
       throw new ApiError("This page doesn't show the job's posting.");
     }
-    const body = { [site]: id, company: msg.company, title: msg.title, text, closed: !!msg.closed, auto: true };
+    const body = { [site]: id, company: msg.company, title: msg.title, text, closed: !!msg.closed,
+      closed_text: String(msg.closed_text || '').slice(0, 200), auto: true };
     let r;
     try {
       r = await api('/ext/posting', { method: 'POST', body, settings: await getSettings(), timeout: POSTING_TIMEOUT_MS });
