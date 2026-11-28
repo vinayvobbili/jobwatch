@@ -399,10 +399,12 @@ def get_job(key: Key) -> dict:
     in order: posted (the posting's range), levels (Levels.fyi), lca (H-1B filings), recruiter (what set_comp kept),
     glassdoor (only what the person typed in: never fetched) and ask (the base to ask for); each is {label, value,
     reason, blank, ...}: value is null when the source has nothing, and reason says why (blank is TBD when it will be
-    known later, none or off). pay_estimate, only when the posting lists no pay, is a guess at the base from
-    what set_comp kept, H-1B filings or Levels.fyi ({estimate: true, low, mid, high, basis, label, detail}): say it's
-    an estimate and give its basis.
-    lca_pay, once `jobwatch lca update` has been run, is the base pay the company filed for H-1B
+    known later, none or off). When the posting lists its pay, only posted, recruiter and ask are there: levels, lca
+    and glassdoor are estimates, kept for a job with no posted pay. pay_estimate, only when the posting lists no pay,
+    is a guess at the base from what set_comp kept, H-1B filings or Levels.fyi ({estimate: true, low, mid, high,
+    basis, label, detail}): say it's an estimate and give its basis.
+    lca_pay, once `jobwatch lca update` has been run and only for a job whose posting lists no pay, is the base pay
+    the company filed for H-1B
     hires in titles like this one (median, 25th-75th percentile, count, wage levels, examples; U.S. DOL LCA
     disclosures): base only, not total compensation. Use it to tailor a resume or decide whether to apply; for
     only what was sent use get_application_package, and for a call or interview use get_interview_prep."""
@@ -412,7 +414,7 @@ def get_job(key: Key) -> dict:
         known = load_contacts(cfg)
         fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts)) if cfg.resume and cfg.resume.is_file() else None
         same = dupes.check(store, job.key)
-        result, est = levels.for_one_job(cfg, store, job), lca.for_one_job(cfg, job)
+        result, est = levels.for_one_job(cfg, store, job), lca.for_one_job(cfg, job, unposted_only=True)
         return {"key": job.key, "company": job.display_company, "title": job.title, "url": job.url,
                 "link_note": job.link_note or None,
                 "pay": job.pay(), "pay_per": job.pay_per or None,

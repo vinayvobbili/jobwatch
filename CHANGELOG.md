@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Changed: **posted pay hides the estimates (LCA, Levels, Glassdoor).** When a posting lists its pay (a range, a single
+  figure or one end of it, hourly included), the job's pay row is the Posted chip with Recruiter and Ask beside it: no
+  LCA, Levels or Glassdoor chip or dashed placeholder on the card, in the Details dialog or in "How the pay was worked
+  out", and the pay chip's figure is the posted one. They are estimates, so they show only for a job with no posted pay,
+  and come back if the posted pay goes away. The H-1B lookup is skipped for a posted job on Today, the Queue and the
+  Company page (and `get_job`, `list_queued_jobs`, `get_comps` and `jobwatch show` have no `lca_pay` or LCA/Levels/
+  Glassdoor source for it); `jobwatch lca` still works out any job. A job with no posted pay is unchanged. docs/guide/comps.md.
+
 - Added: **prod and dev pages, so a change being tried never restarts the page you use.** Prod
   (`jobwatch.localhost:8765`) and the scheduled jobs run from a checkout of their own (`jobwatch-prod`, a git worktree
   with its own virtualenv), set up with `jobwatch deploy --install` and switched over with `jobwatch deploy --switch`.

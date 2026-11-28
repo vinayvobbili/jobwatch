@@ -946,10 +946,10 @@ def cmd_show(args, cfg, store):
         print(f"{MANY_ROLES[1]}.")
     elif fit:
         print("\n".join(report.fit_lines(fit)))
-    pay, est = levels.for_one_job(cfg, store, job), lca.for_one_job(cfg, job)
+    pay, est = levels.for_one_job(cfg, store, job), lca.for_one_job(cfg, job, unposted_only=True)
     print(paysources.line(paysources.gather(cfg, store, job, pay, est)))
-    # How the Levels.fyi and LCA figures were worked out, with their credit
-    if (more := [*(report.pay_lines(pay, job)[1:] if isinstance(pay, levels.Estimate) else []),
+    # How the Levels.fyi and LCA figures were worked out, with their credit: estimates, so not for a job with posted pay
+    if (more := [*(report.pay_lines(pay, job)[1:] if isinstance(pay, levels.Estimate) and not job.pay() else []),
                  *report.lca_lines(est)]):
         print("\n".join(more))
 

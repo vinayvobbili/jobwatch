@@ -721,7 +721,8 @@ class App:
         lca_pay (H-1B filings, see lca.py) when the cache has an estimate for it: from the local cache, at once."""
         filings = lca.Index.open(lca.cache_path(cfg))
         try:
-            ests = {job.key: lca.for_job(filings, job, cfg.filters_for(job).home_state) for job, _ in rows}
+            ests = {job.key: lca.for_job(filings, job, cfg.filters_for(job).home_state, unposted_only=True)
+                    for job, _ in rows}  # a job with posted pay has no H-1B estimate (an estimate only)
         finally:
             if filings:
                 filings.close()

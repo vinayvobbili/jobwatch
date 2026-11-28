@@ -14,7 +14,7 @@ from jobwatch import cli, lca, report, sources  # noqa: E402
 from jobwatch import web as ui  # noqa: E402
 from jobwatch.models import Job  # noqa: E402
 
-from .conftest import FakeWeb  # noqa: E402
+from .conftest import FakeWeb, set_posted_pay  # noqa: E402
 
 HEAD = ["CASE_NUMBER", "CASE_STATUS", "FULL_TIME_POSITION", "EMPLOYER_NAME", "JOB_TITLE", "SOC_TITLE",
         "WORKSITE_CITY", "WORKSITE_STATE", "WAGE_RATE_OF_PAY_FROM", "WAGE_RATE_OF_PAY_TO", "WAGE_UNIT_OF_PAY",
@@ -517,6 +517,7 @@ def _cache_next_to_state(watchlist, tmp_path):
 
 def test_lookups_without_a_cache_say_how_to_make_one(web, watchlist, capsys):
     cli.main(["-c", str(watchlist), "fetch"])
+    set_posted_pay(watchlist, "101")  # the H-1B estimate is only for a job with no posted pay
     capsys.readouterr()
     with pytest.raises(SystemExit, match="jobwatch lca update"):
         cli.main(["-c", str(watchlist), "lca", "acme"])
@@ -529,6 +530,7 @@ def test_lookups_without_a_cache_say_how_to_make_one(web, watchlist, capsys):
 def test_lca_shows_wherever_expected_pay_does(web, watchlist, tmp_path, capsys, monkeypatch):
     mcp = pytest.importorskip("jobwatch.mcp_server")
     cli.main(["-c", str(watchlist), "fetch"])
+    set_posted_pay(watchlist, "101")  # the H-1B estimate is only for a job with no posted pay
     _cache_next_to_state(watchlist, tmp_path)
     store_path = tmp_path / "lca.db"
     assert store_path.is_file()
@@ -565,6 +567,7 @@ def test_lca_shows_wherever_expected_pay_does(web, watchlist, tmp_path, capsys, 
 
 def test_the_page_gets_lca_pay_with_or_without_levels(web, watchlist, tmp_path, monkeypatch):
     cli.main(["-c", str(watchlist), "fetch"])
+    set_posted_pay(watchlist, "101")  # the H-1B estimate is only for a job with no posted pay
     _cache_next_to_state(watchlist, tmp_path)
     app = ui.App(watchlist)
     job_ = app.get_job({"key": ["101"]})
@@ -577,6 +580,77 @@ def test_the_page_gets_lca_pay_with_or_without_levels(web, watchlist, tmp_path, 
     monkeypatch.setattr(sources, "get_text", FakeWeb({}))
     both = ui.App(watchlist).post_pay({"keys": ["greenhouse:acme:101"]})
     assert both["enabled"] and both["pay"]["greenhouse:acme:101"] is not None
+
+
+def _lists(watchlist, today=False):
+    """What each list gives per job, as the page reads it: the Queue and Company payloads (and Today's, while the
+    job is not queued yet)."""
+    app = ui.App(watchlist)
+    out = {"Today": {j["key"]: j for j in app.get_digest({})["jobs"]}} if today else {}
+    out["Queue"] = {j["key"]: j for j in app.get_queue({})}
+    out["Company"] = {j["key"]: j for j in app.get_company({"q": ["acme"]})["jobs"]}
+    return out
+
+
+def _queue(watchlist, key):
+    from jobwatch.config import load
+    from jobwatch.store import Store
+    store = Store(load(watchlist).state)
+    store.set_status([key], "queued")
+    store.close()
+
+
+def _sources(job_):
+    return [s["key"] for s in job_["pay_sources"]]
+
+
+def test_a_job_with_posted_pay_gets_no_lca_estimate_anywhere(web, watchlist, tmp_path, monkeypatch):
+    """LCA is only an estimate: Acme's job lists its pay, so the cache has an estimate for it that nothing shows
+    (no lca_pay, no LCA source) in Today, the Queue, the Company page, the job's details or MCP; a one-sided
+    posted figure hides it too; with the posted pay gone it is back everywhere."""
+    mcp = pytest.importorskip("jobwatch.mcp_server")
+    cli.main(["-c", str(watchlist), "fetch"])
+    _cache_next_to_state(watchlist, tmp_path)
+    monkeypatch.setenv("JOBWATCH_CONFIG", str(watchlist))
+    key = "greenhouse:acme:101"
+    today = _lists(watchlist, today=True)  # Today first: queueing the job takes it off that list
+    _queue(watchlist, key)
+    for name, jobs in {**today, **_lists(watchlist)}.items():
+        assert "lca_pay" not in jobs[key], name
+        assert _sources(jobs[key]) == ["posted", "recruiter", "ask"], name
+    got = mcp.get_job("101")
+    assert "lca_pay" not in got and "lca" not in got["pay_sources"]
+    assert "lca_pay" not in mcp.list_queued_jobs()[0]
+    assert "lca_pay" not in ui.App(watchlist).get_job({"key": [key]})
+    # one-sided posted pay (a single figure) is still posted pay
+    set_posted_pay(watchlist, "101", 300_000)
+    assert "lca_pay" not in ui.App(watchlist).get_job({"key": [key]})
+    assert "lca" not in mcp.get_job("101")["pay_sources"]
+    # the posting's pay goes away: the estimate is back, on every list
+    set_posted_pay(watchlist, "101")
+    for name, jobs in _lists(watchlist).items():
+        assert jobs[key]["lca_pay"]["count"] == 4, name
+        assert _sources(jobs[key]) == ["posted", "levels", "lca", "recruiter", "glassdoor", "ask"], name
+        assert next(s for s in jobs[key]["pay_sources"] if s["key"] == "lca")["value"], name
+    assert mcp.get_job("101")["lca_pay"]["count"] == 4
+    assert mcp.list_queued_jobs()[0]["lca_pay"]["count"] == 4
+
+
+def test_the_estimate_is_still_computed_for_a_posted_job_by_the_lca_command(web, watchlist, tmp_path, capsys):
+    cli.main(["-c", str(watchlist), "fetch"])
+    _cache_next_to_state(watchlist, tmp_path)
+    capsys.readouterr()
+    cli.main(["-c", str(watchlist), "lca", "jobs"])  # `jobwatch lca` works over every job, posted pay or not
+    assert "`greenhouse:acme:101`" in capsys.readouterr().out
+    index = lca.Index.open(tmp_path / "lca.db")
+    from jobwatch.config import load
+    from jobwatch.store import Store
+    store = Store(load(watchlist).state)
+    posted, _ = store.find("101")
+    store.close()
+    assert posted.pay() and lca.for_job(index, posted).count == 4
+    assert lca.for_job(index, posted, unposted_only=True) is None
+    index.close()
 
 
 # -- the schedule

@@ -679,22 +679,25 @@ def places(job: Job, home_state: str = "") -> tuple[list[str], list[str]]:
     return cities, [home_state] if home_state else list(dict.fromkeys(states))
 
 
-def for_job(index: Index | None, job: Job, home_state: str = "") -> Estimate | None:
+def for_job(index: Index | None, job: Job, home_state: str = "", *, unposted_only: bool = False) -> Estimate | None:
     """The job's estimate from the cache; None without a cache, an employer filed under another name, or fewer
     than MIN_FILINGS matches (then nothing is shown, never a guess). With a home state (filters.home_state), only
     its filings count, never another state's or the whole country's: the employer's there first, else every
     employer's there for the same kind of work and seniority (its market), since few employers file three for one
-    title in any one state."""
-    if index is None:
+    title in any one state. `unposted_only`: the page's way, LCA being only an estimate, so a job whose posting
+    lists its pay (job.pay()) gets none and the cache is not even read for it."""
+    if index is None or (unposted_only and job.pay()):
         return None
     cities, states = places(job, home_state)
     return index.estimate(job_keys(job), job.title, cities, states, anywhere=not home_state, market=bool(home_state))
 
 
-def for_one_job(cfg, job: Job) -> Estimate | None:
+def for_one_job(cfg, job: Job, *, unposted_only: bool = False) -> Estimate | None:
+    if unposted_only and job.pay():
+        return None
     index = Index.open(cache_path(cfg))
     try:
-        return for_job(index, job, cfg.filters_for(job).home_state)
+        return for_job(index, job, cfg.filters_for(job).home_state, unposted_only=unposted_only)
     finally:
         if index:
             index.close()

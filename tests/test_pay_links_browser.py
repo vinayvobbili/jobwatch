@@ -1,6 +1,8 @@
 """The pay chips are links to where their figures can be checked, in a real browser: on a Today card and in the Details
-dialog the Posted chip is the posting's own link, the Levels chip the Levels.fyi page jobwatch stored and read, the
-Glassdoor chip a Glassdoor search; Recruiter is a plain chip (from your notes); no chip is ever an empty or "#" link,
+dialog the Posted chip is the posting's own link; a job with posted pay shows only Posted, Recruiter and Ask (posted
+pay hides the estimates: Levels, LCA, Glassdoor); one without shows the Levels chip (the Levels.fyi page jobwatch
+stored and read) and the Glassdoor chip (a Glassdoor search); Recruiter is a plain chip (from your notes); no chip is
+ever an empty or "#" link,
 a click on a chip's link stays out of the card, and drawing the links sends nothing to any outside site. The pages are
 made up (tests/fixtures/levels) and no outside site is reached. Skipped where Playwright or its browser isn't
 installed."""
@@ -11,6 +13,7 @@ import pytest
 from jobwatch import config
 from jobwatch.store import Store
 
+from .conftest import set_posted_pay
 from .test_browser import browser, jobs, page, sync_api, watchlist  # noqa: F401 (fixtures)
 from .test_levels import SE
 from .test_levels import page as levels_page
@@ -50,22 +53,43 @@ def show(page, tab="today"):
     page.wait_for_load_state("networkidle")
 
 
-def acme_card(page):
+@pytest.fixture
+def estimated(paid, watchlist):
+    """The same job with no posted pay (the posting's pay went away): the estimates, Levels and Glassdoor, show."""
+    set_posted_pay(watchlist, ACME)
+
+
+def acme_card(page, chip="levels"):
     card = page.locator(".card.job", has=page.locator("b.co", has_text="Acme")).first
     sync_api.expect(card).to_be_visible()
-    sync_api.expect(card.locator(".psrcs a.psrc[data-src=levels]")).to_be_visible(timeout=15000)
+    sync_api.expect(card.locator(f".psrcs a.psrc[data-src={chip}]")).to_be_visible(timeout=15000)
     return card
+
+
+def check_posted_only(chips):
+    """A job with posted pay: the Posted link, the recruiter's chip and nothing else; the estimates (Levels, LCA,
+    Glassdoor) are not there, not even as dashed placeholders."""
+    by = {a.get_attribute("data-src"): a for a in chips.locator("a.psrc").all()}
+    assert set(by) == {"posted"}
+    a = by["posted"]
+    assert a.get_attribute("href") == POSTING and a.locator("svg.ico").count() == 1
+    assert a.get_attribute("title") == "Open the posting to verify: the posting's own range"
+    assert a.get_attribute("target") == "_blank" and a.get_attribute("rel") == "noopener noreferrer"
+    sync_api.expect(chips.locator(".psrc-recruiter")).to_have_count(1)
+    for gone in ("levels", "lca", "glassdoor", "none", "est"):
+        assert chips.locator(f".psrc-{gone}").count() == 0, gone
+    assert chips.locator(".psrc").count() == 3  # Posted, Recruiter, Ask
+    assert chips.locator('a[href=""], a[href="#"], a:not([href])').count() == 0
 
 
 def check_links(chips):
     by = {a.get_attribute("data-src"): a for a in chips.locator("a.psrc").all()}
-    assert set(by) == {"posted", "levels", "glassdoor"}
+    assert set(by) == {"levels", "glassdoor"}  # the posting lists no pay: no Posted link, its dashed chip says so
     for src, a in by.items():
         assert a.get_attribute("target") == "_blank" and a.get_attribute("rel") == "noopener noreferrer", src
         assert a.get_attribute("title").startswith("Open "), src
         assert a.locator("svg.ico").count() == 1, src  # the external-link icon
-    assert by["posted"].get_attribute("href") == POSTING
-    assert by["posted"].get_attribute("title") == "Open the posting to verify: the posting's own range"
+    sync_api.expect(chips.locator(".psrc-none", has_text="Posted")).to_have_count(1)
     assert by["levels"].get_attribute("href") == LEVELS_PAGE  # the page it was read from, not a site-wide link
     assert by["levels"].get_attribute("title").startswith("Open Levels.fyi to verify: A3 median $160K base")
     assert by["glassdoor"].get_attribute("href").startswith(
@@ -79,13 +103,29 @@ def check_links(chips):
     assert chips.locator('a[href=""], a[href="#"], a:not([href])').count() == 0  # never an empty or "#" link
 
 
-def test_the_chips_on_a_today_card_are_links_to_their_sources(paid, quiet):
+def test_a_job_with_posted_pay_shows_only_posted_recruiter_and_ask_on_its_card_and_in_details(paid, quiet):
+    """Acme's job lists its pay: no Levels, LCA or Glassdoor chip (or dashed placeholder) on the card or in the
+    Details dialog, and no working for them under the chips; the Posted link is the one figure."""
+    show(quiet)
+    card = acme_card(quiet, "posted")
+    check_posted_only(card.locator(".psrcs"))
+    card.get_by_role("button", name="Details", exact=True).click()
+    dialog = quiet.locator("#dialog")
+    sync_api.expect(dialog.locator(".psrcs a.psrc[data-src=posted]")).to_be_visible(timeout=15000)
+    check_posted_only(dialog.locator(".psrcs"))
+    quiet.wait_for_timeout(500)  # the Levels lookup has had its moment: still nothing under the chips
+    assert dialog.locator("[data-paywhy] summary").count() == 0
+    sync_api.expect(dialog.locator(".paysrcs")).to_have_count(0)  # no working view, so no sources line either
+    assert quiet.errors == []
+
+
+def test_the_chips_on_a_today_card_are_links_to_their_sources(estimated, quiet):
     show(quiet)
     check_links(acme_card(quiet).locator(".psrcs"))
     assert quiet.errors == []
 
 
-def test_the_details_dialog_has_the_same_links_and_a_sources_line(paid, quiet):
+def test_the_details_dialog_has_the_same_links_and_a_sources_line(estimated, quiet):
     show(quiet)
     acme_card(quiet).get_by_role("button", name="Details", exact=True).click()
     dialog = quiet.locator("#dialog")
@@ -93,13 +133,13 @@ def test_the_details_dialog_has_the_same_links_and_a_sources_line(paid, quiet):
     check_links(dialog.locator(".psrcs"))
     sources = dialog.locator(".paysrcs")
     sync_api.expect(sources).to_contain_text("Sources:")
-    assert [a.get_attribute("href") for a in sources.locator("a").all()][1] == LEVELS_PAGE
+    assert sources.locator("a").first.get_attribute("href") == LEVELS_PAGE
     assert quiet.errors == []
 
 
 def test_a_click_on_a_chip_link_stays_out_of_the_card_and_nothing_goes_out_when_links_are_drawn(paid, quiet):
     show(quiet)
-    card = acme_card(quiet)
+    card = acme_card(quiet, "posted")
     for a in card.locator("a.psrc").all():  # stop the new tab: the test never visits an outside site
         a.evaluate("e => e.addEventListener('click', ev => ev.preventDefault())")
     card.locator("a.psrc[data-src=posted]").click()
@@ -109,7 +149,7 @@ def test_a_click_on_a_chip_link_stays_out_of_the_card_and_nothing_goes_out_when_
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
-def test_a_linked_chip_underlines_on_hover_in_both_themes(paid, quiet, theme, tmp_path):
+def test_a_linked_chip_underlines_on_hover_in_both_themes(estimated, quiet, theme, tmp_path):
     """The chip keeps its look and shows it is a link on hover; set JOBWATCH_SHOTS=<folder> to also save a picture of
     the chips in each theme there."""
     import os
@@ -149,7 +189,37 @@ def filed(jobs, watchlist, tmp_path):
     update_from(tmp_path / "lca.db", workbook(tmp_path / "source.xlsx"), pause=0.0)
 
 
-def test_the_lca_chip_opens_the_filings_page_and_says_it_is_third_party_with_the_dol_file_in_the_working(filed, quiet):
+@pytest.fixture
+def filed_unposted(filed, watchlist):
+    """The H-1B cache, and Acme's job with no posted pay: the LCA chip is an estimate, and shows."""
+    set_posted_pay(watchlist, ACME)
+
+
+def test_no_lca_chip_for_posted_pay_and_it_returns_when_the_posted_pay_goes(filed, quiet, watchlist):
+    """Acme's job lists its pay, so the H-1B filings the cache holds for it show nowhere: not on the card, not in
+    Details, no working. With the posted pay removed (and the page reloaded) the LCA chip and its working are back."""
+    show(quiet)
+    card = acme_card(quiet, "posted")
+    quiet.wait_for_timeout(500)
+    assert card.locator(".psrc-lca").count() == 0
+    card.get_by_role("button", name="Details", exact=True).click()
+    dialog = quiet.locator("#dialog")
+    sync_api.expect(dialog.locator(".psrcs a.psrc[data-src=posted]")).to_be_visible(timeout=15000)
+    quiet.wait_for_timeout(500)
+    assert dialog.locator(".psrc-lca").count() == 0 and dialog.locator("[data-paywhy] summary").count() == 0
+    assert "H-1B" not in dialog.locator(".psrcs").inner_text() and "LCA" not in dialog.locator(".psrcs").inner_text()
+    quiet.keyboard.press("Escape")
+    set_posted_pay(watchlist, ACME)
+    show(quiet)
+    card = acme_card_with(quiet, "lca")
+    sync_api.expect(card.locator(".psrc-none", has_text="Posted")).to_have_count(1)
+    card.get_by_role("button", name="Details", exact=True).click()
+    sync_api.expect(quiet.locator("#dialog [data-paywhy] summary")).to_have_count(1, timeout=15000)
+    assert quiet.errors == []
+
+
+def test_the_lca_chip_opens_the_filings_page_and_says_it_is_third_party_with_the_dol_file_in_the_working(
+        filed_unposted, quiet):
     from jobwatch import lca
 
     from .test_lca import FY26
@@ -191,7 +261,8 @@ def acme_card_with(page, key):
     return card
 
 
-def test_a_cache_from_before_files_were_kept_links_nowhere_to_the_dols_page_of_every_file(filed, quiet, tmp_path):
+def test_a_cache_from_before_files_were_kept_links_nowhere_to_the_dols_page_of_every_file(
+        filed_unposted, quiet, tmp_path):
     """The DOL's performance page lists every year's files for every employer and shows no figure: with no file
     address known, the working says where the figure comes from in words, and no link on the page goes to it."""
     from .test_lca import forget_files

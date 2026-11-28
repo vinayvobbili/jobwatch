@@ -3666,6 +3666,7 @@ function payTop(job) {
   if (job.salary_max != null) return job.salary_max;
   const by = Object.fromEntries((job.pay_sources || []).map(s => [s.key, s]));
   if (by.posted && by.posted.amount != null) return by.posted.amount;
+  if (by.posted ? by.posted.value : job.pay) return null;  // posted pay hides the estimates (paysources.py): never lead with a Levels or H-1B figure
   for (const k of ["levels", "lca"]) if (by[k] && by[k].amount != null && !by[k].market) return by[k].amount;
   return null;
 }
@@ -3673,8 +3674,10 @@ function payTop(job) {
 // How the Levels.fyi and H-1B (U.S. DOL LCA, base only, not total compensation) figures were worked out, with
 // their credit, folded away under the chips in a job's details.
 function payWhy(job) {
-  const p = job.expected_pay && !job.expected_pay.pending && !job.expected_pay.refused ? job.expected_pay : null;
-  const l = job.lca_pay;
+  const own = (job.pay_sources || []).find(s => s.key === "posted");
+  const posted = own ? !!own.value : !!job.pay;  // posted pay hides the estimates: no Levels or H-1B working for such a job
+  const p = !posted && job.expected_pay && !job.expected_pay.pending && !job.expected_pay.refused ? job.expected_pay : null;
+  const l = posted ? null : job.lca_pay;
   if (!p && !l) return h("span", { "data-paywhy": job.key });
   const srcs = (job.pay_sources || []).filter(s => s.value && /^https?:\/\/\S+$/i.test(s.href || ""));
   return h("details", { class: "whyfit", "data-paywhy": job.key }, h("summary", {}, "How the pay was worked out"),
@@ -6940,7 +6943,7 @@ function drawTodayPage(d, state) {
       drawToday();
     }),
     h("div", { class: "hint", style: "margin-top:8px",
-      title: "The top of the posted range, else the Levels.fyi figure, else the H-1B filings'" }, "Top pay"),
+      title: "The top of the posted range; with no posted pay, the Levels.fyi figure, else the H-1B filings'" }, "Top pay"),
     segmented([[0, "Any"], [175000, "$175K+"], [200000, "$200K+"], [250000, "$250K+"], [300000, "$300K+"]], v.pay,
       k => { v.pay = k; drawToday(); }),
     h("div", { class: "hint", style: "margin-top:8px",

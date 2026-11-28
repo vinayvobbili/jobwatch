@@ -1,4 +1,6 @@
 """One job's pay, one labelled item per source, in a fixed order: Posted, Levels, LCA, Recruiter, Glassdoor, Ask.
+When the posting lists its pay, only Posted, Recruiter and Ask are there: Levels, LCA and Glassdoor are estimates and
+come back only for a job with no posted pay.
 
 Each source is {"key", "label", "value", "reason", "blank"}: `value` is its short text, or None when the source has
 nothing, and then `reason` says why in a few words (so a blank never looks like a bug) and `blank` is what a chip or
@@ -195,8 +197,10 @@ def _ask(comp: dict | None, result, on: bool) -> dict:
 
 def sources(job: Job, *, comp: dict | None = None, result=None, levels_on: bool = False,
             est: lca.Estimate | None = None, lca_cached: bool = False, lca_page: str | None = None) -> list[dict]:
-    """The six sources for a job, in order. `result` is levels.py's answer (an Estimate, PENDING, REFUSED, LATER or
-    None), `est` lca.py's, `comp` what store.comp kept."""
+    """The six sources for a job, in order, or for a job whose posting lists its pay just Posted, Recruiter and Ask:
+    Levels, LCA and Glassdoor are estimates, so they show (as a chip or a dashed placeholder) only when there is no
+    posted pay. `result` is levels.py's answer (an Estimate, PENDING, REFUSED, LATER or None), `est` lca.py's, `comp`
+    what store.comp kept."""
     top = job.salary_max or job.salary_min  # the page reads the posted top from here
     href = web_url(job.url)
     own = _tip(href, "the posting", "the posting's own range")
@@ -205,6 +209,8 @@ def sources(job: Job, *, comp: dict | None = None, result=None, levels_on: bool 
                    tip=_tip(href, "the posting", "the posting's own rate, worked out here as a year's pay"))
               if job.is_rate else _src("posted", job.pay(), reason="the posting lists no pay", amount=top, href=href,
                                        tip=own))
+    if posted["value"]:  # posted pay hides the estimates (Levels, LCA, Glassdoor); a recruiter's figure and Ask stay
+        return [posted, _recruiter(comp), _ask(comp, result, levels_on)]
     return [posted,
             _levels(job, result, levels_on), _lca(est, lca_cached, lca_page), _recruiter(comp), _glassdoor(comp, job),
             _ask(comp, result, levels_on)]

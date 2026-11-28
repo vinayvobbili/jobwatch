@@ -579,7 +579,7 @@ def entries_for(cfg: Config, store: Store, rows: list[tuple[Job, dict]], pay_bud
             e.pay = levels.expected(cfg, store, job, reader=reader)
             if warn := levels.below(e.pay, cfg.filters_for(job).min_salary):
                 e.warnings.append(warn)
-        e.lca = lca.for_job(filings, job, cfg.filters_for(job).home_state)
+        e.lca = lca.for_job(filings, job, cfg.filters_for(job).home_state, unposted_only=True)
         e.est = estimate.for_job(cfg, store, job, comps=kept, filings=e.lca, result=e.pay)
         out.append(e)
     if filings:

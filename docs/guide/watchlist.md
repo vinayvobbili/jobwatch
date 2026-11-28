@@ -144,8 +144,10 @@ filings come first (its cities first), never another state's: a remote job liste
 home, so its pay there is what matters. With too few of the employer's filings there, every employer's filings
 in the home state for the same kind of work and seniority are used, labeled "all employers", never the whole US. It shows the median and the 25th to 75th percentile base,
 how many filings, the prevailing wage levels (I to IV) filed, and a few examples (title, city, wage, year); with
-fewer than 3 matching filings there is none. It shows on the job's card and details, in `jobwatch show`, the queue,
-`get_job`, `list_queued_jobs` and `get_comps` (as `lca_pay`), whether or not Levels.fyi has anything or is refusing.
+fewer than 3 matching filings there is none. It is an estimate, so a job whose posting lists its own pay has no LCA
+chip or working: it shows only when there is no posted pay. For a job with none it shows on the card and details, in
+`jobwatch show`, the queue, `get_job`, `list_queued_jobs` and `get_comps` (as `lca_pay`), whether or not Levels.fyi has
+anything or is refusing. `jobwatch lca` still computes it for any job.
 
 It is base pay the employer filed for an H-1B, H-1B1 or E-3 hire: not total compensation (no bonus or stock), and
 a floor rather than a negotiated number. Titles are the employer's own, so a match is a guess; read the examples.

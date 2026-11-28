@@ -202,6 +202,28 @@ console.log(JSON.stringify(Object.fromEntries(Object.entries(jobs).map(([k, item
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_a_job_with_posted_pay_never_leads_with_a_levels_or_h1b_figure(tmp_path):
+    """Posted pay hides the estimates (paysources.py leaves them out; the page agrees even if a payload still had
+    them): the pay chip compares the posted top, or no clue, never a Levels or LCA figure."""
+    estimates = [{"key": "levels", "value": "$160K base", "amount": 160_000},
+                 {"key": "lca", "value": "$155K median", "amount": 155_000}]
+    jobs = {
+        "posted": [{"key": "posted", "value": "$120K–$190K", "amount": 190_000}, *estimates],
+        "posted-no-top": [{"key": "posted", "value": "$120K–$190K", "amount": None}, *estimates],
+        "not-posted": [{"key": "posted", "value": None, "amount": None}, *estimates],
+    }
+    js = tmp_path / "posted.js"
+    js.write_text(page_function("payTop") + f"""
+const jobs = {json.dumps(jobs)};
+console.log(JSON.stringify(Object.fromEntries(Object.entries(jobs).map(([k, items]) =>
+  [k, payTop({{ key: k, salary_max: null, pay_sources: items }})]))));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == {"posted": 190_000, "posted-no-top": None, "not-posted": 160_000}
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_no_pay_clue_is_hidden_under_a_pay_chip_unless_the_person_chose_show(tmp_path):
     """With nothing saved in the browser, a $175K+ chip hides a job no source has a pay figure for; a saved "show"
     (the person's own choice) still shows it, a saved "hide" hides it, and with no chip it never matters. Jobs with no

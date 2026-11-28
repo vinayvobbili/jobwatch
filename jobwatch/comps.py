@@ -466,7 +466,7 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
         ranges = {**{f"{k}_max": r[1] if r else None for k, r in read.items()},
                   **{f"{k}_mid": (r[0] + r[1]) / 2 if r else None for k, r in read.items()},
                   "pay_mid": sum(posted) / len(posted) if posted else None}
-        filed = lca.for_job(filings, job, cfg.filters_for(job).home_state)
+        filed = lca.for_job(filings, job, cfg.filters_for(job).home_state, unposted_only=True)
         guess = estimate.for_job(cfg, store, job, comps=kept, filings=filed)
         rows.append({
             "key": job.key, "kind": "job", "company": job.display_company, "title": job.title, "url": job.url,

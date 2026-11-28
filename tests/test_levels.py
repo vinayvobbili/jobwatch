@@ -13,7 +13,7 @@ from jobwatch.score import resume_family, resume_id
 from jobwatch.store import Store
 from jobwatch.web import App
 
-from .conftest import FakeWeb
+from .conftest import FakeWeb, set_posted_pay
 
 PAGES = Path(__file__).parent / "fixtures" / "levels"
 SE = f"{levels.SITE}/companies/{{}}/salaries/software-engineer"
@@ -376,7 +376,13 @@ def test_queued_jobs_show_expected_pay_and_warn_below_the_minimum(levels_site, w
     assert (acme["ask"], acme["level"], acme["url"]) == (180_000, "A3", SE.format("acme"))
     assert queued["ashby:initech:c1"]["expected_pay"]["level"] == "I4"
     assert mcp.get_job("101")["expected_pay"]["line"] == acme["line"]
-    got = mcp.get_job("101")  # the sources, one key each, next to the old pay and expected_pay
+    got = mcp.get_job("101")  # posted pay hides the estimates (Levels, LCA, Glassdoor); Recruiter and Ask stay
+    assert list(got["pay_sources"]) == ["posted", "recruiter", "ask"]
+    assert got["pay_sources"]["ask"]["value"] == "$180K" and got["expected_pay"]["line"] == acme["line"]
+    cli.main(["-c", str(watchlist), "show", "101"])
+    assert "Levels" not in capsys.readouterr().out.split("Pay: ")[1].split("\n\n")[0]
+    set_posted_pay(watchlist, "101")  # without posted pay, the sources, one key each, next to expected_pay
+    got = mcp.get_job("101")
     assert list(got["pay_sources"]) == ["posted", "levels", "lca", "recruiter", "glassdoor", "ask"]
     assert got["pay_sources"]["levels"]["value"] == "$160K base" and got["pay_sources"]["ask"]["value"] == "$180K"
     assert got["pay_sources"]["recruiter"] == {"label": "Recruiter", "value": None, "blank": "none",

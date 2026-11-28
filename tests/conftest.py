@@ -110,6 +110,22 @@ RESPONSES = {
 }
 
 
+def set_posted_pay(watchlist, key: str, low: int | None = None, high: int | None = None) -> None:
+    """Give the fetched job `key` a posted pay of low-high, or none (the posting's pay went away): the jobs the
+    boards above serve either list a pay or not, and a test of the estimates needs the other kind."""
+    from jobwatch import config
+    from jobwatch.store import Store
+
+    store = Store(config.load(watchlist).state)
+    try:
+        job, _ = store.find(key)
+        job.salary_min, job.salary_max, job.pay_per = low, high, ""
+        with store.db:
+            store.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
+    finally:
+        store.close()
+
+
 class FakeWeb:
     """Stands in for sources.get_json: serves RESPONSES, 404s everything else, records calls."""
 

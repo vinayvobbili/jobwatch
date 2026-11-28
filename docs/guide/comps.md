@@ -31,7 +31,11 @@ A field you leave out stays; `''` clears it; `--clear` forgets all of a job's or
 `get_comps`.
 
 **Pay chips link to their sources.** A job's pay shows one small chip per source (Posted, Levels, LCA, Recruiter,
-Glassdoor, Ask). So that you never have to take a number on trust, each chip that has a public source is a link, marked
+Glassdoor, Ask). **Posted pay hides the estimates (LCA, Levels, Glassdoor):** when the posting lists its pay (a range,
+a single figure, or only one end of it), the pay row is the Posted chip with Recruiter and Ask beside it, and no Levels,
+LCA or Glassdoor chip or placeholder appears on the card, in the details or in "How the pay was worked out". They are
+estimates, so they show only for a job with no posted pay, and come back if the posted pay goes away. So that you never
+have to take a number on trust, each chip that has a public source is a link, marked
 with a small arrow-out icon, that opens the page where you can check it, in a new tab. Hover a chip for what it shows.
 - **Posted** opens the job posting itself, where the range was printed.
 - **Levels** opens the Levels.fyi page jobwatch read the figure from (the company's salary page for that kind of work,

@@ -26,30 +26,59 @@ def by_key(items):
 
 
 def test_sources_come_in_one_fixed_order_each_with_a_label():
-    got = paysources.sources(job(), result=EST, levels_on=True, est=FILINGS, lca_cached=True)
+    """The estimates (Levels, LCA, Glassdoor) are for a job with no posted pay."""
+    got = paysources.sources(job(None, None), result=EST, levels_on=True, est=FILINGS, lca_cached=True)
     assert [(s["key"], s["label"]) for s in got] == [
         ("posted", "Posted"), ("levels", "Levels"), ("lca", "LCA"), ("recruiter", "Recruiter"),
         ("glassdoor", "Glassdoor"), ("ask", "Ask")]
     s = by_key(got)
-    assert s["posted"]["value"] == "$150K–$196K"
+    assert not s["posted"]["value"]
     assert s["levels"]["value"] == "$170K base" and s["levels"]["amount"] == 170_000
     assert s["lca"]["value"] == "$165K median (14 filings)"
     assert s["ask"]["value"] == "$180K"
-    assert all(s[k]["reason"] is None for k in ("posted", "levels", "lca", "ask"))
+    assert all(s[k]["reason"] is None for k in ("levels", "lca", "ask"))
+
+
+@pytest.mark.parametrize("low, high", [(150_000, 196_000), (150_000, None), (300_000, 300_000)])
+def test_posted_pay_hides_the_estimates_but_keeps_recruiter_and_ask(low, high):
+    """Posted pay (a range, a figure, or one end of it) leaves Posted, Recruiter and Ask: no Levels, LCA or
+    Glassdoor chip, not even their dashed placeholders, whatever the estimates would have said."""
+    comp = {"base": "165-195K", "asked": "210K", "glassdoor": "170-210K"}
+    for kw in ({"result": EST, "levels_on": True, "est": FILINGS, "lca_cached": True}, {"levels_on": True},
+               {"result": levels.REFUSED, "levels_on": True}, {}):
+        got = paysources.sources(job(low, high), comp=comp, **kw)
+        assert [s["key"] for s in got] == ["posted", "recruiter", "ask"]
+        s = by_key(got)
+        assert s["posted"]["value"] and s["recruiter"]["value"] == "base 165-195K"
+        assert s["ask"]["value"] == "210K"
+        assert list(paysources.as_dict(got)) == ["posted", "recruiter", "ask"]
+        assert "LCA" not in paysources.line(got) and "Levels" not in paysources.line(got)
+    empty = paysources.sources(job(low, high), result=EST, levels_on=True, est=FILINGS, lca_cached=True)
+    assert [(s["key"], s["blank"]) for s in empty] == [("posted", None), ("recruiter", "none"), ("ask", None)]
+
+
+def test_removing_the_posted_pay_brings_the_estimates_back():
+    kept = {"result": EST, "levels_on": True, "est": FILINGS, "lca_cached": True, "comp": {"glassdoor": "170-210K"}}
+    posted = job()
+    assert [s["key"] for s in paysources.sources(posted, **kept)] == ["posted", "recruiter", "ask"]
+    posted.salary_min = posted.salary_max = None  # the posting's pay went away
+    got = by_key(paysources.sources(posted, **kept))
+    assert list(got) == ["posted", "levels", "lca", "recruiter", "glassdoor", "ask"]
+    assert got["lca"]["value"] == "$165K median (14 filings)" and got["glassdoor"]["value"] == "170-210K"
 
 
 def test_other_employers_filings_say_they_are_not_this_employers_pay():
     market = lca.Estimate(**{**FILINGS.__dict__, "where": f"CO, {lca.MARKET}", "count": 40})
-    s = by_key(paysources.sources(job(), est=market, lca_cached=True))["lca"]
+    s = by_key(paysources.sources(job(None, None), est=market, lca_cached=True))["lca"]
     assert s["value"] == "$165K median (40 filings, CO, all employers; not this employer's)"
     assert s["short"] == "$165K mkt"
     assert s["market"] is True  # the page's pay filter doesn't take it as this job's pay
-    assert "market" not in by_key(paysources.sources(job(), est=FILINGS, lca_cached=True))["lca"]
+    assert "market" not in by_key(paysources.sources(job(None, None), est=FILINGS, lca_cached=True))["lca"]
 
 
 def test_levels_without_a_base_shows_the_total():
-    s = by_key(paysources.sources(job(), result=levels.Estimate(**{**EST.__dict__, "base": None, "ask": None}),
-                                  levels_on=True))
+    total_only = levels.Estimate(**{**EST.__dict__, "base": None, "ask": None})
+    s = by_key(paysources.sources(job(None, None), result=total_only, levels_on=True))
     assert s["levels"]["value"] == "$300K total"
     assert (s["ask"]["value"], s["ask"]["reason"]) == (None, "Levels.fyi gives no base for this level")
 
@@ -62,7 +91,7 @@ def test_levels_without_a_base_shows_the_total():
     (None, False, "off", "turn on with pay.levels: true in the watchlist"),
 ])
 def test_an_empty_levels_says_why(result, on, blank, reason):
-    s = by_key(paysources.sources(job(), result=result, levels_on=on))["levels"]
+    s = by_key(paysources.sources(job(None, None), result=result, levels_on=on))["levels"]
     assert (s["value"], s["blank"]) == (None, blank) and s["reason"].startswith(reason)
 
 
@@ -75,25 +104,25 @@ def test_every_empty_source_has_a_reason():
     assert "never fetches Glassdoor" in s["glassdoor"]["reason"]
     assert s["ask"]["reason"] == "no Levels.fyi figure to work from"
     assert all(x["value"] or x["reason"] for x in got)
-    cached = by_key(paysources.sources(job(), lca_cached=True))["lca"]
+    cached = by_key(paysources.sources(job(None, None), lca_cached=True))["lca"]
     assert cached["reason"].startswith("fewer than 3 matching H-1B filings")
 
 
 def test_recruiter_and_glassdoor_are_only_what_was_entered():
     comp = {"base": "165-195K", "bonus": "10% target", "equity": "", "offered": "180K", "asked": "210K",
             "glassdoor": "170-210K"}
-    s = by_key(paysources.sources(job(), comp=comp))
+    s = by_key(paysources.sources(job(None, None), comp=comp))
     assert s["recruiter"]["value"] == "base 165-195K, bonus 10% target, offered 180K"
     assert s["glassdoor"]["value"] == "170-210K"
 
 
 def test_the_json_has_a_key_per_source_and_the_line_reads_in_one_go():
-    items = paysources.sources(job(), result=levels.REFUSED, levels_on=True, est=FILINGS, lca_cached=True)
+    items = paysources.sources(job(None, None), result=levels.REFUSED, levels_on=True, est=FILINGS, lca_cached=True)
     assert list(paysources.as_dict(items)) == ["posted", "levels", "lca", "recruiter", "glassdoor", "ask"]
     assert paysources.as_dict(items)["levels"] == {
         "label": "Levels", "value": None, "reason": "refused today, asks again tomorrow", "blank": "TBD"}
     text = paysources.line(items)
-    assert " ".join(text.split()).startswith("Pay: Posted $150K–$196K · Levels TBD (refused today, asks again "
+    assert " ".join(text.split()).startswith("Pay: Posted none · Levels TBD (refused today, asks again "
                                              "tomorrow) · LCA $165K median (14 filings)")
     assert "· Recruiter none · Glassdoor none ·" in " ".join(text.split())  # hints stay on the page's hover
     assert all(len(row) <= 100 for row in text.splitlines()) and text.splitlines()[1].startswith("     ")
@@ -114,15 +143,27 @@ def test_glassdoor_is_kept_next_to_the_recruiters_figures(web, watchlist, capsys
 
 def test_show_prints_the_pay_sources_on_one_line(web, watchlist, capsys):
     cli.main(["-c", str(watchlist), "fetch"])
-    cli.main(["-c", str(watchlist), "comp", "101", "--glassdoor", "170-210K", "--base", "165-195K"])
+    cli.main(["-c", str(watchlist), "comp", "102", "--glassdoor", "170-210K", "--base", "165-195K"])
     capsys.readouterr()
-    cli.main(["-c", str(watchlist), "show", "101"])
+    cli.main(["-c", str(watchlist), "show", "102"])  # Acme's Account Executive: its posting lists no pay
     out = capsys.readouterr().out
     assert sum(row.startswith("Pay:") for row in out.splitlines()) == 1  # not also the posting's own header
     line = " ".join(out[out.index("Pay: "):].split("\n\n")[0].split())
     assert "Recruiter base 165-195K" in line and "Glassdoor 170-210K" in line
     assert "Levels off (turn on with pay.levels: true in the watchlist) · LCA" in line
     assert "Recruiter base 165-195K" in line and line.endswith("Ask off (needs pay.levels on)")
+
+
+def test_show_prints_only_posted_recruiter_and_ask_for_a_job_with_posted_pay(web, watchlist, capsys):
+    cli.main(["-c", str(watchlist), "fetch"])
+    cli.main(["-c", str(watchlist), "comp", "101", "--glassdoor", "170-210K", "--base", "165-195K"])
+    capsys.readouterr()
+    cli.main(["-c", str(watchlist), "show", "101"])  # Acme's Senior Software Engineer lists its pay
+    out = capsys.readouterr().out
+    line = " ".join(out[out.index("Pay: "):].split("\n\n")[0].split())
+    assert line.startswith("Pay: Posted $180K–") and "·" in line
+    assert line.endswith(" · Recruiter base 165-195K · Ask off (needs pay.levels on)")
+    assert "H-1B" not in out.split("Pay: ")[1] and "Levels" not in line and "Glassdoor" not in line
 
 
 def test_the_posted_source_carries_the_posted_top_so_the_page_needs_no_other_field():
@@ -155,17 +196,23 @@ def test_the_job_dialog_has_the_posted_top_and_what_a_recruiter_said(watchlist, 
 
 # -- links: each source points to where its figure can be checked (or nowhere), see paysources.py
 
-def linked_job(**kw):
+def linked_job(posted=False, **kw):
+    """A job with no posted pay (the estimates show) unless `posted`."""
     return Job(source="greenhouse", company="initech", id="1", title="Senior Software Engineer",
                url=kw.pop("url", "https://boards.example.com/initech/jobs/1"), company_name="Initech",
-               locations=["Boulder, CO"], salary_min=150_000, salary_max=196_000, currency="USD")
+               locations=["Boulder, CO"], salary_min=150_000 if posted else None,
+               salary_max=196_000 if posted else None, currency="USD")
+
+
+def test_the_posted_chip_links_to_the_posting():
+    s = by_key(paysources.sources(linked_job(posted=True)))
+    assert s["posted"]["href"] == "https://boards.example.com/initech/jobs/1"
+    assert s["posted"]["tip"] == "Open the posting to verify: the posting's own range"
 
 
 def test_each_source_links_to_where_its_figure_can_be_checked():
     comp = {"base": "165-195K", "asked": "210K", "glassdoor": "170-210K"}
     s = by_key(paysources.sources(linked_job(), comp=comp, result=EST, levels_on=True, est=FILINGS, lca_cached=True))
-    assert s["posted"]["href"] == "https://boards.example.com/initech/jobs/1"
-    assert s["posted"]["tip"] == "Open the posting to verify: the posting's own range"
     assert s["levels"]["href"] == "https://example.com/levels"  # the page the estimate was read from
     assert s["levels"]["tip"].startswith("Open Levels.fyi to verify: L5 median $170K base for Software Engineer")
     assert "href" not in s["lca"]  # no search and no file known: a plain chip, never the DOL's page of every file
@@ -339,7 +386,7 @@ def test_h1bgrader_urls_are_built_from_the_pasted_page_and_never_guessed():
 
 @pytest.mark.parametrize("url", ["", "u", "#", "javascript:alert(1)", "/relative/path", "https://", "manual:1"])
 def test_a_job_with_no_usable_address_has_a_posted_chip_with_no_link(url):
-    posted = by_key(paysources.sources(linked_job(url=url)))["posted"]
+    posted = by_key(paysources.sources(linked_job(posted=True, url=url)))["posted"]
     assert posted["value"] == "$150K–$196K" and "href" not in posted
     assert posted["tip"] == "the posting's own range"
 
