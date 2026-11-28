@@ -1,0 +1,155 @@
+"""A job card's header is balanced: the logo on the far left, the score ring (with the model that scored it under it)
+on the far right in a column that never shrinks, and the title, chips and meta between them. Chips are whole pills:
+they wrap onto another line instead of running under the ring, and no chip's text is cut. Must-haves and Worth it sit
+with the meta, not beside the ring. Checked on every card variant with many chips (Already queued, On the company's
+board, Closed, Possible duplicate, stale, unscored, the queue's note box, an application), light and dark, at widths
+1280, 900, 600 and 390. Headless Chromium through Playwright; the jobs are made up. Skipped where Playwright or its
+browser isn't installed."""
+# ruff: noqa: F811  (the fixtures come from test_browser by name, as test_staying_card's do)
+
+import pytest
+
+from jobwatch import config
+
+from .test_browser import FILTERS, browser, chip, jobs, sync_api, watchlist  # noqa: F401
+from .test_staying_card import SCORED, store_score
+
+WIDTHS = [1280, 900, 600, 390]
+
+# Cards drawn the way the page draws them, from a real job of the list: the many-chip ones are what the user saw
+# (Already queued + On the company's board beside a ring), the rest each add the chip they are named for.
+DRAW = """async () => {
+  const d = await api("/api/digest?part=list"), base = d.jobs[0];
+  const fit = { ...base.fit, score: 84, must_haves_met: 4, must_haves_total: 5, gaps: [],
+    scored_by: "claude:claude-sonnet-5-5" };
+  const mk = (name, over) => ({ ...base, key: "x:" + name, company: "Initech", title: "Senior Platform Engineer",
+    locations: ["Boulder, CO (Remote)"], age_days: 9, fit, worth: { score: 42, parts: {} }, ...over });
+  const dupe = { strong: true, label: "Already queued 2026-11-25", text: "The same opening is queued." };
+  const board = "https://boards.example.com/initech/jobs/1";
+  const variants = {
+    "queued and on the board": mk("a", { duplicate_of: dupe, company_posting: board }),
+    "every chip": mk("b", { status: "new", duplicate_of: dupe, company_posting: board, closed_state: "closed",
+      closed: new Date().toISOString(), same_title: 3,
+      title: "Staff Software Engineer, Distributed Systems and Data Platform" }),
+    "possible duplicate": mk("c", { duplicate_of: { strong: false, text: "Looks like one you saw." },
+      company_posting: board }),
+    "stale": mk("d", { fit: { ...fit, stale: true, stale_why: "older_resume" }, company_posting: board }),
+    "long meta": mk("e", { company: "Globex International Holdings Corporation", company_posting: board,
+      locations: ["Boulder, CO (Remote)", "Denver, CO", "Austin, TX", "New York, NY"], duplicate_of: dupe }),
+    "local model": mk("f", { fit: { ...fit, scored_by: "local:mlx-community/Qwen3.5-9B-MLX-4bit" },
+      duplicate_of: dupe }),
+    "unscored": mk("g", { fit: null, worth: null, duplicate_of: dupe, company_posting: board }),
+    "queue note": mk("h", { fit: null, worth: null, company_posting: board }),
+  };
+  const host = document.querySelector(".card.job").parentElement;
+  host.replaceChildren();
+  for (const [name, job] of Object.entries(variants)) {
+    const card = name === "unscored" ? todayCard(job, true, 0) : name === "queue note" ? queueCard(job, 0)
+      : todayCard(job, false, 0);
+    card.dataset.variant = name;
+    host.append(card);
+  }
+  const app = { key: "app:1", status: "applied", company: "Umbrella", url: "https://boards.example.com/umbrella/jobs/9",
+    title: "Senior Platform Engineer, Observability and Reliability", pay: "$120K-$150K", closed_new: true,
+    closed: new Date().toISOString(), snoozed_until: "2099-12-01", applied_at: "2026-11-20", rounds: [],
+    quiet: false, note: "" };
+  const stages = ["applied", "screening", "interviewing", "offer"];
+  const appEl = appCard(app, { stages, today: new Date().toISOString().slice(0, 10) }, 0);
+  appEl.dataset.variant = "application";
+  host.append(appEl);
+  return Object.keys(variants).concat("application");
+}"""
+
+# What a header's parts measure: boxes of everything in it, whether any pill's text is cut, whether anything sits right
+# of (or over) the ring's column. A box is [left, top, right, bottom].
+MEASURE = """card => {
+  const box = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+  const say = el => el.className + " " + el.textContent.slice(0, 30);
+  const ring = card.querySelector(".fitring, .fitbox:not(.scored)");
+  const out = { clipped: [], over: [], right: [] };
+  const parts = [...card.querySelectorAll(".mono, .jc-id *, .app-head *, .fitstats, .fitstats *, .fit-note")]
+    .filter(el => el.getClientRects().length);
+  const rb = ring && box(ring), disc = ring && ring.querySelector(".ring, .score-corner, .btn");
+  const pills = ".badge, .chip, .boardchip, .fitchip, .fitstats small, .when-chip, .sent-chip";
+  for (const el of parts) {
+    const b = box(el);
+    if (rb && b[0] < rb[2] - 0.5 && b[2] > rb[0] + 0.5 && b[1] < rb[3] - 0.5 && b[3] > rb[1] + 0.5)
+      out.over.push(say(el));
+    if (rb && b[2] > rb[0] + 0.5 && !ring.contains(el)) out.right.push(say(el));
+    const pill = el.matches(pills) || (el.matches("b, span") && el.parentElement.matches(".jc-title")
+      && !el.matches(".title"));
+    if (pill && el.scrollWidth > el.clientWidth + 1) out.clipped.push(say(el));
+  }
+  if (ring) for (const el of ring.querySelectorAll(".scorer, small"))
+    if (el.scrollWidth > el.clientWidth + 1) out.clipped.push(say(el));
+  out.ring = rb; out.disc = disc && box(disc); out.card = box(card);
+  // the card itself fits the window (the top bar's tabs between 761 and ~1100 wide are not the cards' business)
+  out.pageScroll = Math.max(0, ...[...card.querySelectorAll("*")].map(el => el.getBoundingClientRect().right))
+    - window.innerWidth;
+  return out;
+}"""
+
+
+@pytest.fixture
+def today(browser, server, jobs, watchlist):
+    cv = watchlist.parent / "cv.md"
+    cv.write_text("# Jane Doe")
+    config.save(watchlist, {"resume": str(cv), "scoring": {"auto": False}, "filters": {**FILTERS, "min_fit": 0}})
+    store_score(watchlist, SCORED, 86)
+    page = browser.new_page()
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.goto(f"http://127.0.0.1:{server}/#today")
+    page.wait_for_load_state("networkidle")
+    chip(page, "Posted within", "14d").click()
+    sync_api.expect(page.locator(".card.job").first).to_be_visible()
+    page.variants = page.evaluate(DRAW)
+    yield page
+    page.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("width", WIDTHS)
+def test_no_chip_runs_under_the_ring_or_is_cut_and_the_ring_is_right_most(today, scheme, width, tmp_path):
+    today.emulate_media(color_scheme=scheme)
+    today.set_viewport_size({"width": width, "height": 1000})
+    today.wait_for_timeout(700)  # the cards' rise-in
+    for name in today.variants:
+        card = today.locator(f'[data-variant="{name}"]')
+        got = card.evaluate(MEASURE)
+        where = f"{name} at {width} in {scheme}"
+        assert got["over"] == [], f"{where}: under the ring: {got['over']}"
+        assert got["right"] == [], f"{where}: right of the ring's left edge: {got['right']}"
+        assert got["clipped"] == [], f"{where}: text cut: {got['clipped']}"
+        if got["ring"]:  # the ring's column is the right-most thing in the card's header, at the card's right edge
+            assert got["card"][2] - got["ring"][2] < 40, f"{where}: ring column not at the right edge"
+            if got["disc"]:
+                assert got["ring"][0] <= got["disc"][0] and got["disc"][2] <= got["ring"][2] + 0.5
+        assert got["pageScroll"] <= 0, f"{where}: the card runs past the window"
+    for name in ("every chip", "local model"):  # for a look by eye: pytest --basetemp=<dir> keeps them
+        shot = tmp_path / f"{name.replace(' ', '-')}-{scheme}-{width}.png"
+        today.locator(f'[data-variant="{name}"]').screenshot(path=str(shot))
+    assert today.errors == []
+
+
+def test_must_haves_and_worth_it_sit_with_the_meta_not_beside_the_ring(today):
+    today.set_viewport_size({"width": 1280, "height": 1000})
+    for name in ("queued and on the board", "every chip"):
+        card = today.locator(f'[data-variant="{name}"]')
+        stats, ring = card.locator(".fitstats").bounding_box(), card.locator(".fitring").bounding_box()
+        meta = card.locator(".jc-meta").bounding_box()
+        assert stats["x"] + stats["width"] <= ring["x"] + 1  # left of the ring's column
+        assert stats["y"] >= meta["y"] + meta["height"] - 1  # under the meta line
+        assert card.locator(".fitstats small").first.inner_text().startswith("must-haves")
+        assert card.locator(".fitstats small.worth").count() == 1
+        assert card.locator(".fitring .scorer").inner_text() == "Sonnet 5.5 · API"
+
+
+def test_the_chip_row_wraps_instead_of_shrinking_the_title_to_nothing(today):
+    today.set_viewport_size({"width": 390, "height": 1000})
+    card = today.locator('[data-variant="every chip"]')
+    chips = card.locator(".jc-title > :not(.title)")
+    tops = {round(chips.nth(i).bounding_box()["y"]) for i in range(chips.count())}
+    assert len(tops) > 1  # more than one row of pills
+    title = card.locator(".jc-title a.title").bounding_box()
+    assert title["width"] >= 100

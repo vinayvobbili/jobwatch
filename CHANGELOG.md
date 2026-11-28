@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **a job card's chips ran under the score ring.** With several chips ("Already queued", "On the company's
+  board", Closed, Possible duplicate) the last one was drawn under the ring and cut ("✓ On the company's b"), and the
+  line under the title ended in "…". The header is now balanced: the logo on the far left, the ring (with the model that
+  scored it under it) on the far right in a column of a fixed width, and the title, chips and meta between them. Chips
+  wrap onto another line as whole pills, the title drops to its own line (two lines on a phone) instead of shrinking
+  to nothing, the meta line wraps, and the light "must-haves 4/5 · worth it 42" line sits under them, no longer beside
+  the ring. Checked on Today, the Queue and Applications cards, light and dark, at 1280, 900, 600 and 390 wide.
 - Changed: **the job card's score box no longer says the number twice.** The "86/100 Excellent fit" pill beside the
   score ring is gone: the ring already shows the number and the green, amber or red band. The fit word ("Excellent
   fit", "Strong fit", "Fair fit", "Weak fit") is now the ring's tooltip and its screen-reader label, so colour is not the

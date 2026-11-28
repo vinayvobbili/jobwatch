@@ -358,21 +358,34 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
 /* a job card (Today, Queue): header (logo, title, one meta line; a compact ring beside them, top right), labeled rows
    in a fixed order across the card's width with the labels in one column, the bottom line, and the actions pinned to
    the bottom, so every card reads the same way */
-.card.job { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto auto auto;
+.card.job { display: grid; grid-template-columns: 46px minmax(0, 1fr) 108px; grid-template-rows: auto auto 1fr auto auto auto;
   gap: 0 16px; }
 .card.job > .mono { grid-area: 1 / 1; }
 .card.job > .jc-id { grid-area: 1 / 2; min-width: 0; }
-.card.job > .fitbox { grid-area: 1 / 3; align-self: start; display: grid; grid-template-columns: auto auto;
-  column-gap: 8px; align-items: center; text-align: left; padding-left: 0; }
-.card.job > .fitbox .ring { width: 48px; height: 48px; grid-row: 1 / 3; margin: 0; }
+/* The header is balanced: the logo is the weight on the far left, the ring (with the model that scored it under it) the
+   matching weight on the far right, in a column of a fixed width that never shrinks. Between them the title, chips and
+   meta wrap inside what is left (chips as whole pills, never under the ring), and the light lines (must-haves, Worth
+   it) sit under them. A scored .fitbox is only a wrapper (display: contents): its two parts are grid items of the card. */
+.card.job > .fitbox { grid-area: 1 / 3 / 3 / 4; align-self: start; display: flex; flex-direction: column; align-items: center;
+  gap: 5px; text-align: center; padding-left: 0; min-width: 0; }
+.card.job > .fitbox .ring { width: 48px; height: 48px; margin: 0; }
 .card.job > .fitbox .ring span { width: 38px; height: 38px; font-size: 15px; }
-.card.job > .fitbox small { margin-top: 0; align-self: end; }
-/* the Worth it line under must-haves: muted, its number a little firmer, ellipsis rather than overflow when narrow */
-.card.job > .fitbox small.worth { align-self: start; cursor: help; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.card.job > .fitbox.scored { display: contents; }
+.card.job > .fitbox.scored > .fitring { grid-area: 1 / 3 / 3 / 4; align-self: start; min-width: 0; }
+.card.job > .fitbox.scored > .fitstats { grid-area: 2 / 2; align-self: start; min-width: 0; margin-top: 3px; }
+.fitring { display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 100%; }
+.fitring .scorer { margin-top: 0; max-width: 100%; white-space: normal; text-align: center; line-height: 1.25; border-radius: 10px;
+  overflow-wrap: anywhere; cursor: help; }
+.fitstats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.fitstats small, .card.job .fitstats .fitchip.stay { margin-top: 0; }
+.fitstats .fitchip.stay { max-width: none; flex: 0 1 auto; }
+.fitstats .fit-note { flex: 1 0 100%; max-width: none; margin-top: 2px; }
+.fitstats .story-score { margin-top: 0; }
+/* the Worth it line beside must-haves: muted, its number a little firmer */
+.card.job .fitstats small.worth { cursor: help; }
 .fitbox small.worth b { color: var(--text); font-weight: 700; }
 /* An unscored card: the Score button where the ring would be, "not scored yet" beneath it */
-.card.job > .fitbox.noscore { grid-template-columns: auto; justify-items: center; row-gap: 5px; }
-.card.job > .fitbox.noscore small { align-self: auto; }
+.card.job > .fitbox.noscore { row-gap: 5px; }
 /* the corner one is the loud one: filled with the cyan gradient, white text */
 .btn.act-score.score-corner { padding: 5px 14px; font-size: 13.5px; font-weight: 650; justify-content: center; min-width: 76px;
   color: #fff; border-color: transparent; background: linear-gradient(135deg, #0e7490, #2563eb);
@@ -381,21 +394,24 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
   background: linear-gradient(135deg, #0e7490, #2563eb); box-shadow: 0 10px 22px -10px rgba(37, 99, 235, .9); }
 .btn.act-score.score-corner:active { transform: translateY(0); }
 .btn.act-score.score-corner:disabled { filter: saturate(.8); transform: none; }
-.fitbox .fit-note { grid-column: 1 / -1; margin-top: 6px; max-width: 280px; line-height: 1.35; }
-.card.job > .fitbox .scorer { margin-top: 3px; justify-self: start; align-self: start; }
-.card.job > .jc-rows { grid-area: 2 / 1 / 3 / -1; min-width: 0; margin-top: 10px; }
-.card.job > .verdict { grid-area: 3 / 1 / 4 / -1; }
-.card.job > .jc-note { grid-area: 4 / 1 / 5 / -1; margin-top: 10px; }
+.fitbox .fit-note { margin-top: 6px; max-width: 280px; line-height: 1.35; }
+.card.job > .jc-rows { grid-area: 3 / 1 / 4 / -1; min-width: 0; margin-top: 10px; }
+.card.job > .verdict { grid-area: 4 / 1 / 5 / -1; }
+.card.job > .jc-note { grid-area: 5 / 1 / 6 / -1; margin-top: 10px; }
 .card.job > .jc-note input { width: 100%; box-sizing: border-box; }
-.card.job > .jc-foot { grid-area: 5 / 1 / 6 / -1; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.jc-title { display: flex; gap: 6px; align-items: center; min-height: 26px; }
-.jc-title a.title, .jc-title span.title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jc-title .badge, .jc-title .chip { flex: none; }
-.meta.jc-meta { flex-wrap: nowrap; margin: 2px 0 0; white-space: nowrap; }
+.card.job > .jc-foot { grid-area: 6 / 1 / 7 / -1; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* the title row wraps: the chips are whole pills (they never shrink or run past the column), the title takes the rest of
+   a line and drops to a line of its own when the chips leave it less than ~9em. A pill wider than the column ends in an
+   ellipsis only as a last resort (its title says it all). */
+.jc-title { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; min-height: 26px; }
+.jc-title a.title, .jc-title span.title { flex: 1 1 9em; min-width: min(9em, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jc-title > .badge, .jc-title > .chip, .jc-title > .boardchip { flex: 0 1 auto; max-width: 100%; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.meta.jc-meta { flex-wrap: wrap; margin: 2px 0 0; white-space: nowrap; }
 .kv > .small.muted { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kv .note { border-left: 0; padding-left: 0; }
-.jc-meta > * { flex: none; }
-.jc-meta .co { flex: none; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
+.jc-meta > * { flex: none; max-width: 100%; }
+.jc-meta .co { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .jc-meta .place { flex: 0 1 auto; min-width: 0; display: flex; gap: 4px; }
 .jc-meta .place .pl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .jc-meta .place .more { flex: none; opacity: .75; }
@@ -2301,8 +2317,6 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
 .storyline .storygap { color: var(--text); }
 .storyline .storygap + .storygap::before { content: "·"; color: var(--muted); margin: 0 6px; }
 .fitbox small.story-must { display: block; color: var(--good); font-weight: 600; }
-.card.job > .fitbox .story-must { grid-column: 2; margin-top: 2px; align-self: start; }
-.card.job > .fitbox .story-score { grid-column: 1 / -1; justify-self: start; }
 .story-score { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
   color: #fff; background: var(--gloss-sheen), linear-gradient(135deg, #10b981, #0ea5e9); box-shadow: var(--gloss-edge); white-space: nowrap; }
 .storyfit-note { margin: 6px 0 8px; padding: 10px 12px; border-radius: 12px; font-size: 13.5px;
@@ -2488,9 +2502,13 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
   .bar { flex-wrap: wrap; padding: 10px 16px; } main { padding: 20px 16px 60px; }
   .hero { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr; }
   .card.app { grid-template-columns: 1fr; } .mono { display: none; }
-  .card.job { grid-template-columns: minmax(0, 1fr) auto; }
-  .card.job > .jc-id { grid-area: 1 / 1; } .card.job > .fitbox { grid-area: 1 / 2; margin-top: 0; }
-  .card.job > .jc-rows { grid-area: 2 / 1 / 3 / -1; }
+  .card.job { grid-template-columns: minmax(0, 1fr) 108px; }
+  .card.job > .jc-id { grid-area: 1 / 1; } .card.job > .fitbox, .card.job > .fitbox.scored > .fitring { grid-area: 1 / 2 / 3 / 3; margin-top: 0; }
+  .card.job > .fitbox.scored > .fitstats { grid-area: 2 / 1; }
+  /* the column is narrow: the meta wraps, so its dots (which would end or start a line) give way to the gap */
+  .jc-meta .sep { display: none; } .meta.jc-meta { column-gap: 12px; }
+  /* and the title takes two lines before it is cut */
+  .jc-title a.title, .jc-title span.title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
   .chat-fab { right: 16px; bottom: 16px; } .chat-pop { right: 16px; bottom: 16px; height: calc(100vh - 90px); }
   .fitbox { text-align: left; margin-top: 8px; } .ring { margin: 0; }
   .fitchip.stay { max-width: 9.5em; }
@@ -3298,23 +3316,27 @@ function staleNote(fit) {
 function fitBox(fit, key, stay = 0, worth = null) {
   if (!fit) return null;
   const s = Math.round(fit.score), word = fitWord(s);
-  return h("div", { class: "fitbox" + (fit.stale ? " stale" : "") + (key && RESCORING.has(key) ? " rescoring" : ""),
+  // Two parts: .fitring (the ring and the model that scored it, the card header's right-most column) and .fitstats
+  // (must-haves, Worth it and the notes: light lines a job card puts under its title, with the chips)
+  return h("div", { class: "fitbox scored" + (fit.stale ? " stale" : "") + (key && RESCORING.has(key) ? " rescoring" : ""),
                     "data-fit": key || null,
                     title: `${word}: ${s}/100` + (fit.stale ? ` (stale: ${staleNote(fit)})` : "") +
                       (fit.scored_by ? `, scored by ${scorerLabel(fit.scored_by)}` : "") +
                       (fit.fallback ? ` as a fallback (${fit.fallback})` : "") + `, read: ${contextRead(fit)}` },
-    h("div", { class: `ring ${fitClass(s)}`, style: `--p:${s}` },
-      h("span", { role: "img", "aria-label": `Fit ${s} out of 100, ${word}` }, s),
-      fit.stale ? h("i", { class: "stale-badge" + (fit.stale_why === "marked" ? " marked" : ""), title: staleNote(fit),
-                           role: "img", "aria-label": staleNote(fit) }, icon("clock", 12)) : null,
-      key ? rescoreButton(key) : null),
-    stay ? stayChip(s, stay) : null,
-    h("small", { class: fit.reconciled ? "reconciled" : null, "data-reconciled": fit.reconciled ? "1" : null,
-                 title: fit.reconciled ? `Reconciled with your profile: ${fit.reconciled.join("; ")}` : null },
-      `must-haves ${fit.must_haves_met}/${fit.must_haves_total}`),
-    worthLine(worth),
-    storyMust(fit),
-    scorerTag(fit));
+    h("div", { class: "fitring" },
+      h("div", { class: `ring ${fitClass(s)}`, style: `--p:${s}` },
+        h("span", { role: "img", "aria-label": `Fit ${s} out of 100, ${word}` }, s),
+        fit.stale ? h("i", { class: "stale-badge" + (fit.stale_why === "marked" ? " marked" : ""), title: staleNote(fit),
+                             role: "img", "aria-label": staleNote(fit) }, icon("clock", 12)) : null,
+        key ? rescoreButton(key) : null),
+      scorerTag(fit)),
+    h("div", { class: "fitstats" },
+      stay ? stayChip(s, stay) : null,
+      h("small", { class: fit.reconciled ? "reconciled" : null, "data-reconciled": fit.reconciled ? "1" : null,
+                   title: fit.reconciled ? `Reconciled with your profile: ${fit.reconciled.join("; ")}` : null },
+        `must-haves ${fit.must_haves_met}/${fit.must_haves_total}`),
+      worthLine(worth),
+      storyMust(fit)));
 }
 
 // Rescore: a small button on the ring opens a dialog of the models the score can be made again with (the scoring
@@ -3382,7 +3404,7 @@ async function openRescore(key) {
 function cardNote(key, text, bad) {
   document.querySelectorAll(`[data-fit="${CSS.escape(key)}"]`).forEach(el => {
     el.querySelectorAll(":scope > .fit-note").forEach(n => n.remove());
-    el.append(h("div", { class: "small fit-note" + (bad ? " error" : ""), role: "status" }, text));
+    (el.querySelector(":scope > .fitstats") || el).append(h("div", { class: "small fit-note" + (bad ? " error" : ""), role: "status" }, text));
   });
 }
 // A card with no score yet (a posting just read, being scored) has no rings to swap: the page is drawn again, once
@@ -3510,7 +3532,7 @@ function scorerTag(fit) {
   if (!fit.scored_by) return null;
   const [backend, ...rest] = fit.scored_by.split(":"), model = rest.join(":");
   const where = backend === "claude" ? "API" : backend;
-  return h("span", { class: "scorer" + (backend === "claude" ? "" : " local") },
+  return h("span", { class: "scorer" + (backend === "claude" ? "" : " local"), title: `Scored by ${scorerLabel(fit.scored_by)}` },
     model ? `${shortModel(model)} · ${where}` : backend === "claude" ? "Claude API" : backend);
 }
 // A model id as people say it: claude-sonnet-5-5-medium is "Sonnet 5.5", gemini-3.8-flash-medium "Gemini 3.8 Flash",

@@ -1182,7 +1182,8 @@ const icon = name => ({ svg: name });
 const RESCORING = new Set(), fitClass = () => "hi", fitWord = () => "Strong fit", worthLine = () => null;
 const scorerTag = () => null, scorerLabel = x => x;
 const rescoreButton = () => null;
-const ring = f => fitBox({ score: 85, must_haves_met: 3, must_haves_total: 4, ...f }, "k").kids[0];
+// the ring is in the .fitring column, the box's first part
+const ring = f => fitBox({ score: 85, must_haves_met: 3, must_haves_total: 4, ...f }, "k").kids[0].kids[0];
 const badge = f => ring(f).kids.find(k => k.attrs?.class?.startsWith("stale-badge"));
 const old = badge({ stale: true, stale_why: "older_resume" });
 const marked = badge({ stale: true, stale_why: "marked", stale_at: "2026-11-20T10:00:00Z",
