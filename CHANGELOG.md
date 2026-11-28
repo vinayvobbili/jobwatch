@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed: **the last button of Today's "Top pay" choice ($300K+) spilled out of its rounded box.** The five buttons were
+  wider than the 310px sidebar (less its panel padding and scrollbar), and a button could not shrink below its text. Every
+  segmented control in the app (Where, Fit score, Top pay, Posted within, the sort, Skills' How soon, Activity's Show,
+  Settings' Theme and Page width) now fits its box at any width: the buttons share a row equally, a label that does not
+  fit steps down one font size, then the buttons wrap onto more rows, as even as they can be (3 + 2, never 4 + 1), and
+  only a label wider than the whole control is cut short with an ellipsis (its full text in the tooltip). The selected
+  state, focus ring and gloss are unchanged. `tests/test_segmented_fit_browser.py` walks every control in Chromium at
+  Standard, Wide and Full page widths, 900px and 360px, in both themes, with the sidebar's scrollbar present, and with
+  a pay label as long as "$1,000K+".
+
 - Fixed: **the count on the Applications tab (follow-ups due) was white on near-white (1.08:1), unreadable.** The gloss
   layer had replaced the pill's amber gradient with a sheen and left nothing behind it. Every tab count is now a
   tinted pill with a visible edge, 12px bold tabular digits and text of 7:1 or better in the light and dark themes

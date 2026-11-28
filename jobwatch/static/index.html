@@ -1799,9 +1799,15 @@ main.quiet .card, main.quiet .stat, main.quiet .seg, main.quiet .ring, main.quie
 input[type=search] { font: inherit; color: var(--text); background: var(--panel-solid); border: 1px solid var(--line);
   border-radius: 10px; padding: 7px 11px; width: 100%; }
 input[type=search]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.seg-ctl { display: flex; background: var(--chip); border-radius: 10px; padding: 3px; gap: 2px; }
-.seg-ctl button { flex: 1; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600;
-  color: var(--muted); padding: 5px 6px; border-radius: 8px; cursor: pointer; }
+/* A segmented control never spills out of its box: segmented() (JS) sets its buttons in the fewest equal rows whose
+   labels fit, in a tighter font first (.tight); a label wider than the whole control is cut short with an ellipsis. */
+.seg-ctl { display: flex; flex-direction: column; background: var(--chip); border-radius: 10px; padding: 3px; gap: 2px;
+  max-width: 100%; box-sizing: border-box; }
+.seg-ctl .seg-row { display: flex; gap: 2px; min-width: 0; }
+.seg-ctl button { flex: 1 1 0; min-width: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600;
+  color: var(--muted); padding: 5px 6px; border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.seg-ctl.tight button { font-size: 12px; padding: 5px 3px; }
 .seg-ctl button.on { background: var(--panel-solid); color: var(--text); box-shadow: 0 1px 3px rgba(20, 26, 46, .12); }
 .facet { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; border: 0;
   background: none; font: inherit; font-size: 13.5px; color: var(--text); padding: 5px 8px; border-radius: 8px;
@@ -5840,10 +5846,44 @@ function layout(side, content) {
   return h("div", { class: "layout" }, h("aside", {}, side), h("section", { class: "content" }, content));
 }
 function panel(title, ...kids) { return h("div", { class: "panel" }, title ? h("h4", {}, title) : null, kids); }
+// A row of choices that never spills out of its box, at any width: the buttons share a row equally; if a label doesn't
+// fit, the font steps down a size, then the buttons wrap onto more rows, as even as they can be (3 + 2, not 4 + 1);
+// only a label wider than the whole control is cut short with an ellipsis (its full text in the tooltip).
 function segmented(options, value, onpick) {
   const el = h("div", { class: "seg-ctl" });
-  const draw = v => fill(el, options.map(([k, label]) =>
-    h("button", { class: k === v ? "on" : null, onclick: () => { draw(k); onpick(k); } }, label)));
+  let btns = [], rows = 0, seen = "", watched = null;
+  const place = n => {
+    const focused = btns.indexOf(document.activeElement);
+    const per = Math.floor(btns.length / n), extra = btns.length % n;
+    let at = 0;
+    fill(el, Array.from({ length: n }, (_, i) => h("div", { class: "seg-row" }, btns.slice(at, at += per + (i < extra ? 1 : 0)))));
+    if (focused >= 0) btns[focused].focus({ preventScroll: true });
+    rows = n;
+  };
+  const clipped = () => btns.some(b => b.scrollWidth > b.clientWidth);
+  const size = () => `${el.parentElement ? el.parentElement.clientWidth : 0}/${el.clientWidth}`;
+  const fit = () => {
+    if (!el.clientWidth) return;  // not showing yet: fitted when it does
+    search: for (let n = 1; n <= btns.length; n++) for (const tight of [false, true]) {
+      el.classList.toggle("tight", tight);
+      if (n !== rows) place(n);
+      if (!clipped()) break search;
+    }
+    for (const b of btns) b.title = b.scrollWidth > b.clientWidth ? b.textContent : "";
+    seen = size();
+  };
+  const watcher = new ResizeObserver(() => {
+    if (el.parentElement && el.parentElement !== watched) { watched = el.parentElement; watcher.observe(watched); }
+    if (size() !== seen) fit();
+  });
+  watcher.observe(el);
+  const draw = v => {
+    btns = options.map(([k, label]) =>
+      h("button", { class: k === v ? "on" : null, onclick: () => { draw(k); onpick(k); } }, label));
+    rows = 0;
+    place(1);
+    fit();
+  };
   draw(value);
   return el;
 }
