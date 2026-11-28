@@ -343,7 +343,7 @@ def test_a_stale_score_shows_with_a_badge_and_the_resume_decision_is_made_on_the
     strip = page.locator(".stale-scores")
     reload(page)
     chip(page, "Posted within", "14d").click()
-    sync_api.expect(old).to_have_class("fitbox stale")
+    sync_api.expect(old).to_have_class(re.compile(r"\bfitbox\b.*\bstale\b"))  # "fitbox scored stale" since the ring box
     sync_api.expect(old.locator(".ring span").first).to_have_text("85")  # the score, not "not scored yet"
     sync_api.expect(old.locator(".stale-badge")).to_have_attribute("title", "scored under an older resume")
     sync_api.expect(fresh.locator(".stale-badge")).to_have_count(0)
