@@ -424,7 +424,7 @@ def test_a_nearby_office_job_on_site_elsewhere_says_why_it_shows_and_to_ask_firs
     """A job at a company with an office near you passes the place rules wherever it's posted. When it's on-site
     somewhere else it isn't a plain green Queue: one line says why it shows, and the bottom line says to ask first."""
     cfg = cfg_with(watchlist, BIG_PAY)
-    cfg.filters.nearby_offices = ["Initech"]
+    cfg.filters.nearby_offices = cfg.filters.known_offices = ["Initech"]  # known: the ask has no doubt in it
     store = Store(cfg.state)
     history = History(store)
     hybrid = abroad(["Austin, Texas"], remote=None, description="Hybrid, 3 days a week.", company="Initech")
@@ -444,4 +444,31 @@ def test_a_nearby_office_job_on_site_elsewhere_says_why_it_shows_and_to_ask_firs
     assert advise(cfg, entry(here, fit(85)), history).action == "queue"
     other = abroad(["Austin, Texas"], remote=None, description="Python.", company="Umbrella")
     assert advise(cfg, entry(other, fit(85)), history).codes == ["place"]
+    store.close()
+
+
+def test_the_ask_says_unconfirmed_when_few_tech_jobs_were_seen_at_the_nearby_office(watchlist):
+    """A company counted as having an office near you from one alert, or from nothing, isn't known to hire tech
+    there: the ask says so until two tech jobs were seen in your places, or you list it in known_offices."""
+    cfg = cfg_with(watchlist, BIG_PAY)
+    cfg.filters.nearby_offices = ["Initech"]
+    store = Store(cfg.state)
+    hybrid = abroad(["Austin, Texas"], remote=None, description="Hybrid, 3 days a week.", company="Initech")
+    ask = "Initech has an office near Denver; role is on-site Austin, Texas: ask if the Denver office is an option"
+
+    def reason():
+        return advise(cfg, entry(hybrid, fit(85)), History(store)).reasons
+
+    assert reason() == [f"{ask} (unconfirmed: no tech job seen there)"]
+    seen = [Job("lever", "initech", str(n), title, f"https://example.com/i{n}", company_name="Initech",
+                locations=["Denver, CO"]) for n, title in enumerate(("Security Engineer", "Account Executive"))]
+    store.sync("lever", "initech", seen)  # a tech job and field sales: one tech job
+    assert reason() == [f"{ask} (unconfirmed: one tech job seen there)"]
+    store.sync("lever", "initech", [*seen, Job("lever", "initech", "9", "Machine Learning Engineer",
+                                               "https://example.com/i9", company_name="Initech",
+                                               locations=["Denver, CO"])])
+    assert reason() == [ask]  # two tech jobs seen in your places
+    cfg.filters.nearby_offices = cfg.filters.known_offices = ["Umbrella"]
+    other = abroad(["Austin, Texas"], remote=None, description="Hybrid, 3 days a week.", company="Umbrella")
+    assert advise(cfg, entry(other, fit(85)), History(store)).reasons[0].endswith("is an option")  # known: no doubt
     store.close()

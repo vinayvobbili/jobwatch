@@ -6,9 +6,10 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from . import offices
 from . import quiet as quiet_
 from .config import Config, Quiet
-from .dupes import Index, companies
+from .dupes import Index, companies, company_key
 from .filters import office_shown, onsite_elsewhere
 from .score import brief
 from .store import STAGES, Store, closed_state
@@ -19,6 +20,7 @@ BUSY = 2    # applications at one company in a week: more starts to look like sp
 FRESH = 3   # days: posted this recently, an application is among the first read
 CLOSE = 60  # a fit score under this isn't a close match: the verdict says skip it
 TURNED_DOWN = 2  # rejections from one company: past this, an application does more good somewhere new
+OFFICE_PROOF = 2  # tech jobs seen at a nearby office before the ask stops saying it's unconfirmed (one is thin)
 IN_PLAY = ("queued", "applied", "screening", "interviewing", "offer")
 TALKING = ("screening", "interviewing", "offer")  # they're talking to you: past rejections there aren't a no
 
@@ -62,6 +64,20 @@ class History:
                 self.gone.add(job.key)
             for name in companies(job):
                 self.by_company[name].append((job.key, rec.get("applied_at") or "", rec.get("status") or ""))
+
+        self.store = store
+        self._tech: Counter | None = None
+
+    def office_proof(self, cfg: Config, job) -> int | None:
+        """How many tech jobs the job's company has posted in your places (offices.tech_seen, read once for the
+        batch); None for a company in filters.known_offices, one you know has a tech office there."""
+        f = cfg.filters_for(job)
+        keys = companies(job)
+        if keys & {company_key(n) for n in f.known_offices}:
+            return None
+        if self._tech is None:
+            self._tech = offices.tech_seen(cfg, self.store)
+        return sum(self._tech[k] for k in keys)
 
     def _at(self, entry: Entry) -> list[tuple[str, str, str]]:
         rows = {r[0]: r for n in companies(entry.job) for r in self.by_company.get(n, [])}
@@ -149,6 +165,8 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     if there := onsite_elsewhere(job, places):
         skip.append(("place", there))
     shown = office_shown(job, places)  # passes the place rules through its company's nearby office: ask first
+    if shown and (seen := history.office_proof(cfg, job)) is not None and seen < OFFICE_PROOF:
+        shown += f" (unconfirmed: {'one tech job' if seen else 'no tech job'} seen there)"
 
     target, high = cfg.pay.target, cfg.pay.target_max or cfg.pay.target
     vs = lambda n: f"{'above' if n > high else 'within'} your {_target(cfg)} target"  # noqa: E731

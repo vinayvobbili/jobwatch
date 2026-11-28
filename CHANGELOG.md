@@ -12,6 +12,11 @@
   version, the Claude client), and the safety gate fails, leaving prod as it is, when prod's virtualenv still lacks the
   add-on after the install step. docs/guide/prod-and-dev.md.
 
+- Changed: **the "ask if the office is an option" advice says when the office is unconfirmed.** A company counted in
+  `nearby_offices` from one tech job seen in your places, or from none, now reads "...ask if the Denver office is an
+  option (unconfirmed: one tech job seen there)" (or "no tech job seen there") until two tech jobs were seen there; a
+  company in `known_offices` is never marked. docs/guide/applying.md.
+
 - Added: **`jobwatch company` and `jobwatch list` show each job's location, and `--where TEXT` filters by it.** A job's
   status line (`company`) or title (`list`) ends with ` · Denver, CO` when its place is known (two places, then `+N`).
   `jobwatch company NAME --where TEXT` lists every job there whose location holds the text as a whole word, in any case

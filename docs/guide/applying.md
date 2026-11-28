@@ -283,7 +283,9 @@ A counted company is kept in `filters.nearby_offices` (**Companies with an offic
 filters' **Places** in Settings). Its jobs anywhere in your country pass the place filter, and the queue warns you to ask the recruiter in
 the phone screen about working from the office near you. `--known` also fills `filters.known_offices`, for the
 company you know has a tech office there even though jobwatch has seen only some of its postings. Each change
-rewrites the watchlist and keeps the old file as `.bak`. With `suggestions.auto_watch` on, a counted company's board is
+rewrites the watchlist and keeps the old file as `.bak`. The "ask first" line adds "(unconfirmed: no tech job seen
+there)" or "(unconfirmed: one tech job seen there)" until jobwatch has seen two tech jobs at the company in your places
+or you list it in `known_offices`: one alert is thin evidence of an office. With `suggestions.auto_watch` on, a counted company's board is
 watched without your adding it (see [Companies to watch](#companies-to-watch)).
 
 ## Job-alert emails

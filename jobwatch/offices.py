@@ -9,6 +9,7 @@ there. Kept in filters.nearby_offices, which lets their jobs past the place rule
 from __future__ import annotations
 
 import re
+from collections import Counter
 from pathlib import Path
 
 import yaml
@@ -97,12 +98,19 @@ def unproven(cfg: Config, store: Store) -> list[str]:
     """Counted companies (filters.nearby_offices) with no tech role seen in your places, open or closed: only
     field sales there, or nothing at all. A hint, not proof: jobwatch sees only some of a company's postings, so
     one you know has a tech office there (filters.known_offices) isn't listed. `offices --drop` uncounts one."""
+    shown = {company_key(n) for n in cfg.filters.known_offices} | set(tech_seen(cfg, store))
+    return [n for n in cfg.filters.nearby_offices if company_key(n) not in shown]
+
+
+def tech_seen(cfg: Config, store: Store) -> Counter:
+    """How many tech jobs each company (by company_key) has posted in your places, open or closed: the evidence
+    that it has a tech office there. One job is thin (a single alert); the advice says so."""
     places = [p.lower() for p in wanted_places(cfg)]
-    shown = {company_key(n) for n in cfg.filters.known_offices}
+    seen: Counter = Counter()
     for job, _ in store.iter_jobs(include_closed=True):
         if tech_job(job) and _here(job, places):
-            shown |= companies(job)
-    return [n for n in cfg.filters.nearby_offices if company_key(n) not in shown]
+            seen.update(companies(job))
+    return seen
 
 
 def drop(cfg: Config, names: list[str]) -> Config:
