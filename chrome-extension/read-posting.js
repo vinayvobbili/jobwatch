@@ -16,6 +16,10 @@
   'use strict';
 
   const HASH = '#jobwatch-read';
+  // Auto-read's other errand (auto-reader.js): a job it has read already is opened again to see whether it is closed. This
+  // marker tells the page's script to look only at the top card and the notice words and to send back nothing but the
+  // answer (closed or not), never the posting's text.
+  const HASH_RECHECK = '#jobwatch-recheck';
   const MIN_TEXT = 200; // a description shorter than this is not a posting
   const WAIT_MS = 20000; // for the page to draw the description
   const POLL_MS = 500;
@@ -100,6 +104,11 @@
     return `${u.origin}${u.pathname}${u.search}${HASH}`;
   }
 
+  /** The address to open to re-check a job for being closed (auto-read only): as readUrl, with the re-check's marker. */
+  function recheckUrl(url) {
+    return readUrl(url).replace(HASH, HASH_RECHECK);
+  }
+
   /** Whether `origin` (the address of the page that asked) is the jobwatch the extension is paired with: a local
    * address (localhost, *.localhost or 127.0.0.1, whatever the name the person types) on the paired port. */
   function sameJobwatch(origin, serverUrl) {
@@ -181,14 +190,35 @@
     return { site, id, title, company, text: read.text, closed: read.closed, closed_text: read.closed_text || '' };
   }
 
-  const api = { CLOSED_FRAGMENTS, closedNotice, closedNoticeIn, topCardNotice, siteOf, jobId, postingFromText, readPage, readUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH };
+  const SHORT_PAGE = 3000; // a page this short with the notice on a line of its own is a closed page with no posting left on it
+
+  /**
+   * Whether this page says the posting is closed, for a re-check: { site, id, closed, closed_text } for a page that is the
+   * job's own (its posting is on it, or only a closed notice is), or { error, wall } for one that says nothing: a sign-in
+   * wall, a captcha, a page still drawing. Only the words of the notice are kept: the posting's text is never returned,
+   * and a page that says nothing is never taken for a closed one.
+   */
+  function recheckPage(doc, url) {
+    const read = readPage(doc, url);
+    if (!read.error) return { site: read.site, id: read.id, closed: read.closed, closed_text: read.closed_text };
+    if (read.wall) return { error: read.error, wall: read.wall };
+    // no posting text, but a closed page may have none left (Indeed's expired notice): its top card, or a short page
+    // that is only the notice, says so
+    const site = siteOf(url);
+    const page = String((doc.body && doc.body.innerText) || '');
+    const notice = topCardNotice(doc) || (page.length <= SHORT_PAGE ? closedNotice(page) : '');
+    if (notice && site) return { site, id: jobId(site, url), closed: true, closed_text: notice };
+    return { error: read.error, wall: '' };
+  }
+
+  const api = { CLOSED_FRAGMENTS, closedNotice, closedNoticeIn, topCardNotice, siteOf, jobId, postingFromText, readPage, recheckPage, readUrl, recheckUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH, HASH_RECHECK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JWRead = api;
 
   // --- the content script ---------------------------------------------------------------------------------------
 
   if (typeof document === 'undefined' || typeof location === 'undefined' || typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id) return;
-  if (location.hash !== HASH) return; // a page jobwatch's Read posting button didn't open: read nothing
+  if (location.hash !== HASH && location.hash !== HASH_RECHECK) return; // a page jobwatch didn't open: read nothing
 
   function banner(text, ok) {
     let el = document.getElementById('jobwatch-read-banner');
@@ -245,6 +275,34 @@
     setTimeout(closeTab, r.closed || read.closed ? CLOSE_CLOSED_MS : CLOSE_MS);
   }
 
+  /** A re-check (auto-read only): is the posting closed? The page's top card and words are looked at, as for a read, and only
+   * the answer goes to the service worker (which ignores it from any tab it did not open itself for this). A page that
+   * shows a wall or no posting at all is reported as a failure, never as a closed posting. */
+  async function recheck() {
+    const status = statusOf(typeof performance === 'undefined' ? null : performance);
+    if (BLOCKED_STATUS.includes(status)) {
+      chrome.runtime.sendMessage({ type: 'readFailed', error: `the site refused the page (HTTP ${status}).`, status, wall: 'blocked' }).catch(() => {});
+      return;
+    }
+    const until = Date.now() + WAIT_MS;
+    let seen = recheckPage(document, location.href);
+    while (seen.error && !seen.wall && Date.now() < until && /no posting text/.test(seen.error)) {
+      await new Promise((r) => setTimeout(r, POLL_MS));
+      seen = recheckPage(document, location.href);
+    }
+    if (seen.error) {
+      chrome.runtime.sendMessage({ type: 'readFailed', error: `${seen.error}.`, status, wall: seen.wall || '' }).catch(() => {});
+      return;
+    }
+    if (!seen.closed) { // an open-looking page is looked at once more, for a top card drawn late
+      await new Promise((r) => setTimeout(r, SETTLE_MS));
+      const again = recheckPage(document, location.href);
+      if (!again.error && again.closed) seen = again;
+    }
+    try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the page is going away */ }
+    chrome.runtime.sendMessage({ type: 'recheckPage', site: seen.site, id: seen.id, closed: !!seen.closed, closed_text: seen.closed_text || '' }).catch(() => {});
+  }
+
   /** The service worker closes the tab (chrome.tabs.remove): a page can close only a tab it opened itself with a short
    * history, which LinkedIn's redirects defeat. window.close is the fallback when the worker doesn't answer ok. */
   async function closeTab() {
@@ -252,5 +310,5 @@
     try { r = await chrome.runtime.sendMessage({ type: 'closeReadTab' }); } catch { r = null; }
     if (!r || !r.ok) window.close();
   }
-  run();
+  if (location.hash === HASH_RECHECK) recheck(); else run();
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -373,3 +373,95 @@ require({json.dumps(str(SCRIPT))});
 later(() => {{ console.log(JSON.stringify(sent[0])); process.exit(0); }}, 300);""")
     assert got["closed"] is True and got["closed_text"] == "Not currently accepting applications"
     assert got["text"].startswith("We are hiring a Platform Engineer")
+
+
+# --- the re-check (auto-read's second errand): only the closed notice is looked at and only the answer is sent ---------
+
+RECHECK = "https://www.linkedin.com/jobs/view/4000000001/#jobwatch-recheck"
+OPEN_LINKEDIN = LINKEDIN_PAGE.replace("Not currently accepting applications\n\n", "")
+
+
+@needs_node
+def test_a_re_check_gives_closed_or_open_with_the_notice_and_never_the_text(tmp_path):
+    expired = INDEED_PAGE.replace("Job details\n", "Job details\nThis job has expired on Indeed\n")
+    got = run_js(tmp_path, f"""const page = (t) => ({{ body: {{ innerText: t }}, querySelector: () => null }});
+console.log(JSON.stringify([R.recheckPage(page({json.dumps(LINKEDIN_PAGE)}), {json.dumps(LI)}),
+  R.recheckPage(page({json.dumps(OPEN_LINKEDIN)}), {json.dumps(LI)}),
+  R.recheckPage(page({json.dumps(REAL_SHAPE)}), {json.dumps(LI)}),
+  R.recheckPage(page({json.dumps(expired)}), {json.dumps(IN)}),
+  R.recheckPage(page({json.dumps(INDEED_PAGE)}), {json.dumps(IN)}),
+  R.recheckUrl({json.dumps(LI.replace("#jobwatch-read", ""))}), R.recheckUrl('https://example.com/jobs/view/4000000001/')]));""")
+    closed, still_open, real, indeed_closed, indeed_open, url, other = got
+    assert closed == {"site": "linkedin", "id": "4000000001", "closed": True, "closed_text": "Not currently accepting applications"}
+    assert still_open == {"site": "linkedin", "id": "4000000001", "closed": False, "closed_text": ""}
+    assert real["closed"] is True and real["closed_text"] == "No longer accepting applications"
+    assert indeed_closed["closed"] is True and indeed_open["closed"] is False
+    assert all("text" not in r for r in got[:5])  # the posting's text is never part of the answer
+    assert url == "https://www.linkedin.com/jobs/view/4000000001/#jobwatch-recheck" and other == ""
+
+
+@needs_node
+def test_a_re_check_never_takes_a_page_that_says_nothing_for_a_closed_one(tmp_path):
+    """A sign-in wall, a security check and a page with no posting on it are errors, not closed postings."""
+    from .test_filltext import CAPTCHA
+    got = run_js(tmp_path, f"""const page = (t) => ({{ body: {{ innerText: t }}, querySelector: () => null }});
+console.log(JSON.stringify([R.recheckPage(page({json.dumps(SIGN_IN)}), {json.dumps(LI)}),
+  R.recheckPage(page({json.dumps(CAPTCHA)}), {json.dumps(LI)}),
+  R.recheckPage(page('Something went wrong. Try again later.'), {json.dumps(LI)}),
+  R.recheckPage(page(''), {json.dumps(LI)}), R.recheckPage(page({json.dumps(LINKEDIN_PAGE)}), 'https://www.linkedin.com/feed/')]));""")
+    signin, captcha, blank, empty, feed = got
+    assert signin["wall"] == "signin" and captcha["wall"] == "captcha" and blank["wall"] == "" and "no posting text" in blank["error"]
+    assert all("closed" not in r for r in got) and empty["error"] and "isn't a LinkedIn" in feed["error"]
+
+
+@needs_node
+def test_a_closed_page_with_no_posting_left_on_it_is_closed_when_it_says_so_in_its_own_line(tmp_path):
+    got = run_js(tmp_path, f"""const page = (t) => ({{ body: {{ innerText: t }}, querySelector: () => null }});
+const top = {{ body: {{ innerText: 'Job' }}, querySelector: () => null, querySelectorAll: () => [{{ innerText: 'Platform Engineer\\nRemote · No longer accepting applications' }}] }};
+console.log(JSON.stringify([R.recheckPage(page('This job has expired on Indeed\\n\\nFind similar jobs'), {json.dumps(IN)}),
+  R.recheckPage(top, {json.dumps(LI)}),
+  R.recheckPage(page('Related jobs: this job is no longer available is a phrase in a long page. ' + 'x '.repeat(3000)), {json.dumps(LI)})]));""")
+    indeed, top, long_page = got
+    assert indeed["closed"] is True and indeed["closed_text"] == "This job has expired on Indeed"
+    assert top["closed"] is True and "No longer accepting applications" in top["closed_text"]
+    assert "closed" not in long_page  # a long page with no posting and no notice line is no answer
+
+
+def recheck_script_case(tmp_path, page_text: str, hash_: str = "#jobwatch-recheck", answers: dict | None = None):
+    """read-posting.js on a page auto-read opened to re-check it: the messages it sent (type and the fields of the first)."""
+    return run_js(tmp_path, f"""const sent = [];
+const answers = {json.dumps(answers or {})};
+globalThis.chrome = {{ runtime: {{ id: 'x', sendMessage: async (m) => {{ sent.push(m); return answers[m.type] || {{ ok: true }}; }} }} }};
+globalThis.location = {{ href: {json.dumps(RECHECK.replace("#jobwatch-recheck", hash_))}, hash: {json.dumps(hash_)}, pathname: '/jobs/view/4000000001/', search: '' }};
+const banner = {{ style: {{}}, setAttribute() {{}} }};
+globalThis.document = {{ body: {{ innerText: {json.dumps(page_text)} }}, querySelector: () => null, getElementById: () => null,
+  createElement: () => banner, documentElement: {{ appendChild() {{}} }} }};
+globalThis.history = {{ replaceState() {{}} }};
+globalThis.window = {{ close() {{ sent.push({{ type: 'window.close' }}); }} }};
+const later = globalThis.setTimeout;
+globalThis.setTimeout = (f, ms) => later(f, ms >= 500 ? 5 : ms);
+delete require.cache[require.resolve({json.dumps(str(SCRIPT))})];
+require({json.dumps(str(SCRIPT))});
+later(() => {{ console.log(JSON.stringify(sent)); process.exit(0); }}, 300);""")
+
+
+@needs_node
+def test_the_page_script_sends_one_answer_for_a_re_check_and_no_text(tmp_path):
+    [closed] = recheck_script_case(tmp_path, LINKEDIN_PAGE)
+    assert closed == {"type": "recheckPage", "site": "linkedin", "id": "4000000001", "closed": True,
+                      "closed_text": "Not currently accepting applications"}
+    [still_open] = recheck_script_case(tmp_path, OPEN_LINKEDIN)
+    assert still_open["type"] == "recheckPage" and still_open["closed"] is False and "text" not in still_open
+
+
+@needs_node
+def test_a_wall_on_a_re_check_is_reported_as_a_failure_not_an_answer(tmp_path):
+    [failed] = recheck_script_case(tmp_path, SIGN_IN)
+    assert failed["type"] == "readFailed" and failed["wall"] == "signin"
+    [captcha] = recheck_script_case(tmp_path, "Just a moment...\n\nVerify you are human by completing the action below.\n")
+    assert captcha["type"] == "readFailed" and captcha["wall"] == "captcha"
+
+
+@needs_node
+def test_a_page_opened_any_other_way_is_not_re_checked(tmp_path):
+    assert recheck_script_case(tmp_path, LINKEDIN_PAGE, hash_="") == []

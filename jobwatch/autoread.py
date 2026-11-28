@@ -14,15 +14,24 @@ person's signed-in account from looking automated (see the "Reading postings by 
 - the text is stored exactly as Read posting stores it (POST /ext/posting, with `auto`), and scoring follows the
   scoring rules and caps as for any new text.
 
-`report` takes what the extension says about a read that gave no text, a stop for the day and the person's own
-pause or resume, and writes it in the Activity tab.
+The scheduled daily posting check (watch.check_daily) can't read LinkedIn or Indeed pages either, so the same
+extension also RE-CHECKS jobs it has already read (or never needed to), for being closed: `recheck_candidates`. A
+re-check opens the page the same way, but only looks at its top card and its words (never saves the text or starts a
+score), and reports whether the posting is closed. Rechecks share the reads' one daily budget and pace. The
+order the server hands items over: open applications (re-check), queued jobs (re-check), unread jobs (read, queued
+first, then Today's best), then Today's jobs (re-check, fit 70 and up first). A re-check never covers a job
+verified closed, or one looked at in the last 24 hours (a re-check, or a read).
+
+`report` takes what the extension says about a read that gave no text, a re-check's answer, a stop for the day and
+the person's own pause or resume, and writes it in the Activity tab.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 
-from . import dupes, filltext, jobpass
+from . import closed_notice, dupes, filltext, jobpass
 from .config import (
     AUTOREAD_DAILY_MAX,
     AUTOREAD_PAUSE_FLOOR,
@@ -30,14 +39,21 @@ from .config import (
     Config,
 )
 from .filters import relevance
-from .store import MANUAL, Store
+from .localday import local_day
+from .models import Job
+from .store import IN_PROGRESS, MANUAL, Store, closed_state
 from .watch import Entry, _group, _matching, _ranker
 
 RETRY = timedelta(days=3)  # a job the extension tried to read, in vain, is not handed to it again before this
+RECHECK_EVERY = timedelta(hours=24)  # a posting is not looked at again (re-check or read) sooner than this
+RECHECK_STRONG = 70        # a Today job with this fit or better is re-checked before the rest of Today's
 QUEUE_MAX = 5              # the jobs handed over at once: the extension reads one, then asks again
 SITE_LABELS = {"linkedin": "linkedin.com", "indeed": "indeed.com"}
 OUTCOMES = ("no_text", "trouble", "cancelled")  # a read that gave no text, and why: all of them mark the job tried
 EVENTS = ("paused", "resumed", "off", "on")      # what the person or a sign of trouble did to the extension's reading
+_UNKNOWN = "recheck:"  # read_tried's key prefix for a re-check that could not tell: it never holds a read off
+RECHECK_LOG = "auto-read"  # the Activity entry's `by`: one entry a day, rewritten as re-checks come in
+RECHECK_LINES = 30         # the closed postings an Activity entry lists
 
 
 def limits(cfg: Config) -> dict:
@@ -86,26 +102,120 @@ def candidates(cfg: Config, store: Store, now: datetime | None = None) -> list[E
     return out
 
 
+def _due(job: Job, rec: dict, done: dict[str, str], tried: dict[str, str], now: datetime) -> bool:
+    """Whether a job's posting may be re-checked now: a LinkedIn or Indeed job page, not verified closed (a mark seen
+    once is still being checked: a second look settles it), not looked at in the last RECHECK_EVERY (a re-check, or a
+    read of the posting), and not tried in vain today (an 'unknown' answer is tried again tomorrow)."""
+    if not filltext.browser_site(job.url) or closed_state(rec) == "closed":
+        return False
+    if (at := done.get(job.key)) and now - datetime.fromisoformat(at) < RECHECK_EVERY:
+        return False
+    return not ((at := tried.get(_UNKNOWN + job.key)) and local_day(at) == local_day(now.isoformat()))
+
+
+def recheck_candidates(cfg: Config, store: Store, now: datetime | None = None,
+                       unread: set[str] = frozenset()) -> tuple[list[Job], list[Job]]:
+    """The jobs to re-check for being closed: (yours, Today's). Yours: open applications first, then queued jobs, each
+    the longest unlooked-at first. Today's (the jobs Today lists, past the filters, none a duplicate of a job acted
+    on): fit 70 and up first, best first, then the rest, newest first. `unread`: jobs about to be read, which a read
+    covers. Each is due (`_due`)."""
+    now = now or datetime.now(UTC)
+    done, tried = store.posting_checked(), store.read_tried()
+
+    def mine(statuses: tuple[str, ...]) -> list[Job]:
+        rows = [(j, r) for j, r in store.jobs(statuses, include_closed=True)
+                if j.key not in unread and _due(j, r, done, tried, now)]
+        return [j for j, _ in sorted(rows, key=lambda p: (done.get(p[0].key, ""), p[0].key))]
+
+    today, _ = _matching(cfg, store, ("new", "shown"))
+    due = [e for e in sorted(today, key=_ranker(cfg))
+           if not e.duplicate and e.job.key not in unread and _due(e.job, e.record, done, tried, now)]
+    strong = [e for e in due if (e.fit or {}).get("score", 0) >= RECHECK_STRONG]
+    kept = {e.job.key for e in strong}
+    rest = sorted((e for e in due if e.job.key not in kept), key=lambda e: e.record.get("first_seen") or "",
+                  reverse=True)
+    return [*mine(IN_PROGRESS), *mine(("queued",))], [e.job for e in [*strong, *rest]]
+
+
 def queue(cfg: Config, store: Store, left: dict[str, int] | None = None, limit: int = QUEUE_MAX,
-          now: datetime | None = None) -> dict:
-    """What GET /ext/read-queue answers: the limits, how many jobs wait, and up to `limit` of them, best first, each
-    {key, site, url, title, company}. `left` is how many reads the extension has left today for each site (what its
-    daily caps allow): a site with none left gets no job. Off (autoread.enabled false): no jobs at all."""
+          now: datetime | None = None, recheck: bool = False) -> dict:
+    """What GET /ext/read-queue answers: the limits, how many jobs wait, and up to `limit` of them, each {key, site,
+    url, title, company, kind}. `left` is how many pages the extension has left today for each site (what its daily
+    caps allow, reads and re-checks together: one budget): a site with none left gets no job. Off (autoread.enabled
+    false): no jobs at all. The order: open applications and queued jobs to re-check, then jobs to read (queued
+    first, then Today's best), then Today's jobs to re-check (kind 'recheck' items only for an extension that asks:
+    `recheck`, since one that does not know the kind would read the page and save its text)."""
     lim = limits(cfg)
     out = {"enabled": lim["enabled"], "limits": lim, "waiting": 0, "jobs": []}
     if not lim["enabled"]:
         return out
     left = left or {}
     allowed = {site for site in SITE_LABELS if left.get(site, lim["per_day"]) > 0}
+    reads = candidates(cfg, store, now)
+    first, last = recheck_candidates(cfg, store, now, {e.job.key for e in reads}) if recheck else ([], [])
     jobs = []
-    for e in candidates(cfg, store, now):
-        site = filltext.browser_site(e.job.url)
-        if site in allowed:
-            jobs.append({"key": e.job.key, "site": site, "url": e.job.url, "title": e.job.title,
-                         "company": e.job.display_company})
+    for kind, found in (("recheck", first), ("read", [e.job for e in reads]), ("recheck", last)):
+        for job in found:
+            site = filltext.browser_site(job.url)
+            if site in allowed:
+                jobs.append({"key": job.key, "site": site, "url": job.url, "title": job.title,
+                             "company": job.display_company, "kind": kind})
     out["waiting"] = len(jobs)
     out["jobs"] = jobs[:max(1, min(limit, QUEUE_MAX))]
     return out
+
+
+def _checked(store: Store, job: Job, closed: bool | None) -> None:
+    """A re-check's answer for `job`: closed (the site's own page says so: marked closed and confirmed, as Read posting
+    does, so a queued job or application becomes a notice), open (looked at: not again for 24 hours; a mark seen once
+    that the site now contradicts is cleared), or unknown (nothing recorded but today's try: tomorrow again)."""
+    if closed is None:
+        store.set_read_tried(_UNKNOWN + job.key, "unknown")
+        return
+    store.set_posting_checked(job.key)
+    name = filltext.SITES.get(filltext.browser_site(job.url), "The site")
+    if closed:
+        filltext.mark_closed(store, job.key, name)
+        closed_notice.collect(store)
+    elif store.set_closed(job.key, False):
+        store.add_note(job.key, f"{name} shows it taking applications again: reopened")
+
+
+def _log_recheck(store: Store, job: Job, closed: bool, said: str) -> None:
+    """The day's one Activity entry for re-checks: 'Re-checked N LinkedIn/Indeed postings: M closed', with the closed
+    ones listed, rewritten as each answer comes in."""
+    midnight = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def merge(prev: dict | None):
+        n, m = (int(x) for x in re.findall(r"\d+", prev["text"])[:2]) if prev else (0, 0)
+        detail, jobs = (prev["detail"], prev["jobs"]) if prev else ([], [])
+        n, m = n + 1, m + closed
+        if closed:
+            detail = [*detail, f"{job.display_company}: {job.title}" + (f" ({said})" if said else "")][:RECHECK_LINES]
+            jobs = [*jobs, job.key]
+        text = f"Re-checked {n} LinkedIn/Indeed posting{'s' * (n != 1)}: {m} closed"
+        return text, detail, jobs, bool(m)
+    store.log_merged("boards", RECHECK_LOG, midnight.astimezone(UTC).isoformat(timespec="microseconds"), merge)
+
+
+def _report_recheck(store: Store, job: Job | None, body: dict, outcome: str, site: str, reason: str) -> dict:
+    """A re-check's report: {checked: true, closed: true|false, closed_text, key, site} for a page that answered, or
+    (closed missing or null, or an outcome as for a read) one that could not tell: a page that did not load, a
+    sign-in or an interstitial. Only the first changes the job: an unknown page is never taken for a closed one, and the
+    posting's text is never touched here."""
+    if outcome and outcome not in OUTCOMES:
+        raise ValueError(f"outcome is one of {', '.join(OUTCOMES)}")
+    closed = body.get("closed") if body.get("checked") is True and isinstance(body.get("closed"), bool) else None
+    if not job:
+        return {"ok": True}
+    _checked(store, job, closed)
+    if closed is None:
+        store.log("mail", f"Couldn't re-check {job.title} at {job.display_company}"
+                  f"{f' on {site}' if site else ''}: {reason or outcome or 'the page did not say'}", ok=False,
+                  jobs=[job.key])
+    else:
+        _log_recheck(store, job, closed, " ".join(str(body.get("closed_text") or "").split())[:120])
+    return {"ok": True}
 
 
 def report(store: Store, body: dict) -> dict:
@@ -118,6 +228,8 @@ def report(store: Store, body: dict) -> dict:
     site = SITE_LABELS.get(str(body.get("site") or ""), "")
     key = str(body.get("key") or "")
     job = store.job(key) if key else None
+    if body.get("checked") is True or body.get("kind") == "recheck":
+        return _report_recheck(store, job, body, outcome, site, reason)
     if outcome:
         if outcome not in OUTCOMES:
             raise ValueError(f"outcome is one of {', '.join(OUTCOMES)}")

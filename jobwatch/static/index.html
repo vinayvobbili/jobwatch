@@ -9199,10 +9199,18 @@ function extensionCard() {
 // The limits of reading postings by itself in plain words, from the numbers in the fields (the same words in the guide).
 function autoreadWords(perDay, low, high) {
   const mins = s => (s % 60 ? (s / 60).toFixed(1).replace(/\.0$/, "") : String(s / 60));
-  return `One job at a time, a random ${mins(low)} to ${mins(high)} minutes apart. At most ${perDay} a day for each site, and ` +
-    "never more than 50 a day in all, whatever you set. Only jobs that pass your filters and have no text. Never while you are using " +
-    "LinkedIn or Indeed. It stops for the rest of the day at the first sign of trouble (a sign-in or security page, an error, " +
-    "an account notice, two pages in a row with no posting).";
+  return `One job at a time, a random ${mins(low)} to ${mins(high)} minutes apart. At most ${perDay} pages a day for each site, ` +
+    "reads and re-checks together, and never more than 50 a day in all, whatever you set. It reads only jobs that pass your filters " +
+    "and have no text, and re-checks for a closed posting (open applications and queued jobs first, then Today's best, each at most " +
+    "once a day). Never while you are using LinkedIn or Indeed. It stops for the rest of the day at the first sign of trouble " +
+    "(a sign-in or security page, an error, an account notice, two pages in a row with no posting).";
+}
+// The day's count on the Settings card, from the extension's status: "Reading postings: 7 of 50 today (5 reads, 2 re-checks)".
+// '' when there is no extension (or its answer has no count yet), so the card shows nothing rather than a guess.
+function autoReadCount(st) {
+  if (!st || st.state === "disabled" || !st.cap) return "";
+  const n = (k, one, many) => `${st[k]} ${st[k] === 1 ? one : many}`;
+  return `Reading postings: ${st.done} of ${st.cap} today (${n("reads", "read", "reads")}, ${n("rechecks", "re-check", "re-checks")})`;
 }
 // Read postings automatically (autoread): off until you turn it on after reading the risk note. The extension does the
 // reading (chrome-extension/auto-reader.js); the limits here can be tightened freely and loosened only up to the ceilings.
@@ -9215,18 +9223,29 @@ function autoreadCard(s) {
   const redraw = () => { words.textContent = autoreadWords(Number(perDay.value) || d.per_day, Number(low.value) || d.pause_min, Number(high.value) || d.pause_max); };
   for (const i of [perDay, low, high]) i.addEventListener("input", redraw);
   redraw();
-  const el = setCard("autoread", "Read postings automatically", "LinkedIn and Indeed jobs that have no text, slowly, by the extension",
+  // today's count, from the extension (asked every 15 seconds while the card is on screen)
+  const count = h("p", { class: "small", id: "autoread-count", role: "status", hidden: true });
+  const hear = st => { const t = autoReadCount(st); count.textContent = t; count.hidden = !t; };
+  const ask = () => window.postMessage({ type: "jobwatch:auto-read", command: "status" }, location.origin);
+  autoReadHearers.add(hear);
+  const timer = setInterval(() => { if (!el.isConnected) { clearInterval(timer); autoReadHearers.delete(hear); } else ask(); }, 15000);
+  if (document.documentElement.dataset.jobwatchBridge === "1") ask(); else setTimeout(() => document.documentElement.dataset.jobwatchBridge === "1" && ask(), 1500);
+  const el = setCard("autoread", "Read postings automatically", "LinkedIn and Indeed jobs, read and re-checked slowly by the extension",
     h("p", { class: "small muted lead" }, "For a job that came from a LinkedIn or Indeed alert or list and has no text, the jobwatch " +
       "extension opens the job's page in a tab behind your others, copies the posting to jobwatch and closes the tab: what the Read " +
       "posting button does, without pressing it. Nothing but the posting's text goes to jobwatch, which keeps it on this computer."),
+    h("p", { class: "small muted lead" }, "It also re-checks the LinkedIn and Indeed jobs you already have, for a posting taken down, " +
+      "because jobwatch's own daily check can't read those pages: your open applications and queued jobs first, then the jobs on " +
+      "Today you are most likely to act on, each at most once a day and never one already marked closed. A re-check only looks for the " +
+      "closed notice: it never saves the posting again or changes its score. It shares the daily budget with reading, in one count."),
     h("p", { class: "autoread-risk" }, "LinkedIn may restrict accounts that look automated. These limits keep reading slow and small; " +
       "you can turn it off anytime."),
-    on.el, words,
+    on.el, count, words,
     h("div", { class: "fields" },
-      field("Reads a day for each site", perDay, "25 unless you change it. LinkedIn and Indeed count apart; both together never pass 50."),
+      field("Pages a day for each site", perDay, "25 unless you change it, reads and re-checks together. LinkedIn and Indeed count apart; both together never pass 50."),
       field("Shortest pause (seconds)", low, "Never under 60. Each pause is a random time between this and the longest."),
       field("Longest pause (seconds)", high, "At least 30 more than the shortest, so it is never a fixed interval.")),
-    h("p", { class: "small muted" }, "It also needs the browser extension (0.13.2 or newer) open in Chrome, and it can be paused or turned " +
+    h("p", { class: "small muted" }, "It also needs the browser extension (0.13.4 or newer for re-checks) open in Chrome, and it can be paused or turned " +
       "off there, in the side panel and on Today."));
   el.values = () => merged(a, { enabled: on.box.checked || null, per_day: numberOf(perDay), pause_min: numberOf(low), pause_max: numberOf(high) });
   el.classList.add("full");

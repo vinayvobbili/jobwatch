@@ -1786,6 +1786,22 @@ class Store:
             self.db.execute("DELETE FROM activity WHERE kind=? AND rowid NOT IN (SELECT rowid FROM activity "
                             "WHERE kind=? ORDER BY at DESC LIMIT ?)", (kind, kind, ACTIVITY_KEPT))
 
+    def log_merged(self, kind: str, by: str, since: str, merge) -> None:
+        """One Activity entry for what one source does all day: `merge(previous)` gets the newest entry of this kind
+        and `by` made at or after `since` (an ISO stamp: its text, ok, detail, notable and job keys), or None, and
+        returns the entry's new (text, detail, jobs, notable). The previous one is rewritten, or a first one logged."""
+        row = self.db.execute("SELECT rowid, * FROM activity WHERE kind=? AND by=? AND at>=? "
+                              "ORDER BY at DESC LIMIT 1", (kind, by, since)).fetchone()
+        prev = None if not row else {"text": row["text"], "detail": json.loads(row["detail"]),
+                                     "jobs": json.loads(row["job_keys"]), "notable": bool(row["notable"])}
+        text, detail, jobs, notable = merge(prev)
+        jobs = list(dict.fromkeys(jobs))[:actjobs.KEPT]
+        if not row:
+            return self.log(kind, text, detail=detail, by=by, notable=notable, jobs=jobs)
+        with self.db:
+            self.db.execute("UPDATE activity SET text=?, detail=?, notable=?, job_keys=? WHERE rowid=?",
+                            (text, json.dumps(list(detail)), int(notable), json.dumps(jobs), row["rowid"]))
+
     def activity(self, limit: int = 200, kind: str = "", since: str = "", notable: bool = False) -> list[dict]:
         """The newest first: at (ISO), kind, text, ok, detail (lines), by, notable and jobs (the jobs it is about, each
         {key, company, title, status}; one that is gone from the store is left out). kind: only that kind, or those

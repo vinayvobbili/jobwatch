@@ -104,7 +104,7 @@ def test_only_jobs_with_no_text_from_linkedin_or_indeed_are_handed_over_best_fir
     # Python in the title ranks first
     assert [(j["key"], j["site"]) for j in got["jobs"]] == [(best, "indeed"), (plain, "linkedin")]
     assert elsewhere not in keys_of(watchlist, state) and with_text not in keys_of(watchlist, state)
-    assert got["waiting"] == 2 and set(got["jobs"][0]) == {"key", "site", "url", "title", "company"}
+    assert got["waiting"] == 2 and set(got["jobs"][0]) == {"key", "site", "url", "title", "company", "kind"}
 
 
 def test_a_job_the_filters_would_drop_is_never_handed_over(watchlist, state):

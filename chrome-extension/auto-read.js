@@ -60,7 +60,7 @@
   /** What the state is before anything has been read. `mode` is the person's own switch: on, paused or off. */
   function freshState(day) {
     return {
-      day, linkedin: 0, indeed: 0, tried: [], noText: 0, mode: 'on', nextAt: 0, current: null,
+      day, linkedin: 0, indeed: 0, rechecks: 0, tried: [], noText: 0, mode: 'on', nextAt: 0, current: null,
       pausedDay: '', pausedKind: '', pausedReason: '', queued: 0, serverOn: null, deferred: false, last: null,
     };
   }
@@ -68,7 +68,7 @@
   /** The state on `day`: a new day starts the counters again and clears the day's stop (it "resumes tomorrow"). */
   function rollDay(state, day) {
     if (state.day === day) return state;
-    return { ...state, day, linkedin: 0, indeed: 0, tried: [], noText: 0, pausedDay: '', pausedKind: '', pausedReason: '' };
+    return { ...state, day, linkedin: 0, indeed: 0, rechecks: 0, tried: [], noText: 0, pausedDay: '', pausedKind: '', pausedReason: '' };
   }
 
   /** The reads left today: { linkedin, indeed }, each under its own cap and both under the ceiling for the two together. */
@@ -153,7 +153,7 @@
    */
   function afterRead(state, outcome, now, limits, rand = Math.random) {
     let next = { ...state, current: null, nextAt: now + pauseMs(limits, rand), deferred: false };
-    if (outcome.kind === 'read') return { ...next, noText: 0 };
+    if (outcome.kind === 'read' || outcome.kind === 'recheck') return { ...next, noText: 0 };
     if (outcome.kind === 'trouble') return stopped(next, outcome.trouble, outcome.site);
     if (outcome.kind === 'no_text') {
       next = { ...next, noText: state.noText + 1 };
@@ -164,12 +164,15 @@
     return next;
   }
 
-  /** The state after a page was opened to be read: it counts against today's caps from this moment, whatever comes of it. */
+  /** The state after a page was opened to be read (job.kind 'read', or 'recheck': opened again to see whether it is
+   * closed): it counts against today's caps from this moment, whatever comes of it, a re-check as much as a read: one budget. */
   function opened(state, job, tabId, now, limits, rand = Math.random) {
+    const recheck = job.kind === 'recheck';
     return {
-      ...state, [job.site]: state[job.site] + 1, tried: [...state.tried, job.key].slice(-TRIED_KEPT),
+      ...state, [job.site]: state[job.site] + 1, rechecks: (state.rechecks || 0) + (recheck ? 1 : 0),
+      tried: [...state.tried, job.key].slice(-TRIED_KEPT),
       queued: Math.max(0, (state.queued || 0) - 1), // this one is no longer waiting
-      current: { tabId, key: job.key, site: job.site, id: job.id || '', startedAt: now },
+      current: { tabId, key: job.key, site: job.site, id: job.id || '', kind: recheck ? 'recheck' : 'read', startedAt: now },
       // a provisional wait, in case this worker is stopped before the page answers
       nextAt: now + LIMITS.TAB_MS + pauseMs(limits, rand), deferred: false,
     };
@@ -212,7 +215,7 @@
     }
   }
 
-  /** What the popup and the jobwatch page show: { state, done, planned, nextAt, reason, buttons }.
+  /** What the popup and the jobwatch page show: { state, done, planned, nextAt, reason, buttons, reads, rechecks, cap }.
    * state: disabled (jobwatch's setting is off), off, paused, stopped, capped, reading, deferred, empty or waiting. */
   function view(state, ctx) {
     const done = state.linkedin + state.indeed;
@@ -229,7 +232,12 @@
     else if (state.serverOn && !state.queued) name = 'empty';
     else name = 'waiting';
     const buttons = { off: ['on'], paused: ['resume', 'off'], stopped: ['resume', 'off'], disabled: [] }[name] || ['pause', 'off'];
-    return { state: name, done, planned, nextAt: state.nextAt, reason: name === 'stopped' ? state.pausedReason : '', buttons };
+    // The pages opened today, as a count of one budget: `cap` is what both sites together may have (each is capped by perDay)
+    const rechecks = Math.min(done, state.rechecks || 0);
+    return {
+      state: name, done, planned, nextAt: state.nextAt, reason: name === 'stopped' ? state.pausedReason : '', buttons,
+      reads: done - rechecks, rechecks, cap: Math.min(LIMITS.TOTAL_MAX, 2 * ctx.limits.perDay),
+    };
   }
 
   /** "2m" or "45s": how long until `ms` from now has passed. */

@@ -148,7 +148,7 @@ IN_LINE = ("queued", "new", "shown")  # the statuses of the jobs the background 
 UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", ".zip")}
 # What the extension may offer beyond filling forms, named in /ext/ping: an extension paired with an older jobwatch
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
-EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read")
+EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read", "auto-recheck")
 
 
 class ApiError(Exception):
@@ -1050,7 +1050,8 @@ class App:
 
     def ext_read_queue(self, query: dict) -> dict:
         """The jobs the extension may read by itself now (see autoread.queue); `linkedin` and `indeed` are how many
-        reads it has left today on each site, `limit` how many jobs to hand over."""
+        pages it has left today on each site (reads and re-checks together), `limit` how many jobs to hand over,
+        `recheck=1` that it knows the 're-check' kind (see autoread.queue)."""
         def number(name: str, default: int) -> int:
             try:
                 return int((query.get(name) or [default])[0])
@@ -1058,7 +1059,8 @@ class App:
                 raise ApiError(f"{name} is a whole number") from None
         left = {site: number(site, autoread.limits(self._cfg())["per_day"]) for site in ("linkedin", "indeed")}
         limit = number("limit", autoread.QUEUE_MAX)
-        return self._with_store(lambda cfg, store: autoread.queue(cfg, store, left, limit))
+        recheck = number("recheck", 0) == 1
+        return self._with_store(lambda cfg, store: autoread.queue(cfg, store, left, limit, recheck=recheck))
 
     def ext_read_report(self, body) -> dict:
         """What the extension says about its own reading: a read with no text, a stop, a pause (autoread.report)."""

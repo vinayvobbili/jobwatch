@@ -27,6 +27,19 @@
   for the newest fiscal year the figure uses. With none kept, nothing is shown (no address is guessed), and market chips
   never get it.
 
+- New: **a LinkedIn or Indeed job taken down is found by the extension's automatic reading, not only when you press Read
+  posting.** The scheduled daily posting check can't read those two sites, so a closed job on Today, in the Queue or
+  among your applications lingered until you opened it. With Read postings automatically on, the extension (0.13.4) now
+  also re-checks the LinkedIn and Indeed jobs you already have: it opens the page in a background tab, looks only at the
+  top card and the closed wording, and tells jobwatch closed or open. Closed marks the job closed as Read posting does
+  (a queued job or an application becomes a closed-posting notice); open notes the look. A re-check never saves the
+  posting's text again and never starts a score; a page that fails or shows a sign-in is never taken for a closed one
+  (it counts toward the day's stop). The order: open applications, queued jobs, then jobs to read, then Today's jobs
+  (fit 70 and up first), each at most once in 24 hours and never one confirmed closed. One budget with reading (25
+  pages a day for each site, 50 in all, the same 2 to 3 minute pace). Activity gets one entry a day, "Re-checked N
+  LinkedIn/Indeed postings: M closed", and Settings shows "Reading postings: 7 of 50 today (5 reads, 2 re-checks)".
+  Only an extension that asks (`recheck=1`) is handed re-checks, so an older one only reads. No new permission.
+
 - Fixed: **the last button of Today's "Top pay" choice ($300K+) spilled out of its rounded box.** The five buttons were
   wider than the 310px sidebar (less its panel padding and scrollbar), and a button could not shrink below its text. Every
   segmented control in the app (Where, Fit score, Top pay, Posted within, the sort, Skills' How soon, Activity's Show,

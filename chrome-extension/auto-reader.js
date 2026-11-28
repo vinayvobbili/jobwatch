@@ -115,7 +115,8 @@ async function readNext(s, ctx) {
   const left = JWAuto.remaining(s, limits);
   let info;
   try {
-    info = await api(`/ext/read-queue?linkedin=${left.linkedin}&indeed=${left.indeed}&limit=5`, { settings, timeout: QUEUE_TIMEOUT_MS });
+    // recheck=1: this extension knows the 're-check' kind (jobs already read, opened again to see whether they are closed)
+    info = await api(`/ext/read-queue?linkedin=${left.linkedin}&indeed=${left.indeed}&limit=5&recheck=1`, { settings, timeout: QUEUE_TIMEOUT_MS });
   } catch {
     return later(s, now + JWAuto.LIMITS.OFF_MS); // jobwatch is not running: ask again in a while
   }
@@ -126,7 +127,7 @@ async function readNext(s, ctx) {
   if (!job) return later(s, now + JWAuto.LIMITS.EMPTY_MS);
   const win = await lastWindow();
   if (!win) return later(s, now + JWAuto.LIMITS.DEFER_MS);
-  const url = JWRead.readUrl(job.url);
+  const url = (job.kind === 'recheck' ? JWRead.recheckUrl : JWRead.readUrl)(job.url);
   const id = JWRead.jobId(JWRead.siteOf(url), url);
   const tab = await chrome.tabs.create({ url, active: false, windowId: win.id });
   s = JWAuto.opened(s, { ...job, id }, tab.id, Date.now(), lim);
@@ -154,7 +155,9 @@ async function end(s, outcome, { close }) {
   schedule(next.nextAt);
   if (cur && close) await chrome.tabs.remove(cur.tabId).catch(() => {});
   if (!cur) return;
-  const base = { key: cur.key, site: cur.site, reason: outcome.reason || '' };
+  // a re-check says so (kind), so jobwatch does not treat its failure as a read that gave no text
+  const base = { key: cur.key, site: cur.site, reason: outcome.reason || '', ...(cur.kind === 'recheck' ? { kind: 'recheck' } : {}) };
+  if (outcome.kind === 'recheck') await report({ ...base, checked: true, closed: outcome.closed, closed_text: outcome.closed_text });
   if (outcome.kind === 'no_text' || outcome.kind === 'cancelled') await report({ outcome: outcome.kind, ...base });
   if (outcome.kind === 'trouble') await report({ outcome: 'trouble', ...base, reason: outcome.trouble.why });
   if (next.pausedDay === next.day && s.pausedDay !== s.day) await report({ event: 'paused', site: cur.site, reason: next.pausedReason });
@@ -176,6 +179,10 @@ export function onPosting(msg, sender) {
     const s = await load();
     const cur = s.current;
     if (!cur || cur.tabId !== sender.tab.id) throw new ApiError('This page is not being read.');
+    if (cur.kind === 'recheck') { // a re-check never saves a posting's text: nothing is sent, and the page counts as unreadable
+      await end(s, { kind: 'no_text', site: cur.site, reason: 'a re-check does not save text' }, { close: true });
+      throw new ApiError('This page is only being re-checked.');
+    }
     const url = sender.tab.url || '';
     const site = JWRead.siteOf(url);
     const id = site && JWRead.jobId(site, url);
@@ -195,6 +202,25 @@ export function onPosting(msg, sender) {
     }
     await end({ ...s, last: { at: Date.now(), key: cur.key, site } }, { kind: 'read', site }, { close: true });
     return r;
+  });
+}
+
+/** A page being re-checked answered: closed or still open. Only that answer goes to jobwatch (no text, no score); a page
+ * that is not the job's own is a read with no text, as for any other, and is never taken for a closed posting. */
+export function onRecheck(msg, sender) {
+  return serial(async () => {
+    const s = await load();
+    const cur = s.current;
+    if (!cur || cur.tabId !== sender.tab.id || cur.kind !== 'recheck') throw new ApiError('This page is not being re-checked.');
+    const site = JWRead.siteOf(sender.tab.url || '');
+    const id = site && JWRead.jobId(site, sender.tab.url || '');
+    if (site !== cur.site || (cur.id && id !== cur.id) || (msg.id && cur.id && msg.id !== cur.id) || typeof msg.closed !== 'boolean') {
+      await end(s, { kind: 'no_text', site: cur.site, reason: "the page wasn't the job's posting" }, { close: true });
+      throw new ApiError("This page doesn't show the job's posting.");
+    }
+    const closed_text = msg.closed ? String(msg.closed_text || '').slice(0, 200) : '';
+    await end({ ...s, last: { at: Date.now(), key: cur.key, site } }, { kind: 'recheck', site, closed: msg.closed, closed_text }, { close: true });
+    return { ok: true };
   });
 }
 

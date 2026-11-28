@@ -279,6 +279,34 @@ def test_the_buttons_follow_the_state(tmp_path):
                    "states": ["empty", "waiting", "paused"]}
 
 
+@needs_node
+def test_a_re_check_counts_against_the_same_daily_caps_as_a_read_and_the_status_counts_both(tmp_path):
+    got = run_pure(tmp_path, STATUS + """const L3 = A.limitsFrom({ limits: { per_day: 3 } });
+let s = A.freshState('d');
+for (const [kind, n] of [['read', 1], ['recheck', 2], ['recheck', 3]]) {
+  s = A.opened(s, { key: `k${n}`, site: 'linkedin', id: String(n), kind }, n, 1000, L3, () => 0);
+  s = A.afterRead(s, { kind: kind === 'read' ? 'read' : 'recheck', site: 'linkedin' }, 2000, L3, () => 0);
+}
+const status = A.view({ ...s, serverOn: true }, { limits: L3, day: 'd' });
+console.log(JSON.stringify({ left: A.remaining(s, L3), count: [s.linkedin, s.rechecks], noText: s.noText,
+  picked: A.pick([{ key: 'z', site: 'linkedin', url: 'u', kind: 'recheck' }], s, L3, (u) => u), status: [status.state, status.done, status.reads, status.rechecks, status.cap],
+  fresh: [A.rollDay(s, 'e').rechecks, A.freshState('d').rechecks], current: s.current, tried: s.tried }));""")
+    assert got["left"] == {"linkedin": 0, "indeed": 3} and got["count"] == [3, 2]  # LinkedIn is used up: one budget
+    assert got["picked"] is None and got["fresh"] == [0, 0]
+    assert got["status"] == ["empty", 3, 1, 2, 6] and got["noText"] == 0
+    assert got["tried"] == ["k1", "k2", "k3"]
+
+
+@needs_node
+def test_a_re_check_in_progress_is_known_by_its_kind_and_a_state_from_before_has_none(tmp_path):
+    got = run_pure(tmp_path, STATUS + """const s = A.opened(A.freshState('d'), { key: 'a', site: 'indeed', id: 'x', kind: 'recheck' }, 5, 10, L, () => 0);
+const plain = A.opened(A.freshState('d'), { key: 'b', site: 'indeed', id: 'y' }, 5, 10, L, () => 0);
+const old = { ...A.freshState('d') }; delete old.rechecks;
+console.log(JSON.stringify([s.current.kind, plain.current.kind, A.view({ ...old, linkedin: 4 }, { limits: L, day: 'd' }).rechecks,
+  A.view({ ...old, linkedin: 4 }, { limits: L, day: 'd' }).reads, A.opened(old, { key: 'c', site: 'indeed', kind: 'recheck' }, 1, 1, L).rechecks]));""")
+    assert got == ["recheck", "read", 0, 4, 1]
+
+
 # --- the worker, with a fake chrome and a clock the test moves --------------------------------------------------------------
 
 
@@ -322,7 +350,12 @@ const at = (ms) => {{ clock += ms; }};
 const li = (n, extra = {{}}) => ({{ key: `manual:umbrella:job-${{n}}`, site: 'linkedin', url: `https://www.linkedin.com/jobs/view/${{4000000000 + n}}/`, title: `Job ${{n}}`, company: 'Umbrella', ...extra }});
 const ind = (n) => ({{ key: `manual:hooli:job-${{n}}`, site: 'indeed', url: `https://www.indeed.com/viewjob?jk=${{String(n).padStart(16, 'a')}}`, title: `Indeed ${{n}}`, company: 'Hooli' }});
 const TEXT = 'We are hiring a platform engineer to build services in Python. '.repeat(8);
-const sender = (tab) => ({{ tab: {{ id: tab.id, url: tab.url.replace('#jobwatch-read', '') }} }});
+const sender = (tab) => ({{ tab: {{ id: tab.id, url: tab.url.replace(/#jobwatch-(?:read|recheck)/, '') }} }});
+const rc = (n, extra = {{}}) => li(n, {{ kind: 'recheck', ...extra }});   // a job to re-check, as jobwatch hands it over
+const recheck = async (tab, extra = {{}}) => {{
+  const mine = await A.owns(sender(tab));
+  return mine ? A.onRecheck({{ closed: false, closed_text: '', ...extra }}, sender(tab)) : null;
+}};
 const read = async (tab, extra = {{}}) => {{
   const onSite = await A.owns(sender(tab));
   return onSite ? A.onPosting({{ text: TEXT, title: 'Job', company: 'Umbrella', closed: false, ...extra }}, sender(tab)) : null;
@@ -358,7 +391,7 @@ console.log(JSON.stringify({ none, opened, count, afterWait, posting: posts()[0]
                                "closed_text": "", "auto": True}
     assert got["removed"] == [100]  # closed right after the text was copied
     assert (got["state"]["linkedin"], got["state"]["indeed"], got["state"]["current"]) == (1, 0, None)
-    assert got["query"] == "/ext/read-queue?linkedin=25&indeed=25&limit=5"
+    assert got["query"] == "/ext/read-queue?linkedin=25&indeed=25&limit=5&recheck=1"  # it knows the re-check kind
 
 
 @needs_node
@@ -578,3 +611,147 @@ console.log(JSON.stringify({ s, pause: clock }));""")
     s = got["s"]
     assert (s["paired"], s["state"], s["done"], s["planned"], s["buttons"]) == (True, "waiting", 1, 4, ["pause", "off"])
     assert 120000 <= s["nextAt"] - got["pause"] <= 180000
+    assert (s["reads"], s["rechecks"], s["cap"]) == (1, 0, 50)
+
+
+# --- re-checking jobs already read for a closed posting ----------------------------------------------------------------
+
+
+@needs_node
+def test_a_re_check_opens_the_page_with_its_own_marker_and_answers_with_closed_or_open_and_no_text(tmp_path):
+    got = worker_case(tmp_path, """jobwatch.jobs = [rc(1), rc(2)]; jobwatch.waiting = 2;
+await ready(); await A.tick();
+const opened = { ...lastTab() }, midway = state().current;
+const closedAnswer = await recheck(lastTab(), { closed: true, closed_text: 'No longer accepting applications', text: 'SHOULD NOT TRAVEL' });
+const after = state(); at(181000); await A.tick();
+await recheck(lastTab(), { closed: false });
+console.log(JSON.stringify({ opened, midway, closedAnswer, after, removed, posts: posts().length, reports: reports(), state: state(), status: await A.status() }));""")
+    assert got["opened"]["url"] == "https://www.linkedin.com/jobs/view/4000000001/#jobwatch-recheck" and got["opened"]["active"] is False
+    assert got["midway"]["kind"] == "recheck" and got["closedAnswer"] == {"ok": True}
+    assert got["after"]["current"] is None and got["after"]["noText"] == 0 and got["removed"] == [100, 101]
+    assert got["posts"] == 0  # a re-check never saves a posting, whatever the page sends
+    assert got["reports"] == [
+        {"key": "manual:umbrella:job-1", "site": "linkedin", "reason": "", "kind": "recheck", "checked": True, "closed": True,
+         "closed_text": "No longer accepting applications"},
+        {"key": "manual:umbrella:job-2", "site": "linkedin", "reason": "", "kind": "recheck", "checked": True, "closed": False,
+         "closed_text": ""}]
+    assert (got["state"]["linkedin"], got["state"]["rechecks"]) == (2, 2)
+    assert (got["status"]["reads"], got["status"]["rechecks"], got["status"]["done"]) == (0, 2, 2)
+
+
+@needs_node
+def test_reads_and_re_checks_share_one_daily_cap_and_one_pause(tmp_path):
+    got = worker_case(tmp_path, """jobwatch.limits = { per_day: 3, pause_min: 120, pause_max: 180 };
+jobwatch.jobs = [rc(1), li(2), rc(3), li(4), rc(5)]; jobwatch.waiting = 5;
+await ready();
+const kinds = [];
+for (let i = 0; i < 5; i++) {
+  const before = tabs.length;
+  await A.tick();
+  if (tabs.length > before) {
+    const t = lastTab(); kinds.push(t.url.endsWith('#jobwatch-recheck') ? 'recheck' : 'read');
+    if (kinds[kinds.length - 1] === 'recheck') await recheck(t); else await read(t);
+  }
+  if (i === 0) { at(60000); await A.tick(); }      // inside the pause after the first: nothing opens
+  at(181000);
+}
+const s = state();
+console.log(JSON.stringify({ kinds, tabs: tabs.length, count: s.linkedin, rechecks: s.rechecks }));""")
+    assert got["kinds"] == ["recheck", "read", "recheck"] and got["tabs"] == 3  # three pages in all, then LinkedIn is capped
+    assert (got["count"], got["rechecks"]) == (3, 2)  # (the status stays "waiting": Indeed has its own pages left)
+
+
+@needs_node
+def test_a_posting_message_from_a_re_check_page_is_refused_and_nothing_is_saved(tmp_path):
+    got = worker_case(tmp_path, """jobwatch.jobs = [rc(1)]; jobwatch.waiting = 1;
+await ready(); await A.tick();
+let refused = '';
+try { await read(lastTab()); } catch (e) { refused = e.message; }
+console.log(JSON.stringify({ refused, posts: posts().length, removed, reports: reports().map((r) => [r.outcome, r.kind]), noText: state().noText }));""")
+    assert "only being re-checked" in got["refused"] and got["posts"] == 0 and got["removed"] == [100]
+    assert got["reports"] == [["no_text", "recheck"]] and got["noText"] == 1
+
+
+@needs_node
+def test_only_the_page_being_re_checked_may_answer_a_re_check(tmp_path):
+    got = worker_case(tmp_path, """jobwatch.jobs = [li(1), rc(2)]; jobwatch.waiting = 2;
+await ready(); await A.tick();
+let onRead = '';
+try { await A.onRecheck({ closed: true }, sender(lastTab())); } catch (e) { onRead = e.message; }   // a page being read answers nothing to it
+const stillReading = state().current !== null && state().current.kind === 'read';
+await read(lastTab()); at(181000); await A.tick();
+let wrongJob = '';
+const t = lastTab();
+try { await A.onRecheck({ closed: true }, { tab: { id: t.id, url: 'https://www.linkedin.com/jobs/view/4000000077/' } }); } catch (e) { wrongJob = e.message; }
+at(181000); await A.tick();
+console.log(JSON.stringify({ onRead, stillReading, wrongJob, reports: reports().map((r) => [r.outcome, r.checked, r.closed]) }));""")
+    assert "not being re-checked" in got["onRead"] and got["stillReading"] is True
+    assert "doesn't show the job's posting" in got["wrongJob"]
+    assert got["reports"] == [["no_text", None, None]]  # the wrong page is a failure, never a closed answer; the real read sent none
+
+
+@needs_node
+def test_an_answer_that_is_not_closed_or_open_is_a_failure_not_a_guess(tmp_path):
+    got = worker_case(tmp_path, """jobwatch.jobs = [rc(1)]; jobwatch.waiting = 1;
+await ready(); await A.tick();
+let refused = '';
+try { await recheck(lastTab(), { closed: 'maybe' }); } catch (e) { refused = e.message; }
+console.log(JSON.stringify({ refused, reports: reports().map((r) => [r.outcome, r.kind, r.checked]), noText: state().noText }));""")
+    assert "doesn't show the job's posting" in got["refused"]
+    assert got["reports"] == [["no_text", "recheck", None]] and got["noText"] == 1
+
+
+@needs_node
+@pytest.mark.parametrize("failure, kind", [
+    ({"error": "the page doesn't show the posting: it asks to sign in.", "wall": "signin"}, "trouble"),
+    ({"error": "captcha", "wall": "captcha"}, "trouble"),
+    ({"error": "refused", "status": 429, "wall": "blocked"}, "trouble"),
+    ({"error": "notice", "wall": "restricted"}, "trouble"),
+])
+def test_a_sign_in_or_security_page_on_a_re_check_stops_the_day_and_reports_nothing_closed(tmp_path, failure, kind):
+    got = worker_case(tmp_path, f"""jobwatch.jobs = [rc(1), rc(2)]; jobwatch.waiting = 2;
+await ready(); await A.tick();
+await A.onFailed({json.dumps(failure)}, sender(lastTab()));
+const s = state();
+at(4 * 3600 * 1000); await A.tick();
+console.log(JSON.stringify({{ stopped: s.pausedDay === s.day, tabs: tabs.length, removed, reports: reports() }}));""")
+    assert got["stopped"] is True and got["tabs"] == 1 and got["removed"] == []  # the tab stays for the person
+    trouble, paused = got["reports"]
+    assert trouble["outcome"] == kind and trouble["kind"] == "recheck" and "closed" not in trouble and "checked" not in trouble
+    assert paused["event"] == "paused"
+
+
+@needs_node
+def test_two_re_checks_in_a_row_that_could_not_tell_stop_the_day_like_two_reads_do(tmp_path):
+    got = worker_case(tmp_path, """jobwatch.jobs = [rc(1), rc(2), rc(3)]; jobwatch.waiting = 3;
+await ready();
+const noText = [];
+for (let i = 0; i < 3; i++) {
+  await A.tick();
+  if (tabs.length > i) await A.onFailed({ error: 'the page has no posting text on it', wall: '' }, sender(lastTab()));
+  noText.push(state().noText + ':' + (state().pausedDay === state().day));
+  at(181000);
+}
+console.log(JSON.stringify({ noText, tabs: tabs.length, closedReports: reports().filter((r) => r.closed === true).length }));""")
+    assert got["noText"] == ["1:false", "2:true", "2:true"] and got["tabs"] == 2 and got["closedReports"] == 0
+
+
+@needs_node
+def test_a_re_check_that_worked_between_two_failures_starts_the_count_again(tmp_path):
+    got = worker_case(tmp_path, """jobwatch.jobs = [rc(1), rc(2), rc(3)]; jobwatch.waiting = 3;
+await ready();
+await A.tick(); await A.onFailed({ error: 'no posting text', wall: '' }, sender(lastTab())); at(181000);
+await A.tick(); await recheck(lastTab(), { closed: true }); const afterAnswer = state().noText; at(181000);
+await A.tick(); await A.onFailed({ error: 'no posting text', wall: '' }, sender(lastTab()));
+console.log(JSON.stringify({ afterAnswer, noText: state().noText, stopped: state().pausedDay === state().day }));""")
+    assert got == {"afterAnswer": 0, "noText": 1, "stopped": False}
+
+
+@needs_node
+def test_the_tab_the_person_closes_during_a_re_check_is_a_cancelled_try_not_an_answer(tmp_path):
+    got = worker_case(tmp_path, """jobwatch.jobs = [rc(1)]; jobwatch.waiting = 1;
+await ready(); await A.tick();
+await A.onTabRemoved(lastTab().id);
+console.log(JSON.stringify({ reports: reports(), stopped: state().pausedDay === state().day }));""")
+    assert got["reports"] == [{"outcome": "cancelled", "key": "manual:umbrella:job-1", "site": "linkedin", "reason": "the tab was closed",
+                               "kind": "recheck"}] and got["stopped"] is False

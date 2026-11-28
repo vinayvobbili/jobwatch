@@ -271,11 +271,19 @@ posting, logs "Read <title> at <company> from linkedin.com" (or `indeed.com`) in
 Sent by auto-read (`auto-reader.js`) before each read. `linkedin` and `indeed` are how many reads the extension has left
 today for each site; a site with none gets no job. `limit` is at most 5. → `{"enabled": true, "limits": {"per_day": 25,
 "daily_max": 50, "pause_min": 120, "pause_max": 180}, "waiting": 12, "jobs": [{"key": "…", "site":
-"linkedin", "url": "https://www.linkedin.com/jobs/view/3900000123/", "title": "…", "company": "…"}]}`. jobwatch chooses:
-jobs that pass the title, place, pay and fit filters Today applies, with no text, not closed, a duplicate, snoozed or
-skipped, not tried in the last 3 days, and at a company with no own board it watches, best first. With the setting off:
-`enabled: false` and no jobs. The extension clamps `limits` to its own ceilings (25 a site by default, 50 in all, a
-pause never under 60 s) whatever this says.
+"linkedin", "url": "https://www.linkedin.com/jobs/view/3900000123/", "title": "…", "company": "…", "kind": "read"}]}`.
+jobwatch chooses: jobs that pass the title, place, pay and fit filters Today applies, with no text, not closed, a
+duplicate, snoozed or skipped, not tried in the last 3 days, and at a company with no own board it watches, best first.
+With the setting off: `enabled: false` and no jobs. The extension clamps `limits` to its own ceilings (25 a site by
+default, 50 in all, a pause never under 60 s) whatever this says.
+
+`recheck=1` (new, with feature `auto-recheck`) says the extension knows the `"recheck"` kind (an older one never asks, so it
+is never handed one: it would read the page and save its text). A `"recheck"` item is a LinkedIn or Indeed job to open
+again, only to see whether it is closed (the daily posting check cannot read those pages). The list is in this order: open
+applications to re-check, queued jobs to re-check, jobs to read (queued first, then Today's best), then Today's jobs to
+re-check (fit 70 and up first, then the rest, newest first). A job is re-checked at most once in 24 hours (a read of its
+posting counts), never when it is verified closed, and a try that could not tell is not repeated until the next day. Reads and
+re-checks are one budget: `linkedin` and `indeed` count both, and the extension's caps are the same for both.
 
 ### `POST /ext/read-report`
 
@@ -283,3 +291,11 @@ Tells jobwatch what auto-read did, for Activity (and so a job that gave no text 
 Either `{"outcome": "no_text" | "trouble" | "cancelled", "key": "…", "site": "linkedin", "reason": "…"}` (logged "Couldn't
 read <title> at <company> from linkedin.com: <reason>") or `{"event": "paused" | "resumed" | "off" | "on", "reason":
 "…"}`; a `paused` with a reason is a stop for the day, logged as worth a look. → `{"ok": true}`; anything else `400`.
+
+A re-check's answer (0.13.4): `{"checked": true, "closed": true | false, "closed_text": "…", "key": "…", "site":
+"linkedin"}`. Closed marks the job closed the way Read posting does (confirmed: the site's own page said so; a queued job
+or application becomes a closed-posting notice) and open notes the look (not again for 24 hours; a mark seen once is
+cleared). Only this answer is sent: no posting text, and nothing is saved or scored. A re-check that could not tell (the
+page failed, or showed a sign-in or a security check) is the same body with `kind: "recheck"` and an `outcome` (or no
+`closed`): logged "Couldn't re-check …", nothing recorded but today's try. Activity gets one entry a day, "Re-checked N
+LinkedIn/Indeed postings: M closed", with the closed ones listed.

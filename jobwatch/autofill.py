@@ -447,6 +447,8 @@ def posting(cfg: Config, store: Store, body: dict, get=None) -> dict:
         if store.set_closed(got["key"], True):
             store.add_note(got["key"], f"Posting read: {gone}, so it looks closed")
         got["said"] += f"; {gone}"
+    if filltext.browser_site(store.find(got["key"])[0].url):  # a look at the page: no re-check of it is needed today
+        store.set_posting_checked(got["key"])
     return not_scored(store, got)
 
 

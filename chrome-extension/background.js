@@ -134,6 +134,7 @@ async function handle(msg, tabId, sender) {
     case 'posting': return posting(tabId);
     // a page read by itself (auto-reader.js) answers to the auto-reader; one jobwatch's Read posting button opened, as before
     case 'readPosting': return (await autoReader.owns(sender)) ? autoReader.onPosting(msg, sender) : readPosting(msg, sender);
+    case 'recheckPage': return (await autoReader.owns(sender)) ? autoReader.onRecheck(msg, sender) : { ok: false }; // from no other tab
     case 'readInBackground': return readInBackground(msg, sender);
     case 'readFailed': return (await autoReader.owns(sender)) ? autoReader.onFailed(msg, sender) : readFailed(msg, sender);
     case 'closeReadTab': return closeReadTab(sender);

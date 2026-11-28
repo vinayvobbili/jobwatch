@@ -30,6 +30,31 @@ The extension then opens that job's page in a tab behind the one you are using, 
 closes the tab. The text is saved exactly as **Read posting** saves it. Scoring follows your usual scoring settings
 (automatic scoring and its caps); reading never forces a score.
 
+## Re-checking for a closed posting
+
+jobwatch's own daily check that postings are still up can't read LinkedIn or Indeed pages either, so a closed job
+there used to be found only when you pressed **Read posting**. With automatic reading on, the extension also
+**re-checks** the LinkedIn and Indeed jobs you already have, in the same slow way, and a posting taken down is marked
+closed (a queued job or an application also becomes a closed-posting notice, as for any other board).
+
+- It opens the job's page in a background tab and looks only at the page's top card and the words that say a posting
+  is closed ("No longer accepting applications", Indeed's "expired"). It tells jobwatch one thing, closed or still
+  open. The posting's text is not sent, saved again or scored: the text you have stays as it is.
+- Which jobs, and in what order: your open applications first, then your queued jobs, then jobs to read (queued
+  first, then Today's best), then the jobs on Today you are most likely to act on (fit 70 and up first, then the rest,
+  newest first). A job is re-checked at most once in 24 hours (a read of its posting counts as a look), and never when
+  it is already confirmed closed.
+- A page that doesn't load, or shows a sign-in, a security check or an error, is never taken for a closed posting: it
+  counts toward the same stop for the day as a read does, and the job is tried again tomorrow.
+- It is one budget with reading: the daily pages (below) count reads and re-checks together, and when the day's limit is
+  reached the order above decides what got done first: re-checks of applications and queued jobs, then unread
+  jobs, then Today's re-checks.
+- Activity gets one entry a day, "Re-checked 12 LinkedIn/Indeed postings: 2 closed", with the closed ones listed.
+  Settings > Applying shows today's count, "Reading postings: 7 of 50 today (5 reads, 2 re-checks)": 50 is both
+  sites' limits together (25 each by default).
+
+It needs the extension at 0.13.4 or newer; an older extension only reads.
+
 ## The limits
 
 These are the defaults. Each can be tightened in Settings > Applying > Read postings automatically, and loosened only
@@ -37,8 +62,8 @@ up to a hard ceiling that no setting can pass.
 
 - One job at a time, never two tabs, one page load per job. It doesn't scroll, click or follow a link.
 - A random pause of 2 to 3 minutes between two reads (never under 1 minute, whatever the setting).
-- At most 25 reads a day for each site, and never more than 50 a day for LinkedIn and Indeed together. The day is your
-  local day; a restart of Chrome or the computer doesn't reset the count.
+- At most 25 pages a day for each site, reads and re-checks together, and never more than 50 a day for LinkedIn and
+  Indeed together. The day is your local day; a restart of Chrome or the computer doesn't reset the count.
 - Only while Chrome is open, and not while you are using a LinkedIn or Indeed tab. Come back from a break or switch to
   another tab and it reads again.
 
@@ -57,8 +82,8 @@ The tab that showed the trouble is left open so you can look at it. Sign in or s
 
 - Today shows a line such as "Reading postings: 3 of 12 today · next in 2m" with **Pause**, **Resume** and **Off**.
   The extension's side panel shows the same line and buttons.
-- Activity lists every read ("Read Platform Engineer at Initech from linkedin.com"), every job it couldn't read and why,
-  and every pause, resume and stop.
+- Activity lists every read ("Read Platform Engineer at Initech from linkedin.com"), the day's re-checks, every job it
+  couldn't read or re-check and why, and every pause, resume and stop.
 - **Off** in the panel or on Today turns it off in that browser. Unticking Read postings automatically in Settings
   turns it off everywhere; the extension then reads nothing, whatever it was told before.
 - The extension's options page has a checkbox that stops it in that browser even if jobwatch's setting is on.
@@ -77,7 +102,7 @@ In jobwatch's Settings, Applying tab:
 ```yaml
 autoread:
   enabled: false     # off until you turn it on
-  per_day: 25        # a day for each site; 1 to 50, and both sites together never pass 50
+  per_day: 25        # pages a day for each site, reads and re-checks together; 1 to 50, and both sites never pass 50
   pause_min: 120     # seconds; 60 or more
   pause_max: 180     # seconds; at least 30 more than pause_min
 ```

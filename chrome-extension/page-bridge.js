@@ -13,7 +13,8 @@
  *   bridge -> page   { type: 'jobwatch:read-posting-done', key, ok, said?, closed?, has_text?, scoring?, reopened?,
  *                      not_scored?: { code, text, said }, error? }
  *   page -> bridge   { type: 'jobwatch:auto-read', command: 'status' | 'pause' | 'resume' | 'off' | 'on' }
- *   bridge -> page   { type: 'jobwatch:auto-read-status', status: { state, done, planned, nextAt, reason, buttons } | null }
+ *   bridge -> page   { type: 'jobwatch:auto-read-status', status: { state, done, planned, nextAt, reason, buttons,
+ *                      reads, rechecks, cap } | null }
  * (the last two: reading postings by itself, see auto-reader.js; the page shows its status and the buttons)
  * The bridge marks the page (<html data-jobwatch-bridge="1">) so the page knows, without waiting, whether to ask, and
  * then asks the service worker what it can do (a `ping`) and writes the answer to <html data-jobwatch-caps="...">, a
@@ -64,6 +65,7 @@
       type: AUTO_STATUS,
       status: {
         state: /^\w+$/.test(String(a.state)) ? String(a.state) : '', done: num(a.done), planned: num(a.planned), nextAt: num(a.nextAt),
+        reads: num(a.reads), rechecks: num(a.rechecks), cap: num(a.cap),
         reason: typeof a.reason === 'string' ? a.reason.slice(0, 300) : '',
         buttons: (Array.isArray(a.buttons) ? a.buttons : []).filter((b) => AUTO_BUTTONS.includes(b)),
       },

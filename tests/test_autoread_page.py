@@ -115,13 +115,81 @@ def test_settings_offers_it_off_with_the_limits_in_plain_words_and_the_risk_note
         assert not card.locator("input[type=checkbox]").is_checked()  # off at first: a new user opts in
         text = card.inner_text()
         assert "LinkedIn may restrict accounts that look automated. These limits keep reading slow and small; you can turn it off anytime." in text
-        assert "a random 2 to 3 minutes apart" in text and "At most 25 a day for each site" in text and "never more than 50 a day in all" in text
+        assert "a random 2 to 3 minutes apart" in text and "At most 25 pages a day for each site, reads and re-checks together" in text
+        assert "never more than 50 a day in all" in text
         assert "at the first sign of trouble" in text
+        assert "re-checks the LinkedIn and Indeed jobs you already have, for a posting taken down" in text
+        assert "never saves the posting again or changes its score" in text and "Pages a day for each site" in text
         card.locator("input[type=number]").first.fill("10")
-        sync_api.expect(card.locator("#autoread-words")).to_contain_text("At most 10 a day for each site")
+        sync_api.expect(card.locator("#autoread-words")).to_contain_text("At most 10 pages a day for each site")
         assert page.errors == []
     finally:
         page.close()
+
+
+COUNTING = ('{ state: "waiting", done: 7, planned: 12, nextAt: Date.now() + 119000, reason: "", buttons: ["pause", "off"], '
+            'reads: 5, rechecks: 2, cap: 50 }')
+
+
+def open_settings(browser, server, status: str | None):
+    page = browser.new_page(viewport={"width": 1100, "height": 900})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    if status:
+        page.add_init_script(BRIDGE % status)
+    page.goto(f"http://127.0.0.1:{server}/#settings/apply")
+    page.wait_for_load_state("networkidle")
+    return page
+
+
+def test_the_settings_card_counts_the_days_pages_as_reads_and_re_checks(browser, server, alert_jobs):
+    page = open_settings(browser, server, COUNTING)
+    try:
+        count = page.locator("#autoread-count")
+        sync_api.expect(count).to_be_visible()
+        sync_api.expect(count).to_have_text("Reading postings: 7 of 50 today (5 reads, 2 re-checks)")
+        page.evaluate("() => { window.autoStatus = { ...window.autoStatus, done: 1, reads: 0, rechecks: 1 }; "
+                      "window.postMessage({ type: 'jobwatch:auto-read', command: 'on' }, location.origin); }")
+        sync_api.expect(count).to_have_text("Reading postings: 1 of 50 today (0 reads, 1 re-check)")
+        assert page.errors == []
+    finally:
+        page.close()
+
+
+def test_the_settings_card_shows_no_count_without_the_extension_or_with_jobwatchs_setting_off(browser, server, alert_jobs):
+    for status in (None, DISABLED):
+        page = open_settings(browser, server, status)
+        try:
+            page.wait_for_timeout(300)
+            assert page.locator("#autoread-count").count() == 1 and not page.locator("#autoread-count").is_visible()
+        finally:
+            page.close()
+
+
+@needs_node
+def test_the_bridge_passes_the_days_count_to_the_page_and_nothing_else(tmp_path):
+    js = tmp_path / "bridge.js"
+    js.write_text(f"""const B = require({json.dumps(str(EXT / 'page-bridge.js'))});
+console.log(JSON.stringify([B.statusMessage({{ ok: true, paired: true, state: 'waiting', done: 7, planned: 9, nextAt: 5, reason: '', buttons: ['pause', 'x'],
+  reads: 5, rechecks: 2, cap: 50, token: 'secret' }}).status, B.statusMessage({{ paired: false }}).status]));""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    status, none = json.loads(r.stdout)
+    assert status == {"state": "waiting", "done": 7, "planned": 9, "nextAt": 5, "reads": 5, "rechecks": 2, "cap": 50,
+                      "reason": "", "buttons": ["pause"]} and none is None
+
+
+@needs_node
+def test_the_count_line_follows_the_numbers_and_says_nothing_it_does_not_know(tmp_path):
+    js = tmp_path / "count.js"
+    js.write_text(f"""{page_function('autoReadCount')}
+console.log(JSON.stringify([autoReadCount({{ state: 'waiting', done: 7, cap: 50, reads: 5, rechecks: 2 }}),
+  autoReadCount({{ state: 'capped', done: 50, cap: 50, reads: 49, rechecks: 1 }}), autoReadCount({{ state: 'disabled', done: 0, cap: 50 }}),
+  autoReadCount({{ state: 'waiting', done: 2, reads: 2, rechecks: 0 }}), autoReadCount(null)]));""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == ["Reading postings: 7 of 50 today (5 reads, 2 re-checks)",
+                                    "Reading postings: 50 of 50 today (49 reads, 1 re-check)", "", "", ""]  # no cap yet: no count
 
 
 def test_saving_the_card_writes_the_setting_and_a_ceiling_is_refused(server, watchlist, alert_jobs):
@@ -174,5 +242,6 @@ console.log(JSON.stringify([autoreadWords(25, 120, 180), autoreadWords(5, 90, 60
     r = subprocess.run(["node", str(js)], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     default, slow = json.loads(r.stdout)
-    assert default.startswith("One job at a time, a random 2 to 3 minutes apart. At most 25 a day for each site")
-    assert slow.startswith("One job at a time, a random 1.5 to 10 minutes apart. At most 5 a day for each site")
+    assert default.startswith("One job at a time, a random 2 to 3 minutes apart. At most 25 pages a day for each site, "
+                              "reads and re-checks together")
+    assert slow.startswith("One job at a time, a random 1.5 to 10 minutes apart. At most 5 pages a day for each site")
