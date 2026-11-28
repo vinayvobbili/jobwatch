@@ -16,6 +16,15 @@
   `--count` prints only how many entries match. All of them combine with `--since`, `--kind`, `--notable` and
   `--details`. The page's Activity tab has no search box, so it is unchanged. Guide: The page, Activity.
 
+- Fixed: **a job you score no longer vanishes from Today before you have read the score.** When a score came in (the
+  Score button, Read posting's automatic score or the background scorer) and put the job under your fit filter (the
+  saved minimum, or the Fit chip), the card disappeared on the spot. It now stays where it is, with its ring and gaps,
+  and a calm chip where the fit pill goes: "Below your fit filter (75): leaves Today on refresh" (its hover says why).
+  It leaves at the next refresh: opening Today again (another tab and back, Check for new jobs, a reload) or changing a
+  filter, search, sort or page. The page drawing itself again for another score doesn't move it, and the cards around it
+  don't shift. Skip is unchanged: that card still goes at once, with its Undo. The tiles and the hidden-by-filters counts
+  are not held back. Guide: The page, Today.
+
 - Changed: **the LCA chip opens the filings behind the figure, not the DOL's generic page.** The DOL publishes H-1B
   filings only as spreadsheets per fiscal year and quarter and has no page per filing, so the chip now opens
   h1bdata.info (an independent site that republishes those files) on its search for the employer and job title, with

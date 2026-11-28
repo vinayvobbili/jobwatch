@@ -151,6 +151,12 @@ h1.hero-title { font-size: 40px; letter-spacing: -.035em; }
   white-space: nowrap; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
 .fitchip.hi { --c: var(--good); } .fitchip.mid { --c: var(--warn); } .fitchip.lo { --c: var(--bad); }
+/* a card kept on Today after its score fell under the fit filter: this chip is in the fit pill's place, calm and a
+   few words wide so the card keeps its shape, and the card (drawn in place, never faded) leaves at the next refresh */
+.fitchip.stay { --c: var(--warn); margin-top: 0; max-width: 12.5em; white-space: normal; line-height: 1.25; text-align: left;
+  font-size: 11px; font-weight: 650; padding: 3px 9px; border-radius: 12px; cursor: help; }
+.fitchip.stay svg { vertical-align: -2px; margin-right: 4px; }
+.card.job[data-stay] { animation: none; }
 .stat.lead { color: #fff; border-color: transparent; background: var(--grad); }
 .stat.lead .lbl { color: rgba(255, 255, 255, .82); }
 .stat.warn .num { color: var(--warn); }
@@ -2429,6 +2435,7 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
   .card.job > .jc-rows { grid-area: 2 / 1 / 3 / -1; }
   .chat-fab { right: 16px; bottom: 16px; } .chat-pop { right: 16px; bottom: 16px; height: calc(100vh - 90px); }
   .fitbox { text-align: left; margin-top: 8px; } .ring { margin: 0; }
+  .fitchip.stay { max-width: 9.5em; }
   .fpart .v { max-width: 62vw; } .fbar .sep { display: none; }
   /* the tabs get a row of their own, scrolling sideways if they must, so the page never does */
   .jump { flex: 1 0 100%; width: auto; } .jump-list { width: 100%; }
@@ -3160,8 +3167,9 @@ function staleNote(fit) {
   if (fit.stale_why !== "marked") return "scored under an older resume";
   return "marked stale" + (fit.stale_at ? ` on ${String(fit.stale_at).slice(0, 10)}` : "") + (fit.stale_reason ? `: ${fit.stale_reason}` : "");
 }
-// key: the job's, for its Rescore button and so a new score from /events can take this one's place
-function fitBox(fit, key) {
+// key: the job's, for its Rescore button and so a new score from /events can take this one's place. `stay`: the fit
+// filter a card kept on Today fell under (see STAYING): a chip says so where the fit pill goes.
+function fitBox(fit, key, stay = 0) {
   if (!fit) return null;
   const s = Math.round(fit.score);
   return h("div", { class: "fitbox" + (fit.stale ? " stale" : "") + (key && RESCORING.has(key) ? " rescoring" : ""),
@@ -3173,7 +3181,7 @@ function fitBox(fit, key) {
       fit.stale ? h("i", { class: "stale-badge" + (fit.stale_why === "marked" ? " marked" : ""), title: staleNote(fit),
                            role: "img", "aria-label": staleNote(fit) }, icon("clock", 12)) : null,
       key ? rescoreButton(key) : null),
-    fitChip(s),
+    stay ? stayChip(s, stay) : fitChip(s),
     h("small", { class: fit.reconciled ? "reconciled" : null, "data-reconciled": fit.reconciled ? "1" : null,
                  title: fit.reconciled ? `Reconciled with your profile: ${fit.reconciled.join("; ")}` : null },
       `must-haves ${fit.must_haves_met}/${fit.must_haves_total}`),
@@ -3255,22 +3263,92 @@ let redrawTimer = 0;
 function redrawUnscored(keys) {
   if (!keys.some(k => document.getElementById("job-" + k) && !document.querySelector(`[data-fit="${CSS.escape(k)}"]`))) return;
   clearTimeout(redrawTimer);
-  redrawTimer = setTimeout(redrawInPlace, 300);
+  redrawTimer = setTimeout(() => redrawInPlace(true), 300);  // a score's own redraw: cards staying on Today stay
 }
+
+// -- A scored card stays on Today until the next refresh. A score that arrives for a card on Today (the Score button,
+// Read posting's automatic score, the background scorer's event) can put the job under the fit filter, the saved
+// minimum or the Fit chip, and the list would drop the card before it was read. The card is kept in STAYING instead,
+// with its new score and the place it stood; Today puts it back at that place whenever it is drawn again, with a
+// chip saying why. The next refresh forgets it: Today opened again (a tab switch, Check for new jobs, a reload), or a
+// filter, search, sort or page changed. Skip is not a score: that card leaves at once, with its Undo.
+const STAYING = new Map();  // key -> { job: the job with its new score, at: its place in the list, cut: the fit it fell under }
+const staying = { keep: false };  // redrawInPlace(true): this redraw of Today is a score's own, not a refresh
+// The fit filter a score falls under (the higher of the saved minimum and the Fit chip); 0 if it passes both
+function stayCut(fit, minFit, chip) {
+  if (!fit) return 0;
+  const s = fitValue(fit);
+  return Math.max(minFit && s < minFit ? minFit : 0, chip && s < chip ? chip : 0);
+}
+// Keeps `job` staying when its new `fit` falls under a cut, at place `at` (one already staying keeps its place); a
+// score that passes now lets it go. True if it stays.
+function stayAdd(pins, job, fit, at, minFit, chip) {
+  const cut = stayCut(fit, minFit, chip);
+  if (!cut) { pins.delete(job.key); return false; }
+  const was = pins.get(job.key);
+  // saved: under the watchlist's minimum, which the server applied to the list (a client-side refresh must drop it too)
+  pins.set(job.key, { job: { ...job, fit, unscored: null }, at: was ? was.at : at, cut,
+    saved: !!minFit && fitValue(fit) < minFit });
+  return true;
+}
+// The cards to draw with each staying job back at its place (the list's own copy of it, if it has one, replaced)
+function stayInsert(items, pins) {
+  if (!pins.size) return items;
+  const out = items.filter(j => !pins.has(j.key));
+  [...pins.values()].sort((a, b) => a.at - b.at).forEach(p => out.splice(Math.min(p.at, out.length), 0, p.job));
+  return out;
+}
+// A refresh forgets every staying card, unless it is the redraw a score itself asks for; the ones forgotten are returned
+function stayClear(pins, keep = false) {
+  const gone = keep ? [] : [...pins.values()];
+  if (!keep) pins.clear();
+  return gone;
+}
+// The cut a card is staying under (0: it isn't); only Today's cards stay
+const stayingCut = key => (tab === "today" && STAYING.get(key)?.cut) || 0;
+// `fit` has come for `key`'s card on Today: it stays if the score would drop it. True: it does (draw it with stayRedraw).
+function stayHold(key, fit) {
+  if (tab !== "today") return false;
+  const card = document.getElementById("job-" + key), job = todayJobs.find(j => j.key === key) || STAYING.get(key)?.job;
+  if (!card || !job) return false;
+  const held = stayAdd(STAYING, job, fit, [...card.parentNode.children].indexOf(card), (settings.filters || {}).min_fit, todayView.fit);
+  if (held && todayJobs.includes(job)) job.fit = fit;  // the list's own copy knows the score: a filter change then hides it
+  return held;
+}
+// The staying card drawn again where it stands, with its chip: no new animation, the focus kept on the same control
+function stayRedraw(key) {
+  const old = document.getElementById("job-" + key), pin = STAYING.get(key);
+  if (!old || !pin) return;
+  const focusable = el => [...el.querySelectorAll("a[href], button, input, select, textarea, [tabindex]")];
+  const at = old.contains(document.activeElement) ? focusable(old).indexOf(document.activeElement) : -1;
+  const card = todayCard(pin.job, todayCanScore, parseInt(old.style.getPropertyValue("--i"), 10) || 0);
+  old.replaceWith(card);
+  if (at >= 0) focusable(card)[at]?.focus({ preventScroll: true });
+}
+const stayChip = (score, cut) => h("span", { class: "fitchip stay",
+  title: `This job scored ${score}, under your fit filter of ${cut}. It stays here so you can read its score, gaps and ` +
+    "reasons, and leaves Today the next time the list refreshes: Today opened again, a filter, search or sort changed, " +
+    "Check for new jobs, or a reload." }, icon("clock", 11), `Below your fit filter (${cut}): leaves Today on refresh`);
 // /events: a rescore's new score (or why it failed) takes the place of the job's rings on the page
 function listenForEvents() {
   if (typeof EventSource === "undefined") return;
   const es = new EventSource(`/events?t=${encodeURIComponent(TOKEN)}`);
   es.addEventListener("score", e => {
-    const d = JSON.parse(e.data);
+    const d = JSON.parse(e.data), keys = d.keys || [d.key];
     RESCORING.delete(d.key);
-    redrawUnscored(d.keys || [d.key]);
-    for (const k of d.keys || [d.key])
+    // A card on Today the score would drop stays, drawn again where it stands; the others are drawn as before.
+    const held = keys.filter(k => stayHold(k, d.fit)), rest = keys.filter(k => !held.includes(k));
+    held.forEach(stayRedraw);
+    redrawUnscored(rest);
+    for (const k of rest)
       document.querySelectorAll(`[data-fit="${CSS.escape(k)}"]`).forEach(el => el.replaceWith(fitBox(d.fit, k)));
     toast(`New score: ${Math.round(d.fit.score)} by ${scorerLabel(d.fit.scored_by || "")}` + (d.note ? `. ${d.note}` : ""),
       null, d.note ? "" : "win");
-    if (d.note) for (const k of d.keys || [d.key]) cardNote(k, d.note);
-    fetchAdvice(d.keys || [d.key]).then(showAdvice);
+    if (d.note) for (const k of keys) cardNote(k, d.note);
+    fetchAdvice(keys).then(said => {
+      for (const k of held) if (STAYING.has(k) && said[k]) Object.assign(STAYING.get(k).job, said[k]);  // a later redraw has them
+      showAdvice(said);
+    });
   });
   es.addEventListener("score-failed", e => {
     const d = JSON.parse(e.data);
@@ -3727,8 +3805,9 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     people: opts.people === false ? null : peopleRow(job),
     note: job.note && job.status !== "queued" ? h("div", { class: "note clamp", title: job.note }, job.note) : null,
   };
+  const stay = stayingCut(job.key);  // kept on Today after a score under the fit filter, until the next refresh
   return h("div", { class: `card job fit-${job.fit ? fitClass(job.fit.score) : "none"}`, id: "job-" + job.key,
-    style: `--i:${Math.min(i, 12)}` },
+    "data-stay": stay ? "1" : null, style: `--i:${Math.min(i, 12)}` },
     monogram(job.company, true),
     h("div", { class: "jc-id" },
       h("div", { class: "jc-title" },
@@ -3744,7 +3823,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     verdictLine(job),
     above ? h("div", { class: "jc-note" }, above) : null,
     h("div", { class: "row jc-foot" }, corner ? actions.flat(Infinity).filter(a => a !== scorer) : actions),
-    fitBox(job.fit, job.key) || noFitBox(job, corner));
+    fitBox(job.fit, job.key, stay) || noFitBox(job, corner));
 }
 
 // The same opening (or maybe) as a job already applied to, queued or skipped: flagged, never hidden.
@@ -3811,6 +3890,7 @@ async function mark(job, status, note, label, undoStatus) {
   const card = document.getElementById("job-" + job.key);
   if (status === "applied") { confetti(origin); label = `🎉 Applied: ${job.title}. ${cheer()}`; drawPace(); }
   await leave(card, status === "skipped" ? -1 : 1);
+  STAYING.delete(job.key);  // a card kept after its score goes like any other: at once
   if (tab === "today") {
     todayJobs = todayJobs.filter(j => j.key !== job.key);
     if (todayJobs.length && !main.querySelector(".card.job")) drawToday();
@@ -3985,9 +4065,14 @@ function extensionHintOnce() {  // the hint, once per browser session: "" after 
   } catch { /* no storage: say it each time */ }
   return " " + EXTENSION_HINT;
 }
-async function redrawInPlace() {
+// keepStaying: a score's own redraw, not a refresh, so the cards staying on Today stay (renderToday reads it, before
+// its first await).
+async function redrawInPlace(keepStaying = false) {
   const y = window.scrollY;
-  await render();
+  staying.keep = keepStaying === true;
+  const drawn = render();
+  staying.keep = false;
+  await drawn;
   window.scrollTo(0, y);
 }
 // What Read posting says when it's done. A posting found closed (the site's banner, a 404 or 410, the board's mark) is
@@ -4057,6 +4142,7 @@ function scoreButton(job, canScore, card = j => todayCard(j, canScore, 0)) {
       job.fit = await api("/api/score", { key: job.key });
       stops.forEach((stop, i) => stop(i === 0));  // one run, counted once
       Object.assign(job, (await fetchAdvice([job.key]))[job.key] || {});  // the card is drawn again from `job`
+      stayHold(job.key, job.fit);  // on Today, a score under the fit filter keeps the card (drawn with its chip)
       redraw(job);
     } catch (e) {
       stops.forEach(stop => stop());
@@ -6554,7 +6640,7 @@ function companyCounts(jobs, v, into = {}) {
   if (v.company && !(v.company in into)) into[v.company] = 0;  // the picked one stays listed, to unpick
   return into;
 }
-let todayJobs = [], drawToday = () => {};
+let todayJobs = [], todayCanScore = false, drawToday = () => {};
 
 // Today's Roles list: a checkbox per kind of work ([key, label] from the server), with how many of Today's jobs
 // name it. Unticking one hides the jobs that are only that kind (see roleShown); the name shows that kind alone,
@@ -6630,6 +6716,7 @@ async function showCompany(name) {
 // the matching jobs themselves (the quick one), what takes longer to work out for each (pay, advice, worth it, why it
 // has no score) and what the filters hide (a hint, not the page). A part that can't come says so where it goes.
 async function renderToday() {
+  stayClear(STAYING, staying.keep);  // opening Today (again) is a refresh: the cards kept after a score go
   if (!settings.companies.length) return renderWelcome();
   const ctx = loadCtx();
   const listPath = "/api/digest?part=list", extraPath = "/api/digest?part=extra";
@@ -6661,6 +6748,7 @@ function drawTodayPage(d, state) {
   let hidden = state.hidden, extraObj = state.extra;  // extraObj: the rest of each job's data, once it has come
   const merge = j => extraObj && extraObj[j.key] ? { ...j, ...extraObj[j.key] } : j;
   todayJobs = d.jobs.map(merge);
+  todayCanScore = d.can_score;
   if (!todayView.seeded) {  // the chips Today opens on (display.today_defaults), once; Any is a click away
     todayView.seeded = true;
     Object.assign(todayView, { fit: (d.defaults || {}).fit || 0, pay: (d.defaults || {}).pay || 0,
@@ -6724,7 +6812,12 @@ function drawTodayPage(d, state) {
     v.kws.clear(); search.value = ""; drawKws(); drawNarrow(); companies.redraw(); drawToday();
   };
 
-  drawToday = () => {
+  // A call from a filter, search, sort or page is a refresh: the cards kept after a score go. The page's own draws
+  // (drawToday({ keepStaying: true })) leave them be.
+  drawToday = ({ keepStaying } = {}) => {
+    // (the list the server filtered by the saved minimum still has them: they go from it too)
+    for (const p of stayClear(STAYING, keepStaying === true))
+      if (p.saved) todayJobs = todayJobs.filter(j => j.key !== p.job.key);
     companyCounts(todayJobs, v, byCompany);
     companies.redraw();
     roles.redraw();
@@ -6755,7 +6848,7 @@ function drawTodayPage(d, state) {
     const top = d.picks && jobs.length > d.picks;
     if (top && !narrowed && !v.all) {
       fill(showing, `Today's ${d.picks} picks, ${SORTED[v.sort]}, of ${jobs.length} matching jobs${olderNote}`);
-      fill(list, spreadPicks(jobs, d.picks).map((j, i) => todayCard(j, d.can_score, i)));
+      fill(list, stayInsert(spreadPicks(jobs, d.picks), STAYING).map((j, i) => todayCard(j, d.can_score, i)));
       fill(pager, h("div", { class: "more-all" }, h("button", { class: "btn", onclick: () => { v.all = true; drawToday(); } },
         `Show all ${jobs.length} matching jobs`)));
       return;
@@ -6771,7 +6864,8 @@ function drawTodayPage(d, state) {
     const widen = !jobs.length && older ? [
       v.posted < 14 ? h("button", { class: "btn", onclick: () => setPosted(14) }, "Widen to 14 days") : null,
       h("button", { class: "btn ghost", onclick: () => setPosted(0) }, "Show any age")] : null;
-    fill(list, jobs.length ? pg.items.map((j, i) => todayCard(j, d.can_score, i))
+    const shown = stayInsert(pg.items, STAYING);  // the cards kept after a score, back where they stood
+    fill(list, shown.length ? shown.map((j, i) => todayCard(j, d.can_score, i))
       : emptyState(!jobs.length && older
         ? `Nothing posted in the last ${dayCount(v.posted)} matches your filters, and ${older} older posting${older === 1 ? " is" : "s are"} hidden by Posted within. Widen it to 14 days or Any to see ${older === 1 ? "it" : "them"}.`
         : todayJobs.length ? "No jobs match these filters. Loosen one and see what turns up."
@@ -6796,14 +6890,14 @@ function drawTodayPage(d, state) {
       Object.keys(byKw).length ? panel("Keywords", kwChips) : null,
       toWatchPanel(),
     ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace), autoReadChip(), checked, scoring, staleScores, showing), list, pager]));
-  drawToday();
+  drawToday({ keepStaying: true });
   if (d.checked) watchChecked(d.checked, checked);
   if (d.scoring) watchScoring(d.scoring, scoring);
   watchScoreState(staleScores);
   watchPay(todayJobs);
   return {
     // the second call's answer: each job gets its pay, advice and the rest, in the cards where they stand
-    setExtra(x) { extraObj = x; todayJobs = todayJobs.map(merge); drawToday(); watchPay(todayJobs); },
+    setExtra(x) { extraObj = x; todayJobs = todayJobs.map(merge); drawToday({ keepStaying: true }); watchPay(todayJobs); },
     // what the filters hide: the filter line and the Companies list know it now
     setHidden(x) { hidden = x; fill(state.bar, filterBar(hidden)); companies.redraw(); },
   };

@@ -71,6 +71,12 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   The **Companies** list beside Today has a checkbox on each company: untick one to leave its jobs out from now on
   (it waits unticked at the bottom of the list, and each change has Undo). Its box filters the list as you type,
   and **All** and **None** tick or untick every company shown, or just the ones that match what you typed.
+  A job you score (the **Score** button, **Read posting**, or the background scorer) whose new fit falls under your
+  fit filter, the saved minimum or the **Fit** chip, **stays on Today until the next refresh** instead of vanishing
+  before you have read it: it keeps its place, its ring and its gaps, and a chip where the fit pill goes says
+  "Below your fit filter (75): leaves Today on refresh". Opening Today again (another tab and back, **Check for new
+  jobs**, a reload) or changing a filter, search, sort or page is the refresh. **Skip** is not a score: that card
+  still goes at once, with its Undo.
   **Details** on a job opens its full posting, whose **Stage** picker moves it to any stage (queued, applied,
   screening, interviewing, offer, rejected, withdrawn, closed by company, skipped or snoozed) with an Undo, so a rejection or a
   withdrawal is one pick away.

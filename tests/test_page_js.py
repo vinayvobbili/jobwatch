@@ -999,6 +999,7 @@ const api = async (path, body) => {
   return path === "/api/advice" ? { advice: { k1: { verdict: { call: "skip" } } } } : { score: 71 };
 };
 const toast = m => toasts.push(m);
+const stayHold = () => false;  // (Today's card kept after a score: the browser test)
 const job = { key: "k1", unscored: null };
 const [bottom] = scoreButton(job, true, j => ({ id: j.key }));
 globalThis.document = { getElementById: () => ({ replaceWith: c => drawn.push(c.id) }) };
@@ -1329,3 +1330,53 @@ console.log(JSON.stringify({ full: view(base), old: view({ ...base, files: [], s
     assert "Examples: Senior Software Engineer" in old["text"] and old["cases"] == []
     assert old["hrefs"] == [["https://www.dol.gov/p", None, "Data: U.S. DOL LCA disclosures ↗"]]
     assert "no page per filing" not in old["text"] and "run jobwatch lca update" in old["text"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_a_scored_card_stays_on_today_until_the_next_refresh(tmp_path):
+    """A score that would drop a visible card from Today (under the saved fit minimum or the Fit chip) keeps it, at
+    the place it stood, and a refresh forgets it. Invented jobs."""
+    js = tmp_path / "stay.js"
+    js.write_text(page_const("fitValue") + page_function("stayCut") + page_function("stayAdd")
+                  + page_function("stayInsert") + page_function("stayClear") + """
+const job = k => ({ key: k, title: "Role " + k });
+const keys = items => items.map(j => j.key).join("");
+const pins = new Map();
+const out = {};
+out.cuts = [stayCut({ score: 60 }, 75, 0), stayCut({ score: 60 }, 0, 70), stayCut({ score: 60 }, 75, 80),
+  stayCut({ score: 90 }, 75, 80), stayCut({ score: 60, story_score: 80 }, 75, 0), stayCut({ score: 60 }, 0, 0),
+  stayCut(null, 75, 0)];
+out.added = [stayAdd(pins, job("c"), { score: 60 }, 2, 75, 0), stayAdd(pins, job("a"), { score: 90 }, 0, 75, 0)];
+out.pinned = [...pins.keys()].join("");
+out.cutKept = pins.get("c").cut;
+out.unscoredNow = pins.get("c").job.unscored;
+// the list as the server now sends it (c is gone, d takes its place at the end): c goes back at its place
+out.back = keys(stayInsert([job("a"), job("b"), job("d")], pins));
+// a copy of c the list still has (the cached one) is replaced, not shown twice
+out.noDupes = keys(stayInsert([job("a"), job("c"), job("b")], pins));
+// a second card, earlier in the list, and a place past the end
+stayAdd(pins, job("x"), { score: 50 }, 0, 75, 0);
+stayAdd(pins, job("z"), { score: 50 }, 9, 75, 0);
+out.two = keys(stayInsert([job("a"), job("b"), job("d")], pins));
+// scored again from another place: it keeps the place it first had; one that passes now is let go
+stayAdd(pins, job("c"), { score: 55 }, 7, 75, 0);
+out.keepsPlace = pins.get("c").at;
+out.letGo = [stayAdd(pins, job("c"), { score: 99 }, 7, 75, 0), pins.has("c")];
+// the page's own redraw keeps them; a refresh forgets every one
+// (one under the saved minimum, the list the server filtered with it should lose too; one under only the chip, not)
+stayAdd(pins, job("y"), { score: 60 }, 1, 0, 70);
+out.saved = [pins.get("x").saved, pins.get("y").saved];
+out.afterOwnRedraw = [stayClear(pins, true).length, pins.size];
+const gone = stayClear(pins);
+out.afterRefresh = [gone.map(p => p.job.key).join(""), pins.size];
+out.empty = keys(stayInsert([job("a")], pins));
+console.log(JSON.stringify(out));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == {
+        "cuts": [75, 70, 80, 0, 0, 0, 0],  # the higher cut it falls under; the story fit is compared
+        "added": [True, False], "pinned": "c", "cutKept": 75, "unscoredNow": None,
+        "back": "abcd", "noDupes": "abc", "two": "xacbdz",
+        "keepsPlace": 2, "letGo": [False, False], "saved": [True, False],
+        "afterOwnRedraw": [0, 3], "afterRefresh": ["xzy", 0], "empty": "a"}
