@@ -44,6 +44,7 @@ BASE = {
     "company_health": "company name listing stage raised revenue headcount layoffs rating risk sources as_of set_at",
     "activity": "at kind text ok detail by",
     "note_history": "id key note replaced_at",
+    "status_history": "id key status at",
     "interview_rounds": "id key kind state day time length who mode outcome note source created_at",
     "story_evidence": "key result checked_at",
     "score_stale": "key marked_at reason",

@@ -92,8 +92,12 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   the rest of the page stays. The page itself is there the moment you open it, saying "Starting…" with the
   seconds until the program answers, which on a big history can take a few seconds after a restart.
 - **Applications:** every job you applied to and where it stands (applied, screening, interviewing, offer,
-  rejected, withdrawn, closed by company), with the next step and a follow-up day. Those due come first. Filter by status with
-  the chips over the list (or click the pipeline bar), and switch between **Cards** and a sortable **Table**.
+  rejected, withdrawn, closed by company), with the next step and a follow-up day. Those due come first. Filter with
+  the pills over the list (or click the pipeline bar): **Live** (screening, interviewing, offer), **Waiting** (applied,
+  follow-up ahead), **Follow up now** and each status. Picking **Rejected** or **Withdrawn** adds a row of smaller
+  pills under them, one for each furthest stage reached (recruiter screen, hiring manager, tech interview, and so on,
+  with counts), each listing its applications with
+  [the evidence](tracking.md#who-interviewed-then-said-no). Switch between **Cards** and a sortable **Table**.
   **Add an application** covers jobs you found elsewhere, such as a referral or a recruiter. A posting that
   closed shows "posting closed Nov 17", an amber badge until you clear it, and a line in the **Closed postings**
   strip on top; [`jobwatch notify-closed`](tracking.md#closed-postings) pops that up on your Mac once a day.

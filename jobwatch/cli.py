@@ -63,6 +63,7 @@ from . import (
     prune,
     questions,
     quiet,
+    reached,
     referrals,
     rehearse,
     reminders,
@@ -102,6 +103,7 @@ from .score import (
 from .store import (
     COMP_FIELDS,
     COMPANY_KINDS,
+    ENDED,
     HEALTH_FIELDS,
     LISTINGS,
     ROLES,
@@ -1525,7 +1527,43 @@ def cmd_offices(args, cfg, store):
         print(offices.text(cfg, rows, doubtful), end="")
 
 
+def cmd_applications_reached(args, cfg, store):
+    """`applications --status S... --reached interview`: one line each for the applications at these statuses, newest
+    first, with the furthest stage reached and the evidence (see reached.py); --stage keeps one stage."""
+    wanted = args.status or ([s for s in STAGES if s in ENDED] if args.reached or args.stage else list(STAGES))
+    rows = [r for r in store.applications() if r[1]["status"] in wanted]
+    found = reached.find(store, rows)
+    shown = []
+    for job, rec in rows:
+        entry = found.get(job.key) or {"company": job.display_company, "title": job.title, "status": rec["status"],
+                                       "ended": local_day(rec.get("status_at")), "stage": reached.NONE, "rounds": 0,
+                                       "evidence": ["no interview recorded"], "key": job.key}
+        if (args.reached and entry["stage"] == reached.NONE) or (args.stage and entry["stage"] != args.stage):
+            continue
+        shown.append(entry)
+    if args.by_stage:  # how many are at each furthest stage, the page's second row of pills
+        for s in reached.stages():
+            if n := sum(e["stage"] == s["id"] for e in shown):
+                print(f"{s['label']:<24}{n}")
+        return
+    if args.count:
+        print(len(shown))
+        return
+    if not shown:
+        print("No applications" + (" that reached an interview" if args.reached else "")
+              + (f" at stage {args.stage}" if args.stage else "") + " at " + "/".join(wanted) + ".")
+        return
+    for e in sorted(shown, key=lambda e: e["ended"], reverse=True):
+        text = reached.line(e)
+        print(text if args.width <= 0 or len(text) <= args.width else text[:max(args.width - 1, 0)] + "…")
+
+
 def cmd_applications(args, cfg, store):
+    if args.status or args.reached or args.stage or args.count or args.by_stage:
+        if args.due or args.out:
+            raise ValueError("--status, --reached, --stage, --count and --by-stage list applications one to a line: "
+                             "not with --due or -o")
+        return cmd_applications_reached(args, cfg, store)
     rows = store.applications()
     found = quiet.find(rows, cfg.quiet, known=load_contacts(cfg))
     rows, more = quiet.order(rows, found), ""  # snoozed ones sit below the live ones, and aren't quiet (quiet.find)
@@ -2867,8 +2905,25 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("applications", aliases=["apps"],help="where each application stands, follow-ups first")
     p.add_argument("--due", action="store_true", help="only applications to follow up on now")
+    p.add_argument("--status", action="append", default=[], choices=STAGES, metavar="STATUS",
+                   help="one line each for the applications at this status (" + ", ".join(STAGES) + "), newest "
+                   "first; repeat for any of several: --status rejected --status withdrawn")
+    p.add_argument("--reached", choices=["interview"], default=None,
+                   help="only those with evidence of getting to an interview stage (screening, interviewing, a "
+                   "round done or scheduled, or notes that say one was held), each with the evidence; alone it "
+                   "looks at the ended ones: rejected, withdrawn, closed")
+    p.add_argument("--stage", choices=[*ROUNDS, reached.OTHER, reached.UNKNOWN, reached.NONE], default=None,
+                   help="only those whose furthest stage is this round kind (recruiter_screen, hiring_manager, "
+                   "technical...), other (a round of no kind), unknown (evidence, but no round held) or none "
+                   "(nothing recorded); like --reached, alone it looks at the ended ones")
+    p.add_argument("--width", type=int, default=0, metavar="N",
+                   help="with --status or --reached: cut each line to N characters, ending in … (default: 0, no "
+                   "cutting)")
+    p.add_argument("--count", action="store_true", help="with --status or --reached: only how many")
+    p.add_argument("--by-stage", action="store_true",
+                   help="with --status, --reached or --stage: how many are at each furthest stage, not the lines")
     p.add_argument("-o", "--out", type=Path)
-    p.set_defaults(func=cmd_applications)
+    p.set_defaults(func=cmd_applications, read_only=True)
 
     p = sub.add_parser("calendar", help="your follow-up days and interviews as an iCalendar (.ics) file to import "
                        "into a calendar app; `jobwatch ui` serves the same feed to subscribe to")

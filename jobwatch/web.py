@@ -81,6 +81,7 @@ from . import (
     prepedit,
     providers,
     quiet,
+    reached,
     referrals,
     rehearse,
     reminders,
@@ -1705,7 +1706,9 @@ class App:
             notices = closed_notice.unseen(store)
             new = {n["key"] for n in notices}
             on_rounds = timeline.summaries(store, rows)
+            interviewed = reached.find(store, [r for r in rows if r[1]["status"] in ENDED])  # how far the ended got
             return {"rounds_found": timeline.found_counts(store, rows), "stages": STAGES,
+                    "reach_stages": reached.stages(),
                     "today": date.today().isoformat(), "reminders": reminders.enabled(cfg),
                     "closed_notices": [{k: n[k] for k in ("key", "company", "title", "status", "day", "application",
                                                           "action")} for n in notices],
@@ -1716,6 +1719,8 @@ class App:
                  "closed_day": closed_notice.local_day(rec.get("closed")), "closed_new": j.key in new,
                  "closed_state": closed_state(rec),
                  "snoozed_until": quiet.snoozed_until(rec), "rounds": on_rounds.get(j.key),
+                 "reached": interviewed.get(j.key) and {k: interviewed[j.key][k]
+                                                        for k in ("stage", "rounds", "evidence")},
                  "package": Package(store.packages, j.key).summary(),
                  **{k: rec.get(k) for k in ("status", "status_at", "applied_at", "next_step", "round", "follow_up",
                                             "note", "closed")}}

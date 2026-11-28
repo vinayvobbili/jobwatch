@@ -312,6 +312,13 @@ CREATE TABLE IF NOT EXISTS note_history (
     replaced_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS note_history_key ON note_history (key);
+CREATE TABLE IF NOT EXISTS status_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT NOT NULL,
+    status TEXT NOT NULL,
+    at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS status_history_key ON status_history (key);
 CREATE TABLE IF NOT EXISTS interview_rounds (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     key TEXT NOT NULL,
@@ -601,6 +608,43 @@ class Store:
                 self.db.execute("PRAGMA user_version=1")
             except Exception as e:  # a rate left unlabelled on an old job is no reason to stop
                 print(f"jobwatch: hourly pay not labelled on older jobs: {type(e).__name__}: {e}", file=sys.stderr)
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 2:  # from before status changes were kept
+            try:
+                self.seed_status_history()
+                self.db.execute("PRAGMA user_version=2")
+            except Exception as e:  # history missing for an old application is no reason to stop
+                print(f"jobwatch: status history not started: {type(e).__name__}: {e}", file=sys.stderr)
+
+    def seed_status_history(self) -> int:
+        """Start each application's status history with the stage it is at and the day it got there (status_at), the
+        one fact an older state file has. Earlier stages were never kept, so none are made up. Returns how many."""
+        with self.db:
+            cur = self.db.execute(
+                f"INSERT INTO status_history (key, status, at) SELECT key, status, status_at FROM jobs WHERE status IN "
+                f"({','.join('?' * len(STAGES))}) AND status_at IS NOT NULL AND key NOT IN "
+                "(SELECT key FROM status_history)", STAGES)
+        return cur.rowcount
+
+    def _record_status(self, key: str, status: str, at: str):
+        """Keep a status change in the job's history, unless the status is the one it was already at."""
+        last = self.db.execute("SELECT status FROM status_history WHERE key=? ORDER BY id DESC LIMIT 1",
+                               (key,)).fetchone()
+        if not last or last["status"] != status:
+            self.db.execute("INSERT INTO status_history (key, status, at) VALUES (?, ?, ?)", (key, status, at))
+
+    def status_history(self, keys: list[str] | None = None) -> dict[str, list[dict]]:
+        """The statuses each job went through, oldest first, by job key (all jobs when `keys` is None): status and
+        at (when it was set). Only changes from the day history was started on are here, plus the stage each
+        application was at then."""
+        out: dict[str, list[dict]] = {}
+        where, args = ("", ()) if keys is None else (f" WHERE key IN ({','.join('?' * len(keys))})", tuple(keys))
+        try:
+            for r in self.db.execute(f"SELECT key, status, at FROM status_history{where} ORDER BY id", args):
+                out.setdefault(r["key"], []).append({"status": r["status"], "at": r["at"]})
+        except sqlite3.OperationalError as e:  # a file opened read-only that an older jobwatch made
+            if "no such table" not in str(e):
+                raise
+        return out
 
     def backfill_pay_per(self) -> int:
         """Mark the jobs whose posted pay was an hourly wage worked out as a year's, from before a job kept the rate
@@ -1135,11 +1179,13 @@ class Store:
         with self.db:
             for key in keys:
                 self._keep_replaced(key, note)
+                at = _now()
                 self.db.execute("UPDATE jobs SET follow_up=CASE WHEN ? THEN ? WHEN status='snoozed' THEN NULL "
                                 "ELSE follow_up END, status=?, status_at=?, note=COALESCE(?, note), applied_at="
                                 "CASE WHEN ? THEN COALESCE(?, applied_at, ?) END WHERE key=?",
-                                (status == "snoozed", day(f"+{SNOOZE_DAYS}"), status, _now(), note, status in STAGES,
+                                (status == "snoozed", day(f"+{SNOOZE_DAYS}"), status, at, note, status in STAGES,
                                  day(on), date.today().isoformat(), key))
+                self._record_status(key, status, at)
         if status in STAGES:
             for key in keys:
                 job, _ = self.find(key)
@@ -1174,8 +1220,9 @@ class Store:
                 why[job.key] = "its time was up, with no news from your application there"
         with self.db:
             for key in why:
-                self.db.execute("UPDATE jobs SET status='queued', status_at=?, follow_up=NULL WHERE key=?",
-                                (_now(), key))
+                at = _now()
+                self.db.execute("UPDATE jobs SET status='queued', status_at=?, follow_up=NULL WHERE key=?", (at, key))
+                self._record_status(key, "queued", at)
         for key, reason in why.items():
             self.add_note(key, f"Back from snooze: {reason}, so it's in the queue again.")
         return list(why)

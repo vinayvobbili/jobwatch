@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Added: **see how far each rejection got.** `jobwatch applications --status rejected --status withdrawn --reached
+  interview` lists the applications that got to an interview stage and ended, one line each (when, status, furthest
+  stage, rounds, company and role) with the evidence in brackets: "screening 11/12", "rounds done: recruiter screen
+  11/12, tech interview 11/20", "notes say held: Recruiter screen 11/9", or a round "scheduled 11/18, not marked done".
+  `--stage technical` (or any round kind, `unknown`, `none`) keeps one furthest stage; `--count` and `--width` work as
+  in `activity`; the command now opens the database read-only. On the Applications tab, picking **Rejected** or
+  **Withdrawn** shows a row of smaller pills under the first: Interviewed (any), one per furthest stage with its count,
+  Unknown stage and No interview yet; each lists cards with the evidence and a **Timeline** button. Nothing is guessed:
+  a status or a round never marked done says an interview stage was reached but not how far, an interview with nothing
+  recorded can't be found, and the docs say how to record it. jobwatch now keeps every status change (a new
+  `status_history` table, started from the stage each application is at).
+- Changed: **Live and Waiting are pills.** On the Applications tab the grey All / Live / Waiting switch is gone; Live and
+  Waiting are pills right after All, styled like the status pills (dot, label, count, with the old help line as a
+  tooltip), and they work like any other pill: one at a time, with Clear filters.
+
 - Fixed: **a job card's chips ran under the score ring.** With several chips ("Already queued", "On the company's
   board", Closed, Possible duplicate) the last one was drawn under the ring and cut ("✓ On the company's b"), and the
   line under the title ended in "…". The header is now balanced: the logo on the far left, the ring (with the model that

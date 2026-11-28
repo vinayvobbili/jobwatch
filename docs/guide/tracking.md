@@ -22,6 +22,7 @@ jobwatch mark c1 --add-note "interview Friday 10:30" --follow-up 2026-10-08   # 
 jobwatch mark principal-engineer --text posting.txt   # its posting, found later, for scoring and prep
 jobwatch applications            # every application, follow-ups due first (alias: apps)
 jobwatch applications --due      # only the ones to act on today
+jobwatch applications --status rejected --status withdrawn --reached interview   # who interviewed, then ended
 ```
 
 `--add-note` is how to record news. `--note` replaces the whole note, history included, so it says how much it
@@ -351,6 +352,51 @@ jobwatch rounds --backfill --apply --only KEY...    # write them for these appli
 
 The `get_rounds` and `set_round` [MCP tools](mcp.md) read and change the same rounds, and `list_applications` carries
 each application's chip.
+
+### Who interviewed, then said no
+
+```
+jobwatch applications --status rejected --status withdrawn --reached interview   # who got to an interview, then ended
+jobwatch applications --status rejected --stage technical                        # whose furthest round was technical
+jobwatch applications --stage none --count                                       # how many ended with nothing recorded
+```
+
+Each line is one application, the latest ending first: when it ended, how, the furthest stage, how many rounds were
+held, the company and role, and in brackets what says so:
+
+```
+11/24    rejected  Tech interview          3 rounds   Initech: Staff Engineer  [screening 11/12; rounds done: recruiter screen 11/12, hiring manager 11/18, tech interview 11/20]
+11/19    withdrawn Unknown stage           no rounds  Umbrella: Platform Engineer  [screening 11/12]
+```
+
+`--status` (repeatable) picks the statuses; `--reached interview` keeps those with evidence of an interview;
+`--stage` keeps one furthest stage: a round kind (`recruiter_screen`, `hiring_manager`, `technical`, `system_design`,
+`panel`, `hr`, `executive`, `offer_call`, `informal`), `other` (a round of no kind), `unknown` or `none`. Alone,
+`--reached` and `--stage` look at the ended applications (rejected, withdrawn, closed). `--count` prints only how many,
+`--by-stage` how many are at each furthest stage (the page's second row of pills) and `--width 160` cuts each line. Without them, `--status rejected` lists every rejected application, with "no interview
+recorded" where there is no evidence.
+
+Nothing is guessed. An application got to an interview stage when one of these is on record, and each is shown as
+evidence:
+
+- a status of **screening**, **interviewing** or **offer** (jobwatch keeps every status change from the day this was
+  added; an application from before has only the status it was at then);
+- an interview **round marked done**;
+- a round with a day that was **never marked done** ("scheduled 11/18, not marked done"), which may not have been held;
+- a dated History line that says a round was held ("notes say held: Recruiter screen 11/9"; the same lines
+  `jobwatch rounds --backfill` proposes, never written by this).
+
+The **furthest stage** is the latest kind of round among the rounds done and the ones the notes say were held, in the
+order of a process: informal chat, recruiter screen, hiring manager, tech interview, system design, panel or onsite
+loop, HR round, VP or exec round, offer call. A status or a round never marked done says an interview stage was
+reached but not how far, so it is **unknown**; no evidence at all is **none** ("No interview yet"), which only says
+nothing is recorded. An interview you never recorded can't be found: add its round (`jobwatch rounds KEY --add
+recruiter_screen --date 2026-11-10 --done`, or **Timeline** on the card) and it moves to its stage.
+
+On the Applications tab, picking **Rejected** or **Withdrawn** shows a second row of smaller pills under the first:
+**Interviewed (any)**, then one for each furthest stage that has applications (with its count), **Unknown stage** and
+**No interview yet**. Pick one to list those applications as cards with the evidence ("rounds done: recruiter screen
+11/12, tech interview 11/20") and a **Timeline** button; pick it again to clear it.
 
 ## Looking up a company
 
