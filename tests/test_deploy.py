@@ -204,6 +204,7 @@ def prod_env(repos, tmp_path, monkeypatch, watchlist):
     monkeypatch.setattr(deploy, "python_of", lambda tree: Path(sys.executable))
     monkeypatch.setattr(deploy, "loaded", lambda label: False)
     monkeypatch.setattr(deploy, "gate_steps", compile_only)
+    monkeypatch.setattr(deploy, "reference_python", lambda repo=None: None)  # not this machine's real main virtualenv
     monkeypatch.setattr("jobwatch.service.installed_port", lambda: None)
     return SimpleNamespace(main=main, prod=prod, first=first, watchlist=watchlist)
 
@@ -332,3 +333,155 @@ def test_install_stages_the_jobs_and_switch_needs_them(repos, tmp_path, monkeypa
     assert [d["commit"] for d in deploy.read_history(history)] == [first]
     text = cli._switch_steps(staged)
     assert "jobwatch deploy --switch" in text and text.rstrip().splitlines()[-1].count(deploy.PROD_LABEL) == 2
+
+
+# ---- prod's virtualenv: the extras the page uses, and the add-on the main virtualenv runs from a checkout
+
+PYPROJECT = """[project]
+name = "jobwatch"
+version = "1.0"
+dependencies = ["pyyaml>=6"]
+
+[project.optional-dependencies]
+score = ["shortlist-ai>=0.2.0"]
+local = ["Shortlist_AI>=0.2.0"]
+mcp = []
+video = ["slidecast[mlx]>=0.4"]
+lca = ["openpyxl>=3.1"]
+dev = ["pytest>=8"]
+browser = ["playwright>=1.49"]
+"""
+REF = Path("/venvs/main/bin/python")
+
+
+@pytest.fixture
+def fake_envs(tmp_path, monkeypatch):
+    """Fake virtualenvs: `packages` answers from a dict keyed by Python path; uv installs are recorded, not run."""
+    tree = tmp_path / "jobwatch-prod"
+    tree.mkdir()
+    (tree / "pyproject.toml").write_text(PYPROJECT)
+    python = tree / ".venv" / "bin" / "python"
+    envs: dict[Path, dict] = {REF: {}, python: {"pyyaml": deploy.Pkg("6.0")}}
+    ran = []
+    monkeypatch.setattr(deploy, "packages", lambda p: envs.get(Path(p)))
+    monkeypatch.setattr(deploy.shutil, "which", lambda name: "/usr/bin/uv" if name == "uv" else None)
+    monkeypatch.setattr(deploy, "_run", lambda cmd, **kw: ran.append(list(cmd)) or
+                        subprocess.CompletedProcess(cmd, 0, "", ""))
+    return SimpleNamespace(tree=tree, python=python, envs=envs, ran=ran, tmp=tmp_path)
+
+
+def test_the_venv_step_installs_the_extras_and_the_editable_sibling(fake_envs):
+    sibling = fake_envs.tmp / "shortlist-ai"
+    sibling.mkdir()
+    ref = {"shortlist-ai": deploy.Pkg("0.2.0", sibling), "anthropic": deploy.Pkg("1.17.0")}
+    extras, editables = deploy.wanted(fake_envs.tree, ref)
+    assert extras == ["dev", "score", "local", "lca"] and editables == [sibling]  # no video: no slidecast there
+    cmd = deploy.install_command("uv", fake_envs.python, fake_envs.tree, extras, editables, editable_tree=True)
+    assert cmd[:6] == ["uv", "pip", "install", "--quiet", "--python", str(fake_envs.python)]
+    assert cmd[6:] == ["-e", f"{fake_envs.tree}[dev,score,local,lca]", "-e", str(sibling)]
+    gate_cmd = deploy.install_command("uv", fake_envs.python, fake_envs.tree, extras, editables, editable_tree=False)
+    assert gate_cmd[6:] == ["-r", "pyproject.toml", "--extra", "dev", "--extra", "score", "--extra", "local",
+                            "--extra", "lca", "-e", str(sibling)]
+    fake_envs.envs[REF] = ref  # the gate's own step builds the same command from the main virtualenv
+    step = deploy.gate_steps(fake_envs.python, fake_envs.tree, deps=True, reference=REF)[0]
+    assert step == ["/usr/bin/uv", *gate_cmd[1:]]
+
+
+def test_without_a_local_checkout_the_pypi_extra_is_what_installs(fake_envs):
+    gone = fake_envs.tmp / "not-there"
+    for ref in ({}, {"shortlist-ai": deploy.Pkg("0.2.0")}, {"shortlist-ai": deploy.Pkg("0.2.0", gone)}):
+        extras, editables = deploy.wanted(fake_envs.tree, ref)
+        assert "score" in extras and "local" in extras and editables == []
+    assert deploy.wanted(fake_envs.tree, None)[0] == ["dev", "score", "local", "lca"]
+    steps = deploy.gate_steps(fake_envs.python, fake_envs.tree, deps=True, reference=REF)
+    assert "--extra" in steps[0] and "-e" not in steps[0]
+
+
+def test_a_mirrored_extra_comes_with_its_package_in_the_main_virtualenv(fake_envs):
+    extras, _ = deploy.wanted(fake_envs.tree, {"slidecast": deploy.Pkg("0.5"), "playwright": deploy.Pkg("1.6")})
+    assert extras == ["dev", "score", "local", "lca", "video", "browser"]
+
+
+def test_packages_reads_uvs_list(monkeypatch, tmp_path):
+    rows = ('[{"name":"Shortlist_AI","version":"0.2.0","editable_project_location":"/code/shortlist-ai"},'
+            '{"name":"anthropic","version":"1.17.0"}]')
+    monkeypatch.setattr(deploy.shutil, "which", lambda name: "/usr/bin/uv")
+    monkeypatch.setattr(deploy, "_run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, rows, ""))
+    assert deploy.packages(tmp_path / "python") == {"shortlist-ai": deploy.Pkg("0.2.0", Path("/code/shortlist-ai")),
+                                                    "anthropic": deploy.Pkg("1.17.0")}
+    monkeypatch.setattr(deploy, "_run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 2, "", "no venv"))
+    assert deploy.packages(tmp_path / "python") is None
+
+
+def test_repair_env_installs_alone_and_can_run_again(fake_envs):
+    fake_envs.envs[REF] = {"shortlist-ai": deploy.Pkg("0.2.0"), "anthropic": deploy.Pkg("1.17.0")}
+    for _ in range(2):  # idempotent: the same command both times, nothing restarted, no history
+        lines = []
+        report = deploy.install_env(fake_envs.tree, REF, say=lines.append)
+        assert "jobwatch[dev,score,local,lca]" in lines[0]
+    assert len(fake_envs.ran) == 2 and fake_envs.ran[0] == fake_envs.ran[1]
+    assert report.missing == ["anthropic", "shortlist-ai"]  # the fake prod virtualenv didn't change: still reported
+    fake_envs.envs[fake_envs.python] = dict(fake_envs.envs[REF])
+    assert deploy.install_env(fake_envs.tree, REF, say=lines.append).missing == []
+
+
+def test_the_environment_line_names_the_add_on_and_what_is_missing(fake_envs):
+    fake_envs.envs[REF] = {"shortlist-ai": deploy.Pkg("0.2.0"), "anthropic": deploy.Pkg("1.17.0"),
+                           "openpyxl": deploy.Pkg("3.1.5")}
+    report = deploy.environment(fake_envs.tree, REF)
+    assert report.missing == ["anthropic", "openpyxl", "shortlist-ai"]
+    text = report.line()
+    assert "scoring add-on NOT installed" in text and "lacks anthropic, openpyxl, shortlist-ai" in text
+    assert "scoring fails without shortlist-ai" in text and "Fix: jobwatch deploy --repair-env" in text
+    sibling = fake_envs.tmp / "shortlist-ai"
+    fake_envs.envs[fake_envs.python] = {"shortlist-ai": deploy.Pkg("0.2.0", sibling), "anthropic": deploy.Pkg("1.17.0"),
+                                        "openpyxl": deploy.Pkg("3.1.5")}
+    ok = deploy.environment(fake_envs.tree, REF)
+    assert ok.missing == [] and ok.line() == (f"environment: scoring add-on shortlist-ai 0.2.0 (from {sibling}), "
+                                              "anthropic 1.17.0, openpyxl 3.1.5")
+    assert "can't be read" in deploy.EnvReport(None).line()
+
+
+def test_the_gate_fails_and_prod_stays_when_the_add_on_is_absent_after_the_install(repos, tmp_path, monkeypatch):
+    main, prod, first = repos
+    land(main, "Add the Globex board", {"a.txt": "1"})
+    envs = {Path(sys.executable): {"pyyaml": deploy.Pkg("6.0")},
+            REF: {"shortlist-ai": deploy.Pkg("0.2.0"), "anthropic": deploy.Pkg("1.17.0")}}
+    monkeypatch.setattr(deploy, "packages", lambda python: envs.get(Path(python)))
+    (prod / "pyproject.toml").write_text(PYPROJECT)  # untracked: prod stays clean for git
+    seen = []
+
+    def only_compile(python, tree, deps=False):
+        seen.append(deps)
+        return compile_only(python, tree, deps)
+    restarts = []
+    with pytest.raises(deploy.GateFailed) as e:
+        deploy.deploy(prod, history=tmp_path / "deploys.json", python=Path(sys.executable), steps=only_compile,
+                      restart=lambda: restarts.append(1), reference=REF)
+    text = "\n".join(e.value.lines)
+    assert seen == [True]  # what prod lacked made the gate install, and the install didn't give it
+    assert "FAIL environment" in text and "lacks anthropic, shortlist-ai" in text and "--repair-env" in text
+    assert head(prod) == first and restarts == [] and not (tmp_path / "deploys.json").exists()
+    envs[Path(sys.executable)] = dict(envs[REF])  # the add-on is there: the gate passes, with no install step
+    r = deploy.deploy(prod, history=tmp_path / "deploys.json", python=Path(sys.executable), steps=only_compile,
+                      reference=REF)
+    assert r.deployed and seen[-1] is False
+
+
+def test_status_and_repair_env_through_the_command(prod_env, capsys, monkeypatch):
+    envs = {REF: {"shortlist-ai": deploy.Pkg("0.2.0")}, Path(sys.executable): {}}
+    (prod_env.prod / "pyproject.toml").write_text(PYPROJECT)
+    monkeypatch.setattr(deploy, "reference_python", lambda repo=None: REF)
+    monkeypatch.setattr(deploy, "packages", lambda python: envs.get(Path(python)))
+    monkeypatch.setattr(deploy, "install_env",
+                        lambda prod, reference=None, say=print: deploy.environment(prod, reference))
+    run("-c", str(prod_env.watchlist), "deploy", "--status")
+    out = capsys.readouterr().out
+    assert "up to date with origin/main" in out and "environment: scoring add-on NOT installed" in out
+    assert "Fix: jobwatch deploy --repair-env" in out
+    with pytest.raises(SystemExit):  # still missing after the install: non-zero
+        run("-c", str(prod_env.watchlist), "deploy", "--repair-env")
+    assert "Nothing was restarted" in capsys.readouterr().out
+    envs[Path(sys.executable)] = {"shortlist-ai": deploy.Pkg("0.2.0")}
+    run("-c", str(prod_env.watchlist), "deploy", "--repair-env")
+    assert "scoring add-on shortlist-ai 0.2.0" in capsys.readouterr().out

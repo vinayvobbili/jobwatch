@@ -2222,6 +2222,7 @@ def cmd_deploy(args):
     port = service.installed_port() or 8765
     target = args.target or deploy.REF
     by = "schedule" if args.if_idle else "deploy"
+    reference = deploy.reference_python()  # the main checkout's virtualenv: what prod's must be able to do too
 
     def restart() -> str:
         if not deploy.loaded(deploy.PROD_LABEL):
@@ -2239,8 +2240,18 @@ def cmd_deploy(args):
         if args.switch:
             deploy.switch(history, wait=lambda: deploy.wait_for(lambda: ui_running(port)))
             return
+        if args.repair_env:
+            report = deploy.install_env(prod, reference)
+            print(report.line())
+            print("Nothing was restarted: a page that is already running doesn't see a package installed after it "
+                  f"started. Restart it when you can (a deploy with changes does): launchctl kickstart -k "
+                  f"gui/{os.getuid()}/{deploy.PROD_LABEL}")
+            if report.missing or report.have is None:
+                raise SystemExit(1)
+            return
         if args.status:
             print(deploy.status(prod, target).line())
+            print(deploy.environment(prod, reference).line())
             return
         if args.if_idle and not args.dry_run:
             free, since = deploy.idle(deploy.used_file(config.load(cfg_path).state), args.idle_minutes)
@@ -2253,7 +2264,7 @@ def cmd_deploy(args):
             print(r.line)
             _deploy_activity(cfg_path, f"Rolled prod back to {r.commit[:7]}", detail=r.changes, by=by)
             return
-        r = deploy.deploy(prod, target, history=history, dry_run=args.dry_run, restart=restart)
+        r = deploy.deploy(prod, target, history=history, dry_run=args.dry_run, restart=restart, reference=reference)
         print(r.line)
         if r.deployed:
             _deploy_activity(cfg_path, f"Deployed prod: {deploy.plural(len(r.changes), 'change')}",
@@ -3135,7 +3146,11 @@ def build_parser() -> argparse.ArgumentParser:
                        "if the gate fails. --status, --dry-run, --rollback; --install sets prod up")
     p.add_argument("target", nargs="?", help="a tag, branch or commit to deploy (default: origin/main)")
     p.add_argument("--dry-run", action="store_true", help="list what would deploy, and change nothing")
-    p.add_argument("--status", action="store_true", help="where prod stands: its commit, and the changes it lacks")
+    p.add_argument("--status", action="store_true", help="where prod stands: its commit, the changes it lacks, and "
+                   "its environment (the scoring add-on and the other packages the page uses)")
+    p.add_argument("--repair-env", action="store_true", help="install into prod's virtualenv what the page uses (the "
+                   "scoring add-on among it, editable from its checkout when the main virtualenv runs it so) and "
+                   "say what it has: safe to run again, restarts nothing")
     p.add_argument("--rollback", action="store_true", help="back to the commit deployed before this one")
     p.add_argument("--if-idle", action="store_true", help="skip (and say so in Activity) when the page was used in "
                    "the last --idle-minutes: what the daily 6:00 job runs")

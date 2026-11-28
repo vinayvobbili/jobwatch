@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed: **prod's virtualenv has the scoring add-on.** `jobwatch deploy --install` built prod's `.venv` with the base
+  dependencies alone, so after the switch Settings listed Claude API and Antigravity as "Set up" and every score
+  failed ("scoring needs shortlist-ai"). Prod's virtualenv now gets the `dev`, `score`, `local` and `lca` extras, `video`
+  and `browser` when the main virtualenv has slidecast and playwright, and an add-on the main virtualenv runs from a
+  local checkout (shortlist-ai) editable from it. `--install`, a deploy (when `pyproject.toml` changed or prod's
+  virtualenv lacks something the main one has) and the new `jobwatch deploy --repair-env` (that step alone, safe to
+  run again, restarts nothing) do it. `jobwatch deploy --status` prints the environment (the scoring add-on, its
+  version, the Claude client), and the safety gate fails, leaving prod as it is, when prod's virtualenv still lacks the
+  add-on after the install step. docs/guide/prod-and-dev.md.
+
 - Changed: **posted pay hides the estimates (LCA, Levels, Glassdoor).** When a posting lists its pay (a range, a single
   figure or one end of it, hourly included), the job's pay row is the Posted chip with Recruiter and Ask beside it: no
   LCA, Levels or Glassdoor chip or dashed placeholder on the card, in the Details dialog or in "How the pay was worked

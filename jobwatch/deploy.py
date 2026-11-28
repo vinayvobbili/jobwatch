@@ -16,6 +16,12 @@ detached at a commit, with its own virtualenv), and only `jobwatch deploy` moves
   touches USED_FILE, next to the store, at most every USED_EVERY seconds while you use it.
 - `--install` sets prod up (the worktree, its virtualenv, the launchd jobs staged beside history_path()) without
   touching what runs; `--switch` then points the launchd jobs at prod, which restarts the page once.
+- Prod's virtualenv is not the main checkout's: it gets the extras the page uses (PROD_EXTRAS: the scoring add-on among
+  them), those in MIRRORED_EXTRAS when the main virtualenv has the package, and an add-on the main virtualenv runs from
+  a local checkout (shortlist-ai) editable from there. `--install`, a deploy whose pyproject changed or whose prod
+  virtualenv lacks something the main one has, and `--repair-env` (that step alone, no restart) do that; the gate and
+  `--status` check it (env_report). A page already running doesn't see a package installed after it started: the
+  deploy installs before it restarts the page, so the page it brings up does.
 
 The dev page (`jobwatch dev`, devmode.py) is where changes are tried. Every git and launchctl call goes through `_run`,
 so the tests use real git repositories in a temporary folder and fake launchctl.
@@ -26,14 +32,17 @@ from __future__ import annotations
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 PROD_LABEL = "io.github.jobwatch.ui"
@@ -51,6 +60,19 @@ GATE_TIMEOUT = 300
 WAIT = 90.0         # seconds to wait for the restarted page to answer
 PROD_ENV = "JOBWATCH_PROD"            # the prod checkout, when it isn't the default
 STATE_ENV = "JOBWATCH_DEPLOY_STATE"   # the deploy history file, when it isn't the default
+# The pyproject extras prod's virtualenv always has, because the page and its jobs use them: `dev` (pytest, for the
+# gate's smoke test), `score` and `local` (the scoring add-on, shortlist-ai, and the Claude client: without them
+# Settings lists Claude API and Antigravity as "Set up" and every score fails), `lca` (the DOL's Excel files).
+# `mcp` is empty. 11/28: prod was made with the base dependencies alone and scoring failed until it was repaired.
+PROD_EXTRAS = ("dev", "score", "local", "lca")
+# Extras too heavy to give every prod (the video one pulls MLX): prod gets one when the main checkout's virtualenv has
+# the package that proves it is used (extra -> package).
+MIRRORED_EXTRAS = {"video": "slidecast", "browser": "playwright"}
+# Packages the page needs beyond the extras' own names, checked against the main virtualenv (anthropic comes with
+# shortlist-ai, not from a jobwatch extra). The packages `find_spec` looks for in the code (shortlist_ai, playwright,
+# slidecast, openpyxl, anthropic) are all covered by the extras above.
+ALSO_WATCHED = ("anthropic",)
+FIX = "jobwatch deploy --repair-env"
 
 
 class DeployError(RuntimeError):
@@ -219,17 +241,160 @@ def rollback_target(deploys: list[dict], head: str) -> int | None:
     return i if i >= 0 else None
 
 
+# ---- prod's virtualenv: what the page and its jobs need installed
+
+@dataclass(frozen=True)
+class Pkg:
+    version: str
+    editable: Path | None = None   # the checkout an editable install runs from
+
+
+def dist_name(requirement: str) -> str:
+    """A requirement's distribution name, normalised ("Shortlist_AI[x]>=0.2" is "shortlist-ai")."""
+    m = re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", requirement.strip())
+    return re.sub(r"[-_.]+", "-", m.group(0)).lower() if m else ""
+
+
+def packages(python: Path) -> dict[str, Pkg] | None:
+    """What `python`'s virtualenv has installed (uv's list: nothing is imported), by normalised name; None when it
+    can't be read (no uv, no virtualenv)."""
+    uv = shutil.which("uv")
+    if not uv:
+        return None
+    r = _run([uv, "pip", "list", "--python", str(python), "--format", "json"], timeout=120)
+    try:
+        rows = json.loads(r.stdout) if r.returncode == 0 else None
+    except ValueError:
+        rows = None
+    if not isinstance(rows, list):
+        return None
+    out = {}
+    for d in rows:
+        if isinstance(d, dict) and d.get("name"):
+            where = d.get("editable_project_location")
+            out[dist_name(d["name"])] = Pkg(str(d.get("version", "")), Path(where) if where else None)
+    return out
+
+
+def reference_python(repo: Path | None = None) -> Path | None:
+    """The main checkout's virtualenv Python, the one the user's setup is built in (what prod must be able to do
+    too); None when there is none."""
+    repo = repo or main_repo()
+    python = python_of(repo) if repo else None
+    return python if python and python.exists() else None
+
+
+def extra_packages(tree: Path) -> dict[str, list[str]]:
+    """The tree's pyproject [project.optional-dependencies]: extra -> the distributions it installs."""
+    try:
+        data = tomllib.loads((tree / "pyproject.toml").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    extras = data.get("project", {}).get("optional-dependencies", {})
+    return {e: [n for n in map(dist_name, reqs) if n] for e, reqs in extras.items()}
+
+
+def wanted(tree: Path, reference: dict[str, Pkg] | None) -> tuple[list[str], list[Path]]:
+    """(the extras prod's virtualenv gets, the local checkouts to install editable). PROD_EXTRAS, plus a MIRRORED_EXTRAS
+    one when the reference virtualenv has its package; and every package of those extras that the reference runs
+    editable from a checkout that is there (shortlist-ai), so prod runs the same code and not a PyPI copy."""
+    known = extra_packages(tree)
+    extras = [e for e in PROD_EXTRAS if e in known or not known]
+    extras += [e for e, pkg in MIRRORED_EXTRAS.items() if e in known and reference and pkg in reference]
+    editables = []
+    for name in sorted({n for e in extras for n in known.get(e, [])}):
+        pkg = (reference or {}).get(name)
+        if pkg and pkg.editable and pkg.editable.is_dir() and pkg.editable not in editables:
+            editables.append(pkg.editable)
+    return extras, editables
+
+
+def install_command(uv: str, python: Path, tree: Path, extras: Sequence[str], editables: Sequence[Path],
+                    editable_tree: bool) -> list[str]:
+    """One uv call: the tree's dependencies and `extras` (the tree itself editable, or only its pyproject's
+    dependencies, as the gate does), then each of `editables` editable."""
+    cmd = [uv, "pip", "install", "--quiet", "--python", str(python)]
+    if editable_tree:
+        cmd += ["-e", f"{tree}[{','.join(extras)}]"]
+    else:
+        cmd += ["-r", "pyproject.toml", *(a for e in extras for a in ("--extra", e))]
+    for path in editables:
+        cmd += ["-e", str(path)]
+    return cmd
+
+
+@dataclass
+class EnvReport:
+    have: dict[str, Pkg] | None   # what prod's virtualenv has; None when it can't be read
+    missing: list[str] = field(default_factory=list)   # packages the reference virtualenv has and prod's lacks
+
+    def lines(self) -> list[str]:
+        """What Settings would call installed (the scoring add-on, its version, the Claude client), then the problem."""
+        if self.have is None:
+            return ["environment: prod's virtualenv can't be read (uv missing, or `jobwatch deploy --install` not "
+                    f"run): {FIX}"]
+        parts = []
+        add_on = self.have.get("shortlist-ai")
+        for name in ("shortlist-ai", "anthropic", "openpyxl", "slidecast", "playwright"):
+            if pkg := self.have.get(name):
+                parts.append(f"{name} {pkg.version}" + (f" (from {pkg.editable})" if pkg.editable else ""))
+        head = "scoring add-on " if add_on else "scoring add-on NOT installed" + (", " if parts else "")
+        out = [f"environment: {head}{', '.join(parts)}"]
+        if self.missing:
+            out.append(f"environment: prod's virtualenv lacks {', '.join(self.missing)}, which the main checkout's "
+                       f"virtualenv has" + ("; scoring fails without shortlist-ai" if "shortlist-ai" in self.missing
+                                            else "") + f". Fix: {FIX}")
+        return out
+
+    def line(self) -> str:
+        return "\n".join(self.lines())
+
+
+def env_report(python: Path, tree: Path, reference: dict[str, Pkg] | None) -> EnvReport:
+    """Prod's virtualenv against the reference one: which of the packages the page uses (the extras', and
+    ALSO_WATCHED) the reference has and prod lacks."""
+    have = packages(python)
+    if have is None or reference is None:
+        return EnvReport(have)
+    known = extra_packages(tree)
+    watched = {n for e, names in known.items() if e not in ("dev", "mcp") for n in names} | set(ALSO_WATCHED)
+    return EnvReport(have, sorted(n for n in watched if n in reference and n not in have))
+
+
+def environment(prod: Path, reference: Path | None = None) -> EnvReport:
+    """What prod's virtualenv has now, against the reference virtualenv's (when there is one)."""
+    return env_report(python_of(prod), prod, packages(reference) if reference else None)
+
+
+def install_env(prod: Path, reference: Path | None = None, say: Callable[[str], None] = print) -> EnvReport:
+    """Install into prod's virtualenv what the page uses (see wanted). Idempotent, never restarts anything. Returns
+    what prod has now."""
+    python = python_of(prod)
+    uv = shutil.which("uv")
+    if not uv:
+        raise DeployError("prod's virtualenv is made with uv (https://docs.astral.sh/uv/): install it first")
+    ref = packages(reference) if reference else None
+    extras, editables = wanted(prod, ref)
+    r = _run(install_command(uv, python, prod, extras, editables, editable_tree=True), timeout=900)
+    if r.returncode:
+        raise DeployError(f"uv pip install: {(r.stderr or r.stdout).strip()}")
+    say(f"prod virtualenv: {python} (jobwatch[{','.join(extras)}] from {prod}"
+        + "".join(f", {p.name} editable from {p}" for p in editables) + ")")
+    return env_report(python, prod, ref)
+
+
 # ---- the safety gate
 
-def gate_steps(python: Path, tree: Path, deps: bool = False) -> list[list[str]]:
-    """What the gate runs in a checkout of the commit to deploy: its dependencies when pyproject.toml changed (into
-    prod's virtualenv: an added package is harmless to the code running now), then it compiles, imports, and passes
-    the page's smoke test (when the commit has it)."""
+def gate_steps(python: Path, tree: Path, deps: bool = False, reference: Path | None = None) -> list[list[str]]:
+    """What the gate runs in a checkout of the commit to deploy: its dependencies when pyproject.toml changed or
+    prod's virtualenv lacks something (the extras the page uses, and the main virtualenv's editable add-ons: see
+    wanted), into prod's virtualenv (an added package is harmless to the code running now), then it compiles,
+    imports, and passes the page's smoke test (when the commit has it)."""
     steps = []
     if deps:  # uv installs a pyproject's dependencies alone (without uv the step fails, and says so)
-        steps.append([shutil.which("uv") or "uv", "pip", "install", "--quiet", "--python", str(python),
-                      "-r", "pyproject.toml", "--extra", "dev"])
-    steps += [[str(python), "-m", "compileall", "-q", "jobwatch"], [str(python), "-m", "jobwatch.cli", "--version"]]
+        extras, editables = wanted(tree, packages(reference) if reference else None)
+        steps.append(install_command(shutil.which("uv") or "uv", python, tree, extras, editables, editable_tree=False))
+    steps +=[[str(python), "-m", "compileall", "-q", "jobwatch"], [str(python), "-m", "jobwatch.cli", "--version"]]
     if smoke := [t for t in SMOKE if (tree / t).is_file()]:
         steps.append([str(python), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *smoke])
     return steps
@@ -277,11 +442,12 @@ class Result:
 
 def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = False, fetch: bool = True,
            python: Path | None = None, restart: Callable[[], str] | None = None,
-           steps: Callable[[Path, Path, bool], list[list[str]]] = gate_steps,
+           steps: Callable[[Path, Path, bool], list[list[str]]] = gate_steps, reference: Path | None = None,
            now: datetime | None = None) -> Result:
     """Fast-forward prod to `target` after the gate; `restart` is called once prod's files are the new ones (it
     restarts the page and waits for it, and says how that went). Raises DeployError (GateFailed for the gate)
-    without changing prod."""
+    without changing prod. `reference`: the main checkout's virtualenv Python: the gate also fails when prod's
+    virtualenv, after the gate's install step, still lacks a package that one has (the scoring add-on)."""
     st = status(tree, target, fetch)
     if st.dirty or st.ahead:
         raise DeployError(st.line())
@@ -292,8 +458,14 @@ def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = Fals
         return Result(False, f"Would deploy {plural(n, 'change')} to prod ({st.commit[:7]} to "
                              f"{st.target_commit[:7]}):\n{changes_text(st.behind)}", st.behind,
                       commit=st.target_commit, previous=st.commit)
-    ok, said = gate(tree, st.target_commit, python or python_of(tree), deps_changed(tree, st.commit, st.target_commit),
-                    steps)
+    python = python or python_of(tree)
+    ref = packages(reference) if reference else None
+    lacking = ref is not None and bool(env_report(python, tree, ref).missing)  # installs what is missing, too
+    ok, said = gate(tree, st.target_commit, python,
+                    deps_changed(tree, st.commit, st.target_commit) or lacking,
+                    partial(gate_steps, reference=reference) if steps is gate_steps else steps)
+    if ok and ref is not None and (report := env_report(python, tree, ref)).missing:
+        ok, said = False, said + ["FAIL environment"] + [f"     {line}" for line in report.lines()]
     if not ok:
         raise GateFailed(said)
     git(tree, "checkout", "--detach", "--quiet", st.target_commit)
@@ -424,8 +596,8 @@ def installed_jobs(where: Path | None = None) -> dict[str, dict]:
 def install(prod: Path, config: Path, *, history: Path, target: str = REF, repo: Path | None = None,
             agents: Path | None = None, say: Callable[[str], None] = print) -> list[Path]:
     """Set prod up without touching what runs (idempotent): the worktree at `target` (left where it is when it's
-    there), its virtualenv with jobwatch installed from it, the history, and the launchd jobs written to
-    staged_dir(history) for `switch`. The staged files' paths."""
+    there), its virtualenv with jobwatch installed from it with the extras the page uses (install_env), the history,
+    and the launchd jobs written to staged_dir(history) for `switch`. The staged files' paths."""
     repo = repo or main_repo()
     if not repo:
         raise DeployError("jobwatch isn't running from a git checkout: prod is a worktree of one")
@@ -449,10 +621,9 @@ def install(prod: Path, config: Path, *, history: Path, target: str = REF, repo:
         r = _run([uv, "venv", "--quiet", "--python", version, str(prod / ".venv")], timeout=600)
         if r.returncode:
             raise DeployError(f"uv venv: {(r.stderr or r.stdout).strip()}")
-    r = _run([uv, "pip", "install", "--quiet", "--python", str(python), "-e", f"{prod}[dev]"], timeout=900)
-    if r.returncode:
-        raise DeployError(f"uv pip install: {(r.stderr or r.stdout).strip()}")
-    say(f"prod virtualenv: {python} (jobwatch installed from {prod})")
+    report = install_env(prod, reference_python(repo), say)
+    for line in report.lines():
+        say(line)
     head = git(prod, "rev-parse", "HEAD")
     if not read_history(history):
         record(history, head, "", "install")

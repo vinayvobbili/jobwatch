@@ -73,6 +73,28 @@ touches `page-used` beside the store while you use it.
 It opens the list of changes, with Deploy (the same deploy, gate first, with its seconds counting; the page reloads
 when prod is back) and Later. Dev, and a page not run as prod, show nothing of this.
 
+## Prod's virtualenv
+
+Prod's `.venv` is not your main checkout's, so it is built with what the page uses, not only jobwatch's base
+dependencies (without the scoring add-on every score fails and Settings lists Claude API and Antigravity as "Set up"):
+
+- the extras `dev`, `score`, `local` and `lca` (`PROD_EXTRAS` in `deploy.py`), plus `video` and `browser` when the main
+  virtualenv has slidecast and playwright (they are heavy, so prod gets them only if you do);
+- an add-on your main virtualenv runs from a local checkout (shortlist-ai in `~/PycharmProjects/shortlist-ai`, read
+  from the virtualenv's own install record) is installed **editable from that checkout**, so prod runs the same code;
+  with no such checkout it is the PyPI copy the extra names.
+
+`--install`, a deploy whose `pyproject.toml` changed (or whose prod virtualenv lacks something the main one has) and
+`jobwatch deploy --repair-env` do this. `--repair-env` is the install step alone: safe to run again, and it restarts
+nothing. A page that is already running does not see a package installed after it started, so restart it afterwards;
+a deploy installs before it restarts the page, so the page it brings up has the package (the page's Deploy now does the
+same).
+
+The environment is checked, too: `jobwatch deploy --status` prints a line like `environment: scoring add-on shortlist-ai
+0.2.0 (from ~/PycharmProjects/shortlist-ai), anthropic 1.17.0`, and says what prod lacks that the main virtualenv has,
+with the fix (`jobwatch deploy --repair-env`). The safety gate fails the same way, leaving prod as it is, when prod's
+virtualenv still lacks one of them after its install step.
+
 ## Setting prod up
 
 ```
