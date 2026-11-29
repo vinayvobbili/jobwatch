@@ -43,10 +43,14 @@ PROFILE = {
              "pipelines": "Built streaming pipelines for the analytics team",
              "tenancy": "Designed multi-tenant isolation for the warehouse",
              "pairing": "Teach engineers to use AI coding tools through pair programming and code review",
+             "typescript": "Wrote TypeScript for the Angular front ends of the reporting apps",
          }},
         {"id": "bakery", "private": True, "title": "Weekend baker", "org": "Globex Bakery",
          "bullets": {"bread": "Ran the sourdough line"}},
     ],
+    "open_source": {"items": {
+        "rbac": "Built user accounts and roles into the in-house platform, and used the roles to control which parts "
+                "of the app each user can access (role-based access control)"}},
     "education": [{"school": "State University", "degree": "BS in Computer Science", "gpa": "3.9", "dates": "2015"}],
     "certs": {"aws": "AWS Certified Data Engineer"},
 }
@@ -136,11 +140,14 @@ def shortlist(monkeypatch):
 def test_the_default_is_the_resume_alone_and_keeps_every_score_id(watchlist, tmp_path):
     cfg = config.load(watchlist)
     assert cfg.score_context == "resume" and config.defaults()["scoring"]["context"] == "resume"
+    assert cfg.context_id == "" and scorecontext.current(cfg).text == ""  # no profile, no answers: nothing to add
     write_setup(tmp_path)
     cfg = config.load(watchlist)
-    assert cfg.context_id == "" and scorecontext.current(cfg).text == ""
+    ctx = scorecontext.current(cfg)  # a profile adds where you are based (candidatefacts.py), and no profile fact
+    assert ctx.text.startswith(scorecontext.CANDIDATE_HEADING) and scorecontext.FACTS_HEADING not in ctx.text
+    assert "- Based in the United States (Boulder, CO; the state of Colorado)" in ctx.text and ctx.facts == []
     cv = tmp_path / "cv.md"
-    assert resume_id(cv, None, cfg.context_id) == resume_id(cv)  # scores made before the setting keep their id
+    assert resume_id(cv, None, "") == resume_id(cv)  # scores made before the setting keep their id
     with pytest.raises(config.ConfigError, match=r"scoring\.context"):
         set_context(watchlist, "everything")
         config.load(watchlist)
@@ -148,9 +155,11 @@ def test_the_default_is_the_resume_alone_and_keeps_every_score_id(watchlist, tmp
 
 def test_profile_facts_leave_out_forbidden_and_private_lines(setup):
     ctx = scorecontext.build(config.load(setup), "resume_facts")
-    text = ctx.text
-    assert text.startswith(scorecontext.FACTS_HEADING)
+    assert ctx.text.startswith(scorecontext.CANDIDATE_HEADING)
+    text = ctx.text.split(scorecontext.FACTS_HEADING, 1)[1]  # the profile facts, after where you are based
     for sent in ("9 years building data platforms", "Staff Data Engineer at Initech: Built streaming pipelines",
+                 "Built user accounts and roles into the in-house platform",  # an open_source item
+                 "Wrote TypeScript for the Angular front ends",  # a role bullet, not only the skills list
                  "Teach engineers to use AI coding tools through pair programming and code review",
                  "BS in Computer Science", "AWS Certified Data Engineer",
                  "Streaming: Kafka consumers and exactly-once sinks (Python)"):
@@ -242,10 +251,11 @@ def test_the_preview_prints_exactly_what_is_sent(setup, shortlist, web, capsys):
 def test_show_context_for_another_setting_and_as_json(setup, capsys):
     cli.main(["-c", str(setup), "scores", "--show-context", "--context", "resume"])
     out = capsys.readouterr().out
-    assert "Only the resume is sent: no facts, no stories." in out and "Added to the resume" not in out
+    assert "no profile facts, no stories" in out and "Profile facts:" not in out  # only where you are based is added
     cli.main(["-c", str(setup), "scores", "--show-context", "--context", "resume_facts", "--json"])
     d = json.loads(capsys.readouterr().out)
     assert d["mode"] == "resume_facts" and d["stories"] == [] and d["facts"] and d["local_only"] == ""
+    assert d["candidate"][0] == "Based in the United States (Boulder, CO; the state of Colorado)"
 
 
 def test_scores_record_their_context_and_a_switch_stales_none(setup, shortlist, web, capsys):
@@ -254,7 +264,7 @@ def test_scores_record_their_context_and_a_switch_stales_none(setup, shortlist, 
     store = Store(cfg.state)
     watch.fetch_all(cfg, store)
     key = watch.unscored(cfg, store)[0].job.key
-    plain = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
+    plain = resume_id(cfg.resume, cfg.prompts)  # a score made before any context (the resume alone)
     store.save_score(key, plain, FIT)
     store.close()
 
@@ -325,7 +335,8 @@ def test_the_page_api_previews_any_setting(setup):
     d = app.get_scoring_context({"mode": ["resume_facts_stories"]})
     assert d["saved"] == "resume_facts_stories" and d["sent"] and d["stories"] and d["local_only"]
     assert d["tokens"] == d["resume_tokens"] + d["sent_tokens"]
-    assert app.get_scoring_context({"mode": ["resume"]})["sent"] == ""
+    only = app.get_scoring_context({"mode": ["resume"]})  # the resume and where you are based, no profile fact
+    assert only["facts"] == [] and only["candidate"] and scorecontext.CANDIDATE_HEADING in only["sent"]
     with pytest.raises(Exception, match="mode is one of"):
         app.get_scoring_context({"mode": ["all"]})
 

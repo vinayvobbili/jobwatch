@@ -25,6 +25,12 @@ back job after job. Two more settings send more, and nothing beyond them:
                          When in doubt a story gives only its tags. The rest of a story (what you did, the hard
                          part, the rest of the result) never leaves this computer.
 
+In every setting the scorer is also told where you are based and may work (candidatefacts.py): the country, the
+place and its state, that remote work in that country is fine, and whether you need visa sponsorship. The blind
+profile drops the home location, so without these lines a "Based in the United States" or "no sponsorship"
+requirement could not be checked and showed as a gap. They come from the profile's contact line and the answers file
+beside the watchlist; nothing is sent that those files don't say.
+
 Everything here is plain code: the same files give the same text, and `jobwatch scores --show-context` (or Settings
 > AI & fit scores > What the scorer sees) prints exactly what is sent. Scores record which context made them (a hash of
 the text, part of the resume id they are stored under: see score.resume_id), and a change of context never makes
@@ -42,8 +48,10 @@ from pathlib import Path
 import yaml
 
 RESUME, FACTS, STORIES = "resume", "resume_facts", "resume_facts_stories"
-LABELS = {RESUME: "Resume only", FACTS: "Resume and profile facts",
+LABELS = {RESUME: "Resume and where you are based and may work", FACTS: "Resume and profile facts",
           STORIES: "Resume, profile facts and a story digest"}
+CANDIDATE_HEADING = ("Where the candidate is based and may work (facts to check location, work-authorization and "
+                     "based-in requirements against):")
 FACTS_HEADING = "Profile facts:"
 STORIES_HEADING = "Project digest (the candidate's own projects, as resume-style claims):"
 LOCAL_ONLY = "Full stories never leave your Mac: only the digest lines below are sent."
@@ -350,6 +358,7 @@ class Context:
     "" for the resume alone."""
     mode: str
     resume: str = ""
+    candidate: list[str] = field(default_factory=list)  # where you are based and may work (candidatefacts.lines)
     facts: list[Fact] = field(default_factory=list)
     stories: list[StoryLine] = field(default_factory=list)
     left: list[Left] = field(default_factory=list)
@@ -399,30 +408,35 @@ def _scrub(text: str, name: str) -> str:
 def build(cfg, mode: str | None = None) -> Context:
     """The context for `mode` (scoring.context when None) from the watchlist's resume, profile, guardrails and
     stories. Reads files only; sends nothing."""
-    from . import degrees
+    from . import candidatefacts, degrees
     from .resume import resume_text
     from .stories import load_usable
 
     mode = mode or cfg.score_context
     ctx = Context(mode, resume=resume_text(cfg.resume))
-    if mode == RESUME:
-        return ctx
     ctx.profile = degrees.profile_file(cfg.path)
     profile = {}
     if ctx.profile:
         try:
             profile = yaml.safe_load(ctx.profile.read_text(encoding="utf-8")) or {}
         except (OSError, yaml.YAMLError) as e:
-            ctx.notes.append(f"the profile at {ctx.profile} doesn't read ({type(e).__name__}): no facts sent")
-    else:
+            if mode != RESUME:
+                ctx.notes.append(f"the profile at {ctx.profile} doesn't read ({type(e).__name__}): no facts sent")
+    elif mode != RESUME:
         ctx.notes.append("no profile.yaml next to the watchlist or in resume-kit's content folder: no facts sent")
+    ctx.candidate = candidatefacts.lines(profile, candidatefacts.load(candidatefacts.answers_file(cfg.path)))
+    text = [CANDIDATE_HEADING, *(f"- {x}" for x in ctx.candidate)] if ctx.candidate else []
+    if mode == RESUME:
+        ctx.text = _scrub("\n".join(text), str(profile.get("name") or "") if isinstance(profile, dict) else "")
+        return ctx
     ctx.guardrails = ctx.profile.parent / "guardrails.yaml" if ctx.profile else None
     rules = guardrails(ctx.guardrails)
     if ctx.profile and not rules:
         ctx.notes.append("no guardrails.yaml beside the profile: facts are sent without forbidden-claim checks")
     ctx.facts, ctx.left = pick_facts(facts_from(profile), rules, ctx.resume, tuple(cfg.context_deny))
     lines = [f"- {f.text}" for f in ctx.facts]
-    text = [FACTS_HEADING, *lines] if lines else []
+    if lines:
+        text += ([""] if text else []) + [FACTS_HEADING, *lines]
     if mode == STORIES:
         ctx.story_file = cfg.stories
         bank = []
@@ -459,14 +473,13 @@ def _stamp(p: Path | None) -> tuple:
 def current(cfg, mode: str | None = None) -> Context:
     """build(cfg, mode), kept until one of the files it is built from changes (it is asked for on every score
     lookup, through context_id)."""
-    from . import degrees
+    from . import candidatefacts, degrees
 
     mode = mode or cfg.score_context
-    if mode == RESUME:
-        return Context(mode)  # nothing is added: no file needs reading (the resume text is only for the preview)
     profile = degrees.profile_file(cfg.path)
     key = (mode, str(cfg.path), tuple(cfg.context_deny), _stamp(cfg.resume), _stamp(profile),
-           _stamp(profile.parent / "guardrails.yaml" if profile else None), _stamp(cfg.stories))
+           _stamp(profile.parent / "guardrails.yaml" if profile else None), _stamp(cfg.stories),
+           _stamp(candidatefacts.answers_file(cfg.path)))
     if key not in _BUILT:
         if len(_BUILT) > 32:
             _BUILT.clear()
@@ -490,10 +503,12 @@ def render(ctx: Context) -> str:
            f"About {total:,} tokens in all: the resume about {tokens(ctx.resume):,}"
            + (f", the added facts about {tokens(sent):,}" if sent else "") + ".",
            LOCAL_ONLY if ctx.mode == STORIES else
-           "Your stories are not sent." if ctx.mode == FACTS else "Only the resume is sent: no facts, no stories.",
+           "Your stories are not sent." if ctx.mode == FACTS else
+           "Only the resume and where you are based and may work are sent: no profile facts, no stories."
+           if ctx.candidate else "Only the resume is sent: no facts, no stories.",
            *(f"Note: {n}" for n in ctx.notes),
            "", f"== The resume (about {tokens(ctx.resume):,} tokens)", ctx.resume.strip() or "(no resume text)"]
-    if ctx.mode != RESUME:
+    if ctx.mode != RESUME or ctx.text:
         out += ["", f"== Added to the resume (about {tokens(sent):,} tokens)", sent or "(nothing passed the checks)"]
         if ctx.left or any(s.dropped for s in ctx.stories):
             out += ["", "== Left out (shown here only, never sent)"]
@@ -511,7 +526,8 @@ def as_dict(ctx: Context) -> dict:
     return {"mode": ctx.mode, "label": LABELS.get(ctx.mode, ctx.mode), "id": ctx.id, "modes": dict(LABELS),
             "resume": ctx.resume, "resume_tokens": tokens(ctx.resume), "sent": sent, "sent_tokens": tokens(sent),
             "tokens": tokens(ctx.resume) + tokens(sent),
-            "facts": [f.text for f in ctx.facts], "stories": [s.line for s in ctx.stories if s.line],
+            "candidate": ctx.candidate, "facts": [f.text for f in ctx.facts],
+            "stories": [s.line for s in ctx.stories if s.line],
             "left": [f"{x.what}: {x.why}" for x in ctx.left]
             + [f"story {s.story!r}{'' if s.line else ' (nothing sent)'}: {'; '.join(s.dropped)}"
                for s in ctx.stories if s.dropped],

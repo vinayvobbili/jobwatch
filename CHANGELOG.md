@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Fixed: **"Based in the United States" no longer shows as a gap for someone who lives and may work there.** The fit
+  scorer's profile drops the home location on purpose, and a resume has no work authorization, so a posting's location,
+  work-authorization or "based in <country>" requirement could never be met. In every `scoring.context` setting the
+  scorer is now also told where you are based and may work: the country, the place and its state (from the profile's
+  `Town, ST` contact line or `location:`), that remote work in that country is fine, and whether you need visa
+  sponsorship (from `work_authorization` in an `answers.yaml` beside the watchlist or in resume-kit's content folder).
+  Never an address, status, citizenship or date; a file that isn't there says nothing, and nothing is guessed. The
+  preview (`jobwatch scores --show-context`, Settings) shows these lines. shortlist-ai's scoring prompt now treats such
+  requirements as facts to check against them, not skills to find in the work history. Scores made before stand as
+  made, false gap included, until they are scored again (the ↻ button, **Mark stale**, or `jobwatch score --rescore`);
+  `jobwatch score --keep-old` would keep them as they are. A score made now records a new context id.
+
 - Changed: **the LCA chip says whose filings it shows.** A figure with no filings by the job's employer (other
   employers' filings for the title, in your home state) read "LCA $119K mkt", which looked like this employer's own
   figure. It now reads "LCA $119K, all employers", its hover starts "No H-1B filings found for this employer. This is

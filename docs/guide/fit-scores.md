@@ -275,12 +275,21 @@ Settings > Scoring says the same in one line, and `jobwatch score --cost` ends w
 
 ## What the fit score sees
 
-By default the fit scorer reads your **resume and nothing else**. A one- or two-page resume leaves out things you
+By default the fit scorer reads your **resume and where you are based and may work**. That second part is always
+sent, in every setting: the country, the place and its state, that remote work in that country is fine, and whether
+you need visa sponsorship (never an address, your immigration status or any date). It is read from your profile's
+contact line (a `Town, ST` entry, or a `location:` text) and from `work_authorization` in an `answers.yaml` beside
+the watchlist (`authorized_us`, `sponsorship_now_or_future`); a file that isn't there says nothing, and nothing is
+guessed. The resume has no home location in what the scorer reads, so without these lines a posting's "Based in the
+United States" or "no visa sponsorship" requirement had nothing to be checked against and showed as a gap. The
+scoring prompt treats such requirements as facts to check, not skills to find in your work history.
+
+A one- or two-page resume leaves out things you
 have done, so the same gap can come back job after job. If you keep a fact library for
 [resume-kit](https://github.com/vinayvobbili/resume-kit) (`profile.yaml`) and a story file, you can let the scorer
 read more. Settings → AI & fit scores → **What the scorer reads about you**, or `scoring.context` in the watchlist:
 
-- **Resume only** (`resume`, the default): nothing else is sent.
+- **Resume only** (`resume`, the default): nothing else is sent beyond where you are based and may work.
 - **+ Profile facts** (`resume_facts`): the lines of your profile that are resume wording already: skills lines,
   role bullets (with the role's title and employer, never its town), project items, degrees and coursework,
   certifications. Never your name, contact details, or anything under a key that reads private, personal, family,

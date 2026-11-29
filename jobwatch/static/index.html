@@ -4100,7 +4100,8 @@ async function openStory(r) {
 function contextRead(fit) {
   const c = fit && fit.context, mode = c && c.mode || "resume";
   const label = (CONTEXT_MODES.find(([k]) => k === mode) || [mode, mode])[1].replace(/^\+ /, "the resume and ");
-  return mode === "resume" ? "the resume only" : label.toLowerCase() + (c.id ? ` (context ${c.id})` : "");
+  if (mode === "resume") return c && c.id ? "the resume and where you are based and may work" : "the resume only";
+  return label.toLowerCase() + (c.id ? ` (context ${c.id})` : "");
 }
 // Each requirement the fit score judged: its verdict and the resume's words behind it.
 const VERDICT = { met: "met", partial: "partly", not_met: "missing" };

@@ -496,7 +496,8 @@ def _fit_lines(label: str, fit: dict | None) -> list[str]:
     if not fit:
         return [f"{label}: no score"]
     made = fit.get("context") or {}
-    how = scorecontext.LABELS.get(made.get("mode") or "resume", made.get("mode")) if made else "resume only"
+    bare = not made or (made.get("mode") in (None, "", "resume") and not made.get("id"))  # the resume alone
+    how = "resume only" if bare else scorecontext.LABELS.get(made.get("mode") or "resume", made.get("mode"))
     out = [f"{label}: {fit['score']:.0f}/100, must-haves {fit['must_haves_met']}/{fit['must_haves_total']} "
            f"(by {fit.get('scored_by') or 'an unnamed scorer'}; read: {how}"
            + (f", context {made['id']}" if made.get("id") else "") + ")"]
