@@ -83,7 +83,8 @@ def test_a_marked_firms_card_has_the_neutral_tag_its_tooltip_and_the_warning(job
           const c = getComputedStyle(d); const out = [c.backgroundColor, c.color]; d.remove(); return out; };
         const b = getComputedStyle(document.querySelector(sel));
         return { badge: [b.backgroundColor, b.color], chip: probe('background:var(--chip);color:var(--chip-text)'),
-                 warn: probe('background:var(--warn);color:var(--warn)') }; }""", f'[id="job-{ACME_101}"] .badge.staffing')
+                 warn: probe('background:var(--warn);color:var(--warn)') }; }""",
+                           f'[id="job-{ACME_101}"] .badge.staffing')
     assert colours["badge"] == colours["chip"] and colours["badge"][0] != colours["warn"][0]
     snap(page, f"staffing-card-{scheme}")
     shut(page)
@@ -140,7 +141,8 @@ def test_the_toggle_in_the_details_marks_at_once_with_an_undo_and_the_card_follo
     expect(toggle).to_have_text("Mark as a staffing firm")
     snap(page, f"staffing-details-before-{scheme}")
     toggle.click()
-    expect(page.locator("#toastText")).to_have_text("Marked globex as a staffing firm")  # the company as the card shows it
+    # the company as the card shows it
+    expect(page.locator("#toastText")).to_have_text("Marked globex as a staffing firm")
     expect(page.locator("#toastUndo")).to_be_visible()
     expect(page.locator("#dialog .staff-toggle")).to_have_attribute("aria-pressed", "true")  # the dialog drew again
     expect(page.locator("#dialog .badge.staffing")).to_have_attribute("title", STAFFING_WHY["marked"])

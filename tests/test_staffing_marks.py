@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from jobwatch import applynext, cli, comps, company, config, suggest
+from jobwatch import applynext, cli, company, comps, config, suggest
 from jobwatch.filters import (
     STAFFING_GUESSED,
     STAFFING_MARKED,
@@ -24,7 +24,8 @@ from jobwatch.store import Store
 from jobwatch.watch import warnings
 
 from .conftest import TOKEN, request
-from .test_applynext import FLOOR, go, job as queued_job, entry, keys
+from .test_applynext import FLOOR, entry, go, keys
+from .test_applynext import job as queued_job
 from .test_staffing import job
 
 OK = {"X-Jobwatch-Token": TOKEN}
@@ -225,12 +226,11 @@ def test_a_staffing_firms_job_goes_after_the_others_however_fresh_and_is_flagged
 
 
 def test_it_is_a_tie_break_after_place_and_never_before_a_referral_or_a_place_that_works(setup):
-    cfg, store = setup
     bad, good = "Seattle, WA", "Denver, CO"  # the test watchlist wants remote and Denver
-    got = go(setup,
-             entry(queued_job(1, company="Initech", place=bad), fit=95),                       # a non-staffing job, wrong place
-             entry(queued_job(2, company="Acme Tech Group", place=good), fit=70),              # staffing, a place that works
-             entry(queued_job(3, company="Acme Tech Group", place=good, days=1), fit=99, people=1))  # staffing, a referral
+    wrong_place = entry(queued_job(1, company="Initech", place=bad), fit=95)  # not a staffing firm's, wrong place
+    staffing = entry(queued_job(2, company="Acme Tech Group", place=good), fit=70)
+    referral = entry(queued_job(3, company="Acme Tech Group", place=good, days=1), fit=99, people=1)  # staffing too
+    got = go(setup, wrong_place, staffing, referral)
     assert keys(got) == ["3", "2", "1"]  # a referral first, then the place; the staffing rule comes after both
 
 
@@ -326,7 +326,8 @@ def test_the_page_gets_the_mark_in_the_queue_the_details_and_from_its_own_endpoi
     assert status == 200 and got["changed"] and got["marked"] == ["Initech", "Globex"] and got["file_version"]
     status, data = request(server, "GET", f"/api/job?key={GLOBEX}", headers=OK)
     assert json.loads(data)["staffing"] == "marked"
-    status, data = request(server, "POST", "/api/company/staffing", {"company": "Globex", "staffing": False}, headers=OK)
+    off = {"company": "Globex", "staffing": False}
+    status, data = request(server, "POST", "/api/company/staffing", off, headers=OK)
     assert status == 200 and json.loads(data)["marked"] == ["Initech"]
     status, data = request(server, "GET", "/api/queue?part=list", headers=OK)
     assert [c["key"] for c in sorted(json.loads(data), key=lambda c: c["apply_next"]["rank"])] == ORDER
@@ -376,8 +377,9 @@ def test_comps_rows_and_text_carry_it(watchlist):
     cfg = with_lines(watchlist, "staffing_firms: [Acme Tech Group]\n")
     store = Store(cfg.state)
     try:
-        store.add("Acme Tech Group", "Platform Engineer", status="interviewing", applied="2026-10-01", location="Remote")
-        store.add("Globex", "Data Lead", status="screening", applied="2026-10-01", location="Remote")
+        for name, title, status in (("Acme Tech Group", "Platform Engineer", "interviewing"),
+                                    ("Globex", "Data Lead", "screening")):
+            store.add(name, title, status=status, applied="2026-10-01", location="Remote")
         v = comps.view(cfg, store)
         by = {o["company"]: o for o in v["opportunities"]}
         assert by["Acme Tech Group"]["staffing"] == "marked" and by["Globex"]["staffing"] is None
