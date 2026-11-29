@@ -1185,6 +1185,16 @@ details.cmp-how > summary:focus-visible { outline: 2px solid var(--accent); outl
 /* "About this tab": the same large frame, as tall as its words (up to 88% of the screen), two columns on a wide one: what
    the tab is for and what you can do on the left; the video, tips and the guide link on the right */
 .dialog.rank-dialog.tabinfo-dialog { height: auto; max-width: 1500px; }
+/* How a tab's order is worked out (the Queue's Apply next: from /api/apply-next/rules): under both columns, the numbered rules
+   given room to read, then a card each for what is held back, what is Not now and what the order is not. */
+.ti-how { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; }
+.ti-how .ti-intro { margin: 0 0 4px; font-size: 15px; line-height: 1.5; }
+.ti-steps { margin: 0; padding-left: 26px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.55; max-width: 100ch; }
+.ti-steps li::marker { color: var(--accent); font-weight: 700; }
+.ti-steps b { font-weight: 650; }
+.ti-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.ti-more p { margin: 0; font-size: 14.5px; line-height: 1.55; }
+.ti-more p + p { margin-top: 8px; }
 .ti-av { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #fff; background: var(--grad); flex: none; }
 .ti-about { margin: 0; font-size: 17px; line-height: 1.5; }
 .ti-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 9px; font-size: 15px; line-height: 1.5; }
@@ -8504,7 +8514,7 @@ function applyNextBlock(ao, jump) {
   if (!ao.any || !ao.ranked.length) return null;
   const top = ao.ranked.slice(0, 5);
   return panel("Apply next",
-    h("p", { class: "an-lead" }, "An order, not a go: ask for a referral first, then the freshest postings, then the best value."),
+    h("p", { class: "an-lead" }, "An order, not a go: a recent referral first, then a place that works, then the freshest postings, then the best value."),
     h("ol", { class: "an-list" }, top.map((j, i) => h("li", { class: "an-row", "data-apply-next-row": j.key },
       h("span", { class: "an-rank" }, i + 1),
       h("div", { class: "an-head" },
@@ -11378,18 +11388,18 @@ const TAB_INFO = {
   },
   queue: {
     title: "Queue",
-    about: "The Queue is your short list: the jobs you picked to apply to. Apply next puts them in the order to apply, with the reasons for each place.",
+    about: "The Queue is your short list: the jobs you picked to apply to. Apply next puts them in the order to apply, and every place comes with its reasons. The rules it follows are written out below.",
+    how: "/api/apply-next/rules",
     can: [
       "Open a job's own posting to apply, then press I applied so it moves to Applications.",
-      "Add a job you found somewhere else with the Add a job button.",
-      "Read the Apply next block at the top: the first five to apply to, each with one line saying why (people you know there, how new the posting is, pay against your floor, fit). Jobs left out of the order, such as a duplicate or one put on hold, wait under Not now with the reason.",
+      "Add a job you found somewhere else with the Add a job button, or bring back a snoozed one with Queue now.",
+      "Read the Apply next block at the top: the first five to apply to, each with one line saying why. Jobs left out of the order wait under Not now, with the reason.",
       "Switch the order between Apply next, oldest first and most worth it.",
       "See the people you know at a company, and any warning worth checking, before you apply.",
       "Prepare a job to get a resume tailored to it and a cover letter drafted, when resume-kit is installed.",
-      "Find the jobs you snoozed at the side, and bring one back with Queue now.",
     ],
     tips: [
-      "Ask someone you know there for a referral before you apply: a referral gets read first.",
+      "Ask someone you know there for a referral before you apply: a referral gets read first. Only people you have messaged lately move a job up.",
       "The pace line counts your day. A few good applications beat a long list; it is advice and never blocks you.",
       "Queued a job by mistake? Skip it, or use the Undo that appears.",
     ],
@@ -11533,6 +11543,7 @@ async function openTabInfo(name) {
   if (!info || document.querySelector(".tabinfo-shade")) return;
   const opener = document.activeElement;
   const videos = await tabVideos();  // from the app itself (a quick local call); no video can be asked for before it
+  const how = info.how ? await api(info.how).catch(() => null) : null;  // the order's rules, made by the app from its own code
   if (document.querySelector(".tabinfo-shade")) return;  // a second press while it was coming
   const shade = h("div", { class: "overlay rank-shade tabinfo-shade", style: "display:flex", onclick: e => { if (e.target === shade) close(); } });
   const box = h("div", { class: "dialog rank-dialog tabinfo-dialog", role: "dialog", "aria-modal": "true", tabindex: "-1",
@@ -11593,6 +11604,12 @@ async function openTabInfo(name) {
   const card = (heading, ...kids) => h("section", { class: "rk-card" }, h("h3", { class: "rk-h" }, heading), ...kids);
   // The tips sit under the list on the left when a video fills the right; with no video they head the right column.
   const tips = card("Tips", h("ul", { class: "ti-tips" }, info.tips.map(t => h("li", {}, icon("bulb", 15), h("span", {}, t)))));
+  // A rule reads "Referral. A job where ...": its name in bold, then the sentence.
+  const ruleStep = text => { const at = text.indexOf(". "); return h("li", {}, h("b", {}, text.slice(0, at + 1)), text.slice(at + 1)); };
+  const howBlock = !how ? null : h("div", { class: "ti-how", "data-how": name },
+    h("section", { class: "rk-card" }, h("h3", { class: "rk-h" }, "How the order is worked out"),
+      h("p", { class: "ti-intro" }, how.intro), h("ol", { class: "ti-steps" }, how.steps.map(ruleStep))),
+    h("div", { class: "ti-more" }, how.sections.map(s => card(s.heading, ...s.paragraphs.map(p => h("p", {}, p))))));
   const cards = info.videos.map(videoCard).filter(Boolean);  // none when the list could not be read
   const hasVideo = cards.length > 0;
   fill(box,
@@ -11609,7 +11626,8 @@ async function openTabInfo(name) {
         hasVideo ? null : tips,
         h("section", { class: "rk-card ti-foot" }, h("span", { class: "rk-h" }, "Learn more"),
           h("a", { href: TAB_INFO_DOCS + info.learn[0], target: "_blank", rel: "noopener noreferrer", "data-learn": name },
-            icon("external", 13), " ", info.learn[1])))));
+            icon("external", 13), " ", info.learn[1]))),
+      howBlock));
   document.addEventListener("keydown", keys, true);
   shade.append(box);
   document.body.append(shade);

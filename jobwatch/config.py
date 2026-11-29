@@ -644,6 +644,29 @@ def _speech(raw, path: Path) -> Speech:
     return Speech(url.rstrip("/"))
 
 
+REFERRAL_DAYS = 365  # apply_next.referral_days: a contact counts for the Apply next order if messaged this recently
+
+
+@dataclass(frozen=True)
+class ApplyNext:
+    """apply_next in the watchlist: the order of the queue (see applynext.py). `referral_days`: a contact counts as a
+    referral for the order only when you messaged them in this many days (someone added by hand counts from the day
+    you added them); 0 counts everyone you know there, however long ago. Every contact still shows on the card."""
+    referral_days: int = REFERRAL_DAYS
+
+
+def _apply_next(raw, path: Path) -> ApplyNext:
+    if raw is None:
+        return ApplyNext()
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{path}: apply_next looks like {{referral_days: {REFERRAL_DAYS}}}, got {raw!r}")
+    unknown = set(raw) - set(ApplyNext.__dataclass_fields__)
+    if unknown:
+        raise ConfigError(f"{path}: unknown apply_next setting(s): {', '.join(sorted(unknown))}")
+    return ApplyNext(_whole(raw.get("referral_days", REFERRAL_DAYS), "apply_next.referral_days", path,
+                            "0 counts everyone you know there"))
+
+
 @dataclass(frozen=True)
 class Quiet:
     """quiet in the watchlist: days without news (a stage change or a note) before an application counts as
@@ -1000,6 +1023,7 @@ class Config:
     calendar: Calendar = field(default_factory=Calendar)
     morning: Morning = field(default_factory=Morning)
     quiet: Quiet = field(default_factory=Quiet)
+    apply_next: ApplyNext = field(default_factory=ApplyNext)
     autoread: AutoRead = field(default_factory=AutoRead)  # the extension reads postings by itself, slowly (off)
     follow_ups: str = "off"   # follow_ups: reminders puts each follow-up day in Apple Reminders (see reminders.py)
     speech: Speech = field(default_factory=Speech)
@@ -1261,7 +1285,8 @@ SETTINGS = ("companies", "filters", "keywords", "focus", "resume", "connections"
             "stories", "resume_kit", "scoring",
             "chat", "prep", "reply",
             "learning", "display", "pace", "calendar", "morning", "pay", "comps", "goals", "applicant", "alerts",
-            "suggestions", "slow_boards", "ui", "incoming", "speech", "fetch_every", "follow_ups", "autoread")
+            "suggestions", "slow_boards", "ui", "incoming", "speech", "fetch_every", "follow_ups", "autoread",
+            "apply_next")
 TIMELINES = ("week", "month", "quarter", "any")  # this week, this month, the next few months, no rush
 THEMES = ("system", "light", "dark")          # the page's colors; system follows the computer's setting
 WIDTHS = ("standard", "wide", "full")         # how wide the page grows on a big monitor
@@ -1622,7 +1647,8 @@ def load(explicit: str | Path | None = None) -> Config:
         story_fit=story_fit,
         pace=_pace(raw.get("pace"), path), calendar=_calendar(raw.get("calendar"), path),
         morning=_morning(raw.get("morning"), path),
-        quiet=_quiet(raw.get("quiet"), path), autoread=_autoread(raw.get("autoread"), path),
+        quiet=_quiet(raw.get("quiet"), path), apply_next=_apply_next(raw.get("apply_next"), path),
+        autoread=_autoread(raw.get("autoread"), path),
         follow_ups=_follow_ups(raw.get("follow_ups"), path),
         speech=_speech(raw.get("speech"), path),
         state=_path(raw["state"], base) if raw.get("state") else DEFAULT_STATE,
@@ -1743,6 +1769,12 @@ filters:
 #   screening: 14
 #   interviewing: 10
 #   long: 45
+
+# Apply next, the order of the queue (the Queue tab, `jobwatch queue`): only a contact you messaged in the past
+# referral_days days counts as a referral for the order (someone added by hand counts from the day you added them);
+# the rest still show on the card. 0 counts everyone you know there, however long ago.
+# apply_next:
+#   referral_days: 365
 
 # follow_ups: reminders keeps one Apple Reminders reminder (9:00, with an alert) per application that has a
 # follow-up day and something to do: a live stage (screening, interviewing, offer) or a next step set. Moved

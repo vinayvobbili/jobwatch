@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Changed: **Apply next counts only recent contacts as a referral, and sinks a place that needs an exception.** A
+  contact counts for the order only if you messaged them in the past `apply_next.referral_days` days (365 unless the
+  watchlist says otherwise; someone you added by hand counts from the day you added them; 0 counts everyone). The rest
+  still show on the card, and the line says "You know 12 people there, none recently contacted" with no boost; among
+  those that count, more people, the closer tie and the more recent message go first. A job whose place does not work
+  for you (not remote, not one of `filters.locations`: the check behind the card's "location: ..." warning) goes right
+  after the referral rank, below the jobs that work whatever their freshness, pay or fit, and says "location needs an
+  exception". It is never left out: an exception can be asked for. A note line "resume" no longer lifts an "Out of the
+  queue" hold: only "back in the queue", "in the queue again", "off hold" or "resume applying" do.
+- Added: **The Queue tab's "i" (About this tab) explains the Apply next rules in plain words**: the numbered order,
+  how a weak role at a busy company is held back, what lands under Not now, and that it is an order, not a go. The days
+  and thresholds in it (and in docs/guide/applying.md) come from the code's own constants and your setting, and tests
+  keep them the same.
 - Fixed: **a big Avature portal is no longer read nine jobs at a time up to a blind page limit and called the whole
   board.** With no plain title words, a plain word in your `filters.locations` is now the portal's search word, so
   only those places are listed. A list that stops at the page limit (20 pages, or the board's `max_pages` in the

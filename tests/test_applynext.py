@@ -26,15 +26,23 @@ def setup(watchlist):
     store.close()
 
 
-def job(n, days=10, low=195000, high=240000, company="Initech", title=None):
+def job(n, days=10, low=195000, high=240000, company="Initech", title=None, place=None):
     return Job("lever", company.lower(), str(n), title or f"Staff Engineer {n}", f"https://example.com/{n}",
-               company_name=company, salary_min=low, salary_max=high,
+               company_name=company, salary_min=low, salary_max=high, locations=[place] if place else [],
                posted=None if days is None else NOW - timedelta(days=days, hours=1))
 
 
-def entry(j, fit=90, people=0, strength=0, record=None, **extra):
+def messaged(days_ago):
+    """The day a contact was last messaged, as the contacts file keeps it."""
+    return (NOW - timedelta(days=days_ago)).date().isoformat()
+
+
+def entry(j, fit=90, people=0, strength=0, record=None, last=30, contacts=None, **extra):
+    """`people` contacts, each last messaged `last` days ago (None: never), or exactly these `contacts`."""
     score = fit if isinstance(fit, dict) or fit is None else {"score": fit, "must_haves_met": 4, "must_haves_total": 4}
-    contacts = [{"name": f"Person {i}", "strength": strength} for i in range(people)]
+    contacts = contacts if contacts is not None else [
+        {"name": f"Person {i}", "strength": strength, "last_message": "" if last is None else messaged(last)}
+        for i in range(people)]
     rec = {"status": "queued", "status_at": "2026-11-20T10:00:00+00:00", "first_seen": "2026-11-01T10:00:00+00:00",
            **(record or {})}
     return Entry(j, rec, 0, [], fit=score, contacts=contacts, **extra)
@@ -248,6 +256,13 @@ def test_a_note_that_says_out_of_the_queue_makes_it_not_now_with_the_reason_unti
     assert held("2026-11-02: Posting text sent from the page. 2026-11-03: Put on hold until January") \
         == "Put on hold until January"
     assert held("") == "" and held(None) == ""
+
+
+def test_only_the_lifting_phrases_lift_a_hold_and_a_note_about_the_resume_does_not():
+    hold = "2026-11-02: Out of the queue until January. "
+    assert held(hold + "2026-11-05: Resume tailored for it.") == "Out of the queue until January."
+    for phrase in ("Back in the queue", "In the queue again", "Off hold", "Resume applying"):
+        assert held(f"{hold}2026-11-29: {phrase}.") == "", phrase
 
 
 def test_a_job_that_is_no_longer_queued_is_left_out(setup):

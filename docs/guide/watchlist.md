@@ -104,6 +104,8 @@ display:                                  # the browser page
 pace:                                     # applications a day: counted on Today and the queue, never enforced
   daily: 3                                # 0 turns it off, for when job hunting is your full-time job
   max: 5                                  # from this many on, the rest can wait until tomorrow
+apply_next:                               # the order of the queue (see the apply queue guide)
+  referral_days: 365                      # a contact counts as a referral if you messaged them this recently; 0 counts all
 fetch_every: 6h                           # the page checks the boards this often (90m, 1d; off to stop),
                                           # or at set times: 8am, 2pm, 8pm
 ```

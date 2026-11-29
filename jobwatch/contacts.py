@@ -233,6 +233,7 @@ class Contacts:
             p = {"email": "", "phone": "", "reach": "", "about": "", "added_at": "", **p, "by_hand": by_hand,
                  "key": person_key(p), "verdict": fb.get("verdict", ""), "from_file": in_file,
                  "strength": max(strength(t), ADDED_STRENGTH) if by_hand else strength(t),
+                 "last_message": t.get("last_message", ""),
                  "why": "; ".join(filter(None, (why(t), BY_HAND if by_hand else ""))),
                  "note": fb.get("note") or (hand_note(p) if by_hand else "")}
             self.everyone.append(p)

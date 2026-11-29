@@ -14,10 +14,11 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 import yaml
 
-from jobwatch import config
+from jobwatch import applynext, config
+from jobwatch.advice import BUSY, TURNED_DOWN
 from jobwatch.score import resume_id
 from jobwatch.store import Store
-from jobwatch.watch import save_job
+from jobwatch.watch import STRONG_FIT, save_job
 
 from .test_browser import FILTERS, browser, jobs, sync_api  # noqa: F401
 from .test_loading_screen_browser import snap
@@ -114,9 +115,11 @@ def test_the_block_names_the_first_five_in_order_each_with_one_plain_line(browse
         "Posted 3 days ago; pay above your floor; fit 70; 1 application already in flight at Acme; "
         "a weaker role there, so it ranks lower")
     expect(rows(page).nth(4).locator(".an-why")).to_have_text(
-        "You know 3 people there; posted 90 days ago; pay under your floor; fit 80; check it is still open")
+        "You know 3 people there; location needs an exception; posted 90 days ago; pay under your floor; fit 80; "
+        "check it is still open")
     expect(page.locator(".an-lead")).to_have_text(
-        "An order, not a go: ask for a referral first, then the freshest postings, then the best value.")
+        "An order, not a go: a recent referral first, then a place that works, then the freshest postings, "
+        "then the best value.")
     expect(page.locator(".an-more")).to_have_text("1 not now, with the reason, at the end of the list.")
     snap(page, "apply-next-light")
     shut(page)
@@ -214,6 +217,46 @@ def test_when_a_job_leaves_the_queue_the_block_and_the_numbers_close_the_gap(bro
     assert [r.locator(".an-rank").inner_text() for r in rows(page).all()] == ["1", "2", "3", "4"]
     numbers = [c.locator(".an-rank").inner_text() for c in page.locator(".cards .card.job").all()]
     assert numbers == ["1", "2", "3", "4", "–"]
+    shut(page)
+
+
+@pytest.mark.parametrize("name, options", [
+    ("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"}),
+    ("phone", {"viewport": PHONE, "color_scheme": "light"}),
+    ("phone-dark", {"viewport": PHONE, "color_scheme": "dark"})])
+def test_the_about_dialog_explains_the_order_in_the_apps_own_words_and_numbers(browser, server, queue, watchlist,
+                                                                               name, options):
+    said = applynext.rules(config.load(watchlist))
+    page = open_queue(browser, server, **options)
+    page.locator("#tabInfoBtn").click()
+    how = page.locator('.tabinfo-dialog [data-how="queue"]')
+    expect(how).to_be_visible()
+    steps = how.locator(".ti-steps > li")
+    expect(steps).to_have_count(8)
+    assert [re.sub(r"\s+", " ", s.inner_text()) for s in steps.all()] == said.steps
+    assert [li.locator("b").inner_text() for li in steps.all()][:3] == ["Referral.", "Place.", "Freshness."]
+    text = how.inner_text()
+    for number in (config.REFERRAL_DAYS, *applynext.BANDS, applynext.OLD_DAYS, STRONG_FIT, BUSY, TURNED_DOWN):
+        assert str(number) in text, number
+    for heading in ("Held back, and postings to check", "Not now", "An order, not a go"):
+        expect(how.locator(".ti-more h3", has_text=heading)).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    box = how.bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"]
+    how.scroll_into_view_if_needed()
+    snap(page, f"apply-next-about-{name}")
+    page.keyboard.press("Escape")
+    expect(page.locator(".tabinfo-dialog")).to_have_count(0)
+    shut(page)
+
+
+def test_other_tabs_have_no_rules_block(browser, server, queue):
+    page = open_queue(browser, server)
+    page.goto(f"http://127.0.0.1:{server}/#today")
+    page.wait_for_load_state("networkidle")
+    page.locator("#tabInfoBtn").click()
+    expect(page.locator(".tabinfo-dialog")).to_be_visible()
+    expect(page.locator("[data-how]")).to_have_count(0)
     shut(page)
 
 

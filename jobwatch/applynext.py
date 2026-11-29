@@ -4,13 +4,19 @@ An order, not a go: nothing here changes who is queued or any status, and it nev
 gets its reasons, said in plain words, and the order is a plain comparison of those reasons in this priority, never a
 hidden score:
 
-  1. Referral: a job where you know someone goes first, so you can ask for the referral before you apply. More
-     people first, then the closest tie (contacts.strength).
-  2. Freshness: newer postings first, in bands (3, 7, 14, 30 and 60 days): the first days get the most looks. A
+  1. Referral: a job where you know someone goes first, so you can ask for the referral before you apply. Only a
+     contact you messaged in the past apply_next.referral_days days counts (365 unless the watchlist says
+     otherwise; someone added by hand counts from the day you added them; 0 counts everyone), the others are only
+     said ("You know 12 people there, none recently contacted"). More people first, then the closest tie
+     (contacts.strength), then the more recent message.
+  2. Location: a place that works for you (remote, or one of filters.locations: watch.place_problem, the check
+     behind the card's "location: ..." warning) before one that needs an exception. Never left out: an exception
+     can be asked for. It sits right after the referral, so a place problem outranks freshness, pay and fit.
+  3. Freshness: newer postings first, in bands (3, 7, 14, 30 and 60 days): the first days get the most looks. A
      posting with no date counts as two weeks old (never fresh), by when jobwatch first saw it past a month.
-  3. Value if offered: the posted pay against pay.floor (or the watchlist's filters.min_salary), then the fit score,
+  4. Value if offered: the posted pay against pay.floor (or the watchlist's filters.min_salary), then the fit score,
      then the fewest hard gaps, then the fewest missing must-haves.
-  4. Ties: the newer posting, then the key.
+  5. Ties: the newer posting, then the key.
 
 Two things sit apart from that, below the other jobs (each group follows the same rules inside): a weak role (no fit
 score, or under STRONG_FIT) at a company where you already have an application in flight, applied to BUSY roles this
@@ -29,12 +35,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
-from .advice import BUSY, TURNED_DOWN, History
-from .config import Config
+from .advice import BUSY, TURNED_DOWN, WEEK, History
+from .config import ApplyNext, Config
 from .store import STAGES, Store, closed_state
-from .watch import STRONG_FIT, Entry, plural
+from .watch import STRONG_FIT, Entry, place_problem, plural
 
 TOP = 5            # the jobs the Apply next block names
 OLD_DAYS = 60      # a posting this old (or older) may be gone: check it is still open
@@ -43,7 +49,7 @@ UNKNOWN_BAND = 2   # a posting with no date sorts with the 8-14 day band (never 
 NORMAL, HELD_BACK, CHECK = 0, 1, 2  # the groups: everything else, a weak role at a busy company, a posting to check
 
 HOLD = re.compile(r"out of the queue|on hold|hold off", re.I)       # a note line that takes a job out for now
-RELEASE = re.compile(r"back in the queue|back in queue|in the queue again|off hold|resume", re.I)
+RELEASE = re.compile(r"back in the queue|back in queue|in the queue again|off hold|resume applying", re.I)
 DATED = re.compile(r"(?=\b\d{4}-\d{2}-\d{2}:\s)")                   # where a note's lines start (Store.add_note)
 
 
@@ -128,6 +134,37 @@ def held(note: str | None) -> str:
         elif RELEASE.search(text):
             why = ""
     return why
+
+
+def _last_contact(person: dict) -> date | None:
+    """The day you last messaged this person (the contacts' last_message); for someone added by hand, the later of
+    that and the day you added them."""
+    days = []
+    for stamp in (person.get("last_message"), person.get("added_at") if person.get("by_hand") else None):
+        try:
+            days.append(date.fromisoformat((stamp or "")[:10]))
+        except ValueError:
+            pass
+    return max(days, default=None)
+
+
+def _recent(people: list[dict], setting: ApplyNext, today: date) -> list[dict]:
+    """The contacts that count as a referral: messaged within referral_days days (0: all of them)."""
+    if not setting.referral_days:
+        return list(people)
+    return [p for p in people if (last := _last_contact(p)) and (today - last).days <= setting.referral_days]
+
+
+def _referral(people: list[dict], recent: list[dict]) -> Reason | None:
+    """"You know 3 people there" (all recent), "..., 1 recently contacted", or "..., none recently contacted" (said, but
+    no boost: its rule is "known")."""
+    if not people:
+        return None
+    text = f"You know {len(people)} {'person' if len(people) == 1 else 'people'} there"
+    if len(recent) == len(people):
+        return Reason("referral", text)
+    return Reason("referral", f"{text}, {len(recent)} recently contacted") if recent \
+        else Reason("known", f"{text}, none recently contacted")
 
 
 def _freshness(entry: Entry, now: datetime) -> tuple[int, Reason | None, int | None]:
@@ -225,8 +262,12 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime) -> Pick:
     job, fit = e.job, e.fit
     reasons, flags = [], []
     people = e.contacts
-    if people:
-        reasons.append(Reason("referral", f"You know {len(people)} {'person' if len(people) == 1 else 'people'} there"))
+    recent = _recent(people, cfg.apply_next, now.astimezone().date())
+    if referral := _referral(people, recent):
+        reasons.append(referral)
+    wrong_place = bool(place_problem(job, cfg.filters_for(job)))
+    if wrong_place:
+        reasons.append(Reason("location", "location needs an exception"))
     band, fresh, age = _freshness(e, now)
     if fresh:
         reasons.append(fresh)
@@ -257,6 +298,83 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime) -> Pick:
 
     basis = _basis(e)
     when = -(basis.timestamp() if basis else 0)
-    key = (group, -len(people), -max((p.get("strength", 0) for p in people), default=0), band, -pay,
-           -(score if score is not None else -1), hard, missing, when, job.key)
+    last = max((_last_contact(p) or date.min for p in recent), default=date.min)
+    key = (group, -len(recent), -max((p.get("strength", 0) for p in recent), default=0), -last.toordinal(),
+           wrong_place, band, -pay, -(score if score is not None else -1), hard, missing, when, job.key)
     return Pick(e, reasons, flags, group=group, key=key)
+
+
+@dataclass
+class Rules:
+    """The order told in plain words, for the Queue tab's "About this tab" dialog and docs/guide/applying.md. Made
+    from the constants and settings above, so what is said is what the code does (rules() builds it)."""
+    intro: str
+    steps: list[str]                      # the comparison, one rule each, in the order they are applied
+    sections: list[dict]                  # {"heading": str, "paragraphs": [str]}
+
+    def to_dict(self) -> dict:
+        return {"intro": self.intro, "steps": self.steps, "sections": self.sections}
+
+    def markdown(self) -> str:
+        """The guide's section: the lead, the numbered rules, then each section under a bold heading."""
+        out = [self.intro, "", *(f"{n}. {step}" for n, step in enumerate(self.steps, 1))]
+        for section in self.sections:
+            out += ["", f"**{section['heading']}**", *(line for text in section["paragraphs"] for line in ("", text))]
+        return "\n".join(out) + "\n"
+
+
+def rules(cfg: Config | None = None) -> Rules:
+    """The account of the order for this setting (the default one without a cfg)."""
+    days = (cfg.apply_next if cfg else ApplyNext()).referral_days
+    counts = (f"A person counts only if you messaged them in the past {days} days (someone you added by hand counts "
+              "from the day you added them)." if days else
+              "Everyone you know there counts, however long ago you messaged them.")
+    low, high = BANDS[UNKNOWN_BAND - 1] + 1, BANDS[UNKNOWN_BAND]
+    bands = ", ".join(f"up to {d}" for d in BANDS[:-1]) + f" and up to {BANDS[-1]} days old"
+    steps = [
+        "Referral. A job where you know someone goes first, so you can ask for a referral before you apply. "
+        f"{counts} More people first, then the closest tie, then the most recent message. People you have not "
+        "messaged lately still show on the card, and the line says so, but they do not move the job up.",
+        "Place. A job in a place that works for you (remote, or one of your places) goes before one that would need "
+        "an exception. A job that needs an exception is not left out, because you can ask for one: it only goes after "
+        "the jobs that work, whatever their freshness, pay or fit.",
+        f"Freshness. Newer postings first, in bands: {bands}. Inside a band the day does not matter, so what comes "
+        f"next decides. A posting with no date counts as {low} to {high} days old, never fresh, and as "
+        f"{BANDS[-2] + 1} to {BANDS[-1]} days old once jobwatch has known about it for more than {BANDS[-2]} days.",
+        "Pay. The posted pay against your pay floor: pay that starts above it first, then a range that reaches it, "
+        "then no pay posted, then pay under it. With no floor set, pay does not count.",
+        "Fit score. The higher fit score first. A job that has not been scored yet comes after the scored ones.",
+        "Hard gaps. Fewer hard gaps first: a hard gap is a specific tool, skill or credential your resume lacks, "
+        "which years of experience cannot stand in for.",
+        "Must-have gaps. Fewer missing must-haves first.",
+        "Posting date, then the job's key. The newer posting first; and when even that is equal, the key, so the "
+        "order is the same every time.",
+    ]
+    sections = [
+        {"heading": "Held back, and postings to check", "paragraphs": [
+            f"A weak role at a busy company goes below the other jobs, flagged on its line. A role is weak when it has "
+            f"no fit score yet, a score under {STRONG_FIT}, or fewer than half its must-haves met. A company is busy "
+            f"when you already have an application in flight there, applied to {BUSY} roles there in the past "
+            f"{WEEK.days} days, or have been turned down {TURNED_DOWN} times (unless you are in talks there now). "
+            "A strong fit at a busy company is only flagged, not moved down.",
+            f"A posting more than {OLD_DAYS} days old, or one that may have closed, goes last of all and says "
+            "\"check it is still open\"."]},
+        {"heading": "Not now", "paragraphs": [
+            "These jobs are left out of the order and listed last, each with its reason: a posting that is closed; a "
+            "job you already applied to; the same opening as one you already applied to, skipped or queued earlier "
+            "(the one queued first stays in the order); and a job whose note says it is out of the queue or on hold. "
+            "A later note line that says back in the queue, in the queue again, off hold or resume applying lifts "
+            "the hold. A job that only might be a duplicate stays in the order, flagged."]},
+        {"heading": "An order, not a go", "paragraphs": [
+            "Apply next only sorts. It does not change who is queued or any status, and it never stops you applying: "
+            "nothing leaves the queue because of it. There is no score. Every job's reason line shows the parts it "
+            "was placed by (who you know there, the place, how new the posting is, the pay and the fit), so you can "
+            "see why it is where it is."]},
+    ]
+    intro = ("Apply next puts the queue in the order to apply, first one first. Jobs are compared on these rules, in "
+             "this order: a later rule only matters when the ones before it are equal.")
+    return Rules(intro, steps, sections)
+
+
+if __name__ == "__main__":  # the guide's section: `python -m jobwatch.applynext`
+    print(rules().markdown(), end="")

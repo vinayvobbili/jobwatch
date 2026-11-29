@@ -39,23 +39,41 @@ suggestion and bottom line as its card has them now.
 **Apply next.** The queue is in the order to apply, and every place says why: "You know 3 people there; posted
 4 days ago; pay above your floor; fit 94". The Queue tab shows the first five at the top, then the rest in that order
 (**Oldest first** and **Worth it** are still there to switch to); `jobwatch queue` and the MCP tool `list_queued_jobs`
-give the same order and the same lines. It is an order, not a go: nothing is queued, skipped or blocked by it. The
-order is a plain comparison, never a hidden score, in this priority:
+give the same order and the same lines. The Queue tab's "i" (About this tab) says the rules below in the same words.
+The days and thresholds come from the code's own constants and your watchlist, and a test keeps this section the same
+as what the code says (`python -m jobwatch.applynext` prints it). How recent a contact must be is yours to set:
 
-1. **Referral:** a job where you know someone goes first (ask for the referral before you apply): more people, then
-   the closest tie.
-2. **Freshness:** newer postings first, in bands of 3, 7, 14, 30 and 60 days. A posting with no date counts as two
-   weeks old.
-3. **Value if offered:** the posted pay against `pay.floor`, then the fit score, then the fewest hard gaps, then the
-   fewest missing must-haves.
-4. **Ties:** the newer posting, then the key.
+```yaml
+apply_next:
+  referral_days: 365   # a contact counts as a referral if you messaged them this recently; 0 counts everyone
+```
 
-Two groups sit below the rest, each flagged in plain words: a weak role (no fit score, or under 75) at a company
-where you already have an application in flight, applied to two roles this past week or were turned down twice is
-held back, and a posting that may have closed or is over 60 days old says "check it is still open". A job that is
-closed, the same opening as one you applied to, skipped or queued earlier, or whose note says "Out of the queue" or
-"On hold" is left out under **Not now**, with the reason; a later "Back in the queue" note lifts it. There is no
-setting for pausing applications, so nothing shows one.
+<!-- apply-next-rules -->
+Apply next puts the queue in the order to apply, first one first. Jobs are compared on these rules, in this order: a later rule only matters when the ones before it are equal.
+
+1. Referral. A job where you know someone goes first, so you can ask for a referral before you apply. A person counts only if you messaged them in the past 365 days (someone you added by hand counts from the day you added them). More people first, then the closest tie, then the most recent message. People you have not messaged lately still show on the card, and the line says so, but they do not move the job up.
+2. Place. A job in a place that works for you (remote, or one of your places) goes before one that would need an exception. A job that needs an exception is not left out, because you can ask for one: it only goes after the jobs that work, whatever their freshness, pay or fit.
+3. Freshness. Newer postings first, in bands: up to 3, up to 7, up to 14, up to 30 and up to 60 days old. Inside a band the day does not matter, so what comes next decides. A posting with no date counts as 8 to 14 days old, never fresh, and as 31 to 60 days old once jobwatch has known about it for more than 30 days.
+4. Pay. The posted pay against your pay floor: pay that starts above it first, then a range that reaches it, then no pay posted, then pay under it. With no floor set, pay does not count.
+5. Fit score. The higher fit score first. A job that has not been scored yet comes after the scored ones.
+6. Hard gaps. Fewer hard gaps first: a hard gap is a specific tool, skill or credential your resume lacks, which years of experience cannot stand in for.
+7. Must-have gaps. Fewer missing must-haves first.
+8. Posting date, then the job's key. The newer posting first; and when even that is equal, the key, so the order is the same every time.
+
+**Held back, and postings to check**
+
+A weak role at a busy company goes below the other jobs, flagged on its line. A role is weak when it has no fit score yet, a score under 75, or fewer than half its must-haves met. A company is busy when you already have an application in flight there, applied to 2 roles there in the past 7 days, or have been turned down 2 times (unless you are in talks there now). A strong fit at a busy company is only flagged, not moved down.
+
+A posting more than 60 days old, or one that may have closed, goes last of all and says "check it is still open".
+
+**Not now**
+
+These jobs are left out of the order and listed last, each with its reason: a posting that is closed; a job you already applied to; the same opening as one you already applied to, skipped or queued earlier (the one queued first stays in the order); and a job whose note says it is out of the queue or on hold. A later note line that says back in the queue, in the queue again, off hold or resume applying lifts the hold. A job that only might be a duplicate stays in the order, flagged.
+
+**An order, not a go**
+
+Apply next only sorts. It does not change who is queued or any status, and it never stops you applying: nothing leaves the queue because of it. There is no score. Every job's reason line shows the parts it was placed by (who you know there, the place, how new the posting is, the pay and the fit), so you can see why it is where it is.
+<!-- /apply-next-rules -->
 
 Queued jobs leave the digest. The queue flags any posting that has since closed, and what to check before
 applying: pay below `min_salary`, a place your filters don't want (a job queued by hand never passed them),

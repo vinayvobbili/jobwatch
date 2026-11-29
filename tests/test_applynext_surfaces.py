@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from jobwatch import cli, config
+from jobwatch import applynext, cli, config
 from jobwatch.store import Store
 
 from .conftest import TOKEN, request
@@ -82,6 +82,16 @@ def test_the_page_gets_each_jobs_place_and_the_same_line(queued, server):
     assert status == 200 and "apply_next" not in next(iter(json.loads(data).values()))  # the slow part has none
     status, data = request(server, "GET", "/api/queue", headers=ok)
     assert [c["apply_next"]["rank"] for c in json.loads(data)] and "apply_next" in json.loads(data)[0]
+
+
+def test_the_page_gets_the_rules_in_plain_words_from_the_apps_own_numbers(queued, server):
+    status, data = request(server, "GET", "/api/apply-next/rules", headers={"X-Jobwatch-Token": TOKEN})
+    assert status == 200
+    got = json.loads(data)
+    assert got == applynext.rules(config.load(queued)).to_dict()
+    assert len(got["steps"]) == 8 and "365 days" in got["steps"][0]
+    assert [s["heading"] for s in got["sections"]] == ["Held back, and postings to check", "Not now",
+                                                       "An order, not a go"]
 
 
 def test_nothing_changes_who_is_queued_or_any_status(queued, monkeypatch):

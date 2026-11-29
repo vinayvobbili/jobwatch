@@ -1325,6 +1325,11 @@ class App:
         """The tutorial videos for the "About this tab" dialog (see videos.py): nothing is fetched from them here."""
         return {"videos": videos.load()}
 
+    def get_apply_next_rules(self, q) -> dict:
+        """How Apply next orders the queue, in plain words (applynext.rules): the Queue tab's "About this tab" dialog
+        shows it. Made from the code's own constants and the watchlist's apply_next setting."""
+        return applynext.rules(self._cfg()).to_dict()
+
     def post_onboarding_titles(self, body) -> dict:
         """Job titles and keywords the chat's model proposes from the resume and goals saved so far: suggestions
         only, nothing is saved (see onboard.py)."""
@@ -2886,6 +2891,7 @@ ROUTES = {
     ("POST", "/api/extension/token"): App.post_extension_token,
     ("GET", "/api/onboarding"): App.get_onboarding,
     ("GET", "/api/videos"): App.get_videos,
+    ("GET", "/api/apply-next/rules"): App.get_apply_next_rules,
     ("POST", "/api/onboarding/titles"): App.post_onboarding_titles,
     ("POST", "/api/find"): App.post_find,
     ("GET", "/api/suggestions"): App.get_suggestions,

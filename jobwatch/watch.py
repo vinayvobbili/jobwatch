@@ -648,6 +648,14 @@ def company_history(job: Job, applications: list[tuple[Job, dict]]) -> str | Non
     return f"at {job.display_company} before: {', '.join(parts)}" if parts else None
 
 
+def place_problem(job: Job, f: Filters) -> str | None:
+    """Why the job's place is not one of the person's (see filters.place_rejection), or None when it is, or when
+    it can't be judged: a job added by hand has its place as typed ("Remote (NC)"), which the rules can't read."""
+    if job.source == MANUAL or not job.locations:
+        return None
+    return place_rejection(job, f)
+
+
 def warnings(job: Job, f: Filters) -> list[str]:
     """What a person should know before applying: pay below the watchlist's minimum, a location it doesn't
     want, and the posting text's red flags (filters.flags: clearance, on-site...). Not filters: the person
@@ -655,9 +663,7 @@ def warnings(job: Job, f: Filters) -> list[str]:
     out = []
     if f.min_salary and job.salary_min is not None and (job.salary_max or job.salary_min) < f.min_salary:
         out.append(f"pay {job.pay()} is below ${f.min_salary / 1000:.0f}K")
-    # A job added by hand has its place as typed ("Remote (NC)"), which the location rules can't judge.
-    if job.source != MANUAL and job.locations and \
-            (why := place_rejection(job, f)):
+    if why := place_problem(job, f):
         where = f"location: {'; '.join(job.locations[:3])}" + (f" ({why})" if why != "location" else "")
         if office := office_nearby(job, f):
             where += f"; {office} has an office near you: ask the recruiter about working from it in the phone screen"
