@@ -106,7 +106,7 @@ from .filters import KINDS
 from .package import Package
 from .rounds import ROUNDS, length_of
 from .score import Provider, ScoringUnavailable, brief, paused_until, prompt_info, provider_key, resume_id, soft_gaps
-from .store import COMP_FIELDS, ENDED, HEALTH_FIELDS, MANUAL, STAGES, STATUSES, Store, closed_state
+from .store import COMP_FIELDS, ENDED, HEALTH_FIELDS, MANUAL, OVER, STAGES, STATUSES, Store, closed_state
 from .watch import (
     MANY_ROLES,
     Entry,
@@ -2412,6 +2412,8 @@ class App:
         def run(cfg, store):
             full = [store.find(k)[0].key for k in keys]
             store.set_status(full, status, body.get("note"))
+            if status in OVER:
+                reminders.refresh(cfg, store, full)  # its follow-up day is gone: so is its reminder
             # Queued all the same, with a word when it's (maybe) the same opening as one acted on.
             same = dupes.check(store, full[0]) if status == "queued" else None
             if status == "queued":

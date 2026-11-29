@@ -1759,6 +1759,45 @@ def cmd_prune(args, cfg, store):
     print(f"State file {size / 1e6:,.0f} MB -> {store.path.stat().st_size / 1e6:,.0f} MB")
 
 
+def _tidy_line(found: dict) -> str:
+    """What a tidy clears from one ended application, in words: its next step, follow-up day, round and length, and
+    the unfinished rounds (held ones become done, the others go)."""
+    bits = []
+    if found.get("next_step"):
+        step = " ".join(found["next_step"].split())
+        bits.append(f"next step ({step[:70] + '...' if len(step) > 70 else step})")
+    if found.get("follow_up"):
+        bits.append(f"follow-up {found['follow_up']}")
+    if found.get("round") or found.get("length"):
+        bits.append("the step's round and length")
+    done, dropped = len(found.get("rounds_done", ())), len(found.get("rounds_dropped", ()))
+    if dropped:
+        bits.append(f"{dropped} unfinished round{'s' * (dropped != 1)} dropped")
+    if done:
+        bits.append(f"{done} unfinished round{'s' * (done != 1)} already held, kept as done")
+    return ", ".join(bits)
+
+
+def cmd_tidy(args, cfg, store):
+    """Clear what belongs to a live application from the rejected and withdrawn ones: see Store.tidy."""
+    found = store.tidy(args.dry_run)
+    if args.format == "json":
+        print(json.dumps({"dry_run": args.dry_run, "jobs": found}, indent=2))
+    elif not found:
+        print("Nothing to tidy: no rejected or withdrawn application has a next step, follow-up day or "
+              "unfinished round left.")
+    else:
+        n = len(found)
+        print(f"{'Would tidy' if args.dry_run else 'Tidied'} {n} ended application{'s' * (n != 1)}:")
+        for f in found:
+            print(f"  {f['key']}  {f['company']}: {f['title']} ({f['status']})")
+            print(f"    clears {_tidy_line(f)}")
+        print("Nothing changed: run `jobwatch tidy` to do it. Notes, done rounds and history stay." if args.dry_run
+              else "Notes, done rounds and history stay.")
+    if not args.dry_run and found:
+        reminders.refresh(cfg, store, [f["key"] for f in found])
+
+
 def cmd_snooze(args, cfg, store):
     """Every name is tried: one that is ambiguous or not open is reported, the rest still snooze, and the exit
     status is nonzero at the end."""
@@ -3596,6 +3635,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--apply", action="store_true", help="do it: copy the database first, then VACUUM")
     p.set_defaults(func=cmd_prune)
 
+    p = sub.add_parser("tidy", help="clear what only a live application has from the ones that are over: a rejected "
+                       "or withdrawn application keeps no next step, follow-up day or unfinished round (marking one "
+                       "does this now; this cleans the ones ended before). Closed-by-company ones are left alone. "
+                       "Notes, done rounds and history stay. Safe to run again")
+    p.add_argument("--dry-run", action="store_true", help="say what would change per application, and change nothing")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_tidy, read_only_when_dry=True)
+
     p = sub.add_parser("hidden", help="what the filters hide from Today, by filter; name one (e.g. excluded) to "
                        "list its jobs and why. Read-only")
     p.add_argument("kind", nargs="?", choices=KINDS, help="the filter whose jobs to list")
@@ -3636,7 +3683,8 @@ def main(argv: list[str] | None = None):
         cfg = config.load(args.config)
         # opened without changing the file at all (but `resolve --apply` and `--name` write); so is the story check's
         # dry run (`scores --story-check` without --apply)
-        read_only = (getattr(args, "read_only", False) or getattr(args, "story_check", False)) \
+        read_only = (getattr(args, "read_only", False) or getattr(args, "story_check", False)
+                     or (getattr(args, "read_only_when_dry", False) and args.dry_run)) \
             and not getattr(args, "apply", False) and not getattr(args, "name", None)
         if read_only and not Path(cfg.state).expanduser().is_file():
             raise ValueError(f"no jobs tracked yet: {cfg.state} doesn't exist")

@@ -5173,15 +5173,15 @@ function roundWhen(r, today, rel = true) {
 }
 const roundClass = state => state === "next" ? "upnext" : state;  // .next is the Applications row's next-step line
 const roundWord = r => r.state === "done" ? "Done" : r.state === "held" ? "Held" : r.state === "next" ? "Next" : "Later";
-// The strip of dots: one for each round by its state, then the dashed one for what isn't scheduled.
-function roundDots(states) {
-  return h("span", { class: "rdots", "aria-hidden": "true" }, states.map(s => h("i", { class: "rd " + roundClass(s) })), h("i", { class: "rd later" }));
+// The strip of dots: one for each round by its state, then the dashed one for what isn't scheduled (none once it is over).
+function roundDots(states, over = false) {
+  return h("span", { class: "rdots", "aria-hidden": "true" }, states.map(s => h("i", { class: "rd " + roundClass(s) })), over ? null : h("i", { class: "rd later" }));
 }
 // The one-line summary on the lists: "Round 3 of ? · next: Panel Mon Nov 30" and the dots. Null with no rounds.
 function roundsChip(rs) {
   if (!rs || !rs.chip) return null;
-  return h("span", { class: "rchip", title: `Interview rounds: ${rs.chip}. Later rounds aren't scheduled yet.` },
-    roundDots(rs.dots || (rs.items || []).map(i => i.state)), h("span", {}, rs.chip));
+  return h("span", { class: "rchip", title: `Interview rounds: ${rs.chip}.${rs.over ? "" : " Later rounds aren't scheduled yet."}` },
+    roundDots(rs.dots || (rs.items || []).map(i => i.state), rs.over), h("span", {}, rs.chip));
 }
 
 // A dialog on top of the Details dialog (or the page): the app's dialog stack. One Esc closes the top one only.
@@ -5276,7 +5276,7 @@ function roundsList(rs, ctx) {
     h("div", { class: "rbody" }, h("div", { class: "rtop" }, h("b", { class: "rkind" }, "Later rounds: not scheduled yet")),
       rs.typical ? h("div", { class: "rhint", title: "Read from the posting's words. jobwatch doesn't know which rounds you'll get." },
         `Typical, not confirmed: the posting says about ${rs.typical} rounds.`) : null));
-  return h("ol", { class: "rtl", "aria-label": "Interview rounds, in order" }, rs.items.map(r => roundNode(r, rs, ctx)), later);
+  return h("ol", { class: "rtl", "aria-label": "Interview rounds, in order" }, rs.items.map(r => roundNode(r, rs, ctx)), rs.over ? null : later);
 }
 function roundsEmpty() {
   return h("div", { class: "rempty" }, icon("calendar", 26), h("div", {}, h("b", {}, "No rounds yet"),
@@ -5398,7 +5398,7 @@ function roundsSection(j, onChange = () => {}) {
         async () => { try { j.rounds = (await api("/api/job?key=" + encodeURIComponent(j.key))).rounds; detailsDirty = true; onChange(j.rounds); draw(); } catch (e) { toast(e.message); } }) }, "Review"),
       h("button", { class: "btn ghost small", type: "button", onclick: () => { dismissRoundsFound(j.key, proposed.length); draw(); } }, "Not now")) : null;
     fill(box, h("div", { class: "d-head rhead" }, icon("users", 14), "Interview rounds",
-      n ? h("span", { class: "rchip" }, roundDots(rs.items.map(i => i.state)), h("span", {}, rs.chip)) : null,
+      n && rs.chip ? h("span", { class: "rchip" }, roundDots(rs.items.map(i => i.state), rs.over), h("span", {}, rs.chip)) : null,
       h("span", { style: "flex:1" }), addBtn), offer, form, n ? roundsList(rs, ctx) : roundsEmpty());
     if (form) form.focusFirst();
   };
@@ -5419,7 +5419,7 @@ function roundsLine(j) {
     try {
       const full = await api("/api/job?key=" + encodeURIComponent(j.key));
       body.replaceChildren(roundsSection(full, rs => {
-        j.rounds = rs.items.length ? { chip: rs.chip, dots: rs.items.map(i => i.state) } : null; drawChip(); }));
+        j.rounds = rs.items.length ? { chip: rs.chip, dots: rs.items.map(i => i.state), over: rs.over } : null; drawChip(); }));
     } catch (e) { toast(e.message); open = false; label(); }
   };
   drawChip(); label();
@@ -8914,7 +8914,7 @@ function appRow(a, d) {
     h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"), roundsChip(a.rounds),
       a.quiet ? h("div", { class: "muted small" }, `quiet ${a.quiet.days} days`) : null),
     h("td", { class: "col-sent" }, sentChip(a)),
-    h("td", { class: "acts nowrap" }, d.reminders ? bellButton(a) : null,
+    h("td", { class: "acts nowrap" }, d.reminders && !isOverStatus(a.status) ? bellButton(a) : null,
       h("button", { class: "btn ghost", onclick: edit, title: "Edit next step, follow-up and notes" }, icon("pencil", 13)),
       detailsButton(a)));
   const edit = () => {
@@ -8932,6 +8932,8 @@ function appRow(a, d) {
 }
 
 function isEndedStatus(s) { return s === "rejected" || s === "withdrawn" || s === "closed"; }
+// Over for good (rejected, withdrawn): no next step, follow-up day, bell or rounds to come. Closed by company isn't: its interview can still stand.
+function isOverStatus(s) { return s === "rejected" || s === "withdrawn"; }
 
 // A job's card on the page being shown (a Today or Queue card, an Applications card), scrolled to and pinged; false
 // when there is none on this page.
@@ -9037,7 +9039,7 @@ function stageSelect(value, stages) {
 }
 
 function nextLine(a, today) {
-  if (!a.next_step && !a.follow_up) return null;
+  if (isOverStatus(a.status) || (!a.next_step && !a.follow_up)) return null;  // a rejected or withdrawn application has no next step or follow-up day
   const n = a.follow_up ? dayDiff(a.follow_up, today) : null;
   const urgency = n === null ? "" : n < 0 ? "late" : n === 0 ? "now" : n <= 3 ? "soon" : "";
   return h("div", { class: "next " + urgency },
@@ -9092,7 +9094,7 @@ function appCard(a, d, i = 0) {
       a.quiet ? quietBar(a, d) : null,
       h("div", { class: "app-foot" },
         h("span", { class: "when" }, a.applied_at ? `Applied ${fmtDay(a.applied_at, d.today)} · ${relDay(a.applied_at, d.today)}` : ""),
-        h("div", { class: "acts" }, sentChip(a), d.reminders ? bellButton(a) : null, draftBtn,
+        h("div", { class: "acts" }, sentChip(a), d.reminders && !isOverStatus(a.status) ? bellButton(a) : null, draftBtn,
           // an application whose posting text was never read (or is gone) can read it from its link, as Today's cards do
           a.url && a.has_text === false ? postingControls(a, () => render()) : null,
           h("button", { class: "btn ghost", onclick: edit }, icon("pencil", 13), "Edit"),

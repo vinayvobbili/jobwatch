@@ -18,7 +18,7 @@ import re
 from datetime import date, datetime, timedelta
 
 from . import ics, rounds
-from .store import ENDED, STAGES
+from .store import ENDED, OVER, STAGES
 
 STATES = ("scheduled", "done")
 MODES = {"teams": "Teams", "zoom": "Zoom", "google meet": "Google Meet", "meet link": "Google Meet",
@@ -218,15 +218,20 @@ def build(rec: dict, stored: list[dict], text: str | None = None, today: date | 
     done = sum(r["state"] == "done" for r in items)
     late = sum(r["state"] == "held" for r in items)
     tl = {"items": items, "done": done, "held": late, "next": nxt, "typical": typical_rounds(text),
-          "number": nxt["number"] if nxt else done + late or None}
+          "number": nxt["number"] if nxt else done + late or None, "over": rec.get("status") in OVER}
     tl["chip"] = chip(tl)
     return tl
 
 
 def chip(tl: dict) -> str | None:
     """The one-line summary: "Round 3 of ? · next: Panel Mon Nov 30" (of ~4 when the posting says four rounds),
-    "Round 2 held · how did it go?", "2 rounds done · none scheduled", None for an application with no rounds."""
+    "Round 2 held · how did it go?", "2 rounds done · none scheduled", None for an application with no rounds. An
+    application that is over (rejected, withdrawn) says only how many rounds it had ("2 rounds done"): nothing is to
+    come."""
     n, done, late, nxt = tl["number"], tl["done"], tl["held"], tl["next"]
+    if tl.get("over"):
+        held = done + late
+        return f"{held} round{'s' * (held != 1)} done" if held else None
     if not n:
         return None
     of = f"~{tl['typical']}" if tl["typical"] else "?"
@@ -365,8 +370,10 @@ def summaries(store, rows: list[tuple]) -> dict[str, dict]:
         if tl["items"]:
             nxt = tl["next"]
             out[job.key] = {"chip": tl["chip"], "done": tl["done"], "held": tl["held"], "number": tl["number"],
-                            "typical": tl["typical"], "dots": [r["state"] for r in tl["items"]],
-                            "next": nxt and {k: nxt.get(k) for k in ("kind", "label", "day", "time", "length")}}
+                            "typical": tl["typical"], "over": tl["over"],
+                            "dots": [r["state"] for r in tl["items"]
+                                     if not tl["over"] or r["state"] in ("done", "held")],
+                            "next":nxt and {k: nxt.get(k) for k in ("kind", "label", "day", "time", "length")}}
     return out
 
 

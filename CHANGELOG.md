@@ -13,7 +13,17 @@
   requirements as facts to check against them, not skills to find in the work history. Scores made before stand as
   made, false gap included, until they are scored again (the ↻ button, **Mark stale**, or `jobwatch score --rescore`);
   `jobwatch score --keep-old` would keep them as they are. A score made now records a new context id.
-
+- Fixed: **a rejected or withdrawn application no longer keeps what belongs to a live one.** Marking one so,
+  by any route (`jobwatch mark`, the Applications page's status select, the MCP `mark_job` and `mark_company_jobs`, a
+  status email), still left its next step ("Wait for the recruiter's feedback..."), follow-up day, bell and reminder,
+  and "1 round done · none scheduled" on its card. It now clears them in one place (the store's status change): the
+  next step, follow-up day, the round and length that went with the step, its Apple Reminders reminder and its
+  unfinished rounds (one whose time had passed stays as done). The note, done rounds, the "Rejected <day>" chip,
+  "Furthest: ..." and the status history stay, and moving the application back brings nothing back. Its card shows no
+  next-step line, follow-up chip or bell, and its rounds chip reads "1 round done". Closed by company is left as it
+  was: a posting taken down can still be an application with an interview ahead. New `jobwatch tidy` (`--dry-run`
+  first, `--format json`) does the same for rejected and withdrawn applications from before: it lists each one it
+  changes, touches nothing else, and a second run finds nothing.
 - Changed: **the LCA chip says whose filings it shows.** A figure with no filings by the job's employer (other
   employers' filings for the title, in your home state) read "LCA $119K mkt", which looked like this employer's own
   figure. It now reads "LCA $119K, all employers", its hover starts "No H-1B filings found for this employer. This is

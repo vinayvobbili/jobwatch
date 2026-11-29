@@ -27,6 +27,10 @@ from .text import names_one_role, parse_pay
 # said no), withdrawn (you ended it) or closed (the company took the posting down: "Closed by company").
 STAGES = ("applied", "screening", "interviewing", "offer", "rejected", "withdrawn", "closed")
 ENDED = ("rejected", "withdrawn", "closed")
+# Over for good: the company said no, or you ended it. Such an application keeps no next step, follow-up day or
+# unfinished round. Closed by company is left out: a posting taken down can still be an application with an interview
+# ahead.
+OVER = ("rejected", "withdrawn")
 OPEN = ("applied", "screening", "interviewing")
 IN_PROGRESS = tuple(s for s in STAGES if s not in ENDED)
 # snoozed: wanted, but waiting for the application in progress at its company to end. It's queued again then, or
@@ -1217,11 +1221,61 @@ class Store:
                                 (status == "snoozed", day(f"+{SNOOZE_DAYS}"), status, at, note, status in STAGES,
                                  day(on), date.today().isoformat(), key))
                 self._record_status(key, status, at)
+                if status in OVER:
+                    self._clear_live_items(key)
         if status in STAGES:
             for key in keys:
                 job, _ = self.find(key)
                 self.package(job.key).keep_posting(job)
         self.wake_snoozed()
+
+    # -- an application that ended carries nothing that belongs to a live one
+
+    def live_items(self, key: str) -> dict:
+        """What this application carries that only a live one should: its next step, follow-up day, the round and
+        length that go with the step, and its unfinished rounds, as a dict of what is there (empty when nothing).
+        `rounds_done` are the scheduled rounds whose time has passed (they were held: they become done) and
+        `rounds_dropped` the ones still ahead or never dated (they will not happen). Read-only."""
+        from . import timeline  # a function-level import: timeline reads ics, which reads this module
+        row = self.db.execute("SELECT next_step, follow_up, round, length FROM jobs WHERE key=?", (key,)).fetchone()
+        out = {k: row[k] for k in ("next_step", "follow_up", "round", "length") if row and row[k]}
+        now = datetime.now()
+        for r in self.rounds_for([key]).get(key, []):
+            if r["state"] == "scheduled":
+                out.setdefault("rounds_done" if timeline.held(r, now) else "rounds_dropped", []).append(r["id"])
+        return out
+
+    def _clear_live_items(self, key: str) -> dict:
+        """Clear what live_items finds: the step, day, round and length go, a scheduled round that was held becomes
+        done and one that wasn't goes. Done rounds, the note and the status history stay. Part of a transaction."""
+        found = self.live_items(key)
+        if found:
+            self.db.execute("UPDATE jobs SET next_step=NULL, follow_up=NULL, round=NULL, length=NULL WHERE key=?",
+                            (key,))
+            for round_id in found.get("rounds_done", ()):
+                self.db.execute("UPDATE interview_rounds SET state='done' WHERE id=?", (round_id,))
+            for round_id in found.get("rounds_dropped", ()):
+                self.db.execute("DELETE FROM interview_rounds WHERE id=?", (round_id,))
+        return found
+
+    def clear_live_items(self, keys: list[str]) -> dict[str, dict]:
+        """Clear the live items of these applications (see live_items), whatever their status, as marking one
+        rejected, withdrawn or closed does; returns what each had, by key (only the ones that had any)."""
+        with self.db:
+            return {key: found for key in keys if (found := self._clear_live_items(key))}
+
+    def tidy(self, dry_run: bool = False) -> list[dict]:
+        """Clear the live items of every application that is over (rejected or withdrawn; never a closed-by-company
+        one), the ones an older version left them on. Returns, for each one it changed (or would change, with
+        dry_run), its key, company, title, status and what it had (see live_items). Running it again finds none."""
+        found = []
+        for job, rec in self.jobs(OVER, include_closed=True):
+            if items := self.live_items(job.key):
+                found.append({"key": job.key, "company": job.display_company, "title": job.title,
+                              "status": rec["status"], **items})
+        if found and not dry_run:
+            self.clear_live_items([f["key"] for f in found])
+        return found
 
     def in_progress(self) -> dict[str, list[dict]]:
         """The applications still open, by company (contacts.company_key): each one's key, title and status."""
