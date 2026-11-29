@@ -6,6 +6,18 @@
   Apply next reason line below it said "posted 6 days ago" again. The card's reason line now leaves the age out (an
   undated posting still says "posting date unknown"); the block at the top of the Queue, `jobwatch queue`, the MCP
   tools and the About dialog keep it. The order is unchanged. `apply_next` gains `card_reasons` for the page.
+- Added: **the board backfill also looks up the LinkedIn and Indeed jobs whose text the extension already read.** Until
+  now a job with text, at a company whose board isn't watched, was never looked for on the company's own board, and its
+  title kept opening LinkedIn or Indeed. At every check, after the backfill for jobs with no text, the jobs that matter
+  (queued, applications under way, and Today's new or shown jobs at or above a good fit) are looked for the same way:
+  the board known for the company or one looked up under its name (the same few look-ups a check, the same week of
+  rest for a company with no board, a job looked for lately waits a day), an agency's listing skipped, and only exactly
+  one title match in a place that agrees counts. A match makes the company's posting the title's link, keeps LinkedIn as
+  the second link and notes it; its text, pay and place come from the page only when that text is at least as complete
+  as the one read, and then the job's score is marked stale (never scored here). An application under way keeps its
+  text, notes and status. `jobwatch board-first` now counts what this would do, `board-first --text` is a dry run that
+  looks live (`--apply` records it; `--text-scope queued|all`, `--limit`, `--again`), and Activity says "Matched 2
+  LinkedIn/Indeed jobs that already had text to the company's own board".
 - Added: **`jobwatch board-first --scope queued` (or `all`) says why a queued job's title still opens LinkedIn or
   Indeed.** It lists those jobs, with or without posting text, by what jobwatch knows of the company's board (watched
   with no posting by that title, a board found but not watched, none found, not looked up, an agency's listing). The

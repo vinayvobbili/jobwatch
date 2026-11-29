@@ -222,6 +222,18 @@ def _read_mailbox(cfg: Config, store: Store, report: FetchReport, mail, page, by
             store.log("mail", alerts.backfill_line(filled),
                       detail=[f"{j.display_company}: {j.title}" for j in filled.filled][:ACTIVITY_LINES], by=by,
                       jobs=filled.keys[:ACTIVITY_LINES])
+    # The same for the jobs that matter (queued, under way, Today's good fits) whose text the browser extension already
+    # read: the company's own posting becomes their link, and its text too when it is at least as complete. A score
+    # of a job whose text changed is marked stale (scored again by a decision, never here).
+    try:
+        text = boardfirst.backfill_text(cfg, store, page)
+    except Exception as e:  # a better link is a nicety: it never fails a check
+        report.warnings["boardfirst.backfill_text"] = str(e)
+    else:
+        if text.keys:
+            store.log("mail", boardfirst.text_line(text),
+                      detail=[f"{j.display_company}: {j.title}" for j in text.filled][:ACTIVITY_LINES], by=by,
+                      jobs=text.keys[:ACTIVITY_LINES])
     # Jobs still linked to LinkedIn or Indeed, whose text is kept, get the company's own posting as their link when a
     # watched board's kept postings have it (asks no board): the title opens the source of truth.
     try:

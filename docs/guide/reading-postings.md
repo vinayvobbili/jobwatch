@@ -38,13 +38,32 @@ the company's board"). Only a job whose posting jobwatch hasn't found on the com
 Indeed link, and its tooltip says that ("Opens the LinkedIn posting"). A job that has both shows the other one as a
 small **LinkedIn ↗** (or Indeed) link beside the title. Jobs read from LinkedIn by the extension get the company's
 posting as their link too, as soon as a watched board's kept postings have one with the title, in a place that agrees:
-that is looked up in what jobwatch already holds, at every check, with no request to any site. The job's text is kept
-as read; only its link moves.
+that is looked up in what jobwatch already holds, at every check, with no request to any site.
+
+**A job the extension already read gets the same look.** At every check, after the one for jobs with no text, the jobs
+that matter and still open LinkedIn or Indeed are looked for on the company's own board, by the same rules: a watched
+board's kept postings first, else the board found for the company before, else one looked up under its name (the same
+few look-ups a check, and a company with no board found is not looked up again for a week); a job looked for in the
+past day isn't looked for again; a recruiter's or staffing agency's listing that doesn't name its client is skipped;
+and only exactly one posting with the title, in a place that agrees, counts. The jobs that matter are the queued ones,
+applications under way (applied, screening, interviewing, offer) and Today's new or shown jobs that pass your filters
+at or above a good fit (`filters.min_fit`, else the fit chip's cut). A match makes the company's posting the job's
+link and keeps LinkedIn or Indeed as the small second link, with a note saying so. Its text, pay and place are taken
+from the company's page only when that text is at least as complete as the one the extension read (a thinner page
+never replaces a good text, and a page that can't be read changes nothing): then the job's fit score, if it has one,
+is marked stale, to be scored again when you decide (the Score button, or scoring in the background), never by this
+step. An application under way keeps its text, notes and status: only its link moves. Activity says "Matched 2
+LinkedIn/Indeed jobs that already had text to the company's own board (1 took its text)".
 
 `jobwatch board-first` shows how the jobs the extension would read fall today: at a watched company (and whether its
 board has the title), at a company with a board found before, looked up with none found, not looked up yet, or an
-agency's listing. `--probe 20` also looks at 20 companies live, the way the check would, and writes nothing. `--scope queued` lists the queued jobs (with
-or without text) whose title still opens LinkedIn or Indeed, and why; `--scope all` does the same for Today's too.
+agency's listing; and what the check would do for the jobs that already have text, from what is kept (no request).
+`--probe 20` also looks at 20 companies live, the way the check would, and writes nothing. `--scope queued` lists the
+queued jobs (with or without text) whose title still opens LinkedIn or Indeed, and why; `--scope all` does the same for
+Today's too. `jobwatch board-first --text` looks for the jobs with text on their companies' boards right now (a dry
+run: it reads the companies' own boards, never LinkedIn or Indeed, and writes nothing) and says which would be
+relinked and which would take the page's text; `--apply` records it, `--text-scope queued` or `all` widens or narrows
+the jobs (`mine` is the default), and `--again` looks again at jobs tried in the past day.
 
 ## The risk
 

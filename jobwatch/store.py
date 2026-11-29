@@ -903,6 +903,10 @@ class Store:
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO backfill_tried (key, tried_at) VALUES (?, ?)", (key, _now()))
 
+    def backfill_tried(self) -> dict[str, str]:
+        """{job key: when the backfill last looked for it on its company's board} (ISO, UTC), for every job it has."""
+        return {r["key"]: r["tried_at"] for r in self.db.execute("SELECT key, tried_at FROM backfill_tried")}
+
     def set_read_tried(self, key: str, outcome: str):
         """Note that the browser extension tried to read this job's LinkedIn or Indeed page by itself now, and how it
         went (no_text, trouble, cancelled), so the same job isn't handed to it again at once (see autoread.queue)."""

@@ -20,6 +20,14 @@ guessed from the name needs a title of three words or more), in a place that doe
 (alerts.fill_from_board) and keeps a note with the alert's link; with its link on the board, it drops out of the
 extension's read queue and its re-check list, and the posting check closes it when it comes down.
 
+A job whose text the extension already read, at a company whose board isn't watched, is looked up the same way
+(`backfill_text`, at every check after the textless backfill): same resolver, same pacing, same memory of what was
+tried lately, same skip of an agency's listing, same rule of exactly one title match. Only the jobs that matter are
+looked at (TEXT_SCOPES). A match gives the job the company's posting as its link, keeps LinkedIn or Indeed as the
+second link (alert_url) and the company page's text only when it is at least as complete as the one read; an applied
+or in-process job keeps its text and its notes, and only its link moves. `relink` still gives the rest of the jobs
+with text the link of a posting kept from a watched board.
+
 `held` keeps a job the backfill hasn't looked for yet out of the read queue for a while (HOLD), so the board is
 always tried first. `report` is `jobwatch board-first`: how the jobs the extension would read fall, read-only.
 """
@@ -31,9 +39,9 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from . import alerts, filltext, linkedin, sources
+from . import alerts, filltext, linkedin, scorestate, sources, suggest
 from .models import Job
-from .store import MANUAL, Store
+from .store import MANUAL, STAGES, Store
 
 HOLD = timedelta(days=2)  # a job not yet looked for on its company's board waits this long, at most, for the backfill
 SAMPLE = 8                # jobs listed under each bucket in the report's text
@@ -115,6 +123,199 @@ def relink(store: Store, boards: list, dry_run: bool = False) -> list[tuple[Job,
     return done
 
 
+# -- the backfill for jobs that already have text: `jobwatch board-first --text`
+
+IN_PROCESS = ("applied", "screening", "interviewing", "offer")  # an application under way
+TEXT_SCOPES = {  # which jobs with text the backfill looks at
+    "mine": "the queued ones, applications under way, and Today's new or shown jobs at or above a good fit",
+    "queued": "the queued ones",
+    "all": "every new, shown, queued or under-way one",
+}
+
+
+def text_scope(cfg, store: Store, scope: str = "mine") -> list[tuple[Job, dict]]:
+    """(job, record) pairs of the open jobs added by hand or from an alert or list that have their posting text
+    and a LinkedIn or Indeed link, in this scope (TEXT_SCOPES). `mine`'s Today jobs are the new or shown ones the
+    filters pass with a fit score at or above the good fit (referrals.good_fit: filters.min_fit, else the fit chip)."""
+    if scope not in TEXT_SCOPES:
+        raise ValueError(f"the scope is one of {', '.join(TEXT_SCOPES)}")
+    rows = [(j, rec) for j, rec in store.linkedin_indeed_jobs() if filltext.browser_site(j.url)]
+    if scope == "queued":
+        return [(j, rec) for j, rec in rows if rec["status"] == "queued"]
+    if scope == "all":
+        return [(j, rec) for j, rec in rows if rec["status"] in (*filltext.STATUSES, *IN_PROCESS)]
+    from . import referrals, watch  # watch imports this module
+
+    today = [j for j, rec in rows if rec["status"] in ("new", "shown")]
+    good: set[str] = set()
+    if today:
+        fits, cut = watch.job_fits(cfg, store), referrals.good_fit(cfg)
+        passing = {v.key for v in watch.judged_pass(cfg, store).verdicts if v.kind is None}
+        good = {j.key for j in today if j.key in passing and ((fits.get(j.key) or {}).get("score") or 0) >= cut}
+    return [(j, rec) for j, rec in rows if rec["status"] in ("queued", *IN_PROCESS) or j.key in good]
+
+
+@dataclass
+class TextBackfill:
+    scope: str = "mine"
+    candidates: int = 0      # jobs in scope
+    tried: int = 0           # looked for on the company's board this run (asking it)
+    waiting: int = 0         # not tried: looked for lately, past the cap, or their company wasn't looked up
+    would_look: int = 0      # without `live`: jobs the backfill would ask a board for
+    agency: int = 0          # an agency's listing that doesn't name its client: no board is the client's
+    new_board: int = 0       # of the matches, the ones on a board that isn't watched (a suggestion to watch it)
+    keys: list[str] = field(default_factory=list)         # the jobs matched (relinked)
+    filled: list[Job] = field(default_factory=list)       # their postings as found on the company's board
+    text_taken: list[str] = field(default_factory=list)   # of those, the jobs that took the page's text
+    stale: int = 0           # scored jobs marked stale because their text changed
+    dry_run: bool = False
+    live: bool = True        # False: only the postings already kept for watched boards were looked at (asks nothing)
+    buckets: Counter = field(default_factory=Counter)     # the jobs in scope by BUCKETS
+
+
+def _bucket(resolver: alerts._Resolver, job: Job) -> tuple[str, str]:
+    """(the BUCKETS key, the board known for the company as source:board or "") of a job: what jobwatch knows of its
+    company's board, asking nothing."""
+    if alerts.unresolvable(job):
+        return "agency", ""
+    if watched := resolver.watched(job.display_company):
+        return "watched", f"{watched[0][0]}:{watched[0][1]}"
+    key = linkedin._bare(job.display_company)
+    if known := resolver.known.get(key):
+        return "known", known
+    return ("none" if key in resolver.none_found else "unknown"), ""
+
+
+def backfill_text(cfg, store: Store, page=None, scope: str = "mine", limit: int = alerts.BACKFILL_CAP,
+                  dry_run: bool = False, every: timedelta = alerts.BACKFILL_EVERY,
+                  lookups: int = alerts.BACKFILL_LOOKUPS, live: bool = True) -> TextBackfill:
+    """Look for the LinkedIn and Indeed jobs that already have text (TEXT_SCOPES) on their companies' own boards, as
+    alerts.backfill does for the ones with none: a watched board's kept postings first (asking nothing), else the
+    board, found by looking up the company under its name (up to `lookups` companies a run; what's found, or that
+    nothing is, is kept, and a company with none isn't looked up again for alerts.LOOKUP_AGAIN), searched for the
+    title. Up to `limit` jobs a run, none looked for within `every` (the backfill's memory of what it tried).
+    An agency's listing that doesn't name its client is left alone (alerts.unresolvable), and so is a job whose title
+    matches two postings, or one in another place (the same rules as the textless backfill).
+
+    A job matched gets the posting as its link, keeps its LinkedIn or Indeed link as alert_url, and gets a note saying
+    so. It takes the posting's text, pay and places only when the page's text is at least as complete as the one it
+    has (and not an applied or in-process job's: the posting seen then is the one that matters; those keep their notes
+    and status too, and only their link moves). A job whose text changed has its score marked stale (scored again by
+    a decision, never here). dry_run: nothing is recorded. live=False: asks no board (a read-only report)."""
+    out = TextBackfill(scope=scope, dry_run=dry_run, live=live)
+    resolver = alerts._Resolver(cfg.boards, page, store, lookups=lookups, remember=not dry_run)
+    tried_at, now, changed = store.backfill_tried(), datetime.now(UTC), []
+    jobs = text_scope(cfg, store, scope)
+    out.candidates = len(jobs)
+
+    def take(job: Job, rec: dict, found: Job, watched: bool):
+        page_text, read = found.description.strip(), job.description.strip()
+        acted = rec["status"] in STAGES
+        new_text = not acted and bool(page_text) and page_text != read and len(page_text) >= len(read)
+        out.keys.append(job.key)
+        out.filled.append(found)
+        out.new_board += not watched
+        if new_text:
+            out.text_taken.append(job.key)
+        if dry_run:
+            return
+        how = (" (its text, pay and place now come from the posting)" if new_text else
+               " (kept the text already read: the posting's is no fuller)" if page_text and page_text != read else "")
+        store.set_alert_url(job.key, job.url)
+        if not acted:  # an application under way keeps its notes untouched
+            store.add_note(job.key, f"Posting found on the company's board; the alert's link was {job.url}{how}")
+        store.set_url(job.key, alerts.board_link(found))
+        if new_text:
+            store.set_description(job.key, found.description, found)
+            changed.append(job.key)
+        if not watched and (filled := store.job(job.key)):
+            suggest.record(store, cfg.boards, filled)  # its board, with a job of theirs on it: a suggestion
+
+    for job, rec in jobs:
+        bucket, _ = _bucket(resolver, job)
+        out.buckets[bucket] += 1
+        if bucket == "agency":
+            out.agency += 1
+            continue
+        # A watched board's jobs are kept: the one with the title is found there at once, asking nothing
+        if bucket == "watched" and (kept := alerts.kept_match(store, resolver.watched(job.display_company), job)[1]) \
+                and kept.url:
+            take(job, rec, kept, True)
+            if not dry_run:
+                store.set_backfill_tried(job.key)
+            continue
+        if ((tried := tried_at.get(job.key)) and now - datetime.fromisoformat(tried) < every) or out.tried >= limit:
+            out.waiting += 1
+            continue
+        if not live:
+            out.would_look += 1
+            continue
+        try:
+            found = resolver.on_board(job.title, job.display_company, ", ".join(job.locations), strict=True)
+        except sources.SourceError:
+            found = None  # the board didn't answer: both the link and the text stay
+        if not found and linkedin._bare(job.display_company) in resolver.deferred:
+            out.waiting += 1  # its company wasn't looked up: next run
+            continue
+        out.tried += 1
+        if found and not linkedin.places_agree(job.locations, found.locations):
+            found = None  # the same title somewhere else: another opening, or nobody can tell
+        if not dry_run:
+            store.set_backfill_tried(job.key)
+        if found and found.url:
+            take(job, rec, found, bool(resolver.watched(job.display_company)))
+    if changed:
+        out.stale = scorestate.mark_text_changed(cfg, store, changed, "the posting's text changed: taken from the "
+                                                                      "company's own board")
+    return out
+
+
+def text_line(r: TextBackfill) -> str:
+    """The Activity line for what the text backfill did: "Matched 2 LinkedIn/Indeed jobs that already had text to the
+    company's own board (1 took its text)"."""
+    n = len(r.keys)
+    return (f"Matched {n} LinkedIn/Indeed job{'s' * (n != 1)} that already had text to the company's own board"
+            + (f" ({len(r.text_taken)} took its text)" if r.text_taken else ""))
+
+
+def text_summary(r: TextBackfill) -> str:
+    """What the text backfill did (`jobwatch board-first --text`), in a line or two, then each job matched."""
+    n, would = len(r.keys), "would be " if r.dry_run else ""
+    out = (f"{'Dry run: nothing recorded. ' if r.dry_run else ''}{r.candidates} LinkedIn/Indeed job(s) with text "
+           f"in scope ({TEXT_SCOPES[r.scope]}). Looked for {r.tried} on their companies' boards: {n} {would}relinked"
+           f" ({len(r.text_taken)} {would}taking the page's text)")
+    out += f", {r.waiting} waiting for a later run (tried lately, or past the cap)" if r.waiting else ""
+    out += f", {r.agency} agency listing(s) skipped." if r.agency else "."
+    return "\n".join([out, *(f"  {f.display_company}: {f.title}  ({f.url})"
+                             + ("  [text from the page]" if k in r.text_taken else "")
+                             for k, f in zip(r.keys, r.filled, strict=True))])
+
+
+def text_section(r: TextBackfill) -> list[str]:
+    """The report's lines for the jobs that already have text: what the backfill would do, asking nothing."""
+    out = ["", f"{r.candidates} job(s) that already have text, in the text backfill's scope "
+               f"({r.scope}: {TEXT_SCOPES[r.scope]}):"]
+    if not r.candidates:
+        return out
+    out += [f"  {len(r.keys):4}  would be relinked now, from the postings kept for watched boards "
+            f"({len(r.text_taken)} taking the page's text)",
+            f"  {r.would_look:4}  would be looked for on their companies' boards at a check, a few a run "
+            "(`jobwatch board-first --text` looks now, writing nothing)",
+            f"  {r.waiting:4}  looked for lately, or tried the past day",
+            f"  {r.agency:4}  an agency's listing that doesn't name its client: skipped",
+            "        by what is known of the company's board: "
+            + (", ".join(f"{r.buckets[b]} {b}" for b in BUCKETS if r.buckets[b]) or "none")]
+    return out
+
+
+def text_dict(r: TextBackfill) -> dict:
+    return {"scope": r.scope, "dry_run": r.dry_run, "live": r.live, "candidates": r.candidates, "tried": r.tried,
+            "waiting": r.waiting, "would_look": r.would_look, "agency": r.agency, "new_board": r.new_board,
+            "would_relink": len(r.keys), "stale": r.stale, "buckets": dict(r.buckets),
+            "relinked": [{"key": k, "company": f.display_company, "title": f.title, "url": f.url,
+                          "text_taken": k in r.text_taken} for k, f in zip(r.keys, r.filled, strict=True)]}
+
+
 # -- the report: `jobwatch board-first`
 
 @dataclass
@@ -137,6 +338,7 @@ class Report:
     rows: list[Row] = field(default_factory=list)
     probed: int = 0          # companies looked at live
     scope: str = "textless"  # which jobs: see SCOPES
+    text: TextBackfill | None = None  # what the backfill would do for the jobs that already have text (asks nothing)
 
     def count(self, **match) -> int:
         return sum(all(getattr(r, k) == v for k, v in match.items()) for r in self.rows)
@@ -163,13 +365,15 @@ def _in_scope(store: Store, scope: str) -> list[Job]:
 
 
 def report(cfg, store: Store, probe: int = 0, page=None, now: datetime | None = None, bucket: str = "",
-           scope: str = "textless") -> Report:
+           scope: str = "textless", text: str = "mine") -> Report:
     """How the open jobs with a LinkedIn or Indeed link (by default the ones with no posting text: new, shown or
     queued, what the extension would read; `scope` widens it, see SCOPES) fall: by what jobwatch knows of their
     company's board (BUCKETS), and for a watched board, whether the jobs kept from it have the title (OUTCOMES). A job
     whose link is already the company's posting isn't here. Nothing is written. `probe`: look up to this many companies
     (not agencies; of `bucket` alone, when given) live, as the backfill would (their boards' listings, a look-up under
-    the name for one with none known; polite: robots.txt and the sources' own pacing), writing nothing either."""
+    the name for one with none known; polite: robots.txt and the sources' own pacing), writing nothing either. `text`:
+    the scope (TEXT_SCOPES) of the jobs that already have text, which the report says what the backfill would do for
+    from what is kept, asking no board."""
     if bucket and bucket not in BUCKETS:
         raise ValueError(f"the bucket is one of {', '.join(BUCKETS)}")
     if scope not in SCOPES:
@@ -198,6 +402,7 @@ def report(cfg, store: Store, probe: int = 0, page=None, now: datetime | None = 
         out.rows.append(row)
     if probe:
         _probe(cfg, store, out, probe, page, now, bucket)
+    out.text = backfill_text(cfg, store, page, scope=text, dry_run=True, live=False)
     return out
 
 
@@ -278,6 +483,8 @@ def text(r: Report) -> str:
         out.append(f"      boards found: {systems(r.by_source('found'))}")
         out += [f"  {x.job.display_company}: {x.job.title}  [{x.found or 'no board'}]  [{x.live}]"
                 for x in r.rows if x.live and x.live != "past the cap"]
+    if r.text:
+        out += text_section(r.text)
     shown = SAMPLE if r.scope == "textless" else len(r.rows)  # a wider scope is a worklist: every job
     for b in BUCKETS:
         rows = [x for x in r.rows if x.bucket == b]
@@ -297,6 +504,7 @@ def to_dict(r: Report) -> dict:
             "buckets": {b: r.count(bucket=b) for b in BUCKETS},
             "watched": {o: r.count(bucket="watched", outcome=o) for o in OUTCOMES},
             "live": {o: r.count(live=o) for o in (*OUTCOMES, *LIVE) if r.count(live=o)},
+            "text": text_dict(r.text) if r.text else None,
             "jobs": [{"key": x.job.key, "company": x.job.display_company, "title": x.job.title, "site": x.site,
                       "has_text": x.has_text, "queued": x.queued, "bucket": x.bucket, "board": x.board or None,
                       "outcome": x.outcome or None, "live": x.live or None, "found": x.found or None,

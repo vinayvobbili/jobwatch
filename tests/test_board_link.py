@@ -41,9 +41,9 @@ def state(watchlist):
 
 
 def linkedin_job(store, title, company="Umbrella", place="Remote, United States", text="Read from LinkedIn. " * 20,
-                 n=1):
+                 n=1, status="queued"):
     """A job the browser extension read from its LinkedIn page: its link is LinkedIn's, and it has its text."""
-    job = store.add(company, title, url=LI.format(4100000000 + n), status="queued", location=place, description=text)
+    job = store.add(company, title, url=LI.format(4100000000 + n), status=status, location=place, description=text)
     return job.key
 
 
@@ -68,7 +68,8 @@ def test_a_linkedin_job_with_text_gets_the_board_posting_as_its_link(web, watchl
 
 
 def test_the_check_links_them_and_says_so_in_activity(web, watchlist, state):
-    key = linkedin_job(state, "Platform Engineer")
+    """A new job below a good fit isn't one the text backfill (test_board_text.py) looks for: this step links it."""
+    key = linkedin_job(state, "Platform Engineer", status="new")
     kept_board(web, watchlist, state, posting(7, "Platform Engineer"))
     assert state.find(key)[0].url == BOARD_URL.format(7)
     said = [a for a in state.activity() if a["text"].startswith("Linked")]

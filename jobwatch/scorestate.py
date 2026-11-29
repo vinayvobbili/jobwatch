@@ -196,6 +196,24 @@ def mark_stale(cfg: Config, store: Store, reason: str = "", min_score: float | N
     return len(keys)
 
 
+def mark_text_changed(cfg: Config, store: Store, keys: list[str], reason: str, now: str | None = None) -> int:
+    """Mark stale the scores of these jobs, whose posting text just changed: each is scored again by the page's
+    background scoring, the Score button or `jobwatch score --rescore`, never here. Only a job that has a score is
+    marked (an unscored one has nothing stale). Returns how many were marked."""
+    if not keys or not _has_resume(cfg):
+        return 0
+    scored = {r["key"] for r in store.newest_scores()}
+    keys = [k for k in dict.fromkeys(keys) if k in scored]
+    if not keys:
+        return 0
+    at = now or datetime.now().astimezone().isoformat(timespec="seconds")
+    with store.db:
+        store.db.executemany("INSERT OR REPLACE INTO score_stale (key, marked_at, reason) VALUES (?, ?, ?)",
+                             [(k, at, reason) for k in keys])
+        _log(store.db, at, "stale", reason, _current(cfg), "jobs whose posting text changed", len(keys))
+    return len(keys)
+
+
 def keep(cfg: Config, store: Store, reason: str = "", now: str | None = None) -> int:
     """Decide that the scores made under older resumes still stand: the current resume is their baseline, so
     they stop being flagged and nothing is scored again. Marks already made stay (they were a decision too: see

@@ -1212,10 +1212,19 @@ def cmd_resolve(args, cfg, store):
 
 
 def cmd_board_first(args, cfg, store):
-    """The LinkedIn and Indeed jobs with no text, by what's known of their company's own board (boardfirst.report)."""
+    """The LinkedIn and Indeed jobs with no text, by what's known of their company's own board (boardfirst.report); with
+    --text, the backfill for the ones that already have text: a dry run that looks live, or --apply."""
     if args.probe < 0:
         raise SystemExit("--probe takes a number of companies, 0 or more")
-    r = boardfirst.report(cfg, store, probe=args.probe, bucket=args.bucket or "", scope=args.scope)
+    if args.apply and not args.text:
+        raise ValueError("--apply is for --text: it relinks the jobs that already have text")
+    if args.text:
+        r = boardfirst.backfill_text(cfg, store, scope=args.text_scope, limit=args.limit, dry_run=not args.apply,
+                                     **({"every": timedelta(0)} if args.again else {}))
+        print(json.dumps(boardfirst.text_dict(r), indent=2) if args.format == "json" else boardfirst.text_summary(r))
+        return
+    r = boardfirst.report(cfg, store, probe=args.probe, bucket=args.bucket or "", scope=args.scope,
+                          text=args.text_scope)
     print(json.dumps(boardfirst.to_dict(r), indent=2) if args.format == "json" else boardfirst.text(r))
 
 
@@ -3601,7 +3610,20 @@ def build_parser() -> argparse.ArgumentParser:
                        "extension would read), by what jobwatch knows of their company's own board, where the "
                        "alerts backfill looks for each first: watched (and whether the jobs kept from it have the "
                        "title), a board found before, looked up with none found, not looked up yet, or an agency's "
-                       "listing that can't be placed. Read-only: nothing is written")
+                       "listing that can't be placed; and what the backfill would do for the jobs that already have "
+                   "text. Read-only: nothing is written unless --text --apply")
+    p.add_argument("--text", action="store_true", help="instead of the report, look for the jobs that already have "
+                   "posting text on their companies' own boards (the same backfill every check runs for them): a dry "
+                   "run that reads the boards live and says which would be relinked, and which would take the "
+                   "page's text; --apply records it")
+    p.add_argument("--text-scope", choices=list(boardfirst.TEXT_SCOPES), default="mine",
+                   help="which jobs with text: " + "; ".join(f"{k}: {v}" for k, v in boardfirst.TEXT_SCOPES.items())
+                   + " (default %(default)s)")
+    p.add_argument("--apply", action="store_true", help="with --text: relink the jobs found, take the company page's "
+                   "text where it is at least as complete, mark the scores of jobs whose text changed stale")
+    p.add_argument("--limit", type=int, default=alerts.BACKFILL_CAP, metavar="N",
+                   help="with --text: the most jobs to look for (default %(default)s)")
+    p.add_argument("--again", action="store_true", help="with --text: look for jobs tried in the past day too")
     p.add_argument("--probe", type=int, default=0, metavar="N", help="also look at up to N companies live, the way "
                    "the backfill would (their board's listing; a look-up under the name for one with no board "
                    "known), and say what it finds. Reads the companies' own boards, never LinkedIn or Indeed")
