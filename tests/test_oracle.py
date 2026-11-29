@@ -56,7 +56,7 @@ DETAIL = {"items": [{
     "ExternalQualificationsStr": "Disclaimer:<br><br>US: Hiring Range in USD from: $92,500 to $209,500 per annum. "
                                  "May be eligible for bonus and equity.<br><p>Career Level - IC3</p>",
     "OrganizationDescriptionStr": "",
-    "CorporateDescriptionStr": "<p>Only Oracle brings together the data, infrastructure, applications, and "
+    "CorporateDescriptionStr": "<p>Only Initech brings together the data, infrastructure, applications, and "
                                "expertise.</p>",
     "secondaryLocations": [{"Name": "United States", "CountryCode": "US"}],
     "requisitionFlexFields": [{"Prompt": "Years", "Value": "3 to 5+ years", "ControlType": "SingleChoiceList"},
@@ -95,7 +95,7 @@ def test_oracle_searches_titles_and_reads_only_wanted_postings(oracle):
     assert j.locations == ["Nashville, TN, United States", "United States"] and j.remote is None
     assert (j.salary_min, j.salary_max, j.currency) == (92_500, 209_500, "USD")
     assert "transforming the developer platform" in j.description and "core services and APIs" in j.description
-    assert "Only Oracle brings together" not in j.description  # the same company blurb on every posting
+    assert "Only Initech brings together" not in j.description  # the same company blurb on every posting
     assert j.description.endswith("Years: 3 to 5+ years\nDoes this position require a security clearance?: No")
     assert j.department == "Product and Research" and j.posted.isoformat().startswith("2026-10-07T22:54")
     sre = by_id["346955"]
@@ -158,11 +158,11 @@ def test_one_oracle_posting_is_read_by_its_link(oracle):
 def test_find_reads_an_oracle_board_from_a_link_and_never_guesses_one(oracle):
     [(source, board, jobs)] = sources.probe(f"{SITE}/job/342776")
     assert (source, board, len(jobs)) == ("oracle", BOARD, 3)
-    assert not any(s == "oracle" for s, _, _ in sources.probe("Oracle", FakeWeb({})))
+    assert not any(s == "oracle" for s, _, _ in sources.probe("Initech", FakeWeb({})))
 
 
-LIVE = [("eeho.fa.us2/CX_45001", "software engineer"),  # Oracle's own careers site
-        ("jpmc.fa/CX_1001", "software engineer")]       # a second real Oracle Cloud site
+LIVE = [("eeho.fa.us2/CX_45001", "software engineer"),  # a real Oracle Recruiting Cloud site
+        ("jpmc.fa/CX_1001", "software engineer")]       # a second real one
 
 
 @pytest.mark.network

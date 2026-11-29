@@ -232,7 +232,7 @@ board, named as you gave it. The MCP `find_board` has `try_variants`.
 the usual site names; if that finds nothing, paste a job link from their careers site (it has
 `myworkdayjobs.com` in it) and `find` reads the board from it: `workday:initech.wd5/InitechCareers`.
 An Oracle Recruiting Cloud site is found the same way, from a job link with `oraclecloud.com/hcmUI/CandidateExperience`
-in it: `oracle:eeho.fa.us2/CX_45001`.
+in it: `oracle:initech.fa.us2/CX_1001`.
 A company's own careers page works too (`jobwatch find https://careers.acme.com/jobs`): `find` reads it for
 links to a board, which is how a board under a name nobody would guess turns up. Add those
 entries under `companies:`, adjust the filters, then:

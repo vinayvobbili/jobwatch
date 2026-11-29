@@ -15,7 +15,7 @@ companies:
   - rippling:acme                                       # ats.rippling.com/acme/jobs
   - google:google                                       # Google, YouTube, DeepMind in the US (google/any: all)
   - amazon:amazon                                       # Amazon and AWS in the US (amazon/any: all)
-  - {source: oracle, board: eeho.fa.us2/CX_45001, name: Oracle}  # pod.fa.region/site, from a job link
+  - {source: oracle, board: initech.fa.us2/CX_1001, name: Initech}  # pod.fa.region/site, from a job link
   - smartrecruiters:Initech                             # careers.smartrecruiters.com/Initech
   - {source: avature, board: careers.initech.example/careers, name: Initech}  # an Avature portal: host/portal
   - icims:initech                                       # careers-initech.icims.com (jobs-initech.icims.com: the host)

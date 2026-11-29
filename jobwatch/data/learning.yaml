@@ -69,7 +69,7 @@
   search: "Java programming"
   match: ['(?-i:\bJava\b)(?!\s*Script)']
   options:
-    - {name: "Dev.java: Learn Java", provider: Oracle, kind: guide, cost: free, time: weeks, url: "https://dev.java/learn/"}
+    - {name: "Dev.java: Learn Java", provider: dev.java, kind: guide, cost: free, time: weeks, url: "https://dev.java/learn/"}
 - id: react
   name: React and frontend
   search: "React"
