@@ -75,6 +75,14 @@
   company's own posting") say what moved, and the LinkedIn link is kept in a new `alert_url` field (older matches
   are found from their note). Where jobwatch knows no board posting, Apply still opens LinkedIn, where the extension's
   Open the company's posting button gets to the company's page.
+- Changed: **the loading panel is calmer.** The tinted gradient card, thick side border, bordered badge and marker
+  highlight were too much color at once. The panel is now a plain card (the theme's surface, a hairline border, a
+  soft shadow); each tip uses one accent, a clean saturated one per theme (indigo, violet, emerald, orange, rose, sky,
+  teal), in two places only: its icon, in a soft circle, and its semi-bold key phrase, both 4.5:1 or better on the
+  panel. The tip is larger, in the normal text color and balanced to about 38 characters a line; the bar is slim and
+  the app's indigo, and the seconds are small and muted. The panel also no longer sits clipped under the header: it
+  keeps clear of it as the page scrolls and is pulled into view when the page puts it below the fold (the header's
+  height is now tracked on every page, not only Settings). A browser test keeps gradients, side borders and highlights out.
 - Added: **a cue sheet for the interview.** `jobwatch prep KEY --cues` writes a one-page, large-print sheet to keep
   beside a notebook and pen: each likely question, one bold cue word to write down when they ask, and a short label
   for the story of yours to tell, under bold capital headings (Tell me about a time, Technical questions, Why us, The

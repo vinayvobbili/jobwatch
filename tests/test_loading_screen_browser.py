@@ -1,7 +1,8 @@
 """The loading panel on Today in a real browser (headless Chromium through Playwright): while the first list is held
 back a centered panel shows a progress bar and "elapsed / expected seconds", a job-hunt tip or word of encouragement
-that changes every 10 seconds (never the same one twice running; the tip is the panel's focal point: a tinted card
-with a colored icon badge, large text with a bold key phrase, a fixed height, readable in both themes), a sliding bar
+that changes every 10 seconds (never the same one twice running; the tip is the panel's focal point and the look is
+restrained: a plain panel, an icon in a soft circle, large text with one semi-bold key phrase, both in one accent per
+tip, a fixed height, readable in both themes, no gradient or side border), a sliding bar
 and "Still working, N s" once past the expected time, and goes the moment the cards are drawn for good (the list and
 the second call that adds each one's pay and advice), keeping that load's seconds as the next visit's
 estimate. It works with storage blocked, in the dark theme, with reduced motion and at a narrow width. The page's
@@ -82,8 +83,7 @@ def line_now(page):
 
 
 # In the page: puts each accent's tip on the panel in turn and returns {accent: [contrast of the key phrase on the
-# card's strongest tint, contrast of the icon on its badge]} (WCAG ratios; colours are painted on a canvas pixel to
-# read them).
+# panel, contrast of the icon on its soft circle]} (WCAG ratios; colours are painted on a canvas pixel to read them).
 ACCENT_CONTRAST_JS = """() => {
   const px = c => {
     const k = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -106,8 +106,7 @@ ACCENT_CONTRAST_JS = """() => {
     const tip = getComputedStyle(line).getPropertyValue('--tip');
     const ico = getComputedStyle(line.querySelector('.wait-ico'));
     const phrase = getComputedStyle(line.querySelector('strong')).color;
-    out[accent] = [contrast(phrase, `color-mix(in srgb, ${tip} 17%, ${panel})`),
-      contrast(ico.color, `color-mix(in srgb, ${tip} 24%, ${panel})`)];
+    out[accent] = [contrast(phrase, panel), contrast(ico.color, `color-mix(in srgb, ${tip} 12%, ${panel})`)];
   }
   return out;
 }"""
@@ -165,17 +164,18 @@ def test_the_tips_are_short_job_hunt_encouragement_not_jokes_each_with_an_icon_a
     assert sum(line.endswith("!") for line in lines) <= len(lines) // 2                              # ...not shouty
 
 
-def test_the_tip_is_the_focal_point_with_an_icon_badge_a_bold_key_phrase_and_room_that_does_not_jump(slow_today):
+def test_the_tip_is_the_focal_point_with_an_icon_a_semi_bold_key_phrase_and_room_that_does_not_jump(slow_today):
     page = slow_today(seed=300)
     page.clock.run_for(1500)
     tip = f"{PANEL} .wait-line"
     expect(page.locator(f"{tip} .wait-ico svg")).to_have_count(1)       # the icon
     key = page.locator(f"{tip} strong")
     expect(key).to_have_count(1)                                        # the key phrase
-    assert key.inner_text() in line_now(page) and int(style_of(page, f"{tip} strong", "fontWeight")) >= 700
+    assert key.inner_text() in line_now(page) and int(style_of(page, f"{tip} strong", "fontWeight")) >= 600
     size = lambda sel: float(style_of(page, sel, "fontSize")[:-2])      # noqa: E731
     assert size(f"{tip} .wait-text") >= size(f"{PANEL} .wait-count") * 1.3      # clearly bigger than "N / M seconds"
-    assert page.eval_on_selector(f"{tip} .wait-ico", "e => e.offsetWidth") >= 40   # a badge, not a bare glyph
+    assert 1.15 <= size(f"{tip} .wait-text") / size("body") <= 1.35     # a comfortable large size
+    assert 24 <= page.eval_on_selector(f"{tip} .wait-ico svg", "e => e.getBoundingClientRect().width") <= 28
     above_bar = "e => e.querySelector('.wait-line').compareDocumentPosition(e.querySelector('.wait-bar')) & 4"
     assert page.locator(PANEL).evaluate(above_bar)                      # the tip sits above the bar
     heights, accents = set(), set()
@@ -188,13 +188,62 @@ def test_the_tip_is_the_focal_point_with_an_icon_badge_a_bold_key_phrase_and_roo
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_each_accent_reads_on_its_tint_in_both_themes(slow_today, scheme):
+def test_each_accent_reads_on_the_panel_in_both_themes(slow_today, scheme):
     page = slow_today(color_scheme=scheme)
     page.clock.run_for(2000)
     expect(page.locator(PANEL)).to_be_visible()
     for accent, (phrase, badge) in page.evaluate(ACCENT_CONTRAST_JS).items():
         assert phrase >= 4.5, (scheme, accent, "key phrase", phrase)    # text: WCAG AA
         assert badge >= 3, (scheme, accent, "icon", badge)              # a graphic: 3 to 1
+
+
+# In the page: each tip in turn, the lowest the text reaches below the top of the tip area minus the area's height
+# (negative: it fits), worst tip first.
+TIP_FIT_JS = """() => {
+  const line = document.querySelector('main .wait-screen .wait-line');
+  return WAIT_LINES.map(tip => {
+    line.dataset.accent = tip.accent;
+    line.replaceChildren(...waitTip(tip));
+    const text = line.querySelector('.wait-text');
+    return [text.offsetTop + text.offsetHeight - line.clientHeight, tip.text];
+  }).sort((a, b) => b[0] - a[0])[0];
+}"""
+
+
+@pytest.mark.parametrize("width, height", [(1280, 720), (390, 800), (320, 640)])
+def test_every_tip_fits_the_fixed_height_and_the_panel_sits_clear_of_the_header(slow_today, width, height):
+    page = slow_today(viewport={"width": width, "height": height})
+    page.clock.run_for(2000)
+    over, text = page.evaluate(TIP_FIT_JS)
+    assert over <= 0, (width, over, text)                               # even the longest tip stays inside the area
+    for scroll in (0, 300):                                             # at rest and scrolled under the header
+        page.evaluate(f"scrollTo(0, {scroll})")
+        panel, header = page.locator(PANEL).bounding_box(), page.locator("header").bounding_box()
+        assert panel["y"] >= header["y"] + header["height"] + 12, (width, scroll, panel, header)   # room under bars
+        assert panel["y"] + panel["height"] <= height, (width, scroll, panel)                       # all of it in view
+
+
+BORDER_WIDTHS_JS = """e => { const s = getComputedStyle(e);
+  return [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth]; }"""
+CLEAR = "rgba(0, 0, 0, 0)"
+
+
+def test_the_panel_has_no_gradient_tint_side_border_or_highlight_a_color_dump_cannot_creep_back(slow_today):
+    page = slow_today(seed=300)
+    page.clock.run_for(1500)
+    for accent in page.evaluate("WAIT_ACCENTS"):                        # whatever the tip's accent
+        page.evaluate(f"""() => {{ const l = document.querySelector('main .wait-line'); l.dataset.accent = '{accent}';
+          l.replaceChildren(...waitTip(WAIT_LINES.find(t => t.accent === '{accent}'))); }}""")
+        for sel in (PANEL, f"{PANEL} .wait-line", f"{PANEL} .wait-ico", f"{PANEL} .wait-text", f"{PANEL} strong"):
+            assert "gradient" not in style_of(page, sel, "backgroundImage"), (accent, sel)
+            borders = page.eval_on_selector(sel, BORDER_WIDTHS_JS)
+            assert len(set(borders)) == 1 and float(borders[0][:-2]) <= 1, (accent, sel, borders)  # no thick side edge
+            assert "inset" not in style_of(page, sel, "boxShadow"), (accent, sel)                  # no inner highlight
+        for sel in (f"{PANEL} .wait-line", f"{PANEL} .wait-ico", f"{PANEL} strong"):
+            assert style_of(page, sel, "borderTopWidth") == "0px", (accent, sel)    # only the panel has a border
+        assert style_of(page, f"{PANEL} .wait-line", "backgroundColor") == CLEAR    # the tip sits on the panel
+        assert style_of(page, f"{PANEL} strong", "backgroundColor") == CLEAR        # no marker behind the phrase
+        assert style_of(page, f"{PANEL} .wait-fill", "backgroundImage") == "none"   # the bar is one flat indigo
 
 
 def test_past_the_expected_time_the_bar_slides_and_says_still_working(slow_today):
@@ -302,6 +351,19 @@ def test_the_panel_fits_a_narrow_screen(slow_today, width):
     box = page.locator(PANEL).bounding_box()
     assert box and box["x"] >= 0 and box["x"] + box["width"] <= width, box
     assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+
+@pytest.mark.parametrize("accent", ["indigo", "amber", "green", "rose", "blue"])
+@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720)),
+                                                 ("390", "light", (390, 800))])
+def test_a_picture_of_the_panel_in_each_accent(slow_today, accent, view, scheme, size):
+    """JOBWATCH_SHOTS=<folder> saves loading-<view>-<accent>.png: the same panel with a tip of each accent."""
+    page = slow_today(color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
+    page.clock.run_for(2000)
+    page.evaluate(f"""() => {{ const l = document.querySelector('main .wait-line'); l.dataset.accent = '{accent}';
+      l.replaceChildren(...waitTip(WAIT_LINES.filter(t => t.accent === '{accent}')[1])); }}""")
+    assert page.locator(f"{PANEL} .wait-line").get_attribute("data-accent") == accent
+    snap(page, f"loading-{view}-{accent}")
 
 
 def test_reduced_motion_keeps_the_panel_still(slow_today):
