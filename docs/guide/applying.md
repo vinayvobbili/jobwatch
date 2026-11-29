@@ -12,7 +12,7 @@ you have time:
 
 ```
 jobwatch queue c1 aaaa-1111 --note "ask for a referral first"   # add (the posting id is enough)
-jobwatch queue                             # what to apply to next, oldest first
+jobwatch queue                             # what to apply to next, in order, with the reasons
 jobwatch show aaaa-1111                    # full posting text: for tailoring a resume
 jobwatch mark applied aaaa-1111 --note "referred by a friend"   # after you submit
 jobwatch mark skipped greenhouse:acme:102
@@ -35,6 +35,27 @@ older resume still counts as a score. A rejection for one role
 there doesn't count against another. It's only a suggestion: nothing is hidden or marked for it.
 `jobwatch advice` counts how often each rule fires across Today's jobs; `jobwatch advice KEY` shows one job's
 suggestion and bottom line as its card has them now.
+
+**Apply next.** The queue is in the order to apply, and every place says why: "You know 3 people there; posted
+4 days ago; pay above your floor; fit 94". The Queue tab shows the first five at the top, then the rest in that order
+(**Oldest first** and **Worth it** are still there to switch to); `jobwatch queue` and the MCP tool `list_queued_jobs`
+give the same order and the same lines. It is an order, not a go: nothing is queued, skipped or blocked by it. The
+order is a plain comparison, never a hidden score, in this priority:
+
+1. **Referral:** a job where you know someone goes first (ask for the referral before you apply): more people, then
+   the closest tie.
+2. **Freshness:** newer postings first, in bands of 3, 7, 14, 30 and 60 days. A posting with no date counts as two
+   weeks old.
+3. **Value if offered:** the posted pay against `pay.floor`, then the fit score, then the fewest hard gaps, then the
+   fewest missing must-haves.
+4. **Ties:** the newer posting, then the key.
+
+Two groups sit below the rest, each flagged in plain words: a weak role (no fit score, or under 75) at a company
+where you already have an application in flight, applied to two roles this past week or were turned down twice is
+held back, and a posting that may have closed or is over 60 days old says "check it is still open". A job that is
+closed, the same opening as one you applied to, skipped or queued earlier, or whose note says "Out of the queue" or
+"On hold" is left out under **Not now**, with the reason; a later "Back in the queue" note lifts it. There is no
+setting for pausing applications, so nothing shows one.
 
 Queued jobs leave the digest. The queue flags any posting that has since closed, and what to check before
 applying: pay below `min_salary`, a place your filters don't want (a job queued by hand never passed them),

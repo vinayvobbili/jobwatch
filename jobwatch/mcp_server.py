@@ -19,6 +19,7 @@ from . import (
     __version__,
     alerts,
     answers,
+    applynext,
     company,
     comps,
     config,
@@ -955,20 +956,27 @@ def set_company_health(
 
 @server.tool(annotations=READ)
 def list_queued_jobs() -> list[dict]:
-    """Jobs queued to apply to, oldest first, with fit scores, notes, people the user knows there (ask them for
-    a referral before applying) and warnings to check first (pay, place, flagged text). The first warning, and
-    duplicate_of, say when it's (maybe) the same opening as one already applied to, queued or skipped: read them
-    before asking anyone for a referral. Use it to pick the next application; jobs get here through mark_job
-    with status queued. For applications already sent use list_applications."""
+    """Jobs queued to apply to, in the order to apply to them (first one first), with fit scores, notes, people the
+    user knows there (ask them for a referral before applying) and warnings to check first (pay, place, flagged
+    text). apply_next says why each job is where it is: its rank, one plain line, and the reasons and flags behind it
+    (referral first, then newer postings, then pay against the floor, fit and gaps; a weak role at a company with an
+    application in flight, or a posting to check is still open, ranks lower). A job with rank null is not now, with
+    the reason (closed, already applied, a duplicate, on hold) and comes last. It is an order, not a go. The first
+    warning, and duplicate_of, say when it's (maybe) the same opening as one already applied to, queued or skipped:
+    read them before asking anyone for a referral. Use it to pick the next application; jobs get here through
+    mark_job with status queued. For applications already sent use list_applications."""
     cfg, store = _open()
     try:
+        entries = queue(cfg, store, pay_budget=levels.QUEUE)
+        picks = applynext.order(cfg, store, entries).picks
         return [{"key": e.job.key, "company": e.job.display_company, "title": e.job.title, "url": e.job.url,
+                 "apply_next": p.to_dict(),
                  "pay": e.job.pay(), "fit": e.fit, "contacts": e.contacts, "note": e.record.get("note"),
                  "queued_at": e.record.get("status_at"), "closed": e.record.get("closed"),
                  "closed_state": closed_state(e.record), "warnings": e.warnings,
                  "duplicate_of": e.duplicate.to_dict() if e.duplicate else None, **_pay(e.pay, e.job),
                  **_lca(e.lca)}
-                for e in queue(cfg, store, pay_budget=levels.QUEUE)]
+                for p in picks for e in [p.entry]]
     finally:
         store.close()
 

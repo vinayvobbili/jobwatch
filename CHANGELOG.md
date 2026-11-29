@@ -11,7 +11,14 @@
   card. New: `jobwatch discard BOARD` lists the jobs a board's read saved that your filters would not keep (with how
   many were scored), and `--apply` drops them after a copy of the database; jobs you acted on, noted, queued or
   scored stay. `jobwatch fetch --only BOARD` reads one board, as the page's Retry now does.
-
+- Added: **Apply next, an explainable order for the queue.** The Queue tab opens with the first five jobs to apply to,
+  each with one plain line of reasons ("You know 3 people there; posted 4 days ago; pay above your floor; fit 94"),
+  then the rest in that order; `jobwatch queue` and the MCP tool `list_queued_jobs` give the same order and lines. The
+  order is: people you know there first, then the newest postings, then pay against `pay.floor`, fit and gaps, with
+  ties broken by posting date and key. A weak role at a company where you already have an application in flight is held
+  back and flagged, and a posting over 60 days old or that may have closed says "check it is still open". Duplicates,
+  closed postings, applied jobs and notes that say "Out of the queue" or "On hold" are left out under **Not now**, with
+  the reason. Only an order: nothing is queued, skipped or blocked.
 - Fixed: **"Based in the United States" no longer shows as a gap for someone who lives and may work there.** The fit
   scorer's profile drops the home location on purpose, and a resume has no work authorization, so a posting's location,
   work-authorization or "based in <country>" requirement could never be met. In every `scoring.context` setting the

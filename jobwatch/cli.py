@@ -29,6 +29,7 @@ from . import (
     alerts,
     alerts_job,
     answers,
+    applynext,
     ats,
     backup,
     boardfirst,
@@ -2139,7 +2140,8 @@ def cmd_queue(args, cfg, store):
     if args.keys:
         args.status = "queued"
         return cmd_mark(args, cfg, store)
-    _write(report.queue_markdown(queue(cfg, store, pay_budget=levels.QUEUE)), args.out)
+    entries = queue(cfg, store, pay_budget=levels.QUEUE)
+    _write(report.queue_markdown(entries, applynext.order(cfg, store, entries)), args.out)
 
 
 def cmd_tailor(args, cfg, store):
@@ -3293,7 +3295,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("stories", help="check your story file (after editing it by hand) and list its stories")
     p.set_defaults(func=cmd_stories, read_only=True)
 
-    p = sub.add_parser("queue", help="jobs to apply to next: `queue <key>...` adds, `queue` lists")
+    p = sub.add_parser("queue", help="jobs to apply to next: `queue <key>...` adds, `queue` lists them in the order to "
+                                     "apply (referral first, then freshness, then value), with why")
     p.add_argument("keys", nargs="*")
     p.add_argument("--note", help="e.g. 'ask Ana for a referral first'")
     p.add_argument("-o", "--out", type=Path)

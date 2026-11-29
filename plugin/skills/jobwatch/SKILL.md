@@ -60,7 +60,8 @@ after, then `find_board` and `add_board` for each company, which creates the fil
    why it fits and anything to check first (pay, location).
 4. **Queue and apply.** `mark_job` with `queued` for the ones the user picks (`mark_company_jobs` gives every job at
    one company a status at once, e.g. skipping them all; applications are left alone); `list_queued_jobs` lists them
-   with people the user knows there (a referral is worth asking for before applying). `get_job` gives a
+   in the order to apply (`apply_next`: the rank and the reasons; a null rank is "not now", with why) with people the
+   user knows there (a referral is worth asking for before applying). `get_job` gives a
    posting's full text for tailoring a resume. With resume-kit installed, `tailor_resume` builds a resume for
    one job and keeps it with the application (the browser extension attaches it); the user reviews the PDF
    before applying.

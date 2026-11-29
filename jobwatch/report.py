@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from typing import TYPE_CHECKING
 
 from . import failures, lca, levels, storyfit
 from .alerts import LABELS
@@ -15,6 +16,9 @@ from .score import scorer_label
 from .sources import candidate_home
 from .store import ENDED, STAGES, closed_state
 from .watch import MANY_ROLES, Digest, Entry, FetchReport, scorable
+
+if TYPE_CHECKING:
+    from .applynext import Order, Pick
 
 
 def fetch_summary(r: FetchReport) -> str:
@@ -203,13 +207,35 @@ def to_markdown(d: Digest, title: str = "jobwatch digest", more: str = "", pace:
     return "\n".join(out).rstrip() + "\n"
 
 
-def queue_markdown(entries: list[Entry]) -> str:
+def queue_markdown(entries: list[Entry], order: Order | None = None) -> str:
+    """The queue. With `order` (applynext.order): the top jobs to apply to first, then every job in that order, each
+    with its place and why, then the ones that are not now, with the reason; without it, in the order queued."""
     if not entries:
         return "The queue is empty. Add jobs with `jobwatch queue <key>`.\n"
     out = [f"# Apply queue ({len(entries)})", ""]
-    for e in entries:
-        out += _line(e)
+    if not order:
+        for e in entries:
+            out += _line(e)
+        return "\n".join(out).rstrip() + "\n"
+    if top := order.top():
+        out += ["## Apply next", "", "An order, not a go: which to apply to first, and why. Nothing is changed.", ""]
+        out += [f"{p.rank}. {p.entry.job.title}, {p.entry.job.display_company}: {p.line}" for p in top]
+        out.append("")
+    if order.ranked:
+        out += ["## In that order", ""]
+    for p in order.ranked:
+        out += _picked(p, f"**Apply next, no. {p.rank}:** {p.line}")
+    if order.not_now:
+        out += [f"## Not now ({len(order.not_now)})", "", "Left out of the order, with the reason.", ""]
+        for p in order.not_now:
+            out += _picked(p, f"**Not now:** {p.line}")
     return "\n".join(out).rstrip() + "\n"
+
+
+def _picked(p: Pick, said: str) -> list[str]:
+    """A queued job as the report lists it, with where it stands in the order (`said`) under its heading."""
+    block = _line(p.entry)
+    return [block[0], said, *block[1:]]
 
 
 def due(rec: dict, today: str | None = None) -> bool:

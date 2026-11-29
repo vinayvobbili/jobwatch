@@ -22,6 +22,7 @@ CLOSE = 60  # a fit score under this isn't a close match: the verdict says skip 
 TURNED_DOWN = 2  # rejections from one company: past this, an application does more good somewhere new
 OFFICE_PROOF = 2  # tech jobs seen at a nearby office before the ask stops saying it's unconfirmed (one is thin)
 IN_PLAY = ("queued", "applied", "screening", "interviewing", "offer")
+IN_FLIGHT = ("applied", "screening", "interviewing", "offer")  # an application still open
 TALKING = ("screening", "interviewing", "offer")  # they're talking to you: past rejections there aren't a no
 
 
@@ -109,6 +110,11 @@ class History:
         more there starts to look like spraying, whenever they were sent. One that's likely closed (quiet.assess
         says close: its posting is gone, or no news for quiet.long days) doesn't count: many never answer."""
         return sum(1 for key, _, status in self._at(entry) if status in IN_PLAY and key not in self.gone)
+
+    def in_flight(self, entry: Entry) -> list[str]:
+        """The statuses of the applications in progress at the company (applied, screening, interviewing, an
+        offer), one each; one that's likely closed (see in_play) doesn't count. Queued roles aren't in flight."""
+        return [status for key, _, status in self._at(entry) if status in IN_FLIGHT and key not in self.gone]
 
     def turned_down(self, entry: Entry) -> int:
         """Other roles at the company that ended in a rejection, whenever."""

@@ -45,6 +45,7 @@ from . import (
     actjobs,
     advice,
     ai,
+    applynext,
     ats,
     autofill,
     autoread,
@@ -1761,9 +1762,19 @@ class App:
 
     def get_queue(self, q) -> list[dict] | dict:
         """The queue, each job with what a card shows. `part=list`: the cards without pay, advice and the other slow
-        parts; `part=extra`: those parts alone, by job key (see _cards)."""
+        parts; `part=extra`: those parts alone, by job key (see _cards). Each card in the list also has `apply_next`:
+        where the job stands in the order to apply in, and why (applynext.py): rank (null when not now), not_now,
+        line, reasons and flags."""
         part = _part(q)
-        return self._with_store(lambda cfg, store: self._cards(cfg, store, queue(cfg, store), part=part))
+
+        def run(cfg, store):
+            entries = queue(cfg, store)
+            cards = self._cards(cfg, store, entries, part=part)
+            if part == "extra":
+                return cards
+            said = applynext.order(cfg, store, entries).by_key()
+            return [{**c, "apply_next": said[c["key"]].to_dict()} for c in cards]
+        return self._with_store(run)
 
     def get_counts(self, q) -> dict:
         """The numbers on the tab bar, cheaply: how many jobs are queued (what /api/queue lists), how many
