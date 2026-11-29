@@ -68,12 +68,16 @@ def browser():
 
 
 def open_today(browser, server, bridge: bool, caps: str = "", old: bool = False, answer: dict | None = None,
-               view: str = "today"):
+               view: str = "today", queue_sort: str = ""):
     """Today with the bridge stand-in (`caps`: "new" or "old" for what the ping said, "" for no answer yet; `old`: its
-    service worker doesn't know the read request; `answer`: fields its answer to a read adds) or without the bridge."""
+    service worker doesn't know the read request; `answer`: fields its answer to a read adds) or without the bridge.
+    `queue_sort`: the Queue's remembered order ("queued" is Oldest first); the default order, Apply next, puts a closed
+    posting under Not now, at the end of the list, so its card leaves the page a test is watching."""
     page = browser.new_page(viewport={"width": 1100, "height": 600})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
+    if queue_sort:
+        page.add_init_script(f"localStorage.setItem('jobwatch.queue.sort', {json.dumps(queue_sort)});")
     if bridge:
         page.add_init_script(f"window.bridgeAnswer = {json.dumps(answer or {})};")
         page.add_init_script(BRIDGE)
@@ -353,7 +357,8 @@ def test_the_server_says_a_read_finished_closed_and_the_spinner_stops(browser, s
         store.set_status([j.key for j, _ in store.jobs(("new", "shown"))], "queued")  # the Queue keeps a closed card
     finally:
         store.close()
-    page = open_today(browser, server, bridge=True, caps="new", view="queue")  # the answer says: open, scoring now
+    # the answer says: open, scoring now. Oldest first: in Apply next order the closed card would sink to Not now.
+    page = open_today(browser, server, bridge=True, caps="new", view="queue", queue_sort="queued")
     try:
         card = page.locator("[id^=job-]").nth(2)
         card.scroll_into_view_if_needed()
