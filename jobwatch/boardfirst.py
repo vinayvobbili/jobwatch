@@ -67,7 +67,7 @@ def held(store: Store, now: datetime | None = None) -> set[str]:
 
 def company_posting(job: Job, rec: dict) -> str:
     """The company's own posting of a job that came from a LinkedIn or Indeed alert or list and was matched to its
-    board (the card's "On the company's board" chip links there), else "". A job tracked from the board itself
+    board (sent with the card, which no longer shows a chip for it), else "". A job tracked from the board itself
     counts, as does one filled in from it (its link is now the board's)."""
     came_by_site = str(rec.get("via") or "").startswith(("linkedin", "indeed")) or bool(alert_link(rec))
     if not came_by_site or filltext.browser_site(job.url):

@@ -26,8 +26,8 @@ A match needs the same company and one posting there whose title agrees, in a pl
 alert's. Two postings that could both be it is no match. A board only guessed from the company's name (no job of
 theirs is known to be on it yet) counts only for a title of three words or more, word for word: a guessed name can be
 another company's. A job found gets the company's posting (its text and link; the LinkedIn or Indeed link stays in its
-note and as a small second link on its card), a small **On the company's board** chip on its card, and leaves the extension's reading and re-checking:
-jobwatch's own check covers it now. Activity says "Matched 3 LinkedIn/Indeed jobs to the company's own board (1 found
+note and as a small second link on its card), and leaves the extension's reading and re-checking: jobwatch's own
+check covers it now. Activity says "Matched 3 LinkedIn/Indeed jobs to the company's own board (1 found
 a new board)": a board you don't watch becomes a suggestion in Companies to watch, joining the watchlist only by the
 `suggestions.auto_watch` rules. A job not looked for yet waits for that look (two days at most) before the extension
 may read it.

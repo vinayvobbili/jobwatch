@@ -14,7 +14,7 @@
   --bg: #f3f4fa; --glow-1: rgba(99, 102, 241, .16); --glow-2: rgba(236, 72, 153, .09);
   --panel: rgba(255, 255, 255, .88); --panel-solid: #fff; --text: #141a2e; --muted: #626a84; --line: #e2e5f0;
   --accent: #5457f0; --accent-2: #a14cf2; --accent-text: #fff; --accent-soft: rgba(84, 87, 240, .1);
-  --good: #0c9468; --warn: #c26d00; --bad: #d83450; --chip: #eef0f8; --chip-text: #3a4160;
+  --good: #0c9468; --warn: #c26d00; --warn-text: #9a5600; --bad: #d83450; --chip: #eef0f8; --chip-text: #3a4160;
   --shadow: 0 1px 2px rgba(20, 26, 46, .04), 0 10px 28px -16px rgba(20, 26, 46, .16);
   --shadow-hover: 0 2px 4px rgba(20, 26, 46, .05), 0 22px 44px -20px rgba(70, 60, 190, .34);
   --radius: 16px;
@@ -37,7 +37,7 @@
     --bg: #0a0d16; --glow-1: rgba(99, 102, 241, .2); --glow-2: rgba(192, 80, 240, .1);
     --panel: rgba(21, 25, 38, .86); --panel-solid: #151926; --text: #e9ebf5; --muted: #8f97b2; --line: #252a3b;
     --accent: #8d8fff; --accent-2: #c77dff; --accent-text: #0a0d16; --accent-soft: rgba(141, 143, 255, .14);
-    --good: #3ddc97; --warn: #fbbf24; --bad: #ff7a93; --chip: #1e2333; --chip-text: #c3c9e0;
+    --good: #3ddc97; --warn: #fbbf24; --warn-text: #fbbf24; --bad: #ff7a93; --chip: #1e2333; --chip-text: #c3c9e0;
     --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 32px -20px rgba(0, 0, 0, .9);
     --shadow-hover: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 22px 48px -20px rgba(110, 100, 255, .5);
     --close-bg: rgba(255, 255, 255, .10); --close-fg: #f4f6ff; --close-edge: #7f81f5; --close-x: #a9abff;
@@ -460,7 +460,7 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
    ellipsis only as a last resort (its title says it all). */
 .jc-title { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; min-height: 26px; }
 .jc-title a.title, .jc-title span.title { flex: 1 1 9em; min-width: min(9em, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jc-title > .badge, .jc-title > .chip, .jc-title > .boardchip, .jc-title > .altlink { flex: 0 1 auto; max-width: 100%; min-width: 0; overflow: hidden;
+.jc-title > .badge, .jc-title > .chip, .jc-title > .altlink { flex: 0 1 auto; max-width: 100%; min-width: 0; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; }
 .meta.jc-meta { flex-wrap: wrap; margin: 2px 0 0; white-space: nowrap; }
 .kv > .small.muted { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -609,16 +609,6 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .badge.round { background: var(--grad); color: #fff; text-transform: none; letter-spacing: 0; margin-left: 8px;
   vertical-align: 2px; }
 .badge.dupe { background: var(--warn); color: #fff; text-transform: none; letter-spacing: 0; }
-/* a LinkedIn or Indeed job found on the company's own board: a quiet glossy green chip linking to the company's posting */
-.boardchip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 9px; border-radius: 999px; font-size: 11.5px;
-  font-weight: 600; color: var(--good); text-decoration: none; white-space: nowrap; vertical-align: 1px;
-  border: 1px solid color-mix(in srgb, var(--good) 38%, transparent);
-  background: var(--gloss-sheen-chip, none), color-mix(in srgb, var(--good) 11%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); transition: transform .12s, box-shadow .15s; }
-.boardchip:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45),
-  0 6px 14px -8px color-mix(in srgb, var(--good) 80%, transparent); }
-.boardchip:focus-visible { outline: 2px solid var(--good); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .boardchip, .boardchip:hover { transition: none; transform: none; } }
 /* the second link of a job whose title opens the company's posting: the LinkedIn (or Indeed...) page it came in by, quiet and small */
 .altlink { display: inline-flex; align-items: center; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
   color: var(--muted); text-decoration: none; white-space: nowrap; vertical-align: 1px;
@@ -628,6 +618,11 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .altlink:hover { color: var(--text); border-color: color-mix(in srgb, var(--muted) 70%, transparent); transform: translateY(-1px); }
 .altlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .altlink, .altlink:hover { transition: none; transform: none; } }
+/* the duplicate warning, first in a card's Note row (and in Details): the attention colour, dark enough to read on the card in
+   the light theme (--warn-text; tests/test_card_header_browser.py checks 4.5:1 in both themes) */
+.dupe-note { color: var(--warn-text); font-weight: 600; font-size: 13.5px; }
+.warns .dupe-note { display: inline; }
+.kv .dupe-note + .note { margin-top: 3px; }
 .badge.dupe.maybe { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
 .fitbox { text-align: center; padding-left: 4px; }
 .ring { width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto;
@@ -4388,13 +4383,13 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   const parts = {
     pay: paySources(job),
     why: whyRow(job),
-    check: [linkNote(job), scoredWhileClosed(job),
-      job.warnings && job.warnings.length ? h("div", { class: "warns" }, job.warnings.join(" · ")) : null],
+    check: [linkNote(job), scoredWhileClosed(job), warnsLine(job)],
     gaps: gapsLine(job.fit, true, job.key),
     skills: job.keywords.length ? h("div", { class: "chips", title: job.keywords.join(", ") },
       job.keywords.map(k => h("span", { class: "chip hit" }, k))) : null,
     people: opts.people === false ? null : peopleRow(job),
-    note: job.note && job.status !== "queued" ? h("div", { class: "note clamp", title: job.note }, job.note) : null,
+    note: [dupeNote(job.duplicate_of),
+      job.note && job.status !== "queued" ? h("div", { class: "note clamp", title: job.note }, job.note) : null],
   };
   const stay = stayingCut(job.key);  // kept on Today after a score under the fit filter, until the next refresh
   return h("div", { class: `card job fit-${job.fit ? fitClass(job.fit.score) : "none"}`, id: "job-" + job.key,
@@ -4405,7 +4400,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
         stage,
         job.status === "new" ? h("span", { class: "badge new" }, "new") : null,
         closedBadge(job),
-        dupeBadge(job.duplicate_of), boardChip(job), altLink(job),
+        dupeBadge(job.duplicate_of), altLink(job),
         job.same_title ? h("span", { class: "chip", title: `${job.same_title} more posting${job.same_title > 1 ? "s" : ""} with this title` },
           `+${job.same_title}`) : null,
         jobTitleLink(job, "title")),
@@ -4417,21 +4412,21 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     fitBox(job.fit, job.key, stay, job.worth) || noFitBox(job, corner));
 }
 
-// A LinkedIn or Indeed job found on the company's own board (boardfirst.py): a small chip linking to the company's posting,
-// the one to read and apply through.
-function boardChip(job) {
-  if (!job.company_posting) return null;
-  return h("a", { class: "boardchip", href: job.company_posting, target: "_blank", rel: "noopener",
-    title: "This job came from a LinkedIn or Indeed alert or list, and jobwatch found the same posting on the company's own " +
-      "job board. Its text comes from there, you apply there (not through Easy Apply), and jobwatch's board check notices " +
-      "when it closes. Opens the company's posting." }, "✓ On the company's board");
-}
-
-// The same opening (or maybe) as a job already applied to, queued or skipped: flagged, never hidden.
+// The same opening (or maybe) as a job already applied to, queued or skipped: flagged, never hidden. The pill is in the
+// title row; the warning itself is the first line of the card's Note row (dupeNote), in plain words.
 function dupeBadge(d) {
   if (!d) return null;
   return h("span", { class: "badge dupe" + (d.strong ? "" : " maybe"), title: d.text },
     d.strong ? d.label : "Possible duplicate");
+}
+// The duplicate warning in plain words (no job key or posting id): its tooltip has the whole line, with them.
+function dupeNote(d) {
+  return d ? h("div", { class: "dupe-note", title: d.text }, d.note || d.text) : null;
+}
+// The card's Check row warnings: all but the duplicate one, which the Note row says (dupeNote).
+function warnsLine(job) {
+  const rest = (job.warnings || []).filter(w => !(job.duplicate_of && w === job.duplicate_of.text));
+  return rest.length ? h("div", { class: "warns" }, rest.join(" · ")) : null;
 }
 
 // The server can take a moment to answer a button on a card (Queue checks for a duplicate, an application keeps its
@@ -5448,7 +5443,7 @@ async function openDetails(key) {
         j.note ? [h("div", { class: "d-head" }, icon("calendar", 14), "History"),
           h("div", { class: "note-full", title: "The whole note, newest first" }, noteTimeline(j.note))] : null,
         linkNote(j),
-        j.duplicate_of ? h("div", { class: "warns" }, dupeBadge(j.duplicate_of), " ", j.duplicate_of.text) : null,
+        j.duplicate_of ? h("div", { class: "warns" }, dupeBadge(j.duplicate_of), " ", dupeNote(j.duplicate_of)) : null,
         paySources(j),
         payWhy(j),
         gapsLine(j.fit),

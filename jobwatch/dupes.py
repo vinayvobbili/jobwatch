@@ -301,17 +301,35 @@ class Match:
             head = self.label.removesuffix(": check it's a different opening")
             tail = ": check it's a different opening" if self.status != "skipped" else ""
             return f"{head}, {o.title} ({o.key}; same title){tail}"
-        todo = ("ask the recruiter whether your earlier loop carries over, or apply again" if self.back else
+        todo = self._todo
+        return f"{self.label}: same opening as {o.title} ({o.key}; {self.why}). {todo[0].upper()}{todo[1:]}"
+
+    @property
+    def _todo(self) -> str:
+        return ("ask the recruiter whether your earlier loop carries over, or apply again" if self.back else
                 "check whether that application carries over before applying again" if self.applied and
                 self.reposted else "don't apply or ask for a referral again" if self.applied else
                 "don't queue it twice" if self.status == "queued" else
                 "it comes back when your application there ends" if self.status == "snoozed" else "you skipped it then")
-        return f"{self.label}: same opening as {o.title} ({o.key}; {self.why}). {todo[0].upper()}{todo[1:]}"
+
+    @property
+    def plain(self) -> str:
+        """The warning in plain words, for a card's Note row and the written report: `line` without the other job's
+        key and the matching id ("Already queued 2026-11-25: same opening as Data Engineer. Don't queue it twice.").
+        `line` keeps both, for a tooltip and for tools that need them."""
+        o = self.other
+        if not self.strong:
+            head = self.label.removesuffix(": check it's a different opening")
+            return f"{head}: same title as {o.title}." + (" Check it's a different opening."
+                                                         if self.status != "skipped" else "")
+        todo = self._todo
+        return f"{self.label}: same opening as {o.title}. {todo[0].upper()}{todo[1:]}."
 
     def to_dict(self) -> dict:
         return {"key": self.other.key, "title": self.other.title, "company": self.other.display_company,
                 "status": self.status, "date": self.day, "why": self.why, "strong": self.strong,
-                "reposted": self.reposted, "back": self.back, "label": self.label, "text": self.line}
+                "reposted": self.reposted, "back": self.back, "label": self.label, "text": self.line,
+                "note": self.plain}
 
 
 _RANK = {**{s: 0 for s in STAGES}, "queued": 1, "snoozed": 1, "skipped": 2}

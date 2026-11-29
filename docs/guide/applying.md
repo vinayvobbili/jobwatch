@@ -67,8 +67,9 @@ is compared with the ones you've queued, applied to (or got further with) and sk
   check it's a different opening". Two postings on one board, two different reqs, or "Senior" against
   "Staff" are never matched by title.
 
-Nothing is hidden: the job stays in the digest and the queue, with the badge in the browser and the warning
-first among the queue's checks, in `jobwatch show`, and when you queue it (it's queued all the same). To
+Nothing is hidden: the job stays in the digest and the queue, with the badge in the browser and the warning, in
+plain words, as the first line of its card's Note row (in the warning color; hover for the full line with the matching
+id), first among the checks in `jobwatch show`, and when you queue it (it's queued all the same). To
 list every pair you track, without changing anything:
 
 ```

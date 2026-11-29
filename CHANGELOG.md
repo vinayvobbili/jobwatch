@@ -44,6 +44,14 @@
   builds) and the privacy audit, which every mode of the check still runs. `--serial` runs one test at a time.
   `jobwatch deploy` (and `--dry-run`) now says whether the commit it puts in prod passed CI, through `gh`: a warning
   when CI is red, still running or missing, never a stop (without `gh` it says the status is unknown).
+- Changed: **a card's duplicate warning moved into its Note row.** "Already queued 2026-11-25: same opening as <title>.
+  Don't queue it twice." is now the first line of the card's Note (above any dated note lines), in the warning color
+  (dark enough to read in the light theme too), and no longer repeated in the Check row, which keeps the pay, place and
+  flagged-text warnings. It is said in plain words: the other job's key and the matching posting id are left out of it
+  (the pill's tooltip still has the whole line). The orange pill stays at the top. Details and the written queue
+  report (Markdown) say the same, in the same place.
+- Removed: **the green "On the company's board" pill** before a card's title. The title already opens the company's
+  own posting, so the pill said nothing new; a job found only on LinkedIn keeps its "No posting text" note.
 - Added: **an "i" on every tab.** A small button at the top right of the page (the same place on all ten tabs, also
   while a tab loads or before anything is watched) opens a large "About this tab" dialog: what the tab is for in one
   sentence, what you can do there, a few tips, a link to the matching guide page, and the tutorial video for the tab

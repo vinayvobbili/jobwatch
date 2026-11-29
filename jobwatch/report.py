@@ -129,8 +129,9 @@ def _line(e: Entry) -> list[str]:
     if e.lca:
         out.append(f"{e.lca.line()} ({e.lca.label[0].lower() + e.lca.label[1:]}; {e.lca.credit}"
                    + lca_browse(e.lca) + ")" + (f" {lca.MARKET_NOTE}" if e.lca.market else ""))
-    if e.warnings:
-        out.append(f"**Check:** {'; '.join(e.warnings)}")
+    # a duplicate is said in plain words, first in the note as on the card, not in the Check line
+    if warns := [w for w in e.warnings if not (e.duplicate and w == e.duplicate.line)]:
+        out.append(f"**Check:** {'; '.join(warns)}")
     if e.keywords:
         out.append(f"Keywords: {', '.join(e.keywords)}")
     if e.contacts:
@@ -139,8 +140,8 @@ def _line(e: Entry) -> list[str]:
         on = local_day(e.record["closed"])
         out.append(f"**Closed** {on}: the posting is gone from the board." if state == "closed"
                    else f"**Checking** {on}: the posting looks gone; one more look confirms it.")
-    if e.record.get("note"):
-        out.append(f"Note: {e.record['note']}")
+    if notes := ([e.duplicate.plain] if e.duplicate else []) + ([e.record["note"]] if e.record.get("note") else []):
+        out.append("Note: " + "\n".join(notes))
     out.append(f"Source: {found_on(j, e.record.get('via'))}")
     if alert := alert_link(e.record):  # the title above is the company's own posting; the alert's link is kept
         out.append(f"Also on: {alert}")

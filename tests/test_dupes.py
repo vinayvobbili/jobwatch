@@ -230,6 +230,27 @@ def test_queued_and_skipped_matches_say_so(store):
     assert m.label.startswith("Possible duplicate of a job you skipped ")
 
 
+def test_the_plain_words_name_no_key_and_no_id(store):
+    """A card's Note row and the written report say it in plain words: the other job's title, never its key or the
+    matching id (those stay in `line`, the tooltip's text)."""
+    queued = store.add("Acme", "Data Engineer (R-55501)", status="queued")
+    store.sync("lever", "acme", [twin := Job("lever", "acme", "x1", "Data Engineer", "https://jobs.lever.co/acme/x1",
+                                             company_name="Acme", description="Requisition ID: R-55501")])
+    m = dupes.record(store, [twin])[twin.key]
+    assert m.plain == f"Already queued {m.day}: same opening as Data Engineer (R-55501). Don't queue it twice."
+    assert queued.key not in m.plain and "same req" not in m.plain and queued.key in m.line
+    assert m.to_dict()["note"] == m.plain and m.to_dict()["text"] == m.line
+    skipped = store.add("Globex", "ML Platform Engineer", status="skipped")
+    m = dupes.check(store, store.add("Globex", "Senior ML Platform Engineer", status="queued").key)
+    assert m.plain == f"Possible duplicate of a job you skipped {m.day}: same title as ML Platform Engineer."
+    assert skipped.key not in m.plain
+    applied = store.add("Umbrella", "Data Platform Engineer (482913)", applied="2026-02-11")
+    m = dupes.check(store, store.add("Umbrella", "Senior Data Platform Engineer", status="queued").key)
+    assert m.plain == ("Possible duplicate of your 2026-02-11 application: same title as Data Platform Engineer "
+                       "(482913). Check it's a different opening.")
+    assert applied.key not in m.plain
+
+
 def test_an_application_beats_a_queued_or_skipped_match_and_an_id_beats_a_title(store):
     store.add("Acme", "Data Engineer", status="skipped")
     store.add("Acme", "Senior Data Engineer", applied="2026-08-01")
@@ -350,7 +371,11 @@ def test_cli_show_mark_add_and_dupes(watchlist, twice, capsys):
     assert "possibly the same opening" in out
     out = run(capsys, *c, "dupes", "--strong")
     assert "same req 482913" in out and "possibly the same opening" not in out
-    assert "**Check:** Possible duplicate of your 2026-02-11 application" in run(capsys, *c, "queue")
+    text = run(capsys, *c, "queue")  # the written report: plain words in the note, not in the Check line
+    assert "Note: Possible duplicate of your 2026-02-11 application: same title as" in text
+    check = text.split("**Check:**")[1].split("\n")[0]
+    assert check.strip().startswith("at Umbrella before") and "Possible duplicate" not in check
+    assert "(same title)" not in text
 
 
 def test_dupes_changes_nothing_not_even_an_older_state_file(tmp_path, capsys):

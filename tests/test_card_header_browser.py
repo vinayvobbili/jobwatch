@@ -1,8 +1,8 @@
 """A job card's header is balanced: the logo on the far left, the score ring (with the model that scored it under it)
 on the far right in a column that never shrinks, and the title, chips and meta between them. Chips are whole pills:
 they wrap onto another line instead of running under the ring, and no chip's text is cut. Must-haves and Worth it sit
-with the meta, not beside the ring. Checked on every card variant with many chips (Already queued, On the company's
-board, Closed, Possible duplicate, stale, unscored, the queue's note box, an application), light and dark, at widths
+with the meta, not beside the ring. Checked on every card variant with many chips (Already queued, Closed, Possible
+duplicate, stale, unscored, the queue's note box, an application), light and dark, at widths
 1280, 900, 600 and 390. Headless Chromium through Playwright; the jobs are made up. Skipped where Playwright or its
 browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_staying_card's do)
@@ -17,30 +17,37 @@ from .test_staying_card import SCORED, store_score
 WIDTHS = [1280, 900, 600, 390]
 
 # Cards drawn the way the page draws them, from a real job of the list: the many-chip ones are what the user saw
-# (Already queued + On the company's board beside a ring), the rest each add the chip they are named for.
+# (Already queued beside a ring), the rest each add the chip they are named for. The duplicate's warning is in the Note
+# row in plain words (`note`), its full line (with the other job's key and id) in `text`.
 DRAW = """async () => {
   const d = await api("/api/digest?part=list"), base = d.jobs[0];
   const fit = { ...base.fit, score: 84, must_haves_met: 4, must_haves_total: 5, gaps: [],
     scored_by: "claude:claude-sonnet-5-5" };
   const mk = (name, over) => ({ ...base, key: "x:" + name, company: "Initech", title: "Senior Platform Engineer",
     locations: ["Boulder, CO (Remote)"], age_days: 9, fit, worth: { score: 42, parts: {} }, ...over });
-  const dupe = { strong: true, label: "Already queued 2026-11-25", text: "The same opening is queued." };
-  const board = "https://boards.example.com/initech/jobs/1";
+  const text = "Already queued 2026-11-25: same opening as Staff Data Engineer " +
+    "(initech:ashby:a1b2c3d4-e5f6-47a8-9b0c-1d2e3f4a5b6c; " +
+    "same posting id a1b2c3d4-e5f6-47a8-9b0c-1d2e3f4a5b6c). Don't queue it twice";
+  const dupe = { strong: true, label: "Already queued 2026-11-25", text,
+    note: "Already queued 2026-11-25: same opening as Staff Data Engineer. Don't queue it twice." };
+  const pay = "pay is below your minimum";
   const variants = {
-    "queued and on the board": mk("a", { duplicate_of: dupe, company_posting: board }),
-    "every chip": mk("b", { status: "new", duplicate_of: dupe, company_posting: board, closed_state: "closed",
+    "already queued": mk("a", { duplicate_of: dupe, warnings: [text, pay], note: "2026-11-20: Asked a friend there." }),
+    "every chip": mk("b", { status: "new", duplicate_of: dupe, warnings: [text], closed_state: "closed",
       closed: new Date().toISOString(), same_title: 3,
       title: "Staff Software Engineer, Distributed Systems and Data Platform" }),
-    "possible duplicate": mk("c", { duplicate_of: { strong: false, text: "Looks like one you saw." },
-      company_posting: board }),
-    "stale": mk("d", { fit: { ...fit, stale: true, stale_why: "older_resume" }, company_posting: board }),
-    "long meta": mk("e", { company: "Globex International Holdings Corporation", company_posting: board,
+    "possible duplicate": mk("c", { duplicate_of: { strong: false, text: "Looks like one you saw.",
+      note: "Possible duplicate of your 2026-11-02 application: same title as Staff Data Engineer. " +
+        "Check it's a different opening." },
+      warnings: ["Looks like one you saw."] }),
+    "stale": mk("d", { fit: { ...fit, stale: true, stale_why: "older_resume" } }),
+    "long meta": mk("e", { company: "Globex International Holdings Corporation",
       locations: ["Boulder, CO (Remote)", "Denver, CO", "Austin, TX", "New York, NY"], duplicate_of: dupe }),
     "local model": mk("f", { fit: { ...fit, scored_by: "local:mlx-community/Qwen3.5-9B-MLX-4bit" },
       duplicate_of: dupe }),
-    "unscored": mk("g", { fit: null, worth: null, duplicate_of: dupe, company_posting: board }),
-    "queue note": mk("h", { fit: null, worth: null, company_posting: board }),
-    "second link": mk("i", { url: board, company_posting: board, duplicate_of: dupe,
+    "unscored": mk("g", { fit: null, worth: null, duplicate_of: dupe }),
+    "queue note": mk("h", { fit: null, worth: null }),
+    "second link": mk("i", { url: "https://boards.example.com/initech/jobs/1", duplicate_of: dupe,
       alert_url: "https://www.linkedin.com/jobs/view/4100000001/" }),
     "linkedin only": mk("j", { url: "https://www.linkedin.com/jobs/view/4100000002/" }),
   };
@@ -73,7 +80,7 @@ MEASURE = """card => {
   const parts = [...card.querySelectorAll(".mono, .jc-id *, .app-head *, .fitstats, .fitstats *, .fit-note")]
     .filter(el => el.getClientRects().length);
   const rb = ring && box(ring), disc = ring && ring.querySelector(".ring, .score-corner, .btn");
-  const pills = ".badge, .chip, .boardchip, .altlink, .fitchip, .fitstats small, .when-chip, .sent-chip";
+  const pills = ".badge, .chip, .altlink, .fitchip, .fitstats small, .when-chip, .sent-chip";
   for (const el of parts) {
     const b = box(el);
     if (rb && b[0] < rb[2] - 0.5 && b[2] > rb[0] + 0.5 && b[1] < rb[3] - 0.5 && b[3] > rb[1] + 0.5)
@@ -153,7 +160,7 @@ def test_the_title_says_where_it_opens_and_the_other_link_is_kept(today):
 
 def test_must_haves_and_worth_it_sit_with_the_meta_not_beside_the_ring(today):
     today.set_viewport_size({"width": 1280, "height": 1000})
-    for name in ("queued and on the board", "every chip"):
+    for name in ("already queued", "every chip"):
         card = today.locator(f'[data-variant="{name}"]')
         stats, ring = card.locator(".fitstats").bounding_box(), card.locator(".fitring").bounding_box()
         meta = card.locator(".jc-meta").bounding_box()
@@ -172,3 +179,53 @@ def test_the_chip_row_wraps_instead_of_shrinking_the_title_to_nothing(today):
     assert len(tops) > 1  # more than one row of pills
     title = card.locator(".jc-title a.title").bounding_box()
     assert title["width"] >= 100
+
+
+# The duplicate warning's colour against the card: both as [r, g, b] from the computed style, then WCAG's contrast.
+CONTRAST = """card => {
+  const rgb = s => s.match(/[\\d.]+/g).slice(0, 3).map(Number);
+  const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const lum = c => { const [r, g, b] = c.map(lin);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const probe = document.createElement("div");
+  probe.style.background = "var(--panel-solid)";
+  card.append(probe);
+  const bg = rgb(getComputedStyle(probe).backgroundColor);
+  probe.remove();
+  const fg = rgb(getComputedStyle(card.querySelector(".dupe-note")).color);
+  const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+  return (hi + 0.05) / (lo + 0.05);
+}"""
+
+
+def test_the_duplicate_warning_is_the_first_line_of_the_note_row_in_plain_words(today):
+    card = today.locator('[data-variant="already queued"]')
+    note = card.locator('[data-row="note"]')
+    first = note.locator(".kv > :first-child")
+    assert first.get_attribute("class") == "dupe-note"
+    assert first.inner_text() == "Already queued 2026-11-25: same opening as Staff Data Engineer. Don't queue it twice."
+    assert "initech:ashby" not in note.inner_text() and "posting id" not in note.inner_text()
+    assert "same posting id" in first.get_attribute("title")  # the whole line, key and id, is in the tooltip
+    assert note.locator(".kv > .note").inner_text() == "2026-11-20: Asked a friend there."  # dated lines come after
+    assert card.locator(".badge.dupe").inner_text() == "Already queued 2026-11-25"  # the orange pill stays
+    check = card.locator('[data-row="check"]')  # other warnings stay in Check; the duplicate's is not repeated there
+    assert check.inner_text().endswith("pay is below your minimum")
+    assert "Already queued" not in check.inner_text()
+
+
+def test_a_card_with_only_the_duplicate_warning_has_no_check_row_and_no_board_pill(today):
+    for name in ("every chip", "possible duplicate", "unscored"):
+        card = today.locator(f'[data-variant="{name}"]')
+        # (a closed job keeps its "Scored while closed" line in Check: that is not the duplicate's)
+        assert name == "every chip" or card.locator('[data-row="check"]').count() == 0, name
+        assert "Already queued" not in " ".join(card.locator('[data-row="check"]').all_inner_texts()), name
+        assert card.locator('[data-row="note"] .dupe-note').count() == 1, name
+        assert card.locator(".boardchip").count() == 0 and "On the company's board" not in card.inner_text(), name
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_duplicate_note_is_readable_in_both_themes(today, scheme):
+    today.emulate_media(color_scheme=scheme)
+    today.wait_for_timeout(300)
+    got = today.locator('[data-variant="already queued"]').evaluate(CONTRAST)
+    assert got >= 4.5, f"{scheme}: the duplicate note's contrast is {got:.2f}"
