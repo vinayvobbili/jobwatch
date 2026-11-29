@@ -9,6 +9,7 @@ import yaml
 
 from jobwatch import config, jobpass, referrals, watch
 from jobwatch.filters import KINDS, reject_reason, rejection, relevance
+from jobwatch.localday import local_day
 from jobwatch.models import Job
 from jobwatch.store import Store
 
@@ -191,7 +192,8 @@ def test_referrals_carry_each_jobs_fit_place_pay_and_day_once_by_key(setup):
     assert got["min_fit"] == 50 and got["min_fit_set"]
     assert {j["key"] for p in got["people"] for j in p["jobs"]} == set(got["details"])
     nine, eight = got["details"]["greenhouse:globex:9"], got["details"]["greenhouse:globex:8"]
-    assert nine["fit"] == 77 and nine["place"] == "Remote" and nine["pay"] == "" and nine["seen"] == str(NOW.date())
+    assert nine["fit"] == 77 and nine["place"] == "Remote" and nine["pay"] == ""
+    assert nine["seen"] == local_day(NOW.isoformat())  # the day on this computer: after 7 PM Eastern UTC is tomorrow
     assert eight["fit"] is None and eight["place"] == "Remote; Paris +1" and eight["pay"].startswith("$150K")
     assert not nine["off"] and not eight["off"] and got["details"]["greenhouse:globex:20"]["off"]
     assert set(got["people"][0]["jobs"][0]) == {"key", "title", "company", "status"}
