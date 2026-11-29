@@ -50,6 +50,7 @@ from . import (
     autoread,
     backup,
     boardfirst,
+    challenge,
     chat,
     closed_notice,
     company,
@@ -598,6 +599,73 @@ class LogoLookup:
                 self._thread, self._todo = None, []
 
 
+class Solver:
+    """Passes a board's "prove you are human" check in a browser window (challenge.solve), one board at a time, in a
+    thread of its own: the request that starts it answers at once, and the page asks how it goes (state) until it is
+    done. The state of the last solve of each board is kept until the next one starts."""
+
+    def __init__(self, app: App, solve: Callable | None = None):
+        self.app, self._solve = app, solve  # None: challenge.solve
+        self._lock = threading.Lock()
+        self._states: dict[str, dict] = {}
+        self._thread: threading.Thread | None = None
+
+    @property
+    def running(self) -> str:
+        """The board being solved now, or ""."""
+        with self._lock:
+            return next((e for e, s in self._states.items() if s["stage"] != "done"), "")
+
+    def start(self, entry: str) -> dict:
+        with self._lock:
+            if self._thread:
+                raise ApiError("A browser window is already open for a site's check: finish that one first.",
+                               HTTPStatus.CONFLICT)
+            self._states[entry] = {"entry": entry, "stage": "opening", "seconds": 0.0,
+                                   "line": challenge.progress_line("opening", 0)}
+            self._thread = threading.Thread(target=self._run, args=(entry,), name="jobwatch-solve", daemon=True)
+            self._thread.start()
+            return dict(self._states[entry])
+
+    def state(self, entry: str) -> dict | None:
+        with self._lock:
+            s = self._states.get(entry)
+            return dict(s) if s else None
+
+    def wait(self, timeout: float | None = None):
+        if t := self._thread:
+            t.join(timeout)
+
+    def _tick(self, entry: str, stage: str, seconds: float):
+        with self._lock:
+            self._states[entry].update(stage=stage, seconds=round(seconds, 1),
+                                       line=challenge.progress_line(stage, seconds))
+
+    def _run(self, entry: str):
+        done: dict = {"stage": "done", "ok": False}
+        try:
+            cfg = self.app._cfg()
+            out = (self._solve or challenge.solve)(cfg, entry, tick=lambda stage, seconds: self._tick(entry, stage,
+                                                                                                    seconds), by="page")
+            done.update(ok=out.ok, said=out.said, jobs=out.jobs, new=out.new, seconds=round(out.seconds, 1))
+            if out.new:
+                self.app.score_in_background()
+        except (challenge.BrowserMissing, ValueError, ApiError) as e:
+            done["said"] = str(e)
+        except Exception as e:  # never take the page down
+            done["said"] = f"The browser window stopped: {type(e).__name__}: {e}"
+            print(f"jobwatch: solving {entry}'s check stopped: {type(e).__name__}: {e}", file=sys.stderr)
+        try:
+            done["status"] = self.app._with_store(lambda cfg, store: failures.status(
+                entry, next((b.name or b.board for b in cfg.boards if b.entry == entry), entry),
+                store.board_checks().get(entry)))
+        except Exception:  # the card redraws from Activity's own answer
+            done["status"] = None
+        with self._lock:
+            self._states[entry].update(done)
+            self._thread = None
+
+
 class Events:
     """What the page hears without asking (Server-Sent Events on /events): each open page has a queue, and publish
     puts an event on every one. A page that goes away is dropped when its stream ends."""
@@ -649,6 +717,7 @@ class App:
         self.drills = prepedit.DrillQueue(lambda sheet, cap: prepedit.render_drill(sheet, cap, self.path), self.log)
         self.logos = LogoLookup(self)
         self.refresher = Refresher(self)
+        self.solver = Solver(self)
         self.background = background
         self.port: int | None = None  # where the page listens, once serving (the digest's notification opens it)
         self._digest_kept: tuple | None = None  # (token, when, digest) of the last Today list, for its extra call
@@ -1485,6 +1554,29 @@ class App:
         if out["new"]:
             self.score_in_background()
         return out
+
+    def post_board_solve(self, body) -> dict:
+        """Solve in browser: open a Blocked board's careers page in a browser window of jobwatch's own, for the
+        person to pass the site's "prove you are human" check, then read the board there (challenge.solve). Answers
+        at once with the solve's state; GET /api/board/solve?entry= says how it goes. A missing Playwright is said
+        here, before any window."""
+        if self.refresher.running:
+            raise ApiError("A check is running now: try again when it finishes.", HTTPStatus.CONFLICT)
+        if why := challenge.missing():
+            raise ApiError(why, HTTPStatus.CONFLICT, code="no_browser")
+        b = self._with_store(lambda cfg, store: self._board_named(cfg, body))
+        if b.source not in sources.SOURCES:
+            raise ApiError("This version of jobwatch can't read that source: update jobwatch or remove the board.")
+        return self.solver.start(b.entry)
+
+    def get_board_solve(self, q) -> dict:
+        """How the board's solve goes: {entry, stage (opening, waiting, reading, done), seconds, line}, and when it
+        is done {ok, said, jobs, new, status (failures.status, null when the board needs nothing)}."""
+        entry = (q.get("entry") or [""])[0]
+        state = self.solver.state(entry)
+        if not state:
+            raise ApiError(f"No browser window was opened for {entry or 'that board'}.", HTTPStatus.NOT_FOUND)
+        return state
 
     def post_board_resume(self, body) -> dict:
         """Read a paused board again from the next check on."""
@@ -2792,6 +2884,8 @@ ROUTES = {
     ("GET", "/api/checked"): App.get_checked,
     ("GET", "/api/activity"): App.get_activity,
     ("POST", "/api/board/retry"): App.post_board_retry,
+    ("POST", "/api/board/solve"): App.post_board_solve,
+    ("GET", "/api/board/solve"): App.get_board_solve,
     ("POST", "/api/board/resume"): App.post_board_resume,
     ("POST", "/api/board/pause"): App.post_board_pause,
     ("POST", "/api/board/remove"): App.post_board_remove,

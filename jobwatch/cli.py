@@ -283,6 +283,38 @@ def cmd_fetch(args, cfg, store):
     print(report.fetch_summary(fetch_all(cfg, store, reread=tuple(args.reread), every_board=args.all)))
 
 
+def cmd_solve(args, cfg, store):
+    """`jobwatch solve BOARD`: open the board's careers page in a browser window of jobwatch's own, wait while you
+    pass the site's "prove you are human" check there, then read and save the board (see challenge.py). The
+    progress line is rewritten in place at a terminal, and printed once per stage otherwise."""
+    from . import challenge
+
+    if why := challenge.missing():
+        raise SystemExit(why)
+    tty, said = sys.stderr.isatty(), [""]
+
+    def tick(stage: str, seconds: float):
+        line = challenge.progress_line(stage, seconds, args.timeout)
+        if tty:
+            print(f"\r{line}\033[K", end="", file=sys.stderr, flush=True)
+        elif stage != said[0]:
+            print(line, file=sys.stderr, flush=True)
+        said[0] = stage
+    try:
+        out = challenge.solve(cfg, args.board, wait=args.timeout, tick=tick, by="cli")
+    except challenge.BrowserMissing as e:
+        raise SystemExit(f"\n{e}" if tty and said[0] else str(e)) from None
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
+    except KeyboardInterrupt:
+        raise SystemExit("\nStopped: the window is closed and nothing more was read.") from None
+    if tty and said[0]:
+        print(file=sys.stderr)
+    print(out.said)
+    if not out.ok:
+        raise SystemExit(1)
+
+
 def _morning(args, cfg, store) -> str:
     """`digest --notify`: tell you the new matches in a macOS notification and save the digest page (see morning.py);
     with -o, the page is also written to that file. Nothing is marked shown."""
@@ -2560,6 +2592,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all", action="store_true", help="read the slow boards too, even if they aren't due yet (see "
                                                       "slow_boards in the watchlist)")
     p.set_defaults(func=cmd_fetch)
+
+    p = sub.add_parser("solve", help="a board Blocked by a \"prove you are human\" check: open its careers page in a "
+                       "browser window of jobwatch's own, wait while you pass the check there, then read its jobs. "
+                       "Later checks read it in that browser while the site lets them (needs jobwatch[browser])")
+    p.add_argument("board", metavar="BOARD", help="the board, by name or entry, as `jobwatch list` shows it")
+    p.add_argument("--timeout", type=float, default=300, metavar="SECONDS",
+                   help="how long the window waits for you to pass the check (default 300: 5 minutes)")
+    p.set_defaults(func=cmd_solve)
 
     for name, func, help_ in (("digest", cmd_digest, "ranked list of new matching jobs"),
                               ("run", cmd_run, "fetch, then digest (for a daily schedule)")):

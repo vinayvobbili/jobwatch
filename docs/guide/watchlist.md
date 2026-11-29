@@ -180,8 +180,9 @@ again can help, and stops asking a board that is gone, so a dead board doesn't f
 - **Busy (429)**: the site asked jobwatch to slow down.
 - **Server error (502)**: the site had a problem on its side.
 - **Blocked**: the site refuses programs, or shows visitors a "prove you're human" page (a bot challenge). jobwatch
-  doesn't try to get past it. Some big careers sites do this to every program; their jobs come in through your
-  job-alert emails instead.
+  never answers a challenge itself. When it is a challenge, you can pass it yourself, once, with **Solve in browser**
+  (below); a site that refuses programs outright (HTTP 401 or 403, robots.txt) can't be helped that way, and its
+  jobs come in through your job-alert emails instead.
 - **Unreadable**: the site's job list is malformed or isn't the file it should be. A sitemap that is merely broken
   (cut short, a stray character) is still read link by link; a web page where a file should be is "Unreadable", or
   "Blocked" when it is a challenge page.
@@ -213,6 +214,29 @@ badge ("Paused: not found", "Slow") and buttons:
 - **Resume** reads a paused board again from the next check on. Undo for 8 seconds pauses it again.
 - **Remove** takes the board off your watchlist (its jobs stay). Undo for 8 seconds puts it back where it was,
   paused if it was paused.
+- **Solve in browser**, on a board Blocked by a "prove you're human" check, opens the board's careers page in a
+  browser window of jobwatch's own. Pass the check there yourself (a click, a puzzle); the card counts the seconds
+  while it waits ("Waiting for you to finish the check in the window… 42 s"). Once the window shows the site,
+  jobwatch reads the board in that window, saves its jobs as a check would, closes the window, and the card says what
+  it read. It waits 5 minutes at most, then gives up and reads nothing; closing the window stops it too. From the
+  terminal: `jobwatch solve Initech` (`--timeout SECONDS`; Ctrl-C stops it).
+
+**After Solve in browser.** The site's clearance stays in jobwatch's own browser profile for that board (in its cache
+folder, `~/.cache/jobwatch/browser/`), so later checks read the board in that profile, without a window, for as long
+as the site lets them in. When the site asks again, the board is Blocked again, Activity says so once, and the card
+says when the check you passed stopped working and offers Solve in browser again. A check never opens a window or
+waits for you by itself.
+
+What it can't do, honestly:
+
+- jobwatch never solves, skips or hides from a check: a person passes it, in the window, or nothing is read. Its
+  browser doesn't pretend not to be driven by a program, and it never reads your own browser's cookies, profile or
+  passwords: a check you passed in your everyday browser doesn't count.
+- A site decides how long its clearance lasts: days for some, minutes for others, and some check every visit, or
+  challenge a browser without a window again at once. Then each check stays Blocked and you press Solve in browser
+  when you want that board's jobs.
+- It needs Playwright and its Chromium: `pip install 'jobwatch[browser]' && python -m playwright install chromium`.
+  Without them the button says so.
 
 Nothing is deleted without you: pausing only skips the board, and your `jobwatch.yaml` is never changed by it. The
 counts live in jobwatch's own database; `jobwatch fetch` lists failed, paused and resumed boards the same way.

@@ -11,6 +11,18 @@
   video has none, and **Open on YouTube** / **Open on GitHub** is always there. Esc and a click outside close it and focus returns to the button; it sits on the page's dialog stack, works in
   both themes, with reduced motion and in a narrow window. The tutorial list is one file, `jobwatch/data/videos.json`
   (served at `/api/videos`), and a test keeps it in step with the README's video links and the tabs' entries.
+- Added: **Solve in browser, for a board Blocked by a "prove you're human" check.** The board's card (Activity's
+  Boards needing attention, and Settings) has a Solve in browser button with a line saying what it does. It opens the
+  board's careers page in a browser window of jobwatch's own (its own profile per board, never your browser's), waits
+  while you pass the check there, with the seconds on the card, then reads the board in that window through its
+  usual source, saves its jobs as a check would and says on the card what it read. It gives up after 5 minutes,
+  reading nothing. Later checks read that board in the same profile without a window while the site's clearance
+  lasts; when the site asks again, the board is Blocked again, Activity says so once and the card says when the
+  check stopped working and offers the button again. A check never opens a window by itself, and jobwatch never
+  answers a check itself. From the terminal: `jobwatch solve BOARD` (`--timeout`, Ctrl-C safe). Needs
+  `jobwatch[browser]` (Playwright and its Chromium); without it the button and the command say how to install it.
+  Sites decide how long a clearance lasts, and some challenge every visit. See
+  [When a board fails](docs/guide/watchlist.md#when-a-board-fails).
 - Added: **a loading panel on Today's first load.** While the first list is on its way (nothing kept from an earlier
   visit), a centered panel sits over the placeholders: a progress bar with "24 / 99 seconds" (the expected time is how
   long the last first load took in this browser, 30 seconds on a first visit), and under it a joke or tip that changes

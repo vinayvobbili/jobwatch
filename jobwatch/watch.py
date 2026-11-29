@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from . import (
     alerts,
+    challenge,
     closed_notice,
     credit,
     dupes,
@@ -279,12 +280,18 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
              and not again & {b.entry.lower(), b.board.lower(), (b.name or "").lower()}}
     hosted = HostedPages(store, page)
     due = hosted.due([(b.source, b.board) for b in to_read])
+    # Boards whose bot check the person passed in a browser window (challenge.solve) are read in that browser's
+    # profile, headless, while the site lets it in; a `get` given (tests, a solve's own window) reads them itself.
+    cleared = {e for e, c in checks.items() if c.get("cleared_at")} if get is None else set()
 
     def one(b: Board):
         f, started = cfg.filters_of(b), time.monotonic()
-        try:
-            jobs = sources.fetch(b.source, b.board, get, search=search_terms(f), wanted=lambda t: title_ok(t, f),
+
+        def read(reader):
+            return sources.fetch(b.source, b.board, reader, search=search_terms(f), wanted=lambda t: title_ok(t, f),
                                  known=known.get(b))
+        try:
+            jobs = challenge.read_cleared(cfg, b, read) if b.entry in cleared else read(get)
         except sources.Partial as e:  # rate-limited partway: keep what was read, close nothing
             partial[b.entry] = str(e)
             took[b.entry] = time.monotonic() - started
@@ -369,6 +376,7 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
                 store.save_board_failure(entry, report.kinds.get(entry) or failures.classify(report.errors[entry]),
                                          report.errors[entry])
         report.resumed = [b.entry for b, _ in answered if b.entry in paused_before]
+        _lose_clearances(store, report, cleared, by)
         report.paused = _pause_dead_boards(store, report, by)
         for entry in report.resumed:
             store.log("boards", f"Resumed {entry}: it answers again", by=by, notable=True)
@@ -414,6 +422,18 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
               notable=not report.boards and bool(boards) and not only,  # every board failed: no network, or worse
               jobs=[j.key for j in yours][:ACTIVITY_LINES])
     return report
+
+
+def _lose_clearances(store: Store, report: FetchReport, cleared: set[str], by: str):
+    """The cleared boards (challenge.read_cleared) that the site challenged again: their clearance is over, said once
+    in Activity, and the board is Blocked with Solve in browser offered again. Nothing opens by itself."""
+    for entry in sorted(cleared & set(report.errors)):
+        if failures.challenged(report.kinds.get(entry) or failures.classify(report.errors[entry]),
+                               report.errors[entry]):
+            store.lose_clearance(entry)
+            store.log("boards", f"{entry} asks again to prove you are human: the check you passed in a browser window "
+                      "no longer lets jobwatch in. Press Solve in browser under Boards needing attention to pass it "
+                      "again.", ok=False, detail=[f"Details: {report.errors[entry]}"], by=by, notable=True)
 
 
 def _pause_dead_boards(store: Store, report: FetchReport, by: str, now: datetime | None = None) -> list[str]:

@@ -2054,6 +2054,12 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .health-row .hl-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .health-row .hl-note { flex-basis: 100%; color: var(--bad); font-size: 13px; }
 .health-row .hl-note:empty { display: none; }
+/* a bot check a person can pass (Solve in browser): what the button does, its progress, and the read it led to */
+.health-row .hl-hint { margin-top: 4px; padding: 6px 10px; font-size: 12.5px; border-radius: 8px; overflow-wrap: anywhere;
+  border-left: 3px solid var(--accent); background: var(--accent-soft); }
+.health-row .hl-note.wait { color: var(--muted); }
+.health-row.solved .hl-plain { color: var(--good); font-weight: 600; }
+.badge.health.read { background: linear-gradient(135deg, var(--good), color-mix(in srgb, var(--good) 70%, #000)); }
 .badge.health { text-transform: none; letter-spacing: 0; font-weight: 700; margin-right: 6px; color: #fff;
   background: linear-gradient(135deg, var(--warn), color-mix(in srgb, var(--warn) 70%, #000)); }
 .badge.health.paused { background: linear-gradient(135deg, #64748b, #475569); }
@@ -11627,6 +11633,10 @@ function drawActivity(logs, d) {
 // Companies list in Settings. `hl` is a board's status (failures.status); `after(result)` redraws the caller's view.
 let healthBusy = 0;  // actions in flight: Activity doesn't redraw itself under them
 const HEALTH_NOTES = new Map();  // entry -> what its last Retry now said, kept while it fails
+// entry -> { hl, said, at }: a board read after its check was passed in a browser window (Solve in browser). It no
+// longer needs attention, so it would vanish: its row stays, saying what was read, until OK or 10 minutes.
+const HEALTH_SOLVED = new Map();
+const solvedNow = () => [...HEALTH_SOLVED.values()].filter(x => Date.now() - x.at < 600000);
 const healthName = hl => hl.name || hl.entry;
 function healthBadge(hl) {
   const word = hl.state === "paused" ? `Paused: ${hl.label.replace(/ \(.*\)/, "").toLowerCase()}` : hl.label;
@@ -11663,6 +11673,26 @@ function healthActions(hl, after, note) {
       } else HEALTH_NOTES.set(hl.entry, `Still failing: ${r.error}`);
       after(r);
     }) }, icon("refresh", 13), "Retry now");
+  // A bot check ("prove you are human"): jobwatch opens the site in a window of its own, the person passes the check
+  // there, and jobwatch reads the board in that window (challenge.py). The card says how it goes each second.
+  const solve = h("button", { class: "btn primary", type: "button",
+    title: "Opens the site in a browser window of jobwatch's own: pass its check there, then jobwatch reads the jobs and closes the window",
+    onclick: () => run(solve, "In the window…", async () => {
+      let s = await api("/api/board/solve", { entry: hl.entry });
+      note.classList.add("wait");
+      try {
+        while (s.stage !== "done") {
+          note.textContent = s.line;
+          await new Promise(r => setTimeout(r, 1000));
+          s = await api(`/api/board/solve?entry=${encodeURIComponent(hl.entry)}`);
+        }
+      } finally { note.classList.remove("wait"); }
+      if (s.ok) {
+        HEALTH_NOTES.delete(hl.entry);
+        HEALTH_SOLVED.set(hl.entry, { hl, said: s.said, at: Date.now() });
+      } else HEALTH_NOTES.set(hl.entry, s.said);
+      after(s);
+    }) }, icon("external", 13), "Solve in browser");
   const resume = h("button", { class: "btn primary", type: "button", title: "Read this board again from the next check on",
     onclick: () => run(resume, "Resuming…", async () => {
       await api("/api/board/resume", { entry: hl.entry });
@@ -11683,7 +11713,14 @@ function healthActions(hl, after, note) {
       }, "onward", "Undo", 8000);
       after({ removed: true, entry: hl.entry });
     }) }, icon("x", 13), "Remove");
-  return [hl.state === "paused" ? resume : null, hl.kind === "unsupported" ? null : retry, remove];
+  return [hl.state === "paused" ? resume : null, hl.challenge ? solve : null, hl.kind === "unsupported" ? null : retry, remove];
+}
+// What Solve in browser does, under a board blocked by a bot check; and, when a check passed before stopped working, that.
+function solveHint(hl) {
+  if (!hl.challenge) return null;
+  const lost = hl.clearance_lost ? `The check you passed in a browser window stopped working ${ago(hl.clearance_lost)}: the site asks again. ` : "";
+  return h("div", { class: "hl-hint" }, lost + "Solve in browser opens the site in a window of jobwatch's own (not your browser). " +
+    "Pass its check there, then jobwatch reads the jobs and closes the window; later checks reuse it while the site allows.");
 }
 function healthRow(hl, after) {
   const note = h("div", { class: "hl-note", role: "status" }, HEALTH_NOTES.get(hl.entry) || "");
@@ -11691,18 +11728,30 @@ function healthRow(hl, after) {
     h("div", { class: "hl-main" },
       h("div", {}, healthBadge(hl), h("span", { class: "hl-name" }, healthName(hl)), h("span", { class: "hl-id" }, hl.entry)),
       h("div", { class: "hl-plain" }, hl.plain),
+      solveHint(hl),
       h("div", { class: "hl-meta" }, healthMeta(hl)),
       hl.raw ? h("details", {}, h("summary", {}, "Details"), h("code", {}, hl.raw)) : null),
     h("div", { class: "hl-acts" }, healthActions(hl, after, note)), note);
 }
+// A board just read through Solve in browser (HEALTH_SOLVED): what was read, until OK.
+function solvedRow(x, after) {
+  return h("div", { class: "health-row solved", "data-entry": x.hl.entry },
+    h("div", { class: "hl-main" },
+      h("div", {}, h("span", { class: "badge health read" }, "Read"), h("span", { class: "hl-name" }, healthName(x.hl)),
+        h("span", { class: "hl-id" }, x.hl.entry)),
+      h("div", { class: "hl-plain", role: "status" }, x.said)),
+    h("div", { class: "hl-acts" }, h("button", { class: "btn ghost", type: "button", title: "Done: take this row away",
+      onclick: () => { HEALTH_SOLVED.delete(x.hl.entry); after(); } }, icon("check", 13), "OK")));
+}
 // Activity's group of every board that fails or is paused, shown once however many checks said so.
 function boardsNeedingAttention(list) {
-  if (!list || !list.length) return null;
+  const solved = solvedNow().filter(x => !(list || []).some(hl => hl.entry === x.hl.entry));
+  if ((!list || !list.length) && !solved.length) return null;
   const el = h("div", { class: "panel health-panel", id: "needs-attention" },
-    h("h4", {}, icon("alert", 15), "Boards needing attention", h("span", { class: "n" }, list.length)),
+    h("h4", {}, icon("alert", 15), "Boards needing attention", h("span", { class: "n" }, (list || []).length)),
     h("p", { class: "small muted" }, "Each is said here once, not at every check. A board that is gone is paused for you " +
       "and asked again once a week, in case the company is back."),
-    list.map(hl => healthRow(hl, () => render())));
+    (list || []).map(hl => healthRow(hl, () => render())), solved.map(x => solvedRow(x, () => render())));
   return el;
 }
 
@@ -11749,7 +11798,7 @@ function renderSettings() {
   const drawCompanies = () => (watching.textContent = `Watching ${companies.length} ${companies.length === 1 ? "company" : "companies"}`,
     companyList.replaceChildren(...(companies.length ? companies.map((c, i) => i === editing ? editRow(c) :
     // c.error: a source this version can't read (a newer jobwatch's). It's skipped; remove it or update jobwatch.
-    h("div", { class: "company" + (c.error ? " bad" : "") + (c.health ? " health" : ""), title: c.error || null }, monogram(c.name || c.board),
+    h("div", { class: "company" + (c.error ? " bad" : "") + (c.health || HEALTH_SOLVED.has(`${c.source}:${c.board}`) ? " health" : ""), title: c.error || null }, monogram(c.name || c.board),
       h("div", { class: "who" }, h("b", {}, c.name || c.board), h("span", {}, `${c.source}:${c.board}`),
         c.careers ? h("span", { title: "Its jobs link to the company's own careers site" }, link(c.careers, "careers site ↗")) : null,
         c.error ? h("span", { class: "err" }, "Unknown source: update jobwatch or remove") : null),
@@ -11757,7 +11806,8 @@ function renderSettings() {
         onclick: () => { editing = i; drawCompanies(); } }, icon("pencil", 13)),
       h("button", { class: "x", title: `Stop watching ${c.name || c.board}`, "aria-label": "Remove",
         onclick: () => { companies.splice(i, 1); editing = null; drawCompanies(); } }, "✕"),
-      c.health ? healthRow(c.health, healthAfter) : null))
+      c.health ? healthRow(c.health, healthAfter)
+      : HEALTH_SOLVED.has(`${c.source}:${c.board}`) ? solvedRow(HEALTH_SOLVED.get(`${c.source}:${c.board}`), drawCompanies) : null))
     : [h("div", { class: "muted small" }, "No companies yet.")])));
   drawCompanies();
 

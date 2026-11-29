@@ -39,8 +39,9 @@ KINDS: dict[str, tuple[str, str]] = {
 # Failures that come and go: counted and retried, never a reason to pause or to give up on the board.
 TRANSIENT = ("slow", "busy", "server", "network", "unavailable")
 
+_CHALLENGE = re.compile(r"bot challenge|prove they are human|captcha", re.I)
 _BLOCKED_WHY = (
-    (re.compile(r"bot challenge|prove they are human|captcha", re.I),
+    (_CHALLENGE,
      "the site asks visitors to prove they are human, so jobwatch can't read its job list"),
     (re.compile(r"robots\.txt|asks robots", re.I), "the site's robots.txt asks programs not to read this"),
     (re.compile(r"HTTP 40[13]\b"), "the site refuses jobwatch"))
@@ -96,6 +97,12 @@ def plain(kind: str, raw: str = "") -> str:
     return f"{label(kind, raw)}: {meaning(kind, raw)}"
 
 
+def challenged(kind: str, raw: str = "") -> bool:
+    """Whether the board is blocked by a bot check a person can pass in a browser window (challenge.solve), rather
+    than refused outright (HTTP 403, robots.txt)."""
+    return kind == "blocked" and bool(_CHALLENGE.search(raw or ""))
+
+
 def should_pause(c: dict, now: datetime) -> bool:
     """Whether a board with these counts (Store.board_checks) is dead enough to pause: not paused already, and
     PAUSE_CHECKS checks in a row failed with a kind in PAUSE_KINDS, over at least PAUSE_FOR."""
@@ -129,9 +136,11 @@ def attention(boards, checks: dict[str, dict]) -> list[dict]:
 
 def status(entry: str, name: str, c: dict) -> dict | None:
     """What to show for one board: None when it has nothing to say, else {entry, name, state (paused or failing),
-    kind, label, plain, raw, since, streak, history, next_try (ISO: a paused board's weekly retry)}. A board that
-    failed once and answers again shows nothing, and neither does one that was slow or erroring for a single check:
-    that is the weather. A board that is gone, blocked or unreadable is shown from the first check."""
+    kind, label, plain, raw, since, streak, history, next_try (ISO: a paused board's weekly retry), challenge (a bot
+    check a person can pass: see challenged), clearance_lost (ISO: when a check passed before stopped letting
+    jobwatch in)}. A board that failed once and answers again shows nothing, and neither does one that was slow or
+    erroring for a single check: that is the weather. A board that is gone, blocked or unreadable is shown from the
+    first check."""
     if not c or not (c.get("paused_at") or c.get("fail_kind")):
         return None
     if not c.get("paused_at") and c["fail_kind"] in TRANSIENT and c.get("fail_streak", 0) < 2:
@@ -142,6 +151,7 @@ def status(entry: str, name: str, c: dict) -> dict | None:
     return {"entry": entry, "name": name, "state": "paused" if paused else "failing", "kind": kind,
             "label": label(kind, raw), "plain": plain(kind, raw), "raw": raw,
             "since": c.get("paused_at") if paused else c.get("fail_since"), "streak": c.get("fail_streak", 0),
-            "history": history_note(c),
+            "history": history_note(c), "challenge": challenged(kind, raw),
+            "clearance_lost": c.get("clearance_lost") if challenged(kind, raw) else None,
             "next_try": (datetime.fromisoformat(c.get("retried_at") or c["paused_at"]) + RETRY_PAUSED).isoformat()
             if paused else None}

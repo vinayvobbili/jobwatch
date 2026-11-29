@@ -1,0 +1,465 @@
+"""A board behind a bot check ("prove you are human"), passed by you in a browser window jobwatch opens.
+
+jobwatch reads boards with its own HTTP client, and a site's bot protection (a firewall or a CDN's bot check) can
+answer it with a challenge page in place of the job list (sources.CHALLENGED; failures.py says Blocked). A check
+passed in your own browser doesn't help: jobwatch never reads your browser's cookies or profile. `solve` opens the
+board's careers page in a visible browser window with a profile of jobwatch's own (one per board, under the cache
+folder), waits while you pass the check there, then reads the job list in that window, through the board's own
+source, the way a check would (watch.fetch_all), and saves what it found.
+
+The clearance the site gives that window stays in jobwatch's profile, so later checks read the board in the same
+profile, headless (read_cleared), for as long as the site honours it. When the site asks again, the board is Blocked
+again with when its clearance stopped working (Store.lose_clearance), and Solve in browser is offered again: it is
+never opened by itself, and a check never waits on you. jobwatch never answers the check itself, nor hides that its
+browser is driven by a program: a person passes it, in the window, or nothing is read.
+
+Needs Playwright and its Chromium: pip install 'jobwatch[browser]' && python -m playwright install chromium."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import queue
+import re
+import threading
+import time
+from collections.abc import Callable
+from concurrent.futures import Future
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlparse
+
+from . import failures, sources
+from .config import Board, Config
+from .filters import search_terms
+
+INSTALL = "pip install 'jobwatch[browser]' && python -m playwright install chromium"
+MISSING = f"Passing a site's check in a browser window needs Playwright and its Chromium: {INSTALL}"
+WAIT = 300.0      # seconds the window waits for you to pass the check, then gives up (nothing is read)
+SETTLE = 15.0     # seconds a later, headless read waits for a page that is between the check and the site
+ROUNDS = 3        # times the window can ask you: the careers page, then the page the site still challenged
+POLL = 0.5        # seconds between looks at the window
+OPEN_TIMEOUT = 60_000  # ms for the window to load a page
+READ_TIMEOUT = 30.0    # seconds for one read in the window
+
+Tick = Callable[[str, float], None]  # (stage: opening, waiting or reading; seconds since the start)
+
+
+class BrowserMissing(RuntimeError):
+    """Playwright or its Chromium isn't installed: the message says how to install them."""
+
+
+class Stopped(Exception):
+    """The window was closed, or Ctrl-C pressed, before jobwatch was done: nothing more is read. Not a
+    sources.SourceError, so a check that is stopped records no failure for the board."""
+
+
+def missing() -> str:
+    """Why a browser window can't be opened here (MISSING), or "" when Playwright is installed. Its Chromium is only
+    known missing when the window fails to open (BrowserMissing says so then)."""
+    return "" if importlib.util.find_spec("playwright") else MISSING
+
+
+def profile_dir(cfg: Config, entry: str) -> Path:
+    """jobwatch's own browser profile for one board: where the clearance a site gives its window is kept. Never the
+    person's own browser profile."""
+    return cfg.cache / "browser" / re.sub(r"[^\w.-]+", "_", entry)
+
+
+def board_named(cfg: Config, name: str) -> Board:
+    """The watched board with this entry, board or name, as `fetch --only` and Retry now find it."""
+    found = next((b for b in cfg.boards if name.lower() in {b.entry.lower(), b.board.lower(), (b.name or "").lower()}),
+                 None)
+    if not found:
+        raise ValueError(f"no watched board named {name}: see `jobwatch list`")
+    return found
+
+
+class Browser:
+    """A Chromium with jobwatch's own persistent profile, run in a thread of its own: Playwright's sync API must be
+    used from the thread that started it, while a board is read from a check's worker threads. `call(fn)` runs
+    fn(page) there and returns what it returns (or raises what it raised); `get` reads a link in the page, as
+    sources' readers do. `prepare(context)` runs once the browser is up, before any page is opened (tests route
+    its requests to a made-up site). Closing it (or `stop`) fails whatever waits on it with Stopped."""
+
+    def __init__(self, profile: Path, headless: bool = False, prepare: Callable | None = None):
+        self.profile, self.headless, self.prepare = profile, headless, prepare
+        self.stop = threading.Event()
+        self._jobs: queue.Queue = queue.Queue()
+        self._ready: Future = Future()
+        self._thread: threading.Thread | None = None
+
+    def __enter__(self) -> Browser:
+        self.open()
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+    def open(self):
+        """Start the browser (once); raises BrowserMissing, or the error it failed with."""
+        if not self._thread:
+            self._thread = threading.Thread(target=self._run, name="jobwatch-browser", daemon=True)
+            self._thread.start()
+        self._ready.result()
+
+    def close(self):
+        self.stop.set()
+        self._jobs.put(None)
+        if self._thread and self._thread is not threading.current_thread():
+            self._thread.join(15)
+
+    def call(self, fn: Callable):
+        if self.stop.is_set() or not (self._thread and self._thread.is_alive()):
+            raise Stopped("the browser window is closed")
+        fut: Future = Future()
+        self._jobs.put((fn, fut))
+        return fut.result()
+
+    def get(self, url: str, timeout: float = READ_TIMEOUT, body: dict | None = None):
+        """A link read in the window, with the clearance its profile has: like sources.get_text for a page or a file,
+        like sources.get_json for JSON (and `body` POSTs it as JSON). Raises what sources' readers raise."""
+        return self.call(lambda page: _in_page(page, url, timeout, body))
+
+    def _run(self):
+        try:
+            from playwright.sync_api import Error, sync_playwright
+        except ImportError:
+            self._ready.set_exception(BrowserMissing(MISSING))
+            return
+        try:
+            with sync_playwright() as p:
+                try:
+                    # the full Chromium, headed or not, so a profile made in the window reads the same headless
+                    context = p.chromium.launch_persistent_context(
+                        str(self.profile), headless=self.headless, channel="chromium", no_viewport=not self.headless)
+                except Error as e:
+                    if "Executable doesn't exist" in str(e) or "playwright install" in str(e):
+                        raise BrowserMissing(MISSING) from None
+                    raise
+                try:
+                    if self.prepare:
+                        self.prepare(context)
+                    page = context.pages[0] if context.pages else context.new_page()
+                    self._ready.set_result(None)
+                    self._serve(page)
+                finally:
+                    try:
+                        context.close()
+                    except Error:  # the person closed the browser already
+                        pass
+        except BaseException as e:
+            if not self._ready.done():
+                self._ready.set_exception(e)
+        finally:
+            self.stop.set()
+            self._fail_waiting()
+
+    def _serve(self, page):
+        while True:
+            item = self._jobs.get()
+            if item is None or self.stop.is_set():
+                if item:
+                    item[1].set_exception(Stopped("the browser window is closed"))
+                return
+            fn, fut = item
+            try:
+                fut.set_result(fn(page))
+            except BaseException as e:
+                fut.set_exception(e)
+
+    def _fail_waiting(self):
+        while True:
+            try:
+                item = self._jobs.get_nowait()
+            except queue.Empty:
+                return
+            if item:
+                item[1].set_exception(Stopped("the browser window is closed"))
+
+
+_FETCH = """async ([url, body, ms]) => {
+  const opts = { credentials: "include", signal: AbortSignal.timeout(ms) };
+  if (body !== null) Object.assign(opts, { method: "POST", headers: { "Content-Type": "application/json" },
+                                           body: JSON.stringify(body) });
+  let r;
+  try { r = await fetch(url, opts); }
+  catch (e) { return { failed: e.name === "TimeoutError" ? "timed out" : String(e.message || e) }; }
+  const headers = {};
+  for (const name of ["x-amzn-waf-action", "cf-mitigated"]) headers[name] = r.headers.get(name) || "";
+  return { status: r.status, url: r.url, type: r.headers.get("content-type") || "", headers, text: await r.text() };
+}"""
+
+
+def _origin(url: str) -> str:
+    p = urlparse(url)
+    return f"{p.scheme}://{p.netloc}"
+
+
+def _closed(page) -> bool:
+    try:
+        return page.is_closed()
+    except Exception:  # the browser itself is gone
+        return True
+
+
+def _in_page(page, url: str, timeout: float, body: dict | None):
+    """Read `url` from inside the page (its own fetch, so the browser's network, cookies and clearance go with it),
+    moving the page to the link's site first when it is on another: a page reads only its own site's links."""
+    from playwright.sync_api import Error
+
+    gone = f"{url}: {sources.CHALLENGED} (the browser window was closed before jobwatch finished reading)"
+    if _closed(page):
+        raise sources.Refused(gone)
+    try:
+        if _origin(page.url) != _origin(url):
+            page.goto(_origin(url) + "/", wait_until="domcontentloaded", timeout=OPEN_TIMEOUT)
+        got = page.evaluate(_FETCH, [url, body, int(timeout * 1000)])
+    except Error as e:
+        if _closed(page):
+            raise sources.Refused(gone) from None
+        raise sources.Unreachable(f"{url}: {str(e).splitlines()[0]}") from None
+    return answer(url, got)
+
+
+def answer(url: str, got: dict):
+    """What sources' readers make of an answer read in the page ({status, url, type, headers, text}, or {failed}):
+    the text, the JSON, or the SourceError they would raise for it (a challenge is Refused, as from jobwatch's own
+    client)."""
+    if failed := got.get("failed"):
+        raise (sources.Slow if "timed out" in failed else sources.Unreachable)(f"{url}: {failed}")
+    status, text, kind = got["status"], got["text"] or "", (got.get("type") or "").lower()
+    sources._not_home(url, got.get("url") or url)
+    challenged = sources._challenged(got.get("headers") or {}) or sources.challenge_page(text)
+    if status in (404, 410):
+        raise sources.NotFound(f"{url}: HTTP {status}")
+    if status in (401, 403):
+        raise sources.Refused(f"{url}: {sources.CHALLENGED if challenged else f'HTTP {status}'}")
+    if challenged:  # often with HTTP 200, 202 or 405
+        raise sources.Refused(f"{url}: {sources.CHALLENGED}")
+    if status >= 400:
+        raise (sources.Busy if status == 429 else sources.ServerError if status >= 500 else sources.SourceError)(
+            f"{url}: HTTP {status}")
+    if "json" in kind:
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError as e:
+            raise sources.Unreadable(f"{url}: {e}") from None
+    if "html" in kind and (why := sources.unavailable_page(text)):
+        raise sources.Unavailable(f"{url}: {why}")
+    return text
+
+
+def _open(page, url: str):
+    from playwright.sync_api import Error
+
+    try:
+        page.goto(url, wait_until="domcontentloaded", timeout=OPEN_TIMEOUT)
+    except Error as e:
+        if _closed(page):
+            raise Stopped("the window was closed") from None
+        raise sources.Unreachable(f"{url}: {str(e).splitlines()[0]}") from None
+
+
+def _checking(page) -> bool:
+    """Whether the window still shows the site's check (or is between pages, as when a passed check reloads it)."""
+    from playwright.sync_api import Error
+
+    if _closed(page):
+        raise Stopped("the window was closed")
+    try:
+        html = page.content()
+    except Error:
+        if _closed(page):
+            raise Stopped("the window was closed") from None
+        return True  # navigating
+    return sources.challenge_page(html) or bool(sources.unavailable_page(html))
+
+
+def _wait_clear(page, stop: threading.Event, seconds: float, tick: Tick | None = None,
+                started: float | None = None) -> float | None:
+    """Wait until the window shows the site's own page, not its check: the seconds it took, or None after `seconds`.
+    The page is only looked at: whatever the check asks, the person does it, in the window."""
+    from playwright.sync_api import Error
+
+    began, started = time.monotonic(), started or time.monotonic()
+    try:
+        while _checking(page):
+            if time.monotonic() - began >= seconds:
+                return None
+            if stop.is_set():
+                raise Stopped("stopped")
+            if tick:
+                tick("waiting", time.monotonic() - started)
+            page.wait_for_timeout(POLL * 1000)  # lets the browser go on with its events, unlike time.sleep
+    except Error:
+        raise Stopped("the window was closed") from None
+    return time.monotonic() - began
+
+
+def _never(title: str) -> bool:
+    return False
+
+
+@dataclass
+class Outcome:
+    """How a solve went: `said` is the one line the card and the terminal show."""
+    entry: str
+    ok: bool
+    said: str
+    jobs: int = 0
+    new: int = 0
+    waited: float = 0.0   # seconds the window waited for you
+    seconds: float = 0.0  # in all
+    error: str = ""       # the raw error of a read that failed
+
+
+def progress_line(stage: str, seconds: float, wait: float = WAIT) -> str:
+    """What the card and the terminal say while a solve runs."""
+    s = int(seconds)
+    if stage == "waiting":
+        return (f"Waiting for you to finish the check in the window… {s} s (it gives up after "
+                f"{int(wait // 60) or 1} min)")
+    if stage == "reading":
+        return f"Reading the jobs in the window… {s} s (leave it open: jobwatch closes it)"
+    return "Opening a browser window…"
+
+
+def _plural(n: int, what: str) -> str:
+    return f"{n:,} {what}" + ("" if n == 1 else "s")
+
+
+def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, by: str = "cli",
+          headless: bool = False, prepare: Callable | None = None) -> Outcome:
+    """Open the board's careers page in a browser window of jobwatch's own, wait up to `wait` seconds for the person
+    to pass the site's check there, then read the board in that window and save its jobs as a check would (the
+    board's failure ends, a paused one is resumed) and keep the clearance for later checks (Store.set_clearance).
+    When the site still challenges the job list itself, the window goes to that page and waits again (ROUNDS in
+    all). `tick(stage, seconds)` hears how it goes. Ctrl-C (KeyboardInterrupt) closes the window and reads nothing
+    more. Raises BrowserMissing without Playwright or its Chromium, ValueError for a board not watched."""
+    b = board_named(cfg, name)
+    tick = tick or (lambda stage, seconds: None)
+    started = time.monotonic()
+    since = lambda: time.monotonic() - started  # noqa: E731
+    who = b.name or b.board
+    url = sources.careers_url(b.source, b.board)
+    terms = search_terms(cfg.filters_of(b))
+    waited = 0.0
+    tick("opening", 0.0)
+    with Browser(profile_dir(cfg, b.entry), headless=headless, prepare=prepare) as browser:
+        try:
+            browser.call(lambda page: _open(page, url))
+        except sources.SourceError as e:
+            return Outcome(b.entry, False, f"Couldn't open {who}'s careers page in the window: "
+                           f"{str(e).removeprefix(f'{url}: ')}", seconds=since(), error=str(e))
+        except Stopped:
+            return Outcome(b.entry, False, "The window was closed before the check was passed: nothing was read.",
+                           seconds=since())
+        for _ in range(ROUNDS):
+            try:
+                took = browser.call(lambda page: _wait_clear(page, browser.stop, wait - since(), tick, started))
+            except Stopped:
+                return Outcome(b.entry, False, "The window was closed before the check was passed: nothing was "
+                               "read.", waited=waited, seconds=since())
+            if took is None:
+                return Outcome(b.entry, False, f"Gave up after {int(wait // 60) or 1} min: the window still showed "
+                               "the site's check, so nothing was read. Press Solve in browser to try again.",
+                               waited=since(), seconds=since())
+            waited += took
+            tick("reading", since())
+            try:  # a look at the list alone (no posting read, nothing saved): does the site let the window in?
+                sources.fetch(b.source, b.board, browser.get, search=terms, wanted=_never)
+                break
+            except sources.Refused as e:
+                if not failures.challenged("blocked", str(e)) or since() >= wait:
+                    break  # refused outright, or no time left: the read below says so, as a check would
+                asked = str(e).split(": ", 1)[0]  # the job list itself is challenged: ask there
+                try:
+                    browser.call(lambda page, at=asked: _open(page, at))
+                except (sources.SourceError, Stopped):
+                    break
+            except sources.SourceError:
+                break
+        try:
+            report = _read(lambda: _fetch(cfg, b.entry, browser.get, by), lambda: tick("reading", since()))
+        except Stopped:
+            return Outcome(b.entry, False, "The browser was closed before jobwatch finished reading: nothing was "
+                           "saved. Press Solve in browser to try again.", waited=waited, seconds=since())
+    store = store_for(cfg)
+    try:
+        if b.entry in report.errors:
+            kind = report.kinds.get(b.entry) or failures.classify(report.errors[b.entry])
+            return Outcome(b.entry, False, f"Still failing: {failures.plain(kind, report.errors[b.entry])}",
+                           waited=waited, seconds=since(), error=report.errors[b.entry])
+        store.set_clearance(b.entry)
+        store.log("boards", f"Passed {who}'s check in a browser window: {_plural(report.jobs, 'open job')}, "
+                  f"{len(report.new)} new", by=by,
+                  detail=["Later checks read it in jobwatch's own browser, for as long as the site lets them."])
+    finally:
+        store.close()
+    return Outcome(b.entry, True, f"{who} answers: {_plural(report.jobs, 'open job')}, {len(report.new)} new. Later "
+                   "checks read it in jobwatch's own browser while the site lets them.",
+                   jobs=report.jobs, new=len(report.new), waited=waited, seconds=since())
+
+
+def store_for(cfg: Config):
+    """A store for this thread (sqlite connections stay in the thread that opened them)."""
+    from .store import Store
+    return Store(cfg.state, education=cfg.education, story_fit=cfg.story_fit)
+
+
+def _fetch(cfg: Config, entry: str, get: Callable, by: str):
+    """The board read with `get` and saved, as Retry now reads it (watch.fetch_all with only=)."""
+    from .watch import fetch_all
+
+    store = store_for(cfg)
+    try:
+        return fetch_all(cfg, store, get=get, only=entry, by=by)
+    finally:
+        store.close()
+
+
+def _read(fetch: Callable, tick: Callable):
+    """fetch() in a thread of its own, waited on here with a tick each POLL: Ctrl-C reaches this thread at once,
+    and closing the window (on the way out) fails the reads still waiting on it, so the check stops."""
+    out: dict = {}
+
+    def run():
+        try:
+            out["report"] = fetch()
+        except BaseException as e:
+            out["error"] = e
+    t = threading.Thread(target=run, name="jobwatch-solve-read", daemon=True)
+    t.start()
+    while t.is_alive():
+        t.join(POLL)
+        tick()
+    if "error" in out:
+        raise out["error"]
+    return out["report"]
+
+
+def read_cleared(cfg: Config, b: Board, read: Callable, prepare: Callable | None = None):
+    """read(get) for a board whose check was passed in a window (Store.set_clearance), with `get` reading in that
+    profile, headless. A page between the site's check and the site gets SETTLE seconds; one still showing the
+    check raises Refused (the clearance stopped working: the check records it). Without Playwright now, the board is
+    read with jobwatch's own client (read(None)); a browser that won't start (its profile open in a solve's window)
+    is a failure of its own, which keeps the clearance."""
+    url = sources.careers_url(b.source, b.board)
+    browser = Browser(profile_dir(cfg, b.entry), headless=True, prepare=prepare)
+    try:
+        browser.open()
+    except BrowserMissing:
+        browser.close()
+        return read(None)
+    except Exception as e:
+        browser.close()
+        raise sources.SourceError(f"{url}: jobwatch's browser didn't start ({str(e).splitlines()[0]})") from None
+    with browser:
+        try:
+            browser.call(lambda page: _open(page, url))
+            if browser.call(lambda page: _wait_clear(page, browser.stop, SETTLE)) is None:
+                raise sources.Refused(f"{url}: {sources.CHALLENGED}")
+            return read(browser.get)
+        except Stopped as e:
+            raise sources.SourceError(f"{url}: jobwatch's browser stopped ({e})") from None

@@ -161,6 +161,24 @@ def no_network(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_browser_window(monkeypatch):
+    """jobwatch's own browser (challenge.Browser) never opens a window in a test, and never reaches a real site: it is
+    headless, and every request it makes that a test didn't route to a made-up site is aborted."""
+    from jobwatch import challenge
+
+    real = challenge.Browser.__init__
+
+    def guarded(self, profile, headless=False, prepare=None):
+        def offline(context):
+            context.route("**/*", lambda route: route.abort())
+            if prepare:  # a test's own routes, added last, are matched first
+                prepare(context)
+        real(self, profile, headless=True, prepare=offline)
+
+    monkeypatch.setattr(challenge.Browser, "__init__", guarded)
+
+
+@pytest.fixture(autouse=True)
 def no_real_state(tmp_path, monkeypatch):
     """A watchlist without `state:` uses the default database: in tests, never the real one in $HOME."""
     from jobwatch import config

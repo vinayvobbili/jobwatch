@@ -184,7 +184,9 @@ CREATE TABLE IF NOT EXISTS board_checks (
     history TEXT NOT NULL DEFAULT '',
     paused_at TEXT,
     paused_kind TEXT,
-    retried_at TEXT
+    retried_at TEXT,
+    cleared_at TEXT,
+    clearance_lost TEXT
 );
 CREATE TABLE IF NOT EXISTS unwatched_jobs (
     company TEXT NOT NULL,
@@ -383,7 +385,9 @@ _BOARD_CHECK_COLUMNS = (("board_checks", "fail_kind", "TEXT"), ("board_checks", 
                         ("board_checks", "fail_streak", "INTEGER NOT NULL DEFAULT 0"),
                         ("board_checks", "fail_told", "TEXT"), ("board_checks", "history", "TEXT NOT NULL DEFAULT ''"),
                         ("board_checks", "paused_at", "TEXT"), ("board_checks", "paused_kind", "TEXT"),
-                        ("board_checks", "retried_at", "TEXT"))
+                        ("board_checks", "retried_at", "TEXT"),
+                        # a bot check passed in a browser window (challenge.py), and when that stopped working
+                        ("board_checks", "cleared_at", "TEXT"), ("board_checks", "clearance_lost", "TEXT"))
 # Columns added to the other tables after they were first made (a state file from before lacks them), in the order they
 # were added: (table, column, how it is declared). A column put in a CREATE TABLE of _SCHEMA (or scorestate.SCHEMA)
 # after its table first shipped needs a line here, or `CREATE TABLE IF NOT EXISTS` leaves an older file without it
@@ -2018,18 +2022,37 @@ class Store:
     # A failed read (see failures.py) also keeps what kind it was, its raw error, since when the board has been failing
     # that way and in how many checks in a row, what Activity was last told about it (fail_told: a kind), and the
     # outcome of its last few checks (history: "ok,slow,ok"). A board whose address is gone is paused (paused_at):
-    # it isn't read until it is resumed, or its weekly retry (retried_at) finds it answering.
+    # it isn't read until it is resumed, or its weekly retry (retried_at) finds it answering. A board whose bot check
+    # the person passed in a browser window (challenge.py) has cleared_at: it is read in jobwatch's own browser from
+    # then on, until the site asks again (clearance_lost: when it did).
 
     def board_checks(self) -> dict[str, dict]:
         """{entry: {read_at (ISO, or None), seconds, quiet, told, fail_kind, fail_raw, fail_since, fail_streak,
-        fail_told, history (a list of "ok" and failure kinds, oldest first), paused_at, paused_kind, retried_at}}."""
+        fail_told, history (a list of "ok" and failure kinds, oldest first), paused_at, paused_kind, retried_at,
+        cleared_at, clearance_lost}}."""
         return {r["entry"]: {"read_at": r["read_at"], "seconds": r["seconds"], "quiet": r["quiet"],
                              "told": bool(r["told"]), "fail_kind": r["fail_kind"], "fail_raw": r["fail_raw"] or "",
                              "fail_since": r["fail_since"], "fail_streak": r["fail_streak"],
                              "fail_told": r["fail_told"], "history": [h for h in r["history"].split(",") if h],
                              "paused_at": r["paused_at"], "paused_kind": r["paused_kind"],
-                             "retried_at": r["retried_at"]}
+                             "retried_at": r["retried_at"], "cleared_at": r["cleared_at"],
+                             "clearance_lost": r["clearance_lost"]}
                 for r in self.db.execute("SELECT * FROM board_checks")}
+
+    def set_clearance(self, entry: str, now: datetime | None = None):
+        """The person passed the board's bot check in jobwatch's browser window: read it there from now on."""
+        at = (now or datetime.now(UTC)).isoformat(timespec="microseconds")
+        with self.db:
+            self.db.execute("INSERT OR IGNORE INTO board_checks (entry) VALUES (?)", (entry,))
+            self.db.execute("UPDATE board_checks SET cleared_at=?, clearance_lost=NULL WHERE entry=?", (at, entry))
+
+    def lose_clearance(self, entry: str, now: datetime | None = None):
+        """The site asks again: the check passed before no longer lets jobwatch in. The board is read with jobwatch's
+        own client again (and is Blocked) until the person passes the check once more."""
+        at = (now or datetime.now(UTC)).isoformat(timespec="microseconds")
+        with self.db:
+            self.db.execute("UPDATE board_checks SET cleared_at=NULL, clearance_lost=? WHERE entry=? "
+                            "AND cleared_at IS NOT NULL", (at, entry))
 
     def _remember(self, entry: str, outcome: str):
         old = self.db.execute("SELECT history FROM board_checks WHERE entry=?", (entry,)).fetchone()["history"]
@@ -2108,12 +2131,12 @@ class Store:
         with self.db:
             self.db.execute(
                 "INSERT OR REPLACE INTO board_checks (entry, read_at, seconds, quiet, told, fail_kind, fail_raw, "
-                "fail_since, fail_streak, fail_told, history, paused_at, paused_kind, retried_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "fail_since, fail_streak, fail_told, history, paused_at, paused_kind, retried_at, cleared_at, "
+                "clearance_lost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (entry, c.get("read_at"), c.get("seconds") or 0, c.get("quiet") or 0, int(bool(c.get("told"))),
                  c.get("fail_kind"), c.get("fail_raw"), c.get("fail_since"), c.get("fail_streak") or 0,
                  c.get("fail_told"), ",".join(c.get("history") or []), c.get("paused_at"), c.get("paused_kind"),
-                 c.get("retried_at")))
+                 c.get("retried_at"), c.get("cleared_at"), c.get("clearance_lost")))
 
     # -- compensation details learned from recruiters, per job (see comps.py)
 

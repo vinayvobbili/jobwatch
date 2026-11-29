@@ -45,3 +45,7 @@ jobwatch reads those feeds for the companies on your watchlist:
   `qtvc=`, never anything behind a sign-in); on iCIMS, the list and job pages, never its sign-in, referral or
   candidate pages; on Jobvite, the list and job pages, never the apply form; on a sitemap board, its robots.txt, the
   sitemap it names and the job pages robots.txt allows. It doesn't scrape LinkedIn or Indeed, which forbid it.
+  A board whose site asks visitors to prove they are human is Blocked, and jobwatch never answers that check itself:
+  with **Solve in browser** (`jobwatch solve BOARD`) you pass it in a browser window of jobwatch's own, and the same
+  pages are then read in that window, and in later checks while the site's clearance lasts (see
+  [When a board fails](watchlist.md#when-a-board-fails)).
