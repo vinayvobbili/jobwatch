@@ -25,6 +25,14 @@
   was: a posting taken down can still be an application with an interview ahead. New `jobwatch tidy` (`--dry-run`
   first, `--format json`) does the same for rejected and withdrawn applications from before: it lists each one it
   changes, touches nothing else, and a second run finds nothing.
+- Changed: **Comps compares what a job is worth, and keeps the interview stage out of it.** The stage no longer feeds the
+  suggestion (the "how far along" part, 10%, is gone and the other four weights are scaled to add to 1; a `progress`
+  weight in an old watchlist is ignored) and no longer orders the columns: they run best value first, ties by the day
+  you applied. Stage, applied day, next step and a new **Next decision** date now sit in their own "Where it stands"
+  block, in plain grey, never a coloured badge on the column. New: **Chance of an offer**, your own low, medium or
+  high estimate with a small control on each row (or `jobwatch comp KEY --likelihood high`, or `set_comp`), saved at
+  once and never computed; and one calm **timing note** at the top of the tab and of `jobwatch comps` (and `timing`
+  in `get_comps`) when two live applications decide more than 14 days apart.
 - Changed: **the LCA chip says whose filings it shows.** A figure with no filings by the job's employer (other
   employers' filings for the title, in your home state) read "LCA $119K mkt", which looked like this employer's own
   figure. It now reads "LCA $119K, all employers", its hover starts "No H-1B filings found for this employer. This is

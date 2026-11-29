@@ -98,7 +98,9 @@ exactly what was sent.
   yet; `proposed` lists rounds its notes suggest: offer them, never add them unasked). `set_round` adds, edits, marks
   done or deletes one, only from what the user told you: never invent a round, a person or an outcome.
 - `get_comps`: the live opportunities (or any jobs and companies you name) side by side, with a rule-based
-  suggestion; explain its reasons and say what is missing. `set_comp` keeps what a recruiter said about pay
+  suggestion (value only: the interview stage never changes it); explain its reasons and say what is missing. Its
+  `timing` says when two live processes decide more than 14 days apart: pass it on. `set_comp` takes the user's own
+  `likelihood` (low, medium, high) of an offer only when they say it: never guess one. It keeps what a recruiter said about pay
   (base, bonus, equity, asked, offered) as the user tells you, and the job's `role` (`product` builds the company's
   own product, `customer` is forward-deployed or customer-facing, `internal` builds internal tools) with a
   career note (with the company's kind, they set the suggestion's career part, scored against the user's

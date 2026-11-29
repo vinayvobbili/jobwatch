@@ -15,9 +15,9 @@ from .test_page_js import page_const, page_function
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 
 PIECES = [page_const(n) for n in ("partText", "SUGGEST_PARTS", "SUGGEST_NUDGES", "HEAD_GOOD", "HEAD_BAD", "PAY_KINDS",
-                                  "MEDALS", "GAUGE_STEP", "NEXT_STAGE", "STAGE_SCORE", "ICONS", "ROW_STYLE", "COMP_ROWS")] \
+                                  "MEDALS", "GAUGE_STEP", "ICONS", "ROW_STYLE", "COMP_ROWS", "LIKELIHOODS", "STAND_NOTE")] \
     + [page_function(n) for n in ("sourceLabel", "sourceLinks", "scoreMoves", "rowGroup", "compRowClass", "compLabel",
-                                  "compActions", "compHead")] \
+                                  "compActions", "compHead", "opensStand", "srcNote", "likelihoodControl", "timingNote")] \
     + [page_function(n) for n in ("money", "scoreTone", "rankHeadline", "gaugeScale", "gaugePct", "payMarker",
                                   "suggestStats", "statTile", "rankMedal", "scoreRing", "partBar", "nudge", "payGauge",
                                   "rankFacts", "partWhy", "rankWhyBody", "rankStep", "trapTab", "openRankWhy",
@@ -27,10 +27,12 @@ PIECES = [page_const(n) for n in ("partText", "SUGGEST_PARTS", "SUGGEST_NUDGES",
 # keydown listeners, and press() sends a key to them the way the browser would
 STUBS = """
 const all = (n, f, out = []) => { if (typeof n !== "object") return out; if (f(n)) out.push(n); n.kids.forEach(k => all(k, f, out)); return out; };
-const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false),
-  append(...k) { this.kids.push(...k); }, remove() { this.removed = true; }, focus() { document.activeElement = this; },
-  contains(x) { return x === this || all(this, y => y === x).length > 0; },
-  querySelectorAll() { return all(this, x => (x.tag === "button" && !x.attrs.disabled) || (x.tag === "a" && x.attrs.href)); } });
+const h = (tag, attrs, ...kids) => { const n = { tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false),
+  append(...k) { this.kids.push(...k); }, remove() { this.removed = true; }, setAttribute(k, v) { this.attrs[k] = v; },
+  focus() { document.activeElement = this; }, contains(x) { return x === this || all(this, y => y === x).length > 0; },
+  querySelectorAll() { return all(this, x => (x.tag === "button" && !x.attrs.disabled) || (x.tag === "a" && x.attrs.href)); } };
+  n.classList = { toggle(c, on) { const l = (n.attrs.class || "").split(" ").filter(x => x && x !== c); if (on) l.push(c); n.attrs.class = l.join(" "); } };
+  return n; };
 const fill = (el, ...kids) => { el.kids = kids.flat(Infinity).filter(k => k != null && k !== false); };
 const text = n => typeof n === "object" ? n.kids.map(text).join("") : String(n);
 const byClass = (n, c) => all(n, x => (x.attrs.class || "").split(" ").includes(c));
@@ -60,9 +62,9 @@ const compView = { editing: null, health: null, reveal: false, ranks: null, pick
 const P = (known, score, input) => ({ known, score, input });
 const row = (key, company, status, total, parts, pay, assumed) => ({ key, company, title: "Engineer", status, url: "https://example.com/" + key,
   total, reason: "Why.", pay, assumed, mostly_assumed: assumed.length >= 3, fill: [], parts });
-const full = { career: P(true, 95, "tech"), pay: P(true, 90, "x"), fit: P(true, 84, "x"), progress: P(true, 100, "offer"), health: P(true, 75, "x") };
+const full = { career: P(true, 95, "tech"), pay: P(true, 90, "x"), fit: P(true, 84, "x"), health: P(true, 75, "x") };
 const thin = { career: P(false, 50, "no kind or role kept"), pay: P(false, 50, "no pay known"), fit: P(false, 50, "not scored"),
-  progress: P(true, 40, "screening"), health: P(false, 50, "no company health kept") };
+  health: P(false, 50, "no company health kept") };
 const ranking = [
   row("a", "Initech", "offer", 82, full, { kind: "offered", figure: 140000, rate: null, w2: false }, []),
   row("b", "Globex", "interviewing", 61, { ...full, career: P(false, 50, "no kind or role kept"), pay: P(true, 64, "x") },
@@ -70,7 +72,7 @@ const ranking = [
   row("c", "Umbrella", "screening", 48, thin, null, ["career", "pay", "fit", "health"]),
   row("d", "Hooli", "applied", 35, { ...full, health: P(true, 20, "layoffs") }, { kind: "posted", figure: 125000, rate: null, w2: false }, []),
 ];
-const s = { weights: { career: .25, pay: .3, fit: .2, progress: .1, health: .15 }, target: "$150K-$170K", target_low: 150000,
+const s = { weights: { career: 25 / 90, pay: 30 / 90, fit: 20 / 90, health: 15 / 90 }, target: "$150K-$170K", target_low: 150000,
   target_high: 170000, ranking };
 """
 
@@ -193,19 +195,17 @@ def test_the_headline_is_one_short_sentence_from_the_parts_with_a_real_value():
 const parts = o => ({ ...full, ...o });
 console.log(JSON.stringify([
   rankHeadline({ parts: full }),
-  rankHeadline({ parts: parts({ pay: P(true, 45, "x"), progress: P(true, 100, "offer") }) }),
+  rankHeadline({ parts: parts({ pay: P(true, 45, "x"), career: P(true, 100, "x") }) }),
   rankHeadline({ parts: parts({ career: P(false, 50, "no kind or role kept"), fit: P(true, 82, "x"), pay: P(true, 70, "x"),
-    health: P(true, 70, "x"), progress: P(true, 70, "x") }) }),
+    health: P(true, 70, "x") }) }),
   rankHeadline({ parts: thin }),
-  rankHeadline({ parts: { career: P(false, 50, "x"), pay: P(false, 50, "x"), fit: P(false, 50, "x"), progress: P(false, 50, "x"),
-    health: P(false, 50, "x") } }),
-  rankHeadline({ parts: parts({ career: P(true, 55, "x"), pay: P(true, 55, "x"), fit: P(true, 55, "x"), progress: P(true, 55, "x"),
-    health: P(true, 55, "x") }) }),
+  rankHeadline({ parts: { career: P(false, 50, "x"), pay: P(false, 50, "x"), fit: P(false, 50, "x"), health: P(false, 50, "x") } }),
+  rankHeadline({ parts: parts({ career: P(true, 55, "x"), pay: P(true, 55, "x"), fit: P(true, 55, "x"), health: P(true, 55, "x") }) }),
 ]));""")
-    assert out[0] == "Well along."  # progress 100 is the strongest part; nothing is a worry
-    assert out[1] == "Well along, but pay is under target."
+    assert out[0] == "Strong career value."  # career 95 is the strongest part; nothing is a worry
+    assert out[1] == "Strong career value, but pay is under target."
     assert out[2] == "Strong fit."  # the unknown career is no evidence either way
-    assert out[3] == "Still early."  # the only part with a real value is progress 40, which is a worry
+    assert out[3] == "Little is known about it yet."  # nothing has a real value (the stage is not a part)
     assert out[4] == "Little is known about it yet."
     assert out[5] == "Middling so far."
 
@@ -237,7 +237,7 @@ const e = press("Escape");
 console.log(JSON.stringify({ opening, esc: { stopped: e.stopped, open: dialogs().length, back: document.activeElement === btn, listeners: listeners.length } }));""")
     assert out["opening"] == {"n": 1, "role": "dialog", "modal": "true", "label": "Why this rank", "count": "2 of 4",
                               "who": "Globex", "focus": True, "listeners": 1, "ring": "cmp-ring tone-mid assumed big",
-                              "head": "Well along."}
+                              "head": "Strong fit."}
     assert out["esc"] == {"stopped": True, "open": 0, "back": True, "listeners": 0}  # the page's own Esc handler never sees it
 
 
@@ -322,10 +322,10 @@ byClass(callout, "nudge")[0].attrs.onclick();  // a fix closes the dialog first,
 console.log(JSON.stringify({ rows, callout: text(callout), nudges: byClass(callout, "nudge").map(n => text(n)), facts,
   gauge: byClass(box, "pgauge")[0].attrs.class, closed: [before, dialogs().length], health: compView.health, rendered }));""")
     assert out["rows"] == [  # a default is named, with its share of the score and what it adds
-        "Not found, default 50 assumed (no kind or role kept) · 25% of the score · adds 13 points",
-        "X · 30% of the score · adds 19 points", "X · 20% of the score · adds 17 points",
-        "Offer · 10% of the score · adds 10 points", "X · 15% of the score · adds 11 points"]
-    assert out["callout"].startswith("1 of the 5 parts has no real value")
+        "Not found, default 50 assumed (no kind or role kept) · 28% of the score · adds 14 points",
+        "X · 33% of the score · adds 21 points", "X · 22% of the score · adds 19 points",
+        "X · 17% of the score · adds 13 points"]
+    assert out["callout"].startswith("1 of the 4 parts has no real value")
     assert out["nudges"] == ["+ Add kind and role"]
     assert out["gauge"] == "pgauge big"
     assert out["closed"] == [1, 0] and out["health"] == "Globex" and out["rendered"] == 1
@@ -337,8 +337,7 @@ console.log(JSON.stringify({ rows, callout: text(callout), nudges: byClass(callo
             ("Listing", "private"), ("Stage", "Series B"), ("Kind", "Tech company"), ("Layoffs", "none"),
             ("Headcount", "growing"), ("Rating", "4.1"), ("Risk", "one big customer"),
             ("Sources", "example.com"), ("As of", "2026-09-01 (stale: look it up again)")],
-        "The job and where it stands": [
-            ("Stage", "interviewing"), ("Applied", "2026-10-01"), ("Next step", "Panel on Monday"),
+        "The job (its stage and dates are not part of the rank)": [  # the stage and dates are no input, so they are not listed
             ("Place", "Boulder, CO; Remote"), ("Fit", "82/100, must-haves 5/6"), ("Gaps", "Rust, Kafka"),
             ("Role", "product")],
     }
@@ -392,26 +391,23 @@ console.log(JSON.stringify({
 
 def test_what_would_move_the_score_is_plain_arithmetic_on_the_weights_and_parts():
     out = run("""
-const parts = { career: P(true, 55, "x"), pay: P(true, 44, "x"), fit: P(true, 66, "x"), progress: P(true, 40, "screening"),
-  health: P(true, 60, "x") };
+const parts = { career: P(true, 55, "x"), pay: P(true, 44, "x"), fit: P(true, 66, "x"), health: P(true, 60, "x") };
 const r = row("z", "Hooli", "screening", 50, parts, null, []);
 const lines = rs => rs.map(m => `+${m.points} ${m.text}`);
 const noTarget = scoreMoves(r, { ...s, target: null });
-const withDefaults = row("y", "Globex", "offer", 60, { ...parts, pay: P(false, 50, "no pay known"), progress: P(true, 100, "offer") }, null, ["pay"]);
+const withDefaults = row("y", "Globex", "offer", 60, { ...parts, pay: P(false, 50, "no pay known") }, null, ["pay"]);
 console.log(JSON.stringify({ moves: lines(scoreMoves(r, s)), noTarget: lines(noTarget), offer: lines(scoreMoves(withDefaults, s)),
   none: scoreMoves(ranking[0], s) }));""")
-    assert out["moves"] == ["+11 Pay at your $150K-$170K target (the pay part is 44, 80 at target)", "+4 Career at 70, from 55",
-                            "+3 Reaching interviewing, from screening", "+2 Health at 70, from 60"]  # the fifth, +1, is cut
+    assert out["moves"] == ["+12 Pay at your $150K-$170K target (the pay part is 44, 80 at target)", "+4 Career at 70, from 55",
+                            "+2 Health at 70, from 60", "+1 Fit at 70, from 66"]  # no "reach a later stage" move: the stage is not scored
     assert out["noTarget"][0] == "+4 Career at 70, from 55"  # no target, no pay line
-    assert out["offer"] == ["+4 Career at 70, from 55", "+2 Health at 70, from 60", "+1 Fit at 70, from 66"]  # nothing past an offer;
-    #                                                                                                          an assumed pay is no evidence
+    assert out["offer"] == ["+4 Career at 70, from 55", "+2 Health at 70, from 60", "+1 Fit at 70, from 66"]  # an assumed pay is no evidence
     assert out["none"] == []
 
 
 def test_the_left_column_ends_with_the_callout_when_parts_are_missing_else_with_what_would_move_the_score():
     out = run("""
-const partsAt = { career: P(true, 55, "x"), pay: P(true, 44, "x"), fit: P(true, 66, "x"), progress: P(true, 40, "screening"),
-  health: P(true, 60, "x") };
+const partsAt = { career: P(true, 55, "x"), pay: P(true, 44, "x"), fit: P(true, 66, "x"), health: P(true, 60, "x") };
 const kinds = rank => {
   suggestionPanel({ ...s, ranking: [rank] }, []);
   byClass(suggestionPanel({ ...s, ranking: [rank] }, []), "why-btn")[0].attrs.onclick();
@@ -424,10 +420,10 @@ const kinds = rank => {
 console.log(JSON.stringify({ moves: kinds(row("z", "Hooli", "screening", 50, partsAt, null, [])),
   callout: kinds(row("y", "Globex", "screening", 50, { ...partsAt, health: P(false, 50, "no company health kept") }, null, ["health"])) }));""")
     assert out["moves"]["last"] == "rk-card" and out["moves"]["moves"] == 1
-    assert out["moves"]["items"][:2] == ["+11 Pay at your $150K-$170K target (the pay part is 44, 80 at target)",
+    assert out["moves"]["items"][:2] == ["+12 Pay at your $150K-$170K target (the pay part is 44, 80 at target)",
                                          "+4 Career at 70, from 55"]
     assert out["callout"]["last"] == "rk-callout" and out["callout"]["moves"] == 0
-    assert out["callout"]["afterBars"] == ["pwhy"] * 5 + ["rk-callout"]  # below the five bars, where the space was empty
+    assert out["callout"]["afterBars"][-5:] == ["pwhy"] * 4 + ["rk-callout"]  # below the four bars, where the space was empty
 
 
 def test_every_comparison_row_has_a_labelled_icon_chip_in_its_group_colour():
@@ -440,15 +436,16 @@ console.log(JSON.stringify({
   chips: labels.map(l => { const e = compLabel(l); return [e.attrs.class, e.kids[0].attrs.class, e.kids[0].attrs["aria-hidden"],
     e.kids[0].kids[0].attrs["data-icon"], text(e.kids[1])]; }),
   one: { cls: el.attrs.class, svg: chip.kids[0].attrs["data-icon"], label: text(el.kids[1]), tag: chip.tag },
-  rowClasses: labels.map((l, i) => compRowClass(i)),
+  rowClasses: labels.map((l, i) => compRowClass(i)), opens: labels.map((l, i) => opensStand(i)),
 }));""")
     labels = out["labels"]
     assert out["missing"] == [] and out["noIcon"] == []  # every row has an icon that exists in the page's icon set
-    assert out["groups"] == ["company", "fit", "money", "people", "process"]
+    assert out["groups"] == ["company", "fit", "money", "people", "process", "stand"]
     assert all(c[1] == "rl-chip" and c[2] == "true" and c[4] == label for c, label in zip(out["chips"], labels, strict=True))
     assert out["one"] == {"cls": "rowlab g-money", "svg": "dollar", "label": "Posted pay", "tag": "i"}
     group = {label: c[0] for label, c in zip(labels, out["chips"], strict=True)}
-    assert [group[x] for x in ("Applied", "Next step", "Place")] == ["rowlab g-process"] * 3
+    assert [group[x] for x in ("Stage", "Applied", "Next step", "Next decision", "Chance of an offer")] == ["rowlab g-stand"] * 5
+    assert group["Place"] == "rowlab g-process"
     assert [group[x] for x in ("Posted pay", "Base", "Bonus", "Equity", "Sign-on", "You asked", "Offered", "Glassdoor")] \
         == ["rowlab g-money"] * 8
     assert [group[x] for x in ("Fit", "Gaps")] == ["rowlab g-fit"] * 2
@@ -456,7 +453,10 @@ console.log(JSON.stringify({
     assert group["Layoffs"] == "rowlab g-company"
     # each block's first row starts a rule, and the rows inside it don't
     starts = [label for label, cls in zip(labels, out["rowClasses"], strict=True) if "g-first" in cls]
-    assert starts[:4] == ["Applied", "Posted pay", "Fit", "You know"] and "Base" not in starts and "Gaps" not in starts
+    assert starts[:5] == ["Stage", "Place", "Posted pay", "Fit", "You know"] and "Base" not in starts and "Gaps" not in starts
+    # where it stands comes first, apart from the value rows, with one caption above it; the value rows never read it
+    assert labels[:5] == ["Stage", "Applied", "Next step", "Next decision", "Chance of an offer"]
+    assert [i for i in range(len(labels)) if out["opens"][i]] == [0]
 
 
 def test_a_column_head_keeps_the_buttons_for_the_row_below_and_the_card():
@@ -468,13 +468,81 @@ const wrap = parts => ({ tag: "x", attrs: {}, kids: parts.filter(Boolean) });
 const buttons = parts => all(wrap(parts), n => n.tag === "button").map(b => text(b).trim());
 console.log(JSON.stringify({ slimParts: slim.filter(Boolean).length, fullParts: card.filter(Boolean).length, slimClasses: slim.map(p => p && p.attrs.class),
   slimButtons: buttons(slim), fullButtons: buttons(card), acts: buttons([compActions(o)]),
-  title: byClass(slim[1], "co-title").map(t => [t.attrs.title, text(t)]), badge: byClass(slim[1], "stagebadge").map(text),
+  title: byClass(slim[1], "co-title").map(t => [t.attrs.title, text(t)]), badge: all(card[1], n => /stage/.test(n.attrs.class || "")).length,
   ring: byClass(slim[0], "cmp-ring").length, medal: byClass(slim[0], "medal").length }));""")
     assert out["slimParts"] == 2 and out["slimClasses"][:2] == ["co-cell", "co-sub"] and out["fullParts"] == 3
     assert out["slimButtons"] == []  # the sticky head has no buttons: they sit in the row below, which scrolls away
     assert out["acts"] == ["Pay details", "Company health", "Details"] and out["fullButtons"] == out["acts"]  # a phone's card keeps them
     assert out["title"] == [["Data Lead With A Very Long Title Indeed", "Data Lead With A Very Long Title Indeed"]]
-    assert out["badge"] == ["offer"] and out["ring"] == 1 and out["medal"] == 1
+    assert out["badge"] == 0 and out["ring"] == 1 and out["medal"] == 1  # the stage is not in the head: it is under "Where it stands"
+
+
+def test_the_likelihood_control_is_your_own_choice_saved_at_once_and_kept_in_step_between_table_and_card():
+    out = run("""
+const calls = [], toasts = [];
+let fail = false;
+const api = async (url, body) => { calls.push([url, body]); if (fail) throw new Error("offline"); return {}; };
+const toast = m => toasts.push(m);
+compView.odds = new Map();
+const o = { key: "a", company: "Initech", kind: "job", comp: { likelihood: null } };
+const a = likelihoodControl(o), b = likelihoodControl(o);  // the table's control and the phone card's
+const btns = c => all(c, n => n.tag === "button");
+const state = () => [a, b].map(c => btns(c).map(x => x.attrs["aria-pressed"] + ":" + (x.attrs.class || "")).join(","));
+(async () => {
+  const start = state();
+  await btns(a)[2].attrs.onclick();  // High
+  const high = { state: state(), set: o.comp.likelihood, calls: calls.length };
+  await btns(b)[2].attrs.onclick();  // High again, on the other control: clears
+  const cleared = { set: o.comp.likelihood };
+  await btns(a)[0].attrs.onclick();
+  fail = true; await btns(a)[1].attrs.onclick();  // a failed save puts it back
+  console.log(JSON.stringify({ start, high, cleared, calls, kept: o.comp.likelihood, toasts,
+    labels: btns(a).map(x => text(x)), group: byClass(a, "seg-ctl")[0].attrs.role, note: text(byClass(a, "srcnote")[0]),
+    mine: byClass(a, "srcnote")[0].attrs.class }));
+})();""")
+    assert out["start"] == ["false:,false:,false:", "false:,false:,false:"]
+    assert out["labels"] == ["Low", "Medium", "High"] and out["group"] == "group"
+    assert out["high"]["state"] == ["false:,false:,true:on"] * 2 and out["high"]["set"] == "high" and out["high"]["calls"] == 1
+    assert out["cleared"] == {"set": None}  # a second tap on the chosen level clears it, on either control
+    assert out["calls"] == [["/api/comp", {"key": "a", "likelihood": "high"}], ["/api/comp", {"key": "a", "likelihood": ""}],
+                            ["/api/comp", {"key": "a", "likelihood": "low"}], ["/api/comp", {"key": "a", "likelihood": "medium"}]]
+    assert out["kept"] == "low" and len(out["toasts"]) == 1 and "offline" in out["toasts"][0]
+    assert out["note"] == "Your estimate" and out["mine"] == "srcnote mine"  # marked as yours, not worked out
+
+
+def test_the_where_it_stands_rows_show_the_stage_dates_and_your_estimate_apart_from_value():
+    out = run("""
+const d = { today: "2026-11-20", best: {} };
+const fmtDay = (x, t) => x.slice(5, 10), relDay = (x, t) => "in 9d", nextLine = (o, t) => o.next_step || null;
+compView.odds = new Map();
+const o = { key: "a", company: "Initech", kind: "job", status: "interviewing", applied_at: "2026-11-01T09:00:00", next_step: null,
+  next_date: "2026-11-29", next_date_from: "round", comp: { likelihood: "medium" } };
+const cell = label => { const r = COMP_ROWS.find(x => x[0] === label); return r[1](o, d); };
+const bare = { ...o, status: null, next_date: null, kind: "company", comp: {} };
+console.log(JSON.stringify({
+  stage: text(cell("Stage")), next: text(cell("Next decision")), from: text(byClass(cell("Next decision"), "srcnote")[0]),
+  mine: byClass(cell("Chance of an offer"), "srcnote").map(n => n.attrs.class),
+  pressed: all(cell("Chance of an offer"), n => n.tag === "button" && n.attrs["aria-pressed"] === "true").map(text),
+  none: COMP_ROWS.filter(r => ["Stage", "Next decision", "Chance of an offer"].includes(r[0])).map(r => r[1](bare, d)),
+  followUp: text(byClass((() => { o.next_date_from = "next step"; return cell("Next decision"); })(), "srcnote")[0]),
+  note: STAND_NOTE,
+}));""")
+    assert out["stage"] == "interviewing" and out["next"] == "11-29 · in 9dFrom its next scheduled round"
+    assert out["from"] == "From its next scheduled round" and out["followUp"] == "From its follow-up day"
+    assert out["mine"] == ["srcnote mine"] and out["pressed"] == ["Medium"]
+    assert out["none"] == [None, None, None]  # a company with no job, or no date, shows a dash (compValue), never a guess
+    assert "Not part of the order or the score" in out["note"]
+
+
+def test_the_timing_notice_is_one_calm_line_from_the_view_and_nothing_when_there_is_none():
+    out = run("""
+const t = { gap_days: 19, line: "Globex decides about 12/1; Initech about 12/20: 19 days apart. You may need to ask the later one to move faster, or the earlier one for more time." };
+const n = timingNote(t);
+console.log(JSON.stringify({ none: timingNote(null), role: n.attrs.role, cls: n.attrs.class, text: text(n),
+  line: text(all(n, x => x.tag === "p")[0]), icon: all(n, x => x.tag === "svg").map(x => x.attrs["data-icon"]) }));""")
+    assert out["none"] is None and out["role"] == "note" and out["cls"] == "timing-note"
+    assert out["line"].startswith("Globex decides about 12/1; Initech about 12/20: 19 days apart.")
+    assert "not part of the ranking" in out["text"] and out["icon"] == ["clock"]
 
 
 PAGE = Path(__file__).resolve().parent.parent.joinpath("jobwatch/static/index.html").read_text(encoding="utf-8")

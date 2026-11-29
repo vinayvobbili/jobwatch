@@ -8,8 +8,9 @@ weights, and the people you know at each company.
 https://github.com/user-attachments/assets/42eb0edb-945e-4caf-95c0-3eeae6fdada6
 
 The **Comps** tab (and `jobwatch comps`) puts your live opportunities, the applications at screening,
-interviewing or offer, side by side as columns: stage, applied day, next step, pay as posted, place, fit score
-with must-haves and top gaps, and the people you know there. Pick anything else to compare, any tracked job or
+interviewing or offer, side by side as columns, best value first: pay as posted, place, fit score with
+must-haves and top gaps, and the people you know there. How far along each one is sits in its own block, [Where
+it stands](#where-it-stands-and-your-chance-of-an-offer). Pick anything else to compare, any tracked job or
 any company by name (even one you haven't applied to), with the box on the tab or `jobwatch comps KEY
 --company NAME`; the choice is remembered in your browser. The highest value in a row (pay, base, offered, fit)
 is starred.
@@ -96,9 +97,31 @@ the guess never counts toward the suggestion below. Nothing is looked up or save
 jobwatch comp acme --estimate     # prints the estimate and its basis
 ```
 
+## Where it stands and your chance of an offer
+
+Comparing value and judging odds are two questions, so Comps keeps them apart. The columns and the suggestion are in
+order of what a job is worth if offered. A block under its own caption, **Where it stands**, holds the rest, and
+none of it changes the order or the score:
+
+- **Stage**, **Applied** and **Next step**, as you tracked them.
+- **Next decision**: the day the process is next likely to move, with where it came from, worked out and not
+  typed: the next scheduled interview round, else the follow-up day you set. A date already past is left out.
+- **Chance of an offer**: your own estimate, low, medium or high, set with the small control on the row (tap the
+  chosen one again to clear it). It saves at once, is marked "Your estimate", and is never computed or guessed.
+  From a terminal or an assistant: `jobwatch comp acme --likelihood high` (`--likelihood ""` clears it), or `set_comp`
+  with `likelihood`. `jobwatch comps` prints it under "where it stands (not part of the order)".
+
+**The timing note.** When two live applications (not rejected, withdrawn or closed) are expected to decide more than 14
+days apart, one line at the top of the tab, and in `jobwatch comps`, names the earliest and the latest company and the
+gap: "Initech decides about 12/3; Hooli about 12/26: 23 days apart. You may need to ask the later one to move
+faster, or the earlier one for more time." A company with several live jobs counts by its soonest date. With fewer
+than two dates, or all within 14 days, there is no note; `get_comps` carries it as `timing`.
+
+## The suggestion
+
 The suggestion at the top ranks the opportunities by plain rules, no model. Its default weights are career value
-(25%), pay against your `pay.target` (30%; at target is 80, 10% over 100, 10% under 50), fit score (20%), how far
-along it is (10%: offer 100, interviewing 70, screening 40, applied 15) and company health (15%: 70 to start, public +10, layoffs -25, shrinking headcount
+(25%), pay against your `pay.target` (30%; at target is 80, 10% over 100, 10% under 50), fit score (20%) and
+company health (15%: 70 to start, public +10, layoffs -25, shrinking headcount
 -10, rating of 4.0+ +10 or under 3.3 -10, a private company with under $20M raised -15, a risk note -10; growing
 headcount +10). Pay uses what they offered, else the base they gave, else the posted range: the middle of the
 range, since a nationwide band's top isn't what anyone is paid. Career value
@@ -110,13 +133,17 @@ value to be found takes a default of 50, only as the last resort and never quiet
 "not found, default 50 assumed", the card says how many are assumed, and `jobwatch comps` says the same. Store
 the real value (Pay details, Company health, a fit score) and the default and its mark go away. Those numbers are one person's goals; say yours with `goals:` (below) and the career part
 follows them. Change the weights in the
-watchlist; any numbers 0 or more, scaled to add up to 1 (a part you leave out keeps its default, so give all five
+watchlist; any numbers 0 or more, scaled to add up to 1 (a part you leave out keeps its default, so give all four
 to be exact):
 
 ```yaml
 comps:
-  weights: {career: 40, pay: 30, fit: 15, progress: 5, health: 10}
+  weights: {career: 40, pay: 30, fit: 20, health: 10}
 ```
+
+The stage is not a part: how far along an application is says nothing about what the job is worth, so it never
+moves the score or the order. (Earlier versions weighted it at 10% and listed furthest-along first; a `progress`
+weight left in an old watchlist is ignored.) Jobs with the same score keep the order you applied in.
 
 Each opportunity shows its score, every part with the input it came from, and a sentence
 on why. `jobwatch comps --missing` lists, per job, each part scored by the default and the exact step that finds
@@ -144,11 +171,10 @@ without `stages` its stage counts for nothing. The suggestion's
 input says which choice of yours a job is ("tech company (your 1st choice)"). `about`, `track` and `horizon` are in
 your own words and change no score; `about` and the rest are read only if you ask for title suggestions when
 setting up. Settings → Your goals also has `pay.target`, a private `pay.floor` (never shown elsewhere) and the
-five weights as sliders.
+four weights as sliders.
 
 **Worth it.** Today and the apply queue can also be ordered by the same score, with the **Worth it** button (kept
 per browser). Every scored card on those two pages shows "worth it N" under its must-haves (once the pay and
-the rest have loaded, whatever the order), and hovering it lists the parts. A job isn't applied to yet, so the
-progress part is left out and the other weights are scaled up to add to 1; pay is the middle of the posted range
+the rest have loaded, whatever the order), and hovering it lists the parts. The weights are the same four, scaled to add to 1; pay is the middle of the posted range
 (or what a recruiter told you, if kept), career and health come from the company's kept `kind` and health, and
 anything with no real value takes the default 50 (the chip's hover says "not found, default 50 assumed"). Only the order changes: fit scores and `filters.min_fit` work as before.

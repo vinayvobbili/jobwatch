@@ -962,7 +962,6 @@ table.comps thead tr.acts th:not(.lbl) { background: linear-gradient(transparent
 @media (prefers-reduced-motion: reduce) { .comp-table.stuck table.comps thead tr.hd th { transition: none; } }
 table.comps thead .co-sub { display: flex; align-items: center; gap: 8px; margin-top: 6px; min-width: 0; }
 table.comps thead .co-sub .co-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-table.comps thead .co-sub .stagebadge { flex: none; }
 table.comps thead .co-cell { display: flex; align-items: center; gap: 10px; }
 table.comps thead .co-cell .mono { width: 30px; height: 30px; border-radius: 9px; font-size: 12px; }
 table.comps thead a { color: var(--text); font-weight: 600; text-decoration: none; }
@@ -971,9 +970,29 @@ table.comps tbody tr:last-child th, table.comps tbody tr:last-child td { border-
   background: color-mix(in srgb, var(--good) 13%, transparent); }
 .comps .best::after { content: " \2605"; font-size: 12px; }
 .comps .none { color: var(--muted); }
-.comps .stagechip { display: inline-block; margin-top: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 650;
-  text-transform: capitalize; background: color-mix(in srgb, var(--sc) 16%, transparent);
-  color: color-mix(in srgb, var(--sc) 75%, var(--text)); }
+/* Where it stands: the stage, the dates and your own estimate. Plain grey and apart from the value rows, under a caption of its
+   own; it never colours a column. What you set (the chance of an offer) is a control with an accent caption, what is worked
+   out (the dates) is plain text with a muted note of where it came from. */
+table.comps tbody tr.sect th, table.comps tbody tr.sect td { border-bottom: 0; padding-top: 14px; padding-bottom: 4px; max-width: none;
+  font-size: 13px; color: var(--muted); }
+table.comps tbody tr.sect th.lbl { color: var(--text); font-weight: 700; }
+.stage-plain { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12.5px; font-weight: 650;
+  text-transform: capitalize; background: var(--chip); color: var(--chip-text); }
+.srcnote { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+.srcnote.mine { color: var(--accent); font-weight: 600; }
+.odds .seg-ctl { width: 100%; max-width: 230px; }
+.odds .seg-ctl button { font-size: 12.5px; padding: 5px 4px; }
+.odds .seg-ctl button.on { background: var(--accent); color: var(--accent-text); box-shadow: none; }
+.odds .seg-ctl button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.timing-note { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 16px; padding: 12px 16px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--panel); }
+.timing-note > .ico { margin-top: 2px; color: var(--accent); }
+.timing-note .tn-k { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: var(--text); }
+.timing-note .tn-k span { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--muted); }
+.timing-note p { margin: 2px 0 0; font-size: 14.5px; }
+.comp-cards dt.sect { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px; text-transform: none; letter-spacing: 0;
+  font-size: 13px; font-weight: 500; padding-top: 8px; }
+.comp-cards dt.sect b { color: var(--text); font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
 .comps .gapline { font-size: 13px; color: var(--muted); }
 .comps .stale, .comp-cards .stale { color: var(--warn); font-weight: 650; }
 /* comps suggestion: stat tiles, then ranked cards (medal, company, score ring, part bars, pay gauge); the columns share it */
@@ -1178,7 +1197,7 @@ details.cmp-how > summary:focus-visible { outline: 2px solid var(--accent); outl
    the company teal); a thin rule of the group's colour starts each block and a row lights up under the pointer */
 .rowlab { --gc: var(--accent); }
 .g-money { --gc: var(--good); } .g-process { --gc: var(--s-screening); } .g-fit { --gc: var(--warn); }
-.g-people { --gc: var(--s-applied); } .g-company { --gc: var(--s-queued); }
+.g-people { --gc: var(--s-applied); } .g-company { --gc: var(--s-queued); } .g-stand { --gc: var(--muted); }
 .rowlab { display: inline-flex; align-items: center; gap: 8px; }
 .rl-chip { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; color: var(--gc);
   background: color-mix(in srgb, var(--gc) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gc) 30%, transparent);
@@ -1191,6 +1210,7 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 .comp-cards dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 12px; margin: 10px 0 0; font-size: 14px; }
 .comp-cards dt { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 650; padding-top: 2px; }
 .comp-cards dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 420px) { .comp-cards dl { grid-template-columns: 104px minmax(0, 1fr); } }
 .comp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; margin-top: 10px; }
 .comp-form .wide { grid-column: 1 / -1; }
 @media (max-width: 760px) { .comp-table { display: none; } .comp-cards { display: flex; } }
@@ -9574,11 +9594,12 @@ function goalsForm(s) {
   };
 }
 
-// The five parts of the Comps suggestion as sliders, each showing its share of the whole. values() is
-// comps.weights (null while they are all the defaults).
+// The four parts of the Comps suggestion as sliders, each showing its share of the whole. values() is
+// comps.weights (null while they are all the defaults). How far along an application is has no slider: it never
+// changes how jobs compare.
 const COMP_PARTS = { career: ["Career value", "What the company and role are worth to you (from your goals)."],
   pay: ["Pay", "Against your target."], fit: ["Fit score", "How well your resume matches."],
-  progress: ["How far along", "Further along the process counts more."], health: ["Company health", "Funding, layoffs, ratings."] };
+  health: ["Company health", "Funding, layoffs, ratings."] };
 function weightSliders(s) {
   const dflt = s.defaults.comps.weights, saved = (s.comps || {}).weights || {};
   const raw = Object.fromEntries(Object.keys(dflt).map(k => [k, saved[k] ?? dflt[k]]));
@@ -9607,7 +9628,7 @@ function weightSliders(s) {
 }
 
 // Onboarding's plain-words way to set the Comps weights: what matters most in a company, best first. 1st 35, 2nd 25,
-// 3rd 20, 4th 10, how far along 10; parts left out share what's left. "I don't mind" or nothing picked keeps the
+// 3rd 20, 4th 10; parts left out share what's left. "I don't mind" or nothing picked keeps the
 // defaults (null). Settings' sliders fine-tune the same weights.
 const MATTERS = [["pay", "Pay"], ["career", "What it adds to my career"], ["health", "A stable, healthy company"],
   ["fit", "A job that fits what I've done"]];
@@ -9616,7 +9637,7 @@ function mattersWeights(order) {
   if (!order.length || order[0] === "any") return null;
   const left = MATTERS.map(([k]) => k).filter(k => !order.includes(k));
   const spare = MATTER_SHARE.slice(order.length).reduce((a, b) => a + b, 0);
-  return { progress: 10, ...Object.fromEntries(order.map((k, n) => [k, MATTER_SHARE[n]])),
+  return { ...Object.fromEntries(order.map((k, n) => [k, MATTER_SHARE[n]])),
     ...Object.fromEntries(left.map(k => [k, Math.round(spare / left.length)])) };
 }
 // The saved weights as that order (heaviest first), or [] while they are the defaults.
@@ -10827,9 +10848,44 @@ const compView = { applied: remembered("comps.applied", "") === "1", picked: pic
   ranks: null, reveal: false };
 function pickSave(list) { compView.picked = list; remember("comps.picked", JSON.stringify(list)); }
 const MOST_PLACES = 3;
+// "Where it stands": how far along each application is and when it is likely to decide. These rows come first, under
+// their own caption, and never feed the order or the score: the suggestion above ranks on what a job is worth if offered.
+// Dates are worked out from your tracking; the chance of an offer is the one thing here that you set (a small control).
+const STAND_NOTE = "Not part of the order or the score. Dates come from your tracking; the chance of an offer is yours to set.";
+const LIKELIHOODS = [["low", "Low"], ["medium", "Medium"], ["high", "High"]];
+// A caption under a value, saying where it came from: yours, or worked out.
+function srcNote(text, mine) { return h("div", { class: "srcnote" + (mine ? " mine" : "") }, mine ? icon("pencil", 11) : null, text); }
+// Your own read of how likely an offer is. Set by hand and never computed: a tap sets it, a tap on the set one clears it. It
+// saves at once; a job has one control in the table and one on its phone card, which are kept in step.
+function likelihoodControl(o) {
+  const btns = LIKELIHOODS.map(([k, label]) => [k, h("button", { type: "button", "aria-pressed": "false",
+    title: `${label}: your estimate of an offer from ${o.company} (tap again to clear)`, onclick: () => pick(k) }, label)]);
+  const show = () => btns.forEach(([k, b]) => {
+    const on = o.comp.likelihood === k;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+  const all = (compView.odds ||= new Map()).get(o.key) || [];
+  all.push(show);
+  compView.odds.set(o.key, all);
+  const pick = async k => {
+    const was = o.comp.likelihood, next = was === k ? null : k;
+    o.comp.likelihood = next;
+    all.forEach(f => f());
+    try { await api("/api/comp", { key: o.key, likelihood: next || "" }); }
+    catch (e) { o.comp.likelihood = was; all.forEach(f => f()); toast("Couldn't save the chance of an offer: " + e.message); }
+  };
+  show();
+  return h("div", { class: "odds" }, h("div", { class: "seg-ctl", role: "group", "aria-label": `Chance of an offer from ${o.company}, your estimate` },
+    h("div", { class: "seg-row" }, btns.map(([, b]) => b))), srcNote("Your estimate", true));
+}
 const COMP_ROWS = [  // [label, the value (text or an element; null for none), the row of d.best to mark]
+  ["Stage", o => o.status ? h("span", { class: "stage-plain" }, o.status) : null],
   ["Applied", (o, d) => o.applied_at ? `${fmtDay(o.applied_at, d.today)} · ${relDay(o.applied_at, d.today)}` : null],
   ["Next step", (o, d) => nextLine(o, d.today)],
+  ["Next decision", (o, d) => !o.next_date ? null : h("div", {}, `${fmtDay(o.next_date, d.today)} · ${relDay(o.next_date, d.today)}`,
+    srcNote(o.next_date_from === "round" ? "From its next scheduled round" : "From its follow-up day"))],
+  ["Chance of an offer", o => o.kind === "job" ? likelihoodControl(o) : null],
   // a job posted in forty offices names the first few; the rest are a count, with all of them on hover
   ["Place", o => !o.places.length ? null : o.places.length <= MOST_PLACES ? o.places.join("; ")
     : h("span", { title: o.places.join("; ") }, `${o.places.slice(0, MOST_PLACES).join("; ")} and ${o.places.length - MOST_PLACES} more`)],
@@ -10862,9 +10918,11 @@ const COMP_ROWS = [  // [label, the value (text or an element; null for none), t
   ["Health as of", o => !o.health ? null : h("span", { class: o.health.stale ? "stale" : "", title: o.health.stale ? "Older than 90 days (or no date): look it up again" : "" },
     (o.health.as_of ? fmtDay(o.health.as_of, todayIso()) : "no date") + (o.health.stale ? " · stale" : ""))],
 ];
-// Each row's icon and group: money green, process purple, fit and career amber, people and notes blue, the company teal.
+// Each row's icon and group: where it stands (stage, dates, your estimate) grey and first, then money green, place purple,
+// fit and career amber, people and notes blue, the company teal.
 const ROW_STYLE = {
-  "Applied": ["datecheck", "process"], "Next step": ["flag", "process"], "Place": ["pin", "process"],
+  "Stage": ["layers", "stand"], "Applied": ["datecheck", "stand"], "Next step": ["flag", "stand"], "Next decision": ["clock", "stand"],
+  "Chance of an offer": ["pencil", "stand"], "Place": ["pin", "process"],
   "Posted pay": ["dollar", "money"], "Base": ["banknote", "money"], "Bonus": ["gift", "money"], "Equity": ["pie", "money"],
   "Sign-on": ["badge", "money"], "You asked": ["chat", "money"], "Offered": ["award", "money"], "Glassdoor": ["star", "money"],
   "Fit": ["target", "fit"], "Gaps": ["alert", "fit"], "Role": ["briefcase", "fit"], "Career note": ["bulb", "fit"],
@@ -10876,6 +10934,8 @@ const ROW_STYLE = {
 function rowGroup(label) { return (ROW_STYLE[label] || ["info", "people"])[1]; }
 // The table row's classes: its group, and g-first on the first row of each block (a thin rule of the group's colour above it).
 function compRowClass(i) { const g = rowGroup(COMP_ROWS[i][0]); return "g-" + g + (i && rowGroup(COMP_ROWS[i - 1][0]) === g ? "" : " g-first"); }
+// Whether row i is the first of "Where it stands", which gets a caption of its own above it.
+function opensStand(i) { return rowGroup(COMP_ROWS[i][0]) === "stand" && (!i || rowGroup(COMP_ROWS[i - 1][0]) !== "stand"); }
 // A row's label: a small tinted chip with its icon (decorative), then the words.
 function compLabel(label) {
   const [name, group] = ROW_STYLE[label] || ["info", "people"];
@@ -10894,15 +10954,15 @@ function compActions(o) {
     compView.picked ? h("button", { class: "btn ghost", title: "Take out of the comparison", "aria-label": "Take " + o.company + " out",
       onclick: () => { pickSave(compView.picked.filter(p => p.id !== o.key && !(p.kind === "company" && o.kind === "company" && p.id === o.company))); render(); } }, "Remove") : null);
 }
-// A column's head: medal, logo, company, score ring, then the title and the stage badge on one line. The table keeps this
-// part sticky under the nav (no buttons: compActions sit in the row below, which scrolls away); a phone's card adds them.
+// A column's head: medal, logo, company, score ring, then the title. Only value is up here: the stage is in "Where it stands"
+// below. The table keeps this part sticky under the nav (no buttons: compActions sit in the row below, which scrolls away); a
+// phone's card adds them.
 function compHead(o, withActions = true) {
   const rk = compView.ranks && compView.ranks.get(o.key);  // set by renderComps: where the suggestion put this job
   return [h("div", { class: "co-cell" }, rk ? rankMedal(rk.n) : null, monogram(o.company), h("b", {}, o.company),
       rk ? scoreRing(rk.r, "mini") : null),
     h("div", { class: "co-sub" },
-      o.kind === "job" ? h("span", { class: "co-title", title: o.title }, o.url ? link(o.url, o.title) : o.title) : h("span", { class: "muted small" }, "company only"),
-      o.status ? h("span", { class: "stagebadge stagechip", style: `--sc:var(--s-${o.status})` }, o.status) : null),
+      o.kind === "job" ? h("span", { class: "co-title", title: o.title }, o.url ? link(o.url, o.title) : o.title) : h("span", { class: "muted small" }, "company only")),
     withActions ? compActions(o) : null];
 }
 // While the table's head row is stuck under the nav it gets .stuck (a soft shadow under it), and a table wider than its box
@@ -10955,16 +11015,14 @@ function healthForm(name, h0) {
     fields, { values: { ...(h0 || {}), as_of: "" } }, values => api("/api/health", { company: name, ...values, as_of: values.as_of || null }));
 }
 // The ranking above the table, as cards a glance can read: stat tiles, then per job a rank medal, the company, a score
-// ring, five slim bars (one per part of the score) and its pay on a gauge against your target; the long reason is folded
+// ring, four slim bars (one per part of the score) and its pay on a gauge against your target; the long reason is folded
 // under "Why this rank" and in tooltips. A part with no real value is scored by the default 50 only as the last
 // resort, never quietly: its bar is hatched amber, the ring has an asterisk and the card says how many are assumed,
 // with one button per missing part that opens the editor to supply the real value (the default and its marks then go).
-const SUGGEST_PARTS = { career: "Career", pay: "Pay", fit: "Fit", progress: "Progress", health: "Health" };
-const SUGGEST_NUDGES = { career: "Add kind and role", pay: "Add pay", fit: "Read posting to score fit", progress: "Set the stage",
-  health: "Add health" };
-const HEAD_GOOD = { career: "strong career value", pay: "pay holds up", fit: "strong fit", progress: "well along", health: "a healthy company" };
-const HEAD_BAD = { career: "career value is modest", pay: "pay is under target", fit: "fit is thin", progress: "still early",
-  health: "health worries" };
+const SUGGEST_PARTS = { career: "Career", pay: "Pay", fit: "Fit", health: "Health" };
+const SUGGEST_NUDGES = { career: "Add kind and role", pay: "Add pay", fit: "Read posting to score fit", health: "Add health" };
+const HEAD_GOOD = { career: "strong career value", pay: "pay holds up", fit: "strong fit", health: "a healthy company" };
+const HEAD_BAD = { career: "career value is modest", pay: "pay is under target", fit: "fit is thin", health: "health worries" };
 const PAY_KINDS = { offered: "Offered", base: "Told", posted: "Posted", est: "Est." };
 const MEDALS = ["gold", "silver", "bronze"];
 const GAUGE_STEP = 10000;
@@ -11035,7 +11093,7 @@ function partBar(k, p) {
 function nudge(k, r, before) {
   const toForm = set => () => { set(); compView.reveal = true; render(); };
   const act = k === "pay" ? toForm(() => { compView.editing = r.key; compView.health = null; })
-    : k === "fit" || k === "progress" ? () => openDetails(r.key)
+    : k === "fit" ? () => openDetails(r.key)
       : toForm(() => { compView.health = r.company; compView.editing = null; });
   return h("button", { class: "nudge", type: "button", title: partText([k, r.parts[k]]), onclick: () => { if (before) before(); act(); } },
     "+ ", SUGGEST_NUDGES[k]);
@@ -11072,15 +11130,12 @@ function sourceLinks(text) {
   return h("div", { class: "src-list" }, urls.map(u => h("a", { href: u, target: "_blank", rel: "noopener noreferrer", title: u, "aria-label": u },
     sourceLabel(u))), words.length ? h("span", { class: "muted" }, words.join(" ")) : null);
 }
-// What would add to the score, by plain arithmetic on the weights and parts the rank already has: the next stage, a pay at
-// your target (80 on the pay part), and any other known part raised to 70. [{points, text}], most points first.
-const NEXT_STAGE = { applied: "screening", screening: "interviewing", interviewing: "offer" };
-const STAGE_SCORE = { applied: 15, screening: 40, interviewing: 70, offer: 100 };
+// What would add to the score, by plain arithmetic on the weights and parts the rank already has: a pay at your target
+// (80 on the pay part), and any other known part raised to 70. [{points, text}], most points first. The stage is no move:
+// it is not part of the score.
 function scoreMoves(r, s) {
   const w = k => s.weights[k] || 0, known = k => r.parts[k] && r.parts[k].known !== false, moves = [];
   const add = (points, text) => { if (points >= 1) moves.push({ points, text }); };
-  const next = NEXT_STAGE[r.status];
-  if (next && known("progress")) add(Math.round(w("progress") * (STAGE_SCORE[next] - r.parts.progress.score)), `Reaching ${next}, from ${r.status}`);
   if (s.target && known("pay") && r.parts.pay.score < 80)
     add(Math.round(w("pay") * (80 - r.parts.pay.score)), `Pay at your ${s.target} target (the pay part is ${r.parts.pay.score}, 80 at target)`);
   for (const k of ["career", "fit", "health"])
@@ -11097,7 +11152,7 @@ function rankFacts(r, opp, s) {
     ["Company health the rank used", hl ? [["Listing", hl.listing], ["Stage", hl.stage], ["Kind", kinds[hl.kind]], ["Layoffs", hl.layoffs],
       ["Headcount", hl.headcount], ["Rating", hl.rating], ["Risk", hl.risk], ["Sources", hl.sources && sourceLinks(hl.sources)],
       ["As of", (day(hl.as_of) || "no date") + (hl.stale ? " (stale: look it up again)" : "")]] : []],
-    ["The job and where it stands", [["Stage", o.status], ["Applied", day(o.applied_at)], ["Next step", o.next_step],
+    ["The job (its stage and dates are not part of the rank)", [
       ["Place", (o.places || []).join("; ")], ["Fit", o.fit ? `${Math.round(o.fit.score)}/100, must-haves ${o.fit.met}/${o.fit.total}` : null],
       ["Gaps", ((o.fit && o.fit.gaps) || []).join(", ")], ["Role", c.role], ["Career note", c.career_note]]],
   ];
@@ -11119,7 +11174,6 @@ function rankWhyBody(r, n, ctx, nav) {
   return [
     h("div", { class: "rk-head" }, rankMedal(n), monogram(r.company),
       h("div", { class: "rk-title" }, h("h2", {}, r.company), h("div", { class: "muted small" }, r.url ? link(r.url, r.title) : r.title)),
-      r.status ? h("span", { class: "stagebadge", style: `--sc:var(--s-${r.status})` }, r.status) : null,
       h("div", { class: "rk-step" }, step("Previous job", n - 1, "‹"), h("span", { class: "rk-count", "aria-live": "polite" }, `${n + 1} of ${total}`),
         step("Next job", n + 1, "›")),
       closeButton(nav.close)),
@@ -11130,7 +11184,7 @@ function rankWhyBody(r, n, ctx, nav) {
         h("h4", { class: "rk-h" }, "How the score adds up"),
         Object.entries(r.parts).map(([k, p]) => partWhy(k, p, s.weights[k] || 0)),
         assumed.length ? h("div", { class: "rk-callout" },
-          h("b", {}, `${assumed.length} of the 5 parts ${assumed.length === 1 ? "has" : "have"} no real value`),
+          h("b", {}, `${assumed.length} of the ${Object.keys(r.parts).length} parts ${assumed.length === 1 ? "has" : "have"} no real value`),
           h("p", {}, "Each takes the default 50, which is in the score above until you supply the real one:"),
           h("div", { class: "nudges" }, assumed.map(k => nudge(k, r, nav.close))))
           : moves.length ? h("div", { class: "rk-card" }, h("h4", { class: "rk-h" }, "What would move this score"),
@@ -11275,11 +11329,12 @@ const TAB_INFO = {
     about: "Comps puts your live opportunities and any company you pick side by side, so you can compare pay, fit and company " +
       "health before you decide.",
     can: [
-      "See each opportunity as a column: its stage, pay, place, fit score and the people you know there.",
+      "See each opportunity as a column, best value first: pay, place, fit score and the people you know there. The best in a row is starred.",
+      "Read where each one stands (its stage and next date) in its own block. It never changes the order.",
+      "Mark your own chance of an offer: low, medium or high.",
+      "Get a note when two live processes will decide more than two weeks apart.",
       "Add any tracked job or company to compare with the box on the tab.",
-      "Keep what a recruiter told you about pay (base, bonus, equity) with that job.",
-      "Note a company's health: its funding, layoffs and rating, with where you read it.",
-      "Spot the best value in each row: it is starred.",
+      "Keep what a recruiter told you about pay, and a company's funding, layoffs and rating, with where you read it.",
     ],
     tips: [
       "Each pay chip links to where the number came from, so you can check it yourself.",
@@ -11483,13 +11538,13 @@ function openRankWhy(ctx, n) {
 function suggestCard(r, n, ctx) {
   const { s, byKey, scale } = ctx, opp = byKey.get(r.key), assumed = r.assumed || [];
   const sub = r.url ? link(r.url, r.title) : h("span", { class: "ttl" }, r.title);
-  return h("li", { class: "cmp-card" + (MEDALS[n] ? " m-" + MEDALS[n] : ""), style: `--i:${n};--sc:var(--s-${r.status})` },
+  // no stage on the card: how far along a job is plays no part in its rank (it is in the table, under "Where it stands")
+  return h("li", { class: "cmp-card" + (MEDALS[n] ? " m-" + MEDALS[n] : ""), style: `--i:${n}` },
     h("div", { class: "cmp-top" }, rankMedal(n), monogram(r.company), h("div", { class: "cmp-who" }, h("b", { title: r.company }, r.company), sub),
       scoreRing(r)),
-    h("div", { class: "cmp-meta" }, r.status ? h("span", { class: "stagebadge" }, r.status) : null,
-      assumed.length ? h("span", { class: "asm-badge" + (r.mostly_assumed ? " heavy" : ""),
-        title: "Parts with no real value, scored by the default 50: " + assumed.map(k => SUGGEST_PARTS[k]).join(", ") },
-      r.mostly_assumed ? `mostly assumed (${assumed.length})` : `${assumed.length} assumed`) : null),
+    assumed.length ? h("div", { class: "cmp-meta" }, h("span", { class: "asm-badge" + (r.mostly_assumed ? " heavy" : ""),
+      title: "Parts with no real value, scored by the default 50: " + assumed.map(k => SUGGEST_PARTS[k]).join(", ") },
+    r.mostly_assumed ? `mostly assumed (${assumed.length})` : `${assumed.length} assumed`)) : null,
     h("p", { class: "cmp-head" }, rankHeadline(r)),
     h("div", { class: "pbars" }, Object.entries(r.parts).map(([k, p]) => partBar(k, p))),
     assumed.length ? h("div", { class: "nudges" }, "Not found, default 50 assumed:", assumed.map(k => nudge(k, r))) : null,
@@ -11551,25 +11606,37 @@ async function renderComps() {
   }
 }
 
+// One calm line at the top when two live processes decide more than two weeks apart (comps.decision_gap words it, so the
+// text report and the tool say the same). It is worked out from your dates, and says so; it is not part of the ranking.
+function timingNote(t) {
+  if (!t) return null;
+  return h("div", { class: "timing-note", role: "note" }, icon("clock", 18),
+    h("div", {}, h("div", { class: "tn-k" }, "Timing", h("span", {}, " · worked out from your dates, not part of the ranking")),
+      h("p", {}, t.line)));
+}
+
 function drawComps(d) {
   const rows = d.opportunities, editing = rows.find(o => o.key === compView.editing);
   const picked = compView.picked;
   compView.ranks = new Map(d.suggestion.ranking.map((r, n) => [r.key, { n, r }]));
   const include = checkLine(compView.applied, "Include applications still at applied");
   include.box.onchange = () => { compView.applied = include.box.checked; remember("comps.applied", compView.applied ? "1" : ""); render(); };
-  const colour = o => o.status ? `--sc:var(--s-${o.status})` : "--sc:var(--line)";
+  compView.odds = new Map();  // each job's likelihood controls (the table's and the phone card's), kept in step
+  const colour = () => "--sc:var(--accent)";  // one accent for every column: the stage no longer colours it
   const table = h("div", { class: "table-wrap comp-table" }, h("table", { class: "comps" },
     h("thead", {}, h("tr", { class: "hd" }, h("th", { class: "lbl" }, ""), rows.map(o => h("th", { style: colour(o) }, compHead(o, false)))),
       h("tr", { class: "acts" }, h("th", { class: "lbl" }, ""), rows.map(o => h("th", { style: colour(o) }, compActions(o))))),
-    h("tbody", {}, COMP_ROWS.map((r, i) => h("tr", { class: compRowClass(i) },
-      h("th", { class: "lbl" }, compLabel(r[0])), rows.map(o => h("td", {}, compValue(o, d, r))))))));
+    h("tbody", {}, COMP_ROWS.map((r, i) => [opensStand(i) ? h("tr", { class: "sect" }, h("th", { class: "lbl" }, "Where it stands"),
+      h("td", { colspan: rows.length }, STAND_NOTE)) : null,
+    h("tr", { class: compRowClass(i) }, h("th", { class: "lbl" }, compLabel(r[0])), rows.map(o => h("td", {}, compValue(o, d, r))))]))));
   const cards = h("div", { class: "comp-cards" }, rows.map(o => h("div", { class: "panel", style: colour(o) },
-    compHead(o), h("dl", {}, COMP_ROWS.map(r => [h("dt", {}, compLabel(r[0])), h("dd", {}, compValue(o, d, r))])))));
+    compHead(o), h("dl", {}, COMP_ROWS.map((r, i) => [opensStand(i) ? h("dt", { class: "sect" }, h("b", {}, "Where it stands"), h("span", {}, STAND_NOTE)) : null,
+      h("dt", {}, compLabel(r[0])), h("dd", {}, compValue(o, d, r))])))));
   const company = compView.health && rows.find(o => o.company === compView.health);
   const form = editing ? compForm(editing) : company ? healthForm(company.company, company.health) : null;
   put(pagehead("Comps", "Opportunities and companies side by side. Pay as posted comes from the job; what recruiters told you " +
       "and what you know of a company you add with Pay details and Company health (or `jobwatch comp` and `jobwatch health`)."),
-    suggestionPanel(d.suggestion, rows), comparePicker(d),
+    timingNote(d.timing), suggestionPanel(d.suggestion, rows), comparePicker(d),
     picked ? null : h("div", { style: "margin:10px 0" }, include.el),
     form,
     rows.length ? [table, cards] : emptyState("Nothing to compare yet: add a job or a company above."));

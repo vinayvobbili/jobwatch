@@ -535,8 +535,8 @@ console.log(JSON.stringify({
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     got = json.loads(r.stdout)
-    assert got["all"] == {"progress": 10, "career": 35, "health": 25, "pay": 20, "fit": 10}
-    assert got["two"] == {"progress": 10, "career": 35, "pay": 25, "health": 15, "fit": 15}  # 20 + 10 shared
+    assert got["all"] == {"career": 35, "health": 25, "pay": 20, "fit": 10}  # no stage weight: it is not part of the score
+    assert got["two"] == {"career": 35, "pay": 25, "health": 15, "fit": 15}  # 20 + 10 shared
     assert got["any"] is None and got["none"] is None
     assert got["back"] == ["career", "health", "pay", "fit"] and got["dflt"] == []
 
