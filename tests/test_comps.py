@@ -72,19 +72,22 @@ def test_store_sets_keeps_the_rest_clears_and_forgets(tmp_path):
     store.close()
 
 
-def test_view_lists_live_stages_furthest_along_first(tracked):
+def test_view_lists_live_stages_best_value_first(tracked):
     cfg = config.load(tracked)
     store = Store(cfg.state)
     store.set_comp("manual:acme:platform-engineer", base="165-195K", asked="210-230K", note="max is 195K")
     store.set_comp("manual:globex:data-lead", base="150-190K", offered="180K")
     v = comps.view(cfg, store)
     assert v["today"] == date.today().isoformat()  # what the page counts "3 days ago" from
-    assert [o["company"] for o in v["opportunities"]] == ["Initech", "Acme", "Globex"]
-    acme = v["opportunities"][1]
+    # by what each is worth if offered (the suggestion's order), not by how far along it is: Initech is at an offer
+    # and still last
+    assert [o["company"] for o in v["opportunities"]] == ["Acme", "Globex", "Initech"]
+    assert [o["company"] for o in v["opportunities"]] == [r["company"] for r in v["suggestion"]["ranking"]]
+    acme = v["opportunities"][0]
     assert acme["pay"] == "$170K–$210K" and acme["places"] == ["Remote"] and acme["base_max"] == 195000
     assert acme["comp"]["asked"] == "210-230K" and acme["asked_max"] == 230000 and acme["offered_max"] is None
     assert acme["fit"] == {"score": 84, "met": 5, "total": 6, "gaps": ["Rust", "Kafka", "Go"], "stale": False}
-    assert v["opportunities"][0]["fit"]["met"] == 3 and v["opportunities"][2]["fit"] is None
+    assert v["opportunities"][2]["fit"]["met"] == 3 and v["opportunities"][1]["fit"] is None
     assert v["best"] == {"pay": ["manual:acme:platform-engineer"], "base": ["manual:acme:platform-engineer"],
                          "offered": [], "fit": ["manual:acme:platform-engineer"]}  # one offer isn't a comparison
     store.close()
@@ -94,7 +97,7 @@ def test_applied_on_request_and_named_jobs(tracked):
     cfg = config.load(tracked)
     store = Store(cfg.state)
     more = comps.view(cfg, store, (*comps.LIVE, "applied"))
-    assert [o["company"] for o in more["opportunities"]] == ["Initech", "Acme", "Globex", "Hooli"]
+    assert [o["company"] for o in more["opportunities"]] == ["Acme", "Globex", "Initech", "Hooli"]
     named = comps.view(cfg, store, keys=["hooli", "umbrella"])  # whatever the stage
     assert [o["status"] for o in named["opportunities"]] == ["applied", "rejected"]
     with pytest.raises(ValueError, match="can only compare open application stages"):
@@ -121,7 +124,7 @@ def test_text_marks_the_highest_in_a_row(tracked):
     store.set_comp("acme", base="165-195K", note="max is 195K")
     store.set_comp("globex", base="150-190K")
     out = comps.text(comps.view(cfg, store))
-    assert "Acme: Platform Engineer [interviewing]" in out and "  base: 165-195K *" in out
+    assert "Acme: Platform Engineer\n" in out and "    stage: interviewing" in out and "  base: 165-195K *" in out
     assert "  base: 150-190K\n" in out and "  posted pay: $170K–$210K *" in out and "  note: max is 195K" in out
     assert "gaps: Rust; Kafka; Go" in out and out.endswith("* highest in its row")
     assert comps.text({"stages": ["offer"], "opportunities": [], "best": {}}).startswith("Nothing to compare")
@@ -136,11 +139,11 @@ def test_cli_sets_clears_and_compares(tracked, capsys):
     assert "base 165-195K; asked 210-230K; note max is 195K" in capsys.readouterr().out
     cli.main([*c, "comps"])
     out = capsys.readouterr().out
-    blocks = [out.index(head) for head in ("\nInitech: ML Engineer [", "\nAcme: Platform Engineer [",
-                                           "\nGlobex: Data Lead [")]
+    blocks = [out.index(head) for head in ("\nAcme: Platform Engineer\n", "\nGlobex: Data Lead\n",
+                                           "\nInitech: ML Engineer\n")]
     assert blocks == sorted(blocks) and "Hooli" not in out and out.startswith("Suggestion (pay vs the best of these")
     cli.main([*c, "comps", "--applied"])
-    assert "Hooli: SRE [applied]" in capsys.readouterr().out
+    assert "Hooli: SRE\n" in capsys.readouterr().out
     cli.main([*c, "comps", "--format", "json", "hooli"])
     assert [o["company"] for o in json.loads(capsys.readouterr().out)["opportunities"]] == ["Hooli"]
     cli.main([*c, "comp", "acme", "--clear"])
@@ -176,10 +179,10 @@ def test_set_and_get_comps_tools(tracked, monkeypatch):
     assert got["company"] == "Globex" and got["comp"]["base"] == "150-190K"
     mcp.set_comp("globex", note="")
     v = mcp.get_comps()
-    assert [o["company"] for o in v["opportunities"]] == ["Initech", "Acme", "Globex"]
-    assert v["opportunities"][2]["comp"] == {"base": "150-190K", "bonus": None, "equity": None, "signon": None,
+    assert [o["company"] for o in v["opportunities"]] == ["Acme", "Globex", "Initech"]
+    assert v["opportunities"][1]["comp"] == {"base": "150-190K", "bonus": None, "equity": None, "signon": None,
                                              "asked": None, "offered": None, "note": None, "role": None,
-                                             "career_note": None, "glassdoor": None}
+                                             "career_note": None, "glassdoor": None, "likelihood": None}
     assert len(mcp.get_comps(stages=["applied"])["opportunities"]) == 1
     assert [o["company"] for o in mcp.get_comps(keys=["umbrella"])["opportunities"]] == ["Umbrella"]
     with pytest.raises(ToolError, match="no job matches"):
@@ -253,7 +256,7 @@ def test_a_company_with_no_job_is_a_column_of_its_own(tracked):
     store.close()
 
 
-def test_the_suggestion_weighs_pay_fit_progress_and_health(tracked):
+def test_the_suggestion_weighs_career_pay_fit_and_health(tracked):
     tracked.write_text(tracked.read_text() + "pay:\n  target: 180000-210000\n")
     cfg = config.load(tracked)
     store = Store(cfg.state)
@@ -266,7 +269,7 @@ def test_the_suggestion_weighs_pay_fit_progress_and_health(tracked):
     assert [r["company"] for r in s["ranking"]] == ["Initech", "Acme", "Globex"]
     initech, acme, globex = s["ranking"]
     assert initech["parts"]["pay"]["input"] == "$190K offered vs your $180K-$210K target"
-    assert initech["parts"]["progress"] == {"score": 100, "input": "offer", "known": True}
+    assert set(initech["parts"]) == {"career", "pay", "fit", "health"}  # how far along it is has no part
     assert initech["total"] == round(sum(comps.WEIGHTS[k] * p["score"] for k, p in initech["parts"].items()))
     # no real value found: the default 50 is the last resort, marked, never quietly counted
     assert acme["parts"]["health"] == {"score": 50, "input": "no company health kept", "known": False}
@@ -281,8 +284,8 @@ def test_the_suggestion_weighs_pay_fit_progress_and_health(tracked):
     # pay is the middle of the range posted ($160K-$190K): a band's top isn't what anyone is paid
     assert globex["reason"] == ("Posted pay $175K is 10% under your $180K-$210K target, but its health counts against "
                                 "it: recent layoffs, shrinking headcount, thin funding ($12.0M raised).")
-    assert comps.suggestion_text(s).startswith("Suggestion (pay vs your $180K-$210K target; weights: career 25%, "
-                                               "pay 30%, fit 20%, progress 10%, health 15%)")
+    assert comps.suggestion_text(s).startswith("Suggestion (pay vs your $180K-$210K target; weights: career 28%, "
+                                               "pay 33%, fit 22%, health 17%)")
     store.close()
 
 
@@ -292,7 +295,7 @@ def test_a_default_is_called_out_with_what_fills_it_and_goes_when_the_real_value
     store = Store(cfg.state)
     v = comps.view(cfg, store)
     initech = next(r for r in v["suggestion"]["ranking"] if r["company"] == "Initech")
-    # Initech has a fit and an offer's progress, but no pay, kind, role or health
+    # Initech has a fit, but no pay, kind, role or health
     assert initech["assumed"] == ["career", "pay", "health"] and initech["mostly_assumed"] is True
     by_part = {s["part"]: s for s in initech["fill"]}
     assert by_part["health"]["command"].startswith("jobwatch health Initech --listing")
@@ -477,13 +480,16 @@ def test_the_watchlist_sets_the_weights(tracked):
         return config.load(tracked)
 
     assert config.load(tracked).comps.weights == pytest.approx(config.COMP_WEIGHTS)
-    cfg = load("comps:\n  weights: {career: 50, pay: 50, fit: 0, progress: 0, health: 0}\n")
-    assert cfg.comps.weights == pytest.approx({"career": .5, "pay": .5, "fit": 0, "progress": 0, "health": 0})
+    cfg = load("comps:\n  weights: {career: 50, pay: 50, fit: 0, health: 0}\n")
+    assert cfg.comps.weights == pytest.approx({"career": .5, "pay": .5, "fit": 0, "health": 0})
+    # a watchlist from before still names the weight of how far along it is: read, and ignored
+    cfg = load("comps:\n  weights: {career: 50, pay: 50, fit: 0, progress: 40, health: 0}\n")
+    assert cfg.comps.weights == pytest.approx({"career": .5, "pay": .5, "fit": 0, "health": 0})
     cfg = load("comps:\n  weights: {career: 2}\n")  # the rest keep their defaults, then all add up to 1
     assert sum(cfg.comps.weights.values()) == pytest.approx(1) and cfg.comps.weights["career"] > 0.6
     for bad, message in [("{taste: 1}", "unknown comps.weights name"), ("{pay: -1}", "comps.weights.pay must be"),
                          ("{pay: x}", "comps.weights.pay must be"), ("[1]", "comps.weights looks like"),
-                         ("{career: 0, pay: 0, fit: 0, progress: 0, health: 0}", "can't all be 0")]:
+                         ("{career: 0, pay: 0, fit: 0, health: 0}", "can't all be 0")]:
         with pytest.raises(config.ConfigError, match=message):
             load(f"comps:\n  weights: {bad}\n")
     with pytest.raises(config.ConfigError, match="unknown comps setting"):
@@ -495,7 +501,7 @@ def test_the_weights_change_the_ranking(tracked):
     store = Store(cfg.state)
     store.set_health("Globex", kind="tech")
     store.set_comp("globex", role="product")
-    tracked.write_text(tracked.read_text() + "comps:\n  weights: {career: 1, pay: 0, fit: 0, progress: 0, health: 0}\n")
+    tracked.write_text(tracked.read_text() + "comps:\n  weights: {career: 1, pay: 0, fit: 0, health: 0}\n")
     only_career = config.load(tracked)
     s = comps.view(only_career, store)["suggestion"]
     assert s["ranking"][0]["company"] == "Globex" and s["ranking"][0]["total"] == 95
@@ -505,7 +511,7 @@ def test_the_weights_change_the_ranking(tracked):
 
 def test_worth_orders_jobs_by_the_same_rules_as_the_suggestion(tracked):
     tracked.write_text(tracked.read_text() + "pay:\n  target: 180000-210000\ncomps:\n"
-                               "  weights: {career: 25, pay: 25, fit: 20, progress: 15, health: 15}\n")
+                               "  weights: {career: 25, pay: 25, fit: 20, health: 15}\n")
     cfg = config.load(tracked)
     store = Store(cfg.state)
     store.set_health("Acme", kind="tech")

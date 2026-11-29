@@ -4,6 +4,11 @@ pay (base, bonus, equity, sign-on, what you asked for, what they offered, a note
 `jobwatch comp`, the `set_comp` tool or the page. The page, `jobwatch comps` and the `get_comps` tool all read
 it here.
 
+How far along an application is never changes how jobs compare: the order and the suggestion rank on what the job
+is worth if offered (career value, pay, fit, company health). Stage and dates are shown on their own, as an input
+for odds and timing: the person's own likelihood (low, medium or high, set by hand, never computed) and a notice
+when two live processes decide more than TIMING_GAP_DAYS apart (see decision_gap).
+
 A company's health (public or private, funding, layoffs, rating, a risk note) is kept per company the same way:
 `jobwatch health`, the `set_company_health` tool or the page; so is what kind of company it is (tech, consulting or
 enterprise), and per job its role (building the product, customer-facing, internal tools) and a career note, which
@@ -18,7 +23,7 @@ import re
 import shlex
 from datetime import date
 
-from . import estimate, lca, paysources
+from . import estimate, lca, paysources, timeline
 from .config import COMP_WEIGHTS, Config, Goals
 from .contacts import company_key
 from .score import resume_id
@@ -26,14 +31,15 @@ from .store import COMP_FIELDS, ENDED, STAGES, Store
 from .watch import _fits, load_contacts
 
 LIVE = ("screening", "interviewing", "offer")  # the stages compared unless asked for more
-ORDER = ("offer", "interviewing", "screening", "applied")  # furthest along first
 MOST_CONTACTS = 3
 MOST_GAPS = 3
 STALE_DAYS = 90  # health older than this is marked stale
+TIMING_GAP_DAYS = 14  # live processes deciding further apart than this get a notice
 # What the suggestion weighs, as a share of its score, unless the watchlist's comps.weights say otherwise: career
-# value, pay against your target, the fit score, how far along the process is, and the company's health. Each
-# part is 0-100 (see the _career, _pay, _fit, _progress and _health rules).
+# value, pay against your target, the fit score, and the company's health. Each part is 0-100 (see the _career,
+# _pay, _fit and _health rules). How far along the process is isn't one: it says nothing of what the job is worth.
 WEIGHTS = COMP_WEIGHTS
+NEXT_FROM = {"round": "its next scheduled round", "next step": "its follow-up day"}  # where a next_date came from
 KIND_BASE = {"tech": 80, "consulting": 55, "enterprise": 40}  # the career part by the kind of company
 KIND_WORDS = {"tech": "tech company", "consulting": "consulting", "enterprise": "enterprise"}
 ROLE_ADJUST = {"product": 15, "customer": 5, "internal": -5}  # added to it by what the job builds
@@ -44,7 +50,6 @@ GOAL_STAGE_SCORES = (10, 0, -10)  # added by the company's stage (from its healt
 STAGE_WORDS = {"startup": "startup", "growth": "growth stage", "public": "public company"}
 _EARLY = re.compile(r"\b(?:pre-?seed|seed|angel|series\s*[ab])\b", re.I)
 _LATER = re.compile(r"\b(?:series\s*[c-z]|late[- ]stage|pre-?ipo)\b", re.I)
-PROGRESS = {"offer": 100, "interviewing": 70, "screening": 40, "applied": 15}
 THIN = 20_000_000  # a private company that raised less than this in all counts as thinly funded
 NEUTRAL = 50  # the default of a part with no real value to be found (always said): neither for nor against
 MOSTLY_ASSUMED = 3  # this many parts scored by the default and the card says its score is mostly assumed
@@ -233,13 +238,6 @@ def _fit(row: dict) -> tuple[int, str, str]:
     return s, f"fit {s}/100, must-haves {fit['met']}/{fit['total']}", f"fit is {s}/100"
 
 
-def _progress(row: dict) -> tuple[int, str, str]:
-    s = row["status"]
-    words = {"offer": "it is already an offer", "interviewing": "you are interviewing",
-             "screening": "it is only at screening", "applied": "you have only applied"}
-    return PROGRESS.get(s, 0), s, words.get(s, f"it is {s}")
-
-
 def _health(row: dict) -> tuple[int, str, str]:
     """Start at 70 for a company we know a little of; public +10; a rating of 4.0+ +10, under 3.3 -10; recent
     layoffs -25; shrinking headcount -10, growing +10; a private company that raised under THIN -15; a risk note
@@ -308,7 +306,6 @@ def fill_steps(row: dict, assumed: list[str]) -> list[dict]:
         "career": ("the company's kind and the job's role", f"{kind}; {role}"),
         "pay": ("the base or offer a recruiter gave (the posting lists none)", f"jobwatch comp {key} --base 165-195K"),
         "fit": ("a fit score: read the posting and score it", f"open {key} in the page: Details, Read posting"),
-        "progress": ("the application's stage", f"jobwatch mark {key} screening"),
         "health": ("what you know of the company's health",
                    f"jobwatch health {company} --listing private --rating 4.1 --layoffs none"),
     }
@@ -339,19 +336,19 @@ def missing_text(v: dict) -> str:
 
 def suggest(cfg: Config, rows: list[dict]) -> dict:
     """{"weights", "target", "target_low", "target_high" (dollars, for the page's gauge), "ranking"}: the
-    opportunities best first (each with its pay marker, see pay_marker), by the weighted sum of five parts (career
-    value, pay against your target, fit, how far along, company health), each part 0-100 with the input it came
-    from, and a sentence on why: the strongest reason for it, and the weakest if that is a worry. The weights are
-    the watchlist's comps.weights (see WEIGHTS for the default). Only rules, no model: the same data gives the
-    same ranking."""
+    opportunities best first (each with its pay marker, see pay_marker), by the weighted sum of four parts (career
+    value, pay against your target, fit, company health), each part 0-100 with the input it came from, and a
+    sentence on why: the strongest reason for it, and the weakest if that is a worry. The weights are the
+    watchlist's comps.weights (see WEIGHTS for the default). Only rules, no model: the same data gives the same
+    ranking. The stage never enters it: a job moving to a later stage keeps its place (a tie keeps the order of
+    `rows`)."""
     weights = cfg.comps.weights
     target = _target(cfg)
     top = max((r[f"{k}_mid"] for r in rows for k in ("offered", "base") if r[f"{k}_mid"]), default=0) \
         or max((r["pay_mid"] or 0 for r in rows), default=0) or 1
     ranking = []
     for r in rows:
-        parts = dict(zip(WEIGHTS, (_career(r, cfg.goals), _pay(r, target, top), _fit(r), _progress(r), _health(r)),
-                         strict=True))
+        parts = dict(zip(WEIGHTS, (_career(r, cfg.goals), _pay(r, target, top), _fit(r), _health(r)), strict=True))
         total = round(sum(weights[k] * p[0] for k, p in parts.items()))
         known = {k: p for k, p in parts.items() if p[1] not in UNKNOWN}
         best = max(known, key=lambda k: parts[k][0] * weights[k], default=None)
@@ -374,8 +371,8 @@ def suggest(cfg: Config, rows: list[dict]) -> dict:
 
 def worth(cfg: Config, store: Store, jobs: list[tuple]) -> dict[str, dict]:
     """{job key: {"score", "parts"}}: how worth it each (job, fit) pair is, for Today's and the queue's "Worth it"
-    order. The same rules as the Comps suggestion (career, pay, fit, company health; the comps.weights, scaled to
-    add up to 1 without progress, which a job not applied to yet has none of), from what is kept: the pay is the
+    order. The same rules as the Comps suggestion (career, pay, fit, company health; the comps.weights), from what
+    is kept: the pay is the
     middle of the posted range (or what a recruiter told you, if kept), the career and health those of its
     company, and a part with no real value to be found takes the NEUTRAL default (listed in "assumed"). fit is
     the stored score as the lists carry it, or None.
@@ -397,12 +394,11 @@ def worth(cfg: Config, store: Store, jobs: list[tuple]) -> dict[str, dict]:
                      "pay_mid": sum(posted) / len(posted) if posted else None})
     top = max((r[f"{k}_mid"] for r in rows for k in ("offered", "base") if r[f"{k}_mid"]), default=0) \
         or max((r["pay_mid"] or 0 for r in rows), default=0) or 1
-    weights = {k: w for k, w in cfg.comps.weights.items() if k != "progress"}
-    scale = sum(weights.values())
+    weights = cfg.comps.weights
     out = {}
     for r in rows:
         parts = {"career": _career(r, cfg.goals), "pay": _pay(r, target, top), "fit": _fit(r), "health": _health(r)}
-        score = sum(weights[k] * p[0] for k, p in parts.items()) / scale if scale else NEUTRAL
+        score = sum(weights[k] * p[0] for k, p in parts.items())
         out[r["key"]] = {"score": round(score), "parts": {k: _shown(p) for k, p in parts.items()},
                          "assumed": [k for k, p in parts.items() if p[1] in UNKNOWN]}
     return out
@@ -413,7 +409,8 @@ def _company_row(name: str, healths: dict) -> dict:
     the way it was first written)."""
     name = (healths.get(company_key(name)) or {}).get("name") or name.strip()
     return {"key": f"company:{company_key(name)}", "kind": "company", "company": name, "title": "", "url": "",
-            "status": "", "applied_at": None, "next_step": None, "follow_up": None, "pay": "", "pay_max": None,
+            "status": "", "applied_at": None, "next_step": None, "follow_up": None, "next_date": None,
+            "next_date_from": None, "pay": "", "pay_max": None,
             "places": [], "fit": None, "contacts": [], "comp": dict.fromkeys(COMP_FIELDS), "base_max": None,
             "asked_max": None, "offered_max": None, "pay_mid": None, "base_mid": None, "asked_mid": None,
             "offered_mid": None, "health": aged(healths.get(company_key(name)))}
@@ -430,13 +427,58 @@ def choices(store: Store) -> list[dict]:
                   for k, h in sorted(store.healths().items()) if k not in have]
 
 
+def next_date(rec: dict, stored: list[dict], today: date) -> tuple[str | None, str | None]:
+    """(day, where it came from) of the next decision point of a live application: its next scheduled round
+    ("round"), else its follow-up day ("next step"), as long as it isn't past; (None, None) when it has neither,
+    or has ended. The day is YYYY-MM-DD."""
+    if rec["status"] in ENDED:
+        return None, None
+    nxt = timeline.build(rec, stored, today=today)["next"]
+    if nxt and nxt.get("day"):
+        return nxt["day"], "round"
+    if rec.get("follow_up") and rec["follow_up"] >= today.isoformat():
+        return rec["follow_up"], "next step"
+    return None, None
+
+
+def _md(day: str) -> str:
+    return f"{int(day[5:7])}/{int(day[8:10])}"
+
+
+def decision_gap(rows: list[dict], gap: int = TIMING_GAP_DAYS) -> dict | None:
+    """When two live processes decide more than `gap` days apart: {gap_days, earliest, latest (each {key, company,
+    date}), line}, the line being the notice in plain words; else None. Each company counts by its soonest date
+    (rows with no date, ended ones and company-only columns are left out), and two companies are needed."""
+    soonest: dict[str, dict] = {}
+    for r in rows:
+        if r["kind"] != "job" or r["status"] in ENDED or not r.get("next_date"):
+            continue
+        k = company_key(r["company"])
+        if k not in soonest or r["next_date"] < soonest[k]["date"]:
+            soonest[k] = {"key": r["key"], "company": r["company"], "date": r["next_date"]}
+    if len(soonest) < 2:
+        return None
+    first, last = min(soonest.values(), key=lambda s: (s["date"], s["company"])), \
+        max(soonest.values(), key=lambda s: (s["date"], s["company"]))
+    days = (date.fromisoformat(last["date"]) - date.fromisoformat(first["date"])).days
+    if days <= gap:
+        return None
+    return {"gap_days": days, "earliest": first, "latest": last,
+            "line": f"{first['company']} decides about {_md(first['date'])}; {last['company']} about "
+                    f"{_md(last['date'])}: {days} days apart. You may need to ask the later one to move faster, "
+                    "or the earlier one for more time."}
+
+
 def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[str] | None = None,
          companies: list[str] | None = None) -> dict:
     """{"stages": [...], "opportunities": [...], "best": {...}}: the applications at these stages, or, when keys
     and/or companies are given, just those: the jobs named in keys (whatever their stage) in that order, then a
-    column of only health for each company name, even one with no job. Each has key, kind (job or company),
-    company, title, url, status,
-    applied_at, next_step, follow_up, pay (as posted), pay_max, pay_estimate (for a job whose posting lists no pay:
+    column of only health for each company name, even one with no job. Without keys or companies the jobs are in
+    the suggestion's order, best first, so a later stage never moves a job up or down. Each has key, kind (job or
+    company), company, title, url, status,
+    applied_at, next_step, follow_up, next_date (the day of its next scheduled round, else its follow-up day, from
+    today on; None if neither) and next_date_from (round or next step), pay (as posted), pay_max, pay_estimate (for
+    a job whose posting lists no pay:
     {estimate: true, low, mid, high, basis, label, detail}, a guess from what a recruiter told you, H-1B filings
     or Levels.fyi, never used in the suggestion; None otherwise), places, fit ({score, met, total, gaps, stale}
     or None), contacts, comp (what was kept: base, bonus, equity, signon, asked, offered, note) and base_max,
@@ -452,8 +494,9 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
         found = [store.find(k) for k in keys or []]
     else:
         found = [r for r in store.jobs(stages, include_closed=True) if r[1]["status"] in stages]
-        found.sort(key=lambda r: (ORDER.index(r[1]["status"]) if r[1]["status"] in ORDER else len(ORDER),
-                                  r[1]["applied_at"] or ""))
+        found.sort(key=lambda r: (r[1]["applied_at"] or "", r[0].key))  # the stage has no say; see the order below
+    today = date.today()
+    stored = store.rounds_for([j.key for j, _ in found])
     rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
     fits = _fits(store, rid) if rid else {}
     known, kept, healths = load_contacts(cfg), store.comps(), store.healths()
@@ -468,10 +511,12 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
                   "pay_mid": sum(posted) / len(posted) if posted else None}
         filed = lca.for_job(filings, job, cfg.filters_for(job).home_state, unposted_only=True)
         guess = estimate.for_job(cfg, store, job, comps=kept, filings=filed)
+        day, source = next_date(rec, stored.get(job.key, []), today)
         rows.append({
             "key": job.key, "kind": "job", "company": job.display_company, "title": job.title, "url": job.url,
             "status": rec["status"], "applied_at": rec["applied_at"], "next_step": rec["next_step"],
-            "follow_up": rec["follow_up"], "pay": job.pay(), "pay_max": job.salary_max or job.salary_min,
+            "follow_up": rec["follow_up"], "next_date": day, "next_date_from": source,
+            "pay": job.pay(), "pay_max": job.salary_max or job.salary_min,
             "pay_estimate": guess.to_dict() if guess else None,
             "places": job.places, "lca_pay": lca.as_dict(filed),
             "fit": {"score": fit["score"], "met": fit["must_haves_met"], "total": fit["must_haves_total"],
@@ -486,17 +531,22 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
             **ranges})
     if filings:
         filings.close()
+    suggestion = suggest(cfg, [r for r in rows if r["kind"] == "job"])
+    if not (keys or companies):  # the order of the suggestion's ranking: value if offered, never the stage
+        place = {r["key"]: n for n, r in enumerate(suggestion["ranking"])}
+        rows.sort(key=lambda r: place[r["key"]])
     rows += [_company_row(name, healths) for name in companies or [] if company_key(name)]
     best = {"pay": _best(rows, lambda r: r["pay_max"]), "base": _best(rows, lambda r: r["base_max"]),
             "offered": _best(rows, lambda r: r["offered_max"]),
             "fit": _best(rows, lambda r: r["fit"] and round(r["fit"]["score"]))}
-    return {"stages": list(stages), "today": date.today().isoformat(), "opportunities": rows, "best": best,
-            "choices": choices(store), "suggestion": suggest(cfg, [r for r in rows if r["kind"] == "job"])}
+    return {"stages": list(stages), "today": today.isoformat(), "opportunities": rows, "best": best,
+            "choices": choices(store), "suggestion": suggestion, "timing": decision_gap(rows)}
 
 
 def text(v: dict) -> str:
-    """The same comparison for the terminal: one block per opportunity, furthest along first, with * after the
-    highest in a row."""
+    """The same comparison for the terminal: one block per opportunity, in the suggestion's order, with * after the
+    highest in a row. What is worth to you comes first; where each stands (stage, dates, your likelihood) is a
+    section of its own after it, which the order never reads. The timing notice, when there is one, opens it."""
     rows, best = v["opportunities"], v["best"]
     if not rows:
         return f"Nothing to compare: no applications at {', '.join(v['stages'])} (--applied adds the applied ones)."
@@ -515,7 +565,7 @@ def text(v: dict) -> str:
             fit_line += " *" if r["key"] in best["fit"] else ""
             fit_line += f"; gaps: {'; '.join(fit['gaps'])}" if fit["gaps"] else ""
         know = "; ".join(p["name"] + (f" ({p['position']})" if p["position"] else "") for p in r["contacts"])
-        rest = [("applied", r["applied_at"]), ("next", next_step), ("place", "; ".join(r["places"])),
+        rest = [("place", "; ".join(r["places"])),
                 ("posted pay", star(r, "pay", r["pay"])),
                 ("est. pay", (r.get("pay_estimate") or {}).get("label")
                  and f"{r['pay_estimate']['label']} (an estimate: {r['pay_estimate']['detail']})"),
@@ -525,11 +575,16 @@ def text(v: dict) -> str:
                 ("offered", star(r, "offered", c["offered"])), ("fit", fit_line), ("know", know),
                 ("note", c["note"]), ("role", ROLE_WORDS.get(c["role"])), ("career note", c["career_note"]),
                 *health_lines(r["health"]), ("link", r["url"]), ("key", r["key"])]
-        head = (f"{r['company']}: {r['title']} [{r['status']}]" if r["kind"] == "job"
-                else f"{r['company']} [company only]")
-        blocks.append("\n".join([head]
-                                + [f"  {name}: {value}" for name, value in rest if value]))
-    ranked = suggestion_text(v["suggestion"]) + "\n\n" if v["suggestion"]["ranking"] else ""
+        head = f"{r['company']}: {r['title']}" if r["kind"] == "job" else f"{r['company']} [company only]"
+        stands = [("stage", r["status"]), ("applied", r["applied_at"]), ("next", next_step),
+                  ("next decision", r["next_date"] and f"{r['next_date']} ({NEXT_FROM[r['next_date_from']]})"),
+                  ("likelihood", c["likelihood"] and f"{c['likelihood']} (your own estimate)")]
+        stands = [f"    {name}: {value}" for name, value in stands if value]
+        blocks.append("\n".join([head] + [f"  {name}: {value}" for name, value in rest if value]
+                                + (["  where it stands (not part of the order):", *stands] if stands else [])))
+    timing = v.get("timing")
+    ranked = (f"Timing: {timing['line']}\n\n" if timing else "") \
+        + (suggestion_text(v["suggestion"]) + "\n\n" if v["suggestion"]["ranking"] else "")
     return (ranked + "\n\n".join(blocks)
             + ("\n\n* highest in its row" if any(best.values()) else ""))
 

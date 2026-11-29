@@ -108,6 +108,7 @@ from .store import (
     COMPANY_KINDS,
     ENDED,
     HEALTH_FIELDS,
+    LIKELIHOODS,
     LISTINGS,
     ROLES,
     STAGES,
@@ -3380,6 +3381,9 @@ def build_parser() -> argparse.ArgumentParser:
                    "(builds internal tools for the business); the career part of the `comps` suggestion reads it")
     p.add_argument("--career-note", dest="career_note", help="a few words on its career value, e.g. "
                    "'observability product, staff IC'")
+    p.add_argument("--likelihood", choices=(*LIKELIHOODS, ""), help="your own read of how likely an offer is: "
+                   "low, medium or high ('' clears it). Set by hand, never computed; `comps` shows it apart from "
+                   "the order, which it never changes")
     p.add_argument("--clear", action="store_true", help="forget everything kept for this job first")
     p.add_argument("--estimate", action="store_true", help="print an estimated base for a job whose posting lists "
                    "no pay (from a recruiter's figures, similar jobs', H-1B filings or Levels.fyi), with where it "

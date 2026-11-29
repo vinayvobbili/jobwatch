@@ -40,7 +40,9 @@ SNOOZE_DAYS = 21
 VERDICTS = ("use", "skip")  # what can be said of a person to ask for a referral
 # What a recruiter said about pay, then what the job is for your career: its role (ROLES) and a few words on why.
 COMP_FIELDS = ("base", "bonus", "equity", "signon", "asked", "offered", "note", "role", "career_note",
-               "glassdoor")  # glassdoor: a figure typed in by hand, never fetched
+               "glassdoor",  # a figure typed in by hand, never fetched
+               "likelihood")  # the person's own read of the odds of an offer (LIKELIHOODS), never computed
+LIKELIHOODS = ("low", "medium", "high")
 ROLES = ("product", "customer", "internal")  # builds the company's product; customer-facing engineering; internal tools
 # What is known of a company's health, per company: public or private, stage and last round, total raised, revenue
 # or growth, headcount trend, recent layoffs, employee rating, a risk note, source links, and the day it was true;
@@ -283,6 +285,7 @@ CREATE TABLE IF NOT EXISTS comps (
     role TEXT,
     career_note TEXT,
     glassdoor TEXT,
+    likelihood TEXT,
     set_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS company_health (
@@ -401,6 +404,7 @@ _BOARD_CHECK_COLUMNS = (("board_checks", "fail_kind", "TEXT"), ("board_checks", 
 _LATER_COLUMNS = (("pay_pages", "gone", "INTEGER NOT NULL DEFAULT 0"),
                   ("activity", "notable", "INTEGER NOT NULL DEFAULT 0"),
                   ("comps", "role", "TEXT"), ("comps", "career_note", "TEXT"), ("comps", "glassdoor", "TEXT"),
+                  ("comps", "likelihood", "TEXT"),
                   ("company_health", "kind", "TEXT"), ("company_health", "lca_page", "TEXT"),
                   ("unwatched", "looked_at", "TEXT"), *_BOARD_CHECK_COLUMNS,
                   ("morning_digests", "total", "INTEGER NOT NULL DEFAULT 0"))
@@ -2234,15 +2238,19 @@ class Store:
     def set_comp(self, key: str, **fields: str | None):
         """Keep what a recruiter said about pay for a job (base, bonus, equity, signon, asked, offered, note), as
         written ("165-195K", "10% target"), and what the job is for your career: its role (see ROLES) and a
-        career_note. None leaves a field as it is; an empty string clears it."""
+        career_note, and the person's own read of the odds of an offer: likelihood (see LIKELIHOODS), set by hand and
+        never computed. None leaves a field as it is; an empty string clears it."""
         if unknown := set(fields) - set(COMP_FIELDS):
             raise ValueError(f"unknown compensation field: {', '.join(sorted(unknown))}")
         if fields.get("role") and fields["role"].strip().lower() not in ROLES:
             raise ValueError(f"role must be {', '.join(ROLES[:-1])} or {ROLES[-1]}")
+        if fields.get("likelihood") and fields["likelihood"].strip().lower() not in LIKELIHOODS:
+            raise ValueError(f"likelihood must be {', '.join(LIKELIHOODS[:-1])} or {LIKELIHOODS[-1]}")
         key = self.find(key)[0].key
         given = {k: v.strip() or None for k, v in fields.items() if v is not None}
-        if given.get("role"):
-            given["role"] = given["role"].lower()
+        for name in ("role", "likelihood"):
+            if given.get(name):
+                given[name] = given[name].lower()
         have = self.comp(key) or {}
         merged = {k: given.get(k, have.get(k)) for k in COMP_FIELDS}
         with self.db:

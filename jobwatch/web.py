@@ -1420,7 +1420,8 @@ class App:
 
     def post_comp(self, body) -> dict:
         """What a recruiter said about pay for one job: any of base, bonus, equity, signon, asked, offered,
-        note, role (product, customer or internal) and career_note; one left out stays, an empty one is cleared."""
+        note, role (product, customer or internal), career_note and likelihood (low, medium or high: the person's
+        own estimate of an offer); one left out stays, an empty one is cleared."""
         def run(cfg, store):
             try:
                 store.set_comp(body.get("key") or "", **{f: body.get(f) for f in COMP_FIELDS})

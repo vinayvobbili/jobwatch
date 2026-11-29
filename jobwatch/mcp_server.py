@@ -845,11 +845,16 @@ def get_comps(
     them with set_comp), and the company's health (set it with set_company_health; stale when older than 90
     days: research it again). best says which opportunity is highest in posted pay, base, offered and fit.
     suggestion ranks them by rules (career value from the company's kind and the job's role, pay against the
-    person's target, fit, how far along, company health) with the weights, each part's score and input, and a
+    person's target, fit, company health) with the weights, each part's score and input, and a
     reason: explain it, and say what is missing (no health kept, no kind or role, no pay known) rather than
     guessing. A part with no real value is scored by the default 50 and listed in the ranking row's "assumed" (its
     part has known: false: say "not found, default 50 assumed"); "fill" says what to look up and run to replace
-    each default with the real value: look for it first, then set_comp or set_company_health. Use it when the
+    each default with the real value: look for it first, then set_comp or set_company_health. The order and the
+    suggestion never read the stage: how far along a process is says nothing of what the job is worth, only of
+    odds and timing. Those are separate: each opportunity's next_date (its next scheduled round, else its
+    follow-up day; next_date_from says which), comp.likelihood (low, medium or high: the person's own estimate, set with
+    set_comp, never computed: don't guess it), and timing, set when two live processes decide more than 14 days
+    apart (its line says which two and offers what to ask them; pass it on in those words). Use it when the
     person asks how their opportunities compare; for one application's status use list_applications."""
     cfg, store = _open()
     try:
@@ -884,9 +889,14 @@ def set_comp(
         "platforms for the business). Empty clears it."))] = None,
     career_note: Annotated[str | None, Field(description=(
         "A few words on its career value (\"observability product, staff IC\"). Empty clears it."))] = None,
+    likelihood: Annotated[Literal["low", "medium", "high", ""] | None, Field(description=(
+        "The person's own read of how likely an offer is. Set it only when the person tells you; never guess it "
+        "from the stage. It is an input for odds and timing, never part of the comparison's order. Empty clears "
+        "it."))] = None,
 ) -> dict:
     """Keep what a recruiter told the person about pay for a job, so get_comps can put it next to the others, and
-    what the job is for their career (role, career_note). Only the
+    what the job is for their career (role, career_note), and how likely the person thinks an offer is
+    (likelihood). Only the
     fields given change; an empty string clears one. Write amounts the way they were said ("165-195K",
     "$215,000"): the first amount found is read to mark the highest. Returns what is kept for the job."""
     _, store = _open()
@@ -894,7 +904,8 @@ def set_comp(
         try:
             job, _ = store.find(key)
             store.set_comp(job.key, base=base, bonus=bonus, equity=equity, signon=signon, asked=asked,
-                           offered=offered, note=note, role=role, career_note=career_note, glassdoor=glassdoor)
+                           offered=offered, note=note, role=role, career_note=career_note, glassdoor=glassdoor,
+                           likelihood=likelihood)
         except (KeyError, ValueError) as e:
             raise ToolError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
         return {"key": job.key, "company": job.display_company, "title": job.title, "comp": store.comp(job.key)}

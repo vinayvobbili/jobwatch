@@ -497,13 +497,16 @@ def _incoming(raw, path: Path) -> Incoming:
 
 
 # What the Comps suggestion weighs (see comps.py), as a share of its score, when the watchlist doesn't say.
-COMP_WEIGHTS = {"career": 0.25, "pay": 0.30, "fit": 0.20, "progress": 0.10, "health": 0.15}
+COMP_WEIGHTS = {k: w / 90 for k, w in {"career": 25, "pay": 30, "fit": 20, "health": 15}.items()}
+# A weight for how far along an application is, which the suggestion once had: how far along it is doesn't change how
+# jobs compare (it only says when and how likely), so a watchlist that still names it is read and the weight ignored.
+RETIRED_COMP_WEIGHTS = ("progress",)
 
 
 @dataclass(frozen=True)
 class Comps:
-    """comps in the watchlist: how much each part of the Comps suggestion counts (career, pay, fit, progress,
-    health). Written as any numbers 0 or more; they are scaled to add up to 1. A part left out keeps its default."""
+    """comps in the watchlist: how much each part of the Comps suggestion counts (career, pay, fit, health). Written
+    as any numbers 0 or more; they are scaled to add up to 1. A part left out keeps its default."""
     weights: dict = field(default_factory=lambda: dict(COMP_WEIGHTS))
 
 
@@ -512,6 +515,7 @@ def _comps(raw, path: Path) -> Comps:
     given = raw.get("weights") or {}
     if not isinstance(given, dict):
         raise ConfigError(f"{path}: comps.weights looks like {{career: 25, pay: 30, fit: 20}}, got {given!r}")
+    given = {k: v for k, v in given.items() if k not in RETIRED_COMP_WEIGHTS}
     if unknown := set(given) - set(COMP_WEIGHTS):
         raise ConfigError(f"{path}: unknown comps.weights name(s): {', '.join(sorted(map(str, unknown)))} "
                           f"(use {', '.join(COMP_WEIGHTS)})")
@@ -1835,7 +1839,7 @@ scoring:
 
 # How the Comps tab ranks your opportunities (any numbers, scaled to add up to 1). See docs/guide/comps.md.
 # comps:
-#   weights: {career: 25, pay: 30, fit: 20, progress: 10, health: 15}
+#   weights: {career: 25, pay: 30, fit: 20, health: 15}
 
 # Companies to watch (from alerts, `add` and HN posts):
 # suggestions:
