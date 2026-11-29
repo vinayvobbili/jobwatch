@@ -1,8 +1,9 @@
-"""The Comps tab keeps where an application stands apart from what it is worth, in a real browser: a "Where it stands" block
-(stage, dates, your own chance of an offer) under its own caption, the column heads and the order carrying no stage, a
-low/medium/high control that saves at once and is kept in step between the table and a phone's cards, and one calm notice
-when two live processes decide more than two weeks apart. The data is made up. With JOBWATCH_SHOTS=<folder> the tab is saved
-as comps-odds-{light,dark,narrow}.png for looking at it. Skipped where Playwright or its browser isn't installed."""
+"""The Comps tab keeps where an application stands apart from what it is worth, in a real browser: a "Where it
+stands" block (stage, dates, your own chance of an offer) under its own caption, the column heads and the order
+carrying no stage, a low/medium/high control that saves at once and is kept in step between the table and a phone's
+cards, and one calm notice when two live processes decide more than two weeks apart. The data is made up. With
+JOBWATCH_SHOTS=<folder> the tab is saved as comps-odds-{light,dark,narrow}.png for looking at it. Skipped where
+Playwright or its browser isn't installed."""
 
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
 from datetime import date, timedelta
@@ -27,7 +28,8 @@ def decisions(watchlist):
     """Three live applications deciding 4, 12 and 27 days from now (Initech and Hooli 23 days apart at the ends), with
     pay told for two. List it before `page` in a test's arguments, so the page opens with them."""
     store = Store(config.load(watchlist).state)
-    for company, title, status, pay in [("Initech", "Data Lead", "offer", "190K"), ("Globex", "Platform Engineer", "interviewing", "175K"),
+    for company, title, status, pay in [("Initech", "Data Lead", "offer", "190K"),
+                                        ("Globex", "Platform Engineer", "interviewing", "175K"),
                                         ("Hooli", "SRE", "screening", None)]:
         store.add(company, title, status=status, applied=days(-20), location="Boulder, CO")
         if pay:
@@ -99,7 +101,8 @@ def test_the_chance_of_an_offer_is_your_own_pick_saved_at_once_and_cleared_by_a_
     store = Store(config.load(watchlist).state)
     assert (store.comp(INITECH) or {}).get("likelihood") is None
     store.close()
-    assert page.locator(".srcnote.mine").first.inner_text() == "Your estimate"  # marked as yours, apart from the worked-out dates
+    # marked as yours, apart from the worked-out dates
+    assert page.locator(".srcnote.mine").first.inner_text() == "Your estimate"
 
 
 def test_two_decisions_more_than_two_weeks_apart_get_one_notice_naming_both_ends(decisions, page, watchlist):

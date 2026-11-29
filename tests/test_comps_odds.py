@@ -2,6 +2,7 @@
 read the stage; the stage and dates are shown on their own, the person's own likelihood (low, medium, high) is kept by
 hand, and two live processes deciding more than 14 days apart get one plain notice. No network: made-up jobs."""
 
+# ruff: noqa: F811  (a test's `tracked` argument is the fixture imported from test_comps)
 import asyncio
 import json
 from datetime import date, timedelta
