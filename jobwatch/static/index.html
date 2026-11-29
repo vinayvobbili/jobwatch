@@ -650,6 +650,16 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .an-sep p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 .kv .dupe-note + .note { margin-top: 3px; }
 .badge.dupe.maybe { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
+/* a staffing firm's job: a calm neutral tag (the chip's own surface), not a warning: the Check row says what to do */
+.badge.staffing { background: var(--chip); color: var(--chip-text); border: 1px solid var(--line); text-transform: none;
+  letter-spacing: 0; font-weight: 600; cursor: help; }
+.staff-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 2px; }
+.co-staffing { margin: 2px 0 0; }
+.cmp-who .badge.staffing { align-self: flex-start; margin-top: 3px; }
+.btn.staff-toggle { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+.btn.staff-toggle:hover:not(:disabled) { color: var(--text); border-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.btn.staff-toggle[aria-pressed="true"] { color: var(--chip-text); background: var(--chip); }
+.btn.staff-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fitbox { text-align: center; padding-left: 4px; }
 .ring { width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto;
   background: conic-gradient(var(--rc) calc(var(--p) * 1%), var(--chip) 0); animation: fade .6s both; }
@@ -1749,7 +1759,7 @@ table.apps td.editing { padding: 14px 18px; }
 /* overlay, toast, forms */
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text);
   color: var(--bg); border-radius: 12px; padding: 10px 16px; display: none; gap: 14px; align-items: center;
-  z-index: 20; max-width: calc(100% - 32px); box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .45);
+  z-index: 1000; max-width: calc(100% - 32px); box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .45);  /* above the dialogs (40+): an Undo said over the details must be clickable */
   animation: rise .3s cubic-bezier(.2, .7, .2, 1); font-weight: 550; }
 .toast button { background: none; border: 0; color: inherit; font: inherit; font-weight: 800; cursor: pointer;
   text-decoration: underline; }
@@ -4463,7 +4473,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
         stage,
         job.status === "new" ? h("span", { class: "badge new" }, "new") : null,
         closedBadge(job),
-        dupeBadge(job.duplicate_of), altLink(job),
+        dupeBadge(job.duplicate_of), staffingBadge(job), altLink(job),
         job.same_title ? h("span", { class: "chip", title: `${job.same_title} more posting${job.same_title > 1 ? "s" : ""} with this title` },
           `+${job.same_title}`) : null,
         jobTitleLink(job, "title")),
@@ -4486,6 +4496,49 @@ function dupeBadge(d) {
 // The duplicate warning in plain words (no job key or posting id): its tooltip has the whole line, with them.
 function dupeNote(d) {
   return d ? h("div", { class: "dupe-note", title: d.text }, d.note || d.text) : null;
+}
+// A job from a staffing firm: a calm neutral tag in the title row (and in Comps and Details). Its tooltip says who
+// decided: the person marked the company, or jobwatch guessed from the posting (filters.STAFFING_WHY). The card's Check
+// row says what to do about it (ask the client's name), so the tag itself doesn't warn.
+const STAFFING_TIPS = {
+  marked: "Marked by you as a staffing firm.",
+  guessed: "Guessed from the posting (the company's name, or wording such as “our client” or C2C). " +
+    "Mark the company as a staffing firm to be sure." };
+function staffingBadge(job) {
+  return job?.staffing ? h("span", { class: "badge staffing", "data-staffing": job.staffing,
+    title: STAFFING_TIPS[job.staffing] || "" }, "Staffing firm") : null;
+}
+// The toggle in the job's details: marks the company (as the card shows it) a staffing firm, or takes the mark off. It
+// saves at once; a failed save puts it back and says why; the toast undoes it. `onChange(job)` redraws the details.
+function staffingToggle(j, onChange) {
+  const on = j.staffing === "marked";
+  const b = h("button", { class: "btn small staff-toggle", type: "button", "aria-pressed": String(on),
+    title: on ? "Take the staffing firm mark off this company" : "Mark this company as a staffing firm: its jobs go after other companies' in Apply next, never left out" },
+    on ? "Marked as a staffing firm" : "Mark as a staffing firm");
+  b.onclick = async () => {
+    const to = !on, company = j.company;
+    b.disabled = true;
+    b.setAttribute("aria-pressed", String(to));
+    b.textContent = to ? "Marked as a staffing firm" : "Mark as a staffing firm";
+    let r;
+    try { r = await api("/api/company/staffing", { company, staffing: to }); }
+    catch (e) {
+      b.disabled = false;
+      b.setAttribute("aria-pressed", String(on));
+      b.textContent = on ? "Marked as a staffing firm" : "Mark as a staffing firm";
+      toast(`Not saved: ${e.message}`);
+      return;
+    }
+    detailsDirty = true;
+    toast(r.changed ? (to ? `Marked ${company} as a staffing firm` : `${company} is no longer marked as a staffing firm`)
+      : r.line, r.changed ? async () => {
+      try { await api("/api/company/staffing", { company, staffing: on }); } catch (e) { toast(`Not undone: ${e.message}`); return; }
+      detailsDirty = true;
+      onChange();
+    } : null);
+    onChange();
+  };
+  return b;
 }
 // The card's Check row warnings: all but the duplicate one, which the Note row says (dupeNote).
 function warnsLine(job) {
@@ -5499,6 +5552,7 @@ async function openDetails(key) {
         h("div", { class: "row", style: "align-items:flex-start" }, h("h2", { style: "flex:1" }, j.title), fitBox(j.fit, j.key) || noFitBox(j),
           closeButton(closeDetails)),
         h("div", { class: "meta" }, [j.company, j.locations.join("; "), j.pay].filter(Boolean).join(" · ")),
+        h("div", { class: "staff-row" }, staffingBadge(j), staffingToggle(j, () => openDetails(j.key))),
         detailsFacts(j),
         j.meeting ? h("div", { class: "iv-banner" },
           h("b", {}, `${j.meeting.round_label || j.meeting.label} · ${fmtDay(j.meeting.day)} · ${meetingTime(j.meeting)} · ${relDay(j.meeting.day, todayIso())}`),
@@ -11079,6 +11133,7 @@ function compHead(o, withActions = true) {
   const rk = compView.ranks && compView.ranks.get(o.key);  // set by renderComps: where the suggestion put this job
   return [h("div", { class: "co-cell" }, rk ? rankMedal(rk.n) : null, monogram(o.company), h("b", {}, o.company),
       rk ? scoreRing(rk.r, "mini") : null),
+    o.staffing ? h("div", { class: "co-staffing" }, staffingBadge(o)) : null,
     h("div", { class: "co-sub" },
       o.kind === "job" ? h("span", { class: "co-title", title: o.title }, o.url ? link(o.url, o.title) : o.title) : h("span", { class: "muted small" }, "company only")),
     withActions ? compActions(o) : null];
@@ -11667,8 +11722,8 @@ function suggestCard(r, n, ctx) {
   const sub = r.url ? link(r.url, r.title) : h("span", { class: "ttl" }, r.title);
   // no stage on the card: how far along a job is plays no part in its rank (it is in the table, under "Where it stands")
   return h("li", { class: "cmp-card" + (MEDALS[n] ? " m-" + MEDALS[n] : ""), style: `--i:${n}` },
-    h("div", { class: "cmp-top" }, rankMedal(n), monogram(r.company), h("div", { class: "cmp-who" }, h("b", { title: r.company }, r.company), sub),
-      scoreRing(r)),
+    h("div", { class: "cmp-top" }, rankMedal(n), monogram(r.company), h("div", { class: "cmp-who" }, h("b", { title: r.company }, r.company), sub,
+      staffingBadge(opp)), scoreRing(r)),
     assumed.length ? h("div", { class: "cmp-meta" }, h("span", { class: "asm-badge" + (r.mostly_assumed ? " heavy" : ""),
       title: "Parts with no real value, scored by the default 50: " + assumed.map(k => SUGGEST_PARTS[k]).join(", ") },
     r.mostly_assumed ? `mostly assumed (${assumed.length})` : `${assumed.length} assumed`)) : null,

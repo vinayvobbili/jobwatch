@@ -19,8 +19,9 @@ from urllib.parse import quote_plus, urlparse
 from . import contacts as people
 from . import dupes, jobpass, report, rounds, sources, suggest
 from .boardfirst import alert_link
-from .config import Config
-from .filters import KINDS, focus_hits, rejection
+from .config import Config, ConfigError
+from .config import mark_staffing as mark_company
+from .filters import KINDS, STAFFING_GUESSED, STAFFING_MARKED, STAFFING_WHY, focus_hits, rejection
 from .localday import local_day
 from .models import Job
 from .package import Package
@@ -243,13 +244,48 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
     names = {best["name"], *(j.company for j in jobs)}
     counts = Counter(rec["status"] for _, rec in listed)
     return {"company": best["name"], "query": text.strip(), "key": key,
-            "counts": {s: counts[s] for s in counts}, "jobs": [_job(store, j, rec, index) for j, rec in shown],
+            "staffing": staffing_of(cfg, best["name"], jobs),
+            "counts": {s: counts[s] for s in counts},
+            "jobs": [{**_job(store, j, rec, index), "staffing": cfg.staffing(j)} for j, rec in shown],
             "closed_unacted": closed_unacted, "more_open": len(listed) - len(shown), "statuses": list(statuses),
             "where": [w for w in where if w.strip()],
             "left_out": len(hide), "left_out_by": {k: by[k] for k in KINDS if by[k]}, "every": every,
             "contacts": known.at(*names) if known else [],
             "find_referral": people.linkedin_search(best["name"]), "watch": _watch(cfg, store, best["name"], jobs),
             "careers": careers(cfg, store, best["name"], jobs), "also": [f["name"] for f in found[1:]]}
+
+
+def staffing_of(cfg: Config, name: str, jobs: list[Job]) -> str | None:
+    """Whether the company is a staffing firm: "marked" (you marked it), "guessed" (one of its postings looks like an
+    agency's) or None (see filters.staffing_source)."""
+    key = dupes.company_key(name)
+    if any(dupes.company_key(n) == key for n in cfg.staffing_firms):
+        return STAFFING_MARKED
+    kinds = {cfg.staffing(j) for j in jobs}
+    return STAFFING_MARKED if STAFFING_MARKED in kinds else STAFFING_GUESSED if STAFFING_GUESSED in kinds else None
+
+
+def mark_staffing(cfg: Config, name: str, on: bool = True) -> dict:
+    """Mark the company a staffing firm (`jobwatch company NAME --staffing`), or take the mark off (on=False), in the
+    watchlist's staffing_firms list (the file is rewritten, the old one kept as .bak, its comments and layout kept).
+    {"company": the name, "staffing": whether it is marked now, "changed": whether the file changed, "marked": the
+    companies marked, "line": what to tell the person}."""
+    name = " ".join(name.split())
+    try:
+        new, changed = mark_company(cfg.path, name, on)
+    except ConfigError as e:
+        raise ValueError(str(e)) from None
+    bak = f"{cfg.path.name}.bak"
+    if on:
+        line = (f"Marked {name} as a staffing firm ({new.path}; the old file is kept as {bak}). Its jobs carry the "
+                "staffing warning and a Staffing firm tag, rank after other companies' in Apply next (never left "
+                "out), and its board is never watched on its own." if changed
+                else f"{name} is already marked as a staffing firm.")
+    else:
+        line = (f"{name} is no longer marked as a staffing firm ({new.path}; the old file is kept as {bak}). jobwatch "
+                "still guesses from a posting's wording, which can't be turned off." if changed
+                else f"{name} wasn't marked as a staffing firm.")
+    return {"company": name, "staffing": on, "changed": changed, "marked": list(new.staffing_firms), "line": line}
 
 
 def careers(cfg: Config, store: Store, name: str, jobs: list[Job]) -> dict:
@@ -444,7 +480,10 @@ def text(v: dict | None, query: str = "") -> str:
         kind = f"{' or '.join(v['statuses'])} job" if v.get("statuses") else "job"
         return f"No {kind} at {v['company']}" + (f" in {' or '.join(v['where'])}" if v.get("where") else "") + "."
     by = ", ".join(f"{c} {s}" for s, c in sorted(v["counts"].items(), key=lambda x: _order({"status": x[0]})))
-    out = [f"# {v['company']}", f"{n} job{'s' * (n != 1)}: {by}.", ""]
+    out = [f"# {v['company']}", f"{n} job{'s' * (n != 1)}: {by}."]
+    if v.get("staffing"):
+        out.append(f"Staffing firm: {STAFFING_WHY[v['staffing']]}")
+    out.append("")
     for j in v["jobs"]:
         out += _line(j)
     if v["more_open"]:

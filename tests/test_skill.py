@@ -19,5 +19,5 @@ def test_the_skill_has_a_name_and_a_description():
 
 def test_the_skill_names_only_tools_the_server_has_and_every_one_of_them():
     tools = {t.name for t in asyncio.run(mcp.server.list_tools())}
-    named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)`", SKILL.read_text())) - {"story_gaps", "duplicate_of"}
+    named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)`", SKILL.read_text())) - {"story_gaps", "duplicate_of", "apply_next"}
     assert named == tools

@@ -50,6 +50,7 @@ from . import (
     watch,
 )
 from .boardfirst import alert_link
+from .company import mark_staffing as mark_company_staffing
 from .filters import staffing_firm
 from .score import resume_id
 from .store import Store, closed_state
@@ -81,7 +82,7 @@ server = MCPServer(
         "browser, "
         "and says how many jobwatch already had (its coverage) and tracks the rest; list_unplaced_jobs lists the "
         "ones it tracked from the list's text alone, with why. mark_company_jobs gives every job at one company a "
-        "status at once. "
+        "status at once; set_company_staffing marks a company a staffing firm (or takes the mark off). "
         "read_status_emails reads emails about the person's applications (confirmations, rejections, interview "
         "invitations, assignments, offers, recruiter replies) and proposes each one's new status and a dated note: "
         "present the proposals and call mark_job only for the ones the person confirms. "
@@ -396,8 +397,10 @@ def get_job(key: Key) -> dict:
     applied to, queued or skipped that this one is (maybe) the same opening as: key, title, status, date, why, strong (a
     shared req or posting id; false: the same title only, so check it's a different opening), reposted, and
     text, the warning to heed; null when there's none. Check it before drafting a referral request or an
-    application. staffing_firm, when the posting is from a staffing or recruiting agency, is the warning to heed
-    (ask the client's name, and full-time vs contract); null otherwise. pay_sources has one entry per pay source,
+    application. staffing_firm, when the posting is from a staffing or recruiting agency (one the person marked with
+    set_company_staffing, or one guessed from the posting), is the warning to heed (ask the client's name, and
+    full-time vs contract); null otherwise. staffing says which: marked (by the person) or guessed (from the
+    posting's wording). pay_sources has one entry per pay source,
     in order: posted (the posting's range), levels (Levels.fyi), lca (H-1B filings), recruiter (what set_comp kept),
     glassdoor (only what the person typed in: never fetched) and ask (the base to ask for); each is {label, value,
     reason, blank, ...}: value is null when the source has nothing, and reason says why (blank is TBD when it will be
@@ -425,7 +428,8 @@ def get_job(key: Key) -> dict:
                 "pay_estimate": guess.to_dict() if (guess := estimate.for_job(cfg, store, job, filings=est,
                                                                               result=result)) else None,
                 "locations": job.places, "text": job.to_text(), **rec,
-                "duplicate_of": same.to_dict() if same else None, "staffing_firm": staffing_firm(job), "fit": fit,
+                "duplicate_of": same.to_dict() if same else None,
+                "staffing_firm": staffing_firm(job, cfg.staffing_firms), "staffing": cfg.staffing(job), "fit": fit,
                 "unscored_reason": None if fit else unscored_reason(cfg, store, job, record=rec),
                 "contacts": known.at(job.display_company, job.company) if known else [],
                 "find_referral": contacts.linkedin_search(job.display_company),
@@ -916,6 +920,28 @@ def set_comp(
         store.close()
 
 
+@server.tool(annotations=_hints(idempotent=True))
+def set_company_staffing(
+    company: Annotated[str, Field(description=(
+        "The company's name as a job's card shows it (\"Acme Tech Group\"); case, punctuation and suffixes such as "
+        "Inc don't matter."))],
+    staffing: Annotated[bool, Field(description=(
+        "true marks the company a staffing firm; false takes the mark off."))] = True,
+) -> dict:
+    """Mark a company as a staffing firm (an agency, or a job board that reposts other companies' jobs), or take the
+    mark off: the watchlist's staffing_firms list. Only the person says so: jobwatch also guesses from a posting's
+    wording, and that guess can't be turned off here. Every job of a marked company carries the staffing warning (ask
+    the client's name, and full-time vs contract) and a Staffing firm tag, ranks after other companies' in
+    list_queued_jobs' order (never left out), and its board is never watched on its own. Returns company, staffing
+    (marked now), changed (false when it was in that state already), marked (every company marked) and line (what
+    to tell the person). The watchlist is rewritten (a copy of the old one is kept as .bak; comments and layout in a
+    hand-written file are kept)."""
+    try:
+        return mark_company_staffing(_config(), company, staffing)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+
+
 @server.tool(annotations=_hints(destructive=True, idempotent=True))
 def set_company_health(
     company: Annotated[str, Field(description="The company's name, or the key of one of its jobs.")],
@@ -961,8 +987,11 @@ def list_queued_jobs() -> list[dict]:
     """Jobs queued to apply to, in the order to apply to them (first one first), with fit scores, notes, people the
     user knows there (ask them for a referral before applying) and warnings to check first (pay, place, flagged
     text). apply_next says why each job is where it is: its rank, one plain line, and the reasons and flags behind it
-    (referral first, then newer postings, then pay against the floor, fit and gaps; a weak role at a company with an
-    application in flight, or a posting to check is still open, ranks lower). A job with rank null is not now, with
+    (referral first, then a place that works, then other companies' jobs before a staffing firm's, then newer
+    postings, then pay against the floor, fit and gaps; a weak role at a company with an application in flight, or
+    a posting to check is still open, ranks lower). staffing is marked (the person marked the company a staffing
+    firm: set_company_staffing), guessed (the posting looks like an agency's) or null; a staffing firm's job is
+    flagged and never left out. A job with rank null is not now, with
     the reason (closed, already applied, a duplicate, on hold) and comes last. It is an order, not a go. The first
     warning, and duplicate_of, say when it's (maybe) the same opening as one already applied to, queued or skipped:
     read them before asking anyone for a referral. Use it to pick the next application; jobs get here through
@@ -978,7 +1007,7 @@ def list_queued_jobs() -> list[dict]:
                  "apply_next": p.to_dict(),
                  "pay": e.job.pay(), "fit": e.fit, "contacts": e.contacts, "note": e.record.get("note"),
                  "queued_at": e.record.get("status_at"), "closed": e.record.get("closed"),
-                 "closed_state": closed_state(e.record), "warnings": e.warnings,
+                 "closed_state": closed_state(e.record), "warnings": e.warnings, "staffing": e.staffing,
                  "duplicate_of": e.duplicate.to_dict() if e.duplicate else None, **_pay(e.pay, e.job),
                  **_lca(e.lca)}
                 for p in picks for e in [p.entry]]

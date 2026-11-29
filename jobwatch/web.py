@@ -787,6 +787,7 @@ class App:
                 "same_title": len(e.same_title), "keys": e.keys,
                 "find_referral": contacts.linkedin_search(j.display_company), "salary_max": j.salary_max,
                 "pay_per": j.pay_per or None, "warnings": e.warnings, "link_note": j.link_note or None,
+                "staffing": e.staffing,  # "marked" (by you), "guessed" (from the posting) or null
                 "duplicate_of": e.duplicate.to_dict() if e.duplicate else None,
                 # from a LinkedIn or Indeed alert or list, and found on the company's own board: its posting there
                 "company_posting": boardfirst.company_posting(j, e.record) or None,
@@ -1359,6 +1360,25 @@ class App:
             cfg = self._cfg()
             new = config.add_board(cfg.path, entry, name)
         return {"added": len(new.boards) > len(cfg.boards), "entry": entry, "name": name, "companies": len(new.boards)}
+
+    def post_company_staffing(self, body) -> dict:
+        """Mark a company as a staffing firm, or take its mark off (`company`: its name as a card shows it; `staffing`:
+        true or false): the watchlist's staffing_firms list, as `jobwatch company NAME --staffing` writes it (the file
+        is rewritten, the old one kept as .bak, its comments and layout kept). changed is false when the company was
+        in that state already: the page offers Undo only for a change."""
+        name, on = body.get("company") or "", body.get("staffing")
+        name = name.strip() if isinstance(name, str) else ""
+        if not name:
+            raise ApiError("Say which company.")
+        if not isinstance(on, bool):
+            raise ApiError("staffing is true (mark the company) or false (take the mark off)")
+        with self.lock:
+            cfg = self._cfg()
+            try:
+                got = company.mark_staffing(cfg, name, on)
+            except ValueError as e:
+                raise ApiError(str(e)) from None
+            return {**got, "file_version": self._file_version()}
 
     def post_board_unwatch(self, body) -> dict:
         """Take a board off the watchlist: Undo of post_board_watch. Jobs already recorded from it are kept."""
@@ -2123,7 +2143,7 @@ class App:
             resume = bool(cfg.resume and cfg.resume.is_file())
             fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id)) if resume else None
             return {"key": job.key, "title": job.title, "company": job.display_company, "url": job.url,
-                    "link_note": job.link_note or None,
+                    "link_note": job.link_note or None, "staffing": cfg.staffing(job),
                     "pay": job.pay(), "salary_max": job.salary_max, "pay_per": job.pay_per or None,
                     "locations": job.places, "text": job.to_text(),
                     "contacts": known.at(job.display_company, job.company) if known else [],
@@ -2907,6 +2927,7 @@ ROUTES = {
     ("POST", "/api/referrals/remove"): App.post_referral_remove,
     ("GET", "/api/comps"): App.get_comps,
     ("POST", "/api/comp"): App.post_comp,
+    ("POST", "/api/company/staffing"): App.post_company_staffing,
     ("POST", "/api/health"): App.post_health,
     ("POST", "/api/fetch"): App.post_fetch,
     ("GET", "/api/checked"): App.get_checked,

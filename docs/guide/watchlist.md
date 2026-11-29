@@ -45,6 +45,8 @@ filters:
     "active (TS|top secret)": clearance
     "on-?site 5 days": on-site
 
+staffing_firms: [Acme Tech Group]         # companies you mark as staffing firms (`jobwatch company NAME --staffing`)
+
 keywords:                                 # relevance: title hits count double
   LLM: 3
   RAG: 3
@@ -85,7 +87,7 @@ suggestions:                              # Companies to watch
   limit: 10                               # how many companies are listed
   auto_watch: false                       # true: each check adds the boards that meet the rules
   min_jobs: 2                             # matching jobs that make a company worth watching
-  never_watch: []                         # companies auto_watch leaves alone (agencies and colleges are anyway)
+  never_watch: []                         # companies auto_watch leaves alone (agencies, colleges and staffing_firms are anyway)
   watch_always: []                        # companies auto_watch watches even with no matching job today
 slow_boards:                              # a board this slow to read is read less often
   seconds: 120
@@ -287,6 +289,34 @@ tracks:
       titles: [cyber, security, computer, information technology]
       min_salary: 0
 ```
+
+## Staffing firms
+
+A staffing or recruiting agency posts a client's job without naming the client. jobwatch guesses from a posting's
+wording ("our client", C2C, a name ending in Staffing), and you can say so yourself: `staffing_firms` is a list of
+company names, written the way a card shows them (case, punctuation and "Inc." don't matter, as in
+`exclude_companies`).
+
+```yaml
+staffing_firms: [Acme Tech Group, Globex Staffing]
+```
+
+The easy way to change it is `jobwatch company "Acme Tech Group" --staffing` (`--no-staffing` takes the mark off),
+the "Mark as a staffing firm" button in a job's details, or the `set_company_staffing` tool. Each prints what changed
+and rewrites the file with your comments and layout kept, leaving the old one as `jobwatch.yaml.bak`. A name you
+mark is matched against every job's company, so one command covers every job there.
+
+What a mark does, for every job at that company, on every tab, in `jobwatch show`, `queue` and `comps`, and over MCP:
+
+- the card carries the staffing warning ("ask the client's name, and full-time vs contract") and a neutral
+  "Staffing firm" tag; its tooltip says whether you marked it or jobwatch guessed from the posting;
+- in Apply next the job goes after jobs from other companies that are equal so far (below the place rule), flagged,
+  never left out;
+- `suggestions.auto_watch` never adds the company's board on its own, as if it were on `suggestions.never_watch`
+  (a board you add yourself is still watched, and an application in flight there still counts).
+
+A mark can't turn the guess off: a posting that reads like an agency's keeps the tag whether or not its company is
+listed. `staffing_firms` is a list of its own, not a filter: it is not allowed under `filters:`.
 
 ## Hacker News' Who is hiring
 

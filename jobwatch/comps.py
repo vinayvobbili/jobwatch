@@ -26,6 +26,7 @@ from datetime import date
 from . import estimate, lca, paysources, timeline
 from .config import COMP_WEIGHTS, Config, Goals
 from .contacts import company_key
+from .filters import STAFFING_WARNING, STAFFING_WHY
 from .score import resume_id
 from .store import COMP_FIELDS, ENDED, STAGES, Store
 from .watch import _fits, load_contacts
@@ -514,6 +515,7 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
         day, source = next_date(rec, stored.get(job.key, []), today)
         rows.append({
             "key": job.key, "kind": "job", "company": job.display_company, "title": job.title, "url": job.url,
+            "staffing": cfg.staffing(job),  # marked, guessed or None (filters.staffing_source)
             "status": rec["status"], "applied_at": rec["applied_at"], "next_step": rec["next_step"],
             "follow_up": rec["follow_up"], "next_date": day, "next_date_from": source,
             "pay": job.pay(), "pay_max": job.salary_max or job.salary_min,
@@ -565,7 +567,8 @@ def text(v: dict) -> str:
             fit_line += " *" if r["key"] in best["fit"] else ""
             fit_line += f"; gaps: {'; '.join(fit['gaps'])}" if fit["gaps"] else ""
         know = "; ".join(p["name"] + (f" ({p['position']})" if p["position"] else "") for p in r["contacts"])
-        rest = [("place", "; ".join(r["places"])),
+        rest = [("staffing firm", r.get("staffing") and STAFFING_WARNING + f" ({STAFFING_WHY[r['staffing']]})"),
+                ("place", "; ".join(r["places"])),
                 ("posted pay", star(r, "pay", r["pay"])),
                 ("est. pay", (r.get("pay_estimate") or {}).get("label")
                  and f"{r['pay_estimate']['label']} (an estimate: {r['pay_estimate']['detail']})"),

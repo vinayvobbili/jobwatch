@@ -173,10 +173,11 @@ def test_nothing_is_judged_when_the_watchlist_names_no_places(watchlist):
 
 def test_the_account_names_every_rule_in_the_order_with_the_numbers_the_code_uses(watchlist):
     r = rules(config.load(watchlist))
-    assert isinstance(r, Rules) and len(r.steps) == 8
-    first, second, third, fourth, fifth, sixth, seventh, eighth = (s.lower() for s in r.steps)
+    assert isinstance(r, Rules) and len(r.steps) == 9
+    first, second, staffing, third, fourth, fifth, sixth, seventh, eighth = (s.lower() for s in r.steps)
     assert "referral" in first and f"{config.REFERRAL_DAYS} days" in first
     assert "place" in second and "exception" in second
+    assert "staffing firm" in staffing and "never left out" in staffing
     assert "fresh" in third and all(str(d) in third for d in BANDS)
     assert f"{BANDS[UNKNOWN_BAND - 1] + 1} to {BANDS[UNKNOWN_BAND]}" in third
     assert "pay" in fourth and "floor" in fourth
@@ -201,7 +202,7 @@ def test_the_account_follows_the_setting_and_the_constants(watchlist, monkeypatc
     monkeypatch.setattr("jobwatch.applynext.OLD_DAYS", 77)
     monkeypatch.setattr("jobwatch.applynext.BANDS", (2, 5, 9, 20, 77))
     r = rules(config.load(watchlist))
-    assert "77 days" in r.markdown() and all(str(d) in r.steps[2] for d in (2, 5, 9, 20, 77))
+    assert "77 days" in r.markdown() and all(str(d) in r.steps[3] for d in (2, 5, 9, 20, 77))
 
 
 def test_the_guide_says_exactly_what_the_code_says():
@@ -221,6 +222,6 @@ def test_it_is_plain_words_a_numbered_list_and_no_tables(watchlist):
     r = rules(config.load(watchlist))
     text = r.markdown()
     assert "|" not in text and "score of" not in text.lower() and ">" not in text
-    assert [line.split(".")[0] for line in text.splitlines() if line[:1].isdigit()] == [str(n) for n in range(1, 9)]
+    assert [line.split(".")[0] for line in text.splitlines() if line[:1].isdigit()] == [str(n) for n in range(1, 10)]
     d = r.to_dict()
     assert d["steps"] == r.steps and d["intro"] and [s["heading"] for s in d["sections"]]

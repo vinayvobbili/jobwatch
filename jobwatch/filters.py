@@ -88,10 +88,16 @@ class Filters:
     # company -> a note shown as a warning on its jobs, by name like exclude_companies:
     # {"Initech": "downgraded 11/1: no new applications or referral asks"}
     company_notes: dict[str, str] = field(default_factory=dict)
+    # The companies you marked as staffing firms (the watchlist's own staffing_firms list, copied here by config.load
+    # so every filter set knows them), by name like exclude_companies. Never a filter: see staffing_source.
+    staffing_firms: list[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, d: dict | None) -> Filters:
         d = d or {}
+        if "staffing_firms" in d:
+            raise ValueError("staffing_firms is a setting of its own, not one of filters: put it at the top of the "
+                             "watchlist, beside filters")
         unknown = set(d) - set(cls.__dataclass_fields__)
         if unknown:
             raise ValueError(f"unknown filter setting(s): {', '.join(sorted(unknown))}")
@@ -411,18 +417,45 @@ _MAYBE_AGENCY_NAME = re.compile(r"\b(?:talent|consulting group|solutions)$", re.
 _CONTRACT_WORDS = re.compile(r"\bstaffing\b|\bcontract\b|\bclient\b", re.I)
 
 
-def staffing_firm(job: Job) -> str | None:
-    """The warning for a posting from a staffing or recruiting agency (never a filter: it stays visible), or None.
-    Sure signs: the text speaks for "our client", or says C2C, W2 contract, contract-to-hire, or that the company is
-    a staffing firm; or a name ending in Staffing/Recruiting. A name ending in Talent, Solutions or Consulting Group
-    counts only with the word staffing, contract or client in the text. One "contract" elsewhere, or a big
-    employer's "Talent Acquisition" team, says nothing."""
+STAFFING_TAG = "Staffing firm"
+# What the tag says it rests on, for its tooltip: the person's own mark, or the guess below.
+STAFFING_MARKED = "marked"
+STAFFING_GUESSED = "guessed"
+STAFFING_WHY = {STAFFING_MARKED: "Marked by you as a staffing firm.",
+                STAFFING_GUESSED: "Guessed from the posting (the company's name, or wording such as “our client” or "
+                                  "C2C). Mark the company as a staffing firm to be sure."}
+
+
+def marked_staffing(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | None:
+    """Which of the companies marked as staffing firms (the watchlist's staffing_firms) the job's company goes by, as
+    written; None if none. Matched on the normalised name, like exclude_companies (case, punctuation, "Inc." aside)."""
+    return excluded_company(job, list(names))
+
+
+def guessed_staffing(job: Job) -> bool:
+    """True when the posting looks like an agency's, by its text or its company's name alone (see staffing_firm)."""
     name = job.display_company.strip()
     text = f"{job.title}\n{job.description}"
-    if _AGENCY_PHRASE.search(text) or _AGENCY_NAME.search(name) or \
-            (_MAYBE_AGENCY_NAME.search(name) and _CONTRACT_WORDS.search(text)):
-        return STAFFING_WARNING
-    return None
+    return bool(_AGENCY_PHRASE.search(text) or _AGENCY_NAME.search(name)
+                or (_MAYBE_AGENCY_NAME.search(name) and _CONTRACT_WORDS.search(text)))
+
+
+def staffing_source(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | None:
+    """Why the job counts as a staffing firm's: "marked" (its company is on the staffing_firms you keep), "guessed"
+    (the posting looks like an agency's: staffing_firm) or None. A mark wins over a guess."""
+    if marked_staffing(job, names):
+        return STAFFING_MARKED
+    return STAFFING_GUESSED if guessed_staffing(job) else None
+
+
+def staffing_firm(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | None:
+    """The warning for a posting from a staffing or recruiting agency (never a filter: it stays visible), or None.
+    A company you marked (`names`, the watchlist's staffing_firms) always counts. Otherwise, sure signs: the text
+    speaks for "our client", or says C2C, W2 contract, contract-to-hire, or that the company is a staffing firm; or
+    a name ending in Staffing/Recruiting. A name ending in Talent, Solutions or Consulting Group counts only with
+    the word staffing, contract or client in the text. One "contract" elsewhere, or a big employer's "Talent
+    Acquisition" team, says nothing."""
+    return STAFFING_WARNING if staffing_source(job, names) else None
 
 
 CLIENT_NOT_NAMED = "client not named"

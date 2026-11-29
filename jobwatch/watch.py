@@ -34,6 +34,7 @@ from .config import AGE_DECAY, UNKNOWN_SOURCE, AgeDecay, Board, Config, fallback
 from .contacts import Contacts, company_key
 from .filters import (
     KINDS,
+    STAFFING_WARNING,
     Filters,
     board_reads,
     company_note,
@@ -521,6 +522,9 @@ class Entry:
     est: estimate.PayEstimate | None = None  # a guess at the base when the posting lists none (queue only)
     duplicate: dupes.Match | None = None  # a job acted on that it's (maybe) the same opening as; also in warnings
     focus: int = 0  # how many of the watchlist's focus patterns its title matches: the work wanted most, ranked first
+    # "marked" (you marked its company a staffing firm), "guessed" (its posting looks like an agency's) or None; the
+    # warning is among `warnings` where those are made (see filters.staffing_source)
+    staffing: str | None = None
 
     @property
     def keys(self) -> list[str]:
@@ -604,6 +608,7 @@ def entries_for(cfg: Config, store: Store, rows: list[tuple[Job, dict]], pay_bud
         e = Entry(job, rec, rel, hits, fit=brief(store.score(job.key, rid)) if rid else None)
         e.contacts = contacts.at(job.display_company, job.company) if contacts else []
         e.warnings = warnings(job, cfg.filters_for(job))
+        e.staffing = cfg.staffing(job)
         e.duplicate = index.match(job, rec)
         if e.duplicate:  # first: applying twice is the costliest mistake here
             e.warnings.insert(0, e.duplicate.line)
@@ -673,7 +678,7 @@ def warnings(job: Job, f: Filters) -> list[str]:
     out += red_flags(job, f)
     if note := company_note(job, f):
         out.append(note)
-    if staffing := staffing_firm(job):
+    if staffing := staffing_firm(job, f.staffing_firms):
         out.append(staffing)
     return out
 
@@ -1302,9 +1307,11 @@ def _matching(cfg: Config, store: Store, statuses: tuple[str, ...],
         same = same or index.match(job, record)
         rel, hits = relevance(job, cfg.keywords)
         entries.append(e := Entry(job, record, rel, hits, fit=brief(fits.get(job.key)), duplicate=same,
-                                  focus=focus_hits(job, cfg.focus)))
+                                  focus=focus_hits(job, cfg.focus), staffing=cfg.staffing(job)))
         if same:
             e.warnings.append(same.line)
+        if e.staffing:  # Today's card says it too, with the warning the queue has
+            e.warnings.append(STAFFING_WARNING)
     return entries, rejected
 
 

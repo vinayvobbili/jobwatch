@@ -17,8 +17,8 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString, LiteralScalarString
 from ruamel.yaml.util import load_yaml_guess_indent
 
-from . import GUIDE, degrees
-from .filters import Filters
+from . import GUIDE, degrees, dupes
+from .filters import Filters, staffing_source
 from .score import Provider, check_prompts
 from .sources import SOURCES
 
@@ -1077,6 +1077,16 @@ class Config:
         """The scoring.providers entry that is this backend, if it is one."""
         return next((p for p in self.score_providers if p.name == backend), None)
 
+    @property
+    def staffing_firms(self) -> list[str]:
+        """The companies you marked as staffing firms (the watchlist's staffing_firms)."""
+        return self.filters.staffing_firms
+
+    def staffing(self, job) -> str | None:
+        """Why the job counts as a staffing firm's: "marked" (you marked its company), "guessed" (its posting looks
+        like an agency's) or None (see filters.staffing_source)."""
+        return staffing_source(job, self.staffing_firms)
+
     def filters_for(self, job) -> Filters:
         """The filters a job is judged by: its board's own (a watchlist entry's filters:), else the first track
         whose titles its title matches (tracks:), else the watchlist's. A track is how a job from a board that
@@ -1142,6 +1152,20 @@ def _texts(raw, name: str, path: Path) -> list[str]:
             raise ConfigError(f"{path}: {name} holds text, got {x!r}{quote_hint(x)}")
         out.append(str(x))
     return out
+
+
+def _company_names(raw, name: str, path: Path) -> list[str]:
+    """A list of company names (staffing_firms), trimmed, each with a name left once case, punctuation and "Inc." are
+    set aside (see dupes.company_key). A boolean in it is a word YAML misread (a company called On): refused by name."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ConfigError(f"{path}: {name} is a list of company names, such as [Globex Staffing], got {raw!r:.80}")
+    names = [s for e in _texts(raw, name, path) if (s := e.strip())]
+    if (any(isinstance(e, (list, dict)) for e in raw) or len(names) != len(raw)
+            or not all(dupes.company_key(n) for n in names)):
+        raise ConfigError(f"{path}: {name} is a list of company names, such as [Globex Staffing], got {raw!r:.80}")
+    return names
 
 
 def _focus(raw, path: Path) -> list[str]:
@@ -1281,8 +1305,8 @@ def locate(explicit: str | Path | None = None) -> Path:
         return DEFAULT_PATHS[1]
 
 
-SETTINGS = ("companies", "filters", "keywords", "focus", "resume", "connections", "connections_skip", "employer",
-            "stories", "resume_kit", "scoring",
+SETTINGS = ("companies", "filters", "staffing_firms", "keywords", "focus", "resume", "connections",
+            "connections_skip", "employer", "stories", "resume_kit", "scoring",
             "chat", "prep", "reply",
             "learning", "display", "pace", "calendar", "morning", "pay", "comps", "goals", "applicant", "alerts",
             "suggestions", "slow_boards", "ui", "incoming", "speech", "fetch_every", "follow_ups", "autoread",
@@ -1494,6 +1518,24 @@ def remove_board(path: Path, entry: str) -> Config:
     return save(path, {"companies": kept})
 
 
+def mark_staffing(path: Path, name: str, on: bool = True) -> tuple[Config, bool]:
+    """Mark a company as a staffing firm (on) or take its mark off, in the watchlist's staffing_firms list; the name
+    is the company as a card shows it. Matched on the normalised name (dupes.company_key: case, punctuation and "Inc."
+    aside), so "initech, inc." marks or unmarks "Initech". Returns the new config and whether the file changed: marking
+    one already marked, or unmarking one that isn't, changes nothing. The file keeps its comments and layout
+    (see save)."""
+    name = name.strip()
+    key = dupes.company_key(name)
+    if not key:
+        raise ConfigError("Say which company.")
+    have = list(((yaml.safe_load(path.read_text()) or {}) if path.is_file() else {}).get("staffing_firms") or [])
+    marked = any(dupes.company_key(str(n)) == key for n in have)
+    if on == marked:
+        return (load(path) if path.is_file() else Config(path=path, boards=[])), False
+    kept = [*have, name] if on else [n for n in have if dupes.company_key(str(n)) != key]
+    return save(path, {"staffing_firms": kept}), True
+
+
 def load(explicit: str | Path | None = None) -> Config:
     path = find_config(explicit)
     raw = yaml.safe_load(path.read_text()) or {}
@@ -1607,9 +1649,13 @@ def load(explicit: str | Path | None = None) -> Config:
     employer = _texts([raw["employer"]] if isinstance(raw.get("employer"), (str, bool)) else raw.get("employer"),
                       "employer", path)
     connections_skip = _texts(raw.get("connections_skip"), "connections_skip", path)
+    staffing = _company_names(raw.get("staffing_firms"), "staffing_firms", path)
+    tracks = _tracks(raw.get("tracks"), raw.get("filters") or {}, path)
+    for f in (filters, *own.values(), *(t[1] for t in tracks)):  # every filter set knows who you marked
+        f.staffing_firms = list(staffing)
     return Config(
         path=path, boards=boards, unknown=[b for b in listed if b.source not in SOURCES], filters=filters,
-        board_filters=own, tracks=_tracks(raw.get("tracks"), raw.get("filters") or {}, path),
+        board_filters=own, tracks=tracks,
         keywords={str(k): float(v) for k, v in (raw.get("keywords") or {}).items()},
         focus=_focus(raw.get("focus"), path),
         resume=_path(raw["resume"], base) if raw.get("resume") else None,
@@ -1726,6 +1772,13 @@ filters:
   #   Initech: "downgraded 11/1: no new applications or referral asks"
   # flags:                                   # not filters: warnings on queued jobs whose posting says this
   #   "active (TS|top secret)": clearance
+
+# Companies you say are staffing firms (agencies, a job board that reposts other companies' jobs): by name, case,
+# punctuation and "Inc." aside. Their jobs get a "Staffing firm" tag and the warning to ask for the client's name, rank
+# after other jobs in Apply next (never left out), and their boards are never watched on their own. jobwatch also
+# guesses from a posting's wording; this list is for the ones it misses. `jobwatch company NAME --staffing` adds one,
+# `--no-staffing` takes it off, and so does the toggle on a job's card.
+# staffing_firms: [Acme Tech Group, Globex Staffing]
 
 # Today (and `jobwatch digest`) lead with your best few matches; the rest are a click (or --all) away.
 # display:
@@ -1896,9 +1949,10 @@ scoring:
 #   min_jobs: 2            # matching jobs that make a company worth watching on their own (1: any matching job;
 #                          # `jobwatch suggest --preview-auto --min-jobs 1` shows what that would add)
 #   never_watch: [Globex Staffing]  # companies auto_watch leaves alone; staffing and recruiting agencies and
-#                          # colleges are left alone anyway, unless you applied there
+#                          # colleges are left alone anyway, unless you applied there; so is every company
+#                          # you marked in staffing_firms
 #   watch_always: [Initech]  # companies auto_watch watches even when none of their jobs passes your filters today
-#                          # (a good role there later is then seen); never_watch wins
+#                          # (a good role there later is then seen); never_watch and staffing_firms win
 
 # A board this slow to read is read less often (0 days: every board on every check; `fetch --all` reads them all):
 # slow_boards:

@@ -89,7 +89,7 @@ def test_the_page_gets_the_rules_in_plain_words_from_the_apps_own_numbers(queued
     assert status == 200
     got = json.loads(data)
     assert got == applynext.rules(config.load(queued)).to_dict()
-    assert len(got["steps"]) == 8 and "365 days" in got["steps"][0]
+    assert len(got["steps"]) == 9 and "365 days" in got["steps"][0]
     assert [s["heading"] for s in got["sections"]] == ["Held back, and postings to check", "Not now",
                                                        "An order, not a go"]
 

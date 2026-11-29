@@ -12,11 +12,14 @@ hidden score:
   2. Location: a place that works for you (remote, or one of filters.locations: watch.place_problem, the check
      behind the card's "location: ..." warning) before one that needs an exception. Never left out: an exception
      can be asked for. It sits right after the referral, so a place problem outranks freshness, pay and fit.
-  3. Freshness: newer postings first, in bands (3, 7, 14, 30 and 60 days): the first days get the most looks. A
+  3. Staffing firm: a job from one (a company you marked in staffing_firms, or one jobwatch guesses from the posting:
+     filters.staffing_source) goes after the jobs of other companies that are equal so far. It is flagged "staffing
+     firm: ask the client's name" and never left out: a staffing firm's job can be a good one.
+  4. Freshness: newer postings first, in bands (3, 7, 14, 30 and 60 days): the first days get the most looks. A
      posting with no date counts as two weeks old (never fresh), by when jobwatch first saw it past a month.
-  4. Value if offered: the posted pay against pay.floor (or the watchlist's filters.min_salary), then the fit score,
+  5. Value if offered: the posted pay against pay.floor (or the watchlist's filters.min_salary), then the fit score,
      then the fewest hard gaps, then the fewest missing must-haves.
-  5. Ties: the newer posting, then the key.
+  6. Ties: the newer posting, then the key.
 
 Two things sit apart from that, below the other jobs (each group follows the same rules inside): a weak role (no fit
 score, or under STRONG_FIT) at a company where you already have an application in flight, applied to BUSY roles this
@@ -39,6 +42,7 @@ from datetime import UTC, date, datetime
 
 from .advice import BUSY, TURNED_DOWN, WEEK, History
 from .config import ApplyNext, Config
+from .filters import STAFFING_WARNING
 from .store import STAGES, Store, closed_state
 from .watch import STRONG_FIT, Entry, place_problem, plural
 
@@ -47,6 +51,7 @@ OLD_DAYS = 60      # a posting this old (or older) may be gone: check it is stil
 BANDS = (3, 7, 14, 30, OLD_DAYS)  # freshness bands, in days: up to 3, up to 7, ...
 UNKNOWN_BAND = 2   # a posting with no date sorts with the 8-14 day band (never fresh)
 NORMAL, HELD_BACK, CHECK = 0, 1, 2  # the groups: everything else, a weak role at a busy company, a posting to check
+STAFFING_FLAG = STAFFING_WARNING.split(",")[0]  # "staffing firm: ask the client's name"
 
 HOLD = re.compile(r"out of the queue|on hold|hold off", re.I)       # a note line that takes a job out for now
 RELEASE = re.compile(r"back in the queue|back in queue|in the queue again|off hold|resume applying", re.I)
@@ -275,6 +280,9 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime) -> Pick:
     wrong_place = bool(place_problem(job, cfg.filters_for(job)))
     if wrong_place:
         reasons.append(Reason("location", "location needs an exception"))
+    staffing = bool(cfg.staffing(job))
+    if staffing:
+        flags.append(Reason("staffing", STAFFING_FLAG))
     band, fresh, age = _freshness(e, now)
     if fresh:
         reasons.append(fresh)
@@ -307,7 +315,7 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime) -> Pick:
     when = -(basis.timestamp() if basis else 0)
     last = max((_last_contact(p) or date.min for p in recent), default=date.min)
     key = (group, -len(recent), -max((p.get("strength", 0) for p in recent), default=0), -last.toordinal(),
-           wrong_place, band, -pay, -(score if score is not None else -1), hard, missing, when, job.key)
+           wrong_place, staffing, band, -pay, -(score if score is not None else -1), hard, missing, when, job.key)
     return Pick(e, reasons, flags, group=group, key=key)
 
 
@@ -345,6 +353,11 @@ def rules(cfg: Config | None = None) -> Rules:
         "Place. A job in a place that works for you (remote, or one of your places) goes before one that would need "
         "an exception. A job that needs an exception is not left out, because you can ask for one: it only goes after "
         "the jobs that work, whatever their freshness, pay or fit.",
+        "Staffing firm. A job from a staffing firm goes after the jobs from other companies that are equal so far, "
+        "however fresh it is, because the client behind it is not named and you have to ask for it. A staffing firm is "
+        "a company you marked on its card, with `jobwatch company NAME --staffing` or in the staffing_firms list of "
+        "your watchlist, or one jobwatch guesses from the posting's wording. The job is flagged \"staffing firm: ask "
+        "the client's name\" and is never left out: a staffing firm's job can be a good one.",
         f"Freshness. Newer postings first, in bands: {bands}. Inside a band the day does not matter, so what comes "
         f"next decides. A posting with no date counts as {low} to {high} days old, never fresh, and as "
         f"{BANDS[-2] + 1} to {BANDS[-1]} days old once jobwatch has known about it for more than {BANDS[-2]} days.",

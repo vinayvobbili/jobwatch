@@ -19,8 +19,9 @@ With suggestions.auto_watch on, each check does the accepting (see auto_watch): 
 one of the company's jobs is on it and the person has applied there, the company has an office near them, or it has
 suggestions.min_jobs matching jobs (2 unless set; 1 watches every company with a matching job). A board only guessed
 from the company's name never does: it can be another company's. Nor does a staffing or recruiting agency's, a
-college's, or one on suggestions.never_watch, unless the person applied there (see unwatchable). Companies named
-on suggestions.watch_always are watched with no matching job needed (never_watch still wins). `jobwatch suggest
+college's, or one on suggestions.never_watch or marked in staffing_firms, unless the person applied there (see
+unwatchable). Companies named on suggestions.watch_always are watched with no matching job needed (never_watch and
+staffing_firms still win). `jobwatch suggest
 --preview-auto` shows what a min_jobs would do, adding nothing.
 """
 
@@ -399,10 +400,13 @@ def agency_named(name: str) -> bool:
 
 
 def unwatchable(cfg: Config, s: Suggestion) -> str | None:
-    """Why auto_watch leaves a company's board alone whatever its jobs: on suggestions.never_watch, a staffing or
-    recruiting agency, or a college or university. None: it may be watched."""
+    """Why auto_watch leaves a company's board alone whatever its jobs: on suggestions.never_watch, marked by you as a
+    staffing firm (staffing_firms), a staffing or recruiting agency, or a college or university. None: it may be
+    watched."""
     if any(linkedin.same_company(n, s.name) for n in cfg.suggest.never_watch):
         return "on suggestions.never_watch"
+    if any(linkedin.same_company(n, s.name) for n in cfg.staffing_firms):
+        return "marked by you as a staffing firm"
     industries = " ".join(j.department or "" for j in [*s.jobs, *s.engaged])
     if _AGENCY_NAME.search(s.name) or _AGENCY_INDUSTRY.search(industries) or any(
             staffing_firm(j) for j in s.jobs):
@@ -423,9 +427,10 @@ def worth_watching(cfg: Config, s: Suggestion) -> bool:
 
 
 def always_named(cfg: Config) -> list[str]:
-    """The companies named on suggestions.watch_always that are to be watched: not on never_watch, which wins."""
+    """The companies named on suggestions.watch_always that are to be watched: not on never_watch or marked as a
+    staffing firm (staffing_firms), which win."""
     return [n for n in cfg.suggest.watch_always
-            if not any(linkedin.same_company(n, x) for x in cfg.suggest.never_watch)]
+            if not any(linkedin.same_company(n, x) for x in (*cfg.suggest.never_watch, *cfg.staffing_firms))]
 
 
 def is_always(cfg: Config, name: str) -> bool:

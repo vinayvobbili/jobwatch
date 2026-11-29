@@ -23,6 +23,14 @@
   from LinkedIn or Indeed the company's link (`jobwatch mark KEY --url LINK`, or the link box on its card) now replaces
   the text and pay LinkedIn showed with the company page's, opens the company's page from the title and keeps the
   LinkedIn link as the second link; a page jobwatch cannot read keeps both links and the LinkedIn text.
+- Added: **Mark a company as a staffing firm.** `jobwatch company "Acme Tech Group" --staffing` (`--no-staffing` takes
+  it off), a "Mark as a staffing firm" button in a job's details (saves at once, with Undo) and the MCP tool
+  `set_company_staffing` write the new `staffing_firms` list of the watchlist, keeping your comments and layout (the old
+  file is kept as `.bak`). Every job from a marked company, on every tab and in `show`, `queue`, `comps` and the digest,
+  carries the staffing warning and a neutral "Staffing firm" tag whose tooltip says whether you marked it or jobwatch
+  guessed from the posting; Apply next puts its jobs after other companies' that are equal so far (below the place
+  rule), flagged "staffing firm: ask the client's name", never left out; `suggestions.auto_watch` never watches its
+  board on its own. The existing wording guess stays. The Queue's About dialog and the applying guide list the new rule.
 - Changed: **Apply next counts only recent contacts as a referral, and sinks a place that needs an exception.** A
   contact counts for the order only if you messaged them in the past `apply_next.referral_days` days (365 unless the
   watchlist says otherwise; someone you added by hand counts from the day you added them; 0 counts everyone). The rest

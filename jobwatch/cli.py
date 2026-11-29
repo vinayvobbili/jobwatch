@@ -90,7 +90,7 @@ from . import (
 )
 from .config import BACKENDS, ConfigError, credit_entry, duration, fallback_entry
 from .contacts import REACH
-from .filters import KINDS, rejection, staffing_firm
+from .filters import KINDS, STAFFING_TAG, STAFFING_WARNING, STAFFING_WHY, rejection
 from .gaplist import gap_items
 from .localday import local_day
 from .rounds import ROUNDS
@@ -1030,8 +1030,8 @@ def cmd_show(args, cfg, store):
         print(f"Link: {job.link_note}")
     if same := dupes.check(store, job.key):
         print(f"Check: {same.line}")
-    if staffing := staffing_firm(job):
-        print(f"Check: {staffing}")
+    if staffing := cfg.staffing(job):
+        print(f"Check: {STAFFING_WARNING}\n{STAFFING_TAG}: {STAFFING_WHY[staffing]}")
     if (contacts := load_contacts(cfg)) and (known := contacts.at(job.display_company, job.company)):
         print(f"You know: {report.people(known, most=10)}")
     if home := store.candidate_home(job):
@@ -1343,6 +1343,10 @@ def cmd_lca(args, cfg, store):
 def cmd_company(args, cfg, store):
     """Everything tracked at one company, whatever status its jobs are in: read-only."""
     name = " ".join(args.name)
+    if args.staffing is not None:  # the one thing it writes: the watchlist's staffing_firms
+        got = company.mark_staffing(cfg, name, args.staffing)
+        print(json.dumps(got, indent=2, ensure_ascii=False) if args.format == "json" else got["line"])
+        return
     if (args.keys or args.count) and args.format == "json":
         raise ValueError(f"{'--keys' if args.keys else '--count'} prints its answer alone: leave --format json out")
     v = company.view(cfg, store, name, every=True if args.all else None, statuses=tuple(args.status or ()),
@@ -3617,8 +3621,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_advice, read_only=True)
 
     p = sub.add_parser("company", help="everything tracked at a company, whatever status: its jobs, dates, next "
-                       "steps, people you know, and whether its board is watched. Read-only")
-    p.add_argument("name", nargs="+", help="the company's name, part of it, or its domain (acme.com)")
+                       "steps, people you know, and whether its board is watched; --staffing marks it a staffing firm "
+                       "(the only thing it changes)")
+    p.add_argument("name", nargs="+", help="the company's name, part of it, or its domain (acme.com); with "
+                   "--staffing or --no-staffing, its name as a job's card shows it")
+    p.add_argument("--staffing", action=argparse.BooleanOptionalAction, default=None,
+                   help="mark the company a staffing firm (--no-staffing takes the mark off): its jobs carry the "
+                   "staffing warning and a Staffing firm tag, rank after other companies' in Apply next (never left "
+                   "out), and its board is never watched on its own. Written to the watchlist's staffing_firms list "
+                   "(the old file is kept as .bak); nothing else is read or shown")
     p.add_argument("--all", action="store_true", help="also the open roles your filters leave out (display.company: "
                    "all lists them every time)")
     p.add_argument("--status", action="append", choices=STATUSES, metavar="STATUS",
