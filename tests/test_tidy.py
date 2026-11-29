@@ -71,12 +71,15 @@ def test_the_note_the_done_rounds_and_the_status_history_stay(store):
     assert [h["status"] for h in store.status_history([key])[key]] == ["interviewing", "rejected"]
 
 
-def test_a_round_that_was_held_before_it_ended_stays_as_done(store):
+def test_a_round_dated_in_the_past_is_history_and_stays_as_it_was(store):
+    """It may or may not have been held (the history shows it as "not marked done"), so it is neither dropped nor made
+    done; only the rounds still ahead go."""
     key = live(store)
     store.add_round(key, kind="technical", state="scheduled", day=(TODAY - timedelta(days=2)).isoformat())
     store.set_status([key], "rejected")
     assert [(r["kind"], r["state"]) for r in store.rounds_for([key])[key]] == [
-        ("recruiter_screen", "done"), ("technical", "done")]
+        ("recruiter_screen", "done"), ("technical", "scheduled")]
+    assert store.live_items(key) == {}
 
 
 def test_moving_back_out_of_rejected_brings_nothing_back_and_loses_no_history(store):

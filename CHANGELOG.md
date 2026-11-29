@@ -18,7 +18,8 @@
   status email), still left its next step ("Wait for the recruiter's feedback..."), follow-up day, bell and reminder,
   and "1 round done · none scheduled" on its card. It now clears them in one place (the store's status change): the
   next step, follow-up day, the round and length that went with the step, its Apple Reminders reminder and its
-  unfinished rounds (one whose time had passed stays as done). The note, done rounds, the "Rejected <day>" chip,
+  rounds still ahead (a round dated in the past stays, shown as not marked done). The note, done rounds, the
+  "Rejected <day>" chip,
   "Furthest: ..." and the status history stay, and moving the application back brings nothing back. Its card shows no
   next-step line, follow-up chip or bell, and its rounds chip reads "1 round done". Closed by company is left as it
   was: a posting taken down can still be an application with an interview ahead. New `jobwatch tidy` (`--dry-run`

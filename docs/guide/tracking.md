@@ -87,9 +87,10 @@ jobwatch snooze c1 --days 7     # push the follow-up out, keeping the stage; not
 jobwatch apps --due             # the fresh follow-ups, then "2 more due, quiet for 45+ days"
 ```
 
-An application that is over (rejected or withdrawn) has nothing to follow up, so marking it so, by any route (`jobwatch mark`, the Applications page, the MCP tools, a status email), clears its next step, follow-up
-day, the round and length that went with the step, its reminder and its unfinished rounds (one whose time had passed
-stays as done). Its note, done rounds and status history stay, and moving it back brings nothing back. For the ones that
+An application that is over (rejected or withdrawn) has nothing to follow up, so marking it so, by any route
+(`jobwatch mark`, the Applications page, the MCP tools, a status email), clears its next step, follow-up day, the round
+and length that went with the step, its reminder and the rounds still ahead (a round dated in the past stays, shown as
+not marked done). Its note, done rounds and status history stay, and moving it back brings nothing back. For the ones that
 ended before this:
 
 ```

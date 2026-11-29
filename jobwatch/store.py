@@ -1233,27 +1233,26 @@ class Store:
 
     def live_items(self, key: str) -> dict:
         """What this application carries that only a live one should: its next step, follow-up day, the round and
-        length that go with the step, and its unfinished rounds, as a dict of what is there (empty when nothing).
-        `rounds_done` are the scheduled rounds whose time has passed (they were held: they become done) and
-        `rounds_dropped` the ones still ahead or never dated (they will not happen). Read-only."""
+        length that go with the step, and its unfinished rounds still ahead or never dated (`rounds_dropped`: they
+        will not happen), as a dict of what is there (empty when nothing). A scheduled round whose time has passed
+        stays as it is: it may or may not have been held, and the history shows it as "not marked done" (reached.py).
+        Read-only."""
         from . import timeline  # a function-level import: timeline reads ics, which reads this module
         row = self.db.execute("SELECT next_step, follow_up, round, length FROM jobs WHERE key=?", (key,)).fetchone()
         out = {k: row[k] for k in ("next_step", "follow_up", "round", "length") if row and row[k]}
         now = datetime.now()
         for r in self.rounds_for([key]).get(key, []):
-            if r["state"] == "scheduled":
-                out.setdefault("rounds_done" if timeline.held(r, now) else "rounds_dropped", []).append(r["id"])
+            if r["state"] == "scheduled" and not timeline.held(r, now):
+                out.setdefault("rounds_dropped", []).append(r["id"])
         return out
 
     def _clear_live_items(self, key: str) -> dict:
-        """Clear what live_items finds: the step, day, round and length go, a scheduled round that was held becomes
-        done and one that wasn't goes. Done rounds, the note and the status history stay. Part of a transaction."""
+        """Clear what live_items finds: the step, day, round and length go, and the rounds still ahead go. Done
+        rounds, past rounds, the note and the status history stay. Part of a transaction."""
         found = self.live_items(key)
         if found:
             self.db.execute("UPDATE jobs SET next_step=NULL, follow_up=NULL, round=NULL, length=NULL WHERE key=?",
                             (key,))
-            for round_id in found.get("rounds_done", ()):
-                self.db.execute("UPDATE interview_rounds SET state='done' WHERE id=?", (round_id,))
             for round_id in found.get("rounds_dropped", ()):
                 self.db.execute("DELETE FROM interview_rounds WHERE id=?", (round_id,))
         return found

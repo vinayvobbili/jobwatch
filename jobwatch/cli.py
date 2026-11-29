@@ -1761,7 +1761,7 @@ def cmd_prune(args, cfg, store):
 
 def _tidy_line(found: dict) -> str:
     """What a tidy clears from one ended application, in words: its next step, follow-up day, round and length, and
-    the unfinished rounds (held ones become done, the others go)."""
+    the rounds still ahead."""
     bits = []
     if found.get("next_step"):
         step = " ".join(found["next_step"].split())
@@ -1770,11 +1770,8 @@ def _tidy_line(found: dict) -> str:
         bits.append(f"follow-up {found['follow_up']}")
     if found.get("round") or found.get("length"):
         bits.append("the step's round and length")
-    done, dropped = len(found.get("rounds_done", ())), len(found.get("rounds_dropped", ()))
-    if dropped:
+    if dropped := len(found.get("rounds_dropped", ())):
         bits.append(f"{dropped} unfinished round{'s' * (dropped != 1)} dropped")
-    if done:
-        bits.append(f"{done} unfinished round{'s' * (done != 1)} already held, kept as done")
     return ", ".join(bits)
 
 

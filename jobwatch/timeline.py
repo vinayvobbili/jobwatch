@@ -229,9 +229,8 @@ def chip(tl: dict) -> str | None:
     application that is over (rejected, withdrawn) says only how many rounds it had ("2 rounds done"): nothing is to
     come."""
     n, done, late, nxt = tl["number"], tl["done"], tl["held"], tl["next"]
-    if tl.get("over"):
-        held = done + late
-        return f"{held} round{'s' * (held != 1)} done" if held else None
+    if tl.get("over"):  # a round never marked done may not have been held, so only the done ones count
+        return f"{done} round{'s' * (done != 1)} done" if done else None
     if not n:
         return None
     of = f"~{tl['typical']}" if tl["typical"] else "?"
