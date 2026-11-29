@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Added: **an "i" on every tab.** A small button at the top right of the page (the same place on all ten tabs, also
+  while a tab loads or before anything is watched) opens a large "About this tab" dialog: what the tab is for in one
+  sentence, what you can do there, a few tips, a link to the matching guide page, and the tutorial video for the tab
+  (Today, Interviews, Queue, Applications, Comps, Referrals and Settings have one). Nothing is requested from GitHub or
+  YouTube until **Watch the video** is pressed; the video plays in the dialog from a
+  `youtube-nocookie.com` frame (each tutorial has its YouTube id in the file), or from the project's Pages site when a
+  video has none, and **Open on YouTube** / **Open on GitHub** is always there. Esc and a click outside close it and focus returns to the button; it sits on the page's dialog stack, works in
+  both themes, with reduced motion and in a narrow window. The tutorial list is one file, `jobwatch/data/videos.json`
+  (served at `/api/videos`), and a test keeps it in step with the README's video links and the tabs' entries.
 - Added: **a loading panel on Today's first load.** While the first list is on its way (nothing kept from an earlier
   visit), a centered panel sits over the placeholders: a progress bar with "24 / 99 seconds" (the expected time is how
   long the last first load took in this browser, 30 seconds on a first visit), and under it a joke or tip that changes

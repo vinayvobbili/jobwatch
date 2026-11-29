@@ -125,6 +125,14 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   page's theme (system, light or dark) and width (standard, wide or full, for a big monitor). Each setting
   says in a line what it does, a blank one shows its default, and a bad value is refused with why, leaving
   the file as it was.
+- **About this tab:** every tab has a small **i** at the top right of the page. It opens a large dialog that says,
+  in plain words, what the tab is for, what you can do on it, a few tips, a link to the matching guide page, and the
+  tutorial video for it where there is one (Company, Skills and Activity have none yet). A video is never loaded just
+  because the dialog is open: **Watch the video** loads it (from YouTube, in a `youtube-nocookie.com` frame, or from
+  the project's site where a video has no YouTube id), and **Open on YouTube** (or **Open on GitHub**) is always
+  beside it. Esc or a click outside closes the dialog and puts you back on the **i**. The words are
+  the `TAB_INFO` list in `jobwatch/static/index.html` and the videos are `jobwatch/data/videos.json` (each with its
+  GitHub address, which the README links, and its YouTube id once it has one), so both are easy to edit.
 - **Ask jobwatch:** a chat on Today (about all of today's jobs and your applications) and beside each job's
   details (about that posting). See [Chat](chat.md).
 - **Waits show their seconds.** Whenever the page is working (Check for new jobs, scoring, reading a posting,

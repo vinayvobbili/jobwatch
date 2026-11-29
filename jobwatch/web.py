@@ -98,6 +98,7 @@ from . import (
     suggest,
     tailor,
     timeline,
+    videos,
 )
 from .config import ConfigError
 from .filters import KINDS
@@ -1242,6 +1243,10 @@ class App:
             return {"ready": False, "why": str(e), "where": None}
         why = onboard.ready(cfg)
         return {"ready": not why, "why": why, "where": chat.where(cfg.chat.backend, cfg.chat.model)}
+
+    def get_videos(self, q) -> dict:
+        """The tutorial videos for the "About this tab" dialog (see videos.py): nothing is fetched from them here."""
+        return {"videos": videos.load()}
 
     def post_onboarding_titles(self, body) -> dict:
         """Job titles and keywords the chat's model proposes from the resume and goals saved so far: suggestions
@@ -2766,6 +2771,7 @@ ROUTES = {
     ("GET", "/api/extension"): App.get_extension,
     ("POST", "/api/extension/token"): App.post_extension_token,
     ("GET", "/api/onboarding"): App.get_onboarding,
+    ("GET", "/api/videos"): App.get_videos,
     ("POST", "/api/onboarding/titles"): App.post_onboarding_titles,
     ("POST", "/api/find"): App.post_find,
     ("GET", "/api/suggestions"): App.get_suggestions,
