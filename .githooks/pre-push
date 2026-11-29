@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run CI's checks locally before a push. Enable with: git config core.hooksPath .githooks
+# Run the quick checks before a push (ruff, the smoke tests, the privacy audit); CI runs the whole suite.
+# Enable with: git config core.hooksPath .githooks
 # Skip once with: git push --no-verify
 # The checks (tests, privacy audit) run one push at a time on this Mac: `serial` (toolbelt) makes parallel pushes
 # queue instead of running together at full CPU. Without it the checks run at once, with a warning.

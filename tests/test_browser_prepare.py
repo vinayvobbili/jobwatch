@@ -264,8 +264,18 @@ def crowd(browser, queued, steps, watchlist):
 
 
 def heights(page) -> dict[str, int]:
-    return page.evaluate(
+    """Each card's height once it has stopped changing: a card fills in (its pay, its advice) as the page's own calls
+    answer, later on a busy machine, and measuring in the middle of that would blame the card for it."""
+    read = lambda: page.evaluate(  # noqa: E731
         "Object.fromEntries([...document.querySelectorAll('.card.job')].map(c => [c.id, c.offsetHeight]))")
+    seen = read()
+    for _ in range(100):
+        page.wait_for_timeout(150)
+        now = read()
+        if now == seen:
+            return now
+        seen = now
+    return seen
 
 
 def prepare(page):

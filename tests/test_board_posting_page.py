@@ -135,8 +135,13 @@ def test_a_board_job_whose_link_is_the_posting_reads_it_with_one_press(browser, 
     try:
         card = card_of(page, "Staff Python Engineer 2")
         assert card.locator("input[type=url]").count() == 0
+        # the page scores the job it has just read and its toast replaces this one: record every text the toast shows
+        page.evaluate("""() => { const toast = document.querySelector("#toast"); window.toasts = [];
+            new MutationObserver(() => window.toasts.push(toast.textContent)).observe(
+                toast, { childList: true, characterData: true, subtree: true }); }""")
         card.locator("button.primary", has_text="Read posting").click()
-        sync_api.expect(page.locator("#toast")).to_contain_text("from globex.example; the job's link stays the board's")
+        page.wait_for_function("toasts => window.toasts.some(t => t.includes(toasts))",
+                               arg="from globex.example; the job's link stays the board's")
         sync_api.expect(card.locator("button", has_text="Read posting")).to_have_count(0, timeout=5000)
         assert job(board_jobs, "Staff Python Engineer 2").url == OWN
         assert "Build detection pipelines" in job(board_jobs, "Staff Python Engineer 2").description

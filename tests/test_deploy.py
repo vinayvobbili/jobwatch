@@ -5,6 +5,7 @@ repositories in a temporary folder (an "origin", a main checkout, prod as its wo
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -17,6 +18,8 @@ import pytest
 
 from jobwatch import cli, deploy
 from jobwatch.store import Store
+
+REAL_CI_STATUS = deploy.ci_status  # prod_env swaps in a silent one: the tests of the line itself use this
 
 
 def sh(cwd: Path, *args: str) -> str:
@@ -206,6 +209,7 @@ def prod_env(repos, tmp_path, monkeypatch, watchlist):
     monkeypatch.setattr(deploy, "gate_steps", compile_only)
     monkeypatch.setattr(deploy, "reference_python", lambda repo=None: None)  # not this machine's real main virtualenv
     monkeypatch.setattr("jobwatch.service.installed_port", lambda: None)
+    monkeypatch.setattr(deploy, "ci_status", lambda tree, commit: "")  # never this machine's real gh
     return SimpleNamespace(main=main, prod=prod, first=first, watchlist=watchlist)
 
 
@@ -259,6 +263,68 @@ def test_a_failed_gate_exits_non_zero_and_is_noted(prod_env, capsys):
         run("-c", str(prod_env.watchlist), "deploy")
     assert head(prod_env.prod) == prod_env.first
     assert activity(prod_env.watchlist) == ["Deploy stopped: the safety gate failed"]
+
+
+# ---- the CI status line: information only, never a condition
+
+def fake_gh(tmp_path: Path, answer: str, code: int = 0) -> str:
+    """A stand-in `gh` that prints `answer` (what `gh run list --json` would) and exits with `code`."""
+    script = tmp_path / "gh"
+    script.write_text(f"#!/bin/sh\ncat <<'JSON'\n{answer}\nJSON\nexit {code}\n")
+    script.chmod(0o755)
+    return str(script)
+
+
+def runs(*pairs: tuple[str, str, str]) -> str:
+    return json.dumps([{"workflowName": n, "status": s, "conclusion": c} for n, s, c in pairs])
+
+
+@pytest.mark.parametrize("answer, code, expected", [
+    (runs(("CI", "completed", "success")), 0, "CI passed on abcdef1"),
+    (runs(("CI", "completed", "failure")), 0, "WARNING: CI failed on abcdef1 (CI); deploying anyway"),
+    (runs(("CI", "in_progress", "")), 0, "WARNING: CI is still running on abcdef1 (CI); deploying anyway"),
+    (runs(("CI", "queued", ""), ("Docs", "completed", "failure")), 0, "WARNING: CI failed on abcdef1 (Docs)"),
+    # a workflow's newest run is the one that counts: a green re-run after a red one
+    (runs(("CI", "completed", "success"), ("CI", "completed", "failure")), 0, "CI passed on abcdef1"),
+    ("[]", 0, "WARNING: CI hasn't run on abcdef1"),
+    ("not json", 0, "CI status of abcdef1 unknown"),
+    ("", 1, "CI status of abcdef1 unknown"),
+])
+def test_the_ci_line_says_what_github_reports(tmp_path, answer, code, expected):
+    assert deploy.ci_status(tmp_path, "abcdef1234567", gh=fake_gh(tmp_path, answer, code)).startswith(expected)
+
+
+def test_a_missing_gh_is_unknown_not_an_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(deploy.shutil, "which", lambda name: None)
+    assert deploy.ci_status(tmp_path, "abcdef1234567") == "CI status of abcdef1 unknown: gh isn't installed"
+    assert deploy.ci_status(tmp_path, "abcdef1234567", gh=str(tmp_path / "no-such-gh")).startswith(
+        "CI status of abcdef1 unknown")
+
+
+def test_a_red_commit_still_deploys_and_the_warning_is_printed_and_noted(prod_env, capsys, monkeypatch, tmp_path):
+    land(prod_env.main, "Add the Globex board", {"a.txt": "1"})
+    gh = fake_gh(tmp_path, runs(("CI", "completed", "failure")))
+    monkeypatch.setattr(deploy, "ci_status", lambda tree, commit: REAL_CI_STATUS(tree, commit, gh=gh))
+    run("-c", str(prod_env.watchlist), "deploy")
+    out = capsys.readouterr().out
+    assert out.startswith("Deployed prod: 1 change") and "WARNING: CI failed on " in out and "deploying anyway" in out
+    assert head(prod_env.prod) != prod_env.first
+    from jobwatch import config
+    store = Store(config.load(prod_env.watchlist).state)
+    try:
+        detail = store.activity(kind="deploy")[0]["detail"]
+    finally:
+        store.close()
+    assert detail[0].startswith("WARNING: CI failed on ")
+
+
+def test_a_dry_run_names_the_ci_status_too(prod_env, capsys, monkeypatch, tmp_path):
+    land(prod_env.main, "Add the Globex board", {"a.txt": "1"})
+    gh = fake_gh(tmp_path, runs(("CI", "completed", "success")))
+    monkeypatch.setattr(deploy, "ci_status", lambda tree, commit: REAL_CI_STATUS(tree, commit, gh=gh))
+    run("-c", str(prod_env.watchlist), "deploy", "--dry-run")
+    out = capsys.readouterr().out
+    assert out.startswith("Would deploy 1 change") and "CI passed on " in out
 
 
 # ---- the launchd jobs prod runs

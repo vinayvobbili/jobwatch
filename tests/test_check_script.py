@@ -18,6 +18,18 @@ def test_help_describes_the_python_option():
         assert r.returncode == 0 and "--python VERSION" in r.stdout and "repeat" in r.stdout
 
 
+def test_help_describes_the_serial_and_full_options():
+    out = run("--help").stdout
+    assert "--serial" in out and "--full" in out and "smoke" in out
+
+
+def test_the_privacy_audit_is_part_of_every_mode():
+    """--full only widens the tests: the audit step sits after the loop over Pythons, whichever mode ran."""
+    text = CHECK.read_text()
+    assert text.rindex("\ndone\n") < text.index('$PRE_PUSH_AUDIT "$PWD"')
+    assert "FULL" not in text[text.index("== Privacy audit"):]
+
+
 @pytest.mark.parametrize("args, message", [
     (["--python"], "needs a version"),
     (["--python", "3.11", "--python"], "needs a version"),

@@ -14,6 +14,13 @@
   the thing that speaks for the job anyway, or, when there is nothing of that, what the fit score rests on (the
   scorer's own summary), or the dash for a job with no score. With no bottom line (a snoozed job) it keeps every
   reason. `jobwatch advice KEY` follows the same split, so its advice and verdict lines don't repeat each other.
+- Changed: **the check before a push is fast, and the full suite runs in CI.** The tests run in parallel
+  (pytest-xdist, `-n auto`, now in the `dev` extra) in CI and in `scripts/check --full`. The pre-push `scripts/check`
+  runs ruff, a smoke subset of the tests (`pytest -m smoke`: every module imports and every command starts, the page
+  loads, the store opens and migrates, the watchlist saves unchanged, deploy and the MCP server work, the package
+  builds) and the privacy audit, which every mode of the check still runs. `--serial` runs one test at a time.
+  `jobwatch deploy` (and `--dry-run`) now says whether the commit it puts in prod passed CI, through `gh`: a warning
+  when CI is red, still running or missing, never a stop (without `gh` it says the status is unknown).
 - Added: **an "i" on every tab.** A small button at the top right of the page (the same place on all ten tabs, also
   while a tab loads or before anything is watched) opens a large "About this tab" dialog: what the tab is for in one
   sentence, what you can do there, a few tips, a link to the matching guide page, and the tutorial video for the tab

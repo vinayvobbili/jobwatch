@@ -424,6 +424,38 @@ def gate(tree: Path, commit: str, python: Path, deps: bool = False,
         _run(["git", "-C", str(tree), "worktree", "prune"])
 
 
+def ci_status(tree: Path, commit: str, gh: str | None = None) -> str:
+    """One line on the CI of `commit` on GitHub, from the `gh` CLI. Never blocks a deploy and never raises: the full
+    test suite runs in CI, not before a push, so this is where a red main shows up. Green says so; red, still
+    running, or no run at all start with "WARNING"; a missing or failing gh says the status is unknown."""
+    gh = gh or shutil.which("gh")
+    where = commit[:7]
+    if not gh:
+        return f"CI status of {where} unknown: gh isn't installed"
+    r = _run([gh, "run", "list", "--commit", commit, "--json", "workflowName,status,conclusion", "--limit", "20"],
+             cwd=tree, timeout=30)
+    try:
+        runs = json.loads(r.stdout) if r.returncode == 0 else None
+    except ValueError:
+        runs = None
+    if not isinstance(runs, list):
+        return f"CI status of {where} unknown: gh couldn't say ({(r.stderr or r.stdout).strip()[:80] or 'no answer'})"
+    latest = {}  # newest first: a workflow's last run is the one that counts
+    for run in runs:
+        if isinstance(run, dict):
+            latest.setdefault(run.get("workflowName", ""), run)
+    if not latest:
+        return f"WARNING: CI hasn't run on {where} (no GitHub Actions run found); deploying anyway"
+    red = [name or "workflow" for name, run in latest.items()
+           if run.get("status") == "completed" and run.get("conclusion") not in ("success", "skipped", "neutral")]
+    running = [name or "workflow" for name, run in latest.items() if run.get("status") != "completed"]
+    if red:
+        return f"WARNING: CI failed on {where} ({', '.join(red)}); deploying anyway"
+    if running:
+        return f"WARNING: CI is still running on {where} ({', '.join(running)}); deploying anyway"
+    return f"CI passed on {where}"
+
+
 def deps_changed(tree: Path, old: str, new: str) -> bool:
     return _run(["git", "-C", str(tree), "diff", "--quiet", old, new, "--", "pyproject.toml"]).returncode == 1
 
@@ -438,26 +470,29 @@ class Result:
     gate: list[str] = field(default_factory=list)
     commit: str = ""
     previous: str = ""
+    ci: str = ""   # the commit's CI status line (ci_status), when asked for
 
 
 def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = False, fetch: bool = True,
            python: Path | None = None, restart: Callable[[], str] | None = None,
            steps: Callable[[Path, Path, bool], list[list[str]]] = gate_steps, reference: Path | None = None,
-           now: datetime | None = None) -> Result:
+           now: datetime | None = None, ci: Callable[[Path, str], str] | None = None) -> Result:
     """Fast-forward prod to `target` after the gate; `restart` is called once prod's files are the new ones (it
     restarts the page and waits for it, and says how that went). Raises DeployError (GateFailed for the gate)
     without changing prod. `reference`: the main checkout's virtualenv Python: the gate also fails when prod's
-    virtualenv, after the gate's install step, still lacks a package that one has (the scoring add-on)."""
+    virtualenv, after the gate's install step, still lacks a package that one has (the scoring add-on).
+    `ci` (ci_status) names the commit's CI status in the Result; it is only information, never a condition."""
     st = status(tree, target, fetch)
     if st.dirty or st.ahead:
         raise DeployError(st.line())
     if not st.behind:
         return Result(False, f"Nothing to deploy: {st.line()}", commit=st.commit, previous=st.commit)
     n = len(st.behind)
+    ci_line = ci(tree, st.target_commit) if ci else ""
     if dry_run:
         return Result(False, f"Would deploy {plural(n, 'change')} to prod ({st.commit[:7]} to "
                              f"{st.target_commit[:7]}):\n{changes_text(st.behind)}", st.behind,
-                      commit=st.target_commit, previous=st.commit)
+                      commit=st.target_commit, previous=st.commit, ci=ci_line)
     python = python or python_of(tree)
     ref = packages(reference) if reference else None
     lacking = ref is not None and bool(env_report(python, tree, ref).missing)  # installs what is missing, too
@@ -473,7 +508,7 @@ def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = Fals
     after = restart() if restart else ""
     line = f"Deployed prod: {plural(n, 'change')} ({st.commit[:7]} to {st.target_commit[:7]})"
     return Result(True, line + (f"; {after}" if after else "") + f"\n{changes_text(st.behind)}", st.behind, said,
-                  st.target_commit, st.commit)
+                  st.target_commit, st.commit, ci_line)
 
 
 def rollback(tree: Path, *, history: Path, restart: Callable[[], str] | None = None,

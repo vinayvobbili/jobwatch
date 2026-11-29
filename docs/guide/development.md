@@ -7,10 +7,30 @@ python -m venv .venv && .venv/bin/pip install -e '.[dev,mcp]'
 .venv/bin/ruff check . && .venv/bin/python -m pytest -q
 ```
 
-CI tests on Python 3.11 and 3.13. `scripts/check` runs the same checks on 3.13 locally (it needs
-[uv](https://docs.astral.sh/uv/), which fetches the Python). `git config core.hooksPath .githooks` runs it before
-every push. To run it on another Python (or several) for one run, `scripts/check --python 3.11`; repeat the option
-for more, as in `--python 3.11 --python 3.13`. CI is unchanged.
+CI runs ruff and the whole suite, in parallel (pytest-xdist, in the `dev` extra), on Python 3.11 and 3.13, with the
+browser tests required (a missing Chromium fails instead of skipping). `scripts/check` is the quick check before a push
+(it needs [uv](https://docs.astral.sh/uv/), which fetches the Python): ruff, the **smoke tests** on 3.13, then the
+privacy audit. `git config core.hooksPath .githooks` runs it before every push. The audit is never optional: it runs
+after every mode of the check, and the hook lets a push through only when it passes. `scripts/check --full` runs the
+whole suite in parallel, as CI does; `--serial` runs the tests one at a time (to chase an order-dependent failure). To
+run it on another Python (or several) for one run, `scripts/check --python 3.11`; repeat the option for more, as in
+`--python 3.11 --python 3.13`.
+
+Because a push no longer runs every test, CI is where a break in the rest shows up: watch the CI badge. `jobwatch
+deploy` (and `--dry-run`) also says whether the commit it is putting in prod passed CI, through `gh`: it warns when CI
+is red, still running or missing, and never blocks, nor does a missing `gh`.
+
+**What is in the smoke subset** (the `smoke` marker, applied from `SMOKE` in `tests/conftest.py`, which says why each
+entry is there): the tests that catch what a push must never break, in seconds on every core. A test earns a place when
+it guards one of these: every module imports and every command starts (`tests/test_smoke.py`); the page loads, in a
+test and in a real browser; the store opens, migrates and keeps its data; the watchlist loads and saves unchanged; the
+main commands and the page's API work on canned boards; the MCP server, a deploy and the package build work. A test
+doesn't belong when it checks one feature's wording or layout (CI catches that) or takes more than a few seconds. Add to
+`SMOKE` only for a new category of those, and keep the subset under two minutes. Run it with `pytest -m smoke -n auto`.
+
+**Tests run in parallel**, so each one owns its state: use `tmp_path` and the `watchlist` and `server` fixtures (the
+server binds port 0, never a fixed one; 8765 and 8888 are prod and dev, which a test never touches), never a path under
+`$HOME`, and set an environment variable only with `monkeypatch`.
 
 To try a change in the page without restarting the one you use, run it on the dev page: `jobwatch dev --tree <your
 worktree>` serves it at `jobwatch-dev.localhost:8888` on a copy of your data, with nothing going out; the page you use

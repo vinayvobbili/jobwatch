@@ -14,6 +14,42 @@ import pytest
 
 from jobwatch import models, sources
 
+# The smoke subset: what scripts/check runs before every push (`pytest -m smoke`; CI and `scripts/check --full` run
+# everything). Deliberate, not a sample: a file or test (by node id) is here for the reason beside it, and one belongs
+# only when it guards a way a push breaks the app for good (an import, a command that no longer starts, a page that no
+# longer loads, data that no longer opens or is lost, a deploy or package that no longer works) and is quick (a few
+# seconds at most). A single feature's wording or layout is CI's job. Keep the whole subset under two minutes.
+SMOKE = {
+    "tests/test_smoke.py": "every module imports, every command describes itself, the entry point starts",
+    "tests/test_page_smoke.py": "the page loads and its first calls answer (also `jobwatch deploy`'s gate)",
+    "tests/test_browser.py::test_every_tab_opens_without_a_script_error": "the page runs in a real browser",
+    "tests/test_browser_required.py": "a missing Chromium fails the check instead of skipping the browser test above",
+    "tests/test_store.py": "the store opens, saves and finds",
+    "tests/test_store_migrations.py": "a state file from an older jobwatch opens: no data lost on upgrade",
+    "tests/test_backup.py": "the backup and its restore",
+    "tests/test_save_comments.py": "the watchlist is saved without changing what the person wrote",
+    "tests/test_yaml_booleans.py": "the watchlist reads the way YAML 1.1 writers mean it",
+    "tests/test_cli.py": "the main commands work end to end on canned boards",
+    "tests/test_web.py": "the page's API: settings, saves and refusals",
+    "tests/test_watch.py": "a check of the boards finds, filters and remembers jobs",
+    "tests/test_refresh.py": "the page's scheduled check runs one at a time",
+    "tests/test_package.py": "the MCP tools, the command line and the page over a real watchlist",
+    "tests/test_mcp_smoke.py": "the MCP server's stdio handshake",
+    "tests/test_mcp_tools.py": "every MCP tool describes itself",
+    "tests/test_check.py": "the MCP tools run",
+    "tests/test_deploy.py": "prod moves only after the gate; rollback; the CI status line",
+    "tests/test_check_script.py": "this check itself (the privacy audit stays in every mode)",
+    "tests/test_sdist.py": "the package builds and stays small",
+    "tests/test_docs.py": "the README and guide links resolve",
+}
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if any(item.nodeid == key or item.nodeid.startswith((key + "::", key + "[")) for key in SMOKE):
+            item.add_marker(pytest.mark.smoke)
+
+
 NOW = datetime.now(UTC)
 TOKEN = "test-token"
 # The saved alert emails (fixtures/alerts) were sent 10/5-10/23: their jobs' ages are counted from then

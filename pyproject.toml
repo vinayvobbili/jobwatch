@@ -37,7 +37,8 @@ local = ["shortlist-ai>=0.2.0"]
 mcp = []
 video = ["slidecast[mlx]>=0.4"]
 lca = ["openpyxl>=3.1"]
-dev = ["pytest>=8", "ruff>=0.14", "openpyxl>=3.1", "playwright>=1.49"]  # playwright: the page's browser tests
+dev = ["pytest>=8", "pytest-xdist>=3.5", "ruff>=0.14", "openpyxl>=3.1", "playwright>=1.49"]
+# dev: xdist runs the suite in parallel (scripts/check, CI); playwright is the page's browser tests
 browser = ["playwright>=1.49"]
 
 [project.scripts]
@@ -70,5 +71,6 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["network: reaches the real internet; skipped unless its environment variable is set",
+markers = ["smoke: runs before every push (scripts/check); tests/conftest.py's SMOKE says what earns it",
+           "network: reaches the real internet; skipped unless its environment variable is set",
            "scheduled: the `server` fixture keeps the watchlist's own schedule (the page checks the boards at once)"]

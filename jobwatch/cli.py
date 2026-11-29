@@ -2459,11 +2459,15 @@ def cmd_deploy(args):
             print(r.line)
             _deploy_activity(cfg_path, f"Rolled prod back to {r.commit[:7]}", detail=r.changes, by=by)
             return
-        r = deploy.deploy(prod, target, history=history, dry_run=args.dry_run, restart=restart, reference=reference)
+        r = deploy.deploy(prod, target, history=history, dry_run=args.dry_run, restart=restart, reference=reference,
+                          ci=deploy.ci_status)
         print(r.line)
+        if r.ci:
+            print(r.ci)  # a warning, never a stop: CI (not the push) runs the full suite
         if r.deployed:
+            warning = [r.ci] if r.ci.startswith("WARNING") else []
             _deploy_activity(cfg_path, f"Deployed prod: {deploy.plural(len(r.changes), 'change')}",
-                             detail=[deploy.short(t) for t in r.changes], by=by)
+                             detail=warning + [deploy.short(t) for t in r.changes], by=by)
     except deploy.GateFailed as e:
         print("\n".join(e.lines), file=sys.stderr)
         _deploy_activity(cfg_path, "Deploy stopped: the safety gate failed", ok=False, detail=e.lines[-12:], by=by)

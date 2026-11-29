@@ -91,14 +91,14 @@ def test_a_card_scored_under_the_fit_filter_stays_with_a_chip_and_its_place(toda
     first = boxes()
     keep_a_card(page, watchlist)
     expect(below).to_have_attribute("data-stay", "1")
-    scored = boxes()
-    mine = "job-" + SCORED
-    assert (scored[mine]["x"], scored[mine]["y"]) == (first[mine]["x"], first[mine]["y"])  # it stays where it was
     expect(below.locator(".fitchip.stay")).to_have_text("Below your fit filter (75): leaves Today on refresh")
     expect(below.locator(".fitchip.stay")).to_have_attribute(
         "title", re.compile("scored 60, under your fit filter of 75"))
     expect(below.locator(".ring span").first).to_have_text("60")  # the normal score ring ...
     expect(below.locator(".gaps")).to_contain_text("Kubernetes operations")  # ... and the gaps to read
+    scored = boxes()  # measured once the card has all of that: on a busy machine the gaps arrive after the chip
+    mine = "job-" + SCORED
+    assert (scored[mine]["x"], scored[mine]["y"]) == (first[mine]["x"], first[mine]["y"])  # it stays where it was
     # the other card is scored too (90, over the filter): the page is drawn again as it always was for a card with
     # no score, and the server's list no longer has the job that stays
     send_score(page, OTHER, 90)

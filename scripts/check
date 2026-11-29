@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run what CI runs (ruff, then pytest on the newest supported Python) before a push; CI also covers 3.11.
+# What runs before every push (the pre-push hook): ruff, a fast smoke subset of the tests, and the privacy audit.
+# The full suite runs in CI (3.11 and 3.13), or here with --full. The audit is the one part that is never optional.
 # Needs uv (https://docs.astral.sh/uv/), which downloads each Python on first use.
 # Each version gets its own environment (.venv-py3.13, ...), so the .venv you work in is left alone.
 set -euo pipefail
@@ -10,20 +11,27 @@ VERSIONS=(3.13)
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/check [--python VERSION]...
+Usage: scripts/check [--full] [--serial] [--python VERSION]...
 
-Runs ruff and pytest, then the privacy audit (when PRE_PUSH_AUDIT is set), like CI does.
+Runs ruff and the smoke tests (the `smoke` marker: tests/conftest.py says what is in it), then the privacy audit
+(when PRE_PUSH_AUDIT is set). The whole suite runs in CI.
 
+  --full             run the whole test suite instead of the smoke tests (what CI runs; every core, in parallel)
   --python VERSION   run on this Python (for example 3.11) instead of the default, 3.13; repeat it to
                      run several (--python 3.11 --python 3.13). The environments are .venv-pyVERSION.
+  --serial           run the tests one at a time instead of on every core (to chase an order-dependent failure)
   -h, --help         show this help
 USAGE
 }
 
 chosen=()
+SERIAL=0
+FULL=0
 while (($#)); do
   case "$1" in
     -h|--help) usage; exit 0 ;;
+    --serial) SERIAL=1; shift ;;
+    --full) FULL=1; shift ;;
     --python|--python=*)
       if [[ "$1" == --python=* ]]; then v="${1#--python=}"; shift
       else
@@ -49,7 +57,17 @@ for v in "${VERSIONS[@]}"; do
   # The page's tests drive Chromium: fetch it (a no-op once present), and make a missing browser a failure, never a skip.
   "$env/bin/python" -m playwright install chromium
   "$env/bin/ruff" check .
-  JOBWATCH_REQUIRE_BROWSER=1 "$env/bin/python" -m pytest -q
+  # One worker per core (pytest-xdist, in the dev extra); every test builds its own folders, so they don't share state.
+  workers=(-n auto)
+  if ((SERIAL)); then
+    workers=()
+  elif ! "$env/bin/python" -c "import xdist" 2>/dev/null; then
+    echo "scripts/check: pytest-xdist isn't installed in $env, so the tests run one at a time (pip install pytest-xdist)" >&2
+    workers=()
+  fi
+  selection=(-m smoke)
+  if ((FULL)); then selection=(); fi
+  JOBWATCH_REQUIRE_BROWSER=1 "$env/bin/python" -m pytest -q ${selection[@]+"${selection[@]}"} ${workers[@]+"${workers[@]}"}
 done
 
 # PRE_PUSH_AUDIT: a command that checks a repository for personal data and exits non-zero if it finds any;

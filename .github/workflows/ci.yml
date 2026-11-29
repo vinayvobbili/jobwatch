@@ -33,6 +33,7 @@ jobs:
           done
           python -m playwright install chromium
       - run: ruff check .
-      - run: python -m pytest -q
+      # in parallel (pytest-xdist, in the dev extra): the tests share no state
+      - run: python -m pytest -q -n auto
         env:
           JOBWATCH_REQUIRE_BROWSER: "1"  # a missing Chromium fails (tests/test_browser_required.py), never skips the browser tests

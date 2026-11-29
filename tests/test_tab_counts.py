@@ -67,7 +67,9 @@ def open_page(browser, server, scheme, forced=None):
 def worst_contrast(page, selector):
     """The pill's text colour against the least favourable pixel painted behind it: (ratio, what was seen)."""
     pill = page.locator(selector)
-    text = pill.evaluate("e => getComputedStyle(e).color")
+    # read in one step from the page, not through the locator: a count's element can be replaced right after the locator
+    # found it, and a replaced (detached) element has no computed colour
+    text = page.evaluate("s => getComputedStyle(document.querySelector(s)).color", selector)
     # a style rule, not the element's own style: the page replaces a count's element whenever it refreshes the counts
     hidden = page.add_style_tag(content="nav .count { color: transparent !important; }")
     try:
@@ -82,6 +84,7 @@ def worst_contrast(page, selector):
     finally:
         hidden.evaluate("e => e.remove()")
     assert painted, "nothing painted behind the count"
+    assert "(" in text, f"the count's colour read as {text!r}"
     fg = (*(float(v) for v in text[text.index("(") + 1:-1].split(",")[:3]), 1.0)
     ratio, worst = min((contrast(fg, (*(float(v) for v in px[:3]), 1.0)), px[:3]) for px in painted)
     return ratio, f"text {text} on the pixel rgb{tuple(worst)}"
