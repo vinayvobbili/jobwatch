@@ -372,7 +372,7 @@ more is read for it. For the rest, jobwatch looks for the job where the applicat
   aren't read: the email's details are used.
 - **Then the company's own board** is looked for: one you watch, or one found by name, as `find_board` would.
   If the same job is posted there, that's what is tracked: its title and Apply open that posting, and the alert's
-  link is kept in its notes and as a small second link on its card.
+  link is kept in its notes and as a small second link in its card's meta line.
 
 Jobs already tracked are left as they are: the same link, or the same company and title, from a board you
 watch or an earlier alert. Each new one remembers where it came from (`via linkedin-alert`), passes through

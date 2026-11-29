@@ -80,7 +80,7 @@ MEASURE = """card => {
   const parts = [...card.querySelectorAll(".mono, .jc-id *, .app-head *, .fitstats, .fitstats *, .fit-note")]
     .filter(el => el.getClientRects().length);
   const rb = ring && box(ring), disc = ring && ring.querySelector(".ring, .score-corner, .btn");
-  const pills = ".badge, .chip, .altlink, .fitchip, .fitstats small, .when-chip, .sent-chip";
+  const pills = ".badge, .chip, .fitchip, .fitstats small, .when-chip, .sent-chip";
   for (const el of parts) {
     const b = box(el);
     if (rb && b[0] < rb[2] - 0.5 && b[2] > rb[0] + 0.5 && b[1] < rb[3] - 0.5 && b[3] > rb[1] + 0.5)
@@ -149,13 +149,14 @@ def test_the_title_says_where_it_opens_and_the_other_link_is_kept(today):
     title = both.locator(".jc-title a.title")
     assert title.get_attribute("href") == "https://boards.example.com/initech/jobs/1"
     assert "Opens the posting on the company's board" in title.get_attribute("title")
-    alt = both.locator(".jc-title a.altlink")
+    alt = both.locator(".jc-meta a.altlink")  # in the meta line, not before the title (tests/test_alt_link_browser.py)
     assert alt.inner_text().startswith("LinkedIn")
     assert alt.get_attribute("href") == "https://www.linkedin.com/jobs/view/4100000001/"
-    assert alt.get_attribute("title") == "Opens the LinkedIn posting this job came in by"
+    assert alt.get_attribute("title") == "Also posted on LinkedIn"
+    assert both.locator(".jc-title a.altlink").count() == 0
     only = today.locator('[data-variant="linkedin only"]')
     assert "Opens the LinkedIn posting" in only.locator(".jc-title a.title").get_attribute("title")
-    assert only.locator(".jc-title a.altlink").count() == 0
+    assert only.locator("a.altlink").count() == 0
 
 
 def test_must_haves_and_worth_it_sit_with_the_meta_not_beside_the_ring(today):

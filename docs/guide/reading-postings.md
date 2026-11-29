@@ -36,7 +36,11 @@ may read it.
 knows it, on Today, Queue, Applications, Interviews and the company page; its tooltip says so ("Opens the posting on
 the company's board"). Only a job whose posting jobwatch hasn't found on the company's board keeps the LinkedIn or
 Indeed link, and its tooltip says that ("Opens the LinkedIn posting"). A job that has both shows the other one as a
-small **LinkedIn ↗** (or Indeed) link beside the title. Jobs read from LinkedIn by the extension get the company's
+small, plain **LinkedIn ↗** (or Indeed) link at the end of the meta line under the title (company · place · age; in
+Details, under its title), tooltip "Also posted on LinkedIn": the recruiter or poster, people you know, whether it is
+still open. A job read straight from a company's board has no LinkedIn page of its own, so the same spot holds a
+**LinkedIn ↗** that searches LinkedIn for it (tooltip "Search LinkedIn for this job: hiring team, people you know").
+Only its title and company go into that search, never your notes, pay or contacts. Jobs read from LinkedIn by the extension get the company's
 posting as their link too, as soon as a watched board's kept postings have one with the title, in a place that agrees:
 that is looked up in what jobwatch already holds, at every check, with no request to any site.
 

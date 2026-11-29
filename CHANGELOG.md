@@ -11,6 +11,14 @@
   Retry when the call fails, and is gone the moment you leave the tab, so there is only ever one. Where a tab loads in
   parts (Today, Queue, Activity) the bar moves as each part lands, and a new panel never opens on the tip the last one
   ended on. A tab with its last data kept opens on it with no panel, as before.
+- Changed: **a job's second link ("LinkedIn ↗", "Indeed ↗") is now quiet text at the end of the meta line, and every
+  board job has one.** It no longer sits as a boxed chip before the title: on Today and Queue cards, Details, and the
+  Applications cards and rows it is a plain muted link after the age ("Initech · Boulder, CO · 9d ago · LinkedIn ↗"),
+  the accent only on hover and keyboard focus, wrapping cleanly at 390 px and adding no height on a wide screen. Its
+  tooltip says "Also posted on LinkedIn". A job read straight from a company's board (Greenhouse, Lever,
+  Workday and the like) has no LinkedIn page, so the same link now opens a LinkedIn job search for it (its title and
+  company only, never notes, pay or contacts; tooltip "Search LinkedIn for this job: hiring team, people you know"). A
+  real LinkedIn or Indeed link a job already has wins over the search.
 - Fixed: **a Queue card no longer says the posting's age twice.** The meta line under the title shows "6d ago", and the
   Apply next reason line below it said "posted 6 days ago" again. The card's reason line now leaves the age out (an
   undated posting still says "posting date unknown"); the block at the top of the Queue, `jobwatch queue`, the MCP
