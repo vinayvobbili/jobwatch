@@ -87,7 +87,7 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
 .skel-card .skel.t { height: 20px; width: 62%; } .skel-card .skel.m { width: 38%; }
 .skel-card .skel.w { width: 92%; } .skel-card .skel.s { width: 70%; } .skel-card .skel.b { height: 34px; width: 46%; margin-top: auto; }
 /* the loading panel (waitScreen): centered over the placeholders of a tab that is slow to open, with a progress bar
-   (elapsed / expected seconds, then a sliding bar once past it) and a joke or tip that changes every 10 seconds. The
+   (elapsed / expected seconds, then a sliding bar once past it) and a job-hunt tip that changes every 10 seconds. The
    wrap is sticky and zero-high, so the placeholders don't move and the panel stays in view as the page scrolls. */
 .wait-wrap { position: sticky; top: 22vh; height: 0; z-index: 4; }
 .wait-screen { position: relative; overflow: hidden; width: min(540px, 100%); margin: 28px auto 0; padding: 22px 24px 20px;
@@ -3201,47 +3201,41 @@ const skelPanel = () => h("div", { class: "panel", "aria-hidden": "true" }, h("d
 // -- loading panel: a wait of more than a second or two shows a centered panel over the placeholders, so there is
 // always something to look at. A progress bar counts "24 / 99 seconds", the expected time being how long the last
 // first load of this kind took in this browser (kept in localStorage, a default on the first visit); past it the bar
-// slides instead of sitting at 100% and says "Still working, 105 s". Under it, one joke or tip, a new one every 10
+// slides instead of sitting at 100% and says "Still working, 105 s". Under it, one job-hunt tip or word of encouragement, a new one every 10
 // seconds (the first at once, a random start, never the same twice running). It counts on the shared spinner clock,
 // so it stops when the panel leaves the page; finish(ok) stops it by hand and, when the load worked, keeps its time.
 // The lines are made up and generic: this app is public, so nothing in them names a person, an employer or anyone's data.
 // WAIT-LINES-START
 const WAIT_LINES = [
-  "Why did the developer go broke? They used up all their cache.",
-  "A recruiter says the role is 'fast-paced'. Translation: the roadmap changes on Tuesdays.",
-  "There are 10 kinds of people: those who read binary and those who skip the cover letter.",
-  "Job description: 5 years of experience in a framework released 3 years ago.",
-  "'Entry level, 10 years required' is still the best riddle on the internet.",
-  "My resume has two columns. The ATS reads them as one very confusing sentence.",
-  "It works on my machine. Ship my machine.",
-  "A SQL query walks into a bar, walks up to two tables and asks: 'Can I join you?'",
-  "Why do programmers prefer dark mode? Because light attracts bugs.",
-  "There are only two hard things in computer science: cache invalidation, naming things and off-by-one errors.",
-  "'We're like a family here' is a fine thing to hear, once you've checked the notice period.",
-  "The interview went well. I know because I recited the whole answer in the shower afterwards.",
-  "Networking is just asking someone for coffee until they say yes or stop replying.",
-  "Debugging: being the detective in a crime movie where you are also the murderer.",
-  "A good cover letter is like a good unit test: short, specific, and green on the first run.",
-  "Nothing is more permanent than a temporary workaround.",
-  "Recruiter: 'Where do you see yourself in five years?' Me: 'Hopefully not still waiting on this page.'",
-  "I would tell you a UDP joke, but you might not get it.",
-  "The best time to update your resume was last quarter. The second best is while this page loads.",
-  "Remote, hybrid or on-site: the only office with a guaranteed good coffee machine is the one at home.",
-  "Standup tip: if it takes longer than two minutes, it was not a standup.",
-  "A deployment on Friday afternoon is a brave act and a story for Monday.",
-  "Git blame is the only game where you always lose.",
-  "The offer letter said 'competitive salary'. It is competing with something, we are not told what.",
-  "Code review rule: the smaller the diff, the faster the 'looks good to me'.",
-  "A loading bar is just an honest guess with a gradient.",
-  "A sprint is a marathon you have been asked to run quickly.",
-  "Ghosting: when 'we'll be in touch' turns out to be a very long-term commitment.",
-  "Tip: the search box narrows the list by job title or company name.",
-  "Tip: the Posted within chips hide older postings; widen them if the list looks short.",
-  "Tip: the Fit score chips hide scored jobs below a minimum. Pick Any to see them all.",
-  "Tip: the ring on a card is its fit score out of 100; strong fits start at 75.",
-  "Tip: a company's name in the Companies list narrows Today to that one board.",
-  "Tip: queue the jobs you mean to apply to; the Queue tab keeps them in one place.",
-  "Tip: the Updating pill means the page is showing the last data while it fetches a fresh copy.",
+  "Tailor the headline, not the whole resume.",
+  "A referral beats ten cold applications.",
+  "Rejections are data, not verdicts.",
+  "Follow up once, politely, after a week.",
+  "Apply early: fresh postings get the most looks.",
+  "Prep two stories per skill the posting names.",
+  "Lead each resume bullet with what changed because of you.",
+  "One role you are excited about beats five you are lukewarm on.",
+  "Every conversation moves you forward, even the ones that go nowhere.",
+  "You only need one yes. Keep the search moving.",
+  "Say a number when you can: how many, how fast, how much.",
+  "Read the posting twice, and mirror its words where they are true.",
+  "A short note to someone who works there is worth more than a long cover letter.",
+  "Practice your answers out loud; the third try always sounds better than the first.",
+  "Ask every interviewer one question you really want answered.",
+  "Send a thank-you within a day, and mention something specific you talked about.",
+  "Take a walk after a tough interview. You did more right than you remember.",
+  "Keep a short list of your wins; it makes every answer easier.",
+  "Check the pay range and the location before you invest the time.",
+  "Silence is rarely a no; it is usually a busy inbox.",
+  "A plain, tidy resume gets through screeners that a fancy one does not.",
+  "Ask a past colleague to be a reference before you need one.",
+  "Read the company's latest announcement before every call.",
+  "Small steps count: one application, one message, one practice answer.",
+  "Rest is part of the search. A clear head interviews better.",
+  "Your next role does not need to be perfect, only a step in the right direction.",
+  "Be specific about what you want; it makes you easier to refer.",
+  "Close the gap between what the posting asks and what you have done in your summary.",
+  "You have been hired before, and you will be again.",
 ];
 // WAIT-LINES-END
 const WAIT_DEFAULT_S = 30, WAIT_SHOW_AFTER_S = 1, WAIT_ROTATE_S = 10;
@@ -3281,8 +3275,11 @@ function waitScreen(kind, { title = "Loading" } = {}) {
       line.style.animation = "none"; line.offsetWidth; line.style.animation = "";  // the fade plays again for each line
     }
   } });
-  return { node: h("div", { class: "wait-wrap" }, el), finish(ok = false) {
+  const node = h("div", { class: "wait-wrap" }, el);
+  return { node, finish(ok = false) {
     stop();
+    el.hidden = true;
+    node.remove();  // the panel goes the moment the load is over, wherever the page has put it
     if (ok) remember(`${kind}-first-load`, String(Math.max(1, Math.round((Date.now() - started) / 1000))));
   } };
 }
@@ -7349,15 +7346,23 @@ async function renderToday() {
   // (above the layout, not in the list: on a narrow screen the side column's placeholders come first, and the panel
   // would sit below the fold)
   const place = ctx.shell(head(), barHost, wait?.node, layout([skelHero(5), skelPanel(), skelPanel(), skelPanel()], [extraNote, listHost]));
-  const onList = d => { wait?.finish(true); place(); built = drawTodayPage(d, { extra, hidden, bar: barHost, note: extraNote }); };
+  // The panel stays until the cards are drawn for good: the list draws them, the second call draws each again with its
+  // pay and advice. It goes with the last of the two (or at once when the list can't come: nothing more is on its way).
+  const stages = { list: false, extra: false, failed: false };
+  const stageDone = (name, ok = true) => {
+    stages[name] = true; stages.failed ||= !ok;
+    if (stages.list && stages.extra) wait?.finish(!stages.failed);
+  };
+  const onList = d => { place(); built = drawTodayPage(d, { extra, hidden, bar: barHost, note: extraNote, wait: wait?.node }); };
   const loadExtra = () => {
     fill(extraNote, null);
-    return ctx.swr(extraPath, x => { extra = x.jobs; built?.setExtra(extra); }).catch(e => {  // ({jobs: {key: its extra}})
+    return ctx.swr(extraPath, x => { extra = x.jobs; built?.setExtra(extra); }).then(() => stageDone("extra"), e => {  // ({jobs: {key: its extra}})
       if (!isAbort(e)) fill(extraNote, partError(e, loadExtra, "each job's pay and advice"));
+      stageDone("extra", false);
     });
   };
   await Promise.all([
-    ctx.swr(listPath, onList).catch(e => {
+    ctx.swr(listPath, onList).then(() => stageDone("list"), e => {
       wait?.finish(false);
       if (isAbort(e)) throw e;
       place();
@@ -7502,6 +7507,7 @@ function drawTodayPage(d, state) {
   put(
     heroHead("Today", "Your best-fit roles, ", "ranked and ready", todayLine(greeting(new Date().getHours()), settings.companies.length)),
     state.bar,
+    state.wait,  // (the loading panel, if the page has one: it floats over the cards until their last part is drawn)
     layout([
       hero([picks ? [picks, "picks for today", "lead wide"] : null, [d.jobs.length, picks ? "matching" : "matching jobs", picks ? "" : "lead"],
         [fresh, "new since last look"], [strong, "strong fits (75+)", strong ? "good" : ""], [out, "hidden by filters"]].filter(Boolean)),

@@ -25,9 +25,10 @@
   [When a board fails](docs/guide/watchlist.md#when-a-board-fails).
 - Added: **a loading panel on Today's first load.** While the first list is on its way (nothing kept from an earlier
   visit), a centered panel sits over the placeholders: a progress bar with "24 / 99 seconds" (the expected time is how
-  long the last first load took in this browser, 30 seconds on a first visit), and under it a joke or tip that changes
-  every 10 seconds. Past the expected time the bar slides and says "Still working, 105 s" rather than sitting at 100%.
-  It shows after the first second, goes when the cards render, honours reduced motion, and works in both themes and at
+  long the last first load took in this browser, 30 seconds on a first visit), and under it a job-hunt tip or word of
+  encouragement ("A referral beats ten cold applications") that changes every 10 seconds. Past the expected time the bar slides and says "Still working, 105 s" rather than sitting at 100%.
+  It shows after the first second, stays until the cards have their pay and advice too (not just the first draw of the
+  list), goes at once when a part can't come, honours reduced motion, and works in both themes and at
   narrow widths.
 - Added: **a cue sheet for the interview.** `jobwatch prep KEY --cues` writes a one-page, large-print sheet to keep
   beside a notebook and pen: each likely question, one bold cue word to write down when they ask, and a short label
