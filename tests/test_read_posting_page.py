@@ -254,6 +254,39 @@ def test_a_card_read_says_it_is_scoring_and_shows_the_score_when_it_arrives(brow
         page.close()
 
 
+def test_a_score_that_comes_before_the_extensions_answer_waits_for_it(browser, server, alert_jobs, watchlist,
+                                                                    monkeypatch):
+    """The server scores as the extension saves the text, so the score event can reach the page before the extension's
+    own answer: the button keeps its "Reading" until the answer, then the card is drawn with the score on it."""
+    def fake(jobs, resume, backend, cache_dir, model="", **kw):
+        return {j.key: {"score": 70, "must_haves_met": 2, "must_haves_total": 3, "gaps": [], "summary": "",
+                        "scored_by": f"{backend}:{model}"} for j in jobs}, {}
+    monkeypatch.setattr(watch, "score_jobs", fake)
+    page = open_today(browser, server, bridge=True, caps="new")
+    try:
+        card = page.locator("[id^=job-]").nth(2)
+        card.scroll_into_view_if_needed()
+        card_id = card.get_attribute("id")
+        button = card.locator("button", has_text="Reading")
+        card.locator("button", has_text="Read posting").click()
+        sync_api.expect(button).to_be_visible()
+        store = Store(config.load(watchlist).state)
+        try:
+            pid = linkedin.job_id(store.find(card_id.removeprefix("job-"))[0].url)
+        finally:
+            store.close()
+        token = json.loads(request(server, "GET", "/api/extension", headers={"X-Jobwatch-Token": TOKEN})[1])["token"]
+        body = {"linkedin": pid, "company": "Initech", "title": "Platform Engineer", "text": "Requirements: Python"}
+        assert request(server, "POST", "/ext/posting", body, headers={"X-Jobwatch-Extension": token})[0] == 200
+        sync_api.expect(page.locator("#toast")).to_contain_text("New score: 70")  # heard before the stand-in answers
+        sync_api.expect(button).to_be_visible()
+        sync_api.expect(page.locator(f'[id="{card_id}"] [data-fit]')).to_be_visible(timeout=10000)
+        sync_api.expect(page.locator(f'[id="{card_id}"] button', has_text="Reading")).to_have_count(0)
+        assert page.errors == []
+    finally:
+        page.close()
+
+
 # -- a read that ends closed: no score, no spinner (a card that spun for 7 minutes and said "Score it first") ----
 
 @pytest.fixture

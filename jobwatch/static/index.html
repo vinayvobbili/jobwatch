@@ -3484,7 +3484,7 @@ function stayHold(key, fit) {
 // The staying card drawn again where it stands, with its chip: no new animation, the focus kept on the same control
 function stayRedraw(key) {
   const old = document.getElementById("job-" + key), pin = STAYING.get(key);
-  if (!old || !pin) return;
+  if (!old || !pin || POSTING_HELD.has(key)) return;  // held: releasePosting draws it
   const focusable = el => [...el.querySelectorAll("a[href], button, input, select, textarea, [tabindex]")];
   const at = old.contains(document.activeElement) ? focusable(old).indexOf(document.activeElement) : -1;
   const card = todayCard(pin.job, todayCanScore, parseInt(old.style.getPropertyValue("--i"), 10) || 0);
@@ -3499,11 +3499,23 @@ function scoredInPlace(key, fit) {
   if (tab !== "today" || !job || document.querySelector(`#job-${CSS.escape(key)} [data-fit="${CSS.escape(key)}"]`)) return false;
   return drawTodayCard(job, { fit, unscored: null });
 }
+// Keys of the cards whose Read posting is working or showing its answer ("Reading… 4s", then "Saved: now scoring"). The
+// score can arrive before the read's own answer does (the server scores as it reads): that card is not drawn until the
+// read lets go of it (holdPosting / releasePosting), or the button would vanish mid-spinner. The job keeps what came.
+const POSTING_HELD = new Set();
+const holdPosting = key => POSTING_HELD.add(key);
+// The read is done with the card: `done` draws it as always, then again if a score held back is staying
+async function releasePosting(key, done) {
+  POSTING_HELD.delete(key);
+  await done();
+  if (STAYING.has(key)) stayRedraw(key);
+}
 // The card of `job` (the list's own copy) drawn again with what `changed`
 function drawTodayCard(job, changed) {
   const old = document.getElementById("job-" + job.key);
   if (!old) return false;
   Object.assign(job, changed);
+  if (POSTING_HELD.has(job.key)) return true;  // held: its read draws it when it is done
   const focusable = el => [...el.querySelectorAll("a[href], button, input, select, textarea, [tabindex]")];
   const at = old.contains(document.activeElement) ? focusable(old).indexOf(document.activeElement) : -1;
   const card = todayCard(job, todayCanScore, parseInt(old.style.getPropertyValue("--i"), 10) || 0);
@@ -4262,6 +4274,8 @@ function postingControls(job, done) {
     button.disabled = true;
     const stop = buttonBusy(button, working, { usual: "posting" });  // the seconds say it is running, not stuck
     say("");
+    holdPosting(job.key);  // the score may come first: the card stays as it is until this lets go of it
+    const finish = r => releasePosting(job.key, () => done(r, "form"));
     try {
       const r = await api("/api/posting", { key: job.key, ...body });
       stop(!!r.has_text);  // a read that got text teaches the estimate for the next one
@@ -4269,13 +4283,14 @@ function postingControls(job, done) {
       button.replaceChildren(saved);
       say(`${saved}. ${r.said}`, "ok");
       toast(readToast(r));
-      if (!r.board_offer) return void setTimeout(() => done(r, "form"), SAVED_SHOWN_MS);
+      if (!r.board_offer) return void setTimeout(() => finish(r), SAVED_SHOWN_MS);
       // The link names the company's unwatched board: offer to watch it here, and change the card when they're done
       const o = r.board_offer;
       fill(offerBox, h("div", { class: "small muted" }, `${o.company}'s board isn't on your watchlist, so new roles there aren't checked.`),
         boardWatch(o.company, { label: `Watch ${o.company}'s board`, link: o.link, entry: o.entry || "" }),
-        h("div", {}, h("button", { class: "btn", onclick: () => done(r, "form") }, "Done")));
+        h("div", {}, h("button", { class: "btn", onclick: () => finish(r) }, "Done")));
     } catch (e) {
+      POSTING_HELD.delete(job.key);
       stop();
       const text = postingFailure(job, e.message);
       say(text, "error");
@@ -4376,6 +4391,7 @@ function afterRead(job, r, how = "") {
   READ_FINISHED.delete(job.key);
   if (r.not_scored) job.unscored = { code: r.not_scored.code,
     text: r.not_scored.said ? `Read: ${r.not_scored.said}` : r.not_scored.text };
+  else if (job.fit && !job.fit.stale) job.unscored = null;  // its score came first (a card held while it read)
   else if (r.has_text && r.scoring === false && how !== "form" && !job.fit)
     job.unscored = { code: "unscored", text: "Read: the posting was saved but not scored. Press Score to score it." };
   else if (r.has_text) job.unscored = how === "form" && !r.scoring ? { code: "queued", text: "Posting added: in line to score" }
@@ -4396,16 +4412,20 @@ function readButton(job, done) {
     if (!done || !readsInBackground()) return openInFront(document.documentElement.dataset.jobwatchBridge === "1" && !!done);
     b.disabled = true;
     const stop = buttonBusy(b, "Reading…", { usual: "read" });
+    holdPosting(job.key);  // the score can come before the extension's answer: the card waits for it
     readWaiting.set(job.key, r => {
       readWaiting.delete(job.key);
       stop(r.ok);
       b.disabled = false;
       b.textContent = "Read posting ↗";
-      if (!r.ok && OLD_EXTENSION.test(r.error || "")) return openInFront(true);
-      if (!r.ok) return toast(`Couldn't read the posting: ${r.error}`);
+      if (!r.ok) {
+        POSTING_HELD.delete(job.key);
+        if (OLD_EXTENSION.test(r.error || "")) return openInFront(true);
+        return toast(`Couldn't read the posting: ${r.error}`);
+      }
       r = closedRead(r);
       toast(readToast(r));
-      done(r);
+      releasePosting(job.key, () => done(r));
     });
     window.postMessage({ type: "jobwatch:read-posting", key: job.key, url: job.url.split("#")[0] }, location.origin);
   };
