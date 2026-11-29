@@ -153,6 +153,21 @@ def closest(requirement: str, bank: list[Story], most: int = CANDIDATES) -> list
     return [s for *_, s in sorted(scored, key=lambda t: t[:2])[:most]]
 
 
+def best(text: str, bank: list[Story], used: dict[str, int] | None = None, min_words: int = 2) -> Story | None:
+    """The one story for a question or requirement (no model): the one naming most of its skills whole, then
+    sharing most of its words (at least min_words, or a skill named whole), then the one `used` least so far.
+    None when nothing qualifies, so a line is left without a story rather than given a wrong one."""
+    need = words(text)
+    used = used or {}
+    scored = []
+    for n, s in enumerate(bank):
+        _, named, _ = _tag_match(need, s)
+        shared = len(need & _story_words(s)[0])
+        if named or shared >= min_words:
+            scored.append((-len(named), -shared, used.get(s.id, 0), n, s))
+    return min(scored, key=lambda t: t[:4])[4] if scored else None
+
+
 def gaps(fit: dict | None) -> list[dict]:
     """The requirements a fit score judged missing or partly met: [{id, requirement, kind, verdict}]. From its
     requirement rows; a score saved before rows were kept gives its must-have gaps."""

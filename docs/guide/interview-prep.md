@@ -104,6 +104,40 @@ posting, resume and stories go); `prep.max_tokens` (4000) is the longest draft. 
 `get_interview_prep`'s `draft_answers`, and for role questions `role_questions`; the sheet it returns has
 `brief`, `pay` and `role_questions` as fields of their own.
 
+## Cue sheet
+
+`jobwatch prep c1 --cues` makes a one-page, large-print sheet to keep beside a notebook and pen during the
+interview. Each line is a likely question, **one bold cue word** (write it down when they ask: it tells you where
+you are) and a short label for the story of yours to tell. There is no story text, no numbers and no script on
+it, just the prompts. Lines are grouped under bold capital headings: TELL ME ABOUT A TIME, TECHNICAL QUESTIONS, WHY
+US and THE BASICS (pay, location, authorization, timeline), in the order the stage leans to. A question none of your
+stories fits shows only the question and its cue word.
+
+```
+TECHNICAL QUESTIONS
+- Walk me through a Kubernetes outage you ran.  >>  KUBERNETES  (Moved services onto Kubernetes)
+- How would you design a detection pipeline for cloud workloads?  >>  DETECTION
+TELL ME ABOUT A TIME
+- Tell me about a time you disagreed with a product team.  >>  DISAGREEMENT  (Started a design review)
+```
+
+It is worked out by rules, on this computer, with no model, so nothing of yours goes anywhere:
+- **Questions** are the prep sheet's: the ranked ones when there are any (`jobwatch prep c1 --ranked --cues` writes
+  them with the local model first), otherwise the drafted or role questions, otherwise the usual ones.
+- **Cue word**: for a "tell me about a time" question, its theme (DISAGREEMENT, FAILURE, AMBIGUITY, MENTORING and
+  so on); for a technical one, the noun it leans on most, such as a technology or the thing the posting's line
+  names (KUBERNETES, PIPELINE); the basics have a word each (PAY, LOCATION).
+- **Story**: the story in your story file that names the question's topic in its `skills`, or shares the most words
+  with it, shown by its title cut to a few words. Tag a story's `skills` with a theme (`conflict`, `mentoring`,
+  `ambiguity`) to have it answer that kind of question. A story that a drafted answer cites is used as it is.
+
+The sheet is written as `cues-<job>.html` in this folder (`-o FILE` names it) and, when Chrome, Chromium or Edge is
+installed (or `JOBWATCH_BROWSER` points at one), as a PDF beside it. `--open` shows it. Print the PDF, or the page
+from the browser: it is set up for US Letter. The type starts at 18 pt in one column and steps down (then two
+columns, down to 12 pt) to the largest size that prints on exactly one page, checked by printing it; no line is ever
+dropped. If it cannot fit even at 12 pt, the command says so and exits non-zero rather than running to a second
+page: trim the questions and run it again. With no browser the fit is only estimated, and the command says so.
+
 ## Mock interview
 
 `jobwatch ask --job c1 --mock` (or **Mock interview** at the top of the prep sheet in `jobwatch ui`) practises

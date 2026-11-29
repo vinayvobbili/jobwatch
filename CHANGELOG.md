@@ -8,6 +8,16 @@
   every 10 seconds. Past the expected time the bar slides and says "Still working, 105 s" rather than sitting at 100%.
   It shows after the first second, goes when the cards render, honours reduced motion, and works in both themes and at
   narrow widths.
+- Added: **a cue sheet for the interview.** `jobwatch prep KEY --cues` writes a one-page, large-print sheet to keep
+  beside a notebook and pen: each likely question, one bold cue word to write down when they ask, and a short label
+  for the story of yours to tell, under bold capital headings (Tell me about a time, Technical questions, Why us, The
+  basics). No story text, numbers or scripts. The cue word and the story come from rules on this computer, with no
+  model: a theme for a behavioral question, the noun a technical one leans on, and the story in your story file that
+  names the topic in its skills or shares its words (a line with no story shows just the question and cue word).
+  It writes HTML for US Letter (`-o FILE`, `--open`) and a PDF beside it when Chrome, Chromium or Edge is found; the
+  type steps down from 18 pt (one column, then two, to 12 pt) to the largest size that prints on exactly one page,
+  and when even 12 pt needs a second page the command says so and exits non-zero instead of splitting it. Command
+  line only for now. See [Prep sheets](docs/guide/interview-prep.md#cue-sheet).
 - Fixed: **Today no longer reloads when a read ends with no score either.** A closed posting read (or a score that
   failed or was skipped) used to draw the whole Today list again. Now that card alone says why ("Read: the posting is
   closed (Nov 28), so it was not scored", "Scoring failed: ..."), where it stands; the other cards, the scroll and the

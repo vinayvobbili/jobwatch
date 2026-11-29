@@ -39,6 +39,7 @@ from . import (
     config,
     cover,
     credit,
+    cues,
     drill,
     dupes,
     estimate,
@@ -1921,6 +1922,8 @@ def cmd_prep(args, cfg, store):
         print(f"({sheet.questions_note})", file=sys.stderr)
     if ranked and sheet.ranked_note:
         print(f"({sheet.ranked_note})", file=sys.stderr)
+    if args.cues:
+        return cmd_cues(args, cfg, sheet)
     if args.rehearse:  # the ranked questions as a rehearsal page, to practise them out loud
         cards = questions.cards(sheet)
         if not cards:
@@ -1937,6 +1940,30 @@ def cmd_prep(args, cfg, store):
         webbrowser.open(out.resolve().as_uri())
     else:
         _write(prep.html(sheet, cfg.theme, cfg.width) if args.format == "html" else prep.markdown(sheet), args.out)
+
+
+def cmd_cues(args, cfg, sheet):
+    """The one-page cue sheet (cues.py): the sheet's questions, a cue word each and your story's short label, on
+    this computer with no model. Exits 1 when it can't fit one page at the smallest size."""
+    bank, problems = storyfit.load_bank(cfg)
+    for p in problems:
+        print(f"({p}: left out)", file=sys.stderr)
+    if not bank:
+        print("(no stories to match: set stories: in the watchlist, and each line shows only its question and cue "
+              "word)", file=sys.stderr)
+    if not sheet.ranked_questions:
+        print("(no ranked questions saved for this job: using " + ("the drafted" if sheet.drafted else "the role's or "
+              "generic") + " ones; `jobwatch prep KEY --ranked --cues` writes better ones with the local model)",
+              file=sys.stderr)
+    try:
+        got, page, pdf = cues.write(sheet, bank, args.out, cues.find_browser())
+    except ValueError as e:
+        raise SystemExit(f"jobwatch: {e}") from None
+    print(cues.report(got, page, pdf), file=sys.stderr)
+    if got.fits and _should_open(args):
+        webbrowser.open((pdf or page).resolve().as_uri())
+    if not got.fits:
+        raise SystemExit(1)
 
 
 def cmd_rehearse(args):
@@ -3070,8 +3097,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--rehearse", action="store_true", help="with --ranked (implied): instead of the sheet, write "
                    "a rehearsal page from the ranked questions (to -o, or a temp file) and open it when run at a "
                    "terminal; each answer side is your closest resume line, never written by a model")
-    p.add_argument("--no-open", action="store_true", help="with --rehearse: write the page without opening it "
-                   "(it is opened only when run at a terminal, unless --open forces it)")
+    p.add_argument("--no-open", action="store_true", help="with --rehearse or --cues: write the page without "
+                   "opening it (it is opened only when run at a terminal, unless --open forces it)")
+    p.add_argument("--cues", action="store_true", help="instead of the sheet, write a one-page, large-print cue "
+                   "sheet to keep by your notebook: each likely question, one cue word to write down, and the "
+                   "label of your story to tell (matched from your story file by rules, no model, nothing leaves "
+                   "this computer). HTML to -o (default cues-<job>.html) and a PDF beside it when Chrome, "
+                   "Chromium or Edge is found; exits 1 when it can't fit one page at 12 pt. Combine with "
+                   "--ranked for the local model's questions")
     p.add_argument("--ui", default=rehearse.UI, metavar="URL", help=f"with --rehearse: `jobwatch ui`'s address, which "
                    f"the page's mic sends recordings to (default {rehearse.UI})")
     p.add_argument("-o", "--out", type=Path)
