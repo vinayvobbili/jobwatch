@@ -56,8 +56,8 @@ error). A job you applied to (`applied` or any later stage) is left alone and li
 `mark_company_jobs` (it sets `new`, `shown`, `queued` or `skipped`; an application's stage is marked one job at a
 time with `mark_job`).
 
-Say which interview the next step is with `--round`: `recruiter_screen`, `hiring_manager`, `technical`,
-`system_design`, `panel` (onsite or loop), `executive` (VP, director, CXO), `hr`, `informal` (coffee,
+Say which interview the next step is with `--round`: `recruiter_screen`, `coding_assessment` (a take-home
+or timed online coding test), `hiring_manager`, `technical`, `system_design`, `panel` (onsite or loop), `executive` (VP, director, CXO), `hr`, `informal` (coffee,
 in-person talk, referral chat) or `offer_call` (`--round ""` clears it; the `mark_job` tool and the edit
 form on the Applications tab set it too). With a round the next step is a meeting whatever its words, and the
 Interviews tab and the calendar feed label it with the round ("Tech interview", "VP / exec round", ...); the
@@ -320,7 +320,8 @@ On the Applications and Company tabs each application gets a one-line chip such 
 **Add round** opens a short form: the kind (hover a kind to read what it is), the date and time, how long, who, where,
 how it went, and a note. Enter saves and Esc cancels. **Open** on a round shows all of it in a large dialog, where you can
 edit it, mark it done with how it went, or delete it. Esc closes that dialog first and then the Details dialog under it.
-Kinds are the same ones `--round` takes: recruiter screen, hiring manager, tech interview, system design, panel or
+Kinds are the same ones `--round` takes: recruiter screen, coding assignment (a take-home project or a timed online test such as CodeSignal or HackerRank:
+not a live interview), hiring manager, tech interview, system design, panel or
 onsite loop, VP or exec round, HR round, informal chat and offer call; "other" is an interview that says no more.
 
 You rarely have to type a round. When you set a next step with a date and a time (`jobwatch mark KEY --next "Panel with
@@ -340,7 +341,9 @@ jobwatch rounds KEY --delete 2
 ### Rounds from your notes
 
 If you already kept notes, jobwatch can propose the rounds they describe. It reads the dated History lines for a round
-that was held ("2026-11-12: Recruiter screen with Dana Lee done, went well") and skips lines about setting one up. It
+that was held ("2026-11-12: Recruiter screen with Dana Lee done, went well") and skips lines about setting one up. A line that
+mentions CodeSignal, HackerRank, a coding assessment or assignment, a take-home or an online assessment is proposed as
+a **coding assignment** (unless it only says one was sent, is due or is awaited). It
 only proposes: the Applications tab shows a dismissible "Found N rounds in your notes" line, **Review** lists them,
 and nothing is written until you press **Add**. Each added round is tagged "inferred from your notes" until you edit it.
 From a terminal:
@@ -370,7 +373,7 @@ held, the company and role, and in brackets what says so:
 ```
 
 `--status` (repeatable) picks the statuses; `--reached interview` keeps those with evidence of an interview;
-`--stage` keeps one furthest stage: a round kind (`recruiter_screen`, `hiring_manager`, `technical`, `system_design`,
+`--stage` keeps one furthest stage: a round kind (`recruiter_screen`, `coding_assessment`, `hiring_manager`, `technical`, `system_design`,
 `panel`, `hr`, `executive`, `offer_call`, `informal`), `other` (a round of no kind), `unknown` or `none`. Alone,
 `--reached` and `--stage` look at the ended applications (rejected, withdrawn, closed). `--count` prints only how many,
 `--by-stage` how many are at each furthest stage (the page's second row of pills) and `--width 160` cuts each line. Without them, `--status rejected` lists every rejected application, with "no interview
@@ -387,14 +390,15 @@ evidence:
   `jobwatch rounds --backfill` proposes, never written by this).
 
 The **furthest stage** is the latest kind of round among the rounds done and the ones the notes say were held, in the
-order of a process: informal chat, recruiter screen, hiring manager, tech interview, system design, panel or onsite
+order of a process: informal chat, recruiter screen, coding assignment, hiring manager, tech interview, system design, panel or onsite
 loop, HR round, VP or exec round, offer call. A status or a round never marked done says an interview stage was
 reached but not how far, so it is **unknown**; no evidence at all is **none** ("No interview yet"), which only says
 nothing is recorded. An interview you never recorded can't be found: add its round (`jobwatch rounds KEY --add
 recruiter_screen --date 2026-11-10 --done`, or **Timeline** on the card) and it moves to its stage.
 
 On the Applications tab, picking **Rejected** or **Withdrawn** shows a second row of smaller pills under the first:
-**Interviewed (any)**, then one for each furthest stage that has applications (with its count), **Unknown stage** and
+**Interviewed (any)**, then one for each furthest stage that has applications (with its count, **Coding assignment**
+among them), **Unknown stage** and
 **No interview yet**. Pick one to list those applications as cards with the evidence ("rounds done: recruiter screen
 11/12, tech interview 11/20") and a **Timeline** button; pick it again to clear it.
 

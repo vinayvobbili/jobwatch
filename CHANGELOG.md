@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Added: **a Coding assignment round.** A take-home project or a timed online coding test (CodeSignal, HackerRank) is
+  not a live technical interview, so it is now its own kind of round, `coding_assessment` ("Coding assignment", a
+  clipboard icon in lime): in the Timeline's add and edit forms, `jobwatch rounds --add/--kind`, `mark --round`, and the
+  `set_round` and `mark_job` MCP tools. In the order of a process it sits after the recruiter screen and before the
+  hiring manager, so it counts as the furthest stage reached when nothing later is on record. Under Rejected and
+  Withdrawn there is a Coding assignment pill (shown when it has some, or when picked); `jobwatch applications --stage
+  coding_assessment` and `--by-stage` list it. `jobwatch rounds --backfill` now proposes one from a dated History line
+  that mentions CodeSignal, HackerRank, a coding assessment or assignment, a take-home or an online assessment, unless
+  the line only says one was sent, is due or is awaited; still a dry run until `--apply`.
+
 - Added: **see how far each rejection got.** `jobwatch applications --status rejected --status withdrawn --reached
   interview` lists the applications that got to an interview stage and ended, one line each (when, status, furthest
   stage, rounds, company and role) with the evidence in brackets: "screening 11/12", "rounds done: recruiter screen

@@ -1,7 +1,8 @@
 """The interview rounds an application's next step can be: id -> (label shown, kind). A round that is set says the
-next step is a meeting and what sort (Call or Interview), instead of the words in its text (ics.py reads those
-for steps with no round). The time still comes from the next step's text, and so does the length when the step
-states one ("15-minute intro call"); an interview can also carry its length in minutes (`mark --length 15m`)."""
+next step is a meeting and what sort (Call, Interview, or Assessment: a take-home or timed online coding test),
+instead of the words in its text (ics.py reads those for steps with no round). The time still comes from the next
+step's text, and so does the length when the step states one ("15-minute intro call");
+an interview can also carry its length in minutes (`mark --length 15m`)."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ MAX_LENGTH = 12 * 60
 
 ROUNDS = {
     "recruiter_screen": ("Recruiter screen", "Call"),
+    "coding_assessment": ("Coding assignment", "Assessment"),
     "hiring_manager": ("Hiring manager", "Interview"),
     "technical": ("Tech interview", "Interview"),
     "system_design": ("System design", "Interview"),
@@ -29,7 +31,7 @@ def label(round_id: str | None) -> str | None:
 
 
 def kind(round_id: str | None) -> str | None:
-    """Call or Interview, or None for no round."""
+    """Call, Interview or Assessment, or None for no round."""
     return ROUNDS[round_id][1] if round_id in ROUNDS else None
 
 

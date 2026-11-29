@@ -93,6 +93,28 @@ def test_rejected_shows_a_row_of_stage_pills_with_counts(page, watchlist):
     assert page.errors == []
 
 
+def test_a_coding_assignment_pill_shows_only_with_a_count_and_lists_its_applications(page, watchlist):
+    store = Store(config.load(watchlist).state)
+    a = store.add("Initech", "Field Engineer", status="applied")
+    store.add_round(a.key, kind="coding_assessment", state="done", day=ago(3))
+    store.set_status([a.key], "rejected")
+    b = store.add("Umbrella", "Platform Engineer", status="applied")
+    store.add_round(b.key, kind="recruiter_screen", state="done", day=ago(6))
+    store.set_status([b.key], "withdrawn")
+    store.close()
+    open_applications(page)
+    pill(page, "Rejected").click()
+    sync_api.expect(sub(page, "Coding assignment")).to_contain_text("1")
+    sync_api.expect(sub(page, "Recruiter screen")).to_have_count(0)  # that one is withdrawn
+    sub(page, "Coding assignment").click()
+    sync_api.expect(page.locator(".card.app")).to_have_count(1)
+    sync_api.expect(page.locator(".card.app")).to_contain_text("Initech")
+    pill(page, "Withdrawn").click()
+    sync_api.expect(sub(page, "Coding assignment")).to_have_count(0)  # nothing there, and not the one picked
+    sync_api.expect(sub(page, "Recruiter screen")).to_contain_text("1")
+    assert page.errors == []
+
+
 def test_a_stage_lists_those_with_the_evidence_and_picking_it_again_clears_it(page, watchlist):
     seed(watchlist)
     open_applications(page)

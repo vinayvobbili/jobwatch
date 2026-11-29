@@ -9,7 +9,9 @@
 - **New jobs:** `fetch_jobs`, `import_job_alerts`, `import_job_list`, `list_unplaced_jobs` (the list jobs not found on
   their company's board, with why), `get_digest`, `get_job`, `list_jobs`, `list_skill_gaps`
 - **Applying:** `mark_job`, `mark_company_jobs` (a status for every job at one company), `list_queued_jobs`, `check_postings`, `add_application`, `list_applications`,
-  `get_rounds` and `set_round` (an application's interview rounds as a timeline: add, edit, finish or delete one),
+  `get_rounds` and `set_round` (an application's interview rounds as a timeline: add, edit, finish or delete one; `kind` is
+  one of recruiter_screen, coding_assessment (a take-home or timed online coding test), hiring_manager, technical,
+  system_design, panel, executive, hr, informal or offer_call),
   `find_duplicates` (`get_job` and `list_queued_jobs` give each job's `duplicate_of`), `get_company`,
   `tailor_resume` (with [resume-kit](https://github.com/vinayvobbili/resume-kit): a resume built for one job and
   kept as its resume), `rate_contact`, `add_contact` and `remove_contact` (someone you know who isn't a LinkedIn

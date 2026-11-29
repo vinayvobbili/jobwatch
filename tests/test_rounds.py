@@ -31,8 +31,9 @@ def rec(round=None, next_step=STEP, status="interviewing", follow_up=None):
 
 
 def test_the_rounds_are_a_small_fixed_list():
-    assert list(rounds.ROUNDS) == ["recruiter_screen", "hiring_manager", "technical", "system_design", "panel",
-                                   "executive", "hr", "informal", "offer_call"]
+    assert list(rounds.ROUNDS) == ["recruiter_screen", "coding_assessment", "hiring_manager", "technical",
+                                   "system_design", "panel", "executive", "hr", "informal", "offer_call"]
+    assert rounds.label("coding_assessment") == "Coding assignment" and rounds.kind("coding_assessment") == "Assessment"
     assert rounds.label("executive") == "VP / exec round" and rounds.kind("executive") == "Interview"
     assert rounds.kind("informal") == "Call" and rounds.kind("recruiter_screen") == "Call"
     assert rounds.label("") is None and rounds.label(None) is None and rounds.kind("nope") is None

@@ -2913,9 +2913,9 @@ def build_parser() -> argparse.ArgumentParser:
                    "round done or scheduled, or notes that say one was held), each with the evidence; alone it "
                    "looks at the ended ones: rejected, withdrawn, closed")
     p.add_argument("--stage", choices=[*ROUNDS, reached.OTHER, reached.UNKNOWN, reached.NONE], default=None,
-                   help="only those whose furthest stage is this round kind (recruiter_screen, hiring_manager, "
-                   "technical...), other (a round of no kind), unknown (evidence, but no round held) or none "
-                   "(nothing recorded); like --reached, alone it looks at the ended ones")
+                   help="only those whose furthest stage is this round kind (recruiter_screen, coding_assessment, "
+                   "hiring_manager, technical...), other (a round of no kind), unknown (evidence, but no round "
+                   "held) or none (nothing recorded); like --reached, alone it looks at the ended ones")
     p.add_argument("--width", type=int, default=0, metavar="N",
                    help="with --status or --reached: cut each line to N characters, ending in … (default: 0, no "
                    "cutting)")
@@ -2974,8 +2974,9 @@ def build_parser() -> argparse.ArgumentParser:
     kinds = [*ROUNDS, "other"]
     p.add_argument("keys", nargs="*", metavar="KEY",
                    help="the application: key, posting id, or company when it names one")
-    p.add_argument("--add", choices=kinds, metavar="KIND", help=f"add a round ({', '.join(kinds)}; other: an "
-                   "interview or call that says no more); with --date today or earlier it is done")
+    p.add_argument("--add", choices=kinds, metavar="KIND", help=f"add a round ({', '.join(kinds)}; coding_assessment: "
+                   "a take-home or timed online coding test; other: an interview or call that says no more); "
+                   "with --date today or earlier it is done")
     p.add_argument("--edit", type=int, metavar="ID", help="change round ID with --kind, --date, --time and the rest")
     p.add_argument("--done", nargs="?", const="", metavar="ID", help="mark round ID done, with --outcome; "
                    "without an ID, with --add: the round already happened")

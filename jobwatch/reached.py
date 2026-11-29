@@ -24,8 +24,8 @@ LADDER = ("screening", "interviewing", "offer")  # the statuses that say an inte
 OTHER = "other"  # a round of no known kind
 UNKNOWN, NONE = "unknown", "none"
 # Round kinds, the earliest in a process first: the furthest stage is the last of these among the rounds held.
-RANK = (OTHER, "informal", "recruiter_screen", "hiring_manager", "technical", "system_design", "panel", "hr",
-        "executive", "offer_call")
+RANK = (OTHER, "informal", "recruiter_screen", "coding_assessment", "hiring_manager", "technical", "system_design",
+        "panel", "hr", "executive", "offer_call")
 LABELS = {**{k: rounds.label(k) for k in rounds.ROUNDS}, OTHER: "Other interview or call",
           UNKNOWN: "Unknown stage", NONE: "No interview yet"}
 HELP = {**timeline.KIND_HELP, OTHER: timeline.KIND_HELP[""],

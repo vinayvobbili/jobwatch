@@ -277,6 +277,39 @@ def test_infer_leaves_out_what_isnt_a_held_round(note):
     assert not any(r["day"] > "2026-11-20" for r in found)
 
 
+@pytest.mark.parametrize("line", [
+    "2026-11-10: Took the CodeSignal assessment.",
+    "2026-11-10: Finished the HackerRank test, felt fine.",
+    "2026-11-10: Submitted the coding assignment (take-home).",
+    "2026-11-10: Did the online assessment tonight.",
+    "2026-11-10: Completed the coding assessment, went well.",
+])
+def test_infer_proposes_a_coding_assignment_from_a_line_that_mentions_one(line):
+    [r] = timeline.infer(rec(note=line), TODAY)
+    assert (r["day"], r["kind"], r["state"], r["source"]) == ("2026-11-10", "coding_assessment", "done", "inferred")
+
+
+@pytest.mark.parametrize("line", [
+    "2026-11-10: Recruiter sent a CodeSignal link, due Friday.",
+    "2026-11-10: Waiting for feedback on the HackerRank test.",
+    "2026-11-10: Received the take-home, deadline next week.",
+    "2026-11-10: Scheduled the online assessment for Monday.",
+    "2026-11-10: Expecting a coding assignment soon.",
+    "2026-11-30: Took the CodeSignal assessment.",  # a day ahead is never a held round
+])
+def test_infer_leaves_out_a_coding_assignment_that_was_only_sent_or_awaited(line):
+    assert timeline.infer(rec(note=line), TODAY) == []
+
+
+def test_a_coding_assignment_is_not_mistaken_for_a_live_technical_round():
+    assert timeline.kind_from_text("coding assessment on CodeSignal") == "coding_assessment"
+    assert timeline.kind_from_text("Take-home project") == "coding_assessment"
+    assert timeline.kind_from_text("live coding interview") == "technical"
+    note = "2026-11-10: Live coding interview done. 2026-11-12: HackerRank done."
+    [tech, test] = timeline.infer(rec(note=note), TODAY)
+    assert (tech["kind"], test["kind"]) == ("technical", "coding_assessment")
+
+
 def test_an_undated_first_line_can_start_with_its_day():
     [r] = timeline.infer(rec(note="11/13 HM round: Sam asked about caching. 2026-11-16: Waiting."), TODAY)
     assert (r["day"], r["kind"]) == ("2026-11-13", "hiring_manager")
@@ -362,7 +395,8 @@ def test_the_details_rounds_and_the_lists_chip(watchlist, server):
     r = app.get_job({"key": [key]})["rounds"]
     assert r["next"] == 1 and [i["state"] for i in r["items"]] == ["next"]
     assert r["items"][0]["id"] and r["items"][0]["who"] == "Dana Lee"  # the step's meeting has a row to edit
-    assert [k["id"] for k in r["kinds"]][:2] == ["recruiter_screen", "hiring_manager"] and r["kinds"][-1]["id"] == ""
+    assert [k["id"] for k in r["kinds"]][:3] == ["recruiter_screen", "coding_assessment", "hiring_manager"]
+    assert r["kinds"][-1]["id"] == ""
     assert all(k["help"] for k in r["kinds"])
     assert [p["kind"] for p in r["proposed"]] == ["recruiter_screen"]
     [row] = [a for a in app.get_applications({})["applications"] if a["key"] == key]

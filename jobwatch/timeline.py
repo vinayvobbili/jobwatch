@@ -29,6 +29,8 @@ _MODE = re.compile(r"\b(" + "|".join(sorted((re.escape(m) for m in MODES), key=l
 # What each kind of round is, for the tooltips (the page shows these next to the kind names).
 KIND_HELP = {
     "recruiter_screen": "A short first call with a recruiter: your background, pay range, timing.",
+    "coding_assessment": "A take-home project or a timed online coding test (CodeSignal, HackerRank), done on your "
+                         "own: not a live interview.",
     "hiring_manager": "A conversation with the person you would work for: the team, the work, how you fit.",
     "technical": "A coding or hands-on technical interview.",
     "system_design": "You design a system on a whiteboard or document and talk through the trade-offs.",
@@ -47,6 +49,8 @@ _KINDS = (
     ("offer_call", r"(?i:offer (?:call|discussion|conversation)|comp(?:ensation)? (?:call|discussion))"),
     ("hiring_manager", r"(?i:hiring[- ]manager)|\bHM\b"),
     ("executive", r"(?i:\bexec(?:utive)?\b)|\bVP\b|\bC[TEF]O\b"),
+    ("coding_assessment", r"(?i:code ?signal|hacker ?rank|coding (?:assessment|assignment|test|challenge|exercise)|"
+                          r"take-?home|online assessment)"),
     ("technical", r"(?i:technical|\btech\b|coding|code (?:review|pairing)|pair programming|live code)"),
     ("hr", r"(?i:people (?:team|ops|partner)|culture fit|behavioral)|\bHR\b"),
     ("informal", r"(?i:coffee|informal|casual chat)"),
@@ -255,6 +259,11 @@ _SETTING_UP = re.compile(r"\b(?:schedul\w*|invit\w*|availab\w*|book(?:ed|ing)|co
                          r"waiting|reminder|to (?:set|arrange)|send dates|propos\w*|reply|replied|draft\w*|"
                          r"ask(?:ed)? (?:the |them )?(?:for|to)|tomorrow|prep(?:are)? for|form|"
                          r"did not|didn't|no-?show|cancel\w*|postpon\w*|reschedul\w*|if passed|not happen)\b", re.I)
+# A coding assignment is taken alone, so its line seldom says "done": it counts unless it only says one was sent
+# or is awaited.
+CODING = "coding_assessment"
+_CODING_PENDING = re.compile(r"\b(?:wait\w*|receiv\w*|link|due|deadline|assigned|sent (?:me|you|over)|pending|"
+                             r"expect\w*)\b", re.I)
 _GENERIC = re.compile(r"\b(call|interview|chat|round|meeting|conversation)\b", re.I)
 _WELL = re.compile(r"\b(?:went well|did (?:well|great)|advanced|moved (?:me )?(?:forward|on))\b", re.I)
 _BAD = re.compile(r"\bwent badly\b", re.I)
@@ -295,9 +304,14 @@ def infer(rec: dict, today: date | None = None) -> list[dict]:
         if not (logged := date.fromisoformat(day_text) if day_text else today if lead else None):
             continue  # an undated line says when only by starting with its day ("11/13 HM round: ...")
         for sentence in _SENTENCE.split(text):
-            if _SETTING_UP.search(sentence) or not _HELD.search(sentence):
-                continue
             kind = kind_from_text(sentence)
+            if _SETTING_UP.search(sentence):
+                continue
+            if kind == CODING:  # "took the CodeSignal test" needs no held-word; being sent or awaiting one is not held
+                if _CODING_PENDING.search(sentence):
+                    continue
+            elif not _HELD.search(sentence):
+                continue
             if not kind and not _GENERIC.search(sentence):
                 continue
             inside = [d for m in _ANY_DAY.finditer(sentence) if (d := _day_in(m, logged))]

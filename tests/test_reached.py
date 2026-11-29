@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from jobwatch import cli, config, reached
+from jobwatch import cli, config, reached, rounds
 from jobwatch.store import Store
 
 
@@ -200,6 +200,44 @@ def test_by_stage_counts_each_furthest_stage(run):
     out = run("--status", "rejected", "--by-stage")
     assert [line.split() for line in out] == [["Recruiter", "screen", "1"], ["Tech", "interview", "1"],
                                               ["Unknown", "stage", "1"], ["No", "interview", "yet", "1"]]
+
+
+def test_the_stages_are_ordered_by_a_list_with_the_coding_assignment_after_the_recruiter_screen():
+    assert reached.RANK.index("recruiter_screen") + 1 == reached.RANK.index("coding_assessment") \
+        == reached.RANK.index("hiring_manager") - 1
+    assert set(reached.RANK) == {*rounds.ROUNDS, reached.OTHER}
+    assert [s["id"] for s in reached.stages()][:5] == ["other", "informal", "recruiter_screen", "coding_assessment",
+                                                      "hiring_manager"]
+    assert next(s for s in reached.stages() if s["id"] == "coding_assessment")["label"] == "Coding assignment"
+
+
+def test_the_furthest_stage_is_the_latest_in_the_list(store):
+    a = store.add("Initech", "Staff Engineer", status="applied")
+    for kind in ("coding_assessment", "recruiter_screen"):
+        store.add_round(a.key, kind=kind, state="done", day=ago(5))
+    b = store.add("Globex", "Data Analyst", status="applied")
+    for kind in ("recruiter_screen", "coding_assessment", "hiring_manager"):
+        store.add_round(b.key, kind=kind, state="done", day=ago(5))
+    store.set_status([a.key, b.key], "rejected")
+    found = reached.find(store, ended(store))
+    assert found[a.key]["stage"] == "coding_assessment" and found[b.key]["stage"] == "hiring_manager"
+
+
+def test_a_coding_assignment_is_listed_by_stage_and_counted(watchlist, store, capsys):
+    a = store.add("Initech", "Staff Engineer", status="applied")
+    store.add_round(a.key, kind="coding_assessment", state="done", day=ago(5))
+    b = store.add("Umbrella", "Platform Engineer", status="applied")
+    store.add_round(b.key, kind="recruiter_screen", state="done", day=ago(5))
+    store.set_status([a.key, b.key], "rejected")
+    store.close()
+
+    def go(*args):
+        cli.main(["-c", str(watchlist), "applications", *args])
+        return capsys.readouterr().out.splitlines()
+    out = go("--stage", "coding_assessment")
+    assert len(out) == 1 and "Initech: Staff Engineer" in out[0] and "Coding assignment" in out[0]
+    assert [line.split() for line in go("--status", "rejected", "--by-stage")] == [
+        ["Recruiter", "screen", "1"], ["Coding", "assignment", "1"]]
 
 
 def test_nothing_found_says_so(run):

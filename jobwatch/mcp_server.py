@@ -137,8 +137,8 @@ Status = Literal["new", "shown", "queued", "applied", "screening", "interviewing
 BulkStatus = Literal["new", "shown", "queued", "skipped"]
 Timeline = Literal["week", "month", "quarter", "any"]
 # Kept in step with rounds.ROUNDS (a test checks); "" clears the round.
-Round = Literal["recruiter_screen", "hiring_manager", "technical", "system_design", "panel", "executive", "hr",
-                "informal", "offer_call", ""]
+Round = Literal["recruiter_screen", "coding_assessment", "hiring_manager", "technical", "system_design", "panel",
+                "executive", "hr", "informal", "offer_call", ""]
 
 Key = Annotated[str, Field(description=(
     "The job: its key as other tools return it (source:board:posting id, e.g. greenhouse:acme:4012345), just "
@@ -512,7 +512,8 @@ def mark_job(
     next_step: Annotated[str | None, Field(description=(
         "What happens next (\"recruiter screen Tuesday\"). An empty string clears it."))] = None,
     round: Annotated[Round | None, Field(description=(
-        "Which interview the next step is: recruiter_screen, hiring_manager, technical, system_design, panel "
+        "Which interview the next step is: recruiter_screen, coding_assessment (a take-home or timed online coding "
+        "test such as CodeSignal or HackerRank), hiring_manager, technical, system_design, panel "
         "(onsite or loop), executive (VP, director, CXO), hr, informal (coffee, in-person talk, referral chat) "
         "or offer_call. Set it with a next step that has a date and time: it makes the step a meeting on the "
         "Interviews tab and in the calendar feed, whatever its words. An empty string clears it."))] = None,
@@ -1210,7 +1211,8 @@ def set_round(
     round_id: Annotated[int | None, Field(description=(
         "The round's id, from get_rounds. Needed for edit, done and delete."))] = None,
     kind: Annotated[Round | None, Field(description=(
-        "Which interview: recruiter_screen, hiring_manager, technical, system_design, panel, executive, hr, "
+        "Which interview: recruiter_screen, coding_assessment (a take-home or timed online coding test, not a live "
+        "interview), hiring_manager, technical, system_design, panel, executive, hr, "
         "informal or offer_call; an empty string for an interview or call that says no more."))] = None,
     day: Annotated[str | None, Field(description=(
         "The day it is or was held: YYYY-MM-DD, today, yesterday, tomorrow, or +N and -N days."))] = None,
