@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **Today no longer reloads when a read ends with no score either.** A closed posting read (or a score that
+  failed or was skipped) used to draw the whole Today list again. Now that card alone says why ("Read: the posting is
+  closed (Nov 28), so it was not scored", "Scoring failed: ..."), where it stands; the other cards, the scroll and the
+  filters stay.
 - Added: **a Coding assignment round.** A take-home project or a timed online coding test (CodeSignal, HackerRank) is
   not a live technical interview, so it is now its own kind of round, `coding_assessment` ("Coding assignment", a
   clipboard icon in lime): in the Timeline's add and edit forms, `jobwatch rounds --add/--kind`, `mark --round`, and the

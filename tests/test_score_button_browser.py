@@ -133,3 +133,43 @@ def test_a_score_event_after_read_posting_redraws_that_card_alone_and_keeps_the_
     after = [card(page, key).bounding_box()["y"], page.evaluate("() => window.scrollY")]
     assert after == before  # the card being looked at stands where it did
     assert page.errors == []
+
+
+# what the server says when a read or a score ends with no score: the event, and the words the card then shows
+ENDINGS = {
+    "score-failed": ({"error": "the model said no"}, "Scoring failed: the model said no"),
+    "score-skipped": ({"code": "closed", "said": "the posting is closed", "text": "Closed: not scored. Press Score."},
+                      "Closed: not scored. Press Score."),
+    "read-finished": ({"scored": False, "closed": True, "has_text": True, "code": "closed",
+                       "text": "Closed: not scored. Press Score to score it anyway.",
+                       "said": "the posting is closed (Nov 28), so it was not scored"},
+                      "Read: the posting is closed (Nov 28), so it was not scored"),
+}
+
+
+@pytest.mark.parametrize("event", list(ENDINGS))
+def test_a_read_or_score_that_ends_with_no_score_redraws_that_card_alone_with_its_reason(today, event):
+    """"score-failed", "score-skipped" and "read-finished" (a closed posting read, no score coming): the card says why,
+    in place. No other card is replaced, the list is not asked for again, and the card being looked at stays put."""
+    page = today
+    page.set_viewport_size({"width": 1100, "height": 420})
+    ids = page.locator(".card.job").evaluate_all("els => els.map(e => e.id)")
+    key = ids[1].removeprefix("job-")
+    looked_at = card(page, key)
+    looked_at.scroll_into_view_if_needed()
+    page.evaluate("() => window.scrollBy(0, 40)")
+    page.wait_for_timeout(300)
+    before = [looked_at.bounding_box()["y"], page.evaluate("() => window.scrollY")]
+    page.evaluate("() => { window.__calls.length = 0; window.__removed.length = 0; }")
+    body, words = ENDINGS[event]
+    page.evaluate("""([event, data]) => window.__sources[0].dispatchEvent(
+        new MessageEvent(event, { data: JSON.stringify(data) }))""", [event, {"key": key, **body}])
+    expect(card(page, key).get_by_text(words)).to_be_visible()
+    settle(page)
+    calls, removed = seen(page)
+    assert removed == [ids[1]], removed
+    assert [c for c in calls if "/api/advice" not in c and "/api/job?" not in c] == [], calls
+    assert page.locator(".card.job").evaluate_all("els => els.map(e => e.id)") == ids
+    after = [card(page, key).bounding_box()["y"], page.evaluate("() => window.scrollY")]
+    assert after == before
+    assert page.errors == []

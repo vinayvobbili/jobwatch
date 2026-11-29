@@ -3419,11 +3419,15 @@ function cardNote(key, text, bad) {
     (el.querySelector(":scope > .fitstats") || el).append(h("div", { class: "small fit-note" + (bad ? " error" : ""), role: "status" }, text));
   });
 }
-// A card with no score yet (a posting just read, being scored) has no rings to swap: the page is drawn again, once
-// for a burst of events, where it is.
+// A card with no score yet (a posting just read, being scored) has no rings to swap. On Today that card alone is drawn
+// again (refreshTodayCard; `then[key]` is what the event itself said, for a server with no reason of its own yet).
+// Elsewhere the page is drawn again, once for a burst of events, where it is.
 let redrawTimer = 0;
-function redrawUnscored(keys) {
-  if (!keys.some(k => document.getElementById("job-" + k) && !document.querySelector(`[data-fit="${CSS.escape(k)}"]`))) return;
+function redrawUnscored(keys, then = {}) {
+  const here = keys.filter(k => document.getElementById("job-" + k) && !document.querySelector(`[data-fit="${CSS.escape(k)}"]`));
+  const alone = here.filter(k => tab === "today" && todayJobs.some(j => j.key === k));
+  alone.forEach(k => refreshTodayCard(k, then[k]));
+  if (here.length === alone.length) return;
   clearTimeout(redrawTimer);
   redrawTimer = setTimeout(() => redrawInPlace(true), 300);  // a score's own redraw: cards staying on Today stay
 }
@@ -3507,19 +3511,30 @@ function drawTodayCard(job, changed) {
   if (at >= 0) focusable(card)[at]?.focus({ preventScroll: true });
   return true;
 }
-// Back from a posting opened in front (an extension without background reads): what the read did to that card (its
-// text, its score or the reason it has none) is asked for, and the card alone is drawn again. Elsewhere than Today the
-// page is drawn again where it was.
-async function readCardAfterFocus(job) {
-  const mine = tab === "today" && todayJobs.find(j => j.key === job.key);
-  if (!mine || !document.getElementById("job-" + job.key)) return redrawInPlace();
+// What happened to a card on Today without a score (a read that ended, a score that failed or was skipped, a score that
+// came in) is asked of the server for that one job (its score, or the reason it has none; `then.unscored`, what the
+// event itself said, comes first), and the card alone is drawn again where it stands. The list, its order and the scroll are left be.
+async function refreshTodayCard(key, then = {}) {
+  const mine = todayJobs.find(j => j.key === key);
   try {
-    const d = await api(`/api/job?key=${encodeURIComponent(job.key)}`);
-    if (!drawTodayCard(mine, { fit: d.fit, unscored: d.unscored })) return;
-    const said = await fetchAdvice([job.key]);
-    Object.assign(mine, said[job.key] || {});
+    const d = await api(`/api/job?key=${encodeURIComponent(key)}`);
+    if (tab !== "today") return;
+    const unscored = d.fit ? null : then.unscored || d.unscored || null, changed = { fit: d.fit, unscored };
+    // a posting found closed shows its badge, as the card's own read says it (postingControls)
+    if (["closed", "checking"].includes(unscored?.code))
+      Object.assign(changed, { closed_state: unscored.code, closed: mine.closed || new Date().toISOString() });
+    if (!drawTodayCard(mine, changed)) return;
+    const said = await fetchAdvice([key]);
+    Object.assign(mine, said[key] || {});
     showAdvice(said);
-  } catch { redrawInPlace(); }
+  } catch { redrawInPlace(true); }
+}
+// Back from a posting opened in front (an extension without background reads): what the read did to that card. Elsewhere
+// than Today the page is drawn again where it was.
+function readCardAfterFocus(job) {
+  if (tab === "today" && todayJobs.some(j => j.key === job.key) && document.getElementById("job-" + job.key))
+    return refreshTodayCard(job.key);
+  return redrawInPlace();
 }
 const stayChip = (score, cut) => h("span", { class: "fitchip stay",
   title: `This job scored ${score}, under your fit filter of ${cut}. It stays here so you can read its score, gaps and ` +
@@ -3554,7 +3569,8 @@ function listenForEvents() {
     document.querySelectorAll(`[data-fit="${CSS.escape(d.key)}"]`).forEach(el => el.classList.remove("rescoring"));
     toast(`Scoring${again ? " again" : ""} failed: ${d.error}`);
     cardNote(d.key, `Scoring${again ? " again" : ""} failed: ${d.error}`, true);  // stays on the card: a toast is easy to miss
-    redrawUnscored([d.key]);  // an unscored card now says why, and offers Score
+    // an unscored card now says why, and offers Score
+    redrawUnscored([d.key], { [d.key]: { unscored: { code: "failed", text: `Scoring failed: ${d.error}` } } });
   });
   // A read that ended with no score coming (the posting is closed, no text, nothing lined up): the card's "scoring now"
   // spinner stops and the server's reason shows. No toast: the read's own answer has said it.
@@ -3562,7 +3578,7 @@ function listenForEvents() {
     const d = JSON.parse(e.data);
     READ_FINISHED.set(d.key, { ...d, at: Date.now() });
     RESCORING.delete(d.key);
-    redrawUnscored([d.key]);
+    redrawUnscored([d.key], { [d.key]: d.code ? { unscored: { code: d.code, text: d.said ? `Read: ${d.said}` : d.text } } : {} });
   });
   // A job found closed while it waited its turn is dropped from scoring, not failed: say so, and leave Score on the card
   es.addEventListener("score-skipped", e => {
@@ -3570,7 +3586,7 @@ function listenForEvents() {
     RESCORING.delete(d.key);
     toast(`Not scored: ${d.said}.`);
     cardNote(d.key, d.text);
-    redrawUnscored([d.key]);
+    redrawUnscored([d.key], { [d.key]: { unscored: { code: d.code, text: d.text } } });
   });
 }
 // Under the ring: the model that made the score and where it ran ("Sonnet 5.5 · agy", "Qwen3.5-9B · local"). A score
