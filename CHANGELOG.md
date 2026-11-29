@@ -7,7 +7,18 @@
   with no posting by that title, a board found but not watched, none found, not looked up, an agency's listing). The
   MCP tools `list_queued_jobs` and `list_applications` now carry `alert_url` beside `url` (the company's own posting
   when known; the LinkedIn or Indeed page the job came in by), as the page's cards and `jobwatch queue` already did.
-
+- Fixed: **a posting's own "Salary" field is read as pay, and a Zoho Recruit page is a posting jobwatch can read.** A job
+  whose page lists "Salary" (or "Salary range", "Compensation", "Base pay") on one line and a bare number under it
+  (`175000`, or `150000 - 180000`) showed "pay unknown": the figure has no dollar sign, so no reader saw it. It is now
+  a yearly pay in dollars for a posting in the US or with no country stated. Nothing under 20,000 (an hourly wage, a
+  month), over 10,000,000 or backwards is read, and the zip code, dates, ids and phone numbers beside it never are.
+  New: a link to one job on a company's Zoho Recruit careers page (`<tenant>.zohorecruit.com/jobs/Careers/<id>/<slug>`)
+  is read without a browser, from the data in the page (its text, place, posted day and pay), and counts as the
+  company's posting; Zoho shows "no longer available" to a link without its `?source=` query, so jobwatch adds
+  `?source=Careers` to one that has none, and the daily check sees the posting open or gone. Giving a job that came
+  from LinkedIn or Indeed the company's link (`jobwatch mark KEY --url LINK`, or the link box on its card) now replaces
+  the text and pay LinkedIn showed with the company page's, opens the company's page from the title and keeps the
+  LinkedIn link as the second link; a page jobwatch cannot read keeps both links and the LinkedIn text.
 - Changed: **Apply next counts only recent contacts as a referral, and sinks a place that needs an exception.** A
   contact counts for the order only if you messaged them in the past `apply_next.referral_days` days (365 unless the
   watchlist says otherwise; someone you added by hand counts from the day you added them; 0 counts everyone). The rest

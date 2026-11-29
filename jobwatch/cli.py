@@ -2899,7 +2899,9 @@ def build_parser() -> argparse.ArgumentParser:
                    f"before or after it: {', '.join(STATUSES)}")
     _tracking(p)
     p.add_argument("--url", metavar="LINK", help="the link for a job you added by hand: its posting, or the "
-                   "company's careers site once the posting is gone")
+                   "company's careers site once the posting is gone. For a job from LinkedIn or Indeed, the "
+                   "company's own posting (a Zoho Recruit page, a supported board): jobwatch reads it, and its "
+                   "text and pay replace what LinkedIn showed; the LinkedIn link stays as the second")
     p.add_argument("--text", type=Path, metavar="FILE", help="the posting's text for a job you added by hand (found "
                    "later, or from a copy once the posting is gone), to score and prep it (- reads stdin)")
     p.add_argument("--attach", type=Path, action="append", metavar="FILE",
@@ -2918,7 +2920,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("add", help="add a job found elsewhere (LinkedIn, a referral, a recruiter): `add <link>` "
                        "reads the posting from Greenhouse, Lever, Ashby, Workable, Workday, Rippling, Google "
-                       "Careers, amazon.jobs, Oracle Recruiting Cloud, SmartRecruiters, Avature, iCIMS, Jobvite or "
+                       "Careers, amazon.jobs, Oracle Recruiting Cloud, SmartRecruiters, Avature, iCIMS, Jobvite, "
+                       "Zoho Recruit or "
                        "a careers site's job page; "
                        "`add <company> "
                        "<title>` for anything else, a LinkedIn link included (--url; LinkedIn's robots.txt doesn't "

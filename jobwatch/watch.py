@@ -802,6 +802,11 @@ def still_open(job: Job, get=None, page=None, boards: dict | None = None,
     if not job.url or linkedin.job_id(job.url):
         return None
     if not sources.detect(job.url):
+        if sources.zoho_job(job.url):  # a Zoho Recruit page carries the job as data: gone or not is plain
+            try:
+                return sources.posting(job.url, page) is not None
+            except sources.NotFound:
+                return False
         return alerts.page_open(job, page, robots)
     try:
         return sources.posting(job.url, get) is not None or None
@@ -973,7 +978,15 @@ def _save_job(store: Store, link: str, company: str, title: str, text: str, stat
 def set_link(store: Store, key: str, url: str, get=None) -> str:
     """Give a job added by hand its link and, when it has no posting text yet and the link is to one job on a
     supported board, read the posting from there (as add_application does): its text, and the pay and places
-    the job has none of. Says what happened, in a few words; a link that can't be read is kept all the same."""
+    the job has none of. Says what happened, in a few words; a link that can't be read is kept all the same.
+
+    A job that came from LinkedIn or Indeed has the text their page showed, and that page can't be read again: given
+    the company's own posting (a link that isn't LinkedIn's or Indeed's), it takes that posting's link, text, pay and
+    places in place of them, and keeps the LinkedIn or Indeed link as the second link (see adopt_company_link)."""
+    job, _ = store.find(key)
+    url = sources.zoho_link(url.strip())  # a Zoho Recruit link opens only with its query
+    if url and job.description.strip() and filltext.browser_site(job.url) and not filltext.browser_site(url):
+        return adopt_company_link(store, job, url, get)
     store.set_url(key, url)
     job, _ = store.find(key)
     if not url.strip() or job.description.strip():
@@ -986,6 +999,31 @@ def set_link(store: Store, key: str, url: str, get=None) -> str:
         return "link saved; jobwatch can't read postings on that site: paste the text to score it"
     store.set_description(key, posting.description, posting)
     return "link saved; posting read from it"
+
+
+def adopt_company_link(store: Store, job: Job, url: str, get=None) -> str:
+    """A job whose link is LinkedIn's or Indeed's, and whose text that page showed, is given the company's own posting
+    at `url`: read there, its text, pay and places replace what the site showed (the company's page is the source of
+    truth, and the pay field the site leaves out is on it) and its link becomes the job's. The LinkedIn or Indeed link
+    stays with the job as its second link, with a note. A link that can't be read is kept all the same, the text
+    from LinkedIn or Indeed staying. Says what happened, in a few words."""
+    site = filltext.SITES[filltext.browser_site(job.url)]
+    try:
+        posting = sources.posting(url, get)
+        why = "" if posting and posting.description.strip() else f"jobwatch can't read postings on {_host(url)}"
+    except sources.SourceError as e:
+        posting, why = None, f"couldn't read the posting there: {e}"
+    if why:
+        store.add_note(job.key, f"Posting link given; the {site} link was {job.url}")
+        store.set_alert_url(job.key, job.url)
+        store.set_url(job.key, url)
+        return f"link saved, with the {site} link as the second; {why}; the text from {site} stays"
+    alerts.fill_from_board(store, job, posting)
+    return f"link saved; posting read from it, in place of the text from {site} (its link stays as the second)"
+
+
+def _host(url: str) -> str:
+    return urlparse(url if "//" in url else f"https://{url}").netloc.lower().removeprefix("www.")
 
 
 def read_text(store: Store, key: str, url: str, get=None) -> str:

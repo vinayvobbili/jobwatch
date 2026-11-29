@@ -88,6 +88,32 @@ def pay_period(interval: str) -> str | None:
     return next((p for p in ("year", "month", "week", "day", "hour") if p in words), None)
 
 
+# A recruiting site's job-information block: "Salary" on a line of its own, the figure on the next (or after a colon),
+# a bare number in dollars a year ("175000", "150,000 - 180,000"), with no sign, "k" or period. Only a line that is just
+# the label, then a line that is just the figure: a zip code, a date, an id or a phone number sits under its own label.
+_FIGURE = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+_PAY_LABEL = (r"(?:(?:base|annual|yearly)\s+)?(?:salary(?:\s+range)?|compensation(?:\s+range)?|pay\s+range|base\s+pay)"
+              r"(?:[ \t]*\((?:usd|us\$|annual|yearly|per\s+year|/\s*yr)\))?")
+_LABELLED = re.compile(r"^[ \t]*" + _PAY_LABEL + r"[ \t]*(?::[ \t]*(?=\S)|:?[ \t]*\n(?:[ \t]*\n)*[ \t]*)"
+                       r"(" + _FIGURE + r")(?:[ \t]*(?:-|–|—|to)[ \t]*(" + _FIGURE + r"))?[ \t]*$", re.I | re.M)
+_COUNTRY = re.compile(r"^[ \t]*country[ \t]*:?[ \t]*\n?[ \t]*(\S[^\n]*)$", re.I | re.M)
+_MOST = 10_000_000  # more a year than any salary: a phone number, an id
+
+
+def labelled_pay(text: str) -> tuple[int, int] | None:
+    """The yearly range of a labelled bare figure ("Salary", then "175000" or "150000 - 180000" on the next line),
+    in dollars: a posting that states no country, or the US, is read as USD. None when the figure is under
+    20,000 (an hourly wage or a month's pay: no year is meant), over 10,000,000, a range that runs backwards or has
+    an end under the floor ("80301-1234"), or the posting's country is another one (its currency is not known)."""
+    if (country := _COUNTRY.search(text)) and not in_us(country.group(1)):
+        return None
+    for m in _LABELLED.finditer(text):
+        low, high = (float(g.replace(",", "")) for g in (m.group(1), m.group(2) or m.group(1)))
+        if _LOWEST <= low <= high <= _MOST:
+            return int(low), int(high)
+    return None
+
+
 def parse_pay(text: str) -> tuple[int, int, str] | None:
     """(low, high, per): the yearly pay range in the text, and per "hour" when it was an hourly wage turned into
     the year it comes to, else "" (a stated yearly pay). See parse_salary."""
@@ -105,6 +131,8 @@ def parse_pay(text: str) -> tuple[int, int, str] | None:
         low, high = _dollars(m.group(1), None), _dollars(m.group(2), None)
         if not (_NOT_ANNUAL.match(text, m.end()) or high < low):
             return low, high, ""
+    if found := labelled_pay(text):  # the posting's own pay field, ahead of an hourly wage said in passing
+        return (*found, "")
     if not hourly and (m := _HOURLY.search(text)):
         hourly = (annual(_dollars(m.group(1), m.group(2)), "hour"),) * 2
     return (*hourly, "hour") if hourly and hourly[0] >= _LOWEST else None

@@ -155,8 +155,8 @@ pbpaste | jobwatch profile -
 
 A job from LinkedIn, a job-alert email or a friend goes in the queue with its link. When the link is to a
 posting on Greenhouse, Lever, Ashby, Workable, Workday, Rippling, Google Careers, amazon.jobs, Oracle Recruiting
-Cloud, SmartRecruiters, iCIMS, Jobvite, an Avature portal or a careers site's job page with JobPosting markup
-(robots.txt permitting), jobwatch reads the posting from there, so it
+Cloud, SmartRecruiters, iCIMS, Jobvite, a Zoho Recruit careers page, an Avature portal or a careers site's job page
+with JobPosting markup (robots.txt permitting), jobwatch reads the posting from there, so it
 can be fit-scored and prepped for like any other, even if you don't watch that company. jobwatch never reads
 LinkedIn (its robots.txt disallows every page), so a LinkedIn job link needs the company and title too; the
 same job is looked for on the company's own board: found, that's what is tracked, since it's where the
@@ -174,6 +174,18 @@ goes in as a fresh find, the way a board fetch would, with no applied date. A jo
 
 In the browser, press **Add a job** on the Queue page. Many job sites (LinkedIn's "Apply on company
 website", job-alert emails) link through to the company's own board: that link is the one to use.
+
+A job you already have from LinkedIn or Indeed, with the text their page showed, can be given the company's own
+posting later: `jobwatch mark KEY --url https://initech.zohorecruit.com/jobs/Careers/123/Solutions-Engineer?source=Careers`
+(or the link box on its card). When jobwatch can read that page, its text, pay and place replace what LinkedIn showed,
+the job's title opens the company's page, and the LinkedIn link stays beside it as the second link. A Zoho Recruit
+page needs its `?source=...` query to open (Zoho says "no longer available" without one); jobwatch adds
+`?source=Careers` when the link has none.
+
+A posting's own pay field is read too: a line "Salary" (or "Salary range", "Compensation", "Base pay") with a bare
+number under it, like `175000` or `150000 - 180000`, is a yearly pay in dollars for a US posting. Figures under
+20,000 (an hourly wage, a month) or over 10,000,000, and zip codes, dates, ids and phone numbers, are never read as pay.
+A recruiting firm's figure is the posting's own, not a promise for every role it places: read it that way.
 
 ## Preparing a job: resume, ATS check, cover letter
 

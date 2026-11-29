@@ -2006,6 +2006,88 @@ def _sitemap_posting(url: str, get, hosts=()) -> Job | None:
         return None
 
 
+_ZOHO_HOST = re.compile(r"[\w-]+\.zohorecruit\.(?:com|eu|in|jp|sa|ca|com\.au|com\.cn)")
+# The page's own data: the open jobs as one JSON array in a quoted script string (\x22 for a quote, \/ for a slash)
+_ZOHO_DATA = re.compile(r"JSON\.parse\('(\[\{.*?\}\])'\)", re.S)
+_JS_ESCAPE = re.compile(r"\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)", re.S)
+_JS_PLAIN = {"n": "\n", "t": "\t", "r": "\r"}
+_PAGE_TITLE = re.compile(r"<title[^>]*>\s*(.*?)\s*</title>", re.I | re.S)
+
+
+def zoho_job(url: str) -> tuple[str, str] | None:
+    """(host, job id) from a link to one job on a company's Zoho Recruit careers page,
+    <tenant>.zohorecruit.com/jobs/Careers/<id>/<slug>; None for any other link, the list of roles included."""
+    parsed = urlparse(url if "//" in url else f"https://{url}")
+    host = (parsed.hostname or "").lower()
+    parts = [p for p in parsed.path.split("/") if p]
+    if _ZOHO_HOST.fullmatch(host) and len(parts) > 2 and parts[0].lower() == "jobs" and parts[2].isdigit():
+        return host, parts[2]
+    return None
+
+
+def _js_string(literal: str) -> str:
+    """What a single-quoted JavaScript string's source says: \\x22 and \\u2019 as the characters, \\/ as a slash."""
+    def char(m: re.Match) -> str:
+        code = m.group(1)
+        return chr(int(code[1:], 16)) if code[0] in "xu" and len(code) > 1 else _JS_PLAIN.get(code, code)
+    return _JS_ESCAPE.sub(char, literal)
+
+
+def _zoho_read(j: Job, get) -> Job:
+    """Fill a job from its Zoho Recruit page, which the browser draws from data embedded in it: title, place, the
+    job-information fields (type, industry, experience, Salary) and the description. Raises NotFound when the page
+    says the job is no longer available, SourceError when it carries no job. The text starts with the job
+    information as label and value lines (the layout of the page itself, so the pay parser reads it the same
+    way), without the zip code and dates."""
+    page = get(j.url) or ""
+    if not (m := _ZOHO_DATA.search(page)):
+        if closed_page(page):
+            raise NotFound(f"that posting ({j.id}) is no longer available")
+        raise SourceError(f"{j.url}: couldn't read that posting's page (no job data found on it)")
+    try:
+        rec = json.loads(_js_string(m.group(1)))[0]
+    except (ValueError, IndexError, TypeError):
+        raise SourceError(f"{j.url}: couldn't read that posting's page (its job data is not readable)") from None
+    j.title = _ld_text(rec.get("Posting_Title") or rec.get("Job_Opening_Name")) or j.title
+    title_tag = html.unescape(t.group(1)) if (t := _PAGE_TITLE.search(page)) else ""
+    if f" - {j.title}" in title_tag and (company := title_tag.partition(f" - {j.title}")[0].strip()):
+        j.company_name = company
+    city, state = (str(rec.get(k) or "").strip() for k in ("City", "State"))
+    j.locations = split_locations(", ".join(p for p in (city, state) if p)) or j.locations
+    j.remote = True if rec.get("Remote_Job") is True else j.remote
+    j.posted = _time(rec.get("Date_Opened")) or j.posted
+    info = [(label, str(rec.get(field) or "").strip()) for label, field in (
+        ("Job Type", "Job_Type"), ("Industry", "Industry"), ("Work Experience", "Work_Experience"),
+        ("Salary", "Salary"), ("City", "City"), ("State/Province", "State"), ("Country", "Country"))]
+    block = "\n".join(f"{label}\n{value}" for label, value in info if value)
+    body = _ld_text(rec.get("Job_Description"))
+    if not body:
+        raise SourceError(f"{j.url}: couldn't read that posting's page (no posting text found on it)")
+    j.description = f"Job Information\n{block}\n\n{body}" if block else body
+    _salary(j, j.description)
+    return j
+
+
+def zoho_link(url: str) -> str:
+    """A Zoho Recruit posting's link as it opens: Zoho answers a link without its query (?source=...) with "no longer
+    available", so one without gets source=Careers. Any other link comes back as it was."""
+    if not zoho_job(url):
+        return url
+    parsed = urlparse(url if "//" in url else f"https://{url}")
+    return parsed._replace(scheme="https", fragment="", query=parsed.query or "source=Careers").geturl()
+
+
+def _zoho_posting(url: str, get) -> Job:
+    """One job read from its Zoho Recruit link (see zoho_link), where robots.txt allows."""
+    host, pid = zoho_job(url)
+    link = zoho_link(url)
+    get = get or get_text
+    if not _site_robots(host, get)[1](link):
+        raise SourceError(f"{host}'s robots.txt doesn't allow reading {link}")
+    return _zoho_read(Job(source="sitemap", company=host, id=pid, title="", url=link,
+                          company_name=host.partition(".")[0].capitalize()), get)
+
+
 def page_posting(url: str, get=None) -> Job:
     """The one job a company's own page for it carries (schema.org JobPosting markup), whatever the page's address
     looks like (/job-detail/4711/, /careers/engineering/...): for text to go with a job whose board gave none. Read
@@ -2975,6 +3057,8 @@ def posting(url: str, get=None, hosts=()) -> Job | None:
     where robots.txt allows, when the page carries JobPosting markup (a careers site with a job sitemap): else
     None. For a host in `hosts` (watched sitemap boards) that page's failures are raised instead."""
     found = detect(url)
+    if not found and zoho_job(url):  # a company's own Zoho Recruit page: its data is in the page, no board behind it
+        return _zoho_posting(url, get)
     if not found:
         return _eightfold_on_own_domain(url, get or get_json) or _sitemap_posting(url, get, hosts)
     source, board = found
