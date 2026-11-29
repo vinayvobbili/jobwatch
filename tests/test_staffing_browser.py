@@ -189,3 +189,25 @@ def test_the_toggle_is_a_real_button_with_a_name_and_the_keyboard_works(jobs, br
     expect(page.locator("#dialog .staff-toggle")).to_have_attribute("aria-pressed", "true")
     assert config.load(watchlist).staffing_firms == ["globex"]
     shut(page)
+
+
+@pytest.mark.parametrize("options", [{"color_scheme": "light"}, {"color_scheme": "dark"},
+                                     {"viewport": PHONE, "color_scheme": "light"}], ids=["light", "dark", "phone"])
+def test_comps_shows_the_tag_on_a_marked_firms_job_and_not_on_the_other(browser, server, watchlist, options):
+    from jobwatch.store import Store
+
+    mark(watchlist, "Acme Tech Group")
+    store = Store(config.load(watchlist).state)
+    try:
+        for name, title, status in (("Acme Tech Group", "Platform Engineer", "interviewing"),
+                                    ("Initech", "Data Lead", "screening")):
+            store.add(name, title, status=status, applied="2026-10-01", location="Remote")
+    finally:
+        store.close()
+    page = open_page(browser, server, "comps", **options)
+    expect(page.locator(".badge.staffing").first).to_be_visible()
+    assert page.locator(".badge.staffing").evaluate_all("els => els.every(e => e.textContent === 'Staffing firm')")
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    scheme = "phone" if "viewport" in options else options["color_scheme"]
+    snap(page, f"staffing-comps-{scheme}")
+    shut(page)

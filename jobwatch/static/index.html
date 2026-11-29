@@ -654,7 +654,7 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .badge.staffing { background: var(--chip); color: var(--chip-text); border: 1px solid var(--line); text-transform: none;
   letter-spacing: 0; font-weight: 600; cursor: help; }
 .staff-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 2px; }
-.co-staffing { margin: 2px 0 0; }
+.co-sub .badge.staffing { flex: none; }
 .cmp-who .badge.staffing { align-self: flex-start; margin-top: 3px; }
 .btn.staff-toggle { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
 .btn.staff-toggle:hover:not(:disabled) { color: var(--text); border-color: color-mix(in srgb, var(--muted) 60%, transparent); }
@@ -11133,8 +11133,7 @@ function compHead(o, withActions = true) {
   const rk = compView.ranks && compView.ranks.get(o.key);  // set by renderComps: where the suggestion put this job
   return [h("div", { class: "co-cell" }, rk ? rankMedal(rk.n) : null, monogram(o.company), h("b", {}, o.company),
       rk ? scoreRing(rk.r, "mini") : null),
-    o.staffing ? h("div", { class: "co-staffing" }, staffingBadge(o)) : null,
-    h("div", { class: "co-sub" },
+    h("div", { class: "co-sub" }, staffingBadge(o),
       o.kind === "job" ? h("span", { class: "co-title", title: o.title }, o.url ? link(o.url, o.title) : o.title) : h("span", { class: "muted small" }, "company only")),
     withActions ? compActions(o) : null];
 }

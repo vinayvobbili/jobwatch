@@ -265,9 +265,10 @@ def test_the_about_dialog_explains_the_order_in_the_apps_own_words_and_numbers(b
     how = page.locator('.tabinfo-dialog [data-how="queue"]')
     expect(how).to_be_visible()
     steps = how.locator(".ti-steps > li")
-    expect(steps).to_have_count(8)
+    expect(steps).to_have_count(9)
     assert [re.sub(r"\s+", " ", s.inner_text()) for s in steps.all()] == said.steps
-    assert [li.locator("b").inner_text() for li in steps.all()][:3] == ["Referral.", "Place.", "Freshness."]
+    assert [li.locator("b").inner_text() for li in steps.all()][:4] == ["Referral.", "Place.", "Staffing firm.",
+                                                                        "Freshness."]
     text = how.inner_text()
     for number in (config.REFERRAL_DAYS, *applynext.BANDS, applynext.OLD_DAYS, STRONG_FIT, BUSY, TURNED_DOWN):
         assert str(number) in text, number

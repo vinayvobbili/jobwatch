@@ -15,8 +15,9 @@ from .test_page_js import page_const, page_function
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 
 PIECES = [page_const(n) for n in ("partText", "SUGGEST_PARTS", "SUGGEST_NUDGES", "HEAD_GOOD", "HEAD_BAD", "PAY_KINDS",
-                                  "MEDALS", "GAUGE_STEP", "ICONS", "ROW_STYLE", "COMP_ROWS", "LIKELIHOODS", "STAND_NOTE")] \
-    + [page_function(n) for n in ("sourceLabel", "sourceLinks", "scoreMoves", "rowGroup", "compRowClass", "compLabel",
+                                  "MEDALS", "GAUGE_STEP", "ICONS", "ROW_STYLE", "COMP_ROWS", "LIKELIHOODS", "STAND_NOTE",
+                                  "STAFFING_TIPS")] \
+    + [page_function(n) for n in ("staffingBadge", "sourceLabel", "sourceLinks", "scoreMoves", "rowGroup", "compRowClass", "compLabel",
                                   "compActions", "compHead", "opensStand", "srcNote", "likelihoodControl", "timingNote")] \
     + [page_function(n) for n in ("money", "scoreTone", "rankHeadline", "gaugeScale", "gaugePct", "payMarker",
                                   "suggestStats", "statTile", "rankMedal", "scoreRing", "partBar", "nudge", "payGauge",
