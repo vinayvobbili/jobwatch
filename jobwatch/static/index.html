@@ -3487,6 +3487,40 @@ function stayRedraw(key) {
   old.replaceWith(card);
   if (at >= 0) focusable(card)[at]?.focus({ preventScroll: true });
 }
+// A card on Today with no score yet (a posting just read, the scorer's turn) gets its score from the "score" event: that
+// card is drawn again where it stands, with its new fit, and nothing else on the page is touched (the list, its order,
+// the scroll, the filters and open cards stay until the next refresh; the job takes its rank then). True: drawn.
+function scoredInPlace(key, fit) {
+  const job = todayJobs.find(j => j.key === key);
+  if (tab !== "today" || !job || document.querySelector(`#job-${CSS.escape(key)} [data-fit="${CSS.escape(key)}"]`)) return false;
+  return drawTodayCard(job, { fit, unscored: null });
+}
+// The card of `job` (the list's own copy) drawn again with what `changed`
+function drawTodayCard(job, changed) {
+  const old = document.getElementById("job-" + job.key);
+  if (!old) return false;
+  Object.assign(job, changed);
+  const focusable = el => [...el.querySelectorAll("a[href], button, input, select, textarea, [tabindex]")];
+  const at = old.contains(document.activeElement) ? focusable(old).indexOf(document.activeElement) : -1;
+  const card = todayCard(job, todayCanScore, parseInt(old.style.getPropertyValue("--i"), 10) || 0);
+  old.replaceWith(card);
+  if (at >= 0) focusable(card)[at]?.focus({ preventScroll: true });
+  return true;
+}
+// Back from a posting opened in front (an extension without background reads): what the read did to that card (its
+// text, its score or the reason it has none) is asked for, and the card alone is drawn again. Elsewhere than Today the
+// page is drawn again where it was.
+async function readCardAfterFocus(job) {
+  const mine = tab === "today" && todayJobs.find(j => j.key === job.key);
+  if (!mine || !document.getElementById("job-" + job.key)) return redrawInPlace();
+  try {
+    const d = await api(`/api/job?key=${encodeURIComponent(job.key)}`);
+    if (!drawTodayCard(mine, { fit: d.fit, unscored: d.unscored })) return;
+    const said = await fetchAdvice([job.key]);
+    Object.assign(mine, said[job.key] || {});
+    showAdvice(said);
+  } catch { redrawInPlace(); }
+}
 const stayChip = (score, cut) => h("span", { class: "fitchip stay",
   title: `This job scored ${score}, under your fit filter of ${cut}. It stays here so you can read its score, gaps and ` +
     "reasons, and leaves Today the next time the list refreshes: Today opened again, a filter, search or sort changed, " +
@@ -3501,7 +3535,7 @@ function listenForEvents() {
     // A card on Today the score would drop stays, drawn again where it stands; the others are drawn as before.
     const held = keys.filter(k => stayHold(k, d.fit)), rest = keys.filter(k => !held.includes(k));
     held.forEach(stayRedraw);
-    redrawUnscored(rest);
+    redrawUnscored(rest.filter(k => !scoredInPlace(k, d.fit)));
     for (const k of rest)
       document.querySelectorAll(`[data-fit="${CSS.escape(k)}"]`).forEach(el => el.replaceWith(fitBox(d.fit, k)));
     toast(`New score: ${Math.round(d.fit.score)} by ${scorerLabel(d.fit.scored_by || "")}` + (d.note ? `. ${d.note}` : ""),
@@ -3509,6 +3543,7 @@ function listenForEvents() {
     if (d.note) for (const k of keys) cardNote(k, d.note);
     fetchAdvice(keys).then(said => {
       for (const k of held) if (STAYING.has(k) && said[k]) Object.assign(STAYING.get(k).job, said[k]);  // a later redraw has them
+      for (const k of rest) { const j = todayJobs.find(x => x.key === k); if (j && said[k]) Object.assign(j, said[k]); }
       showAdvice(said);
     });
   });
@@ -4339,7 +4374,7 @@ function readButton(job, done) {
   const openInFront = (hint = false) => {
     window.open(job.url.split("#")[0] + "#jobwatch-read", "_blank", "noopener");
     toast(`Opened on ${site}. The extension reads the posting and closes the tab: come back here.` + (hint ? extensionHintOnce() : ""));
-    window.addEventListener("focus", () => setTimeout(redrawInPlace, 1500), { once: true });
+    window.addEventListener("focus", () => setTimeout(() => readCardAfterFocus(job), 1500), { once: true });
   };
   b.onclick = () => {
     if (!done || !readsInBackground()) return openInFront(document.documentElement.dataset.jobwatchBridge === "1" && !!done);

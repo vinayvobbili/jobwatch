@@ -12,6 +12,10 @@
   that mentions CodeSignal, HackerRank, a coding assessment or assignment, a take-home or an online assessment, unless
   the line only says one was sent, is due or is awaited; still a dry run until `--apply`.
 
+- Fixed: **Today no longer reloads when a score arrives.** After Read posting (or the scorer's "score" event) the
+  whole Today list was fetched and drawn again, so the card you were reading could jump or leave your view. Now only
+  that card is drawn again, where it stands; the list, its order, the scroll, the filters and open cards stay until you
+  refresh. Coming back from a posting opened in front redraws that one card too.
 - Added: **see how far each rejection got.** `jobwatch applications --status rejected --status withdrawn --reached
   interview` lists the applications that got to an interview stage and ended, one line each (when, status, furthest
   stage, rounds, company and role) with the evidence in brackets: "screening 11/12", "rounds done: recruiter screen

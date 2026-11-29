@@ -1,0 +1,131 @@
+"""Pressing Score on a Today card redraws that card alone (headless Chromium through Playwright, the score stubbed:
+no paid call is made). The list, its other cards, the scroll position, the filters and what is open stay as they
+were, and the page asks the server for nothing again. The jobs are made up. Skipped where Playwright or its browser
+isn't installed."""
+# ruff: noqa: F811  (the fixtures come from test_browser by name, as test_staying_card's do)
+
+import pytest
+import yaml
+
+from .test_browser import FILTERS, browser, chip, jobs, sync_api  # noqa: F401
+from .test_staying_card import store_score
+
+expect = sync_api.expect
+FIT = {"must_haves_met": 2, "must_haves_total": 3, "gaps": ["Kubernetes operations"], "summary": "Fair.",
+       "scored_by": "claude:claude-sonnet-5-5", "flags": []}
+SCORED = "lever:globex:aaaa-1111"
+# what the page does while a score button is pressed: every call it makes, and every card it takes off the page
+WATCH = """(() => {
+  window.__sources = [];
+  const Real = window.EventSource;
+  window.EventSource = function (url, opts) { const s = new Real(url, opts); window.__sources.push(s); return s; };
+  window.__calls = []; window.__removed = [];
+  const fetch_ = window.fetch;
+  window.fetch = function (url, init) { window.__calls.push(String(url).replace(/[?&]t=[^&]*/, "")); return fetch_.apply(this, arguments); };
+  new MutationObserver(ms => {
+    for (const m of ms) for (const n of m.removedNodes) if (n.id && n.id.startsWith("job-")) window.__removed.push(n.id);
+  }).observe(document, { childList: true, subtree: true });
+})();"""
+
+
+@pytest.fixture
+def watchlist(tmp_path):
+    """Three boards, so Today has three cards, none scored, with a resume to score against and no automatic scoring."""
+    cv = tmp_path / "cv.md"
+    cv.write_text("# Jane Doe")
+    path = tmp_path / "jobwatch.yaml"
+    path.write_text(yaml.safe_dump({
+        "companies": ["greenhouse:acme", "lever:globex", {"source": "ashby", "board": "initech", "name": "Initech"}],
+        "filters": FILTERS, "keywords": {"Python": 2, "LLM": 3}, "state": "state.db", "cache": "cache",
+        "resume": str(cv), "scoring": {"auto": False}}))
+    return path
+
+
+@pytest.fixture
+def today(browser, server, jobs, watchlist):
+    page = browser.new_page()
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.add_init_script(WATCH)
+    page.goto(f"http://127.0.0.1:{server}/#today")
+    page.wait_for_load_state("networkidle")
+    chip(page, "Posted within", "14d").click()
+    expect(page.locator(".card.job")).to_have_count(3)
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(500)
+    page.route("**/api/score", lambda route: route.fulfill(json={**FIT, "score": 82}))
+    yield page
+    page.close()
+
+
+def card(page, key):
+    return page.locator(f'[id="job-{key}"]')
+
+
+def seen(page):
+    """The calls the page has made, and the cards it has removed from the page, since it was set up."""
+    return page.evaluate("() => [window.__calls, window.__removed]")
+
+
+def settle(page):
+    page.wait_for_timeout(1500)  # more than any redraw's own delay
+
+
+def test_pressing_score_redraws_that_card_alone(today):
+    page = today
+    ids = page.locator(".card.job").evaluate_all("els => els.map(e => e.id)")
+    page.evaluate("() => { window.__calls.length = 0; window.__removed.length = 0; }")
+    card(page, SCORED).locator(".score-corner").click()
+    expect(card(page, SCORED).locator("[data-fit] .ring span").first).to_have_text("82")
+    settle(page)
+    calls, removed = seen(page)
+    assert removed == ["job-" + SCORED]  # its own card, replaced; no other card was drawn again
+    assert [c for c in calls if "/api/score" not in c and "/api/advice" not in c] == []
+    assert page.locator(".card.job").evaluate_all("els => els.map(e => e.id)") == ids
+    assert page.errors == []
+
+
+def test_coming_back_from_a_posting_opened_in_front_redraws_that_card_alone(today, watchlist):
+    """An extension without background reads opens the posting in front; back here, what the read did to the card is
+    asked for (/api/job) and only that card is drawn again, not the list."""
+    page = today
+    ids = page.locator(".card.job").evaluate_all("els => els.map(e => e.id)")
+    key = ids[0].removeprefix("job-")
+    store_score(watchlist, key, 77)
+    page.evaluate("() => { window.__calls.length = 0; window.__removed.length = 0; }")
+    page.evaluate("key => readCardAfterFocus({ key })", key)
+    expect(card(page, key).locator("[data-fit] .ring span").first).to_have_text("77")
+    settle(page)
+    calls, removed = seen(page)
+    assert removed == [ids[0]], removed
+    assert [c for c in calls if "/api/advice" not in c and "/api/job?" not in c] == [], calls
+    assert page.errors == []
+
+
+def test_a_score_event_after_read_posting_redraws_that_card_alone_and_keeps_the_place(today, watchlist):
+    """Read posting (the page's own, or the extension's) ends with the server's "score" event for a card that had no
+    score: that card is drawn again where it stands. The list is not asked for again, no other card is replaced, and
+    what the person was looking at stays where it was on the screen."""
+    page = today
+    page.set_viewport_size({"width": 1100, "height": 420})
+    ids = page.locator(".card.job").evaluate_all("els => els.map(e => e.id)")
+    key = ids[1].removeprefix("job-")
+    store_score(watchlist, key, 82)  # kept by the server, as the scorer keeps it before it says so
+    looked_at = card(page, key)
+    looked_at.scroll_into_view_if_needed()
+    page.evaluate("() => window.scrollBy(0, 40)")
+    page.wait_for_timeout(300)
+    before = [looked_at.bounding_box()["y"], page.evaluate("() => window.scrollY")]
+    page.evaluate("() => { window.__calls.length = 0; window.__removed.length = 0; }")
+    page.evaluate("""([key, fit]) => window.__sources[0].dispatchEvent(
+        new MessageEvent("score", { data: JSON.stringify({ key, keys: [key], fit }) }))""",
+                  [key, {**FIT, "score": 82}])
+    expect(looked_at.locator("[data-fit] .ring span").first).to_have_text("82")
+    settle(page)
+    calls, removed = seen(page)
+    assert removed == [ids[1]], removed  # its own card, replaced; no other card was drawn again
+    assert [c for c in calls if "/api/advice" not in c] == [], calls  # the list was not asked for again
+    assert page.locator(".card.job").evaluate_all("els => els.map(e => e.id)") == ids
+    after = [card(page, key).bounding_box()["y"], page.evaluate("() => window.scrollY")]
+    assert after == before  # the card being looked at stands where it did
+    assert page.errors == []
