@@ -127,12 +127,14 @@ class Row:
     found: str = ""          # with probe: the board the live look used (source:board)
     via: str = ""            # where it came from (linkedin-alert, indeed-list...); "" added by hand: no backfill
     tried: str = ""          # when the backfill last looked for it on its company's board, if it has
+    has_text: bool = False   # its posting's text is kept (read by the extension, or pasted)
 
 
 @dataclass
 class Report:
     rows: list[Row] = field(default_factory=list)
     probed: int = 0          # companies looked at live
+    scope: str = "textless"  # which jobs: see SCOPES
 
     def count(self, **match) -> int:
         return sum(all(getattr(r, k) == v for k, v in match.items()) for r in self.rows)
@@ -143,25 +145,45 @@ class Report:
                        if getattr(r, attr) and all(getattr(r, k) == v for k, v in match.items()))
 
 
-def report(cfg, store: Store, probe: int = 0, page=None, now: datetime | None = None, bucket: str = "") -> Report:
-    """How the open jobs with a LinkedIn or Indeed link and no posting text (new, shown or queued: what the extension
-    would read) fall: by what jobwatch knows of their company's board (BUCKETS), and for a watched board, whether the
-    jobs kept from it have the title (OUTCOMES). Nothing is written. `probe`: look up to this many companies (not
-    agencies; of `bucket` alone, when given) live, as the backfill would (their boards' listings, a look-up under the
-    name for one with none known; polite: robots.txt and the sources' own pacing), writing nothing either."""
+SCOPES = {  # which jobs the report looks at
+    "textless": "the open ones with no posting text (new, shown or queued: what the extension would read)",
+    "queued": "the queued ones, with or without posting text",
+    "all": "every new, shown or queued one, with or without posting text",
+}
+
+
+def _in_scope(store: Store, scope: str) -> list[Job]:
+    """The open jobs added by hand or from an alert or list in this scope (SCOPES)."""
+    if scope == "textless":
+        return filltext.textless(store)
+    statuses = ("queued",) if scope == "queued" else filltext.STATUSES
+    return [j for j, _ in store.iter_jobs(statuses) if j.source == MANUAL]
+
+
+def report(cfg, store: Store, probe: int = 0, page=None, now: datetime | None = None, bucket: str = "",
+           scope: str = "textless") -> Report:
+    """How the open jobs with a LinkedIn or Indeed link (by default the ones with no posting text: new, shown or
+    queued, what the extension would read; `scope` widens it, see SCOPES) fall: by what jobwatch knows of their
+    company's board (BUCKETS), and for a watched board, whether the jobs kept from it have the title (OUTCOMES). A job
+    whose link is already the company's posting isn't here. Nothing is written. `probe`: look up to this many companies
+    (not agencies; of `bucket` alone, when given) live, as the backfill would (their boards' listings, a look-up under
+    the name for one with none known; polite: robots.txt and the sources' own pacing), writing nothing either."""
     if bucket and bucket not in BUCKETS:
         raise ValueError(f"the bucket is one of {', '.join(BUCKETS)}")
+    if scope not in SCOPES:
+        raise ValueError(f"the scope is one of {', '.join(SCOPES)}")
     from . import autoread  # autoread imports this module
 
     queued = {e.job.key for e in autoread.candidates(cfg, store, now)}
     resolver = alerts._Resolver(cfg.boards, page, store, now=now)
     backfilled = {job.key: rec for job, rec in store.textless_alert_jobs()}
-    out = Report()
-    for job in filltext.textless(store):
+    out = Report(scope=scope)
+    for job in _in_scope(store, scope):
         if not (site := filltext.browser_site(job.url)):
             continue
         rec = backfilled.get(job.key) or {}
-        row = Row(job, site, job.key in queued, "agency", via=rec.get("via") or "", tried=rec.get("tried_at") or "")
+        row = Row(job, site, job.key in queued, "agency", via=rec.get("via") or "", tried=rec.get("tried_at") or "",
+                  has_text=bool(job.description.strip()))
         key = linkedin._bare(job.display_company)
         if not alerts.unresolvable(job):
             if watched := resolver.watched(job.display_company):
@@ -224,8 +246,14 @@ def text(r: Report) -> str:
     def systems(c: Counter) -> str:
         return ", ".join(f"{n} {s}" for s, n in c.most_common()) or "none"
     total, queued = len(r.rows), r.count(queued=True)
-    out = [f"{total} open LinkedIn/Indeed job(s) with no posting text; {queued} in the extension's read queue now "
-           "(the rest are filtered out of Today, at a watched company, or tried lately).",
+    if r.scope == "textless":
+        head = (f"{total} open LinkedIn/Indeed job(s) with no posting text; {queued} in the extension's read queue now "
+                "(the rest are filtered out of Today, at a watched company, or tried lately).")
+    else:
+        what = "queued" if r.scope == "queued" else "new, shown or queued"
+        head = (f"{total} {what} LinkedIn/Indeed job(s) ({r.count(has_text=True)} with posting text), the ones whose "
+                f"title doesn't open the company's own posting yet; {queued} in the extension's read queue now.")
+    out = [head,
            f"{sum(bool(x.via) for x in r.rows)} came from an alert or a list, which the backfill looks for on the "
            f"company's board; {sum(bool(x.via) and not x.tried for x in r.rows)} of those it hasn't looked for yet.",
            ""]
@@ -248,24 +276,26 @@ def text(r: Report) -> str:
         out.append(f"      boards found: {systems(r.by_source('found'))}")
         out += [f"  {x.job.display_company}: {x.job.title}  [{x.found or 'no board'}]  [{x.live}]"
                 for x in r.rows if x.live and x.live != "past the cap"]
+    shown = SAMPLE if r.scope == "textless" else len(r.rows)  # a wider scope is a worklist: every job
     for b in BUCKETS:
         rows = [x for x in r.rows if x.bucket == b]
         if rows:
             out += ["", f"{BUCKETS[b]}:"]
             out += [f"  {x.job.display_company}: {x.job.title}"
                     + "".join(f"  [{v}]" for v in (x.board, x.outcome, x.live and f"live: {x.live}") if v)
-                    for x in rows[:SAMPLE]]
-            if len(rows) > SAMPLE:
-                out.append(f"  ... and {len(rows) - SAMPLE} more")
+                    + ("" if x.has_text or r.scope == "textless" else "  [no text]")
+                    for x in rows[:shown]]
+            if len(rows) > shown:
+                out.append(f"  ... and {len(rows) - shown} more")
     return "\n".join(out)
 
 
 def to_dict(r: Report) -> dict:
-    return {"total": len(r.rows), "in_read_queue": r.count(queued=True), "probed": r.probed,
+    return {"scope": r.scope, "total": len(r.rows), "in_read_queue": r.count(queued=True), "probed": r.probed,
             "buckets": {b: r.count(bucket=b) for b in BUCKETS},
             "watched": {o: r.count(bucket="watched", outcome=o) for o in OUTCOMES},
             "live": {o: r.count(live=o) for o in (*OUTCOMES, *LIVE) if r.count(live=o)},
             "jobs": [{"key": x.job.key, "company": x.job.display_company, "title": x.job.title, "site": x.site,
-                      "queued": x.queued, "bucket": x.bucket, "board": x.board or None, "outcome": x.outcome or None,
-                      "live": x.live or None, "found": x.found or None, "via": x.via or None,
-                      "backfill_tried": x.tried or None} for x in r.rows]}
+                      "has_text": x.has_text, "queued": x.queued, "bucket": x.bucket, "board": x.board or None,
+                      "outcome": x.outcome or None, "live": x.live or None, "found": x.found or None,
+                      "via": x.via or None, "backfill_tried": x.tried or None} for x in r.rows]}

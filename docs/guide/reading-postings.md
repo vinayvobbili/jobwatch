@@ -43,7 +43,8 @@ as read; only its link moves.
 
 `jobwatch board-first` shows how the jobs the extension would read fall today: at a watched company (and whether its
 board has the title), at a company with a board found before, looked up with none found, not looked up yet, or an
-agency's listing. `--probe 20` also looks at 20 companies live, the way the check would, and writes nothing.
+agency's listing. `--probe 20` also looks at 20 companies live, the way the check would, and writes nothing. `--scope queued` lists the queued jobs (with
+or without text) whose title still opens LinkedIn or Indeed, and why; `--scope all` does the same for Today's too.
 
 ## The risk
 

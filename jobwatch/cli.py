@@ -1215,7 +1215,7 @@ def cmd_board_first(args, cfg, store):
     """The LinkedIn and Indeed jobs with no text, by what's known of their company's own board (boardfirst.report)."""
     if args.probe < 0:
         raise SystemExit("--probe takes a number of companies, 0 or more")
-    r = boardfirst.report(cfg, store, probe=args.probe, bucket=args.bucket or "")
+    r = boardfirst.report(cfg, store, probe=args.probe, bucket=args.bucket or "", scope=args.scope)
     print(json.dumps(boardfirst.to_dict(r), indent=2) if args.format == "json" else boardfirst.text(r))
 
 
@@ -3600,6 +3600,9 @@ def build_parser() -> argparse.ArgumentParser:
                    "known), and say what it finds. Reads the companies' own boards, never LinkedIn or Indeed")
     p.add_argument("--bucket", choices=list(boardfirst.BUCKETS)[:-1], help="with --probe, look only at companies "
                    "in this bucket (watched, known, none, unknown)")
+    p.add_argument("--scope", choices=list(boardfirst.SCOPES), default="textless",
+                   help="which jobs: " + "; ".join(f"{k}: {v}" for k, v in boardfirst.SCOPES.items()) + ". "
+                   "The wider scopes list the jobs whose title still opens LinkedIn or Indeed, and why")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_board_first, read_only=True)
 

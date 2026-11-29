@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added: **`jobwatch board-first --scope queued` (or `all`) says why a queued job's title still opens LinkedIn or
+  Indeed.** It lists those jobs, with or without posting text, by what jobwatch knows of the company's board (watched
+  with no posting by that title, a board found but not watched, none found, not looked up, an agency's listing). The
+  MCP tools `list_queued_jobs` and `list_applications` now carry `alert_url` beside `url` (the company's own posting
+  when known; the LinkedIn or Indeed page the job came in by), as the page's cards and `jobwatch queue` already did.
+
 - Changed: **Apply next counts only recent contacts as a referral, and sinks a place that needs an exception.** A
   contact counts for the order only if you messaged them in the past `apply_next.referral_days` days (365 unless the
   watchlist says otherwise; someone you added by hand counts from the day you added them; 0 counts everyone). The rest

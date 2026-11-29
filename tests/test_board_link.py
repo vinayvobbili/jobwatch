@@ -174,3 +174,24 @@ def test_the_pages_job_entry_carries_the_second_link(web, watchlist, state):
     out = webmod.App._entry(entry)
     assert out["url"] == BOARD_URL.format(7) and out["alert_url"] == LI.format(4100000001)
     assert out["company_posting"] == BOARD_URL.format(7)
+
+
+def test_the_mcp_tools_carry_the_second_link_too(web, watchlist, state, monkeypatch):
+    mcp = pytest.importorskip("jobwatch.mcp_server")
+    monkeypatch.setenv("JOBWATCH_CONFIG", str(watchlist))
+    kept_board(web, watchlist, state, posting(7, "Platform Engineer"))
+    key = linkedin_job(state, "Platform Engineer")
+    boardfirst.relink(state, config.load(watchlist).boards)
+    (queued,) = [q for q in mcp.list_queued_jobs() if q["key"] == key]
+    assert queued["url"] == BOARD_URL.format(7) and queued["alert_url"] == LI.format(4100000001)
+    state.set_status([key], "applied")
+    (applied,) = [a for a in mcp.list_applications() if a["key"] == key]
+    assert applied["url"] == BOARD_URL.format(7) and applied["alert_url"] == LI.format(4100000001)
+
+
+def test_a_job_with_no_second_link_says_none(web, watchlist, state, monkeypatch):
+    mcp = pytest.importorskip("jobwatch.mcp_server")
+    monkeypatch.setenv("JOBWATCH_CONFIG", str(watchlist))
+    key = linkedin_job(state, "Sales Lead")
+    (queued,) = [q for q in mcp.list_queued_jobs() if q["key"] == key]
+    assert queued["url"] == LI.format(4100000001) and queued["alert_url"] is None

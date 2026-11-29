@@ -49,6 +49,7 @@ from . import (
     variants,
     watch,
 )
+from .boardfirst import alert_link
 from .filters import staffing_firm
 from .score import resume_id
 from .store import Store, closed_state
@@ -817,7 +818,8 @@ def list_applications(
         rows = store.applications()
         found = quiet.find(rows, cfg.quiet, known=watch.load_contacts(cfg))
         on_rounds = timeline.summaries(store, rows)
-        return [{"key": j.key, "company": j.display_company, "title": j.title, "url": j.url, "pay": j.pay(),
+        return [{"key": j.key, "company": j.display_company, "title": j.title, "url": j.url,
+                 "alert_url": alert_link(rec) or None, "pay": j.pay(),
                  "candidate_home": store.candidate_home(j), "due": report.due(rec), "quiet": found.get(j.key),
                  "closed_state": closed_state(rec), "rounds": on_rounds.get(j.key),
                  **{k: rec.get(k) for k in fields}}
@@ -964,12 +966,15 @@ def list_queued_jobs() -> list[dict]:
     the reason (closed, already applied, a duplicate, on hold) and comes last. It is an order, not a go. The first
     warning, and duplicate_of, say when it's (maybe) the same opening as one already applied to, queued or skipped:
     read them before asking anyone for a referral. Use it to pick the next application; jobs get here through
-    mark_job with status queued. For applications already sent use list_applications."""
+    mark_job with status queued. url is the company's own posting when jobwatch knows it (apply there); alert_url is
+    the LinkedIn or Indeed page the job came in by, when url is the company's. For applications already sent use
+    list_applications."""
     cfg, store = _open()
     try:
         entries = queue(cfg, store, pay_budget=levels.QUEUE)
         picks = applynext.order(cfg, store, entries).picks
         return [{"key": e.job.key, "company": e.job.display_company, "title": e.job.title, "url": e.job.url,
+                 "alert_url": alert_link(e.record) or None,  # url is the company's posting when known; this is LinkedIn
                  "apply_next": p.to_dict(),
                  "pay": e.job.pay(), "fit": e.fit, "contacts": e.contacts, "note": e.record.get("note"),
                  "queued_at": e.record.get("status_at"), "closed": e.record.get("closed"),
