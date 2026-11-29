@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added: **a loading panel on Today's first load.** While the first list is on its way (nothing kept from an earlier
+  visit), a centered panel sits over the placeholders: a progress bar with "24 / 99 seconds" (the expected time is how
+  long the last first load took in this browser, 30 seconds on a first visit), and under it a joke or tip that changes
+  every 10 seconds. Past the expected time the bar slides and says "Still working, 105 s" rather than sitting at 100%.
+  It shows after the first second, goes when the cards render, honours reduced motion, and works in both themes and at
+  narrow widths.
 - Fixed: **Today no longer reloads when a read ends with no score either.** A closed posting read (or a score that
   failed or was skipped) used to draw the whole Today list again. Now that card alone says why ("Read: the posting is
   closed (Nov 28), so it was not scored", "Scoring failed: ..."), where it stands; the other cards, the scroll and the

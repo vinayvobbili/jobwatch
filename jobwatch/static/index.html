@@ -86,6 +86,39 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
 .skel-card .skel { height: 14px; }
 .skel-card .skel.t { height: 20px; width: 62%; } .skel-card .skel.m { width: 38%; }
 .skel-card .skel.w { width: 92%; } .skel-card .skel.s { width: 70%; } .skel-card .skel.b { height: 34px; width: 46%; margin-top: auto; }
+/* the loading panel (waitScreen): centered over the placeholders of a tab that is slow to open, with a progress bar
+   (elapsed / expected seconds, then a sliding bar once past it) and a joke or tip that changes every 10 seconds. The
+   wrap is sticky and zero-high, so the placeholders don't move and the panel stays in view as the page scrolls. */
+.wait-wrap { position: sticky; top: 22vh; height: 0; z-index: 4; }
+.wait-screen { position: relative; overflow: hidden; width: min(540px, 100%); margin: 28px auto 0; padding: 22px 24px 20px;
+  text-align: center; background: var(--panel-solid); border: 1px solid var(--line); border-top: 3px solid var(--accent);
+  border-radius: var(--radius); box-shadow: var(--shadow-hover), 0 0 0 6px color-mix(in srgb, var(--bg) 70%, transparent);
+  animation: wait-in .3s cubic-bezier(.2, .7, .2, 1); }
+.wait-screen[hidden] { display: none; }
+.wait-screen::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 46%; pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, #fff 22%, transparent), transparent); }
+.wait-screen > * { position: relative; }
+.wait-title { margin: 0 0 14px; font-weight: 650; font-size: 1.05rem; }
+.wait-bar { height: 14px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--muted) 20%, transparent);
+  box-shadow: inset 0 1px 2px rgba(20, 26, 46, .18); }
+.wait-fill { position: relative; height: 100%; width: 0; border-radius: inherit; background: var(--grad); overflow: hidden;
+  transition: width .5s linear; }
+.wait-fill::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 15%, color-mix(in srgb, #fff 45%, transparent) 50%, transparent 85%);
+  animation: skel-sweep 1.6s ease-in-out infinite; }
+.wait-screen.indet .wait-fill { width: 38%; transition: none; animation: wait-slide 1.5s ease-in-out infinite alternate; }
+.wait-count { margin: 10px 0 0; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+.wait-screen.indet .wait-count { color: var(--warn); }
+.wait-line { margin: 14px 0 0; min-height: 3em; color: var(--muted); font-size: .95rem; animation: wait-fade .5s ease; }
+@keyframes wait-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes wait-fade { from { opacity: 0; } }
+@keyframes wait-slide { from { transform: translateX(0); } to { transform: translateX(163%); } }
+@media (prefers-reduced-motion: reduce) {
+  .wait-screen, .wait-line { animation: none; }
+  .wait-fill { transition: none; } .wait-fill::after { animation: none; display: none; }
+  .wait-screen.indet .wait-fill { animation: none; width: 100%; opacity: .5; }
+}
+@media (max-width: 480px) { .wait-screen { padding: 18px 16px 16px; } }
 .skel-row { height: 58px; margin-bottom: 10px; }
 .stat.skel-stat { min-height: 84px; background: var(--panel); }
 .stat.skel-stat .skel { height: 26px; width: 44%; margin-bottom: 10px; } .stat.skel-stat .skel + .skel { height: 12px; width: 72%; margin: 0; }
@@ -3119,6 +3152,95 @@ const skelHero = (n = 4) => h("div", { class: "hero", "aria-hidden": "true" }, A
   () => h("div", { class: "stat skel-stat" }, h("div", { class: "skel" }, ), h("div", { class: "skel" }))));
 const skelRows = (n = 5) => h("div", { "aria-hidden": "true" }, Array.from({ length: n }, () => h("div", { class: "skel skel-row" })));
 const skelPanel = () => h("div", { class: "panel", "aria-hidden": "true" }, h("div", { class: "skel" }), h("div", { class: "skel s" }), h("div", { class: "skel" }));
+
+// -- loading panel: a wait of more than a second or two shows a centered panel over the placeholders, so there is
+// always something to look at. A progress bar counts "24 / 99 seconds", the expected time being how long the last
+// first load of this kind took in this browser (kept in localStorage, a default on the first visit); past it the bar
+// slides instead of sitting at 100% and says "Still working, 105 s". Under it, one joke or tip, a new one every 10
+// seconds (the first at once, a random start, never the same twice running). It counts on the shared spinner clock,
+// so it stops when the panel leaves the page; finish(ok) stops it by hand and, when the load worked, keeps its time.
+// The lines are made up and generic: this app is public, so nothing in them names a person, an employer or anyone's data.
+// WAIT-LINES-START
+const WAIT_LINES = [
+  "Why did the developer go broke? They used up all their cache.",
+  "A recruiter says the role is 'fast-paced'. Translation: the roadmap changes on Tuesdays.",
+  "There are 10 kinds of people: those who read binary and those who skip the cover letter.",
+  "Job description: 5 years of experience in a framework released 3 years ago.",
+  "'Entry level, 10 years required' is still the best riddle on the internet.",
+  "My resume has two columns. The ATS reads them as one very confusing sentence.",
+  "It works on my machine. Ship my machine.",
+  "A SQL query walks into a bar, walks up to two tables and asks: 'Can I join you?'",
+  "Why do programmers prefer dark mode? Because light attracts bugs.",
+  "There are only two hard things in computer science: cache invalidation, naming things and off-by-one errors.",
+  "'We're like a family here' is a fine thing to hear, once you've checked the notice period.",
+  "The interview went well. I know because I recited the whole answer in the shower afterwards.",
+  "Networking is just asking someone for coffee until they say yes or stop replying.",
+  "Debugging: being the detective in a crime movie where you are also the murderer.",
+  "A good cover letter is like a good unit test: short, specific, and green on the first run.",
+  "Nothing is more permanent than a temporary workaround.",
+  "Recruiter: 'Where do you see yourself in five years?' Me: 'Hopefully not still waiting on this page.'",
+  "I would tell you a UDP joke, but you might not get it.",
+  "The best time to update your resume was last quarter. The second best is while this page loads.",
+  "Remote, hybrid or on-site: the only office with a guaranteed good coffee machine is the one at home.",
+  "Standup tip: if it takes longer than two minutes, it was not a standup.",
+  "A deployment on Friday afternoon is a brave act and a story for Monday.",
+  "Git blame is the only game where you always lose.",
+  "The offer letter said 'competitive salary'. It is competing with something, we are not told what.",
+  "Code review rule: the smaller the diff, the faster the 'looks good to me'.",
+  "A loading bar is just an honest guess with a gradient.",
+  "A sprint is a marathon you have been asked to run quickly.",
+  "Ghosting: when 'we'll be in touch' turns out to be a very long-term commitment.",
+  "Tip: the search box narrows the list by job title or company name.",
+  "Tip: the Posted within chips hide older postings; widen them if the list looks short.",
+  "Tip: the Fit score chips hide scored jobs below a minimum. Pick Any to see them all.",
+  "Tip: the ring on a card is its fit score out of 100; strong fits start at 75.",
+  "Tip: a company's name in the Companies list narrows Today to that one board.",
+  "Tip: queue the jobs you mean to apply to; the Queue tab keeps them in one place.",
+  "Tip: the Updating pill means the page is showing the last data while it fetches a fresh copy.",
+];
+// WAIT-LINES-END
+const WAIT_DEFAULT_S = 30, WAIT_SHOW_AFTER_S = 1, WAIT_ROTATE_S = 10;
+// The index of the next line: random, and never the one just shown.
+function nextWaitLine(prev, n = WAIT_LINES.length) {
+  return prev < 0 ? Math.floor(Math.random() * n) : (prev + 1 + Math.floor(Math.random() * (n - 1))) % n;
+}
+// Returns { node (put it on the page), finish(ok) }. `kind` names what loads ("today"): its last run's seconds are kept
+// under it.
+function waitScreen(kind, { title = "Loading" } = {}) {
+  const saved = Math.round(Number(remembered(`${kind}-first-load`, "")));
+  const expected = saved >= 5 && saved <= 900 ? saved : WAIT_DEFAULT_S;
+  const fillEl = h("div", { class: "wait-fill" });
+  const bar = h("div", { class: "wait-bar", role: "progressbar", "aria-label": title, "aria-valuemin": "0", "aria-valuemax": String(expected) }, fillEl);
+  const count = h("p", { class: "wait-count" }), line = h("p", { class: "wait-line" });
+  const tick = h("span", { hidden: true });  // the spinner clock's own ticker, never seen: onTick draws the panel
+  const el = h("div", { class: "wait-screen", role: "group", "aria-label": title, hidden: true },
+    h("p", { class: "wait-title" }, title), bar, count, line, tick);
+  const started = Date.now();
+  let slot = -1, shown = -1;
+  const stop = spinnerClock(tick, { say: title, onTick: s => {
+    el.hidden = s < WAIT_SHOW_AFTER_S;  // a load that is over in a second never flashes a panel
+    const slow = s >= expected;
+    el.classList.toggle("indet", slow);
+    if (slow) {
+      bar.removeAttribute("aria-valuenow");
+      count.textContent = `Still working, ${s} s`;
+    } else {
+      fillEl.style.width = `${Math.min(97, s / expected * 100)}%`;
+      bar.setAttribute("aria-valuenow", String(s));
+      count.textContent = `${s} / ${expected} seconds`;
+    }
+    if (Math.floor(s / WAIT_ROTATE_S) !== slot) {
+      slot = Math.floor(s / WAIT_ROTATE_S);
+      shown = nextWaitLine(shown);
+      line.textContent = WAIT_LINES[shown];
+      line.style.animation = "none"; line.offsetWidth; line.style.animation = "";  // the fade plays again for each line
+    }
+  } });
+  return { node: h("div", { class: "wait-wrap" }, el), finish(ok = false) {
+    stop();
+    if (ok) remember(`${kind}-first-load`, String(Math.max(1, Math.round((Date.now() - started) / 1000))));
+  } };
+}
 
 let toastTimer;
 // tone: "win" for good news, "onward" for a no or a skip, nothing for the rest (see .toast[data-tone]).
@@ -7175,9 +7297,14 @@ async function renderToday() {
   let built = null, extra = null, hidden = null;  // built: what the page drawn from the list answers to (see drawTodayPage)
   const head = () => heroHead("Today", "Your best-fit roles, ", "ranked and ready", todayLine(greeting(new Date().getHours()), settings.companies.length));
   const barHost = h("div", {}, filterBar(null));
+  // With nothing kept from an earlier visit there is nothing to look at until the list lands: a loading panel keeps
+  // the wait company (its time is kept for the next visit's estimate). A revisit draws the last list at once.
+  const wait = ctx.has(listPath) ? null : waitScreen("today", { title: "Getting today's jobs ready" });
   const listHost = h("div", {}, h("div", { class: "status-row" }), skelCards(6)), extraNote = h("div");
-  const place = ctx.shell(head(), barHost, layout([skelHero(5), skelPanel(), skelPanel(), skelPanel()], [extraNote, listHost]));
-  const onList = d => { place(); built = drawTodayPage(d, { extra, hidden, bar: barHost, note: extraNote }); };
+  // (above the layout, not in the list: on a narrow screen the side column's placeholders come first, and the panel
+  // would sit below the fold)
+  const place = ctx.shell(head(), barHost, wait?.node, layout([skelHero(5), skelPanel(), skelPanel(), skelPanel()], [extraNote, listHost]));
+  const onList = d => { wait?.finish(true); place(); built = drawTodayPage(d, { extra, hidden, bar: barHost, note: extraNote }); };
   const loadExtra = () => {
     fill(extraNote, null);
     return ctx.swr(extraPath, x => { extra = x.jobs; built?.setExtra(extra); }).catch(e => {  // ({jobs: {key: its extra}})
@@ -7186,6 +7313,7 @@ async function renderToday() {
   };
   await Promise.all([
     ctx.swr(listPath, onList).catch(e => {
+      wait?.finish(false);
       if (isAbort(e)) throw e;
       place();
       fill(listHost, partError(e, () => render(), "today's jobs"));
