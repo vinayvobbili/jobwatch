@@ -1338,7 +1338,9 @@ const view = (l, src) => { const root = { tag: "ul", kids: lcaWhy(l, src).flat(I
     copy: find(root, n => n.tag === "button").map(b => b.attrs["aria-label"]) }; };
 const PAGE = "https://www.dol.gov/agencies/eta/foreign-labor/performance";
 console.log(JSON.stringify({ full: view(base, { also: [GRADER] }), nograder: view(base, { also: [] }),
-  market: view({ ...base, where: "CO, all employers", search_city: "Boulder" }, { market: true }),
+  market: view({ ...base, where: "CO, all employers", search_city: "Boulder", market: true,
+    note: "No H-1B filings found for this employer. This is what other employers pay for this title " +
+      "(a market figure, not this company's)." }, { market: true }),
   old: view({ ...base, files: [], search_url: null, examples: [] }),
   listed: view({ ...base, files: [{ label: "FY2026 Q4", url: PAGE }], search_url: null, url: PAGE }) }));
 """, encoding="utf-8")
@@ -1372,6 +1374,8 @@ console.log(JSON.stringify({ full: view(base, { also: [GRADER] }), nograder: vie
     assert not [h for h in nograder["hrefs"] if "h1bgrader" in h[0]] and "Also:" not in nograder["text"]
     market = got["market"]  # other employers' filings: the title's search, in the job's city
     assert "every employer's filings for this title in Boulder" in market["text"] and "Also:" not in market["text"]
+    assert "No H-1B filings found for this employer. This is what other employers pay for this title" in market["text"]
+    assert "No H-1B filings found for this employer" not in full["text"]  # an employer's own working has no such note
     assert "Examples: Senior Software Engineer" not in full["text"]  # the list replaces the one-line version
     assert "14 filings by Initech" in full["text"]
     old = got["old"]  # a cache from before the examples carried case numbers

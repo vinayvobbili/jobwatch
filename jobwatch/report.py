@@ -81,7 +81,8 @@ def lca_lines(est: lca.Estimate | None) -> list[str]:
     if not est:
         return []
     label = est.label[0].lower() + est.label[1:]
-    return [f"{est.line()} ({label})", *(f"  - {w}" for w in est.why), f"  {est.credit}" + lca_browse(est),
+    return [f"{est.line()} ({label})", *([f"  {lca.MARKET_NOTE}"] if est.market else []),
+            *(f"  - {w}" for w in est.why), f"  {est.credit}" + lca_browse(est),
             *(f"  Download the DOL file ({f['label']}, Excel, 100 MB+; too large for a browser to open): {f['url']}"
               for f in est.downloads())]
 
@@ -126,7 +127,7 @@ def _line(e: Entry) -> list[str]:
         out.append(f"{e.est.label()} (an estimate: {e.est.detail})")
     if e.lca:
         out.append(f"{e.lca.line()} ({e.lca.label[0].lower() + e.lca.label[1:]}; {e.lca.credit}"
-                   + lca_browse(e.lca) + ")")
+                   + lca_browse(e.lca) + ")" + (f" {lca.MARKET_NOTE}" if e.lca.market else ""))
     if e.warnings:
         out.append(f"**Check:** {'; '.join(e.warnings)}")
     if e.keywords:

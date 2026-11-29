@@ -119,7 +119,7 @@ def _lca(est: lca.Estimate | None, cached: bool, page: str | None = None) -> dic
     href = search
     cases = [e["case"] for e in est.examples if e.get("case")]
     find = f"; examples by case number: {', '.join(cases)}" if cases else ""
-    market = est.where.endswith(lca.MARKET)  # other employers' filings in the home state: never read as this one's pay
+    market = est.market  # other employers' filings in the home state: never read as this one's pay
     state = est.where.split(",")[0]
     if search:
         where = f"{lca.THIRD_PARTY}, a third-party site that republishes the DOL's data (not the DOL)"
@@ -145,14 +145,17 @@ def _lca(est: lca.Estimate | None, cached: bool, page: str | None = None) -> dic
         extra["also"] = [{"site": lca.GRADER, "href": grader, "label": f"{lca.GRADER}, {what}"}]
         find += (f"; also: {lca.GRADER}, {what} (another third-party site that republishes the DOL's data, "
                  "not the DOL)")
-    if market:
-        return _src("lca", f"{_k(est.median)} median ({est.count} filings, {est.where}; not this employer's)",
-                    detail=est.line(), amount=est.median, short=f"{_k(est.median)} mkt", market=True, href=href,
-                    tip=_tip(href, where, f"{filings} by other employers in {state}, not this employer's; "
-                                          f"{base}{find}"), **extra)
+    if market:  # said in words on the chip, and in full (lca.MARKET_NOTE) at the start of its hover, wherever it shows
+        return _src("lca", f"{_k(est.median)} median ({est.count} filings, all employers in {state}; none by this "
+                           "employer)",
+                    detail=f"{est.line()}. {lca.MARKET_NOTE}", amount=est.median,
+                    short=f"{_k(est.median)}, all employers", market=True, href=href,
+                    tip=f"{lca.MARKET_NOTE} " + _tip(href, where, f"{filings} by other employers in {state}; "
+                                                                  f"{base}{find}"), **extra)
     return _src("lca", f"{_k(est.median)} median ({est.count} filings)", detail=est.line(), amount=est.median,
                 short=f"{_k(est.median)} med", href=href,
-                tip=_tip(href, where, f"{filings} for {est.company} ({est.where}); {base}{find}"), **extra)
+                tip=_tip(href, where, f"this employer's own filings: {filings} for {est.company} ({est.where}); "
+                                      f"{base}{find}"), **extra)
 
 
 def _file_url(url: str | None) -> str | None:

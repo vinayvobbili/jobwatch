@@ -182,7 +182,8 @@ def test_a_title_in_the_jobs_city_comes_first(cache):
     assert (est.where, est.count, est.median, est.p25, est.p75) == ("Austin, TX", 4, 163_200, 157_500, 167_300)
     assert est.levels == {"II": 3, "III": 1} and est.company == "Acme Corp"
     assert [(e["wage"], e["year"]) for e in est.examples] == [(166_400, 2026), (160_000, 2026), (150_000, 2026)]
-    assert est.line() == "H-1B filings: median $163K base (25th–75th $158K–$167K), 4 filings (Austin, TX)"
+    assert est.line() == "H-1B filings by Acme Corp: median $163K base (25th–75th $158K–$167K), 4 filings (Austin, TX)"
+    assert est.market is False and est.to_dict()["note"] is None
     assert est.credit == "Data: U.S. DOL LCA disclosures" and "not total compensation" in est.label
     assert est.to_dict()["line"] == est.line() and "rows" not in est.to_dict()
     # the senior filings at other worksites stay out of an Austin estimate, and withdrawn or part-time ones everywhere
@@ -210,6 +211,12 @@ def test_with_a_home_state_only_its_filings_count(cache):
     # Umbrella filed nothing: Texas's market for a senior software engineer, Acme's filings there
     market = lca.for_job(index, job(company="Umbrella", where=("Remote - United States",)), home_state="TX")
     assert (market.where, market.count) == ("TX, all employers", 5)
+    # said plainly, in the line every plain-text and Details view shows: none are this employer's
+    assert market.market and market.line().startswith("H-1B filings, all employers (none by this employer): median $")
+    assert market.line().endswith("5 filings (TX)")
+    assert market.to_dict()["market"] is True and market.to_dict()["note"] == lca.MARKET_NOTE
+    assert report.lca_lines(market)[1] == f"  {lca.MARKET_NOTE}"  # the plain-text report says it too
+    assert lca.MARKET_NOTE not in "\n".join(report.lca_lines(lca.for_job(index, job(where=("Austin, TX",)), "TX")))
     # one filing in Washington, two in Colorado: no falling back to the whole US
     assert lca.for_job(index, job(where=("Seattle, WA (Remote)",)), home_state="WA") is None
     assert lca.for_job(index, job(title="Data Analyst", where=("Remote",)), home_state="CO") is None
@@ -538,7 +545,7 @@ def test_lca_shows_wherever_expected_pay_does(web, watchlist, tmp_path, capsys, 
 
     cli.main(["-c", str(watchlist), "show", "101"])
     out = capsys.readouterr().out
-    assert "H-1B filings: median $" in out and "Data: U.S. DOL LCA disclosures" in out
+    assert "H-1B filings by Acme" in out and ": median $" in out and "Data: U.S. DOL LCA disclosures" in out
     assert "not total compensation" in out
     cli.main(["-c", str(watchlist), "lca", "acme", "senior", "software", "engineer"])
     out = capsys.readouterr().out
@@ -561,7 +568,7 @@ def test_lca_shows_wherever_expected_pay_does(web, watchlist, tmp_path, capsys, 
     store.close()
     assert mcp.list_queued_jobs()[0]["lca_pay"]["median"] == got["lca_pay"]["median"]
     cli.main(["-c", str(watchlist), "queue"])
-    assert "H-1B filings: median" in capsys.readouterr().out
+    assert "H-1B filings by Acme" in capsys.readouterr().out
     assert report.lca_lines(None) == []
 
 

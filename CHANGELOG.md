@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Changed: **the LCA chip says whose filings it shows.** A figure with no filings by the job's employer (other
+  employers' filings for the title, in your home state) read "LCA $119K mkt", which looked like this employer's own
+  figure. It now reads "LCA $119K, all employers", its hover starts "No H-1B filings found for this employer. This is
+  what other employers pay for this title (a market figure, not this company's).", and Details, the Comps text, the
+  digest and `jobwatch show` say the same. An employer's own figure keeps its "med" chip, and its hover and working now
+  say "this employer's own filings" and name the employer.
 - Added: **an "i" on every tab.** A small button at the top right of the page (the same place on all ten tabs, also
   while a tab loads or before anything is watched) opens a large "About this tab" dialog: what the tab is for in one
   sentence, what you can do there, a few tips, a link to the matching guide page, and the tutorial video for the tab

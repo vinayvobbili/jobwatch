@@ -63,6 +63,9 @@ MIN_FILINGS = 3               # fewer matching filings than this is no estimate
 EXAMPLES = 3
 US = "US-wide"
 MARKET = "all employers"  # the tail of `where` for every employer's filings in the home state
+# What a market figure is, in the one wording every place that shows it uses (chip tip, Details, Comps, reports):
+MARKET_NOTE = ("No H-1B filings found for this employer. This is what other employers pay for this title "
+               "(a market figure, not this company's).")
 # Hours in a work year and so on, to turn the unit a wage was filed in into a yearly one:
 PER_YEAR = {"year": 1, "month": 12, "bi-weekly": 26, "biweekly": 26, "week": 52, "hour": 2080}
 SANE = (30_000, 2_000_000)    # yearly wages outside this are typing errors (a monthly wage filed as yearly...)
@@ -501,11 +504,20 @@ class Estimate:
     label: str = LABEL
     rows: list[dict] = field(default_factory=list, repr=False)  # every match, newest first (not in to_dict)
 
+    @property
+    def market(self) -> bool:
+        """True for the market tier: every employer's filings for the title, none of them this employer's."""
+        return self.where.endswith(MARKET)
+
     def line(self) -> str:
-        """ "H-1B filings: median $168K base (25th–75th $155K–$182K), 42 filings (CO)" """
+        """ "H-1B filings by Initech Inc: median $168K base (25th–75th $155K–$182K), 42 filings (CO)", or for the
+        market "H-1B filings, all employers (none by this employer): median $168K base (...), 42 filings (CO)" """
         k = lambda n: f"${n / 1000:.0f}K"  # noqa: E731
-        return (f"H-1B filings: median {k(self.median)} base (25th–75th {k(self.p25)}–{k(self.p75)}), "
-                f"{self.count} filing{'s' if self.count != 1 else ''} ({self.where})")
+        who = ("H-1B filings, all employers (none by this employer)" if self.market
+               else f"H-1B filings by {self.company}")
+        where = self.where.split(",")[0] if self.market else self.where
+        return (f"{who}: median {k(self.median)} base (25th–75th {k(self.p25)}–{k(self.p75)}), "
+                f"{self.count} filing{'s' if self.count != 1 else ''} ({where})")
 
     def downloads(self) -> list[dict]:
         """{label, url} of each DOL file the filings are in, to offer as a labelled download only: a file is 100 MB+
@@ -514,7 +526,8 @@ class Estimate:
                 if f.get("url") and f["url"].rstrip("/") != PAGE]
 
     def to_dict(self) -> dict:
-        return {**{k: v for k, v in asdict(self).items() if k != "rows"}, "line": self.line()}
+        return {**{k: v for k, v in asdict(self).items() if k != "rows"}, "line": self.line(), "market": self.market,
+                "note": MARKET_NOTE if self.market else None}
 
 
 def describe(e: dict) -> str:

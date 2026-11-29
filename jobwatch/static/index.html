@@ -4048,6 +4048,7 @@ function lcaWhy(l, src) {
     onclick: async e => { e.preventDefault(); try { await navigator.clipboard.writeText(text); toast("Copied the case number"); } catch { /* it is on the page to select */ } } },
     icon("copy", 11));
   return [h("li", {}, h("b", {}, l.line)),
+    l.market && l.note ? h("li", { class: "lcamarket" }, l.note) : null,  // the chip's hover sentence (lca.py MARKET_NOTE)
     l.why.filter(w => !(ex.length && w.startsWith("Examples: "))).map(w => h("li", {}, w)),
     ex.length ? h("li", { class: "lcaex" }, h("b", {}, "Example filings: "), h("ol", { class: "lcacases" }, ex.map(e =>
       h("li", { "data-case": e.case }, h("code", {}, e.case), " ", copy(e.case), " ",

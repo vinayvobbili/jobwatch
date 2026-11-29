@@ -46,7 +46,9 @@ with a small arrow-out icon, that opens the page where you can check it, in a ne
   spreadsheets of 100 MB or more, one per fiscal year and quarter, which a browser cannot open (Chrome's viewer runs
   out of memory), and has no web page for a single filing; so the chip never links to a DOL file. For an employer's
   own filings the search is that employer and job title, all years. For other employers' filings in your home state
-  (the "mkt" chip) there is no one employer, so it is the job title's search over every employer, limited to the job's
+  (the chip reads "LCA $119K, all employers"; its hover starts "No H-1B filings found for this employer. This is what
+  other employers pay for this title (a market figure, not this company's).") there is no one employer, so it is the
+  job title's search over every employer, limited to the job's
   city when the posting names one (h1bdata.info's city field takes a city's name; it has no state field, so a state
   can't be asked for): the hover says what the page lists and that the figure covers the state. The hover also says
   plainly that h1bdata.info is a third-party site, not the DOL; that the figure is computed from the U.S. DOL LCA

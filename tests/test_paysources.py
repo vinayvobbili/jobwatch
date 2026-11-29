@@ -70,10 +70,16 @@ def test_removing_the_posted_pay_brings_the_estimates_back():
 def test_other_employers_filings_say_they_are_not_this_employers_pay():
     market = lca.Estimate(**{**FILINGS.__dict__, "where": f"CO, {lca.MARKET}", "count": 40})
     s = by_key(paysources.sources(job(None, None), est=market, lca_cached=True))["lca"]
-    assert s["value"] == "$165K median (40 filings, CO, all employers; not this employer's)"
-    assert s["short"] == "$165K mkt"
+    assert s["value"] == "$165K median (40 filings, all employers in CO; none by this employer)"
+    assert s["short"] == "$165K, all employers"  # not the cryptic "mkt": the chip says whose filings it is
+    assert s["tip"].startswith(lca.MARKET_NOTE) and s["detail"].endswith(lca.MARKET_NOTE)
+    assert s["tip"].startswith("No H-1B filings found for this employer. This is what other employers pay for this "
+                               "title (a market figure, not this company's).")
     assert s["market"] is True  # the page's pay filter doesn't take it as this job's pay
-    assert "market" not in by_key(paysources.sources(job(None, None), est=FILINGS, lca_cached=True))["lca"]
+    own = by_key(paysources.sources(job(None, None), est=FILINGS, lca_cached=True))["lca"]
+    assert "market" not in own and own["short"] == "$165K med"
+    assert "this employer's own filings: 14 certified filings for Initech" in own["tip"]
+    assert lca.MARKET_NOTE not in own["tip"] and "all employers" not in own["short"]
 
 
 def test_levels_without_a_base_shows_the_total():
@@ -216,8 +222,9 @@ def test_each_source_links_to_where_its_figure_can_be_checked():
     assert s["levels"]["href"] == "https://example.com/levels"  # the page the estimate was read from
     assert s["levels"]["tip"].startswith("Open Levels.fyi to verify: L5 median $170K base for Software Engineer")
     assert "href" not in s["lca"]  # no search and no file known: a plain chip, never the DOL's page of every file
-    assert s["lca"]["tip"] == ("14 certified filings for Initech (Boulder, CO); base pay only, not total compensation; "
-                               "from U.S. DOL LCA disclosure data: no single page shows it")
+    assert s["lca"]["tip"] == ("this employer's own filings: 14 certified filings for Initech (Boulder, CO); base pay "
+                               "only, not total compensation; from U.S. DOL LCA disclosure data: no single page "
+                               "shows it")
     assert s["glassdoor"]["href"] == ("https://www.glassdoor.com/Search/results.htm"
                                       "?keyword=Initech%20Senior%20Software%20Engineer%20salary")
     assert "Glassdoor salary search for Initech, Senior Software Engineer" in s["glassdoor"]["tip"]
@@ -238,13 +245,13 @@ def test_what_comes_from_your_notes_is_never_a_link():
 def test_the_lca_tip_names_the_filing_count_and_years_and_says_when_it_is_other_employers():
     years = lca.Estimate(**{**FILINGS.__dict__, "count": 1, "years": (2025, 2026)})
     tip = by_key(paysources.sources(linked_job(), est=years, lca_cached=True))["lca"]["tip"]
-    assert "1 certified filing, starting 2025–2026 for Initech" in tip
+    assert "this employer's own filings: 1 certified filing, starting 2025–2026 for Initech" in tip
     one_year = lca.Estimate(**{**FILINGS.__dict__, "years": (2025, 2025)})
     assert "14 certified filings, starting 2025 for" in by_key(
         paysources.sources(linked_job(), est=one_year, lca_cached=True))["lca"]["tip"]
     market = lca.Estimate(**{**FILINGS.__dict__, "where": f"CO, {lca.MARKET}", "count": 40})
     s = by_key(paysources.sources(linked_job(), est=market, lca_cached=True))["lca"]
-    assert "40 certified filings by other employers in CO, not this employer's" in s["tip"]
+    assert s["tip"].startswith(lca.MARKET_NOTE) and "40 certified filings by other employers in CO" in s["tip"]
     assert "href" not in s and s["tip"].endswith("no single page shows it")  # no one employer to search, no file known
 
 
@@ -270,7 +277,8 @@ def test_an_employers_lca_chip_opens_h1bdata_info_and_says_the_figure_is_the_dol
     assert s["href"].startswith("https://h1bdata.info/index.php?em=Initech&job=Senior+Software+Engineer&")
     assert s["href"].endswith("&year=All+Years") and ".xlsx" not in s["href"]
     assert s["tip"] == ("Open h1bdata.info, a third-party site that republishes the DOL's data (not the DOL) to "
-                        "verify: 14 certified filings for Initech (Boulder, CO); base pay only, not total "
+                        "verify: this employer's own filings: 14 certified filings for Initech (Boulder, CO); "
+                        "base pay only, not total "
                         "compensation; examples by case number: I-200-26044-639140, I-200-26044-639141, "
                         "I-200-26044-639142; the figure itself comes from U.S. DOL LCA disclosure data FY2026 Q4, "
                         "and the site may lag its newest filings; the DOL's own file (FY2026 Q4, Excel, 100 MB+) "
@@ -285,7 +293,7 @@ def test_a_market_chip_opens_the_titles_search_in_the_jobs_city_and_says_what_th
                                   est=filed(search_url=city, search_city="Boulder", **market)))["lca"]
     assert s["href"] == city and s["market"] and s["site"] == "h1bdata.info"
     assert "city=Boulder" in s["href"] and "em=&" in s["href"] and ".xlsx" not in s["href"]
-    assert ("40 certified filings by other employers in CO, not this employer's; base pay only, not total "
+    assert ("40 certified filings by other employers in CO; base pay only, not total "
             "compensation; the page lists every employer's filings for this title in Boulder; the figure covers CO;"
             ) in s["tip"]
     anywhere = by_key(paysources.sources(linked_job(), lca_cached=True,
@@ -310,8 +318,8 @@ def test_the_dol_file_is_named_in_words_in_the_tip_but_never_the_chips_link():
 def test_without_a_search_the_lca_chip_is_plain_and_says_in_words_where_the_figure_comes_from():
     s = by_key(paysources.sources(linked_job(), est=filed(url=None, files=[]), lca_cached=True))["lca"]
     assert "href" not in s  # the DOL's page of every year's files shows no figure: never the chip's link
-    assert s["tip"] == ("14 certified filings for Initech (Boulder, CO); base pay only, not total compensation; "
-                        "from U.S. DOL LCA disclosure data: no single page shows it")  # no file to find cases in
+    assert s["tip"] == ("this employer's own filings: 14 certified filings for Initech (Boulder, CO); base pay only, "
+                        "not total compensation; from U.S. DOL LCA disclosure data: no single page shows it")
     assert not s["tip"].startswith("Open")
     # even an address left over from an older cache (the DOL's performance page) is no link
     stale = by_key(paysources.sources(linked_job(), est=filed(url=lca.PAGE, files=[]), lca_cached=True))["lca"]
@@ -468,7 +476,9 @@ def test_no_lca_chip_in_any_state_links_to_the_dols_page_of_every_file_or_to_any
             else:  # a chip with a link opens h1bdata.info's search for the employer, or the title's for a market
                 assert href.startswith("https://h1bdata.info/index.php?"), name
                 assert ("em=&" in href) == bool(chip.get("market")), name
-                assert chip["tip"].startswith("Open h1bdata.info, a third-party site that republishes the DOL's"), name
+                tip = chip["tip"].removeprefix(lca.MARKET_NOTE + " ")  # a market chip's tip says what it is first
+                assert bool(chip.get("market")) == (tip != chip["tip"]), name
+                assert tip.startswith("Open h1bdata.info, a third-party site that republishes the DOL's"), name
             for also in chip.get("also", []):  # h1bgrader: the pasted page of an employer's own filings only
                 assert also["href"].startswith("https://h1bgrader.com/h1b-sponsors/") and not chip.get("market"), name
 

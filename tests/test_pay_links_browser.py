@@ -279,3 +279,40 @@ def test_a_cache_from_before_files_were_kept_links_nowhere_to_the_dols_page_of_e
     hrefs = quiet.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
     assert hrefs and not [h for h in hrefs if "foreign-labor/performance" in h]
     assert quiet.outside == [] and quiet.errors == []
+
+
+@pytest.fixture
+def market_filed(jobs, watchlist, tmp_path):
+    """Acme's job with no posted pay and a home state, and a cache where only other employers (Umbrella, Globex)
+    filed for its title there: the LCA figure is the market's, not Acme's."""
+    pytest.importorskip("openpyxl")
+    import yaml
+
+    from .test_lca import filing, update_from, workbook
+    rows = [filing(n, "Umbrella Corp" if n % 2 else "Globex Systems", "Senior Software Engineer", "Austin", "TX",
+                   150_000 + 5_000 * n) for n in range(1, 6)]
+    update_from(tmp_path / "lca.db", workbook(tmp_path / "source.xlsx", rows=rows), pause=0.0)
+    cfg = yaml.safe_load(watchlist.read_text())
+    cfg["filters"]["home_state"] = "TX"
+    watchlist.write_text(yaml.safe_dump(cfg))
+    set_posted_pay(watchlist, ACME)
+
+
+def test_a_market_lca_chip_says_all_employers_and_its_hover_says_none_were_acmes(market_filed, quiet):
+    """No filings by the employer: the chip reads "LCA $…, all employers" (not "mkt"), its hover says so in plain
+    words, and Details says the same in the working."""
+    from jobwatch import lca
+    show(quiet)
+    card = acme_card_with(quiet, "lca")
+    chip = card.locator(".psrcs a.psrc[data-src=lca]")
+    assert chip.inner_text().strip().startswith("LCA") and ", all employers" in chip.inner_text()
+    assert "mkt" not in chip.inner_text()
+    assert chip.get_attribute("title").startswith(lca.MARKET_NOTE)
+    card.get_by_role("button", name="Details", exact=True).click()
+    dialog = quiet.locator("#dialog")
+    sync_api.expect(dialog.locator(".psrcs a.psrc[data-src=lca]")).to_be_visible(timeout=15000)
+    assert ", all employers" in dialog.locator(".psrcs a.psrc[data-src=lca]").inner_text()
+    dialog.locator("[data-paywhy] summary").click()
+    working = dialog.locator("[data-paywhy]").inner_text()
+    assert lca.MARKET_NOTE in working and "none by this employer" in working
+    assert quiet.outside == [] and quiet.errors == []
