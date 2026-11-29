@@ -3635,7 +3635,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("tidy", help="clear what only a live application has from the ones that are over: a rejected "
                        "or withdrawn application keeps no next step, follow-up day or unfinished round (marking one "
                        "does this now; this cleans the ones ended before). Closed-by-company ones are left alone. "
-                       "Notes, done rounds and history stay. Safe to run again")
+                       "Notes, done rounds and history stay. Running it again changes nothing")
     p.add_argument("--dry-run", action="store_true", help="say what would change per application, and change nothing")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_tidy, read_only_when_dry=True)
