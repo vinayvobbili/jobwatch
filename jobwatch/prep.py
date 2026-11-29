@@ -19,7 +19,7 @@ import re
 from collections import Counter
 from dataclasses import asdict, dataclass, field, replace
 
-from . import drafts
+from . import drafts, gaptier
 from . import questions as ranking
 from .config import Config
 from .learn import _fit, for_job
@@ -427,7 +427,7 @@ def markdown(s: Sheet) -> str:
         out += ["", "No requirements found in the posting text. An application added by hand has only its title "
                     "until a watched board lists the same requisition id."]
     gaps = [g for g in s.gaps if g["must_have"]] + [g for g in s.gaps if not g["must_have"]]
-    fit_gaps = (s.fit or {}).get("gaps") or []
+    fit_gaps = [gaptier.say(i) for i in gaptier.ordered(s.fit, soft=False)]  # hard first, each with its tier
     if gaps or fit_gaps:
         out += ["", "## Be ready to be honest about",
                 "Say what's closest and how you'd ramp up. Don't claim what you haven't done."]
@@ -610,7 +610,7 @@ def _matches_part(s: Sheet):
 
 def _gaps_part(s: Sheet):
     gaps = [g for g in s.gaps if g["must_have"]] + [g for g in s.gaps if not g["must_have"]]
-    fit_gaps = (s.fit or {}).get("gaps") or []
+    fit_gaps = [gaptier.say(i) for i in gaptier.ordered(s.fit, soft=False)]
     if gaps or fit_gaps:
         items = [_e(g) for g in fit_gaps] + [_e(g["name"]) + (" (a must-have)" if g["must_have"] else "")
                                              for g in gaps]

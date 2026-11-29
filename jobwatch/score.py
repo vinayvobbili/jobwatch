@@ -224,15 +224,22 @@ def _safe(key: str) -> str:
 
 def requirement_rows(result, spec) -> list[dict]:
     """Why a score is what it is: each requirement the posting asks for, its verdict, and the resume's words
-    that back it (only quotes found in the resume)."""
+    that back it (only quotes found in the resume). A gap the scorer tiered (hard, soft or close: see gaptier.py)
+    carries "tier", and a soft one "covered_by"; with a shortlist-ai from before tiers, or a prompt that doesn't ask
+    for them, a row has neither."""
     asked = {r.id: r.description for r in getattr(spec, "requirements", None) or []}
     rows = []
     for r in getattr(result, "requirements", None) or []:
         unverified = set(r.unverified_quotes)
-        rows.append({"id": r.requirement_id, "requirement": asked.get(r.requirement_id, r.requirement_id),
-                     "kind": r.kind, "verdict": r.verdict,
-                     "evidence": [q for q in r.evidence if q not in unverified],
-                     "evidence_verified": r.evidence_verified, "reasoning": r.reasoning})
+        row = {"id": r.requirement_id, "requirement": asked.get(r.requirement_id, r.requirement_id),
+               "kind": r.kind, "verdict": r.verdict,
+               "evidence": [q for q in r.evidence if q not in unverified],
+               "evidence_verified": r.evidence_verified, "reasoning": r.reasoning}
+        if getattr(r, "tier", None):
+            row["tier"] = r.tier
+            if getattr(r, "covered_by", ""):
+                row["covered_by"] = r.covered_by
+        rows.append(row)
     return rows
 
 

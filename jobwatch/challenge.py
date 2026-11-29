@@ -478,7 +478,7 @@ def read_nothing(who: str, careers: str, seen: int, asked: list[dict], base: str
 def store_for(cfg: Config):
     """A store for this thread (sqlite connections stay in the thread that opened them)."""
     from .store import Store
-    return Store(cfg.state, education=cfg.education, story_fit=cfg.story_fit)
+    return Store(cfg.state, education=cfg.education, story_fit=cfg.story_fit, gap_rules=cfg.gap_rules)
 
 
 def _fetch(cfg: Config, entry: str, get: Callable, by: str):

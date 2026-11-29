@@ -284,8 +284,8 @@ def test_a_weak_fit_with_no_must_haves_shows_what_it_found_missing_on_the_card(j
     store.close()
     card = page.locator(".card.job", has=page.locator('[data-fit="greenhouse:acme:101"]'))
     reload(page)
-    sync_api.expect(card.locator(".gaps")).to_have_text(
-        "Two embedded deployments (nice to have, missing) · Umbrella industry experience (nice to have, partly)")
+    sync_api.expect(card.locator(".gaps li")).to_have_text(
+        ["Two embedded deployments (nice to have, missing)", "Umbrella industry experience (nice to have, partly)"])
     assert page.errors == []
 
 
@@ -309,7 +309,7 @@ def test_a_degree_gap_the_profile_meets_leaves_the_card_and_counts_as_met(jobs, 
     store.close()
     card = page.locator(".card.job", has=page.locator('[data-fit="greenhouse:acme:101"]'))
     reload(page)
-    sync_api.expect(card.locator(".gaps")).to_contain_text("Bachelor of Science degree")
+    sync_api.expect(card.locator(".gaps li")).to_have_text([DEGREE, DISTRIBUTED])  # a joined gap is two bullets
     sync_api.expect(card.locator(".fitbox small").first).to_have_text("must-haves 5/10")
     (watchlist.parent / "profile.yaml").write_text(yaml.safe_dump({"education": [
         {"school": "Initech State University", "degree": "MS in Computer Science"}]}))

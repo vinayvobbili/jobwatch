@@ -183,7 +183,7 @@ def _config() -> config.Config:
 
 def _open():
     cfg = _config()
-    return cfg, Store(cfg.state, education=cfg.education, story_fit=cfg.story_fit)
+    return cfg, Store(cfg.state, education=cfg.education, story_fit=cfg.story_fit, gap_rules=cfg.gap_rules)
 
 
 def _pay(result, job) -> dict:

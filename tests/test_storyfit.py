@@ -336,18 +336,20 @@ const icon = () => null, openStory = () => null;
 const text = n => n == null ? "" : typeof n !== "object" ? String(n) : n.kids.map(text).join("");
 """ + "\n".join([page_function("fitGaps"), page_function("gapsLine"), page_const("normGap"), page_function("storyFor"),
                  page_function("openGaps"), page_const("storyHow"), page_function("storyChip"),
-                 page_function("storyGapItems"), page_function("storyCovered"), page_function("storyMust"),
-                 page_const("fitValue")]) + f"""
+                 page_function("splitGap"), page_const("GAP_TIERS"), page_const("gapRank"), page_function("gapRows"),
+                 page_const("gapBullets"), page_const("GAPS_FOLD_AT"), page_function("storyCovered"),
+                 page_function("storyMust"), page_const("fitValue")]) + f"""
 const fit = {json.dumps(fit)};
 const [gaps, covered] = gapsLine(fit, true);
 const must = storyMust(fit);
-console.log(JSON.stringify({{ gaps: text(gaps), covered: text(covered), must: must.filter(Boolean).map(text),
-  open: openGaps(fit), value: fitValue(fit), plain: fitValue({{ score: 68 }}), none: gapsLine({{ gaps: [] }}) }}));
+console.log(JSON.stringify({{ gaps: gaps.kids[0].kids.map(text), covered: text(covered),
+  must: must.filter(Boolean).map(text), open: openGaps(fit), value: fitValue(fit),
+  plain: fitValue({{ score: 68 }}), none: gapsLine({{ gaps: [] }}) }}));
 """, encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
-    assert out["gaps"] == "GPU kernels · Influence across teams partly: A review guild"
+    assert out["gaps"] == ["GPU kernels", "Influence across teams partly: A review guild"]  # one bullet each
     assert out["covered"] == "Covered by your stories: Tamed a queue"
     assert out["must"] == ["8/10 with stories", "68 · 74 with stories"]
     assert out["open"] == ["GPU kernels", "Influence across teams"] and out["value"] == 74 and out["plain"] == 68

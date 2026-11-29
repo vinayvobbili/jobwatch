@@ -1305,10 +1305,31 @@ button.btn.prepare-go:disabled { opacity: .8; }  /* its look is act-prepare's, w
 .ats-miss { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 9px; border-radius: 999px; font-size: 12.5px;
   font-weight: 600; color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); }
-.gaps { font-size: 13.5px; color: var(--muted); margin: 2px 0 4px; display: -webkit-box; -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-.gaps.open { -webkit-line-clamp: unset; }
+.gaps { font-size: 13.5px; color: var(--muted); margin: 2px 0 4px; }
 .gaps b { color: var(--text); font-weight: 600; }
+/* A fit's gaps, one per bullet in the Gaps row's rose (--rc; the same rose in Details and Comps); a long list on a card
+   folds to its first few and a "+N more" button that opens Details. */
+.gaplist { list-style: none; margin: 0; padding: 0; }
+.gaplist li { position: relative; padding-left: 13px; line-height: 1.4; }
+.gaplist li + li { margin-top: 2px; }
+.gaplist li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--rc, #e11d48); }
+.gaps.full .gaps-head { display: block; margin-bottom: 2px; }
+/* A tiered gap (gaptier.py): its bullet and tag take the tier's color, hard red, soft amber, close green. */
+.gaplist li.gap-hard { --gc: var(--bad); } .gaplist li.gap-soft { --gc: var(--warn); } .gaplist li.gap-close { --gc: var(--good); }
+.gaplist li[class*="gap-"]::before { background: var(--gc); }
+.gtier { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 800;
+  letter-spacing: .06em; text-transform: uppercase; line-height: 16px; vertical-align: 1px; cursor: help; color: var(--gc);
+  border: 1px solid color-mix(in srgb, var(--gc) 40%, transparent);
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--gc) 12%, transparent); }
+.gwhy { color: var(--muted); font-size: 12.5px; font-style: italic; }
+.gaps-more { margin: 3px 0 0 13px; padding: 1px 9px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600;
+  cursor: pointer; color: var(--rc, #e11d48); border: 1px solid color-mix(in srgb, var(--rc, #e11d48) 38%, transparent);
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--rc, #e11d48) 10%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); transition: transform .12s, box-shadow .15s; }
+.gaps-more:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4),
+  0 6px 14px -8px color-mix(in srgb, var(--rc, #e11d48) 80%, transparent); }
+.gaps-more:focus-visible { outline: 2px solid var(--rc, #e11d48); outline-offset: 2px; }
 .whyfit { font-size: 13.5px; margin: 2px 0 6px; } .whyfit summary { cursor: pointer; color: var(--muted); }
 .whyfit ul { list-style: none; padding: 0; margin: 6px 0 0; } .whyfit li { margin: 4px 0; }
 .whyfit .v { display: inline-block; min-width: 62px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; }
@@ -3940,18 +3961,68 @@ function noFitBox(job, corner = null) {
     h("div", { class: "ring", style: "--p:0" }, h("span", {}, "–")), h("small", {}, why));
 }
 
-// `bare` is the gap sentence alone, for a job card's Gaps row (the row says what it is; click opens it past two lines).
 // A fit with no gaps of its own (a posting with only a "what an ideal candidate has" list has no must-haves) lists
 // what it judged missing or partly shown instead (fit.soft_gaps, from the server), so a weak score says why.
 function fitGaps(fit) {
   return fit && fit.gaps && fit.gaps.length ? fit.gaps : (fit && fit.soft_gaps) || [];
 }
-function gapsLine(fit, bare = false) {
+// One gap string can join several requirements with " · " (gaplist.py does the same split): each is a bullet. Only a
+// " · " outside brackets splits, so "Kafka (nice to have, partly)" stays whole.
+function splitGap(gap) {
+  const text = String(gap ?? ""), out = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth = Math.max(0, depth - 1);
+    else if (!depth && text.startsWith(" · ", i)) { out.push(text.slice(start, i)); i += 2; start = i + 1; }
+  }
+  out.push(text.slice(start));
+  return out.map(p => p.trim()).filter(Boolean);
+}
+// How honestly you could answer for a gap (fit.gap_tiers, from the scorer and your guardrails: gaptier.py), hard first.
+// A gap the scorer didn't place has no tier and reads as it always did.
+const GAP_TIERS = {
+  hard: ["Hard", "A hard gap: a specific hands-on tool, skill or credential your profile doesn't show. Years of experience can't stand in for it."],
+  soft: ["Soft", "A soft gap: not stated outright, but something your profile shows would honestly cover it (years of experience, seniority, the scale or kind of your past work)."],
+  close: ["Close", "Nearly met: your profile shows it, but not in the posting's words or with weaker evidence. A wording fix may close it."],
+};
+const gapRank = t => t ? Object.keys(GAP_TIERS).indexOf(t) : Object.keys(GAP_TIERS).length;
+// Every gap as one bullet's text, joined entries split, without repeats, the hard ones first; `chip`: the story that
+// partly covers it; `tier` and `why`: its tier and what covers it.
+function gapRows(fit, gaps) {
+  const seen = new Set(), rows = [], tiers = new Map((fit?.gap_tiers || []).map(t => [t.gap, t]));
+  for (const g of gaps) {
+    const parts = splitGap(g), partly = fit?.story ? storyFor(fit, g, "partly") : null;
+    parts.forEach((text, n) => {
+      if (seen.has(text)) return;
+      seen.add(text);
+      const t = tiers.get(text);
+      rows.push({ text, chip: n === parts.length - 1 ? partly : null, tier: t?.tier || null, why: t?.covered_by || "" });
+    });
+  }
+  return rows.map((r, i) => [r, i]).sort((a, b) => gapRank(a[0].tier) - gapRank(b[0].tier) || a[1] - b[1]).map(x => x[0]);
+}
+// A gap as a line of plain text (the prep sheet's): "Kafka (hard gap)".
+const gapSay = r => r.tier ? `${r.text} (${r.tier} gap${r.why ? ": " + r.why.replace(/\.$/, "").replace(/^./, c => c.toLowerCase()) : ""})` : r.text;
+// `full`: Details lists what covers a soft gap beside it; a card has it in the tag's hover.
+const gapBullets = (rows, full = false) => h("ul", { class: "gaplist" }, rows.map(r => h("li", { class: r.tier ? "gap-" + r.tier : null },
+  r.tier ? h("span", { class: "gtier", title: GAP_TIERS[r.tier][1] + (r.why ? "\n" + (r.tier === "soft" ? "Covered by: " : "") + r.why : "") },
+    GAP_TIERS[r.tier][0]) : null,
+  r.text, full && r.tier === "soft" && r.why ? h("span", { class: "gwhy" }, ` · covered by ${r.why.replace(/\.$/, "")}`) : null,
+  r.chip ? [" ", storyChip(r.chip, true)] : null)));
+// A card with more than 4 gaps shows 3 and "+N more", which opens Details.
+const GAPS_FOLD_AT = 4, GAPS_SHOWN = 3;
+// `bare` is for a job card's Gaps row (the row says what it is): bullets only, and with a `key`, a long list folds to
+// its first few and a "+N more" button that opens the Details dialog, where every gap is listed.
+function gapsLine(fit, bare = false, key = null) {
   const gaps = openGaps(fit), covered = storyCovered(fit, bare);
   if (!gaps.length) return covered;
-  const el = h("div", { class: "gaps", title: bare ? gaps.join(" · ") : "Click to see every gap" },
-    bare ? null : h("b", {}, "Gaps: "), storyGapItems(fit, gaps));
-  el.onclick = () => el.classList.toggle("open");
+  const rows = gapRows(fit, gaps), fold = bare && key && rows.length > GAPS_FOLD_AT;
+  const el = h("div", { class: "gaps" + (bare ? "" : " full") }, bare ? null : h("b", { class: "gaps-head" }, "Gaps"),
+    gapBullets(fold ? rows.slice(0, GAPS_SHOWN) : rows, !bare),
+    fold ? h("button", { type: "button", class: "gaps-more", title: "Open the details to read every gap",
+      onclick: e => { e.stopPropagation(); openDetails(key); } }, `+${rows.length - GAPS_SHOWN} more`) : null);
   return covered ? [el, covered] : el;
 }
 
@@ -3972,10 +4043,6 @@ function storyChip(r, partly = false, bare = false) {
     icon(partly ? "minus" : "check", 11), bare ? r.title : partly ? `partly: ${r.title}` : `Covered by your story: ${r.title}`);
   b.onclick = e => { e.stopPropagation(); openStory(r); };
   return b;
-}
-function storyGapItems(fit, gaps) {
-  if (!fit?.story) return gaps.join(" · ");
-  return gaps.map((g, n) => { const p = storyFor(fit, g, "partly"); return [n ? " · " : null, g, p ? [" ", storyChip(p, true)] : null]; });
 }
 function storyCovered(fit, bare = false) {
   const s = fit?.story;
@@ -4329,7 +4396,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     why: whyRow(job),
     check: [linkNote(job), scoredWhileClosed(job),
       job.warnings && job.warnings.length ? h("div", { class: "warns" }, job.warnings.join(" · ")) : null],
-    gaps: gapsLine(job.fit, true),
+    gaps: gapsLine(job.fit, true, job.key),
     skills: job.keywords.length ? h("div", { class: "chips", title: job.keywords.join(", ") },
       job.keywords.map(k => h("span", { class: "chip hit" }, k))) : null,
     people: opts.people === false ? null : peopleRow(job),
@@ -5503,7 +5570,7 @@ async function openPrep(key, draft = false, questions = false) {
     const list = items => h("ul", {}, ...items.map(i => h("li", {}, i)));
     const KIND = { need: "They ask for", do: "You'd be doing", nice: "Nice to have" };
     const which = { sent: "the resume you sent", base: "your resume" }[p.resume_used];
-    const gaps = [...(p.fit?.gaps || []), ...p.gaps.filter(g => g.must_have).map(g => g.name + " (a must-have)"),
+    const gaps = [...gapRows(p.fit, p.fit?.gaps || []).map(gapSay), ...p.gaps.filter(g => g.must_have).map(g => g.name + " (a must-have)"),
       ...p.gaps.filter(g => !g.must_have).map(g => g.name)];
     const sent = p.sent.files.length || p.sent.answers.length || p.sent.note;
     const copy = h("button", { class: "btn" }, "Copy as text");
@@ -10787,7 +10854,7 @@ const COMP_ROWS = [  // [label, the value (text or an element; null for none), t
       title: `Open a Glassdoor salary search for ${o.company}, ${o.title} to verify: the figure is the one you entered` },
       o.comp.glassdoor, icon("external", 11))],
   ["Fit", o => o.fit ? `${Math.round(o.fit.score)}/100 · must-haves ${o.fit.met}/${o.fit.total}` + (o.fit.stale ? " (stale)" : "") : null, "fit"],
-  ["Gaps", o => fitGaps(o.fit).length ? h("div", { class: "gapline" }, fitGaps(o.fit).join(" · ")) : null],
+  ["Gaps", o => fitGaps(o.fit).length ? h("div", { class: "gapline" }, gapBullets(gapRows(o.fit, fitGaps(o.fit)), true)) : null],
   ["You know", o => o.contacts.length ? o.contacts.map(p => p.name + (p.position ? ` (${p.position})` : "")).join("; ") : null],
   ["Note", o => o.comp.note],
   ["Role", o => ({ product: "Builds the product", customer: "Customer-facing", internal: "Internal tools" })[o.comp.role] || null],

@@ -767,7 +767,7 @@ class App:
 
     def _with_store(self, fn):
         cfg = self._cfg()
-        store = Store(cfg.state, education=cfg.education, story_fit=cfg.story_fit)
+        store = Store(cfg.state, education=cfg.education, story_fit=cfg.story_fit, gap_rules=cfg.gap_rules)
         try:
             return fn(cfg, store)
         finally:

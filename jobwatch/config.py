@@ -1019,6 +1019,14 @@ class Config:
         return degrees.load(degrees.profile_file(self.path))
 
     @property
+    def gap_rules(self) -> tuple:
+        """The `forbidden` rules of the guardrails.yaml beside your profile: a fit score's gap that trips one is a
+        hard gap, whatever the scorer said (gaptier.py); none when there is no profile or no guardrails."""
+        from .gaptier import load_rules
+
+        return load_rules(degrees.profile_file(self.path))
+
+    @property
     def context_id(self) -> str:
         """The id of what scoring.context adds to the resume, "" for the resume alone (scorecontext.context_id): the
         last part of the id each fit score is stored under (score.resume_id)."""

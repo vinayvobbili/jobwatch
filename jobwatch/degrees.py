@@ -21,7 +21,8 @@ from pathlib import Path
 
 import yaml
 
-SEPARATOR = " · "  # how a gap string can join several requirements
+from .gaplist import SEPARATOR, split_gap  # SEPARATOR: how a gap string can join several requirements
+
 LEVELS = {1: "bachelor's", 2: "master's", 3: "doctorate"}
 
 # A level named in words, or by an abbreviation (case matters: "MS Office" is no degree).
@@ -168,7 +169,7 @@ def reconcile(fit: dict | None, education: tuple[Degree, ...]) -> dict | None:
     gaps = []
     for gap in fit["gaps"]:
         kept = []
-        for part in str(gap).split(SEPARATOR):
+        for part in split_gap(gap):
             if d := meets(part, education):
                 notes.append(f"{part.strip()}: met by your {d.text} (the score was not made again)")
             else:

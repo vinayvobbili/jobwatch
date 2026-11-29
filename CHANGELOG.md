@@ -78,6 +78,18 @@
   type steps down from 18 pt (one column, then two, to 12 pt) to the largest size that prints on exactly one page,
   and when even 12 pt needs a second page the command says so and exits non-zero instead of splitting it. Command
   line only for now. See [Prep sheets](docs/guide/interview-prep.md#cue-sheet).
+- Added: **gaps as bullets, in tiers.** A job's gaps are one small bullet each (a gap the scorer joined with " · " is
+  split, "(nice to have, partly)" stays with its gap) on the job cards, in Details, Comps, the prep sheet and the CLI,
+  instead of one long line. A card with more than four gaps shows three and a "+N more" button that opens Details.
+  Each gap carries a tier: HARD (red; a specific hands-on tool, skill or credential your profile doesn't show),
+  SOFT (amber; your years, seniority or adjacent work would honestly cover it, and Details says what covers it) or
+  CLOSE (green; nearly met, a wording or evidence gap), hard first, with a tooltip on each tag. A gap one of your
+  guardrails forbids claiming is always HARD, checked in code on top of the scorer's answer, so a guardrail added
+  later applies to scores already made. The tiers come from shortlist-ai (this needs a version that returns them;
+  an older one gives plain gaps, which show as before), so they appear on jobs scored from now on; existing scores
+  are not scored again, and show untiered except where a guardrail applies. The must-haves count and the verdict
+  wording are unchanged. Changing the scorer's prompt gives it a new id: `jobwatch scores --keep-old` keeps the
+  earlier scores as current.
 - Fixed: **Today no longer reloads when a read ends with no score either.** A closed posting read (or a score that
   failed or was skipped) used to draw the whole Today list again. Now that card alone says why ("Read: the posting is
   closed (Nov 28), so it was not scored", "Scoring failed: ..."), where it stands; the other cards, the scroll and the

@@ -45,6 +45,7 @@ from . import (
     estimate,
     filltext,
     followup,
+    gaptier,
     ics,
     inbox,
     joblist,
@@ -89,6 +90,7 @@ from . import (
 from .config import BACKENDS, ConfigError, credit_entry, duration, fallback_entry
 from .contacts import REACH
 from .filters import KINDS, rejection, staffing_firm
+from .gaplist import gap_items
 from .localday import local_day
 from .rounds import ROUNDS
 from .score import (
@@ -498,7 +500,7 @@ def _fit_lines(label: str, fit: dict | None) -> list[str]:
     out = [f"{label}: {fit['score']:.0f}/100, must-haves {fit['must_haves_met']}/{fit['must_haves_total']} "
            f"(by {fit.get('scored_by') or 'an unnamed scorer'}; read: {how}"
            + (f", context {made['id']}" if made.get("id") else "") + ")"]
-    gaps = fit.get("gaps") or fit.get("soft_gaps") or []
+    gaps = [gaptier.say(i) for i in gaptier.ordered(fit)] or gap_items(fit.get("soft_gaps"))
     out += [f"  gap: {g}" for g in gaps] or ["  no gaps"]
     return out + [f"  flag: {f}" for f in fit.get("flags") or []]  # a core cap says why the number is low
 
@@ -3633,7 +3635,8 @@ def main(argv: list[str] | None = None):
             and not getattr(args, "apply", False) and not getattr(args, "name", None)
         if read_only and not Path(cfg.state).expanduser().is_file():
             raise ValueError(f"no jobs tracked yet: {cfg.state} doesn't exist")
-        store = Store(cfg.state, read_only=read_only, education=cfg.education, story_fit=cfg.story_fit)
+        store = Store(cfg.state, read_only=read_only, education=cfg.education, story_fit=cfg.story_fit,
+                      gap_rules=cfg.gap_rules)
         try:
             args.func(args, cfg, store)
         finally:
