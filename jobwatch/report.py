@@ -7,6 +7,7 @@ from datetime import date
 
 from . import failures, lca, levels, storyfit
 from .alerts import LABELS
+from .boardfirst import alert_link
 from .localday import local_day
 from .models import Job
 from .quiet import snoozed_until
@@ -141,6 +142,8 @@ def _line(e: Entry) -> list[str]:
     if e.record.get("note"):
         out.append(f"Note: {e.record['note']}")
     out.append(f"Source: {found_on(j, e.record.get('via'))}")
+    if alert := alert_link(e.record):  # the title above is the company's own posting; the alert's link is kept
+        out.append(f"Also on: {alert}")
     out.append(f"`{j.key}`" + (f" (via {e.record['via']})" if e.record.get("via") else ""))
     return [*out, ""]
 
@@ -279,6 +282,7 @@ def to_json(d: Digest) -> str:
     return json.dumps({
         "jobs": [{**{k: v for k, v in e.job.to_dict().items() if k != "description"},
                   "status": e.record["status"], "first_seen": e.record["first_seen"], "via": e.record.get("via"),
+                  "alert_url": alert_link(e.record) or None,
                   "relevance": e.relevance, "keywords": e.keywords, "focus": e.focus, "fit": e.fit,
                   "not_scored": None if scorable(e.job) else MANY_ROLES[1], "contacts": e.contacts,
                   "same_title": [{"key": o.key, "url": o.url, "locations": o.locations} for o in e.same_title],

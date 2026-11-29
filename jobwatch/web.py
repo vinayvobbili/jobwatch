@@ -788,7 +788,9 @@ class App:
                 "pay_per": j.pay_per or None, "warnings": e.warnings, "link_note": j.link_note or None,
                 "duplicate_of": e.duplicate.to_dict() if e.duplicate else None,
                 # from a LinkedIn or Indeed alert or list, and found on the company's own board: its posting there
-                "company_posting": boardfirst.company_posting(j, e.record) or None}
+                "company_posting": boardfirst.company_posting(j, e.record) or None,
+                # the LinkedIn or Indeed link it came in by, when `url` is the company's own posting
+                "alert_url": boardfirst.alert_link(e.record) or None}
 
     def _pay(self, cfg, store, rows: list[tuple], most: int = 1000) -> dict[str, dict]:
         """{key: {"expected_pay": …}} for (job, result) pairs from what's kept, asking Levels.fyi for nothing here.
@@ -1815,6 +1817,7 @@ class App:
                                                           "action")} for n in notices],
                     "applications": [
                 {"key": j.key, "title": j.title, "company": j.display_company, "url": j.url, "pay": j.pay(),
+                 "alert_url": boardfirst.alert_link(rec) or None,
                  "manual": j.source == MANUAL, "has_text": bool(j.description.strip()),
                  "due": report.due(rec), "quiet": found.get(j.key),
                  "closed_day": closed_notice.local_day(rec.get("closed")), "closed_new": j.key in new,

@@ -1168,6 +1168,7 @@ def _record(store: Store, f: Found):
         label = LABELS.get(f.alert.via, f.alert.via.removesuffix("-alert"))
         what = "" if f.alert.via.endswith("-list") else " job alert"
         store.add_note(f.job.key, f"From a {label}{what}: {f.alert.url}")
+        store.set_alert_url(f.job.key, f.alert.url)
 
 
 BACKFILL_CAP = 25  # jobs looked for per run: each costs a few requests, and the rest wait for the next run
@@ -1285,6 +1286,7 @@ def fill_from_board(store: Store, job: Job, found: Job):
     text, pay and places. The job keeps its key, status and notes."""
     if job.url and clean_link(job.url) != clean_link(found.url):
         store.add_note(job.key, f"Posting found on the company's board; the alert's link was {job.url}")
+        store.set_alert_url(job.key, job.url)
     store.set_url(job.key, board_link(found))
     store.set_description(job.key, found.description, found)
 

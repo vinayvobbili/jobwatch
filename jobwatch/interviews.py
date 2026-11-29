@@ -27,6 +27,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from . import ics, rounds
+from .boardfirst import alert_link
 from .models import Job
 from .store import ENDED
 
@@ -189,7 +190,7 @@ def new_tab_links(sheet: bytes) -> bytes:
 def to_dict(i: Interview, folder: Path | None) -> dict:
     j, rec, m = i.job, i.rec, i.meeting
     return {"key": j.key, "title": j.title, "company": j.display_company, "url": j.url, "pay": j.pay(),
-            "day": i.day.isoformat(), "scheduled": m is not None,
+            "alert_url": alert_link(rec) or None, "day": i.day.isoformat(), "scheduled": m is not None,
             "start": m.start.isoformat() if m else None, "end": m.end.isoformat() if m else None,
             "zoned": bool(m and m.zoned), "label": m.label if m else rounds.kind(rec.get("round")) or "Interview",
             "round": rec.get("round") or None, "round_label": rounds.label(rec.get("round")),

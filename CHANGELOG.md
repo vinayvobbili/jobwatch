@@ -56,6 +56,18 @@
   tip) and a fixed height, so the panel doesn't jump as tips change; the progress bar and seconds sit below it, quieter.
   A new tip slides in softly (not under reduced motion). The tips are small objects (icon, accent, text, key phrase) in
   `WAIT_LINES`, and a browser test checks their contrast in both themes.
+- Changed: **a job's title opens the company's own posting, not LinkedIn.** The title link (Today, Queue,
+  Applications, Interviews, the company page, Details' Open the posting) and Apply go to the posting on the company's
+  board whenever jobwatch knows it, and only a job it hasn't found there keeps the LinkedIn or Indeed link. The title's
+  tooltip says where it opens ("Opens the posting on the company's board" or "Opens the LinkedIn posting"), and a job
+  that has both shows the other as a small **LinkedIn ↗** (or Indeed) link beside its title; the digest and queue
+  Markdown say "Also on:" with it. A job the browser extension read from LinkedIn used to keep LinkedIn's link for
+  good: at every check it now gets the company's posting as its link when the postings kept from a watched board have
+  one with its title, in a place that agrees (the same rules as the board-first match; two candidates is no match),
+  with no request to any site. Its text stays as read, a note and Activity ("Linked 2 LinkedIn/Indeed jobs to the
+  company's own posting") say what moved, and the LinkedIn link is kept in a new `alert_url` field (older matches
+  are found from their note). Where jobwatch knows no board posting, Apply still opens LinkedIn, where the extension's
+  Open the company's posting button gets to the company's page.
 - Added: **a cue sheet for the interview.** `jobwatch prep KEY --cues` writes a one-page, large-print sheet to keep
   beside a notebook and pen: each likely question, one bold cue word to write down when they ask, and a short label
   for the story of yours to tell, under bold capital headings (Tell me about a time, Technical questions, Why us, The

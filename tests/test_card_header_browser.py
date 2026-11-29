@@ -40,6 +40,9 @@ DRAW = """async () => {
       duplicate_of: dupe }),
     "unscored": mk("g", { fit: null, worth: null, duplicate_of: dupe, company_posting: board }),
     "queue note": mk("h", { fit: null, worth: null, company_posting: board }),
+    "second link": mk("i", { url: board, company_posting: board, duplicate_of: dupe,
+      alert_url: "https://www.linkedin.com/jobs/view/4100000001/" }),
+    "linkedin only": mk("j", { url: "https://www.linkedin.com/jobs/view/4100000002/" }),
   };
   const host = document.querySelector(".card.job").parentElement;
   host.replaceChildren();
@@ -70,7 +73,7 @@ MEASURE = """card => {
   const parts = [...card.querySelectorAll(".mono, .jc-id *, .app-head *, .fitstats, .fitstats *, .fit-note")]
     .filter(el => el.getClientRects().length);
   const rb = ring && box(ring), disc = ring && ring.querySelector(".ring, .score-corner, .btn");
-  const pills = ".badge, .chip, .boardchip, .fitchip, .fitstats small, .when-chip, .sent-chip";
+  const pills = ".badge, .chip, .boardchip, .altlink, .fitchip, .fitstats small, .when-chip, .sent-chip";
   for (const el of parts) {
     const b = box(el);
     if (rb && b[0] < rb[2] - 0.5 && b[2] > rb[0] + 0.5 && b[1] < rb[3] - 0.5 && b[3] > rb[1] + 0.5)
@@ -130,6 +133,22 @@ def test_no_chip_runs_under_the_ring_or_is_cut_and_the_ring_is_right_most(today,
         shot = tmp_path / f"{name.replace(' ', '-')}-{scheme}-{width}.png"
         today.locator(f'[data-variant="{name}"]').screenshot(path=str(shot))
     assert today.errors == []
+
+
+def test_the_title_says_where_it_opens_and_the_other_link_is_kept(today):
+    """The title opens the company's board posting when jobwatch knows it, LinkedIn only when it doesn't; a job with
+    both keeps the other as a small second link whose tooltip names the site."""
+    both = today.locator('[data-variant="second link"]')
+    title = both.locator(".jc-title a.title")
+    assert title.get_attribute("href") == "https://boards.example.com/initech/jobs/1"
+    assert "Opens the posting on the company's board" in title.get_attribute("title")
+    alt = both.locator(".jc-title a.altlink")
+    assert alt.inner_text().startswith("LinkedIn")
+    assert alt.get_attribute("href") == "https://www.linkedin.com/jobs/view/4100000001/"
+    assert alt.get_attribute("title") == "Opens the LinkedIn posting this job came in by"
+    only = today.locator('[data-variant="linkedin only"]')
+    assert "Opens the LinkedIn posting" in only.locator(".jc-title a.title").get_attribute("title")
+    assert only.locator(".jc-title a.altlink").count() == 0
 
 
 def test_must_haves_and_worth_it_sit_with_the_meta_not_beside_the_ring(today):

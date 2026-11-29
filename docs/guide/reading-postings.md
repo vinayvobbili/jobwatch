@@ -26,11 +26,20 @@ A match needs the same company and one posting there whose title agrees, in a pl
 alert's. Two postings that could both be it is no match. A board only guessed from the company's name (no job of
 theirs is known to be on it yet) counts only for a title of three words or more, word for word: a guessed name can be
 another company's. A job found gets the company's posting (its text and link; the LinkedIn or Indeed link stays in its
-note), a small **On the company's board** chip on its card, and leaves the extension's reading and re-checking:
+note and as a small second link on its card), a small **On the company's board** chip on its card, and leaves the extension's reading and re-checking:
 jobwatch's own check covers it now. Activity says "Matched 3 LinkedIn/Indeed jobs to the company's own board (1 found
 a new board)": a board you don't watch becomes a suggestion in Companies to watch, joining the watchlist only by the
 `suggestions.auto_watch` rules. A job not looked for yet waits for that look (two days at most) before the extension
 may read it.
+
+**A job's title opens the company's own posting** (and so do Apply and Details' Open the posting) whenever jobwatch
+knows it, on Today, Queue, Applications, Interviews and the company page; its tooltip says so ("Opens the posting on
+the company's board"). Only a job whose posting jobwatch hasn't found on the company's board keeps the LinkedIn or
+Indeed link, and its tooltip says that ("Opens the LinkedIn posting"). A job that has both shows the other one as a
+small **LinkedIn ↗** (or Indeed) link beside the title. Jobs read from LinkedIn by the extension get the company's
+posting as their link too, as soon as a watched board's kept postings have one with the title, in a place that agrees:
+that is looked up in what jobwatch already holds, at every check, with no request to any site. The job's text is kept
+as read; only its link moves.
 
 `jobwatch board-first` shows how the jobs the extension would read fall today: at a watched company (and whether its
 board has the title), at a company with a board found before, looked up with none found, not looked up yet, or an

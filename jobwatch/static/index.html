@@ -467,7 +467,7 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
    ellipsis only as a last resort (its title says it all). */
 .jc-title { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; min-height: 26px; }
 .jc-title a.title, .jc-title span.title { flex: 1 1 9em; min-width: min(9em, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jc-title > .badge, .jc-title > .chip, .jc-title > .boardchip { flex: 0 1 auto; max-width: 100%; min-width: 0; overflow: hidden;
+.jc-title > .badge, .jc-title > .chip, .jc-title > .boardchip, .jc-title > .altlink { flex: 0 1 auto; max-width: 100%; min-width: 0; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; }
 .meta.jc-meta { flex-wrap: wrap; margin: 2px 0 0; white-space: nowrap; }
 .kv > .small.muted { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -626,6 +626,15 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
   0 6px 14px -8px color-mix(in srgb, var(--good) 80%, transparent); }
 .boardchip:focus-visible { outline: 2px solid var(--good); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .boardchip, .boardchip:hover { transition: none; transform: none; } }
+/* the second link of a job whose title opens the company's posting: the LinkedIn (or Indeed...) page it came in by, quiet and small */
+.altlink { display: inline-flex; align-items: center; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  color: var(--muted); text-decoration: none; white-space: nowrap; vertical-align: 1px;
+  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  background: var(--gloss-sheen-chip, none), color-mix(in srgb, var(--muted) 8%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); transition: transform .12s, color .15s, border-color .15s; }
+.altlink:hover { color: var(--text); border-color: color-mix(in srgb, var(--muted) 70%, transparent); transform: translateY(-1px); }
+.altlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .altlink, .altlink:hover { transition: none; transform: none; } }
 .badge.dupe.maybe { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
 .fitbox { text-align: center; padding-left: 4px; }
 .ring { width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto;
@@ -2918,6 +2927,37 @@ function link(url, text, cls) {
   return h("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: cls }, text);
 }
 
+// A job's title opens the company's own posting (the source of truth) whenever jobwatch knows it: the job's `url` is that
+// posting, and only a job with no company posting yet keeps its LinkedIn, Indeed or other aggregator link there. These say
+// which site a link goes to (for the tooltip) and offer the other one (`alert_url`: the page the job came in by).
+const JOB_SITES = [[/(^|\.)linkedin\.com$/i, "LinkedIn"], [/(^|\.)indeed\.com$/i, "Indeed"], [/(^|\.)builtin(sf)?\.com$/i, "Built In"],
+  [/(^|\.)theladders\.com$/i, "The Ladders"], [/(^|\.)(ziprecruiter|glassdoor|simplyhired|wellfound|monster|dice|jooble|adzuna|careerbuilder|lensa)\.com$/i, null]];
+function jobSite(url) {
+  let host;
+  try { host = new URL(url).hostname.toLowerCase(); } catch { return ""; }
+  const hit = JOB_SITES.find(([re]) => re.test(host));
+  return hit ? hit[1] || host.replace(/^www\./, "").split(".")[0].replace(/^./, c => c.toUpperCase()) : "";
+}
+// "Opens the posting on the company's board" or "Opens the LinkedIn posting": the title link's tooltip.
+function titleLinkTip(job) {
+  const site = jobSite(job.url);
+  return site ? `Opens the ${site} posting (jobwatch hasn't found this job on the company's own board)`
+    : "Opens the posting on the company's board";
+}
+// The job's title as a link, its tooltip the full title and where the link goes.
+function jobTitleLink(job, cls, text) {
+  const a = link(job.url, text || job.title, cls);
+  if (job.url) a.title = `${text || job.title}\n${titleLinkTip(job)}`;
+  return a;
+}
+// The second link, for a job whose own link is the company's posting: the LinkedIn (or Indeed...) page it came in by.
+function altLink(job, cls = "altlink") {
+  const site = job.alert_url && job.alert_url !== job.url && jobSite(job.alert_url);
+  if (!site) return null;
+  return h("a", { class: cls, href: job.alert_url, target: "_blank", rel: "noopener noreferrer",
+    title: `Opens the ${site} posting this job came in by` }, `${site} ↗`);
+}
+
 const ICONS = {
   eye: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   eyeoff: "M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22",
@@ -4304,10 +4344,10 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
         stage,
         job.status === "new" ? h("span", { class: "badge new" }, "new") : null,
         closedBadge(job),
-        dupeBadge(job.duplicate_of), boardChip(job),
+        dupeBadge(job.duplicate_of), boardChip(job), altLink(job),
         job.same_title ? h("span", { class: "chip", title: `${job.same_title} more posting${job.same_title > 1 ? "s" : ""} with this title` },
           `+${job.same_title}`) : null,
-        Object.assign(link(job.url, job.title, "title"), { title: job.title })),
+        jobTitleLink(job, "title")),
       h("div", { class: "meta jc-meta" }, meta.flatMap((m, n) => n ? [sep(), m] : [m]))),
     h("div", { class: "jc-rows" }, cardRows(parts, opts.people === false ? ["people"] : []), opts.after),
     verdictLine(job),
@@ -5252,7 +5292,7 @@ function openRoundDialog(r0, rs, ctx, mode) {
       !r.outcome && !r.note && r.state === "done" ? h("p", { class: "muted" }, "No outcome or note yet. Edit the round to add how it went.") : null,
       h("div", { class: "row" },
         r.state === "next" ? sheetChip(j, j.sheets_base) : null,
-        j.url ? link(j.url, "Open the posting ↗") : null,
+        j.url ? jobTitleLink(j, null, "Open the posting ↗") : null, altLink(j),
         h("span", { class: "muted small" }, r.source === "inferred" ? "Proposed from your notes (inferred). Edit it to make it yours."
           : r.source === "next_step" ? "Kept from your next step." : "Added by you.")),
       h("div", { class: "row actions" },
@@ -5354,7 +5394,7 @@ async function openDetails(key) {
         storyNote(j.fit),
         whyScore(j.fit),
         knowLine(j, 10),
-        h("div", { class: "row actions" }, j.url ? link(j.url, "Open the posting ↗") : h("span", { class: "small muted no-url" }, "This posting has no link of its own."), detailsScore(j),
+        h("div", { class: "row actions" }, j.url ? jobTitleLink(j, null, "Open the posting ↗") : h("span", { class: "small muted no-url" }, "This posting has no link of its own."), altLink(j), detailsScore(j),
           j.candidate_home ? h("span", { title: "This company's own Workday account: sign in to see where your application stands" },
             link(j.candidate_home, "Your applications there ↗")) : null,
           APPLIED.includes(j.status) ? [j.sheets?.length && j.sheets_base
@@ -8807,7 +8847,7 @@ function appRow(a, d) {
   stage.onchange = () => changeStage(a, d, stage);
   const view = () => fill(tr,
     h("td", { class: "co" }, h("div", { class: "co-cell" }, monogram(a.company, true), h("b", {}, a.company))),
-    h("td", { class: "role" }, a.url ? link(a.url, a.title) : a.title, a.pay ? h("div", { class: payClass("pay", a.pay) + " small" }, a.pay) : null),
+    h("td", { class: "role" }, a.url ? [jobTitleLink(a, null), " ", altLink(a)] : a.title, a.pay ? h("div", { class: payClass("pay", a.pay) + " small" }, a.pay) : null),
     h("td", {}, stage),
     h("td", { class: "nowrap" }, a.applied_at ? [fmtDay(a.applied_at, d.today), h("div", { class: "muted small" }, relDay(a.applied_at, d.today))] : ""),
     h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"), roundsChip(a.rounds),
@@ -8983,7 +9023,7 @@ function appCard(a, d, i = 0) {
     h("div", {},
       h("div", { class: "app-head" },
         h("div", {},
-          a.url ? link(a.url, a.title, "title") : h("span", { class: "title", style: "font-weight:700;font-size:17px" }, a.title),
+          a.url ? [jobTitleLink(a, "title"), " ", altLink(a)] : h("span", { class: "title", style: "font-weight:700;font-size:17px" }, a.title),
           h("div", { class: "meta" }, h("b", {}, a.company), facts.map(f => [h("span", { class: "sep" }, "·"), f]))),
         stage),
       nextLine(a, d.today), roundsChip(a.rounds), showsReach() ? reachedBlock(a, d) : null,
@@ -12320,7 +12360,7 @@ function companyCard(j, i, c) {
   const queueIt = (label = "Queue") => closedState(j) === "closed" ? null : actButton("queue", {
     onclick: () => act("queued", `📌 Queued: ${j.title}. ${pick(QUEUED)}`) }, label);
   const skipIt = () => actButton("skip", { onclick: () => act("skipped", `Skipped: ${j.title}. ${pick(SKIPPED)}`) });
-  const posting = () => link(j.url, "Posting ↗");
+  const posting = () => [jobTitleLink(j, null, "Posting ↗"), altLink(j)];
   const score = () => scoreButton(j, j.can_score, x => companyCard(x, i, c));
   // The company's people are listed once, in the page's left panel; "Who to contact" is per job, so it sits by Details.
   const [whoButton, whoPanel] = whoToContact(j);

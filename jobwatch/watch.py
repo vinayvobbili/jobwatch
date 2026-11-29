@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from . import (
     alerts,
+    boardfirst,
     challenge,
     closed_notice,
     credit,
@@ -220,6 +221,18 @@ def _read_mailbox(cfg: Config, store: Store, report: FetchReport, mail, page, by
             store.log("mail", alerts.backfill_line(filled),
                       detail=[f"{j.display_company}: {j.title}" for j in filled.filled][:ACTIVITY_LINES], by=by,
                       jobs=filled.keys[:ACTIVITY_LINES])
+    # Jobs still linked to LinkedIn or Indeed, whose text is kept, get the company's own posting as their link when a
+    # watched board's kept postings have it (asks no board): the title opens the source of truth.
+    try:
+        moved = boardfirst.relink(store, cfg.boards)
+    except Exception as e:  # a better link is a nicety: it never fails a check
+        report.warnings["boardfirst.relink"] = str(e)
+    else:
+        if moved:
+            n = len(moved)
+            store.log("mail", f"Linked {n} LinkedIn/Indeed job{'s' * (n != 1)} to the company's own posting",
+                      detail=[f"{j.display_company}: {j.title}" for j, _ in moved][:ACTIVITY_LINES], by=by,
+                      jobs=[j.key for j, _ in moved][:ACTIVITY_LINES])
 
 
 def read_mail(cfg: Config, store: Store, page=None, mail=None, by: str = "") -> FetchReport:
@@ -938,6 +951,8 @@ def _save_job(store: Store, link: str, company: str, title: str, text: str, stat
     if company.strip():
         job.company_name = company.strip()
     store.keep(job)
+    if linkedin.job_id(link):
+        store.set_alert_url(job.key, link)  # the title opens the company's posting; LinkedIn stays a second link
     _, rec = store.find(job.key)
     if status == "new" and rec["status"] != "new":  # a fresh find never moves a job already shown or acted on
         if note:

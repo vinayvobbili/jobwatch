@@ -26,6 +26,7 @@ always tried first. `report` is `jobwatch board-first`: how the jobs the extensi
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -68,9 +69,48 @@ def company_posting(job: Job, rec: dict) -> str:
     """The company's own posting of a job that came from a LinkedIn or Indeed alert or list and was matched to its
     board (the card's "On the company's board" chip links there), else "". A job tracked from the board itself
     counts, as does one filled in from it (its link is now the board's)."""
-    if not str(rec.get("via") or "").startswith(("linkedin", "indeed")) or filltext.browser_site(job.url):
+    came_by_site = str(rec.get("via") or "").startswith(("linkedin", "indeed")) or bool(alert_link(rec))
+    if not came_by_site or filltext.browser_site(job.url):
         return ""
     return job.url if job.url and (job.source != MANUAL or sources.detect(job.url)) else ""
+
+
+# The notes jobwatch wrote, before the alert's link had a place of its own, when a job's link became the board's.
+_NOTED_LINK = re.compile(r"(?:the alert's link was|Found on LinkedIn:|From an? [^:\n]*:) (https?://[^\s\"'<>]+)")
+
+
+def alert_link(rec: dict) -> str:
+    """The LinkedIn or Indeed link a job came in by, when its own link is now the company's posting, else "": the one
+    kept with the job (store.set_alert_url), or for a job matched before that was kept, the link in the note saying so.
+    The card shows it as a second link; the title opens the company's posting."""
+    if kept := str(rec.get("alert_url") or "").strip():
+        return kept
+    found = _NOTED_LINK.search(str(rec.get("note") or ""))
+    return found.group(1) if found and filltext.browser_site(found.group(1)) else ""
+
+
+def relink(store: Store, boards: list, dry_run: bool = False) -> list[tuple[Job, Job]]:
+    """Give the jobs still linked to LinkedIn or Indeed, whose text is already kept (read by the extension, or pasted),
+    the company's own posting as their link when the postings kept from a watched board have the one with their title,
+    in a place that agrees (alerts.kept_match: two candidates is none). Asks no board and reads nothing, so it runs
+    at every check as new postings arrive. The LinkedIn or Indeed link stays with the job (alert_link), and a note
+    says so. Returns (the tracked job, its posting as found on the board). `boards`: the watchlist's."""
+    resolver = alerts._Resolver(boards, None, store)
+    done = []
+    for job, _ in store.linkedin_indeed_jobs():
+        if not filltext.browser_site(job.url) or alerts.unresolvable(job):
+            continue
+        if not (watched := resolver.watched(job.display_company)):
+            continue
+        how, found = alerts.kept_match(store, watched, job)
+        if how != "listed" or not found or not found.url:
+            continue
+        done.append((job, found))
+        if not dry_run:
+            store.set_alert_url(job.key, job.url)
+            store.add_note(job.key, f"Posting found on the company's board; the alert's link was {job.url}")
+            store.set_url(job.key, alerts.board_link(found))
+    return done
 
 
 # -- the report: `jobwatch board-first`

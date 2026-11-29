@@ -18,6 +18,7 @@ from urllib.parse import quote_plus, urlparse
 
 from . import contacts as people
 from . import dupes, jobpass, report, rounds, sources, suggest
+from .boardfirst import alert_link
 from .config import Config
 from .filters import KINDS, focus_hits, rejection
 from .localday import local_day
@@ -155,7 +156,8 @@ def place_text(places: list[str] | None) -> str:
 def _job(store: Store, job: Job, rec: dict, index: dupes.Index) -> dict:
     same = index.match(job, rec)
     pkg = Package(store.packages, job.key).summary()
-    return {"key": job.key, "title": job.title, "url": job.url, "locations": job.places, "pay": job.pay(),
+    return {"key": job.key, "title": job.title, "url": job.url, "alert_url": alert_link(rec) or None,
+            "locations": job.places, "pay": job.pay(),
             "status": rec["status"], "closed": _day(rec.get("closed")), "closed_state": closed_state(rec),
             "first_seen": _day(rec.get("first_seen")),
             "posted": job.posted.date().isoformat() if job.posted else None, "applied_at": rec.get("applied_at"),

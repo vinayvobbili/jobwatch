@@ -74,7 +74,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     round TEXT,
     length TEXT,
     via TEXT,
-    duplicate_of TEXT
+    duplicate_of TEXT,
+    alert_url TEXT
 );
 CREATE INDEX IF NOT EXISTS jobs_board ON jobs (source, company);
 CREATE TABLE IF NOT EXISTS scores (
@@ -376,7 +377,8 @@ def closed_state(rec: dict) -> str | None:
 _ADDED = {"applied_at": "UPDATE jobs SET applied_at=substr(status_at, 1, 10) WHERE status='applied'",
           "next_step": None, "follow_up": None, "round": None, "length": None, "via": None,  # round, length: rounds.py
           "duplicate_of": None,
-          "slim": None}  # '1': the posting's text was dropped to save space (prune.py), and a fetch keeps it dropped
+          "slim": None,  # '1': the posting's text was dropped to save space (prune.py), and a fetch keeps it dropped
+          "alert_url": None}  # the LinkedIn or Indeed link a job came in by, once its link is the company's own posting
 
 
 # The columns a state file from before failures were classified (failures.py) lacks in board_checks
@@ -822,6 +824,27 @@ class Store:
         LinkedIn job-alert email). The first one recorded stays."""
         with self.db:
             self.db.execute("UPDATE jobs SET via=COALESCE(via, ?) WHERE key=?", (via or None, key))
+
+    def set_alert_url(self, key: str, url: str):
+        """Keep the LinkedIn or Indeed link a job came in by, once its own link became the company's posting (the card
+        shows it as a second link). The first one kept stays."""
+        if url and url.strip():
+            with self.db:
+                self.db.execute("UPDATE jobs SET alert_url=COALESCE(alert_url, ?) WHERE key=?", (url.strip(), key))
+
+    def linkedin_indeed_jobs(self) -> list[tuple[Job, dict]]:
+        """(job, record) pairs of the open jobs added by hand or from an alert whose link goes to LinkedIn or Indeed
+        (the caller tells a posting's link from another page there) and that have their posting text: the ones the
+        backfill gives the company's own link when a kept posting there has the title (alerts.relink)."""
+        rows = self.db.execute(f"{_ROW} WHERE source=? AND closed IS NULL AND "
+                               "(json_extract(data, '$.url') LIKE '%linkedin.com%' OR "
+                               "json_extract(data, '$.url') LIKE '%indeed.com%')", (MANUAL,))
+        out = []
+        for r in rows:
+            job = Job.from_dict(json.loads(r["data"]))
+            if job.description.strip():
+                out.append((job, {k: r[k] for k in r.keys() if k != "data"}))
+        return out
 
     def textless_alert_jobs(self) -> list[tuple[Job, dict]]:
         """(job, record) pairs of the open jobs added from a job-alert email (via ends in "-alert") or a list of
