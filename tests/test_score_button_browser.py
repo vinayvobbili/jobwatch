@@ -21,9 +21,13 @@ WATCH = """(() => {
   window.EventSource = function (url, opts) { const s = new Real(url, opts); window.__sources.push(s); return s; };
   window.__calls = []; window.__removed = [];
   const fetch_ = window.fetch;
-  window.fetch = function (url, init) { window.__calls.push(String(url).replace(/[?&]t=[^&]*/, "")); return fetch_.apply(this, arguments); };
+  window.fetch = function (url, init) {
+    window.__calls.push(String(url).replace(/[?&]t=[^&]*/, ""));
+    return fetch_.apply(this, arguments);
+  };
   new MutationObserver(ms => {
-    for (const m of ms) for (const n of m.removedNodes) if (n.id && n.id.startsWith("job-")) window.__removed.push(n.id);
+    for (const m of ms) for (const n of m.removedNodes)
+      if (n.id && n.id.startsWith("job-")) window.__removed.push(n.id);
   }).observe(document, { childList: true, subtree: true });
 })();"""
 
