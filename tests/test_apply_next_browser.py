@@ -131,13 +131,46 @@ def test_the_cards_follow_the_same_order_with_their_number_and_line_and_not_now_
     assert [c.get_attribute("id")[4:] for c in cards.all()] == [*ORDER, UMBRELLA]
     assert [c.locator(".an-rank").inner_text() for c in cards.all()] == ["1", "2", "3", "4", "5", "–"]
     expect(cards.nth(0).locator(".an-line .an-why")).to_have_text(
-        "You know 3 people there; posted 10 days ago; pay range reaches your floor; fit 90")
+        "You know 3 people there; pay range reaches your floor; fit 90")  # its meta line says "10d ago"
     expect(page.locator(".an-sep h3")).to_have_text("Not now")
     expect(cards.nth(5).locator(".an-line .an-why")).to_have_text(
         "On hold: Out of the queue until January: a limit of two applications every 60 days.")
     # the Not now heading sits between the last ranked card and the first one that is not now
     order = page.evaluate("[...document.querySelectorAll('.cards > *')].map(e => e.className.split(' ')[0])")
     assert order == ["card"] * 5 + ["an-sep", "card"]
+    shut(page)
+
+
+@pytest.mark.parametrize("name, options", [
+    ("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"}),
+    ("phone", {"viewport": PHONE, "color_scheme": "light"})])
+def test_a_card_says_the_postings_age_once_in_its_meta_line_not_again_in_its_reason(browser, server, queue, name,
+                                                                                    options):
+    page = open_queue(browser, server, **options)
+    cards = page.locator(".cards .card.job")
+    age = re.compile(r"\b\d+ days? ago\b|\bposted (today|yesterday)\b|\b\d+d ago\b|\btoday\b", re.I)
+    said = {c.get_attribute("id")[4:]: c for c in cards.all()}
+    expect(said[GLOBEX_ML].locator(".posted")).to_have_text("10d ago")
+    expect(said[GLOBEX_ML].locator(".an-why")).to_have_text(
+        "You know 3 people there; pay range reaches your floor; fit 90")
+    expect(said[INITECH].locator(".an-why")).to_have_text("You know 1 person there; pay above your floor; fit 86")
+    expect(said[GLOBEX_OLD].locator(".posted")).to_have_text("90d ago")
+    expect(said[GLOBEX_OLD].locator(".an-why")).to_have_text(
+        "You know 3 people there; location needs an exception; pay under your floor; fit 80; check it is still open")
+    # a posting with no date has no age in its meta line, so its reason keeps saying so
+    expect(said[HOOLI].locator(".posted")).to_have_count(0)
+    expect(said[HOOLI].locator(".an-why")).to_have_text("Posting date unknown; pay not posted; not scored yet")
+    for key, card in said.items():
+        why = card.locator(".an-why").inner_text()
+        assert not why.startswith(("; ", " ")) and why[:1].isupper(), (key, why)
+        if card.locator(".posted").count():
+            assert not age.search(why), (key, why)
+            assert len(age.findall(card.inner_text())) == 1, (key, card.inner_text())  # the meta line's, once
+    # the block at the top has no meta line, so its rows keep the age
+    expect(rows(page).nth(0).locator(".an-why")).to_contain_text("posted 10 days ago")
+    said[GLOBEX_ML].scroll_into_view_if_needed()
+    page.evaluate("window.scrollBy(0, -80)")
+    snap(page, f"apply-next-card-age-{name}")
     shut(page)
 
 

@@ -91,6 +91,21 @@ def test_inside_a_freshness_band_value_decides_not_the_day(setup):
     assert keys(got) == ["2", "1"]
 
 
+def test_the_cards_reasons_leave_out_the_posting_age_its_meta_line_already_shows(setup):
+    pick = go(setup, entry(job(1, days=4), people=3, fit=94)).ranked[0]
+    assert pick.line == "You know 3 people there; posted 4 days ago; pay above your floor; fit 94"  # CLI, MCP keep it
+    assert [r.text for r in pick.card_reasons] == ["You know 3 people there", "pay above your floor", "fit 94"]
+    assert pick.to_dict()["card_reasons"] == [r.to_dict() for r in pick.card_reasons]
+    assert [r.text for r in pick.reasons][1] == "posted 4 days ago"  # the order's own reasons are unchanged
+    assert go(setup, entry(job(2, days=0))).ranked[0].card_reasons[0].text == "pay above your floor"
+
+
+def test_the_cards_reasons_keep_a_date_the_meta_line_cannot_show(setup):
+    pick = go(setup, entry(job(1, days=None), fit=80)).ranked[0]
+    assert [r.text for r in pick.card_reasons] == [r.text for r in pick.reasons]
+    assert pick.card_reasons[0].text == "posting date unknown"
+
+
 def test_a_posting_over_60_days_old_sinks_below_the_rest_and_says_to_check_it_is_still_open(setup):
     got = go(setup, entry(job(1, days=OLD_DAYS + 20), fit=99, people=2), entry(job(2, days=50), fit=50))
     assert keys(got) == ["2", "1"]

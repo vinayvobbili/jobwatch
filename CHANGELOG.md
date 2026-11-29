@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **a Queue card no longer says the posting's age twice.** The meta line under the title shows "6d ago", and the
+  Apply next reason line below it said "posted 6 days ago" again. The card's reason line now leaves the age out (an
+  undated posting still says "posting date unknown"); the block at the top of the Queue, `jobwatch queue`, the MCP
+  tools and the About dialog keep it. The order is unchanged. `apply_next` gains `card_reasons` for the page.
 - Added: **`jobwatch board-first --scope queued` (or `all`) says why a queued job's title still opens LinkedIn or
   Indeed.** It lists those jobs, with or without posting text, by what jobwatch knows of the company's board (watched
   with no posting by that title, a board found but not watched, none found, not looked up, an agency's listing). The

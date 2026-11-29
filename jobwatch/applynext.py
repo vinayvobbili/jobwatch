@@ -57,6 +57,7 @@ DATED = re.compile(r"(?=\b\d{4}-\d{2}-\d{2}:\s)")                   # where a no
 class Reason:
     rule: str   # referral, fresh, pay, fit, gaps (why it is here) or open, company, duplicate, held (to look at first)
     text: str
+    age: bool = False  # the posting's age ("posted 4 days ago"): the Queue card's meta line already shows it
 
     def to_dict(self) -> dict:
         return {"rule": self.rule, "text": self.text}
@@ -81,9 +82,15 @@ class Pick:
         text = "; ".join(r.text for r in [*self.reasons, *self.flags])
         return text[:1].upper() + text[1:]
 
+    @property
+    def card_reasons(self) -> list[Reason]:
+        """The reasons for a page card, which has the posting's age in its meta line right above: all but the age."""
+        return [r for r in self.reasons if not r.age]
+
     def to_dict(self) -> dict:
         return {"rank": self.rank, "not_now": self.not_now or None, "line": self.line,
-                "reasons": [r.to_dict() for r in self.reasons], "flags": [r.to_dict() for r in self.flags]}
+                "reasons": [r.to_dict() for r in self.reasons], "flags": [r.to_dict() for r in self.flags],
+                "card_reasons": [r.to_dict() for r in self.card_reasons]}
 
 
 @dataclass
@@ -173,7 +180,7 @@ def _freshness(entry: Entry, now: datetime) -> tuple[int, Reason | None, int | N
     if job.posted:
         age = job.age_days(now)
         text = f"posted {_ago(age)}"
-        return _band(age), Reason("fresh", text), age
+        return _band(age), Reason("fresh", text, age=True), age
     seen = _stamp(entry.record.get("first_seen"))
     tracked = max(0, (now - seen).days) if seen else 0
     band = UNKNOWN_BAND if tracked <= BANDS[3] else len(BANDS) - 1

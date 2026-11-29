@@ -8494,9 +8494,10 @@ function applyOrder(jobs) {
 const upFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
 const classed = (el, name) => { el.classList.add(name); return el; };
 // Why a job is where it is, as one muted line: the reasons, then (in the normal text colour) what to look at first.
-function applyWhy(job) {
+// On a card (`card`) the server's card_reasons leave out the posting's age: the meta line right above already shows it.
+function applyWhy(job, card = false) {
   const a = job.apply_next;
-  const why = (a.reasons || []).map(r => r.text).join("; "), flags = (a.flags || []).map(f => f.text).join("; ");
+  const why = ((card && a.card_reasons) || a.reasons || []).map(r => r.text).join("; "), flags = (a.flags || []).map(f => f.text).join("; ");
   if (a.rank == null) return h("span", { class: "an-why" }, a.not_now);
   return h("span", { class: "an-why" }, upFirst(why || flags), why && flags ? ["; ", h("span", { class: "an-flag" }, flags)] : null);
 }
@@ -8507,7 +8508,7 @@ function applyNextLine(job) {
   return h("div", { class: "an-line", "data-apply-next": job.key },
     place ? h("span", { class: "an-rank", title: `Apply next: number ${place} in the order` }, place)
       : h("span", { class: "an-rank", title: "Not now: left out of the order" }, "–"),
-    applyWhy(job));
+    applyWhy(job, true));
 }
 // The block at the top of the Queue: the first five in the order, each with its reason; a click goes to its card.
 function applyNextBlock(ao, jump) {
