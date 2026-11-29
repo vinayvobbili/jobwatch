@@ -9,6 +9,7 @@ from . import GUIDE, jobpass
 from .config import Config
 from .contacts import clean_person, company_key, hand_note
 from .filters import reject_reason, title_ok
+from .localday import local_day
 from .models import Job
 from .store import ENDED, STAGES, Store, closed_state
 from .watch import job_fits, judged_pass, load_contacts
@@ -116,7 +117,7 @@ def job_details(cfg: Config, store: Store, keys: set[str], rows: dict) -> dict[s
         score = fit.get("score") if fit else None
         out[key] = {"fit": None if score is None else round(score), "stale": bool(fit and fit.get("stale")),
                     "place": "; ".join(job.places[:2]) + (f" +{len(job.places) - 2}" if len(job.places) > 2 else ""),
-                    "pay": job.pay(), "seen": str(rec["first_seen"])[:10], "closed": closed_state(rec) == "closed",
+                    "pay": job.pay(), "seen": local_day(rec["first_seen"]), "closed": closed_state(rec) == "closed",
                     "off": not title_ok(job.title, cfg.filters_for(job))}
     return out
 

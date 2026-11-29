@@ -16,6 +16,8 @@
 - Changed: **Live and Waiting are pills.** On the Applications tab the grey All / Live / Waiting switch is gone; Live and
   Waiting are pills right after All, styled like the status pills (dot, label, count, with the old help line as a
   tooltip), and they work like any other pill: one at a time, with Clear filters.
+- Fixed: **the Referrals page gave the UTC day a job was first seen**, so after 7 PM Eastern it said tomorrow. It now
+  shows the day on this computer.
 
 - Fixed: **a job card's chips ran under the score ring.** With several chips ("Already queued", "On the company's
   board", Closed, Possible duplicate) the last one was drawn under the ring and cut ("✓ On the company's b"), and the
