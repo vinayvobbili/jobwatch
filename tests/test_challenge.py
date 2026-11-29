@@ -10,10 +10,11 @@ pressing through the check in the window. The browser tests are skipped where Pl
 installed (`pip install -e ".[browser]"`, then `playwright install chromium`)."""
 
 import functools
+import json
 import sys
 import threading
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 
@@ -41,15 +42,29 @@ CHECK_PAGE = """<!doctype html><html><head><title></title></head><body>
 </script></body></html>"""
 CAREERS = "<!doctype html><html><head><title>Careers at Initech</title></head><body><h1>Find your next job</h1>" \
           "<p>Search our open roles.</p></body></html>"
+# The portal's public search page, as a visitor sees it: (id, title) per result, a page of three at a time
+RESULTS = [("50001", "Senior Platform Engineer"), ("50002", "Office Manager"), ("50003", "Data Engineer II"),
+           ("50004", "Staff Security Engineer"), ("50005", "Payroll Specialist")]
+
+
+def results_page(offset: int, results=RESULTS, per_page: int = 3) -> str:
+    """One page of the search page: each result links to its posting twice (its title, and Apply)."""
+    rows = "".join(f'<article class="article--result"><h3><a href="{HOST}/en_US/careers/JobDetail/{t.replace(" ", "-")}'
+                   f'/{i}">{t}</a></h3><a class="button" href="{HOST}/en_US/careers/JobDetail/{i}">Apply</a></article>'
+                   for i, t in results[offset:offset + per_page])
+    return f"<!doctype html><html><head><title>Job Search</title></head><body>{rows}</body></html>"
 
 
 class Site:
     """The made-up portal. `passed`: the person got through the check in the window. `expired`: the site asks again
-    whatever cookie the browser has. `seen`: every request the browser made, with whether it carried the token."""
+    whatever cookie the browser has. `lists_empty`: its sitemap and feed answer empty (HTTP 200), and its search page
+    lists `results`. `seen`: every request the browser made, with whether it carried the token."""
 
     def __init__(self):
         self.passed = threading.Event()
         self.expired = False
+        self.lists_empty = False
+        self.results = RESULTS
         self.seen: list[tuple[str, bool]] = []
 
     def install(self, context):
@@ -69,6 +84,11 @@ class Site:
                                  body=CHECK_PAGE)
         if path in ("/careers/SearchJobs", "/"):
             return route.fulfill(status=200, content_type="text/html", body=CAREERS)
+        if self.lists_empty and (path.endswith("sitemap.xml") or path.endswith("/feed/")):
+            return route.fulfill(status=200, content_type="text/xml", body="")
+        if self.lists_empty and path == "/careers/SearchJobs/":
+            offset = int(parse_qs(urlparse(url).query).get("jobOffset", ["0"])[0])
+            return route.fulfill(status=200, content_type="text/html", body=results_page(offset, self.results))
         if path == "/careers/sitemap_index.xml":
             return route.fulfill(status=200, content_type="application/xml", body=INDEX)
         if path == "/en_US/careers/sitemap.xml":
@@ -239,6 +259,98 @@ def test_the_job_list_challenged_after_the_page_is_passed_is_asked_for_there(cfg
     assert out.ok, out.said
     assert asked[0] == "fetch" and "document" in asked  # the read was challenged, then the window went there
     assert out.jobs == 4
+
+
+# -- a window let in, and the board's lists: read from the search page, or "read nothing" (never a success)
+
+def test_a_portal_whose_lists_answer_empty_is_read_from_its_search_page(cfg, site, chromium, web):
+    site.passed.set()
+    site.lists_empty = True  # sitemap and feed: HTTP 200 and nothing in them
+    out = solve(cfg, site, wait=30)
+    assert out.ok, out.said
+    assert out.jobs == 3  # the engineer titles, from the search page's two pages of results
+    assert jobs_saved(cfg) == 3 and checks(cfg)["cleared_at"]
+    pages = [u for u, _ in site.seen if "/careers/SearchJobs/?" in u]
+    assert any("jobOffset=3" in u for u in pages)  # the second page, after the first's three results
+    assert any(a["url"].endswith("/en_US/careers/sitemap.xml") and a["chars"] == 0 for a in out.asked)
+
+
+def test_a_board_that_lists_no_jobs_is_read_nothing_not_success(cfg, site, chromium, web):
+    site.passed.set()
+    site.lists_empty, site.results = True, []  # past the check, and nothing anywhere
+    out = solve(cfg, site, wait=30)
+    assert not out.ok and out.jobs == 0
+    assert out.said.startswith("Read nothing: Initech's page opened past its check, but its job list named no jobs")
+    assert "never read a job from this board, so it can't tell an empty board from a list it couldn't read" in out.said
+    assert "/en_US/careers/sitemap.xml: empty (HTTP 200)" in out.said  # what it asked, on its site
+    c = checks(cfg)
+    assert not c["cleared_at"] and not c["clearance_lost"]  # later checks don't use the window
+    store = Store(cfg.state)
+    try:
+        said = store.activity()
+        assert any(e["text"] == "Read nothing from Initech in a browser window" and not e["ok"] for e in said)
+        assert not any("Passed Initech's check" in e["text"] for e in said)
+    finally:
+        store.close()
+
+
+def test_a_board_that_had_jobs_and_now_lists_none_says_so_and_drops_its_clearance(cfg, site, chromium, web):
+    site.passed.set()
+    assert solve(cfg, site, wait=30).ok  # 4 jobs read, clearance kept
+    site.lists_empty, site.results = True, []
+    out = solve(cfg, site, wait=30)
+    assert not out.ok and "jobwatch has read 4 jobs from this board before, so the list wasn't read" in out.said
+    c = checks(cfg)
+    assert not c["cleared_at"] and not c["clearance_lost"]  # dropped, not said to be lost
+
+
+def test_the_trace_keeps_what_the_window_showed(cfg, site, chromium, web, tmp_path, monkeypatch):
+    site.passed.set()
+    site.lists_empty, site.results = True, []
+    monkeypatch.setattr(challenge, "solve", functools.partial(challenge.solve, headless=True, prepare=site.install))
+    trace = tmp_path / "trace.json"
+    with pytest.raises(SystemExit) as e:
+        cli.main(["-c", str(cfg.path), "solve", "Initech", "--timeout", "30", "--trace", str(trace)])
+    assert e.value.code == 1  # read nothing: not a success
+    got = json.loads(trace.read_text())
+    assert got["board"] == ENTRY and not got["ok"] and got["said"].startswith("Read nothing")
+    assert got["window"]["title"] == "Careers at Initech" and "Find your next job" in got["window"]["text"]
+    assert [a["url"].removeprefix(HOST) for a in got["asked"]][:2] == ["/careers/sitemap_index.xml",
+                                                                      "/en_US/careers/sitemap.xml"]
+
+
+def test_a_dropped_clearance_is_not_said_to_be_lost_and_jobs_are_counted_per_board(cfg):
+    store = Store(cfg.state)
+    try:
+        store.set_clearance(ENTRY)
+        store.drop_clearance(ENTRY)
+        c = store.board_checks()[ENTRY]
+        assert not c["cleared_at"] and not c["clearance_lost"]
+        assert store.board_job_count("avature", BOARD) == 0
+    finally:
+        store.close()
+
+
+def test_read_nothing_tells_a_board_seen_before_from_one_never_read():
+    asked = [challenge.asked_entry(f"{HOST}/careers/SearchJobs/feed/", {"status": 200, "type": "text/xml", "text": ""})]
+    never = challenge.read_nothing("Initech", f"{HOST}/careers/SearchJobs", 0, asked, f"{HOST}/careers/SearchJobs")
+    assert "never read a job from this board" in never and never.endswith(
+        "What it asked: /careers/SearchJobs/feed/: empty (HTTP 200).")
+    assert "has read 12 jobs from this board before" in challenge.read_nothing("Initech", HOST, 12, [])
+
+
+def test_what_a_read_asked_is_one_short_line():
+    asked = [challenge.asked_entry(f"{HOST}/careers/sitemap_index.xml",
+                                   {"status": 200, "type": "text/xml", "text": "<sitemapindex/>"}),
+             challenge.asked_entry(f"{HOST}/careers/SearchJobs/feed/", {"status": 200, "type": "text/xml", "text": ""}),
+             challenge.asked_entry(f"{HOST}/careers/SearchJobs/", {"status": 200, "type": "text/html",
+                                                                  "text": "<html>" + " " * 2000, "url": f"{HOST}/x"}),
+             challenge.asked_entry(f"{HOST}/careers/x", {"failed": "timed out"})]
+    assert asked[2]["landed"] == f"{HOST}/x" and asked[2]["start"] == "<html>"
+    assert challenge.asked_line(asked, f"{HOST}/careers/SearchJobs") == (
+        "/careers/sitemap_index.xml: 15 characters (HTTP 200); /careers/SearchJobs/feed/: empty (HTTP 200); "
+        "/careers/SearchJobs/: 2,006 characters, a web page (HTTP 200); /careers/x: timed out")
+    assert challenge.asked_line(asked * 2).endswith("; …")
 
 
 def test_an_unknown_board_is_named(cfg):

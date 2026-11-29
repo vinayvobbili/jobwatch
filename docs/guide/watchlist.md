@@ -227,6 +227,14 @@ as the site lets them in. When the site asks again, the board is Blocked again, 
 says when the check you passed stopped working and offers Solve in browser again. A check never opens a window or
 waits for you by itself.
 
+**Read nothing.** When the window gets past the check but the board lists no jobs, that is not a success: an empty
+board, a job list in a place its source doesn't read, and a page that didn't really let the window in all look the
+same. The card says "Read nothing", whether jobwatch has read jobs from that board before, and what the window asked
+and got ("/careers/sitemap.xml: empty (HTTP 200); …"); Activity says it once, the command exits with 1, and no
+clearance is kept (an earlier one is dropped). Open the careers page to see whether it lists jobs. `jobwatch solve
+Initech --trace trace.json` writes each link read in the window (how it answered, how it began) and the window's own
+text at the end, to see why.
+
 What it can't do, honestly:
 
 - jobwatch never solves, skips or hides from a check: a person passes it, in the window, or nothing is read. Its

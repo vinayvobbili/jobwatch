@@ -23,6 +23,15 @@
   video has none, and **Open on YouTube** / **Open on GitHub** is always there. Esc and a click outside close it and focus returns to the button; it sits on the page's dialog stack, works in
   both themes, with reduced motion and in a narrow window. The tutorial list is one file, `jobwatch/data/videos.json`
   (served at `/api/videos`), and a test keeps it in step with the README's video links and the tabs' entries.
+- Fixed: **an Avature portal whose sitemap and feed answer empty is read from its search page.** Some portals answer
+  both with HTTP 200 and nothing in them, so jobwatch read 0 jobs and called it a success. Such a portal is now listed
+  from its public search page (SearchJobs, the page a visitor sees): each result's posting link and title, 50 a
+  request, page by page, at most 20 pages per title word, never a `qtvc=` link.
+- Fixed: **Solve in browser no longer calls a read of 0 jobs a success.** When the window gets past the check but the
+  board lists nothing, the card and `jobwatch solve` say "Read nothing", whether jobwatch has read jobs from that
+  board before, and what the window asked and got; Activity says it once, the command exits with 1, and no clearance
+  is kept (an earlier one is dropped). `jobwatch solve BOARD --trace FILE` writes each link read in the window and the
+  window's own text at the end, as JSON.
 - Added: **Solve in browser, for a board Blocked by a "prove you're human" check.** The board's card (Activity's
   Boards needing attention, and Settings) has a Solve in browser button with a line saying what it does. It opens the
   board's careers page in a browser window of jobwatch's own (its own profile per board, never your browser's), waits

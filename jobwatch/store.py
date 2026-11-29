@@ -2054,6 +2054,17 @@ class Store:
             self.db.execute("UPDATE board_checks SET cleared_at=NULL, clearance_lost=? WHERE entry=? "
                             "AND cleared_at IS NOT NULL", (at, entry))
 
+    def drop_clearance(self, entry: str):
+        """A solve that read nothing: no clearance is kept for the board (an earlier one neither), and none is said
+        to be lost: later checks read it with jobwatch's own client."""
+        with self.db:
+            self.db.execute("UPDATE board_checks SET cleared_at=NULL WHERE entry=?", (entry,))
+
+    def board_job_count(self, source: str, company: str) -> int:
+        """How many jobs jobwatch has ever read from one board, open or closed."""
+        return self.db.execute("SELECT COUNT(*) FROM jobs WHERE source=? AND company=?",
+                               (source, company)).fetchone()[0]
+
     def _remember(self, entry: str, outcome: str):
         old = self.db.execute("SELECT history FROM board_checks WHERE entry=?", (entry,)).fetchone()["history"]
         kept = ([h for h in old.split(",") if h] + [outcome])[-HISTORY_KEPT:]

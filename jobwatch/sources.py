@@ -44,7 +44,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urljoin, urlparse
 
 from . import __version__
 from .models import Job
@@ -1051,11 +1051,16 @@ def _google_posting(pid: str, board: str, get) -> Job:
 # (on the company's own domain, or acme.avature.net). The portal's sitemap, which its robots.txt points search
 # engines to, lists every posting's link with its title in it, so the titles are matched from there and only the
 # new postings that match are read, from their public pages. A portal whose sitemap lists no postings is read
-# from its RSS job feed instead, one search per term; the feed gives a search's 20 oldest roles at most.
+# from its RSS job feed instead, one search per term; the feed gives a search's 20 oldest roles at most. A portal
+# whose sitemap and feed both answer empty (some do, with HTTP 200) is read from its public search page,
+# SearchJobs, the one a visitor sees: each result's JobDetail link and title, page by page (jobOffset).
 # robots.txt rules out links with qtvc= on every Avature portal: they're never asked for.
 
 AVATURE_WORKERS = 2  # postings are web pages: read a couple at a time
 AVATURE_FEED_MAX = 20
+AVATURE_PER_PAGE = 50   # results asked for per search page (a portal may show fewer)
+AVATURE_PAGES = 20      # search pages read per term, at most
+_ANCHOR = re.compile(r'<a\b[^>]*?\bhref\s*=\s*"([^"]+)"[^>]*>(.*?)</a\s*>', re.S | re.I)
 _AVATURE_LOCALE = re.compile(r"^[a-z]{2}_[A-Z]{2}$")  # Avature links often start /en_US/
 _AVATURE_FIELD = re.compile(r'<div class="article__content__view__field\b([^"]*)"[^>]*>')
 _AVATURE_LABEL = re.compile(r'<div class="article__content__view__field__label[^"]*"[^>]*>')
@@ -1187,10 +1192,40 @@ def _avature_feed(base: str, term: str, get) -> list[tuple[str, str, datetime | 
     return found
 
 
+def _avature_search(base: str, term: str, get, cap: int = SEARCH_CAP) -> list[tuple[str, str, None]]:
+    """(link, title, None) for a search's roles on the portal's public search page, page after page until a page
+    brings nothing new, `cap` roles or AVATURE_PAGES pages. A portal with no search page (404) has none here."""
+    found: dict[str, tuple[str, str, None]] = {}
+    offset = 0
+    for _ in range(AVATURE_PAGES):
+        params = {"search": term} if term else {}
+        url = f"{base}/SearchJobs/?" + urlencode({**params, "jobRecordsPerPage": AVATURE_PER_PAGE, "jobOffset": offset})
+        try:
+            text = _avature_get(url, get) or ""
+        except NotFound:
+            break
+        if challenge_page(text):
+            raise Refused(f"{url}: {CHALLENGED}")
+        titles: dict[str, tuple[str, str]] = {}  # a result links to its posting more than once: its title is the
+        for href, inner in _ANCHOR.findall(text):  # longest text among them ("Apply" is a link too)
+            link = urljoin(url, html.unescape(href))
+            pid, title = _avature_id(link), html_to_text(inner).strip()
+            if not (pid and title and "qtvc=" not in link) or pid in found:
+                continue
+            if len(title) > len(titles.get(pid, ("", ""))[1]):
+                titles[pid] = (link, title)
+        for pid, (link, title) in titles.items():
+            found[pid] = (link, title, None)
+        if not titles or len(found) >= cap:
+            break
+        offset += len(titles)
+    return list(found.values())[:cap]
+
+
 def fetch_avature(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     """The roles on an Avature portal whose titles have one of the `search` terms' words (all of them, with no
-    terms), listed from its sitemap; only the ones whose titles pass `wanted` and that aren't in `known` are read
-    in full, from their pages."""
+    terms), listed from its sitemap, else its feed, else its search page; only the ones whose titles pass `wanted`
+    and that aren't in `known` are read in full, from their pages."""
     get = get or get_text
     base = _avature_base(board)
     links = _avature_sitemap(base, get)
@@ -1198,6 +1233,8 @@ def fetch_avature(board: str, get=None, search=(), wanted=None, known=None, cap=
         found = [(link, _avature_slug_title(link), None) for link in links]
     else:
         found = [f for term in search or [""] for f in _avature_feed(base, term, get)]
+    if not found:
+        found = [f for term in search or [""] for f in _avature_search(base, term, get, cap)]
     listed: dict[str, tuple] = {}
     for link, title, posted in found:
         if title and (not search or _title_has(title, search)):

@@ -301,7 +301,7 @@ def cmd_solve(args, cfg, store):
             print(line, file=sys.stderr, flush=True)
         said[0] = stage
     try:
-        out = challenge.solve(cfg, args.board, wait=args.timeout, tick=tick, by="cli")
+        out = challenge.solve(cfg, args.board, wait=args.timeout, tick=tick, by="cli", trace=bool(args.trace))
     except challenge.BrowserMissing as e:
         raise SystemExit(f"\n{e}" if tty and said[0] else str(e)) from None
     except ValueError as e:
@@ -310,6 +310,10 @@ def cmd_solve(args, cfg, store):
         raise SystemExit("\nStopped: the window is closed and nothing more was read.") from None
     if tty and said[0]:
         print(file=sys.stderr)
+    if args.trace:
+        args.trace.write_text(json.dumps({"board": out.entry, "ok": out.ok, "said": out.said, "jobs": out.jobs,
+                                          "asked": out.asked, "window": out.window}, indent=2), encoding="utf-8")
+        print(f"Wrote {args.trace}", file=sys.stderr)
     print(out.said)
     if not out.ok:
         raise SystemExit(1)
@@ -2599,6 +2603,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("board", metavar="BOARD", help="the board, by name or entry, as `jobwatch list` shows it")
     p.add_argument("--timeout", type=float, default=300, metavar="SECONDS",
                    help="how long the window waits for you to pass the check (default 300: 5 minutes)")
+    p.add_argument("--trace", type=Path, metavar="FILE",
+                   help="write each link read in the window (how it answered, how it began) and the window's text "
+                        "at the end to FILE, as JSON: to see why a board read nothing")
     p.set_defaults(func=cmd_solve)
 
     for name, func, help_ in (("digest", cmd_digest, "ranked list of new matching jobs"),

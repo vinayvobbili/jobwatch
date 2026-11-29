@@ -89,6 +89,27 @@ def test_solve_shows_its_progress_on_the_card_then_what_was_read(page, blocked, 
     assert page.errors == []
 
 
+def test_a_solve_that_read_nothing_stays_on_the_card_and_says_so(page, blocked, monkeypatch):
+    said = ("Read nothing: Globex's page opened past its check, but its job list named no jobs (none at all, or none "
+            "with your title words).")
+
+    def fake_solve(cfg, name, tick, by):
+        store = Store(cfg.state)
+        store.save_board_read(LEVER, 1.0, 0)  # answered, with nothing: no longer failing
+        store.close()
+        return challenge.Outcome(LEVER, False, said)
+
+    monkeypatch.setattr(challenge, "missing", lambda: "")
+    monkeypatch.setattr(challenge, "solve", fake_solve)
+    row(page, LEVER).get_by_role("button", name="Solve in browser").click()
+    done = row(page, LEVER)
+    sync_api.expect(done.locator(".badge.health")).to_have_text("Read nothing", timeout=10000)
+    sync_api.expect(done).to_contain_text(said)
+    done.get_by_role("button", name="OK").click()
+    sync_api.expect(row(page, LEVER)).to_have_count(0)
+    assert page.errors == []
+
+
 def test_solve_without_playwright_says_how_to_install_it_on_the_card(page, blocked, monkeypatch):
     monkeypatch.setattr(challenge, "missing", lambda: challenge.MISSING)
     card = row(page, LEVER)

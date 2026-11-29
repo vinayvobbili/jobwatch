@@ -25,7 +25,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import Future
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -84,6 +84,7 @@ class Browser:
 
     def __init__(self, profile: Path, headless: bool = False, prepare: Callable | None = None):
         self.profile, self.headless, self.prepare = profile, headless, prepare
+        self.asked: list[dict] = []  # each link read in the window and how it answered (asked_entry), in order
         self.stop = threading.Event()
         self._jobs: queue.Queue = queue.Queue()
         self._ready: Future = Future()
@@ -119,7 +120,14 @@ class Browser:
     def get(self, url: str, timeout: float = READ_TIMEOUT, body: dict | None = None):
         """A link read in the window, with the clearance its profile has: like sources.get_text for a page or a file,
         like sources.get_json for JSON (and `body` POSTs it as JSON). Raises what sources' readers raise."""
-        return self.call(lambda page: _in_page(page, url, timeout, body))
+        return self.call(lambda page: _in_page(page, url, timeout, body, self.asked))
+
+    def window(self, chars: int = 20000) -> dict:
+        """What the window shows now: its link, title and the page's text as a person reads it (for --trace)."""
+        def look(page):
+            return {"url": page.url, "title": page.title(),
+                    "text": page.evaluate("() => document.body ? document.body.innerText : ''")[:chars]}
+        return self.call(look)
 
     def _run(self):
         try:
@@ -203,9 +211,10 @@ def _closed(page) -> bool:
         return True
 
 
-def _in_page(page, url: str, timeout: float, body: dict | None):
+def _in_page(page, url: str, timeout: float, body: dict | None, asked: list | None = None):
     """Read `url` from inside the page (its own fetch, so the browser's network, cookies and clearance go with it),
-    moving the page to the link's site first when it is on another: a page reads only its own site's links."""
+    moving the page to the link's site first when it is on another: a page reads only its own site's links. Each
+    answer is noted in `asked`."""
     from playwright.sync_api import Error
 
     gone = f"{url}: {sources.CHALLENGED} (the browser window was closed before jobwatch finished reading)"
@@ -219,7 +228,34 @@ def _in_page(page, url: str, timeout: float, body: dict | None):
         if _closed(page):
             raise sources.Refused(gone) from None
         raise sources.Unreachable(f"{url}: {str(e).splitlines()[0]}") from None
+    if asked is not None:
+        asked.append(asked_entry(url, got))
     return answer(url, got)
+
+
+def asked_entry(url: str, got: dict) -> dict:
+    """One link read in the window, as --trace and "read nothing" tell it: how it answered and how it began."""
+    if failed := got.get("failed"):
+        return {"url": url, "failed": failed}
+    text = got.get("text") or ""
+    entry = {"url": url, "status": got.get("status"), "type": got.get("type") or "", "chars": len(text),
+             "start": " ".join(text[:300].split())}
+    if (landed := got.get("url")) and landed != url:
+        entry["landed"] = landed
+    return entry
+
+
+def asked_line(asked: list[dict], base: str = "") -> str:
+    """The links a read asked and what each gave, in one line ("/careers/sitemap.xml: empty (HTTP 200); ..."), the
+    site of `base` (a link on the board's site) left off."""
+    def one(a: dict) -> str:
+        where = (a["url"].removeprefix(_origin(base)) if base else "") or a["url"]
+        if a.get("failed"):
+            return f"{where}: {a['failed']}"
+        what = "empty" if not a["chars"] else f"{a['chars']:,} characters" + (
+            ", a web page" if "html" in a["type"] else "")
+        return f"{where}: {what} (HTTP {a['status']})"
+    return "; ".join(one(a) for a in asked[:6]) + ("; …" if len(asked) > 6 else "")
 
 
 def answer(url: str, got: dict):
@@ -312,6 +348,8 @@ class Outcome:
     waited: float = 0.0   # seconds the window waited for you
     seconds: float = 0.0  # in all
     error: str = ""       # the raw error of a read that failed
+    asked: list[dict] = field(default_factory=list)  # each link read in the window (Browser.asked)
+    window: dict = field(default_factory=dict)       # what the window showed at the end (with trace=True)
 
 
 def progress_line(stage: str, seconds: float, wait: float = WAIT) -> str:
@@ -330,13 +368,15 @@ def _plural(n: int, what: str) -> str:
 
 
 def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, by: str = "cli",
-          headless: bool = False, prepare: Callable | None = None) -> Outcome:
+          headless: bool = False, prepare: Callable | None = None, trace: bool = False) -> Outcome:
     """Open the board's careers page in a browser window of jobwatch's own, wait up to `wait` seconds for the person
     to pass the site's check there, then read the board in that window and save its jobs as a check would (the
     board's failure ends, a paused one is resumed) and keep the clearance for later checks (Store.set_clearance).
     When the site still challenges the job list itself, the window goes to that page and waits again (ROUNDS in
     all). `tick(stage, seconds)` hears how it goes. Ctrl-C (KeyboardInterrupt) closes the window and reads nothing
-    more. Raises BrowserMissing without Playwright or its Chromium, ValueError for a board not watched."""
+    more. A read that lists no jobs is not a success (read_nothing): no clearance is kept. `trace` keeps what the
+    window showed at the end in Outcome.window (Outcome.asked always has each link read). Raises BrowserMissing
+    without Playwright or its Chromium, ValueError for a board not watched."""
     b = board_named(cfg, name)
     tick = tick or (lambda stage, seconds: None)
     started = time.monotonic()
@@ -367,8 +407,8 @@ def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, 
                                waited=since(), seconds=since())
             waited += took
             tick("reading", since())
-            try:  # a look at the list alone (no posting read, nothing saved): does the site let the window in?
-                sources.fetch(b.source, b.board, browser.get, search=terms, wanted=_never)
+            try:  # a look at the list alone (its first page, no posting read, nothing saved): is the window let in?
+                sources.fetch(b.source, b.board, browser.get, search=terms, wanted=_never, cap=1)
                 break
             except sources.Refused as e:
                 if not failures.challenged("blocked", str(e)) or since() >= wait:
@@ -380,17 +420,37 @@ def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, 
                     break
             except sources.SourceError:
                 break
+        store = store_for(cfg)
+        try:
+            seen = store.board_job_count(b.source, b.board)  # before this read saves any
+        finally:
+            store.close()
+        browser.asked.clear()  # from here on, what the read itself asks
         try:
             report = _read(lambda: _fetch(cfg, b.entry, browser.get, by), lambda: tick("reading", since()))
         except Stopped:
             return Outcome(b.entry, False, "The browser was closed before jobwatch finished reading: nothing was "
-                           "saved. Press Solve in browser to try again.", waited=waited, seconds=since())
+                           "saved. Press Solve in browser to try again.", waited=waited, seconds=since(),
+                           asked=browser.asked)
+        window = {}
+        if trace:
+            try:
+                window = browser.window()
+            except Exception as e:  # the window is gone: the trace has what was asked
+                window = {"error": f"{type(e).__name__}: {e}"}
+    asked = browser.asked
     store = store_for(cfg)
     try:
         if b.entry in report.errors:
             kind = report.kinds.get(b.entry) or failures.classify(report.errors[b.entry])
             return Outcome(b.entry, False, f"Still failing: {failures.plain(kind, report.errors[b.entry])}",
-                           waited=waited, seconds=since(), error=report.errors[b.entry])
+                           waited=waited, seconds=since(), error=report.errors[b.entry], asked=asked, window=window)
+        if not report.jobs:  # passed, but nothing listed: an empty board and a list that wasn't read look the same
+            said = read_nothing(who, url, seen, asked, sources.careers_url(b.source, b.board))
+            store.drop_clearance(b.entry)  # one kept from an earlier solve isn't known to let jobwatch in either
+            store.log("boards", f"Read nothing from {who} in a browser window", ok=False, by=by, notable=True,
+                      detail=[said])
+            return Outcome(b.entry, False, said, waited=waited, seconds=since(), asked=asked, window=window)
         store.set_clearance(b.entry)
         store.log("boards", f"Passed {who}'s check in a browser window: {_plural(report.jobs, 'open job')}, "
                   f"{len(report.new)} new", by=by,
@@ -399,7 +459,20 @@ def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, 
         store.close()
     return Outcome(b.entry, True, f"{who} answers: {_plural(report.jobs, 'open job')}, {len(report.new)} new. Later "
                    "checks read it in jobwatch's own browser while the site lets them.",
-                   jobs=report.jobs, new=len(report.new), waited=waited, seconds=since())
+                   jobs=report.jobs, new=len(report.new), waited=waited, seconds=since(), asked=asked, window=window)
+
+
+def read_nothing(who: str, careers: str, seen: int, asked: list[dict], base: str = "") -> str:
+    """What a solve says when the window got past the check but the board listed no jobs: never a success, since an
+    empty board, a list in a place this source doesn't read and a page that wasn't let in all look the same. `seen`
+    is how many of the board's jobs jobwatch has read before; `asked` what the read asked and got."""
+    before = (f"jobwatch has read {_plural(seen, 'job')} from this board before, so the list wasn't read"
+              if seen else "jobwatch has never read a job from this board, so it can't tell an empty board from a "
+              "list it couldn't read")
+    got = f" What it asked: {asked_line(asked, base)}." if asked else ""
+    return (f"Read nothing: {who}'s page opened past its check, but its job list named no jobs (none at all, or none "
+            f"with your title words). {before}. Open {careers} to see whether it lists jobs; nothing was saved, and "
+            f"later checks don't use the window.{got}")
 
 
 def store_for(cfg: Config):

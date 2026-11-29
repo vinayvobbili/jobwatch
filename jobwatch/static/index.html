@@ -2081,6 +2081,7 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
   border-left: 3px solid var(--accent); background: var(--accent-soft); }
 .health-row .hl-note.wait { color: var(--muted); }
 .health-row.solved .hl-plain { color: var(--good); font-weight: 600; }
+.health-row.solved.nothing .hl-plain { color: var(--text); font-weight: 400; overflow-wrap: anywhere; }
 .badge.health.read { background: linear-gradient(135deg, var(--good), color-mix(in srgb, var(--good) 70%, #000)); }
 .badge.health { text-transform: none; letter-spacing: 0; font-weight: 700; margin-right: 6px; color: #fff;
   background: linear-gradient(135deg, var(--warn), color-mix(in srgb, var(--warn) 70%, #000)); }
@@ -11740,9 +11741,9 @@ function healthActions(hl, after, note) {
           s = await api(`/api/board/solve?entry=${encodeURIComponent(hl.entry)}`);
         }
       } finally { note.classList.remove("wait"); }
-      if (s.ok) {
+      if (s.ok || !s.status) {  // read, or read nothing from a board that no longer fails: its row would vanish
         HEALTH_NOTES.delete(hl.entry);
-        HEALTH_SOLVED.set(hl.entry, { hl, said: s.said, at: Date.now() });
+        HEALTH_SOLVED.set(hl.entry, { hl, said: s.said, ok: s.ok, at: Date.now() });
       } else HEALTH_NOTES.set(hl.entry, s.said);
       after(s);
     }) }, icon("external", 13), "Solve in browser");
@@ -11786,11 +11787,12 @@ function healthRow(hl, after) {
       hl.raw ? h("details", {}, h("summary", {}, "Details"), h("code", {}, hl.raw)) : null),
     h("div", { class: "hl-acts" }, healthActions(hl, after, note)), note);
 }
-// A board just read through Solve in browser (HEALTH_SOLVED): what was read, until OK.
+// A board just read through Solve in browser (HEALTH_SOLVED): what was read, or that nothing was, until OK.
 function solvedRow(x, after) {
-  return h("div", { class: "health-row solved", "data-entry": x.hl.entry },
+  return h("div", { class: "health-row solved" + (x.ok ? "" : " nothing"), "data-entry": x.hl.entry },
     h("div", { class: "hl-main" },
-      h("div", {}, h("span", { class: "badge health read" }, "Read"), h("span", { class: "hl-name" }, healthName(x.hl)),
+      h("div", {}, h("span", { class: "badge health" + (x.ok ? " read" : "") }, x.ok ? "Read" : "Read nothing"),
+        h("span", { class: "hl-name" }, healthName(x.hl)),
         h("span", { class: "hl-id" }, x.hl.entry)),
       h("div", { class: "hl-plain", role: "status" }, x.said)),
     h("div", { class: "hl-acts" }, h("button", { class: "btn ghost", type: "button", title: "Done: take this row away",

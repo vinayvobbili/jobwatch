@@ -34,7 +34,8 @@ jobwatch reads those feeds for the companies on your watchlist:
   US roles unless the board is `amazon/any`. A SmartRecruiters board is searched the same way, 24 titles a
   page, and each posting it reads is one page. An Avature portal's sitemap is one request a run; a posting
   whose title has your `filters.titles` words and passes your title filters is read from its page, once, two at
-  a time. An iCIMS site's list is a page of 50 roles a request, and its postings are read the same way. A Jobvite site's whole list is one request. A sitemap board's sitemap is one request a run (a few, when it's an
+  a time. A portal whose sitemap and RSS feed both answer empty is listed from its public search page instead
+  (SearchJobs, the page a visitor sees), 50 results a request, at most 20 pages per title word. An iCIMS site's list is a page of 50 roles a request, and its postings are read the same way. A Jobvite site's whole list is one request. A sitemap board's sitemap is one request a run (a few, when it's an
   index of sitemaps), and its postings are read like an Avature portal's. HN's Who is hiring is one request to find the thread and one to read it whole.
   `jobwatch fetch --reread <board>` reads a searched board's stored postings again, as after an update that
   reads its pages better.

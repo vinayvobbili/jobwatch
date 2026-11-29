@@ -1,5 +1,7 @@
-"""Avature careers portals: postings listed from the portal's sitemap (or its RSS feed), read from their pages."""
+"""Avature careers portals: postings listed from the portal's sitemap (or its RSS feed, or its search page), read from
+their pages."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -211,8 +213,55 @@ def test_a_portal_without_postings_in_its_sitemap_is_read_from_its_feed():
     assert jobs["31415"].url == "https://careers.initech.example/careers/JobDetail/Senior-Platform-Engineer/31415"
 
 
+def search_page(*results) -> str:
+    """A portal's public search page: each (link, title) result links to its posting by title, then by Apply."""
+    return "<html><body>" + "".join(f'<h3><a class="link" href="{link}">{title}</a></h3><a href="{link}">Apply</a>'
+                                    for link, title in results) + "</body></html>"
+
+
+def search_url(offset: int, term: str = "platform") -> str:
+    return f"https://{BOARD}/SearchJobs/?search={term}&jobRecordsPerPage=50&jobOffset={offset}"
+
+
+EMPTY_LISTS = {f"https://{BOARD}/sitemap_index.xml": INDEX,
+               "https://careers.initech.example/en_US/careers/sitemap.xml": "", FEED_SEARCH: ""}
+
+
+def test_a_portal_whose_sitemap_and_feed_are_empty_is_read_from_its_search_page_page_by_page():
+    first = search_page((FDE, "Senior Platform Engineer"),
+                        ("/en_US/careers/JobDetail/Platform-Lead/27183", "Platform Lead"),  # relative links too
+                        ("/en_US/careers/JobDetail/Platform-Ops/27184?qtvc=abc", "Platform Ops"))  # robots: never
+    web = FakeWeb({**EMPTY_LISTS, search_url(0): first,
+                   search_url(2): search_page(("https://careers.initech.example/en_US/careers/JobDetail?jobId=27185",
+                                               "Platform &amp; Data Engineer")),
+                   search_url(3): search_page()})
+    jobs = {j.id: j for j in sources.fetch("avature", BOARD, web, search=["platform"], wanted=lambda t: False)}
+    assert {i: j.title for i, j in jobs.items()} == {"31415": "Senior Platform Engineer", "27183": "Platform Lead",
+                                                     "27185": "Platform & Data Engineer"}  # the title, not "Apply"
+    assert jobs["27183"].url == "https://careers.initech.example/en_US/careers/JobDetail/Platform-Lead/27183"
+    assert web.calls[-3:] == [search_url(0), search_url(2), search_url(3)]  # on until a page brings nothing new
+
+
+def test_the_search_page_stops_at_the_cap_and_at_a_page_with_nothing_new():
+    one = search_page((FDE, "Senior Platform Engineer"))
+    web = FakeWeb({**EMPTY_LISTS, search_url(0): one, search_url(1): one})  # a portal that ignores jobOffset
+    jobs = sources.fetch("avature", BOARD, web, search=["platform"], wanted=lambda t: False)
+    assert [j.id for j in jobs] == ["31415"]
+    assert web.calls[-2:] == [search_url(0), search_url(1)]
+    web = FakeWeb({**EMPTY_LISTS, search_url(0): search_page((FDE, "Senior Platform Engineer"),
+                                                             ("/en_US/careers/JobDetail/Platform-Lead/27183", "Lead"))})
+    assert len(sources.fetch("avature", BOARD, web, search=["platform"], wanted=lambda t: False, cap=1)) == 1
+
+
+def test_a_search_page_behind_a_bot_check_is_blocked():
+    web = FakeWeb({**EMPTY_LISTS, search_url(0): '<html><div id="challenge-container"></div></html>'})
+    with pytest.raises(sources.Refused, match=re.escape(sources.CHALLENGED)):
+        sources.fetch("avature", BOARD, web, search=["platform"])
+
+
 def test_a_portal_with_an_empty_feed_has_no_roles():
-    """Not "no element found": some portals list their roles on another site and answer the feed with nothing."""
+    """Not "no element found": some portals list their roles on another site and answer the feed with nothing (and
+    have no search page)."""
     web = FakeWeb({f"https://{BOARD}/sitemap_index.xml": INDEX,
                    "https://careers.initech.example/en_US/careers/sitemap.xml": "",
                    f"https://{BOARD}/SearchJobs/feed/": ""})
