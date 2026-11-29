@@ -141,6 +141,14 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   Where jobwatch has a real estimate, from how long the same job took the last few times in this browser, it adds
   "of about 40s", and past it says "taking longer than usual" (never an error). Screen readers hear when the work
   starts and ends, not every second; the count keeps running with reduced motion on, only the spinning stops.
+- **A slow tab or dialog shows a loading panel.** Open any tab for the first time and, if its data takes more than a
+  second, a calm panel appears under the tab's heading, over the placeholders: a progress bar with "4 / 8 seconds"
+  (the time the last load took in this browser; past it the bar slides and says "Still working, 24 s"), and a
+  job-hunt tip that changes every 10 seconds. It is the same panel on Today, Interviews, Queue, Applications, Company,
+  Comps, Referrals, Skills, Activity and Settings, and inside a dialog that loads (a job's details, a prep sheet, a mock
+  interview). A fast load never shows it, it stays at least a moment once it has appeared so it doesn't flicker, an
+  error replaces it with the tab's own message and Retry, and a tab you have already seen opens on its last data with
+  no panel. Where a tab asks for its data in parts (Today, the Queue, Activity) the bar moves as each part lands.
 
 The page only talks to jobwatch on your own machine. The one exception is a model you choose: with
 `scoring.backend: claude`, fit scores and chat send the posting and your resume to Anthropic (and

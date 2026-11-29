@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Added: **every tab, and a dialog that loads, shows the loading panel, not only Today.** Interviews, Queue,
+  Applications, Company, Comps, Referrals, Skills, Activity and Settings (and the dialogs for a job's details, a prep
+  sheet, a mock interview, the story finder and the jobs a filter hides) now show the same calm panel when their data
+  takes more than a second: a progress bar with the seconds, and a job-hunt tip every 10 seconds, with a line saying
+  what is loading ("Loading your queue"). One `waitScreen` function builds it for all of them (Today's was refactored
+  onto it). It never flashes for a fast load, stays at least 0.4 s once shown, is replaced by the tab's own error and
+  Retry when the call fails, and is gone the moment you leave the tab, so there is only ever one. Where a tab loads in
+  parts (Today, Queue, Activity) the bar moves as each part lands, and a new panel never opens on the tip the last one
+  ended on. A tab with its last data kept opens on it with no panel, as before.
 - Fixed: **a Queue card no longer says the posting's age twice.** The meta line under the title shows "6d ago", and the
   Apply next reason line below it said "posted 6 days ago" again. The card's reason line now leaves the age out (an
   undated posting still says "posting date unknown"); the block at the top of the Queue, `jobwatch queue`, the MCP

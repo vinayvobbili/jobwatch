@@ -104,6 +104,12 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
 :root[data-theme="dark"] .wait-screen { box-shadow: 0 12px 28px -18px rgba(0, 0, 0, .8); }
 .wait-screen[hidden] { display: none; }
 .wait-title { margin: 0 0 20px; font-weight: 600; font-size: .85rem; letter-spacing: .01em; color: var(--muted); }
+.wait-note { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }
+/* inside a dialog the panel sits in the flow instead of floating over placeholders, and a plain "Loading… 0s" line
+   stands in for the first second (the panel only comes for a load that is slow) */
+.wait-wrap.inline { position: static; height: auto; z-index: auto; }
+.wait-wrap.inline .wait-screen { margin-top: 4px; }
+.wait-lead[hidden] { display: none; }
 .wait-bar { height: 6px; margin-top: 22px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--muted) 18%, transparent); }
 .wait-fill { height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .5s linear; }
 .wait-screen.indet .wait-fill { width: 38%; transition: none; animation: wait-slide 1.5s ease-in-out infinite alternate; }
@@ -3221,6 +3227,7 @@ const isAbort = e => !!e && e.name === "AbortError";
 // Called when a tab opens: whatever the tab before it still waits on is dropped.
 function abortTab() {
   tabCtl?.abort();
+  abortWaits();  // (its loading panel goes with it: one panel at a time)
   tabCtl = new AbortController();
   main.removeAttribute("data-shell");
   refreshing = 0; refreshFailed = false; reconnecting = 0; reconnectTry = 0;
@@ -3278,6 +3285,18 @@ function loadCtx() {
     live: () => !ctl.signal.aborted,
     has: path => memo.has(path),
     get: path => reaching(() => api(path, undefined, undefined, ctl.signal), ctl.signal),
+    // The tab's loading panel (waitScreen: a progress bar, the seconds and a job-hunt tip, shown only if the load is slow).
+    // Put its `node` on the page after the head. None when the tab's last answer for `path` is kept: it draws at once.
+    // Leave it to the tab's own swr calls (which hold it up to its minimum time before they draw) and call `finish(ok)`
+    // when the tab is drawn for good or can't be.
+    waits: [],
+    wait(title, { kind, path, expected = 8 } = {}) {
+      if (path && memo.has(path)) return null;
+      const w = waitScreen(kind, { title, expected });
+      ctx.waits.push(w);
+      return w;
+    },
+    hold: () => Promise.all(ctx.waits.map(w => w.settle())),
     // Draws the page now, its parts still placeholders, and returns `place`: call it before filling a part (it does
     // nothing the second time). A refresh of the tab already open keeps what's drawn until its data lands (no flash
     // of placeholders): there `place` is what draws it, at the first part.
@@ -3302,7 +3321,8 @@ function loadCtx() {
       let data;
       try { data = await ctx.get(path); }
       catch (e) {
-        if (isAbort(e) || !hit) throw e;
+        if (isAbort(e)) throw e;
+        if (!hit) { await ctx.hold(); throw e; }  // (the panel stays its minimum time before the error replaces it)
         done(true);
         return hit.data;
       }
@@ -3311,6 +3331,7 @@ function loadCtx() {
       memo.set(path, { data, json });
       if (memo.size > 24) memo.delete(memo.keys().next().value);
       done(false);
+      if (!hit) { await ctx.hold(); if (!ctx.live()) throw abortError(); }  // (the panel stays its minimum time before the page replaces it)
       if (!hit || hit.json !== json) draw(data);
       return data;
     },
@@ -3324,11 +3345,13 @@ function partError(err, retry, what = "this part") {
 }
 // A tab with one data call: its head and placeholders at once, the page when the data lands (the last data first on a
 // revisit), and where it can't come an inline Retry in place of the placeholders, the head still there.
-async function dataTab(ctx, path, { head, skeleton, what, draw }) {
+async function dataTab(ctx, path, { head, skeleton, what, draw, kind }) {
   const host = h("div", {}, skeleton);
-  const place = ctx.shell(head, host);
-  try { await ctx.swr(path, d => { place(); draw(d); }); }
+  const wait = ctx.wait(`Loading ${what}`, { kind, path });  // the loading panel, if it is slow
+  const place = ctx.shell(head, wait?.node, host);
+  try { await ctx.swr(path, d => { place(); draw(d); }); wait?.finish(true); }
   catch (e) {
+    wait?.finish(false);
     if (isAbort(e)) throw e;
     place();
     fill(host, partError(e, () => render(), what));
@@ -3392,52 +3415,97 @@ function waitTip(tip) {
   return [h("span", { class: "wait-ico" }, icon(tip.icon, 24)),
     h("span", { class: "wait-text" }, tip.text.slice(0, at), h("strong", {}, tip.em), tip.text.slice(at + tip.em.length))];
 }
-const WAIT_DEFAULT_S = 30, WAIT_SHOW_AFTER_S = 1, WAIT_ROTATE_S = 10;
+const WAIT_DEFAULT_S = 30, WAIT_SHOW_AFTER_S = 1, WAIT_ROTATE_S = 10, WAIT_MIN_SHOW_MS = 400;
 // The index of the next line: random, and never the one just shown.
 function nextWaitLine(prev, n = WAIT_LINES.length) {
   return prev < 0 ? Math.floor(Math.random() * n) : (prev + 1 + Math.floor(Math.random() * (n - 1))) % n;
 }
-// Returns { node (put it on the page), finish(ok) }. `kind` names what loads ("today"): its last run's seconds are kept
-// under it.
-function waitScreen(kind, { title = "Loading" } = {}) {
-  const saved = Math.round(Number(remembered(`${kind}-first-load`, "")));
-  const expected = saved >= 5 && saved <= 900 ? saved : WAIT_DEFAULT_S;
+// The one loading panel, for every tab and every slow dialog (Today, Queue, Applications, Comps, an open job, ...).
+// waitScreen(kind, options) returns { node, parts(n), part(), settle(), finish(ok) }:
+//  - node: put it on the page. A tab's panel is a zero-high sticky wrap over the placeholders (put it after the head);
+//    with `inline` (a dialog) it sits in the flow, under a plain "Title… 0s" line that stands in for the first second.
+//  - kind: what loads ("today", "queue"). Its last run's seconds are kept under it and become the next visit's estimate;
+//    `expected` is the estimate on the first visit. No kind keeps nothing.
+//  - the panel shows only once the load has run WAIT_SHOW_AFTER_S seconds (a fast load never flashes it) and settle()
+//    resolves once it has been up WAIT_MIN_SHOW_MS (a load that ends just after it showed doesn't blink it): await
+//    it before drawing what the load brought (ctx.swr does, and dialogLoad).
+//  - parts(n) and part(): a load of n calls that lands one at a time moves the bar to n-parts-done of its way at once,
+//    never back, instead of leaving it to the clock.
+//  - finish(ok): the panel goes now, wherever the page has put it; ok keeps the seconds the load took.
+// A tab's panels (not `inline`) are the open tab's: leaving the tab ends them (abortWaits), so there is one at a time.
+const tabWaits = new Set();
+let lastWaitLine = -1;  // the tip a panel showed last: the next panel doesn't start on it
+function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAULT_S, inline = false, note = null } = {}) {
+  const saved = kind ? Math.round(Number(remembered(`${kind}-first-load`, ""))) : 0;
+  const expected = saved >= 5 && saved <= 900 ? saved : byDefault;
   const fillEl = h("div", { class: "wait-fill" });
   const bar = h("div", { class: "wait-bar", role: "progressbar", "aria-label": title, "aria-valuemin": "0", "aria-valuemax": String(expected) }, fillEl);
   const count = h("p", { class: "wait-count" }), line = h("p", { class: "wait-line wait-tip" });
   const tick = h("span", { hidden: true });  // the spinner clock's own ticker, never seen: onTick draws the panel
   // the tip is the panel's focal point, right under the title; the bar and its seconds sit below it, quieter
   const el = h("div", { class: "wait-screen", role: "group", "aria-label": title, hidden: true },
-    h("p", { class: "wait-title" }, title), line, bar, count, tick);
+    h("p", { class: "wait-title" }, title), line, bar, count, note ? h("p", { class: "wait-note" }, note) : null, tick);
+  const lead = inline ? h("div", { class: "muted wait-lead" }, busyNote(`${title}…`)) : null;
   const started = Date.now();
-  let slot = -1, shown = -1;
-  const stop = spinnerClock(tick, { say: title, onTick: s => {
-    el.hidden = s < WAIT_SHOW_AFTER_S;  // a load that is over in a second never flashes a panel
+  let slot = -1, shown = lastWaitLine, seconds = 0, total = 0, done = 0, shownAt = 0, over = false;
+  const paint = s => {
+    seconds = s;
+    if (s >= WAIT_SHOW_AFTER_S && el.hidden) {  // a load that is over in a second never flashes a panel
+      el.hidden = false; shownAt = Date.now();
+      if (lead) lead.hidden = true;
+    }
     const slow = s >= expected;
     el.classList.toggle("indet", slow);
     if (slow) {
       bar.removeAttribute("aria-valuenow");
       count.textContent = `Still working, ${s} s`;
     } else {
-      fillEl.style.width = `${Math.min(97, s / expected * 100)}%`;
+      fillEl.style.width = `${Math.min(97, Math.max(s / expected * 100, total ? done / total * 90 : 0))}%`;
       bar.setAttribute("aria-valuenow", String(s));
       count.textContent = `${s} / ${expected} seconds`;
     }
     if (Math.floor(s / WAIT_ROTATE_S) !== slot) {
       slot = Math.floor(s / WAIT_ROTATE_S);
-      shown = nextWaitLine(shown);
+      shown = lastWaitLine = nextWaitLine(shown);
       const tip = WAIT_LINES[shown];
       line.dataset.accent = tip.accent;
       line.replaceChildren(...waitTip(tip));  // new nodes, so the slide-in plays again for each tip
     }
-  } });
-  const node = h("div", { class: "wait-wrap" }, el);
-  return { node, finish(ok = false) {
-    stop();
-    el.hidden = true;
-    node.remove();  // the panel goes the moment the load is over, wherever the page has put it
-    if (ok) remember(`${kind}-first-load`, String(Math.max(1, Math.round((Date.now() - started) / 1000))));
-  } };
+  };
+  const stop = spinnerClock(tick, { say: title, onTick: paint });
+  const node = h("div", { class: "wait-wrap" + (inline ? " inline" : "") }, lead, el);
+  const panel = {
+    node,
+    parts(n) { total = n; },
+    part() { if (!over) { done = Math.min(done + 1, total); paint(seconds); } },
+    settle() {
+      const left = shownAt && !over ? WAIT_MIN_SHOW_MS - (Date.now() - shownAt) : 0;
+      return left > 0 ? new Promise(resolve => setTimeout(resolve, left)) : Promise.resolve();
+    },
+    finish(ok = false) {
+      if (over) return;
+      over = true;
+      stop();
+      lead?.firstChild.stop?.();
+      tabWaits.delete(panel);
+      el.hidden = true;
+      node.remove();  // the panel goes the moment the load is over, wherever the page has put it
+      if (ok && kind) remember(`${kind}-first-load`, String(Math.max(1, Math.round((Date.now() - started) / 1000))));
+    },
+  };
+  if (!inline) tabWaits.add(panel);
+  return panel;
+}
+// The tab was left or is drawn again: whatever panels it still had are gone (a late answer of it draws nothing).
+function abortWaits() { for (const w of [...tabWaits]) w.finish(false); }
+// A dialog's own slow load: the panel in place of its content until `load()` answers. The panel is held its minimum
+// time before the answer (or the error) is let through to be drawn, and is gone by then. Returns what `load` returns.
+async function dialogLoad(dialog, title, load, opts = {}) {
+  const wait = waitScreen(opts.kind || null, { title, inline: true, expected: opts.expected || 10, note: opts.note || null });
+  dialog.replaceChildren(wait.node);
+  let ok = false;
+  try { const r = await load(); ok = true; return r; }
+  finally { await wait.settle(); wait.finish(ok); }
 }
 
 let toastTimer;
@@ -5542,10 +5610,9 @@ function roundsLine(j) {
 async function openDetails(key) {
   const overlay = document.getElementById("overlay"), dialog = document.getElementById("dialog");
   dialog.classList.remove("with-chat");
-  dialog.replaceChildren(loadingNote());
   overlay.style.display = "flex";
   try {
-    const j = await api("/api/job?key=" + encodeURIComponent(key));
+    const j = await dialogLoad(dialog, "Opening the job", () => api("/api/job?key=" + encodeURIComponent(key)), { kind: "details" });
     dialog.classList.add("with-chat");
     fill(dialog,
       h("div", {},
@@ -5670,11 +5737,10 @@ async function openPrepPage(key) {
 async function openPrep(key, draft = false, questions = false) {
   const dialog = document.getElementById("dialog");
   dialog.classList.remove("with-chat");
-  dialog.replaceChildren(h("div", { class: "muted" },
-    busyNote(draft ? "Drafting questions and answers from your stories…" : "Loading…"),
-    draft ? " (the first time can take a minute or two)" : null));
   try {
-    const p = await api("/api/prep?key=" + encodeURIComponent(key) + (draft ? "&draft=1" : "") + (questions ? "&questions=1" : ""));
+    const p = await dialogLoad(dialog, draft ? "Drafting questions and answers from your stories" : "Opening the prep sheet",
+      () => api("/api/prep?key=" + encodeURIComponent(key) + (draft ? "&draft=1" : "") + (questions ? "&questions=1" : "")),
+      draft ? { kind: "prep-draft", expected: 90, note: "The first time can take a minute or two." } : { kind: "prep" });
     const list = items => h("ul", {}, ...items.map(i => h("li", {}, i)));
     const KIND = { need: "They ask for", do: "You'd be doing", nice: "Nice to have" };
     const which = { sent: "the resume you sent", base: "your resume" }[p.resume_used];
@@ -5769,9 +5835,9 @@ async function openPrep(key, draft = false, questions = false) {
 async function openMock(key, voice = false) {
   const dialog = document.getElementById("dialog");
   dialog.classList.remove("with-chat");
-  dialog.replaceChildren(loadingNote());
   let m;
-  try { m = await api("/api/mock?key=" + encodeURIComponent(key)); } catch (e) { return showError(dialog, e); }
+  try { m = await dialogLoad(dialog, "Getting the mock interview ready", () => api("/api/mock?key=" + encodeURIComponent(key)), { kind: "mock" }); }
+  catch (e) { return showError(dialog, e); }
   if (voice) return openVoice(key, m);
   let n = 0, kept = 0, answered = 0, busy = null;
   const cut = t => { const f = [...t.matchAll(/^[\s#*_>]*tightened answer[\s*_:]*/gim)].pop(); return f ? t.slice(0, f.index) : t; };
@@ -6120,9 +6186,9 @@ function storyFromForm(f) {
 async function openStoryFind(key, gap = null) {
   const dialog = document.getElementById("dialog");
   dialog.classList.remove("with-chat");
-  dialog.replaceChildren(loadingNote());
   let s;
-  try { s = await api("/api/storyfind?key=" + encodeURIComponent(key)); } catch (e) { return showError(dialog, e); }
+  try { s = await dialogLoad(dialog, "Getting the story questions ready", () => api("/api/storyfind?key=" + encodeURIComponent(key)), { kind: "storyfind" }); }
+  catch (e) { return showError(dialog, e); }
   const top = (...more) => h("div", { class: "row no-print" }, h("button", { class: "btn ghost", onclick: () => openPrep(key) }, "← Prep sheet"),
     h("span", { style: "flex:1" }), ...more, closeButton(closeDetails));
   const where = s.where.local ? "private, runs on this computer" : `${s.where.label} (cloud): what you type goes to Anthropic`;
@@ -7351,10 +7417,9 @@ async function openHidden(kind) {
   const overlay = document.getElementById("overlay"), dialog = document.getElementById("dialog");
   const info = HIDDEN[kind];
   dialog.classList.remove("with-chat");
-  dialog.replaceChildren(loadingNote());
   overlay.style.display = "flex";
   try {
-    const d = await api("/api/hidden?kind=" + encodeURIComponent(kind));
+    const d = await dialogLoad(dialog, "Finding the jobs your filter hides", () => api("/api/hidden?kind=" + encodeURIComponent(kind)), { kind: "hidden" });
     const n = d.by[kind] || 0;
     fill(dialog,
       h("div", { class: "row", style: "align-items:flex-start;flex-wrap:nowrap" },
@@ -7604,7 +7669,8 @@ async function renderToday() {
   const barHost = h("div", {}, filterBar(null));
   // With nothing kept from an earlier visit there is nothing to look at until the list lands: a loading panel keeps
   // the wait company (its time is kept for the next visit's estimate). A revisit draws the last list at once.
-  const wait = ctx.has(listPath) ? null : waitScreen("today", { title: "Getting today's jobs ready" });
+  const wait = ctx.wait("Getting today's jobs ready", { kind: "today", path: listPath, expected: WAIT_DEFAULT_S });
+  wait?.parts(2);  // the list, then the pay and advice: the bar moves as each lands
   const listHost = h("div", {}, h("div", { class: "status-row" }), skelCards(6)), extraNote = h("div");
   // (above the layout, not in the list: on a narrow screen the side column's placeholders come first, and the panel
   // would sit below the fold)
@@ -7614,6 +7680,7 @@ async function renderToday() {
   const stages = { list: false, extra: false, failed: false };
   const stageDone = (name, ok = true) => {
     stages[name] = true; stages.failed ||= !ok;
+    if (ok) wait?.part();
     if (stages.list && stages.extra) wait?.finish(!stages.failed);
   };
   const onList = d => { place(); built = drawTodayPage(d, { extra, hidden, bar: barHost, note: extraNote, wait: wait?.node }); };
@@ -8629,11 +8696,14 @@ async function renderQueue() {
   };
   const step = (n, title, text) => h("div", { class: "step" }, h("span", { class: "n" }, n), h("div", {}, h("b", {}, title), h("div", {}, text)));
   const addArea = h("div", {});
+  const wait = ctx.wait("Loading your queue", { kind: "queue", path: listPath });  // the loading panel, if it is slow
+  wait?.parts(2);  // the list, then the pay and advice
   const place = ctx.shell(
     pagehead("Apply queue", "Jobs you picked to apply to, " + ({ next: "in the order to apply to them.",
       worth: "most worth it first." }[queueView.sort] || "oldest first."),
       h("button", { class: "btn primary", onclick: () => fill(addArea, addForm(null)) }, icon("plus", 14), "Add a job")),
     addArea,
+    wait?.node,
     classed(layout([
       heroHost, sortHost,
       classed(panel("For each job",
@@ -8659,19 +8729,24 @@ async function renderQueue() {
   };
   const loadExtra = () => {
     fill(extraNote, null);
-    return ctx.swr(extraPath, d => { extra = d; if (rows) paint(false); }).catch(e => {
+    return ctx.swr(extraPath, d => { extra = d; if (rows) paint(false); }).then(() => wait?.part(), e => {
+      failed = true;
       if (!isAbort(e)) fill(extraNote, partError(e, loadExtra, "each job's pay and advice"));
     });
   };
   drawPace();  // the pace line, on its own
+  let failed = false;
   await Promise.all([
-    ctx.swr(listPath, d => { rows = d; paint(true); }).catch(e => {
+    ctx.swr(listPath, d => { rows = d; paint(true); }).then(() => wait?.part(), e => {
+      failed = true;
       if (isAbort(e)) throw e;
+      wait?.finish(false);
       place();
       fill(listHost, partError(e, () => render(), "the queue"));
     }),
     loadExtra(),
   ]);
+  wait?.finish(!failed);  // (the panel stays until the cards have their pay and advice, as on Today)
 }
 
 // The jobs set aside until an application at their company ends: which one, the day they come back at the latest,
@@ -8849,7 +8924,7 @@ function todayIso() { const t = new Date(); return new Date(t - t.getTimezoneOff
 function meetingTime(m) { return m.start ? `${clock(m.start)}–${clock(m.end)}` : "time not set"; }
 
 async function renderInterviews() {
-  await dataTab(loadCtx(), "/api/interviews", { what: "your interviews", skeleton: skelCards(3),
+  await dataTab(loadCtx(), "/api/interviews", { what: "your interviews", kind: "interviews", skeleton: skelCards(3),
     head: pagehead("Interviews", "Today's calls and the next two weeks."), draw: drawInterviews });
 }
 
@@ -8911,7 +8986,7 @@ function sheetChip(item, base) {
 async function renderApplied() {
   const ctx = loadCtx();
   await dataTab(ctx, "/api/applications", {
-    what: "your applications", skeleton: [skelHero(4), skelRows(6)],
+    what: "your applications", kind: "applied", skeleton: [skelHero(4), skelRows(6)],
     head: pagehead("Applications", "What needs you and what is live come first. Snoozed and closed ones are folded away below.",
       h("button", { class: "btn primary", disabled: true }, icon("plus", 14), "Add an application")),
     draw: drawApplied });
@@ -10891,7 +10966,7 @@ const REF_HEAD = () => pagehead("Referrals", "People you know (your LinkedIn con
   "an application does. Set each person to Ask first or Skip with the pill beside their name.");
 
 async function renderReferrals() {
-  await dataTab(loadCtx(), "/api/referrals", { what: "the people you know", head: REF_HEAD(), draw: drawReferrals,
+  await dataTab(loadCtx(), "/api/referrals", { what: "the people you know", kind: "referrals", head: REF_HEAD(), draw: drawReferrals,
     skeleton: [h("div", { class: "skel skel-row", "aria-hidden": "true" }), skelCards(6)] });
 }
 
@@ -11777,9 +11852,12 @@ async function renderComps() {
   const head = pagehead("Comps", "Opportunities and companies side by side. Pay as posted comes from the job; what recruiters told you " +
     "and what you know of a company you add with Pay details and Company health (or `jobwatch comp` and `jobwatch health`).");
   const host = h("div", {}, skelRows(2), skelRows(5));
-  const place = ctx.shell(head, host);
-  try { await ctx.swr("/api/comps?" + query, d => { place(); drawComps(d); }); }
+  const path = "/api/comps?" + query;
+  const wait = ctx.wait("Loading the comparison", { kind: "comps", path });  // the loading panel, if it is slow
+  const place = ctx.shell(head, wait?.node, host);
+  try { await ctx.swr(path, d => { place(); drawComps(d); }); wait?.finish(true); }
   catch (e) {
+    wait?.finish(false);
     if (isAbort(e)) throw e;
     if (picked) { pickSave(null); toast("Something picked is gone: back to the live ones"); return renderComps(); }
     place();
@@ -11832,7 +11910,7 @@ const TIMELINES = [["week", "Week"], ["month", "Month"], ["quarter", "Quarter"],
 
 async function renderSkills() {
   const q = skillsView.timeline ? "?timeline=" + skillsView.timeline : "";
-  await dataTab(loadCtx(), "/api/skills" + q, { what: "your skills", draw: drawSkills,
+  await dataTab(loadCtx(), "/api/skills" + q, { what: "your skills", kind: "skills", draw: drawSkills,
     head: pagehead("Skills to build", "What your matching jobs ask for that your resume doesn't show, and where to learn it."),
     skeleton: layout([skelHero(2), skelPanel()], skelCards(4)) });
 }
@@ -11945,14 +12023,18 @@ async function renderActivity() {
   // page is drawn once both are here (a log's lines come with its list of logs)
   const ctx = loadCtx();
   const host = h("div", {}, layout([skelPanel(), skelPanel()], skelRows(8)));
-  const place = ctx.shell(pagehead("Activity", "What jobwatch has been doing: checking the boards, reading your job-alert emails, scoring jobs and looking up pay. It updates by itself."), host);
   const evPath = "/api/activity?kind=" + (activityView.kind.startsWith("log:") ? ACT_KINDS[0][0] : activityView.kind);
+  const wait = ctx.wait("Loading the activity", { kind: "activity", path: evPath });  // the loading panel, if it is slow
+  wait?.parts(2);  // the logs, and the events
+  const place = ctx.shell(pagehead("Activity", "What jobwatch has been doing: checking the boards, reading your job-alert emails, scoring jobs and looking up pay. It updates by itself."), wait?.node, host);
   let logsData = null, events = null;
   const maybe = () => { if (logsData && events) { place(); drawActivity(logsData.logs, events); } };
   try {
-    await Promise.all([ctx.swr("/api/activity-logs", x => { logsData = x; maybe(); }),
-      ctx.swr(evPath, x => { events = x; maybe(); })]);
+    await Promise.all([ctx.swr("/api/activity-logs", x => { logsData = x; maybe(); }).then(() => wait?.part()),
+      ctx.swr(evPath, x => { events = x; maybe(); }).then(() => wait?.part())]);
+    wait?.finish(true);
   } catch (e) {
+    wait?.finish(false);
     if (isAbort(e)) throw e;
     place();
     fill(host, partError(e, () => render(), "the activity list"));
@@ -12734,12 +12816,14 @@ async function renderCompany() {
   const ctx = loadCtx(), path = "/api/company?q=" + encodeURIComponent(v.q) + (v.every ? "&all=1" : "");
   // the head, the box and placeholders at once while the jobs load (a refresh of the open page keeps what's drawn)
   const head = pagehead("Company", `Looking up ${v.q}…`, jumpBox);
+  const wait = ctx.wait(`Loading ${v.q}`, { kind: "company", path });  // the loading panel, if it is slow
   if (!ctx.has(path) && !main.classList.contains("quiet")) {
-    putCompany(head, layout([skelHero(2), skelPanel()], [skelRows(1), skelCards(4)]));
+    putCompany(head, wait?.node, layout([skelHero(2), skelPanel()], [skelRows(1), skelCards(4)]));
     main.dataset.shell = "1";
   }
-  try { await ctx.swr(path, drawCompany); }
+  try { await ctx.swr(path, drawCompany); wait?.finish(true); }
   catch (e) {
+    wait?.finish(false);
     if (isAbort(e)) throw e;
     putCompany(head, partError(e, () => render(), "this company"));
   }
@@ -12799,7 +12883,11 @@ async function render() {
   try {
     if (tab === "settings") {
       // read again, so a board that failed since (its health) is shown as it is now
+      const ctx = loadCtx(), wait = ctx.wait("Loading your settings", { kind: "settings" });  // the loading panel, if it is slow
+      ctx.shell(pagehead("Settings", h("span", {}, "Your watchlist, saved to ", h("code", {}, settings.path || "your watchlist file"))), wait?.node);
       try { settings = await api("/api/settings"); } catch { /* the last copy will do */ }
+      await wait?.settle();
+      wait?.finish(true);
       if (tab === "settings") renderSettings();
     } else if (!settings.exists || (!settings.companies.length && tab !== "applied")) renderWelcome();
     else await loading(document.querySelector(`#tabs button[data-tab="${tab}"]`),
@@ -12837,6 +12925,7 @@ async function loading(button, work, delay = 150) {
     if (n === loads) {
       button?.classList.remove("loading");
       main.removeAttribute("aria-busy");
+      abortWaits();  // the tab is drawn (or failed): no loading panel outlives it
     }
   }
 }

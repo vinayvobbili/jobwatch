@@ -57,7 +57,10 @@ its call lands. Today and the Queue ask for `?part=list` (the jobs, quick) and `
 why a job has no score, what it waits on: seconds, by job key) together, and the page merges the second into the cards;
 the call with no `part` is both, as before. A renderer in `static/index.html` takes a `loadCtx()`: `ctx.get` is cancelled
 when the user leaves the tab (a late answer draws nothing), `ctx.shell` draws the placeholders, and `ctx.swr` draws the
-last answer from memory at once, then the fresh one if it differs (a POST clears that memory). The page is served the
+last answer from memory at once, then the fresh one if it differs (a POST clears that memory). `ctx.wait(title, {kind,
+path})` is the tab's loading panel (one `waitScreen` function builds every panel, with its tips in `WAIT_LINES`): put
+its `node` after the head, call `part()` as each call lands and `finish(ok)` when the tab is drawn; `ctx.swr` holds a
+panel on show for its minimum time before it draws. A dialog that loads calls `dialogLoad(dialog, title, load)`. The page is served the
 moment the server listens; the work nobody waits for (the store's indexes, scoring, the first board check) starts after
 the first tab has been answered (`STARTUP_WAIT` in `web.py`).
 `scripts/demo/make-video` rebuilds the demo video from made-up data: see
