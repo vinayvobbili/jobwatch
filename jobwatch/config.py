@@ -31,6 +31,9 @@ class ConfigError(ValueError):
     pass
 
 
+MAX_PAGES = 5000  # the most search pages of one Avature portal a board may ask to read
+
+
 @dataclass(frozen=True)
 class Board:
     source: str
@@ -42,6 +45,9 @@ class Board:
     # Filter settings for this board's jobs only, as written under the entry's filters: (a college's adjunct
     # openings: other titles, hourly pay); each replaces the watchlist's own. Config.filters_for has them merged.
     filters: dict = field(default_factory=dict, compare=False)
+    # An Avature portal lists its results a few at a time: how many search pages of it are read at most (0: the
+    # default, sources.AVATURE_PAGES). A list that stops at the limit is said not to be the whole board.
+    max_pages: int = field(default=0, compare=False)
 
     @property
     def label(self) -> str:
@@ -1094,7 +1100,13 @@ def _board(entry, path: Path, strict: bool = True) -> Board:
     if unknown := set(own) - set(Filters.__dataclass_fields__):
         raise ConfigError(f"{path}: {entry['source']}:{entry['board']}: unknown filter setting(s): "
                           f"{', '.join(sorted(map(str, unknown)))}")
-    return Board(str(entry["source"]), str(entry["board"]), entry.get("name") or "", careers, dict(own))
+    pages = entry.get("max_pages", 0)
+    if pages and entry["source"] != "avature":
+        raise ConfigError(f"{path}: {entry['source']}:{entry['board']}: max_pages is for an Avature board only")
+    if isinstance(pages, bool) or not isinstance(pages, int) or not 0 <= pages <= MAX_PAGES:
+        raise ConfigError(f"{path}: {entry['source']}:{entry['board']}: max_pages is how many search pages of a "
+                          f"portal are read at most, a whole number from 1 to {MAX_PAGES}, got {pages!r}")
+    return Board(str(entry["source"]), str(entry["board"]), entry.get("name") or "", careers, dict(own), pages)
 
 
 def _texts(raw, name: str, path: Path) -> list[str]:
@@ -1151,10 +1163,11 @@ def _tracks(raw, base: dict, path: Path) -> list[tuple[list[str], Filters]]:
 def _item(b: Board) -> str | dict:
     """A board as the watchlist writes it: "greenhouse:stripe", or a mapping when it has a name, careers link or
     filters of its own."""
-    if not (b.name or b.careers or b.filters):
+    if not (b.name or b.careers or b.filters or b.max_pages):
         return b.entry
     return {"source": b.source, "board": b.board, **({"name": b.name} if b.name else {}),
-            **({"careers": b.careers} if b.careers else {}), **({"filters": b.filters} if b.filters else {})}
+            **({"careers": b.careers} if b.careers else {}), **({"filters": b.filters} if b.filters else {}),
+            **({"max_pages": b.max_pages} if b.max_pages else {})}
 
 
 FETCH_EVERY = timedelta(hours=6)  # fetch_every's default
@@ -1440,7 +1453,8 @@ def add_board(path: Path, entry: str, name: str = "", careers: str = "") -> Conf
         companies.append(_item(Board(new.source, new.board, name, new.careers)))
     elif name or new.careers:
         old = _board(companies[at], path, strict=False)
-        companies[at] = _item(Board(new.source, new.board, name or old.name, new.careers or old.careers, old.filters))
+        companies[at] = _item(Board(new.source, new.board, name or old.name, new.careers or old.careers, old.filters,
+                                    old.max_pages))
     return save(path, {"companies": companies})
 
 

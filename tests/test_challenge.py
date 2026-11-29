@@ -52,7 +52,12 @@ def results_page(offset: int, results=RESULTS, per_page: int = 3) -> str:
     rows = "".join(f'<article class="article--result"><h3><a href="{HOST}/en_US/careers/JobDetail/{t.replace(" ", "-")}'
                    f'/{i}">{t}</a></h3><a class="button" href="{HOST}/en_US/careers/JobDetail/{i}">Apply</a></article>'
                    for i, t in results[offset:offset + per_page])
-    return f"<!doctype html><html><head><title>Job Search</title></head><body>{rows}</body></html>"
+    form = ('<form action="/careers/SearchJobs" method="get"><input type="text" name="search" value="secret-typed">'
+            '<input type="hidden" name="csrf" value="s3cr3t"><select name="3_5_3"><option value="">Any</option>'
+            '<option value="1001">Boulder, CO</option><option value="1002">Remote</option></select></form>')
+    more = (f'<a class="next" href="{HOST}/careers/SearchJobs/?jobRecordsPerPage=3&amp;jobOffset={offset + per_page}">'
+            "Next</a>")
+    return f"<!doctype html><html><head><title>Job Search</title></head><body>{form}{rows}{more}</body></html>"
 
 
 class Site:
@@ -275,6 +280,22 @@ def test_a_portal_whose_lists_answer_empty_is_read_from_its_search_page(cfg, sit
     assert any(a["url"].endswith("/en_US/careers/sitemap.xml") and a["chars"] == 0 for a in out.asked)
 
 
+def test_a_solve_that_stops_at_the_page_limit_says_it_read_part_of_the_board(cfg, site, chromium, web):
+    site.passed.set()
+    site.lists_empty = True
+    cfg.path.write_text(cfg.path.read_text().replace("name: Initech}", "name: Initech, max_pages: 1}"))
+    out = solve(config.load(cfg.path), site, wait=30)
+    assert out.ok and out.jobs == 2  # the engineers of the first page's three results; the second page was never read
+    assert out.said.startswith("Initech answers: 2 open jobs, 2 new.")
+    assert "Not the whole board: read 3 results (the 1-page limit stopped it); raise this board's max_pages" in out.said
+    store = Store(cfg.state)
+    try:
+        assert any("Not the whole board" in " ".join(e["detail"]) for e in store.activity()
+                   if e["text"].startswith("Passed Initech's check"))
+    finally:
+        store.close()
+
+
 def test_a_board_that_lists_no_jobs_is_read_nothing_not_success(cfg, site, chromium, web):
     site.passed.set()
     site.lists_empty, site.results = True, []  # past the check, and nothing anywhere
@@ -342,6 +363,13 @@ def test_the_trace_tells_each_step_of_the_strategies_and_what_a_visitor_sees(cfg
     seen = got["looks"][0]  # the window at the board's search page, once settled
     assert seen["url"].startswith(f"{HOST}/careers/SearchJobs/") and seen["job_links"] == 6 and not seen["bot_check"]
     assert seen["job_link_samples"][0][1] == "Senior Platform Engineer"
+    form = seen["forms"][0]  # the search form's fields, to see what a portal can be filtered by (never their values)
+    assert form["action"] == "/careers/SearchJobs"
+    assert [(f["name"], f["tag"]) for f in form["fields"]] == [("search", "input"), ("csrf", "input"),
+                                                              ("3_5_3", "select")]
+    assert form["fields"][2]["options"] == [["", "Any"], ["1001", "Boulder, CO"], ["1002", "Remote"]]
+    assert seen["paging"] == [f"{HOST}/careers/SearchJobs/?jobRecordsPerPage=3&jobOffset=3"]
+    assert "secret-typed" not in trace.read_text() and "s3cr3t" not in trace.read_text()
     assert any(a["url"].endswith("/en_US/careers/sitemap.xml") and a["chars"] == 0 for a in got["asked"])
     assert "aws-waf-token" in got["window"]["cookie_names"]
     assert "initech-ok" not in trace.read_text()  # cookie names only, never a value

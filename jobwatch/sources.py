@@ -1071,9 +1071,15 @@ def _page_title(text: str) -> str:
 
 
 def _around_job_link(text: str, size: int = 1500) -> str:
-    """The page's markup around its first JobDetail link: how a result is laid out, for a trace."""
+    """The page's markup around its first JobDetail link: how a result is laid out, for a trace. What a form's
+    fields hold (a typed search, a hidden token) is left out."""
     at = (text or "").find("JobDetail")
-    return text[max(0, at - size // 3):at + size] if at >= 0 else ""
+    return without_field_values(text[max(0, at - size // 3):at + size] if at >= 0 else "")
+
+
+def without_field_values(markup: str) -> str:
+    """The markup without what its form fields hold (a typed search, a hidden token): for a trace."""
+    return re.sub(r"(<(?:input|textarea)\b[^>]*?)\s\bvalue\s*=\s*(\"[^\"]*\"|'[^']*')", r"\1", markup, flags=re.I)
 
 
 def trace_pages(source: str, board: str) -> list[str]:
@@ -1226,12 +1232,31 @@ def _avature_feed(base: str, term: str, get) -> list[tuple[str, str, datetime | 
     return found
 
 
-def _avature_search(base: str, term: str, get, cap: int = SEARCH_CAP) -> list[tuple[str, str, None]]:
+_HEADING = re.compile(r"<h[1-4]\b[^>]*>.*?</h[1-4]\s*>", re.S | re.I)
+_AVATURE_TOTAL = re.compile(r"\bof\s+([\d,]+\+?)\s+results?\b", re.I)  # "1-9 of 10+ results" over a page's results
+
+
+def _avature_results(markup: str, url: str, known: dict) -> dict[str, tuple[str, str]]:
+    """{posting number: (link, title)} for the postings `markup` links to (`url` is where it was read) that aren't
+    in `known` already, each titled by the longest text among its links."""
+    out: dict[str, tuple[str, str]] = {}
+    for href, inner in _ANCHOR.findall(markup):
+        link = urljoin(url, html.unescape(href))
+        pid, title = _avature_id(link), html_to_text(inner).strip()
+        if pid and title and "qtvc=" not in link and pid not in known and len(title) > len(out.get(pid, ("", ""))[1]):
+            out[pid] = (link, title)
+    return out
+
+
+def _avature_search(base: str, term: str, get, cap: int = SEARCH_CAP, pages: int = 0,
+                    limits: list | None = None) -> list[tuple[str, str, None]]:
     """(link, title, None) for a search's roles on the portal's public search page, page after page until a page
-    brings nothing new, `cap` roles or AVATURE_PAGES pages. A portal with no search page (404) has none here."""
+    brings nothing new, `cap` roles or `pages` pages (AVATURE_PAGES unless a board says more). A portal with no
+    search page (404) has none here. A list that stops at a limit before the portal's own total is reached is
+    noted in `limits` (what stopped it, how many were read, of how many the portal says there are)."""
     found: dict[str, tuple[str, str, None]] = {}
-    offset = 0
-    for _ in range(AVATURE_PAGES):
+    offset, pages, total, stopped = 0, pages or AVATURE_PAGES, "", ""
+    for _ in range(pages):
         params = {"search": term} if term else {}
         url = f"{base}/SearchJobs/?" + urlencode({**params, "jobRecordsPerPage": AVATURE_PER_PAGE, "jobOffset": offset})
         try:
@@ -1242,48 +1267,62 @@ def _avature_search(base: str, term: str, get, cap: int = SEARCH_CAP) -> list[tu
         if challenge_page(text):
             note("search page", url=url, chars=len(text), title=_page_title(text), challenged=True)
             raise Refused(f"{url}: {CHALLENGED}")
-        titles: dict[str, tuple[str, str]] = {}  # a result links to its posting more than once: its title is the
-        anchors = job_anchors = 0                # longest text among them ("Apply" is a link too)
-        for href, inner in _ANCHOR.findall(text):
+        # A result links to its posting more than once (its category, its title, its place, "Apply"): its title is the
+        # link in its heading, else the longest text among them.
+        titles = _avature_results(text, url, found)
+        titles.update(_avature_results(" ".join(_HEADING.findall(text)), url, found))  # a heading's link is the title
+        anchors = job_anchors = 0
+        for href, _ in _ANCHOR.findall(text):
             anchors += 1
-            link = urljoin(url, html.unescape(href))
-            pid, title = _avature_id(link), html_to_text(inner).strip()
-            job_anchors += bool(pid)
-            if not (pid and title and "qtvc=" not in link) or pid in found:
-                continue
-            if len(title) > len(titles.get(pid, ("", ""))[1]):
-                titles[pid] = (link, title)
-        note("search page", url=url, chars=len(text), title=_page_title(text),
-             text=" ".join(html_to_text(text).split())[:300], anchors=anchors, job_links=job_anchors,
-             jobdetail_mentions=text.count("JobDetail"), new_roles=len(titles),
-             roles_so_far=len(found) + len(titles), markup=_around_job_link(text))
+            job_anchors += bool(_avature_id(urljoin(url, html.unescape(href))))
+        if STEPS is not None:
+            note("search page", url=url, chars=len(text), title=_page_title(text),
+                 text=" ".join(html_to_text(text).split())[:300], anchors=anchors, job_links=job_anchors,
+                 jobdetail_mentions=text.count("JobDetail"), new_roles=len(titles),
+                 roles_so_far=len(found) + len(titles), markup=_around_job_link(text))
         for pid, (link, title) in titles.items():
             found[pid] = (link, title, None)
-        if not titles or len(found) >= cap:
+        if m := _AVATURE_TOTAL.search(text):
+            total = m.group(1)
+        if not titles:
+            break
+        if len(found) >= cap:
+            stopped = f"the {cap:,}-role limit" if cap >= SEARCH_CAP else ""
             break
         offset += len(titles)
-    else:  # a portal with more results than AVATURE_PAGES pages hold is listed only that far
-        note("search page limit", term=term, pages=AVATURE_PAGES, roles=len(found))
+    else:  # a portal with more results than `pages` pages hold is listed only that far
+        stopped = f"the {pages}-page limit"
+    if stopped and not (total.isdigit() and int(total) <= len(found)):  # unless the portal's own total was reached
+        note("search page limit", term=term, pages=pages, roles=len(found), of=total)
+        if limits is not None:
+            limits.append({"why": stopped, "read": len(found), "of": total})
     return list(found.values())[:cap]
 
 
-def fetch_avature(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
+def fetch_avature(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP, places=(),
+                  max_pages: int = 0) -> list[Job]:
     """The roles on an Avature portal whose titles have one of the `search` terms' words (all of them, with no
     terms), listed from its sitemap, else its feed, else its search page; only the ones whose titles pass `wanted`
-    and that aren't in `known` are read in full, from their pages."""
+    and that aren't in `known` are read in full, from their pages. With no title words, `places` (plain words of
+    the person's location filters) are what the feed and the search page are asked for, and any title they list
+    stays: the portal's own keyword search matches a posting's place. A search page is read `max_pages` pages deep
+    (AVATURE_PAGES without it); a list that stops at that limit, or at `cap` roles, short of the portal's own
+    total is raised as Partial, so it is kept but never taken as the whole board."""
     get = get or get_text
     base = _avature_base(board)
-    note("avature", board=board, terms=list(search))
+    asked = list(search) or list(places) or [""]
+    limits: list[dict] = []
+    note("avature", board=board, terms=list(search), places=list(places), max_pages=max_pages)
     links = _avature_sitemap(base, get)
     via = "sitemap"
     if links:
         found = [(link, _avature_slug_title(link), None) for link in links]
     else:
         via = "feed"
-        found = [f for term in search or [""] for f in _avature_feed(base, term, get)]
+        found = [f for term in asked for f in _avature_feed(base, term, get)]
     if not found:
         via = "search page"
-        found = [f for term in search or [""] for f in _avature_search(base, term, get, cap)]
+        found = [f for term in asked for f in _avature_search(base, term, get, cap, max_pages, limits)]
     listed: dict[str, tuple] = {}
     for link, title, posted in found:
         if title and (not search or _title_has(title, search)):
@@ -1302,7 +1341,13 @@ def fetch_avature(board: str, get=None, search=(), wanted=None, known=None, cap=
         if wanted and not wanted(j.title):
             return j
         return _unread_if_refused(lambda: _avature_read(j, get), j)
-    return _details(list(listed.items())[:cap], job, AVATURE_WORKERS)
+    jobs = _details(list(listed.items())[:cap], job, AVATURE_WORKERS)
+    if limits and cap >= SEARCH_CAP:  # a caller that asked for a few roles (a look at the list) knows it is partial
+        first = limits[0]
+        of = f" of {first['of']}" if first["of"] else ""
+        raise Partial(f"read {first['read']:,}{of} results ({first['why']} stopped it); raise this board's max_pages "
+                      "in the watchlist, or narrow its location filter", jobs)
+    return jobs
 
 
 def _inner_div(page: str, start: int, tag: re.Pattern = _DIV) -> str:
@@ -2649,6 +2694,9 @@ class Source:
     posts: bool = False
     # Read newest first, only partway (a VC portfolio board): a job missing from a read hasn't closed.
     newest_first: bool = False
+    # Settings its fetch takes besides the common ones (fetch's keyword arguments): the places to search for, the
+    # most search pages to read. A source that doesn't list one is never passed it.
+    options: tuple[str, ...] = ()
 
 
 SOURCES = {
@@ -2671,7 +2719,8 @@ SOURCES = {
                      fetch_oracle),
     "smartrecruiters": Source("smartrecruiters", "", None, "https://careers.smartrecruiters.com/{board}",
                               fetch_smartrecruiters),
-    "avature": Source("avature", "", None, "https://{board}/SearchJobs", fetch_avature),
+    "avature": Source("avature", "", None, "https://{board}/SearchJobs", fetch_avature,
+                      options=("places", "max_pages")),
     "icims": Source("icims", "", None, "https://{host}/jobs/search", fetch_icims),
     "jobvite": Source("jobvite", "", None, JOBVITE_LIST, fetch_jobvite),
     "gem": Source("gem", "https://api.gem.com/job_board/v0/{board}/job_posts/", parse_gem, "https://jobs.gem.com/{board}"),
@@ -2744,7 +2793,8 @@ def candidate_home(url: str) -> str | None:
     return careers_url(*found) + "/userHome"
 
 
-def fetch(source: str, board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
+def fetch(source: str, board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP,
+          **options) -> list[Job]:
     """The open roles on one company's board. `get` replaces the HTTP call (tests, caching).
 
     Greenhouse, Lever, Ashby, Workable and Jibe return every role; Google every role whose title has a `search`
@@ -2752,10 +2802,12 @@ def fetch(source: str, board: str, get=None, search=(), wanted=None, known=None,
     Oracle and SmartRecruiters are searched for each of `search` (plain title words; nothing searches for
     everything), reading in full only the postings whose
     title passes `wanted` and that aren't in `known` (key -> Job, read before) already. HN's Who is hiring returns
-    every post in its thread, one job each, for many companies."""
+    every post in its thread, one job each, for many companies. `options` (places, max_pages) go to the sources that
+    take them (Source.options) and are left out for the rest."""
     src = SOURCES[source]
     if src.search:
-        return src.search(board, get, search=search, wanted=wanted, known=known, cap=cap)
+        mine = {k: v for k, v in options.items() if k in src.options}
+        return src.search(board, get, search=search, wanted=wanted, known=known, cap=cap, **mine)
     return src.parse((get or get_json)(src.api.format(board=board)), board)
 
 

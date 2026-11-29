@@ -283,7 +283,11 @@ def _digest(args, cfg, store):
 
 
 def cmd_fetch(args, cfg, store):
-    print(report.fetch_summary(fetch_all(cfg, store, reread=tuple(args.reread), every_board=args.all)))
+    try:
+        print(report.fetch_summary(fetch_all(cfg, store, reread=tuple(args.reread), every_board=args.all,
+                                             only=args.only)))
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
 
 
 def cmd_solve(args, cfg, store):
@@ -1798,6 +1802,34 @@ def cmd_tidy(args, cfg, store):
         reminders.refresh(cfg, store, [f["key"] for f in found])
 
 
+def cmd_discard(args, cfg, store):
+    """`jobwatch discard BOARD`: the board's saved jobs the filters would not keep, listed; dropped with --apply."""
+    from . import challenge, discard
+    from .watch import ACTIVITY_LINES
+
+    p = discard.plan(cfg, store, challenge.board_named(cfg, args.board))
+    plural = lambda n: f"{n:,} job{'s' * (n != 1)}"  # noqa: E731
+    print(f"{p.label} ({p.entry}): {plural(p.saved)} saved")
+    print(f"  your filters would not keep: {len(p.drop):,}")
+    print(f"  pass your filters: {p.kept:,}  (Today shows these, and scoring reads them)")
+    print(f"  left alone (acted on, noted or scored): {p.left:,}")
+    print(f"  scored: {p.scored:,} of the {p.saved:,}")
+    if not p.drop:
+        print("Nothing to drop.")
+        return
+    if not args.apply:
+        for key, title in p.drop:
+            print(f"  {title}  {key}")
+        print("Nothing changed: add --apply to drop these (after a copy of the database). A check saves them again "
+              "if the board still lists them: read it narrower first (a plain word in your location filters, or "
+              "max_pages).")
+        return
+    print(f"Copy of the database: {discard.apply(store, p)}")
+    print(f"Dropped {plural(len(p.drop))}.")
+    store.log("boards", f"Dropped {plural(len(p.drop))} {p.label}'s read saved that your filters would not keep",
+              by="cli", detail=[f"{title}  {key}" for key, title in p.drop[:ACTIVITY_LINES]])
+
+
 def cmd_snooze(args, cfg, store):
     """Every name is tried: one that is ambiguous or not open is reported, the rest still snooze, and the exit
     status is nonzero at the end."""
@@ -2641,6 +2673,9 @@ def build_parser() -> argparse.ArgumentParser:
                         "`jobwatch list` shows them): after a jobwatch update that reads their pages better")
     p.add_argument("--all", action="store_true", help="read the slow boards too, even if they aren't due yet (see "
                                                       "slow_boards in the watchlist)")
+    p.add_argument("--only", metavar="BOARD", default="",
+                   help="read just this board (by name or entry), paused or not, and nothing else: the page's Retry "
+                        "now. A board whose check you passed in a window is read in jobwatch's own browser")
     p.set_defaults(func=cmd_fetch)
 
     p = sub.add_parser("solve", help="a board Blocked by a \"prove you are human\" check: open its careers page in a "
@@ -3647,6 +3682,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="say what would change per application, and change nothing")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_tidy, read_only_when_dry=True)
+
+    p = sub.add_parser("discard", help="the jobs a board's read saved that your filters would not keep (a portal with "
+                       "thousands of listings saves them all): listed, and dropped with --apply, after a copy of the "
+                       "database. A job you acted on, noted, queued or scored stays. Read-only without --apply")
+    p.add_argument("board", metavar="BOARD", help="the board, by name or entry, as the watchlist has it")
+    p.add_argument("--apply", action="store_true", help="drop them: copy the database first, then VACUUM")
+    p.set_defaults(func=cmd_discard, read_only=True)
 
     p = sub.add_parser("hidden", help="what the filters hide from Today, by filter; name one (e.g. excluded) to "
                        "list its jobs and why. Read-only")

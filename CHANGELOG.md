@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed: **a big Avature portal is no longer read nine jobs at a time up to a blind page limit and called the whole
+  board.** With no plain title words, a plain word in your `filters.locations` is now the portal's search word, so
+  only those places are listed. A list that stops at the page limit (20 pages, or the board's `max_pages` in the
+  watchlist, up to 5000) before the portal's own total keeps what it read, closes nothing it did not read, and says
+  "read 180 of 10+ results ... raise this board's max_pages in the watchlist, or narrow its location filter" in the
+  check, the page and `jobwatch solve`. A result's title is the link in its heading, not the longest link of its
+  card. New: `jobwatch discard BOARD` lists the jobs a board's read saved that your filters would not keep (with how
+  many were scored), and `--apply` drops them after a copy of the database; jobs you acted on, noted, queued or
+  scored stay. `jobwatch fetch --only BOARD` reads one board, as the page's Retry now does.
+
 - Fixed: **"Based in the United States" no longer shows as a gap for someone who lives and may work there.** The fit
   scorer's profile drops the home location on purpose, and a resume has no work authorization, so a posting's location,
   work-authorization or "based in <country>" requirement could never be met. In every `scoring.context` setting the

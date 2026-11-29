@@ -17,7 +17,7 @@ companies:
   - amazon:amazon                                       # Amazon and AWS in the US (amazon/any: all)
   - {source: oracle, board: initech.fa.us2/CX_1001, name: Initech}  # pod.fa.region/site, from a job link
   - smartrecruiters:Initech                             # careers.smartrecruiters.com/Initech
-  - {source: avature, board: careers.initech.example/careers, name: Initech}  # an Avature portal: host/portal
+  - {source: avature, board: careers.initech.example/careers, name: Initech}  # an Avature portal: host/portal (max_pages: 60 reads more search pages)
   - icims:initech                                       # careers-initech.icims.com (jobs-initech.icims.com: the host)
   - jobvite:initech                                     # jobs.jobvite.com/initech
   - recruitee:initech                                   # initech.recruitee.com

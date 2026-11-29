@@ -32,7 +32,7 @@ from urllib.parse import urlparse
 
 from . import failures, sources
 from .config import Board, Config
-from .filters import search_terms
+from .filters import board_reads
 
 INSTALL = "pip install 'jobwatch[browser]' && python -m playwright install chromium"
 MISSING = f"Passing a site's check in a browser window needs Playwright and its Chromium: {INSTALL}"
@@ -132,8 +132,8 @@ class Browser:
             seen = page.evaluate(_LOOK)
             return {"url": page.url, "title": page.title(), "text": seen["text"][:chars],
                     "bot_check": sources.challenge_page(html), "html_chars": len(html), "links": seen["links"],
-                    "job_links": seen["jobs"], "job_link_samples": seen["samples"],
-                    "markup": sources._around_job_link(html),
+                    "job_links": seen["jobs"], "job_link_samples": seen["samples"], "forms": seen["forms"],
+                    "paging": seen["paging"], "markup": sources._around_job_link(html),
                     "cookie_names": sorted({c["name"] for c in page.context.cookies()})}
         return self.call(look)
 
@@ -214,8 +214,15 @@ class Browser:
 
 _LOOK = """() => {
   const jobs = [...document.querySelectorAll('a[href*="JobDetail"]')];
+  // the page's forms: what a visitor can filter by (field names, a select's options; never what is typed or hidden)
+  const forms = [...document.forms].map(f => ({ action: f.getAttribute("action"), method: f.method,
+    fields: [...f.elements].filter(e => e.name).map(e => ({ name: e.name, tag: e.tagName.toLowerCase(), type: e.type,
+      options: e.tagName === "SELECT" ? [...e.options].slice(0, 80).map(o => [o.value, o.text.trim().slice(0, 60)])
+                                      : undefined })) }));
+  const paging = [...new Set([...document.querySelectorAll('a[href*="jobOffset"]')].map(a => a.href))].slice(0, 6);
   return { text: document.body ? document.body.innerText : "", links: document.querySelectorAll("a[href]").length,
-           jobs: jobs.length, samples: jobs.slice(0, 5).map(a => [a.href, (a.innerText || "").trim().slice(0, 100)]) };
+           jobs: jobs.length, samples: jobs.slice(0, 5).map(a => [a.href, (a.innerText || "").trim().slice(0, 100)]),
+           forms: forms, paging: paging };
 }"""
 
 _FETCH = """async ([url, body, ms]) => {
@@ -271,7 +278,7 @@ def asked_entry(url: str, got: dict) -> dict:
         return {"url": url, "failed": failed}
     text = got.get("text") or ""
     entry = {"url": url, "status": got.get("status"), "type": got.get("type") or "", "chars": len(text),
-             "start": " ".join(text[:300].split())}
+             "start": " ".join(sources.without_field_values(text[:3000]).split())[:300]}
     if flags := {k: v for k, v in (got.get("headers") or {}).items() if v}:  # the bot-check headers the site set
         entry["bot_headers"] = flags
     if (landed := got.get("url")) and landed != url:
@@ -430,7 +437,7 @@ def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, 
     since = lambda: time.monotonic() - started  # noqa: E731
     who = b.name or b.board
     url = sources.careers_url(b.source, b.board)
-    terms = search_terms(cfg.filters_of(b))
+    reads = board_reads(b, cfg.filters_of(b))
     waited = 0.0
     tick("opening", 0.0)
     with _noting(trace) as steps, Browser(profile_dir(cfg, b.entry), headless=headless, prepare=prepare) as browser:
@@ -455,7 +462,7 @@ def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, 
             waited += took
             tick("reading", since())
             try:  # a look at the list alone (its first page, no posting read, nothing saved): is the window let in?
-                sources.fetch(b.source, b.board, browser.get, search=terms, wanted=_never, cap=1)
+                sources.fetch(b.source, b.board, browser.get, **reads, wanted=_never, cap=1)
                 break
             except sources.Refused as e:
                 if not failures.challenged("blocked", str(e)) or since() >= wait:
@@ -502,13 +509,17 @@ def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, 
                       detail=[said])
             return Outcome(b.entry, False, said, waited=waited, seconds=since(), asked=asked, **traced)
         store.set_clearance(b.entry)
+        # a list that stopped at a limit is never presented as the whole board (fetch_all keeps it as a partial read)
+        part = report.warnings.get(b.entry, "").removeprefix("read partway: ")
+        part = f" Not the whole board: {part}." if part else ""
         store.log("boards", f"Passed {who}'s check in a browser window: {_plural(report.jobs, 'open job')}, "
                   f"{len(report.new)} new", by=by,
-                  detail=["Later checks read it in jobwatch's own browser, for as long as the site lets them."])
+                  detail=([part.strip()] if part else []) +
+                  ["Later checks read it in jobwatch's own browser, for as long as the site lets them."])
     finally:
         store.close()
-    return Outcome(b.entry, True, f"{who} answers: {_plural(report.jobs, 'open job')}, {len(report.new)} new. Later "
-                   "checks read it in jobwatch's own browser while the site lets them.",
+    return Outcome(b.entry, True, f"{who} answers: {_plural(report.jobs, 'open job')}, {len(report.new)} new.{part} "
+                   "Later checks read it in jobwatch's own browser while the site lets them.",
                    jobs=report.jobs, new=len(report.new), waited=waited, seconds=since(), asked=asked, **traced)
 
 

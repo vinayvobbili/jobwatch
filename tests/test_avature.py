@@ -24,6 +24,7 @@ PAGE = (FIXTURES / "avature_job.html").read_text(encoding="utf-8")
 BOARD = "careers.initech.example/careers"
 FDE = "https://careers.initech.example/en_US/careers/JobDetail/Senior-Platform-Engineer/31415"
 FEED_SEARCH = "https://careers.initech.example/careers/SearchJobs/feed/?search=platform"
+FEED_PLACES = "https://careers.initech.example/careers/SearchJobs/feed/?search=boulder"
 
 # A posting on another company's portal, trimmed: other labels (Location, Business Area), no date, no og:url.
 BLOOMBERG = "https://bloomberg.avature.net/careers/JobDetail/Buyside-Pre-Sales-Engineer-OMS-Enterprise-Sales-" \
@@ -213,10 +214,12 @@ def test_a_portal_without_postings_in_its_sitemap_is_read_from_its_feed():
     assert jobs["31415"].url == "https://careers.initech.example/careers/JobDetail/Senior-Platform-Engineer/31415"
 
 
-def search_page(*results) -> str:
-    """A portal's public search page: each (link, title) result links to its posting by title, then by Apply."""
-    return "<html><body>" + "".join(f'<h3><a class="link" href="{link}">{title}</a></h3><a href="{link}">Apply</a>'
-                                    for link, title in results) + "</body></html>"
+def search_page(*results, total: str = "") -> str:
+    """A portal's public search page: each (link, title) result links to its posting by title, then by Apply.
+    `total` is the line a portal puts over its results ("1-9 of 10+ results")."""
+    return "<html><body>" + (f"<p>{total}</p>" if total else "") + "".join(
+        f'<h3><a class="link" href="{link}">{title}</a></h3><a href="{link}">Apply</a>'
+        for link, title in results) + "</body></html>"
 
 
 def search_url(offset: int, term: str = "platform") -> str:
@@ -253,24 +256,144 @@ def test_the_search_page_stops_at_the_cap_and_at_a_page_with_nothing_new():
     assert len(sources.fetch("avature", BOARD, web, search=["platform"], wanted=lambda t: False, cap=1)) == 1
 
 
-def test_a_portal_with_more_results_than_the_page_limit_is_listed_that_far_and_a_trace_says_so(monkeypatch):
+LEAD, OPS, QA = ("/en_US/careers/JobDetail/Platform-Lead/27183", "/en_US/careers/JobDetail/Platform-Ops/27184",
+                 "/en_US/careers/JobDetail/Platform-QA/27186")
+
+
+def three_pages(total: str) -> dict:
+    """A portal whose results run on past what two pages hold: 2, then 1, then 1 more; `total` is what it says."""
+    return {**EMPTY_LISTS,
+            search_url(0): search_page((FDE, "Senior Platform Engineer"), (LEAD, "Platform Lead"), total=total),
+            search_url(2): search_page((OPS, "Platform Ops"), total=total),
+            search_url(3): search_page((QA, "Platform QA"), total=total)}
+
+
+def test_a_results_title_is_the_link_in_its_heading_not_the_longest_link_of_its_card():
+    link = "https://careers.initech.example/en_US/careers/JobDetail?jobId=27190"
+    card = (f'<article><span class="pretitle"><a href="{link}">Consulting</a></span>'
+            f'<h3 class="title"><a href="{link}">\n  Platform Lead\n </a></h3>'
+            f'<div class="subtitle"><a href="{link}">Boulder, Colorado, United States of America</a></div></article>')
+    other = "https://careers.initech.example/en_US/careers/JobDetail?jobId=27191"  # a card with no heading at all
+    bare = f'<a href="{other}">Data Engineer</a><a href="{other}">Apply</a>'
+    web = FakeWeb({**EMPTY_LISTS, FEED_PLACES: "", search_url(0, "boulder"): f"<html><body>{card}{bare}</body></html>",
+                   search_url(2, "boulder"): search_page()})
+    jobs = sources.fetch("avature", BOARD, web, places=["boulder"], wanted=lambda t: False)
+    assert {j.id: j.title for j in jobs} == {"27190": "Platform Lead", "27191": "Data Engineer"}
+
+
+def test_a_portal_with_more_results_than_the_page_limit_is_read_that_far_and_not_called_whole(monkeypatch):
     steps: list[dict] = []
     monkeypatch.setattr(sources, "STEPS", steps)
     monkeypatch.setattr(sources, "AVATURE_PAGES", 2)
-    pages = {search_url(0): search_page((FDE, "Senior Platform Engineer"),
-                                        ("/en_US/careers/JobDetail/Platform-Lead/27183", "Platform Lead")),
-             search_url(2): search_page(("/en_US/careers/JobDetail/Platform-Ops/27184", "Platform Ops")),
-             search_url(3): search_page(("/en_US/careers/JobDetail/Platform-QA/27186", "Platform QA"))}
-    jobs = sources.fetch("avature", BOARD, FakeWeb({**EMPTY_LISTS, **pages}), search=["platform"],
-                         wanted=lambda t: False)
-    assert len(jobs) == 3  # the third page is never asked for
+    with pytest.raises(sources.Partial) as stopped:  # what was read is kept, and nothing unread is taken as closed
+        sources.fetch("avature", BOARD, FakeWeb(three_pages("1-2 of 10+ results")), search=["platform"],
+                      wanted=lambda t: False)
+    assert [j.id for j in stopped.value.jobs] == ["31415", "27183", "27184"]  # the third page is never asked for
+    assert str(stopped.value) == ("read 3 of 10+ results (the 2-page limit stopped it); raise this board's max_pages "
+                                  "in the watchlist, or narrow its location filter")
     by_step = {}
     for s in steps:
         by_step.setdefault(s["step"], []).append(s)
     assert [s["new_roles"] for s in by_step["search page"]] == [2, 1]
     assert by_step["search page"][0]["job_links"] == 4  # each result links to its posting twice
-    assert by_step["search page limit"] == [{"step": "search page limit", "term": "platform", "pages": 2, "roles": 3}]
+    assert by_step["search page limit"] == [{"step": "search page limit", "term": "platform", "pages": 2, "roles": 3,
+                                             "of": "10+"}]
     assert by_step["avature listed"][0]["via"] == "search page"
+
+
+def test_a_boards_max_pages_raises_the_limit_and_a_list_that_ends_is_whole(monkeypatch):
+    monkeypatch.setattr(sources, "AVATURE_PAGES", 2)
+    web = FakeWeb({**three_pages("1-2 of 10+ results"), search_url(4): search_page()})
+    jobs = sources.fetch("avature", BOARD, web, search=["platform"], wanted=lambda t: False, max_pages=5)
+    assert len(jobs) == 4  # the list ended by itself, on its fifth page: nothing stopped it
+    assert web.calls[-3:] == [search_url(2), search_url(3), search_url(4)]
+
+
+def test_a_list_whose_total_is_reached_at_the_limit_is_whole(monkeypatch):
+    monkeypatch.setattr(sources, "AVATURE_PAGES", 1)
+    web = FakeWeb({**EMPTY_LISTS, search_url(0): search_page((FDE, "Senior Platform Engineer"), (LEAD, "Platform Lead"),
+                                                             total="1-2 of 2 results")})
+    assert len(sources.fetch("avature", BOARD, web, search=["platform"], wanted=lambda t: False)) == 2
+
+
+def test_a_search_for_places_asks_the_portal_for_them_and_keeps_every_title_it_lists():
+    web = FakeWeb({**EMPTY_LISTS, FEED_PLACES: "",
+                   search_url(0, "boulder"): search_page((FDE, "Senior Platform Engineer"), (LEAD, "Office Manager")),
+                   search_url(2, "boulder"): search_page()})
+    jobs = sources.fetch("avature", BOARD, web, places=["boulder"], wanted=lambda t: False)
+    assert [j.title for j in jobs] == ["Senior Platform Engineer", "Office Manager"]  # places aren't title words
+    assert search_url(0, "boulder") in web.calls
+
+
+def test_a_board_is_read_for_its_title_words_else_its_places_and_for_avature_only():
+    from jobwatch import filters
+    from jobwatch.config import Board
+
+    f = filters.Filters.from_dict({"titles": [r"^(?!.*intern).*\bengineer\b"],
+                                   "locations": ["remote", "Boulder", r"Den.*"]})
+    avature, workday = Board("avature", BOARD, max_pages=60), Board("workday", "initech.wd5/Careers")
+    assert filters.board_reads(avature, f) == {"search": [], "places": ["remote", "Boulder"], "max_pages": 60}
+    assert filters.board_reads(workday, f) == {"search": []}  # a keyword search that matches places isn't known here
+    plain = filters.Filters.from_dict({"titles": ["platform"], "locations": ["Boulder"]})
+    assert filters.board_reads(Board("avature", BOARD), plain) == {"search": ["platform"]}  # title words go first
+    assert filters.board_reads(Board("avature", BOARD), filters.Filters()) == {"search": []}
+
+
+def test_max_pages_is_a_setting_of_an_avature_board_in_the_watchlist(tmp_path):
+    from jobwatch import config
+
+    def load(entry: str):
+        path = tmp_path / "jobwatch.yaml"
+        path.write_text(f"companies:\n  - {entry}\nstate: state.db\ncache: cache\n")
+        return config.load(path)
+
+    cfg = load(f"{{source: avature, board: {BOARD}, name: Initech, max_pages: 60}}")
+    assert cfg.boards[0].max_pages == 60
+    assert config._item(cfg.boards[0]) == {"source": "avature", "board": BOARD, "name": "Initech", "max_pages": 60}
+    assert load(f"{{source: avature, board: {BOARD}}}").boards[0].max_pages == 0
+    with pytest.raises(config.ConfigError, match="max_pages is how many search pages"):
+        load(f"{{source: avature, board: {BOARD}, max_pages: lots}}")
+    with pytest.raises(config.ConfigError, match="max_pages is for an Avature board"):
+        load("{source: lever, board: globex, max_pages: 60}")
+
+
+def test_fetch_only_reads_one_board_and_says_what_it_read_and_that_it_was_not_whole(tmp_path, monkeypatch, capsys):
+    from jobwatch import cli
+
+    path = tmp_path / "jobwatch.yaml"
+    path.write_text(f"companies:\n  - {{source: avature, board: {BOARD}, name: Initech, max_pages: 2}}\n"
+                    "  - lever:globex\nfilters:\n  locations: [boulder]\nstate: state.db\ncache: cache\n")
+    first = search_page((FDE, "Senior Platform Engineer"), (LEAD, "Office Manager"), total="1-2 of 40 results")
+    second = search_page((OPS, "Facilities Coordinator"), total="3-3 of 40 results")
+    postings = {f"https://careers.initech.example{p}": PAGE
+                for p in (FDE.removeprefix("https://careers.initech.example"), LEAD, OPS)}
+    monkeypatch.setattr(sources, "get_text", FakeWeb({**EMPTY_LISTS, FEED_PLACES: "", **postings,
+                                                      search_url(0, "boulder"): first,
+                                                      search_url(2, "boulder"): second}))
+    monkeypatch.setattr(sources, "get_json", FakeWeb({}))  # Globex answers nothing: it isn't asked
+    cli.main(["-c", str(path), "fetch", "--only", "Initech"])
+    out = capsys.readouterr().out
+    assert "Checked 1 board(s): 3 open roles, 3 new." in out
+    assert "warning avature:careers.initech.example/careers: read partway: read 3 of 40 results (the 2-page" in out
+
+
+def test_a_check_keeps_a_capped_read_and_warns_that_it_is_not_the_whole_board(tmp_path, monkeypatch):
+    from jobwatch import config
+    from jobwatch.store import Store
+    from jobwatch.watch import fetch_all
+
+    path = tmp_path / "jobwatch.yaml"
+    path.write_text(f"companies:\n  - {{source: avature, board: {BOARD}, name: Initech, max_pages: 2}}\n"
+                    "filters:\n  titles: [platform]\nstate: state.db\ncache: cache\n")
+    cfg = config.load(path)
+    postings = {f"https://careers.initech.example{p}": PAGE
+                for p in (FDE.removeprefix("https://careers.initech.example"), LEAD, OPS)}
+    monkeypatch.setattr(sources, "get_text", FakeWeb({**three_pages("1-2 of 10+ results"), **postings}))
+    store = Store(cfg.state)
+    report = fetch_all(cfg, store)
+    assert report.jobs == 3 and not report.errors
+    assert report.warnings[f"avature:{BOARD}"].startswith("read partway: read 3 of 10+ results (the 2-page limit")
+    assert {j.id for j, _ in store.iter_jobs()} == {"31415", "27183", "27184"}
 
 
 def test_nothing_is_noted_unless_a_trace_is_kept():

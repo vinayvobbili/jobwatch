@@ -35,6 +35,7 @@ from .contacts import Contacts, company_key
 from .filters import (
     KINDS,
     Filters,
+    board_reads,
     company_note,
     focus_hits,
     office_nearby,
@@ -44,7 +45,6 @@ from .filters import (
     rejection,
     relevance,
     remote_offered,
-    search_terms,
     staffing_firm,
     title_ok,
 )
@@ -301,7 +301,7 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
         f, started = cfg.filters_of(b), time.monotonic()
 
         def read(reader):
-            return sources.fetch(b.source, b.board, reader, search=search_terms(f), wanted=lambda t: title_ok(t, f),
+            return sources.fetch(b.source, b.board, reader, **board_reads(b, f), wanted=lambda t: title_ok(t, f),
                                  known=known.get(b))
         try:
             jobs = challenge.read_cleared(cfg, b, read) if b.entry in cleared else read(get)

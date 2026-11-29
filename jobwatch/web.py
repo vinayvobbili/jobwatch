@@ -895,12 +895,13 @@ class App:
     def post_settings(self, body) -> dict:
         settings = {k: v for k, v in body.items() if k in config.SETTINGS}
         if "companies" in settings:  # each board's name, careers link and filters are kept (see config._item)
-            # filters are written in the file only: a board the page sends without them keeps the file's
-            old = {(b.source, b.board): b.filters for c in config._companies(self.path)
+            # filters and max_pages are written in the file only: a board the page sends without them keeps the file's
+            old = {(b.source, b.board): b for c in config._companies(self.path)
                    for b in [config._board(c, self.path, strict=False)]}
+            kept = lambda c: old.get((c["source"], c["board"]), config.Board("", ""))  # noqa: E731
             settings["companies"] = [config._item(config.Board(
                 c["source"], c["board"], c.get("name") or "", (c.get("careers") or "").strip(),
-                c["filters"] if isinstance(c.get("filters"), dict) else old.get((c["source"], c["board"]), {})))
+                c["filters"] if isinstance(c.get("filters"), dict) else kept(c).filters, kept(c).max_pages))
                 for c in settings["companies"]]
         talk = settings.get("chat")
         if isinstance(talk, dict) and str(talk.get("prompt") or "").strip() == chat.SYSTEM.strip():

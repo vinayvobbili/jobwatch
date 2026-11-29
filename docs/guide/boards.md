@@ -35,7 +35,13 @@ jobwatch reads those feeds for the companies on your watchlist:
   page, and each posting it reads is one page. An Avature portal's sitemap is one request a run; a posting
   whose title has your `filters.titles` words and passes your title filters is read from its page, once, two at
   a time. A portal whose sitemap and RSS feed both answer empty is listed from its public search page instead
-  (SearchJobs, the page a visitor sees), 50 results a request, at most 20 pages per title word. An iCIMS site's list is a page of 50 roles a request, and its postings are read the same way. A Jobvite site's whole list is one request. A sitemap board's sitemap is one request a run (a few, when it's an
+  (SearchJobs, the page a visitor sees), at most 20 pages per search word (a portal may show only 9 results a
+  page). With no title words in `filters.titles`, a plain word in `filters.locations` (`boulder`, not a regex) is
+  searched for instead, so a big portal isn't read whole. A list that stops at the page limit before the portal's own
+  total says so ("read 180 of 10+ results ... raise this board's max_pages in the watchlist, or narrow its location
+  filter") and is never taken as the whole board: nothing unread is closed. `max_pages: 60` on the board's entry
+  raises the limit. `jobwatch discard BOARD` lists the jobs such a read saved that your filters would not keep, and
+  `--apply` drops them. An iCIMS site's list is a page of 50 roles a request, and its postings are read the same way. A Jobvite site's whole list is one request. A sitemap board's sitemap is one request a run (a few, when it's an
   index of sitemaps), and its postings are read like an Avature portal's. HN's Who is hiring is one request to find the thread and one to read it whole.
   `jobwatch fetch --reread <board>` reads a searched board's stored postings again, as after an update that
   reads its pages better.

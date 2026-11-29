@@ -199,6 +199,29 @@ def search_terms(f: Filters) -> list[str]:
     return [t for t in f.titles if not re.search(r"[\\^$.*+?()\[\]{}|]", t)]
 
 
+# Sources whose keyword search also matches where a posting is (an Avature portal's search reads the whole posting,
+# its place included), so a board with no plain title words can be asked for the places the person wants.
+PLACE_SEARCH = ("avature",)
+
+
+def place_terms(f: Filters) -> list[str]:
+    """The location filters that are plain words ("remote", "Boulder"), to search a big board for."""
+    return [t for t in f.locations if isinstance(t, str) and t and not re.search(r"[\\^$.*+?()\[\]{}|]", t)]
+
+
+def board_reads(b, f: Filters) -> dict:
+    """What a board's reader (sources.fetch) is asked for under these filters: `search` (title words), else, for a
+    source that finds places by keyword, `places` (the plain words of the location filters), and the board's own
+    page limit. A job those leave in is still checked by the filters: this only keeps a board of thousands from
+    being read, and saved, whole."""
+    reads: dict = {"search": search_terms(f)}
+    if b.source in PLACE_SEARCH and not reads["search"] and (places := place_terms(f)):
+        reads["places"] = places
+    if b.max_pages:
+        reads["max_pages"] = b.max_pages
+    return reads
+
+
 # Which filter a job failed, in the order they're checked: what rejection() names first.
 KINDS = ("company", "client", "title", "excluded", "department", "place", "pay", "age", "fit")
 
