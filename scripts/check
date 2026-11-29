@@ -46,8 +46,10 @@ for v in "${VERSIONS[@]}"; do
   uv venv --quiet --allow-existing --python "$v" "$env"
   # hatchling: tests/test_sdist.py builds the sdist
   VIRTUAL_ENV="$env" uv pip install --quiet -e ".[dev,mcp]" hatchling
+  # The page's tests drive Chromium: fetch it (a no-op once present), and make a missing browser a failure, never a skip.
+  "$env/bin/python" -m playwright install chromium
   "$env/bin/ruff" check .
-  "$env/bin/python" -m pytest -q
+  JOBWATCH_REQUIRE_BROWSER=1 "$env/bin/python" -m pytest -q
 done
 
 # PRE_PUSH_AUDIT: a command that checks a repository for personal data and exits non-zero if it finds any;

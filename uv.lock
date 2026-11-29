@@ -962,6 +962,7 @@ browser = [
 ]
 dev = [
     { name = "openpyxl" },
+    { name = "playwright" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -984,6 +985,7 @@ requires-dist = [
     { name = "openpyxl", marker = "extra == 'dev'", specifier = ">=3.1" },
     { name = "openpyxl", marker = "extra == 'lca'", specifier = ">=3.1" },
     { name = "playwright", marker = "extra == 'browser'", specifier = ">=1.49" },
+    { name = "playwright", marker = "extra == 'dev'", specifier = ">=1.49" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "ruamel-yaml", specifier = ">=0.18" },

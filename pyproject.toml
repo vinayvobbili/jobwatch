@@ -37,7 +37,7 @@ local = ["shortlist-ai>=0.2.0"]
 mcp = []
 video = ["slidecast[mlx]>=0.4"]
 lca = ["openpyxl>=3.1"]
-dev = ["pytest>=8", "ruff>=0.14", "openpyxl>=3.1"]
+dev = ["pytest>=8", "ruff>=0.14", "openpyxl>=3.1", "playwright>=1.49"]  # playwright: the page's browser tests
 browser = ["playwright>=1.49"]
 
 [project.scripts]
