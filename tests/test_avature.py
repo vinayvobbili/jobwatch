@@ -253,6 +253,32 @@ def test_the_search_page_stops_at_the_cap_and_at_a_page_with_nothing_new():
     assert len(sources.fetch("avature", BOARD, web, search=["platform"], wanted=lambda t: False, cap=1)) == 1
 
 
+def test_a_portal_with_more_results_than_the_page_limit_is_listed_that_far_and_a_trace_says_so(monkeypatch):
+    steps: list[dict] = []
+    monkeypatch.setattr(sources, "STEPS", steps)
+    monkeypatch.setattr(sources, "AVATURE_PAGES", 2)
+    pages = {search_url(0): search_page((FDE, "Senior Platform Engineer"),
+                                        ("/en_US/careers/JobDetail/Platform-Lead/27183", "Platform Lead")),
+             search_url(2): search_page(("/en_US/careers/JobDetail/Platform-Ops/27184", "Platform Ops")),
+             search_url(3): search_page(("/en_US/careers/JobDetail/Platform-QA/27186", "Platform QA"))}
+    jobs = sources.fetch("avature", BOARD, FakeWeb({**EMPTY_LISTS, **pages}), search=["platform"],
+                         wanted=lambda t: False)
+    assert len(jobs) == 3  # the third page is never asked for
+    by_step = {}
+    for s in steps:
+        by_step.setdefault(s["step"], []).append(s)
+    assert [s["new_roles"] for s in by_step["search page"]] == [2, 1]
+    assert by_step["search page"][0]["job_links"] == 4  # each result links to its posting twice
+    assert by_step["search page limit"] == [{"step": "search page limit", "term": "platform", "pages": 2, "roles": 3}]
+    assert by_step["avature listed"][0]["via"] == "search page"
+
+
+def test_nothing_is_noted_unless_a_trace_is_kept():
+    assert sources.STEPS is None
+    sources.note("anything", x=1)
+    assert sources.STEPS is None
+
+
 def test_a_search_page_behind_a_bot_check_is_blocked():
     web = FakeWeb({**EMPTY_LISTS, search_url(0): '<html><div id="challenge-container"></div></html>'})
     with pytest.raises(sources.Refused, match=re.escape(sources.CHALLENGED)):

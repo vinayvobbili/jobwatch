@@ -314,8 +314,10 @@ def cmd_solve(args, cfg, store):
     if tty and said[0]:
         print(file=sys.stderr)
     if args.trace:
-        args.trace.write_text(json.dumps({"board": out.entry, "ok": out.ok, "said": out.said, "jobs": out.jobs,
-                                          "asked": out.asked, "window": out.window}, indent=2), encoding="utf-8")
+        args.trace.write_text(json.dumps({"jobwatch": __version__, "code": str(Path(__file__).parent),  # which install
+                                          "board": out.entry, "ok": out.ok, "said": out.said, "jobs": out.jobs,
+                                          "asked": out.asked, "steps": out.steps, "window": out.window,
+                                          "looks": out.looks}, indent=2), encoding="utf-8")
         print(f"Wrote {args.trace}", file=sys.stderr)
     print(out.said)
     if not out.ok:
@@ -2648,8 +2650,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=300, metavar="SECONDS",
                    help="how long the window waits for you to pass the check (default 300: 5 minutes)")
     p.add_argument("--trace", type=Path, metavar="FILE",
-                   help="write each link read in the window (how it answered, how it began) and the window's text "
-                        "at the end to FILE, as JSON: to see why a board read nothing")
+                   help="write what the window saw to FILE, as JSON (never cookie values): each link read (how it "
+                        "answered, how it began), what each step of an Avature board's sitemap, feed and search "
+                        "pages found, and the window's page and the board's search page as a visitor sees them: to "
+                        "see why a board read nothing")
     p.set_defaults(func=cmd_solve)
 
     for name, func, help_ in (("digest", cmd_digest, "ranked list of new matching jobs"),

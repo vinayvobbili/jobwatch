@@ -1056,6 +1056,32 @@ def _google_posting(pid: str, board: str, get) -> Job:
 # SearchJobs, the one a visitor sees: each result's JobDetail link and title, page by page (jobOffset).
 # robots.txt rules out links with qtvc= on every Avature portal: they're never asked for.
 
+STEPS: list[dict] | None = None  # when a list (`jobwatch solve --trace`), the strategies note what each step read
+
+
+def note(step: str, **fields):
+    """Note what a step of a strategy read, when a trace is being kept (STEPS): never cookies or headers' values."""
+    if STEPS is not None:
+        STEPS.append({"step": step, **fields})
+
+
+def _page_title(text: str) -> str:
+    m = re.search(r"<title[^>]*>(.*?)</title\s*>", text or "", re.S | re.I)
+    return " ".join(html.unescape(m.group(1)).split())[:200] if m else ""
+
+
+def _around_job_link(text: str, size: int = 1500) -> str:
+    """The page's markup around its first JobDetail link: how a result is laid out, for a trace."""
+    at = (text or "").find("JobDetail")
+    return text[max(0, at - size // 3):at + size] if at >= 0 else ""
+
+
+def trace_pages(source: str, board: str) -> list[str]:
+    """The pages of a board a trace has the window look at once the read is done, as a visitor sees them (a page
+    can fill its list in with a script that a plain read of its address never runs)."""
+    return [f"{_avature_base(board)}/SearchJobs/?jobRecordsPerPage={AVATURE_PER_PAGE}"] if source == "avature" else []
+
+
 AVATURE_WORKERS = 2  # postings are web pages: read a couple at a time
 AVATURE_FEED_MAX = 20
 AVATURE_PER_PAGE = 50   # results asked for per search page (a portal may show fewer)
@@ -1161,18 +1187,25 @@ def _sitemap_locs(text: str, url: str) -> list[str]:
 def _avature_sitemap(base: str, get) -> list[str]:
     """Every posting link in the portal's sitemap (the en_US one, when there's one per language)."""
     url = f"{base}/sitemap_index.xml"
-    locs = _sitemap_locs(_avature_get(url, get), url)
+    text = _avature_get(url, get)
+    locs = _sitemap_locs(text, url)
     maps = [loc for loc in locs if loc.endswith(".xml")]
+    note("sitemap index", url=url, chars=len(text or ""), links=len(locs), sitemaps=len(maps))
     if maps:  # an index of sitemaps, one per language
         url = next((m for m in maps if "/en_US/" in m), maps[0])
-        locs = _sitemap_locs(_avature_get(url, get), url)
-    return [loc for loc in locs if _avature_id(loc) and "qtvc=" not in loc]
+        text = _avature_get(url, get)
+        locs = _sitemap_locs(text, url)
+        note("sitemap", url=url, chars=len(text or ""), links=len(locs))
+    found = [loc for loc in locs if _avature_id(loc) and "qtvc=" not in loc]
+    note("sitemap postings", postings=len(found))
+    return found
 
 
 def _avature_feed(base: str, term: str, get) -> list[tuple[str, str, datetime | None]]:
     """(link, title, posted) for a search's roles in the portal's RSS feed: its 20 oldest, at most."""
     url = f"{base}/SearchJobs/feed/" + (f"?search={quote(term)}" if term else "")
     text = _avature_get(url, get)
+    note("feed", url=url, chars=len(text or ""))
     if not (text or "").strip():  # a portal that lists its roles elsewhere (Intuit's) answers with nothing
         return []
     _not_a_page(text, url, "a feed")
@@ -1189,6 +1222,7 @@ def _avature_feed(base: str, term: str, get) -> list[tuple[str, str, datetime | 
             posted = None
         if _avature_id(link) and "qtvc=" not in link:
             found.append((link, (item.findtext("title") or "").strip(), posted))
+    note("feed roles", url=url, roles=len(found))
     return found
 
 
@@ -1203,22 +1237,33 @@ def _avature_search(base: str, term: str, get, cap: int = SEARCH_CAP) -> list[tu
         try:
             text = _avature_get(url, get) or ""
         except NotFound:
+            note("search page", url=url, not_found=True)
             break
         if challenge_page(text):
+            note("search page", url=url, chars=len(text), title=_page_title(text), challenged=True)
             raise Refused(f"{url}: {CHALLENGED}")
         titles: dict[str, tuple[str, str]] = {}  # a result links to its posting more than once: its title is the
-        for href, inner in _ANCHOR.findall(text):  # longest text among them ("Apply" is a link too)
+        anchors = job_anchors = 0                # longest text among them ("Apply" is a link too)
+        for href, inner in _ANCHOR.findall(text):
+            anchors += 1
             link = urljoin(url, html.unescape(href))
             pid, title = _avature_id(link), html_to_text(inner).strip()
+            job_anchors += bool(pid)
             if not (pid and title and "qtvc=" not in link) or pid in found:
                 continue
             if len(title) > len(titles.get(pid, ("", ""))[1]):
                 titles[pid] = (link, title)
+        note("search page", url=url, chars=len(text), title=_page_title(text),
+             text=" ".join(html_to_text(text).split())[:300], anchors=anchors, job_links=job_anchors,
+             jobdetail_mentions=text.count("JobDetail"), new_roles=len(titles),
+             roles_so_far=len(found) + len(titles), markup=_around_job_link(text))
         for pid, (link, title) in titles.items():
             found[pid] = (link, title, None)
         if not titles or len(found) >= cap:
             break
         offset += len(titles)
+    else:  # a portal with more results than AVATURE_PAGES pages hold is listed only that far
+        note("search page limit", term=term, pages=AVATURE_PAGES, roles=len(found))
     return list(found.values())[:cap]
 
 
@@ -1228,17 +1273,22 @@ def fetch_avature(board: str, get=None, search=(), wanted=None, known=None, cap=
     and that aren't in `known` are read in full, from their pages."""
     get = get or get_text
     base = _avature_base(board)
+    note("avature", board=board, terms=list(search))
     links = _avature_sitemap(base, get)
+    via = "sitemap"
     if links:
         found = [(link, _avature_slug_title(link), None) for link in links]
     else:
+        via = "feed"
         found = [f for term in search or [""] for f in _avature_feed(base, term, get)]
     if not found:
+        via = "search page"
         found = [f for term in search or [""] for f in _avature_search(base, term, get, cap)]
     listed: dict[str, tuple] = {}
     for link, title, posted in found:
         if title and (not search or _title_has(title, search)):
             listed.setdefault(_avature_id(link), (link, title, posted))
+    note("avature listed", via=via, found=len(found), with_the_terms=len(listed))
 
     def job(item) -> Job:
         pid, (link, title, posted) = item

@@ -25,6 +25,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import Future
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
@@ -123,11 +124,36 @@ class Browser:
         return self.call(lambda page: _in_page(page, url, timeout, body, self.asked))
 
     def window(self, chars: int = 20000) -> dict:
-        """What the window shows now: its link, title and the page's text as a person reads it (for --trace)."""
+        """What the window shows now (for --trace): its link, title, the page's text as a person reads it, whether it
+        still shows a bot check, the page's size, how many links it has and how many go to a posting, the markup
+        around the first of those, and the names (never the values) of the cookies its profile holds."""
         def look(page):
-            return {"url": page.url, "title": page.title(),
-                    "text": page.evaluate("() => document.body ? document.body.innerText : ''")[:chars]}
+            html = page.content()
+            seen = page.evaluate(_LOOK)
+            return {"url": page.url, "title": page.title(), "text": seen["text"][:chars],
+                    "bot_check": sources.challenge_page(html), "html_chars": len(html), "links": seen["links"],
+                    "job_links": seen["jobs"], "job_link_samples": seen["samples"],
+                    "markup": sources._around_job_link(html),
+                    "cookie_names": sorted({c["name"] for c in page.context.cookies()})}
         return self.call(look)
+
+    def look_at(self, url: str, settle: float = 10.0) -> dict:
+        """Take the window to `url` and say what it shows once the page has settled (a page that fills its list in
+        with a script has it then), for --trace. A page that won't load says why instead."""
+        def go(page):
+            from playwright.sync_api import Error
+
+            try:
+                page.goto(url, wait_until="domcontentloaded", timeout=OPEN_TIMEOUT)
+                try:
+                    page.wait_for_load_state("networkidle", timeout=settle * 1000)
+                except Error:  # a page that never goes quiet: what is there is what is looked at
+                    pass
+            except Error as e:
+                return {"url": url, "error": str(e).splitlines()[0]}
+            return None
+        failed = self.call(go)
+        return failed or self.window()
 
     def _run(self):
         try:
@@ -186,6 +212,12 @@ class Browser:
                 item[1].set_exception(Stopped("the browser window is closed"))
 
 
+_LOOK = """() => {
+  const jobs = [...document.querySelectorAll('a[href*="JobDetail"]')];
+  return { text: document.body ? document.body.innerText : "", links: document.querySelectorAll("a[href]").length,
+           jobs: jobs.length, samples: jobs.slice(0, 5).map(a => [a.href, (a.innerText || "").trim().slice(0, 100)]) };
+}"""
+
 _FETCH = """async ([url, body, ms]) => {
   const opts = { credentials: "include", signal: AbortSignal.timeout(ms) };
   if (body !== null) Object.assign(opts, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -240,6 +272,8 @@ def asked_entry(url: str, got: dict) -> dict:
     text = got.get("text") or ""
     entry = {"url": url, "status": got.get("status"), "type": got.get("type") or "", "chars": len(text),
              "start": " ".join(text[:300].split())}
+    if flags := {k: v for k, v in (got.get("headers") or {}).items() if v}:  # the bot-check headers the site set
+        entry["bot_headers"] = flags
     if (landed := got.get("url")) and landed != url:
         entry["landed"] = landed
     return entry
@@ -333,6 +367,17 @@ def _wait_clear(page, stop: threading.Event, seconds: float, tick: Tick | None =
     return time.monotonic() - began
 
 
+@contextmanager
+def _noting(trace: bool):
+    """The list the board's strategies note what each step read in (sources.note), when a trace is kept."""
+    steps: list[dict] = []
+    sources.STEPS = steps if trace else None
+    try:
+        yield steps
+    finally:
+        sources.STEPS = None
+
+
 def _never(title: str) -> bool:
     return False
 
@@ -350,6 +395,8 @@ class Outcome:
     error: str = ""       # the raw error of a read that failed
     asked: list[dict] = field(default_factory=list)  # each link read in the window (Browser.asked)
     window: dict = field(default_factory=dict)       # what the window showed at the end (with trace=True)
+    steps: list[dict] = field(default_factory=list)  # what each step of the board's strategies read (trace=True)
+    looks: list[dict] = field(default_factory=list)  # what the window showed at the board's own pages (trace=True)
 
 
 def progress_line(stage: str, seconds: float, wait: float = WAIT) -> str:
@@ -386,7 +433,7 @@ def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, 
     terms = search_terms(cfg.filters_of(b))
     waited = 0.0
     tick("opening", 0.0)
-    with Browser(profile_dir(cfg, b.entry), headless=headless, prepare=prepare) as browser:
+    with _noting(trace) as steps, Browser(profile_dir(cfg, b.entry), headless=headless, prepare=prepare) as browser:
         try:
             browser.call(lambda page: _open(page, url))
         except sources.SourceError as e:
@@ -426,31 +473,34 @@ def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, 
         finally:
             store.close()
         browser.asked.clear()  # from here on, what the read itself asks
+        sources.note("the read begins")
         try:
             report = _read(lambda: _fetch(cfg, b.entry, browser.get, by), lambda: tick("reading", since()))
         except Stopped:
             return Outcome(b.entry, False, "The browser was closed before jobwatch finished reading: nothing was "
                            "saved. Press Solve in browser to try again.", waited=waited, seconds=since(),
-                           asked=browser.asked)
-        window = {}
+                           asked=browser.asked, steps=steps)
+        window, looks = {}, []
         if trace:
             try:
                 window = browser.window()
+                looks = [browser.look_at(page_url) for page_url in sources.trace_pages(b.source, b.board)]
             except Exception as e:  # the window is gone: the trace has what was asked
-                window = {"error": f"{type(e).__name__}: {e}"}
+                window = window or {"error": f"{type(e).__name__}: {e}"}
     asked = browser.asked
+    traced = {"window": window, "steps": steps, "looks": looks}
     store = store_for(cfg)
     try:
         if b.entry in report.errors:
             kind = report.kinds.get(b.entry) or failures.classify(report.errors[b.entry])
             return Outcome(b.entry, False, f"Still failing: {failures.plain(kind, report.errors[b.entry])}",
-                           waited=waited, seconds=since(), error=report.errors[b.entry], asked=asked, window=window)
+                           waited=waited, seconds=since(), error=report.errors[b.entry], asked=asked, **traced)
         if not report.jobs:  # passed, but nothing listed: an empty board and a list that wasn't read look the same
             said = read_nothing(who, url, seen, asked, sources.careers_url(b.source, b.board))
             store.drop_clearance(b.entry)  # one kept from an earlier solve isn't known to let jobwatch in either
             store.log("boards", f"Read nothing from {who} in a browser window", ok=False, by=by, notable=True,
                       detail=[said])
-            return Outcome(b.entry, False, said, waited=waited, seconds=since(), asked=asked, window=window)
+            return Outcome(b.entry, False, said, waited=waited, seconds=since(), asked=asked, **traced)
         store.set_clearance(b.entry)
         store.log("boards", f"Passed {who}'s check in a browser window: {_plural(report.jobs, 'open job')}, "
                   f"{len(report.new)} new", by=by,
@@ -459,7 +509,7 @@ def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, 
         store.close()
     return Outcome(b.entry, True, f"{who} answers: {_plural(report.jobs, 'open job')}, {len(report.new)} new. Later "
                    "checks read it in jobwatch's own browser while the site lets them.",
-                   jobs=report.jobs, new=len(report.new), waited=waited, seconds=since(), asked=asked, window=window)
+                   jobs=report.jobs, new=len(report.new), waited=waited, seconds=since(), asked=asked, **traced)
 
 
 def read_nothing(who: str, careers: str, seen: int, asked: list[dict], base: str = "") -> str:

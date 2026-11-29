@@ -33,6 +33,13 @@
   high estimate with a small control on each row (or `jobwatch comp KEY --likelihood high`, or `set_comp`), saved at
   once and never computed; and one calm **timing note** at the top of the tab and of `jobwatch comps` (and `timing`
   in `get_comps`) when two live applications decide more than 14 days apart.
+- Added: **`jobwatch solve BOARD --trace FILE` explains a zero.** Besides each link the window read, the trace now has
+  what each step of an Avature board's strategies found (the sitemap index and its sitemap, the feed, every search
+  page: size, title, how many links and how many go to a posting, the markup around the first, the new roles, and
+  when the page limit cut the list short), the window's own page (title, text, whether it still shows a bot check,
+  link counts, cookie names, never their values) and the board's search page as a visitor sees it once it has
+  settled. It names the jobwatch version and the folder it ran from, so a command that runs an older checkout shows.
+  A link's answer also notes the bot-check headers the site set.
 - Changed: **the LCA chip says whose filings it shows.** A figure with no filings by the job's employer (other
   employers' filings for the title, in your home state) read "LCA $119K mkt", which looked like this employer's own
   figure. It now reads "LCA $119K, all employers", its hover starts "No H-1B filings found for this employer. This is

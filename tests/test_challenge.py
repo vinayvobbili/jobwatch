@@ -314,9 +314,52 @@ def test_the_trace_keeps_what_the_window_showed(cfg, site, chromium, web, tmp_pa
     assert e.value.code == 1  # read nothing: not a success
     got = json.loads(trace.read_text())
     assert got["board"] == ENTRY and not got["ok"] and got["said"].startswith("Read nothing")
+    assert got["jobwatch"] and Path(got["code"]) == Path(cli.__file__).parent  # which install ran it
     assert got["window"]["title"] == "Careers at Initech" and "Find your next job" in got["window"]["text"]
     assert [a["url"].removeprefix(HOST) for a in got["asked"]][:2] == ["/careers/sitemap_index.xml",
                                                                       "/en_US/careers/sitemap.xml"]
+
+
+def test_the_trace_tells_each_step_of_the_strategies_and_what_a_visitor_sees(cfg, site, chromium, web, tmp_path,
+                                                                             monkeypatch):
+    site.passed.set()
+    site.lists_empty = True  # sitemap and feed empty: the search page lists the roles
+    monkeypatch.setattr(challenge, "solve", functools.partial(challenge.solve, headless=True, prepare=site.install))
+    trace = tmp_path / "trace.json"
+    cli.main(["-c", str(cfg.path), "solve", "Initech", "--timeout", "30", "--trace", str(trace)])
+    got = json.loads(trace.read_text())
+    steps: dict[str, dict] = {}
+    for s in got["steps"]:
+        steps.setdefault(s["step"], s)  # the first of each: the look at the list before the read has the same ones
+    assert steps["sitemap"]["chars"] == 0 and steps["sitemap postings"]["postings"] == 0
+    assert steps["feed"]["chars"] == 0
+    page = steps["search page"]  # three results, each linked twice (its title, and Apply)
+    assert (page["title"], page["job_links"], page["jobdetail_mentions"], page["new_roles"]) == ("Job Search", 6, 6, 3)
+    assert "Senior-Platform-Engineer" in page["markup"] and "Senior Platform Engineer" in page["text"]
+    listed = [s for s in got["steps"] if s["step"] == "avature listed"][-1]  # the read's, after the look's
+    assert listed["via"] == "search page" and listed["found"] == 5 and listed["with_the_terms"] == 3
+    assert any(s["step"] == "the read begins" for s in got["steps"])
+    seen = got["looks"][0]  # the window at the board's search page, once settled
+    assert seen["url"].startswith(f"{HOST}/careers/SearchJobs/") and seen["job_links"] == 6 and not seen["bot_check"]
+    assert seen["job_link_samples"][0][1] == "Senior Platform Engineer"
+    assert any(a["url"].endswith("/en_US/careers/sitemap.xml") and a["chars"] == 0 for a in got["asked"])
+    assert "aws-waf-token" in got["window"]["cookie_names"]
+    assert "initech-ok" not in trace.read_text()  # cookie names only, never a value
+
+
+def test_a_trace_notes_the_bot_check_headers_a_link_answered_with():
+    got = {"status": 202, "type": "text/html", "text": "",
+           "headers": {"x-amzn-waf-action": "challenge", "cf-mitigated": ""}}
+    assert challenge.asked_entry(f"{HOST}/en_US/careers/sitemap.xml", got)["bot_headers"] == {
+        "x-amzn-waf-action": "challenge"}
+    assert "bot_headers" not in challenge.asked_entry(HOST, {"status": 200, "text": "x", "headers": {}})
+
+
+def test_no_trace_is_kept_unless_asked_for(cfg, site, chromium, web):
+    site.passed.set()
+    out = solve(cfg, site, wait=30)
+    assert out.ok and out.steps == [] and out.looks == [] and out.window == {}
+    assert sources.STEPS is None
 
 
 def test_a_dropped_clearance_is_not_said_to_be_lost_and_jobs_are_counted_per_board(cfg):
