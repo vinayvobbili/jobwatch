@@ -1112,6 +1112,44 @@ console.log(JSON.stringify(out));
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_why_row_says_only_what_the_bottom_line_does_not(tmp_path):
+    """With the bottom line showing, the Why row is the advice's "rest" (what the line left out), else what the fit
+    rests on, else the dash. With no bottom line (none yet, or a snoozed job) it keeps every reason."""
+    js = tmp_path / "whyrow.js"
+    js.write_text(page_function("adviceLine") + page_function("fitWhyLine") + page_const("whyRow") + """
+const h = (tag, attrs, ...kids) => ({ tag, cls: attrs?.class, kids: kids.flat(Infinity) });
+const icon = name => ({ svg: name });
+const noAdvice = job => ({ tag: "span", cls: "kv-none", key: job.key });
+const text = el => el.cls === "kv-none" ? "—" : el.kids.at(-1).kids[0];
+const pay = "the posted pay goes up to $390K";
+const turned = "Globex has turned you down 2 times";
+const advice = { action: "skip", reasons: [turned], though: [pay], codes: ["turned_down"],
+  rest: { reasons: [], though: [pay] } };
+const verdict = { call: "skip", text: `Skip it: ${turned}.` };
+const covered = { action: "score", reasons: [pay], though: [], codes: ["pay"], rest: { reasons: [], though: [] } };
+const row = j => text(whyRow({ key: "k", status: "new", ...j }));
+console.log(JSON.stringify({
+  beside: row({ advice, verdict }),
+  alone: row({ advice }),
+  snoozed: row({ advice, verdict, status: "snoozed" }),
+  covered: row({ advice: covered, verdict: { call: "score", text: `Score it first: ${pay}.` } }),
+  fitReason: row({ advice: covered, verdict: { call: "score", text: "x" }, fit_why: "Python lines up." }),
+  noAdviceAtAll: row({ advice: null, fit_why: "Python lines up." }),
+  nothing: row({ advice: null }),
+  older: row({ advice: { action: "skip", reasons: [turned], though: [], codes: [] }, verdict }),
+}));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == {
+        "beside": "In its favor: the posted pay goes up to $390K",
+        "alone": "Globex has turned you down 2 times (though the posted pay goes up to $390K)",
+        "snoozed": "Globex has turned you down 2 times (though the posted pay goes up to $390K)",
+        "covered": "—", "fitReason": "Python lines up.", "noAdviceAtAll": "Python lines up.", "nothing": "—",
+        "older": "Globex has turned you down 2 times"}
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_a_score_it_first_card_draws_in_amber_with_the_gauge(tmp_path):
     """advice "score" / verdict "score" (a job never scored, with only its pay): the Why row and the bottom line
     each get a class of their own and the gauge icon; a queued job still shows the Why row."""

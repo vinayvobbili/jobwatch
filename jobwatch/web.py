@@ -155,6 +155,7 @@ EVENT_PING = 15  # seconds between keep-alive comments on /events
 GZIP_MIN = 1024  # a smaller reply isn't worth compressing
 GZIP_TYPES = ("text/html", "application/json", "text/calendar")  # what compresses well; images and video don't
 IN_LINE = ("queued", "new", "shown")  # the statuses of the jobs the background scorer works through
+NO_ADVICE = {"advice": None, "verdict": None, "fit_why": None}  # a card with no advice yet, or past it
 UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", ".zip")}
 # What the extension may offer beyond filling forms, named in /ext/ping: an extension paired with an older jobwatch
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
@@ -828,9 +829,12 @@ class App:
     @staticmethod
     def _advice(cfg, e, history, pay: dict[str, dict]) -> dict:
         """Queue or skip this job, and why (advice.py), with its expected pay from `pay` (see _pay) when known;
-        and the card's bottom line (advice.verdict)."""
+        and the card's bottom line (advice.verdict). The advice's "rest" is what the Why row adds to that line."""
         said = advice.advise(cfg, e, history, (pay.get(e.job.key) or {}).get("expected_pay"))
-        return {"advice": said.to_dict() if said else None, "verdict": advice.verdict(e, history, said)}
+        bottom = advice.verdict(e, history, said)
+        return {"advice": said.to_dict((bottom or {}).get("text", "")) if said else None, "verdict": bottom,
+                # what the score rests on: the Why row shows it when the advice adds nothing to the bottom line
+                "fit_why": ((e.fit or {}).get("summary") or "").strip() or None}
 
     # -- endpoints
 
@@ -1650,7 +1654,7 @@ class App:
         return self._with_store(self.refresher.status)
 
     # What a Today card has once the slow parts are worked out (see get_digest's `part`); before, these, empty.
-    DIGEST_LATE: ClassVar[dict] = {"unscored": None, "worth": None, "waiting_on": [], "advice": None, "verdict": None}
+    DIGEST_LATE: ClassVar[dict] = {"unscored": None, "worth": None, "waiting_on": [], **NO_ADVICE}
 
     def get_digest(self, q) -> dict:
         """Today. Called as the page does, in two: `part=list` is the jobs and the rest of the page's data at once
@@ -1715,7 +1719,7 @@ class App:
     # What a job card shows once the slow parts have been worked out (pay, advice, worth it, what's kept for the job,
     # why it has no score, what it waits on). A card drawn before they come has these, empty.
     LATE: ClassVar[dict] = {"worth": None, "resume": None, "prepare": {}, "unscored": None, "waiting_on": [],
-                            "advice": None, "verdict": None}
+                            **NO_ADVICE}
 
     def _cards(self, cfg, store, entries, most: int = 1000, line: bool = True, part: str = "") -> list[dict] | dict:
         """What a job card shows beyond _entry, for the Queue and a company's page: pay (looking up the first `most`
@@ -1745,7 +1749,7 @@ class App:
                             "unscored": None if e.fit else unscored_reason(cfg, store, e.job, why, e.record),
                             "waiting_on": store.waiting_on(e.job, open_now),
                             **pay.get(e.job.key, {}),
-                            **({"advice": None, "verdict": None} if e.record.get("status") in STAGES
+                            **(NO_ADVICE if e.record.get("status") in STAGES
                                else self._advice(cfg, e, history, pay))} for e in entries}
         if part == "extra":
             return late
@@ -2234,7 +2238,7 @@ class App:
             if wait_for_pay and ((pay.get(job.key) or {}).get("expected_pay") or {}).get("pending"):
                 continue
             if rec.get("status") in STAGES:
-                said[job.key] = {"advice": None, "verdict": None}
+                said[job.key] = dict(NO_ADVICE)
                 continue
             e = Entry(job, rec, 0, [], fit=brief(fits.get(job.key)),
                       contacts=known.at(job.display_company, job.company) if known else [],

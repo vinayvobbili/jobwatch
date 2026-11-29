@@ -3,7 +3,7 @@
 or marked for it."""
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 from . import offices
@@ -45,9 +45,24 @@ class Advice:
         label = {"ask": "Ask first", "score": "Score first"}.get(self.action, self.action.capitalize())
         return f"{label}: {'; '.join(self.reasons)}" + (f" (though {self.though[0]})" if self.though else "")
 
-    def to_dict(self) -> dict:
+    def beyond(self, said: str) -> tuple[list[str], list[str]]:
+        """(reasons, though) that the sentence `said` (the card's bottom line) doesn't already say: the bottom line
+        carries the call and its reason, so the Why row only adds what it left out."""
+        return [r for r in self.reasons if r not in said], [t for t in self.though if t not in said]
+
+    def line_beyond(self, said: str) -> str:
+        """The line, less what `said` already says; "" when nothing is left."""
+        reasons, though = self.beyond(said)
+        if reasons:
+            return replace(self, reasons=reasons, though=though).line
+        return f"In its favor: {though[0]}" if though else ""
+
+    def to_dict(self, said: str = "") -> dict:
+        """`said`: the card's bottom line (verdict text). "rest" is what the Why row shows beside that bottom line:
+        the reasons it doesn't repeat. The full reasons stay for a card whose bottom line is hidden."""
+        reasons, though = self.beyond(said)
         return {"action": self.action, "reasons": self.reasons, "though": self.though, "codes": self.codes,
-                "line": self.line}
+                "line": self.line, "rest": {"reasons": reasons, "though": though}}
 
 
 class History:
@@ -287,8 +302,9 @@ def explain(cfg: Config, store: Store, key: str) -> dict:
     history = History(store, quiet=cfg.quiet)
     said = advise(cfg, e, history)
     fit = e.fit.get("score") if e.fit else None
+    bottom = (verdict(e, history, said) or {}).get("text")
     return {"key": job.key, "title": job.title, "places": job.places, "fit": None if fit is None else round(fit),
-            "advice": said.line if said else None, "verdict": (verdict(e, history, said) or {}).get("text")}
+            "advice": (said.line_beyond(bottom or "") or None) if said else None, "verdict": bottom}
 
 
 def summary(cfg: Config, store: Store, entries: list[Entry]) -> dict:

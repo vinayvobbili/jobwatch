@@ -689,6 +689,7 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .advice.queue b, .advice.queue svg { color: var(--good); } .advice.skip b, .advice.skip svg { color: var(--bad); }
 .advice.ask b, .advice.ask svg, .advice.score b, .advice.score svg { color: #d97706; }
 .advice b { white-space: nowrap; }
+.advice.fitwhy { color: var(--muted); }
 .know { color: var(--good); font-size: 13.5px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .know a { color: var(--muted); text-decoration: none; }
 .know a:hover { color: var(--accent); text-decoration: underline; }
@@ -3824,14 +3825,27 @@ function closedSavedNote(k) {
     `A job whose posting is closed (or found closed once) is never scored on its own; Score on its card still scores it.${spared}`);
 }
 // A job card's Why row: the reasons for and against, ticked or crossed; the card's bottom line (verdictLine) makes
-// the call.
+// the call and says its own reason, so with that line showing the Why row leaves out what it already says (advice.rest,
+// from the server) and says what is left, or nothing (whyRow then falls back to the fit's own reason). With the bottom
+// line hidden (a snoozed job) it keeps every reason.
 function adviceLine(job) {
   const a = job.advice;
   if (!a || (job.status === "queued" && a.action === "queue")) return null;
-  const why = a.reasons.join("; ") + (a.though.length ? ` (though ${a.though[0]})` : "");
+  const s = job.verdict && job.status !== "snoozed" && a.rest ? a.rest : a;
+  if (!s.reasons.length && !s.though.length) return null;
+  const why = s.reasons.length ? s.reasons.join("; ") + (s.though.length ? ` (though ${s.though[0]})` : "")
+    : `in its favor: ${s.though[0]}`;
   return h("div", { class: `advice ${a.action}`, "data-advice": job.key }, icon({ queue: "check", ask: "alert", score: "gauge" }[a.action] || "x", 14),
     h("span", { class: "atext", title: why }, why.charAt(0).toUpperCase() + why.slice(1)));
 }
+// What the fit score rests on (the scorer's own summary, advice's fit_why), when the advice has nothing to add to the
+// bottom line: a reason of its own, never the one the bottom line gives.
+function fitWhyLine(job) {
+  return job.fit_why ? h("div", { class: "advice fitwhy", "data-advice": job.key },
+    h("span", { class: "atext", title: job.fit_why }, job.fit_why)) : null;
+}
+// The Why row: the advice's reasons beyond the bottom line, else what the fit rests on, else a dash.
+const whyRow = job => adviceLine(job) || fitWhyLine(job) || noAdvice(job);
 // A score that comes in changes the suggestion and the bottom line (a job judged on pay alone, then scored 40, is no
 // "Queue it"): ask for them again, as {key: {advice, verdict}} ({} when the page can't be reached: the next render
 // has them).
@@ -3840,8 +3854,8 @@ async function fetchAdvice(keys) {
 }
 function showAdvice(said) {
   for (const [key, a] of Object.entries(said)) {
-    const j = { key, ...a };
-    document.querySelectorAll(`[data-advice="${CSS.escape(key)}"]`).forEach(el => el.replaceWith(adviceLine(j) || noAdvice(j)));
+    const j = { ...(typeof todayJobs !== "undefined" && todayJobs.find(x => x.key === key)), key, ...a };  // its status says if the bottom line shows
+    document.querySelectorAll(`[data-advice="${CSS.escape(key)}"]`).forEach(el => el.replaceWith(whyRow(j)));
     document.querySelectorAll(`[data-verdict="${CSS.escape(key)}"]`).forEach(el => el.replaceWith(verdictLine(j)));
   }
 }
@@ -4123,7 +4137,7 @@ function watchPay(jobs, scope = "page") {
         if (r.advice && j.key in r.advice && !APPLIED.includes(j.status)) {
           Object.assign(j, r.advice[j.key]);
           document.querySelectorAll(`[data-advice="${CSS.escape(j.key)}"]`).forEach(el =>
-            el.replaceWith(adviceLine(j) || noAdvice(j)));
+            el.replaceWith(whyRow(j)));
           document.querySelectorAll(`[data-verdict="${CSS.escape(j.key)}"]`).forEach(el => el.replaceWith(verdictLine(j)));
         }
       }
@@ -4271,7 +4285,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   const scorer = job.fit ? null : actions.flat(Infinity).find(a => a && a.corner), corner = scorer?.corner;
   const parts = {
     pay: paySources(job),
-    why: adviceLine(job) || noAdvice(job),
+    why: whyRow(job),
     check: [linkNote(job), scoredWhileClosed(job),
       job.warnings && job.warnings.length ? h("div", { class: "warns" }, job.warnings.join(" · ")) : null],
     gaps: gapsLine(job.fit, true),

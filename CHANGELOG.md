@@ -8,6 +8,12 @@
   what other employers pay for this title (a market figure, not this company's).", and Details, the Comps text, the
   digest and `jobwatch show` say the same. An employer's own figure keeps its "med" chip, and its hover and working now
   say "this employer's own filings" and name the employer.
+- Fixed: **a Today card no longer says its reason twice.** The bottom line ("Skip it: ...", "Score it first: ...")
+  carries the call and its reason, but the Why row above it was built from the same advice and said the same
+  sentence. The Why row now leaves out what the bottom line already says and shows what it doesn't: another reason,
+  the thing that speaks for the job anyway, or, when there is nothing of that, what the fit score rests on (the
+  scorer's own summary), or the dash for a job with no score. With no bottom line (a snoozed job) it keeps every
+  reason. `jobwatch advice KEY` follows the same split, so its advice and verdict lines don't repeat each other.
 - Added: **an "i" on every tab.** A small button at the top right of the page (the same place on all ten tabs, also
   while a tab loads or before anything is watched) opens a large "About this tab" dialog: what the tab is for in one
   sentence, what you can do there, a few tips, a link to the matching guide page, and the tutorial video for the tab

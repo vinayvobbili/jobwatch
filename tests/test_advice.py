@@ -382,7 +382,7 @@ def test_a_score_that_comes_in_changes_the_cards_advice_and_bottom_line(watchlis
     store = Store(cfg.state)
     store.set_status([key], "applied")
     store.close()
-    assert app.post_advice({"keys": [key]})["advice"][key] == {"advice": None, "verdict": None}  # past advice
+    assert app.post_advice({"keys": [key]})["advice"][key] == {"advice": None, "verdict": None, "fit_why": None}
 
 
 def test_a_stale_score_advises_like_any_score_and_says_it_is_stale(watchlist):
@@ -411,8 +411,9 @@ def test_the_cli_explains_one_jobs_card(watchlist, capsys):
     store.close()
     cli.main(["-c", str(watchlist), "advice", key])
     out = capsys.readouterr().out
-    assert "fit:     not scored" in out and "advice:  Skip: on-site in Austin, Texas; Chicago, Illinois;" in out
-    assert "verdict: Queue it, but it's a stretch: on-site in" in out
+    assert "fit:     not scored" in out and "verdict: Queue it, but it's a stretch: on-site in Austin, Texas;" in out
+    # the verdict says the place reason, so the advice line only adds what it left out (the pay)
+    assert "advice:  In its favor: the posted pay goes up to $170K" in out and out.count("on-site in Austin") == 1
     cli.main(["-c", str(watchlist), "advice", key, "--format", "json"])
     row = json.loads(capsys.readouterr().out)[0]
     assert row["key"] == key and row["fit"] is None and row["places"][0] == "Austin, Texas (Remote)"
@@ -445,6 +446,60 @@ def test_a_nearby_office_job_on_site_elsewhere_says_why_it_shows_and_to_ask_firs
     other = abroad(["Austin, Texas"], remote=None, description="Python.", company="Umbrella")
     assert advise(cfg, entry(other, fit(85)), history).codes == ["place"]
     store.close()
+
+
+def card(cfg, e, history):
+    """What the page gets for one card: {"advice", "verdict", "fit_why"}."""
+    return App._advice(cfg, e, history, {})
+
+
+def test_the_why_row_never_repeats_what_the_bottom_line_says(watchlist):
+    """The bottom line carries the call and its reason; the advice's "rest" is what its Why row adds beside it. The
+    sentence the bottom line already says is not said twice (the full reasons stay, for a card without the line)."""
+    cfg = cfg_with(watchlist)
+    store = Store(cfg.state)
+    long_ago = (date.today() - timedelta(days=60)).isoformat()
+    for n in (1, 2):
+        save_job(store, company="Globex", title=f"Engineer {n}", status="rejected", applied=long_ago)
+    history = History(store)
+    pay = "the posted pay goes up to $390K, above your $170K–$240K target"
+    turned = "Globex has turned you down 2 times: this application does more good at a company that hasn't said no"
+
+    # skipped for a hard reason: the bottom line says it, so the Why row keeps only what speaks for the job anyway
+    e = entry(job(low=300000, high=390000), {**fit(85), "summary": "Python and RAG line up with the resume."})
+    c = card(cfg, e, history)
+    assert c["verdict"]["text"] == f"Skip it: {turned}."
+    assert c["advice"]["reasons"] == [turned] and c["advice"]["though"][0] == pay  # the full advice is kept
+    assert c["advice"]["rest"] == {"reasons": [], "though": c["advice"]["though"]}
+    assert c["advice"]["line"].startswith(f"Skip: {turned} (though {pay}")
+    assert c["fit_why"] == "Python and RAG line up with the resume."  # the Why row's own reason, when it has no more
+
+    # never scored, pay the only fact: "Score it first: <the pay>" says all of it, nothing is left for the Why row
+    c = card(cfg, entry(job(n=2, company="Initech", low=300000, high=390000)), history)
+    assert c["verdict"]["text"] == f"Score it first: {pay}."
+    assert c["advice"]["rest"] == {"reasons": [], "though": []} and c["fit_why"] is None
+
+    # a bottom line that doesn't give the reason (a fair fit is a stretch): the Why row keeps it, nothing is lost
+    c = card(cfg, entry(job(n=3, company="Umbrella", low=300000, high=390000), fit(70)), history)
+    assert c["verdict"]["text"] == "Queue it, but it's a stretch: a fair fit (70/100)."
+    assert c["advice"]["rest"]["reasons"] == c["advice"]["reasons"] == [pay]
+
+    # one reason in the bottom line, another beside it: only the second is left
+    c = card(cfg, entry(job(n=4, company="Hooli", low=300000, high=390000, days=1), fit(88, 4, 4),
+                        [{"name": "Pat Lee"}]), history)
+    assert c["verdict"]["text"] == f"Queue it: {pay}."
+    assert c["advice"]["rest"]["reasons"][0].startswith("a strong fit (88/100)")
+    assert pay not in c["advice"]["rest"]["reasons"]
+    store.close()
+
+
+def test_a_card_with_no_bottom_line_keeps_every_reason():
+    again = "you already applied to this opening on 2030-01-01"
+    said = Advice("skip", [again], ["the pay is high"], ["applied_before"])
+    assert said.to_dict("")["rest"] == {"reasons": said.reasons, "though": said.though}
+    assert said.line_beyond("") == said.line
+    assert said.line_beyond(f"Skip it: {again}.") == "In its favor: the pay is high"
+    assert said.line_beyond(f"Skip it: {again}; the pay is high.") == ""
 
 
 def test_the_ask_says_unconfirmed_when_few_tech_jobs_were_seen_at_the_nearby_office(watchlist):
