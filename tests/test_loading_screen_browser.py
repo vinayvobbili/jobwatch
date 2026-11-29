@@ -1,11 +1,12 @@
 """The loading panel on Today in a real browser (headless Chromium through Playwright): while the first list is held
 back a centered panel shows a progress bar and "elapsed / expected seconds", a job-hunt tip or word of encouragement
-that changes every 10 seconds (never the same one twice running), a sliding bar and "Still working, N s" once past the
-expected time, and goes the moment the cards are drawn for good (the list and the second call that adds each one's pay
-and advice), keeping that load's seconds as the next visit's estimate. It works with storage blocked, in
-the dark theme, with reduced motion and at a narrow width. The page's clock is Playwright's fake one (the seconds move
-when the test moves them); the list call is held by keeping its route. The data is made up. Skipped where Playwright or
-its browser isn't installed."""
+that changes every 10 seconds (never the same one twice running; the tip is the panel's focal point: a tinted card
+with a colored icon badge, large text with a bold key phrase, a fixed height, readable in both themes), a sliding bar
+and "Still working, N s" once past the expected time, and goes the moment the cards are drawn for good (the list and
+the second call that adds each one's pay and advice), keeping that load's seconds as the next visit's
+estimate. It works with storage blocked, in the dark theme, with reduced motion and at a narrow width. The page's
+clock is Playwright's fake one (the seconds move when the test moves them); the list call is held by keeping its route.
+The data is made up. Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_progressive_browser's do)
 
 import itertools
@@ -73,8 +74,43 @@ def counting(page, expected):
     expect(page.locator(f"{PANEL} .wait-count")).to_have_text(re.compile(rf"^\d+ / {expected} seconds$"))
 
 
+TIP_TEXTS = "WAIT_LINES.map(t => t.text)"
+
+
 def line_now(page):
     return page.locator(f"{PANEL} .wait-line").inner_text()
+
+
+# In the page: puts each accent's tip on the panel in turn and returns {accent: [contrast of the key phrase on the
+# card's strongest tint, contrast of the icon on its badge]} (WCAG ratios; colours are painted on a canvas pixel to
+# read them).
+ACCENT_CONTRAST_JS = """() => {
+  const px = c => {
+    const k = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    k.fillStyle = '#000'; k.fillStyle = c; k.fillRect(0, 0, 1, 1);
+    return [...k.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const lum = c => {
+    const [r, g, b] = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+    return .2126 * r + .7152 * g + .0722 * b;
+  };
+  const contrast = (fg, bg) => {
+    const [a, b] = [lum(px(fg)), lum(px(bg))];
+    return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+  };
+  const line = document.querySelector('main .wait-screen .wait-line'), out = {};
+  const panel = getComputedStyle(document.querySelector('main .wait-screen')).getPropertyValue('--panel-solid');
+  for (const accent of WAIT_ACCENTS) {
+    line.dataset.accent = accent;
+    line.replaceChildren(...waitTip(WAIT_LINES.find(t => t.accent === accent)));
+    const tip = getComputedStyle(line).getPropertyValue('--tip');
+    const ico = getComputedStyle(line.querySelector('.wait-ico'));
+    const phrase = getComputedStyle(line.querySelector('strong')).color;
+    out[accent] = [contrast(phrase, `color-mix(in srgb, ${tip} 17%, ${panel})`),
+      contrast(ico.color, `color-mix(in srgb, ${tip} 24%, ${panel})`)];
+  }
+  return out;
+}"""
 
 
 def style_of(page, selector, prop):
@@ -91,7 +127,7 @@ def test_the_panel_shows_elapsed_over_expected_seconds_with_a_line_under_the_bar
     expect(page.locator(PANEL)).to_be_visible()
     counting(page, 30)                                                  # 30: the first visit's default
     assert page.locator(f"{PANEL} .wait-bar").get_attribute("role") == "progressbar"
-    assert line_now(page) in page.evaluate("WAIT_LINES")                # a line at once
+    assert line_now(page) in page.evaluate(TIP_TEXTS)                   # a line at once
     assert page.locator("main .skel-card").count() >= 3                 # the placeholders stay beneath
     page.clock.run_for(8000)
     assert seconds_shown(page) >= 10
@@ -108,16 +144,57 @@ def test_the_line_changes_every_10_seconds_and_never_repeats_itself(slow_today):
         page.clock.run_for(10000)
         seen.append(line_now(page))
     assert all(a != b for a, b in itertools.pairwise(seen)), seen
-    assert set(seen) <= set(page.evaluate("WAIT_LINES"))
+    assert set(seen) <= set(page.evaluate(TIP_TEXTS))
 
 
-def test_the_lines_are_short_job_hunt_tips_and_encouragement_not_jokes(slow_today):
+def test_the_tips_are_short_job_hunt_encouragement_not_jokes_each_with_an_icon_and_an_accent(slow_today):
     page = slow_today()
-    lines = page.evaluate("WAIT_LINES")
-    assert 25 <= len(lines) <= 30 and len(set(lines)) == len(lines)
+    tips = page.evaluate("WAIT_LINES")
+    lines = [t["text"] for t in tips]
+    assert 25 <= len(tips) <= 30 and len(set(lines)) == len(lines)
     assert all(len(line) <= 100 and line.endswith((".", "!")) for line in lines), lines
-    assert "Tailor the headline, not the whole resume." in lines and "A referral beats ten cold applications." in lines
+    for line in ("Tailor the headline, not the whole resume.", "A referral beats ten cold applications.",
+                 "Ask every interviewer one question you really want answered."):
+        assert line in lines
     assert not [line for line in lines if re.search(r"\b(joke|bar|SQL|git|debug|deploy|sprint|cache)\b", line, re.I)]
+    icons, accents = page.evaluate("[Object.keys(ICONS), WAIT_ACCENTS]")
+    assert all(t["icon"] in icons and t["accent"] in accents for t in tips), tips
+    assert all(t["text"].count(t["em"]) == 1 and 0 < len(t["em"]) < len(t["text"]) for t in tips), tips  # a key phrase
+    assert {t["accent"] for t in tips} == set(accents) and len({t["icon"] for t in tips}) >= 20           # varied
+    assert any("—" in line for line in lines) and any(line.endswith("!") for line in lines)     # lively...
+    assert sum(line.endswith("!") for line in lines) <= len(lines) // 2                              # ...not shouty
+
+
+def test_the_tip_is_the_focal_point_with_an_icon_badge_a_bold_key_phrase_and_room_that_does_not_jump(slow_today):
+    page = slow_today(seed=300)
+    page.clock.run_for(1500)
+    tip = f"{PANEL} .wait-line"
+    expect(page.locator(f"{tip} .wait-ico svg")).to_have_count(1)       # the icon
+    key = page.locator(f"{tip} strong")
+    expect(key).to_have_count(1)                                        # the key phrase
+    assert key.inner_text() in line_now(page) and int(style_of(page, f"{tip} strong", "fontWeight")) >= 700
+    size = lambda sel: float(style_of(page, sel, "fontSize")[:-2])      # noqa: E731
+    assert size(f"{tip} .wait-text") >= size(f"{PANEL} .wait-count") * 1.3      # clearly bigger than "N / M seconds"
+    assert page.eval_on_selector(f"{tip} .wait-ico", "e => e.offsetWidth") >= 40   # a badge, not a bare glyph
+    above_bar = "e => e.querySelector('.wait-line').compareDocumentPosition(e.querySelector('.wait-bar')) & 4"
+    assert page.locator(PANEL).evaluate(above_bar)                      # the tip sits above the bar
+    heights, accents = set(), set()
+    for _ in range(8):
+        heights.add(round(page.locator(tip).bounding_box()["height"]))
+        accents.add(page.locator(tip).get_attribute("data-accent"))
+        page.clock.run_for(10000)
+    assert len(heights) == 1, heights                                   # the panel never jumps between tips
+    assert len(accents) >= 3                                            # the accent changes from tip to tip
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_each_accent_reads_on_its_tint_in_both_themes(slow_today, scheme):
+    page = slow_today(color_scheme=scheme)
+    page.clock.run_for(2000)
+    expect(page.locator(PANEL)).to_be_visible()
+    for accent, (phrase, badge) in page.evaluate(ACCENT_CONTRAST_JS).items():
+        assert phrase >= 4.5, (scheme, accent, "key phrase", phrase)    # text: WCAG AA
+        assert badge >= 3, (scheme, accent, "icon", badge)              # a graphic: 3 to 1
 
 
 def test_past_the_expected_time_the_bar_slides_and_says_still_working(slow_today):
@@ -159,7 +236,7 @@ def test_the_panel_stays_until_the_cards_have_their_second_part_too(slow_today):
     page.clock.run_for(6000)
     expect(page.locator(PANEL)).to_be_visible()                         # ...and the panel is still there
     assert seconds_shown(page) > seen                                   # still counting
-    assert page.locator(f"{PANEL} .wait-line").inner_text() in page.evaluate("WAIT_LINES")
+    assert page.locator(f"{PANEL} .wait-line").inner_text() in page.evaluate(TIP_TEXTS)
     page.held_extra.release()
     expect(page.locator(PANEL)).to_have_count(0, timeout=10000)         # gone the moment the last stage is drawn
     assert page.locator("main .card.job").count() >= 1

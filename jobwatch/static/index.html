@@ -98,8 +98,8 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
 .wait-screen::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 46%; pointer-events: none;
   background: linear-gradient(180deg, color-mix(in srgb, #fff 22%, transparent), transparent); }
 .wait-screen > * { position: relative; }
-.wait-title { margin: 0 0 14px; font-weight: 650; font-size: 1.05rem; }
-.wait-bar { height: 14px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--muted) 20%, transparent);
+.wait-title { margin: 0 0 14px; font-weight: 650; font-size: .95rem; color: var(--muted); }
+.wait-bar { height: 8px; margin-top: 16px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--muted) 20%, transparent);
   box-shadow: inset 0 1px 2px rgba(20, 26, 46, .18); }
 .wait-fill { position: relative; height: 100%; width: 0; border-radius: inherit; background: var(--grad); overflow: hidden;
   transition: width .5s linear; }
@@ -107,18 +107,39 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
   background: linear-gradient(100deg, transparent 15%, color-mix(in srgb, #fff 45%, transparent) 50%, transparent 85%);
   animation: skel-sweep 1.6s ease-in-out infinite; }
 .wait-screen.indet .wait-fill { width: 38%; transition: none; animation: wait-slide 1.5s ease-in-out infinite alternate; }
-.wait-count { margin: 10px 0 0; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+.wait-count { margin: 8px 0 0; font-variant-numeric: tabular-nums; font-weight: 600; font-size: .85rem; color: var(--text); }
 .wait-screen.indet .wait-count { color: var(--warn); }
-.wait-line { margin: 14px 0 0; min-height: 3em; color: var(--muted); font-size: .95rem; animation: wait-fade .5s ease; }
+/* the tip: the focal point of the panel. A tinted card with an accent edge, a big icon badge and larger text with the key
+   phrase in bold accent. Each tip names an accent (data-accent); --tip is that theme token. The height is fixed (two lines of
+   text fit; the longest tips take three on the narrowest screens, which the height allows) so the panel never jumps. */
+.wait-tip { --tip: var(--accent); --tip-ink: color-mix(in srgb, var(--tip) 52%, var(--text));
+  margin: 0; min-height: 112px; display: flex; align-items: center; justify-content: center; gap: 16px; text-align: left;
+  padding: 16px 18px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--tip) 38%, var(--line));
+  border-left: 5px solid var(--tip);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tip) 17%, var(--panel-solid)), color-mix(in srgb, var(--tip) 6%, var(--panel-solid)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 20px -14px color-mix(in srgb, var(--tip) 80%, transparent); }
+.wait-tip[data-accent="violet"] { --tip: var(--accent-2); } .wait-tip[data-accent="green"] { --tip: var(--good); }
+.wait-tip[data-accent="amber"] { --tip: var(--warn); } .wait-tip[data-accent="rose"] { --tip: var(--bad); }
+.wait-tip[data-accent="blue"] { --tip: var(--s-applied); } .wait-tip[data-accent="teal"] { --tip: var(--s-queued); }
+.wait-ico { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 16px; color: var(--tip-ink);
+  background: color-mix(in srgb, var(--tip) 24%, var(--panel-solid)); border: 1px solid color-mix(in srgb, var(--tip) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 6px 14px -8px var(--tip); animation: wait-pop .5s cubic-bezier(.2, .8, .3, 1.3); }
+.wait-ico .ico { vertical-align: 0; }
+.wait-text { min-width: 0; font-size: 1.2rem; line-height: 1.35; font-weight: 500; color: var(--text); animation: wait-slide-in .5s cubic-bezier(.2, .7, .2, 1); }
+.wait-text strong { font-weight: 800; color: var(--tip-ink);
+  background: linear-gradient(transparent 64%, color-mix(in srgb, var(--tip) 24%, transparent) 0); }
 @keyframes wait-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes wait-fade { from { opacity: 0; } }
+@keyframes wait-slide-in { from { opacity: 0; transform: translateX(14px); } }
+@keyframes wait-pop { from { opacity: 0; transform: scale(.6) rotate(-8deg); } }
 @keyframes wait-slide { from { transform: translateX(0); } to { transform: translateX(163%); } }
 @media (prefers-reduced-motion: reduce) {
-  .wait-screen, .wait-line { animation: none; }
+  .wait-screen, .wait-line, .wait-ico, .wait-text { animation: none; }
   .wait-fill { transition: none; } .wait-fill::after { animation: none; display: none; }
   .wait-screen.indet .wait-fill { animation: none; width: 100%; opacity: .5; }
 }
-@media (max-width: 480px) { .wait-screen { padding: 18px 16px 16px; } }
+@media (max-width: 480px) { .wait-screen { padding: 18px 14px 16px; }
+  .wait-tip { gap: 12px; padding: 14px 12px; min-height: 128px; } .wait-ico { width: 44px; height: 44px; border-radius: 13px; }
+  .wait-text { font-size: 1.05rem; } }
 .skel-row { height: 58px; margin-bottom: 10px; }
 .stat.skel-stat { min-height: 84px; background: var(--panel); }
 .stat.skel-stat .skel { height: 26px; width: 44%; margin-bottom: 10px; } .stat.skel-stat .skel + .skel { height: 12px; width: 72%; margin: 0; }
@@ -3206,38 +3227,47 @@ const skelPanel = () => h("div", { class: "panel", "aria-hidden": "true" }, h("d
 // so it stops when the panel leaves the page; finish(ok) stops it by hand and, when the load worked, keeps its time.
 // The lines are made up and generic: this app is public, so nothing in them names a person, an employer or anyone's data.
 // WAIT-LINES-START
+// One object per tip: `icon` (a name in ICONS), `accent` (a key of WAIT_ACCENTS: the colour of its icon badge, tint and key
+// phrase), `text` (the whole sentence) and `em` (the key phrase, which must appear once in `text`; shown bold in the accent).
+const WAIT_ACCENTS = ["indigo", "violet", "green", "amber", "rose", "blue", "teal"];  // the .wait-tip[data-accent] rules map each to a theme token
 const WAIT_LINES = [
-  "Tailor the headline, not the whole resume.",
-  "A referral beats ten cold applications.",
-  "Rejections are data, not verdicts.",
-  "Follow up once, politely, after a week.",
-  "Apply early: fresh postings get the most looks.",
-  "Prep two stories per skill the posting names.",
-  "Lead each resume bullet with what changed because of you.",
-  "One role you are excited about beats five you are lukewarm on.",
-  "Every conversation moves you forward, even the ones that go nowhere.",
-  "You only need one yes. Keep the search moving.",
-  "Say a number when you can: how many, how fast, how much.",
-  "Read the posting twice, and mirror its words where they are true.",
-  "A short note to someone who works there is worth more than a long cover letter.",
-  "Practice your answers out loud; the third try always sounds better than the first.",
-  "Ask every interviewer one question you really want answered.",
-  "Send a thank-you within a day, and mention something specific you talked about.",
-  "Take a walk after a tough interview. You did more right than you remember.",
-  "Keep a short list of your wins; it makes every answer easier.",
-  "Check the pay range and the location before you invest the time.",
-  "Silence is rarely a no; it is usually a busy inbox.",
-  "A plain, tidy resume gets through screeners that a fancy one does not.",
-  "Ask a past colleague to be a reference before you need one.",
-  "Read the company's latest announcement before every call.",
-  "Small steps count: one application, one message, one practice answer.",
-  "Rest is part of the search. A clear head interviews better.",
-  "Your next role does not need to be perfect, only a step in the right direction.",
-  "Be specific about what you want; it makes you easier to refer.",
-  "Close the gap between what the posting asks and what you have done in your summary.",
-  "You have been hired before, and you will be again.",
+  { icon: "target", accent: "indigo", text: "Tailor the headline, not the whole resume.", em: "Tailor the headline" },
+  { icon: "users", accent: "violet", text: "A referral beats ten cold applications.", em: "A referral" },
+  { icon: "trendup", accent: "green", text: "Rejections are data, not verdicts.", em: "data, not verdicts" },
+  { icon: "send", accent: "blue", text: "Follow up once, politely — a week after you apply is just right.", em: "once, politely" },
+  { icon: "zap", accent: "amber", text: "Apply early: fresh postings get the most looks!", em: "Apply early" },
+  { icon: "chat", accent: "teal", text: "Prep two stories per skill the posting names.", em: "two stories" },
+  { icon: "pencil", accent: "rose", text: "Lead each resume bullet with what changed because of you.", em: "what changed" },
+  { icon: "star", accent: "violet", text: "One role you are excited about beats five you are lukewarm on.", em: "excited about" },
+  { icon: "arrow", accent: "green", text: "Every conversation moves you forward — even the ones that go nowhere!", em: "moves you forward" },
+  { icon: "award", accent: "amber", text: "You only need one yes. Keep the search moving!", em: "one yes" },
+  { icon: "gauge", accent: "blue", text: "Say a number when you can: how many, how fast, how much.", em: "Say a number" },
+  { icon: "eye", accent: "teal", text: "Read the posting twice — and mirror its words where they are true.", em: "twice" },
+  { icon: "inbox", accent: "indigo", text: "A short note to someone who works there is worth more than a long cover letter.", em: "A short note" },
+  { icon: "mic", accent: "rose", text: "Practice your answers out loud; the third try always sounds better than the first!", em: "out loud" },
+  { icon: "bulb", accent: "amber", text: "Ask every interviewer one question you really want answered.", em: "one question" },
+  { icon: "heart", accent: "rose", text: "Send a thank-you within a day, and mention something specific you talked about.", em: "thank-you within a day" },
+  { icon: "sparkle", accent: "green", text: "Take a walk after a tough interview. You did more right than you remember!", em: "more right than you remember" },
+  { icon: "note", accent: "indigo", text: "Keep a short list of your wins; it makes every answer easier.", em: "list of your wins" },
+  { icon: "dollar", accent: "green", text: "Check the pay range and the location before you invest the time.", em: "pay range and the location" },
+  { icon: "clock", accent: "blue", text: "Silence is rarely a no; it is usually a busy inbox.", em: "busy inbox" },
+  { icon: "file", accent: "teal", text: "A plain, tidy resume gets through screeners that a fancy one does not.", em: "plain, tidy resume" },
+  { icon: "user", accent: "violet", text: "Ask a past colleague to be a reference before you need one.", em: "before you need one" },
+  { icon: "building", accent: "blue", text: "Read the company's latest announcement before every call.", em: "latest announcement" },
+  { icon: "check", accent: "green", text: "Small steps count: one application, one message, one practice answer.", em: "Small steps count" },
+  { icon: "coffee", accent: "teal", text: "Rest is part of the search — a clear head interviews better!", em: "Rest is part of the search" },
+  { icon: "pin", accent: "indigo", text: "Your next role does not need to be perfect, only a step in the right direction.", em: "a step in the right direction" },
+  { icon: "flag", accent: "violet", text: "Be specific about what you want; it makes you easier to refer.", em: "easier to refer" },
+  { icon: "clipboard", accent: "amber", text: "Close the gap between what the posting asks and what you have done in your summary.", em: "your summary" },
+  { icon: "badge", accent: "rose", text: "You have been hired before, and you will be again!", em: "you will be again" },
 ];
 // WAIT-LINES-END
+// A tip as DOM: its icon in a badge, then its text with the key phrase in a <strong>. The accent drives the colours in CSS.
+function waitTip(tip) {
+  const at = tip.text.indexOf(tip.em);
+  return [h("span", { class: "wait-ico" }, icon(tip.icon, 26)),
+    h("span", { class: "wait-text" }, tip.text.slice(0, at), h("strong", {}, tip.em), tip.text.slice(at + tip.em.length))];
+}
 const WAIT_DEFAULT_S = 30, WAIT_SHOW_AFTER_S = 1, WAIT_ROTATE_S = 10;
 // The index of the next line: random, and never the one just shown.
 function nextWaitLine(prev, n = WAIT_LINES.length) {
@@ -3250,10 +3280,11 @@ function waitScreen(kind, { title = "Loading" } = {}) {
   const expected = saved >= 5 && saved <= 900 ? saved : WAIT_DEFAULT_S;
   const fillEl = h("div", { class: "wait-fill" });
   const bar = h("div", { class: "wait-bar", role: "progressbar", "aria-label": title, "aria-valuemin": "0", "aria-valuemax": String(expected) }, fillEl);
-  const count = h("p", { class: "wait-count" }), line = h("p", { class: "wait-line" });
+  const count = h("p", { class: "wait-count" }), line = h("p", { class: "wait-line wait-tip" });
   const tick = h("span", { hidden: true });  // the spinner clock's own ticker, never seen: onTick draws the panel
+  // the tip is the panel's focal point, right under the title; the bar and its seconds sit below it, quieter
   const el = h("div", { class: "wait-screen", role: "group", "aria-label": title, hidden: true },
-    h("p", { class: "wait-title" }, title), bar, count, line, tick);
+    h("p", { class: "wait-title" }, title), line, bar, count, tick);
   const started = Date.now();
   let slot = -1, shown = -1;
   const stop = spinnerClock(tick, { say: title, onTick: s => {
@@ -3271,8 +3302,9 @@ function waitScreen(kind, { title = "Loading" } = {}) {
     if (Math.floor(s / WAIT_ROTATE_S) !== slot) {
       slot = Math.floor(s / WAIT_ROTATE_S);
       shown = nextWaitLine(shown);
-      line.textContent = WAIT_LINES[shown];
-      line.style.animation = "none"; line.offsetWidth; line.style.animation = "";  // the fade plays again for each line
+      const tip = WAIT_LINES[shown];
+      line.dataset.accent = tip.accent;
+      line.replaceChildren(...waitTip(tip));  // new nodes, so the slide-in plays again for each tip
     }
   } });
   const node = h("div", { class: "wait-wrap" }, el);

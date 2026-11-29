@@ -36,6 +36,11 @@
   It shows after the first second, stays until the cards have their pay and advice too (not just the first draw of the
   list), goes at once when a part can't come, honours reduced motion, and works in both themes and at
   narrow widths.
+- Changed: **the loading panel's tips are its focal point.** Each of the 29 tips is now a tinted card under the title,
+  with a colored icon badge, large text with the key phrase in bold accent color (a different theme color from tip to
+  tip) and a fixed height, so the panel doesn't jump as tips change; the progress bar and seconds sit below it, quieter.
+  A new tip slides in softly (not under reduced motion). The tips are small objects (icon, accent, text, key phrase) in
+  `WAIT_LINES`, and a browser test checks their contrast in both themes.
 - Added: **a cue sheet for the interview.** `jobwatch prep KEY --cues` writes a one-page, large-print sheet to keep
   beside a notebook and pen: each likely question, one bold cue word to write down when they ask, and a short label
   for the story of yours to tell, under bold capital headings (Tell me about a time, Technical questions, Why us, The
