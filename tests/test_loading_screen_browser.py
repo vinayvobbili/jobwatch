@@ -403,17 +403,18 @@ def test_a_picture_of_the_panel_in_each_accent(slow_today, accent, view, scheme,
     snap(page, f"loading-{view}-{accent}")
 
 
+@pytest.mark.parametrize("control", ["Score again", "Add note", "Mark rejected"])
 @pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720)),
                                                  ("390", "light", (390, 800))])
-def test_a_picture_of_the_panel_with_a_usage_tip(slow_today, view, scheme, size):
-    """JOBWATCH_SHOTS=<folder> saves usage-<view>.png: the panel with a usage tip that names a control on the page."""
+def test_a_picture_of_the_panel_with_a_usage_tip(slow_today, view, scheme, size, control):
+    """JOBWATCH_SHOTS=<folder> saves usage-<control>-<view>.png: the panel with a tip naming a page control."""
     page = slow_today(color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
     page.clock.run_for(2000)
-    page.evaluate("""() => {
-      const l = document.querySelector('main .wait-line'), t = WAIT_LINES.find(t => t.control === 'Score again');
-      l.dataset.accent = t.accent; l.dataset.kind = t.kind; l.replaceChildren(...waitTip(t)); }""")
-    expect(page.locator(f"{PANEL} .wait-line strong")).to_have_text("Score again")
-    snap(page, f"usage-{view}")
+    page.evaluate("""control => {
+      const l = document.querySelector('main .wait-line'), t = WAIT_LINES.find(t => t.control === control);
+      l.dataset.accent = t.accent; l.dataset.kind = t.kind; l.replaceChildren(...waitTip(t)); }""", control)
+    expect(page.locator(f"{PANEL} .wait-line strong")).to_have_text(control)
+    snap(page, f"usage-{control.lower().replace(' ', '-')}-{view}")
 
 
 def test_reduced_motion_keeps_the_panel_still(slow_today):

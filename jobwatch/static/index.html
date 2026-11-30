@@ -3482,8 +3482,8 @@ const skelPanel = () => h("div", { class: "panel", "aria-hidden": "true" }, h("d
 // WAIT_ACCENTS: the colour of its icon and key phrase), `kind` ("hunt": a job-hunt tip or word of encouragement, up to 100
 // characters; "usage": a tip about using jobwatch itself, up to 110), `text` (the whole sentence) and `em` (the key phrase,
 // which must appear once in `text`; shown bold in the accent). A usage tip that quotes a control also has `control`: the
-// control's own label, on the page or in the extension (the test looks for it), which is its `em` or part of it. Every
-// command and flag a usage tip names must exist in `jobwatch <command> --help`. To add a tip, add a line: nothing else changes.
+// control's own label, on the page or in the extension (the test looks for it), which is its `em` or part of it. A usage
+// tip is about the page only: it names no terminal command, flag or terminal (the test checks). To add a tip, add a line: nothing else changes.
 const WAIT_ACCENTS = ["indigo", "violet", "green", "amber", "rose", "blue", "teal"];  // the .wait-tip[data-accent] rules map each to a theme token
 const WAIT_LINES = [
   { icon: "target", accent: "indigo", kind: "hunt", text: "Tailor the headline, not the whole resume.", em: "Tailor the headline" },
@@ -3515,24 +3515,21 @@ const WAIT_LINES = [
   { icon: "flag", accent: "violet", kind: "hunt", text: "Be specific about what you want; it makes you easier to refer.", em: "easier to refer" },
   { icon: "clipboard", accent: "amber", kind: "hunt", text: "Close the gap between what the posting asks and what you have done in your summary.", em: "your summary" },
   { icon: "badge", accent: "rose", kind: "hunt", text: "You have been hired before, and you will be again!", em: "you will be again" },
-  // usage tips: about jobwatch itself. Each was checked against the page, the guide and `jobwatch --help` when it was written.
+  // usage tips: about the page itself, never a terminal command (the people reading them use the page only). Each was checked against the page when it was written.
   { icon: "info", accent: "indigo", kind: "usage", text: "The Queue's Apply next order has rules: press (i) under the title to read them.", em: "(i)", control: "(i)" },
   { icon: "building", accent: "violet", kind: "usage", text: "Mark as a staffing firm in a job's Details: its jobs go after others in Apply next, never hidden.", em: "Mark as a staffing firm", control: "Mark as a staffing firm" },
-  { icon: "flag", accent: "green", kind: "usage", text: "In a terminal, jobwatch company Globex --staffing marks a staffing firm; --no-staffing undoes it.", em: "jobwatch company Globex --staffing" },
   { icon: "link", accent: "blue", kind: "usage", text: "A card's small LinkedIn ↗ opens its LinkedIn post, or searches for the hiring team and people you know.", em: "LinkedIn ↗", control: "LinkedIn ↗" },
   { icon: "refresh", accent: "teal", kind: "usage", text: "Hover a score ring and press Score again to redo it with a model you pick.", em: "Score again", control: "Score again" },
   { icon: "clock", accent: "amber", kind: "usage", text: "A clock on a score ring means it is stale; Decide… keeps old scores or marks them to score again.", em: "Decide…", control: "Decide…" },
   { icon: "pie", accent: "green", kind: "usage", text: "Comps orders jobs by value if offered; your Chance of an offer and stage never change the order.", em: "Chance of an offer", control: "Chance of an offer" },
-  { icon: "check", accent: "rose", kind: "usage", text: "Ended applications still showing a next step? jobwatch tidy clears it and keeps notes and history.", em: "jobwatch tidy" },
-  { icon: "note", accent: "indigo", kind: "usage", text: "Log news with jobwatch mark KEY --add-note: it adds a dated line; --note would replace the note.", em: "--add-note" },
+  { icon: "check", accent: "rose", kind: "usage", text: "Mark rejected or Mark withdrawn clears an application's next step and follow-up; notes stay.", em: "Mark rejected", control: "Mark rejected" },
+  { icon: "note", accent: "indigo", kind: "usage", text: "A quiet application's Add note logs news as a dated line; Details shows them under History.", em: "Add note", control: "Add note" },
   { icon: "bookmark", accent: "violet", kind: "usage", text: "On a company's own job page, press the extension's Save this posting to jobwatch.", em: "Save this posting to jobwatch", control: "Save this posting to jobwatch" },
   { icon: "eye", accent: "blue", kind: "usage", text: "A LinkedIn job with no text? Read posting ↗ has the extension copy it from your signed-in tab.", em: "Read posting ↗", control: "Read posting ↗" },
   { icon: "search", accent: "teal", kind: "usage", text: "Press / on any tab to jump to Find a company; arrow keys pick a match and Enter opens it.", em: "Find a company", control: "Find a company" },
   { icon: "award", accent: "amber", kind: "usage", text: "In Why this rank on Comps, the left and right arrow keys step through the ranking.", em: "Why this rank", control: "Why this rank" },
   { icon: "users", accent: "rose", kind: "usage", text: "On Referrals, tab to a person's pill and press U, S or N: Ask first, Skip or no preference.", em: "U, S or N" },
   { icon: "bulb", accent: "green", kind: "usage", text: "A card's Why row gives the reasons to queue or skip it; Gaps lists what your resume doesn't show.", em: "Why row", control: "Why" },
-  { icon: "briefcase", accent: "indigo", kind: "usage", text: "jobwatch board-first lists LinkedIn and Indeed jobs with no text, by what is known of their board.", em: "jobwatch board-first" },
-  { icon: "inbox", accent: "violet", kind: "usage", text: "jobwatch digest prints your ranked new matches; jobwatch run checks the boards first.", em: "jobwatch digest" },
   { icon: "download", accent: "blue", kind: "usage", text: "Press Check for new jobs to look now; while the page runs it checks the boards every few hours.", em: "Check for new jobs", control: "Check for new jobs" },
   { icon: "filter", accent: "amber", kind: "usage", text: "Short Today list? Widen Posted within: older postings stay hidden until you do.", em: "Posted within", control: "Posted within" },
   { icon: "pause", accent: "teal", kind: "usage", text: "Snooze a job while an application at the same company is live; it returns to your Queue after.", em: "Snooze", control: "Snooze" },

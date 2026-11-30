@@ -144,9 +144,9 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
 - **A slow tab or dialog shows a loading panel.** Open any tab for the first time and, if its data takes more than a
   second, a calm panel appears under the tab's heading, over the placeholders: a progress bar with "4 / 8 seconds"
   (the time the last load took in this browser; past it the bar slides and says "Still working, 24 s"), and a
-  job-hunt tip that changes every 10 seconds, and after every two or three of those a short usage tip about jobwatch
-  itself ("Hover a score ring and press **Score again** to redo it with a model you pick."); each one quotes a control by
-  its own label or a command that exists. It is the same panel on Today, Interviews, Queue, Applications, Company,
+  job-hunt tip that changes every 10 seconds, and after every two or three of those a short usage tip about the page
+  ("Hover a score ring and press **Score again** to redo it with a model you pick."); each one is about the page only
+  (never a terminal command) and quotes a control by its own label. It is the same panel on Today, Interviews, Queue, Applications, Company,
   Comps, Referrals, Skills, Activity and Settings, and inside a dialog that loads (a job's details, a prep sheet, a mock
   interview). A fast load never shows it, it stays at least a moment once it has appeared so it doesn't flicker, an
   error replaces it with the tab's own message and Retry, and a tab you have already seen opens on its last data with

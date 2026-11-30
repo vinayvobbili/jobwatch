@@ -38,17 +38,22 @@
   dismiss it instead of leaving with the toast.
 - Fixed: **Score again on a dated Claude credit step's model counts toward its caps** and records its spend in the
   credit ledger, as when it scores first; it used to skip both.
-- Added: **the loading panel's rotating tips now include 22 tips about using jobwatch itself.** After every two or
+- Added: **the loading panel's rotating tips now include 19 tips about using the page.** After every two or
   three job-hunt tips comes one usage tip (about one in three or four; a new tip is never the one just shown, and a
   new panel never opens on the last one's). They point at things you may not have found: the Queue's Apply next rules
-  behind (i), **Mark as a staffing firm** in Details and `jobwatch company NAME --staffing`, the small **LinkedIn ↗**
-  in a card's meta line, **Score again** and the stale clock with **Decide…**, **Chance of an offer** on Comps,
-  `jobwatch tidy`, `jobwatch mark KEY --add-note`, the extension's **Save this posting to jobwatch** and **Read
-  posting ↗**, the `/` key for **Find a company**, the arrow keys in **Why this rank**, U, S and N on a referral's
-  pill, a card's Why and Gaps rows, `jobwatch board-first`, `jobwatch digest` and `run`, **Check for new jobs**,
+  behind (i), **Mark as a staffing firm** in Details, the small **LinkedIn ↗** in a card's meta line, **Score again**
+  and the stale clock with **Decide…**, **Chance of an offer** on Comps, **Mark rejected** and **Mark withdrawn**
+  clearing an ended application's next step, **Add note** on a quiet application and the History it lands in, the
+  extension's **Save this posting to jobwatch** and **Read posting ↗**, the `/` key for **Find a company**, the arrow
+  keys in **Why this rank**, U, S and N on a referral's pill, a card's Why and Gaps rows, **Check for new jobs**,
   **Posted within**, **Snooze**, the Activity tab and a job's next step on Interviews. Each tip's key phrase is the
-  control's own label, and a test checks that every command and flag a tip names is in `jobwatch <command> --help` and
-  every label is on the page or in the extension. The tips are one list (`WAIT_LINES`) with a `kind` per tip.
+  control's own label, and a test checks that every label is on the page or in the extension. The tips are one list
+  (`WAIT_LINES`) with a `kind` per tip.
+- Changed: **the usage tips name no terminal command.** The people reading them use the page only, so the tips that
+  told them to type `jobwatch company NAME --staffing`, `jobwatch tidy`, `jobwatch mark KEY --add-note`, `jobwatch
+  board-first` or `jobwatch digest` and `run` are gone; two became tips about the page control that does
+  the same (**Mark rejected**, **Add note**), and **Mark as a staffing firm** already had one. A test fails a tip that
+  names a `jobwatch` command, a `--flag`, "terminal", "CLI" or "command line".
 - Changed: **the people you know at a company are one person to a line, everywhere.** Details lists them under "You know
   3 people here" (or "1 person"): name, role, why, the note you gave them (muted and quoted, wrapping under the name), and
   at the end of the line a ★ for someone you chose to ask first and "Don't use", all on one edge; "more on LinkedIn ↗" is a

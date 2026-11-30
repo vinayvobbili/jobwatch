@@ -59,7 +59,7 @@ the call with no `part` is both, as before. A renderer in `static/index.html` ta
 when the user leaves the tab (a late answer draws nothing), `ctx.shell` draws the placeholders, and `ctx.swr` draws the
 last answer from memory at once, then the fresh one if it differs (a POST clears that memory). `ctx.wait(title, {kind,
 path})` is the tab's loading panel (one `waitScreen` function builds every panel, with its tips in `WAIT_LINES`, one object a line, `kind: "hunt"` or `"usage"`: a new tip is one new line, and
-`tests/test_wait_tips.py` checks that each command, flag and control label a usage tip names exists): put
+`tests/test_wait_tips.py` checks that a usage tip is about the page only, naming no terminal command or flag, and that each control label it quotes exists): put
 its `node` after the head, call `part()` as each call lands and `finish(ok)` and `ctx.drawn()` (the tab's own ring in the
 header) when the tab is drawn: for Today and the Queue that is when the list has drawn the cards, not when the second
 call has (a card with `extraPending` holds placeholders for its pay and advice, and `drawLate` draws the cards again in
