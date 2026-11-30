@@ -2,6 +2,10 @@
 
 [← jobwatch guide](README.md)
 
+The fit score is how well *you* match a posting, from your resume. A different score, the **resume score** (a small
+"Resume 87" badge beside it on a card), is how the resume tailored for one job reads against that posting; see
+[The resume score](applying.md#the-resume-score).
+
 **Tutorial: where the AI runs** (1½ minutes): the Claude API, Antigravity or this Mac; the fallback chain; what
 leaves your computer.
 

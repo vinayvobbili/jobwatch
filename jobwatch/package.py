@@ -20,6 +20,8 @@ MANIFEST = "package.json"   # {"answers": [{"question", "answer"}], "note": "...
                             #  "practised": [{"question", "answer", "improved", "saved"}],
                             #  "sessions": [{"saved", "answers": [{"question", "answer", "seconds"}], "report"}]}
 POSTING = "posting.md"
+RESUME_SCORE = "resume-score.json"  # what a screener says of the resume against the posting (resumescore.py): a file
+                                    # of its own, so a manifest written by an older jobwatch never drops it
 REMOVED = ".removed"        # files taken out of a package are moved here, not deleted
 MAX_FILE = 20 * 1024 * 1024
 MAX_TEXT = 20000
@@ -64,6 +66,7 @@ class Package:
         posting = self.dir / POSTING
         saved = posting.read_text(encoding="utf-8").split("\n", 1)[0] if posting.is_file() else ""
         return {"files": files, "answers": m["answers"], "note": m["note"], "folder": str(self.dir),
+                "resume_score": self.resume_score(),
                 "posting_saved": saved.removeprefix("<!-- saved ").removesuffix(" -->") if saved else None}
 
     def practised(self) -> list[dict]:
@@ -73,6 +76,13 @@ class Package:
     def sessions(self) -> list[dict]:
         """The voice mock interviews kept (see mock.py): transcripts and report, oldest first."""
         return self._manifest()["sessions"]
+
+    def resume_score(self) -> dict | None:
+        """What a screener said of the resume against the posting (resumescore.py), or None before one was made."""
+        try:
+            return json.loads((self.dir / RESUME_SCORE).read_text(encoding="utf-8")) or None
+        except FileNotFoundError:
+            return None
 
     def summary(self) -> dict:
         m = self._manifest()
@@ -156,6 +166,15 @@ class Package:
         if note is not None:
             m["note"] = str(note).strip()[:MAX_TEXT]
         self._save(m)
+
+    def keep_resume_score(self, score: dict):
+        """Keep the resume score (replacing an earlier one): a made one has a score and the time it was made."""
+        if not (isinstance(score, dict) and isinstance(score.get("score"), (int, float)) and score.get("scored_at")):
+            raise ValueError("a resume score needs a score and the time it was made")
+        self.dir.mkdir(parents=True, exist_ok=True)
+        tmp = self.dir / (RESUME_SCORE + ".new")
+        tmp.write_text(json.dumps(score, indent=1, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(self.dir / RESUME_SCORE)
 
     def practise(self, question: str, answer: str, improved: str):
         """Keep an answer practised in a mock interview: what was said and the tightened version. One per

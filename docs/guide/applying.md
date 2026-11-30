@@ -240,6 +240,36 @@ shows `Resume: <file>.pdf`). The command line has
 resume_kit: ~/tools/resume-kit/.venv/bin/resume
 ```
 
+## The resume score
+
+The fit score says how well you match a posting. The **resume score** says how the resume built for that posting
+reads against it, the way a screener would read it: a score out of 100, how many of the posting's must-haves the
+resume shows, and which ones it doesn't. It comes from resume-kit's `resume score` (shortlist-ai under it), which takes
+ten minutes or more, so it is never something to wait for: start it and carry on.
+
+```
+jobwatch resume-score c1 --background   # starts it detached and returns at once; it keeps the result itself
+jobwatch resume-score c1                # the same in the foreground, printing the result when it ends
+jobwatch resume-score c1 --version initech-staff-data-engineer --backend local
+jobwatch resume-score c1 --record score.json   # keep one that was made already (see below)
+```
+
+- It scores the version that built the job's resume (the one **Prepare** or `jobwatch tailor` made), against the
+  posting that version was drafted from. `--version` picks another; a job with no version yet is pointed to
+  `jobwatch tailor`.
+- The result is kept in the job's package folder (`packages/<job>/resume-score.json`) and logged in the Activity tab
+  (under **Scored**), a failure too, in plain words. A second score of the same job is refused while one is running.
+  The run is niced, so the rest of the Mac stays quick.
+- `--record FILE` keeps a score that was made already: the JSON of `resume score VERSION --json`, or the text of
+  `resume score VERSION --brief` (it is dated by the file's time; `--scored-at` says another).
+- On the card a small badge, **Resume 87** with the day, sits beside the fit's must-haves (a job with no score has no
+  badge, never a zero). Press it for the job's **Details**, where the **Resume score** section lists what the screener
+  says is missing, which of those are real gaps (one your guardrails in resume-kit say is true: don't add it) and the
+  requirements it only partly meets. `jobwatch show <job>` prints the same, the **Applied** tab shows a compact badge
+  beside what you sent, `jobwatch applications` adds "resume score 87" to each, and an assistant reads it as
+  `resume_score` in `get_application_package`.
+- A score is of the resume as it was built that day: rebuild the resume and score again to see what changed.
+
 ## Checking a resume for ATS keywords
 
 Before you apply, `jobwatch ats <job>` (or the second step of **Prepare**, or **ATS check** in the extension) shows which of the

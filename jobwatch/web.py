@@ -90,6 +90,7 @@ from . import (
     reminders,
     reply,
     report,
+    resumescore,
     rolekinds,
     scorecontext,
     scorestate,
@@ -1772,8 +1773,8 @@ class App:
 
     # What a job card shows once the slow parts have been worked out (pay, advice, worth it, what's kept for the job,
     # why it has no score, what it waits on). A card drawn before they come has these, empty.
-    LATE: ClassVar[dict] = {"worth": None, "resume": None, "prepare": {}, "unscored": None, "waiting_on": [],
-                            **NO_ADVICE}
+    LATE: ClassVar[dict] = {"worth": None, "resume": None, "resume_score": None, "prepare": {}, "unscored": None,
+                            "waiting_on": [], **NO_ADVICE}
 
     def _cards(self, cfg, store, entries, most: int = 1000, line: bool = True, part: str = "") -> list[dict] | dict:
         """What a job card shows beyond _entry, for the Queue and a company's page: pay (looking up the first `most`
@@ -1798,6 +1799,8 @@ class App:
         kept = {e.job.key: self._resume_name(store, e.job) for e in entries}
         # A job applied to is past advice.
         late = {e.job.key: {"worth": worth[e.job.key], "resume": kept[e.job.key],
+                            # a second small badge beside the fit ring (None until a score is kept: no badge)
+                            "resume_score": resumescore.compact(Package(store.packages, e.job.key).resume_score()),
                             # What Prepare saved (resume, last ATS check, newest letter): the chips after a reload.
                             "prepare": prepare.state(cfg, store, e.job, kept[e.job.key]),
                             "unscored": None if e.fit else unscored_reason(cfg, store, e.job, why, e.record),
@@ -1889,6 +1892,7 @@ class App:
                  "reached": interviewed.get(j.key) and {k: interviewed[j.key][k]
                                                         for k in ("stage", "rounds", "evidence")},
                  "package": Package(store.packages, j.key).summary(),
+                 "resume_score": resumescore.compact(Package(store.packages, j.key).resume_score()),
                  **{k: rec.get(k) for k in ("status", "status_at", "applied_at", "next_step", "round", "follow_up",
                                             "note", "closed")}}
                 for j, rec in quiet.order(rows, found)]}

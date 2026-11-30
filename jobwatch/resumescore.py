@@ -1,0 +1,270 @@
+"""The resume score: what a screener's view of a job's built resume says against its posting, kept with the job.
+
+resume-kit's `resume score VERSION --json` (shortlist-ai under it) takes ten minutes or more, and what it says (a
+score, the must-haves the resume doesn't show, the requirements it only partly meets) used to be read once and thrown
+away. This keeps it in the job's package (package.py), so the card, the details, `jobwatch show` and the applications
+list can show it. `jobwatch resume-score KEY` runs the score (in the foreground, or detached with --background: it
+records itself, and says in the Activity tab how it went) or records one that was already made: its JSON, or the text
+of `resume score --brief`.
+
+The fit score (score.py) is a different thing: how well you match a posting, from your resume's facts. This one is how
+the resume built for that posting reads against it.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from . import tailor
+from .config import Config
+from .models import Job
+from .package import Package
+from .score import scorer_label
+from .store import Store
+
+RUN_TIMEOUT = 3 * 3600   # the local scorer can take a quarter of an hour; agy falling back to it, longer
+MAX_GAPS = 30
+MAX_UNMET = 60
+MAX_TEXT = 1500
+PID_FILE = ".resume-score.pid"
+LOG_FILE = ".resume-score.log"
+_MARKS = {"✅": "met", "🟡": "partial", "❌": "not_met"}
+
+
+class ResumeScoreError(ValueError):
+    pass
+
+
+def _clip(text, most: int = MAX_TEXT) -> str:
+    return str(text or "").strip()[:most]
+
+
+def _local(stamp: datetime | str | None) -> str:
+    """An ISO time with its offset, local to this Mac: `stamp` as given (a naive one is taken as local), else now."""
+    when = datetime.fromisoformat(stamp) if isinstance(stamp, str) else stamp or datetime.now()
+    return (when if when.tzinfo else when.astimezone()).isoformat(timespec="seconds")
+
+
+# -- turning what `resume score` said into the record that is kept
+
+def from_json(data: dict, version: str = "") -> dict:
+    """The kept record from `resume score --json`: the first posting's score, its gaps (each with a guardrail note
+    when it is a real gap), the requirements not fully met, and when and by whom it was scored."""
+    matches = data.get("matches") or []
+    if not matches:
+        errors = "; ".join(f"{k}: {v}" for k, v in (data.get("errors") or {}).items())
+        raise ResumeScoreError("the score has no result" + (f": {errors}" if errors else ""))
+    m = matches[0]
+    notes = m.get("gap_notes") or {}
+    unmet = [{"id": r["requirement_id"], "kind": r.get("kind", ""), "verdict": r["verdict"]}
+             for r in m.get("requirements") or [] if r.get("verdict") != "met"]
+    return {"score": round(float(m["score"]), 1), "must_haves_met": int(m.get("must_haves_met") or 0),
+            "must_haves_total": int(m.get("must_haves_total") or 0),
+            "role": _clip((m.get("job") or {}).get("title"), 200),
+            "summary": _clip(m.get("summary")),
+            "gaps": [{"gap": _clip(g), "real": _clip("; ".join(notes.get(g) or []))}
+                     for g in (m.get("gaps") or [])[:MAX_GAPS]],
+            "unmet": unmet[:MAX_UNMET], "flags": [_clip(f, 300) for f in (data.get("flags") or [])[:10]],
+            "scored_by": _clip(data.get("backend"), 100), "version": _clip(data.get("version") or version, 100),
+            "scored_at": _local(data.get("scored_at")),
+            "pages": data.get("pages"), "pdf": Path(data["pdf"]).name if data.get("pdf") else None}
+
+
+_HEADER = re.compile(r"^Scored (?P<pdf>.+?) \((?P<pages>\d+) page\(s\)\)(?: with (?P<by>\S+))?$")
+_MATCH = re.compile(r"^(?P<role>.+): (?P<score>\d+(?:\.\d+)?)/100, must-haves (?P<met>\d+)/(?P<total>\d+)$")
+_REQUIREMENT = re.compile(r"^ {4}(?P<mark>[✅🟡❌]) (?P<id>\S+) \((?P<kind>[a-z-]+)\)")
+
+
+def from_text(text: str, version: str = "", scored_at: datetime | str | None = None) -> dict:
+    """The kept record from the text `resume score --brief` printed (a run from before `--json` was kept): the
+    same fields, from the lines it printed. `scored_at` is when the text was made (a file's time)."""
+    lines = text.splitlines()
+    head = next((m for line in lines if (m := _HEADER.match(line))), None)
+    if not head:
+        raise ResumeScoreError("that is neither the JSON nor the text of `resume score`")
+    out = {"summary": "", "gaps": [], "unmet": [], "flags": [], "role": "", "score": None, "must_haves_met": 0,
+           "must_haves_total": 0}
+    section = ""
+    for line in lines:
+        if m := _MATCH.match(line):
+            if out["score"] is not None:
+                break  # one posting is scored: a second one isn't this job's
+            out.update(role=_clip(m["role"], 200), score=float(m["score"]), must_haves_met=int(m["met"]),
+                       must_haves_total=int(m["total"]))
+            section = "summary"
+        elif line.startswith("⚠️  resume flag: "):
+            out["flags"].append(_clip(line.removeprefix("⚠️  resume flag: "), 300))
+        elif out["score"] is None:
+            continue
+        elif line.startswith("  Gaps ("):
+            section = "gaps"
+        elif line.startswith("  Requirements"):
+            section = "unmet"
+        elif section == "summary" and line.strip():
+            out["summary"], section = _clip(line), ""
+        elif section == "gaps" and line.startswith("    - "):
+            out["gaps"].append({"gap": _clip(line[6:]), "real": ""})
+        elif section == "gaps" and line.strip().startswith("real gap, don't add it; guardrail ") and out["gaps"]:
+            out["gaps"][-1]["real"] = _clip(line.strip().split("guardrail ", 1)[1])
+        elif section == "unmet" and (m := _REQUIREMENT.match(line)) and _MARKS[m["mark"]] != "met":
+            out["unmet"].append({"id": m["id"], "kind": m["kind"].replace("-", "_"), "verdict": _MARKS[m["mark"]]})
+    if out["score"] is None:
+        raise ResumeScoreError("that text has no score line")
+    out["gaps"], out["unmet"], out["flags"] = out["gaps"][:MAX_GAPS], out["unmet"][:MAX_UNMET], out["flags"][:10]
+    return {**out, "scored_by": head["by"] or "", "version": version, "scored_at": _local(scored_at),
+            "pages": int(head["pages"]), "pdf": Path(head["pdf"]).name}
+
+
+def parse(text: str, version: str = "", scored_at: datetime | str | None = None) -> dict:
+    """The kept record from a file's text: `resume score --json`, else the text of `resume score`."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return from_text(text, version, scored_at)
+    if not isinstance(data, dict) or "matches" not in data:
+        raise ResumeScoreError("that JSON isn't from `resume score --json` (it has no \"matches\")")
+    if scored_at and not data.get("scored_at"):
+        data = {**data, "scored_at": scored_at if isinstance(scored_at, str) else scored_at.isoformat()}
+    return from_json(data, version)
+
+
+# -- what is shown
+
+def compact(record: dict | None) -> dict | None:
+    """What a card or a list row needs: the score, how many must-haves, the day, the version and who scored it.
+    None when there is no score: nothing is shown, never a zero."""
+    if not record or record.get("score") is None:
+        return None
+    return {"score": round(record["score"]), "met": record.get("must_haves_met", 0),
+            "total": record.get("must_haves_total", 0), "date": str(record.get("scored_at") or "")[:10],
+            "version": record.get("version") or "", "by": record.get("scored_by") or ""}
+
+
+def lines(record: dict) -> list[str]:
+    """`jobwatch show`'s lines: the score and who made it and when, the summary, what is missing."""
+    who = record.get("scored_by") or ""
+    by = f" by {'this Mac' if who == 'local' else scorer_label(who)}" if who else ""
+    out = [f"Resume score {record['score']:.0f}/100, must-haves {record['must_haves_met']}/{record['must_haves_total']}"
+           f" (scored {record['scored_at'][:10]}{by}"
+           + (f", version {record['version']}" if record.get("version") else "") + ")"]
+    if record.get("summary"):
+        out.append(f"  {record['summary']}")
+    for g in record.get("gaps") or []:
+        out.append(f"  Missing: {g['gap']}" + (f" (a real gap, don't add it: {g['real']})" if g.get("real") else ""))
+    out += [f"  Flag: {f}" for f in record.get("flags") or []]
+    return out
+
+
+# -- running and recording
+
+def version_for(cfg: Config, store: Store, key: str, version: str = "") -> tuple[Job, str, list[str]]:
+    """(job, the resume-kit version built for it, resume-kit's command): the one named, else the one that built the
+    resume kept with the job, else the one named after the job. A job with no such version has no resume yet."""
+    argv = tailor.command(cfg.resume_kit)
+    job, _ = store.find(key)
+    versions = tailor._versions(argv)
+    if version:
+        if version not in {v["name"] for v in versions}:
+            raise ResumeScoreError(f"resume-kit has no version {version!r}: `resume list` shows them")
+        return job, version, argv
+    name, new = tailor._version_for(job, store.package(job.key).resume(), versions)
+    if new:
+        raise ResumeScoreError(f"there is no resume version for {job.display_company}: {job.title} yet: "
+                               f"`jobwatch tailor {job.key}` builds one")
+    return job, name, argv
+
+
+def keep(store: Store, key: str, record: dict) -> dict:
+    job, _ = store.find(key)
+    store.package(job.key).keep_resume_score(record)
+    return record
+
+
+def record(store: Store, key: str, text: str, version: str = "", scored_at: datetime | str | None = None) -> dict:
+    """Keep a score that was already made (its JSON or its brief text) as the job's resume score."""
+    return keep(store, key, parse(text, version, scored_at))
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def running(pkg: Package) -> int | None:
+    """The process id of a score of this job's resume that is running now, if one is."""
+    try:
+        pid = int((pkg.dir / PID_FILE).read_text().strip())
+    except (OSError, ValueError):
+        return None
+    return pid if _alive(pid) else None
+
+
+def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "") -> dict:
+    """Score the job's built resume against its posting with resume-kit (minutes), niced so the rest of the Mac stays
+    quick, keep the result and say so in the Activity tab. Never two at once for one job. A failure is logged and
+    raised."""
+    job, name, argv = version_for(cfg, store, key, version)
+    pkg = store.package(job.key)
+    if pid := running(pkg):
+        raise ResumeScoreError(f"a score of {name} is already running (process {pid}): it records itself when done")
+    pkg.dir.mkdir(parents=True, exist_ok=True)
+    (pkg.dir / PID_FILE).write_text(str(os.getpid()))
+    what = f"{job.title} at {job.display_company}"
+    try:
+        cmd = [*argv, "score", name, "--json", *(["--backend", backend] if backend else [])]
+        if shutil.which("nice"):
+            cmd = ["nice", "-n", "19", *cmd]
+        try:
+            done = subprocess.run(cmd, capture_output=True, text=True, timeout=RUN_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise ResumeScoreError(
+                f"`resume score {name}` took over {RUN_TIMEOUT // 60} minutes and was stopped") from None
+        except OSError as e:
+            raise ResumeScoreError(f"could not run resume-kit: {e}") from None
+        why = (done.stderr or done.stdout or f"exit {done.returncode}").strip()[-600:]
+        try:
+            made = from_json(json.loads(done.stdout), name)
+        except ResumeScoreError as e:
+            raise ResumeScoreError(f"`resume score {name}` gave no score: {e}. {why}") from None
+        except ValueError:
+            raise ResumeScoreError(f"`resume score {name}` printed no JSON: {why}") from None
+    except ResumeScoreError as e:
+        store.log("score", f"Couldn't score the resume for {what}", ok=False, detail=[str(e)], notable=True,
+                  by="resume-score", jobs=[job.key])
+        raise
+    finally:
+        (pkg.dir / PID_FILE).unlink(missing_ok=True)
+    keep(store, job.key, made)
+    store.log("score", f"Resume score for {what}: {made['score']:.0f}/100, must-haves "
+                       f"{made['must_haves_met']}/{made['must_haves_total']}", by="resume-score", jobs=[job.key],
+              detail=[f"Missing: {g['gap']}" for g in made["gaps"]])
+    return made
+
+
+def start_background(cfg: Config, store: Store, key: str, version: str = "", backend: str = "") -> tuple[str, int]:
+    """Start `jobwatch resume-score` for the job, detached: it runs, records the result and logs it by itself, so
+    nothing needs to wait for it. Returns (the version, the process id). Its own output goes to the package's
+    .resume-score.log."""
+    job, name, _ = version_for(cfg, store, key, version)  # asks resume-kit now, so a bad name fails here
+    pkg = store.package(job.key)
+    if pid := running(pkg):
+        raise ResumeScoreError(f"a score of {name} is already running (process {pid}): it records itself when done")
+    pkg.dir.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, "-m", "jobwatch", "resume-score", job.key, "--version", name,
+           *(["--backend", backend] if backend else [])]
+    with open(pkg.dir / LOG_FILE, "w") as log:
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                start_new_session=True, env={**os.environ, "JOBWATCH_CONFIG": str(cfg.path)})
+    return name, proc.pid

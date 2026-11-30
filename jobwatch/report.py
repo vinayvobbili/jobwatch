@@ -271,7 +271,8 @@ def quiet_line(q: dict) -> str:
 
 def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None,
                           homes: dict[str, str | None] | None = None, quiet: dict[str, dict] | None = None,
-                          more: str = "") -> str:
+                          more: str = "", resume_scores: dict[str, dict | None] | None = None) -> str:
+    """resume_scores: {job key: resumescore.compact(...)}: a job with one shows "resume 87" among its facts."""
     if not rows:
         return "No applications yet. Mark a job applied, or add one with `jobwatch add \"Company\" \"Title\"`.\n"
     counts: dict[str, int] = {}
@@ -287,7 +288,7 @@ def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None
     for job, rec in rows:
         title = f"[{job.title}]({job.url})" if job.url else job.title
         facts = [f"**{rec['status']}**", f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
-                 job.pay(),
+                 job.pay(), f"resume score {s['score']}" if (s := (resume_scores or {}).get(job.key)) else "",
                  {"closed": "posting closed", "checking": "posting may have closed"}.get(closed_state(rec), "")]
         out += [f"### {job.display_company}: {title}", " · ".join(f for f in facts if f)]
         if rec.get("next_step") or rec.get("follow_up"):

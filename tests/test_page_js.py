@@ -1256,7 +1256,8 @@ const contextRead = () => "the resume only";
 const h = (tag, attrs, ...kids) =>
   ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false) });
 const icon = name => ({ svg: name });
-const RESCORING = new Set(), fitClass = () => "hi", fitWord = () => "Strong fit", worthLine = () => null;
+const RESCORING = new Set(), fitClass = () => "hi", fitWord = () => "Strong fit", worthLine = () => null,
+  resumeBadge = () => null;
 const scorerTag = () => null, scorerLabel = x => x;
 const rescoreButton = () => null;
 // the ring is in the .fitring column, the box's first part

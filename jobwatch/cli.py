@@ -73,6 +73,7 @@ from . import (
     reply,
     report,
     resolve,
+    resumescore,
     rolekinds,
     scan,
     scorecontext,
@@ -1052,6 +1053,8 @@ def cmd_show(args, cfg, store):
         print(f"{MANY_ROLES[1]}.")
     elif fit:
         print("\n".join(report.fit_lines(fit)))
+    if scored := store.package(job.key).resume_score():
+        print("\n".join(resumescore.lines(scored)))
     pay, est = levels.for_one_job(cfg, store, job), lca.for_one_job(cfg, job, unposted_only=True)
     print(paysources.line(paysources.gather(cfg, store, job, pay, est)))
     # How the Levels.fyi and LCA figures were worked out, with their credit: estimates, so not for a job with posted pay
@@ -1662,8 +1665,9 @@ def cmd_applications(args, cfg, store):
         if not rows:  # applications there may be; none of them is due
             _write(" ".join(("Nothing to follow up on now.", more)).strip() + "\n", args.out)
             return
+    scores = {j.key: resumescore.compact(store.package(j.key).resume_score()) for j, _ in rows}
     _write(report.applications_markdown(rows, homes={j.key: store.candidate_home(j) for j, _ in rows},
-                                        quiet=found, more=more), args.out)
+                                        quiet=found, more=more, resume_scores=scores), args.out)
 
 
 def cmd_quiet(args, cfg, store):
@@ -2192,6 +2196,28 @@ def cmd_tailor(args, cfg, store):
     print("Review the PDF before you apply.")
     if not r["ok"]:
         raise SystemExit(1)
+
+
+def cmd_resume_score(args, cfg, store):
+    """`resume-score KEY`: score the job's built resume against its posting (minutes), or --record one made already
+    (the JSON of `resume score --json`, or the text of `resume score --brief`; "-" reads standard input)."""
+    if args.record:
+        if args.background or args.backend:
+            raise ValueError("--record keeps a score that was made: not with --background or --backend")
+        path = args.record
+        text = sys.stdin.read() if path == "-" else Path(path).expanduser().read_text(encoding="utf-8")
+        when = None if path == "-" else datetime.fromtimestamp(Path(path).expanduser().stat().st_mtime)
+        made = resumescore.record(store, args.key, text, args.version or "", args.scored_at or when)
+        print(f"Kept: {made['score']:.0f}/100, must-haves {made['must_haves_met']}/{made['must_haves_total']}, "
+              f"scored {made['scored_at'][:10]}")
+        return
+    if args.background:
+        name, pid = resumescore.start_background(cfg, store, args.key, args.version or "", args.backend or "")
+        print(f"Scoring {name} in the background (process {pid}): it keeps the score and logs it in the Activity tab "
+              f"by itself; nothing to wait for")
+        return
+    made = resumescore.run(cfg, store, args.key, args.version or "", args.backend or "")
+    print("\n".join(resumescore.lines(made)))
 
 
 def cmd_ats(args, cfg, store):
@@ -3348,6 +3374,22 @@ def build_parser() -> argparse.ArgumentParser:
                                       "(drafts a version the first time, rebuilds it after); review it before applying")
     p.add_argument("key")
     p.set_defaults(func=cmd_tailor)
+
+    p = sub.add_parser("resume-score", help="score a job's built resume against its posting the way a screener would "
+                                            "(resume-kit and shortlist-ai: ten minutes or more) and keep the result "
+                                            "with the job, or --record one made already")
+    p.add_argument("key")
+    p.add_argument("--version", help="the resume-kit version to score (default: the one built for this job)")
+    p.add_argument("--backend", help="scorers for resume-kit to try in order, e.g. agy,local (default: its own chain)")
+    p.add_argument("--background", action="store_true",
+                   help="start the score detached and return at once: it keeps the result and logs it in the "
+                        "Activity tab itself, so nothing needs to wait for it")
+    p.add_argument("--record", metavar="FILE",
+                   help="keep a score that was made already: the JSON of `resume score VERSION --json` or the text "
+                        "of `resume score VERSION --brief` (\"-\" reads standard input)")
+    p.add_argument("--scored-at", metavar="TIME",
+                   help="with --record: when it was made, as ISO (default: the file's time)")
+    p.set_defaults(func=cmd_resume_score)
 
     p = sub.add_parser("ats", help="which of a job's posting keywords its resume lacks, read the way an applicant "
                                    "tracking system's parser reads the built PDF's text (nothing leaves this computer)")

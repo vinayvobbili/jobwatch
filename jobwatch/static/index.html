@@ -459,6 +459,30 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
 /* the Worth it line beside must-haves: muted, its number a little firmer */
 .card.job .fitstats small.worth { cursor: help; }
 .fitbox small.worth b { color: var(--text); font-weight: 700; }
+/* the resume score: a screener's read of the resume built for the job, a small badge beside the fit's must-haves (and in
+   an application's row). The fit ring's bands, a document icon so it is never mistaken for the fit, the day in muted text. */
+.rscore { --c: var(--accent); display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px;
+  font: inherit; font-size: 12px; font-weight: 650; line-height: 1.5; white-space: nowrap; cursor: pointer; color: var(--c);
+  border: 1px solid color-mix(in srgb, var(--c) 38%, transparent);
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--c) 11%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); transition: transform .12s, box-shadow .15s; }
+.rscore.hi { --c: var(--good); } .rscore.mid { --c: var(--warn); } .rscore.lo { --c: var(--bad); }
+.rscore:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 4px 10px -6px var(--c); }
+.rscore small { color: var(--muted); font-weight: 500; font-size: 11px; }
+.col-sent .rscore, .app-foot .acts .rscore { margin-left: 6px; }
+/* the resume score section of a job's details */
+.rs-top { display: flex; align-items: center; gap: 14px; margin: 6px 0 4px; }
+.rs-top .ring { flex: none; }
+.rs-facts { font-size: 13.5px; line-height: 1.5; }
+.rs-facts b { font-weight: 700; }
+.rs-sec h5 { margin: 12px 0 4px; font-size: 13px; font-weight: 700; }
+.rs-sec ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
+.rs-sec li { margin: 3px 0; }
+.rs-sec .rs-real { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 650;
+  cursor: help; color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 38%, transparent);
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--bad) 10%, transparent); }
+.rs-sec .rs-v { display: inline-block; min-width: 3.4em; margin-right: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.rs-sec .rs-v.not_met { color: var(--bad); } .rs-sec .rs-v.partial { color: var(--warn); }
 /* An unscored card: the Score button where the ring would be, "not scored yet" beneath it */
 .card.job > .fitbox.noscore { row-gap: 5px; }
 /* the corner one is the loud one: filled with the cyan gradient, white text */
@@ -3898,7 +3922,8 @@ function staleNote(fit) {
 // filter a card kept on Today fell under (see STAYING): a chip says so beside the ring. The ring carries the number
 // and the colour; the fit word ("Excellent fit") is its title and aria-label, so colour is never the only signal.
 // worth: the job's Worth it score (comps.worth, once the list's extra part has come), a muted line under must-haves.
-function fitBox(fit, key, stay = 0, worth = null) {
+// resume: the job's resume score (once the list's extra part has come), a second small badge beside must-haves.
+function fitBox(fit, key, stay = 0, worth = null, resume = null) {
   if (!fit) return null;
   const s = Math.round(fit.score), word = fitWord(s);
   // Two parts: .fitring (the ring and the model that scored it, the card header's right-most column) and .fitstats
@@ -3921,7 +3946,44 @@ function fitBox(fit, key, stay = 0, worth = null) {
                    title: fit.reconciled ? `Reconciled with your profile: ${fit.reconciled.join("; ")}` : null },
         `must-haves ${fit.must_haves_met}/${fit.must_haves_total}`),
       worthLine(worth),
+      key ? resumeBadge(resume, key) : null,
       storyMust(fit)));
+}
+
+// A job's resume score (resumescore.py: a screener's read of the resume built for the job, kept with it): a small badge,
+// "Resume 87" and the day. Nothing before one is kept, never a zero. It opens the job's details, where what the screener
+// says is missing is listed (resumeScoreSection). `compact`: no day (an application's row).
+function resumeBadge(rs, key, compact = false) {
+  if (!rs || rs.score == null) return null;
+  return h("button", { class: `rscore ${fitClass(rs.score)}`, type: "button", "data-rscore": key,
+    title: `Resume score ${rs.score}/100: ${rs.met} of ${rs.total} must-haves seen` + (rs.date ? `, scored ${fmtDay(rs.date)}` : "") +
+      (rs.by ? ` by ${scorerName(rs.by)}` : "") + ". Open the details to see what it says is missing.",
+    onclick: e => { e.stopPropagation(); openDetails(key); } },
+    icon("file", 12), `Resume ${rs.score}`, !compact && rs.date ? h("small", {}, fmtDay(rs.date)) : null);
+}
+// The Resume score section of a job's details: the score, who made it and when, the screener's summary, the must-haves
+// it says the resume doesn't show (a real gap, one a guardrail says is true, is marked: don't add it) and the other
+// requirements it only partly meets. Nothing when no score is kept.
+function resumeScoreSection(j) {
+  const r = j.package && j.package.resume_score;
+  if (!r) return null;
+  const s = Math.round(r.score), gaps = r.gaps || [], unmet = r.unmet || [];
+  return h("div", { class: "rs-sec", "data-resume-score": s },
+    h("div", { class: "d-head" }, icon("file", 14), "Resume score"),
+    h("div", { class: "rs-top" },
+      h("div", { class: `ring ${fitClass(s)}`, style: `--p:${s}` }, h("span", { role: "img", "aria-label": `Resume score ${s} out of 100` }, s)),
+      h("div", { class: "rs-facts" },
+        h("div", {}, h("b", {}, `${r.must_haves_met} of ${r.must_haves_total}`), " must-haves seen in the resume"),
+        h("div", { class: "muted small" }, `Scored ${fmtDay(localDay(r.scored_at))}` + (r.scored_by ? ` by ${scorerName(r.scored_by)}` : "") +
+          (r.version ? ` · version ${r.version}` : "")))),
+    r.summary ? h("p", { class: "small muted" }, r.summary) : null,
+    (r.flags || []).map(f => h("p", { class: "small error" }, f)),
+    h("h5", {}, gaps.length ? "What the screener says is missing" : "The screener found every must-have"),
+    gaps.length ? h("ul", {}, gaps.map(g => h("li", {}, g.gap,
+      g.real ? h("span", { class: "rs-real", title: `A real gap, so don't add it to the resume: ${g.real}` }, "real gap") : null))) : null,
+    unmet.length ? [h("h5", {}, "Requirements not fully met"),
+      h("ul", {}, unmet.map(u => h("li", {}, h("span", { class: `rs-v ${u.verdict}` }, VERDICT[u.verdict] || u.verdict),
+        u.id.replace(/_/g, " "), u.kind === "must_have" ? h("span", { class: "muted small" }, " · must-have") : null)))] : null);
 }
 
 // Rescore: a small button on the ring opens a dialog of the models the score can be made again with (the scoring
@@ -4830,7 +4892,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     late && job.fit ? lateSkel("verdict") : late ? null : verdictLine(job),
     above ? h("div", { class: "jc-note" }, above) : null,
     h("div", { class: "row jc-foot" }, corner ? actions.flat(Infinity).filter(a => a !== scorer) : actions),
-    fitBox(job.fit, job.key, stay, job.worth) || noFitBox(job, corner));
+    fitBox(job.fit, job.key, stay, job.worth, job.resume_score) || noFitBox(job, corner));
 }
 
 // The same opening (or maybe) as a job already applied to, queued or skipped: flagged, never hidden. The pill is in the
@@ -5917,6 +5979,7 @@ async function openDetails(key) {
         gapsLine(j.fit),
         storyNote(j.fit),
         whyScore(j.fit),
+        resumeScoreSection(j),
         peopleList(j, { full: true, head: true }),
         h("div", { class: "row actions" }, j.url ? jobTitleLink(j, null, "Open the posting ↗") : h("span", { class: "small muted no-url" }, "This posting has no link of its own."), detailsScore(j),
           j.candidate_home ? h("span", { title: "This company's own Workday account: sign in to see where your application stands" },
@@ -9482,7 +9545,7 @@ function appRow(a, d) {
     h("td", { class: "nowrap" }, a.applied_at ? [fmtDay(a.applied_at, d.today), h("div", { class: "muted small" }, relDay(a.applied_at, d.today))] : ""),
     h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"), roundsChip(a.rounds),
       a.quiet ? h("div", { class: "muted small" }, `quiet ${a.quiet.days} days`) : null),
-    h("td", { class: "col-sent" }, sentChip(a)),
+    h("td", { class: "col-sent" }, sentChip(a), resumeBadge(a.resume_score, a.key, true)),
     h("td", { class: "acts nowrap" }, d.reminders && !isOverStatus(a.status) ? bellButton(a) : null,
       h("button", { class: "btn ghost", onclick: edit, title: "Edit next step, follow-up and notes" }, icon("pencil", 13)),
       detailsButton(a)));
@@ -9664,7 +9727,7 @@ function appCard(a, d, i = 0) {
       a.quiet ? quietBar(a, d) : null,
       h("div", { class: "app-foot" },
         h("span", { class: "when" }, a.applied_at ? `Applied ${fmtDay(a.applied_at, d.today)} · ${relDay(a.applied_at, d.today)}` : ""),
-        h("div", { class: "acts" }, sentChip(a), d.reminders && !isOverStatus(a.status) ? bellButton(a) : null, draftBtn,
+        h("div", { class: "acts" }, sentChip(a), resumeBadge(a.resume_score, a.key, true), d.reminders && !isOverStatus(a.status) ? bellButton(a) : null, draftBtn,
           // an application whose posting text was never read (or is gone) can read it from its link, as Today's cards do
           a.url && a.has_text === false ? postingControls(a, () => render()) : null,
           h("button", { class: "btn ghost", onclick: edit }, icon("pencil", 13), "Edit"),

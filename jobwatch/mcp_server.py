@@ -1223,8 +1223,11 @@ def save_application_package(
 
 @server.tool(annotations=READ)
 def get_application_package(key: Key) -> dict:
-    """What was sent with an application: files kept (with their folder), form answers, note, and the day the
-    posting was saved as it read then (posting.md in the folder). Use it to check exactly what was sent; for a
+    """What was sent with an application: files kept (with their folder), form answers, note, the day the
+    posting was saved as it read then (posting.md in the folder), and resume_score: what a screener said of the
+    resume against the posting (score, must-haves met, summary, gaps: the must-haves it doesn't show, unmet: the
+    requirements not fully met, scored_by, scored_at, version), null until one was made (`jobwatch resume-score KEY
+    --background` makes one and keeps it). Use it to check exactly what was sent; for a
     full prep sheet use get_interview_prep, and for the posting and fit use get_job."""
     _, store = _open()
     try:

@@ -10,6 +10,17 @@
   `jobwatch advice KEY` prints the address on its own line under the verdict, and its JSON and the page's advice carry
   it as `link`.
 
+- Added: **the resume score is kept and shown.** `resume score` (resume-kit and shortlist-ai: a screener's read of the
+  resume built for a job, ten minutes or more) used to be read once and thrown away. `jobwatch resume-score <job>`
+  now runs it (in the foreground, or `--background`: detached, it keeps the result and logs it in the Activity tab
+  itself, so nothing waits for it) or `--record`s one made already (the JSON of `resume score --json`, or the text of
+  `--brief`). The score is kept with the job's package (`resume-score.json`), and shown as a second small badge
+  ("Resume 87" and the day) beside the fit's must-haves on a card, a **Resume score** section in the Details (what the
+  screener says is missing, which are real gaps, the requirements only partly met), `jobwatch show`, a compact badge
+  and "resume score 87" in the Applied tab and `jobwatch applications`, and `resume_score` in the MCP
+  `get_application_package`. A job with no score has no badge. Needs a resume-kit whose `resume score --json` says
+  the version and time (an older one works: the time is then when jobwatch kept it).
+
 - Fixed: **a next step that names a later date no longer loses its day and time.** "Coding interview Fri 12/11
   3:00-4:30 PM ET on Zoom (invite on calendar, moved from 12/7) ... Prep starts 12/1" read as three dates and gave
   "no day yet" (and "time not set" on the Interviews card), while the same step without the extra dates read fine.
