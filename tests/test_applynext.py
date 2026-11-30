@@ -104,7 +104,7 @@ def test_the_cards_reasons_leave_out_the_posting_age_its_meta_line_already_shows
 def test_the_cards_reasons_leave_out_the_fit_and_the_must_have_gaps_the_card_shows_but_keep_the_full_reasons(setup):
     pick = go(setup, entry(job(1, days=4), fit={"score": 83, "must_haves_met": 8, "must_haves_total": 10})).ranked[0]
     assert pick.line == "Posted 4 days ago; pay above your floor; fit 83; 2 must-have gaps"  # CLI, MCP, digest keep it
-    assert [r.text for r in pick.card_reasons] == ["pay above your floor"]  # the ring says 83, "must-haves 8/10" the gaps
+    assert [r.text for r in pick.card_reasons] == ["pay above your floor"]  # the ring has 83, the card's line the gaps
     assert [r["text"] for r in pick.to_dict()["reasons"]] == ["posted 4 days ago", "pay above your floor", "fit 83",
                                                               "2 must-have gaps"]
 

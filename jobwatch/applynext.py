@@ -92,7 +92,7 @@ class Pick:
     @property
     def card_reasons(self) -> list[Reason]:
         """The reasons for a page card, which has the posting's age in its meta line right above, the fit in its score
-        ring and the must-haves met in a line of its own: all but those (hard gaps, which that line doesn't say, stay)."""
+        ring and the must-haves met in a line of its own: all but those (hard gaps, which it doesn't say, stay)."""
         return [r for r in self.reasons if not (r.age or r.fit or r.musthaves)]
 
     def to_dict(self) -> dict:

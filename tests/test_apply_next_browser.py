@@ -244,9 +244,9 @@ def rescore(watchlist, key, **result):
     cfg = config.load(watchlist)
     store = Store(cfg.state)
     try:
-        store.save_score(key, resume_id(cfg.resume), {"score": 90, "must_haves_met": 4, "must_haves_total": 4, "gaps": [],
-                                                      "summary": "", "scored_by": "claude:claude-sonnet-5-5",
-                                                      "flags": [], **result})
+        base = {"score": 90, "must_haves_met": 4, "must_haves_total": 4, "gaps": [], "summary": "",
+                "scored_by": "claude:claude-sonnet-5-5", "flags": []}
+        store.save_score(key, resume_id(cfg.resume), {**base, **result})
     finally:
         store.close()
 
