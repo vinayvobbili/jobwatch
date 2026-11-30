@@ -16,6 +16,14 @@
   better than the ring. Score a job again to get a fit without it. A posting extracted before this change is
   extracted again when scored again, since the cached requirements are keyed by the prompt.
 
+- Changed: **the position title leads every job card, at the same spot.** A "Staffing firm" tag, an "Already queued
+  2026-11-29" badge, "new", "closed", the company page's stage chip and the "+N" more-postings count used to sit before
+  the title and push it right, so a scan down a list read titles at a different place on each card. Now the title
+  starts in the same place on every card, with the company name right under it, and those chips follow the company,
+  place and age on the line below, in the same style (they wrap onto their own line when the line is full). The
+  Comps table's column head puts the staffing tag after the title too. Titles still end in an ellipsis when they are
+  too long.
+
 - Changed: **the Queue's Why rows and bottom lines no longer sit grey for seconds on a big store.** The second call
   (pay and advice) read every job jobwatch has seen for each card that points at a company's nearby office, and the
   scorer's whole line for each job with no score; both took seconds on 175,000 jobs (19 s cold and 6.5 s warm on one

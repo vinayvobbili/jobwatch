@@ -86,8 +86,7 @@ MEASURE = """card => {
     if (rb && b[0] < rb[2] - 0.5 && b[2] > rb[0] + 0.5 && b[1] < rb[3] - 0.5 && b[3] > rb[1] + 0.5)
       out.over.push(say(el));
     if (rb && b[2] > rb[0] + 0.5 && !ring.contains(el)) out.right.push(say(el));
-    const pill = el.matches(pills) || (el.matches("b, span") && el.parentElement.matches(".jc-title")
-      && !el.matches(".title"));
+    const pill = el.matches(pills);
     if (pill && el.scrollWidth > el.clientWidth + 1) out.clipped.push(say(el));
   }
   if (ring) for (const el of ring.querySelectorAll(".scorer, small"))
@@ -172,10 +171,11 @@ def test_must_haves_and_worth_it_sit_with_the_meta_not_beside_the_ring(today):
         assert card.locator(".fitring .scorer").inner_text() == "Sonnet 5.5 · API"
 
 
-def test_the_chip_row_wraps_instead_of_shrinking_the_title_to_nothing(today):
+def test_the_chips_wrap_on_the_meta_line_and_the_title_keeps_its_line(today):
     today.set_viewport_size({"width": 390, "height": 1000})
     card = today.locator('[data-variant="every chip"]')
-    chips = card.locator(".jc-title > :not(.title)")
+    assert card.locator(".jc-title > :not(.title)").count() == 0  # nothing but the title (test_title_leads_browser.py)
+    chips = card.locator(".jc-meta > .badge, .jc-meta > .chip")
     tops = {round(chips.nth(i).bounding_box()["y"]) for i in range(chips.count())}
     assert len(tops) > 1  # more than one row of pills
     title = card.locator(".jc-title a.title").bounding_box()

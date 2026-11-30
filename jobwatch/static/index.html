@@ -499,14 +499,14 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
 .card.job > .jc-note { grid-area: 5 / 1 / 6 / -1; margin-top: 10px; }
 .card.job > .jc-note input { width: 100%; box-sizing: border-box; }
 .card.job > .jc-foot { grid-area: 6 / 1 / 7 / -1; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-/* the title row wraps: the chips are whole pills (they never shrink or run past the column), the title takes the rest of
-   a line and drops to a line of its own when the chips leave it less than ~9em. A pill wider than the column ends in an
-   ellipsis only as a last resort (its title says it all). */
-.jc-title { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; min-height: 26px; }
+/* the title always leads its line and starts at the same spot on every card; the chips (new, closed, Already queued,
+   Staffing firm, the company page's stage) sit on the meta line under it, after the company, place and age. They are
+   whole pills that wrap onto a line of their own; one wider than the column ends in an ellipsis only as a last resort
+   (its tooltip says it all). */
+.jc-title { display: flex; align-items: flex-start; min-height: 26px; }
 .jc-title a.title, .jc-title span.title { flex: 1 1 9em; min-width: min(9em, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jc-title > .badge, .jc-title > .chip { flex: 0 1 auto; max-width: 100%; min-width: 0; overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap; }
 .meta.jc-meta { flex-wrap: wrap; margin: 2px 0 0; white-space: nowrap; }
+.jc-meta > .badge, .jc-meta > .chip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kv > .small.muted { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kv .note { border-left: 0; padding-left: 0; }
 .jc-meta > * { flex: none; max-width: 100%; }
@@ -1089,7 +1089,7 @@ table.comps thead tr.acts th:not(.lbl) { background: linear-gradient(transparent
 :root[data-theme="dark"] .comp-table.stuck table.comps thead tr.hd th { box-shadow: 0 10px 14px -10px rgba(0, 0, 0, .8); }
 @media (prefers-reduced-motion: reduce) { .comp-table.stuck table.comps thead tr.hd th { transition: none; } }
 table.comps thead .co-sub { display: flex; align-items: center; gap: 8px; margin-top: 6px; min-width: 0; }
-table.comps thead .co-sub .co-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.comps thead .co-sub .co-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.comps thead .co-cell { display: flex; align-items: center; gap: 10px; }
 table.comps thead .co-cell .mono { width: 30px; height: 30px; border-radius: 9px; font-size: 12px; }
 table.comps thead a { color: var(--text); font-weight: 600; text-decoration: none; }
@@ -4875,6 +4875,12 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     age(job.age_days) ? h("span", { class: "posted", title: age(job.age_days) }, age(job.age_days).replace(/^posted /, "")) : null,
     altLink(job)]
     .filter(Boolean);
+  // The title always leads its line, at the same spot on every card (muscle memory): the chips (the company page's stage,
+  // new, closed, duplicate, staffing firm, same-title count) follow the company, place and age on the meta line.
+  const tags = [stage, job.status === "new" ? h("span", { class: "badge new" }, "new") : null, closedBadge(job),
+    dupeBadge(job.duplicate_of), staffingBadge(job),
+    job.same_title ? h("span", { class: "chip", title: `${job.same_title} more posting${job.same_title > 1 ? "s" : ""} with this title` },
+      `+${job.same_title}`) : null].filter(Boolean);
   // An unscored job's "Score" button (scoreButton) has a twin that sits in the score slot, where the dash was.
   const scorer = job.fit ? null : actions.flat(Infinity).find(a => a && a.corner), corner = scorer?.corner;
   const late = !!job.extraPending;  // the tab's second call (pay, advice) hasn't landed: those places are held (lateSkel)
@@ -4894,15 +4900,8 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     "data-stay": stay ? "1" : null, style: `--i:${Math.min(i, 12)}` },
     monogram(job.company, true),
     h("div", { class: "jc-id" },
-      h("div", { class: "jc-title" },
-        stage,
-        job.status === "new" ? h("span", { class: "badge new" }, "new") : null,
-        closedBadge(job),
-        dupeBadge(job.duplicate_of), staffingBadge(job),
-        job.same_title ? h("span", { class: "chip", title: `${job.same_title} more posting${job.same_title > 1 ? "s" : ""} with this title` },
-          `+${job.same_title}`) : null,
-        jobTitleLink(job, "title")),
-      h("div", { class: "meta jc-meta" }, meta.flatMap((m, n) => n ? [sep(), m] : [m])),
+      h("div", { class: "jc-title" }, jobTitleLink(job, "title")),
+      h("div", { class: "meta jc-meta" }, meta.flatMap((m, n) => n ? [sep(), m] : [m]), tags),
       applyNextLine(job)),
     h("div", { class: "jc-rows" }, cardRows(parts, opts.people === false ? ["people"] : []), opts.after),
     // (a job with no score has a bottom line only for a special reason, so no place is held for it)
@@ -4913,7 +4912,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
 }
 
 // The same opening (or maybe) as a job already applied to, queued or skipped: flagged, never hidden. The pill is in the
-// title row; the warning itself is the first line of the card's Note row (dupeNote), in plain words.
+// meta line (after the title, never before it); the warning itself is the first line of the card's Note row (dupeNote), in plain words.
 function dupeBadge(d) {
   if (!d) return null;
   return h("span", { class: "badge dupe" + (d.strong ? "" : " maybe"), title: d.text },
@@ -4923,7 +4922,7 @@ function dupeBadge(d) {
 function dupeNote(d) {
   return d ? h("div", { class: "dupe-note", title: d.text }, d.note || d.text) : null;
 }
-// A job from a staffing firm: a calm neutral tag in the title row (and in Comps and Details). Its tooltip says who
+// A job from a staffing firm: a calm neutral tag on the card's meta line (and in Comps and Details). Its tooltip says who
 // decided: the person marked the company, or jobwatch guessed from the posting (filters.STAFFING_WHY). The card's Check
 // row says what to do about it (ask the client's name), so the tag itself doesn't warn.
 const STAFFING_TIPS = {
@@ -11658,8 +11657,9 @@ function compHead(o, withActions = true) {
   const rk = compView.ranks && compView.ranks.get(o.key);  // set by renderComps: where the suggestion put this job
   return [h("div", { class: "co-cell" }, rk ? rankMedal(rk.n) : null, monogram(o.company), h("b", {}, o.company),
       rk ? scoreRing(rk.r, "mini") : null),
-    h("div", { class: "co-sub" }, staffingBadge(o),
-      o.kind === "job" ? h("span", { class: "co-title", title: o.title }, o.url ? link(o.url, o.title) : o.title) : h("span", { class: "muted small" }, "company only")),
+    h("div", { class: "co-sub" },
+      o.kind === "job" ? h("span", { class: "co-title", title: o.title }, o.url ? link(o.url, o.title) : o.title) : h("span", { class: "muted small" }, "company only"),
+      staffingBadge(o)),
     withActions ? compActions(o) : null];
 }
 // While the table's head row is stuck under the nav it gets .stuck (a soft shadow under it), and a table wider than its box
