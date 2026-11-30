@@ -67,9 +67,50 @@ def test_the_length_a_record_carries():
     assert rounds.length_of({"length": ""}) is None and rounds.length_of({"length": "x"}) is None
 
 
-def test_a_meeting_with_no_length_still_lasts_an_hour():
+@pytest.mark.parametrize("text, expected", [
+    ("30min Video Interview", 30), ("30min", 30), ("1 hour", 60), ("1-hour panel", 60), ("45 min", 45),
+    ("30-minute call", 30), ("30 minute call", 30), ("30mins or so", 30),
+    ("Video Interview", None), ("no length given", None),
+])
+def test_a_length_in_the_words_at_the_boundaries(text, expected):
+    assert rounds.stated_length(text) == expected
+
+
+@pytest.mark.parametrize("round_id, expected", [
+    ("recruiter_screen", 30), ("informal", 30),
+    ("hiring_manager", 60), ("technical", 60), ("system_design", 60), ("panel", 60), ("executive", 60),
+    ("hr", 60), ("offer_call", 60), ("coding_assessment", 60), (None, 60), ("", 60), ("not_a_round", 60),
+])
+def test_the_default_length_depends_on_the_kind(round_id, expected):
+    assert rounds.default_length(round_id) == expected
+
+
+@pytest.mark.parametrize("round_id", list(rounds.ROUNDS))
+def test_every_kind_of_meeting_ends_at_its_default(round_id):
+    assert minutes(ics.meeting(INTRO, TODAY, round_id)) == rounds.default_length(round_id)
+    assert minutes(ics.meeting("Call 2026-10-16 14:15 ET", TODAY, round_id)) == rounds.default_length(round_id)
+
+
+def test_the_default_length_reads_the_words_when_there_is_no_round():
+    assert rounds.default_length(None, "Recruiter screen Fri 10/16 2:15 PM ET") == 30
+    assert rounds.default_length(None, "coffee chat Fri") == 30
+    assert rounds.default_length(None, "Panel interview Fri") == 60
+    assert rounds.default_length("panel", "intro call") == 60  # the round wins over the words
+    assert minutes(ics.meeting("Recruiter screen Fri 10/16 2:15 PM ET", TODAY)) == 30
+    assert minutes(ics.meeting("Recruiter screen 2026-10-16 14:15 ET", TODAY)) == 30  # an ISO time too
+    assert minutes(ics.meeting("Panel interview Fri 10/16 2:15 PM ET", TODAY)) == 60
+
+
+def test_a_meeting_with_no_length_lasts_what_its_kind_does():
     m = ics.meeting(INTRO, TODAY, "recruiter_screen")
-    assert minutes(m) == 60 and m.start == datetime(2026, 10, 16, 18, 15, tzinfo=UTC)
+    assert minutes(m) == 30 and m.start == datetime(2026, 10, 16, 18, 15, tzinfo=UTC)
+    assert minutes(ics.meeting(INTRO, TODAY, "hiring_manager")) == 60
+
+
+def test_a_length_in_the_words_beats_the_kind_default():
+    assert minutes(ics.meeting("30min Video Interview Fri 10/16 2:15 PM ET", TODAY, "technical")) == 30
+    assert minutes(ics.meeting("Intro call, 1 hour, Fri 10/16 2:15 PM ET", TODAY, "recruiter_screen")) == 60
+    assert minutes(ics.meeting("Intro call, 45 min, Fri 10/16 2:15 PM ET", TODAY, "recruiter_screen")) == 45
 
 
 def test_the_words_length_ends_the_meeting():
@@ -97,7 +138,9 @@ def test_the_calendar_feed_ends_the_event_at_the_length():
     feed = ics.calendar([(job(), rec(length="15"))], today=TODAY, now=NOW).replace("\r\n ", "").split("\r\n")
     assert "DTSTART:20261016T181500Z" in feed and "DTEND:20261016T183000Z" in feed
     feed = ics.calendar([(job(), rec())], today=TODAY, now=NOW).replace("\r\n ", "").split("\r\n")
-    assert "DTEND:20261016T191500Z" in feed
+    assert "DTEND:20261016T184500Z" in feed  # a recruiter screen with no length: half an hour
+    feed = ics.calendar([(job(), rec(round="hiring_manager"))], today=TODAY, now=NOW).replace("\r\n ", "").split("\r\n")
+    assert "DTEND:20261016T191500Z" in feed  # any other kind: an hour
     feed = ics.calendar([(job(), rec("20-minute screen Fri 10/16 2:15 PM ET"))], today=TODAY, now=NOW)
     assert "DTEND:20261016T183500Z" in feed.replace("\r\n ", "").split("\r\n")
 
@@ -109,9 +152,10 @@ def test_the_card_and_the_details_view_end_at_the_length():
                                                             "2026-10-16T18:30:00+00:00", 15)
     [plain] = interviews.upcoming([(job(), rec())], TODAY)
     plain = interviews.to_dict(plain, None)
-    assert (plain["end"], plain["length"]) == ("2026-10-16T19:15:00+00:00", None)
+    assert (plain["end"], plain["length"]) == ("2026-10-16T18:45:00+00:00", None)
     assert interviews.meeting_dict(INTRO, TODAY, "recruiter_screen", 15)["end"] == "2026-10-16T18:30:00+00:00"
-    assert interviews.meeting_dict(INTRO, TODAY, "recruiter_screen")["end"] == "2026-10-16T19:15:00+00:00"
+    assert interviews.meeting_dict(INTRO, TODAY, "recruiter_screen")["end"] == "2026-10-16T18:45:00+00:00"
+    assert interviews.meeting_dict(INTRO, TODAY, "technical")["end"] == "2026-10-16T19:15:00+00:00"
 
 
 def test_the_store_keeps_and_clears_the_length(tmp_path):
@@ -177,11 +221,31 @@ def test_the_page_shows_the_length(watchlist, server):
         assert card["end"] == end
         return minutes_between(card["start"], card["end"]), card["length"]
 
-    assert shown() == (60, None)  # nothing says: an hour, as before
+    assert shown() == (30, None)  # nothing says: a recruiter screen's half hour
     app.post_track({"key": key, "length": "15m"})
     assert shown() == (15, 15) and app.get_job({"key": [key]})["length"] == 15
     app.post_track({"key": key, "length": ""})
-    assert shown() == (60, None)
+    assert shown() == (30, None)
+    app.post_track({"key": key, "round": "technical"})
+    assert shown() == (60, None)  # any other kind: an hour
+
+
+@pytest.mark.parametrize("round_id, words, stored", [
+    ("recruiter_screen", "Call with Jack", 30),      # the bug: no length given kept 60 for a 30 minute booking
+    ("informal", "Coffee with Jack", 30),
+    ("hiring_manager", "Call with Jack", 60),
+    ("panel", "Loop with Jack", 60),
+    ("recruiter_screen", "1 hour call with Jack", 60),
+    ("hiring_manager", "30min Video Interview with Jack", 30),
+    ("recruiter_screen", "45 min call with Jack", 45),
+])
+def test_a_round_made_from_the_next_step_stores_the_kinds_default(watchlist, capsys, round_id, words, stored):
+    soon = date.today() + timedelta(days=3)
+    run(capsys, "-c", str(watchlist), "add", "Globex", "Support Engineer", "--next",
+        f"{words} {soon:%m/%d/%Y} 12:30 PM ET", "--round", round_id)
+    store = Store(watchlist.parent / "state.db")
+    [made] = store.rounds_for([store.find("support-engineer")[0].key]).popitem()[1]
+    assert (made["kind"], made["length"], made["source"]) == (round_id, stored, "next_step")
 
 
 def minutes_between(start, end):

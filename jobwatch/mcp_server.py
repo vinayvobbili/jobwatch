@@ -526,7 +526,8 @@ def mark_job(
     length: Annotated[str | None, Field(description=(
         "How long the meeting lasts, when the next step gives no end time (\"15m\", \"45 min\", \"1h\", \"1h30m\"). "
         "Set it for a short call such as a 15-minute recruiter intro; without it the step's own words "
-        "(\"15-minute\", \"30 minutes\", \"1 hour\") are read, else an hour. An empty string clears it."))] = None,
+        "(\"15-minute\", \"30 minutes\", \"1 hour\") are read, else 30 minutes for a recruiter screen or informal "
+        "chat and an hour for any other round. An empty string clears it."))] = None,
     follow_up: Annotated[str | None, Day] = None,
     applied_on: Annotated[str | None, Field(description="The day applied (YYYY-MM-DD), if not today.")] = None,
     url: Annotated[str | None, Field(description=(

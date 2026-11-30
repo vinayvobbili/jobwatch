@@ -2689,7 +2689,8 @@ def _tracking(p: argparse.ArgumentParser):
                    f"({', '.join(ROUNDS)}): a meeting on the Interviews tab and calendar, whatever its words; "
                    "'' clears it")
     p.add_argument("--length", metavar="TIME", help="how long the meeting lasts when its next step gives no end "
-                   "time, e.g. 15m, 45 min, 1h30m (else a length the step states, else an hour); '' clears it")
+                   "time, e.g. 15m, 45 min, 1h30m (else a length the step states, else 30 minutes for a recruiter "
+                   "screen or informal chat and an hour for the rest); '' clears it")
     p.add_argument("--follow-up", metavar="DAY", help="when to act on it: YYYY-MM-DD, tomorrow or +N days; "
                    "none clears it")
 

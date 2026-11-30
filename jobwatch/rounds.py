@@ -2,13 +2,15 @@
 next step is a meeting and what sort (Call, Interview, or Assessment: a take-home or timed online coding test),
 instead of the words in its text (ics.py reads those for steps with no round). The time still comes from the next
 step's text, and so does the length when the step states one ("15-minute intro call");
-an interview can also carry its length in minutes (`mark --length 15m`)."""
+an interview can also carry its length in minutes (`mark --length 15m`). With none of those, a recruiter screen or
+an informal chat lasts 30 minutes and any other meeting 60 (default_length)."""
 
 from __future__ import annotations
 
 import re
 
-DEFAULT_LENGTH = 60  # minutes a timed meeting lasts when nothing says (no round has its own)
+DEFAULT_LENGTH = 60  # minutes a timed meeting lasts when nothing says (and its kind has no shorter one below)
+SHORT_LENGTH = 30    # a recruiter screen or an informal chat: a first call, booked as a half hour
 MAX_LENGTH = 12 * 60
 
 ROUNDS = {
@@ -23,6 +25,37 @@ ROUNDS = {
     "informal": ("Informal chat", "Call"),
     "offer_call": ("Offer call", "Call"),
 }
+
+
+LENGTHS = {"recruiter_screen": SHORT_LENGTH, "informal": SHORT_LENGTH}  # kinds with their own default; the rest 60
+
+# Words that say which round a text is about, the more specific first. HM, VP, CEO and HR count only in capitals.
+_KINDS = (
+    ("system_design", r"(?i:system[- ]design)"),
+    ("panel", r"(?i:panel|on-?site|\bloop\b|final round)"),
+    ("offer_call", r"(?i:offer (?:call|discussion|conversation)|comp(?:ensation)? (?:call|discussion))"),
+    ("hiring_manager", r"(?i:hiring[- ]manager)|\bHM\b"),
+    ("executive", r"(?i:\bexec(?:utive)?\b)|\bVP\b|\bC[TEF]O\b"),
+    ("coding_assessment", r"(?i:code ?signal|hacker ?rank|coding (?:assessment|assignment|test|challenge|exercise)|"
+                          r"take-?home|online assessment)"),
+    ("technical", r"(?i:technical|\btech\b|coding|code (?:review|pairing)|pair programming|live code)"),
+    ("hr", r"(?i:people (?:team|ops|partner)|culture fit|behavioral)|\bHR\b"),
+    ("informal", r"(?i:coffee|informal|casual chat)"),
+    ("recruiter_screen", r"(?i:recruiter|\bintro\b|introductory|phone screen|screening|\bscreen\b)"),
+)
+_KIND_RES = [(k, re.compile(p)) for k, p in _KINDS]
+
+
+def kind_from_text(text: str | None) -> str:
+    """Which round a text is about ("system design interview": system_design), "" when it names none."""
+    t = text or ""
+    return next((k for k, rx in _KIND_RES if rx.search(t)), "")
+
+
+def default_length(round_id: str | None, text: str | None = None) -> int:
+    """The minutes a meeting of this kind lasts when no end time, stored length or length in its words says:
+    30 for a recruiter screen or an informal chat, else 60. The kind is the round, or else what the text names."""
+    return LENGTHS.get(round_id if round_id in ROUNDS else kind_from_text(text), DEFAULT_LENGTH)
 
 
 def label(round_id: str | None) -> str | None:

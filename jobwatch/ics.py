@@ -4,7 +4,8 @@ Each open application's follow-up day is an all-day event. When its next step na
 date and a time ("Panel interview Tue 3/10 10:00 AM ET", "call Wed 3/11 2:15-3:00 PM ET", an ISO datetime), that
 is a timed event too; a step naming several, one clause each separated by ";" or a line break, gives one event
 each. A meeting lasts until its end time ("2:15-3:00 PM"), else the length the application carries
-(`jobwatch mark --length 15m`), else one the step states ("15-minute intro call", "1 hour"), else DURATION. Text
+(`jobwatch mark --length 15m`), else one the step states ("15-minute intro call", "1 hour"), else 30 minutes for a
+recruiter screen or informal chat (its round, or the words), else DURATION. Text
 that can't be read with confidence (no time, two days to choose from, a weekday that doesn't fit the date) gives
 no timed event: the follow-up day is still there. The first date is the meeting's day; a date after the time
 ("moved from 12/7", "prep starts 12/1") is a note, never the day. jobwatch never gets access to a calendar: the
@@ -170,14 +171,15 @@ def _the_time(text: str) -> tuple[time, time | None] | None:
     return None
 
 
-def _long(text: str, length: int | None) -> timedelta:
+def _long(text: str, length: int | None, round_id: str | None = None) -> timedelta:
     """How long a meeting with no end time lasts: the length given for the application, else the one the text
-    states ("15-minute intro call"), else DURATION."""
-    minutes = length or rounds.stated_length(text)
-    return timedelta(minutes=minutes) if minutes else DURATION
+    states ("15-minute intro call"), else the default for its kind (rounds.default_length: 30 minutes for a
+    recruiter screen, else DURATION)."""
+    return timedelta(minutes=length or rounds.stated_length(text) or rounds.default_length(round_id, text))
 
 
-def _iso_meeting(text: str, label: str, round_label: str | None, length: int | None = None) -> Meeting | None:
+def _iso_meeting(text: str, label: str, round_label: str | None, length: int | None = None,
+                 round_id: str | None = None) -> Meeting | None:
     found = list(_ISO.finditer(text))
     if len(found) != 1:
         return None
@@ -195,7 +197,7 @@ def _iso_meeting(text: str, label: str, round_label: str | None, length: int | N
         start = start.replace(tzinfo=tz)
     if start.tzinfo:
         start = start.astimezone(UTC)
-    return Meeting(start, start + _long(text, length), start.tzinfo is not None, label, round_label)
+    return Meeting(start, start + _long(text, length, round_id), start.tzinfo is not None, label, round_label)
 
 
 def names_meeting(next_step: str | None, round_id: str | None = None) -> bool:
@@ -220,7 +222,7 @@ def meeting(next_step: str | None, today: date, round_id: str | None = None,
         label = "Call" if _CALL.search(text) and not re.search(r"\binterview\b", text, re.I) else "Interview"
         round_label = None
     if _ISO.search(text):
-        return _iso_meeting(text, label, round_label, length)
+        return _iso_meeting(text, label, round_label, length, round_id)
     day_, clock = _the_day(text, today), _the_time(text)
     if day_ is None or clock is None:
         return None
@@ -234,7 +236,7 @@ def meeting(next_step: str | None, today: date, round_id: str | None = None,
             return None
         start = start.replace(tzinfo=tz).astimezone(UTC)
         end = end.replace(tzinfo=tz).astimezone(UTC) if end else None
-    return Meeting(start, end or start + _long(text, length), zoned, label, round_label)
+    return Meeting(start, end or start + _long(text, length, round_id), zoned, label, round_label)
 
 
 def meetings(next_step: str | None, today: date, round_id: str | None = None,

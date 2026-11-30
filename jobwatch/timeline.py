@@ -42,22 +42,6 @@ KIND_HELP = {
     "": "An interview or call that doesn't say what kind it is.",
 }
 
-# Words that say which round a text is about, the more specific first. HM, VP, CEO and HR count only in capitals.
-_KINDS = (
-    ("system_design", r"(?i:system[- ]design)"),
-    ("panel", r"(?i:panel|on-?site|\bloop\b|final round)"),
-    ("offer_call", r"(?i:offer (?:call|discussion|conversation)|comp(?:ensation)? (?:call|discussion))"),
-    ("hiring_manager", r"(?i:hiring[- ]manager)|\bHM\b"),
-    ("executive", r"(?i:\bexec(?:utive)?\b)|\bVP\b|\bC[TEF]O\b"),
-    ("coding_assessment", r"(?i:code ?signal|hacker ?rank|coding (?:assessment|assignment|test|challenge|exercise)|"
-                          r"take-?home|online assessment)"),
-    ("technical", r"(?i:technical|\btech\b|coding|code (?:review|pairing)|pair programming|live code)"),
-    ("hr", r"(?i:people (?:team|ops|partner)|culture fit|behavioral)|\bHR\b"),
-    ("informal", r"(?i:coffee|informal|casual chat)"),
-    ("recruiter_screen", r"(?i:recruiter|\bintro\b|introductory|phone screen|screening|\bscreen\b)"),
-)
-_KIND_RES = [(k, re.compile(p)) for k, p in _KINDS]
-
 _NAME = r"[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+){0,2}"
 _WHO = re.compile(rf"\bwith\s+({_NAME}(?:(?:,\s*|\s+and\s+|\s*&\s*){_NAME})*)")
 NOT_NAMES = {"Teams", "Zoom", "Meet", "Webex", "Google", "Phone", "Slack", "Calendly", "The", "Their",
@@ -67,10 +51,7 @@ NOT_NAMES = {"Teams", "Zoom", "Meet", "Webex", "Google", "Phone", "Slack", "Cale
              "Sep", "Oct", "Nov", "Dec", "Hr", "Hiring", "Recruiter", "Team", "Panel"}
 
 
-def kind_from_text(text: str | None) -> str:
-    """Which round a text is about ("system design interview": system_design), "" when it names none."""
-    t = text or ""
-    return next((k for k, rx in _KIND_RES if rx.search(t)), "")
+kind_from_text = rounds.kind_from_text  # lives in rounds.py: ics.py needs it for a meeting's default length
 
 
 def label(kind: str) -> str:
@@ -150,7 +131,8 @@ def held(item: dict, now: datetime) -> bool:
     start = datetime.combine(date.fromisoformat(item["day"]), datetime.min.time())
     if item.get("time"):
         h, m = map(int, item["time"].split(":"))
-        return start.replace(hour=h, minute=m) + timedelta(minutes=item.get("length") or rounds.DEFAULT_LENGTH) <= now
+        length = item.get("length") or rounds.default_length(item.get("kind"))
+        return start.replace(hour=h, minute=m) + timedelta(minutes=length) <= now
     return start + timedelta(days=1) <= now
 
 

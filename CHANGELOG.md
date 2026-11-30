@@ -12,6 +12,15 @@
   scored card shows the scorer's summary in its Why row at once, instead of a grey bar, until its advice lands.
   `scripts/time_queue.py` times the call cold and warm, by stage, on made-up data or a copy of your store.
 
+- Fixed: **a recruiter screen booked for 30 minutes no longer shows as an hour.** A meeting with no end time, no
+  stored length and no length in its words used to last 60 minutes whatever its kind, so `jobwatch mark --next ...
+  --round recruiter_screen` kept a 60 minute round and the Interviews tab and `jobwatch calendar` ended it an hour
+  later. Now a recruiter screen or an informal chat defaults to 30 minutes and every other kind stays at an hour (one
+  function, `rounds.default_length`, for the calendar feed, the Interviews tab, the details view and the rounds kept
+  from a next step; a step with no round is read for the kind from its words). A length you give or the next step
+  states ("30min Video Interview", "1 hour", "45 minutes") still wins over any default. A round already stored keeps
+  its length: change it with `jobwatch rounds KEY --edit ID --length 30`.
+
 - Added: **an application with no reply for 14 days is cold: quiet, never a follow-up.** One at `applied` with no
   news (a note, a stage change) for `quiet.cold` days (default 14, `cold: 0` turns it off) goes under Quiet and leaves
   "Follow up now", the follow-up counts, the digest, `jobwatch apps --due`, the MCP `due_only` and its Apple Reminder.

@@ -265,7 +265,9 @@ the next step, a link to the posting and the application's jobwatch key in its d
 names an interview or call with a date and a time, that is a timed event too: `Panel interview Tue 3/10 10:00
 AM ET`, `call Wed 3/11 2:15-3:00 PM ET`, `intro call 2026-03-12T09:30:00-07:00`. Times can be in ET, PT, CT, MT
 (daylight saving applied), EST, EDT, CST, CDT, MST, MDT, PST, PDT, UTC or GMT, and without a zone they stay the
-same clock time wherever you are; an event with no end lasts an hour. When the text isn't clear (no time, a bare
+same clock time wherever you are. An event with no end time lasts the length you gave (`--length`), else the one the
+text states (`30min Video Interview`, `1 hour`, `45 minutes`), else 30 minutes for a recruiter screen or an informal
+chat and an hour for any other kind. When the text isn't clear (no time, a bare
 `10:00` with no am/pm, two days to choose from like `10/15 or 10/16 at 10 AM`, a weekday that isn't that date's)
 there is no timed event, only the follow-up. The first date is the meeting's day: a date after its time ("moved
 from 12/7", "prep starts 12/1") is a note, never the day.
@@ -374,7 +376,9 @@ onsite loop, VP or exec round, HR round, informal chat and offer call; "other" i
 You rarely have to type a round. When you set a next step with a date and a time (`jobwatch mark KEY --next "Panel with
 Dana Lee Mon 11/30 12:00 PM ET" --round panel`), it is kept as a scheduled round, and once its time has passed and the
 next step is replaced, the round becomes done. A round that comes from the next step is moved by changing the step;
-its kind and length can be edited in the dialog.
+its kind and length can be edited in the dialog. Its length is the one you gave (`--length 30m`), else one the step
+states (`30min Video Interview`, `1 hour`), else the kind's default: 30 minutes for a recruiter screen or an informal
+chat, an hour for the others. Fix one that is off with `jobwatch rounds KEY --edit 2 --length 30`.
 
 ```
 jobwatch rounds KEY                                          # list the rounds

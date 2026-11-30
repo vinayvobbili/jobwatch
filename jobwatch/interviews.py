@@ -71,7 +71,8 @@ def _dated_rounds(stored: list[dict], rec: dict) -> list[tuple[ics.Meeting | Non
             out.append((None, on))
             continue
         start = datetime.combine(on, datetime.strptime(r["time"], "%H:%M").time())
-        end = start + timedelta(minutes=r.get("length") or rounds.length_of(rec) or rounds.DEFAULT_LENGTH)
+        end = start + timedelta(minutes=r.get("length") or rounds.length_of(rec)
+                                or rounds.default_length(r.get("kind") or rec.get("round")))
         if end >= now:
             out.append((ics.Meeting(start, end, False, rounds.kind(r["kind"]) or "Interview",
                                     rounds.label(r["kind"])), on))

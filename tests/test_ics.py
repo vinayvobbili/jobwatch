@@ -28,15 +28,15 @@ def span(text):
     # Thursday 10/15 is in EDT (UTC-4)
     ("Panel interview Thursday 10/15 10:00 AM ET", ("2026-10-15T14:00:00", "2026-10-15T15:00:00", True, "Interview")),
     ("call Thu 10/15 2:15-3:00 PM ET", ("2026-10-15T18:15:00", "2026-10-15T19:00:00", True, "Call")),
-    ("Recruiter call Thursday, Oct 15th at 3pm PT", ("2026-10-15T22:00:00", "2026-10-15T23:00:00", True, "Call")),
+    ("Recruiter call Thursday, Oct 15th at 3pm PT", ("2026-10-15T22:00:00", "2026-10-15T22:30:00", True, "Call")),
     ("interview 15 October 11:30-12:30 PM UTC", ("2026-10-15T11:30:00", "2026-10-15T12:30:00", True, "Interview")),
     ("onsite 10/15 10-11am CT", ("2026-10-15T15:00:00", "2026-10-15T16:00:00", True, "Interview")),
     ("interview 10/15 14:30 EST", ("2026-10-15T19:30:00", "2026-10-15T20:30:00", True, "Interview")),
     ("interview 2026-10-16 10:00 ET", ("2026-10-16T14:00:00", "2026-10-16T15:00:00", True, "Interview")),
-    ("intro call 2026-10-16T09:30:00-07:00", ("2026-10-16T16:30:00", "2026-10-16T17:30:00", True, "Call")),
+    ("intro call 2026-10-16T09:30:00-07:00", ("2026-10-16T16:30:00", "2026-10-16T17:00:00", True, "Call")),
     ("call 2026-10-16T09:30Z", ("2026-10-16T09:30:00", "2026-10-16T10:30:00", True, "Call")),
     # no zone: the same clock time wherever it is read
-    ("Screen on 10/15 at 2:15 PM", ("2026-10-15T14:15:00", "2026-10-15T15:15:00", False, "Call")),
+    ("Screen on 10/15 at 2:15 PM", ("2026-10-15T14:15:00", "2026-10-15T14:45:00", False, "Call")),
     ("In-person talk with Pat Fri 10/30 3:30–3:45 PM (print the prep sheet)",
      ("2026-10-30T15:30:00", "2026-10-30T15:45:00", False, "Call")),
     # no year and the date is behind us: next year (EST, UTC-5)
