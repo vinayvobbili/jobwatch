@@ -105,9 +105,24 @@ def test_every_tab_has_the_button_in_the_same_top_right_corner(opened):
         assert b.get_attribute("aria-label") == "About this tab" and b.get_attribute("title") == "About this tab"
         spots[tab] = edges(page, BUTTON)
         _, top, right, bottom = spots[tab]
-        assert top < 120 and bottom < 200, f"{tab}: not at the top without scrolling"
+        # measured from the top of the page body, not of the window: the sticky header's height depends on the fonts
+        # (on the CI runner's it wraps to a second row), and the button is in view whatever that height is
+        body_top = edges(page, ".mainwrap")[1]
+        assert top - body_top < 60 and bottom <= page.viewport_size["height"], f"{tab}: not at the top"
         assert width - 120 < right <= width, f"{tab}: not at the right"
     assert len({tuple(round(n) for n in s) for s in spots.values()}) == 1, spots
+
+
+def test_the_button_stays_in_view_when_the_header_wraps_to_a_second_row(opened):
+    """The CI runner's fonts are wider than the Mac's, so the header wraps there: the button moves down with the page
+    body and is still in view, a fixed distance under the header."""
+    page = opened()
+    page.add_style_tag(content="header { padding-bottom: 50px; }")
+    for tab in ("today", "queue"):
+        go(page, tab)
+        header_bottom = edges(page, "header")[3]
+        _, top, _, bottom = edges(page, BUTTON)
+        assert header_bottom < top - 10 and bottom <= page.viewport_size["height"], f"{tab}: {header_bottom} {top}"
 
 
 def test_the_button_clears_the_heading_row_on_every_tab(opened):
