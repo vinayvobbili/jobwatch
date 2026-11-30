@@ -162,7 +162,8 @@ def test_a_rescore_from_the_dialog_is_the_persons_choice_too(env, asked, monkeyp
     cfg, store = env
     close(store, INITECH)
     app = App(cfg.path)
-    monkeypatch.setattr(App, "_choices", lambda self, cfg: [{"backend": "local", "model": "stub", "ready": True}])
+    monkeypatch.setattr(App, "_choices", lambda self, cfg, store: [{"backend": "local", "model": "stub", "ready": True,
+                                                                    "paused": ""}])
     app.post_rescore({"key": INITECH, "backend": "local", "model": "stub"})
     join("jobwatch-rescore")
     assert asked == [INITECH]

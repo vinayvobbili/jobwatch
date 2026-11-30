@@ -20,6 +20,24 @@
   neutral, on is the one accent; the chip keeps its height and width when flipped, Space and Enter work with a visible
   focus ring (Today's keyword chips keep the focus after a flip), and the tooltip says whether it is on or off. The sort
   menu and the **Not suggested** chip are unchanged, so choices and links still look different from switches.
+- Changed: **Score again uses only the model you pick.** A failure is no longer handed to the next step of your
+  scoring chain behind your back (that was how a pick of agy's Sonnet, paused for its quota, came back scored by
+  Gemini with no reason given). The dialog says why in plain words ("Sonnet 5.5 · Claude API failed: no answer
+  within 120 s (timed out). Try again, or pick another model") and the score the job had stays; Activity has a row
+  for it with the reason and "nothing else was tried".
+- Added: **the Score again dialog shows its run on the loading panel**: the model's name and where it runs, the
+  seconds, a tip. It can be closed while the run goes on, and the ↻ button opens it again on the run, counting from
+  when it began. Rows say where each model runs ("Claude API", "agy", "this Mac"), and a model that can't score now
+  (its quota pool paused, or a dated Claude credit step past its cap) shows why and can't be picked.
+- Fixed: **a Score again call can't hang for half an hour.** Each call gets 120 seconds and one retry (the
+  Anthropic SDK's own default was 600 seconds and two retries); agy's timeout is held to the same, and the local
+  model's queue is left as it is.
+- Fixed: **a fallback's reason is kept where you can see it.** Details shows "<model> stood in. The scorer before it
+  couldn't: …" under the score (muted, with an × to put it away), the Activity row for a job scored by a fallback
+  has the reason as its detail, and the note under a card's score after a failed Score again stays until you
+  dismiss it instead of leaving with the toast.
+- Fixed: **Score again on a dated Claude credit step's model counts toward its caps** and records its spend in the
+  credit ledger, as when it scores first; it used to skip both.
 - Added: **the loading panel's rotating tips now include 22 tips about using jobwatch itself.** After every two or
   three job-hunt tips comes one usage tip (about one in three or four; a new tip is never the one just shown, and a
   new panel never opens on the last one's). They point at things you may not have found: the Queue's Apply next rules

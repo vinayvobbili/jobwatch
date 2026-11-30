@@ -367,6 +367,8 @@ def score_jobs(jobs: list[Job], resume: Path, backend: str, cache_dir: Path, wor
             from .ai import find_agy
 
             model.executable = find_agy() or "agy"  # `jobwatch ui` as a service has no ~/.local/bin on PATH
+    if not batch:
+        _limit_calls(model, backend)
     cache = Cache(cache_dir / "shortlist")
     postings = cache_dir / "postings"
     postings.mkdir(parents=True, exist_ok=True)
@@ -500,6 +502,56 @@ def error_text(e: Exception) -> str:
         return f"{text} (retry after {float(wait):.0f}s)" if wait is not None else text
     except (TypeError, ValueError):  # an HTTP date: the hour's pause will do
         return text
+
+
+_TIMED_OUT = re.compile(r"APITimeoutError|timed out|didn't answer within|ReadTimeout", re.I)
+
+
+def failure_reason(error: str, timeout: float | None = None) -> str:
+    """A scoring failure in a few words, for the page and the Activity log: a pause as it was said ("agy out of
+    quota, paused until Tue Dec 1 9:50 PM"), why a step was refused (see paused_until), a call that got no answer in
+    time (`timeout`: the seconds it was given), else the error without its exception's name, cut short."""
+    text = " ".join((error or "").split())
+    if "paused until" in text:
+        return text
+    if found := paused_until(text):
+        return found[0]
+    if _TIMED_OUT.search(text):
+        return f"no answer within {timeout:g} s (timed out)" if timeout else "timed out"
+    text = re.sub(r"^\w+(?:Error|Exception): ", "", text)
+    return text if len(text) <= 240 else text[:239] + "…"
+
+
+# The most one model call may take, and how many times it is tried again, while someone waits for it (see
+# interactive_calls); None: each backend's own (Claude's client waits 10 minutes a call and tries it 3 times).
+_CALL_LIMITS: ContextVar[tuple[float, int] | None] = ContextVar("jobwatch_call_limits", default=None)
+
+
+@contextmanager
+def interactive_calls(timeout: float, retries: int) -> Iterator[None]:
+    """Inside the block, each model call score_jobs makes waits at most `timeout` seconds and is tried again at most
+    `retries` times: for a score someone is waiting on (the page's Score again). Without it a stuck Claude call is a
+    failure only after half an hour (the anthropic SDK's 600 s, three tries). agy and a scoring.providers API keep
+    their own timeout when it is shorter; the local model is left alone (its server queues every program's calls, so
+    a long wait there is no failure)."""
+    token = _CALL_LIMITS.set((timeout, retries))
+    try:
+        yield
+    finally:
+        _CALL_LIMITS.reset(token)
+
+
+def _limit_calls(model, backend: str):
+    """Hold a backend's calls to interactive_calls' limits, when the caller set them."""
+    limits = _CALL_LIMITS.get()
+    if not limits or backend == "local":
+        return
+    timeout, retries = limits
+    client = getattr(model, "client", None)
+    if client is not None and hasattr(client, "with_options"):  # Claude's: the anthropic SDK's client
+        model.client = client.with_options(timeout=timeout, max_retries=retries)
+    elif isinstance(getattr(model, "timeout", None), int | float):  # agy's and a provider's own
+        model.timeout = min(model.timeout, timeout)
 
 
 def account_down(e: Exception) -> str:

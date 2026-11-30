@@ -705,7 +705,9 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .fitbox.rescoring .ring::after { content: ""; position: absolute; inset: -4px; border-radius: 50%;
   border: 2px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent-2);
   animation: spin .9s linear infinite; }
-.fitbox.rescoring .rescore-btn { display: none; }
+/* while it runs the button stays, on hover as ever: it opens the dialog on the run, with its model and seconds */
+.fitbox.rescoring .rescore-btn { z-index: 1; }  /* above the ring's turning edge */
+.fitbox.rescoring .rescore-btn .ico { animation: spin 1.6s linear infinite; }
 @keyframes rescore-pulse { 50% { opacity: .55; } }
 .rescore-shade { z-index: 30; align-items: center; }
 .rescore-dialog { max-width: 520px; }
@@ -724,6 +726,36 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .rescore-pick .cost.claude { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .rescore-pick .cost.agy { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .rescore-pick .cost.local { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+/* a model that can't score now (paused, a credit cap): readable, so the reason is, but plainly not pickable */
+.rescore-pick.paused:disabled { opacity: .78; border-style: dashed; }
+.rescore-pick .pick-who { min-width: 0; }  /* not .who: that is the Who to contact box */
+/* a phone: the tags go under the name, so the name and a paused row's reason keep the row's width */
+@media (max-width: 520px) {
+  .rescore-pick { grid-template-columns: auto minmax(0, 1fr); row-gap: 6px; }
+  .rescore-pick .tags { grid-column: 2; justify-content: flex-start; }
+}
+.rescore-pick .paused-why { display: flex; gap: 5px; align-items: baseline; margin-top: 3px; font-size: 12px;
+  color: var(--warn-text); line-height: 1.35; overflow-wrap: anywhere; }
+.rescore-pick .paused-why .ico { flex: none; transform: translateY(1px); }
+/* why the pick failed, above the list to pick again from */
+.rescore-failed { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+  font-size: 13px; line-height: 1.4; color: var(--text); border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--line));
+  background: color-mix(in srgb, var(--bad) 8%, var(--panel-solid)); overflow-wrap: anywhere; }
+.rescore-failed[hidden] { display: none; }
+.rescore-failed > .ico { flex: none; color: var(--bad); margin-top: 1px; }
+.rescore-only { display: flex; gap: 6px; align-items: center; margin: 6px 0 2px; }
+.rescore-dialog .wait-wrap.inline { margin-top: 8px; }
+/* the × that puts a note away (on a card, in Details) */
+.note-x { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; margin-left: 4px;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; vertical-align: middle; }
+.note-x:hover { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--text); }
+.fit-note { display: flex; align-items: baseline; gap: 2px; }
+.fit-note > span { flex: 1; min-width: 0; }
+.fallback-note { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 4px; padding: 7px 10px; border-radius: 10px;
+  color: var(--muted); background: color-mix(in srgb, var(--muted) 8%, transparent); line-height: 1.4; overflow-wrap: anywhere; }
+.fallback-note > .ico { flex: none; margin-top: 2px; }
+.fallback-note > span { flex: 1; min-width: 0; }
+.fallback-note b { color: var(--text); font-weight: 600; }
 .advice { font-size: 13px; margin-top: 6px; display: flex; gap: 6px; align-items: baseline; }
 .advice svg { flex: none; align-self: center; }
 .advice.queue b, .advice.queue svg { color: var(--good); } .advice.skip b, .advice.skip svg { color: var(--bad); }
@@ -3019,11 +3051,12 @@ document.addEventListener("visibilitychange", () => {
 // Makes `el` a ticker. Options: expected (seconds), usual (a kind: its estimate from this browser's last runs, kept
 // by stop(true)), key (the same work drawn again keeps its start), short (seconds only, for a small ring), say (the
 // word for the work, "Scoring": spoken at start and finish), owner (the element whose aria-label says the count),
-// slowNote (an element that gets "taking longer than usual"). Returns stop(ok): ok keeps the time as a `usual` run.
+// slowNote (an element that gets "taking longer than usual"), since (when the work began, in ms: a wait drawn again
+// after it started, as the server says it). Returns stop(ok): ok keeps the time as a `usual` run.
 function spinnerClock(el, { expected = null, usual = null, key = null, short = false, say = "", owner = null,
-    slowNote = null, onTick = null } = {}) {
+    slowNote = null, onTick = null, since = null } = {}) {
   const now = Date.now();
-  let start = now;
+  let start = since && since < now ? since : now;
   if (key) {
     const k = CLOCK_STARTS.get(key);
     if (k && now - k.seen < CLOCK_GAP_MS) start = k.at;
@@ -3536,10 +3569,11 @@ function nextWaitLine(prev, mix = waitMix) {
 //  - parts(n) and part(): a load of n calls that lands one at a time moves the bar to n-parts-done of its way at once,
 //    never back, instead of leaving it to the clock.
 //  - finish(ok): the panel goes now, wherever the page has put it; ok keeps the seconds the load took.
+//  - since: when the work began (ms), for a wait drawn again after it started (a dialog opened on a run going on).
 // A tab's panels (not `inline`) are the open tab's: leaving the tab ends them (abortWaits), so there is one at a time.
 const tabWaits = new Set();
 let lastWaitLine = -1;  // the tip a panel showed last: the next panel doesn't start on it
-function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAULT_S, inline = false, note = null } = {}) {
+function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAULT_S, inline = false, note = null, since = null } = {}) {
   const saved = kind ? Math.round(Number(remembered(`${kind}-first-load`, ""))) : 0;
   const expected = saved >= 5 && saved <= 900 ? saved : byDefault;
   const fillEl = h("div", { class: "wait-fill" });
@@ -3549,8 +3583,8 @@ function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAUL
   // the tip is the panel's focal point, right under the title; the bar and its seconds sit below it, quieter
   const el = h("div", { class: "wait-screen", role: "group", "aria-label": title, hidden: true },
     h("p", { class: "wait-title" }, title), line, bar, count, note ? h("p", { class: "wait-note" }, note) : null, tick);
-  const lead = inline ? h("div", { class: "muted wait-lead" }, busyNote(`${title}…`)) : null;
-  const started = Date.now();
+  const lead = inline ? h("div", { class: "muted wait-lead" }, busyNote(`${title}…`, { since })) : null;
+  const started = since && since < Date.now() ? since : Date.now();
   let slot = -1, shown = lastWaitLine, seconds = 0, total = 0, done = 0, shownAt = 0, over = false;
   const paint = s => {
     seconds = s;
@@ -3577,7 +3611,7 @@ function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAUL
       line.replaceChildren(...waitTip(tip));  // new nodes, so the slide-in plays again for each tip
     }
   };
-  const stop = spinnerClock(tick, { say: title, onTick: paint });
+  const stop = spinnerClock(tick, { say: title, onTick: paint, since });
   const node = h("div", { class: "wait-wrap" + (inline ? " inline" : "") }, lead, el);
   const panel = {
     node,
@@ -3882,8 +3916,18 @@ function fitBox(fit, key, stay = 0, worth = null) {
 }
 
 // Rescore: a small button on the ring opens a dialog of the models the score can be made again with (the scoring
-// chain first). The job is scored in the background; its new score arrives on /events and takes the ring's place.
+// chain first). The job is scored in the background with the one picked and no other: the person chose it, so a
+// failure is never handed to another scorer. While it runs the dialog shows the shared wait panel, naming the model,
+// with its seconds; a failure is said there in plain words with the list again, to try again or pick another model
+// (the score the job had stays). A model that can't score now (paused, or past a credit cap) says so on its row and
+// can't be picked. Closing the dialog leaves the run going: its new score arrives on /events and takes the ring's place.
 const RESCORING = new Set();  // jobs being scored again: their ring spins until the event comes
+const RESCORE_HEARD = new Map();  // key -> the open dialog's ear for that job's score event, ({ kind, data })
+const RESCORE_WHERE = { claude: "Claude API", agy: "agy", local: "this Mac" };
+const RESCORE_EXPECT = { claude: 60, agy: 90, local: 120 };  // a run's seconds on the first visit, by backend
+const rescoreName = c => c.model ? `${shortModel(c.model)} · ${RESCORE_WHERE[c.backend] || c.backend}` : RESCORE_WHERE[c.backend] || c.backend;
+// a "backend:model" scored_by in the same words: "Gemini 3.8 Flash · agy"
+const scorerName = by => { const [backend, ...rest] = (by || "").split(":"); return rescoreName({ backend, model: rest.join(":") }); };
 function rescoreButton(key) {
   const b = h("button", { type: "button", class: "rescore-btn", title: "Score again with a model you pick",
     "aria-label": "Score again" }, icon("refresh", 12));
@@ -3894,7 +3938,11 @@ async function openRescore(key) {
   const shade = h("div", { class: "overlay rescore-shade", style: "display:flex" });
   const box = h("div", { class: "dialog rescore-dialog", role: "dialog", "aria-modal": "true",
     "aria-label": "Score again" }, h("p", { class: "muted" }, busyNote("Loading the models…")));
-  const close = () => { shade.remove(); document.removeEventListener("keydown", esc); };
+  let wait = null;
+  const close = () => {
+    shade.remove(); document.removeEventListener("keydown", esc);
+    wait?.finish(false); RESCORE_HEARD.delete(key);  // the run goes on: the page hears its score all the same
+  };
   const esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
   shade.onclick = e => { if (e.target === shade) close(); };
   document.addEventListener("keydown", esc);
@@ -3903,15 +3951,17 @@ async function openRescore(key) {
   let d;
   try { d = await api(`/api/rescore?key=${encodeURIComponent(key)}`); }
   catch (e) { fill(box, h("p", { class: "small error" }, e.message)); return; }
-  const where = { claude: "API", agy: "agy", local: "local" };
-  let picked = d.choices.find(c => c.ready && `${c.backend}:${c.model}` !== d.scored_by) || d.choices.find(c => c.ready);
+  const usable = c => c.ready && !c.paused;
+  let picked = d.choices.find(c => usable(c) && `${c.backend}:${c.model}` !== d.scored_by) || d.choices.find(usable);
   const list = h("div", { class: "rescore-list", role: "radiogroup", "aria-label": "Model" });
   const draw = () => fill(list, d.choices.map(c => {
     const on = picked === c, now = `${c.backend}:${c.model}` === d.scored_by;
-    const row = h("button", { type: "button", class: "rescore-pick" + (on ? " on" : ""), role: "radio",
-      "aria-checked": String(on), disabled: !c.ready, title: c.ready ? c.model : `${c.backend} isn't set up here` },
+    const row = h("button", { type: "button", class: "rescore-pick" + (on ? " on" : "") + (c.paused ? " paused" : ""), role: "radio",
+      "aria-checked": String(on), disabled: !usable(c),
+      title: !c.ready ? `${c.backend} isn't set up here` : c.paused ? `Can't score now: ${c.paused}` : c.model },
       h("span", { class: "dot" }),
-      h("span", { class: "who" }, h("b", {}, shortModel(c.model)), h("span", { class: "muted small" }, ` · ${where[c.backend]}`)),
+      h("span", { class: "pick-who" }, h("b", {}, shortModel(c.model)), h("span", { class: "muted small" }, ` · ${RESCORE_WHERE[c.backend] || c.backend}`),
+        c.paused ? h("span", { class: "paused-why" }, icon("pause", 11), `Can't score now: ${c.paused}`) : null),
       h("span", { class: "tags" },
         c.role ? h("span", { class: "chip" }, c.role) : null,
         now ? h("span", { class: "chip on" }, "scored this") : null,
@@ -3920,34 +3970,75 @@ async function openRescore(key) {
     return row;
   }));
   draw();
+  const head = h("div", { class: "row", style: "align-items:center" }, h("h2", { style: "flex:1;margin:0" }, "Score again"),
+    closeButton(close, true));
+  const failed = h("div", { class: "rescore-failed", role: "alert", hidden: true });
   const go = h("button", { class: "btn primary", type: "button" }, icon("refresh", 13), "Score again");
   const msg = h("span", { class: "small muted", role: "status" });
   go.disabled = d.running || !picked;
-  if (d.running) msg.textContent = "Already being scored again.";
+  const showList = () => fill(box, head,
+    h("p", { class: "small muted" }, d.scored_by ? `Scored now by ${scorerLabel(d.scored_by)}${d.stale ? ` (stale: ${d.stale_note})` : ""}. ` +
+      "Pick the model to score it again with; the new score replaces it." : "Pick the model to score it with."),
+    failed, list,
+    h("div", { class: "row", style: "margin-top:14px;align-items:center" }, go, msg));
+  // The run, as the shared wait panel: the model's name, the seconds (since it began, for a dialog opened on a run
+  // going on), a tip; then the dialog closes on its score, or shows why it failed above the list.
+  const running = (c, since) => {
+    const name = rescoreName(c);
+    wait = waitScreen(`rescore-${c.backend}`, { title: `Scoring with ${name}`, inline: true, since,
+      expected: RESCORE_EXPECT[c.backend] || 60, note: `Each call to the model gets up to ${d.timeout || 120} seconds.` });
+    fill(box, head, h("p", { class: "small muted rescore-only" }, icon("lock", 12),
+      `Only ${name} scores it. If it can't, this says why, and you pick again.`), wait.node,
+      h("div", { class: "row", style: "margin-top:12px;align-items:center" },
+        h("button", { class: "btn", type: "button", onclick: close }, "Close, keep it running"),
+        h("span", { class: "small muted" }, "The new score shows on the page when it's done.")));
+    RESCORE_HEARD.set(key, ({ kind, data }) => {
+      RESCORE_HEARD.delete(key);
+      wait.finish(kind === "score"); wait = null;
+      if (kind === "score") return close();  // the ring, its toast and its note say the rest
+      fill(failed, icon("alert", 15), h("span", {}, h("b", {}, data.why ? `${name} failed: ${data.why}.` : `${data.error}.`),
+        d.scored_by ? " Try again, or pick another model; the score it had stays." : " Try again, or pick another model."));
+      failed.hidden = false;
+      picked = d.choices.find(x => x.backend === c.backend && x.model === c.model && usable(x)) || picked;
+      d.running = false; go.disabled = !picked; fill(msg); draw(); showList();
+      go.focus();
+    });
+  };
   go.onclick = async () => {
     go.disabled = true; msg.className = "small muted"; fill(msg, busyNote("Starting…"));
     try {
       await api("/api/rescore", { key, backend: picked.backend, model: picked.model });
       RESCORING.add(key);
       document.querySelectorAll(`[data-fit="${CSS.escape(key)}"]`).forEach(el => el.classList.add("rescoring"));
-      close();
-      toast(`Scoring again with ${shortModel(picked.model)} (${where[picked.backend]}): the score updates when it's done`);
+      failed.hidden = true;
+      running(picked, Date.now());
     } catch (e) { msg.className = "small error"; msg.textContent = e.message; go.disabled = false; }
   };
-  fill(box,
-    h("div", { class: "row", style: "align-items:center" }, h("h2", { style: "flex:1;margin:0" }, "Score again"),
-      closeButton(close, true)),
-    h("p", { class: "small muted" }, d.scored_by ? `Scored now by ${scorerLabel(d.scored_by)}${d.stale ? ` (stale: ${d.stale_note})` : ""}. ` +
-      "Pick the model to score it again with; the new score replaces it." : "Pick the model to score it with."),
-    list,
-    h("div", { class: "row", style: "margin-top:14px;align-items:center" }, go, msg));
+  if (d.run) running(d.choices.find(c => c.backend === d.run.backend && c.model === d.run.model) || d.run, d.run.since * 1000);
+  else showList();
 }
-// A line under the job's score on every card showing it: why a rescore failed, or which scorer made the score instead
+// A line under the job's score on every card showing it (why a rescore failed, or which scorer made the score
+// instead): muted, with an × to put it away. It stays until then, or the card is drawn again: a toast is easy to miss.
 function cardNote(key, text, bad) {
   document.querySelectorAll(`[data-fit="${CSS.escape(key)}"]`).forEach(el => {
-    el.querySelectorAll(":scope > .fit-note").forEach(n => n.remove());
-    (el.querySelector(":scope > .fitstats") || el).append(h("div", { class: "small fit-note" + (bad ? " error" : ""), role: "status" }, text));
+    el.querySelectorAll(".fit-note").forEach(n => n.remove());
+    const note = h("div", { class: "small fit-note" + (bad ? " error" : ""), role: "status" }, h("span", {}, text),
+      h("button", { type: "button", class: "note-x", title: "Dismiss", "aria-label": "Dismiss this note",
+        onclick: e => { e.stopPropagation(); note.remove(); } }, icon("x", 11)));
+    (el.querySelector(":scope > .fitstats") || el).append(note);
   });
+}
+// In Details, beside the score: why a fallback made it ("Sonnet 5.5 · agy was out of quota..."), kept with the score
+// itself so it is there whenever Details opens, muted, with an × that puts it away for that score in this browser.
+function fallbackNote(fit, key) {
+  if (!fit?.fallback || !key) return null;
+  const seen = `fallback-seen.${key}`, said = `${fit.scored_by}|${fit.fallback}`;
+  if (remembered(seen, "") === said) return null;
+  const note = h("div", { class: "small fallback-note", role: "note" }, icon("info", 13),
+    h("span", {}, h("b", {}, `${scorerName(fit.scored_by)} stood in.`), ` The scorer before it couldn't: ${fit.fallback}`),
+    h("button", { type: "button", class: "note-x", title: "Dismiss", "aria-label": "Dismiss this note",
+      onclick: () => { remember(seen, said); note.remove(); } }, icon("x", 11)));
+  return note;
 }
 // A card with no score yet (a posting just read, being scored) has no rings to swap. On Today that card alone is drawn
 // again (refreshTodayCard; `then[key]` is what the event itself said, for a server with no reason of its own yet).
@@ -4089,6 +4180,7 @@ function listenForEvents() {
   es.addEventListener("score", e => {
     const d = JSON.parse(e.data), keys = d.keys || [d.key];
     RESCORING.delete(d.key);
+    RESCORE_HEARD.get(d.key)?.({ kind: "score", data: d });
     // A card on Today the score would drop stays, drawn again where it stands; the others are drawn as before.
     const held = keys.filter(k => stayHold(k, d.fit)), rest = keys.filter(k => !held.includes(k));
     held.forEach(stayRedraw);
@@ -4107,10 +4199,14 @@ function listenForEvents() {
   es.addEventListener("score-failed", e => {
     const d = JSON.parse(e.data);
     RESCORING.delete(d.key);
+    const heard = RESCORE_HEARD.get(d.key);  // the Score again dialog is open on it: it says why, with the list
+    heard?.({ kind: "score-failed", data: d });
     const again = document.querySelector(`[data-fit="${CSS.escape(d.key)}"]`) !== null;  // else its first score
     document.querySelectorAll(`[data-fit="${CSS.escape(d.key)}"]`).forEach(el => el.classList.remove("rescoring"));
-    toast(`Scoring${again ? " again" : ""} failed: ${d.error}`);
-    cardNote(d.key, `Scoring${again ? " again" : ""} failed: ${d.error}`, true);  // stays on the card: a toast is easy to miss
+    // a pick in Score again names itself ("Sonnet 5.5 (Claude API) failed: ..."), and nothing else was tried
+    const said = d.asked ? `${d.error}. Try again, or pick another model` : `Scoring${again ? " again" : ""} failed: ${d.error}`;
+    if (!heard) toast(said);
+    cardNote(d.key, said, true);  // stays on the card: a toast is easy to miss
     // an unscored card now says why, and offers Score
     redrawUnscored([d.key], { [d.key]: { unscored: { code: "failed", text: `Scoring failed: ${d.error}` } } });
   });
@@ -5785,6 +5881,7 @@ async function openDetails(key) {
       h("div", {},
         h("div", { class: "row", style: "align-items:flex-start" }, h("h2", { style: "flex:1" }, j.title), fitBox(j.fit, j.key) || noFitBox(j),
           closeButton(closeDetails)),
+        fallbackNote(j.fit, j.key),
         // the "·" before the link stays on the text's last line, so a wrapped link never starts a line with a dot
         h("div", { class: "meta" }, [j.company, j.locations.join("; "), j.pay].filter(Boolean).join(" · ") + (alt ? " ·" : ""), alt),
         h("div", { class: "staff-row" }, staffingBadge(j), staffingToggle(j, () => openDetails(j.key))),

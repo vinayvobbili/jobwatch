@@ -1488,7 +1488,8 @@ def _score_jobs(store: Store, *args, on_usage: Callable[[dict], None] | None = N
 
 def score_with_fallback(cfg: Config, store: Store, jobs: list[Job], progress: Callable[[str], None] | None = None,
                         background: bool = False, batch: bool = False,
-                        credit_only: bool = False) -> tuple[dict[str, dict], dict[str, str]]:
+                        credit_only: bool = False,
+                        on_usage: Callable[[dict], None] | None = None) -> tuple[dict[str, dict], dict[str, str]]:
     """Score with the backend, at most scoring.daily jobs a day, and what it can't (the limit reached, no key, no
     credit, a failure) with scoring.fallback (one backend, or several tried in order, each taking what the one
     before couldn't), each such result marked with why ("fallback"; its scored_by says which backend).
@@ -1496,7 +1497,9 @@ def score_with_fallback(cfg: Config, store: Store, jobs: list[Job], progress: Ca
     A dated Claude entry in scoring.fallback (see credit.py) goes first, and what it scores isn't marked a fallback.
     batch: the Claude steps (a dated entry, or scoring.backend when it is Claude) through the Message Batches API, at
     half price (see score_jobs); a job that falls to any other scorer is scored as usual.
-    credit_only: only the dated entries (`jobwatch credit --test`): nothing else is tried for a job they leave."""
+    credit_only: only the dated entries (`jobwatch credit --test`): nothing else is tried for a job they leave.
+    on_usage: gets the token usage of scoring.backend's own step (a Score again on a dated entry's model keeps its
+    spend in the credit ledger with it: see credit.record)."""
     dated = [e for e in cfg.score_fallback if credit.is_dated(e)]
     chain = [e for e in cfg.score_fallback if not credit.is_dated(e)]
     results, errors = {}, {}
@@ -1510,7 +1513,8 @@ def score_with_fallback(cfg: Config, store: Store, jobs: list[Job], progress: Ca
     if first:
         try:
             more, more_errors = _step(cfg, store, first, cfg.backend, cfg.score_model, progress=progress,
-                                      batch=batch and cfg.backend == "claude")  # only Claude takes a batch
+                                      batch=batch and cfg.backend == "claude",  # only Claude takes a batch
+                                      on_usage=on_usage)
         except ScoringUnavailable as e:
             if not chain:
                 raise
@@ -1748,19 +1752,27 @@ def fallback_model(cfg: Config, entry: str) -> str:
     return model or (cfg.agy_model if backend == "agy" else "")
 
 
-def chain_after(cfg: Config, backend: str, model: str) -> tuple[str, ...]:
-    """The scoring chain (scoring.backend, then scoring.fallback) as fallback entries, without the step that
-    was asked for: what a score asked for by hand falls back to when that step's account refuses it (no credit,
-    a key refused, a rate limit), so a job is never left unscored while a free scorer is up."""
-    main = cfg.backend + (f":{cfg.score_model}" if cfg.score_model else "")
-    asked = scorer_id(backend, model)
-    return tuple(e for e in (main, *(e for e in cfg.score_fallback if not credit.is_dated(e)))
-                 if scorer_id(*fallback_entry(e)) != asked)
+def credit_entry(cfg: Config, backend: str, model: str) -> str:
+    """The dated Claude entry of scoring.fallback (see credit.py) that scores with this backend and model, or ""."""
+    return next((e for e in cfg.score_fallback
+                 if credit.is_dated(e) and scorer_id(*fallback_entry(e)) == scorer_id(backend, model)), "")
+
+
+def unavailable_now(cfg: Config, store: Store, backend: str, model: str) -> str:
+    """Why this step can't score now, though it is set up (no call would be made): paused, by a run that met its
+    quota, credit or rate limit, or by hand ("paused until Tue Dec 1 9:50 PM: out of quota"), or, for a dated Claude
+    entry's model, its credit window or a spend cap (credit.skip_reason). "" when it can score."""
+    if pause := step_pause(store.scorers_down(), scorer_id(backend, model)):
+        return f"paused until {pause_end(pause['until'])}: {pause['reason']}"
+    if (entry := credit_entry(cfg, backend, model)) and (why := credit.skip_reason(cfg, store, entry)):
+        return why
+    return ""
 
 
 def rescore_label(backend: str, model: str) -> str:
-    """A scorer as the page says it: "claude-sonnet-5-5 (API)", "gemini-3.8-flash-medium (agy)", "local"."""
-    return f"{model.split('/')[-1] or backend} ({'API' if backend == 'claude' else backend})" if model else backend
+    """A scorer as the page says it: "claude-sonnet-5-5 (Claude API)", "gemini-3.8-flash-medium (agy)", "local"."""
+    where = "Claude API" if backend == "claude" else backend
+    return f"{model.split('/')[-1] or backend} ({where})" if model else backend
 
 
 NO_REQUIREMENTS = "produced no requirements"  # the scorer's word for a posting text with nothing to score
@@ -1806,14 +1818,17 @@ def without_closed(store: Store, entries: list[Entry], by: str = "",
 
 def score_entries(cfg: Config, store: Store, entries: list[Entry], progress: Callable[[str], None] | None = None,
                   background: bool = False, batch: bool = False, by: str = "", get=None, force: bool = False,
-                  skipped: dict[str, dict] | None = None) -> tuple[int, dict[str, str]]:
+                  skipped: dict[str, dict] | None = None, asked: str = "",
+                  on_usage: Callable[[dict], None] | None = None) -> tuple[int, dict[str, str]]:
     """Score these jobs against the resume and store each result, for the job and its same-title postings.
     (how many were scored, {job key: error}). A fallback score for a job the backend failed on records that
     failure too, so the backend tries it again only after SCORE_RETRY (one over the daily limit, tomorrow).
     What was scored, and by which model, goes in the Activity log (Store.log).
     Every way of scoring ends here, and a job whose posting is closed or being checked is not scored (see
     without_closed; it is no error: `skipped` gets {key: why}) unless `force`: one person's press of Score on that
-    one job, or `jobwatch score KEY --force`. Nothing automatic passes force."""
+    one job, or `jobwatch score KEY --force`. Nothing automatic passes force.
+    asked: the scorer a person picked for these jobs (Score again, see rescore_label): a failure's Activity row says
+    nothing else was tried. on_usage: see score_with_fallback."""
     if not force:
         entries = without_closed(store, entries, by, skipped)
     if not entries:
@@ -1822,10 +1837,10 @@ def score_entries(cfg: Config, store: Store, entries: list[Entry], progress: Cal
     before = {e.job.key: store.score(e.job.key, rid) for e in entries}  # a re-score's old result, for news()
     progress = progress or (lambda m: print(f"  {m}", file=sys.stderr))
     results, errors = score_with_fallback(cfg, store, [e.job for e in entries], progress=progress,
-                                          background=background, batch=batch)
+                                          background=background, batch=batch, on_usage=on_usage)
     if again := reread_texts(store, errors, get):  # a text with no requirements may have been read in part
         more, more_errors = score_with_fallback(cfg, store, again, progress=progress, background=background,
-                                                batch=batch)
+                                                batch=batch, on_usage=on_usage)
         results.update(more)
         for j in again:
             errors.pop(j.key, None)
@@ -1843,7 +1858,7 @@ def score_entries(cfg: Config, store: Store, entries: list[Entry], progress: Cal
         elif e.job.key in errors and not _only_limit(errors[e.job.key]):
             store.save_score_failure(e.job.key, rid, cfg.score_model, errors[e.job.key])
     if entries:
-        text, ok, lines = _scored_text(entries, results, errors, batch)
+        text, ok, lines = _scored_text(entries, results, errors, batch, asked)
         strong = [e for e in entries if (results.get(e.job.key) or {}).get("score", 0) >= STRONG_FIT]
         if strong and len(entries) > 1:
             text += f": {plural(len(strong), 'strong fit')}"
@@ -1864,23 +1879,35 @@ def news(cfg: Config, e: Entry, fit: dict, before: dict | None) -> bool:
             and e.record.get("status", "new") in ("new", "shown") and not rejection(e.job, cfg.filters_for(e.job), fit))
 
 
-def _scored_text(entries: list[Entry], results: dict[str, dict], errors: dict[str, str], batch: bool
-                 ) -> tuple[str, bool, list[str]]:
-    """An Activity entry for a scoring run: its line, whether anything was scored, and a line per job."""
+def asked_line(asked: str) -> str:
+    """The detail line of a failed Score again: the scorer the person picked, and that nothing else was tried."""
+    return f"You picked {asked} in Score again, so nothing else was tried; the score the job had stays."
+
+
+def _scored_text(entries: list[Entry], results: dict[str, dict], errors: dict[str, str], batch: bool,
+                 asked: str = "") -> tuple[str, bool, list[str]]:
+    """An Activity entry for a scoring run: its line, whether anything was scored, and a line per job. A fallback's
+    score says why the scorer before it didn't make it ("Fallback: ..."), and a failed Score again who was asked."""
     def model(fit: dict) -> str:
         name = str(fit.get("scored_by") or "").partition(":")[2] or "unknown model"
         return name.rsplit("/", 1)[-1] + (" (fallback)" if fit.get("fallback") else "")
 
-    lines = []
+    lines, why = [], {}
     for e in entries:
         role = f"{e.job.display_company}: {e.job.title}"
         if fit := results.get(e.job.key):
             lines.append(f"{round(fit['score'])}/100 {role} ({model(fit)})")
+            if fit.get("fallback"):
+                why[fit["fallback"]] = why.get(fit["fallback"], 0) + 1
         elif e.job.key in errors:
             lines.append(f"Failed: {role}: {errors[e.job.key]}")
     if len(entries) == 1:
-        return f"Scored {lines[0]}" if results else lines[0] if lines else "Scored nothing", bool(results), []
+        detail = [f"Fallback: {reason}" for reason in why]
+        if asked and not results:
+            detail.append(asked_line(asked))
+        return f"Scored {lines[0]}" if results else lines[0] if lines else "Scored nothing", bool(results), detail
     failed = sum(e.job.key in errors and e.job.key not in results for e in entries)
+    lines += [f"Fallback ({plural(n, 'job')}): {reason}" for reason, n in why.items()]
     return (f"Scored {plural(len(results), 'job')}" + (" through the Batches API" if batch else "")
             + (f", {failed} failed" if failed else ""), bool(results) or not failed, lines)
 

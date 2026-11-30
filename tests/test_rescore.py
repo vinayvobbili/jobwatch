@@ -99,12 +99,14 @@ def test_only_a_model_offered_can_be_asked_for(app):
     assert app.calls == []
 
 
-def test_a_failed_rescore_says_why_as_an_event(app):
+def test_a_failed_rescore_says_why_and_who_was_asked_as_an_event(app):
     heard = app.events.subscribe()
     app.fail.add(KEY)
     app.post_rescore({"key": KEY, "backend": "local", "model": "mlx-community/Qwen"})
     kind, data = heard.get(timeout=10)
-    assert (kind, data) == ("score-failed", {"key": KEY, "error": "model said no"})
+    assert (kind, data) == ("score-failed", {"key": KEY, "error": "Qwen (local) failed: model said no",
+                                             "asked": "Qwen (local)", "why": "model said no"})
+    assert app.calls == [("local", "mlx-community/Qwen")]  # that one only: no fallback
 
 
 def test_the_event_stream_needs_the_token_and_carries_what_is_published(watchlist, web, popped):
@@ -137,34 +139,158 @@ CREDIT = ("BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type'
           "'message': 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing'}}")
 
 
-def test_a_rescore_the_api_refuses_for_credit_falls_down_the_chain_and_says_so(app, monkeypatch):
-    """Claude's API out of credit: the job is scored by the next scorer of the user's chain (agy, then local), and
-    the event says what failed and which scorer made the score, never a silent end."""
+class APITimeoutError(Exception):
+    """Named like the anthropic SDK's: a call that got no answer in time."""
+
+
+def _old_score(app) -> dict:
+    """KEY with a score made earlier by agy's Flash, the one a failed Score again must leave in place."""
+    fit = {**FIT, "score": 64, "scored_by": "agy:gemini-3.8-flash-medium"}
+
+    def save(cfg, store):
+        store.save_score(KEY, watch.resume_id(cfg.resume, cfg.prompts, cfg.context_id), fit)
+    app._with_store(save)
+    return fit
+
+
+def _score_row(app) -> dict:
+    return app._with_store(lambda cfg, store: store.activity(kind="score")[0])
+
+
+def _claude_says(app, monkeypatch, said):
+    """Claude answers every job with `said` (an error text, or an exception to raise); the others score 70."""
     def fake(jobs, resume, backend, cache_dir, model="", **kw):
         app.calls.append((backend, model))
-        if backend == "claude":
-            return {}, {j.key: CREDIT for j in jobs}
-        return {j.key: {**FIT, "scored_by": f"{backend}:{model}"} for j in jobs}, {}
+        if backend != "claude":
+            return {j.key: {**FIT, "scored_by": f"{backend}:{model}"} for j in jobs}, {}
+        if isinstance(said, Exception):
+            raise said
+        return {}, {j.key: said for j in jobs}
     monkeypatch.setattr(watch, "score_jobs", fake)
+
+
+def test_a_pick_out_of_credit_is_not_handed_to_another_scorer_and_the_old_score_stays(app, monkeypatch):
+    """The person picked Claude's API: out of credit, the job is not scored by the chain behind their back. The
+    event says what failed (for the page to offer Try again or another model), the score it had stays, and the
+    Activity row says why and that nothing else was tried."""
+    old = _old_score(app)
+    _claude_says(app, monkeypatch, CREDIT)
     heard = app.events.subscribe()
     app.post_rescore({"key": KEY, "backend": "claude", "model": "claude-sonnet-5-5"})
     kind, data = heard.get(timeout=10)
-    assert kind == "score" and data["fit"]["scored_by"] == "agy:claude-sonnet-5-5-medium"
-    assert data["note"] == ("claude-sonnet-5-5 (API) failed: out of credit (no reset time given, so tried again in "
-                            "an hour). Scored with claude-sonnet-5-5-medium (agy) instead")
-    assert app.calls == [("claude", "claude-sonnet-5-5"), ("agy", "claude-sonnet-5-5-medium")]  # one try, then agy
+    assert (kind, data["asked"]) == ("score-failed", "claude-sonnet-5-5 (Claude API)")
+    assert data["error"] == ("claude-sonnet-5-5 (Claude API) failed: out of credit (no reset time given, so tried "
+                             "again in an hour)")
+    assert app.calls == [("claude", "claude-sonnet-5-5")]  # one try, and nothing else
+    assert app.get_rescore({"key": [KEY]})["scored_by"] == old["scored_by"]
+    row = _score_row(app)
+    assert row["text"].startswith("Failed: ") and "credit balance is too low" in row["text"] and row["by"] == "rescore"
+    assert row["detail"] == [watch.asked_line("claude-sonnet-5-5 (Claude API)")]
 
 
-def test_a_rescore_nothing_can_score_ends_with_a_message_naming_each_failure(app, monkeypatch):
-    def fake(jobs, resume, backend, cache_dir, model="", **kw):
-        return {}, {j.key: CREDIT if backend == "claude" else "model said no" for j in jobs}
-    monkeypatch.setattr(watch, "score_jobs", fake)
+def test_a_pick_that_times_out_fails_in_plain_words_with_no_fallback(app, monkeypatch):
+    """A call that got no answer (the anthropic SDK's APITimeoutError, raised out of the run): no other scorer, the old
+    score stays, and the Activity row, which the run itself never got to write, says why."""
+    old = _old_score(app)
+    _claude_says(app, monkeypatch, APITimeoutError("Request timed out or interrupted. This could be due to a network "
+                                                   "timeout, dropped connection, or request cancellation."))
     heard = app.events.subscribe()
     app.post_rescore({"key": KEY, "backend": "claude", "model": "claude-sonnet-5-5"})
     kind, data = heard.get(timeout=10)
     assert kind == "score-failed"
-    assert data["error"].startswith("claude-sonnet-5-5 (API) failed: out of credit (no reset time")
-    assert "model said no" in data["error"]
+    assert data["error"] == "claude-sonnet-5-5 (Claude API) failed: no answer within 120 s (timed out)"
+    assert app.calls == [("claude", "claude-sonnet-5-5")]
+    assert app.get_rescore({"key": [KEY]})["scored_by"] == old["scored_by"]
+    row = _score_row(app)
+    assert row["text"] == ("Failed: Initech: " + app._with_store(lambda cfg, store: store.find(KEY)[0].title)
+                           + ": claude-sonnet-5-5 (Claude API) failed: no answer within 120 s (timed out)")
+    assert (row["ok"], row["by"], [j["key"] for j in row["jobs"]]) == (False, "rescore", [KEY])
+    assert row["detail"] == [watch.asked_line("claude-sonnet-5-5 (Claude API)")]
+    assert KEY not in app.rescoring and KEY not in app.rescore_runs
+
+
+def test_a_pick_that_scores_needs_no_note_and_no_other_scorer(app, monkeypatch):
+    _old_score(app)
+    _claude_says(app, monkeypatch, "unused")
+    monkeypatch.setattr(watch, "score_jobs", lambda jobs, resume, backend, cache_dir, model="", **kw: (
+        app.calls.append((backend, model)) or ({j.key: {**FIT, "score": 81, "scored_by": f"{backend}:{model}"}
+                                                for j in jobs}, {})))
+    heard = app.events.subscribe()
+    app.post_rescore({"key": KEY, "backend": "claude", "model": "claude-sonnet-5-5"})
+    kind, data = heard.get(timeout=10)
+    assert (kind, data["fit"]["score"], data["fit"]["scored_by"], data["note"]) == (
+        "score", 81, "claude:claude-sonnet-5-5", "")
+    assert app.calls == [("claude", "claude-sonnet-5-5")]
+    assert _score_row(app)["detail"] == []
+
+
+def test_a_paused_model_is_shown_as_paused_and_refused_before_any_call(app):
+    """agy's Sonnet out of quota (paused until its reset): the dialog says so on its row, and asking for it anyway is
+    refused at once, with no call and no thread, so the person picks another model."""
+    from datetime import UTC, datetime
+    until = datetime(2099, 12, 1, 22, tzinfo=UTC)
+    app._with_store(lambda cfg, store: store.set_scorer_down(watch.pool_id("agy_claude_gpt"), "out of quota", until))
+    choices = {(c["backend"], c["model"]): c["paused"] for c in app.get_rescore({"key": [KEY]})["choices"]}
+    assert choices[("agy", "claude-sonnet-5-5-medium")] == f"paused until {watch.pause_end(until.isoformat())}: " \
+                                                           "out of quota"
+    assert choices[("agy", "gemini-3.8-flash-medium")] == "" and choices[("claude", "claude-sonnet-5-5")] == ""
+    with pytest.raises(ApiError, match=r"claude-sonnet-5-5-medium \(agy\) can't score now \(paused until .*out of "
+                                       r"quota\)\. Pick another model\.") as e:
+        app.post_rescore({"key": KEY, "backend": "agy", "model": "claude-sonnet-5-5-medium"})
+    assert e.value.status == 409 and app.calls == [] and KEY not in app.rescoring
+
+
+CREDIT_CHAIN = {"backend": "agy", "model": "claude-sonnet-5-5-medium", "auto": False,
+                "fallback": ["claude:claude-sonnet-5-5 until 2099-12-20", "agy:gemini-3.8-flash-medium"],
+                "credit": {"daily_usd": 5, "total_usd": 85}}
+
+
+def test_a_pick_of_the_credit_steps_model_keeps_its_spend_in_the_credit_ledger_and_its_caps(app, watchlist,
+                                                                                           monkeypatch):
+    """Claude's API as a dated credit step (scores first until a day, with spend caps): Score again on it counts
+    what it cost toward the caps, as when it scores first, and once a cap is reached it can't be picked."""
+    raw = yaml.safe_load(watchlist.read_text())
+    watchlist.write_text(yaml.safe_dump({**raw, "scoring": CREDIT_CHAIN}))
+    from jobwatch import score
+
+    def fake(jobs, resume, backend, cache_dir, model="", **kw):
+        app.calls.append((backend, model))
+        score._USAGE_SINK.get()({"backend": "claude", "model": model, "batch": False, "jobs": len(jobs),
+                                 "input_tokens": 0, "output_tokens": 300_000})  # $3 at Sonnet's list price
+        return {j.key: {**FIT, "scored_by": f"{backend}:{model}"} for j in jobs}, {}
+    monkeypatch.setattr(watch, "score_jobs", fake)
+    heard = app.events.subscribe()
+    app.post_rescore({"key": KEY, "backend": "claude", "model": "claude-sonnet-5-5"})
+    assert heard.get(timeout=10)[0] == "score"
+    day, total = app._with_store(lambda cfg, store: store.credit_spent(watch.credit.today_eastern()))
+    assert day == total > 0
+    app.post_rescore({"key": KEY, "backend": "claude", "model": "claude-sonnet-5-5"})
+    assert heard.get(timeout=10)[0] == "score"  # $6 now: past the $5 a day
+    paused = {(c["backend"], c["model"]): c["paused"] for c in app.get_rescore({"key": [KEY]})["choices"]}
+    assert "daily cap" in paused[("claude", "claude-sonnet-5-5")]
+    with pytest.raises(ApiError, match="can't score now"):
+        app.post_rescore({"key": KEY, "backend": "claude", "model": "claude-sonnet-5-5"})
+    assert app.calls == [("claude", "claude-sonnet-5-5")] * 2
+
+
+def test_the_dialog_hears_which_model_is_running_and_since_when(app, monkeypatch):
+    """While a Score again runs, the dialog opened again shows it running (its model and since when), not the list."""
+    release, started = threading.Event(), threading.Event()
+
+    def slow(jobs, resume, backend, cache_dir, model="", **kw):
+        started.set()
+        release.wait(10)
+        return {j.key: {**FIT, "scored_by": f"{backend}:{model}"} for j in jobs}, {}
+    monkeypatch.setattr(watch, "score_jobs", slow)
+    heard = app.events.subscribe()
+    app.post_rescore({"key": KEY, "backend": "agy", "model": "gemini-4-argon-medium"})
+    assert started.wait(10)
+    d = app.get_rescore({"key": [KEY]})
+    assert d["running"] is True and d["timeout"] == 120
+    assert (d["run"]["backend"], d["run"]["model"]) == ("agy", "gemini-4-argon-medium") and d["run"]["since"] > 0
+    release.set()
+    assert heard.get(timeout=10)[0] == "score"
+    assert app.get_rescore({"key": [KEY]})["run"] is None
 
 
 def test_a_posting_text_with_no_requirements_is_read_again_and_scored(app, monkeypatch):

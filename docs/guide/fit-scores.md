@@ -23,10 +23,25 @@ page, a tag under each score names the model and where it ran: "Sonnet 5.5 · AP
 amber clock on its ring ([more below](#a-new-resume-and-the-scores-you-already-have)).
 
 To score a job again, hover its score and press the small ↻ button: a dialog lists the models it can be scored
-with (your scoring chain first, then agy's other models, Claude's and this Mac's), with what each costs. The
-job is scored in the background with the one you pick, and its new score takes the old one's place on the page
-when it's done (the page hears it from jobwatch over Server-Sent Events, `/events`). `jobwatch score --rescore`
-does it for many jobs at once.
+with (your scoring chain first, then agy's other models, Claude's and this Mac's), each saying where it runs
+("Sonnet 5.5 · Claude API" is not "Sonnet 5.5 · agy": the second runs on agy's quota) and what it costs. A model
+that can't score now says why on its row and can't be picked: its quota pool is paused until a time, or a dated
+Claude credit step has reached its daily or total cap.
+
+The job is scored in the background with the one you pick, and no other: you chose it, so if it fails, the job
+is never handed to the next step of your chain. The dialog stays open on the loading panel, naming the model and
+counting the seconds; you can close it and the run goes on (the ↻ button opens it again on the run). Each call to
+the model gets up to 120 seconds and one retry. When it's done, the new score takes the old one's place on the page
+(the page hears it from jobwatch over Server-Sent Events, `/events`). When it fails, the dialog says why in plain
+words, such as "Sonnet 5.5 · Claude API failed: no answer within 120 s (timed out). Try again, or pick another
+model", and the score the job had stays. Activity has a row for it with the reason. A Claude pick that is a dated
+credit step counts toward that step's caps, as it does when it scores first. `jobwatch score --rescore` does it
+for many jobs at once.
+
+A score made by a fallback (the background scorer, when a step before it couldn't) says so: Details shows "Gemini
+3.8 Flash · agy stood in. The scorer before it couldn't: …" under the score, muted, with an × to put it away, and
+the Activity row for it has the reason too. Every call for a job goes to the model scoring it, the "N+ years"
+check included: shortlist-ai asks that model which of your roles count toward the years a posting asks for.
 
 While `jobwatch ui` runs, it scores every matching job in the background, one at a time: the jobs you've
 queued first (they're the ones you're about to apply to), then Today's, most relevant first. It runs when

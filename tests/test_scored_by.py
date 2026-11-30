@@ -98,6 +98,87 @@ def test_a_backend_failing_the_whole_run_is_unavailable_so_the_next_one_scores(s
         score_jobs([_job()], cv, "local", tmp_path)
 
 
+class _Client:
+    """Like the anthropic SDK's client: with_options gives a copy with a timeout and retries of its own."""
+
+    def __init__(self, timeout=600.0, max_retries=2):
+        self.timeout, self.max_retries = timeout, max_retries
+
+    def with_options(self, timeout, max_retries):
+        return _Client(timeout, max_retries)
+
+
+def _made(monkeypatch):
+    """The backend objects score_jobs builds, and every one extract_job and match_jobs is handed."""
+    made, given = [], []
+
+    def get_backend(name, model=None):
+        b = SimpleNamespace(name=name, model=model or "m", **({"client": _Client()} if name == "claude" else
+                                                             {"timeout": {"agy": 180.0, "local": 900.0}[name]}))
+        made.append(b)
+        return b
+
+    def extract_job(path, model, cache, **kw):
+        given.append(model)
+        return SimpleNamespace(requirements=[])
+    backends, extract = sys.modules["shortlist_ai.backends"], sys.modules["shortlist_ai.extract"]
+    monkeypatch.setattr(backends, "get_backend", get_backend)
+    monkeypatch.setattr(extract, "extract_job", extract_job)
+    inner = sys.modules["shortlist_ai.pipeline"].match_jobs
+    monkeypatch.setattr(sys.modules["shortlist_ai.pipeline"], "match_jobs",
+                        lambda resume, specs, model, **kw: given.append(model) or inner(resume, specs, model, **kw))
+    return made, given
+
+
+def test_a_score_someone_waits_on_holds_each_call_to_a_timeout_and_one_retry(shortlist, tmp_path, monkeypatch):
+    """Score again: Claude's client waits at most the time given and tries once more (the SDK's own: 600 s, three
+    tries, half an hour for a stuck call); agy's own timeout is held to it; the local model's queue is left alone. A
+    run nobody waits on (background scoring) keeps each backend's own."""
+    made, _ = _made(monkeypatch)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    cv = tmp_path / "cv.md"
+    cv.write_text("Dana")
+    with score.interactive_calls(120, 1):
+        for backend in ("claude", "agy", "local"):
+            score_jobs([_job()], cv, backend, tmp_path)
+    score_jobs([_job()], cv, "claude", tmp_path)
+    claude, agy, local, background = made
+    assert (claude.client.timeout, claude.client.max_retries) == (120, 1)
+    assert (agy.timeout, local.timeout) == (120, 900.0)
+    assert (background.client.timeout, background.client.max_retries) == (600.0, 2)
+
+
+def test_every_call_for_a_job_goes_to_the_backend_scoring_it_the_years_check_too(shortlist, tmp_path, monkeypatch):
+    """shortlist-ai's "N+ years" check (its years prompt, sent inside match_jobs with the backend it is given) has no
+    backend of its own: a job scored with Claude's API sends it to Claude, never to agy."""
+    made, given = _made(monkeypatch)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    cv = tmp_path / "cv.md"
+    cv.write_text("Dana")
+    score_jobs([_job()], cv, "claude", tmp_path)
+    assert [b.name for b in made] == ["claude"] and len(given) == 2  # the posting's requirements, then the match
+    assert all(b is made[0] for b in given)
+
+
+@pytest.mark.parametrize("error, said", [
+    ("APITimeoutError: Request timed out or interrupted. This could be due to a network timeout.",
+     "no answer within 120 s (timed out)"),
+    ("claude couldn't score: agy didn't answer within 120s", "no answer within 120 s (timed out)"),
+    ("agy out of quota (agy_claude_gpt), paused until Tue Dec 1 9:50 PM",
+     "agy out of quota (agy_claude_gpt), paused until Tue Dec 1 9:50 PM"),
+    ("BadRequestError: Error code: 400 - Your credit balance is too low to access the Anthropic API.",
+     "out of credit (no reset time given, so tried again in an hour)"),
+    ("ValueError: the model judged 3 of 5 requirements", "the model judged 3 of 5 requirements"),
+])
+def test_a_failure_is_said_in_a_few_plain_words(error, said):
+    assert score.failure_reason(error, 120) == said
+
+
+def test_a_long_failure_is_cut_short():
+    assert score.failure_reason("RuntimeError: " + "x" * 400).endswith("…")
+    assert len(score.failure_reason("RuntimeError: " + "x" * 400)) == 240
+
+
 def test_any_other_failure_of_a_run_is_raised_as_it_is(shortlist, tmp_path, monkeypatch):
     def broken(*a, **kw):
         raise KeyError("requirements")
@@ -342,6 +423,8 @@ def test_no_key_falls_back_marks_the_score_and_waits_before_trying_claude_again(
     assert [b for b, _ in calls] == ["claude", "local"]
     fit = store.score(e.job.key, rid)
     assert fit["score"] == 30 and fit["fallback"] == "no API key" and fit["scored_by"] == "local:m"
+    row = store.activity(kind="score")[0]
+    assert row["text"].endswith("(m (fallback))") and row["detail"] == ["Fallback: no API key"]  # why, not just that
     assert store.score_usage("claude") == 0
     assert e.job.key not in {x.job.key for x in watch.unscored(cfg, store)}  # Claude failed: not again at once
     store.close()

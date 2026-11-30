@@ -13,6 +13,7 @@ import yaml
 
 from jobwatch import cli, config, credit, score, watch
 from jobwatch.store import Store
+from jobwatch.web import ApiError
 
 from .test_rescore import FIT, app  # noqa: F401  (app: the page's App with agy's Sonnet, then Gemini, then local)
 
@@ -429,12 +430,11 @@ def test_read_posting_and_rescore_skip_a_paused_pool(app, monkeypatch):  # noqa:
     app._score_posted(keys[0])  # Read posting's one-job score: finds the quota out, pauses the pool
     app._score_posted(keys[1])
     assert app.calls.count(SONNET_CALL) == 1
-    heard = app.events.subscribe()
-    app.post_rescore({"key": keys[2], "backend": "agy", "model": "claude-sonnet-5-5-medium"})
-    kind, data = heard.get(timeout=10)
-    assert kind == "score" and data["fit"]["scored_by"] == "agy:gemini-3.8-flash-medium"
-    assert "out of quota (agy_claude_gpt), paused until" in data["note"]
-    assert app.calls.count(SONNET_CALL) == 1  # asked for by name, still no call while paused
+    # asked for by name while paused: refused at once with why (no call, and nothing else scores it behind the
+    # person's back), so the dialog offers another model
+    with pytest.raises(ApiError, match=r"can't score now \(paused until .*out of quota.*\)\. Pick another model\."):
+        app.post_rescore({"key": keys[2], "backend": "agy", "model": "claude-sonnet-5-5-medium"})
+    assert app.calls.count(SONNET_CALL) == 1 and keys[2] not in app.rescoring
 
 
 def test_jobwatch_score_and_rescore_skip_a_paused_pool(app, watchlist, monkeypatch):  # noqa: F811
