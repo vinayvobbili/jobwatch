@@ -37,9 +37,13 @@ there doesn't count against another. It's only a suggestion: nothing is hidden o
 suggestion and bottom line as its card has them now.
 
 **Apply next.** The queue is in the order to apply, and every place says why: "You know 3 people there; posted
-4 days ago; pay above your floor; fit 94". The Queue tab shows the first five at the top, then the rest in that order
+4 days ago; pay above your floor; fit 94". The Queue tab's cards are in that order, each with its number (1, 2, 3 ...)
+and its line (a card's meta line already shows the posting's age, so its line leaves it out), and a muted note under
+the tab's title ("Ordered by Apply next. Open (i) for the rules.") opens the rules
 (**Oldest first** and **Worth it** are still there to switch to); `jobwatch queue` and the MCP tool `list_queued_jobs`
-give the same order and the same lines. The Queue tab's "i" (About this tab) says the rules below in the same words.
+give the same order and the same lines. The Queue tab's "i" (About this tab), the same button as the note's, says the
+rules below in the same words. Jobs that are held back or left out say why on their card, and the ones that are not
+now come last under their own **Not now** heading.
 The days and thresholds come from the code's own constants and your watchlist, and a test keeps this section the same
 as what the code says (`python -m jobwatch.applynext` prints it). How recent a contact must be is yours to set:
 

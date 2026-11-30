@@ -1,10 +1,10 @@
-"""The Queue's Apply next block in a real browser (headless Chromium through Playwright): at the top the first five
-queued jobs in the order to apply (a small neutral number, title, company and ONE plain line saying why), every card
-below in that order with its number and the same line, the jobs that are not now under their own heading with the
-reason, a flag to look at first (check it is still open, a weaker role at a company you already applied to) in the
-attention colour and nothing else coloured, the block and the numbers following a job that leaves the queue, a click on
-a row going to its card, and it all works in the dark theme and at phone width (390 px). Screenshots go to
-JOBWATCH_SHOTS when it is set. The data is made up. Skipped where Playwright or its browser isn't installed."""
+"""The Queue's Apply next order in a real browser (headless Chromium through Playwright): no block above the cards (each
+card carries its own number and ONE plain line saying why), a one-line muted note under the tab title that says the
+order and opens the rules from a real button, the cards in that order with the jobs that are not now under their own
+heading with the reason, a flag to look at first (check it is still open, a weaker role at a company you already
+applied to) in the text colour and nothing else coloured, the numbers following a job that leaves the queue, and it all
+works in the dark theme and at phone width (390 px). Screenshots go to JOBWATCH_SHOTS when it is set. The data is made
+up. Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_why_row_browser's do)
 
 import json
@@ -32,6 +32,9 @@ HOOLI = "manual:hooli:platform-engineer"  # no posting date, not scored
 UMBRELLA = "manual:umbrella:field-engineer"  # its note says it is out of the queue
 ORDER = [GLOBEX_ML, INITECH, HOOLI, ACME, GLOBEX_OLD]
 PHONE = {"width": 390, "height": 844}
+NOTE = "Ordered by Apply next. Open (i) for the rules."
+THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"}),
+          ("phone", {"viewport": PHONE, "color_scheme": "light"})]
 
 
 @pytest.fixture
@@ -82,7 +85,7 @@ def open_queue(browser, server, **options):
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.goto(f"http://127.0.0.1:{server}/#queue")
     page.wait_for_load_state("networkidle")
-    expect(page.locator("[data-apply-next-row]")).to_have_count(5)
+    expect(page.locator(".cards .card.job")).to_have_count(6)
     page.ctx = ctx
     return page
 
@@ -95,59 +98,113 @@ def shut(page):
     page.ctx.close()
 
 
-def rows(page):
-    return page.locator("[data-apply-next-row]")
+def cards_of(page):
+    return page.locator(".cards .card.job")
 
 
-def test_the_block_names_the_first_five_in_order_each_with_one_plain_line(browser, server, queue):
-    page = open_queue(browser, server)
-    assert [r.get_attribute("data-apply-next-row") for r in rows(page).all()] == ORDER, rows(page).all_inner_texts()
-    assert rows(page).nth(0).locator(".an-rank").inner_text() == "1"
-    assert rows(page).nth(0).locator(".an-title").inner_text() == "Machine Learning Engineer"
-    assert rows(page).nth(0).locator(".an-co").inner_text() == "globex"  # a Lever board names no company: its slug
-    expect(rows(page).nth(0).locator(".an-why")).to_have_text(
-        "You know 3 people there; posted 10 days ago; pay range reaches your floor; fit 90")
-    expect(rows(page).nth(1).locator(".an-why")).to_have_text(
-        "You know 1 person there; posted today; pay above your floor; fit 86")
-    expect(rows(page).nth(2).locator(".an-why")).to_have_text(
-        "Posting date unknown; pay not posted; not scored yet")
-    expect(rows(page).nth(3).locator(".an-why")).to_have_text(
-        "Posted 3 days ago; pay above your floor; fit 70; 1 application already in flight at Acme; "
-        "a weaker role there, so it ranks lower")
-    expect(rows(page).nth(4).locator(".an-why")).to_have_text(
-        "You know 3 people there; location needs an exception; posted 90 days ago; pay under your floor; fit 80; "
-        "check it is still open")
-    expect(page.locator(".an-lead")).to_have_text(
-        "An order, not a go: a recent referral first, then a place that works, then the freshest postings, "
-        "then the best value.")
-    expect(page.locator(".an-more")).to_have_text("1 not now, with the reason, at the end of the list.")
-    snap(page, "apply-next-light")
+@pytest.mark.parametrize("name, options", THEMES)
+def test_no_block_above_the_cards_the_first_card_is_number_one_and_the_note_sits_under_the_title(
+        browser, server, queue, name, options):
+    page = open_queue(browser, server, **options)
+    # the block that repeated the first five cards is gone, with every part of it
+    for gone in (".an-block-host", ".an-list", ".an-row", ".an-lead", ".an-more", "[data-apply-next-row]"):
+        expect(page.locator(gone)).to_have_count(0)
+    assert "An order, not a go" not in page.locator("main").inner_text()
+    titles = page.locator("main .panel h2, main .panel h3").filter(has_text=re.compile(r"^Apply next$", re.I))
+    assert titles.count() == 0
+    # the first card is no. 1, and it is on the first screen, not pushed down by a block
+    first = cards_of(page).first
+    assert first.get_attribute("id") == f"job-{GLOBEX_ML}"
+    expect(first.locator(".an-rank")).to_have_text("1")
+    expect(first.locator(".an-line .an-why")).to_have_text(
+        "You know 3 people there; pay range reaches your floor; fit 90")
+    assert first.bounding_box()["y"] < page.viewport_size["height"]
+    # the note: one muted line under the title, the same words at every size
+    note = page.locator("main .pagehead .an-note")
+    expect(note).to_have_count(1)
+    expect(note).to_have_text(NOTE)
+    assert re.sub(r"\s+", " ", note.inner_text()) == NOTE
+    head, sub = page.locator("main .pagehead h1").bounding_box(), note.bounding_box()
+    assert sub["y"] >= head["y"] + head["height"]
+    assert note.evaluate("e => getComputedStyle(e).color") == page.locator("main .pagehead .sub").evaluate(
+        "e => getComputedStyle(e).color")  # the muted colour of the line above it
+    assert note.evaluate("e => getComputedStyle(e).display") == "block"
+    assert sub["x"] >= 0 and sub["x"] + sub["width"] <= page.viewport_size["width"]
+    # the tab's "i" is still in the header
+    expect(page.locator("#tabInfoBtn")).to_be_visible()
+    snap(page, f"queue-no-block-{name}")
     shut(page)
 
 
-def test_the_cards_follow_the_same_order_with_their_number_and_line_and_not_now_comes_last(browser, server, queue):
-    page = open_queue(browser, server)
-    cards = page.locator(".cards .card.job")
+@pytest.mark.parametrize("name, options", THEMES)
+def test_the_note_has_a_real_button_that_opens_the_rules_from_the_keyboard_and_gives_focus_back(
+        browser, server, queue, name, options):
+    page = open_queue(browser, server, **options)
+    button = page.locator("main .pagehead .an-note button")
+    expect(button).to_have_count(1)
+    expect(button).to_have_text("(i)")
+    assert button.evaluate("e => e.tagName") == "BUTTON" and button.get_attribute("type") == "button"
+    assert "rules" in button.get_attribute("aria-label").lower()
+    page.keyboard.press("Tab")  # reachable by Tab from the top of the page
+    for _ in range(40):
+        if button.evaluate("e => e === document.activeElement"):
+            break
+        page.keyboard.press("Tab")
+    expect(button).to_be_focused()
+    assert button.evaluate("e => getComputedStyle(e).outlineStyle") != "none"  # the keyboard focus ring shows
+    page.keyboard.press("Enter")
+    dialog = page.locator(".tabinfo-dialog")
+    expect(dialog).to_be_visible()
+    assert dialog.get_attribute("data-info") == "queue"
+    expect(dialog.locator('[data-how="queue"] .ti-steps > li')).to_have_count(9)
+    snap(page, f"queue-note-rules-{name}")
+    page.keyboard.press("Escape")
+    expect(dialog).to_have_count(0)
+    expect(button).to_be_focused()
+    # the same dialog as the header's "i"
+    page.locator("#tabInfoBtn").click()
+    expect(page.locator(".tabinfo-dialog")).to_be_visible()
+    assert page.locator(".tabinfo-dialog").get_attribute("data-info") == "queue"
+    expect(page.locator('.tabinfo-dialog [data-how="queue"]')).to_be_visible()
+    page.keyboard.press("Escape")
+    shut(page)
+
+
+@pytest.mark.parametrize("name, options", THEMES)
+def test_the_cards_follow_the_order_and_what_is_held_back_or_not_now_is_still_said(browser, server, queue, name,
+                                                                                    options):
+    page = open_queue(browser, server, **options)
+    cards = cards_of(page)
     assert [c.get_attribute("id")[4:] for c in cards.all()] == [*ORDER, UMBRELLA]
     assert [c.locator(".an-rank").inner_text() for c in cards.all()] == ["1", "2", "3", "4", "5", "–"]
-    expect(cards.nth(0).locator(".an-line .an-why")).to_have_text(
-        "You know 3 people there; pay range reaches your floor; fit 90")  # its meta line says "10d ago"
+    said = {c.get_attribute("id")[4:]: c for c in cards.all()}
+    # held back: a weaker role at a company where an application is already in flight, and a posting to check
+    expect(said[ACME].locator(".an-why")).to_have_text(
+        "Pay above your floor; fit 70; 1 application already in flight at Acme; a weaker role there, so it ranks lower")
+    expect(said[GLOBEX_OLD].locator(".an-why")).to_have_text(
+        "You know 3 people there; location needs an exception; pay under your floor; fit 80; check it is still open")
+    # an undated, unscored posting says so
+    expect(said[HOOLI].locator(".an-why")).to_have_text("Posting date unknown; pay not posted; not scored yet")
+    # not now: its own heading, with the reason on the card
     expect(page.locator(".an-sep h3")).to_have_text("Not now")
-    expect(cards.nth(5).locator(".an-line .an-why")).to_have_text(
+    expect(page.locator(".an-sep p")).to_have_text("Left out of the order, each with its reason.")
+    expect(said[UMBRELLA].locator(".an-line .an-why")).to_have_text(
         "On hold: Out of the queue until January: a limit of two applications every 60 days.")
     # the Not now heading sits between the last ranked card and the first one that is not now
     order = page.evaluate("[...document.querySelectorAll('.cards > *')].map(e => e.className.split(' ')[0])")
     assert order == ["card"] * 5 + ["an-sep", "card"]
+    said[ACME].scroll_into_view_if_needed()
+    snap(page, f"queue-held-back-{name}")
+    page.locator(".an-sep").scroll_into_view_if_needed()
+    snap(page, f"queue-not-now-{name}")
     shut(page)
 
 
-@pytest.mark.parametrize("name, options", [
-    ("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"}),
-    ("phone", {"viewport": PHONE, "color_scheme": "light"})])
+@pytest.mark.parametrize("name, options", THEMES)
 def test_a_card_says_the_postings_age_once_in_its_meta_line_not_again_in_its_reason(browser, server, queue, name,
                                                                                     options):
     page = open_queue(browser, server, **options)
-    cards = page.locator(".cards .card.job")
+    cards = cards_of(page)
     age = re.compile(r"\b\d+ days? ago\b|\bposted (today|yesterday)\b|\b\d+d ago\b|\btoday\b", re.I)
     said = {c.get_attribute("id")[4:]: c for c in cards.all()}
     expect(said[GLOBEX_ML].locator(".posted")).to_have_text("10d ago")
@@ -155,19 +212,14 @@ def test_a_card_says_the_postings_age_once_in_its_meta_line_not_again_in_its_rea
         "You know 3 people there; pay range reaches your floor; fit 90")
     expect(said[INITECH].locator(".an-why")).to_have_text("You know 1 person there; pay above your floor; fit 86")
     expect(said[GLOBEX_OLD].locator(".posted")).to_have_text("90d ago")
-    expect(said[GLOBEX_OLD].locator(".an-why")).to_have_text(
-        "You know 3 people there; location needs an exception; pay under your floor; fit 80; check it is still open")
     # a posting with no date has no age in its meta line, so its reason keeps saying so
     expect(said[HOOLI].locator(".posted")).to_have_count(0)
-    expect(said[HOOLI].locator(".an-why")).to_have_text("Posting date unknown; pay not posted; not scored yet")
     for key, card in said.items():
         why = card.locator(".an-why").inner_text()
         assert not why.startswith(("; ", " ")) and why[:1].isupper(), (key, why)
         if card.locator(".posted").count():
             assert not age.search(why), (key, why)
             assert len(age.findall(card.inner_text())) == 1, (key, card.inner_text())  # the meta line's, once
-    # the block at the top has no meta line, so its rows keep the age
-    expect(rows(page).nth(0).locator(".an-why")).to_contain_text("posted 10 days ago")
     said[GLOBEX_ML].scroll_into_view_if_needed()
     page.evaluate("window.scrollBy(0, -80)")
     snap(page, f"apply-next-card-age-{name}")
@@ -178,7 +230,7 @@ def test_a_flag_to_look_at_first_stands_out_by_weight_not_by_a_new_colour_in_bot
     for scheme in ("light", "dark"):
         page = open_queue(browser, server, color_scheme=scheme)
         flags = page.locator(".an-flag")
-        assert flags.count() == 4  # the Acme row and card, the 90 day row and card
+        assert flags.count() == 2  # the Acme card and the 90 day card
         style = "e => { const s = getComputedStyle(e); return [s.color, s.fontWeight]; }"
         text = page.evaluate("getComputedStyle(document.body).color")
         assert flags.first.evaluate(style) == [text, "500"]  # the text colour, a little heavier: no hue of its own
@@ -187,76 +239,54 @@ def test_a_flag_to_look_at_first_stands_out_by_weight_not_by_a_new_colour_in_bot
                              "document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); "
                              "return c; })()")
         assert page.locator(".an-rank").first.evaluate("e => getComputedStyle(e).backgroundColor") == chip  # neutral
-        snap(page, f"apply-next-{scheme}")
-        page.locator(".cards").first.scroll_into_view_if_needed()
-        page.evaluate("window.scrollBy(0, 140)")
-        snap(page, f"apply-next-{scheme}-cards")
         shut(page)
 
 
-def test_at_phone_width_nothing_spills_sideways(browser, server, queue):
+def test_at_phone_width_nothing_spills_sideways_and_the_cards_come_before_the_steps(browser, server, queue):
     page = open_queue(browser, server, viewport=PHONE, color_scheme="light")
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    box = page.locator(".an-block-host .panel").bounding_box()
-    assert box["x"] >= 0 and box["x"] + box["width"] <= PHONE["width"]
-    for r in rows(page).all():
-        edge = r.bounding_box()
-        assert edge["x"] + edge["width"] <= PHONE["width"]
-    # stacked, the block comes right after the count and before the sort, the list and the steps
+    # stacked, the count comes first, then the sort and the cards (no block between), the steps after
     tops = {name: page.locator(sel).first.bounding_box()["y"] for name, sel in
-            {"count": ".hero", "block": ".an-block-host .panel", "sort": ".an-sort", "cards": ".cards",
-             "steps": ".an-steps"}.items()}
-    assert tops["count"] < tops["block"] < tops["sort"] < tops["cards"] < tops["steps"]
-    snap(page, "apply-next-phone")
-    page.locator(".cards").first.scroll_into_view_if_needed()
-    page.evaluate("window.scrollBy(0, 140)")
-    snap(page, "apply-next-phone-cards")
+            {"count": ".hero", "sort": ".an-sort", "cards": ".cards", "steps": ".an-steps"}.items()}
+    assert tops["count"] < tops["sort"] < tops["cards"] < tops["steps"]
+    for card in cards_of(page).all():
+        edge = card.bounding_box()
+        assert edge["x"] >= 0 and edge["x"] + edge["width"] <= PHONE["width"]
+    # the title row keeps the "i" and the Add a job button on screen beside the title
+    for sel in ("#tabInfoBtn", "main .pagehead .btn.primary"):
+        box = page.locator(sel).bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= PHONE["width"], sel
     shut(page)
 
 
-def test_at_phone_width_in_the_dark_theme_too(browser, server, queue):
-    page = open_queue(browser, server, viewport=PHONE, color_scheme="dark")
-    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    snap(page, "apply-next-phone-dark")
-    shut(page)
-
-
-def test_a_click_on_a_row_goes_to_its_card(browser, server, queue):
+def test_the_note_follows_the_order_chosen_and_the_title_line_says_which(browser, server, queue):
     page = open_queue(browser, server)
-    rows(page).nth(4).locator(".an-title").click()
-    card = page.locator(f'[id="job-{GLOBEX_OLD}"]')
-    expect(card).to_be_in_viewport()
-    expect(card).to_have_class(re.compile(r"\bping\b"))
-    shut(page)
-
-
-def test_the_other_orders_keep_the_block_and_the_numbers(browser, server, queue):
-    page = open_queue(browser, server)
+    sub = page.locator("main .pagehead .sub")
+    expect(sub).to_contain_text("in the order to apply to them.")
     page.get_by_role("button", name="Oldest first").click()
-    cards = page.locator(".cards .card.job")
+    expect(page.locator("main .pagehead .an-note")).to_have_count(0)  # not the Apply next order: no claim that it is
+    expect(sub).to_contain_text("oldest first.")
+    assert [c.locator(".an-rank").inner_text() for c in cards_of(page).all()].count("–") == 1  # numbers stay
     expect(page.locator(".an-sep")).to_have_count(0)  # no heading outside the order
-    assert [c.locator(".an-rank").inner_text() for c in cards.all()].count("–") == 1  # the one not now
-    expect(rows(page)).to_have_count(5)
-    assert sorted(c.locator(".an-rank").inner_text() for c in cards.all()) == ["1", "2", "3", "4", "5", "–"]
+    assert sorted(c.locator(".an-rank").inner_text() for c in cards_of(page).all()) == ["1", "2", "3", "4", "5", "–"]
+    page.get_by_role("button", name="Apply next").click()
+    expect(page.locator("main .pagehead .an-note")).to_have_text(NOTE)
+    expect(sub).to_contain_text("in the order to apply to them.")
     shut(page)
 
 
-def test_when_a_job_leaves_the_queue_the_block_and_the_numbers_close_the_gap(browser, server, queue):
+def test_when_a_job_leaves_the_queue_the_numbers_close_the_gap(browser, server, queue):
     page = open_queue(browser, server)
     card = page.locator(f'[id="job-{GLOBEX_ML}"]')
     card.get_by_role("button", name="I applied").click()
     expect(page.locator(f'[id="job-{GLOBEX_ML}"]')).to_have_count(0)
-    assert [r.get_attribute("data-apply-next-row") for r in rows(page).all()] == ORDER[1:]
-    assert [r.locator(".an-rank").inner_text() for r in rows(page).all()] == ["1", "2", "3", "4"]
-    numbers = [c.locator(".an-rank").inner_text() for c in page.locator(".cards .card.job").all()]
-    assert numbers == ["1", "2", "3", "4", "–"]
+    assert [c.get_attribute("id")[4:] for c in cards_of(page).all()] == [*ORDER[1:], UMBRELLA]
+    assert [c.locator(".an-rank").inner_text() for c in cards_of(page).all()] == ["1", "2", "3", "4", "–"]
+    expect(page.locator("main .pagehead .an-note")).to_have_text(NOTE)
     shut(page)
 
 
-@pytest.mark.parametrize("name, options", [
-    ("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"}),
-    ("phone", {"viewport": PHONE, "color_scheme": "light"}),
-    ("phone-dark", {"viewport": PHONE, "color_scheme": "dark"})])
+@pytest.mark.parametrize("name, options", [*THEMES, ("phone-dark", {"viewport": PHONE, "color_scheme": "dark"})])
 def test_the_about_dialog_explains_the_order_in_the_apps_own_words_and_numbers(browser, server, queue, watchlist,
                                                                                name, options):
     said = applynext.rules(config.load(watchlist))
@@ -274,6 +304,8 @@ def test_the_about_dialog_explains_the_order_in_the_apps_own_words_and_numbers(b
         assert str(number) in text, number
     for heading in ("Held back, and postings to check", "Not now", "An order, not a go"):
         expect(how.locator(".ti-more h3", has_text=heading)).to_be_visible()
+    # the tab's own list of things to do no longer points at a block that is gone
+    assert "block at the top" not in page.locator(".tabinfo-dialog").inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     box = how.bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"]
@@ -284,17 +316,18 @@ def test_the_about_dialog_explains_the_order_in_the_apps_own_words_and_numbers(b
     shut(page)
 
 
-def test_other_tabs_have_no_rules_block(browser, server, queue):
+def test_other_tabs_have_no_rules_block_and_no_note(browser, server, queue):
     page = open_queue(browser, server)
     page.goto(f"http://127.0.0.1:{server}/#today")
     page.wait_for_load_state("networkidle")
+    expect(page.locator(".an-note")).to_have_count(0)
     page.locator("#tabInfoBtn").click()
     expect(page.locator(".tabinfo-dialog")).to_be_visible()
     expect(page.locator("[data-how]")).to_have_count(0)
     shut(page)
 
 
-def test_a_queue_with_nothing_to_apply_to_shows_no_block(browser, server, queue, watchlist):
+def test_a_queue_with_nothing_in_the_order_makes_no_claim_of_one(browser, server, queue, watchlist):
     cfg = config.load(watchlist)
     store = Store(cfg.state)
     try:
@@ -302,13 +335,8 @@ def test_a_queue_with_nothing_to_apply_to_shows_no_block(browser, server, queue,
             store.add_note(key, "Out of the queue until spring")
     finally:
         store.close()
-    ctx = browser.new_context()
-    page = ctx.new_page()
-    page.errors = []
-    page.on("pageerror", lambda e: page.errors.append(str(e)))
-    page.goto(f"http://127.0.0.1:{server}/#queue")
-    page.wait_for_load_state("networkidle")
-    expect(page.locator(".cards .card.job")).to_have_count(6)
-    expect(page.locator(".an-block-host .panel")).to_have_count(0)
-    page.ctx = ctx
+    page = open_queue(browser, server)
+    assert [c.locator(".an-rank").inner_text() for c in cards_of(page).all()] == ["–"] * 6
+    expect(page.locator("main .pagehead .an-note")).to_have_count(0)
+    expect(page.locator(".an-block-host")).to_have_count(0)
     shut(page)

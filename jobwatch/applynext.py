@@ -46,7 +46,7 @@ from .filters import STAFFING_WARNING
 from .store import STAGES, Store, closed_state
 from .watch import STRONG_FIT, Entry, place_problem, plural
 
-TOP = 5            # the jobs the Apply next block names
+TOP = 5            # the jobs `jobwatch queue` names first
 OLD_DAYS = 60      # a posting this old (or older) may be gone: check it is still open
 BANDS = (3, 7, 14, 30, OLD_DAYS)  # freshness bands, in days: up to 3, up to 7, ...
 UNKNOWN_BAND = 2   # a posting with no date sorts with the 8-14 day band (never fresh)

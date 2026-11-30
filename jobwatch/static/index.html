@@ -633,20 +633,13 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .an-line .an-rank { position: relative; top: -1px; }
 .an-why { min-width: 0; overflow-wrap: anywhere; }
 .an-flag { color: var(--text); font-weight: 500; }
-.an-block-host:not(:empty) { margin: 0 0 16px; }
-.an-block-host .an-lead { margin: -2px 0 6px; font-size: 13px; color: var(--muted); }
-.an-list { list-style: none; margin: 0; padding: 0; }
-.an-row { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 10px; padding: 9px 0; border-top: 1px solid var(--line); }
-.an-row:first-child { border-top: 0; padding-top: 4px; }
-.an-row .an-rank { grid-row: 1 / span 2; margin-top: 1px; }
-.an-head { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
-.an-title { all: unset; cursor: pointer; font-weight: 600; color: var(--text); text-decoration: underline transparent;
-  text-underline-offset: 3px; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
-.an-title:hover { text-decoration-color: currentColor; }
-.an-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.an-co { color: var(--muted); font-size: 13.5px; }
-.an-row .an-why { grid-column: 2; font-size: 13px; color: var(--muted); line-height: 1.4; }
-.an-more { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+/* The one line under the Queue's title that says the order and opens its rules: muted like the line above it, with
+   "(i)" the only thing in the accent colour (a real button, so Tab reaches it and Enter opens the dialog). */
+.an-note { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); }
+.an-note button { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; text-decoration: underline transparent;
+  text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.an-note button:hover { text-decoration-color: currentColor; }
+.an-note button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .an-sep { grid-column: 1 / -1; margin: 10px 0 -4px; }
 .an-sep h3 { margin: 0; font-size: 11.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
 .an-sep p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
@@ -2480,10 +2473,10 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
   .layout > aside .hero { grid-template-columns: repeat(4, 1fr); }
   .settings-grid { grid-template-columns: minmax(0, 1fr); }
   .grid-cards { grid-template-columns: 1fr; }
-  /* The Queue, stacked: the Apply next block comes right after the count, the steps and snoozed jobs last */
-  .layout.an-layout { display: flex; flex-direction: column; gap: 14px; }
+  /* The Queue, stacked: the count, the sort and the cards first, the steps and snoozed jobs last */
+  .layout.an-layout { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
   .layout.an-layout > aside, .layout.an-layout > .content { display: contents; }
-  .an-layout .hero { order: 0; } .an-layout .an-block-host { order: 1; margin: 0; }
+  .an-layout .hero { order: 0; }
   .an-layout .status-row { order: 2; margin: 0; } .an-layout .an-sort { order: 3; }
   .an-layout .an-extra { order: 4; } .an-layout .an-list-host { order: 5; }
   .an-layout .an-steps { order: 6; } .an-layout .an-snoozed { order: 7; }
@@ -4683,7 +4676,7 @@ async function mark(job, status, note, label, undoStatus) {
   }
   if (tab === "queue") {
     queueJobs = queueJobs.filter(j => j.key !== job.key);
-    queueRefresh();  // the block of the first five and the numbers: this job is gone
+    queueRefresh();  // the numbers and the order's note: this job is gone
     if (queueJobs.length && !main.querySelector(".card.job")) drawQueue();
   }
   refreshQueueCount();
@@ -8638,20 +8631,10 @@ function applyNextLine(job) {
       : h("span", { class: "an-rank", title: "Not now: left out of the order" }, "–"),
     applyWhy(job, true));
 }
-// The block at the top of the Queue: the first five in the order, each with its reason; a click goes to its card.
-function applyNextBlock(ao, jump) {
-  if (!ao.any || !ao.ranked.length) return null;
-  const top = ao.ranked.slice(0, 5);
-  return panel("Apply next",
-    h("p", { class: "an-lead" }, "An order, not a go: a recent referral first, then a place that works, then the freshest postings, then the best value."),
-    h("ol", { class: "an-list" }, top.map((j, i) => h("li", { class: "an-row", "data-apply-next-row": j.key },
-      h("span", { class: "an-rank" }, i + 1),
-      h("div", { class: "an-head" },
-        h("button", { class: "an-title", type: "button", title: "Go to its card", onclick: () => jump(j) }, j.title),
-        h("span", { class: "an-co" }, j.company)),
-      applyWhy(j)))),
-    ao.left.length ? h("p", { class: "an-more" }, `${ao.left.length} not now, with the reason, at the end of the list.`) : null);
-}
+// The line under the Queue's title: what orders the cards, and a button (the same "i" as the tab's, in words) for the rules.
+const applyNote = () => h("span", { class: "an-note" }, "Ordered by Apply next. Open ",
+  h("button", { type: "button", "aria-label": "Open the Apply next rules", "aria-haspopup": "dialog",
+    onclick: () => openTabInfo("queue") }, "(i)"), " for the rules.");
 
 // The Queue draws its head, the steps and placeholders at once. The list (what's queued) and what takes longer to work
 // out (pay, advice, what's kept for each job) are two calls made together: the cards appear with the list and their pay,
@@ -8664,21 +8647,18 @@ async function renderQueue() {
   const paceEl = paceLine(h("div", { class: "pace" }), null);
   const list = h("div", { class: "cards grid-cards top-aligned" }), showing = h("div", { class: "showing" }), pager = h("div", {});
   let rows = null, extra = null;  // the list, and the rest of each card once it has come
-  const nextHost = h("div", { class: "an-block-host" });
-  // The block of the first five and the numbers on the cards, from what is queued now (a job that left leaves a gap).
+  // The title's second line: which order the cards are in, and the note that opens its rules (only in the Apply next order,
+  // and not for a queue with nothing in it: there is no order to claim).
+  const subText = h("span"), noteHost = h("span", { style: "display:contents" });
+  const drawHead = (ao) => {
+    fill(subText, "Jobs you picked to apply to, " + ({ next: "in the order to apply to them.", worth: "most worth it first." }[queueView.sort] || "oldest first."));
+    fill(noteHost, queueView.sort === "next" && (!ao || ao.ranked.length) ? applyNote() : null);
+  };
+  // The numbers on the cards, from what is queued now (a job that left leaves a gap).
   const drawNext = () => {
     const ao = applyOrder(queueJobs);
     queuePlace = ao.place;
-    fill(nextHost, applyNextBlock(ao, j => {
-      if (queueView.sort !== "next") { queueView.sort = "next"; remember("queue.sort", "next"); }
-      queueView.page = 1;
-      drawQueue();
-      const card = document.getElementById("job-" + j.key);
-      if (card) {
-        card.scrollIntoView({ block: "center", behavior: REDUCED ? "auto" : "smooth" });
-        card.classList.remove("ping"); void card.offsetWidth; card.classList.add("ping");
-      }
-    }));
+    drawHead(rows ? ao : null);
     for (const el of list.querySelectorAll(".an-line[data-apply-next]")) {
       const n = queuePlace.get(el.dataset.applyNext), rank = el.querySelector(".an-rank");
       if (n && rank) rank.textContent = n;
@@ -8706,8 +8686,7 @@ async function renderQueue() {
   const wait = ctx.wait("Loading your queue", { kind: "queue", path: listPath });  // the loading panel, if it is slow
   wait?.parts(2);  // the list, then the pay and advice
   const place = ctx.shell(
-    pagehead("Apply queue", "Jobs you picked to apply to, " + ({ next: "in the order to apply to them.",
-      worth: "most worth it first." }[queueView.sort] || "oldest first."),
+    pagehead("Apply queue", [subText, noteHost],
       h("button", { class: "btn primary", onclick: () => fill(addArea, addForm(null)) }, icon("plus", 14), "Add a job")),
     addArea,
     wait?.node,
@@ -8719,7 +8698,8 @@ async function renderQueue() {
         step(3, "Apply on their site", "Answer honestly and press Submit yourself."),
         step(4, "Press “I applied”", "It moves to Applications, where you track what comes next.")), "an-steps"),
       classed(snoozedPanel(), "an-snoozed"),
-    ], [h("div", { class: "status-row" }, paceEl, showing), nextHost, extraNote, listHost]), "an-layout"));
+    ], [h("div", { class: "status-row" }, paceEl, showing), extraNote, listHost]), "an-layout"));
+  drawHead(null);  // before the list has come: the order's note shows at once, so the title does not jump
   const merge = () => rows.map(j => extra && extra[j.key] ? { ...j, ...extra[j.key] } : j);
   const paint = (heads) => {  // the head only when the list itself changed: its tile counts up
     place();
@@ -11531,7 +11511,7 @@ const TAB_INFO = {
     can: [
       "Open a job's own posting to apply, then press I applied so it moves to Applications.",
       "Add a job you found somewhere else with the Add a job button, or bring back a snoozed one with Queue now.",
-      "Read the Apply next block at the top: the first five to apply to, each with one line saying why. Jobs left out of the order wait under Not now, with the reason.",
+      "Read each card's number and its one line saying why: the cards are in the order to apply to them, first one first. Jobs left out of the order wait under Not now, with the reason.",
       "Switch the order between Apply next, oldest first and most worth it.",
       "See the people you know at a company, and any warning worth checking, before you apply.",
       "Prepare a job to get a resume tailored to it and a cover letter drafted, when resume-kit is installed.",

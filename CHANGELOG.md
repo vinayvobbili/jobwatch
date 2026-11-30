@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Changed: **the Queue tab no longer opens with an "Apply next" block above the cards.** It repeated the first five
+  cards, and each card already carries its Apply next number and its reason line. A muted line under the tab's title
+  now says "Ordered by Apply next. Open (i) for the rules." (a real button, reachable by keyboard, that opens the same
+  rules dialog as the tab's "i"); it shows only in the Apply next order, and the title line follows the order you
+  pick. Held-back and unscored cards, "Not now" and "Out of the queue" keep saying why on the card, and "Not now" keeps
+  its heading. On a phone the count and the sort now fill the width. `jobwatch queue` and `list_queued_jobs` are
+  unchanged.
 - Added: **every tab, and a dialog that loads, shows the loading panel, not only Today.** Interviews, Queue,
   Applications, Company, Comps, Referrals, Skills, Activity and Settings (and the dialogs for a job's details, a prep
   sheet, a mock interview, the story finder and the jobs a filter hides) now show the same calm panel when their data
