@@ -412,6 +412,7 @@ const button = name => {
   return { name, textContent: name, append() {}, classList };
 };
 const h = () => ({ remove() {} }), spinnerClock = () => () => {};  // the seconds beside the ring: test_spinner_clock.py
+const abortWaits = () => {};  // the loading panels: test_loading_panel_tabs_browser.py
 const today = button("today"), queue = button("queue"), applied = button("applied"), all = [today, queue, applied];
 const attrs = {};
 const main = { setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: k => { delete attrs[k]; } };
