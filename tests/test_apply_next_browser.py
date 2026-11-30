@@ -116,8 +116,7 @@ def test_no_block_above_the_cards_the_first_card_is_number_one_and_the_note_sits
     first = cards_of(page).first
     assert first.get_attribute("id") == f"job-{GLOBEX_ML}"
     expect(first.locator(".an-rank")).to_have_text("1")
-    expect(first.locator(".an-line .an-why")).to_have_text(
-        "You know 3 people there; pay range reaches your floor; fit 90")
+    expect(first.locator(".an-line .an-why")).to_have_text("You know 3 people there; pay range reaches your floor")
     assert first.bounding_box()["y"] < page.viewport_size["height"]
     # the note: one muted line under the title, the same words at every size
     note = page.locator("main .pagehead .an-note")
@@ -180,9 +179,9 @@ def test_the_cards_follow_the_order_and_what_is_held_back_or_not_now_is_still_sa
     said = {c.get_attribute("id")[4:]: c for c in cards.all()}
     # held back: a weaker role at a company where an application is already in flight, and a posting to check
     expect(said[ACME].locator(".an-why")).to_have_text(
-        "Pay above your floor; fit 70; 1 application already in flight at Acme; a weaker role there, so it ranks lower")
+        "Pay above your floor; 1 application already in flight at Acme; a weaker role there, so it ranks lower")
     expect(said[GLOBEX_OLD].locator(".an-why")).to_have_text(
-        "You know 3 people there; location needs an exception; pay under your floor; fit 80; check it is still open")
+        "You know 3 people there; location needs an exception; pay under your floor; check it is still open")
     # an undated, unscored posting says so
     expect(said[HOOLI].locator(".an-why")).to_have_text("Posting date unknown; pay not posted; not scored yet")
     # not now: its own heading, with the reason on the card
@@ -208,9 +207,8 @@ def test_a_card_says_the_postings_age_once_in_its_meta_line_not_again_in_its_rea
     age = re.compile(r"\b\d+ days? ago\b|\bposted (today|yesterday)\b|\b\d+d ago\b|\btoday\b", re.I)
     said = {c.get_attribute("id")[4:]: c for c in cards.all()}
     expect(said[GLOBEX_ML].locator(".posted")).to_have_text("10d ago")
-    expect(said[GLOBEX_ML].locator(".an-why")).to_have_text(
-        "You know 3 people there; pay range reaches your floor; fit 90")
-    expect(said[INITECH].locator(".an-why")).to_have_text("You know 1 person there; pay above your floor; fit 86")
+    expect(said[GLOBEX_ML].locator(".an-why")).to_have_text("You know 3 people there; pay range reaches your floor")
+    expect(said[INITECH].locator(".an-why")).to_have_text("You know 1 person there; pay above your floor")
     expect(said[GLOBEX_OLD].locator(".posted")).to_have_text("90d ago")
     # a posting with no date has no age in its meta line, so its reason keeps saying so
     expect(said[HOOLI].locator(".posted")).to_have_count(0)
@@ -223,6 +221,41 @@ def test_a_card_says_the_postings_age_once_in_its_meta_line_not_again_in_its_rea
     said[GLOBEX_ML].scroll_into_view_if_needed()
     page.evaluate("window.scrollBy(0, -80)")
     snap(page, f"apply-next-card-age-{name}")
+    shut(page)
+
+
+@pytest.mark.parametrize("name, options", THEMES)
+def test_a_card_says_the_fit_once_on_its_ring_not_again_in_its_reason(browser, server, queue, name, options):
+    page = open_queue(browser, server, **options)
+    said = {c.get_attribute("id")[4:]: c for c in cards_of(page).all()}
+    for key, number in ((GLOBEX_ML, "90"), (INITECH, "86"), (ACME, "70"), (GLOBEX_OLD, "80")):
+        expect(said[key].locator(".ring span").first).to_have_text(number)
+        assert not re.search(r"\bfit \d+", said[key].locator(".an-why").inner_text(), re.I), key
+    # a posting that is not scored has no number on a ring, so its reason keeps saying so
+    expect(said[HOOLI].locator(".an-why")).to_contain_text("not scored yet")
+    said[GLOBEX_ML].scroll_into_view_if_needed()
+    page.evaluate("window.scrollBy(0, -80)")
+    snap(page, f"apply-next-card-fit-{name}")
+    shut(page)
+
+
+def test_a_card_with_no_reason_left_after_the_fit_has_no_empty_line(browser, server, queue, watchlist):
+    # Initech: posted today (the age is in the meta line), scored 86 (the ring says it); with no pay floor and nobody
+    # known there, nothing is left to say
+    config.save(watchlist, {"pay": {}})
+    cfg = config.load(watchlist)
+    store = Store(cfg.state)
+    try:
+        for person in store.added_people():
+            store.remove_person(person["key"])
+    finally:
+        store.close()
+    page = open_queue(browser, server)
+    card = page.locator(f'[id="job-{INITECH}"]')
+    expect(card.locator(".ring span").first).to_have_text("86")
+    expect(card.locator(".an-line")).to_have_count(0)
+    for line in page.locator(".an-line .an-why").all():
+        assert line.inner_text().strip() != ""  # never an empty reason line
     shut(page)
 
 

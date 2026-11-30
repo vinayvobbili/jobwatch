@@ -8898,21 +8898,27 @@ function applyOrder(jobs) {
 const upFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
 const classed = (el, name) => { el.classList.add(name); return el; };
 // Why a job is where it is, as one muted line: the reasons, then (in the normal text colour) what to look at first.
-// On a card (`card`) the server's card_reasons leave out the posting's age: the meta line right above already shows it.
+// On a card (`card`) the server's card_reasons leave out the posting's age (the meta line right above shows it) and the
+// fit number (the score ring shows it). Nothing (null) when that leaves no reason and no flag: no empty line.
 function applyWhy(job, card = false) {
   const a = job.apply_next;
   const why = ((card && a.card_reasons) || a.reasons || []).map(r => r.text).join("; "), flags = (a.flags || []).map(f => f.text).join("; ");
   if (a.rank == null) return h("span", { class: "an-why" }, a.not_now);
-  return h("span", { class: "an-why" }, upFirst(why || flags), why && flags ? ["; ", h("span", { class: "an-flag" }, flags)] : null);
+  if (!why && !flags) return null;
+  if (!why) return h("span", { class: "an-why" }, h("span", { class: "an-flag" }, upFirst(flags)));
+  return h("span", { class: "an-why" }, upFirst(why), flags ? ["; ", h("span", { class: "an-flag" }, flags)] : null);
 }
-// The card's line: its place in the order (a small neutral number) and why. Nothing for a job the server did not rank.
+// The card's line: its place in the order (a small neutral number) and why. Nothing for a job the server did not rank,
+// or for one with nothing left to say.
 function applyNextLine(job) {
   if (!job.apply_next) return null;
+  const why = applyWhy(job, true);
+  if (!why) return null;
   const place = queuePlace.get(job.key);
   return h("div", { class: "an-line", "data-apply-next": job.key },
     place ? h("span", { class: "an-rank", title: `Apply next: number ${place} in the order` }, place)
       : h("span", { class: "an-rank", title: "Not now: left out of the order" }, "–"),
-    applyWhy(job, true));
+    why);
 }
 // The line under the Queue's title: what orders the cards, and a button (the same "i" as the tab's, in words) for the rules.
 const applyNote = () => h("span", { class: "an-note" }, "Ordered by Apply next. Open ",

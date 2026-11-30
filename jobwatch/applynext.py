@@ -63,6 +63,7 @@ class Reason:
     rule: str   # referral, fresh, pay, fit, gaps (why it is here) or open, company, duplicate, held (to look at first)
     text: str
     age: bool = False  # the posting's age ("posted 4 days ago"): the Queue card's meta line already shows it
+    fit: bool = False  # the fit number ("fit 83"): the Queue card's score ring already shows it
 
     def to_dict(self) -> dict:
         return {"rule": self.rule, "text": self.text}
@@ -89,8 +90,9 @@ class Pick:
 
     @property
     def card_reasons(self) -> list[Reason]:
-        """The reasons for a page card, which has the posting's age in its meta line right above: all but the age."""
-        return [r for r in self.reasons if not r.age]
+        """The reasons for a page card, which has the posting's age in its meta line right above and the fit in its
+        score ring: all but the age and the fit number."""
+        return [r for r in self.reasons if not (r.age or r.fit)]
 
     def to_dict(self) -> dict:
         return {"rank": self.rank, "not_now": self.not_now or None, "line": self.line,
@@ -290,7 +292,7 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime) -> Pick:
     if pay_reason:
         reasons.append(pay_reason)
     score = round(fit["score"]) if fit and fit.get("score") is not None else None
-    reasons.append(Reason("fit", f"fit {score}" if score is not None else "not scored yet"))
+    reasons.append(Reason("fit", f"fit {score}", fit=True) if score is not None else Reason("fit", "not scored yet"))
     hard = sum(1 for t in (fit or {}).get("gap_tiers") or [] if t.get("tier") == "hard")
     missing = max(0, (fit or {}).get("must_haves_total", 0) - (fit or {}).get("must_haves_met", 0))
     if hard:

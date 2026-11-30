@@ -2,6 +2,7 @@
 (referral, freshness, value, company limits, the jobs left out) and for the tie-breaks. All data is made up."""
 
 import random
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -94,15 +95,36 @@ def test_inside_a_freshness_band_value_decides_not_the_day(setup):
 def test_the_cards_reasons_leave_out_the_posting_age_its_meta_line_already_shows(setup):
     pick = go(setup, entry(job(1, days=4), people=3, fit=94)).ranked[0]
     assert pick.line == "You know 3 people there; posted 4 days ago; pay above your floor; fit 94"  # CLI, MCP keep it
-    assert [r.text for r in pick.card_reasons] == ["You know 3 people there", "pay above your floor", "fit 94"]
+    assert [r.text for r in pick.card_reasons] == ["You know 3 people there", "pay above your floor"]
     assert pick.to_dict()["card_reasons"] == [r.to_dict() for r in pick.card_reasons]
     assert [r.text for r in pick.reasons][1] == "posted 4 days ago"  # the order's own reasons are unchanged
     assert go(setup, entry(job(2, days=0))).ranked[0].card_reasons[0].text == "pay above your floor"
 
 
+def test_the_cards_reasons_leave_out_the_fit_its_ring_shows_but_keep_the_gaps_and_the_full_reasons(setup):
+    pick = go(setup, entry(job(1, days=4), fit={"score": 83, "must_haves_met": 8, "must_haves_total": 10})).ranked[0]
+    assert pick.line == "Posted 4 days ago; pay above your floor; fit 83; 2 must-have gaps"  # CLI, MCP, digest keep it
+    assert [r.text for r in pick.card_reasons] == ["pay above your floor", "2 must-have gaps"]
+    assert [r["text"] for r in pick.to_dict()["reasons"]] == ["posted 4 days ago", "pay above your floor", "fit 83",
+                                                              "2 must-have gaps"]
+
+
+def test_the_cards_reasons_keep_not_scored_yet_since_no_ring_number_says_it(setup):
+    pick = go(setup, entry(job(1, days=4), fit=None)).ranked[0]
+    assert [r.text for r in pick.card_reasons] == ["pay above your floor", "not scored yet"]
+
+
+def test_a_job_whose_only_reason_was_the_fit_has_no_card_reasons_left(setup):
+    cfg, store = setup
+    cfg = replace(cfg, pay=replace(cfg.pay, floor=0))  # no floor to compare the pay with, so no pay reason
+    pick = order(cfg, store, [entry(job(1, days=4), fit=83)], now=NOW).ranked[0]
+    assert pick.line == "Posted 4 days ago; fit 83"
+    assert pick.card_reasons == []
+
+
 def test_the_cards_reasons_keep_a_date_the_meta_line_cannot_show(setup):
     pick = go(setup, entry(job(1, days=None), fit=80)).ranked[0]
-    assert [r.text for r in pick.card_reasons] == [r.text for r in pick.reasons]
+    assert [r.text for r in pick.card_reasons] == [r.text for r in pick.reasons if not r.fit]
     assert pick.card_reasons[0].text == "posting date unknown"
 
 

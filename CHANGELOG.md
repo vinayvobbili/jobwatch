@@ -8,6 +8,12 @@
   jumps when the tip changes, and a screen reader reads it first, as "Job hunt tip: ...". The label comes from the
   tip's kind (`KIND_LABEL` in the page), never from the tip's own text.
 
+- Fixed: **a Queue card no longer says the fit twice.** Its reason line read "You know 1 person there; pay above your
+  floor; fit 83; 2 must-have gaps" while the score ring beside it already showed 83. The card's line now leaves the
+  fit number out (the same way it leaves out the posting's age, which the meta line shows), keeps "not scored yet"
+  and the gaps, and is not drawn at all when nothing else is left to say. `jobwatch queue`, the MCP tools and the
+  rules text keep the full reasons, fit included.
+
 - Fixed: **a posted pay never shows "$0K" any more.** A role on a hosted board listed `Pay: Posted $0K–$190K` because
   one of its pay tiers had a typo for a minimum ($95 for $95,000) and the range started at the lowest tier. Now a tier
   with a missing, zero or too-small minimum is skipped, so the role reads `$115K–$190K` from the real tiers, and a
