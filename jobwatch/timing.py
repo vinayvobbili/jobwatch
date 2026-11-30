@@ -242,18 +242,26 @@ def copy_store(source: Path, dest: Path) -> Path:
     return dest
 
 
-def serve_here(config_path: Path, store_copy: Path | None = None, port: int = 0):
-    """The page's server over this watchlist on a free port (or `port`), with none of the background work;
-    (server, token). With `store_copy` (see copy_store) the watchlist is read as it is but its store is that copy."""
-    from .web import App, _Server, make_handler
+def copy_app(config_path: Path, store_copy: Path):
+    """The page's App over this watchlist, read as it is, with its store the copy `store_copy` (see copy_store) and
+    none of the background work."""
+    from .web import App
 
     class CopyApp(App):
         def _cfg(self):
             return dataclasses.replace(super()._cfg(), state=store_copy)
 
+    return CopyApp(config_path, background=False)
+
+
+def serve_here(config_path: Path, store_copy: Path | None = None, port: int = 0):
+    """The page's server over this watchlist on a free port (or `port`), with none of the background work;
+    (server, token). With `store_copy` (see copy_store) the watchlist is read as it is but its store is that copy."""
+    from .web import App, _Server, make_handler
+
     token = "timing-token"
     port_ref = [0]
-    app = (CopyApp if store_copy else App)(config_path, background=False)
+    app = copy_app(config_path, store_copy) if store_copy else App(config_path, background=False)
     server = _Server(("127.0.0.1", port), make_handler(app, token, port_ref))
     port_ref[0] = server.server_address[1]
     server.app = app

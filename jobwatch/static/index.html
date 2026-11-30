@@ -4833,6 +4833,11 @@ const scoredWhileClosed = job => job.fit && closedState(job) === "closed"
 // drawn under the rows (the "Who to contact" panel its action row opens).
 // The quiet placeholder a card keeps for a part still to come (`kind`: pay, why, verdict).
 const lateSkel = kind => h("div", { class: "skel late-skel " + kind, "aria-hidden": "true" });
+// The Why row before the second call lands: what the fit rests on (the scorer's own summary, which comes with the job in
+// the first call), where there is one, so the card has a real line at once. The advice replaces it when the advice has a
+// reason of its own; otherwise it is the line the advice would show anyway (whyRow), so the row doesn't change. A job with
+// no score has none: its place is held.
+const earlyWhy = job => fitWhyLine({ key: job.key, fit_why: ((job.fit || {}).summary || "").trim() }) || lateSkel("why");
 // A tab whose cards come first and their pay and advice after draws them again when those land: `drawLate(list, draw)`
 // runs `draw` for that, with no rise-in, the new values fading in, and what was typed in a card (a note) kept.
 let fadeLate = false;
@@ -4864,7 +4869,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   const late = !!job.extraPending;  // the tab's second call (pay, advice) hasn't landed: those places are held (lateSkel)
   const parts = {
     pay: late && !job.pay ? lateSkel("pay") : paySources(job),
-    why: late ? lateSkel("why") : whyRow(job),
+    why: late ? earlyWhy(job) : whyRow(job),
     check: [linkNote(job), scoredWhileClosed(job), warnsLine(job)],
     gaps: gapsLine(job.fit, true, job.key),
     skills: job.keywords.length ? h("div", { class: "chips", title: job.keywords.join(", ") },

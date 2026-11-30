@@ -68,6 +68,7 @@ from . import (
     ics,
     interviews,
     joblist,
+    jobpass,
     lca,
     learn,
     levels,
@@ -76,6 +77,7 @@ from . import (
     logtail,
     mock,
     morning,
+    offices,
     onboard,
     outreach,
     paysources,
@@ -225,8 +227,15 @@ class Scorer:
 
     def reasons(self, cfg, store) -> dict[str, dict]:
         """Why each queued and Today's unscored job has no score yet, with what this scorer knows (see
-        unscored_reasons)."""
-        out = unscored_reasons(cfg, store, self._failed, self.current_key, "" if self._thread else self.stopped)
+        unscored_reasons). Working them out reads the scorer's whole line (every job Today could list), so they are
+        kept until the state file is written, the watchlist or the resume changes, or what this scorer knows does."""
+        failed, stopped = dict(self._failed), "" if self._thread else self.stopped
+        rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
+        made_from = (hashlib.sha256(repr(cfg).encode()).hexdigest(), rid, sorted(failed.items()), self.current_key,
+                     stopped)
+        kept = jobpass.remembered(store, "unscored-reasons", made_from,
+                                  lambda: unscored_reasons(cfg, store, failed, self.current_key, stopped))
+        out = {key: dict(why) for key, why in kept.items()}
         for key in list(self.app.rescoring):  # one being scored when asked: a posting just read, say
             if key in out:
                 out[key] = {"code": "scoring", "text": "Being scored now"}
@@ -760,6 +769,20 @@ class App:
         except Exception as e:  # a convenience: the page works without it
             print(f"jobwatch: building the store's indexes stopped: {type(e).__name__}: {e}", file=sys.stderr)
             return []
+
+    def warm_queue(self):
+        """What the Queue's second call reads that is slow to work out once and quick to reuse (see Scorer.reasons,
+        offices.tech_seen), made as the page starts, not at its first visit: seconds on a big store, which the cards'
+        Why rows and bottom lines would otherwise wait for. Callers at the same moment share one run (see
+        jobpass.remembered). Never raises."""
+        def run(cfg, store):
+            self.scorer.reasons(cfg, store)
+            if cfg.filters.nearby_offices:
+                offices.tech_seen(cfg, store)
+        try:
+            self._with_store(run)
+        except Exception as e:  # a convenience: the Queue works without it
+            print(f"jobwatch: warming the Queue stopped: {type(e).__name__}: {e}", file=sys.stderr)
 
     def start_background(self):
         """The work nobody is waiting for, once the page has had its first answers (see STARTUP_WAIT): the indexes,
@@ -1792,7 +1815,8 @@ class App:
                  for e in entries}
         if part == "list":
             return [{**quick[e.job.key], **self.LATE} for e in entries]
-        why = self.scorer.reasons(cfg, store) if line else {}
+        # only a job with no score has a reason (below), and working them out reads the scorer's whole line
+        why = self.scorer.reasons(cfg, store) if line and not all(e.fit for e in entries) else {}
         pay = self._pay(cfg, store, [(e.job, e.pay) for e in entries], most=most)
         history = advice.History(store, quiet=cfg.quiet)
         worth = comps.worth(cfg, store, [(e.job, e.fit) for e in entries])
@@ -3541,8 +3565,11 @@ def serve(config_path: Path, port: int = 8765, open_browser: bool = True, token:
         threading.Timer(0.3, webbrowser.open, (url,)).start()
     if not background:
         threading.Thread(target=app.warm, name="jobwatch-indexes", daemon=True).start()
-    elif STARTUP_WAIT > 0:  # the page first: this work follows its first answers
-        threading.Thread(target=app.start_background, name="jobwatch-startup", daemon=True).start()
     else:
-        app.start_background()
+        # the Queue's cards wait on this at the first visit: start it now, not after the page's first answers
+        threading.Thread(target=app.warm_queue, name="jobwatch-warm-queue", daemon=True).start()
+        if STARTUP_WAIT > 0:  # the page first: the rest of the work follows its first answers
+            threading.Thread(target=app.start_background, name="jobwatch-startup", daemon=True).start()
+        else:
+            app.start_background()
     return server

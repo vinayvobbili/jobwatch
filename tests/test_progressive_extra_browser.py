@@ -74,6 +74,24 @@ def test_a_scored_card_holds_the_place_of_its_bottom_line_too(slow, watchlist):
     assert page.errors == []
 
 
+def test_a_scored_card_shows_what_its_score_rests_on_while_its_advice_is_coming(slow, watchlist):
+    """The scorer's summary comes with the job in the first call: the Why row has a real line at once, and the place is
+    held (a placeholder) only where there is none, a job with no score or a score with no summary."""
+    page = queue_page(slow, watchlist)
+    page.held.release()
+    expect(page.locator("main .card.job")).to_have_count(2, timeout=10000)
+    rows = page.evaluate("""() => {
+      const job = { ...queueJobs[0], extraPending: true };
+      const fit = { score: 82, must_haves_met: 1, must_haves_total: 1 };
+      return [{ ...job, fit: { ...fit, summary: "Covers the services work." } }, { ...job, fit }, job].map(j => {
+        const row = jobCard(j, []).querySelector(".krow[data-row='why'] .kv");
+        return [row.querySelector(".advice.fitwhy")?.innerText ?? null, row.querySelectorAll(".late-skel.why").length];
+      });
+    }""")
+    assert rows == [["Covers the services work.", 0], [None, 1], [None, 1]]
+    assert page.errors == []
+
+
 def test_queue_the_second_call_fills_the_cards_in_place_with_no_jump_no_rise_in_and_no_duplicates(slow, watchlist):
     page = queue_page(slow, watchlist)
     page.held.release()

@@ -14,6 +14,7 @@ from pathlib import Path
 
 import yaml
 
+from . import jobpass
 from .config import Config, save
 from .dupes import companies, company_key
 from .filters import office_nearby, rejection, remote_offered
@@ -104,13 +105,18 @@ def unproven(cfg: Config, store: Store) -> list[str]:
 
 def tech_seen(cfg: Config, store: Store) -> Counter:
     """How many tech jobs each company (by company_key) has posted in your places, open or closed: the evidence
-    that it has a tech office there. One job is thin (a single alert); the advice says so."""
-    places = [p.lower() for p in wanted_places(cfg)]
-    seen: Counter = Counter()
-    for job, _ in store.iter_jobs(include_closed=True):
-        if tech_job(job) and _here(job, places):
-            seen.update(companies(job))
-    return seen
+    that it has a tech office there. One job is thin (a single alert); the advice says so. Reading every job seen is
+    seconds, so it's done once and remembered until a check of the boards changes the jobs (Store.catalog_stamp) or
+    the places change: a card's advice asks for it, and a score landing is no reason to count again."""
+    places = tuple(p.lower() for p in wanted_places(cfg))
+
+    def count() -> Counter:
+        seen: Counter = Counter()
+        for job in store.iter_where(include_closed=True):
+            if tech_job(job) and _here(job, list(places)):
+                seen.update(companies(job))
+        return seen
+    return Counter(jobpass.remembered(store, "tech-seen", (places,), count, by=store.catalog_stamp()))
 
 
 def drop(cfg: Config, names: list[str]) -> Config:

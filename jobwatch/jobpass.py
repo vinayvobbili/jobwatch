@@ -84,14 +84,17 @@ _guard = threading.Lock()
 _making: dict[tuple, threading.Lock] = {}
 
 
-def remembered(store: Store, name: str, made_from: tuple, make: Callable[[], object], variant: tuple = ()):
+def remembered(store: Store, name: str, made_from: tuple, make: Callable[[], object], variant: tuple = (),
+               by: tuple | None = None):
     """make()'s result, made again only when the state file was written or `made_from` changed since. Callers at
     the same moment (two tabs loading together) wait for one run instead of each making it. The stamp is read
     before the work starts, so a write during it leaves the result marked older than the file and it is made
-    again next time, never served stale."""
+    again next time, never served stale. `by`: what the work depends on, in place of the state file and the hour
+    (Store.catalog_stamp, for work that reads only what a check of the boards writes): a score or a status that
+    lands doesn't make it again."""
     where = (str(store.path), name, variant)
     hour = datetime.now(UTC).strftime("%Y%m%d%H")  # a job's age in days turns over on the hour, near enough
-    stamp = (store.stamp(), made_from, hour)
+    stamp = (by if by is not None else (store.stamp(), hour), made_from)
     with _guard:
         if (got := _kept.get(where)) and got[0] == stamp:
             return got[1]

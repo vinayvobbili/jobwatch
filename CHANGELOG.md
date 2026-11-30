@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Changed: **the Queue's Why rows and bottom lines no longer sit grey for seconds on a big store.** The second call
+  (pay and advice) read every job jobwatch has seen for each card that points at a company's nearby office, and the
+  scorer's whole line for each job with no score; both took seconds on 175,000 jobs (19 s cold and 6.5 s warm on one
+  such store, now 2 s and 0.4 s). The tech-job count behind "unconfirmed: one tech job seen there" now reads only each
+  job's title, places and company, and is kept until a check of the boards changes the jobs (a score or a status
+  landing does not recount it); why a job has no score is worked out only when a card needs it, and kept until the
+  state file is written. Both are also made as the page starts, so the first visit after a restart finds them done. A
+  scored card shows the scorer's summary in its Why row at once, instead of a grey bar, until its advice lands.
+  `scripts/time_queue.py` times the call cold and warm, by stage, on made-up data or a copy of your store.
+
 - Added: **an application with no reply for 14 days is cold: quiet, never a follow-up.** One at `applied` with no
   news (a note, a stage change) for `quiet.cold` days (default 14, `cold: 0` turns it off) goes under Quiet and leaves
   "Follow up now", the follow-up counts, the digest, `jobwatch apps --due`, the MCP `due_only` and its Apple Reminder.

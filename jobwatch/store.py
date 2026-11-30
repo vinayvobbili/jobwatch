@@ -735,6 +735,13 @@ class Store:
             out.append(None)
         return tuple(out)
 
+    def catalog_stamp(self) -> tuple:
+        """What changes when a job comes in, goes, or is read again by a check of its board (its title, places and
+        company are only ever written then), and not when a score, a status or a note is written: how many jobs
+        there are and the newest time one was seen. For work on what the postings say, not on what was done with
+        them (see jobpass.remembered's `by`)."""
+        return tuple(self.db.execute("SELECT COUNT(*), MAX(last_seen) FROM jobs").fetchone())
+
     def newest_first(self, statuses: tuple[str, ...]) -> list[str]:
         """The keys of the jobs with these statuses (closed ones too), in the order jobs() lists them: newest first
         seen, a tie by when it was recorded. Only keys are read, not the postings."""
@@ -1121,6 +1128,16 @@ class Store:
             sql += " AND closed IS NULL"
         for r in self.db.execute(sql + " ORDER BY first_seen DESC", args):
             yield Job.from_dict(json.loads(r["data"])), {k: r[k] for k in r.keys() if k != "data"}
+
+    def iter_where(self, include_closed: bool = False) -> Iterator[Job]:
+        """Every job with only what says where it is and who posts it (source, board, company name, title and
+        places; no link, pay or text), in no order: for a count over all of them, which would read every
+        posting's text for nothing. SQLite picks the fields out, so no posting is parsed here."""
+        sql = ("SELECT key, source, company, json_extract(data, '$.company_name'), json_extract(data, '$.title'), "
+               "json_extract(data, '$.locations') FROM jobs" + ("" if include_closed else " WHERE closed IS NULL"))
+        for key, source, company, name, title, places in self.db.execute(sql):
+            yield Job(source, company, key, title or "", "", company_name=name or "",
+                      locations=json.loads(places) if places else [])
 
     def company_names(self, statuses: tuple[str, ...], include_closed: bool = False) -> list[tuple[str, str, str, str]]:
         """(key, source, board company, the company name its posting gives or "") of the jobs at these statuses,
