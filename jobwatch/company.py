@@ -496,7 +496,7 @@ def text(v: dict | None, query: str = "") -> str:
         out.append(f"  {v['closed_unacted']} closed posting{'s' * (v['closed_unacted'] != 1)} you never acted on "
                    "not listed")
     if v["contacts"]:
-        out += ["", f"You know: {report.people(v['contacts'], most=10)}"]
+        out += ["", *report.know_lines(v["contacts"], most=10)]
     else:
         out += ["", f"Find someone who could refer you: {v['find_referral']}"]
     w = v["watch"]

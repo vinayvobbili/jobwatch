@@ -89,6 +89,29 @@ def test_people_line():
     assert report.people(people) == "A (Engineer); B; C and 2 more"
 
 
+PEOPLE = [{"name": "Ana Li", "position": "Staff Engineer", "why": "messaged 3×"}, {"name": "Bo Chen", "position": ""},
+          {"name": "Cy Diaz", "position": "Recruiter"}, {"name": "Dee Park", "position": "Analyst"}]
+
+
+def test_know_lines_is_one_line_for_one_person_and_one_line_each_under_you_know_for_more():
+    assert report.know_lines([]) == []
+    assert report.know_lines(PEOPLE[:1]) == ["You know: Ana Li (Staff Engineer) [messaged 3×]"]
+    assert report.know_lines(PEOPLE[:2]) == ["You know:", "  - Ana Li (Staff Engineer) [messaged 3×]", "  - Bo Chen"]
+    assert report.know_lines(PEOPLE, most=3) == [
+        "You know:", "  - Ana Li (Staff Engineer) [messaged 3×]", "  - Bo Chen", "  - Cy Diaz (Recruiter)",
+        "  - and 1 more"]
+    assert len(report.know_lines(PEOPLE, most=10)) == 5  # all four, under the heading
+
+
+def test_a_quiet_application_names_whom_you_know_under_its_line():
+    q = {"days": 25, "since": "2026-09-19", "posting_open": True, "advice": "A short check-in.", "contacts": PEOPLE[:2]}
+    assert report.quiet_line(q).splitlines() == [
+        "**Gone quiet:** 25 days (since 2026-09-19), posting open. A short check-in.", "You know:",
+        "  - Ana Li (Staff Engineer) [messaged 3×]", "  - Bo Chen"]
+    assert report.quiet_line({**q, "contacts": PEOPLE[2:3]}).splitlines()[-1] == "You know: Cy Diaz (Recruiter)"
+    assert report.quiet_line({**q, "contacts": []}).count("\n") == 0
+
+
 def add_connections(watchlist, path):
     watchlist.write_text(watchlist.read_text() + f"connections: {path}\n")
 
@@ -97,8 +120,8 @@ def test_digest_shows_who_you_know(web, watchlist, connections, capsys):
     add_connections(watchlist, connections)
     cli.main(["-c", str(watchlist), "run"])
     out = capsys.readouterr().out
-    assert "You know: Ana Li (Staff Engineer); Bo Chen (Recruiter)" in out
-    assert "Cy Diaz (Engineering Manager)" in out  # lever:globex matched by board slug
+    assert "You know:\n  - Ana Li (Staff Engineer)\n  - Bo Chen (Recruiter)\n" in out  # one person to a line
+    assert "You know: Cy Diaz (Engineering Manager)" in out  # lever:globex matched by board slug: one person, one line
 
 
 def test_missing_connections_file_only_warns(web, watchlist, tmp_path, capsys):
@@ -122,7 +145,8 @@ def test_queue_add_list_and_apply(web, watchlist, connections, capsys):
     out = capsys.readouterr().out
     assert out.startswith("# Apply queue (2)")
     assert out.index("Staff Data Engineer") < out.index("Machine Learning Engineer")  # first queued first
-    assert "Note: ask Ana for a referral" in out and "You know: Ana Li" in out
+    assert "Note: ask Ana for a referral" in out
+    assert "You know:\n  - Ana Li (Staff Engineer)\n  - Bo Chen (Recruiter)\n" in out
     # Queued jobs stay out of the digest; applying takes them off the queue.
     cli.main([*c, "digest", "--all"])
     assert "Staff Data Engineer" not in capsys.readouterr().out
@@ -148,7 +172,7 @@ def test_show_lists_contacts(web, watchlist, connections, capsys):
     add_connections(watchlist, connections)
     cli.main(["-c", str(watchlist), "fetch"])
     cli.main(["-c", str(watchlist), "show", "c1"])
-    assert "You know: Ana Li (Staff Engineer); Bo Chen (Recruiter)" in capsys.readouterr().out
+    assert "You know:\n  - Ana Li (Staff Engineer)\n  - Bo Chen (Recruiter)\n" in capsys.readouterr().out
 
 
 # A LinkedIn archive, trimmed to the files jobwatch reads (and one it must ignore).

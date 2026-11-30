@@ -1033,7 +1033,7 @@ def cmd_show(args, cfg, store):
     if staffing := cfg.staffing(job):
         print(f"Check: {STAFFING_WARNING}\n{STAFFING_TAG}: {STAFFING_WHY[staffing]}")
     if (contacts := load_contacts(cfg)) and (known := contacts.at(job.display_company, job.company)):
-        print(f"You know: {report.people(known, most=10)}")
+        print("\n".join(report.know_lines(known, most=10)))
     if home := store.candidate_home(job):
         print(f"Your applications there (sign in): {home}")
     fit = (store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id))

@@ -225,6 +225,14 @@ def test_text_reads_well(cfg, store, tracked):
     assert "Not watched" in out and "Find someone who could refer you" in out
 
 
+def test_text_names_each_person_you_know_on_a_line_of_their_own(cfg, store, tracked):
+    v = company.view(cfg, store, "acme")
+    v["contacts"] = [{"name": "Ana Li", "position": "Staff Engineer"}, {"name": "Bo Chen", "position": "Recruiter"}]
+    assert "\nYou know:\n  - Ana Li (Staff Engineer)\n  - Bo Chen (Recruiter)\n" in company.text(v, "acme")
+    v["contacts"] = v["contacts"][:1]
+    assert "\nYou know: Ana Li (Staff Engineer)\n" in company.text(v, "acme")
+
+
 def test_text_words_a_follow_up_like_the_rest(cfg, store, tracked):
     job = company.view(cfg, store, "acme")["jobs"][0]
 

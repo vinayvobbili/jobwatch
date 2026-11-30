@@ -548,7 +548,9 @@ a.paylink .ico { vertical-align: -1px; margin-left: 3px; opacity: .65; }
 .kv .note { margin: 0; }
 .person { display: flex; gap: 6px; align-items: center; color: var(--good); min-width: 0; }
 .person .ptext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.person .dont { flex: none; margin-left: auto; }
+.person .pctl { flex: none; margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.person .dont { flex: none; margin-left: 0; }
+.person .prole, .person .pwhy { color: var(--muted); }
 .pmore { color: var(--muted); font-size: 13px; }
 .pmore a { color: var(--muted); text-decoration: none; }
 .pmore a:hover { color: var(--accent); text-decoration: underline; }
@@ -728,13 +730,30 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .advice.ask b, .advice.ask svg, .advice.score b, .advice.score svg { color: #d97706; }
 .advice b { white-space: nowrap; }
 .advice.fitwhy { color: var(--muted); }
-.know { color: var(--good); font-size: 13.5px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
-.know a { color: var(--muted); text-decoration: none; }
-.know a:hover { color: var(--accent); text-decoration: underline; }
-.know .dont, .person .dont { font-size: 12px; padding: 0 6px; margin-left: 4px; background: none; border: 1px solid var(--line);
+/* the people you know (peopleList): a card's slim rows, or Details' and the Company tab's full ones, one person to a line */
+.know { color: var(--good); font-size: 13.5px; margin-top: 4px; min-width: 0; }
+.kv .know { margin-top: 0; }
+.know-head { display: flex; gap: 6px; align-items: center; font-weight: 600; margin-bottom: 2px; }
+.know-more { margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.know a, .know .pmore-open { color: var(--muted); text-decoration: none; }
+.know a:hover, .know .pmore-open:hover { color: var(--accent); text-decoration: underline; }
+.know .pmore-open { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.know .pmore-open:focus-visible, .know .dont:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.know .dont, .person .dont { font-size: 12px; padding: 0 8px; background: none; border: 1px solid var(--line);
   border-radius: 999px; color: var(--muted); cursor: pointer; }
 .know .dont:hover, .person .dont:hover { color: var(--bad); border-color: var(--bad); }
 .know .pnote { color: var(--muted); font-style: italic; }
+.pstar { color: var(--accent); font-size: 12px; white-space: nowrap; cursor: default; }
+.pstar-w { display: none; }
+.plist.full .pstar-w { display: inline; }
+.plist.full .person { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 2px 12px; padding: 6px 0; }
+.plist.full .person + .person { border-top: 1px solid var(--line); }
+.plist.full .ptext { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.45; }
+.plist.full .pname { font-weight: 600; }
+.plist.full .pnote { grid-column: 1 / -1; grid-row: 2; overflow-wrap: anywhere; line-height: 1.45; }
+#dialog .know { margin-top: 12px; }
+.plist.full .pctl { margin-left: 0; padding-top: 1px; }
+.kn-cell > div + div { margin-top: 2px; }
 /* referrals: a card per company in a grid that fills the width; its jobs are a summary and the people you know there slim
    rows; the rest opens in a large dialog (rank-dialog's frame) */
 .ref-bar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 2px 0 16px; }
@@ -3748,31 +3767,68 @@ function skippedToast(p, before, then) {
   }, "onward", "Undo", 8000);
 }
 
-// Who you know there, people you chose to ask first and then the strongest ties, and a way to find an introduction
-// when you know nobody.
-function knowLine(job, most = 3) {
-  const shown = job.contacts.slice(0, most), rest = job.contacts.length - shown.length;
-  return h("div", { class: "know" }, icon("users", 14),
-    shown.length ? h("span", {}, "You know ", shown.flatMap((p, i) => i ? ["; ", contactBit(p)] : [contactBit(p)]),
-      rest > 0 ? ` and ${rest} more` : null) : null,
-    referralLink(job));
-}
-const referralLink = job => link(job.find_referral, job.contacts.length ? "more on LinkedIn ↗" : "Find someone who can refer you ↗");
-// One contact: name (position) — why, the note you gave them, and "Don't use" to stop suggesting them. `tag` is the
-// element ("div" is a line of its own on a job card, with the text cut at the line's end and the full text on hover).
-function contactBit(p, tag = "span") {
-  const text = (p.position ? `${p.name} (${p.position})` : p.name) + (p.why ? ` — ${p.why}` : "");
-  const el = h(tag, { class: tag === "div" ? "person" : null },
-    h("span", { class: "ptext", title: text + (p.note ? ` “${p.note}”` : "") }, text,
-      p.note ? h("span", { class: "pnote" }, ` “${p.note}”`) : null),
-    h("button", { class: "dont", title: "Never suggest this person: hidden from \"You know\" lines and referral drafts (undo right after, or in the Referrals tab under Not suggested)", onclick: async () => {
-      try {
-        await rateContact(p.key, "skip", p.note);
-        el.remove();
-        skippedToast(p, { verdict: p.verdict, note: p.note }, render);
-      } catch (e) { toast(e.message); }
-    } }, "Don't use"));
-  return el;
+// Whom to look for when you know nobody there (known: how many people you know there now).
+const referralLink = (job, known = job.contacts.length) =>
+  link(job.find_referral, known ? "more on LinkedIn ↗" : "Find someone who can refer you ↗");
+// The people you know at a company, ONE PERSON TO A LINE (people you chose to ask first, then the strongest ties): name,
+// role, why, the note you gave them (muted, quoted), and at the line's end a ★ for someone you chose to ask first and
+// "Don't use" to stop suggesting them. Under the list: "+N more" and the way to find someone else, on a line of their own.
+// The same list everywhere. `owner`: a job (key, contacts, find_referral) or the Company tab's view (no key). `most`: the
+// rows shown before "+N more" (a card shows three, Details all); "+N more" opens the job's Details, or with `inPlace` (the
+// Company tab, which has the room, and any list without a job) shows the rest there. `full`: rows that wrap and breathe (Details, the Company tab), else a card's slim rows,
+// each cut at the line's end with the whole text on hover. `head`: a "You know 3 people here" line, for where nothing else
+// says who they are. `extra`: more for the line under the list ("Who to contact" on a card).
+// "Don't use" takes the row out in place: the next person takes its place, the count follows, nothing else is drawn
+// again, and Undo puts the row back where it was.
+function peopleList(owner, { most = Infinity, full = false, head = false, inPlace = false, extra = [] } = {}) {
+  const gone = new Set();
+  let cap = most;
+  const root = h("div", { class: "know" });
+  const dontUse = (p, row) => h("button", { class: "dont", type: "button", "aria-label": `Don't use ${p.name}`,
+    title: "Never suggest this person: hidden from \"You know\" lines and referral drafts (undo right after, or in the Referrals tab under Not suggested)",
+    onclick: async () => {
+      try { await rateContact(p.key, "skip", p.note); } catch (e) { toast(e.message); return; }
+      const at = owner.contacts.filter(c => !gone.has(c)).indexOf(p), held = row.contains(document.activeElement);
+      gone.add(p);
+      draw(held ? at : null);
+      if (root.closest("#dialog")) detailsDirty = true;  // closing Details draws the page behind it again
+      skippedToast(p, { verdict: p.verdict, note: p.note }, () => { gone.delete(p); draw(); });
+    } }, "Don't use");
+  const person = p => {
+    const text = (p.position ? `${p.name} (${p.position})` : p.name) + (p.why ? ` — ${p.why}` : "");
+    const row = h("div", { class: "person", role: "listitem", "data-who": p.key || null },
+      h("span", { class: "ptext", title: text + (p.note ? ` “${p.note}”` : "") },
+        h("span", { class: "pname" }, p.name),
+        p.position ? h("span", { class: "prole" }, ` (${p.position})`) : null,
+        p.why ? h("span", { class: "pwhy" }, ` — ${p.why}`) : null,
+        p.note && !full ? h("span", { class: "pnote" }, ` “${p.note}”`) : null));
+    const star = p.verdict === "use" ? h("span", { class: "pstar", title: "You chose to ask this person first", "aria-label": "Ask first" },
+      "★", h("span", { class: "pstar-w" }, " Ask first")) : null;
+    if (star || p.key) row.append(h("span", { class: "pctl" }, star, p.key ? dontUse(p, row) : null));
+    // a full row's note has the row's whole width, under the name and the controls
+    if (p.note && full) row.append(h("span", { class: "pnote" }, `“${p.note}”`));
+    return row;
+  };
+  // `focusAt`: the place in the list to hand the keyboard to after a row went (the one now in its place, else the last)
+  function draw(focusAt = null) {
+    const live = owner.contacts.filter(p => !gone.has(p)), rows = live.slice(0, cap), rest = live.length - rows.length;
+    const here = inPlace || !owner.key, open = here ? () => { cap = Infinity; draw(); } : () => openDetails(owner.key);
+    const bits = [rest > 0 ? h("button", { class: "pmore-open", type: "button", onclick: open,
+        title: here ? "Show everyone you know there" : "Everyone you know there, in the job's details" }, `+${rest} more`) : null,
+      owner.find_referral !== undefined ? referralLink(owner, live.length) : null, ...extra].filter(Boolean);
+    root.className = "know" + (full ? " full" : "");
+    fill(root,
+      head && live.length ? h("div", { class: "know-head" }, icon("users", 14), `You know ${plural(live.length, "person", "people")} here`) : null,
+      rows.length ? h("div", { class: "plist" + (full ? " full" : ""), role: "list" }, rows.map(person)) : null,
+      bits.length ? h("div", { class: "pmore know-more" }, rows.length ? null : icon("users", 14),
+        bits.flatMap((b, i) => i ? [" · ", b] : [b])) : null);
+    if (focusAt !== null) {
+      const buttons = root.querySelectorAll("button.dont");
+      (buttons[Math.min(focusAt, buttons.length - 1)] || root.querySelector(".know-more a, .know-more button"))?.focus();
+    }
+  }
+  draw();
+  return root;
 }
 
 function fitClass(score) { return score >= 75 ? "hi" : score >= 50 ? "mid" : "lo"; }
@@ -4500,13 +4556,11 @@ function verdictLine(job) {
   return h("div", { class: `verdict ${v.call}`, "data-verdict": job.key, title: v.text },
     h("span", { class: "vic" }, icon(VERDICT_ICON[v.call] || "check", 14)), h("span", { class: "vtext" }, v.text));
 }
-// Who you know there, one contact to a line (a few, then "+N more"), or the way to find an introduction.
-function peopleRow(job, most = 2) {
-  const shown = job.contacts.slice(0, most), rest = job.contacts.length - shown.length;
+// Who you know there, one person to a line (a card's three, then "+N more", which opens Details; the Company tab's panel
+// passes more), or the way to find an introduction (see peopleList).
+function peopleRow(job, most = 3, full = false) {
   const [whoButton, whoPanel] = job.key && job.title ? whoToContact(job) : [null, null];
-  return [shown.map(p => contactBit(p, "div")),
-    h("div", { class: "pmore" }, rest > 0 ? `+${rest} more · ` : null, referralLink(job), whoButton ? " · " : null, whoButton),
-    whoPanel];
+  return [peopleList(job, { most, full, inPlace: full, extra: [whoButton] }), whoPanel];
 }
 
 // "Who to contact": who the posting and your notes name for the job, the people you know there and LinkedIn searches to
@@ -5741,7 +5795,7 @@ async function openDetails(key) {
         gapsLine(j.fit),
         storyNote(j.fit),
         whyScore(j.fit),
-        knowLine(j, 10),
+        peopleList(j, { full: true, head: true }),
         h("div", { class: "row actions" }, j.url ? jobTitleLink(j, null, "Open the posting ↗") : h("span", { class: "small muted no-url" }, "This posting has no link of its own."), detailsScore(j),
           j.candidate_home ? h("span", { title: "This company's own Workday account: sign in to see where your application stands" },
             link(j.candidate_home, "Your applications there ↗")) : null,
@@ -5890,8 +5944,7 @@ async function openPrep(key, draft = false, questions = false) {
       p.brief.source && (p.brief.about.length || p.brief.facts.length || p.brief.contacts.length)
         ? [h("h3", {}, "Company brief"), h("div", { class: "small muted" }, p.brief.source),
         list([...p.brief.about, ...p.brief.facts.map(f => `${f.label}: ${f.value}`)]),
-        p.brief.contacts.length ? h("div", { class: "small" }, h("b", {}, "You know: "), p.brief.contacts.map(c =>
-          c.name + (c.position ? ` (${c.position})` : "") + (c.why ? ` [${c.why}]` : "")).join("; ")) : null] : null,
+        p.brief.contacts.length ? peopleList({ contacts: p.brief.contacts }, { full: true, head: true }) : null] : null,
       p.matches.length ? [h("h3", {}, "Their asks and your closest line" + (which ? ` (${which})` : "")),
         ...p.matches.map(m => h("div", { class: "ask" }, h("div", { class: "kind" }, KIND[m.kind]), h("div", {}, m.ask),
           m.resume ? h("div", { class: "you" }, m.resume)
@@ -9538,7 +9591,6 @@ function bellButton(a) {
 // Under a quiet application: how long, what to do next (never done for you), and one-click ways to do it.
 function quietBar(a, d) {
   const q = a.quiet, bar = h("div", { class: "quiet-bar" });
-  const know = q.contacts.length ? ` You know: ${q.contacts.slice(0, 3).map(p => p.name).join(", ")}.` : "";
   const end = status => async () => {
     try {
       await api("/api/track", { key: a.key, status });
@@ -9557,7 +9609,8 @@ function quietBar(a, d) {
   };
   const view = () => fill(bar,
     h("div", {}, h("b", {}, `Quiet ${q.days} days`), h("span", { class: "why" },
-      ` · posting ${q.posting_open ? "open" : "closed"} · ${q.advice}${know}`)),
+      ` · posting ${q.posting_open ? "open" : "closed"} · ${q.advice}`)),
+    q.contacts.length ? peopleList({ key: a.key, contacts: q.contacts }, { most: 3, head: true }) : null,
     h("div", { class: "acts" },
       h("button", { class: "btn ghost", onclick: snooze, title: "Push the follow-up a week out" }, "Snooze 7 days"),
       h("button", { class: "btn ghost", onclick: end("withdrawn") }, "Mark withdrawn"),
@@ -11272,7 +11325,8 @@ const COMP_ROWS = [  // [label, the value (text or an element; null for none), t
       o.comp.glassdoor, icon("external", 11))],
   ["Fit", o => o.fit ? `${Math.round(o.fit.score)}/100 · must-haves ${o.fit.met}/${o.fit.total}` + (o.fit.stale ? " (stale)" : "") : null, "fit"],
   ["Gaps", o => fitGaps(o.fit).length ? h("div", { class: "gapline" }, gapBullets(gapRows(o.fit, fitGaps(o.fit)), true)) : null],
-  ["You know", o => o.contacts.length ? o.contacts.map(p => p.name + (p.position ? ` (${p.position})` : "")).join("; ") : null],
+  ["You know", o => o.contacts.length ? h("div", { class: "kn-cell" },
+    o.contacts.map(p => h("div", {}, p.name + (p.position ? ` (${p.position})` : "")))) : null],
   ["Note", o => o.comp.note],
   ["Role", o => ({ product: "Builds the product", customer: "Customer-facing", internal: "Internal tools" })[o.comp.role] || null],
   ["Career note", o => o.comp.career_note],
@@ -12996,7 +13050,7 @@ function drawCompany(c) {
     pagehead(c.company, "Everything tracked here, whatever its status.", careersChip(c.company, c.careers), jumpBox),
     layout([
       tiles,
-      c.contacts.length || c.find_referral ? panel("People you know", peopleRow(c, 8), h("div", { class: "pmore" }, addPersonButton(c.company))) : null,
+      c.contacts.length || c.find_referral ? panel("People you know", peopleRow(c, 8, true), h("div", { class: "pmore" }, addPersonButton(c.company))) : null,
       w.watched ? null : panel("Not watched", h("div", { class: "warns" }, "Its board isn't on your watchlist, so new roles there aren't checked. "),
         boardWatch(c.company, { title: w.entry ? `Watch ${w.entry}` : "Look for its board by name and watch it",
           onWatched: () => render() })),

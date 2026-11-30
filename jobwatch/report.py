@@ -38,11 +38,25 @@ def fetch_summary(r: FetchReport) -> str:
     return "\n".join(out)
 
 
+def person_text(p: dict) -> str:
+    """ "Ana Li (Staff Engineer) [messaged 3×, last 2025-03-02]" """
+    return p["name"] + (f" ({p['position']})" if p.get("position") else "") + (f" [{p['why']}]" if p.get("why") else "")
+
+
 def people(contacts: list[dict], most: int = 3) -> str:
     """ "Ana Li (Staff Engineer) [messaged 3×, last 2025-03-02]; Bo Chen and 2 more" """
-    names = [p["name"] + (f" ({p['position']})" if p.get("position") else "")
-             + (f" [{p['why']}]" if p.get("why") else "") for p in contacts[:most]]
-    return "; ".join(names) + (f" and {len(contacts) - most} more" if len(contacts) > most else "")
+    return "; ".join(person_text(p) for p in contacts[:most]) + (
+        f" and {len(contacts) - most} more" if len(contacts) > most else "")
+
+
+def know_lines(contacts: list[dict], most: int = 3, bullet: str = "  - ") -> list[str]:
+    """Whom you know, as lines to read: "You know: Ana Li (Staff Engineer)" for one person; for two or more "You know:"
+    and each person on a line of their own under it, indented ("  - Ana Li (Staff Engineer) [messaged 3×]", then
+    "  - and 2 more" past `most`). Nobody: no lines."""
+    if len(contacts) < 2:
+        return [f"You know: {person_text(contacts[0])}"] if contacts else []
+    more = [f"{bullet}and {len(contacts) - most} more"] if len(contacts) > most else []
+    return ["You know:", *(bullet + person_text(p) for p in contacts[:most]), *more]
 
 
 VERDICTS = {"met": "met", "partial": "partly", "not_met": "missing"}
@@ -141,8 +155,7 @@ def _line(e: Entry) -> list[str]:
         out.append(f"**{STAFFING_TAG}:** {STAFFING_WHY[e.staffing]}")
     if e.keywords:
         out.append(f"Keywords: {', '.join(e.keywords)}")
-    if e.contacts:
-        out.append(f"You know: {people(e.contacts)}")
+    out += know_lines(e.contacts)
     if state := closed_state(e.record):
         on = local_day(e.record["closed"])
         out.append(f"**Closed** {on}: the posting is gone from the board." if state == "closed"
@@ -249,10 +262,11 @@ def due(rec: dict, today: str | None = None) -> bool:
 
 
 def quiet_line(q: dict) -> str:
-    """ "Quiet 25 days (since 2026-09-19), posting open. A short check-in... You know: Ana Li (Engineer)" """
+    """ "Gone quiet: 25 days (since 2026-09-19), posting open. A short check-in..." and, under it, whom you know (see
+    know_lines: one line for one person, one per line for more)"""
     out = (f"**Gone quiet:** {q['days']} days (since {q['since']}), posting "
            f"{'open' if q['posting_open'] else 'closed'}. {q['advice']}")
-    return out + (f" You know: {people(q['contacts'])}" if q.get("contacts") else "")
+    return "\n".join([out, *know_lines(q.get("contacts") or [])])
 
 
 def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None,

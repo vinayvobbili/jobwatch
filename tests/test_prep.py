@@ -178,6 +178,21 @@ def test_a_note_reads_as_its_dated_lines_newest_first():
     assert prep.note_entries("") == []
 
 
+def test_the_brief_names_each_person_you_know_on_a_line_in_the_sheet_and_the_page(setup):
+    cfg, store, _ = setup
+    job = store.add("Initech", "Staff Detection Engineer (R0123456)", status="interviewing")
+    s = prep.build(cfg, store, job.key)
+    people = [{"name": "Ana Li", "position": "Staff Engineer", "why": "messaged 3×"},
+              {"name": "Bo Chen", "position": "", "why": ""}]
+    s.brief = {"about": ["A security company."], "facts": [], "notes": "", "source": "Drawn from the posting.",
+               "contacts": people}
+    assert "\nYou know:\n  - Ana Li (Staff Engineer) [messaged 3×]\n  - Bo Chen\n" in prep.markdown(s)
+    page = prep.html(s)
+    assert "<p><b>You know:</b></p><ul><li>Ana Li (Staff Engineer)" in page and "<li>Bo Chen</li></ul>" in page
+    s.brief = {**s.brief, "contacts": people[1:]}
+    assert "\nYou know: Bo Chen\n" in prep.markdown(s) and "<p><b>You know:</b> Bo Chen</p>" in prep.html(s)
+
+
 def test_the_page_has_the_apps_look_and_shows_the_note_once(setup):
     cfg, store, _ = setup
     job = store.add("Initech", "Staff Detection Engineer (R0123456)", status="interviewing")

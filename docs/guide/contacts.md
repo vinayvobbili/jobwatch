@@ -9,11 +9,17 @@ https://github.com/user-attachments/assets/42eb0edb-945e-4caf-95c0-3eeae6fdada6
 
 A referral gets read before an application does. Download your LinkedIn data (Settings → Data privacy →
 Get a copy of your data) and upload the archive in `jobwatch ui`, or point `connections:` at the .zip or
-at its Connections.csv. Each digest and queue entry then lists your connections who work there:
+at its Connections.csv. Each digest and queue entry then lists your connections who work there, one person to a
+line (a single person stays on the "You know:" line itself):
 
 ```
-You know: Ana Li (Staff Engineer) [messaged 14×, last 2025-03-02]; Bo Chen (Recruiter)
+You know:
+  - Ana Li (Staff Engineer) [messaged 14×, last 2025-03-02]
+  - Bo Chen (Recruiter)
 ```
+
+In the page the same list is under "You know 2 people here" in a job's Details, with the note you gave each person and
+"Don't use" at the end of the line; a card shows its first three and "+N more", which opens Details.
 
 With the full archive, people you actually talk to come first. jobwatch counts the messages you exchanged,
 recommendations and endorsements, so a close colleague ranks above someone who only accepted a connection

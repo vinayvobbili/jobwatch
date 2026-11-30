@@ -19,6 +19,16 @@
   **Posted within**, **Snooze**, the Activity tab and a job's next step on Interviews. Each tip's key phrase is the
   control's own label, and a test checks that every command and flag a tip names is in `jobwatch <command> --help` and
   every label is on the page or in the extension. The tips are one list (`WAIT_LINES`) with a `kind` per tip.
+- Changed: **the people you know at a company are one person to a line, everywhere.** Details lists them under "You know
+  3 people here" (or "1 person"): name, role, why, the note you gave them (muted and quoted, wrapping under the name), and
+  at the end of the line a ★ for someone you chose to ask first and "Don't use", all on one edge; "more on LinkedIn ↗" is a
+  line of its own under the list. A card on Today, Queue and the other tabs shows up to three, one line each, then
+  "+N more", which opens Details; the Company tab's panel shows eight, then the rest in place, and the prep sheet's brief
+  and a quiet application's bar use the same list. "Don't use" takes the row out where it is (the dialog is not drawn
+  again, the next person takes its place on a card, the count follows) and Undo puts it back where it was; the keyboard
+  goes from one row's button to the next and on to the link. In text, `jobwatch show`, `queue`, `digest`, `quiet`,
+  `company` and the prep sheet print "You know:" with each person on an indented line under it when you know two or more
+  (one person stays on one line); the MCP tools' text follows.
 
 - Changed: **the Queue tab no longer opens with an "Apply next" block above the cards.** It repeated the first five
   cards, and each card already carries its Apply next number and its reason line. A muted line under the tab's title

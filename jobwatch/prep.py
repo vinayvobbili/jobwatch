@@ -19,7 +19,7 @@ import re
 from collections import Counter
 from dataclasses import asdict, dataclass, field, replace
 
-from . import drafts, gaptier
+from . import drafts, gaptier, report
 from . import questions as ranking
 from .config import Config
 from .learn import _fit, for_job
@@ -413,9 +413,7 @@ def markdown(s: Sheet) -> str:
         out += ["", "## Company brief", f"_{s.brief['source']}_"]
         out += [f"- {a}" for a in s.brief["about"]] + [f"- {f['label']}: {f['value']}" for f in s.brief["facts"]]
         if s.brief["contacts"]:
-            out.append("\n**You know:** " + "; ".join(
-                p["name"] + (f" ({p['position']})" if p["position"] else "") + (f" [{p['why']}]" if p["why"] else "")
-                for p in s.brief["contacts"]))
+            out += ["", *report.know_lines(s.brief["contacts"], most=len(s.brief["contacts"]))]
     if s.matches:
         which = {"sent": "the resume you sent", "base": "your resume"}.get(s.resume_used, "")
         out += ["", "## Their asks and your closest line" + (f" ({which})" if which else "")]
@@ -584,9 +582,10 @@ def _brief_part(s: Sheet):
         items = [_e(a) for a in b["about"]] + [f"{_e(f['label'])}: {_e(f['value'])}" for f in b["facts"]]
         body = f'<p class="small muted">{_e(b["source"])}</p>' + (_ul(items) if items else "")
         if b["contacts"]:
-            body += "<p><b>You know:</b> " + "; ".join(
-                _e(p["name"]) + (f" ({_e(p['position'])})" if p["position"] else "")
-                + (f' <span class="muted">[{_e(p["why"])}]</span>' if p["why"] else "") for p in b["contacts"]) + "</p>"
+            known = [_e(p["name"]) + (f" ({_e(p['position'])})" if p["position"] else "")
+                     + (f' <span class="muted">[{_e(p["why"])}]</span>' if p["why"] else "") for p in b["contacts"]]
+            body += ("<p><b>You know:</b> " + known[0] + "</p>" if len(known) == 1
+                     else "<p><b>You know:</b></p>" + _ul(known))
         return "Company brief", body
 
 
