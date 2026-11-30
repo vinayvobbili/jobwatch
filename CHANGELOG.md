@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Changed: **each rotating tip in the loading panel now says what kind it is.** A small muted label sits above the tip
+  text: **Job hunt tip** for encouragement and job-search advice, **Jobwatch usage tip** for a tip about the page. It is
+  neutral grey (the icon and the key phrase keep the tip's one accent), the panel keeps its fixed height so nothing
+  jumps when the tip changes, and a screen reader reads it first, as "Job hunt tip: ...". The label comes from the
+  tip's kind (`KIND_LABEL` in the page), never from the tip's own text.
+
 - Fixed: **a posted pay never shows "$0K" any more.** A role on a hosted board listed `Pay: Posted $0K–$190K` because
   one of its pay tiers had a typo for a minimum ($95 for $95,000) and the range started at the lowest tier. Now a tier
   with a missing, zero or too-small minimum is skipped, so the role reads `$115K–$190K` from the real tiers, and a

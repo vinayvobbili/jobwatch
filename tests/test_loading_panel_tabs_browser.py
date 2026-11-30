@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from .test_browser import assert_no_object_text, browser, jobs, sync_api, watchlist  # noqa: F401
-from .test_loading_screen_browser import TIP_TEXTS, rgb, snap
+from .test_loading_screen_browser import LABELS, TIP_TEXTS, rgb, snap
 from .test_progressive_browser import Held
 
 expect = sync_api.expect
@@ -107,7 +107,9 @@ def test_a_slow_load_shows_the_panel_under_the_head_and_it_goes_when_the_page_is
     expect(page.locator(f"{PANEL} .wait-title")).to_have_text(title)
     assert page.locator(f"{PANEL} .wait-bar").get_attribute("role") == "progressbar"
     expect(page.locator(f"{PANEL} .wait-count")).to_have_text(re.compile(r"^\d+ / \d+ seconds$"))
-    assert page.locator(f"{PANEL} .wait-line").inner_text() in page.evaluate(TIP_TEXTS)   # the same tips as Today's
+    assert page.locator(f"{PANEL} .wait-line .wait-text").inner_text() in page.evaluate(TIP_TEXTS)   # Today's tips
+    kind = page.locator(f"{PANEL} .wait-line").get_attribute("data-kind")
+    assert page.locator(f"{PANEL} .wait-line .wait-kind").text_content() == LABELS[kind]   # each says what it is
     assert page.locator(f"{PANEL} .wait-line .wait-ico svg").count() == 1
     head = page.locator("main h1").first.bounding_box()
     assert page.locator(PANEL).bounding_box()["y"] > head["y"]                           # under the tab's head
@@ -209,7 +211,9 @@ def test_a_dialog_that_loads_shows_the_same_panel_in_place(slow):
     expect(dialog.locator(PANEL)).to_be_visible()
     expect(dialog.locator(f"{PANEL} .wait-title")).to_have_text("Opening the job")
     expect(dialog.locator(".wait-lead")).to_be_hidden()
-    assert dialog.locator(f"{PANEL} .wait-line").inner_text() in page.evaluate(TIP_TEXTS)
+    assert dialog.locator(f"{PANEL} .wait-line .wait-text").inner_text() in page.evaluate(TIP_TEXTS)
+    kind = dialog.locator(f"{PANEL} .wait-line").get_attribute("data-kind")
+    assert dialog.locator(f"{PANEL} .wait-line .wait-kind").text_content() == LABELS[kind]
     assert dialog.locator(f"{PANEL} .wait-count").inner_text().endswith("seconds")
     snap(page, "dialog-details")
     page.held.release()
@@ -234,7 +238,7 @@ def test_a_new_panel_never_opens_on_the_tip_the_last_one_showed(slow):
       const out = [];
       for (let i = 0; i < 40; i++) {
         const w = waitScreen(null, { inline: true });
-        out.push(w.node.querySelector('.wait-line').textContent);
+        out.push(w.node.querySelector('.wait-line .wait-text').textContent);
         w.finish();
       }
       return out;

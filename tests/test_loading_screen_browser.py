@@ -78,8 +78,17 @@ def counting(page, expected):
 TIP_TEXTS = "WAIT_LINES.map(t => t.text)"
 
 
+LABELS = {"hunt": "Job hunt tip", "usage": "Jobwatch usage tip"}   # what the small label above each tip says, by kind
+
+
 def line_now(page):
-    return page.locator(f"{PANEL} .wait-line").inner_text()
+    """The tip's sentence (not its label)."""
+    return page.locator(f"{PANEL} .wait-line .wait-text").inner_text()
+
+
+def label_now(page):
+    """The small label above the tip, as written (it is shown in capitals by CSS)."""
+    return page.locator(f"{PANEL} .wait-line .wait-kind").text_content()
 
 
 # In the page: puts each accent's tip on the panel in turn and returns {accent: [contrast of the key phrase on the
@@ -207,7 +216,9 @@ def test_the_panel_shows_both_kinds_of_tip_in_its_rotation_and_marks_the_kind(sl
     page.clock.run_for(1500)
     seen = []
     for _ in range(30):
-        seen.append((page.locator(f"{PANEL} .wait-line").get_attribute("data-kind"), line_now(page)))
+        kind = page.locator(f"{PANEL} .wait-line").get_attribute("data-kind")
+        assert label_now(page) == LABELS[kind], (kind, label_now(page))     # the label always matches the tip's kind
+        seen.append((kind, line_now(page)))
         page.clock.run_for(10000)
     kinds = [k for k, _ in seen]
     assert set(kinds) == {"hunt", "usage"} and kinds.count("usage") >= 5
@@ -249,15 +260,71 @@ def test_each_accent_reads_on_the_panel_in_both_themes(slow_today, scheme):
         assert badge >= 3, (scheme, accent, "icon", badge)              # a graphic: 3 to 1
 
 
-# In the page: each tip in turn, the lowest the text reaches below the top of the tip area minus the area's height
-# (negative: it fits), worst tip first.
+LABEL_SHOWN_JS = """kind => {
+  const line = document.querySelector('main .wait-screen .wait-line'), tip = WAIT_LINES.find(t => t.kind === kind);
+  line.dataset.accent = tip.accent; line.dataset.kind = tip.kind;
+  line.replaceChildren(...waitTip(tip));
+}"""
+
+
+@pytest.mark.parametrize("kind", ["hunt", "usage"])
+def test_the_label_names_the_kind_of_tip_in_the_one_map_never_in_the_tips_text(slow_today, kind):
+    page = slow_today(seed=300)
+    page.clock.run_for(1500)
+    page.evaluate(LABEL_SHOWN_JS, kind)
+    assert label_now(page) == LABELS[kind]
+    assert page.evaluate("KIND_LABEL") == LABELS                        # one map, easy to extend
+    assert page.evaluate("WAIT_LINES.every(t => t.kind in KIND_LABEL && !t.text.includes(KIND_LABEL[t.kind]))")
+    assert LABELS[kind] not in line_now(page)                           # the sentence is just the tip
+    assert page.locator(f"{PANEL} .wait-line .wait-kind").count() == 1
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_label_is_small_muted_and_neutral_never_the_tips_accent(slow_today, scheme):
+    page = slow_today(color_scheme=scheme, seed=300)
+    page.clock.run_for(1500)
+    tip, label, text = f"{PANEL} .wait-line", f"{PANEL} .wait-line .wait-kind", f"{PANEL} .wait-line .wait-text"
+    size = lambda sel: float(style_of(page, sel, "fontSize")[:-2])      # noqa: E731
+    for kind in LABELS:
+        for accent in page.evaluate("WAIT_ACCENTS"):                    # whatever the accent, the label stays neutral
+            page.evaluate(LABEL_SHOWN_JS, kind)
+            page.evaluate(f"document.querySelector('{tip}').dataset.accent = '{accent}'")
+            assert rgb(page, label, "color") == rgb(page, f"{PANEL} .wait-count", "color"), (kind, accent)   # --muted
+            assert rgb(page, label, "color") != rgb(page, f"{PANEL} strong", "color"), (kind, accent)
+            assert rgb(page, label, "color") != rgb(page, f"{PANEL} .wait-ico", "color"), (kind, accent)
+    assert size(label) <= 12 and size(label) < size(text) * 0.7         # small: a caption, not a second headline
+    assert style_of(page, label, "textTransform") == "uppercase"
+    assert style_of(page, label, "backgroundColor") == CLEAR and style_of(page, label, "borderTopWidth") == "0px"
+    assert "gradient" not in style_of(page, label, "backgroundImage")
+    assert float(style_of(page, label, "letterSpacing")[:-2]) > 0
+
+
+def test_the_label_sits_above_the_text_below_the_icon_and_is_read_first_as_a_phrase(slow_today):
+    page = slow_today(seed=300)
+    page.clock.run_for(1500)
+    order = page.eval_on_selector(f"{PANEL} .wait-line", "e => [...e.children].map(c => c.className.split(' ')[0])")
+    assert order == ["wait-ico", "wait-kind", "wait-text"], order        # the reading order is the screen reader's too
+    icon, label, text = (page.locator(f"{PANEL} .wait-line .{c}").bounding_box() for c in order)
+    assert icon["y"] + icon["height"] <= label["y"] < label["y"] + label["height"] <= text["y"]     # stacked
+    centre = lambda b: b["x"] + b["width"] / 2                          # noqa: E731
+    assert abs(centre(label) - centre(text)) <= 1                       # centred with the tip
+    # "Job hunt tip: ..." for a screen reader: a colon is added after the label, and is not shown
+    after = page.eval_on_selector(f"{PANEL} .wait-line .wait-kind", "e => { const s = getComputedStyle(e, '::after');"
+                                  " return [s.content, s.position, s.width, s.height]; }")
+    assert after == ['":"', "absolute", "1px", "1px"], after
+    assert page.locator(f"{PANEL} .wait-line .wait-kind").get_attribute("aria-hidden") is None
+
+
+# In the page: each tip in turn, how far the tip area's content (icon, label and text) spills over its top or bottom
+# edge (zero or less: it fits), worst tip first.
 TIP_FIT_JS = """() => {
   const line = document.querySelector('main .wait-screen .wait-line');
   return WAIT_LINES.map(tip => {
-    line.dataset.accent = tip.accent;
+    line.dataset.accent = tip.accent; line.dataset.kind = tip.kind;
     line.replaceChildren(...waitTip(tip));
-    const text = line.querySelector('.wait-text');
-    return [text.offsetTop + text.offsetHeight - line.clientHeight, tip.text];
+    const [ico, label, text] = ['.wait-ico', '.wait-kind', '.wait-text'].map(s => line.querySelector(s));
+    if (ico.offsetTop + ico.offsetHeight > label.offsetTop || label.offsetTop + label.offsetHeight > text.offsetTop) return [1, tip.text];
+    return [Math.max(text.offsetTop + text.offsetHeight - line.clientHeight, -ico.offsetTop), tip.text];
   }).sort((a, b) => b[0] - a[0])[0];
 }"""
 
@@ -286,12 +353,13 @@ def test_the_panel_has_no_gradient_tint_side_border_or_highlight_a_color_dump_ca
     for accent in page.evaluate("WAIT_ACCENTS"):                        # whatever the tip's accent
         page.evaluate(f"""() => {{ const l = document.querySelector('main .wait-line'); l.dataset.accent = '{accent}';
           l.replaceChildren(...waitTip(WAIT_LINES.find(t => t.accent === '{accent}'))); }}""")
-        for sel in (PANEL, f"{PANEL} .wait-line", f"{PANEL} .wait-ico", f"{PANEL} .wait-text", f"{PANEL} strong"):
+        for sel in (PANEL, f"{PANEL} .wait-line", f"{PANEL} .wait-ico", f"{PANEL} .wait-kind", f"{PANEL} .wait-text",
+                    f"{PANEL} strong"):
             assert "gradient" not in style_of(page, sel, "backgroundImage"), (accent, sel)
             borders = page.eval_on_selector(sel, BORDER_WIDTHS_JS)
             assert len(set(borders)) == 1 and float(borders[0][:-2]) <= 1, (accent, sel, borders)  # no thick side edge
             assert "inset" not in style_of(page, sel, "boxShadow"), (accent, sel)                  # no inner highlight
-        for sel in (f"{PANEL} .wait-line", f"{PANEL} .wait-ico", f"{PANEL} strong"):
+        for sel in (f"{PANEL} .wait-line", f"{PANEL} .wait-ico", f"{PANEL} .wait-kind", f"{PANEL} strong"):
             assert style_of(page, sel, "borderTopWidth") == "0px", (accent, sel)    # only the panel has a border
         assert style_of(page, f"{PANEL} .wait-line", "backgroundColor") == CLEAR    # the tip sits on the panel
         assert style_of(page, f"{PANEL} strong", "backgroundColor") == CLEAR        # no marker behind the phrase
@@ -417,11 +485,31 @@ def test_a_picture_of_the_panel_with_a_usage_tip(slow_today, view, scheme, size,
     snap(page, f"usage-{control.lower().replace(' ', '-')}-{view}")
 
 
+@pytest.mark.parametrize("kind", ["hunt", "usage"])
+@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720)),
+                                                 ("390", "light", (390, 800)), ("390-dark", "dark", (390, 800))])
+def test_a_picture_of_the_panel_with_each_kinds_label(slow_today, kind, view, scheme, size):
+    """JOBWATCH_SHOTS=<folder> saves label-<kind>-<view>.png: the panel with the Job hunt tip / Jobwatch usage tip label."""
+    page = slow_today(color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
+    page.clock.run_for(2000)
+    page.evaluate(LABEL_SHOWN_JS, kind)
+    expect(page.locator(f"{PANEL} .wait-line .wait-kind")).to_have_text(LABELS[kind])
+    snap(page, f"label-{kind}-{view}")
+
+
 def test_reduced_motion_keeps_the_panel_still(slow_today):
     page = slow_today(seed=5, reduced_motion="reduce")
     page.clock.run_for(9000)
     expect(page.locator(PANEL)).to_have_class(re.compile("indet"))
     snap(page, "loading-still-working")
-    for sel in (PANEL, f"{PANEL} .wait-fill", f"{PANEL} .wait-line"):
+    for sel in (PANEL, f"{PANEL} .wait-fill", f"{PANEL} .wait-line", f"{PANEL} .wait-ico", f"{PANEL} .wait-kind",
+                f"{PANEL} .wait-text"):
         assert page.eval_on_selector(sel, "e => getComputedStyle(e).animationName") == "none", sel
     assert page.eval_on_selector(f"{PANEL} .wait-fill", "e => getComputedStyle(e).transitionDuration") == "0s"
+
+
+def test_the_label_changes_in_with_the_tip_when_motion_is_allowed(slow_today):
+    page = slow_today(seed=300)
+    page.clock.run_for(1500)
+    for part in ("wait-ico", "wait-kind", "wait-text"):                 # all three slide in together, no jump
+        assert style_of(page, f"{PANEL} .{part}", "animationName") == "wait-swap", part

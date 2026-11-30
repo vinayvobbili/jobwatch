@@ -106,7 +106,7 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
    wrap is sticky and zero-high, so the placeholders don't move and the panel stays in view as the page scrolls, under
    the header (--head) with room to spare. Restrained on purpose: a plain panel surface, one accent per tip (the icon and
    the key phrase), the bar in the app's own indigo. No gradient, side border or highlight (tests/test_loading_screen_browser.py). */
-.wait-wrap { position: sticky; top: calc(var(--head, 64px) + 16px); bottom: 22rem; height: 0; z-index: 4; }  /* bottom: the panel's height and a margin, so it is pulled up into view when the page puts it below the fold */
+.wait-wrap { position: sticky; top: calc(var(--head, 64px) + 16px); bottom: 23.5rem; height: 0; z-index: 4; }  /* bottom: the panel's height and a margin, so it is pulled up into view when the page puts it below the fold */
 .wait-screen { width: min(520px, 100%); margin: 20px auto 0; padding: 26px 32px 24px; text-align: center;
   background: var(--panel-solid); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: 0 1px 2px rgba(20, 26, 46, .05), 0 12px 28px -18px rgba(20, 26, 46, .24);  /* not the gloss --shadow: no inner highlight */
@@ -128,27 +128,31 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
    the tip's accent. Each tip names an accent (data-accent); --tip is that --tip-* token (clean per theme, 4.5:1 or better on
    the panel). The height is fixed (the longest tip takes three lines on a desktop, four or five on the narrowest screens,
    which the heights below allow) so the panel never jumps. */
-.wait-tip { --tip: var(--tip-indigo); position: relative; margin: 0; height: 9.25rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.wait-tip { --tip: var(--tip-indigo); position: relative; margin: 0; height: 10.75rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
 .wait-tip[data-accent="violet"] { --tip: var(--tip-violet); } .wait-tip[data-accent="green"] { --tip: var(--tip-green); }
 .wait-tip[data-accent="amber"] { --tip: var(--tip-orange); } .wait-tip[data-accent="rose"] { --tip: var(--tip-rose); }
 .wait-tip[data-accent="blue"] { --tip: var(--tip-sky); } .wait-tip[data-accent="teal"] { --tip: var(--tip-teal); }
 .wait-ico { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; color: var(--tip);
   background: color-mix(in srgb, var(--tip) 12%, var(--panel-solid)); }
 .wait-ico .ico { vertical-align: 0; }
+/* the kind of tip ("Job hunt tip", "Jobwatch usage tip"): a small muted caption over the text, neutral like the seconds
+   under the bar, never the tip's accent. Its trailing colon is for screen readers only (read as "Job hunt tip: ..."). */
+.wait-kind { position: relative; margin-bottom: -8px; font-size: .7rem; line-height: 1.2; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.wait-kind::after { content: ":"; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .wait-text { max-width: 38ch; font-size: 1.2rem; line-height: 1.4; font-weight: 500; color: var(--text); text-wrap: balance; }
 .wait-text strong { font-weight: 600; color: var(--tip); }
-.wait-ico, .wait-text { animation: wait-swap .45s cubic-bezier(.2, .7, .2, 1) both; }
+.wait-ico, .wait-kind, .wait-text { animation: wait-swap .45s cubic-bezier(.2, .7, .2, 1) both; }
 @keyframes wait-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes wait-swap { from { opacity: 0; transform: translateY(6px); } }
 @keyframes wait-slide { from { transform: translateX(0); } to { transform: translateX(163%); } }
 @media (prefers-reduced-motion: reduce) {
-  .wait-screen, .wait-ico, .wait-text { animation: none; }
+  .wait-screen, .wait-ico, .wait-kind, .wait-text { animation: none; }
   .wait-fill { transition: none; }
   .wait-screen.indet .wait-fill { animation: none; width: 100%; opacity: .5; }
 }
 @media (max-width: 480px) { .wait-screen { padding: 22px 20px 20px; }
-  .wait-wrap { bottom: 24rem; } .wait-tip { height: 11rem; } .wait-text { font-size: 1.1rem; } }
-@media (max-width: 360px) { .wait-wrap { bottom: 25rem; } .wait-tip { height: 12.5rem; } }
+  .wait-wrap { bottom: 25.5rem; } .wait-tip { height: 12.5rem; } .wait-text { font-size: 1.1rem; } }
+@media (max-width: 360px) { .wait-wrap { bottom: 26.5rem; } .wait-tip { height: 14rem; } }
 .skel-row { height: 58px; margin-bottom: 10px; }
 .stat.skel-stat { min-height: 84px; background: var(--panel); }
 .stat.skel-stat .skel { height: 26px; width: 44%; margin-bottom: 10px; } .stat.skel-stat .skel + .skel { height: 12px; width: 72%; margin: 0; }
@@ -3484,6 +3488,8 @@ const skelPanel = () => h("div", { class: "panel", "aria-hidden": "true" }, h("d
 // which must appear once in `text`; shown bold in the accent). A usage tip that quotes a control also has `control`: the
 // control's own label, on the page or in the extension (the test looks for it), which is its `em` or part of it. A usage
 // tip is about the page only: it names no terminal command, flag or terminal (the test checks). To add a tip, add a line: nothing else changes.
+// KIND_LABEL: the small label shown above each tip, by its kind (never typed into a tip's text). A new kind needs a label here.
+const KIND_LABEL = { hunt: "Job hunt tip", usage: "Jobwatch usage tip" };
 const WAIT_ACCENTS = ["indigo", "violet", "green", "amber", "rose", "blue", "teal"];  // the .wait-tip[data-accent] rules map each to a theme token
 const WAIT_LINES = [
   { icon: "target", accent: "indigo", kind: "hunt", text: "Tailor the headline, not the whole resume.", em: "Tailor the headline" },
@@ -3537,10 +3543,12 @@ const WAIT_LINES = [
   { icon: "calendar", accent: "teal", kind: "usage", text: "Put a day and time in a job's next step and it appears on the Interviews tab by itself.", em: "next step" },
 ];
 // WAIT-LINES-END
-// A tip as DOM: its icon in a soft circle, then its text with the key phrase in a <strong>. The accent drives the colours in CSS.
+// A tip as DOM: its icon in a soft circle, a small label for its kind, then its text with the key phrase in a <strong>.
+// The accent drives the colours in CSS (the label stays neutral). A screen reader reads "Job hunt tip: ..." in this order.
 function waitTip(tip) {
   const at = tip.text.indexOf(tip.em);
   return [h("span", { class: "wait-ico" }, icon(tip.icon, 24)),
+    h("span", { class: "wait-kind" }, KIND_LABEL[tip.kind]),
     h("span", { class: "wait-text" }, tip.text.slice(0, at), h("strong", {}, tip.em), tip.text.slice(at + tip.em.length))];
 }
 const WAIT_DEFAULT_S = 30, WAIT_SHOW_AFTER_S = 1, WAIT_ROTATE_S = 10, WAIT_MIN_SHOW_MS = 400;

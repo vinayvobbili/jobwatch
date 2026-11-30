@@ -52,6 +52,13 @@ def test_every_tip_has_its_fields_and_a_short_text_with_its_key_phrase_once():
     assert len(set(texts)) == len(texts)
 
 
+def test_every_kind_has_its_label_in_the_one_kind_label_map_and_no_tip_types_its_own():
+    labels = dict(FIELD.findall(re.search(r"const KIND_LABEL = \{(.*?)\};", BLOCK, re.S).group(1)))
+    assert labels == {"hunt": "Job hunt tip", "usage": "Jobwatch usage tip"}
+    assert set(labels) == set(KINDS)                                      # a new kind needs its label here
+    assert [t["text"] for t in tips() if any(label in t["text"] for label in labels.values())] == []
+
+
 def test_there_are_15_to_25_usage_tips_and_the_job_hunt_ones_are_still_there():
     assert 15 <= len(USAGE) <= 25
     hunt = [t for t in tips() if t["kind"] == "hunt"]
