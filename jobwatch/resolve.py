@@ -43,7 +43,8 @@ def pay_of(job: Job) -> tuple[int, int] | None:
     """The job's pay range: the board's own, else the yearly range its posting text states (a Greenhouse board often
     gives none, only the posting's "$238,400 - $330,200"). None when neither does, or the pay is an hourly rate."""
     if job.salary_min is not None and job.salary_max is not None:
-        return (job.salary_min, job.salary_max) if not job.is_rate else None
+        # a top alone (minimum 0) is no band
+        return (job.salary_min, job.salary_max) if job.salary_min and not job.is_rate else None
     found = parse_pay(job.description)
     return (found[0], found[1]) if found and not found[2] else None
 

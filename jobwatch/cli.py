@@ -120,6 +120,7 @@ from .store import (
     day,
     day_start,
 )
+from .text import sane_pay
 from .watch import (
     CHECKED,
     HELD,
@@ -1266,6 +1267,27 @@ def cmd_hidden(args, cfg, store):
         print(f"  {j['company']}: {j['title']}  ({j['kind'] + ': ' if since else ''}{j['why']})  `{j['key']}`")
     if h["more"]:
         print(f"  ...and {h['more']} more (--limit)")
+
+
+def cmd_pay_check(args, cfg, store):
+    """Stored jobs whose posted pay is under the plausibility floor (a typo like "$195" for $195,000: the page said
+    "$0K–$415K"): read-only. The next fetch of the job's board replaces what is kept."""
+    found = []
+    for job, rec in store.jobs(include_closed=True):
+        if job.salary_min is None or job.is_rate:
+            continue
+        if sane_pay(job.salary_min, job.salary_max) != (job.salary_min, job.salary_max or job.salary_min):
+            found.append({"key": job.key, "company": job.display_company, "title": job.title,
+                          "min": job.salary_min, "max": job.salary_max, "status": rec["status"],
+                          "closed": bool(rec.get("closed"))})
+    if args.format == "json":
+        print(json.dumps({"count": len(found), "jobs": found}, indent=2, ensure_ascii=False))
+        return
+    print(f"{len(found)} job(s) show a posted pay under $20K a year"
+          + (": the next fetch of their boards corrects them" if found else ""))
+    for j in found:
+        print(f"  {j['company']}: {j['title']}  (${j['min']:,}–${j['max'] or j['min']:,}; {j['status']}"
+              f"{', closed' if j['closed'] else ''})  `{j['key']}`")
 
 
 def cmd_logos(args, cfg, store):
@@ -3744,6 +3766,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--source", help="only this source's jobs (manual: from alert emails and links; greenhouse, ...)")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_hidden, read_only=True)
+
+    p = sub.add_parser("pay-check", help="stored jobs whose posted pay is under $20K a year (a typo on the board, "
+                       "shown as $0K): the next fetch corrects them. Read-only")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_pay_check, read_only=True)
 
     p = sub.add_parser("logos", help="look up the company logos the page shows (from each company's own site), "
                        "for the companies named or every one with an open job")

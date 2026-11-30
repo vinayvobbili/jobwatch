@@ -56,6 +56,7 @@ from .text import (
     is_remote,
     parse_pay,
     pay_period,
+    sane_pay,
     split_locations,
 )
 
@@ -429,19 +430,32 @@ def parse_ashby(data: dict, board: str) -> list[Job]:
             description=j.get("descriptionPlain") or html_to_text(j.get("descriptionHtml", "")),
         )
         comp = j.get("compensation") or {}
-        salaries = [c for t in comp.get("compensationTiers") or [] for c in t.get("components") or []
-                    if c.get("compensationType") == "Salary" and pay_period(c.get("interval")) and c.get("minValue")]
-        if salaries:  # "1 YEAR", or a rate ("1 HOUR") as the year's pay
-            job.set_pay(min(annual(c["minValue"], pay_period(c["interval"])) for c in salaries),
-                        max(annual(c.get("maxValue") or c["minValue"], pay_period(c["interval"]))
-                            for c in salaries),
-                        salaries[0].get("currencyCode") or "USD",
-                        pay_period(salaries[0]["interval"]) if len({pay_period(c["interval"]) for c in salaries}) == 1
-                        else "")
-        else:
+        salaries = _ashby_salaries(comp)
+        # A tier whose minimum is missing, zero or a typo ("$195" for $195,000) doesn't say where the range
+        # starts: the other tiers do, and only when none does is the top shown alone (set_pay keeps it as 0).
+        used = [s for s in salaries if (sane_pay(s[0], s[1]) or (0, 0))[0]] or salaries
+        if used:
+            pers = {s[3] for s in used}
+            job.set_pay(min(s[0] for s in used), max(s[1] for s in used), used[0][2],
+                        pers.pop() if len(pers) == 1 else "")  # "1 YEAR", or a rate ("1 HOUR") as the year's pay
+        if job.salary_min is None:
             _salary(job, comp.get("scrapeableCompensationSalarySummary") or job.description)
         jobs.append(job)
     return jobs
+
+
+def _ashby_salaries(comp: dict) -> list[tuple[int, int, str, str]]:
+    """(yearly min, yearly max, currency, period) of each Salary component of an Ashby posting's compensation,
+    its tiers' equity and bonus components left out; a missing figure is 0."""
+    found = []
+    for tier in comp.get("compensationTiers") or []:
+        for c in tier.get("components") or []:
+            per = pay_period(c.get("interval"))
+            if c.get("compensationType") == "Salary" and per and (c.get("minValue") or c.get("maxValue")):
+                low, high = c.get("minValue") or 0, c.get("maxValue") or c.get("minValue") or 0
+                found.append((annual(low, per), annual(high, per), c.get("currencyCode") or "USD",
+                              per if per != "year" else ""))
+    return found
 
 
 def parse_workable(data: dict, board: str) -> list[Job]:

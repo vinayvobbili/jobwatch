@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fixed: **a posted pay never shows "$0K" any more.** A role on a hosted board listed `Pay: Posted $0K–$190K` because
+  one of its pay tiers had a typo for a minimum ($95 for $95,000) and the range started at the lowest tier. Now a tier
+  with a missing, zero or too-small minimum is skipped, so the role reads `$115K–$190K` from the real tiers, and a
+  posting that gives only a top reads `up to $190K`. The rule is shared by every board (Greenhouse, Lever, Workable,
+  Workday, alerts and the rest, through `Job.set_pay`): a minimum under $20K a year is dropped, a range wholly under
+  it is no pay. A job already stored is corrected by its board's next fetch, which replaces the kept pay;
+  `jobwatch pay-check` (read-only) lists the stored jobs that still show one.
+
 - Fixed: **a posting that may have closed is no longer counted as open or as a good fit, and "checking" no longer lasts
   for good.** A Referrals card said "2 good fits of 22 open" when both fits had left the board days before. Now a
   job you never acted on that is still checking counts in neither: the card says "2 may have closed, checking" in a

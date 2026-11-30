@@ -76,6 +76,16 @@ def _dollars(number: str, k: str | None) -> int:
     return int(value * 1000) if k else int(value)
 
 
+def sane_pay(low: float | None, high: float | None) -> tuple[int, int] | None:
+    """A yearly pay range as it may be kept, whichever board gave it: a minimum under the plausibility floor (a
+    typo like "$195" for $195,000, a zero, a missing figure) is dropped to 0, "no minimum known", so the top
+    stands alone ("up to $415K"); None when no figure reaches the floor."""
+    low, high = low or 0, high or low or 0
+    if high < _LOWEST:
+        return None
+    return (int(low) if low >= _LOWEST else 0), int(high)
+
+
 def annual(amount: float, per: str) -> int:
     """A rate as the yearly pay it comes to: per is hour, day, week or month (or "year")."""
     return round(amount * PER_YEAR.get(per.lower(), 1))
@@ -154,10 +164,11 @@ RATE_UNITS = {"hour": "hr", "day": "day", "week": "wk", "month": "mo"}  # a rate
 
 def pay_label(low: int, high: int, per: str = "", currency: str = "") -> str:
     """A yearly pay range as the page shows it: "$150K–$196K". One that came from a rate says so, with the rate
-    first: "$40–$80/hr, about $83K–$166K a year"."""
+    first: "$40–$80/hr, about $83K–$166K a year". A posting with only a top (low 0) reads "up to $415K"."""
     cur = "" if currency in ("", "USD") else f" {currency}"
-    year = f"${low / 1000:.0f}K–${high / 1000:.0f}K{cur}" if high != low else f"${low / 1000:.0f}K{cur}"
-    if per not in RATE_UNITS:
+    year = (f"up to ${high / 1000:.0f}K{cur}" if not low else
+            f"${low / 1000:.0f}K–${high / 1000:.0f}K{cur}" if high != low else f"${low / 1000:.0f}K{cur}")
+    if per not in RATE_UNITS or not low:
         return year
     lo, hi = (f"{x / PER_YEAR[per]:,.2f}".removesuffix(".00") for x in (low, high))
     return f"${lo}{f'–${hi}' if hi != lo else ''}/{RATE_UNITS[per]}, about {year} a year"

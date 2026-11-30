@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
-from .text import RATE_UNITS, is_remote, pay_label
+from .text import RATE_UNITS, is_remote, pay_label, sane_pay
 
 
 @dataclass
@@ -20,7 +20,7 @@ class Job:
     remote: bool | None = None  # the posting's own remote flag, when it has one
     department: str = ""
     salary_min: int | None = None
-    salary_max: int | None = None
+    salary_max: int | None = None   # salary_min 0 with a max: the posting gave only its top
     currency: str = ""
     # The rate the posting gave when salary_min/max are the year it comes to: "hour" for "$40 - $80 per hour"
     # (also day, week, month). "" when the posting states a yearly pay.
@@ -60,9 +60,13 @@ class Job:
         return [k for k, has in kinds if has]
 
     def set_pay(self, low: int, high: int | None, currency: str = "", per: str = "") -> None:
-        """Keep a posted pay: the year's range, and the rate it was worked out from when it wasn't yearly."""
-        self.salary_min, self.salary_max, self.currency = low, high, currency or self.currency
-        self.pay_per = per if per in RATE_UNITS else ""
+        """Keep a posted pay: the year's range, and the rate it was worked out from when it wasn't yearly. Every
+        board's pay passes here, so an implausible one never shows (see sane_pay): a minimum under the floor is
+        kept as 0, "only the top is known" (pay() reads "up to $415K"), and a range wholly under it is no pay."""
+        kept = sane_pay(low, high)
+        self.salary_min, self.salary_max = kept if kept else (None, None)
+        self.currency = currency or self.currency
+        self.pay_per = per if kept and per in RATE_UNITS else ""
 
     @property
     def is_rate(self) -> bool:
