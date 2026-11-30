@@ -20,6 +20,7 @@ import json
 import re
 import zipfile
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 # Legal and filler words that differ between how a board and a profile name one company.
@@ -115,14 +116,14 @@ def ties_from_archive(files: dict[str, str]) -> dict[str, dict]:
             sender = profile_key(r.get("SENDER PROFILE URL", ""))
             others = [sender] if sender != me else [profile_key(u) for u in
                                                    (r.get("RECIPIENT PROFILE URLS") or "").split(",")]
-            date = (r.get("DATE") or "")[:10]
+            sent = (r.get("DATE") or "")[:10]
             for o in filter(None, others):
                 if o == me:
                     continue
                 t = tie(o)
                 t["messages"] = t.get("messages", 0) + 1
-                if date > t.get("last_message", ""):
-                    t["last_message"] = date
+                if sent > t.get("last_message", ""):
+                    t["last_message"] = sent
     for name in ("recommendations_received.csv", "recommendations_given.csv"):
         for r in _rows(files.get(name, ""), "First Name"):
             if key := _name_key(r.get("First Name", ""), r.get("Last Name", "")):
@@ -199,6 +200,18 @@ def hand_note(person: dict) -> str:
     """What is said beside someone added by hand: how you reach them, then your own words ("reach on WhatsApp; met
     at a conference")."""
     return "; ".join(filter(None, (REACH.get(person.get("reach", "")), (person.get("about") or "").strip())))
+
+
+def last_contact(person: dict) -> date | None:
+    """The day you last messaged this person (the contacts' last_message); for someone added by hand, the later of
+    that and the day you added them."""
+    days = []
+    for stamp in (person.get("last_message"), person.get("added_at") if person.get("by_hand") else None):
+        try:
+            days.append(date.fromisoformat((stamp or "")[:10]))
+        except ValueError:
+            pass
+    return max(days, default=None)
 
 
 def _order(p: dict) -> tuple:

@@ -24,6 +24,7 @@ from datetime import date, datetime
 from .comps import LIVE
 from .quiet import snoozed_until
 from .store import ENDED, IN_PROGRESS, Store
+from .watch import quiet_applications
 
 DUE_HOUR = 9
 MARKER = "jobwatch:"  # a notes line, then the application's key; one-offs carry none and are never synced
@@ -144,13 +145,15 @@ def waiting(next_step: str | None) -> bool:
     return not text or bool(WAITING.search(text))
 
 
-def item(job, rec: dict, everything: bool = False) -> dict | None:
+def item(job, rec: dict, everything: bool = False, q: dict | None = None) -> dict | None:
     """What the reminder for this application should be, or None when it should have none: it isn't open, has no
     follow-up day, or has nothing to do. A live stage (screening, interviewing, offer) always has something, snoozed
-    or not; an applied one needs a next step that is an action, not a wait. everything: every open one with a day."""
+    or not; an applied one needs a next step that is an action, not a wait, and isn't cold (`q`: its quiet.assess).
+    everything: every open one with a day."""
     if rec["status"] not in IN_PROGRESS or not rec.get("follow_up"):
         return None
-    if not everything and rec["status"] not in LIVE and (snoozed_until(rec) or waiting(rec.get("next_step"))):
+    if not everything and rec["status"] not in LIVE and (
+            snoozed_until(rec) or waiting(rec.get("next_step")) or (q and q["cold"])):
         return None
     notes = [rec["next_step"]] if rec.get("next_step") else []
     if job.url:
@@ -181,9 +184,10 @@ def refresh(cfg, store: Store, keys: list[str]) -> None:
         return
     try:
         items, drop = [], []
-        for key in dict.fromkeys(keys):
-            job, rec = store.find(key)
-            if want := item(job, rec, cfg.follow_ups == "reminders-all"):
+        rows = [store.find(key) for key in dict.fromkeys(keys)]
+        found = quiet_applications(cfg, store, rows)
+        for job, rec in rows:
+            if want := item(job, rec, cfg.follow_ups == "reminders-all", found.get(job.key)):
                 items.append(want)
             else:
                 drop.append(job.key)
@@ -200,8 +204,9 @@ def sync(cfg, store: Store) -> dict:
     if not enabled(cfg):
         return {"created": 0, "moved": 0, "deleted": 0, "kept": 0}
     everything = cfg.follow_ups == "reminders-all"
+    found = quiet_applications(cfg, store)
     items = [want for job, rec in store.jobs((*IN_PROGRESS, *ENDED), include_closed=True)
-             if (want := item(job, rec, everything))]
+             if (want := item(job, rec, everything, found.get(job.key)))]
     return _apply(items, [], prune=True)
 
 

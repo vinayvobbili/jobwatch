@@ -89,7 +89,8 @@ exactly what was sent.
 
 ## Other tools
 
-- `list_applications`: where every application stands, with follow-ups due and ones gone quiet.
+- `list_applications`: where every application stands, with follow-ups due and ones gone quiet. `group` says where
+  each sits (needs, waiting, quiet, closed); an application with no reply for 14 days is cold: quiet, never due.
 - `draft_followup`: a follow-up email for an application (about a week after it was sent), or with `thanks` a
   thank-you after an interview, written from the tracker by the local model. It only drafts: read the warnings,
   show the email, and leave sending it to the user.

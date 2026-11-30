@@ -17,7 +17,7 @@ from dataclasses import replace
 from urllib.parse import quote_plus, urlparse
 
 from . import contacts as people
-from . import dupes, jobpass, report, rounds, sources, suggest
+from . import dupes, jobpass, quiet, report, rounds, sources, suggest
 from .boardfirst import alert_link
 from .config import Config, ConfigError
 from .config import mark_staffing as mark_company
@@ -154,7 +154,9 @@ def place_text(places: list[str] | None) -> str:
     return "; ".join(places[:PLACES_SHOWN]) + (f" +{len(places) - PLACES_SHOWN}" if len(places) > PLACES_SHOWN else "")
 
 
-def _job(store: Store, job: Job, rec: dict, index: dupes.Index) -> dict:
+def _job(store: Store, job: Job, rec: dict, index: dupes.Index, quiet_found: dict[str, dict] | None = None) -> dict:
+    """`quiet_found`: the applications that have gone quiet or cold (watch.quiet_applications), so `due` agrees with the
+    Applications tab; without it `due` only says the follow-up day has come."""
     same = index.match(job, rec)
     pkg = Package(store.packages, job.key).summary()
     state = closed_state(rec)
@@ -166,7 +168,7 @@ def _job(store: Store, job: Job, rec: dict, index: dupes.Index) -> dict:
             "posted": job.posted.date().isoformat() if job.posted else None, "applied_at": rec.get("applied_at"),
             "status_at": _day(rec.get("status_at")), "next_step": rec.get("next_step"),
             "round": rec.get("round"), "length": rounds.length_of(rec), "follow_up": rec.get("follow_up"),
-            "due": report.due(rec), "note": rec.get("note"),
+            "due": report.follow_up_due(rec, (quiet_found or {}).get(job.key)), "note": rec.get("note"),
             "via": rec.get("via"), "package": pkg, "has_package": any(pkg.values()),
             "duplicate_of": same.to_dict() if same else None}
 
@@ -252,12 +254,13 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
     known = load_contacts(cfg)
     names = {best["name"], *(j.company for j in jobs)}
     counts = Counter(rec["status"] for _, rec in listed)
+    quiet_ = quiet.find(store.applications(), cfg.quiet, known=known)
     return {"company": best["name"], "query": text.strip(), "key": key,
             "staffing": staffing_of(cfg, best["name"], jobs),
             "counts": {s: counts[s] for s in counts},
-            "jobs": [{**_job(store, j, rec, index), "staffing": cfg.staffing(j)} for j, rec in shown],
+            "jobs": [{**_job(store, j, rec, index, quiet_), "staffing": cfg.staffing(j)} for j, rec in shown],
             "closed_unacted": closed_unacted, "checking_unacted": len(checking), "checking_passing": len(maybe),
-            "may_have_closed": [{**_job(store, j, rec, index), "staffing": cfg.staffing(j)}
+            "may_have_closed": [{**_job(store, j, rec, index, quiet_), "staffing": cfg.staffing(j)}
                                 for j, rec in maybe[:OPEN_SHOWN]],
             "more_open": len(listed) - len(shown), "statuses": list(statuses),
             "where": [w for w in where if w.strip()],
@@ -374,12 +377,13 @@ def _line(j: dict) -> list[str]:
     return [*out, f"    `{j['key']}`"]
 
 
-def mentions(store: Store, text: str) -> list[dict]:
+def mentions(store: Store, text: str, quiet_found: dict[str, dict] | None = None) -> list[dict]:
     """Every tracked job, whatever its status, open or closed, whose note, next step, via, title, company, key or
-    link contains the text (see Store.search): each as view() lists a job, plus its company."""
+    link contains the text (see Store.search): each as view() lists a job, plus its company. `quiet_found`: see
+    _job."""
     index, out = dupes.Index(store), []
     for job, rec in store.search(text):
-        j = {**_job(store, job, rec, index), "company": job.display_company}
+        j = {**_job(store, job, rec, index, quiet_found), "company": job.display_company}
         # the text view shows a note's latest dated entry: show the one that matched instead (json has it all)
         entries = re.split(r"\s(?=\d{4}-\d{2}-\d{2}\b)", " ".join((j["note"] or "").split()))
         j["note_match"] = next((e for e in entries if text.strip().lower() in e.lower()), None)
@@ -412,7 +416,8 @@ def term_pattern(term: str) -> re.Pattern:
 
 
 def posting_hits(store: Store, name: str, terms: list[str], include_closed: bool = False,
-                 only_open: bool = False, live=None) -> dict | None:
+                 only_open: bool = False, live=None,
+                 quiet_found: dict[str, dict] | None = None) -> dict | None:
     """The jobs of the company a name matches best (None when none matches) whose posting text holds any of the
     terms as whole words (see term_pattern), each as view() lists a job, plus `matches`: every term found with a
     bit of the text around its first occurrence. Reads the text jobwatch kept, which a live page can differ from;
@@ -421,7 +426,7 @@ def posting_hits(store: Store, name: str, terms: list[str], include_closed: bool
     or two; `scanned` counts the jobs read. With `live` (a function job -> the text of its page now, "" when it
     can't be read; see live_text) each job is read from its page instead of the kept text, falling back to the kept
     text when the page won't read (counted as `unreadable`); `in_saved` names the terms the kept text has, to show
-    what a live page added. Nothing is saved."""
+    what a live page added; `quiet_found`: see _job. Nothing is saved."""
     if not (terms := [t.strip() for t in terms if t.strip()]):
         raise ValueError("give at least one term to look for")
     if not (found := search(store, name, limit=1)):
@@ -443,7 +448,7 @@ def posting_hits(store: Store, name: str, terms: list[str], include_closed: bool
                 read = "saved (live page unreadable)"
                 unreadable.append(job.key)
         if matches:
-            out.append({**_job(store, job, rec, index), "company": job.display_company, "id": job.id,
+            out.append({**_job(store, job, rec, index, quiet_found), "company": job.display_company, "id": job.id,
                         "matches": matches, "read": read, "in_saved": [m["term"] for m in saved]})
     return {"company": found[0]["name"], "terms": terms, "scanned": scanned, "no_text": no_text,
             "unreadable": unreadable, "live": bool(live), "jobs": out}  # unreadable: the keys

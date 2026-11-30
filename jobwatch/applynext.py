@@ -42,6 +42,7 @@ from datetime import UTC, date, datetime
 
 from .advice import BUSY, TURNED_DOWN, WEEK, History
 from .config import ApplyNext, Config
+from .contacts import last_contact
 from .filters import STAFFING_WARNING
 from .store import STAGES, Store, closed_state
 from .watch import STRONG_FIT, Entry, place_problem, plural
@@ -151,23 +152,11 @@ def held(note: str | None) -> str:
     return why
 
 
-def _last_contact(person: dict) -> date | None:
-    """The day you last messaged this person (the contacts' last_message); for someone added by hand, the later of
-    that and the day you added them."""
-    days = []
-    for stamp in (person.get("last_message"), person.get("added_at") if person.get("by_hand") else None):
-        try:
-            days.append(date.fromisoformat((stamp or "")[:10]))
-        except ValueError:
-            pass
-    return max(days, default=None)
-
-
 def _recent(people: list[dict], setting: ApplyNext, today: date) -> list[dict]:
     """The contacts that count as a referral: messaged within referral_days days (0: all of them)."""
     if not setting.referral_days:
         return list(people)
-    return [p for p in people if (last := _last_contact(p)) and (today - last).days <= setting.referral_days]
+    return [p for p in people if (last := last_contact(p)) and (today - last).days <= setting.referral_days]
 
 
 def _referral(people: list[dict], recent: list[dict]) -> Reason | None:
@@ -316,7 +305,7 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime) -> Pick:
 
     basis = _basis(e)
     when = -(basis.timestamp() if basis else 0)
-    last = max((_last_contact(p) or date.min for p in recent), default=date.min)
+    last = max((last_contact(p) or date.min for p in recent), default=date.min)
     key = (group, -len(recent), -max((p.get("strength", 0) for p in recent), default=0), -last.toordinal(),
            wrong_place, staffing, band, -pay, -(score if score is not None else -1), hard, missing, when, job.key)
     return Pick(e, reasons, flags, group=group, key=key)

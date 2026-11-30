@@ -14,7 +14,8 @@ from jobwatch.web import ApiError, App
 from .conftest import TOKEN
 
 TODAY = date(2026, 10, 14)
-RULES = config.Quiet()  # applied 21 days, screening 14, interviewing 10, long 45
+RULES = config.Quiet(cold=0)  # applied 21 days, screening 14, interviewing 10, long 45, nothing cold (see COLD)
+COLD = config.Quiet()  # the defaults: an applied one with no reply for 14 days is cold
 
 
 class Frozen(date):
@@ -104,7 +105,7 @@ def test_a_snoozed_application_waits_for_its_day_in_the_apps_list_and_the_cli(st
     assert set(quiet.find(store.applications(), RULES, TODAY)) == {other}
     assert [j.key for j, _ in quiet.order(store.applications(), {}, TODAY)] == [other, key]
     out = report.applications_markdown(store.applications(), "2026-10-14")
-    assert "1 snoozed." in out and "**Snoozed** until 2026-11-13" in out
+    assert "(1 snoozed; `jobwatch quiet`)" in out and "**Snoozed** until 2026-11-13" in out
     # moving the follow-up by hand, a newer note, or ending the application ends the snooze
     store.track(key, follow_up="2026-10-20")
     assert quiet.snoozed_until(store.find(key)[1]) is None
@@ -212,6 +213,7 @@ def test_long_quiet_follow_ups_sort_below_the_fresh_ones(store):
 
 @pytest.fixture
 def seeded(watchlist, tmp_path):
+    watchlist.write_text(watchlist.read_text() + "quiet: {cold: 0}\n")  # the stage rules alone; cold has its own tests
     s = Store(tmp_path / "state.db")
     keys = {"stale": put(s, "Initech", "Old Role", news="2026-08-01", follow_up="2026-08-15"),
             "quiet": put(s, "Acme Robotics", "Controls Engineer", news="2026-09-10", follow_up="2026-09-20"),
@@ -238,7 +240,8 @@ def test_cli_quiet_says_so_when_nothing_is_quiet(watchlist, capsys):
 def test_cli_names_who_you_know_and_follows_the_quiet_settings(watchlist, seeded, tmp_path, capsys):
     (tmp_path / "Connections.csv").write_text("First Name,Last Name,URL,Email Address,Company,Position,Connected On\n"
                                               "Ana,Li,https://example.test/ana,,Acme Robotics,Engineer,01 Jan 2024\n")
-    watchlist.write_text(watchlist.read_text() + "connections: Connections.csv\nquiet: {applied: 30}\n")
+    watchlist.write_text(watchlist.read_text().replace("quiet: {cold: 0}", "quiet: {applied: 30, cold: 0}")
+                         + "connections: Connections.csv\n")
     cli.main(["-c", str(watchlist), "quiet"])
     out = capsys.readouterr().out
     assert "Gone quiet (2)" in out and "You know: Ana Li (Engineer)" in out
@@ -247,12 +250,12 @@ def test_cli_names_who_you_know_and_follows_the_quiet_settings(watchlist, seeded
 def test_cli_apps_sorts_stale_below_and_due_collapses_them(watchlist, seeded, capsys):
     cli.main(["-c", str(watchlist), "apps"])
     out = capsys.readouterr().out
-    assert "3 applied. **3 to follow up on now.** 2 gone quiet (`jobwatch quiet`)." in out
+    assert "3 applied. **2 to follow up on now.** Needs you 2, waiting 0, quiet 1 (`jobwatch quiet`), closed 0." in out
     assert out.index("Acme Robotics") < out.index("Globex") < out.index("Initech")  # the stale one last
     cli.main(["-c", str(watchlist), "apps", "--due"])
     out = capsys.readouterr().out
     assert "Initech" not in out and "Acme Robotics" in out and "Globex" in out
-    assert out.rstrip().endswith("1 more due, quiet for 45+ days: `jobwatch quiet`.")
+    assert out.rstrip().endswith("1 more past their follow-up day, cold or quiet for 45+ days: `jobwatch quiet`.")
 
 
 def test_cli_apps_due_with_nothing_due_says_so(watchlist, tmp_path, capsys):
@@ -280,7 +283,8 @@ def test_mcp_list_applications_has_a_quiet_field(watchlist, seeded, monkeypatch)
     assert got[seeded["fresh"]] is None
     assert (got[seeded["quiet"]]["move"], got[seeded["quiet"]]["days"]) == ("nudge", 34)
     assert got[seeded["stale"]]["long"] and got[seeded["stale"]]["move"] == "close"
-    assert [r["key"] for r in mcp_server.list_applications(due_only=True)][-1] == seeded["stale"]
+    # a long-quiet one is parked, so it is no follow-up due
+    assert [r["key"] for r in mcp_server.list_applications(due_only=True)] == [seeded["quiet"], seeded["fresh"]]
     assert "quiet" in mcp_server.list_applications.__doc__
 
 
@@ -317,9 +321,11 @@ def test_the_snooze_endpoint_needs_the_token(server):
 def test_quiet_settings(tmp_path):
     path = tmp_path / "w.yaml"
     path.write_text("companies: []\nquiet: {applied: 30, long: 0}\n")
-    assert config.load(path).quiet == config.Quiet(applied=30, screening=14, interviewing=10, long=0)
+    assert config.load(path).quiet == config.Quiet(applied=30, screening=14, interviewing=10, long=0, cold=14)
+    path.write_text("companies: []\nquiet: {cold: 7}\n")
+    assert config.load(path).quiet == config.Quiet(cold=7)
     path.write_text("companies: []\n")
-    assert config.load(path).quiet == RULES
+    assert config.load(path).quiet == COLD == config.Quiet(21, 14, 10, 45, 14)
     for bad, match in (("{applied: -1}", r"quiet\.applied"), ("{offer: 3}", "unknown quiet"),
                        ("7", "quiet looks like")):
         path.write_text(f"companies: []\nquiet: {bad}\n")
@@ -335,3 +341,77 @@ def test_only_open_applications_and_queued_jobs_come_due(status, due):
     rec = {"status": status, "follow_up": "2026-01-05"}
     assert report.due(rec, today="2026-01-06") is due
     assert report.due(rec, today="2026-01-04") is False  # not yet
+
+
+# -- cold: an applied one with no reply for quiet.cold days is quiet, never a follow-up
+
+@pytest.mark.parametrize("news, cold", [("2026-09-30", True), ("2026-09-01", True), ("2026-10-01", False)])
+def test_an_applied_one_goes_cold_after_the_days_set_and_not_before(store, news, cold):
+    got = assess(store, put(store, "Initech", "Field Engineer", news=news), rules=COLD)
+    assert bool(got and got["cold"]) is cold
+    if cold:
+        assert got["move"] in ("cold", "close") and quiet.parked(got)
+    else:
+        assert got is None  # 13 days: inside quiet.applied (21) as well
+
+
+def test_what_does_not_go_cold(store):
+    ahead = put(store, "Initech", "Field Engineer", news="2026-09-25", follow_up="2026-10-25")  # a day you set ahead
+    today = put(store, "Globex", "Data Analyst", news="2026-09-25", follow_up="2026-10-14")
+    screening = put(store, "Umbrella", "Platform Engineer", "screening", news="2026-09-25")
+    asleep = put(store, "Hooli", "Analyst", news="2026-09-25")
+    store.snooze(asleep, 30)
+    assert assess(store, ahead, rules=COLD) is None
+    assert assess(store, today, rules=COLD)["cold"]  # its follow-up day is today: nothing ahead
+    got = assess(store, screening, rules=COLD)
+    assert got and not got["cold"] and not quiet.parked(got)  # a reply came: quiet by its own days, still a follow-up
+    assert assess(store, asleep, rules=COLD) is None
+    assert assess(store, put(store, "Acme Robotics", "Controls Engineer", news="2026-09-25"), rules=RULES) is None
+
+
+def test_cold_is_set_in_one_place_and_zero_turns_it_off(store, tmp_path):
+    key = put(store, "Initech", "Field Engineer", news="2026-09-25")
+    assert assess(store, key, rules=config.Quiet(cold=20)) is None  # 19 days
+    assert assess(store, key, rules=config.Quiet(cold=19))["cold"]
+    assert assess(store, key, rules=config.Quiet(cold=0)) is None
+
+
+def test_a_note_a_stage_change_or_a_day_ahead_brings_a_cold_one_back(store):
+    key = put(store, "Initech", "Field Engineer", news="2026-09-25", follow_up="2026-09-27")
+    assert assess(store, key, rules=COLD)["cold"]
+    store.track(key, follow_up="2026-10-20")
+    assert assess(store, key, rules=COLD) is None
+    store.track(key, follow_up="2026-09-27")
+    assert assess(store, key, rules=COLD)["cold"]
+    store.add_note(key, "recruiter said the team is reviewing")
+    assert assess(store, key, rules=COLD) is None
+    other = put(store, "Globex", "Data Analyst", news="2026-09-25")
+    store.set_status([other], "screening")
+    assert not (assess(store, other, rules=COLD) or {}).get("cold")
+
+
+def test_someone_you_are_in_touch_with_there_keeps_it_from_going_cold(store, watchlist):
+    from jobwatch import watch
+
+    key = put(store, "Initech", "Field Engineer", news="2026-09-25")
+    cfg = config.load(watchlist)
+    assert watch.quiet_applications(cfg, store, today=TODAY)[key]["cold"]
+    store.add_person("Ana Li", "Initech", "Engineer", added_at="2026-10-08T09:00:00+00:00")  # added six days ago
+    assert key not in watch.quiet_applications(cfg, store, today=TODAY)
+    store.db.execute("UPDATE added_people SET added_at='2026-09-01T09:00:00+00:00'")  # long ago: no longer in touch
+    store.db.commit()
+    assert watch.quiet_applications(cfg, store, today=TODAY)[key]["cold"]
+
+
+def test_a_cold_one_is_no_follow_up_and_sits_in_quiet():
+    rec = {"status": "applied", "follow_up": "2026-10-01"}
+    cold = {"cold": True, "long": False}
+    assert report.due(rec, "2026-10-14") and not report.follow_up_due(rec, cold, "2026-10-14")
+    assert report.follow_up_due(rec, {"cold": False, "long": False}, "2026-10-14")
+    assert report.follow_up_due(rec, None, "2026-10-14")
+    assert report.group_of(rec, cold, "2026-10-14") == "quiet"
+    assert report.group_of(rec, None, "2026-10-14") == "needs"
+    assert report.group_of({**rec, "follow_up": None}, None, "2026-10-14") == "waiting"
+    live = {"status": "screening", "follow_up": None}
+    assert report.group_of(live, {"cold": False, "long": False}, "2026-10-14") == "needs"
+    assert report.group_of({"status": "withdrawn", "follow_up": "2026-01-01"}, cold, "2026-10-14") == "closed"

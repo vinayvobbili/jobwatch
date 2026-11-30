@@ -26,6 +26,7 @@ from . import (
     lca,
     levels,
     linkedin,
+    quiet,
     scorecontext,
     sources,
     suggest,
@@ -572,17 +573,18 @@ def pace(cfg: Config, store: Store, today: date | None = None) -> dict | None:
     return {"applied": n, "daily": p.daily, "max": p.max, "met": n >= p.daily, "at_max": n >= p.max, "line": line}
 
 
-def load_contacts(cfg: Config) -> Contacts | None:
+def load_contacts(cfg: Config, store: Store | None = None) -> Contacts | None:
     """The people you know: the watchlist's connections file, if it has one, and whoever was added by hand (kept in the
     state file, so they are listed with or without a connections file). A missing file only warns: it's a hint,
-    not a filter. None when there is nobody."""
+    not a filter. None when there is nobody. `store`: the state file already open (else it is opened here)."""
     try:
-        store = Store(cfg.state)
+        own = store or Store(cfg.state)
         try:
-            feedback = store.contact_feedback()  # whom to use and not to, from the page, CLI or an assistant
-            added = store.added_people()
+            feedback = own.contact_feedback()  # whom to use and not to, from the page, CLI or an assistant
+            added = own.added_people()
         finally:
-            store.close()
+            if own is not store:
+                own.close()
         if cfg.connections:
             try:
                 return Contacts.load(cfg.connections, cfg.connections_skip, feedback, cfg.employer, added)
@@ -592,6 +594,15 @@ def load_contacts(cfg: Config) -> Contacts | None:
     except (OSError, ValueError, sqlite3.Error) as e:
         print(f"jobwatch: connections skipped: {e}", file=sys.stderr)
         return None
+
+
+def quiet_applications(cfg: Config, store: Store, rows: list[tuple[Job, dict]] | None = None,
+                       today: date | None = None) -> dict[str, dict]:
+    """{key: quiet.assess(...)} for the applications that have gone quiet or cold (every application when `rows`
+    is None), with the people you know counted: the one place each list, count and tool gets what decides whether
+    an application is a follow-up due (report.follow_up_due), so they agree."""
+    return quiet.find(store.applications() if rows is None else rows, cfg.quiet, today,
+                      known=load_contacts(cfg, store))
 
 
 def queue(cfg: Config, store: Store, pay_budget: int = 0) -> list[Entry]:

@@ -28,7 +28,7 @@ from .config import Chat, Config
 from .resume import resume_text
 from .score import load_api_key, resume_id
 from .store import Store
-from .watch import MANY_ROLES, build_digest, scorable
+from .watch import MANY_ROLES, build_digest, quiet_applications, scorable
 
 MAX_MESSAGE = 8000
 LOCAL_URL = "http://127.0.0.1:8010/v1"  # the shared local model server, unless LOCAL_LLM_URL says otherwise
@@ -134,9 +134,10 @@ def home_context(cfg: Config, store: Store) -> str:
     if len(d.entries) > 40:
         out.append(f"- …and {len(d.entries) - 40} more")
     apps = store.applications()
+    found = quiet_applications(cfg, store, apps)
     out.append(f"\n## The user's applications ({len(apps)}, follow-ups due first)")
     for j, rec in apps[:60]:
-        due = " (due)" if report.due(rec) else ""
+        due = " (due)" if report.follow_up_due(rec, found.get(j.key)) else ""
         bits = [f"{j.display_company} — {j.title}: {rec['status']}",
                 f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
                 f"next step: {rec['next_step']}" if rec.get("next_step") else "",

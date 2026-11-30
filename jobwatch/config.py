@@ -671,24 +671,30 @@ def _apply_next(raw, path: Path) -> ApplyNext:
 class Quiet:
     """quiet in the watchlist: days without news (a stage change or a note) before an application counts as
     gone quiet, by stage; 0 never counts that stage. `long`: days after which a quiet one stops crowding the
-    follow-ups due (it sorts below the fresh ones). The days a stage waits shrink as it gets closer to an offer."""
+    follow-ups due (it sorts below the fresh ones). The days a stage waits shrink as it gets closer to an offer.
+    `cold`: days with no reply after which an application still at applied, with nobody involved (no recent contact
+    there) and no follow-up day ahead, is cold: it goes under Gone quiet by itself and is never a follow-up due;
+    0 never turns one cold."""
     applied: int = 21
     screening: int = 14
     interviewing: int = 10
     long: int = 45
+    cold: int = 14
+
+
+QUIET_ZERO = {"long": "0 never sorts them below", "cold": "0 never turns one cold"}
 
 
 def _quiet(raw, path: Path) -> Quiet:
     if raw is None:
         return Quiet()
     if not isinstance(raw, dict):
-        raise ConfigError(f"{path}: quiet looks like {{applied: 21, screening: 14, interviewing: 10, long: 45}}, "
-                          f"got {raw!r}")
+        raise ConfigError(f"{path}: quiet looks like {{applied: 21, screening: 14, interviewing: 10, long: 45, "
+                          f"cold: 14}}, got {raw!r}")
     unknown = set(raw) - set(Quiet.__dataclass_fields__)
     if unknown:
         raise ConfigError(f"{path}: unknown quiet setting(s): {', '.join(sorted(unknown))}")
-    return Quiet(**{k: _whole(raw.get(k, getattr(Quiet, k)), f"quiet.{k}", path,
-                              "0 never counts it" if k != "long" else "0 never sorts them below")
+    return Quiet(**{k: _whole(raw.get(k, getattr(Quiet, k)), f"quiet.{k}", path, QUIET_ZERO.get(k, "0 never counts it"))
                     for k in Quiet.__dataclass_fields__})
 
 
@@ -1817,11 +1823,14 @@ filters:
 # An application with no news (a stage change or a note) for this many days has gone quiet: the Applications
 # page groups them, `jobwatch quiet` lists them with what to do next, and one that's quiet for `long` days
 # stops crowding the follow-ups due. Nothing is ever changed for you. 0 never counts that stage.
+# cold: an application still at applied with no reply for this many days, nobody involved and no follow-up day
+# ahead, is cold: it sits under Gone quiet by itself and is never a follow-up due. 0 never turns one cold.
 # quiet:
 #   applied: 21
 #   screening: 14
 #   interviewing: 10
 #   long: 45
+#   cold: 14
 
 # Apply next, the order of the queue (the Queue tab, `jobwatch queue`): only a contact you messaged in the past
 # referral_days days counts as a referral for the order (someone added by hand counts from the day you added them);

@@ -92,10 +92,17 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   the rest of the page stays. The page itself is there the moment you open it, saying "Starting…" with the
   seconds until the program answers, which on a big history can take a few seconds after a restart.
 - **Applications:** every job you applied to and where it stands (applied, screening, interviewing, offer,
-  rejected, withdrawn, closed by company), with the next step and a follow-up day. Those due come first. Filter with
-  the pills over the list (or click the pipeline bar): **Live** (screening, interviewing, offer), **Waiting** (applied,
-  follow-up ahead), **Follow up now** and each status. Picking **Rejected** or **Withdrawn** adds a row of smaller
-  pills under them, one for each furthest stage reached (recruiter screen, hiring manager, tech interview, and so on,
+  rejected, withdrawn, closed by company), with the next step and a follow-up day. Every application is in exactly
+  one of four groups, the chips on the top row, and their counts (and the four tiles above) add up to **All**:
+  **Needs you** (a follow-up to act on now, or someone replied: screening, interviewing, offer), **Waiting**
+  (applied, within the quiet days: nothing to do yet), **Quiet** (no news for weeks, or snoozed; see
+  [Applications that go quiet](tracking.md#applications-that-go-quiet)) and **Closed** (rejected, withdrawn, closed by
+  company). By default the list shows what needs you, then what is waiting, with Quiet and Closed folded away below.
+  Pick a group and a second row of smaller chips shows its stages with counts (**Awaiting reply** is an application
+  at `applied` that nobody has answered; **Snoozed** sits under Quiet); pick the group again to go back to All. The
+  group is kept in the address (`#applied/quiet`) and in this browser. Click the pipeline bar to cut across the
+  groups by status. Picking **Rejected** or **Withdrawn** adds a third row of smaller
+  chips, one for each furthest stage reached (recruiter screen, hiring manager, tech interview, and so on,
   with counts), each listing its applications with
   [the evidence](tracking.md#who-interviewed-then-said-no). Switch between **Cards** and a sortable **Table**.
   **Add an application** covers jobs you found elsewhere, such as a referral or a recruiter. A posting that

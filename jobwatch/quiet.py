@@ -1,5 +1,7 @@
 """Applications that have gone quiet: no stage change or note for a while. For each, whether its posting is
-still open and what to do next. A suggestion only: nothing here changes an application."""
+still open and what to do next. A cold one (applied, no reply for quiet.cold days, nobody involved) is also quiet
+by itself and never a follow-up due: parked(). Nothing here changes an application; what is cold is worked out
+each time from its dates and notes, so a note or a stage change brings it back."""
 
 from __future__ import annotations
 
@@ -7,7 +9,7 @@ import re
 from datetime import date, datetime
 
 from .config import Quiet
-from .contacts import Contacts
+from .contacts import Contacts, last_contact
 from .models import Job
 from .store import ENDED, STAGES, closed_state
 
@@ -15,6 +17,7 @@ SNOOZED = "Snoozed"  # a note line starting with this is a snooze (see Store.sno
 _LINE = re.compile(r"(\d{4}-\d{2}-\d{2}): (.*?)(?=\s\d{4}-\d{2}-\d{2}: |$)", re.S)
 _SNOOZE_UNTIL = re.compile(r"follow up (\d{4}-\d{2}-\d{2})")
 NUDGE = "A short check-in to the recruiter or a contact."
+COLD = "No reply, so it's cold: nothing to chase. A note, a stage change or a follow-up day ahead brings it back."
 
 
 def _day(text: str | None) -> date | None:
@@ -55,24 +58,49 @@ def snoozed_until(rec: dict, today: date | None = None) -> str | None:
     return until if m and m.group(1) == until and until > (today or date.today()).isoformat() else None
 
 
+def _in_touch(job: Job, known: Contacts | None, today: date, window: int) -> bool:
+    """You messaged someone you know at this company (or added them by hand) within the last `window` days: a
+    referral or a conversation may be in flight, so a quiet application there isn't cold."""
+    return any((last := last_contact(p)) and (today - last).days <= window
+               for p in (known.at(job.display_company, job.company) if known else []))
+
+
+def _cold(job: Job, rec: dict, quiet: Quiet, days: int, today: date, known: Contacts | None) -> bool:
+    """Still at applied (nobody has replied: a recruiter, a screen or a rejection moves it on) for quiet.cold days
+    with no news, and nobody involved: no follow-up day ahead (one you set yourself means you are waiting for it)
+    and no contact there messaged in the last quiet.cold days."""
+    return (rec["status"] == "applied" and bool(quiet.cold) and days >= quiet.cold
+            and (rec.get("follow_up") or "") <= today.isoformat()
+            and not _in_touch(job, known, today, quiet.cold))
+
+
+def parked(q: dict | None) -> bool:
+    """A quiet application (see assess) that is no follow-up due: it went cold, or has been quiet for so long
+    that it only clutters the list."""
+    return bool(q and (q["cold"] or q["long"]))
+
+
 def assess(job: Job, rec: dict, quiet: Quiet, today: date | None = None,
            known: Contacts | None = None) -> dict | None:
     """None for an application that isn't quiet. Else: days (since the last news), since (that day),
-    posting_open, long (quiet longer than `quiet.long`), move ("nudge", or "close" when the posting is gone or
-    it's long quiet), advice (a sentence), and contacts (people you know there, when asked for a nudge)."""
-    stage = rec["status"]
+    posting_open, long (quiet longer than `quiet.long`), cold (applied, no reply for `quiet.cold` days and nobody
+    involved: see _cold), move ("nudge", "cold", or "close" when the posting is gone or it's long quiet), advice (a
+    sentence), and contacts (people you know there, when asked for a nudge). A cold one is quiet whatever
+    `quiet.applied` says: it goes under Gone quiet and is no follow-up due (see parked)."""
+    stage, today = rec["status"], today or date.today()
     wait = getattr(quiet, stage, 0) if stage in STAGES and stage not in ENDED else 0
-    if not wait or snoozed_until(rec, today) or not (since := last_news(rec)):
+    if snoozed_until(rec, today) or not (since := last_news(rec)):
         return None
-    days = ((today or date.today()) - since).days
-    if days < wait:
+    days = (today - since).days
+    cold = _cold(job, rec, quiet, days, today, known)
+    if not cold and (not wait or days < wait):
         return None
     is_open, long = closed_state(rec) != "closed", bool(quiet.long) and days >= quiet.long
     close = not is_open or long
     why = "its posting is gone" if not is_open else f"nothing for {days} days"
-    return {"days": days, "since": since.isoformat(), "posting_open": is_open, "long": long,
-            "move": "close" if close else "nudge",
-            "advice": f"Likely closed ({why}): mark it rejected or withdrawn." if close else NUDGE,
+    return {"days": days, "since": since.isoformat(), "posting_open": is_open, "long": long, "cold": cold,
+            "move": "close" if close else "cold" if cold else "nudge",
+            "advice": f"Likely closed ({why}): mark it rejected or withdrawn." if close else COLD if cold else NUDGE,
             "contacts": [] if close or not known else known.at(job.display_company, job.company)}
 
 
@@ -85,7 +113,8 @@ def find(rows: list[tuple[Job, dict]], quiet: Quiet, today: date | None = None,
 
 def order(rows: list[tuple[Job, dict]], found: dict[str, dict],
           today: date | None = None) -> list[tuple[Job, dict]]:
-    """Applications as given (see Store.applications), but the snoozed ones and the open ones that are long quiet
-    go below the fresher ones, so a due list isn't flooded by follow-ups nobody answered; ended ones stay last."""
+    """Applications as given (see Store.applications), but the snoozed ones and the open ones that are cold or long
+    quiet go below the fresher ones, so a due list isn't flooded by follow-ups nobody answered; ended ones stay
+    last."""
     return sorted(rows, key=lambda r: (r[1]["status"] in ENDED, bool(snoozed_until(r[1], today)),
-                                       bool(found.get(r[0].key, {}).get("long"))))
+                                       parked(found.get(r[0].key))))

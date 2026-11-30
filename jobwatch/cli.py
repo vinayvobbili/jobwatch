@@ -149,6 +149,7 @@ from .watch import (
     pool_id,
     pools,
     queue,
+    quiet_applications,
     rescore_line,
     save_job,
     scorable,
@@ -1405,7 +1406,7 @@ def cmd_company(args, cfg, store):
 def cmd_search(args, cfg, store):
     """Tracked jobs of any status with the text in their note, next step, source, title or company: read-only."""
     text = " ".join(args.text)
-    found = company.mentions(store, text)
+    found = company.mentions(store, text, quiet_applications(cfg, store))
     print(json.dumps(found, indent=2, ensure_ascii=False) if args.format == "json" else
           company.mentions_text(found, text))
 
@@ -1413,7 +1414,8 @@ def cmd_search(args, cfg, store):
 def cmd_grep(args, cfg, store):
     """A company's tracked jobs whose posting text holds any of the terms as whole words: read-only."""
     v = company.posting_hits(store, " ".join(args.name), args.term, include_closed=args.closed,
-                             only_open=args.open, live=company.live_text if args.live else None)
+                             only_open=args.open, live=company.live_text if args.live else None,
+                             quiet_found=quiet_applications(cfg, store))
     print(json.dumps(v, indent=2, ensure_ascii=False) if args.format == "json" else
           company.posting_hits_text(v, " ".join(args.name)))
 
@@ -1655,13 +1657,13 @@ def cmd_applications(args, cfg, store):
                              "not with --due or -o")
         return cmd_applications_reached(args, cfg, store)
     rows = store.applications()
-    found = quiet.find(rows, cfg.quiet, known=load_contacts(cfg))
+    found = quiet_applications(cfg, store, rows)
     rows, more = quiet.order(rows, found), ""  # snoozed ones sit below the live ones, and aren't quiet (quiet.find)
     if args.due:
-        rows = [r for r in rows if report.due(r[1])]
-        stale = [r for r in rows if found.get(r[0].key, {}).get("long")]
-        rows = [r for r in rows if r not in stale]
-        more = f"{len(stale)} more due, quiet for {cfg.quiet.long}+ days: `jobwatch quiet`." if stale else ""
+        parked = [r for r in rows if report.due(r[1]) and not report.follow_up_due(r[1], found.get(r[0].key))]
+        rows = [r for r in rows if report.follow_up_due(r[1], found.get(r[0].key))]
+        more = (f"{len(parked)} more past their follow-up day, cold or quiet for {cfg.quiet.long}+ days: "
+                "`jobwatch quiet`.") if parked else ""
         if not rows:  # applications there may be; none of them is due
             _write(" ".join(("Nothing to follow up on now.", more)).strip() + "\n", args.out)
             return
@@ -1672,7 +1674,7 @@ def cmd_applications(args, cfg, store):
 
 def cmd_quiet(args, cfg, store):
     rows = store.applications()
-    _write(report.quiet_markdown(rows, quiet.find(rows, cfg.quiet, known=load_contacts(cfg))), args.out)
+    _write(report.quiet_markdown(rows, quiet_applications(cfg, store, rows)), args.out)
 
 
 def cmd_backup(args, cfg, store):

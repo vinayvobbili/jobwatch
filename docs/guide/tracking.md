@@ -70,21 +70,36 @@ has something to work from; the posting kept with the application is replaced wi
 
 Many applications never get a reply, and their follow-up days pile up in the past. An application with no news
 (a stage change or a note) for a few weeks has **gone quiet**: 21 days at `applied`, 14 at `screening`, 10 at
-`interviewing`; one still at `applied` counts from the day you applied. Set your own in the watchlist (0 never
-counts that stage):
+`interviewing`; one still at `applied` counts from the day you applied.
+
+**No reply for 14 days is cold.** An application at `applied` with no news for `cold` days (14) is quiet whatever
+its stage days say, and it is never a follow-up to chase: it leaves "Follow up now", the follow-up counts, the
+digest, `jobwatch apps --due`, the MCP `due_only` and its Apple Reminder, and sits under **Quiet** on the Applications
+page. It is worked out each time, never stored, so there is a way back: a note, a stage change (to screening, say) or
+a follow-up day ahead of today puts it back among the live ones at once. A cold application is left alone when:
+
+- you set a follow-up day yourself that is still ahead (that is a decision, not a leftover)
+- it is at `screening`, `interviewing` or `offer` (someone replied: those follow the days above)
+- it is snoozed (it waits for its day)
+- someone you know at that company has been messaged, or added by hand, within the last `cold` days: a person is
+  involved, so a referral or a recruiter conversation is not treated as silence
+
+A note of any kind counts as news, an assistant's too, so a note like "no word yet" starts the 14 days again. Set
+your own in the watchlist (0 never counts that stage, and `cold: 0` turns the rule off):
 
 ```yaml
 quiet:
   applied: 21
   screening: 14
   interviewing: 10
-  long: 45        # quiet this long, a follow-up due sorts below the fresh ones and is only counted
+  long: 45        # quiet this long, a follow-up due sorts below the fresh ones and is never counted
+  cold: 14        # applied, no news for this long, nobody involved: quiet, never a follow-up
 ```
 
 ```
 jobwatch quiet                  # each one: days quiet, whether its posting is still up, and what to do next
 jobwatch snooze c1 --days 7     # push the follow-up out, keeping the stage; noted in its history
-jobwatch apps --due             # the fresh follow-ups, then "2 more due, quiet for 45+ days"
+jobwatch apps --due             # the fresh follow-ups, then "2 more past their follow-up day, cold or quiet for 45+ days"
 ```
 
 An application that is over (rejected or withdrawn) has nothing to follow up, so marking it so, by any route
@@ -102,8 +117,10 @@ The suggestion is a short check-in to the recruiter or a contact (people you kno
 [Who you know there](contacts.md#who-you-know-there)), or, when the posting has closed (`jobwatch check` records that) or
 it has been quiet for `long` days, "likely closed: mark it rejected or withdrawn". jobwatch only suggests: it
 never changes a status. A snooze isn't news, so a snoozed application stays quiet until you hear something. On
-the Applications page they sit under **Gone quiet** with one-click Snooze 7 days, Mark withdrawn, Mark rejected
-and Add note; the MCP `list_applications` gives each a `quiet` field.
+the Applications page they sit in the **Quiet** group (folded away, with the cold rule and how many are snoozed in its
+heading) with a "Quiet N days" line and no follow-up prompt, and one-click Snooze 7 days, Mark withdrawn, Mark
+rejected and Add note; the MCP `list_applications` gives each a `quiet` field and a `group` (needs, waiting, quiet or
+closed: the page's groups, which `jobwatch apps` counts too).
 
 ## Follow-up and thank-you drafts
 

@@ -901,29 +901,47 @@ console.log(JSON.stringify(["score", "pay", "mail", "boards", "something-else"].
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
-def test_applications_sort_into_live_first_groups_and_the_filter(tmp_path):
-    """Snoozed and closed ones leave the lists that need you; Live and Waiting narrow what is left."""
+def test_applications_groups_and_stages_add_up_to_all(tmp_path):
+    """The top row's four groups are exclusive and add up to All; under a group its stage chips add up to the group
+    (a snoozed one is its own stage); a group and a stage narrow the list; the bare applied stage is Awaiting reply."""
     page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
     fresh_due = re.search(r"^const freshDue = .*;$", page, re.M).group(0)
     js = tmp_path / "apps.js"
-    js.write_text(fresh_due + "\n" + page_function("isEndedStatus") + "\n" + page_function("appGroup") + "\n"
-                  + page_function("appLiveMatch") + """
-const out = [
-  { status: "interviewing" }, { status: "interviewing", due: true }, { status: "applied", quiet: { long: false } },
-  { status: "applied", quiet: { long: true }, due: true }, { status: "applied" },
-  { status: "applied", quiet: { long: false }, snoozed_until: "2026-12-01" }, { status: "rejected" },
-  { status: "withdrawn", snoozed_until: "2026-12-01" },
-].map(appGroup);
-const today = "2026-11-12", wait = { status: "applied", follow_up: "2026-11-20" };
-out.push([appLiveMatch({ status: "screening" }, "live", today), appLiveMatch(wait, "live", today),
-  appLiveMatch(wait, "waiting", today), appLiveMatch({ status: "applied", follow_up: "2026-11-12" }, "waiting", today),
-  appLiveMatch({ status: "applied" }, "waiting", today), appLiveMatch({ status: "rejected" }, "all", today)]);
-console.log(JSON.stringify(out));
+    js.write_text(page_const("STAGE_NAMES") + "\n" + page_const("APP_GROUPS") + "\n" + page_const("stageLabel") + "\n"
+                  + fresh_due + "\n" + page_function("isEndedStatus") + "\n" + page_const("appGroup") + "\n"
+                  + page_const("appStage") + "\n" + page_function("appMatch") + "\n" + page_function("groupCounts")
+                  + "\n" + page_function("stageChips") + """
+const stages = ["applied", "screening", "interviewing", "offer", "rejected", "withdrawn", "closed"];
+const all = [
+  { status: "interviewing", group: "needs" }, { status: "applied", group: "needs", due: true },
+  { status: "applied", group: "waiting" }, { status: "applied", group: "waiting" },
+  { status: "applied", group: "quiet" }, { status: "screening", group: "quiet" },
+  { status: "applied", group: "quiet", snoozed_until: "2026-12-01" },
+  { status: "rejected", group: "closed" }, { status: "withdrawn", group: "closed" },
+  { status: "closed", group: "closed" },
+];
+const n = groupCounts(all);
+const sums = APP_GROUPS.map(([g]) => [g, stageChips(all, g, stages).reduce((t, c) => t + c[1], 0) === n[g]]);
+const pick = view => all.filter(a => appMatch(a, view)).length;
+console.log(JSON.stringify({ n, total: Object.values(n).reduce((a, b) => a + b, 0), all: all.length, sums,
+  quiet: stageChips(all, "quiet", stages), needs: stageChips(all, "needs", stages),
+  picks: [pick({ group: "", stage: "" }), pick({ group: "quiet", stage: "" }),
+    pick({ group: "quiet", stage: "snoozed" }), pick({ group: "quiet", stage: "applied" }),
+    pick({ group: "", stage: "applied" }), pick({ group: "closed", stage: "rejected" })],
+  names: [stageLabel("applied"), stageLabel("screening"), stageLabel("closed"), stageLabel("snoozed")],
+  order: APP_GROUPS.map(g => g[0]) }));
 """, encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout) == ["live", "due", "quiet", "quiet", "waiting", "snoozed", "closed", "closed",
-                                    [True, False, True, False, False, True]]
+    out = json.loads(r.stdout)
+    assert out["n"] == {"needs": 2, "waiting": 2, "quiet": 3, "closed": 3}
+    assert out["total"] == out["all"] == 10
+    assert all(ok for _, ok in out["sums"])
+    assert out["quiet"] == [["applied", 1], ["screening", 1], ["snoozed", 1]]
+    assert out["needs"] == [["applied", 1], ["interviewing", 1]]
+    assert out["picks"] == [10, 3, 1, 1, 5, 1]
+    assert out["names"] == ["Awaiting reply", "Screening", "Closed by company", "Snoozed"]
+    assert out["order"] == ["needs", "waiting", "quiet", "closed"]
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")

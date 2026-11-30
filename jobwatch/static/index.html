@@ -1583,6 +1583,7 @@ input[type=url]:focus { outline: none; border-color: var(--accent); box-shadow: 
 .fold > summary .hint { margin-left: auto; font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 12.5px; }
 .fold .fold-body { padding: 4px 16px 16px; }
 .fold.snoozed > summary { background: linear-gradient(135deg, rgba(14, 165, 233, .12), transparent 70%); }
+.fold.quiet > summary { background: linear-gradient(135deg, rgba(148, 163, 184, .16), transparent 70%); }
 .badge.snooze { background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; text-transform: none;
   letter-spacing: 0; }
 
@@ -9192,21 +9193,36 @@ function daysAgo(day, today) {
   return n <= 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`;
 }
 
-// A follow-up due that isn't from an application quiet for so long that it only clutters the list (see quiet.py).
-const freshDue = a => a.due && !(a.quiet && a.quiet.long);
+// A follow-up to act on now. The server decides (report.follow_up_due): the day has come and the application isn't
+// parked, meaning cold (no reply for quiet.cold days, nobody involved) or quiet for so long that chasing it is pointless.
+const freshDue = a => !!a.due;
+// An application the server parked (see quiet.parked): it is under Gone quiet, never a follow-up.
+const parked = a => !!(a.quiet && (a.quiet.cold || a.quiet.long));
 
-// The status filter ("due" is Follow up now, "quiet" is Gone quiet, "live" is screening, interviewing and offer, "waiting"
-// is applied with a follow-up ahead), the search, cards or a table, and the table's sort. open: which folds the person
-// opened. sub: under Rejected or Withdrawn, the furthest stage reached ("any" for any interview, else a round kind,
-// "unknown" or "none": see reachedStage).
-const appView = { stage: "", sub: "", q: "", view: remembered("apps.view", "cards"), sort: "next", dir: 1, page: 1, open: {} };
+// Two levels over the list. The groups (the server's `group`, report.group_of) are exclusive and add up to All; under a
+// group, its stages. The bare "applied" stage is called "Awaiting reply" wherever the tab names a stage; the stage
+// dropdown keeps the real status names.
+const APP_GROUPS = [
+  ["needs", "Needs you", "var(--warn)", "A follow-up to act on now, or someone replied: screening, interviewing, offer."],
+  ["waiting", "Waiting", "#14b8a6", "Applied and still within the quiet days: nothing for you to do yet."],
+  ["quiet", "Quiet", "var(--muted)", "No news for weeks, or snoozed. Cold ones (no reply in a couple of weeks) are never follow-ups."],
+  ["closed", "Closed", "var(--s-rejected)", "Rejected, withdrawn or closed by company."],
+];
+const stageLabel = s => s === "applied" ? "Awaiting reply" : s === "snoozed" ? "Snoozed" : STAGE_NAMES[s] || s;
+const appGroup = a => a.group;
+// The stage chip an application sits under inside its group: a snoozed one is its own (it can be at any stage).
+const appStage = a => a.group === "quiet" && a.snoozed_until ? "snoozed" : a.status;
 
-// Where an application sits, live first: due (follow up now), live (screening, interviewing, offer), quiet, waiting
-// (applied), snoozed (asleep until its day, see quiet.snoozed_until) and closed (rejected, withdrawn).
-function appGroup(a) {
-  return isEndedStatus(a.status) ? "closed" : a.snoozed_until ? "snoozed" : freshDue(a) ? "due"
-    : ["screening", "interviewing", "offer"].includes(a.status) ? "live" : a.quiet ? "quiet" : "waiting";
+// The filter (a group, then a stage inside it; the pipeline picks a stage alone, by the real status), the search, cards
+// or a table, and the table's sort. The group is kept in the URL (#applied/quiet) and in this browser. open: which
+// folds the person opened. sub: under Rejected or Withdrawn, the furthest stage reached ("any" for any interview, else
+// a round kind, "unknown" or "none": see reachedStage).
+function startGroup() {
+  const m = /^#applied\/(\w+)/.exec(location.hash), g = m ? m[1] : remembered("apps.group", "");
+  return APP_GROUPS.some(x => x[0] === g) ? g : "";
 }
+const appView = { group: startGroup(), stage: "", sub: "", q: "", view: remembered("apps.view", "cards"), sort: "next",
+  dir: 1, page: 1, open: {} };
 
 // How far an ended application got: a round kind (the furthest held), "other" (a round of no kind), "unknown" (evidence
 // of an interview but no round held) or "none" (nothing recorded). The server's `reached`, see reached.py.
@@ -9215,11 +9231,27 @@ const reachedStage = a => a.reached ? a.reached.stage : "none";
 const SUBS_UNDER = ["rejected", "withdrawn"];
 const subMatch = (a, sub) => !sub || (sub === "any" ? reachedStage(a) !== "none" : reachedStage(a) === sub);
 
-// The Live and Waiting pills: Live is screening, interviewing and offer; Waiting is applied with a follow-up ahead.
-function appLiveMatch(a, choice, today) {
-  return choice === "live" ? ["screening", "interviewing", "offer"].includes(a.status)
-    : choice === "waiting" ? a.status === "applied" && !!a.follow_up && a.follow_up > today : true;
+// Whether an application is in what is picked: its group, and its stage (inside a group the stage chip, else the status).
+function appMatch(a, view) {
+  return (!view.group || a.group === view.group) && (!view.stage || (view.group ? appStage(a) : a.status) === view.stage);
 }
+
+// How many are in each group: the numbers on the top row and the tiles, which add up to all of them.
+function groupCounts(all) {
+  const n = {};
+  for (const [g] of APP_GROUPS) n[g] = all.filter(a => a.group === g).length;
+  return n;
+}
+
+// The stages inside a group with how many are in each, [[stage, n], ...] in the order of a process, none left out
+// but the empty ones; a snoozed one is its own stage (last). They add up to the group.
+function stageChips(all, group, stages) {
+  const mine = all.filter(a => a.group === group);
+  return [...stages, "snoozed"].map(s => [s, mine.filter(a => appStage(a) === s).length]).filter(c => c[1]);
+}
+const STAGE_TIPS = { applied: "Applied, nobody has replied.", snoozed: "Put to sleep until a day you picked.",
+  rejected: "Pick it to see how far each one got: recruiter screen, hiring manager, and so on.",
+  withdrawn: "Pick it to see how far each one got: recruiter screen, hiring manager, and so on." };
 
 // A per-browser preference; storage can be blocked (private windows), so it's never required.
 function remembered(key, fallback) {
@@ -9250,7 +9282,9 @@ function pageOfHash(hash, tabs) {
   if (base === "company" && tabs.includes(base)) {  // "#company/Globex%20Inc" is that company's page
     try { return { tab: base, sub: sub ? decodeURIComponent(sub) : null }; } catch { return { tab: base, sub: null }; }
   }
-  if (tabs.includes(base)) return { tab: base, sub: base === "settings" ? settingsGroupOf(sub) : null };
+  if (tabs.includes(base)) {  // "#applied/quiet" is the Applications tab on its Quiet group
+    return { tab: base, sub: base === "settings" ? settingsGroupOf(sub) : base === "applied" && /^(needs|waiting|quiet|closed)$/.test(sub) ? sub : null };
+  }
   if (base.startsWith("set-") && settingsGroupOf(base)) return { tab: "settings", sub: settingsGroupOf(base), card: base };
   return null;
 }
@@ -9357,7 +9391,7 @@ async function renderApplied() {
   const ctx = loadCtx();
   await dataTab(ctx, "/api/applications", {
     what: "your applications", kind: "applied", skeleton: [skelHero(4), skelRows(6)],
-    head: pagehead("Applications", "What needs you and what is live come first. Snoozed and closed ones are folded away below.",
+    head: pagehead("Applications", "What needs you comes first, then what is waiting. Quiet and closed ones are folded away below.",
       h("button", { class: "btn primary", disabled: true }, icon("plus", 14), "Add an application")),
     draw: drawApplied });
 }
@@ -9366,22 +9400,27 @@ function drawApplied(d) {
   const all = d.applications;
   const counts = {};
   for (const a of all) counts[a.status] = (counts[a.status] || 0) + 1;
-  const isEnded = a => isEndedStatus(a.status);
-  const talking = all.filter(a => ["screening", "interviewing", "offer"].includes(a.status)).length;
-  const week = all.filter(a => !isEnded(a) && a.follow_up && a.follow_up <= addDays(d.today, 7)).length;
-  const dueCount = all.filter(freshDue).length;
-  const quietCount = all.filter(a => a.quiet).length;
-  const snoozedCount = all.filter(a => appGroup(a) === "snoozed").length;
-  const closedCount = all.filter(isEnded).length;
-  const liveCount = all.filter(a => appLiveMatch(a, "live", d.today) && !isEnded(a)).length;
-  const waitingCount = all.filter(a => appLiveMatch(a, "waiting", d.today)).length;
+  const groupN = groupCounts(all);
   const addArea = h("div", {}), body = h("div", {}), showing = h("div", { class: "showing" }), pager = h("div", {});
-  const filters = h("div", { class: "status-filter", role: "group", "aria-label": "Filter by status" });
+  const filters = h("div", { class: "status-filter group-filter", role: "group", "aria-label": "Filter by group" });
+  const stageFilters = h("div", { class: "status-filter sub-filter stage-filter", role: "group", "aria-label": "Filter by stage" });
   const search = h("input", { type: "search", placeholder: "Search companies, roles, notes" });
   search.value = appView.q;
   search.oninput = () => { appView.q = search.value; draw(); };
-  const pick = s => { appView.stage = appView.stage === s ? "" : s; appView.sub = ""; redraw(); };
-  const subFilters = h("div", { class: "status-filter sub-filter", role: "group", "aria-label": "Filter by how far it got" });
+  // A group, or "" for All (the groups' own list: needs you first, then waiting, with quiet and closed folded away).
+  const setGroup = g => {
+    appView.group = appView.group === g && !appView.stage ? "" : g; appView.stage = ""; appView.sub = "";
+    remember("apps.group", appView.group);
+    try { history.replaceState(null, "", "#applied" + (appView.group ? "/" + appView.group : "")); } catch { /* not kept: fine */ }
+    redraw();
+  };
+  // The pipeline picks a stage by its real status: an ended one is in Closed, any other cuts across the groups.
+  const pick = s => {
+    if (appView.stage === s) appView.stage = "";
+    else { appView.stage = s; appView.group = isEndedStatus(s) ? "closed" : ""; }
+    appView.sub = ""; redraw();
+  };
+  const subFilters = h("div", { class: "status-filter sub-filter reach-filter", role: "group", "aria-label": "Filter by how far it got" });
   // Under Rejected (or Withdrawn): how far each got, by the furthest round held. Any interview first, then each stage
   // that has some (in the order of a process), then the ones whose stage can't be told and the ones with nothing recorded.
   const drawSubs = () => {
@@ -9401,48 +9440,53 @@ function drawApplied(d) {
   const stages = h("div", {});
   const drawStages = () => fill(stages, d.stages.filter(s => counts[s]).map(s =>
     h("button", { class: "facet" + (appView.stage === s ? " on" : ""), style: `--sc:var(--s-${s})`, onclick: () => pick(s) },
-      h("span", {}, h("i", { class: "dot" }), STAGE_NAMES[s]), h("span", { class: "c" }, counts[s]))));
-  // The same filter as a row of pills over the list: All, Live and Waiting, Follow up now, then each stage in use.
-  // A pill with nothing behind it is left out, unless it is the one picked.
+      h("span", {}, h("i", { class: "dot" }), stageLabel(s)), h("span", { class: "c" }, counts[s]))));
+  // The top row: All, then the four groups, which are exclusive and add up to All (a group with none still shows,
+  // so the numbers always add up). Picking one again goes back to All.
   const drawFilters = () => fill(filters,
-    [["", "All", all.length, null, null],
-      ["live", "Live", liveCount, "var(--good)", "Live: screening, interviewing, offer."],
-      ["waiting", "Waiting", waitingCount, "#14b8a6", "Waiting: applied, follow-up ahead."],
-      ["due", "Follow up now", dueCount, "var(--warn)", null],
-      ["quiet", "Gone quiet", quietCount, "var(--muted)", null],
-      ["snoozed", "Snoozed", snoozedCount, "#0ea5e9", null],
-      ...d.stages.map(s => [s, STAGE_NAMES[s], counts[s] || 0, `var(--s-${s})`,
-        SUBS_UNDER.includes(s) ? "Pick it to see how far each one got: recruiter screen, hiring manager, and so on." : null])]
-      .filter(p => p[2] || appView.stage === p[0])
-      .map(([s, label, n, color, tip]) => h("button", { class: "sf" + (appView.stage === s ? " on" : ""),
-        style: color ? `--sc:${color}` : null, "aria-pressed": appView.stage === s ? "true" : "false", title: tip,
-        onclick: () => { appView.stage = s; appView.sub = ""; redraw(); } },
-        color ? h("i", { class: "dot" }) : null, label, h("span", { class: "c" }, n))));
-  const redraw = () => { drawStages(); drawFilters(); drawSubs(); draw(); };
+    [["", "All", all.length, null, "Needs you and waiting first; quiet and closed are folded away below."],
+      ...APP_GROUPS.map(([g, label, color, tip]) => [g, label, groupN[g], color, tip])]
+      .map(([g, label, n, color, tip]) => {
+        const on = g ? appView.group === g : !appView.group && !appView.stage;
+        return h("button", { class: "sf" + (on ? " on" : ""), style: color ? `--sc:${color}` : null, title: tip,
+          "aria-pressed": on ? "true" : "false", onclick: () => setGroup(g) },
+          color ? h("i", { class: "dot" }) : null, label, h("span", { class: "c" }, n));
+      }));
+  // The second row, under a chosen group: the stages inside it, each with its count (they add up to the group).
+  const drawStageRow = () => {
+    const chips = appView.group ? stageChips(all, appView.group, d.stages) : [];
+    stageFilters.hidden = !appView.group;
+    fill(stageFilters, appView.group ? [h("span", { class: "sub-label small muted" },
+      `${APP_GROUPS.find(x => x[0] === appView.group)[1]}, by stage`),
+      chips.map(([s, n]) => h("button", { class: "sf small" + (appView.stage === s ? " on" : ""),
+        style: `--sc:${s === "snoozed" ? "#0ea5e9" : `var(--s-${s})`}`, "aria-pressed": appView.stage === s ? "true" : "false",
+        title: STAGE_TIPS[s] || null,
+        onclick: () => { appView.stage = appView.stage === s ? "" : s; appView.sub = ""; redraw(); } },
+        h("i", { class: "dot" }), stageLabel(s), h("span", { class: "c" }, n)))] : null);
+  };
+  const redraw = () => { drawStages(); drawFilters(); drawStageRow(); drawSubs(); draw(); };
 
   const draw = () => {
     const q = appView.q.trim().toLowerCase();
-    const apps = all.filter(a => (!appView.stage || (appView.stage === "due" ? freshDue(a) : appView.stage === "quiet" ? a.quiet
-      : appView.stage === "snoozed" ? appGroup(a) === "snoozed"
-      : appView.stage === "live" || appView.stage === "waiting" ? appLiveMatch(a, appView.stage, d.today)
-      : a.status === appView.stage)) && (!appView.sub || subMatch(a, appView.sub)) &&
+    const apps = all.filter(a => appMatch(a, appView) && (!appView.sub || subMatch(a, appView.sub)) &&
       (!q || `${a.company} ${a.title} ${a.note || ""} ${a.next_step || ""}`.toLowerCase().includes(q)));
     // With a stage picked under Rejected or Withdrawn the list is flat cards, the latest ending first, each with what
     // says it got that far.
     const interviewed = !!appView.sub && SUBS_UNDER.includes(appView.stage);
     const table = appView.view === "table" && !interviewed;
-    // Cards come grouped live first (due, live, quiet, waiting) with the snoozed and closed ones folded away below;
-    // the table is sorted, and a page is a slice of that order.
+    // Cards come grouped, what needs you first (a follow-up, then a conversation), then waiting, with the quiet and
+    // closed ones folded away below; the table is sorted, and a page is a slice of that order.
     const g = name => apps.filter(a => appGroup(a) === name);
+    const due = apps.filter(a => appGroup(a) === "needs" && freshDue(a)), live = apps.filter(a => appGroup(a) === "needs" && !freshDue(a));
     const ordered = interviewed ? [...apps].sort((x, y) => (y.status_at || "").localeCompare(x.status_at || ""))
-      : table ? sortApps(apps, d) : [...g("due"), ...g("live"), ...g("quiet"), ...g("waiting")];
-    const pg = paged(ordered, appView, JSON.stringify([appView.stage, q, appView.view, appView.sort, appView.dir]), draw);
+      : table ? sortApps(apps, d) : [...due, ...live, ...g("waiting")];
+    const pg = paged(ordered, appView, JSON.stringify([appView.group, appView.stage, q, appView.view, appView.sort, appView.dir]), draw);
     const page = pg.items;
-    const inPage = name => page.filter(a => appGroup(a) === name);
-    const snoozed = g("snoozed"), closed = g("closed");
-    // A fold opens by itself when what you picked or searched for is inside it.
-    const wanted = name => appView.open[name] || appView.stage === name || (name === "closed" && isEndedStatus(appView.stage))
-      || (q && (name === "closed" ? closed : snoozed).length > 0);
+    const inPage = list => page.filter(a => list.includes(a));
+    const closed = g("closed"), gone = g("quiet");
+    // A fold opens by itself when its group is the one picked, or what you searched for is inside it.
+    const wanted = name => appView.open[name] || appView.group === name || !!appView.stage
+      || (q && { closed, quiet: gone }[name].length > 0);
     let i = 0;
     const group = (title, list, cls, n) => list.length
       ? [section(title, n, cls), h("div", { class: "grid-cards" }, list.map(a => appCard(a, d, i++)))] : null;
@@ -9456,11 +9500,11 @@ function drawApplied(d) {
       if (wanted(name)) { el.open = true; build(); }
       return el;
     };
-    const nextWake = snoozed.map(a => a.snoozed_until).sort()[0];
+    const asleep = gone.filter(a => a.snoozed_until), nextWake = asleep.map(a => a.snoozed_until).sort()[0];
     fill(showing, (apps.length === all.length ? `${all.length} applications` : `Showing ${apps.length} of ${all.length}`) +
       (pg.range ? ` · ${pg.range}` : ""),
-      apps.length !== all.length ? h("button", { class: "btn ghost", onclick: () => {
-        appView.stage = ""; appView.sub = ""; appView.q = ""; search.value = ""; redraw(); } }, "Clear filters") : null,
+      apps.length !== all.length || appView.group || appView.stage ? h("button", { class: "btn ghost", onclick: () => {
+        appView.stage = ""; appView.sub = ""; appView.q = ""; search.value = ""; setGroup(""); } }, "Clear filters") : null,
       h("span", { class: "spacer" }),
       segmented([["cards", "Cards"], ["table", "Table"]], appView.view, v => { appView.view = v; remember("apps.view", v); draw(); }));
     fill(body, all.length ? null : emptyState("No applications yet. Mark a queued job “I applied”, or add one you " +
@@ -9473,16 +9517,16 @@ function drawApplied(d) {
             "round never marked done) but no round held, so how far they got isn't known. Add the rounds in the timeline.") : null,
           h("div", { class: "grid-cards" }, page.map(a => appCard(a, d, i++)))]
         : table ? appTable(page, d, draw)
-        : [group("Follow up now", inPage("due"), "hot", g("due").length), group("Live", inPage("live"), "live", g("live").length),
-          group("Gone quiet", inPage("quiet"), "quiet", g("quiet").length),
-          group("Waiting to hear", inPage("waiting"), null, g("waiting").length),
-          fold("snoozed", "Snoozed", snoozed, nextWake ? `next back ${fmtDay(nextWake, d.today)}` : ""),
+        : [group("Follow up now", inPage(due), "hot", due.length), group("Live", inPage(live), "live", live.length),
+          group("Waiting to hear", inPage(g("waiting")), null, g("waiting").length),
+          fold("quiet", "Quiet", gone, [d.cold_days ? `cold after ${d.cold_days} days with no reply` : "",
+            asleep.length ? `${asleep.length} snoozed, next back ${fmtDay(nextWake, d.today)}` : ""].filter(Boolean).join(" · ")),
           fold("closed", "Closed", closed, "rejected, withdrawn and closed by company")]);
     fill(pager, pg.nav);
   };
 
   put(
-    pagehead("Applications", "What needs you and what is live come first. Snoozed and closed ones are folded away below.",
+    pagehead("Applications", "What needs you comes first, then what is waiting. Quiet and closed ones are folded away below.",
       // the feed's address is asked for when it's wanted: follow-ups and interviews, for a calendar app on this computer
       h("button", { class: "btn ghost", onclick: async () => {
           try { location.href = `webcal://${location.host}${(await api("/api/calendar")).path}`; } catch (e) { toast(e.message); } },
@@ -9490,19 +9534,19 @@ function drawApplied(d) {
         icon("calendar", 14), "Add to calendar"),
       h("button", { class: "btn primary", onclick: () => fill(addArea, addForm(d)) }, icon("plus", 14), "Add an application")),
     layout([
-      hero([[talking, "live now", "lead"], [dueCount, "follow-ups due", dueCount ? "warn" : ""],
-        [week, "follow-ups this week"], quietCount ? [quietCount, "gone quiet"] : null,
-        snoozedCount ? [snoozedCount, "snoozed"] : null,
-        [all.length - closedCount, "open applications"]].filter(Boolean)),
+      // the tiles are the groups, the same numbers as the top row, so nothing is counted twice
+      hero(APP_GROUPS.map(([g, label]) => [groupN[g], g === "needs" ? "need you" : label.toLowerCase(), g === "needs" ? "lead" : ""])),
       all.length ? h("div", { class: "pipeline panel" }, h("h4", {}, "Pipeline"),
         h("div", { class: "bar-track" }, d.stages.filter(s => counts[s]).map((s, n) =>
           h("button", { class: "seg", style: `flex:${counts[s]};--sc:var(--s-${s});animation-delay:${n * 90}ms`,
-            title: `${STAGE_NAMES[s]}: ${counts[s]}`, "aria-label": `Show ${STAGE_NAMES[s]} (${counts[s]})`,
+            title: `${stageLabel(s)}: ${counts[s]}`, "aria-label": `Show ${stageLabel(s)} (${counts[s]})`,
             onclick: () => pick(s) }))),
         h("div", { style: "margin-top:10px" }, stages)) : null,
       panel(null, search),
-    ], [roundsFoundStrip(d), closedStrip(d), addArea, all.length ? filters : null, all.length ? subFilters : null, showing, body, pager]));
+    ], [roundsFoundStrip(d), closedStrip(d), addArea, all.length ? filters : null, all.length ? stageFilters : null,
+      all.length ? subFilters : null, showing, body, pager]));
   drawFilters();
+  drawStageRow();
   drawSubs();
   draw();
 }
@@ -9673,7 +9717,7 @@ function stageSelect(value, stages) {
 function nextLine(a, today) {
   if (isOverStatus(a.status) || (!a.next_step && !a.follow_up)) return null;  // a rejected or withdrawn application has no next step or follow-up day
   const n = a.follow_up ? dayDiff(a.follow_up, today) : null;
-  const urgency = n === null ? "" : n < 0 ? "late" : n === 0 ? "now" : n <= 3 ? "soon" : "";
+  const urgency = n === null || parked(a) ? "" : n < 0 ? "late" : n === 0 ? "now" : n <= 3 ? "soon" : "";  // a parked one has no prompt
   return h("div", { class: "next " + urgency },
     h("span", { class: "what" }, a.next_step || "Follow up"),
     a.follow_up ? h("span", { class: "when-chip" }, icon("calendar", 12), `${fmtDay(a.follow_up, today)} · ${relDay(a.follow_up, today)}`) : null);
@@ -13359,7 +13403,8 @@ async function loading(button, work, delay = 150) {
 
 function go(name) {
   tab = name;
-  history.replaceState(null, "", "#" + name + (name === "company" && companyView.q ? "/" + encodeURIComponent(companyView.q) : ""));
+  history.replaceState(null, "", "#" + name + (name === "company" && companyView.q ? "/" + encodeURIComponent(companyView.q)
+    : name === "applied" && appView.group ? "/" + appView.group : ""));
   return render();
 }
 for (const b of document.querySelectorAll("#tabs button")) b.onclick = () => go(b.dataset.tab);
@@ -13369,7 +13414,11 @@ window.addEventListener("hashchange", () => {
   const to = pageOfHash(location.hash, TABS);
   if (!to || !settings) return;
   if (to.tab === "company" && to.sub && to.sub !== companyView.q) return openCompany(to.sub);
-  if (to.tab !== tab) { tab = to.tab; render(); }
+  if (to.tab === "applied" && to.sub && to.sub !== appView.group) {
+    Object.assign(appView, { group: to.sub, stage: "", sub: "" });
+    tab = to.tab; render();
+  }
+  else if (to.tab !== tab) { tab = to.tab; render(); }
   else if (tab === "settings" && to.sub && renderSettings.show) renderSettings.show(to.sub, { card: to.card, hash: false });
 });
 

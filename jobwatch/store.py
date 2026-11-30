@@ -33,6 +33,7 @@ ENDED = ("rejected", "withdrawn", "closed")
 OVER = ("rejected", "withdrawn")
 OPEN = ("applied", "screening", "interviewing")
 IN_PROGRESS = tuple(s for s in STAGES if s not in ENDED)
+TALKING = tuple(s for s in IN_PROGRESS if s != "applied")  # someone replied: screening, interviewing, offer
 # snoozed: wanted, but waiting for the application in progress at its company to end. It's queued again then, or
 # after SNOOZE_DAYS (its follow_up day), since many companies never say no (wake_snoozed).
 STATUSES = ("new", "shown", "queued", *STAGES, "skipped", "snoozed")

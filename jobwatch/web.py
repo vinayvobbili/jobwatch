@@ -141,6 +141,7 @@ from .watch import (
     plural,
     pools,
     queue,
+    quiet_applications,
     read_mail,
     read_text,
     rescore_label,
@@ -1830,16 +1831,16 @@ class App:
 
     def get_counts(self, q) -> dict:
         """The numbers on the tab bar, cheaply: how many jobs are queued (what /api/queue lists), how many
-        applications are due a follow-up now (not the long-quiet ones, as the Applied tab counts them), how many
-        interviews have a time today, and how many applications there are. The page asks after every action and tab,
-        so none of it reads a posting's text, scores a job or looks up pay."""
+        applications are due a follow-up now (not the cold or long-quiet ones, as the Applied tab counts them), how
+        many interviews have a time today, and how many applications there are. The page asks after every action and
+        tab, so none of it reads a posting's text, scores a job or looks up pay."""
         def run(cfg, store):
             store.wake_snoozed()
             rows = store.applications()
-            found = quiet.find(rows, cfg.quiet)
+            found = quiet_applications(cfg, store, rows)
             today = date.today()
             return {"queue": store.db.execute("SELECT COUNT(*) FROM jobs WHERE status='queued'").fetchone()[0],
-                    "due": sum(1 for j, rec in rows if report.due(rec) and not found.get(j.key, {}).get("long")),
+                    "due": sum(1 for j, rec in rows if report.follow_up_due(rec, found.get(j.key))),
                     "interviews": sum(1 for i in interviews.upcoming(rows, stored=store.rounds_for())
                                       if i.meeting and i.day == today),
                     "applications": len(rows)}
@@ -1870,7 +1871,7 @@ class App:
     def get_applications(self, q) -> dict:
         def run(cfg, store):
             rows = store.applications()
-            found = quiet.find(rows, cfg.quiet, known=load_contacts(cfg))
+            found = quiet_applications(cfg, store, rows)
             closed_notice.collect(store)  # postings that closed since the page last asked
             notices = closed_notice.unseen(store)
             new = {n["key"] for n in notices}
@@ -1879,13 +1880,15 @@ class App:
             return {"rounds_found": timeline.found_counts(store, rows), "stages": STAGES,
                     "reach_stages": reached.stages(),
                     "today": date.today().isoformat(), "reminders": reminders.enabled(cfg),
+                    "cold_days": cfg.quiet.cold,
                     "closed_notices": [{k: n[k] for k in ("key", "company", "title", "status", "day", "application",
                                                           "action")} for n in notices],
                     "applications": [
                 {"key": j.key, "title": j.title, "company": j.display_company, "url": j.url, "pay": j.pay(),
                  "alert_url": boardfirst.alert_link(rec) or None,
                  "manual": j.source == MANUAL, "has_text": bool(j.description.strip()),
-                 "due": report.due(rec), "quiet": found.get(j.key),
+                 "due": report.follow_up_due(rec, found.get(j.key)), "quiet": found.get(j.key),
+                 "group": report.group_of(rec, found.get(j.key)),
                  "closed_day": closed_notice.local_day(rec.get("closed")), "closed_new": j.key in new,
                  "closed_state": closed_state(rec),
                  "snoozed_until": quiet.snoozed_until(rec), "rounds": on_rounds.get(j.key),

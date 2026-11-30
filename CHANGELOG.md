@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Added: **an application with no reply for 14 days is cold: quiet, never a follow-up.** One at `applied` with no
+  news (a note, a stage change) for `quiet.cold` days (default 14, `cold: 0` turns it off) goes under Quiet and leaves
+  "Follow up now", the follow-up counts, the digest, `jobwatch apps --due`, the MCP `due_only` and its Apple Reminder.
+  It is worked out each time, so a note, a stage change or a follow-up day ahead brings it back. Left alone: a
+  follow-up day you set that is still ahead, screening, interviewing and offer, snoozed ones, and a company where
+  someone you know was messaged (or added by hand) within those days. One function (`report.follow_up_due`) decides
+  "follow up now" for the Applications page, the tab bar, `jobwatch apps`, the MCP tools, the markdown list and the
+  reminders; before, an application quiet for 22 to 44 days still showed under "Follow up now" if an old snooze had
+  left a past follow-up day, and "Follow-ups this week" counted it.
+
+- Changed: **the Applications tab has two levels of chips that add up.** The top row is four exclusive groups, **Needs
+  you** (a follow-up to act on now, or screening, interviewing, offer), **Waiting** (applied, nothing to do yet),
+  **Quiet** (cold, quiet for weeks or snoozed) and **Closed**, with counts that add up to All, and the same four
+  numbers as the tiles (the old Live now, Follow-ups due, Follow-ups this week, Gone quiet, Snoozed and Open
+  applications tiles counted some applications twice). Pick one and a second row shows its stages with counts; the
+  bare "Applied" stage is called **Awaiting reply** on this tab (the status itself is unchanged). The list opens on
+  Needs you then Waiting, with Quiet (cold and snoozed together) and Closed folded away; the group is kept in the link
+  (`#applied/quiet`) and in the browser. `jobwatch apps` prints the four counts and the MCP `list_applications` gives
+  each application a `group`, from the same function (`report.group_of`) as the page.
+
 - Added: **the city in an "ask first" line is a link to that company's jobs there.** "Initech has an office near
   Denver; role is on-site Austin, TX: ask if the Denver office is an option" now shows Denver (in the card's bottom
   line and its Why row) as a link, opened in a new tab. It goes to the search page of the company's own job board

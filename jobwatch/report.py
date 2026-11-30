@@ -12,10 +12,10 @@ from .boardfirst import alert_link
 from .filters import STAFFING_TAG, STAFFING_WHY
 from .localday import local_day
 from .models import Job
-from .quiet import snoozed_until
+from .quiet import parked, snoozed_until
 from .score import scorer_label
 from .sources import candidate_home
-from .store import ENDED, STAGES, closed_state
+from .store import ENDED, STAGES, TALKING, closed_state
 from .watch import MANY_ROLES, Digest, Entry, FetchReport, scorable
 
 if TYPE_CHECKING:
@@ -261,6 +261,32 @@ def due(rec: dict, today: str | None = None) -> bool:
             and rec["follow_up"] <= (today or date.today().isoformat()))
 
 
+def follow_up_due(rec: dict, q: dict | None = None, today: str | None = None) -> bool:
+    """A follow-up to act on now: due(), unless the application is parked (`q` is its quiet.assess: cold, or quiet
+    for so long that chasing it is pointless). Every list, count, tile, reminder and tool that says "follow up now"
+    asks this one, so they all agree; due() alone only says the day has come."""
+    return due(rec, today) and not parked(q)
+
+
+# Where an application sits on the Applications tab, the groups that add up to all of them: needs you (a follow-up
+# to act on now, or someone replied: screening, interviewing, offer), waiting (applied, within the quiet days: nothing
+# to do), quiet (no news for weeks, cold ones and snoozed ones) and closed (rejected, withdrawn, closed by company).
+GROUPS = ("needs", "waiting", "quiet", "closed")
+
+
+def group_of(rec: dict, q: dict | None = None, today: str | None = None) -> str:
+    """The group (see GROUPS) of an application; `q` is its quiet.assess. The page, `jobwatch apps` and the
+    assistant's tool all ask this one, so their counts agree."""
+    day = date.fromisoformat(today) if today else date.today()
+    if rec["status"] in ENDED:
+        return "closed"
+    if snoozed_until(rec, day):
+        return "quiet"
+    if follow_up_due(rec, q, day.isoformat()) or rec["status"] in TALKING:
+        return "needs"
+    return "quiet" if q else "waiting"
+
+
 def quiet_line(q: dict) -> str:
     """ "Gone quiet: 25 days (since 2026-09-19), posting open. A short check-in..." and, under it, whom you know (see
     know_lines: one line for one person, one per line for more)"""
@@ -278,13 +304,15 @@ def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None
     counts: dict[str, int] = {}
     for _, rec in rows:
         counts[rec["status"]] = counts.get(rec["status"], 0) + 1
-    late = sum(due(rec, today) for _, rec in rows)
+    late = sum(follow_up_due(rec, (quiet or {}).get(job.key), today) for job, rec in rows)
     out = [f"# Applications ({len(rows)})", "", ", ".join(f"{n} {s}" for s, n in counts.items())
            + (f". **{late} to follow up on now.**" if late else "."), ""]
-    if gone := len(quiet or {}):
-        out[-2] += f" {gone} gone quiet (`jobwatch quiet`)."
-    if asleep := sum(bool(snoozed_until(rec)) for _, rec in rows):
-        out[-2] += f" {asleep} snoozed."
+    groups = [group_of(rec, (quiet or {}).get(job.key), today) for job, rec in rows]
+    asleep = sum(bool(snoozed_until(rec, date.fromisoformat(today) if today else None)) for _, rec in rows)
+    quiet_n = groups.count("quiet")
+    out[-2] += (f" Needs you {groups.count('needs')}, waiting {groups.count('waiting')}, quiet {quiet_n}"
+                + (f" ({asleep} snoozed; `jobwatch quiet`)" if asleep else " (`jobwatch quiet`)" if quiet_n else "")
+                + f", closed {groups.count('closed')}.")
     for job, rec in rows:
         title = f"[{job.title}]({job.url})" if job.url else job.title
         facts = [f"**{rec['status']}**", f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
@@ -293,7 +321,8 @@ def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None
         out += [f"### {job.display_company}: {title}", " · ".join(f for f in facts if f)]
         if rec.get("next_step") or rec.get("follow_up"):
             when = f" by {rec['follow_up']}" if rec.get("follow_up") else ""
-            out.append(("**Due:** " if due(rec, today) else "Next: ") + (rec.get("next_step") or "follow up") + when)
+            due_now = follow_up_due(rec, (quiet or {}).get(job.key), today)
+            out.append(("**Due:** " if due_now else "Next: ") + (rec.get("next_step") or "follow up") + when)
         if q := (quiet or {}).get(job.key):
             out.append(quiet_line(q))
         if until := snoozed_until(rec):
@@ -319,7 +348,9 @@ def quiet_markdown(rows: list[tuple[Job, dict]], found: dict[str, dict]) -> str:
         out += [f"### {job.display_company}: {title}", f"**{rec['status']}** · " + quiet_line(found[job.key]),
                 f"`{job.key}`", ""]
     out.append("To push one out: `jobwatch snooze KEY [--days 7]`. To end one: `jobwatch mark rejected KEY` (or "
-               "withdrawn). `jobwatch check` refreshes whether the postings are still up. Nothing changes by itself.")
+               "withdrawn). A cold one (no reply in a couple of weeks) is no follow-up due: a note (`jobwatch mark "
+               "KEY --add-note TEXT`) or a follow-up day ahead brings it back. `jobwatch check` refreshes whether the "
+               "postings are still up. Nothing changes by itself.")
     return "\n".join(out) + "\n"
 
 
