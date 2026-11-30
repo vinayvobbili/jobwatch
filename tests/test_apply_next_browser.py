@@ -239,6 +239,43 @@ def test_a_card_says_the_fit_once_on_its_ring_not_again_in_its_reason(browser, s
     shut(page)
 
 
+def rescore(watchlist, key, **result):
+    """Save a new score for a job: 4 of 4 must-haves unless the result says otherwise."""
+    cfg = config.load(watchlist)
+    store = Store(cfg.state)
+    try:
+        store.save_score(key, resume_id(cfg.resume), {"score": 90, "must_haves_met": 4, "must_haves_total": 4, "gaps": [],
+                                                      "summary": "", "scored_by": "claude:claude-sonnet-5-5",
+                                                      "flags": [], **result})
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize("name, options", THEMES)
+def test_a_card_says_its_must_have_gaps_once_in_its_must_haves_line_not_again_in_its_reason(
+        browser, server, queue, watchlist, name, options):
+    rescore(watchlist, GLOBEX_ML, must_haves_met=8, must_haves_total=10)
+    rescore(watchlist, INITECH, score=86, must_haves_met=8, must_haves_total=10,
+            gap_tiers=[{"gap": "Terraform", "tier": "hard"}, {"gap": "Go", "tier": "hard"}])
+    page = open_queue(browser, server, **options)
+    said = {c.get_attribute("id")[4:]: c for c in cards_of(page).all()}
+    expect(said[GLOBEX_ML].locator(".fitstats small").first).to_have_text("must-haves 8/10")
+    expect(said[GLOBEX_ML].locator(".an-why")).to_have_text("You know 3 people there; pay range reaches your floor")
+    # a hard gap is not in the must-haves line, so the reason keeps it
+    expect(said[INITECH].locator(".fitstats small").first).to_have_text("must-haves 8/10")
+    expect(said[INITECH].locator(".an-why")).to_have_text("You know 1 person there; pay above your floor; 2 hard gaps")
+    for key, card in said.items():
+        if card.locator(".fitstats small").count():  # the card says its must-haves, so its reason does not say the gaps
+            assert not re.search(r"must-have gaps?", card.locator(".an-line").inner_text(), re.I), key
+    # no score, so no must-haves line and no gaps to say: its reason keeps saying it is not scored
+    expect(said[HOOLI].locator(".fitstats")).to_have_count(0)
+    expect(said[HOOLI].locator(".an-why")).to_contain_text("not scored yet")
+    said[GLOBEX_ML].scroll_into_view_if_needed()
+    page.evaluate("window.scrollBy(0, -80)")
+    snap(page, f"apply-next-card-gaps-{name}")
+    shut(page)
+
+
 def test_a_card_with_no_reason_left_after_the_fit_has_no_empty_line(browser, server, queue, watchlist):
     # Initech: posted today (the age is in the meta line), scored 86 (the ring says it); with no pay floor and nobody
     # known there, nothing is left to say

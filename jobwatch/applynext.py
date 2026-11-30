@@ -64,6 +64,7 @@ class Reason:
     text: str
     age: bool = False  # the posting's age ("posted 4 days ago"): the Queue card's meta line already shows it
     fit: bool = False  # the fit number ("fit 83"): the Queue card's score ring already shows it
+    musthaves: bool = False  # "2 must-have gaps": the card's "must-haves 8/10" line (shown with a score) says it
 
     def to_dict(self) -> dict:
         return {"rule": self.rule, "text": self.text}
@@ -90,9 +91,9 @@ class Pick:
 
     @property
     def card_reasons(self) -> list[Reason]:
-        """The reasons for a page card, which has the posting's age in its meta line right above and the fit in its
-        score ring: all but the age and the fit number."""
-        return [r for r in self.reasons if not (r.age or r.fit)]
+        """The reasons for a page card, which has the posting's age in its meta line right above, the fit in its score
+        ring and the must-haves met in a line of its own: all but those (hard gaps, which that line doesn't say, stay)."""
+        return [r for r in self.reasons if not (r.age or r.fit or r.musthaves)]
 
     def to_dict(self) -> dict:
         return {"rank": self.rank, "not_now": self.not_now or None, "line": self.line,
@@ -298,7 +299,7 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime) -> Pick:
     if hard:
         reasons.append(Reason("gaps", plural(hard, "hard gap")))
     elif missing:
-        reasons.append(Reason("gaps", plural(missing, "must-have gap")))
+        reasons.append(Reason("gaps", plural(missing, "must-have gap"), musthaves=score is not None))
 
     group = NORMAL
     if closed_state(e.record) == "checking" or (age is not None and age > OLD_DAYS):

@@ -101,12 +101,26 @@ def test_the_cards_reasons_leave_out_the_posting_age_its_meta_line_already_shows
     assert go(setup, entry(job(2, days=0))).ranked[0].card_reasons[0].text == "pay above your floor"
 
 
-def test_the_cards_reasons_leave_out_the_fit_its_ring_shows_but_keep_the_gaps_and_the_full_reasons(setup):
+def test_the_cards_reasons_leave_out_the_fit_and_the_must_have_gaps_the_card_shows_but_keep_the_full_reasons(setup):
     pick = go(setup, entry(job(1, days=4), fit={"score": 83, "must_haves_met": 8, "must_haves_total": 10})).ranked[0]
     assert pick.line == "Posted 4 days ago; pay above your floor; fit 83; 2 must-have gaps"  # CLI, MCP, digest keep it
-    assert [r.text for r in pick.card_reasons] == ["pay above your floor", "2 must-have gaps"]
+    assert [r.text for r in pick.card_reasons] == ["pay above your floor"]  # the ring says 83, "must-haves 8/10" the gaps
     assert [r["text"] for r in pick.to_dict()["reasons"]] == ["posted 4 days ago", "pay above your floor", "fit 83",
                                                               "2 must-have gaps"]
+
+
+def test_the_cards_reasons_keep_the_hard_gaps_since_the_must_haves_line_does_not_say_them(setup):
+    fit = {"score": 83, "must_haves_met": 8, "must_haves_total": 10,
+           "gap_tiers": [{"gap": "g0", "tier": "hard"}, {"gap": "g1", "tier": "hard"}]}
+    pick = go(setup, entry(job(1, days=4), fit=fit)).ranked[0]
+    assert pick.line == "Posted 4 days ago; pay above your floor; fit 83; 2 hard gaps"
+    assert [r.text for r in pick.card_reasons] == ["pay above your floor", "2 hard gaps"]
+
+
+def test_the_cards_reasons_keep_the_must_have_gaps_when_the_card_has_no_must_haves_line_to_say_them(setup):
+    # no score number: no ring and no "must-haves 8/10" line, so the gap clause is the only place the gaps appear
+    pick = go(setup, entry(job(1, days=4), fit={"score": None, "must_haves_met": 8, "must_haves_total": 10})).ranked[0]
+    assert [r.text for r in pick.card_reasons] == ["pay above your floor", "not scored yet", "2 must-have gaps"]
 
 
 def test_the_cards_reasons_keep_not_scored_yet_since_no_ring_number_says_it(setup):
@@ -124,7 +138,7 @@ def test_a_job_whose_only_reason_was_the_fit_has_no_card_reasons_left(setup):
 
 def test_the_cards_reasons_keep_a_date_the_meta_line_cannot_show(setup):
     pick = go(setup, entry(job(1, days=None), fit=80)).ranked[0]
-    assert [r.text for r in pick.card_reasons] == [r.text for r in pick.reasons if not r.fit]
+    assert [r.text for r in pick.card_reasons] == [r.text for r in pick.reasons if not (r.fit or r.musthaves)]
     assert pick.card_reasons[0].text == "posting date unknown"
 
 

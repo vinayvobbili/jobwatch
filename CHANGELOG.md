@@ -14,6 +14,12 @@
   and the gaps, and is not drawn at all when nothing else is left to say. `jobwatch queue`, the MCP tools and the
   rules text keep the full reasons, fit included.
 
+- Fixed: **a Queue card no longer says its must-have gaps twice.** Its reason line read "Pay above your floor; 2
+  must-have gaps" right above the card's own "must-haves 8/10" line. The reason line now leaves the must-have gaps out
+  when the card shows that line, and keeps "N hard gaps" (which the line doesn't say) and "not scored yet". A card
+  without the must-haves line keeps the gaps clause. `jobwatch queue`, the MCP tools, the digest and the rules text
+  keep the full reasons.
+
 - Fixed: **a posted pay never shows "$0K" any more.** A role on a hosted board listed `Pay: Posted $0K–$190K` because
   one of its pay tiers had a typo for a minimum ($95 for $95,000) and the range started at the lowest tier. Now a tier
   with a missing, zero or too-small minimum is skipped, so the role reads `$115K–$190K` from the real tiers, and a
