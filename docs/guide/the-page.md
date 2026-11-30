@@ -148,7 +148,10 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   Comps, Referrals, Skills, Activity and Settings, and inside a dialog that loads (a job's details, a prep sheet, a mock
   interview). A fast load never shows it, it stays at least a moment once it has appeared so it doesn't flicker, an
   error replaces it with the tab's own message and Retry, and a tab you have already seen opens on its last data with
-  no panel. Where a tab asks for its data in parts (Today, the Queue, Activity) the bar moves as each part lands.
+  no panel. Where a tab asks for its data in parts (Today, the Queue, Activity) the bar moves as each part lands, and
+  the panel goes as soon as the cards are drawn: each card holds a quiet placeholder where its pay, advice and bottom
+  line will go, and they fade in when the second call lands. Only an order that needs the second call (Top pay or Worth
+  it) keeps the panel up for it.
 
 The page only talks to jobwatch on your own machine. The one exception is a model you choose: with
 `scoring.backend: claude`, fit scores and chat send the posting and your resume to Anthropic (and

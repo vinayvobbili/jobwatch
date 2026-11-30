@@ -3,8 +3,8 @@ back a centered panel shows a progress bar and "elapsed / expected seconds", a j
 that changes every 10 seconds (never the same one twice running; the tip is the panel's focal point and the look is
 restrained: a plain panel, an icon in a soft circle, large text with one semi-bold key phrase, both in one accent per
 tip, a fixed height, readable in both themes, no gradient or side border), a sliding bar
-and "Still working, N s" once past the expected time, and goes the moment the cards are drawn for good (the list and
-the second call that adds each one's pay and advice), keeping that load's seconds as the next visit's
+and "Still working, N s" once past the expected time, and goes the moment the cards are drawn (the list; the second
+call that adds each one's pay and advice fills in behind it), keeping that load's seconds as the next visit's
 estimate. It works with storage blocked, in the dark theme, with reduced motion and at a narrow width. The page's
 clock is Playwright's fake one (the seconds move when the test moves them); the list call is held by keeping its route.
 The data is made up. Skipped where Playwright or its browser isn't installed."""
@@ -273,37 +273,22 @@ def test_the_panel_goes_when_the_cards_render_and_keeps_the_seconds_for_next_tim
     counting(second, kept)
 
 
-def test_the_panel_stays_until_the_cards_have_their_second_part_too(slow_today):
+def test_the_panel_goes_with_the_cards_not_with_their_second_part(slow_today):
     """Today fills in two calls: the list draws the cards, the second brings each one's pay and advice and draws them
-    again. The panel waits for both, and keeps counting over the drawn cards until the last redraw."""
+    again in place. The panel goes with the cards; the second call fills in behind it (test_progressive_extra_browser).
+    """
     page = slow_today(hold_extra=True)
-    page.clock.run_for(3000)
-    page.held.release()
-    expect(page.locator("main .card.job").first).to_be_visible(timeout=10000)   # the first stage is on the page
-    page.held_extra.seen(page)
-    seen = seconds_shown(page)
-    page.clock.run_for(6000)
-    expect(page.locator(PANEL)).to_be_visible()                         # ...and the panel is still there
-    assert seconds_shown(page) > seen                                   # still counting
-    assert page.locator(f"{PANEL} .wait-line").inner_text() in page.evaluate(TIP_TEXTS)
-    page.held_extra.release()
-    expect(page.locator(PANEL)).to_have_count(0, timeout=10000)         # gone the moment the last stage is drawn
-    assert page.locator("main .card.job").count() >= 1
-    kept = int(page.evaluate(f"localStorage.getItem('{KEY}')"))
-    assert kept >= 9                                                    # the whole load's seconds, not the list's
-    assert page.errors == []
-
-
-def test_the_panel_goes_too_when_the_second_part_cannot_come(slow_today):
-    page = slow_today(hold_extra=True)
-    page.clock.run_for(3000)
+    page.clock.run_for(12000)
     page.held.release()
     expect(page.locator("main .card.job").first).to_be_visible(timeout=10000)
-    expect(page.locator(PANEL)).to_be_visible()
-    page.held_extra.fail("pay lookup is down")
-    expect(page.locator(PANEL)).to_have_count(0, timeout=10000)
-    expect(page.locator("main .part-error")).to_contain_text("pay and advice")
-    assert page.locator("main .card.job").count() >= 1
+    expect(page.locator(PANEL)).to_have_count(0, timeout=10000)         # gone the moment the cards are drawn
+    page.held_extra.seen(page)                                          # the second call still held
+    kept = int(page.evaluate(f"localStorage.getItem('{KEY}')"))
+    assert 12 <= kept <= 30                                             # the list's seconds are the next estimate
+    page.held_extra.release()
+    page.wait_for_timeout(300)
+    assert page.locator("main .card.job").count() >= 1 and page.locator(PANEL).count() == 0
+    assert page.errors == []
 
 
 def test_the_panel_goes_when_the_list_cannot_come(slow_today):

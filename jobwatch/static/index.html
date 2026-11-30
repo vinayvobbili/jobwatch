@@ -91,6 +91,16 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
 .skel-card .skel { height: 14px; }
 .skel-card .skel.t { height: 20px; width: 62%; } .skel-card .skel.m { width: 38%; }
 .skel-card .skel.w { width: 92%; } .skel-card .skel.s { width: 70%; } .skel-card .skel.b { height: 34px; width: 46%; margin-top: auto; }
+/* A card drawn before its second call (pay, advice, the bottom line) has landed holds those places, the height of what
+   comes, so nothing moves when it does; the cards are then drawn again with no rise-in (.settled) and the new values
+   fade in (.late-in). */
+.late-skel { height: 16px; width: 55%; margin: 1px 0; }
+.late-skel.pay { height: 21px; width: 42%; margin: 2px 0 4px; }
+.card.job > .late-skel.verdict { grid-area: 4 / 1 / 5 / -1; height: 38px; width: auto; margin: 10px 0 0; border-radius: 10px; }
+.cards.settled > .card.job { animation: none; }
+.card.job.late-in .krow[data-row="pay"] .kv, .card.job.late-in .krow[data-row="why"] .kv, .card.job.late-in > .verdict { animation: late-in .5s ease both; }
+@keyframes late-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .card.job.late-in .krow .kv, .card.job.late-in > .verdict { animation: none; } }
 /* the loading panel (waitScreen): centered over the placeholders of a tab that is slow to open, with a progress bar
    (elapsed / expected seconds, then a sliding bar once past it) and a job-hunt tip that changes every 10 seconds. The
    wrap is sticky and zero-high, so the placeholders don't move and the panel stays in view as the page scrolls, under
@@ -3278,8 +3288,12 @@ function showUpdating() {
 // `swr` (draw the last data at once if there is any, then the fresh copy when it differs) and `live`.
 function loadCtx() {
   const ctl = tabCtl || (tabCtl = new AbortController());
+  const load = loads;  // (the tab load this is for: a late call of an older one ends nothing of a newer)
   const ctx = {
     live: () => !ctl.signal.aborted,
+    // The tab's cards are drawn and what still comes (their pay and advice) fills in behind them: the tab's own ring and
+    // seconds in the header stop now, not when the last call lands.
+    drawn: () => { if (load === loads && ctx.live()) endLoading(); },
     has: path => memo.has(path),
     get: path => reaching(() => api(path, undefined, undefined, ctl.signal), ctl.signal),
     // The tab's loading panel (waitScreen: a progress bar, the seconds and a job-hunt tip, shown only if the load is slow).
@@ -4509,6 +4523,26 @@ const scoredWhileClosed = job => job.fit && closedState(job) === "closed"
     "Scored while closed") : null;
 // opts.people false: no People row (the Company tab lists the company's people once, in its left panel); opts.after is
 // drawn under the rows (the "Who to contact" panel its action row opens).
+// The quiet placeholder a card keeps for a part still to come (`kind`: pay, why, verdict).
+const lateSkel = kind => h("div", { class: "skel late-skel " + kind, "aria-hidden": "true" });
+// A tab whose cards come first and their pay and advice after draws them again when those land: `drawLate(list, draw)`
+// runs `draw` for that, with no rise-in, the new values fading in, and what was typed in a card (a note) kept.
+let fadeLate = false;
+function drawLate(list, draw) {
+  const typed = [...list.querySelectorAll("input, textarea")].map(el => {
+    const card = el.closest(".card.job");
+    return { id: card?.id, n: [...card?.querySelectorAll("input, textarea") || []].indexOf(el), value: el.value,
+      focus: el === document.activeElement ? [el.selectionStart, el.selectionEnd] : null };
+  }).filter(t => t.id);
+  fadeLate = true;
+  try { draw(); } finally { fadeLate = false; }
+  for (const t of typed) {
+    const el = document.getElementById(t.id)?.querySelectorAll("input, textarea")[t.n];
+    if (!el) continue;
+    if (el.value !== t.value) el.value = t.value;
+    if (t.focus) { el.focus(); try { el.setSelectionRange(...t.focus); } catch { /* not a text box */ } }
+  }
+}
 function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   const sep = () => h("span", { class: "sep" }, "·");
   const meta = [h("b", { class: "co", title: `See everything at ${job.company}`, role: "link", tabindex: 0,
@@ -4519,9 +4553,10 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     .filter(Boolean);
   // An unscored job's "Score" button (scoreButton) has a twin that sits in the score slot, where the dash was.
   const scorer = job.fit ? null : actions.flat(Infinity).find(a => a && a.corner), corner = scorer?.corner;
+  const late = !!job.extraPending;  // the tab's second call (pay, advice) hasn't landed: those places are held (lateSkel)
   const parts = {
-    pay: paySources(job),
-    why: whyRow(job),
+    pay: late && !job.pay ? lateSkel("pay") : paySources(job),
+    why: late ? lateSkel("why") : whyRow(job),
     check: [linkNote(job), scoredWhileClosed(job), warnsLine(job)],
     gaps: gapsLine(job.fit, true, job.key),
     skills: job.keywords.length ? h("div", { class: "chips", title: job.keywords.join(", ") },
@@ -4531,7 +4566,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
       job.note && job.status !== "queued" ? h("div", { class: "note clamp", title: job.note }, job.note) : null],
   };
   const stay = stayingCut(job.key);  // kept on Today after a score under the fit filter, until the next refresh
-  return h("div", { class: `card job fit-${job.fit ? fitClass(job.fit.score) : "none"}`, id: "job-" + job.key,
+  return h("div", { class: `card job fit-${job.fit ? fitClass(job.fit.score) : "none"}${fadeLate ? " late-in" : ""}`, id: "job-" + job.key,
     "data-stay": stay ? "1" : null, style: `--i:${Math.min(i, 12)}` },
     monogram(job.company, true),
     h("div", { class: "jc-id" },
@@ -4546,7 +4581,8 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
       h("div", { class: "meta jc-meta" }, meta.flatMap((m, n) => n ? [sep(), m] : [m])),
       applyNextLine(job)),
     h("div", { class: "jc-rows" }, cardRows(parts, opts.people === false ? ["people"] : []), opts.after),
-    verdictLine(job),
+    // (a job with no score has a bottom line only for a special reason, so no place is held for it)
+    late && job.fit ? lateSkel("verdict") : late ? null : verdictLine(job),
     above ? h("div", { class: "jc-note" }, above) : null,
     h("div", { class: "row jc-foot" }, corner ? actions.flat(Infinity).filter(a => a !== scorer) : actions),
     fitBox(job.fit, job.key, stay, job.worth) || noFitBox(job, corner));
@@ -7675,19 +7711,21 @@ async function renderToday() {
   // (above the layout, not in the list: on a narrow screen the side column's placeholders come first, and the panel
   // would sit below the fold)
   const place = ctx.shell(head(), barHost, wait?.node, layout([skelHero(5), skelPanel(), skelPanel(), skelPanel()], [extraNote, listHost]));
-  // The panel stays until the cards are drawn for good: the list draws them, the second call draws each again with its
-  // pay and advice. It goes with the last of the two (or at once when the list can't come: nothing more is on its way).
+  // The panel goes as soon as the cards are drawn: the list draws them (each holding the place of its pay and advice) and
+  // the second call fills those in behind the panel's back. It waits for the second call only when what is shown needs it
+  // (Top pay or Worth it as the order, or a pay chip on: until then the list is placeholders), and goes at once when the
+  // list can't come (nothing more is on its way).
   const stages = { list: false, extra: false, failed: false };
   const stageDone = (name, ok = true) => {
     stages[name] = true; stages.failed ||= !ok;
     if (ok) wait?.part();
-    if (stages.list && stages.extra) wait?.finish(!stages.failed);
+    if (stages.list && (stages.extra || !built.needsExtra())) { wait?.finish(!stages.failed); ctx.drawn(); }
   };
   const onList = d => { place(); built = drawTodayPage(d, { extra, hidden, bar: barHost, note: extraNote, wait: wait?.node }); };
   const loadExtra = () => {
     fill(extraNote, null);
     return ctx.swr(extraPath, x => { extra = x.jobs; built?.setExtra(extra); }).then(() => stageDone("extra"), e => {  // ({jobs: {key: its extra}})
-      if (!isAbort(e)) fill(extraNote, partError(e, loadExtra, "each job's pay and advice"));
+      if (!isAbort(e)) { fill(extraNote, partError(e, loadExtra, "each job's pay and advice")); built?.setExtraFailed(); }
       stageDone("extra", false);
     });
   };
@@ -7705,8 +7743,12 @@ async function renderToday() {
 }
 
 function drawTodayPage(d, state) {
-  let hidden = state.hidden, extraObj = state.extra;  // extraObj: the rest of each job's data, once it has come
-  const merge = j => extraObj && extraObj[j.key] ? { ...j, ...extraObj[j.key] } : j;
+  let hidden = state.hidden, extraObj = state.extra, extraFailed = false;  // extraObj: the rest of each job's data, once it has come
+  // (until it has, a card holds the places of its pay and advice: extraPending, see jobCard)
+  const merge = ({ extraPending, ...j }) => extraObj ? (extraObj[j.key] ? { ...j, ...extraObj[j.key] } : j)
+    : extraFailed ? j : { ...j, extraPending: true };
+  // Top pay and Worth it (as the order) and a pay chip need what the second call brings: until it's here the list is placeholders
+  const needsExtra = () => !extraObj && (v.pay || v.sort === "pay" || v.sort === "worth");
   todayJobs = d.jobs.map(merge);
   todayCanScore = d.can_score;
   if (!todayView.seeded) {  // the chips Today opens on (display.today_defaults), once; Any is a click away
@@ -7775,6 +7817,7 @@ function drawTodayPage(d, state) {
   // A call from a filter, search, sort or page is a refresh: the cards kept after a score go. The page's own draws
   // (drawToday({ keepStaying: true })) leave them be.
   drawToday = ({ keepStaying } = {}) => {
+    list.classList.toggle("settled", fadeLate);  // (the cards drawn again for the second call don't rise in again)
     // (the list the server filtered by the saved minimum still has them: they go from it too)
     for (const p of stayClear(STAYING, keepStaying === true))
       if (p.saved) todayJobs = todayJobs.filter(j => j.key !== p.job.key);
@@ -7783,7 +7826,7 @@ function drawTodayPage(d, state) {
     roles.redraw();
     // Top pay and Worth it need what the second call brings (pay, worth): until it's here the list is placeholders
     // rather than a short, wrong one. Nothing else waits for it.
-    if (!extraObj && (v.pay || v.sort === "pay" || v.sort === "worth")) {
+    if (needsExtra()) {
       fill(showing, h("span", { class: "muted" }, v.sort === "worth" ? "Working out what each is worth…" : "Looking up pay…"));
       fill(list, [...skelCards(6).children]);
       fill(pager, null);
@@ -7857,7 +7900,10 @@ function drawTodayPage(d, state) {
   watchPay(todayJobs);
   return {
     // the second call's answer: each job gets its pay, advice and the rest, in the cards where they stand
-    setExtra(x) { extraObj = x; todayJobs = todayJobs.map(merge); drawToday({ keepStaying: true }); watchPay(todayJobs); },
+    setExtra(x) { extraObj = x; todayJobs = todayJobs.map(merge); drawLate(list, () => drawToday({ keepStaying: true })); watchPay(todayJobs); },
+    // it can't come: the cards stop holding places for it (what they have stays; the note says what's missing)
+    setExtraFailed() { extraFailed = true; todayJobs = todayJobs.map(merge); drawLate(list, () => drawToday({ keepStaying: true })); },
+    needsExtra,
     // what the filters hide: the filter line and the Companies list know it now
     setHidden(x) { hidden = x; fill(state.bar, filterBar(hidden)); companies.redraw(); },
   };
@@ -8666,8 +8712,18 @@ async function renderQueue() {
     return ao;
   };
   queueRefresh = drawNext;
+  // The order "Worth it" is the second call's (worth): until it's here the list is placeholders, not a wrong order. (The
+  // order "Apply next" is in the list itself.) A second call that can't come leaves the cards in the list's order.
+  const needsExtra = () => queueView.sort === "worth" && !extra && !extraFailed;
   drawQueue = () => {
+    list.classList.toggle("settled", fadeLate);  // (the cards drawn again for the second call don't rise in again)
     const ao = drawNext();
+    if (needsExtra()) {
+      fill(showing, h("span", { class: "muted" }, "Working out what each is worth…"));
+      fill(list, [...skelCards(Math.min(queueJobs.length, 6)).children]);
+      fill(pager, null);
+      return;
+    }
     const ordered = queueView.sort === "next" && ao.any ? [...ao.ranked, ...ao.left]
       : queueView.sort === "worth" ? [...queueJobs].sort(byWorth) : queueJobs;
     const pg = paged(ordered, queueView, queueView.sort, drawQueue);
@@ -8700,7 +8756,8 @@ async function renderQueue() {
       classed(snoozedPanel(), "an-snoozed"),
     ], [h("div", { class: "status-row" }, paceEl, showing), extraNote, listHost]), "an-layout"));
   drawHead(null);  // before the list has come: the order's note shows at once, so the title does not jump
-  const merge = () => rows.map(j => extra && extra[j.key] ? { ...j, ...extra[j.key] } : j);
+  // (until the second call has landed or failed, a card holds the places of its pay and advice: extraPending, see jobCard)
+  const merge = () => rows.map(j => extra ? (extra[j.key] ? { ...j, ...extra[j.key] } : j) : extraFailed ? j : { ...j, extraPending: true });
   const paint = (heads) => {  // the head only when the list itself changed: its tile counts up
     place();
     queueJobs = merge();
@@ -8711,20 +8768,28 @@ async function renderQueue() {
         k => { queueView.sort = k; remember("queue.sort", k); drawQueue(); })), "an-sort") : null);
       fill(listHost, n ? [list, pager] : emptyState("The queue is empty. Queue jobs from Today: your next yes could be in there."));
     }
-    drawQueue();
+    if (heads) drawQueue(); else drawLate(list, drawQueue);  // (the second call: the cards again, in place)
     watchPay(queueJobs);
   };
+  // The panel goes as soon as the cards are drawn (the list), and the second call fills in their pay and advice behind it;
+  // it waits for that call only when the order shown needs it (Worth it).
+  let listDone = false, extraDone = false, failed = false;
+  const settled = () => { if (listDone && (extraDone || !needsExtra())) { wait?.finish(!failed); ctx.drawn(); } };
   const loadExtra = () => {
     fill(extraNote, null);
-    return ctx.swr(extraPath, d => { extra = d; if (rows) paint(false); }).then(() => wait?.part(), e => {
+    return ctx.swr(extraPath, d => { extra = d; if (rows) paint(false); }).then(() => { wait?.part(); extraDone = true; settled(); }, e => {
       failed = true;
-      if (!isAbort(e)) fill(extraNote, partError(e, loadExtra, "each job's pay and advice"));
+      if (isAbort(e)) return;
+      extraFailed = true;
+      fill(extraNote, partError(e, loadExtra, "each job's pay and advice"));
+      if (rows) paint(false);  // (the cards stop holding places for what can't come)
+      extraDone = true; settled();
     });
   };
   drawPace();  // the pace line, on its own
-  let failed = false;
+  let extraFailed = false;
   await Promise.all([
-    ctx.swr(listPath, d => { rows = d; paint(true); }).then(() => wait?.part(), e => {
+    ctx.swr(listPath, d => { rows = d; paint(true); }).then(() => { wait?.part(); listDone = true; settled(); }, e => {
       failed = true;
       if (isAbort(e)) throw e;
       wait?.finish(false);
@@ -8733,7 +8798,7 @@ async function renderQueue() {
     }),
     loadExtra(),
   ]);
-  wait?.finish(!failed);  // (the panel stays until the cards have their pay and advice, as on Today)
+  wait?.finish(!failed);  // (a safety: the panel is gone with the last call, whatever came of it)
 }
 
 // The jobs set aside until an application at their company ends: which one, the day they come back at the latest,
@@ -12015,10 +12080,25 @@ async function renderActivity() {
   const wait = ctx.wait("Loading the activity", { kind: "activity", path: evPath });  // the loading panel, if it is slow
   wait?.parts(2);  // the logs, and the events
   const place = ctx.shell(pagehead("Activity", "What jobwatch has been doing: checking the boards, reading your job-alert emails, scoring jobs and looking up pay. It updates by itself."), wait?.node, host);
-  let logsData = null, events = null;
-  const maybe = () => { if (logsData && events) { place(); drawActivity(logsData.logs, events); } };
+  // The events are what the page is for: it is drawn as they land, and the panel goes with it. The other programs' logs
+  // only add their chips (and are the page itself when one of them is shown, which waits for them): they are drawn in
+  // when they land, and a failure of them is a note with Retry, the events staying.
+  let logsData = null, events = null, logsError = null;
+  const needsLogs = () => activityView.kind.startsWith("log:");
+  const maybe = () => {
+    if (!events || (needsLogs() && !logsData)) return;
+    place();
+    drawActivity(logsData?.logs || [], events, logsError);
+    wait?.finish(true);
+    ctx.drawn();
+  };
   try {
-    await Promise.all([ctx.swr("/api/activity-logs", x => { logsData = x; maybe(); }).then(() => wait?.part()),
+    await Promise.all([
+      ctx.swr("/api/activity-logs", x => { logsData = x; maybe(); }).then(() => wait?.part(), e => {
+        if (isAbort(e) || needsLogs()) throw e;
+        logsError = e;
+        maybe();
+      }),
       ctx.swr(evPath, x => { events = x; maybe(); }).then(() => wait?.part())]);
     wait?.finish(true);
   } catch (e) {
@@ -12030,7 +12110,7 @@ async function renderActivity() {
   activityTick();
 }
 
-function drawActivity(logs, d) {
+function drawActivity(logs, d, logsError = null) {
   // other programs' logs the watchlist names (ui.activity_logs) get a chip each, beside jobwatch's own lists
   const kinds = [...ACT_KINDS, ...logs.map(l => ["log:" + l.name, l.name])];
   if (!kinds.some(([k]) => k === activityView.kind)) activityView.kind = ACT_KINDS[0][0];
@@ -12048,7 +12128,8 @@ function drawActivity(logs, d) {
       activityView.kind = k;
       remember("activity.kind", k);
       render();
-    })));
+    })),
+    logsError ? partError(logsError, () => render(), "the other programs' logs") : null);
   const rows = [];
   let day = "";
   for (const e of log ? [] : d.events) {
@@ -12891,11 +12972,11 @@ async function render() {
 // A tab that takes a moment to load says so: after a beat (so quick ones don't flicker) its button gets a
 // spinning ring and the page it's replacing dims. Only the latest one clears it, so a slow tab that finishes
 // after another was clicked can't stop that one's spinner.
-let loads = 0;
+let loads = 0, endLoading = () => {};
 async function loading(button, work, delay = 150) {
   const n = ++loads;
   for (const b of document.querySelectorAll("#tabs button.loading")) b.classList.remove("loading");
-  let tick = null, stop = null;  // the seconds beside the ring, once it shows (the spinner clock)
+  let tick = null, stop = null, ended = false;  // the seconds beside the ring, once it shows (the spinner clock)
   const timer = setTimeout(() => {
     if (n !== loads) return;
     button?.classList.add("loading");
@@ -12906,15 +12987,24 @@ async function loading(button, work, delay = 150) {
       stop = spinnerClock(tick, { short: true, say: `Loading ${button.textContent.trim()}`.replace(/\s*\d+$/, "") });
     }
   }, delay);
-  try { return await work(); }
-  finally {
+  // The ring and seconds go when the tab is drawn, or earlier, when its cards are (ctx.drawn: a tab that fills in behind
+  // them, like Today's pay and advice, has nothing left to wait for; the ring widens the tab's button, and the header
+  // under it changes height with it, so the page under would jump if it stayed up while a person reads the cards).
+  const end = () => {
+    if (ended) return;
+    ended = true;
     clearTimeout(timer);
     stop?.(); tick?.remove();
     if (n === loads) {
       button?.classList.remove("loading");
       main.removeAttribute("aria-busy");
-      abortWaits();  // the tab is drawn (or failed): no loading panel outlives it
     }
+  };
+  endLoading = end;
+  try { return await work(); }
+  finally {
+    end();
+    if (n === loads) abortWaits();  // the tab is drawn (or failed): no loading panel outlives it
   }
 }
 

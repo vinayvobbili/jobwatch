@@ -9,6 +9,14 @@
   pick. Held-back and unscored cards, "Not now" and "Out of the queue" keep saying why on the card, and "Not now" keeps
   its heading. On a phone the count and the sort now fill the width. `jobwatch queue` and `list_queued_jobs` are
   unchanged.
+- Changed: **the loading panel on Today, the Queue and Activity goes as soon as the cards are drawn, not when their pay
+  and advice have landed.** The cards are what you wait for. Each card now holds a quiet placeholder where its pay, its
+  Why line and (for a scored job) its bottom line will go, and when the second call lands the cards are drawn again in
+  place: no second rise-in, the values fade in, and a note you were typing stays put. The tab's own ring and seconds in
+  the header stop with the panel. A second call that fails leaves the cards and says so inline, with Retry. Where the
+  order needs the second call (Top pay or Worth it on Today, a pay chip, Worth it on the Queue) the panel still waits
+  for it, and the list shows placeholders until then, never a wrong order. Apply next's order is in the first call, so
+  it is there at once. Activity draws its events as they land and adds the other programs' logs when they do.
 - Added: **every tab, and a dialog that loads, shows the loading panel, not only Today.** Interviews, Queue,
   Applications, Company, Comps, Referrals, Skills, Activity and Settings (and the dialogs for a job's details, a prep
   sheet, a mock interview, the story finder and the jobs a filter hides) now show the same calm panel when their data

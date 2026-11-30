@@ -59,8 +59,11 @@ the call with no `part` is both, as before. A renderer in `static/index.html` ta
 when the user leaves the tab (a late answer draws nothing), `ctx.shell` draws the placeholders, and `ctx.swr` draws the
 last answer from memory at once, then the fresh one if it differs (a POST clears that memory). `ctx.wait(title, {kind,
 path})` is the tab's loading panel (one `waitScreen` function builds every panel, with its tips in `WAIT_LINES`): put
-its `node` after the head, call `part()` as each call lands and `finish(ok)` when the tab is drawn; `ctx.swr` holds a
-panel on show for its minimum time before it draws. A dialog that loads calls `dialogLoad(dialog, title, load)`. The page is served the
+its `node` after the head, call `part()` as each call lands and `finish(ok)` and `ctx.drawn()` (the tab's own ring in the
+header) when the tab is drawn: for Today and the Queue that is when the list has drawn the cards, not when the second
+call has (a card with `extraPending` holds placeholders for its pay and advice, and `drawLate` draws the cards again in
+place when the second call lands), unless the order shown needs it; `ctx.swr` holds a panel on show for its minimum
+time before it draws. A dialog that loads calls `dialogLoad(dialog, title, load)`. The page is served the
 moment the server listens; the work nobody waits for (the store's indexes, scoring, the first board check) starts after
 the first tab has been answered (`STARTUP_WAIT` in `web.py`).
 `scripts/demo/make-video` rebuilds the demo video from made-up data: see
