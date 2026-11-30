@@ -63,6 +63,43 @@ def test_text_that_isnt_confident_gives_no_time(text):
     assert meet(text) is None
 
 
+CODING = "Coding interview Fri 12/11 3:00-4:30 PM ET on Zoom"
+FRI_3PM = ("2026-12-11T20:00:00", "2026-12-11T21:30:00", True, "Interview")  # 12/11 is in EST (UTC-5)
+
+
+@pytest.mark.parametrize("text", [
+    # a later date (moved from, prep starts) is never the meeting's day
+    CODING + " (invite on calendar, moved from 12/7), with Jane Doe and John Roe; CoderPad (link comes in Zoom chat)."
+             " Hand coding in Python, AI-assisted part in Ruby. Prep starts 12/1",
+    CODING + ", with Jane Doe and John Roe. CoderPad link comes in Zoom chat. Hand coding in Python. Prep starts 12/1.",
+    CODING + " (invite on calendar), with Jane Doe and John Roe; practice with handcode",
+    CODING + ", moved from Mon 12/7",                                   # a later weekday and date
+    "3:00-4:30 PM ET Fri 12/11 coding interview on Zoom, moved from 12/7",  # the time first
+    CODING + "; follow up 12/14",
+    "Coding interview Fri December 11 3:00-4:30 PM ET, prep starts Dec 1",
+])
+def test_the_first_day_and_time_win_over_later_dates(text):
+    assert span(text) == FRI_3PM
+
+
+@pytest.mark.parametrize("text", [
+    "Coding interview on Zoom, with Jane Doe; prep starts 12/1",       # only a later date, no time
+    "Coding interview Fri 12/11 on Zoom, moved from 12/7",             # a day but no time
+    "Coding interview moved from 12/7 to Fri 12/11 3:00 PM ET",        # the time follows the second date: not sure
+    "Coding interview 12/11 or 12/14 at 3 PM ET, prep starts 12/1",    # two days to choose from
+    "Coding interview Mon 12/11 3:00 PM ET, prep starts 12/1",         # 12/11 isn't a Monday
+    "Coding interview Fri 12/11 3 PM or 4 PM ET, prep starts 12/1",    # two times
+])
+def test_a_later_date_never_makes_an_unsure_day_sure(text):
+    assert meet(text) is None
+
+
+def test_a_weekday_of_a_later_date_does_not_disagree_with_the_first():
+    assert span("Coding interview Fri 12/11 3:00-4:30 PM ET; prep starts Mon 12/1 and Tue 12/2") == FRI_3PM
+    # but a first date whose weekday is wrong is still wrong
+    assert meet("Coding interview Thu 12/11 3:00-4:30 PM ET; prep starts Tue 12/1") is None
+
+
 def job(company, title, url="", id_="1"):
     return Job(source="manual", company=company.lower().replace(" ", ""), id=id_, title=title, url=url,
                company_name=company)

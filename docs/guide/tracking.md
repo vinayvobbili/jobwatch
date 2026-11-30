@@ -249,7 +249,9 @@ names an interview or call with a date and a time, that is a timed event too: `P
 AM ET`, `call Wed 3/11 2:15-3:00 PM ET`, `intro call 2026-03-12T09:30:00-07:00`. Times can be in ET, PT, CT, MT
 (daylight saving applied), EST, EDT, CST, CDT, MST, MDT, PST, PDT, UTC or GMT, and without a zone they stay the
 same clock time wherever you are; an event with no end lasts an hour. When the text isn't clear (no time, a bare
-`10:00` with no am/pm, two dates, a weekday that isn't that date's) there is no timed event, only the follow-up.
+`10:00` with no am/pm, two days to choose from like `10/15 or 10/16 at 10 AM`, a weekday that isn't that date's)
+there is no timed event, only the follow-up. The first date is the meeting's day: a date after its time ("moved
+from 12/7", "prep starts 12/1") is a note, never the day.
 Rejected, withdrawn and closed-by-company applications are left out. Each event keeps the same id, so importing the file again, or
 a subscription refreshing, updates events instead of adding copies.
 

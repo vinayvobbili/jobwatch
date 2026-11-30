@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Fixed: **a next step that names a later date no longer loses its day and time.** "Coding interview Fri 12/11
+  3:00-4:30 PM ET on Zoom (invite on calendar, moved from 12/7) ... Prep starts 12/1" read as three dates and gave
+  "no day yet" (and "time not set" on the Interviews card), while the same step without the extra dates read fine.
+  The first date and time the step names are now the round's day and time; a date after the time ("moved from",
+  "prep starts", "follow up") is a note. Two days to choose from before the time ("10/15 or 10/16 at 10 AM") still
+  give none. A next step that can't be read, set with a round kind, no longer adds a "no day yet" round beside a
+  dated round of that kind that is still ahead (added with `jobwatch rounds --add ... --date --time`): it is that
+  round. The Interviews tab and the Details banner show that round's day and time, not "time not set".
+
 - Changed: **each rotating tip in the loading panel now says what kind it is.** A small muted label sits above the tip
   text: **Job hunt tip** for encouragement and job-search advice, **Jobwatch usage tip** for a tip about the page. It is
   neutral grey (the icon and the key phrase keep the tip's one accent), the panel keeps its fixed height so nothing

@@ -58,9 +58,32 @@ def _local_day(m: ics.Meeting) -> date:
     return m.start.astimezone().date() if m.zoned else m.start.date()
 
 
-def upcoming(rows: list[tuple[Job, dict]], today: date | None = None, ahead: int = AHEAD) -> list[Interview]:
+def _dated_rounds(stored: list[dict], rec: dict) -> list[tuple[ics.Meeting | None, date]]:
+    """The rounds of an application that are scheduled with a day (the day and time its person added, which its next
+    step's words don't give) as (meeting, day): the meeting is None for a round with a day and no time. A round
+    that has ended is left out."""
+    now, out = datetime.now(), []
+    for r in stored:
+        if r.get("state") != "scheduled" or not r.get("day"):
+            continue
+        on = date.fromisoformat(r["day"])
+        if not r.get("time"):
+            out.append((None, on))
+            continue
+        start = datetime.combine(on, datetime.strptime(r["time"], "%H:%M").time())
+        end = start + timedelta(minutes=r.get("length") or rounds.length_of(rec) or rounds.DEFAULT_LENGTH)
+        if end >= now:
+            out.append((ics.Meeting(start, end, False, rounds.kind(r["kind"]) or "Interview",
+                                    rounds.label(r["kind"])), on))
+    return out
+
+
+def upcoming(rows: list[tuple[Job, dict]], today: date | None = None, ahead: int = AHEAD,
+             stored: dict[str, list[dict]] | None = None) -> list[Interview]:
     """The interviews and calls open applications' next steps name, from today to `ahead` days on, soonest first
-    (an application naming two is listed twice), then those not scheduled yet (by follow-up day)."""
+    (an application naming two is listed twice), then those not scheduled yet (by follow-up day). A next step that
+    gives no time is read from the application's rounds (`stored`, by job key) when one is scheduled with a day:
+    its day and time, not "time not set"."""
     today = today or date.today()
     last = today + timedelta(days=ahead)
     timed, untimed = [], []
@@ -70,6 +93,10 @@ def upcoming(rows: list[tuple[Job, dict]], today: date | None = None, ahead: int
         step, round_id = rec.get("next_step"), rec.get("round")
         if found := ics.meetings(step, today, round_id, rounds.length_of(rec)):
             timed += [Interview(job, rec, m, on) for m in found if today <= (on := _local_day(m)) <= last]
+        elif dated := _dated_rounds((stored or {}).get(job.key, []), rec):
+            for m, on in dated:
+                if today <= on <= last:
+                    (timed if m else untimed).append(Interview(job, rec, m, on))
         elif rec.get("status") != "applied" and ics.names_meeting(step, round_id) and (follow := rec.get("follow_up")):
             if today <= (on := date.fromisoformat(follow)) <= last:
                 untimed.append(Interview(job, rec, None, on))
@@ -200,11 +227,18 @@ def to_dict(i: Interview, folder: Path | None) -> dict:
 
 
 def meeting_dict(next_step: str | None, today: date | None = None, round_id: str | None = None,
-                 length: int | None = None) -> dict | None:
+                 length: int | None = None, stored: list[dict] | None = None) -> dict | None:
     """A next step's interview time for the details view, or None: the next one that hasn't ended, else the last.
-    `length` is the application's own, in minutes (see ics.meeting)."""
+    `length` is the application's own, in minutes (see ics.meeting). When the step gives no time, the first of the
+    application's rounds (`stored`) that is scheduled with a day: its day and time, or the day alone."""
     today = today or date.today()
     found = ics.meetings(next_step, today, round_id, length)
+    if not found and (dated := _dated_rounds(stored or [], {"length": length})):
+        m, on = dated[0]
+        return {"start": m.start.isoformat(), "end": m.end.isoformat(), "zoned": False, "label": m.label,
+                "round_label": m.round, "day": on.isoformat()} if m else {
+            "start": None, "end": None, "zoned": False, "label": rounds.kind(round_id) or "Interview",
+            "round_label": rounds.label(round_id), "day": on.isoformat()}
     now = datetime.now(UTC)
     m = next((m for m in found if (m.end if m.zoned else m.end.astimezone()) >= now), found[-1] if found else None)
     return m and {"start": m.start.isoformat(), "end": m.end.isoformat(), "zoned": m.zoned, "label": m.label,

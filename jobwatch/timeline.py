@@ -199,8 +199,11 @@ def build(rec: dict, stored: list[dict], text: str | None = None, today: date | 
     today, now = today or date.today(), now or datetime.now()
     items = [dict(r) for r in stored]
     for lm in live_meetings(rec, today):
+        # A step that names no day is the round of its kind that is already dated and still ahead, if there is one
+        # (the day and time the person added with `jobwatch rounds`), else one with no day yet.
         have = any(_same(lm, r) for r in items) if lm["day"] else any(
-            r["state"] == "scheduled" and not r.get("day") for r in items)
+            r["state"] == "scheduled" and (not r.get("day") or (lm["kind"] and r["kind"] == lm["kind"]
+                                                                and not held(r, now))) for r in items)
         if not have:
             items.append({**lm, "id": None, "state": "scheduled", "outcome": "", "note": ""})
     items.sort(key=lambda r: (r["state"] != "done" and not r.get("day"), r.get("day") or "", r.get("time") or ""))

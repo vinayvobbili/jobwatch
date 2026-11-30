@@ -5,9 +5,10 @@ date and a time ("Panel interview Tue 3/10 10:00 AM ET", "call Wed 3/11 2:15-3:0
 is a timed event too; a step naming several, one clause each separated by ";" or a line break, gives one event
 each. A meeting lasts until its end time ("2:15-3:00 PM"), else the length the application carries
 (`jobwatch mark --length 15m`), else one the step states ("15-minute intro call", "1 hour"), else DURATION. Text
-that can't be read with confidence (no time, two dates in one clause, a weekday that doesn't fit the date) gives
-no timed event: the follow-up day is still there. jobwatch never gets access to a calendar: the calendar app
-reads the file. Nothing here uses the network.
+that can't be read with confidence (no time, two days to choose from, a weekday that doesn't fit the date) gives
+no timed event: the follow-up day is still there. The first date is the meeting's day; a date after the time
+("moved from 12/7", "prep starts 12/1") is a note, never the day. jobwatch never gets access to a calendar: the
+calendar app reads the file. Nothing here uses the network.
 """
 
 from __future__ import annotations
@@ -85,19 +86,43 @@ def _hour(hour: int, meridiem: str) -> int | None:
     return hour % 12 + (12 if meridiem.lower() == "p" else 0)
 
 
-def _the_day(text: str, today: date) -> date | None:
-    """The one calendar day the text names, else None (none, two different ones, or a weekday that doesn't fit)."""
-    found: set[tuple[int, int, int | None]] = set()
+def _dates(text: str) -> list[tuple[int, tuple[int, int, int | None]]]:
+    """Every date the text names, in the order written: (where it starts, (month, day, year or None))."""
+    found = []
     for m in _NUMERIC_DATE.finditer(text):
         mo, d, y = int(m.group(1)), int(m.group(2)), m.group(3)
-        found.add((mo, d, int(y) + 2000 if y and len(y) == 2 else int(y) if y else None))
+        found.append((m.start(), (mo, d, int(y) + 2000 if y and len(y) == 2 else int(y) if y else None)))
     for m in _NAMED_DATE.finditer(text):
-        found.add((MONTHS[m.group(1).lower()], int(m.group(2)), int(m.group(3)) if m.group(3) else None))
+        found.append((m.start(), (MONTHS[m.group(1).lower()], int(m.group(2)),
+                                  int(m.group(3)) if m.group(3) else None)))
     for m in _DAY_FIRST.finditer(text):
-        found.add((MONTHS[m.group(2).lower()], int(m.group(1)), int(m.group(3)) if m.group(3) else None))
-    if len(found) != 1:
+        found.append((m.start(), (MONTHS[m.group(2).lower()], int(m.group(1)),
+                                  int(m.group(3)) if m.group(3) else None)))
+    return sorted(found)
+
+
+def _time_end(text: str) -> int:
+    """Where the text's time (or time range) ends."""
+    found = [m.end() for rx in (_RANGE, _TIME) for m in rx.finditer(text)]
+    return max(found or [m.end() for m in _TIME24.finditer(text)] or [0])
+
+
+def _the_day(text: str, today: date) -> date | None:
+    """The calendar day the text names, else None (none, or a weekday that doesn't fit). The first date is the
+    day. Dates after it ("moved from 12/7", "prep starts 12/1") are notes, provided the time comes before the
+    first of them: with one in between ("10/15 or 10/16 at 10 AM") it isn't clear which day the time belongs
+    to, so that is None. A weekday only counts up to that first later date."""
+    found = _dates(text)
+    if not found:
         return None
-    mo, d, y = found.pop()
+    first = found[0][1]
+    later = [at for at, d in found if d != first]
+    if later and later[0] < _time_end(text):
+        return None
+    # the weekdays the first date has to fit: those before the first later date, but not the one written with it
+    # ("moved from Mon 12/7")
+    words = [w for w in _WEEKDAY.finditer(text) if not later or w.end() + 3 <= later[0]]
+    mo, d, y = first
     try:
         if y is not None:
             on = date(y, mo, d)
@@ -107,7 +132,7 @@ def _the_day(text: str, today: date) -> date | None:
                 on = date(today.year + 1, mo, d)
     except ValueError:
         return None
-    named = {WEEKDAYS[w.group(1).lower()] for w in _WEEKDAY.finditer(text)}
+    named = {WEEKDAYS[w.group(1).lower()] for w in words}
     if named and named != {on.weekday()}:
         return None
     return on

@@ -1,6 +1,7 @@
 """The interview rounds timeline: rounds as structured records, written when the next step moves, the timeline the
 Details dialog, the lists and the MCP tools show, and the backfill that proposes done rounds from the History."""
 
+import time
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -337,6 +338,103 @@ def test_the_backfill_proposes_and_applies_only_for_the_keys_named(store, watchl
 
 
 # -- the command
+
+@pytest.fixture
+def eastern(monkeypatch):
+    """This computer on New York's clock: the steps below name their times in ET."""
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+CODING = "Coding interview Fri 12/11 3:00-4:30 PM ET on Zoom"
+TAIL = " Hand coding in Python, AI-assisted part in Ruby. Prep starts 12/1"
+
+
+@pytest.mark.parametrize("step", [
+    CODING + " (invite on calendar, moved from 12/7), with Jane Doe and John Roe; CoderPad (link comes in Zoom chat)."
+    + TAIL,
+    CODING + ", with Jane Doe and John Roe. CoderPad link comes in Zoom chat." + TAIL,
+    CODING + " (invite on calendar), with Jane Doe and John Roe; practice with handcode",
+    CODING + ", with Jane Doe and John Roe. Moved from Mon 12/7, follow up 12/14.",
+])
+def test_a_step_with_later_dates_is_one_round_on_its_first_day_and_time(eastern, step):
+    tl = timeline.build(rec(step, "technical"), [], None, TODAY, NOW)
+    [r] = tl["items"]
+    assert (r["day"], r["time"], r["length"], r["state"]) == ("2026-12-11", "15:00", 90, "next")
+    assert r["who"] == "Jane Doe, John Roe"
+    assert tl["chip"] == "Round 1 of ? · next: Tech interview Fri Dec 11 3 PM"
+
+
+@pytest.mark.parametrize("step", [
+    "Coding interview Fri 12/11 on Zoom, with Jane Doe; moved from 12/7",   # a day, no time
+    "Coding interview on Zoom, with Jane Doe; prep starts 12/1",            # only a later date
+    "Coding interview 12/11 or 12/14 at 3 PM ET; prep starts 12/1",         # two days to choose from
+])
+def test_a_step_that_gives_no_one_day_and_time_stays_a_round_with_no_day(eastern, step):
+    [r] = timeline.build(rec(step, "technical"), [], None, TODAY, NOW)["items"]
+    assert (r["day"], r["time"]) == (None, "")
+
+
+def test_the_command_reads_the_day_and_time_from_a_step_with_later_dates(watchlist, capsys, eastern):
+    c = ("-c", str(watchlist))
+    soon = date.today() + timedelta(days=6)
+    run(capsys, *c, "add", "Initech", "Field Engineer", "--status", "interviewing")
+    run(capsys, *c, "mark", "field-engineer", "--next", f"Coding interview {soon:%a} {soon.month}/{soon.day} "
+        f"3:00-4:30 PM ET on Zoom (invite on calendar, moved from {soon - timedelta(days=4):%-m/%-d}), with Jane Doe "
+        f"and John Roe; CoderPad (link comes in Zoom chat). Prep starts {soon - timedelta(days=10):%-m/%-d}",
+        "--round", "technical")
+    out = run(capsys, *c, "rounds", "field-engineer").out
+    assert "no day yet" not in out and f"{soon:%a %b} {soon.day} 3 PM" in out and "90 min" in out
+
+
+def test_a_next_step_that_cannot_be_read_matches_the_dated_round_instead_of_adding_a_phantom(watchlist, capsys):
+    c = ("-c", str(watchlist))
+    run(capsys, *c, "add", "Initech", "Field Engineer", "--status", "interviewing")
+    soon = date.today() + timedelta(days=4)
+    run(capsys, *c, "rounds", "field-engineer", "--add", "technical", "--date", f"{soon:%Y-%m-%d}", "--time", "3pm")
+    run(capsys, *c, "mark", "field-engineer", "--next", "Coding interview, the link comes by email", "--round",
+        "technical")
+    out = run(capsys, *c, "rounds", "field-engineer").out
+    assert "no day yet" not in out and out.count("Tech interview") == 1 and "3 PM" in out
+    # a round of another kind, or one with no day, is not it
+    run(capsys, *c, "mark", "field-engineer", "--next", "Panel to schedule", "--round", "panel")
+    out = run(capsys, *c, "rounds", "field-engineer").out
+    assert out.count("no day yet") == 1 and "Panel / onsite loop" in out
+
+
+def test_a_dated_round_of_another_state_does_not_hide_the_undated_one():
+    held = stored(id=2, kind="technical", state="scheduled", day="2026-11-20", time="10:00")  # its time passed
+    tl = timeline.build(rec("Coding interview, the link comes by email", "technical"), [held], None, TODAY, NOW)
+    assert [(r["state"], r["day"]) for r in tl["items"]] == [("held", "2026-11-20"), ("next", None)]
+    done = stored(id=3, kind="technical", state="done", day="2026-12-02")
+    tl = timeline.build(rec("Coding interview, the link comes by email", "technical"), [done], None, TODAY, NOW)
+    assert len(tl["items"]) == 2
+
+
+def test_the_interviews_tab_and_the_details_show_the_rounds_day_and_time(watchlist, capsys):
+    c = ("-c", str(watchlist))
+    run(capsys, *c, "add", "Initech", "Field Engineer", "--status", "interviewing", "--next",
+        "Coding interview, the link comes by email", "--round", "technical", "--follow-up", "+1")
+    soon = date.today() + timedelta(days=4)
+    run(capsys, *c, "rounds", "field-engineer", "--add", "technical", "--date", f"{soon:%Y-%m-%d}", "--time", "3pm")
+    app = App(watchlist)
+    [row] = [i for i in app.get_interviews({})["interviews"] if i["company"] == "Initech"]
+    assert row["scheduled"] and row["day"] == f"{soon:%Y-%m-%d}" and row["start"].endswith("T15:00:00")
+    assert row["end"].endswith("T16:00:00")
+    key = row["key"]
+    assert app.get_job({"key": [key]})["meeting"]["day"] == f"{soon:%Y-%m-%d}"
+    assert app.get_job({"key": [key]})["meeting"]["start"].endswith("T15:00:00")
+    # a round with a day and no time: that day, and the page says the time isn't set
+    app.post_rounds({"key": key, "action": "edit", "id": app.get_job({"key": [key]})["rounds"]["items"][0]["id"],
+                     "fields": {"time": ""}})
+    [row] = [i for i in app.get_interviews({})["interviews"] if i["company"] == "Initech"]
+    assert not row["scheduled"] and row["day"] == f"{soon:%Y-%m-%d}" and row["start"] is None
+    meeting = app.get_job({"key": [key]})["meeting"]
+    assert meeting["day"] == f"{soon:%Y-%m-%d}" and meeting["start"] is None
+
 
 def test_the_command_lists_adds_finishes_and_deletes(watchlist, capsys):
     c = ("-c", str(watchlist))

@@ -1837,7 +1837,8 @@ class App:
             today = date.today()
             return {"queue": store.db.execute("SELECT COUNT(*) FROM jobs WHERE status='queued'").fetchone()[0],
                     "due": sum(1 for j, rec in rows if report.due(rec) and not found.get(j.key, {}).get("long")),
-                    "interviews": sum(1 for i in interviews.upcoming(rows) if i.meeting and i.day == today),
+                    "interviews": sum(1 for i in interviews.upcoming(rows, stored=store.rounds_for())
+                                      if i.meeting and i.day == today),
                     "applications": len(rows)}
         return self._with_store(run)
 
@@ -1935,7 +1936,8 @@ class App:
             folder = cfg.prep.sheets
             return {"today": date.today().isoformat(), "sheets_folder": str(folder) if folder else None,
                     "sheets_base": self._sheets_base(store),
-                    "interviews": [interviews.to_dict(i, folder) for i in interviews.upcoming(store.applications())]}
+                    "interviews": [interviews.to_dict(i, folder) for i in interviews.upcoming(
+                        store.applications(), stored=store.rounds_for())]}
         return self._with_store(run)
 
     @staticmethod
@@ -2186,7 +2188,8 @@ class App:
                     **interviews.sheet_fields(cfg.prep.sheets, job, rec),
                     "sheets_base": self._sheets_base(store),
                     "meeting": None if rec.get("status") in ENDED else interviews.meeting_dict(
-                        rec.get("next_step"), round_id=rec.get("round"), length=length_of(rec)),
+                        rec.get("next_step"), round_id=rec.get("round"), length=length_of(rec),
+                        stored=store.rounds_for([job.key]).get(job.key, [])),
                     **self._pay(cfg, store, [(job, None)]).get(job.key, {}),
                     "rounds": timeline.payload(store, job, rec),
                     "closed_state": closed_state(rec),
