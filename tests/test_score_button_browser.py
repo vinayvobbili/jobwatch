@@ -75,6 +75,17 @@ def settle(page):
     page.wait_for_timeout(1500)  # more than any redraw's own delay
 
 
+def place(page, key):
+    """Where the card stands in the page (its top, from the top of the document) and whether any of it is on screen.
+    A card whose header grows (a Score button with its note) moves on screen by that much, or the browser's scroll
+    anchoring scrolls to keep the rows being read still; which one it does depends on when the frame comes. Neither
+    changes where the card is in the page, which is what "nothing else moved" means."""
+    return page.evaluate("""key => {
+        const r = document.getElementById("job-" + key).getBoundingClientRect();
+        return [Math.round(r.top + window.scrollY), r.bottom > 0 && r.top < window.innerHeight];
+    }""", key)
+
+
 def test_pressing_score_redraws_that_card_alone(today):
     page = today
     ids = page.locator(".card.job").evaluate_all("els => els.map(e => e.id)")
@@ -119,7 +130,7 @@ def test_a_score_event_after_read_posting_redraws_that_card_alone_and_keeps_the_
     looked_at.scroll_into_view_if_needed()
     page.evaluate("() => window.scrollBy(0, 40)")
     page.wait_for_timeout(300)
-    before = [looked_at.bounding_box()["y"], page.evaluate("() => window.scrollY")]
+    before = place(page, key)
     page.evaluate("() => { window.__calls.length = 0; window.__removed.length = 0; }")
     page.evaluate("""([key, fit]) => window.__sources[0].dispatchEvent(
         new MessageEvent("score", { data: JSON.stringify({ key, keys: [key], fit }) }))""",
@@ -130,8 +141,7 @@ def test_a_score_event_after_read_posting_redraws_that_card_alone_and_keeps_the_
     assert removed == [ids[1]], removed  # its own card, replaced; no other card was drawn again
     assert [c for c in calls if "/api/advice" not in c] == [], calls  # the list was not asked for again
     assert page.locator(".card.job").evaluate_all("els => els.map(e => e.id)") == ids
-    after = [card(page, key).bounding_box()["y"], page.evaluate("() => window.scrollY")]
-    assert after == before  # the card being looked at stands where it did
+    assert place(page, key) == before  # the card being looked at stands where it did, and is still in view
     assert page.errors == []
 
 
@@ -159,7 +169,7 @@ def test_a_read_or_score_that_ends_with_no_score_redraws_that_card_alone_with_it
     looked_at.scroll_into_view_if_needed()
     page.evaluate("() => window.scrollBy(0, 40)")
     page.wait_for_timeout(300)
-    before = [looked_at.bounding_box()["y"], page.evaluate("() => window.scrollY")]
+    before = place(page, key)
     page.evaluate("() => { window.__calls.length = 0; window.__removed.length = 0; }")
     body, words = ENDINGS[event]
     page.evaluate("""([event, data]) => window.__sources[0].dispatchEvent(
@@ -170,6 +180,5 @@ def test_a_read_or_score_that_ends_with_no_score_redraws_that_card_alone_with_it
     assert removed == [ids[1]], removed
     assert [c for c in calls if "/api/advice" not in c and "/api/job?" not in c] == [], calls
     assert page.locator(".card.job").evaluate_all("els => els.map(e => e.id)") == ids
-    after = [card(page, key).bounding_box()["y"], page.evaluate("() => window.scrollY")]
-    assert after == before
+    assert place(page, key) == before  # the card being looked at stands where it did, and is still in view
     assert page.errors == []
