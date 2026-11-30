@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Added: **the loading panel's rotating tips now include 22 tips about using jobwatch itself.** After every two or
+  three job-hunt tips comes one usage tip (about one in three or four; a new tip is never the one just shown, and a
+  new panel never opens on the last one's). They point at things you may not have found: the Queue's Apply next rules
+  behind (i), **Mark as a staffing firm** in Details and `jobwatch company NAME --staffing`, the small **LinkedIn ↗**
+  in a card's meta line, **Score again** and the stale clock with **Decide…**, **Chance of an offer** on Comps,
+  `jobwatch tidy`, `jobwatch mark KEY --add-note`, the extension's **Save this posting to jobwatch** and **Read
+  posting ↗**, the `/` key for **Find a company**, the arrow keys in **Why this rank**, U, S and N on a referral's
+  pill, a card's Why and Gaps rows, `jobwatch board-first`, `jobwatch digest` and `run`, **Check for new jobs**,
+  **Posted within**, **Snooze**, the Activity tab and a job's next step on Interviews. Each tip's key phrase is the
+  control's own label, and a test checks that every command and flag a tip names is in `jobwatch <command> --help` and
+  every label is on the page or in the extension. The tips are one list (`WAIT_LINES`) with a `kind` per tip.
+
 - Changed: **the Queue tab no longer opens with an "Apply next" block above the cards.** It repeated the first five
   cards, and each card already carries its Apply next number and its reason line. A muted line under the tab's title
   now says "Ordered by Apply next. Open (i) for the rules." (a real button, reachable by keyboard, that opens the same

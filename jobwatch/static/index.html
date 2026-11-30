@@ -3380,44 +3380,72 @@ const skelPanel = () => h("div", { class: "panel", "aria-hidden": "true" }, h("d
 // -- loading panel: a wait of more than a second or two shows a centered panel over the placeholders, so there is
 // always something to look at. A progress bar counts "24 / 99 seconds", the expected time being how long the last
 // first load of this kind took in this browser (kept in localStorage, a default on the first visit); past it the bar
-// slides instead of sitting at 100% and says "Still working, 105 s". Under it, one job-hunt tip or word of encouragement, a new one every 10
+// slides instead of sitting at 100% and says "Still working, 105 s". Under it, one job-hunt tip or word of encouragement (or,
+// one in three or four, a tip about using jobwatch), a new one every 10
 // seconds (the first at once, a random start, never the same twice running). It counts on the shared spinner clock,
 // so it stops when the panel leaves the page; finish(ok) stops it by hand and, when the load worked, keeps its time.
 // The lines are made up and generic: this app is public, so nothing in them names a person, an employer or anyone's data.
 // WAIT-LINES-START
-// One object per tip: `icon` (a name in ICONS), `accent` (a key of WAIT_ACCENTS: the colour of its icon and key
-// phrase), `text` (the whole sentence) and `em` (the key phrase, which must appear once in `text`; shown bold in the accent).
+// One object per tip, on one line (tests/test_wait_tips.py reads them): `icon` (a name in ICONS), `accent` (a key of
+// WAIT_ACCENTS: the colour of its icon and key phrase), `kind` ("hunt": a job-hunt tip or word of encouragement, up to 100
+// characters; "usage": a tip about using jobwatch itself, up to 110), `text` (the whole sentence) and `em` (the key phrase,
+// which must appear once in `text`; shown bold in the accent). A usage tip that quotes a control also has `control`: the
+// control's own label, on the page or in the extension (the test looks for it), which is its `em` or part of it. Every
+// command and flag a usage tip names must exist in `jobwatch <command> --help`. To add a tip, add a line: nothing else changes.
 const WAIT_ACCENTS = ["indigo", "violet", "green", "amber", "rose", "blue", "teal"];  // the .wait-tip[data-accent] rules map each to a theme token
 const WAIT_LINES = [
-  { icon: "target", accent: "indigo", text: "Tailor the headline, not the whole resume.", em: "Tailor the headline" },
-  { icon: "users", accent: "violet", text: "A referral beats ten cold applications.", em: "A referral" },
-  { icon: "trendup", accent: "green", text: "Rejections are data, not verdicts.", em: "data, not verdicts" },
-  { icon: "send", accent: "blue", text: "Follow up once, politely — a week after you apply is just right.", em: "once, politely" },
-  { icon: "zap", accent: "amber", text: "Apply early: fresh postings get the most looks!", em: "Apply early" },
-  { icon: "chat", accent: "teal", text: "Prep two stories per skill the posting names.", em: "two stories" },
-  { icon: "pencil", accent: "rose", text: "Lead each resume bullet with what changed because of you.", em: "what changed" },
-  { icon: "star", accent: "violet", text: "One role you are excited about beats five you are lukewarm on.", em: "excited about" },
-  { icon: "arrow", accent: "green", text: "Every conversation moves you forward — even the ones that go nowhere!", em: "moves you forward" },
-  { icon: "award", accent: "amber", text: "You only need one yes. Keep the search moving!", em: "one yes" },
-  { icon: "gauge", accent: "blue", text: "Say a number when you can: how many, how fast, how much.", em: "Say a number" },
-  { icon: "eye", accent: "teal", text: "Read the posting twice — and mirror its words where they are true.", em: "twice" },
-  { icon: "inbox", accent: "indigo", text: "A short note to someone who works there is worth more than a long cover letter.", em: "A short note" },
-  { icon: "mic", accent: "rose", text: "Practice your answers out loud; the third try always sounds better than the first!", em: "out loud" },
-  { icon: "bulb", accent: "amber", text: "Ask every interviewer one question you really want answered.", em: "one question" },
-  { icon: "heart", accent: "rose", text: "Send a thank-you within a day, and mention something specific you talked about.", em: "thank-you within a day" },
-  { icon: "sparkle", accent: "green", text: "Take a walk after a tough interview. You did more right than you remember!", em: "more right than you remember" },
-  { icon: "note", accent: "indigo", text: "Keep a short list of your wins; it makes every answer easier.", em: "list of your wins" },
-  { icon: "dollar", accent: "green", text: "Check the pay range and the location before you invest the time.", em: "pay range and the location" },
-  { icon: "clock", accent: "blue", text: "Silence is rarely a no; it is usually a busy inbox.", em: "busy inbox" },
-  { icon: "file", accent: "teal", text: "A plain, tidy resume gets through screeners that a fancy one does not.", em: "plain, tidy resume" },
-  { icon: "user", accent: "violet", text: "Ask a past colleague to be a reference before you need one.", em: "before you need one" },
-  { icon: "building", accent: "blue", text: "Read the company's latest announcement before every call.", em: "latest announcement" },
-  { icon: "check", accent: "green", text: "Small steps count: one application, one message, one practice answer.", em: "Small steps count" },
-  { icon: "coffee", accent: "teal", text: "Rest is part of the search — a clear head interviews better!", em: "Rest is part of the search" },
-  { icon: "pin", accent: "indigo", text: "Your next role does not need to be perfect, only a step in the right direction.", em: "a step in the right direction" },
-  { icon: "flag", accent: "violet", text: "Be specific about what you want; it makes you easier to refer.", em: "easier to refer" },
-  { icon: "clipboard", accent: "amber", text: "Close the gap between what the posting asks and what you have done in your summary.", em: "your summary" },
-  { icon: "badge", accent: "rose", text: "You have been hired before, and you will be again!", em: "you will be again" },
+  { icon: "target", accent: "indigo", kind: "hunt", text: "Tailor the headline, not the whole resume.", em: "Tailor the headline" },
+  { icon: "users", accent: "violet", kind: "hunt", text: "A referral beats ten cold applications.", em: "A referral" },
+  { icon: "trendup", accent: "green", kind: "hunt", text: "Rejections are data, not verdicts.", em: "data, not verdicts" },
+  { icon: "send", accent: "blue", kind: "hunt", text: "Follow up once, politely — a week after you apply is just right.", em: "once, politely" },
+  { icon: "zap", accent: "amber", kind: "hunt", text: "Apply early: fresh postings get the most looks!", em: "Apply early" },
+  { icon: "chat", accent: "teal", kind: "hunt", text: "Prep two stories per skill the posting names.", em: "two stories" },
+  { icon: "pencil", accent: "rose", kind: "hunt", text: "Lead each resume bullet with what changed because of you.", em: "what changed" },
+  { icon: "star", accent: "violet", kind: "hunt", text: "One role you are excited about beats five you are lukewarm on.", em: "excited about" },
+  { icon: "arrow", accent: "green", kind: "hunt", text: "Every conversation moves you forward — even the ones that go nowhere!", em: "moves you forward" },
+  { icon: "award", accent: "amber", kind: "hunt", text: "You only need one yes. Keep the search moving!", em: "one yes" },
+  { icon: "gauge", accent: "blue", kind: "hunt", text: "Say a number when you can: how many, how fast, how much.", em: "Say a number" },
+  { icon: "eye", accent: "teal", kind: "hunt", text: "Read the posting twice — and mirror its words where they are true.", em: "twice" },
+  { icon: "inbox", accent: "indigo", kind: "hunt", text: "A short note to someone who works there is worth more than a long cover letter.", em: "A short note" },
+  { icon: "mic", accent: "rose", kind: "hunt", text: "Practice your answers out loud; the third try always sounds better than the first!", em: "out loud" },
+  { icon: "bulb", accent: "amber", kind: "hunt", text: "Ask every interviewer one question you really want answered.", em: "one question" },
+  { icon: "heart", accent: "rose", kind: "hunt", text: "Send a thank-you within a day, and mention something specific you talked about.", em: "thank-you within a day" },
+  { icon: "sparkle", accent: "green", kind: "hunt", text: "Take a walk after a tough interview. You did more right than you remember!", em: "more right than you remember" },
+  { icon: "note", accent: "indigo", kind: "hunt", text: "Keep a short list of your wins; it makes every answer easier.", em: "list of your wins" },
+  { icon: "dollar", accent: "green", kind: "hunt", text: "Check the pay range and the location before you invest the time.", em: "pay range and the location" },
+  { icon: "clock", accent: "blue", kind: "hunt", text: "Silence is rarely a no; it is usually a busy inbox.", em: "busy inbox" },
+  { icon: "file", accent: "teal", kind: "hunt", text: "A plain, tidy resume gets through screeners that a fancy one does not.", em: "plain, tidy resume" },
+  { icon: "user", accent: "violet", kind: "hunt", text: "Ask a past colleague to be a reference before you need one.", em: "before you need one" },
+  { icon: "building", accent: "blue", kind: "hunt", text: "Read the company's latest announcement before every call.", em: "latest announcement" },
+  { icon: "check", accent: "green", kind: "hunt", text: "Small steps count: one application, one message, one practice answer.", em: "Small steps count" },
+  { icon: "coffee", accent: "teal", kind: "hunt", text: "Rest is part of the search — a clear head interviews better!", em: "Rest is part of the search" },
+  { icon: "pin", accent: "indigo", kind: "hunt", text: "Your next role does not need to be perfect, only a step in the right direction.", em: "a step in the right direction" },
+  { icon: "flag", accent: "violet", kind: "hunt", text: "Be specific about what you want; it makes you easier to refer.", em: "easier to refer" },
+  { icon: "clipboard", accent: "amber", kind: "hunt", text: "Close the gap between what the posting asks and what you have done in your summary.", em: "your summary" },
+  { icon: "badge", accent: "rose", kind: "hunt", text: "You have been hired before, and you will be again!", em: "you will be again" },
+  // usage tips: about jobwatch itself. Each was checked against the page, the guide and `jobwatch --help` when it was written.
+  { icon: "info", accent: "indigo", kind: "usage", text: "The Queue's Apply next order has rules: press (i) under the title to read them.", em: "(i)", control: "(i)" },
+  { icon: "building", accent: "violet", kind: "usage", text: "Mark as a staffing firm in a job's Details: its jobs go after others in Apply next, never hidden.", em: "Mark as a staffing firm", control: "Mark as a staffing firm" },
+  { icon: "flag", accent: "green", kind: "usage", text: "In a terminal, jobwatch company Globex --staffing marks a staffing firm; --no-staffing undoes it.", em: "jobwatch company Globex --staffing" },
+  { icon: "link", accent: "blue", kind: "usage", text: "A card's small LinkedIn ↗ opens its LinkedIn post, or searches for the hiring team and people you know.", em: "LinkedIn ↗", control: "LinkedIn ↗" },
+  { icon: "refresh", accent: "teal", kind: "usage", text: "Hover a score ring and press Score again to redo it with a model you pick.", em: "Score again", control: "Score again" },
+  { icon: "clock", accent: "amber", kind: "usage", text: "A clock on a score ring means it is stale; Decide… keeps old scores or marks them to score again.", em: "Decide…", control: "Decide…" },
+  { icon: "pie", accent: "green", kind: "usage", text: "Comps orders jobs by value if offered; your Chance of an offer and stage never change the order.", em: "Chance of an offer", control: "Chance of an offer" },
+  { icon: "check", accent: "rose", kind: "usage", text: "Ended applications still showing a next step? jobwatch tidy clears it and keeps notes and history.", em: "jobwatch tidy" },
+  { icon: "note", accent: "indigo", kind: "usage", text: "Log news with jobwatch mark KEY --add-note: it adds a dated line; --note would replace the note.", em: "--add-note" },
+  { icon: "bookmark", accent: "violet", kind: "usage", text: "On a company's own job page, press the extension's Save this posting to jobwatch.", em: "Save this posting to jobwatch", control: "Save this posting to jobwatch" },
+  { icon: "eye", accent: "blue", kind: "usage", text: "A LinkedIn job with no text? Read posting ↗ has the extension copy it from your signed-in tab.", em: "Read posting ↗", control: "Read posting ↗" },
+  { icon: "search", accent: "teal", kind: "usage", text: "Press / on any tab to jump to Find a company; arrow keys pick a match and Enter opens it.", em: "Find a company", control: "Find a company" },
+  { icon: "award", accent: "amber", kind: "usage", text: "In Why this rank on Comps, the left and right arrow keys step through the ranking.", em: "Why this rank", control: "Why this rank" },
+  { icon: "users", accent: "rose", kind: "usage", text: "On Referrals, tab to a person's pill and press U, S or N: Ask first, Skip or no preference.", em: "U, S or N" },
+  { icon: "bulb", accent: "green", kind: "usage", text: "A card's Why row gives the reasons to queue or skip it; Gaps lists what your resume doesn't show.", em: "Why row", control: "Why" },
+  { icon: "briefcase", accent: "indigo", kind: "usage", text: "jobwatch board-first lists LinkedIn and Indeed jobs with no text, by what is known of their board.", em: "jobwatch board-first" },
+  { icon: "inbox", accent: "violet", kind: "usage", text: "jobwatch digest prints your ranked new matches; jobwatch run checks the boards first.", em: "jobwatch digest" },
+  { icon: "download", accent: "blue", kind: "usage", text: "Press Check for new jobs to look now; while the page runs it checks the boards every few hours.", em: "Check for new jobs", control: "Check for new jobs" },
+  { icon: "filter", accent: "amber", kind: "usage", text: "Short Today list? Widen Posted within: older postings stay hidden until you do.", em: "Posted within", control: "Posted within" },
+  { icon: "pause", accent: "teal", kind: "usage", text: "Snooze a job while an application at the same company is live; it returns to your Queue after.", em: "Snooze", control: "Snooze" },
+  { icon: "bell", accent: "rose", kind: "usage", text: "Something on Today look off? The Activity tab says what ran, and when.", em: "Activity", control: "Activity" },
+  { icon: "calendar", accent: "teal", kind: "usage", text: "Put a day and time in a job's next step and it appears on the Interviews tab by itself.", em: "next step" },
 ];
 // WAIT-LINES-END
 // A tip as DOM: its icon in a soft circle, then its text with the key phrase in a <strong>. The accent drives the colours in CSS.
@@ -3427,9 +3455,15 @@ function waitTip(tip) {
     h("span", { class: "wait-text" }, tip.text.slice(0, at), h("strong", {}, tip.em), tip.text.slice(at + tip.em.length))];
 }
 const WAIT_DEFAULT_S = 30, WAIT_SHOW_AFTER_S = 1, WAIT_ROTATE_S = 10, WAIT_MIN_SHOW_MS = 400;
-// The index of the next line: random, and never the one just shown.
-function nextWaitLine(prev, n = WAIT_LINES.length) {
-  return prev < 0 ? Math.floor(Math.random() * n) : (prev + 1 + Math.floor(Math.random() * (n - 1))) % n;
+// The mix of the two kinds: after two or three job-hunt tips (the count drawn again each time) comes one usage tip, so
+// about one in 3.5 teaches the page. `run` counts the job-hunt tips since the last usage tip; the first one is random.
+const waitMix = { run: Math.floor(Math.random() * 3), gap: 2 + Math.floor(Math.random() * 2) };
+// The index of the next line: random within the kind the mix calls for, and never the one just shown.
+function nextWaitLine(prev, mix = waitMix) {
+  const usage = mix.run >= mix.gap;
+  const pool = WAIT_LINES.flatMap((tip, i) => (tip.kind === "usage") === usage && i !== prev ? [i] : []);
+  if (usage) { mix.run = 0; mix.gap = 2 + Math.floor(Math.random() * 2); } else mix.run++;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 // The one loading panel, for every tab and every slow dialog (Today, Queue, Applications, Comps, an open job, ...).
 // waitScreen(kind, options) returns { node, parts(n), part(), settle(), finish(ok) }:
@@ -3480,6 +3514,7 @@ function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAUL
       shown = lastWaitLine = nextWaitLine(shown);
       const tip = WAIT_LINES[shown];
       line.dataset.accent = tip.accent;
+      line.dataset.kind = tip.kind;
       line.replaceChildren(...waitTip(tip));  // new nodes, so the slide-in plays again for each tip
     }
   };

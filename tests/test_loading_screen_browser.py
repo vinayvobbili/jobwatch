@@ -146,9 +146,10 @@ def test_the_line_changes_every_10_seconds_and_never_repeats_itself(slow_today):
     assert set(seen) <= set(page.evaluate(TIP_TEXTS))
 
 
-def test_the_tips_are_short_job_hunt_encouragement_not_jokes_each_with_an_icon_and_an_accent(slow_today):
+def test_the_job_hunt_tips_are_short_encouragement_not_jokes_each_with_an_icon_and_an_accent(slow_today):
     page = slow_today()
-    tips = page.evaluate("WAIT_LINES")
+    every = page.evaluate("WAIT_LINES")
+    tips = [t for t in every if t["kind"] == "hunt"]
     lines = [t["text"] for t in tips]
     assert 25 <= len(tips) <= 30 and len(set(lines)) == len(lines)
     assert all(len(line) <= 100 and line.endswith((".", "!")) for line in lines), lines
@@ -162,6 +163,57 @@ def test_the_tips_are_short_job_hunt_encouragement_not_jokes_each_with_an_icon_a
     assert {t["accent"] for t in tips} == set(accents) and len({t["icon"] for t in tips}) >= 20           # varied
     assert any("—" in line for line in lines) and any(line.endswith("!") for line in lines)     # lively...
     assert sum(line.endswith("!") for line in lines) <= len(lines) // 2                              # ...not shouty
+
+
+# In the page: a long run of picks with nextWaitLine, as [kind of each, whether any repeated the one before it].
+MIX_JS = """n => {
+  const mix = { run: 0, gap: 2 }, kinds = [];
+  let prev = -1, repeats = 0;
+  for (let i = 0; i < n; i++) {
+    const at = nextWaitLine(prev, mix);
+    if (at === prev) repeats++;
+    kinds.push(WAIT_LINES[at].kind); prev = at;
+  }
+  return [kinds, repeats];
+}"""
+
+
+def test_usage_tips_come_one_for_every_two_or_three_job_hunt_tips_and_never_repeat_back_to_back(slow_today):
+    page = slow_today()
+    kinds, repeats = page.evaluate(MIX_JS, 3000)
+    assert repeats == 0
+    assert set(kinds) == {"hunt", "usage"}
+    assert 0.25 <= kinds.count("usage") / len(kinds) <= 0.34            # about one in 3.5
+    runs = "".join("u" if k == "usage" else "h" for k in kinds).split("u")[1:-1]
+    assert runs and all(2 <= len(run) <= 3 for run in runs), set(map(len, runs))    # two or three job-hunt tips between
+
+
+def test_a_new_panel_never_opens_on_the_tip_the_last_one_showed(slow_today):
+    page = slow_today()
+    assert page.evaluate("""() => {
+      const mix = { run: 0, gap: 2 };
+      for (let last = 0; last < WAIT_LINES.length; last++) {
+        for (let i = 0; i < 60; i++) {
+          mix.run = i % 4; mix.gap = 2 + (i % 2);
+          if (nextWaitLine(last, mix) === last) return last;
+        }
+      }
+      return -1;
+    }""") == -1
+
+
+def test_the_panel_shows_both_kinds_of_tip_in_its_rotation_and_marks_the_kind(slow_today):
+    page = slow_today(seed=900)
+    page.clock.run_for(1500)
+    seen = []
+    for _ in range(30):
+        seen.append((page.locator(f"{PANEL} .wait-line").get_attribute("data-kind"), line_now(page)))
+        page.clock.run_for(10000)
+    kinds = [k for k, _ in seen]
+    assert set(kinds) == {"hunt", "usage"} and kinds.count("usage") >= 5
+    assert all(a != b for a, b in itertools.pairwise([text for _, text in seen]))
+    by_kind = {t["text"]: t["kind"] for t in page.evaluate("WAIT_LINES")}
+    assert all(by_kind[text] == kind for kind, text in seen), seen
 
 
 def test_the_tip_is_the_focal_point_with_an_icon_a_semi_bold_key_phrase_and_room_that_does_not_jump(slow_today):
@@ -349,6 +401,19 @@ def test_a_picture_of_the_panel_in_each_accent(slow_today, accent, view, scheme,
       l.replaceChildren(...waitTip(WAIT_LINES.filter(t => t.accent === '{accent}')[1])); }}""")
     assert page.locator(f"{PANEL} .wait-line").get_attribute("data-accent") == accent
     snap(page, f"loading-{view}-{accent}")
+
+
+@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720)),
+                                                 ("390", "light", (390, 800))])
+def test_a_picture_of_the_panel_with_a_usage_tip(slow_today, view, scheme, size):
+    """JOBWATCH_SHOTS=<folder> saves usage-<view>.png: the panel with a usage tip that names a control on the page."""
+    page = slow_today(color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
+    page.clock.run_for(2000)
+    page.evaluate("""() => {
+      const l = document.querySelector('main .wait-line'), t = WAIT_LINES.find(t => t.control === 'Score again');
+      l.dataset.accent = t.accent; l.dataset.kind = t.kind; l.replaceChildren(...waitTip(t)); }""")
+    expect(page.locator(f"{PANEL} .wait-line strong")).to_have_text("Score again")
+    snap(page, f"usage-{view}")
 
 
 def test_reduced_motion_keeps_the_panel_still(slow_today):
