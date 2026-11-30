@@ -29,7 +29,11 @@ window.addEventListener('message', (e) => {
   // an open posting by default; window.bridgeAnswer adds what a test wants to say (closed, not_scored, scoring...)
   const answer = { type: 'jobwatch:read-posting-done', key: e.data.key, ok: ok && !window.bridgeOld, error,
     closed: false, has_text: true, said: 'Filled in from the pages text; scoring now', ...(window.bridgeAnswer || {}) };
-  setTimeout(() => window.postMessage(answer, location.origin), window.bridgeOld ? 50 : 1500);
+  const send = () => window.postMessage(answer, location.origin);
+  // window.bridgeHold: the answer waits until the test calls window.bridgeRelease(), for a test that needs something
+  // else to happen first (a timer would race it on a busy machine)
+  if (window.bridgeHold) window.bridgeRelease = send;
+  else setTimeout(send, window.bridgeOld ? 50 : 1500);
 });
 """
 # What the bridge writes after asking the extension to `ping` (page-bridge.js): an extension that knows the request, and
@@ -159,8 +163,7 @@ def test_without_the_bridge_the_tab_opens_and_coming_back_keeps_the_place(browse
         page.wait_for_load_state("networkidle")
         # the redraw keeps the place (the page may end a few pixels differently once redrawn) and the same card in view
         assert abs(page.evaluate("() => window.scrollY") - before) <= 40
-        box = page.locator(f'[id="{key}"]').bounding_box()
-        assert box["y"] + box["height"] > 0 and box["y"] < 600, box
+        sync_api.expect(page.locator(f'[id="{key}"]')).to_be_in_viewport()  # drawn again, and in view
         assert page.errors == []
     finally:
         page.close()
@@ -268,6 +271,7 @@ def test_a_score_that_comes_before_the_extensions_answer_waits_for_it(browser, s
     monkeypatch.setattr(watch, "score_jobs", fake)
     page = open_today(browser, server, bridge=True, caps="new")
     try:
+        page.evaluate("() => { window.bridgeHold = true; }")  # the stand-in answers only when this test says so
         card = page.locator("[id^=job-]").nth(2)
         card.scroll_into_view_if_needed()
         card_id = card.get_attribute("id")
@@ -284,6 +288,8 @@ def test_a_score_that_comes_before_the_extensions_answer_waits_for_it(browser, s
         assert request(server, "POST", "/ext/posting", body, headers={"X-Jobwatch-Extension": token})[0] == 200
         sync_api.expect(page.locator("#toast")).to_contain_text("New score: 70")  # heard before the stand-in answers
         sync_api.expect(button).to_be_visible()
+        assert page.locator(f'[id="{card_id}"] [data-fit]').count() == 0  # the card waits for the answer
+        page.evaluate("() => window.bridgeRelease()")
         sync_api.expect(page.locator(f'[id="{card_id}"] [data-fit]')).to_be_visible(timeout=10000)
         sync_api.expect(page.locator(f'[id="{card_id}"] button', has_text="Reading")).to_have_count(0)
         assert page.errors == []
