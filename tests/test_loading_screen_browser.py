@@ -323,7 +323,8 @@ TIP_FIT_JS = """() => {
     line.dataset.accent = tip.accent; line.dataset.kind = tip.kind;
     line.replaceChildren(...waitTip(tip));
     const [ico, label, text] = ['.wait-ico', '.wait-kind', '.wait-text'].map(s => line.querySelector(s));
-    if (ico.offsetTop + ico.offsetHeight > label.offsetTop || label.offsetTop + label.offsetHeight > text.offsetTop) return [1, tip.text];
+    const bottom = e => e.offsetTop + e.offsetHeight;
+    if (bottom(ico) > label.offsetTop || bottom(label) > text.offsetTop) return [1, tip.text];   // overlapping
     return [Math.max(text.offsetTop + text.offsetHeight - line.clientHeight, -ico.offsetTop), tip.text];
   }).sort((a, b) => b[0] - a[0])[0];
 }"""
@@ -489,7 +490,7 @@ def test_a_picture_of_the_panel_with_a_usage_tip(slow_today, view, scheme, size,
 @pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720)),
                                                  ("390", "light", (390, 800)), ("390-dark", "dark", (390, 800))])
 def test_a_picture_of_the_panel_with_each_kinds_label(slow_today, kind, view, scheme, size):
-    """JOBWATCH_SHOTS=<folder> saves label-<kind>-<view>.png: the panel with the Job hunt tip / Jobwatch usage tip label."""
+    """JOBWATCH_SHOTS=<folder> saves label-<kind>-<view>.png: the panel with the kind's label (Job hunt tip ...)."""
     page = slow_today(color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
     page.clock.run_for(2000)
     page.evaluate(LABEL_SHOWN_JS, kind)
