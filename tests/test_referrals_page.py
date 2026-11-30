@@ -1235,7 +1235,7 @@ def test_a_prominent_chip_hides_companies_with_no_good_fits_but_never_one_with_a
     assert sorted(n.split()[0] for n in company_names(page)) == ["Globex", "Initech", "Wayne"]
     sync_api.expect(page.locator(".ref-total")).to_have_text("3 of 6 companies · 7 people (3 hidden: no good fits)")
     sync_api.expect(page.locator(".ref-quiet")).to_have_count(0)
-    assert chip.locator("svg").count() == 1  # the eye-off icon
+    assert chip.locator(".sw-track").count() == 1  # drawn as a switch (test_toggle_chips_browser looks at it closely)
     page.keyboard.press("Enter")
     sync_api.expect(page.locator(".card.ref")).to_have_count(6)
     sync_api.expect(page.locator(".ref-total")).to_have_text("6 of 6 companies · 10 people")

@@ -911,7 +911,6 @@ a.ref-logo { cursor: pointer; } a.ref-logo:hover { transform: scale(1.06); box-s
 .empty.ref-first a { color: var(--accent); font-weight: 650; }
 .ref-nofit { margin: 0 0 12px; color: var(--muted); background: color-mix(in srgb, var(--accent) 7%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .ref-nofit a { color: var(--accent); font-weight: 650; }
-.ref-nogood { display: inline-flex; align-items: center; gap: 6px; }
 .ref-hint .ref-showmore { padding: 2px 12px; margin-left: 8px; font-size: 13px; }
 .ref-morehost { display: flex; justify-content: center; } .ref-morehost:not(:empty) { margin: 16px 0 6px; }
 .ref-showmore { padding: 7px 22px; font-size: 14px; color: var(--accent); }
@@ -2074,6 +2073,24 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .chip.toggle { cursor: pointer; border: 0; font: inherit; font-size: 12.5px; font-weight: 500; transition: transform .12s; }
 .chip.toggle:hover { transform: translateY(-1px); }
 .chip.toggle.on { background: var(--grad); color: #fff; }
+/* an on/off filter (toggleChip): a mini switch before the label. Off is neutral; on is one accent (knob right, with a tick).
+   Border, height and font weight are the same in both states, so flipping never moves the row. */
+.chip.toggle.sw { display: inline-flex; align-items: center; gap: 7px; box-sizing: border-box; min-height: 28px; padding: 0 11px 0 8px;
+  border: 1px solid var(--line); background: var(--chip); color: var(--chip-text); line-height: 1.2; user-select: none;
+  transition: transform .12s, background .15s, border-color .15s; }
+.chip.toggle.sw.on { background: var(--accent-soft); color: var(--text); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.chip.toggle.sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sw-track { position: relative; flex: none; width: 24px; height: 14px; border-radius: 999px; box-sizing: border-box;
+  background: color-mix(in srgb, var(--muted) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 60%, transparent);
+  transition: background .15s, box-shadow .15s; }
+.sw-knob { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 26, 46, .35); transition: transform .15s; }
+.chip.toggle.sw.on .sw-track { background: var(--accent); box-shadow: none; }
+.chip.toggle.sw.on .sw-knob { transform: translateX(10px); }
+.chip.toggle.sw.on .sw-knob::after { content: ""; position: absolute; left: 3.5px; top: 1.5px; width: 2px; height: 4.5px;
+  border: solid var(--accent); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.ref-bar > .chip { box-sizing: border-box; min-height: 28px; display: inline-flex; align-items: center; }
+@media (prefers-reduced-motion: reduce) { .chip.toggle.sw, .sw-track, .sw-knob { transition: none; } .chip.toggle.sw:hover { transform: none; } }
 .showing:empty { display: none; }
 .scoring:empty { display: none; }
 .scoring { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; margin: 0 0 10px; min-height: 30px; }
@@ -2860,6 +2877,24 @@ function flatKids(kids) {
 }
 // replaceChildren doesn't flatten arrays of cards
 function fill(el, ...kids) { el.replaceChildren(...flatKids(kids).filter(k => k !== null && k !== undefined && k !== false)); }
+
+// An on/off filter drawn as a switch chip: a small track and knob before the label, so it reads as a toggle, not a button.
+// The state shows in the knob's side and a tick in it when on (never colour alone); a native button with aria-pressed, so
+// Space and Enter work. Every on/off filter uses this; one-of-many choices (a select, segmented, radio chips) do not.
+// `onflip(next)` runs on a click; call setToggle(chip, on) when the state changes some other way.
+function toggleChip(label, on, tip, onflip, attrs = {}) {
+  const b = h("button", { ...attrs, class: "chip toggle sw " + (attrs.class || ""), type: "button" },
+    h("span", { class: "sw-track", "aria-hidden": "true" }, h("i", { class: "sw-knob" })), h("span", { class: "sw-label" }, label));
+  b.dataset.tip = tip;
+  setToggle(b, on);
+  b.onclick = () => onflip(b.getAttribute("aria-pressed") !== "true");
+  return b;
+}
+function setToggle(b, on) {
+  b.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", String(on));
+  b.title = `${b.dataset.tip}${/[.!?]$/.test(b.dataset.tip) ? "" : "."} ${on ? "On: click to turn it off." : "Off: click to turn it on."}`;
+}
 
 // -- spinner clock: every spinner and busy state shows how long it has been running ("12s", then "1m 05s"), so a wait
 // never looks stuck and says how long to expect. ONE timer drives every ticker on the page (spinnerClock registers
@@ -7805,9 +7840,12 @@ function drawTodayPage(d, state) {
   search.value = v.q;
   search.oninput = () => { v.q = search.value; drawToday(); };
   const kwChips = h("div", { class: "chips" });
-  const drawKws = () => fill(kwChips, Object.entries(byKw).sort((a, b) => b[1] - a[1]).map(([k, n]) =>
-    h("button", { class: "chip toggle" + (v.kws.has(k) ? " on" : ""), title: `${n} jobs`,
-      onclick: () => { v.kws.has(k) ? v.kws.delete(k) : v.kws.add(k); drawKws(); drawToday(); } }, k)));
+  const drawKws = () => {
+    const kept = document.activeElement?.closest?.(".chips") === kwChips ? document.activeElement.dataset.kw : null;  // a keyboard flip keeps its place
+    fill(kwChips, Object.entries(byKw).sort((a, b) => b[1] - a[1]).map(([k, n]) =>
+      toggleChip(k, v.kws.has(k), `${n} jobs`, () => { v.kws.has(k) ? v.kws.delete(k) : v.kws.add(k); drawKws(); drawToday(); }, { "data-kw": k })));
+    if (kept !== null) [...kwChips.children].find(c => c.dataset.kw === kept)?.focus();
+  };
   drawKws();
   const companies = facetList(byCompany, () => v.company, name => { v.company = name; drawToday(); }, 12, {
     onhide: hideCompany, onshow: showCompany, onhideall: hideCompanies, onshowall: showCompanies,
@@ -11140,25 +11178,22 @@ function drawReferrals(d) {
   sort.value = refView.sort;
   sort.onchange = () => { refView.sort = sort.value; remember("referrals.sort", sort.value); restart(); draw(); };
   const toggle = (key, label, title) => {
-    const b = h("button", { class: "chip toggle" + (refView[key] ? " on" : ""), type: "button", title, "aria-pressed": String(refView[key]),
-      onclick: () => { refView[key] = !refView[key]; b.classList.toggle("on", refView[key]); b.setAttribute("aria-pressed", String(refView[key])); restart(); draw(); } }, label);
+    const b = toggleChip(label, refView[key], title, on => { refView[key] = on; setToggle(b, on); restart(); draw(); });
     return b;
   };
   // "Hide companies with no good fits": remembered in this browser; a company with an application in flight or a person you set to Ask first is never hidden
-  const noGoodChip = h("button", { class: "chip toggle ref-nogood", type: "button", "aria-pressed": "false",
-    title: "Hide the companies whose card reads 'No good fit yet'. One you queued or applied to a job at, or with a person you set to Ask first, stays." },
-    icon("eyeoff", 14), "Hide companies with no good fits");
+  const noGoodChip = toggleChip("Hide companies with no good fits", refView.noGood,
+    "Hide the companies whose card reads 'No good fit yet'. One you queued or applied to a job at, or with a person you set to Ask first, stays.",
+    on => setNoGood(on), { class: "ref-nogood" });
   const setNoGood = v => {
     refView.noGood = v; remember("referrals.nogood", v ? "1" : "");
-    noGoodChip.classList.toggle("on", v); noGoodChip.setAttribute("aria-pressed", String(v));
+    setToggle(noGoodChip, v);
     restart(); draw();
   };
   // "Not suggested (N)": the way back to the people set to Skip (hidden when there are none): opens that section and goes to it
   const notSugChip = left.length ? h("button", { class: "chip toggle ref-notsug", type: "button", title: "People you chose Skip for: they wait here, and one click on a pill brings them back",
     onclick: () => { refView.foldOpen = true; draw(); const f = foldHost.querySelector("summary"); f?.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }); f?.focus(); } },
     `Not suggested (${left.length})`) : null;
-  noGoodChip.onclick = () => setNoGood(!refView.noGood);
-  noGoodChip.classList.toggle("on", refView.noGood); noGoodChip.setAttribute("aria-pressed", String(refView.noGood));
   draw();
   put(head, legend,
     companies.length || left.length ? h("div", { class: "ref-bar" }, addBtn,

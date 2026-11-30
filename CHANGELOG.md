@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Changed: **on/off filters now look like switches, not buttons.** **Ask first**, **Working a job** and **Hide
+  companies with no good fits** on Referrals, and the keyword chips on Today, hold a small track and knob before the
+  label: the knob sits left when off, right with a tick in it when on, so the state never rests on colour alone. Off is
+  neutral, on is the one accent; the chip keeps its height and width when flipped, Space and Enter work with a visible
+  focus ring (Today's keyword chips keep the focus after a flip), and the tooltip says whether it is on or off. The sort
+  menu and the **Not suggested** chip are unchanged, so choices and links still look different from switches.
 - Added: **the loading panel's rotating tips now include 22 tips about using jobwatch itself.** After every two or
   three job-hunt tips comes one usage tip (about one in three or four; a new tip is never the one just shown, and a
   new panel never opens on the last one's). They point at things you may not have found: the Queue's Apply next rules
