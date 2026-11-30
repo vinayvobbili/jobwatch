@@ -319,6 +319,12 @@ def office_shown(job: Job, f: Filters) -> str | None:
     return f"{name} has an office near {home}; role is on-site {places}: ask if the {home} office is an option"
 
 
+def office_city(job: Job, f: Filters) -> str | None:
+    """The place office_shown calls home ("Denver"), as the location filter writes it: the city its note can link to.
+    None when there is no note, or it says "your area" for want of a place."""
+    return _wanted(f)[0] if office_shown(job, f) and _wanted(f) else None
+
+
 def _wanted(f: Filters) -> list[str]:
     return [w for w in f.locations if w.lower() != "remote"]
 

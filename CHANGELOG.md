@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Added: **the city in an "ask first" line is a link to that company's jobs there.** "Initech has an office near
+  Denver; role is on-site Austin, TX: ask if the Denver office is an option" now shows Denver (in the card's bottom
+  line and its Why row) as a link, opened in a new tab. It goes to the search page of the company's own job board
+  when that board type takes a place in its address (Avature, Amazon, Google, Jibe, Eightfold), else to a LinkedIn
+  jobs search for the company and the city; nothing but those two is in the address. The words are unchanged.
+  `jobwatch advice KEY` prints the address on its own line under the verdict, and its JSON and the page's advice carry
+  it as `link`.
+
 - Fixed: **a next step that names a later date no longer loses its day and time.** "Coding interview Fri 12/11
   3:00-4:30 PM ET on Zoom (invite on calendar, moved from 12/7) ... Prep starts 12/1" read as three dates and gave
   "no day yet" (and "time not set" on the Interviews card), while the same step without the extra dates read fine.

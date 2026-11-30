@@ -25,7 +25,11 @@ week, pay under `pay.floor`, fewer than half the must-haves met, or a job that's
 `filters.locations` ("on-site in Austin, Chicago, not Denver or remote": a board's remote flag over two or more other
 places, or over one when the posting asks for office time, doesn't make it remote). A job like that at a company in
 `filters.nearby_offices` still shows, as "ask first": "Initech has an office near Denver; role is on-site Austin, TX:
-ask if the Denver office is an option". Otherwise queue: posted pay (or Levels.fyi's
+ask if the Denver office is an option". On the card, the city (Denver) is a link, opening in a new tab, to that
+company's jobs there: the search page of its own job board when the board's type takes a place in its address
+(Avature, Amazon, Google, Jibe and Eightfold boards), else a LinkedIn jobs search for the company and the city. Only
+the company's name and your city are in the link. `jobwatch advice KEY` prints the link on its own line under the
+verdict. Otherwise queue: posted pay (or Levels.fyi's
 ask) reaching `pay.target` (only when the fit score is 60 or more: pay alone doesn't make a poor match worth applying
 to), a fit score of 75 or more, or someone you know there. A job that was never scored has only its pay to go on, and
 that never says "Queue it": the card's bottom line is an amber "Score it first (press Score on the card): the posted

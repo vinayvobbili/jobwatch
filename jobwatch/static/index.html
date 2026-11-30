@@ -511,6 +511,10 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
 .verdict .vtext { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .verdict.apply { --vc: var(--good); } .verdict.stretch, .verdict.score { --vc: #d97706; } .verdict.hold { --vc: #0284c7; }
 .verdict.skip { --vc: var(--bad); }
+/* The city in an ask-first line, a link to the company's jobs there: the line's own color, underlined, lit on hover. */
+.citylink { color: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); border-radius: 3px; }
+.citylink:hover, .citylink:focus-visible { text-decoration-color: currentColor; background: color-mix(in srgb, currentColor 14%, transparent); }
 .kv { min-width: 0; }
 .kv > * { margin-top: 0; margin-bottom: 0; }
 .kv > * + * { margin-top: 3px; }
@@ -4258,6 +4262,14 @@ function closedSavedNote(k) {
   return h("div", { class: "small muted closed-saved", style: "grid-column:1 / -1" },
     `A job whose posting is closed (or found closed once) is never scored on its own; Score on its card still scores it.${spared}`);
 }
+// A line of advice with its link ({city, url}, from the server) set on the city it names: "Initech has an office near
+// Denver" shows Denver as a link to the company's jobs there, in a new tab. The text itself is unchanged; a line that
+// doesn't name the city (the Why row beside a bottom line that does) stays plain.
+function cityLinked(text, link) {
+  const parts = link && link.city ? text.split(link.city) : [text];
+  return parts.flatMap((part, i) => i ? [h("a", { class: "citylink", href: link.url, target: "_blank", rel: "noopener noreferrer",
+    title: `${link.city} jobs at this company, in a new tab` }, link.city), part] : [part]);
+}
 // A job card's Why row: the reasons for and against, ticked or crossed; the card's bottom line (verdictLine) makes
 // the call and says its own reason, so with that line showing the Why row leaves out what it already says (advice.rest,
 // from the server) and says what is left, or nothing (whyRow then falls back to the fit's own reason). With the bottom
@@ -4270,7 +4282,7 @@ function adviceLine(job) {
   const why = s.reasons.length ? s.reasons.join("; ") + (s.though.length ? ` (though ${s.though[0]})` : "")
     : `in its favor: ${s.though[0]}`;
   return h("div", { class: `advice ${a.action}`, "data-advice": job.key }, icon({ queue: "check", ask: "alert", score: "gauge" }[a.action] || "x", 14),
-    h("span", { class: "atext", title: why }, why.charAt(0).toUpperCase() + why.slice(1)));
+    h("span", { class: "atext", title: why }, cityLinked(why.charAt(0).toUpperCase() + why.slice(1), a.link)));
 }
 // What the fit score rests on (the scorer's own summary, advice's fit_why), when the advice has nothing to add to the
 // bottom line: a reason of its own, never the one the bottom line gives.
@@ -4660,7 +4672,7 @@ function verdictLine(job) {
   const v = job.verdict;
   if (!v || job.status === "snoozed") return h("span", { "data-verdict": job.key, hidden: true });  // already decided
   return h("div", { class: `verdict ${v.call}`, "data-verdict": job.key, title: v.text },
-    h("span", { class: "vic" }, icon(VERDICT_ICON[v.call] || "check", 14)), h("span", { class: "vtext" }, v.text));
+    h("span", { class: "vic" }, icon(VERDICT_ICON[v.call] || "check", 14)), h("span", { class: "vtext" }, cityLinked(v.text, v.link)));
 }
 // Who you know there, one person to a line (a card's three, then "+N more", which opens Details; the Company tab's panel
 // passes more), or the way to find an introduction (see peopleList).

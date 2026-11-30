@@ -10,7 +10,8 @@ from . import offices
 from . import quiet as quiet_
 from .config import Config, Quiet
 from .dupes import Index, companies, company_key
-from .filters import office_shown, onsite_elsewhere
+from .filters import office_city, office_shown, onsite_elsewhere
+from .officelink import office_jobs_url, search_place
 from .score import brief
 from .store import STAGES, Store, closed_state
 from .watch import STRONG_FIT, Entry, job_fit, load_contacts, plural, scorable
@@ -39,6 +40,7 @@ class Advice:
     though: list[str] = field(default_factory=list)  # for a skip: what speaks for it anyway
     codes: list[str] = field(default_factory=list)   # the rule behind each reason (REASONS)
     how: str = ""                                    # for "score": the way to get the score ("press Score on the card")
+    link: dict = field(default_factory=dict)         # for "ask": {"city", "url"}: the reason's city, its jobs there
 
     @property
     def line(self) -> str:
@@ -63,7 +65,7 @@ class Advice:
         the reasons it doesn't repeat. The full reasons stay for a card whose bottom line is hidden."""
         reasons, though = self.beyond(said)
         return {"action": self.action, "reasons": self.reasons, "though": self.though, "codes": self.codes,
-                "line": self.line, "rest": {"reasons": reasons, "though": though}}
+                "line": self.line, "rest": {"reasons": reasons, "though": though}, "link": self.link or None}
 
 
 class History:
@@ -188,6 +190,8 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     shown = office_shown(job, places)  # passes the place rules through its company's nearby office: ask first
     if shown and (seen := history.office_proof(cfg, job)) is not None and seen < OFFICE_PROOF:
         shown += f" (unconfirmed: {'one tech job' if seen else 'no tech job'} seen there)"
+    city = office_city(job, places) if shown else None  # the city in that note links to the company's jobs there
+    link = {"city": city, "url": office_jobs_url(cfg, job, search_place(city, places.home_state))} if city else {}
 
     target, high = cfg.pay.target, cfg.pay.target_max or cfg.pay.target
     vs = lambda n: f"{'above' if n > high else 'within'} your {_target(cfg)} target"  # noqa: E731
@@ -215,7 +219,7 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     if skip:
         return Advice("skip", [r for _, r in skip], [r for _, r in unscored + go], [c for c, _ in skip])
     if shown:
-        return Advice("ask", [shown], codes=["place_office"])
+        return Advice("ask", [shown], codes=["place_office"], link=link)
     if go:  # a contact: queue it, the pay fact after it
         return Advice("queue", [r for _, r in go + unscored + extra], codes=[c for c, _ in go + unscored + extra])
     if unscored:
@@ -259,7 +263,8 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
         return {"call": "stretch", "text": f"{go}, but it's a stretch: {why['place']}. Ask the recruiter about your "
                                            "area or remote first."}
     if "place_office" in why:  # allowed through by its company's nearby office: conditional, never a plain Queue it
-        return {"call": "stretch", "text": f"{go}, ask first: {why['place_office']}."}
+        return {"call": "stretch", "text": f"{go}, ask first: {why['place_office']}.",
+                **({"link": said.link} if said.link else {})}
     if said and said.action == "score":  # never scored, pay the only fact: the score comes first
         return {"call": "score", "text": f"Score it first{f' ({said.how})' if said.how else ''}: {said.reasons[0]}."}
     met, total = (fit.get("must_haves_met", 0), fit.get("must_haves_total", 0)) if fit else (0, 0)
@@ -299,8 +304,9 @@ REASONS = {
 
 def explain(cfg: Config, store: Store, key: str) -> dict:
     """One job's suggestion as its card would show it now: {"key", "title", "places", "fit" (the score the card
-    shows, None when unscored), "advice" (the line), "verdict" (the bottom line)}, with no expected pay (that's looked
-    up in the background). KeyError for a key that names no job."""
+    shows, None when unscored), "advice" (the line), "verdict" (the bottom line), "link" ({"city", "url"} when the
+    line names a nearby office's city, else None)}, with no expected pay (that's looked up in the background).
+    KeyError for a key that names no job."""
     job, record = store.find(key)
     known = load_contacts(cfg)
     e = Entry(job, record, 0, [], fit=brief(job_fit(cfg, store, job.key)), duplicate=Index(store).match(job, record),
@@ -310,7 +316,8 @@ def explain(cfg: Config, store: Store, key: str) -> dict:
     fit = e.fit.get("score") if e.fit else None
     bottom = (verdict(e, history, said) or {}).get("text")
     return {"key": job.key, "title": job.title, "places": job.places, "fit": None if fit is None else round(fit),
-            "advice": (said.line_beyond(bottom or "") or None) if said else None, "verdict": bottom}
+            "advice": (said.line_beyond(bottom or "") or None) if said else None, "verdict": bottom,
+            "link": (said.link or None) if said else None}
 
 
 def summary(cfg: Config, store: Store, entries: list[Entry]) -> dict:

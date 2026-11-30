@@ -1117,7 +1117,8 @@ def test_the_why_row_says_only_what_the_bottom_line_does_not(tmp_path):
     """With the bottom line showing, the Why row is the advice's "rest" (what the line left out), else what the fit
     rests on, else the dash. With no bottom line (none yet, or a snoozed job) it keeps every reason."""
     js = tmp_path / "whyrow.js"
-    js.write_text(page_function("adviceLine") + page_function("fitWhyLine") + page_const("whyRow") + """
+    js.write_text(page_function("cityLinked") + page_function("adviceLine") + page_function("fitWhyLine")
+                  + page_const("whyRow") + """
 const h = (tag, attrs, ...kids) => ({ tag, cls: attrs?.class, kids: kids.flat(Infinity) });
 const icon = name => ({ svg: name });
 const noAdvice = job => ({ tag: "span", cls: "kv-none", key: job.key });
@@ -1151,11 +1152,48 @@ console.log(JSON.stringify({
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_city_in_an_ask_first_line_links_to_the_companys_jobs_there(tmp_path):
+    """The bottom line and the Why row set the advice's link on the city they name, each time it appears, in a new tab;
+    the words are unchanged, and a line without the city (or with no link) is plain text."""
+    js = tmp_path / "citylink.js"
+    js.write_text(page_function("cityLinked") + page_function("adviceLine") + page_const("VERDICT_ICON")
+                  + page_function("verdictLine") + """
+const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity) });
+const icon = name => ({ svg: name });
+const text = "Queue it, ask first: Initech has an office near Denver; role is on-site Austin, TX: " +
+  "ask if the Denver office is an option.";
+const link = { city: "Denver", url: "https://www.linkedin.com/jobs/search/?keywords=Initech&location=Denver" };
+const shape = el => el.kids.map(k => typeof k === "string" ? k :
+  { a: k.attrs.href, text: k.kids[0], target: k.attrs.target, rel: k.attrs.rel });
+const line = verdictLine({ key: "k", verdict: { call: "stretch", text, link } }).kids[1];
+const advice = { action: "ask", reasons: [text], though: [], codes: ["place_office"], link };
+console.log(JSON.stringify({
+  verdict: shape(line),
+  why: shape(adviceLine({ key: "k", status: "new", advice }).kids[1]),
+  plain: shape(verdictLine({ key: "k", verdict: { call: "stretch", text } }).kids[1]),
+  elsewhere: shape(h("span", {}, cityLinked("In its favor: the posted pay goes up to $195K", link))),
+}));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    url = "https://www.linkedin.com/jobs/search/?keywords=Initech&location=Denver"
+    denver = {"a": url, "text": "Denver", "target": "_blank", "rel": "noopener noreferrer"}
+    assert got["verdict"] == ["Queue it, ask first: Initech has an office near ", denver,
+                              "; role is on-site Austin, TX: ask if the ", denver, " office is an option."]
+    assert got["why"] == got["verdict"]
+    assert got["plain"] == ["Queue it, ask first: Initech has an office near Denver; role is on-site Austin, TX: ask "
+                            "if the Denver office is an option."]
+    assert got["elsewhere"] == ["In its favor: the posted pay goes up to $195K"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_a_score_it_first_card_draws_in_amber_with_the_gauge(tmp_path):
     """advice "score" / verdict "score" (a job never scored, with only its pay): the Why row and the bottom line
     each get a class of their own and the gauge icon; a queued job still shows the Why row."""
     js = tmp_path / "scorefirst.js"
-    js.write_text(page_function("adviceLine") + page_const("VERDICT_ICON") + page_function("verdictLine") + """
+    js.write_text(page_function("cityLinked") + page_function("adviceLine") + page_const("VERDICT_ICON")
+                  + page_function("verdictLine") + """
 const h = (tag, attrs, ...kids) => ({ tag, cls: attrs?.class, title: attrs?.title, kids: kids.flat(Infinity) });
 const icon = name => ({ svg: name });
 const advice = { action: "score", reasons: ["the posted pay goes up to $195K"], though: [], codes: ["pay"] };

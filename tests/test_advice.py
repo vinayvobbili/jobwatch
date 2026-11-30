@@ -437,7 +437,8 @@ def test_a_nearby_office_job_on_site_elsewhere_says_why_it_shows_and_to_ask_firs
     assert said.line.startswith("Ask first: Initech has an office near Denver;")
     assert verdict(e, history, said) == {
         "call": "stretch", "text": "Queue it, ask first: Initech has an office near Denver; role is on-site Austin, "
-                                   "Texas: ask if the Denver office is an option."}
+                                   "Texas: ask if the Denver office is an option.",
+        "link": {"city": "Denver", "url": "https://www.linkedin.com/jobs/search/?keywords=Initech&location=Denver"}}
     poor = entry(hybrid, fit(40))  # a poor match is skipped for that, as before
     assert verdict(poor, history, advise(cfg, poor, history))["text"] == "Skip it: not a close match (40/100)."
     # in one of your places, or at a company without a nearby office elsewhere: nothing to ask

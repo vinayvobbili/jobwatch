@@ -1244,7 +1244,8 @@ def cmd_advice(args, cfg, store):
         print(json.dumps(rows, indent=2) if args.format == "json" else "\n\n".join(
             f"{r['title']} ({r['key']})\n  places:  {'; '.join(r['places']) or 'none listed'}\n"
             f"  fit:     {r['fit'] if r['fit'] is not None else 'not scored'}\n  advice:  {r['advice'] or 'none'}\n"
-            f"  verdict: {r['verdict'] or 'none'}" for r in rows))
+            f"  verdict: {r['verdict'] or 'none'}"
+            + (f"\n  jobs in {r['link']['city']}:\n  {r['link']['url']}" if r["link"] else "") for r in rows))
         return
     s = advice.summary(cfg, store, build_digest(cfg, store, include_seen=True, score_top=0).entries)
     print(json.dumps(s, indent=2) if args.format == "json" else advice.summary_text(s))
