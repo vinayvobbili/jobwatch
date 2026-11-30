@@ -229,7 +229,8 @@ CREATE TABLE IF NOT EXISTS closed_notices (
 CREATE TABLE IF NOT EXISTS closed_confirmed (
     key TEXT PRIMARY KEY,
     closed TEXT NOT NULL,
-    confirmed_at TEXT NOT NULL
+    confirmed_at TEXT NOT NULL,
+    how TEXT
 );
 CREATE TABLE IF NOT EXISTS drafts (
     key TEXT NOT NULL,
@@ -380,6 +381,14 @@ def closed_state(rec: dict) -> str | None:
     return None if not rec.get("closed") else "closed" if rec.get("closed_confirmed") else "checking"
 
 
+CONFIRM_AFTER = timedelta(hours=6)  # a closed mark is confirmed by a look at least this long after it was made
+# How a closed mark was confirmed (closed_confirmed.how), as a job's line says it: its page said so on a second look,
+# its board's listing still left it out on a later read, or its page could not be read for SETTLE_DAYS after the
+# listing left it out (watch.check_postings settles it: a mark is never 'checking' for good).
+CLOSED_HOW = {"page": "its page says so", "listing": "gone from its board's listing",
+              "unreachable": "listing gone, page unreachable"}
+
+
 # Columns added after the first release, and how to fill them in an older state file.
 _ADDED = {"applied_at": "UPDATE jobs SET applied_at=substr(status_at, 1, 10) WHERE status='applied'",
           "next_step": None, "follow_up": None, "round": None, "length": None, "via": None,  # round, length: rounds.py
@@ -407,7 +416,8 @@ _LATER_COLUMNS = (("pay_pages", "gone", "INTEGER NOT NULL DEFAULT 0"),
                   ("comps", "likelihood", "TEXT"),
                   ("company_health", "kind", "TEXT"), ("company_health", "lca_page", "TEXT"),
                   ("unwatched", "looked_at", "TEXT"), *_BOARD_CHECK_COLUMNS,
-                  ("morning_digests", "total", "INTEGER NOT NULL DEFAULT 0"))
+                  ("morning_digests", "total", "INTEGER NOT NULL DEFAULT 0"),
+                  ("closed_confirmed", "how", "TEXT"))
 # What fills such a column in the rows already there (the default fits the others)
 _LATER_BACKFILLS = {("morning_digests", "total"): "UPDATE morning_digests SET total=json_array_length(items)"}
 HISTORY_KEPT = 10  # how many checks of a board's outcomes are remembered (the page shows the last 5)
@@ -567,7 +577,8 @@ class Store:
             if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='closed_confirmed'").fetchone():
                 # an older file has no confirmations: an empty temp table (the file itself isn't touched) makes
                 # every closed mark 'checking' for the _ROW queries
-                self.db.execute("CREATE TEMP TABLE closed_confirmed (key TEXT, closed TEXT, confirmed_at TEXT)")
+                self.db.execute(
+                    "CREATE TEMP TABLE closed_confirmed (key TEXT, closed TEXT, confirmed_at TEXT, how TEXT)")
             return
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, timeout=BUSY)
@@ -771,14 +782,18 @@ class Store:
 
         Roles that have disappeared from the board are marked closed (and reopened if they come back), unless
         `close_missing` is off: a board read only partway (sources.Partial) says nothing about the rest, and a
-        board that listed no roles at all closes none. Roles with a status in `spare` are never closed by a
-        listing: a searched board (Workday, a careers site's sitemap) lists only the roles matching the watchlist's
-        words, up to a cap, so a role you follow that isn't in it may simply not match; the daily check of the
-        posting itself decides (watch.check_postings)."""
+        board that listed no roles at all closes none. A role already marked that this read leaves out again, at
+        least CONFIRM_AFTER after the mark, is confirmed closed (how 'listing'): the later read is the second look,
+        so a role gone from a board is never 'checking' for good. Roles with a status in `spare` are never closed
+        by a listing: a searched board (Workday, a careers site's sitemap) lists only the roles matching the
+        watchlist's words, up to a cap, so a role you follow that isn't in it may simply not match; the daily check
+        of the posting itself decides (watch.check_postings). Roles a board listed past the cap of those it returns
+        (`jobs` is a sources.Listed: its `also`) are still on the board, so reopened if marked and never closed."""
         now, new = _now(), []
+        listed = set(getattr(jobs, "also", ()))
         self._titles.clear()
         with self.db:
-            rows = self.db.execute("SELECT key, slim, status FROM jobs WHERE source=? AND company=?",
+            rows = self.db.execute("SELECT key, slim, status, closed FROM jobs WHERE source=? AND company=?",
                                    (source, company)).fetchall()
             known = {r["key"] for r in rows}
             slim = {r["key"] for r in rows if r["slim"] and r["status"] == "new"}  # not acted on: text stays dropped
@@ -804,8 +819,14 @@ class Store:
             # a board that lists nothing at all is down or changed, not empty: it closes nothing (a posting that
             # really went is found by the daily check of the ones you follow)
             spared = {r["key"] for r in rows if r["status"] in spare}
-            gone = (known - {j.key for j in jobs} - spared) if close_missing and jobs else set()
+            still = listed & {r["key"] for r in rows}
+            self.db.executemany("UPDATE jobs SET last_seen=?, closed=NULL WHERE key=?", [(now, k) for k in still])
+            gone = (known - {j.key for j in jobs} - spared - listed) if close_missing and jobs else set()
             self.db.executemany("UPDATE jobs SET closed=? WHERE key=? AND closed IS NULL", [(now, k) for k in gone])
+            cutoff = (datetime.now(UTC) - CONFIRM_AFTER).isoformat(timespec="microseconds")
+            again = [r["key"] for r in rows if r["key"] in gone and r["closed"] and r["closed"] < cutoff]
+        if again:
+            self.confirm_closed(again, how="listing", only_new=True)
         return new
 
     def keep(self, job: Job) -> bool:
@@ -949,13 +970,38 @@ class Store:
                 new.append(r["key"])
         return new
 
-    def confirm_closed(self, keys: list[str]):
+    def confirm_closed(self, keys: list[str], how: str = "page", only_new: bool = False):
         """A second look found these postings still closed: the mark they have now counts as confirmed (see
-        closed_notices). A job that reopens and closes again has a new mark, and needs confirming again."""
+        closed_notices), `how` saying what looked (CLOSED_HOW). A job that reopens and closes again has a new mark,
+        and needs confirming again. only_new: a mark already confirmed keeps when and how it was."""
+        if how not in CLOSED_HOW:
+            raise ValueError(f"how must be one of {', '.join(CLOSED_HOW)}")
+        skip = (" AND NOT EXISTS (SELECT 1 FROM closed_confirmed c WHERE c.key=jobs.key AND c.closed=jobs.closed)"
+                if only_new else "")
         with self.db:
             self.db.executemany(
-                "INSERT OR REPLACE INTO closed_confirmed (key, closed, confirmed_at) "
-                "SELECT key, closed, ? FROM jobs WHERE key=? AND closed IS NOT NULL", [(_now(), k) for k in keys])
+                "INSERT OR REPLACE INTO closed_confirmed (key, closed, confirmed_at, how) "
+                f"SELECT key, closed, ?, ? FROM jobs WHERE key=? AND closed IS NOT NULL{skip}",
+                [(_now(), how, k) for k in keys])
+
+    def closed_how(self, key: str) -> str | None:
+        """How the job's current closed mark was confirmed (a key of CLOSED_HOW), or None: not confirmed, not
+        closed, or confirmed before jobwatch kept how (a read-only older file has no such column)."""
+        try:
+            row = self.db.execute("SELECT c.how FROM closed_confirmed c JOIN jobs j ON j.key=c.key AND "
+                                  "j.closed=c.closed WHERE c.key=?", (key,)).fetchone()
+        except sqlite3.OperationalError:
+            return None
+        return row[0] if row else None
+
+    def checking_keys(self, statuses: tuple[str, ...], before: str) -> list[str]:
+        """The jobs with these statuses whose closed mark is older than `before` (ISO, UTC) and not confirmed: the
+        'checking' marks no later look has settled. Only keys are read."""
+        marks = ",".join("?" * len(statuses))
+        return [r[0] for r in self.db.execute(
+            f"SELECT key FROM jobs WHERE status IN ({marks}) AND closed IS NOT NULL AND closed < ? AND NOT EXISTS "
+            "(SELECT 1 FROM closed_confirmed c WHERE c.key=jobs.key AND c.closed=jobs.closed) ORDER BY closed",
+            (*statuses, before))]
 
     def closed_notices(self, untold: bool = False, pending: bool = False) -> list[dict]:
         """The notices not dismissed (only those not yet told in the popup, if `untold`), newest closed first: key,

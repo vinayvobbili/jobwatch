@@ -904,6 +904,11 @@ a.ref-logo { cursor: pointer; } a.ref-logo:hover { transform: scale(1.06); box-s
 .ref-n { font-size: 12px; font-weight: 700; color: #fff; background: var(--grad); border-radius: 999px; padding: 2px 11px; }
 .ref-n.none { color: var(--muted); background: var(--chip); border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent); padding: 1px 10px; }
 .ref-of { font-size: 12px; color: var(--muted); opacity: .85; cursor: help; }
+/* "2 may have closed, checking": a quiet line under the jobs, an amber dot, and a click lists them */
+.ref-checking { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin-top: 2px; padding: 2px 0; font: inherit;
+  font-size: 12.5px; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.ref-checking::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); opacity: .8; flex: none; }
+.ref-checking:hover, .ref-checking:focus-visible { color: var(--warn); text-decoration: underline dotted; text-underline-offset: 3px; }
 .ref-tabs { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 22px 0; border-bottom: 1px solid var(--line); }
 .ref-tab { font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); background: transparent; border: 0; border-bottom: 3px solid transparent;
   padding: 7px 12px 9px; margin-bottom: -1px; cursor: pointer; border-radius: 10px 10px 0 0; transition: color .15s, background .15s; }
@@ -4633,9 +4638,12 @@ function whoToContact(job) {
 // A posting's state: "closed" (found closed twice, a second look at least hours later), "checking" (found closed
 // once) or "" (open). The server sends closed_state; an older one sends only `closed`.
 const closedState = j => j.closed_state !== undefined ? j.closed_state || "" : j.closed ? "closed" : "";
+// How a closed mark was confirmed (closed_how; store.CLOSED_HOW says the same): what the second look was.
+const CLOSED_HOW = { page: "its page says so", listing: "gone from its board's listing", unreachable: "listing gone, page unreachable" };
 function closedBadge(job) {
   const on = localDay(job.closed), state = closedState(job);
-  return state === "closed" ? h("span", { class: "badge closed", title: "The posting was taken down: found closed on two looks." },
+  return state === "closed" ? h("span", { class: "badge closed", title: "The posting was taken down: found closed on two looks." +
+      (CLOSED_HOW[job.closed_how] ? ` (${CLOSED_HOW[job.closed_how]})` : "") },
       `closed ${fmtDay(on)}`)
     : state === "checking" ? h("span", { class: "badge checking", title: "Found closed once. jobwatch looks again before calling it closed." },
       "checking") : null;
@@ -5845,7 +5853,8 @@ function detailsFacts(j) {
   const tile = (lbl, val) => val ? h("div", { class: "d-fact" }, h("div", { class: "lbl" }, lbl), h("div", { class: "val" }, val)) : null;
   return h("div", { class: "d-facts" },
     h("div", { class: "d-fact stage", style: `--sc:var(--s-${j.status}, var(--accent))` }, h("div", { class: "lbl" }, "Stage"), sel),
-    tile("Applied", day(j.applied_at)), tile(closedState(j) === "checking" ? "Posting closed? (checking)" : "Posting closed", day(j.closed)), tile("First seen", day(j.first_seen)));
+    tile("Applied", day(j.applied_at)), tile(closedState(j) === "checking" ? "Posting closed? (checking)" : "Posting closed",
+      j.closed && CLOSED_HOW[j.closed_how] ? `${day(j.closed)} · ${CLOSED_HOW[j.closed_how]}` : day(j.closed)), tile("First seen", day(j.first_seen)));
 }
 function detailsScore(j) {
   if (j.fit && !j.fit.stale) return null;
@@ -10497,22 +10506,30 @@ function marked(text, tokens) {
 const byFit = (a, b) => (b.fit ?? -1) - (a.fit ?? -1) || (b.seen || "").localeCompare(a.seen || "") || a.title.localeCompare(b.title);
 // A good fit: a job you queued or applied to, or one with a fit at or above the minimum unless the watchlist's title
 // filters turn its title down (j.off). A job with no score yet is never one by its score.
-const refGood = (j, minFit) => REF_LIVE.includes(j.status) || (!j.off && j.fit != null && j.fit >= minFit);
-// A company's jobs boiled down: how many there are, the good fits best first and the top five of them, how many are
-// not scored yet, the best fit among the good ones (0 when only a job you are working has none), and the furthest stage.
+// A job you never acted on whose posting left its board once and is not settled yet (j.checking): it may have closed, so it is
+// neither open nor a good fit until a later look says which. One you queued or applied to counts as before.
+const refMaybeClosed = j => !!j.checking && !REF_LIVE.includes(j.status);
+const refGood = (j, minFit) => REF_LIVE.includes(j.status) || (!j.checking && !j.off && j.fit != null && j.fit >= minFit);
+// A company's jobs boiled down: how many are open, the good fits best first and the top five of them, how many are not
+// scored yet, how many may have closed (counted in none of those), the best fit among the good ones (0 when only a job you
+// are working has none), and the furthest stage.
 function refSummary(jobs, minFit) {
-  const good = jobs.filter(j => refGood(j, minFit)).sort(byFit), top = good.slice(0, REF_TOP);
-  return { total: jobs.length, open: jobs.filter(j => !j.closed).length, good: good.length, top, more: good.length - top.length, unscored: jobs.filter(j => j.fit == null).length,
+  const open = jobs.filter(j => !refMaybeClosed(j)), good = open.filter(j => refGood(j, minFit)).sort(byFit), top = good.slice(0, REF_TOP);
+  return { total: open.length, open: open.filter(j => !j.closed).length, good: good.length, top, more: good.length - top.length, unscored: open.filter(j => j.fit == null).length,
+    checking: jobs.length - open.length,
     best: good.length ? Math.max(0, ...good.map(j => j.fit ?? 0)) : -1, stage: REF_FURTHEST.find(s => jobs.some(j => j.status === s)) || null };
 }
 // "1 job", "2 jobs": the count with its noun (a plural of more than an "s" is given).
 function plural(n, one, many = one + "s") { return `${n} ${n === 1 ? one : many}`; }
 // The card's words: "12 good fits" or "No good fit yet", "262 not scored yet", "of 313 open" (only when there are others), "+ 7 more"
 // and the button ("See the 12 good fits", "See the good fit"; with none, every job: "See all 313 jobs", "See the job").
+// "2 may have closed, checking": the jobs left out of every count because their posting left the board once.
 function refLabels(sum) {
+  const all = sum.total + (sum.checking || 0);
   return { good: sum.good ? plural(sum.good, "good fit") : "No good fit yet", unscored: sum.unscored ? `${sum.unscored} not scored yet` : null,
     of: sum.total > sum.good ? `of ${sum.total} open` : null, more: sum.more ? `+ ${sum.more} more` : null,
-    button: sum.good ? (sum.good === 1 ? "See the good fit" : `See the ${sum.good} good fits`) : sum.total === 1 ? "See the job" : `See all ${sum.total} jobs` };
+    checking: sum.checking ? `${sum.checking} may have closed, checking` : null,
+    button: sum.good ? (sum.good === 1 ? "See the good fit" : `See the ${sum.good} good fits`) : all === 1 ? "See the job" : `See all ${all} jobs` };
 }
 // The accent a card takes from the jobs you are working there: a job in progress (amber) outranks one only queued (green),
 // and the ribbon names the furthest stage.
@@ -10520,7 +10537,7 @@ const refAccent = stage => !stage ? "" : stage === "queued" ? "live live-queued"
 // The people with their jobs filled in from d.details (what a job lists is sent once per job, not per person).
 function refEntries(d) {
   const det = d.details || {};
-  return d.people.map(p => ({ p, jobs: p.jobs.map(j => ({ fit: null, stale: false, place: "", pay: "", seen: "", off: false, closed: false, ...det[j.key], ...j })) }));
+  return d.people.map(p => ({ p, jobs: p.jobs.map(j => ({ fit: null, stale: false, place: "", pay: "", seen: "", off: false, closed: false, checking: false, ...det[j.key], ...j })) }));
 }
 // The day of the last message, from "messaged 9×, last 2026-06-23" ("" when there is none).
 const refLast = p => (/last (\d{4}-\d{2}-\d{2})/.exec(p.why || "") || [])[1] || "";
@@ -10594,8 +10611,10 @@ function refPeopleWords(c) {
     all: n === 1 ? "See the person" : `See the ${n} people` };
 }
 // The dialog's tabs, each a test of a job (cut: the fit that makes a good fit).
-const REF_TABS = { good: (j, cut) => refGood(j, cut), working: j => REF_LIVE.includes(j.status), unscored: j => j.fit == null, all: () => true };
-const REF_TAB_NAMES = { good: "Good fits", working: "Applied and queued", unscored: "Not scored", all: "All" };
+// May have closed: the jobs the card's counts leave out (refMaybeClosed); its tab shows only when there are some.
+const REF_TABS = { good: (j, cut) => refGood(j, cut), working: j => REF_LIVE.includes(j.status), unscored: j => j.fit == null && !refMaybeClosed(j),
+  checking: refMaybeClosed, all: () => true };
+const REF_TAB_NAMES = { good: "Good fits", working: "Applied and queued", unscored: "Not scored", checking: "May have closed", all: "All" };
 // The tab the dialog opens on: Good fits, or with none the first of the others that holds a job.
 const refFirstTab = (jobs, cut) => ["good", "working", "unscored", "all"].find(t => jobs.some(j => REF_TABS[t](j, cut))) || "good";
 // The dialog's list: o.tab (REF_TABS) and o.cut, o.q (words, in the title, place, pay or stage), o.sort (fit, new or title).
@@ -10674,6 +10693,8 @@ function refSegments(p, choose) {
 }
 const REF_STAGES = { queued: "Queued", new: "Open", shown: "Open" };
 function refStatus(j, always) {
+  if (refMaybeClosed(j)) return h("span", { class: "badge checking", title: `Its posting left the board${j.closed_day ? " on " + fmtDay(j.closed_day) : ""}: jobwatch looks again before calling it closed` },
+    "may have closed");
   if (!always && ["new", "shown"].includes(j.status)) return null;
   const k = ["new", "shown"].includes(j.status) ? "new" : j.status;
   return h("span", { class: "stagebadge", style: `--sc:var(--s-${k})` }, REF_STAGES[j.status] || STAGE_NAMES[j.status] || j.status);
@@ -10930,7 +10951,8 @@ function refOverview(c, ctx, go, close) {
   const rows = Object.entries(REF_HEALTH).filter(([k]) => health[k]).map(([k, label]) => h("div", { class: "ref-fact" }, h("span", {}, label), h("b", {}, health[k])));
   return [
     h("div", { class: "ref-tiles" }, tile(c.people.length, c.people.length === 1 ? "person you know" : "people you know"),
-      tile(c.sum.good, c.sum.good === 1 ? "good fit" : "good fits"), tile(live.length, "applied or queued"), tile(c.jobs.length, "open jobs")),
+      tile(c.sum.good, c.sum.good === 1 ? "good fit" : "good fits"), tile(live.length, "applied or queued"), tile(c.sum.total, "open jobs"),
+      c.sum.checking ? tile(c.sum.checking, "may have closed") : null),
     sec("Applications and interviews here", live.length ? live.map(j => refRow(j, [])) : h("div", { class: "muted small" }, "Nothing queued or applied to here yet.")),
     sec("The best good fits", c.sum.top.length ? [c.sum.top.map(j => refRow(j, [])), c.sum.good > c.sum.top.length ? more(`All ${c.sum.good} good fits`, "good") : null]
       : h("div", { class: "muted small" }, "No good fit yet: the not-scored jobs are a tab away."), null),
@@ -10998,9 +11020,12 @@ function openRefJobs(list, at, start, rate) {
     const c = list[i], { jobs, cut } = c, list2 = h("div", { class: "ref-list", tabindex: "0", "aria-label": `Jobs at ${c.name}` });
     const total = h("span", { class: "ref-total small muted", "aria-live": "polite" });
     st.cut = cut; st.n = REF_ROWS;
-    st.tab = start === "people" || start === "overview" ? start : refFirstTab(jobs, cut);  // each company opens on its Good fits (or the first tab with a job when there are none)
+    // each company opens on its Good fits (or the first tab with a job when there are none); "checking" (the card's "may have
+    // closed" line) on that tab when the company has some
+    st.tab = start === "people" || start === "overview" ? start : start === "checking" && c.sum.checking ? "checking" : refFirstTab(jobs, cut);
     const go = k => { st.tab = k; st.n = REF_ROWS; for (const b of tabsEl.children) { const on = b.dataset.tab === k; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); } draw(); };
-    const tabs = [["overview", "Overview"], ...Object.entries(REF_TAB_NAMES).map(([k, name]) => [k, `${name} (${jobs.filter(j => REF_TABS[k](j, cut)).length})`]),
+    const tabs = [["overview", "Overview"], ...Object.entries(REF_TAB_NAMES).filter(([k]) => k !== "checking" || c.sum.checking)
+      .map(([k, name]) => [k, `${name} (${jobs.filter(j => REF_TABS[k](j, cut)).length})`]),
       ["people", `People (${c.people.length})`]].map(([k, label]) =>
       h("button", { class: "ref-tab" + (k === st.tab ? " on" : ""), type: "button", role: "tab", "data-tab": k,
         "aria-selected": String(k === st.tab), onclick: () => go(k) }, label));
@@ -11029,6 +11054,8 @@ function openRefJobs(list, at, start, rate) {
       fill(list2,
         st.tab === "unscored" && rows.length ? h("div", { class: "ref-hint" },
           "No fit score yet, so they are not counted as good fits. The scorer reaches them in time; or open one and press Read posting to score it now.") : null,
+        st.tab === "checking" && rows.length ? h("div", { class: "ref-hint" },
+          "Their postings left the company's board once. jobwatch looks again: one back on the board counts as open again, one still gone is closed. Until then they are not counted as open or as good fits.") : null,
         rows.length ? [rows.slice(0, st.n).map(j => refRow(j, tokens)), moreRows(rows.length)]
           : h("div", { class: "empty" }, st.q ? `No jobs match '${st.q}'` : st.tab === "good" ? "No good fit yet: the other tabs hold the rest." : "Nothing here."));
       total.textContent = plural(rows.length, "job");
@@ -11101,7 +11128,10 @@ function refCard(c, ctx, i) {
     words.unscored ? h("span", { class: "small muted", title: "No fit score yet, so not counted as good fits: the scorer reaches them in time, or Read posting scores one" }, words.unscored) : null,
     words.of ? h("span", { class: "ref-of", title: `${sum.total} open jobs at ${c.name} in all: the rest score below ${c.cut}, are not scored yet or are not a title you look for` }, words.of) : null),
     sum.top.map(refJob),
-    words.more ? h("div", { class: "ref-soft", title: "More good fits: they are in the list" }, words.more) : null);
+    words.more ? h("div", { class: "ref-soft", title: "More good fits: they are in the list" }, words.more) : null,
+    // the jobs no count above holds: their postings left the board once; a click lists them (nothing is left out without a word)
+    words.checking ? reg("checking", h("button", { class: "ref-checking small muted", type: "button", "aria-haspopup": "dialog",
+      title: `Their postings left ${c.name}'s board once and are not counted as open or as good fits until jobwatch looks again. Click to see them.` }, words.checking)) : null);
   const list = h("div", { class: "ref-people" }, c.shown.slice(0, REF_CAP).map(p => refPerson(p, { tokens, rate, people: c.people, company: c })));
   const foot = h("div", { class: "ref-foot" },
     reg("jobs", h("button", { class: "btn ref-all", type: "button", "aria-haspopup": "dialog",
@@ -12904,7 +12934,7 @@ function companyFacts(j, today) {
   const waiting = j.status === "snoozed" && (j.waiting_on || []).length;
   const lines = [
     j.applied_at ? `Applied ${fmtDay(j.applied_at, today)}` : null,
-    closedState(j) === "closed" ? `Posting closed ${fmtDay(localDay(j.closed), today)}`
+    closedState(j) === "closed" ? `Posting closed ${fmtDay(localDay(j.closed), today)}` + (CLOSED_HOW[j.closed_how] ? `: ${CLOSED_HOW[j.closed_how]}` : "")
       : closedState(j) === "checking" ? `Posting may have closed ${fmtDay(localDay(j.closed), today)}: checking` : null,
     waiting ? `Waiting on ${j.waiting_on.map(a => a.title).join(", ")}` + (j.follow_up ? `; back by ${fmtDay(j.follow_up, today)}` : "") : null,
     j.status !== "snoozed" && (j.next_step || j.follow_up) ? (j.due ? "Due: " : "Next: ") +
@@ -12963,13 +12993,17 @@ function companyCard(j, i, c) {
 const inClosedGroup = j => j.status === "skipped"
   || (closedState(j) === "closed" && !["applied", "screening", "interviewing", "offer"].includes(j.status));
 // "Closed (N)" under the live cards: collapsed, dimmed, and a click opens it. Whether it is open is kept in this browser.
-function closedGroup(jobs, c, redraw) {
+// o: another such group ("May have closed, checking (N)"): the key it is remembered by, its label and its tooltip.
+const CLOSED_GROUP = { key: "company.closedOpen", label: "Closed", tip: "Skipped jobs and closed postings", kind: "closed" };
+const CHECKING_GROUP = { key: "company.checkingOpen", label: "May have closed, checking", kind: "checking",
+  tip: "Jobs you never acted on that left the company's board once: not counted as open until a later look settles it" };
+function closedGroup(jobs, c, redraw, o = CLOSED_GROUP) {
   if (!jobs.length) return null;
-  const open = remembered("company.closedOpen", "") === "1";
-  return h("section", { class: "closed-group" + (open ? " open" : ""), "data-closed-group": jobs.length },
-    h("button", { class: "closed-head", "aria-expanded": String(open), title: open ? "Fold them away" : "Skipped jobs and closed postings",
-      onclick: () => { remember("company.closedOpen", open ? "" : "1"); redraw(); } },
-      icon("chevron", 14), h("span", {}, `Closed (${jobs.length})`)),
+  const open = remembered(o.key, "") === "1";
+  return h("section", { class: "closed-group" + (open ? " open" : ""), "data-closed-group": jobs.length, "data-group": o.kind },
+    h("button", { class: "closed-head", "aria-expanded": String(open), title: open ? "Fold them away" : o.tip,
+      onclick: () => { remember(o.key, open ? "" : "1"); redraw(); } },
+      icon("chevron", 14), h("span", {}, `${o.label} (${jobs.length})`)),
     open ? h("div", { class: "cards grid-cards top-aligned closed-cards" }, jobs.map((j, i) => companyCard(j, i, c))) : null);
 }
 
@@ -13026,17 +13060,21 @@ function drawCompany(c) {
   const v = companyView;
   const w = c.watch;
   const tiles = h("div", {}), list = h("div", { class: "cards grid-cards top-aligned" }), showing = h("div", { class: "showing" }), pager = h("div", {});
-  const closedBox = h("div", {});
+  const closedBox = h("div", {}), checkingBox = h("div", {});
+  const maybe = c.may_have_closed || [], checking = c.checking_unacted || 0;
   drawCompanyTiles = () => fill(tiles, companyTiles(c));
   const draw = () => {
     const closed = c.jobs.filter(inClosedGroup), live = c.jobs.filter(j => !inClosedGroup(j));
     const pg = paged(live, v, c.company, draw);
     fill(showing, pg.range ? `Showing ${pg.range}` : null);
     fill(list, live.length ? pg.items.map((j, i) => companyCard(j, i, c))
-      : closed.length ? null : emptyState("Nothing to list here: every role is hidden by your filters or closed."));
+      : closed.length || maybe.length ? null : emptyState("Nothing to list here: every role is hidden by your filters or closed."));
     fill(pager, pg.nav);
+    fill(checkingBox, closedGroup(maybe, c, draw, CHECKING_GROUP));
     fill(closedBox, closedGroup(closed, c, draw));
   };
+  // "3 may have closed, checking": opens their group and goes to it (the ones your filters leave out are only counted)
+  const showChecking = () => { remember(CHECKING_GROUP.key, "1"); draw(); checkingBox.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const more = [
     c.more_open ? h("div", { class: "small muted" }, `${c.more_open} more open role${c.more_open === 1 ? "" : "s"} you haven't acted on: see Today`) : null,
     c.left_out ? h("div", { class: "small muted" },
@@ -13045,6 +13083,10 @@ function drawCompany(c) {
       h("button", { class: "btn ghost", onclick: () => openCompany(c.company, true),
         title: "Settings → Display → Company page lists them every time" }, "Show them")) : null,
     c.closed_unacted ? h("div", { class: "small muted" }, `${c.closed_unacted} closed posting${c.closed_unacted === 1 ? "" : "s"} you never acted on, not listed`) : null,
+    checking ? h("div", { class: "small muted", "data-checking": checking }, `${checking} may have closed, checking: not counted as open` +
+      (maybe.length ? ". " : (checking ? ` (your filters leave ${checking === 1 ? "it" : "them all"} out)` : "")),
+      maybe.length ? h("button", { class: "btn ghost", onclick: showChecking, title: CHECKING_GROUP.tip },
+        `Show the ${(c.checking_passing || maybe.length) === 1 ? "one" : c.checking_passing || maybe.length} your filters pass`) : null) : null,
   ].filter(Boolean);
   putCompany(
     pagehead(c.company, "Everything tracked here, whatever its status.", careersChip(c.company, c.careers), jumpBox),
@@ -13057,7 +13099,7 @@ function drawCompany(c) {
       more.length ? panel("Not listed", more) : null,
       c.also.length ? panel("Also matches", h("div", { class: "chips" },
         c.also.map(n => h("button", { class: "chip toggle", onclick: () => openCompany(n) }, n)))) : null,
-    ], [h("div", { class: "status-row" }, showing), list, pager, closedBox]));
+    ], [h("div", { class: "status-row" }, showing), list, pager, checkingBox, closedBox]));
   drawCompanyTiles();
   draw();
   watchPay(c.jobs);

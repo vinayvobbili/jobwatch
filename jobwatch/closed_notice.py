@@ -129,7 +129,8 @@ def verify(store: Store, keys: list[str], get=None, page=None, watched=(), reope
     evidence no look from here can redo (its Check says closed). Returns the watch.Check of each."""
     from .filltext import SITES, browser_site
     from .watch import check_postings  # watch imports this module for its own notes
-    checks = check_postings(store, get=get, page=page, watched=watched, jobs=[store.find(k) for k in keys])
+    checks = check_postings(store, get=get, page=page, watched=watched, jobs=[store.find(k) for k in keys],
+                            settle=not reopen_unknown)
     if reopen_unknown:
         for c in checks:
             if c.result != "unknown":

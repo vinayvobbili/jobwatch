@@ -105,6 +105,7 @@ from .score import (
     scorer_label,
 )
 from .store import (
+    CLOSED_HOW,
     COMP_FIELDS,
     COMPANY_KINDS,
     ENDED,
@@ -1021,7 +1022,9 @@ def cmd_show(args, cfg, store):
         _write(job.to_text(), None if args.posting == "-" else Path(args.posting).expanduser())
         return
     status = rec["status"] + (f" ({rec['note']})" if rec.get("note") else "")
-    closed = f", closed {local_day(rec['closed'])}" if rec["closed"] else ""
+    state, how = closed_state(rec), CLOSED_HOW.get(store.closed_how(job.key) or "")
+    closed = (f", closed {local_day(rec['closed'])}" + (f" ({how})" if how else "") if state == "closed"
+              else f", may have closed {local_day(rec['closed'])} (checking)" if state else "")
     via = f" (via {rec['via']})" if rec.get("via") else ""
     text = job.to_text().replace(f"Pay: {job.pay()}\n", "", 1) if job.pay() else job.to_text()  # the Pay line below
     print(f"{text}\n---\n{job.key}: {status}, first seen {local_day(rec['first_seen'])}{via}{closed}")

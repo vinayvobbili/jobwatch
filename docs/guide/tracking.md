@@ -196,6 +196,23 @@ only the roles matching your watchlist (Workday, a careers site's sitemap) never
 it out of a listing: only that job's own page can. `jobwatch notify-closed --recheck` looks again at every job marked closed now and reopens the
 ones that are open or can't be told.
 
+A posting you never acted on that is still **checking** (it may have closed) is counted neither as open nor as a good
+fit: the Referrals card says "2 may have closed, checking" in a small muted line that opens them on the dialog's
+**May have closed** tab, a company's page lists them in a folded **May have closed, checking (N)** group, and
+`jobwatch company` counts them apart. A job you queued, applied to or are interviewing for is listed and counted as
+before. The "checking" never lasts for good:
+
+- A board read in full settles it: a later read (six hours or more on) that still leaves it out confirms it closed
+  (*gone from its board's listing*); one that lists it again opens it again. A careers site with more roles in its
+  sitemap than jobwatch reads (1,000) still counts the rest as listed, so they are never marked.
+- The daily posting check also looks at a job on Today that is stuck on checking. A page that refuses jobwatch (a 403,
+  as some big careers sites send to robots) can't prove anything, so once its mark is three days old the posting is
+  closed (*listing gone, page unreachable*). The board listing it again, or `notify-closed --recheck` finding its
+  page up, reopens it.
+
+`jobwatch show` and the job's Details say how a closing was confirmed: *its page says so*, *gone from its board's
+listing* or *listing gone, page unreachable*.
+
 ```
 jobwatch notify-closed --dry-run      # print what the popup would say; check nothing, tell no one
 jobwatch notify-closed --test         # pop up a sample

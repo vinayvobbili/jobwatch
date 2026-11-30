@@ -53,7 +53,8 @@ def tracked(store):
     skipped = store.add("Acme Robotics", "Sales Lead", status="skipped")
     store.sync("lever", "globex", [board_job("g1", "Platform Engineer"), board_job("g2", "Data Engineer")])
     [old] = store.sync("lever", "acme", [board_job("a1", "Old Role", "Acme Robotics", board="acme")])
-    store.set_closed(old, True)  # its posting closed
+    store.set_closed(old, True)  # its posting closed, and a second look said so (one look alone: may have closed)
+    store.confirm_closed([old], how="listing")
     store.add("Hooli Inc", "Staff Engineer", status="applied", applied="2026-09-01")
     return skipped
 

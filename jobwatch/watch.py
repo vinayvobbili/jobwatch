@@ -53,7 +53,7 @@ from .localday import local_day
 from .models import Job
 from .score import UNTIL_RESUMED, ScoringUnavailable, brief, collecting_usage, paused_until, resume_id, score_jobs
 from .scorestate import marked
-from .store import ENDED, MANUAL, STAGES, Store, closed_state
+from .store import CONFIRM_AFTER, ENDED, MANUAL, STAGES, Store, closed_state
 from .text import local_salary, names_one_role
 
 
@@ -787,6 +787,10 @@ def _guarded(read):
     return guarded
 
 
+# The boards whose postings still_open reads one by one, by their link; the rest of the watched boards are read whole.
+BY_PAGE = ("workday", "rippling", "amazon", "oracle", "smartrecruiters", "avature", "icims", "jobvite", "sitemap")
+
+
 def still_open(job: Job, get=None, page=None, boards: dict | None = None,
                robots: alerts.Robots | None = None) -> bool | None:
     """Whether a job's posting still takes applications: on its board, at its link (a supported board or a job
@@ -801,8 +805,7 @@ def still_open(job: Job, get=None, page=None, boards: dict | None = None,
     get, page = _guarded(get), _guarded(page or sources.get_text)
     # one posting can be read by its link: surer than a title search (the board's own link, when the job's link
     # is the company's careers site: see mark_hosted)
-    if job.source in ("workday", "rippling", "amazon", "oracle", "smartrecruiters", "avature", "icims",
-                      "jobvite", "sitemap"):
+    if job.source in BY_PAGE:
         try:
             return sources.posting(job.posting_url or job.url, get, hosts=(job.company,)) is not None
         except sources.NotFound:
@@ -842,17 +845,24 @@ def check_daily(store: Store, get=None, page=None, watched: list[Board] = (), li
     """check_postings for the scheduled check: the queued jobs and open applications, and the open jobs on Today
     that came from an alert or were added by hand (source MANUAL) with a link jobwatch can read, or are on a
     board that isn't watched (one alerts matched them to, or one taken off the watchlist when the company moved
-    to another ATS: no fetch closes those). Up to `limit` jobs a run, none checked within `every`, the longest
-    unchecked first. Returns the ones checked."""
+    to another ATS: no fetch closes those). Also Today's jobs found closed once more than a day ago that no later
+    look has settled (a board that fails every read, or one no longer read): their page is looked at, and one that
+    can't be read settles after SETTLE_AFTER (see check_postings). Up to `limit` jobs a run, none checked within
+    `every`, the longest unchecked first. Returns the ones checked."""
     done, now = store.posting_checked(), datetime.now(UTC)
     on = {(b.source, b.board) for b in watched}
+    readable = lambda j: bool(j.url) and not linkedin.job_id(j.url) and not any(  # noqa: E731
+        s in j.url for s in alerts.UNREAD_SITES)
+    fresh = lambda k: not (t := done.get(k)) or now - datetime.fromisoformat(t) >= every  # noqa: E731
+    # only as many as a run checks are read: a store can hold many thousands of such marks
+    stuck = store.rows([k for k in store.checking_keys(("new", "shown"), (now - CHECK_EVERY).isoformat(
+        timespec="microseconds")) if fresh(k)][:limit])
     rows = store.jobs(CHECKED, include_closed=True) + [
         (j, r) for j, r in store.iter_jobs(("new", "shown"))
-        if (j.source == MANUAL and j.url and not linkedin.job_id(j.url)
-            and not any(s in j.url for s in alerts.UNREAD_SITES))
+        if (j.source == MANUAL and readable(j))
         or (j.source in sources.SOURCES and not sources.SOURCES[j.source].many_companies
-            and (j.source, j.company) not in on)]
-    due = [(j, r) for j, r in rows if not (t := done.get(j.key)) or now - datetime.fromisoformat(t) >= every]
+            and (j.source, j.company) not in on)] + [(j, r) for j, r in stuck.values() if readable(j)]
+    due = [(j, r) for j, r in rows if fresh(j.key)]
     due.sort(key=lambda p: (p[1]["status"] not in CHECKED, done.get(p[0].key, "")))  # yours first, then Today's
     checks = check_postings(store, get=get, page=page, watched=watched, jobs=due[:limit])
     for c in checks:
@@ -860,18 +870,20 @@ def check_daily(store: Store, get=None, page=None, watched: list[Board] = (), li
     return checks
 
 
-CONFIRM_AFTER = timedelta(hours=6)  # a closed mark is confirmed by a look at least this long after it was made
+# A posting found closed once whose page then can't be read (a site that refuses robots, an outage that lasts) is
+# taken as closed once its mark is this old: the first look was positive evidence, and nothing since said otherwise.
+SETTLE_AFTER = timedelta(days=3)
 
 
-def _seen_closed_before(stamp: str | None) -> bool:
+def _seen_closed_before(stamp: str | None, after: timedelta = CONFIRM_AFTER) -> bool:
     """Whether a posting's closed mark (ISO, UTC) is old enough that a check finding it closed again is a second,
     separate look (a manual `jobwatch check` run twice in a row doesn't count as two)."""
-    return bool(stamp) and datetime.now(UTC) - datetime.fromisoformat(stamp) >= CONFIRM_AFTER
+    return bool(stamp) and datetime.now(UTC) - datetime.fromisoformat(stamp) >= after
 
 
 def check_postings(store: Store, statuses: tuple[str, ...] = CHECKED,
                    get=None, page=None, watched: list[Board] = (),
-                   jobs: list[tuple[Job, dict]] | None = None) -> list[Check]:
+                   jobs: list[tuple[Job, dict]] | None = None, settle: bool = True) -> list[Check]:
     """Check that the postings of queued jobs and open applications are still up, and record the ones that
     closed (or came back). Jobs from watched boards are checked by every fetch too; this also covers jobs added
     by hand from a link, and boards that aren't watched. For a closed one, its board is searched for the same
@@ -880,7 +892,10 @@ def check_postings(store: Store, statuses: tuple[str, ...] = CHECKED,
     its detail says where to apply, and it links to the careers site its board has in `watched`, if any.
     A job found closed twice, at least CONFIRM_AFTER apart (the mark, then a later check), is confirmed: only
     confirmed closures become notices (closed_notice.py). A page that isn't the posting's (maintenance, an outage, a
-    challenge, a redirect home) or a refusal or server error is 'unknown': nothing is marked or noticed.
+    challenge, a redirect home) or a refusal or server error is 'unknown': nothing is marked or noticed. With
+    `settle`, a job already found closed once (its board's listing left it out, its page said so) whose page still
+    can't be read once that mark is SETTLE_AFTER old is closed (how 'unreachable'), so no mark stays 'checking'
+    for good; without it (notify-closed --recheck, which keeps only positive evidence) it stays unknown.
     `jobs` (job, record) pairs are checked instead of every job with one of the `statuses`."""
     boards: dict = {}
     hosted, pages, robots = HostedPages(store, page), {}, alerts.Robots(page)
@@ -890,7 +905,12 @@ def check_postings(store: Store, statuses: tuple[str, ...] = CHECKED,
         try:
             up = still_open(job, get, page, boards, robots)
         except sources.SourceError as e:
-            out.append(Check(job, "unknown", str(e)))
+            if settle and closed_state(rec) == "checking" and _seen_closed_before(rec["closed"], SETTLE_AFTER):
+                store.confirm_closed([job.key], how="unreachable")
+                out.append(Check(job, "closed", f"since {local_day(rec['closed'])}; its page can't be read ({e}), "
+                                 f"so after {SETTLE_AFTER.days} days it counts as closed"))
+            else:
+                out.append(Check(job, "unknown", str(e)))
             continue
         if up and sources.hosted_url(job.source, job.company):
             if (job.source, job.company) not in pages:
@@ -906,7 +926,8 @@ def check_postings(store: Store, statuses: tuple[str, ...] = CHECKED,
             out.append(Check(job, "open" if up else "closed",
                              job.link_note if up else f"since {local_day(rec['closed'])}"))
             if not up and _seen_closed_before(rec["closed"]):  # the second look: one blip never notifies
-                store.confirm_closed([job.key])
+                read_whole = job.source in sources.SOURCES and job.source not in (*BY_PAGE, "vc")
+                store.confirm_closed([job.key], how="listing" if read_whole else "page")
         if out[-1].result == "closed" and (new := find_repost(store, job, rec["note"] or "", get, boards,
                                                                 rec["closed"])):
             said = (f"reposted as {new[0].id}: {new[0].url}" if len(new) == 1 else

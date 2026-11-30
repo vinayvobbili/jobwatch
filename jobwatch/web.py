@@ -2166,6 +2166,7 @@ class App:
                     **self._pay(cfg, store, [(job, None)]).get(job.key, {}),
                     "rounds": timeline.payload(store, job, rec),
                     "closed_state": closed_state(rec),
+                    "closed_how": store.closed_how(job.key) if closed_state(rec) == "closed" else None,
                     **{k: rec.get(k) for k in ("status", "status_at", "note", "closed", "first_seen", "next_step",
                                                "round", "follow_up", "applied_at")},
                     "length": length_of(rec)}
@@ -2185,15 +2186,16 @@ class App:
             store.wake_snoozed()
             if not (v := company.view(cfg, store, text, every)):
                 raise ApiError(f"no tracked job is at a company matching {text!r}", HTTPStatus.NOT_FOUND)
-            found = [store.find(j["key"]) for j in v["jobs"]]
-            entries = entries_for(cfg, store, found)
-            for e in entries:
-                if e.record.get("status") not in IN_LINE:
-                    e.warnings = e.warnings[:1] if e.duplicate else []
-            cards = self._cards(cfg, store, entries, most=cfg.pay.today, line=False)
-            on_rounds = timeline.summaries(store, found)
-            return {**v, "jobs": [{**card, **j, "rounds": on_rounds.get(j["key"])}
-                                  for card, j in zip(cards, v["jobs"], strict=True)]}
+            def carded(jobs):  # what a job card shows, for these jobs of the view
+                found = [store.find(j["key"]) for j in jobs]
+                entries = entries_for(cfg, store, found)
+                for e in entries:
+                    if e.record.get("status") not in IN_LINE:
+                        e.warnings = e.warnings[:1] if e.duplicate else []
+                cards = self._cards(cfg, store, entries, most=cfg.pay.today, line=False)
+                on_rounds = timeline.summaries(store, found)
+                return [{**card, **j, "rounds": on_rounds.get(j["key"])} for card, j in zip(cards, jobs, strict=True)]
+            return {**v, "jobs": carded(v["jobs"]), "may_have_closed": carded(v["may_have_closed"])}
         return self._with_store(run)
 
     def post_posting(self, body) -> dict:

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Fixed: **a posting that may have closed is no longer counted as open or as a good fit, and "checking" no longer lasts
+  for good.** A Referrals card said "2 good fits of 22 open" when both fits had left the board days before. Now a
+  job you never acted on that is still checking counts in neither: the card says "2 may have closed, checking" in a
+  small muted line that opens the dialog on a new **May have closed** tab; a company's page lists them in a folded
+  **May have closed, checking (N)** group with a line under Not listed, and `jobwatch company` counts them apart from
+  the closed ones. Jobs you queued, applied to or are further along with count as before. Three causes behind the
+  stuck badge: a careers site whose sitemap lists more roles than jobwatch reads (1,000) had the rest marked closed on
+  every fetch (they now count as listed, and a marked one opens again); a role a fetch found gone was never looked at
+  again (a later read of the whole board that still leaves it out now confirms it closed, and the daily check looks at
+  Today's jobs stuck on checking); and a page that answers 403 to robots stayed *unknown* forever (after three days
+  the posting counts as closed, "listing gone, page unreachable"). `jobwatch show`, Details and the company page say
+  how a closing was confirmed. `notify-closed --recheck` still reopens what it can't tell.
 - Changed: **on/off filters now look like switches, not buttons.** **Ask first**, **Working a job** and **Hide
   companies with no good fits** on Referrals, and the keyword chips on Today, hold a small track and knob before the
   label: the knob sits left when off, right with a tick in it when on, so the state never rests on colour alone. Off is
@@ -29,7 +41,6 @@
   goes from one row's button to the next and on to the link. In text, `jobwatch show`, `queue`, `digest`, `quiet`,
   `company` and the prep sheet print "You know:" with each person on an indented line under it when you know two or more
   (one person stays on one line); the MCP tools' text follows.
-
 - Changed: **the Queue tab no longer opens with an "Apply next" block above the cards.** It repeated the first five
   cards, and each card already carries its Apply next number and its reason line. A muted line under the tab's title
   now says "Ordered by Apply next. Open (i) for the rules." (a real button, reachable by keyboard, that opens the same

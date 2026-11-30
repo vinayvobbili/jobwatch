@@ -106,18 +106,21 @@ def good_fit(cfg: Config) -> int:
 def job_details(cfg: Config, store: Store, keys: set[str], rows: dict) -> dict[str, dict]:
     """What the page's job lists show beside each title, once per job (people at one company share their jobs):
     {key: {fit (0-100 or None), stale, place, pay, seen (the day first seen), closed (the posting is confirmed
-    closed: an application in progress is listed all the same), off (the title filters turn the title down: a job
+    closed: an application in progress is listed all the same), checking (found gone from its board once and not
+    yet settled: the card counts it neither as open nor as a good fit unless you acted on it, and says how many
+    may have closed), off (the title filters turn the title down: a job
     you queued or applied to is listed all the same, but is never a good fit by its score)}}. The jobs
     a person lists stay as they were; these are looked up by key."""
     fits = job_fits(cfg, store)
     out = {}
     for key in keys:
         job, rec = rows[key]
-        fit = fits.get(key)
+        fit, state = fits.get(key), closed_state(rec)
         score = fit.get("score") if fit else None
         out[key] = {"fit": None if score is None else round(score), "stale": bool(fit and fit.get("stale")),
                     "place": "; ".join(job.places[:2]) + (f" +{len(job.places) - 2}" if len(job.places) > 2 else ""),
-                    "pay": job.pay(), "seen": local_day(rec["first_seen"]), "closed": closed_state(rec) == "closed",
+                    "pay": job.pay(), "seen": local_day(rec["first_seen"]), "closed": state == "closed",
+                    "checking": state == "checking", "closed_day": local_day(rec["closed"]) or None,
                     "off": not title_ok(job.title, cfg.filters_for(job))}
     return out
 

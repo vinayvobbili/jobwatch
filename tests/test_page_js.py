@@ -1242,7 +1242,8 @@ console.log(JSON.stringify({ old: [old.tag, old.attrs.class, old.attrs.title, ol
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_a_company_page_folds_skipped_jobs_and_closed_postings_but_not_applications_in_progress(tmp_path):
     js = tmp_path / "closedgroup.js"
-    js.write_text(page_const("closedState") + page_const("inClosedGroup") + page_function("closedGroup") + """
+    pieces = "".join(page_const(n) for n in ("closedState", "inClosedGroup", "CLOSED_GROUP"))
+    js.write_text(pieces + page_function("closedGroup") + """
 const h = (tag, attrs, ...kids) =>
   ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false) });
 const icon = name => ({ svg: name });

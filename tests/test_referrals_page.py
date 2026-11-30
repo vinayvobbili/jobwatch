@@ -19,12 +19,13 @@ from jobwatch.store import Store
 
 from .test_browser import FILTERS, browser, page, sync_api, watchlist  # noqa: F401 (fixtures)
 from .test_close_chip import PAGE, contrast, rgba
+from .test_loading_screen_browser import snap
 from .test_page_js import page_const, page_function
 
 node = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 
-PIECES = [page_const(n) for n in ("REF_LIVE", "REF_TOP", "REF_CAP", "REF_FURTHEST", "REF_SORTS", "REF_TABS", "REF_TAB_NAMES", "byFit",
-                                  "refGood", "refLast", "refFirstTab", "refAccent", "refWhy", "MONTHS", "refHays", "refFolds", "refNoGoodFits", "refHidden")] \
+PIECES = [page_const(n) for n in ("REF_LIVE", "REF_TOP", "REF_CAP", "REF_FURTHEST", "REF_SORTS", "refMaybeClosed", "REF_TABS",
+                                  "REF_TAB_NAMES", "byFit", "refGood", "refLast", "refFirstTab", "refAccent", "refWhy", "MONTHS", "refHays", "refFolds", "refNoGoodFits", "refHidden")] \
     + [page_function(n) for n in ("foldChar", "foldText", "searchTokens", "personMatches", "markRanges", "marked", "plural",
                                   "refLabels", "refSummary", "refEntries", "refPeopleOrder", "refCompanies", "refVisible", "refCount",
                                   "refPeopleWords", "refListJobs")]
@@ -79,7 +80,8 @@ def test_a_person_with_no_jobs_or_no_good_fit_has_an_empty_summary():
     out = run("""
 const none = refSummary(jobs.filter(j => ["c", "h", "e"].includes(j.key)), 70);
 console.log(JSON.stringify({ empty: refSummary([], 70), none: { good: none.good, best: none.best, stage: none.stage, unscored: none.unscored } }));""")
-    assert out["empty"] == {"total": 0, "open": 0, "good": 0, "top": [], "more": 0, "unscored": 0, "best": -1, "stage": None}
+    assert out["empty"] == {"total": 0, "open": 0, "good": 0, "top": [], "more": 0, "unscored": 0, "checking": 0, "best": -1,
+                            "stage": None}
     assert out["none"] == {"good": 0, "best": -1, "stage": None, "unscored": 2}
 
 
@@ -92,7 +94,8 @@ const d = { min_fit: 80, people: [person("p1", "Ana Li", "Initech", "Staff Engin
 const c = refCompanies(d)[0];
 console.log(JSON.stringify({ k1: c.jobs[0], k2: c.jobs[1], top: c.sum.top.map(j => j.key), cut: c.cut, dflt: refCompanies({ ...d, min_fit: 0 })[0].cut }));""")
     assert out["k1"] == {"fit": 85, "stale": False, "place": "Austin", "pay": "$150K", "seen": "2030-02-01", "off": False,
-                         "closed": False, "key": "k1", "title": "Platform Engineer", "company": "Initech", "status": "new"}
+                         "closed": False, "checking": False, "key": "k1", "title": "Platform Engineer", "company": "Initech",
+                         "status": "new"}
     assert out["k2"]["fit"] is None and out["k2"]["place"] == "" and out["k2"]["off"] is False and out["top"] == ["k1", "k2"]
     assert out["cut"] == 80 and out["dflt"] == 60  # an older server sends none
 
@@ -255,7 +258,26 @@ console.log(JSON.stringify({ good: keys({ tab: "good", sort: "fit" }), dflt: key
     assert out["stage"] == "f" and out["none"] == ""
     # a person opens on Good fits; with none, on the first tab that holds a job
     assert out["first"] == ["good", "unscored", "unscored", "all", "good", "good"]
-    assert out["names"] == ["Good fits", "Applied and queued", "Not scored", "All"]
+    assert out["names"] == ["Good fits", "Applied and queued", "Not scored", "May have closed", "All"]
+
+
+@node
+def test_a_posting_that_may_have_closed_is_neither_open_nor_a_good_fit_unless_you_acted_on_it_and_the_card_says_so():
+    out = run("""
+// b (91) and g (88) left the board once; so did the queued f, which you acted on: it stays a good fit
+const gone = jobs.map(j => ["b", "g", "f"].includes(j.key) ? { ...j, checking: true } : j);
+const s = refSummary(gone, 70), w = refLabels(s), keys = o => refListJobs(gone, { cut: 70, sort: "fit", ...o }).map(j => j.key).join("");
+const one = refSummary(gone.filter(j => j.key === "b"), 70);
+console.log(JSON.stringify({ total: s.total, good: s.good, checking: s.checking, top: s.top.map(j => j.key), unscored: s.unscored, words: w,
+  good_tab: keys({ tab: "good" }), checking_tab: keys({ tab: "checking" }), all_tab: keys({ tab: "all" }), one: refLabels(one), none: refLabels(refSummary(jobs, 70)).checking }));""")
+    assert (out["total"], out["good"], out["checking"]) == (8, 5, 2)  # of ten jobs, b and g are counted in neither
+    assert out["top"] == ["d", "a", "j"] and out["unscored"] == 3
+    assert out["words"]["checking"] == "2 may have closed, checking" and out["words"]["of"] == "of 8 open"
+    assert out["good_tab"] == "dajfi" and out["checking_tab"] == "bg"  # the line opens them; All still lists every job
+    assert len(out["all_tab"]) == 10
+    # a card whose only job may have closed: no good fit, nothing open, the line and a button that lists it
+    assert out["one"]["good"] == "No good fit yet" and out["one"]["of"] is None and out["one"]["checking"] == "1 may have closed, checking"
+    assert out["one"]["button"] == "See the job" and out["none"] is None
 
 
 @node
@@ -266,10 +288,11 @@ console.log(JSON.stringify({ plural: [plural(0, "job"), plural(1, "job"), plural
   one: refLabels(sum(1, 1)), two: refLabels(sum(2, 2)), many: refLabels(sum(313, 12, 262, 7)), none: refLabels(sum(313, 0, 262)),
   noneOne: refLabels(sum(1, 0, 1)) }));""")
     assert out["plural"] == ["0 jobs", "1 job", "2 jobs", "1 person", "3 people"]
-    assert out["one"] == {"good": "1 good fit", "unscored": None, "of": None, "more": None, "button": "See the good fit"}
-    assert out["two"] == {"good": "2 good fits", "unscored": None, "of": None, "more": None, "button": "See the 2 good fits"}
-    assert out["many"] == {"good": "12 good fits", "unscored": "262 not scored yet", "of": "of 313 open", "more": "+ 7 more", "button": "See the 12 good fits"}
-    assert out["none"] == {"good": "No good fit yet", "unscored": "262 not scored yet", "of": "of 313 open", "more": None, "button": "See all 313 jobs"}
+    no = {"checking": None}  # nothing here may have closed
+    assert out["one"] == {"good": "1 good fit", "unscored": None, "of": None, "more": None, "button": "See the good fit", **no}
+    assert out["two"] == {"good": "2 good fits", "unscored": None, "of": None, "more": None, "button": "See the 2 good fits", **no}
+    assert out["many"] == {"good": "12 good fits", "unscored": "262 not scored yet", "of": "of 313 open", "more": "+ 7 more", "button": "See the 12 good fits", **no}
+    assert out["none"] == {"good": "No good fit yet", "unscored": "262 not scored yet", "of": "of 313 open", "more": None, "button": "See all 313 jobs", **no}
     assert out["noneOne"]["button"] == "See the job" and out["noneOne"]["unscored"] == "1 not scored yet"
 
 
@@ -1317,4 +1340,73 @@ def test_dont_use_on_a_job_cards_you_know_line_also_says_so_with_undo(referrals_
     sync_api.expect(page.locator("#toastUndo")).to_have_text("Undo")
     page.locator("#toastUndo").click()
     sync_api.expect(page.locator(".card.job .ptext", has_text=name).first).to_be_visible()  # back on the card
+    assert page.errors == []
+
+
+def found_gone_once(watchlist, *titles):
+    """Initech's postings with these titles left its board once: closed, not yet confirmed (checking)."""
+    store = Store(config.load(watchlist).state)
+    for job, _ in store.jobs(include_closed=True):
+        if job.company_name == "Initech" and job.title in titles:
+            store.set_closed(job.key, True)
+    store.close()
+
+
+@pytest.mark.parametrize("scheme,width", [("light", 1280), ("dark", 1280), ("light", 390), ("dark", 390)])
+def test_a_card_leaves_out_postings_that_may_have_closed_and_a_muted_line_opens_them(page, watchlist, scheme, width):
+    page.emulate_media(color_scheme=scheme)
+    page.set_viewport_size({"width": width, "height": 900})
+    open_referrals(page, watchlist, wait_for_cards=False)
+    found_gone_once(watchlist, "Platform Engineer", "Data Engineer", "Cloud Engineer")  # the applied one stays a good fit
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    initech = card(page, "Initech")
+    sync_api.expect(initech).to_be_visible()
+    # 80 70, the applied 75 and the queued job: the 90 and 85 that left the board are neither good fits nor open
+    sync_api.expect(initech.locator(".ref-n")).to_have_text("4 good fits")
+    sync_api.expect(initech.locator(".ref-of")).to_have_text("of 6 open")
+    line = initech.locator(".ref-checking")
+    sync_api.expect(line).to_have_text("2 may have closed, checking")
+    assert "not counted as open" in line.get_attribute("title")
+    assert [t.inner_text() for t in initech.locator(".ref-job .t").all()] == ["Backend Engineer", "Cloud Engineer", "Staff Engineer"]
+    assert not card(page, "Umbrella").locator(".ref-checking").count()  # nothing left Umbrella's board
+    tone = page.evaluate("""() => { const l = document.querySelector('.card.ref .ref-checking'), c = getComputedStyle(l);
+      return { size: parseFloat(c.fontSize), line: l.getBoundingClientRect(), card: l.closest('.card.ref').getBoundingClientRect(),
+        wide: document.documentElement.scrollWidth, view: innerWidth }; }""")
+    assert tone["size"] <= 13 and tone["line"]["right"] <= tone["card"]["right"]  # small, and inside the card
+    assert tone["wide"] <= tone["view"]  # no sideways scroll at phone width
+    line.scroll_into_view_if_needed()
+    snap(page, f"maybe-closed-card-{scheme}-{width}")
+    line.click()
+    dialog = page.locator(".ref-dialog")
+    sync_api.expect(dialog).to_be_visible()
+    sync_api.expect(dialog.locator(".ref-tab.on")).to_have_text("May have closed (2)")
+    sync_api.expect(dialog.locator(".badge.checking")).to_have_count(2)
+    assert "Data Engineer" in dialog.inner_text() and "Platform Engineer" in dialog.inner_text()
+    snap(page, f"maybe-closed-dialog-{scheme}-{width}")
+    page.keyboard.press("Escape")
+    sync_api.expect(dialog).to_be_hidden()
+    assert page.errors == []
+
+
+def test_the_company_tab_counts_them_apart_and_its_line_opens_their_group(page, watchlist):
+    open_referrals(page, watchlist, wait_for_cards=False)
+    found_gone_once(watchlist, "Platform Engineer", "Data Engineer", "Cloud Engineer")
+    page.goto(page.url.split("#")[0] + "#company/Initech")
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    line = page.locator("[data-checking]")
+    sync_api.expect(line).to_contain_text("2 may have closed, checking: not counted as open")
+    group = page.locator('.closed-group[data-group="checking"]')
+    sync_api.expect(group).to_contain_text("May have closed, checking (2)")
+    cards = group.locator('[id^="job-"]')
+    sync_api.expect(cards).to_have_count(0)  # folded until asked for
+    # the applied job whose posting left the board is still among the live cards
+    sync_api.expect(page.locator(".cards.grid-cards").first).to_contain_text("Cloud Engineer")
+    line.get_by_role("button", name="Show the 2 your filters pass").click()
+    sync_api.expect(group.locator(".closed-head")).to_have_attribute("aria-expanded", "true")
+    sync_api.expect(cards).to_have_count(2)
+    assert "Platform Engineer" in group.inner_text() and "Data Engineer" in group.inner_text()
+    group.scroll_into_view_if_needed()
+    snap(page, "maybe-closed-company-tab")
     assert page.errors == []

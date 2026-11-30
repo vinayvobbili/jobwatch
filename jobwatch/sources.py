@@ -185,6 +185,16 @@ class Partial(SourceError):
         self.jobs = jobs
 
 
+class Listed(list):
+    """A board's roles as read, when it listed more than the cap it reads: `also` holds the keys of the roles it
+    listed past the cap. They are still on the board, so Store.sync neither closes them nor leaves them marked: a
+    big careers site's sitemap lists every role in one file, and the ones past the cap had read as closed."""
+
+    def __init__(self, jobs, also=()):
+        super().__init__(jobs)
+        self.also = frozenset(also)
+
+
 RETRIES = 5  # a board that says "slow down" (429) or "busy" (503) is asked again, waiting longer each time (~1 min)
 MAX_WAIT = 30
 # A lookup by a guessed name (probe) asks dozens of boards, most of them wrong guesses: one that says "slow down" is
@@ -1918,7 +1928,8 @@ def _sitemap_listed(host: str, get, allows: Callable[[str], bool], named: list[s
 def fetch_sitemap(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     """The roles on a careers site whose titles have one of the `search` terms' words (all of them, with no
     terms), listed from its sitemap; only the ones whose titles pass `wanted` and that aren't in `known` are
-    read in full, from their pages."""
+    read in full, from their pages. The first `cap` are returned; a sitemap that lists more returns a Listed whose
+    `also` has the keys of the rest: the sitemap is the whole board, so they are still open."""
     get = get or get_text
     host = _sitemap_board(board)
     named, allows = _site_robots(host, get)
@@ -1933,7 +1944,8 @@ def fetch_sitemap(board: str, get=None, search=(), wanted=None, known=None, cap=
         if wanted and not wanted(j.title):
             return j
         return _unread_if_refused(lambda: _sitemap_read(j, get), j)
-    return _details(listed[:cap], job, SITEMAP_WORKERS)
+    jobs = _details(listed[:cap], job, SITEMAP_WORKERS)
+    return Listed(jobs, (f"sitemap:{board}:{pid}" for pid, _, _ in listed[cap:])) if len(listed) > cap else jobs
 
 
 def _sitemap_places(data: dict) -> list[str]:

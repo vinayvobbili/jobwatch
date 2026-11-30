@@ -26,7 +26,7 @@ from .localday import local_day
 from .models import Job
 from .package import Package
 from .score import resume_id
-from .store import ENDED, MANUAL, STAGES, STATUSES, Store, _letters, closed_state
+from .store import CLOSED_HOW, ENDED, MANUAL, STAGES, STATUSES, Store, _letters, closed_state
 from .watch import _fits, load_contacts
 
 MIN_KEY = 2     # a shorter search ("a") would match nearly everything
@@ -157,9 +157,11 @@ def place_text(places: list[str] | None) -> str:
 def _job(store: Store, job: Job, rec: dict, index: dupes.Index) -> dict:
     same = index.match(job, rec)
     pkg = Package(store.packages, job.key).summary()
+    state = closed_state(rec)
     return {"key": job.key, "title": job.title, "url": job.url, "alert_url": alert_link(rec) or None,
             "locations": job.places, "pay": job.pay(),
-            "status": rec["status"], "closed": _day(rec.get("closed")), "closed_state": closed_state(rec),
+            "status": rec["status"], "closed": _day(rec.get("closed")), "closed_state": state,
+            "closed_how": store.closed_how(job.key) if state == "closed" else None,
             "first_seen": _day(rec.get("first_seen")),
             "posted": job.posted.date().isoformat() if job.posted else None, "applied_at": rec.get("applied_at"),
             "status_at": _day(rec.get("status_at")), "next_step": rec.get("next_step"),
@@ -212,8 +214,11 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
     """Everything tracked at the company a name or domain matches best (None when none matches): each job with
     its status and dates, next step, follow-up, note, whether a package was saved, and a duplicate warning;
     people you know there; and whether its board is watched. Roles that closed without being acted on are only
-    counted (closed_unacted). Open ones you haven't acted on that Today's filters would hide, age aside (a big
-    board lists roles in other cities, a pharmacy chain's lists nurses), are only counted too: left_out, with
+    counted (closed_unacted: confirmed closed). Those found gone once and still being checked are never counted
+    or listed as open either: checking_unacted counts them and may_have_closed lists the ones the filters pass (up
+    to OPEN_SHOWN, newest first), each saying so, so none is hidden without a word. Open ones you haven't acted on
+    that Today's filters would hide, age aside (a big board lists roles in other cities, a pharmacy chain's lists
+    nurses), are only counted too: left_out, with
     left_out_by (filter -> count); `every` (by default display.company: all) lists them as well. The rest are
     listed up to OPEN_SHOWN (more_open). Other companies the name matched are in `also`. With `statuses`, every job
     at one of them is listed instead (closed postings and the ones the filters leave out too, none cut); `where`
@@ -229,15 +234,19 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
     # A board's roles all arrive together when it's first watched: the latest posting leads, not the order they came
     unacted.sort(key=lambda r: (r[0].posted.isoformat() if r[0].posted else "", r[1]["first_seen"]), reverse=True)
     unacted.sort(key=lambda r: -focus_hits(r[0], cfg.focus))  # stable: the work wanted most (focus) first
+    checking = [r for r in mine if _order(r[1]) == 4 and closed_state(r[1]) == "checking"]
+    checking.sort(key=lambda r: r[1].get("closed") or "", reverse=True)  # the latest found gone first
     every = cfg.company_view == "all" if every is None else every
-    hide = {} if every else _left_out(cfg, store, unacted)
+    filtered = {} if every else _left_out(cfg, store, unacted + checking)
+    hide = {r[0].key: filtered[r[0].key] for r in unacted if r[0].key in filtered}
     open_ = [r for r in unacted if r[0].key not in hide]
     listed = acted + open_
     shown = acted + open_[:OPEN_SHOWN]
-    closed_unacted = len(mine) - len(acted) - len(unacted)
+    closed_unacted = len(mine) - len(acted) - len(unacted) - len(checking)
+    maybe = [r for r in checking if r[0].key not in filtered]
     if statuses or where:
         listed = shown = [r for r in mine if (not statuses or r[1]["status"] in statuses) and located(r[0], where)]
-        hide, every, closed_unacted = {}, True, 0
+        hide, every, closed_unacted, checking, maybe = {}, True, 0, [], []
     by = Counter(hide.values())
     jobs = [j for j, _ in mine]
     known = load_contacts(cfg)
@@ -247,7 +256,10 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
             "staffing": staffing_of(cfg, best["name"], jobs),
             "counts": {s: counts[s] for s in counts},
             "jobs": [{**_job(store, j, rec, index), "staffing": cfg.staffing(j)} for j, rec in shown],
-            "closed_unacted": closed_unacted, "more_open": len(listed) - len(shown), "statuses": list(statuses),
+            "closed_unacted": closed_unacted, "checking_unacted": len(checking), "checking_passing": len(maybe),
+            "may_have_closed": [{**_job(store, j, rec, index), "staffing": cfg.staffing(j)}
+                                for j, rec in maybe[:OPEN_SHOWN]],
+            "more_open": len(listed) - len(shown), "statuses": list(statuses),
             "where": [w for w in where if w.strip()],
             "left_out": len(hide), "left_out_by": {k: by[k] for k in KINDS if by[k]}, "every": every,
             "contacts": known.at(*names) if known else [],
@@ -343,7 +355,8 @@ def _line(j: dict) -> list[str]:
     elif j["status_at"]:
         facts.append(f"since {j['status_at']}")
     if j["closed"]:
-        facts.append(f"posting closed {j['closed']}" if j["closed_state"] == "closed"
+        how = CLOSED_HOW.get(j.get("closed_how") or "")
+        facts.append((f"posting closed {j['closed']}" + (f" ({how})" if how else "")) if j["closed_state"] == "closed"
                      else f"posting may have closed {j['closed']} (checking)")
     if j["has_package"]:
         facts.append("package saved")
@@ -495,6 +508,15 @@ def text(v: dict | None, query: str = "") -> str:
     if v["closed_unacted"]:
         out.append(f"  {v['closed_unacted']} closed posting{'s' * (v['closed_unacted'] != 1)} you never acted on "
                    "not listed")
+    if n := v.get("checking_unacted"):
+        maybe = v.get("may_have_closed") or []
+        out.append(f"  {n} posting{'s' * (n != 1)} you never acted on may have closed (gone from the board once, "
+                   "checking): not counted as open" + (
+                       f"; {v['checking_passing']} your filters pass" + (f", the newest {len(maybe)}" if
+                                                                        v["checking_passing"] > len(maybe) else "")
+                       + ":" if maybe else ""))
+        for j in maybe:
+            out += ["  " + line for line in _line(j)]
     if v["contacts"]:
         out += ["", *report.know_lines(v["contacts"], most=10)]
     else:
