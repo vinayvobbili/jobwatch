@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Fixed: **a personality trait is no longer a gap.** A posting's "Positive mindset and can-do attitude", "Self-starter",
+  "Team player", "Strong communication skills" or "Passion for ..." has no line on a resume that shows it, so it always
+  scored as not met: it sat in the Gaps row and pulled the must-haves count and the fit down. Two changes. The scorer is
+  now told to leave such lines out when it turns a posting into requirements (one line jobwatch adds to the
+  `job_system` prompt, edited or not; `jobwatch score --show-prompts` prints it; it never makes a stored score stale).
+  And every read of a stored score leaves them out of its Gaps, its requirement rows and its must-haves count
+  (24/27 reads 24/26 when one of the 27 was a trait), in the page, `jobwatch show`, the prep sheet, the MCP tools,
+  `profile-gaps` and the skill gaps (`softtraits.py`: a line of only trait words, or one starting "Passion for", but
+  never one with a skill or a work product such as "Technical writing: TDRs and design docs" or "Cross-team
+  collaboration"). Nothing is scored again or marked stale, and a stored score is not changed: the fit number is
+  still the one the scorer made, trait included, so the must-haves line (hover for the lines left out) can read
+  better than the ring. Score a job again to get a fit without it. A posting extracted before this change is
+  extracted again when scored again, since the cached requirements are keyed by the prompt.
+
 - Changed: **the Queue's Why rows and bottom lines no longer sit grey for seconds on a big store.** The second call
   (pay and advice) read every job jobwatch has seen for each card that points at a company's nearby office, and the
   scorer's whole line for each job with no score; both took seconds on 175,000 jobs (19 s cold and 6.5 s warm on one

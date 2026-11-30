@@ -54,4 +54,6 @@ jobwatch profile-gaps --format json --min-jobs 5 --top 30
 - **In neither**: real gaps. Add one to your profile only when it's true.
 
 It reads `profile.yaml` next to the watchlist, else in resume-kit's content folder (`--profile` for another).
-Gaps no resume line closes (a clearance, a degree, travel) are left out. Nothing is scored, sent or changed.
+Gaps no resume line closes (a clearance, a degree, travel) are left out, and so are personality traits ("positive
+mindset", "team player", "passion for ..."): a resume can't show them, so they aren't gaps (see [Personality traits
+are not requirements](fit-scores.md#personality-traits-are-not-requirements)). Nothing is scored, sent or changed.

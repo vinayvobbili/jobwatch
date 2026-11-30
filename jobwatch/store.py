@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from . import actjobs, gaptier, linkedin, rounds, scorestate, storyfit
+from . import actjobs, gaptier, linkedin, rounds, scorestate, softtraits, storyfit
 from .contacts import clean_person, company_key, person_key
 from .degrees import reconcile
 from .models import Job
@@ -493,7 +493,8 @@ class Scores(Mapping):
 
     def __getitem__(self, key: str) -> dict:
         text, rid = self._raw[key]
-        fit = scorestate.flag(gaptier.annotate(reconcile(json.loads(text), self._education), self._gap_rules), rid,
+        fit = scorestate.flag(gaptier.annotate(reconcile(softtraits.reconcile(json.loads(text)), self._education),
+                                               self._gap_rules), rid,
                               self._current, self._kept, self._marks.get(key))
         ev = self._evidence.get(key)
         return storyfit.annotate(fit, json.loads(ev), self._story_fit) if ev else fit
@@ -1695,7 +1696,8 @@ class Store:
                               "ORDER BY scored_at DESC, rowid DESC LIMIT 1", (key,)).fetchone()
         if not row:
             return None
-        fit = scorestate.flag(gaptier.annotate(reconcile(json.loads(row["result"]), self.education), self.gap_rules),
+        fit = scorestate.flag(gaptier.annotate(reconcile(softtraits.reconcile(json.loads(row["result"])),
+                                                         self.education), self.gap_rules),
                               row["resume"], resume_family(resume), scorestate.kept_map(self.db),
                               scorestate.marks(self.db, [key]).get(key))
         ev = self._story_evidence([key]).get(key)

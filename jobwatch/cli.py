@@ -79,6 +79,7 @@ from . import (
     scorecontext,
     scorestate,
     scorestats,
+    softtraits,
     sources,
     speech,
     stories,
@@ -370,6 +371,9 @@ def cmd_score(args, cfg, store):
             print(info["note"], file=sys.stderr)
         for p in info["prompts"]:
             print(f"== {p['name']}{' (edited)' if p['edited'] else ''}: {p['about']}\n{p['text']}\n")
+        if info["editable"]:
+            print(f"jobwatch adds this line to the job_system prompt, edited or not (softtraits.py):\n"
+                  f"{softtraits.RULE}")
         return
     if args.cost:
         return _cost(cfg, store)
@@ -2175,7 +2179,7 @@ def cmd_profile_gaps(args, cfg, store):
         _write(json.dumps(rows, indent=2, ensure_ascii=False) if args.format == "json"
                else profilegaps.render_job(job.key, rows), args.out)
         return
-    scored = [(r["key"], json.loads(r["result"])) for r in store.newest_scores()]
+    scored = [(r["key"], softtraits.reconcile(json.loads(r["result"]))) for r in store.newest_scores()]
     found = profilegaps.audit(scored, facts, text, args.min_jobs)
     _write(profilegaps.to_json(found, len(scored)) if args.format == "json"
            else profilegaps.render(found, len(scored), args.top), args.out)

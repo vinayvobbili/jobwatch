@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from . import softtraits
 from .models import Job
 
 INSTALL_HINT = "pip install 'jobwatch[score]' (for the local model, run an OpenAI-compatible server: see LOCAL_LLM_URL)"
@@ -174,6 +175,20 @@ def _editable_prompts():
     return PROMPTS
 
 
+def sent_prompts(prompts: Mapping[str, str] | None) -> dict[str, str]:
+    """The prompts to send: the edited ones (scoring.prompts), with softtraits.RULE added to job_system (the edited
+    text, or shortlist-ai's own) so the scorer skips personality traits. Not part of resume_id: it is how jobwatch
+    uses the prompt, not an edit, so it never makes a stored score stale. A shortlist-ai that can't take prompts
+    gets none."""
+    out = dict(prompts or {})
+    if (defaults := _editable_prompts()) is None or "job_system" not in defaults:
+        return out
+    base = out.get("job_system") or defaults["job_system"].default
+    if softtraits.RULE not in base:
+        out["job_system"] = f"{base.rstrip()}\n{softtraits.RULE}"
+    return out
+
+
 def check_prompts(prompts: Mapping[str, str]) -> str | None:
     """What's wrong with these edited prompts (scoring.prompts), or None. Checked by the shortlist-ai that's
     installed; without one that takes edited prompts they aren't checked here (scoring says so instead)."""
@@ -319,7 +334,8 @@ def score_jobs(jobs: list[Job], resume: Path, backend: str, cache_dir: Path, wor
                                  f"use edited prompts: {UPDATE_HINT}, or reset them in Settings")
     if prompts and (problem := check_prompts(prompts)):
         raise ScoringUnavailable(f"scoring.prompts: {problem}")
-    edits = {"prompts": dict(prompts)} if prompts else {}  # none: works with a shortlist-ai from before prompts
+    sent = sent_prompts(prompts)
+    edits = {"prompts": sent} if sent else {}  # none: works with a shortlist-ai from before prompts
     # Never score with the resume alone what will be stored as scored with more (see scorecontext).
     if context and not takes_context():
         raise ScoringUnavailable(f"scoring.context is {context_mode or 'set'}, and this shortlist-ai can't add "

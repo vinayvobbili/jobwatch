@@ -74,6 +74,9 @@ def fit_lines(fit: dict) -> list[str]:
            + (f" (scored by {scorer_label(fit['scored_by'])})" if fit.get("scored_by") else "")]
     out += [f"Reconciled with your profile (the score was not made again): {note}"
             for note in fit.get("reconciled") or []]
+    if fit.get("soft_traits"):
+        out.append("Not counted, personality traits a resume can't show (the score was made with them): "
+                   + "; ".join(fit["soft_traits"]))
     out += storyfit.lines(fit)
     for r in fit.get("requirements") or []:
         kind = "must" if r["kind"] == "must_have" else "nice"

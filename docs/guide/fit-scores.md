@@ -473,3 +473,30 @@ request templates must keep their `{placeholders}`; saving says so if one is mis
 changes scores from then on: new jobs are scored with it, and scores made with other prompts show as stale,
 as for a new resume (decide as above), and putting the prompts back makes them current again. `jobwatch score --show-prompts` prints them.
 Editing needs a shortlist-ai that takes edited prompts; with an older one they show read-only.
+
+jobwatch adds one line to the requirements prompt (`job_system`), edited or not, and `--show-prompts` prints it at the
+end: leave out personality traits, attitudes and generic soft skills ("positive mindset and can-do attitude",
+"self-starter", "team player", "passion for ...", "strong communication skills"), and keep what a resume can
+evidence (skills, tools, experience, credentials, domain knowledge, technical writing, mentoring, cross-team
+collaboration). It is how jobwatch uses the prompt, not an edit: it doesn't show in the boxes, and it never makes a
+score stale.
+
+## Personality traits are not requirements
+
+A resume has no line that shows a "positive mindset", so a requirement like that always scored as not met: it sat in
+the Gaps row and pulled the must-haves count and the fit down for nothing you could close. Scores made from now on
+don't have them (the line above). Scores already stored do, so every read of a stored score leaves them out: from the
+Gaps row, from Details' requirement list, from the must-haves count (24/27 reads 24/26 when one of the 27 was a trait),
+from `jobwatch show`, `profile-gaps`, the skill gaps, the prep sheet and the MCP tools. Nothing is scored again, marked
+stale or changed in the state file; `softtraits.py` holds the patterns, and a change to them applies to old scores at
+once.
+
+What counts as a trait is only trait words ("Strong communication skills", "Collaborative team player",
+"Self-starter") or a phrase like "Passion for ...". A line with a skill or a work product in it stays a requirement
+("Technical writing: TDRs and design docs", "Cross-team collaboration", "Experience partnering across product, data
+science and distributed teams").
+
+**The fit number is the one the scorer made.** The trait counted in it, with the weight of a must-have (3 against 1
+for a nice to have), and only scoring the job again takes it out. So the must-haves line (dotted underline: hover for
+the lines left out) can read better than the ring's number suggests. Score the job again (Score again on its card, or
+`jobwatch score KEY --force`) when you want a fit without it; jobwatch never does that for you.

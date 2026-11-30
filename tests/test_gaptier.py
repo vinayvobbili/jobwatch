@@ -26,7 +26,7 @@ def row(rid, requirement, verdict="not_met", kind="must_have", **more):
 
 AWS = "Hands-on AWS experience running production workloads"
 LEAD = "Experience leading cross-functional programs"
-WORDS = "Strong written communication"
+WORDS = "Writing runbooks and design docs"  # not a trait line (softtraits.py would drop "Strong written communication")
 
 FIT = {
     "score": 62.0, "must_haves_met": 2, "must_haves_total": 5, "summary": "Fair.", "flags": [],

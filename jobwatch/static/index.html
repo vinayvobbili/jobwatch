@@ -3924,6 +3924,14 @@ function staleNote(fit) {
 // and the colour; the fit word ("Excellent fit") is its title and aria-label, so colour is never the only signal.
 // worth: the job's Worth it score (comps.worth, once the list's extra part has come), a muted line under must-haves.
 // resume: the job's resume score (once the list's extra part has come), a second small badge beside must-haves.
+// What changed the must-haves count since the score was made: degrees your profile meets (fit.reconciled) and
+// personality traits a resume can't show (fit.soft_traits, softtraits.py), both left to the server. The ring's number is
+// the score as made: it still holds the traits.
+function countNote(fit) {
+  const notes = [fit.reconciled ? `Reconciled with your profile: ${fit.reconciled.join("; ")}` : null,
+    fit.soft_traits ? `Not counted, a trait a resume can't show: ${fit.soft_traits.join("; ")} (the fit score was made with it)` : null];
+  return notes.filter(Boolean).join(". ") || null;
+}
 function fitBox(fit, key, stay = 0, worth = null, resume = null) {
   if (!fit) return null;
   const s = Math.round(fit.score), word = fitWord(s);
@@ -3943,8 +3951,8 @@ function fitBox(fit, key, stay = 0, worth = null, resume = null) {
       scorerTag(fit)),
     h("div", { class: "fitstats" },
       stay ? stayChip(s, stay) : null,
-      h("small", { class: fit.reconciled ? "reconciled" : null, "data-reconciled": fit.reconciled ? "1" : null,
-                   title: fit.reconciled ? `Reconciled with your profile: ${fit.reconciled.join("; ")}` : null },
+      h("small", { class: fit.reconciled || fit.soft_traits ? "reconciled" : null, "data-reconciled": fit.reconciled ? "1" : null,
+                   "data-soft-traits": fit.soft_traits ? "1" : null, title: countNote(fit) },
         `must-haves ${fit.must_haves_met}/${fit.must_haves_total}`),
       worthLine(worth),
       key ? resumeBadge(resume, key) : null,
@@ -4566,6 +4574,9 @@ function whyScore(fit) {
       `${contextRead(fit)}.`),
     fit.reconciled ? h("p", { class: "muted small", "data-reconciled-note": "1" },
       "Reconciled with your profile (the score itself was not made again): " + fit.reconciled.join("; ") + ".") : null,
+    fit.soft_traits ? h("p", { class: "muted small", "data-soft-traits-note": "1" },
+      "Left out as personality traits a resume can't show (the score itself was not made again, so it still holds them): " +
+      fit.soft_traits.join("; ") + ".") : null,
     h("ul", {}, fit.requirements.map(r => h("li", {},
       h("span", { class: `v ${r.verdict}` }, VERDICT[r.verdict] || r.verdict),
       r.requirement, r.kind === "must_have" ? h("span", { class: "muted small" }, " · must-have") : null,
