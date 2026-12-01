@@ -1907,7 +1907,7 @@ class App:
                     "cold_days": cfg.quiet.cold,
                     "closed_notices": [{k: n[k] for k in ("key", "company", "title", "status", "day", "application",
                                                           "action")} for n in notices],
-                    "applications": [
+                    "applications": comps.with_told([
                 {"key": j.key, "title": j.title, "company": j.display_company, "url": j.url, "pay": j.pay(),
                  "alert_url": boardfirst.alert_link(rec) or None,
                  "manual": j.source == MANUAL, "has_text": bool(j.description.strip()),
@@ -1922,7 +1922,7 @@ class App:
                  "resume_score": resumescore.compact(Package(store.packages, j.key).resume_score()),
                  **{k: rec.get(k) for k in ("status", "status_at", "applied_at", "next_step", "round", "follow_up",
                                             "note", "closed")}}
-                for j, rec in quiet.order(rows, found)]}
+                for j, rec in quiet.order(rows, found)], store.comps())}
         return self._with_store(run)
 
     def post_closed_dismiss(self, body) -> dict:
@@ -1967,8 +1967,8 @@ class App:
             folder = cfg.prep.sheets
             return {"today": date.today().isoformat(), "sheets_folder": str(folder) if folder else None,
                     "sheets_base": self._sheets_base(store),
-                    "interviews": [interviews.to_dict(i, folder) for i in interviews.upcoming(
-                        store.applications(), stored=store.rounds_for())]}
+                    "interviews": comps.with_told([interviews.to_dict(i, folder) for i in interviews.upcoming(
+                        store.applications(), stored=store.rounds_for())], store.comps())}
         return self._with_store(run)
 
     @staticmethod
@@ -2202,6 +2202,7 @@ class App:
             return {"key": job.key, "title": job.title, "company": job.display_company, "url": job.url,
                     "link_note": job.link_note or None, "staffing": cfg.staffing(job),
                     "pay": job.pay(), "salary_max": job.salary_max, "pay_per": job.pay_per or None,
+                    "told_pay": comps.told_pay(job.pay(), store.comp(job.key)),
                     "locations": job.places, "text": job.to_text(),
                     "contacts": known.at(job.display_company, job.company) if known else [],
                     "find_referral": contacts.linkedin_search(job.display_company),

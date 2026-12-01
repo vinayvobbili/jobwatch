@@ -846,6 +846,23 @@ console.log(JSON.stringify([
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_a_told_base_shows_only_where_no_pay_is_posted_and_is_marked_as_told(tmp_path):
+    js = tmp_path / "told.js"
+    js.write_text(page_function("toldPay") + """
+const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity) });
+console.log(JSON.stringify([
+  toldPay({ key: "k", pay: "", told_pay: "$180K" }), toldPay({ key: "k", pay: "$150K–$196K", told_pay: "$180K" }),
+  toldPay({ key: "k", pay: "" }), toldPay({ key: "k", pay: "", told_pay: "" })]));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    told, posted, none, blank = json.loads(r.stdout)
+    assert told["attrs"]["class"] == "pay told" and told["attrs"]["title"] == "From the recruiter, not a posted range"
+    assert [k["kids"][0] if isinstance(k, dict) else k for k in told["kids"]] == ["told", "$180K"]
+    assert posted is none is blank is None
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_the_fit_scoring_cost_line_says_what_was_recorded_and_what_is_estimated(tmp_path):
     js = tmp_path / "usage.js"
     js.write_text(page_const("USD") + page_function("claudeCostText") + """

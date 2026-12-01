@@ -66,6 +66,29 @@ _HOURLY = re.compile(_AMOUNT + r"(?=\s*(?:USD\s*)?(?:/|per\s+|an?\s+)(?:hour|hr)
 # the currency after (a CAD range next to it is skipped)
 _USD_AFTER = re.compile(r"(?<![\d,.$])(\d{2,3},\d{3})(?:\.\d{2})?\s*(?:USD\s*)?(?:-|–|—|to)\s*(\d{2,3},\d{3})"
                         r"(?:\.\d{2})?\s*USD\b")
+# One figure stated as the base: "base salary target of $150K", "base pay: $150,000", "starting at $150K base",
+# "$180,000 annual base salary target". The word that makes it the base (base, starting, target) is right next to it,
+# with only pay words between: a bonus, equity, sign-on or company figure ("target bonus of $20,000") has another
+# word there and is not read. A range is read first (_RANGE), so a figure that starts one is left to it, and a
+# rate ("$25,000 a month") is not a year's pay.
+_PAY_WORD = r"(?:base|starting|target|annual|yearly|salary|pay|compensation|at)"
+_ALONE = (r"(?!\s*(?:-|–|—|to)\s*(?:USD\s*)?\$)"
+          r"(?!\s*(?:USD\s*)?(?:/|per\s+|an?\s+)(?:hour|hr|month|mo|week|wk|day)\b)")
+_BASE_BEFORE = re.compile(r"\b(?:(?:annual|yearly)\s+)?(?:base|starting|target)\b(?:\s+" + _PAY_WORD + r"\b)*"
+                          r"(?:[\s:=–—-]|\b(?:of|is|at|about|around|approximately)\b)*" + _AMOUNT + _ALONE, re.I)
+_BASE_AFTER = re.compile(_AMOUNT + _ALONE + r"\s+(?:(?:annual|yearly)\s+)?(?:base|starting)\b"
+                         r"(?!\s+(?:bonus|incentive|commission|equity|stock))", re.I)
+
+
+def base_pay(text: str) -> int | None:
+    """The yearly pay of a posting that gives one figure as its base ("$180,000 annual base salary target, plus
+    bonus and equity"), in dollars: the first figure beside a base, starting or target word. None when there is
+    none, or it is under the plausibility floor."""
+    found = [m for pattern in (_BASE_BEFORE, _BASE_AFTER) for m in pattern.finditer(text)]
+    amounts = (_dollars(m.group(1), m.group(2)) for m in sorted(found, key=lambda m: m.start()))
+    return next((a for a in amounts if a >= _LOWEST), None)
+
+
 # Paid hours, days, weeks and months in a year: a rate is compared and shown as the yearly pay it comes to.
 PER_YEAR = {"hour": 2080, "hr": 2080, "day": 260, "week": 52, "wk": 52, "month": 12, "mo": 12}
 _LOWEST = 20_000  # less a year than any salary: a bonus, a stipend or a typo
@@ -143,6 +166,8 @@ def parse_pay(text: str) -> tuple[int, int, str] | None:
             return low, high, ""
     if found := labelled_pay(text):  # the posting's own pay field, ahead of an hourly wage said in passing
         return (*found, "")
+    if (base := base_pay(text)):  # one figure, as the base: low and high are the same
+        return base, base, ""
     if not hourly and (m := _HOURLY.search(text)):
         hourly = (annual(_dollars(m.group(1), m.group(2)), "hour"),) * 2
     return (*hourly, "hour") if hourly and hourly[0] >= _LOWEST else None

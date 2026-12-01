@@ -29,6 +29,7 @@ from .contacts import company_key
 from .filters import STAFFING_WARNING, STAFFING_WHY
 from .score import resume_id
 from .store import COMP_FIELDS, ENDED, STAGES, Store
+from .text import pay_label
 from .watch import _fits, load_contacts
 
 LIVE = ("screening", "interviewing", "offer")  # the stages compared unless asked for more
@@ -96,6 +97,22 @@ def amount(text: str | None) -> tuple[int, int] | None:
         if value >= 1000:
             return value, value
     return None
+
+
+def told_pay(pay: str, comp: dict | None) -> str:
+    """The base a recruiter told, as a pay label ("$180K", "$165K–$195K"), when the job has no posted pay: "" when
+    the posting lists one (a posted pay always wins and is never overwritten), or no base was kept or it holds no
+    figure. The page shows it in the pay's place, marked as told, so it never reads as a posted range."""
+    found = None if pay or not comp else amount(comp.get("base"))
+    return pay_label(*found) if found else ""
+
+
+def with_told(rows: list[dict], kept: dict[str, dict]) -> list[dict]:
+    """`rows` (job dicts with a "key" and the posted "pay") with "told_pay" added to each: told_pay of the job's
+    kept comp (`kept`: store.comps())."""
+    for r in rows:
+        r["told_pay"] = told_pay(r.get("pay") or "", kept.get(r["key"]))
+    return rows
 
 
 def _best(rows: list[dict], value) -> list[str]:

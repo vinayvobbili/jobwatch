@@ -1472,6 +1472,20 @@ class Store:
         if rec["status"] in STAGES or (kept.dir / POSTING).is_file():  # applied before, queued again for a reposting
             kept.keep_posting(job, again=True)
 
+    def read_pay(self, key: str) -> bool:
+        """Read the posted pay again from the job's saved text, when it has none (a pay that is there is never
+        changed: it may be a board's, or set by hand). True when one was found and kept."""
+        job, rec = self.find(key)
+        if job.salary_min is not None or not (pay := parse_pay(job.description)):
+            return False
+        job.set_pay(*pay[:2], "USD", pay[2])
+        with self.db:
+            self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
+        kept = self.package(job.key)
+        if rec["status"] in STAGES or (kept.dir / POSTING).is_file():
+            kept.keep_posting(job, again=True)
+        return job.salary_min is not None
+
     def would_replace(self, key: str, new: str | None) -> int:
         """How many characters of the job's note setting it to `new` would drop: 0 when `new` is None (the note stays),
         when there's no note, or when `new` keeps it (add_note writes the note followed by a line)."""

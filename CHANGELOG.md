@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Fixed: **a posting that states one base figure now has a posted pay, and `relink` reads it.** A posting saying "$180,000
+  annual base salary target, plus bonus and equity" kept no posted pay, because only ranges, labelled fields and
+  hourly wages were read. A single figure beside a base, starting or target word ("base salary target of $150K",
+  "$150,000 base target", "base pay: $150,000", "starting at $150K base") is now the posted pay (low and high the same,
+  shown as "$150K"); a bonus, equity, sign-on or company figure ("target bonus of $20,000", "$5,000 sign-on", "raised
+  $150M") and a rate ("$25,000 a month") still are not. `relink` says what it found: "posted pay: $180K, read from the
+  text", that the job's own pay was kept (a posted pay is never overwritten), or that the text states none. New
+  `jobwatch repay KEY` reads the pay again from a job's saved text when it has none.
+
+- Added: **a base a recruiter told shows where a job has no posted pay.** On the application cards, the Interviews tab
+  and a job's details, the base kept with `jobwatch comp --base` appears in the pay's place as a dashed "told" chip
+  (hover: "From the recruiter, not a posted range"); the Queue and Today cards show it as their Recruiter chip. A posted
+  pay always wins and is never overwritten by it.
+
 - Fixed: **a job card no longer contradicts itself.** One remote card (header "United States (Remote) +1 more", fit
   100) also said "it's a stretch: on-site in United States; Canada" and showed "In its favor" behind a red cross. Root
   causes, each fixed where it was: (1) a posting that said "there is no minimum in-office requirement" was read as

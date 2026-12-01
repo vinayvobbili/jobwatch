@@ -6,6 +6,7 @@ from jobwatch.text import (
     in_us,
     local_salary,
     names_no_place,
+    parse_pay,
     parse_salary,
     pay_period,
     remote_in_listed_countries,
@@ -145,3 +146,35 @@ def test_remote_in_listed_countries(raw, expected):
 
 def test_split_locations_dedupes_and_splits():
     assert split_locations("London, UK; Remote | Austin, TX", "Austin, TX") == ["London, UK", "Remote", "Austin, TX"]
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("- $180,000 annual base salary target, plus bonus and equity.", (180_000, 180_000)),
+    ("The base salary target of $150K, with a yearly bonus.", (150_000, 150_000)),
+    ("$150,000 base target for this role", (150_000, 150_000)),
+    ("Base pay: $150,000", (150_000, 150_000)),
+    ("Starting at $150K base, plus equity.", (150_000, 150_000)),
+    ("A starting salary of $150,000 a year", (150_000, 150_000)),
+    ("Target bonus of $20,000. Base salary: $150,000.", (150_000, 150_000)),  # the bonus is skipped, the base read
+])
+def test_parse_pay_reads_a_single_figure_stated_as_the_base(text, expected):
+    assert parse_salary(text) == expected
+    assert parse_pay(text)[2] == ""
+
+
+@pytest.mark.parametrize("text", [
+    "A $10K bonus and $40,000 in RSUs vest each year.",
+    "Initech raised $150,000,000 in funding and has $200M in revenue.",
+    "A $5,000 sign-on bonus.",
+    "$30,000 target bonus",
+    "$30,000 starting bonus",
+    "Target bonus of $25,000, plus equity.",
+    "Equity: $150,000 in options, base pay is discussed in the interview.",
+    "Base pay is $25,000 a month for the first quarter.",
+])
+def test_parse_pay_does_not_read_a_bonus_equity_or_company_figure_as_the_base(text):
+    assert parse_salary(text) is None
+
+
+def test_a_range_still_wins_over_a_single_base_figure():
+    assert parse_salary("Base salary target of $150K. Range: $140,000 - $160,000.") == (140_000, 160_000)

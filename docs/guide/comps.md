@@ -38,6 +38,12 @@ LCA or Glassdoor chip or placeholder appears on the card, in the details or in "
 estimates, so they show only for a job with no posted pay, and come back if the posted pay goes away. So that you never
 have to take a number on trust, each chip that has a public source is a link, marked
 with a small arrow-out icon, that opens the page where you can check it, in a new tab. Hover a chip for what it shows.
+
+**A recruiter's base in the pay's place.** A job whose posting lists no pay, but whose base you kept (`jobwatch comp KEY
+--base 180K`, or the Pay details form), shows that base where the pay would be on the application cards, the Interviews
+tab and the job's details, as a dashed chip marked "told" (hover: "From the recruiter, not a posted range"). On the
+Queue and Today cards it is the Recruiter chip. A posted pay always wins: once the posting lists one, the told base
+steps aside and is never written over it.
 - **Posted** opens the job posting itself, where the range was printed.
 - **Levels** opens the Levels.fyi page jobwatch read the figure from (the company's salary page for that kind of work,
   or its regional page when your region is set), so you can see the level and median it picked. It only appears with

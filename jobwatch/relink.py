@@ -8,7 +8,8 @@ company's board keeps the LinkedIn link: store.set_alert_url). The job's text is
 markup, then the page's plain text), or comes from a file. A page that can't be read changes nothing about the text:
 the link is still set, and the reason is said plainly.
 
-Only the link, the second link, the text and a dated line in the note change. The key, status, applied day, the notes
+Only the link, the second link, the text, the posted pay (read from new text, only when the job has none) and a dated
+line in the note change. The key, status, applied day, the notes
 already there, rounds, package and follow-ups are never touched. A link that is another tracked job's own is refused
 (the two are probably the same opening: `jobwatch dupes`). The note line holds the old link, so the change can be
 undone by hand.
@@ -16,11 +17,13 @@ undone by hand.
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from . import alerts, filltext, scorestate, sources
 from .store import MANUAL, Store
+from .text import parse_pay
 
 
 class ReadError(ValueError):
@@ -42,6 +45,8 @@ class Relinked:
     why: str = ""         # when the text wasn't read: why
     note: str = ""        # the line added to the note
     stale: bool = False   # a score was marked stale because the text changed
+    pay: str = ""         # the posted pay as the card shows it, when text was saved: the one found, or the one kept
+    pay_state: str = ""   # "set" (read from the text), "kept" (the job already had one), "none" (the text has none)
     dry_run: bool = False
 
 
@@ -98,6 +103,19 @@ def _host(url: str) -> str:
     return (urlsplit(url).hostname or "").removeprefix("www.")
 
 
+def _pay_after(job, posting, text: str) -> tuple[str, str]:
+    """(state, pay) once `text` is the job's: what store.set_description will do with the posted pay. A job that has
+    one keeps it; else the pay the page's markup gave, else the pay read from the text."""
+    if job.salary_min is not None:
+        return "kept", job.pay()
+    seen = copy.copy(job)
+    if posting and posting.salary_min is not None:
+        seen.set_pay(posting.salary_min, posting.salary_max, posting.currency, posting.pay_per)
+    if seen.salary_min is None and (found := parse_pay(text)):
+        seen.set_pay(*found[:2], "USD", found[2])
+    return ("set", seen.pay()) if seen.salary_min is not None else ("none", "")
+
+
 def relink(cfg, store: Store, key: str, url: str, text: str | None = None, keep_old: bool = True,
            reason: str = "", dry_run: bool = False, get=None) -> Relinked:
     """Make `url` the link of the job `key`, keeping the old link as its second link (keep_old), and give it posting
@@ -144,6 +162,8 @@ def relink(cfg, store: Store, key: str, url: str, text: str | None = None, keep_
     host = _host(url)
     out.note = (f"link set to {host}" + (f", {reason.strip()}" if reason.strip() else "")
                 + (f" (the old link was {old})" if old else ""))
+    if new_text:
+        out.pay_state, out.pay = _pay_after(job, posting, new_text)
     if dry_run:
         return out
 
@@ -175,6 +195,9 @@ def summary(r: Relinked) -> str:
         said = f"{r.chars:,} characters {'pasted' if r.source == 'pasted' else 'read from ' + r.source}"
         out.append(f"  text: {said}" + (f", in place of {r.old_chars:,} characters" if r.text == "replaced" else "")
                    + ("; its fit score is marked stale" if r.stale else ""))
+        out.append({"set": f"  posted pay: {r.pay}, read from the text",
+                    "kept": f"  posted pay: {r.pay} (already set, unchanged)",
+                    "none": "  posted pay: none (the text states no pay)"}[r.pay_state])
     elif r.text == "kept":
         out.append(f"  text: kept ({r.chars:,} characters; pass --text FILE to replace it)")
     elif r.text == "unread":

@@ -83,7 +83,10 @@ default, `--keep-old`). A dated line in the note says what changed and holds the
 text, or only what LinkedIn or Indeed showed, jobwatch reads it from the new link: a board it reads, the page's
 job-posting markup, or the page's plain text (a hiring tool's page such as Breezy's), where the site's robots.txt allows.
 When the page can't be read, the link is still set, the text there stays, and the command says so; it never invents
-text. A job with a company-page text already keeps it unless you pass `--text`. The key, status, applied day,
+text. When text is saved and the job has no posted pay, the pay is read from it (a range, or one figure stated as the
+base: "$180,000 annual base salary target") and the command says what it found, or that the text states none; a pay the
+job already has is never changed. `jobwatch repay KEY` does the same from the text already saved. A job with a
+company-page text already keeps it unless you pass `--text`. The key, status, applied day,
 the notes already there, rounds, package and follow-ups never change. A link that is another tracked job's own is
 refused with that job's key (it is probably the same opening: `jobwatch dupes`), and so is a link that isn't http or
 https or has a user name or password in it. It is for jobs added by hand or from an alert; a job from a watched board

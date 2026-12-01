@@ -828,6 +828,19 @@ def cmd_relink(args, cfg, store):
                                        reason=args.reason, dry_run=args.dry_run)))
 
 
+def cmd_repay(args, cfg, store):
+    """`repay KEY`: read the job's posted pay again from its saved posting text, when it has none (a pay that is
+    there, a board's or one set by hand, is never changed)."""
+    job = store.find(args.key)[0]
+    if job.salary_min is not None:
+        print(f"{job.key}: posted pay is already {job.pay()}; left as it is")
+    elif store.read_pay(job.key):
+        print(f"{job.key}: posted pay set to {store.find(job.key)[0].pay()}, read from its posting text")
+    else:
+        print(f"{job.key}: the posting text states no pay" if job.description.strip()
+              else f"{job.key}: it has no posting text to read a pay from")
+
+
 def cmd_link_activity(args, cfg, store):
     """`link-activity`: link the Activity rows that name no job yet to the job each names, when exactly one job has
     that company and title (see actjobs.py). Rows are linked when the state file is first opened by a version that
@@ -2913,6 +2926,10 @@ def build_parser() -> argparse.ArgumentParser:
                    '("from the recruiter")')
     p.add_argument("--dry-run", action="store_true", help="read the link and say what would change; record nothing")
     p.set_defaults(func=cmd_relink, read_only_when_dry=True)
+
+    p = sub.add_parser("repay", help="read a job's posted pay again from its saved posting text, when it has none")
+    p.add_argument("key", help="the job's key, posting id or company")
+    p.set_defaults(func=cmd_repay)
 
     p = sub.add_parser("link-activity", help="link the Activity rows that name no job yet to the one job each "
                        "names (company and title, when exactly one job has them)")

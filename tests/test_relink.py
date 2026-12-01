@@ -230,6 +230,59 @@ def test_a_page_with_only_a_menu_and_a_robots_ban_are_not_taken_for_a_posting(st
         sources.page_text(POSTING, lambda url, timeout=30: "User-agent: *\nDisallow: /p/" if "robots" in url else "x")
 
 
+PAID_TEXT = (TEXT + "\nCompensation and Work Arrangement\n"
+             "- $180,000 annual base salary target, plus bonus and equity.\n- Remote.\n")
+
+
+def test_the_posted_pay_is_read_from_the_new_text_when_the_job_has_none(store, cfg, watchlist, pages, capsys):
+    pages.served[POSTING] = f"<html><body><div class='description'><p>{PAID_TEXT}</p></div></body></html>"
+    key = applied_job(store)
+    run(watchlist, key, POSTING, "--dry-run")
+    assert "posted pay: $180K, read from the text" in capsys.readouterr().out
+    assert store.find(key)[0].pay() == ""  # a dry run records nothing
+    run(watchlist, key, POSTING)
+    assert "posted pay: $180K, read from the text" in capsys.readouterr().out
+    assert store.find(key)[0].pay() == "$180K"
+
+
+def test_a_posted_pay_the_job_has_is_never_overwritten_by_relink(store, cfg, pages, tmp_path):
+    key = applied_job(store)
+    job = store.find(key)[0]
+    job.set_pay(150_000, 196_000, "USD")
+    store.update(job)
+    r = relink.relink(cfg, store, key, POSTING, text=PAID_TEXT)
+    assert (r.pay_state, r.pay) == ("kept", "$150K–$196K") and "already set, unchanged" in relink.summary(r)
+    assert store.find(key)[0].pay() == "$150K–$196K"
+
+
+def test_a_text_that_states_no_pay_says_so(store, cfg, pages):
+    key = applied_job(store)
+    r = relink.relink(cfg, store, key, POSTING)
+    assert (r.pay_state, r.pay) == ("none", "") and "posted pay: none (the text states no pay)" in relink.summary(r)
+    assert store.find(key)[0].pay() == ""
+
+
+def test_repay_reads_the_pay_from_the_saved_text_only_when_there_is_none(store, cfg, watchlist, capsys):
+    key = applied_job(store, text=TEXT)
+    job = store.find(key)[0]
+    job.description = PAID_TEXT  # text saved by a version that did not read a single base figure
+    store.update(job)
+    assert store.find(key)[0].pay() == ""
+    cli.main(["-c", str(watchlist), "repay", key])
+    assert f"{key}: posted pay set to $180K, read from its posting text" in capsys.readouterr().out
+    assert store.find(key)[0].pay() == "$180K"
+    cli.main(["-c", str(watchlist), "repay", key])
+    assert "already $180K; left as it is" in capsys.readouterr().out
+
+
+def test_repay_says_when_the_text_states_no_pay_or_there_is_none(store, cfg, watchlist, capsys):
+    plain, empty = applied_job(store, text=TEXT), emailed(store, "Globex", "Staff Engineer")
+    cli.main(["-c", str(watchlist), "repay", plain])
+    assert "the posting text states no pay" in capsys.readouterr().out
+    cli.main(["-c", str(watchlist), "repay", empty])
+    assert "no posting text to read a pay from" in capsys.readouterr().out
+
+
 def test_a_linkedin_link_is_not_read(store, cfg, pages):
     key = applied_job(store)
     store.set_url(key, "https://globex.example/careers/old")

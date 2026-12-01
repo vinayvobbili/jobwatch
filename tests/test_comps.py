@@ -578,3 +578,27 @@ def test_an_hourly_offer_is_scored_and_explained_as_a_contract_rate(tracked):
     assert pay["known"] and pay["input"] == "$90/hr, about $187K a year as W-2 offered vs your $180K-$210K target"
     assert "no benefits or paid time off" in acme["reason"] and "M offered" not in acme["reason"]
     store.close()
+
+
+def test_a_base_the_recruiter_told_stands_in_for_a_pay_the_posting_lacks():
+    assert comps.told_pay("", {"base": "180K"}) == "$180K"
+    assert comps.told_pay("", {"base": "165-195K, maybe more"}) == "$165K–$195K"
+    assert comps.told_pay("$150K–$196K", {"base": "180K"}) == ""  # a posted pay always wins
+    assert comps.told_pay("", {"base": "none yet"}) == "" and comps.told_pay("", {"bonus": "10%"}) == ""
+    assert comps.told_pay("", None) == ""
+    rows = comps.with_told([{"key": "a", "pay": ""}, {"key": "b", "pay": "$150K"}, {"key": "c", "pay": ""}],
+                           {"a": {"base": "180K"}, "b": {"base": "180K"}})
+    assert [r["told_pay"] for r in rows] == ["$180K", "", ""]
+
+
+def test_the_application_and_job_cards_carry_the_told_base_beside_the_posted_pay(tracked):
+    store = Store(config.load(tracked).state)
+    store.set_comp("hooli", base="180K")
+    store.set_comp("acme", base="190K")  # Acme posts a range: the told base is not shown in its place
+    store.close()
+    app = App(tracked)
+    cards = {c["company"]: c for c in app.get_applications({})["applications"]}
+    assert (cards["Hooli"]["pay"], cards["Hooli"]["told_pay"]) == ("", "$180K")
+    assert (cards["Acme"]["pay"], cards["Acme"]["told_pay"]) == ("$170K–$210K", "")
+    assert cards["Globex"]["told_pay"] == ""
+    assert app.get_job({"key": ["hooli"]})["told_pay"] == "$180K" and app.get_job({"key": ["acme"]})["told_pay"] == ""
