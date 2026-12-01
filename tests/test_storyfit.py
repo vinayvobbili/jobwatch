@@ -354,3 +354,141 @@ console.log(JSON.stringify({{ gaps: gaps.kids[0].kids.map(text), covered: text(c
     assert out["must"] == ["8/10 with stories", "68 · 74 with stories"]
     assert out["open"] == ["GPU kernels", "Influence across teams"] and out["value"] == 74 and out["plain"] == 68
     assert out["none"] is None
+
+
+# -- a requirement for years is never covered: a story shows the work, not the years
+
+AI_YEARS = "7+ years of professional software engineering experience with a strong focus on AI systems"
+YEARS_FIT = {"score": 33.3, "must_haves_met": 1, "must_haves_total": 3, "summary": "", "flags": [],
+             "gaps": [AI_YEARS, KAFKA],
+             "requirements": [
+                 {"id": "py", "requirement": "Python", "kind": "must_have", "verdict": "met", "evidence": ["Python"]},
+                 {"id": "ai", "requirement": AI_YEARS, "kind": "must_have", "verdict": "not_met", "evidence": []},
+                 {"id": "kafka", "requirement": KAFKA, "kind": "must_have", "verdict": "not_met", "evidence": []}]}
+AI_STORY = Story("agent-platform", "Built the agent platform at Initech",
+                 "Designed the retrieval and agent runtime that every AI feature at Initech used.",
+                 "Teams each had their own prompts and evals.", "Shipping a new AI feature took days, not months.",
+                 skills=("AI systems", "software engineering"))
+COVERED_YEARS = {"by": "local", "note": "", "at": "2026-11-01T00:00:00+00:00", "stories": "x", "checked": 1, "items": [
+    {"id": "ai", "requirement": AI_YEARS, "kind": "must_have", "was": "not_met", "verdict": "covered",
+     "story": "agent-platform", "title": AI_STORY.title, "reason": "built it", "how": "local"}]}
+
+
+@pytest.mark.parametrize("text", [
+    "7+ years of professional software engineering experience", "5 or more years of Kafka", "At least 3 years of Go",
+    "3-5 years of Python", "3 - 5 yrs building APIs", "three to five years of SRE work", "10+yrs of Java",
+    "A 5-year track record in data engineering", "Several years of Kubernetes", "Years of professional experience",
+    "A decade of distributed systems", "8 years experience in AI"])
+def test_every_phrasing_of_years_is_recognised(text):
+    assert storyfit.asks_years(text)
+    assert storyfit.cap("covered", text) == "partly" and storyfit.cap("partly", text) == "partly"
+
+
+@pytest.mark.parametrize("text", [KAFKA, GPU, "Experience with year-over-year forecasting", "Python 3 and Rust",
+                                  "Strong experience in AI systems", ""])
+def test_a_requirement_without_years_keeps_its_verdict(text):
+    assert not storyfit.asks_years(text)
+    assert storyfit.cap("covered", text) == "covered" and storyfit.cap("no", text) == "no"
+
+
+@pytest.mark.parametrize("years", ["7+ years of", "5 or more years of", "at least 3 years of", "3-5 years of"])
+def test_the_tags_pass_never_covers_a_years_requirement(years):
+    found = storyfit.by_tags(f"{years} Kafka and stream processing", BANK)
+    assert found and found.verdict == "partly"
+
+
+def test_the_local_model_saying_covered_for_a_years_requirement_is_partly():
+    reply = json.dumps({"verdicts": [
+        {"requirement": "R1", "verdict": "covered", "story": "agent-platform", "reason": "built the platform"},
+        {"requirement": "R2", "verdict": "covered", "story": "queue-backpressure", "reason": "tamed the queue"}]})
+    ev = storyfit.check(YEARS_FIT, [*BANK, AI_STORY], model=True, ask=lambda system, messages: reply)
+    by_req = {i["requirement"]: i for i in ev["items"]}
+    assert by_req[AI_YEARS]["verdict"] == "partly" and by_req[AI_YEARS]["how"] == "local"
+    assert by_req[KAFKA]["verdict"] == "covered"  # no years there: the model's verdict stands
+    shown = storyfit.annotate(YEARS_FIT, ev, count=True)
+    s = shown["story"]
+    assert [r["requirement"] for r in s["covered"]] == [KAFKA]
+    assert [r["requirement"] for r in s["partly"]] == [AI_YEARS] and s["partly"][0]["years"] is True
+    assert s["must_met"] == 2 and s["must_total"] == 3  # the years line is not a met must-have
+    assert storyfit.open_gaps(shown) == [AI_YEARS]  # it stays on the Gaps line
+    # Python met (3), Kafka met (3), the years line half credit (1.5): 7.5 of 9, not 9 of 9
+    assert s["score"] == shown["story_score"] == 83.3
+
+
+def test_evidence_stored_as_covered_for_years_is_capped_on_read():
+    shown = storyfit.annotate(YEARS_FIT, COVERED_YEARS, count=True)
+    s = shown["story"]
+    assert s["covered"] == [] and s["partly"][0]["verdict"] == "partly" and s["partly"][0]["years"] is True
+    assert s["must_met"] == YEARS_FIT["must_haves_met"] and storyfit.covered_texts(shown) == set()
+    assert storyfit.open_gaps(shown) == YEARS_FIT["gaps"]
+    assert shown["story_score"] == 50.0  # half credit for the years line, as for any partly
+
+
+def test_stored_covered_evidence_is_capped_when_the_store_reads_the_score(env):
+    _cfg, store, rid, key = env
+    store.save_score(key, rid, {**YEARS_FIT, "scored_by": "local:stub"})
+    store.save_story_evidence(key, COVERED_YEARS)
+    fit = store.score(key, rid)
+    assert fit["story"]["covered"] == [] and fit["story"]["partly"][0]["years"] is True
+    assert storyfit.open_gaps(fit) == YEARS_FIT["gaps"]
+    assert store.scores(rid)[key]["story"]["must_met"] == 1
+
+
+def test_show_and_the_digest_word_a_years_gap_as_partly(env):
+    _cfg, store, rid, key = env
+    store.save_score(key, rid, {**YEARS_FIT, "scored_by": "local:stub"})
+    store.save_story_evidence(key, COVERED_YEARS)
+    fit = store.score(key, rid)
+    lines = report.fit_lines(fit)
+    assert any("must-haves 1/3 from the resume · 1/3 with your stories" in line for line in lines)
+    assert (f'  partly  [must] {AI_YEARS}: your story "{AI_STORY.title}" (Partly: a story shows the work, not the '
+            "years)") in lines
+    assert not any(line.lstrip().startswith("covered") for line in lines)
+    note = f"Partly: a story shows the work, not the years: {AI_YEARS} ({AI_STORY.title})"
+    assert storyfit.years_lines(fit) == [note] and storyfit.years_lines(YEARS_FIT) == []
+
+
+def test_a_degree_or_a_clearance_is_never_shown_by_a_story():
+    assert storyfit.cap("covered", "Bachelor's degree in Computer Science") == "no"
+    assert storyfit.cap("partly", "Active TS/SCI clearance") == "no"
+    assert storyfit.cap("covered", KAFKA) == "covered"
+    stored = {"by": "tags", "items": [
+        {"requirement": "Active TS/SCI clearance", "kind": "must_have", "verdict": "partly", "story": "x",
+         "title": "t", "reason": "r", "how": "tags"}]}
+    fit = {**YEARS_FIT, "gaps": ["Active TS/SCI clearance"],
+           "requirements": [{"id": "c", "requirement": "Active TS/SCI clearance", "kind": "must_have",
+                             "verdict": "not_met"}]}
+    assert storyfit.annotate(fit, stored) is fit  # nothing a story shows: the fit is untouched
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_page_words_a_years_gap_as_partly_with_the_story_title_under_it(tmp_path):
+    fit = {"score": 33, "must_haves_met": 1, "must_haves_total": 3, "gaps": [AI_YEARS],
+           "story": {"by": "local", "must_met": 1, "must_total": 3, "note": "", "covered": [],
+                     "partly": [{"requirement": AI_YEARS, "kind": "must_have", "verdict": "partly", "years": True,
+                                 "story": "agent-platform", "title": "Built the agent platform", "reason": "r",
+                                 "how": "local"}]}}
+    js = tmp_path / "years.js"
+    js.write_text("""
+const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {},
+  kids: kids.flat(Infinity).filter(k => k != null && k !== false) });
+const icon = () => null, openStory = () => null;
+const text = n => n == null ? "" : typeof n !== "object" ? String(n) : n.kids.map(text).join("");
+""" + "\n".join([page_function("fitGaps"), page_function("gapsLine"), page_const("normGap"), page_function("storyFor"),
+                 page_function("openGaps"), page_const("storyHow"), page_const("YEARS_NOTE"),
+                 page_function("storyChip"), page_function("splitGap"), page_const("GAP_TIERS"),
+                 page_const("gapRank"), page_function("gapRows"), page_const("gapBullets"),
+                 page_const("GAPS_FOLD_AT"), page_function("storyCovered")]) + f"""
+const fit = {json.dumps(fit)};
+const line = gapsLine(fit, true);
+const chip = line.kids[0].kids[0].kids.find(k => k && k.tag === "button");
+console.log(JSON.stringify({{ covered: storyCovered(fit, true), gap: text(line.kids[0]),
+  cls: chip.attrs.class, parts: chip.kids.filter(k => k).map(text) }}));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert out["covered"] is None  # no green "Covered by your stories" line
+    assert out["gap"].startswith(AI_YEARS)  # the requirement stays on the Gaps line
+    assert out["cls"] == "storychip partly years"
+    assert out["parts"] == ["Partly: a story shows the work, not the years", "Built the agent platform"]

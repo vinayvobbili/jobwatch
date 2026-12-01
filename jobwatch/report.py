@@ -142,6 +142,7 @@ def _line(e: Entry) -> list[str]:
         if story.get("covered"):
             out.append("Covered by your stories: " + "; ".join(f"{r['requirement']} ({r['title']})"
                                                                 for r in story["covered"]))
+        out += storyfit.years_lines(f)
     elif not scorable(j):
         out.append(f"{MANY_ROLES[1]}.")
     if isinstance(e.pay, levels.Estimate):  # set on queued jobs only, never in a digest

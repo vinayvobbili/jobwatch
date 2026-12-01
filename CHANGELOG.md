@@ -37,6 +37,18 @@
   alone and says so. It refuses a link that is another tracked job's (naming it, and pointing to `jobwatch dupes`),
   a link that isn't http or https, and one with a sign-in in it. `--dry-run` reads the link and records nothing.
 
+- Fixed: **a story no longer "covers" a requirement for years.** A Queue card showed a green "Covered by your stories"
+  badge on "7+ years of professional software engineering experience with a strong focus on AI systems", and the
+  requirement left the Gaps line, because the local model had said "covered" (the tags pass already held such a
+  requirement to partly, the model's verdict wasn't held). A story shows the work, not the years. Now one cap
+  (`storyfit.cap`) holds every verdict, whatever its source: a requirement that asks for years ("7+ years", "5 or more
+  years", "at least 3 years", "3-5 years", "years of experience", "several years", "a decade") is at most partly
+  covered, and it is applied on every read, so evidence you kept earlier is capped with no new story check. The card,
+  Details, `jobwatch show`, the digest and the queue text say "Partly: a story shows the work, not the years" (amber,
+  the story's title under it); the requirement stays on the Gaps line; the must-haves "with your stories" count and the
+  fit with your stories no longer count it as met. A degree or a security clearance is never shown by a story either,
+  so no story is offered for one.
+
 - Fixed: **a personality trait is no longer a gap.** A posting's "Positive mindset and can-do attitude", "Self-starter",
   "Team player", "Strong communication skills" or "Passion for ..." has no line on a resume that shows it, so it always
   scored as not met: it sat in the Gaps row and pulled the must-haves count and the fit down. Two changes. The scorer is

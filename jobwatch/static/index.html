@@ -2622,6 +2622,8 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
 .storychip:focus-visible { outline: 2px solid var(--good); outline-offset: 2px; }
 .storychip.partly { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 38%, transparent);
   background: var(--gloss-sheen-chip), color-mix(in srgb, var(--warn) 11%, transparent); }
+.storychip.years { flex-wrap: wrap; border-radius: 12px; white-space: normal; text-align: left; }
+.storychip.years .sc-title { flex-basis: 100%; font-weight: 500; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .storychip.partly:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 14px -8px color-mix(in srgb, var(--warn) 80%, transparent); }
 .storyline { font-size: 13.5px; color: var(--muted); margin: 2px 0 4px; line-height: 1.7; }
 .storyline > b { color: var(--good); font-weight: 600; }
@@ -4504,10 +4506,15 @@ function storyFor(fit, gap, kind) {
 function openGaps(fit) { return fitGaps(fit).filter(g => !storyFor(fit, g, "covered")); }
 const storyHow = s => s.by === "local" ? "checked by the local model" : "checked by tags only";
 // bare: the title alone, on the "Covered by your stories" line that already says what it is
+// A requirement that asks for years (r.years) is never covered: the chip says what a story can show, the title under it.
+const YEARS_NOTE = "a story shows the work, not the years";
 function storyChip(r, partly = false, bare = false) {
-  const b = h("button", { type: "button", class: "storychip" + (partly ? " partly" : ""), "data-story": r.story,
-    title: `${r.requirement}\n${partly ? "Partly shown" : "Shown"} by your story "${r.title}": ${r.reason}. Click to read it.` },
-    icon(partly ? "minus" : "check", 11), bare ? r.title : partly ? `partly: ${r.title}` : `Covered by your story: ${r.title}`);
+  const years = partly && r.years;
+  const b = h("button", { type: "button", class: "storychip" + (partly ? " partly" : "") + (years ? " years" : ""), "data-story": r.story,
+    title: `${r.requirement}\n${years ? "Partly: " + YEARS_NOTE + "." : (partly ? "Partly shown" : "Shown")} by your story "${r.title}": ${r.reason}. Click to read it.` },
+    icon(partly ? "minus" : "check", 11),
+    years ? [h("span", { class: "sc-line" }, "Partly: " + YEARS_NOTE), h("span", { class: "sc-title" }, r.title)]
+      : bare ? r.title : partly ? `partly: ${r.title}` : `Covered by your story: ${r.title}`);
   b.onclick = e => { e.stopPropagation(); openStory(r); };
   return b;
 }
@@ -4555,7 +4562,8 @@ async function openStory(r) {
   document.addEventListener("keydown", keys, true);
   const head = h("div", { class: "sd-head" }, icon("award", 18), h("h2", {}, r.title), closeButton(close));
   const why = h("div", { class: "sd-why" }, h("b", {}, r.verdict === "partly" ? "Partly shows: " : "Shows: "), r.requirement,
-    h("div", { class: "small muted" }, `Why: ${r.reason} (${r.how === "local" ? "the local model" : "by tags"}).`));
+    h("div", { class: "small muted" }, `Why: ${r.reason} (${r.how === "local" ? "the local model" : "by tags"}).`),
+    r.years ? h("div", { class: "small muted" }, "Partly, not covered: " + YEARS_NOTE + ".") : null);
   const body = h("div", { class: "sd-body" }, why, h("p", { class: "muted" }, busyNote("Loading the story…")));
   box.append(head, body);
   shade.append(box);

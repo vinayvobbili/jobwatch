@@ -8,10 +8,17 @@ and a one-line reason. The fit score, its verdicts and its quotes are never chan
 Two passes, neither of them in the cloud:
 - by tags: the story's skills, title and words against the requirement's (stemmed, common job-ad words left out).
   Covered needs one of the story's skills named whole in the requirement and most of the requirement's words in
-  the story; a requirement that asks for years is at most partly covered, since a story doesn't count years.
+  the story.
 - by the local model: when the shared local model server (LOCAL_LLM_URL, see chat.local_url) answers and is on
   this computer or your own network, it reads the stories closest to each gap and says covered, partly or no. Its
   verdict wins where it gives one. Any other address (a hosted API) is refused, and only the tags pass runs.
+
+What a story can prove is capped in one place (cap), whichever pass said it and whenever it was stored: a requirement
+that asks for years ("7+ years", "5 or more years", "3-5 years", "years of experience") is at most partly covered,
+since a story shows the work, not the years (the page says "Partly: a story shows the work, not the years", the
+requirement stays on the Gaps line, and it is not counted as a met must-have or in the fit with stories); a degree or
+a security clearance is never shown by a story. annotate applies the cap on every read, so evidence stored before it
+(a model's "covered" on a years line) reads capped with no rescan, the way softtraits.reconcile works on old scores.
 
 Your stories never go to the fit scorer (Claude, agy, a provider): that stays resume-only.
 
@@ -59,7 +66,14 @@ include includes etc e.g i.e new large small high level plus bonus preferred req
 must nice ideal ideally candidate role team teams using use used related relevant equivalent similar least minimum
 skills skill background practical professional environment environments""".split())
 _WORD = re.compile(r"[a-z0-9][a-z0-9+#.-]*")
-_YEARS = re.compile(r"\b\d+\s*\+?\s*(?:or more\s+)?(?:years?|yrs?)\b", re.I)
+_NUMBER = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty)"
+# "7+ years", "5 or more years", "at least 3 years", "3-5 years", "three to five years", "5-year", "several years",
+# "years of professional experience", "a decade"
+_YEARS = re.compile(
+    rf"\b{_NUMBER}(?:\s*(?:-|–|—|to)\s*{_NUMBER})?\s*\+?\s*(?:or\s+more\s+)?-?\s*(?:years?|yrs?)\b"
+    r"|\b(?:several|multiple|many|numerous|extensive)\s+(?:years?|yrs?)\b"
+    r"|\b(?:years?|yrs?)\s+of\s+(?:[\w-]+\s+){0,3}?experience\b|\bdecades?\b", re.I)
+YEARS_NOTE = "a story shows the work, not the years"
 _SUFFIXES = ("ations", "ation", "ings", "ing", "ments", "ment", "ities", "ity", "ions", "ion", "ers", "er", "ies",
              "ed", "es", "ly", "s", "e")
 MIN_STEM = 3
@@ -91,6 +105,28 @@ def words(text: str) -> set[str]:
         if w and w not in _COMMON and not w.isdigit():
             out.add(stem(w))
     return out
+
+
+def asks_years(requirement: object) -> bool:
+    """Whether a requirement asks for years of something ("7+ years of ...", "3-5 years", "years of experience"):
+    a story can show the work, never the years."""
+    return bool(_YEARS.search(str(requirement or "")))
+
+
+def _unprovable(requirement: str) -> bool:
+    """Whether a requirement is a degree or a security clearance: something you hold, which no story shows."""
+    from . import degrees, learn  # learn imports the store, which imports this module
+    return degrees.required_level(requirement) is not None or bool(learn.BLOCKERS[0][1].search(requirement))
+
+
+def cap(verdict: str, requirement: object) -> str:
+    """The most a story can do for a requirement, applied to every verdict wherever it comes from (the tags, the
+    local model, evidence stored earlier): a requirement that asks for years is at most partly covered; a degree or
+    a clearance isn't shown by a story at all ("no")."""
+    text = str(requirement or "")
+    if verdict in VERDICTS and _unprovable(text):
+        return "no"
+    return "partly" if verdict == "covered" and asks_years(text) else verdict
 
 
 @dataclass(frozen=True)
@@ -130,10 +166,9 @@ def by_tags(requirement: str, bank: list[Story]) -> Found | None:
     best = None
     for s in bank:
         verdict, named, share = _tag_match(need, s)
-        if not verdict:
+        verdict = cap(verdict, requirement) if verdict else ""
+        if verdict in ("", "no"):
             continue
-        if verdict == "covered" and _YEARS.search(requirement):
-            verdict = "partly"  # a story shows the work, not the years
         rank = (verdict == "covered", len(named), share)
         if best is None or rank > best[0]:
             said = (f"its skill {', '.join(repr(n) for n in named)} and " if named else "") \
@@ -324,9 +359,11 @@ def check(fit: dict | None, bank: list[Story], store=None, key: str = "", model:
     out = []
     for n, it in enumerate(items):
         f = found.get(n)
-        if f and not (f.verdict == "partly" and it["verdict"] == "partial"):  # partly on partly adds nothing
+        verdict = cap(f.verdict, it["requirement"]) if f else "no"  # whatever the source said, the model too
+        partly_on_partly = verdict == "partly" and it["verdict"] == "partial"  # adds nothing
+        if f and verdict != "no" and not partly_on_partly:
             out.append({**{k: it[k] for k in ("id", "requirement", "kind")}, "was": it["verdict"],
-                        "verdict": f.verdict, "story": f.story.id, "title": f.story.title, "reason": f.reason,
+                        "verdict": verdict, "story": f.story.id, "title": f.story.title, "reason": f.reason,
                         "how": f.how})
     return {"by": by, "note": note, "at": datetime.now(UTC).isoformat(timespec="seconds"), "stories": bank_id(bank),
             "checked": len(items), "items": out}
@@ -382,9 +419,14 @@ def annotate(fit: dict | None, evidence: dict | None, count: bool = False) -> di
         g = open_gaps.get(_norm(it.get("requirement")))
         if not g or it.get("verdict") not in VERDICTS:
             continue
+        verdict = cap(it["verdict"], it.get("requirement"))  # evidence stored before the cap is capped here
+        if verdict == "no":
+            continue
         row = {k: it.get(k) for k in ("requirement", "kind", "verdict", "story", "title", "reason", "how")}
-        row["kind"] = g["kind"]
-        (covered if it["verdict"] == "covered" else partly).append(row)
+        row["kind"], row["verdict"] = g["kind"], verdict
+        if verdict == "partly" and asks_years(row["requirement"]):
+            row["years"] = True  # worded "a story shows the work, not the years" on the page, show and the digest
+        (covered if verdict == "covered" else partly).append(row)
     if not covered and not partly:
         return fit
     total = fit.get("must_haves_total") or 0
@@ -424,9 +466,17 @@ def lines(fit: dict) -> list[str]:
         out.append(f"  covered [{'must' if r['kind'] == 'must_have' else 'nice'}] {r['requirement']}: your story "
                    f"\"{r['title']}\" ({r['reason']})")
     for r in s["partly"]:
+        why = f"Partly: {YEARS_NOTE}" if r.get("years") else r["reason"]
         out.append(f"  partly  [{'must' if r['kind'] == 'must_have' else 'nice'}] {r['requirement']}: your story "
-                   f"\"{r['title']}\" ({r['reason']})")
+                   f"\"{r['title']}\" ({why})")
     return out
+
+
+def years_lines(fit: dict | None) -> list[str]:
+    """The gaps a story only partly covers because they ask for years, one line each, for the digest and the queue
+    text: "Partly: a story shows the work, not the years: 7+ years of Kafka (Tamed a backed-up queue)"."""
+    return [f"Partly: {YEARS_NOTE}: {r['requirement']} ({r['title']})"
+            for r in ((fit or {}).get("story") or {}).get("partly") or [] if r.get("years")]
 
 
 def covered_texts(fit: dict | None) -> set[str]:

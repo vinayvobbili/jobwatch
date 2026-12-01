@@ -426,13 +426,19 @@ The check runs on your computer:
 
 - **By tags**: each story's skills, title and words against the requirement's words (with word endings and common
   job-ad words like "experience" left out). A requirement is *covered* when one of a story's skills is named in it
-  whole and most of its words are in the story; *partly* when only some are. A requirement that asks for years
-  ("5+ years of Kafka") is at most partly covered: a story shows the work, not the years.
+  whole and most of its words are in the story; *partly* when only some are.
 - **By the local model**, when the local model server answers (the one chat and local scores use,
   `LOCAL_LLM_URL`) and it is on this computer or your own network (localhost, a private address, a `.local` name):
   it reads the stories closest to each gap and says covered, partly or no, with a one-line reason. Its verdict wins
   where it gives one. Any other address, a hosted API say, is refused before anything is sent, and the check says
   "checked by tags only".
+
+**A story never proves years, a degree or a clearance.** A requirement that asks for years ("7+ years of ...",
+"5 or more years", "at least 3 years", "3-5 years", "years of experience") is at most partly covered, whoever says
+otherwise: the tags, the local model, or evidence you kept before this rule (it is capped each time it is read, so
+nothing needs checking again). It stays on the Gaps line, with "Partly: a story shows the work, not the years" in amber
+and the story's title under it, and it does not count as a met must-have or toward the fit with your stories. A degree
+or a security clearance is not something a story shows, so no story is offered for one.
 
 **Try it first.** `jobwatch scores --story-check` is a dry run over every scored job, by tags: how many jobs your
 stories would cover gaps for, how many must-haves they'd gain, and the ten that change most ("+2 must-haves 7/10 ->
