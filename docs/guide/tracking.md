@@ -148,6 +148,35 @@ heading) with a "Quiet N days" line and no follow-up prompt, and one-click Snooz
 rejected and Add note; the MCP `list_applications` gives each a `quiet` field and a `group` (needs, waiting, quiet or
 closed: the page's groups, which `jobwatch apps` counts too).
 
+## Weekly portal check
+
+Not every company writes when it says no. A Workday candidate home can show an application as "Process Completed"
+under Inactive, and MyGreenhouse as "Not selected", while the inbox stays empty. A silent rejection like that keeps
+a follow-up day, a next step and a reminder alive here for weeks. Once a week (Monday, say), look in each portal:
+
+```
+jobwatch portals                    # the open applications, by the portal that holds each
+jobwatch portals --company Initech  # one company's
+jobwatch portals --all              # snoozed ones too
+jobwatch portals --format json      # the same for a script or an assistant
+```
+
+It lists the applications at applied, screening and interviewing, grouped by portal: a Workday tenant (the link is its
+candidate home, worked out from the job's own link), MyGreenhouse (one for every company), an iCIMS careers site, and
+Lever and Ashby (no applicant account: the posting's link, gone when the opening is closed). Any other job is grouped by
+the site its link is on. Under each portal is a line on what to look for, then each application with its company,
+title, the requisition id as the portal shows it (a Workday `P748680` or `R0123456`, a Greenhouse job id), the day
+applied and how many days ago, its status here and its next step. The oldest come first, since the longest unanswered
+is the likeliest to have closed. Cold and quiet ones are in, marked `quiet`; snoozed ones are left out until `--all`.
+
+It reads only what jobwatch keeps: no network, no sign-in, and no password or session is stored or asked for. You open
+each link, sign in yourself and compare. For one a portal shows closed, record it with the line printed at the end,
+which also clears its next step and follow-up day:
+
+```
+jobwatch mark rejected KEY --add-note "Portal shows it closed" --next none --follow-up none
+```
+
 ## Follow-up and thank-you drafts
 
 When the follow-up day comes, or after an interview, jobwatch drafts the email from a few things it already keeps for

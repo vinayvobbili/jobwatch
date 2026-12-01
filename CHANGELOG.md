@@ -71,6 +71,19 @@
   fit with your stories no longer count it as met. A degree or a security clearance is never shown by a story either,
   so no story is offered for one.
 
+- Added: **`jobwatch portals`, the weekly check for a rejection no email announced.** Some companies close an
+  application in their applicant portal and never write (a Workday candidate home showing "Process Completed" under
+  Inactive, MyGreenhouse showing "Not selected"), so the application sat open here with a follow-up day and a
+  reminder. The command lists the applications still at applied, screening or interviewing, grouped by the portal that
+  holds each: a Workday tenant's candidate home (from the job's own link), MyGreenhouse, an iCIMS careers site, Lever
+  and Ashby (no applicant account: the posting's link), and any other site by its address. Each portal has a line on what
+  to look for; each application shows its company, title, the requisition id as the portal shows it (`P748680`,
+  `R0123456`, a Greenhouse job id), the day applied and days since, its status and next step, oldest first. `--company
+  NAME` narrows it, `--all` adds snoozed ones, `--format json` is for agents, and it ends with the
+  `jobwatch mark rejected KEY --add-note ... --next none --follow-up none` line to record one that is closed. It reads
+  only what jobwatch keeps: no network, no sign-in, no credentials, and it changes nothing. See
+  [Weekly portal check](docs/guide/tracking.md#weekly-portal-check).
+
 - Fixed: **a personality trait is no longer a gap.** A posting's "Positive mindset and can-do attitude", "Self-starter",
   "Team player", "Strong communication skills" or "Passion for ..." has no line on a resume that shows it, so it always
   scored as not met: it sat in the Gaps row and pulled the must-haves count and the fit down. Two changes. The scorer is

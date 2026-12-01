@@ -60,6 +60,7 @@ from . import (
     offices,
     outreach,
     paysources,
+    portals,
     prep,
     profile,
     profilegaps,
@@ -1707,6 +1708,15 @@ def cmd_quiet(args, cfg, store):
     _write(report.quiet_markdown(rows, quiet_applications(cfg, store, rows)), args.out)
 
 
+def cmd_portals(args, cfg, store):
+    """The weekly portal check: open applications by the applicant portal that holds them. Reads only the store."""
+    view = portals.build(store, quiet_applications(cfg, store), company=args.company or "", everything=args.all)
+    if args.format == "json":
+        print(json.dumps(view, indent=2, ensure_ascii=False))
+    else:
+        _write(portals.markdown(view), None)
+
+
 def cmd_backup(args, cfg, store):
     dest = args.dest.expanduser() if args.dest else backup.default_dest()
     also = [path.expanduser().resolve() for path in args.also] or backup.installed_also(dest)
@@ -3213,6 +3223,20 @@ def build_parser() -> argparse.ArgumentParser:
                        "and what to do next: a check-in, or mark it closed. Changes nothing")
     p.add_argument("-o", "--out", type=Path)
     p.set_defaults(func=cmd_quiet)
+
+    p = sub.add_parser("portals", help="the weekly check for a rejection no email announced: the applications still "
+                       "open, by the applicant portal that holds each (Workday, Greenhouse, iCIMS...), with its link, "
+                       "the posting id the portal shows, the day applied and what to look for. Reads only what "
+                       "jobwatch keeps: no sign-in, no network, changes nothing",
+                       description="Some companies close an application in their portal and never write: a Workday "
+                       "candidate home shows \"Process Completed\" under Inactive, MyGreenhouse a status of not "
+                       "selected. Open each portal's link, find the applications listed under it, and for one that is "
+                       "closed run the `jobwatch mark rejected` line printed at the end. Applications you snoozed "
+                       "are left out unless you give --all; cold and quiet ones are in, marked quiet.")
+    p.add_argument("--company", metavar="NAME", help="only the applications at this company (any spelling)")
+    p.add_argument("--all", action="store_true", help="snoozed applications too")
+    p.add_argument("--format", choices=["md", "json"], default="md")
+    p.set_defaults(func=cmd_portals, read_only=True)
 
     p = sub.add_parser("backup", help="a dated copy of the database, what you sent with each application and the "
                                       "watchlist, in a synced drive's folder (Google Drive, Dropbox, OneDrive)")

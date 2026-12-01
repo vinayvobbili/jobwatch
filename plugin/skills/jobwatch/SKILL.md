@@ -91,6 +91,11 @@ exactly what was sent.
 
 - `list_applications`: where every application stands, with follow-ups due and ones gone quiet. `group` says where
   each sits (needs, waiting, quiet, closed); an application with no reply for 14 days is cold: quiet, never due.
+- Weekly silent-rejection check (command line, no MCP tool): `jobwatch portals --format json` lists the open
+  applications by the applicant portal that holds each (Workday, MyGreenhouse, iCIMS...), with its link, the
+  requisition id as the portal shows it, the day applied and what to look for. It reads only the tracker: the user
+  opens each portal and signs in; never ask for a password. For one the portal shows closed, run the `hint` line
+  (`jobwatch mark rejected KEY --add-note ... --next none --follow-up none`) after the user confirms.
 - `draft_followup`: a follow-up email for an application (about a week after it was sent), or with `thanks` a
   thank-you after an interview, written from the tracker by the local model. It only drafts: read the warnings,
   show the email, and leave sending it to the user.
