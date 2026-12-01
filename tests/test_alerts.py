@@ -999,6 +999,75 @@ def test_the_regular_check_fills_in_alert_jobs(web, watchlist):
     assert any("own board" in a["text"] for a in store.activity())
 
 
+# -- A job its company took down and posted again (a new id, the same title): an alert for the live one
+
+def closed_umbrella(watchlist, status="new"):
+    """(store, key) for an Umbrella job added from an alert, whose own link was a posting that has since closed."""
+    store = Store(config.load(watchlist).state)
+    job = store.add("Umbrella", "Platform Engineer", url="https://job-boards.greenhouse.io/umbrellacorp/jobs/9",
+                    status=status)
+    store.set_closed(job.key, True)
+    return store, job.key
+
+
+def umbrella_alert():
+    return alerts.Alert("Platform Engineer", "Umbrella", "United States", "$180,000 - $230,000",
+                        "https://www.linkedin.com/jobs/view/2/", "linkedin", "linkedin-alert")
+
+
+def umbrella_taker(watchlist, store, **kw):
+    return alerts.Taker(config.load(watchlist), store, alerts.Intake(), page=Pages(), **kw)
+
+
+def test_an_alert_for_a_closed_job_posted_again_tracks_the_live_posting(web, watchlist):
+    umbrella_board(web, posting_of(7, "Platform Engineer"))
+    store, old = closed_umbrella(watchlist)
+    f = umbrella_taker(watchlist, store).take(umbrella_alert())
+    assert (f.result, f.how, f.key) == ("new", "board", "greenhouse:umbrellacorp:7")
+    job, rec = store.find(f.key)
+    assert rec["status"] == "new" and not rec["closed"] and job.url.endswith("/jobs/7")
+    assert f.repost == old and f"Posted again: {old}" in rec["note"] and "closed" in rec["note"]
+    assert store.find(old)[1]["closed"]  # the old record stays as it was
+    # The next alert for it finds the live one tracked: no third record, and the closed one isn't matched again
+    g = umbrella_taker(watchlist, store).take(umbrella_alert())
+    assert (g.result, g.key, g.repost) == ("known", f.key, None)
+    assert [j.key for j, _ in store.jobs()] == [f.key]
+
+
+def test_a_closed_job_the_board_does_not_list_stays_closed(web, watchlist):
+    umbrella_board(web, posting_of(8, "Sales Lead"))
+    store, old = closed_umbrella(watchlist)
+    f = umbrella_taker(watchlist, store).take(umbrella_alert())
+    assert (f.result, f.key, f.repost) == ("known", old, None) and store.find(old)[1]["closed"]
+    assert store.jobs() == []
+
+
+def test_a_closed_job_the_alert_finds_on_its_board_under_its_own_key_is_reopened(web, watchlist):
+    umbrella_board(web, posting_of(7, "Platform Engineer"))
+    store = Store(config.load(watchlist).state)
+    job = sources.posting("https://job-boards.greenhouse.io/umbrellacorp/jobs/7")
+    store.keep(job)
+    store.set_closed(job.key, True)
+    store.note_unwatched("umbrella", "Umbrella", job.key, "greenhouse:umbrellacorp", "posting")
+    f = umbrella_taker(watchlist, store).take(umbrella_alert())
+    assert (f.result, f.key, f.repost) == ("known", job.key, None) and not store.find(job.key)[1]["closed"]
+
+
+def test_a_job_applied_to_that_was_posted_again_comes_in_flagged_as_the_repost(web, watchlist):
+    umbrella_board(web, posting_of(7, "Platform Engineer"))
+    store, old = closed_umbrella(watchlist, status="applied")
+    f = umbrella_taker(watchlist, store).take(umbrella_alert())
+    assert (f.result, f.key, f.repost) == ("new", "greenhouse:umbrellacorp:7", old)
+    assert f.same and f.same.other.key == old and store.find(old)[1]["status"] == "applied"
+
+
+def test_no_follow_leaves_a_closed_job_closed(web, watchlist):
+    umbrella_board(web, posting_of(7, "Platform Engineer"))
+    store, old = closed_umbrella(watchlist)
+    f = umbrella_taker(watchlist, store, follow=False).take(umbrella_alert())
+    assert (f.result, f.key) == ("known", old) and web.calls == []
+
+
 def test_alerts_backfill_command(web, watchlist, capsys):
     umbrella_board(web, posting_of(7, "Platform Engineer"))
     cfg = config.load(watchlist)

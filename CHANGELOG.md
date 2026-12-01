@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed: **a job its company took down and posted again now comes in from the next alert as a new, open job.** An
+  alert for "Platform Engineer" at Initech matched the old record of the same company and title by name, even though
+  that record's posting had closed (a 404, or gone from the board), and left it alone: the live posting under its new
+  id was never tracked, so the company page showed only the old one under "may have closed, checking". An alert whose
+  job matches a closed one now looks for the posting on the company's own board. Found under a new id, it is tracked
+  as a new job with its live link and posted date, and a note says it was posted again (the old record stays closed;
+  if the old one was applied to or queued, the new one is flagged as a repeat of it). Found under the old record's
+  own id, the old one is reopened. Not found, nothing changes. An open job is matched before a closed one, so a
+  later alert doesn't track it twice.
+
 - Fixed: **a job whose client is named says "via <firm>", not "Staffing firm", and shows the client's logo.** After
   `jobwatch client`, the client (not a staffing firm) still wore the "Staffing firm" tag, the "ask the client's name"
   warning and, when the firm was marked, "Marked by you as a staffing firm", because the job's board name is still the

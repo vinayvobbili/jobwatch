@@ -46,6 +46,7 @@ from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlparse
 
 from . import dupes, linkedin, sources, suggest
 from .filters import reject_reason, rejection, unnamed_client
+from .localday import local_day
 from .models import Job
 from .store import MANUAL, Store, _slug
 from .text import annual, html_to_text, parse_pay, parse_salary, pay_period, split_locations
@@ -808,6 +809,7 @@ class Found:
     reason: str | None = None  # why the filters leave it out of the digest; None: it passes
     notes: list[str] = field(default_factory=list)  # links not read (robots.txt), errors
     same: dupes.Match | None = None  # a new job that's (maybe) the same opening as one acted on
+    repost: str | None = None  # a new job that's the live posting of a tracked job whose posting closed: its key
 
     @property
     def key(self) -> str:
@@ -849,8 +851,11 @@ class _Tracked:
         self.names: dict[str, list[tuple[str, str]]] = {}
         self.store = store
         self.added: dict[str, Job] = {}  # the jobs taken in since; the rest are read from the store when asked for
-        for job, _ in store.iter_jobs(include_closed=True):  # indexed one at a time: never all held (postings' text)
+        self.closed: set[str] = set()  # the keys of the jobs whose posting is marked closed
+        for job, rec in store.iter_jobs(include_closed=True):  # indexed one at a time: never all held (postings' text)
             self.index(job)
+            if rec.get("closed"):
+                self.closed.add(job.key)
 
     def get(self, key: str) -> Job | None:
         """The tracked job with this key (read from the store unless it came in since)."""
@@ -871,8 +876,10 @@ class _Tracked:
             return key
         # The same words, or the same once punctuation and seniority's spelling are set aside ("Sr." and "Senior")
         key = dupes.title_key(title)
-        return next((k for t, k in self.names.get(linkedin._bare(company), [])
-                     if linkedin.same_words(t, title) or (key[0] and dupes.title_key(t) == key)), None)
+        same = [k for t, k in self.names.get(linkedin._bare(company), [])
+                if linkedin.same_words(t, title) or (key[0] and dupes.title_key(t) == key)]
+        # One whose posting is open before one marked closed: a job posted again is tracked beside the old one
+        return next((k for k in same if k not in self.closed), same[0] if same else None)
 
 
 LABELS = {"linkedin-alert": "LinkedIn", "builtin-alert": "Built In", "indeed-alert": "Indeed",
@@ -1097,16 +1104,12 @@ class Taker:
             # Only jobs worth a look are followed (the rest stay as emailed), and jobs that fail only on what
             # the email didn't say: MyGreenhouse's name no place or pay, and the posting does
             if self.follow and (self.every or f.reason is None or _unsaid(f.job, cfg.filters_for(f.job))):
-                emailed = f.job
-                self.resolver.resolve(f)  # can find it on a watched board, with filters of its own
-                # The board's job lists the country alone; that the alert's search was for remote jobs is lost
-                # with the email's job, and the job then fails a place filter
-                if f.job is not emailed and emailed.remote and not f.job.remote:
-                    f.job.remote = True
-                f.reason = reject_reason(f.job, cfg.filters_for(f.job))
+                self._follow(f)
             # The same job, already tracked from its board (or from another alert, under another name)
             known = (f.job.key if store.has(f.job.key) else None) or (
                 f.how in ("board", "posting") and tracked.match(f.job.display_company, f.job.title, f.job.url))
+        if known and known in tracked.closed:
+            known = self._posted_again(f, known)
         if known:
             emailed = f.job
             f.result, f.job = "known", tracked.get(known) or store.find(known)[0]
@@ -1126,6 +1129,36 @@ class Taker:
             suggest.record(store, cfg.boards, f.job, self.resolver.looked(f.alert.company))
         tracked.add(f.job)
         return f
+
+    def _follow(self, f: Found):
+        emailed = f.job
+        self.resolver.resolve(f)  # can find it on a watched board, with filters of its own
+        # The board's job lists the country alone; that the alert's search was for remote jobs is lost
+        # with the email's job, and the job then fails a place filter
+        if f.job is not emailed and emailed.remote and not f.job.remote:
+            f.job.remote = True
+        f.reason = reject_reason(f.job, self.cfg.filters_for(f.job))
+
+    def _posted_again(self, f: Found, old: str) -> str | None:
+        """The alert's job matches `old`, a tracked job whose posting is marked closed. The alert proves nothing
+        about that (the job site may list a posting for days after the company took it down), so the company's own
+        board is asked (the email's job stays as tracked when it can't be, or isn't told apart there). Found there
+        under `old`'s own key, it's open: reopened. Under another key not tracked yet, the company took the posting
+        down and posted it again: the key to count the job as, None for a new job that says it was posted again
+        (f.repost). Under another key already tracked, that one."""
+        if f.how == "email" and self.follow:
+            self._follow(f)
+        if f.how not in ("board", "posting"):
+            return old
+        if f.job.key == old:
+            if not self.dry_run:
+                self.store.set_closed(old, False)
+            self.tracked.closed.discard(old)
+            return old
+        if self.store.has(f.job.key):
+            return f.job.key
+        f.repost = old
+        return None
 
 
 NOT_A_POSTING = "the Indeed redirect doesn't lead to a posting"  # a footer link (settings, legal), not a job
@@ -1157,11 +1190,23 @@ def reference_note(f: Found) -> str:
             "never through the aggregator." + (f" {a.aside}" if a.aside else ""))
 
 
+def reposted_note(store: Store, f: Found) -> str:
+    """The note on a job that's a closed job's live posting: the company took the old one down and posted it
+    again under a new id, which is why a closed job and an open one share a title."""
+    old, rec = store.find(f.repost)
+    closed = f" (closed {day})" if (day := local_day(rec.get("closed"))) else ""
+    link = f" {old.url}" if old.url else ""
+    posted = f", posted {f.job.posted.date().isoformat()}" if f.job.posted else ""
+    return f"Posted again: {f.repost}{closed}{link} had this title, its posting taken down; this one is live{posted}."
+
+
 def _record(store: Store, f: Found):
     store.keep(f.job)
     store.set_via(f.job.key, f.alert.via)
     if f.same and f.same.strong:
         store.set_duplicate(f.job.key, f.same.other.key)
+    if f.repost:
+        store.add_note(f.job.key, reposted_note(store, f))
     if f.alert.reference:
         store.add_note(f.job.key, reference_note(f))
     elif f.how in ("board", "posting") and f.alert.url and f.alert.url != f.job.url:
@@ -1331,6 +1376,8 @@ def summary(r: Intake, every: bool = False) -> str:
         out.append(f"  {j.key}  {j.display_company}: {j.title}  ({HOW[f.how]}; via {f.alert.via}){mark}")
         if f.same:
             out.append(f"    {f.same.line}")
+        if f.repost:
+            out.append(f"    posted again: its closed {f.repost} was taken down and posted under this id")
     # The new ones the filters leave out, named: once they're tracked, a second run can't list them
     if left := [] if every else [f for f in new if f.reason is not None]:
         out.append("Left out by your filters: " + "; ".join(
@@ -1351,7 +1398,7 @@ def to_dict(r: Intake) -> dict:
         "found": [{"key": f.key, "result": f.result, "how": f.how, "via": f.alert.via, "company": f.alert.company,
                    "title": f.alert.title, "location": f.alert.location, "pay": f.alert.pay, "link": f.alert.url,
                    "tracked_link": f.job.url if f.job else "", "filtered": f.reason, "notes": f.notes,
-                   "duplicate_of": f.same.to_dict() if f.same else None}
+                   "duplicate_of": f.same.to_dict() if f.same else None, "posted_again": f.repost}
                   for f in r.found],
         "no_jobs_in": r.empty,
     }
