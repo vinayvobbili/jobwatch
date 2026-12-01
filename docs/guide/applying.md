@@ -22,8 +22,13 @@ jobwatch list --status applied
 Each card on the page suggests queuing or skipping a job, and why, from a few fixed rules (no model call).
 Skip wins: the same opening already applied to, two or more applications at that company in the past
 week, pay under `pay.floor`, fewer than half the must-haves met, or a job that's on-site only outside your
-`filters.locations` ("on-site in Austin, Chicago, not Denver or remote": a board's remote flag over two or more other
-places, or over one when the posting asks for office time, doesn't make it remote). A job like that at a company in
+`filters.locations` ("on-site in Austin, Chicago, not Denver or remote": a board's remote flag over one place is remote
+from there, and over several it is when one of them is the whole US, as in "United States; Canada"; over several other
+places it reads "marked remote by its board, but listed in Austin, Chicago, not Denver", and a posting that asks for
+office time is on-site either way; a posting that says it has no office requirement asks for none). With a fit score
+on the card, the bottom line for a place problem says "the place is the stretch, not the fit": the fit is about your
+skills, the place is a separate check. A posting that lists no must-haves reads "no must-haves found" (not 0/0), and
+its high score is said to rest on nice-to-haves. A job like that at a company in
 `filters.nearby_offices` still shows, as "ask first": "Initech has an office near Denver; role is on-site Austin, TX:
 ask if the Denver office is an option". On the card, the city (Denver) is a link, opening in a new tab, to that
 company's jobs there: the search page of its own job board when the board's type takes a place in its address
@@ -62,7 +67,7 @@ Apply next puts the queue in the order to apply, first one first. Jobs are compa
 1. Referral. A job where you know someone goes first, so you can ask for a referral before you apply. A person counts only if you messaged them in the past 365 days (someone you added by hand counts from the day you added them). More people first, then the closest tie, then the most recent message. People you have not messaged lately still show on the card, and the line says so, but they do not move the job up.
 2. Place. A job in a place that works for you (remote, or one of your places) goes before one that would need an exception. A job that needs an exception is not left out, because you can ask for one: it only goes after the jobs that work, whatever their freshness, pay or fit.
 3. Staffing firm. A job from a staffing firm goes after the jobs from other companies that are equal so far, however fresh it is, because the client behind it is not named and you have to ask for it. A staffing firm is a company you marked on its card, with `jobwatch company NAME --staffing` or in the staffing_firms list of your watchlist, or one jobwatch guesses from the posting's wording. The job is flagged "staffing firm: ask the client's name" and is never left out: a staffing firm's job can be a good one.
-4. Freshness. Newer postings first, in bands: up to 3, up to 7, up to 14, up to 30 and up to 60 days old. Inside a band the day does not matter, so what comes next decides. A posting with no date counts as 8 to 14 days old, never fresh, and as 31 to 60 days old once jobwatch has known about it for more than 30 days.
+4. Freshness. Newer postings first, in bands: up to 3, up to 7, up to 14, up to 30 and up to 60 days old, then older ones. Inside a band the day does not matter, so what comes next decides. A posting with no date counts as 8 to 14 days old, never fresh, and as 31 to 60 days old once jobwatch has known about it for more than 30 days.
 5. Pay. The posted pay against your pay floor: pay that starts above it first, then a range that reaches it, then no pay posted, then pay under it. With no floor set, pay does not count.
 6. Fit score. The higher fit score first. A job that has not been scored yet comes after the scored ones.
 7. Hard gaps. Fewer hard gaps first: a hard gap is a specific tool, skill or credential your resume lacks, which years of experience cannot stand in for.
@@ -73,7 +78,7 @@ Apply next puts the queue in the order to apply, first one first. Jobs are compa
 
 A weak role at a busy company goes below the other jobs, flagged on its line. A role is weak when it has no fit score yet, a score under 75, or fewer than half its must-haves met. A company is busy when you already have an application in flight there, applied to 2 roles there in the past 7 days, or have been turned down 2 times (unless you are in talks there now). A strong fit at a busy company is only flagged, not moved down.
 
-A posting more than 60 days old, or one that may have closed, goes last of all and says "check it is still open".
+A posting that may have closed, or one more than 60 days old that is not known to be open, goes last of all and says "check it is still open". An old posting is known to be open when its company's board is watched, was read in the past 3 days and still listed it: it is ranked by the rules above, its age one of its reasons, with no flag. One you added by hand, found in an alert, or from a board you do not watch, or last seen on an older read, is not known to be open.
 
 **Not now**
 

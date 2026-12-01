@@ -359,6 +359,56 @@ def test_a_job_with_no_remote_flag_in_one_other_city_is_on_site_there(watchlist)
     store.close()
 
 
+def test_a_remote_card_over_two_countries_does_not_also_say_on_site(watchlist):
+    """The card: header "United States (Remote) +1 more", fit 100, and an advice box that said "it's a stretch:
+    on-site in United States; Canada, not Denver or remote". The board's flag over the whole US is remote."""
+    cfg = cfg_with(watchlist, BIG_PAY)
+    store = Store(cfg.state)
+    history = History(store)
+    both = abroad(["United States", "Canada"], description="Python services.")
+    assert both.places == ["United States (Remote)", "Canada (Remote)"]
+    e = entry(both, {**fit(100, 0, 0), "summary": "Strong match."})
+    said = advise(cfg, e, history)
+    assert said.action == "queue" and "place" not in said.codes
+    call = verdict(e, history, said)
+    assert call["call"] == "apply" and "on-site" not in call["text"] and "stretch" not in call["text"]
+    store.close()
+
+
+def test_a_stretch_for_the_place_says_the_fit_is_about_skills(watchlist):
+    """A fit of 100 and "it's a stretch" side by side read as two opinions of the job; the line says which is which."""
+    cfg = cfg_with(watchlist, BIG_PAY)
+    store = Store(cfg.state)
+    history = History(store)
+    e = entry(abroad(), fit(100, 4, 4))  # on-site over four other cities, office time in the text
+    call = verdict(e, history, advise(cfg, e, history))
+    assert call["call"] == "stretch"
+    assert call["text"].startswith("Queue it, but the place is the stretch, not the fit (100/100 is about skills): "
+                                   "on-site in Austin, Texas;")
+    fair = entry(abroad(), fit(68, 4, 4))  # a fair fit is itself part of the stretch: no claim that the fit is fine
+    said = verdict(fair, history, advise(cfg, fair, history))["text"]
+    assert said.startswith("Queue it, but it's a stretch: on-site")
+    flagged = abroad(description="Python services.")  # the flag over several offices, no office time in the text
+    f = entry(flagged, fit(100, 4, 4))
+    text = verdict(f, history, advise(cfg, f, history))["text"]
+    assert "marked remote by its board, but listed in Austin, Texas;" in text and "on-site" not in text
+    store.close()
+
+
+def test_a_score_of_100_on_a_posting_with_no_must_haves_is_not_a_perfect_match(watchlist):
+    """A posting whose requirements were all nice-to-haves has 0 must-haves; a 100 there rests on nice-to-haves."""
+    cfg = cfg_with(watchlist)
+    store = Store(cfg.state)
+    history = History(store)
+    e = entry(job(days=1), fit(100, 0, 0))
+    said = advise(cfg, e, history)
+    assert said.reasons[0] == ("a high score (100/100), but the posting lists no must-haves, so it rests on "
+                               "nice-to-haves")
+    assert verdict(e, history, said)["text"].startswith("Queue it: a high score (100/100), but the posting lists no")
+    assert "a strong fit (100/100)" in advise(cfg, entry(job(days=1), fit(100, 4, 4)), history).reasons
+    store.close()
+
+
 def test_a_score_that_comes_in_changes_the_cards_advice_and_bottom_line(watchlist, web):
     """A card drawn before its job was scored said "Score it first: the posted pay ..."; the score (40, from Read
     posting or Score) then swapped the rings but left that line, so the card read Weak fit over a "Score it first".

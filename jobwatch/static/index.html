@@ -3928,18 +3928,23 @@ function staleNote(fit) {
 // personality traits a resume can't show (fit.soft_traits, softtraits.py), both left to the server. The ring's number is
 // the score as made: it still holds the traits.
 function countNote(fit) {
-  const notes = [fit.reconciled ? `Reconciled with your profile: ${fit.reconciled.join("; ")}` : null,
+  const notes = [fit.must_haves_total === 0 ? "The posting lists no must-haves: every requirement it names is a nice-to-have, " +
+      "so the fit score rests on those alone, and a high one does not mean every required skill is met. Read the posting." : null,
+    fit.reconciled ? `Reconciled with your profile: ${fit.reconciled.join("; ")}` : null,
     fit.soft_traits ? `Not counted, a trait a resume can't show: ${fit.soft_traits.join("; ")} (the fit score was made with it)` : null];
   return notes.filter(Boolean).join(". ") || null;
 }
 function fitBox(fit, key, stay = 0, worth = null, resume = null) {
   if (!fit) return null;
-  const s = Math.round(fit.score), word = fitWord(s);
+  // A posting that lists no must-haves (every requirement it names is a nice-to-have) scores on those alone: a 100 there is
+  // not "every required skill met", so the card says so in words instead of "must-haves 0/0" and "Excellent fit".
+  const s = Math.round(fit.score), none = fit.must_haves_total === 0, word = none ? "No must-haves found" : fitWord(s);
   // Two parts: .fitring (the ring and the model that scored it, the card header's right-most column) and .fitstats
   // (must-haves, Worth it and the notes: light lines a job card puts under its title, with the chips)
   return h("div", { class: "fitbox scored" + (fit.stale ? " stale" : "") + (key && RESCORING.has(key) ? " rescoring" : ""),
                     "data-fit": key || null,
-                    title: `${word}: ${s}/100` + (fit.stale ? ` (stale: ${staleNote(fit)})` : "") +
+                    title: `${none ? `${s}/100 on nice-to-haves only` : `${word}: ${s}/100`}` +
+                      (fit.stale ? ` (stale: ${staleNote(fit)})` : "") +
                       (fit.scored_by ? `, scored by ${scorerLabel(fit.scored_by)}` : "") +
                       (fit.fallback ? ` as a fallback (${fit.fallback})` : "") + `, read: ${contextRead(fit)}` },
     h("div", { class: "fitring" },
@@ -3952,8 +3957,10 @@ function fitBox(fit, key, stay = 0, worth = null, resume = null) {
     h("div", { class: "fitstats" },
       stay ? stayChip(s, stay) : null,
       h("small", { class: fit.reconciled || fit.soft_traits ? "reconciled" : null, "data-reconciled": fit.reconciled ? "1" : null,
-                   "data-soft-traits": fit.soft_traits ? "1" : null, title: countNote(fit) },
-        `must-haves ${fit.must_haves_met}/${fit.must_haves_total}`),
+                   "data-soft-traits": fit.soft_traits ? "1" : null, "data-no-must-haves": none ? "1" : null,
+                   title: countNote(fit) },
+        // in words when the posting lists none: a bare 0/0 reads as a failure, or as nothing to check
+        none ? "no must-haves found" : `must-haves ${fit.must_haves_met}/${fit.must_haves_total}`),
       worthLine(worth),
       key ? resumeBadge(resume, key) : null,
       storyMust(fit)));
@@ -4352,7 +4359,12 @@ function adviceLine(job) {
   if (!s.reasons.length && !s.though.length) return null;
   const why = s.reasons.length ? s.reasons.join("; ") + (s.though.length ? ` (though ${s.though[0]})` : "")
     : `in its favor: ${s.though[0]}`;
-  return h("div", { class: `advice ${a.action}`, "data-advice": job.key }, icon({ queue: "check", ask: "alert", score: "gauge" }[a.action] || "x", 14),
+  // The icon and colour follow the sign of what the line leads with: a reason to skip is crossed, to queue ticked, to ask
+  // first or score first amber; a line that is only "in its favor" (a skip's `though`, once the bottom line has the reason)
+  // is ticked and green, never the crossed red of the skip it sits under.
+  const favor = !s.reasons.length;
+  return h("div", { class: `advice ${favor ? "queue" : a.action}`, "data-advice": job.key, "data-sign": favor ? "favor" : a.action },
+    icon(favor ? "check" : { queue: "check", ask: "alert", score: "gauge" }[a.action] || "x", 14),
     h("span", { class: "atext", title: why }, cityLinked(why.charAt(0).toUpperCase() + why.slice(1), a.link)));
 }
 // What the fit score rests on (the scorer's own summary, advice's fit_why), when the advice has nothing to add to the
@@ -7913,7 +7925,9 @@ function worthLine(worth) {
   if (!worth) return null;
   const parts = Object.entries(worth.parts).map(partText).join("\n");
   return h("small", { class: "worth", "data-worth": worth.score,
-    title: "Worth it, by the Comps tab's rules:\n" + parts }, "worth it ", h("b", {}, worth.score));
+    title: `Worth it ${worth.score}/100 weighs the whole job (your career, the pay, the fit and the company's health); the ` +
+      "ring is only how well your resume matches. The two can differ, a fit of 100 with a middling worth it, by the " +
+      "Comps tab's rules:\n" + parts }, "worth it ", h("b", {}, worth.score));
 }
 
 // Today's quick narrowing, on top of the saved filters: how the job is worked, a lowest fit score, a lowest top of
@@ -11595,7 +11609,7 @@ const COMP_ROWS = [  // [label, the value (text or an element; null for none), t
     : h("a", { class: "paylink", href: o.glassdoor_url, target: "_blank", rel: "noopener noreferrer", "data-src": "glassdoor",
       title: `Open a Glassdoor salary search for ${o.company}, ${o.title} to verify: the figure is the one you entered` },
       o.comp.glassdoor, icon("external", 11))],
-  ["Fit", o => o.fit ? `${Math.round(o.fit.score)}/100 · must-haves ${o.fit.met}/${o.fit.total}` + (o.fit.stale ? " (stale)" : "") : null, "fit"],
+  ["Fit", o => o.fit ? `${Math.round(o.fit.score)}/100 · ${o.fit.total === 0 ? "no must-haves found" : `must-haves ${o.fit.met}/${o.fit.total}`}` + (o.fit.stale ? " (stale)" : "") : null, "fit"],
   ["Gaps", o => fitGaps(o.fit).length ? h("div", { class: "gapline" }, gapBullets(gapRows(o.fit, fitGaps(o.fit)), true)) : null],
   ["You know", o => o.contacts.length ? h("div", { class: "kn-cell" },
     o.contacts.map(p => h("div", {}, p.name + (p.position ? ` (${p.position})` : "")))) : null],
@@ -11850,7 +11864,7 @@ function rankFacts(r, opp, s) {
       ["Headcount", hl.headcount], ["Rating", hl.rating], ["Risk", hl.risk], ["Sources", hl.sources && sourceLinks(hl.sources)],
       ["As of", (day(hl.as_of) || "no date") + (hl.stale ? " (stale: look it up again)" : "")]] : []],
     ["The job (its stage and dates are not part of the rank)", [
-      ["Place", (o.places || []).join("; ")], ["Fit", o.fit ? `${Math.round(o.fit.score)}/100, must-haves ${o.fit.met}/${o.fit.total}` : null],
+      ["Place", (o.places || []).join("; ")], ["Fit", o.fit ? `${Math.round(o.fit.score)}/100, ${o.fit.total === 0 ? "no must-haves found" : `must-haves ${o.fit.met}/${o.fit.total}`}` : null],
       ["Gaps", ((o.fit && o.fit.gaps) || []).join(", ")], ["Role", c.role], ["Career note", c.career_note]]],
   ];
   return sections.map(([title, rows]) => ({ title, rows: rows.filter(([, v]) => v) })).filter(sec => sec.rows.length);

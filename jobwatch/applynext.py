@@ -25,7 +25,9 @@ Two things sit apart from that, below the other jobs (each group follows the sam
 score, or under STRONG_FIT) at a company where you already have an application in flight, applied to BUSY roles this
 past week or were turned down TURNED_DOWN times is flagged and held back (advice.History is the company logic the
 card's advice uses; a strong fit there is only flagged), and last of all a posting that may have closed (found closed
-once) or is over OLD_DAYS days old, flagged "check it is still open".
+once) or is over OLD_DAYS days old and not known to be open, flagged "check it is still open". An old posting is known
+to be open when its company's board was read within LISTED_DAYS days and that read listed it (still_listed): it keeps
+its place by the rules above, with its age ("posted 77 days ago") as one of its reasons and no flag.
 
 Not now, with the reason, and left out of the order: a posting that is closed, the same opening as one you
 already applied to, skipped or queued earlier (a possible duplicate of an application too), and a job whose note says
@@ -38,17 +40,22 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from .advice import BUSY, TURNED_DOWN, WEEK, History
 from .config import ApplyNext, Config
 from .contacts import last_contact
-from .filters import STAFFING_WARNING
+from .filters import STAFFING_WARNING, kept_open
 from .store import STAGES, Store, closed_state
 from .watch import STRONG_FIT, Entry, place_problem, plural
 
 TOP = 5            # the jobs `jobwatch queue` names first
 OLD_DAYS = 60      # a posting this old (or older) may be gone: check it is still open
+LISTED_DAYS = 3    # a board read this recently (and listing the posting) says it is still open
+# A board's sync stamps each listed job's last_seen, then the fetch records the read (board_checks.read_at) a little
+# later (after the mailbox and the daily posting checks): a job that read listed was stamped at most this long before
+# it, never after.
+SYNC_SLACK = timedelta(hours=6)
 BANDS = (3, 7, 14, 30, OLD_DAYS)  # freshness bands, in days: up to 3, up to 7, ...
 UNKNOWN_BAND = 2   # a posting with no date sorts with the 8-14 day band (never fresh)
 NORMAL, HELD_BACK, CHECK = 0, 1, 2  # the groups: everything else, a weak role at a busy company, a posting to check
@@ -129,6 +136,20 @@ def _stamp(text: str | None) -> datetime | None:
 def _basis(entry: Entry) -> datetime | None:
     """When the posting went up, else when jobwatch first saw it."""
     return entry.job.posted or _stamp(entry.record.get("first_seen"))
+
+
+def still_listed(entry: Entry, checks: dict[str, dict], watched: set[str], now: datetime) -> bool:
+    """Whether the posting is known to be open: its company's board is watched (and is one company's own board: a
+    thread of many companies' posts is not), that board was read within LISTED_DAYS days (board_checks.read_at), and
+    that read listed the posting: its last_seen (store.sync stamps every listed job; store.keep stamps one added by
+    hand or read from a link, and that is not a listing) falls just before that read. A job added after the board's
+    last read, seen on an older read, alert-only, or from a board that is not watched is not known to be open."""
+    job, rec = entry.job, entry.record
+    name = f"{job.source}:{job.company}"
+    if name not in watched or not kept_open(job) or closed_state(rec):
+        return False
+    read, seen = _stamp((checks.get(name) or {}).get("read_at")), _stamp(rec.get("last_seen"))
+    return bool(read and seen and now - read <= timedelta(days=LISTED_DAYS) and read - SYNC_SLACK <= seen <= read)
 
 
 def _band(days: int) -> int:
@@ -249,12 +270,13 @@ def order(cfg: Config, store: Store, entries: list[Entry], now: datetime | None 
     """The jobs in the order to apply to them (see the module's doc). `entries`: the queue (watch.queue)."""
     now = now or datetime.now(UTC)
     history = History(store, today=now.astimezone().date(), quiet=cfg.quiet)
+    checks, watched = store.board_checks(), {b.entry for b in cfg.boards}
     ranked, left = [], []
     for e in entries:
         if why := _excluded(e):
             left.append(Pick(e, not_now=why))
             continue
-        ranked.append(_pick(cfg, e, history, now))
+        ranked.append(_pick(cfg, e, history, now, still_listed(e, checks, watched, now)))
     ranked.sort(key=lambda p: p.key)
     for n, p in enumerate(ranked, 1):
         p.rank = n
@@ -262,7 +284,7 @@ def order(cfg: Config, store: Store, entries: list[Entry], now: datetime | None 
     return Order(ranked, left)
 
 
-def _pick(cfg: Config, e: Entry, history: History, now: datetime) -> Pick:
+def _pick(cfg: Config, e: Entry, history: History, now: datetime, listed: bool = False) -> Pick:
     job, fit = e.job, e.fit
     reasons, flags = [], []
     people = e.contacts
@@ -291,7 +313,7 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime) -> Pick:
         reasons.append(Reason("gaps", plural(missing, "must-have gap"), musthaves=score is not None))
 
     group = NORMAL
-    if closed_state(e.record) == "checking" or (age is not None and age > OLD_DAYS):
+    if closed_state(e.record) == "checking" or (age is not None and age > OLD_DAYS and not listed):
         group = CHECK
         flags.append(Reason("open", "the posting may have closed: check it is still open"
                             if closed_state(e.record) == "checking" else "check it is still open"))
@@ -350,7 +372,8 @@ def rules(cfg: Config | None = None) -> Rules:
         "a company you marked on its card, with `jobwatch company NAME --staffing` or in the staffing_firms list of "
         "your watchlist, or one jobwatch guesses from the posting's wording. The job is flagged \"staffing firm: ask "
         "the client's name\" and is never left out: a staffing firm's job can be a good one.",
-        f"Freshness. Newer postings first, in bands: {bands}. Inside a band the day does not matter, so what comes "
+        f"Freshness. Newer postings first, in bands: {bands}, then older ones. Inside a band the day does not matter, "
+        "so what comes "
         f"next decides. A posting with no date counts as {low} to {high} days old, never fresh, and as "
         f"{BANDS[-2] + 1} to {BANDS[-1]} days old once jobwatch has known about it for more than {BANDS[-2]} days.",
         "Pay. The posted pay against your pay floor: pay that starts above it first, then a range that reaches it, "
@@ -369,8 +392,11 @@ def rules(cfg: Config | None = None) -> Rules:
             f"when you already have an application in flight there, applied to {BUSY} roles there in the past "
             f"{WEEK.days} days, or have been turned down {TURNED_DOWN} times (unless you are in talks there now). "
             "A strong fit at a busy company is only flagged, not moved down.",
-            f"A posting more than {OLD_DAYS} days old, or one that may have closed, goes last of all and says "
-            "\"check it is still open\"."]},
+            f"A posting that may have closed, or one more than {OLD_DAYS} days old that is not known to be open, goes "
+            "last of all and says \"check it is still open\". An old posting is known to be open when its company's "
+            f"board is watched, was read in the past {LISTED_DAYS} days and still listed it: it is ranked by the rules "
+            "above, its age one of its reasons, with no flag. One you added by hand, found in an alert, or from a "
+            "board you do not watch, or last seen on an older read, is not known to be open."]},
         {"heading": "Not now", "paragraphs": [
             "These jobs are left out of the order and listed last, each with its reason: a posting that is closed; a "
             "job you already applied to; the same opening as one you already applied to, skipped or queued earlier "

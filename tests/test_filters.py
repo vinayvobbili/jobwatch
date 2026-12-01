@@ -13,7 +13,8 @@ from jobwatch.filters import (
     remote_offered,
 )
 from jobwatch.models import Job
-from jobwatch.text import office_time
+from jobwatch.text import is_remote, office_time
+from jobwatch.watch import warnings
 
 
 def job(**kw) -> Job:
@@ -182,13 +183,25 @@ def test_remote_offered_in_the_text_passes_the_place_rules(text, offer):
     ("We are in-office on Tuesdays.", "in-office"),
     ("Python services, fully remote, no office.", None),
     ("Our office has 2 floors and a cafe.", None),
+    # a posting that says it asks for none is no office time (a flagged remote job was read as hybrid for this)
+    ("This role can be remote or based in one of our offices; there is no minimum in-office requirement.", None),
+    ("This is not a hybrid role, and there is no on-site requirement.", None),
+    ("No in-office days. Python services.", None),
+    ("Python services. We are hybrid.", "hybrid"),
+    ("Not hiring in Austin. This is a hybrid role.", "hybrid"),                  # the "not" belongs to another sentence
 ])
 def test_office_time_in_the_text(text, said):
     assert office_time(text) == said
 
 
 @pytest.mark.parametrize("places, flag, text, said", [
-    (["Austin, TX", "Chicago, IL"], True, "Python.", "on-site in Austin, TX; Chicago, IL, not Denver or remote"),
+    # the flag over several offices: the card's chips say (Remote), so the line says the board's flag, never on-site
+    (["Austin, TX", "Chicago, IL"], True, "Python.",
+     "marked remote by its board, but listed in Austin, TX; Chicago, IL, not Denver"),
+    (["Austin, TX", "Chicago, IL"], True, "Hybrid, 3 days in the office.",
+     "on-site in Austin, TX; Chicago, IL, not Denver or remote"),         # the text asks for office time: on-site
+    (["Austin, TX", "Chicago, IL"], None, "Python.", "on-site in Austin, TX; Chicago, IL, not Denver or remote"),
+    (["Canada", "Mexico"], True, "Python.", "marked remote by its board, but listed in Canada; Mexico, not Denver"),
     (["Austin, TX"], True, "Python.", None),                                    # the flag over one office: remote there
     (["Austin, TX"], True, "Our office, 2 days a week.", "on-site in Austin, TX, not Denver or remote"),
     (["Austin, TX"], None, "Python.", "on-site in Austin, TX, not Denver or remote"),    # no flag, no remote word
@@ -203,6 +216,49 @@ def test_a_job_on_site_only_elsewhere_is_said_so(places, flag, text, said):
     assert onsite_elsewhere(job(locations=places, remote=flag, description=text), Filters()) is None
 
 
+@pytest.mark.parametrize("places, flag", [
+    (["United States (Remote)", "Canada (Remote)"], None),  # remote in words, per place
+    (["United States", "Canada"], True),                    # Ashby: the board's flag over countries, chips say (Remote)
+    (["US", "UK"], True),
+    (["Remote - US", "Canada"], None),
+    (["US (Remote), UK (Remote)"], None),                   # one text with a comma: each part keeps its (Remote)
+    (["Remote (United States)"], None),
+    (["Remote - US: Select locations", "Canada", "US"], None),
+])
+def test_a_remote_list_that_includes_the_whole_us_is_remote_whichever_way_it_says_so(places, flag):
+    """A card that says "United States (Remote) +1 more" never also says "on-site in United States; Canada"."""
+    f = Filters(locations=HOME, home_state="CO")
+    j = job(locations=places, remote=flag, description="Python services.")
+    assert onsite_elsewhere(j, f) is None and office_shown(j, f) is None
+    assert reject_reason(j, f) is None  # the place filter agrees
+    assert "remote" in j.where and any(is_remote(p) for p in j.places)  # and so do the chips
+
+
+def test_a_posting_that_says_there_is_no_office_requirement_does_not_make_a_remote_job_on_site():
+    """A remote job whose text said "there is no minimum in-office requirement" was read as asking for office time,
+    and the card said "it's a stretch: on-site in United States; Canada"."""
+    f = Filters(locations=HOME, home_state="CO")
+    text = ("This role can be based remotely or from one of our offices: there is no minimum in-office requirement. "
+            "Initech is remote-friendly, with offices in Boulder and London.")
+    j = job(locations=["United States", "Canada"], remote=True, description=text)
+    assert onsite_elsewhere(j, f) is None
+
+
+def test_the_check_line_names_the_places_as_the_chips_do():
+    """"location: Canada; Mexico" beside chips that say (Remote) was one card saying two things."""
+    f = Filters(locations=HOME, home_state="CO")
+    abroad = job(locations=["Canada", "Mexico"], remote=True)
+    assert warnings(abroad, f)[0] == "location: Canada (Remote); Mexico (Remote)"
+    assert warnings(job(locations=["Canada", "Mexico"]), f)[0] == "location: Canada; Mexico"
+    assert warnings(job(locations=["United States", "Canada"], remote=True), f) == []
+
+
+def test_the_flag_over_the_whole_us_and_another_country_is_not_remote_when_the_text_asks_for_office_time():
+    f = Filters(locations=HOME, home_state="CO")
+    j = job(locations=["United States", "Canada"], remote=True, description="Hybrid: 2 days a week in our office.")
+    assert onsite_elsewhere(j, f) == "on-site in United States; Canada, not Denver or remote"
+
+
 def test_a_nearby_office_job_on_site_elsewhere_says_why_it_shows():
     f = Filters(locations=HOME, home_state="CO", nearby_offices=["Initech"])
     austin = job(company="initech", locations=["Austin, TX"], description="Hybrid.")
@@ -210,6 +266,9 @@ def test_a_nearby_office_job_on_site_elsewhere_says_why_it_shows():
     assert office_shown(austin, f) == ("Initech has an office near Denver; role is on-site Austin, TX: "
                                        "ask if the Denver office is an option")
     assert onsite_elsewhere(austin, f) is None  # no skip reason: it's the other note
+    flagged = job(company="initech", locations=["Austin, TX", "Chicago, IL"], remote=True, description="Python.")
+    assert office_shown(flagged, f) == ("Initech has an office near Denver; marked remote by its board, but listed in "
+                                        "Austin, TX; Chicago, IL: ask if the Denver office is an option")
     assert office_shown(job(company="initech", locations=["Denver, CO"]), f) is None  # in your place
     assert office_shown(job(locations=["Austin, TX"]), f) is None  # a company without an office near you
     assert office_shown(austin, Filters(locations=HOME)) is None

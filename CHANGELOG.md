@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Fixed: **a job card no longer contradicts itself.** One remote card (header "United States (Remote) +1 more", fit
+  100) also said "it's a stretch: on-site in United States; Canada" and showed "In its favor" behind a red cross. Root
+  causes, each fixed where it was: (1) a posting that said "there is no minimum in-office requirement" was read as
+  asking for office time (`office_time` ignores a negated mention now: "no", "not", "without"); (2) the board's remote
+  flag over several places counts as remote when one of them is the whole US ("United States; Canada"), and over
+  several others the line says "marked remote by its board, but listed in Austin, TX; Chicago, IL" instead of
+  "on-site", beside the chips that say (Remote); (3) the Check line named the places without their "(Remote)", now
+  as the chips do; (4) the Why row's icon followed the advice's action, so a skip's "In its favor" got the skip's red
+  cross: a line that is only in its favor is ticked and green, a reason to skip is crossed, ask first is amber, score
+  first a gauge; (5) the bottom line said "it's a stretch" next to a fit of 100: for a place problem it now says "the
+  place is the stretch, not the fit (100/100 is about skills)"; (6) "must-haves 0/0" is "no must-haves found" with a
+  tooltip, its ring is no longer called an excellent fit, and the advice says "a high score (100/100), but the posting
+  lists no must-haves, so it rests on nice-to-haves" (the scorer, shortlist-ai, marks a requirement a must-have only
+  when the posting says required, so a list under "Qualifications" without that word scores on nice-to-haves alone);
+  (7) Worth it's tooltip says it weighs the whole job (career, pay, fit, company health), not the fit.
+
+- Changed: **an old posting its board still lists is no longer sent to the bottom of Apply next.** A posting over 60
+  days old used to drop to the last group, flagged "check it is still open", whatever its fit. Now, when the board of
+  the posting's company is watched, was read in the past 3 days and that read listed the posting (its last-seen stamp
+  is the read's, so a job you added by hand or found in an alert after it is not counted), it is known to be open: it
+  is ranked by the usual rules, keeps "posted 77 days ago" as a reason and has no flag. An old posting not seen on
+  its board's latest read (added by hand, alert-only, a board you do not watch, seen on an older read) still goes
+  last with the flag.
+
 - Fixed: **a personality trait is no longer a gap.** A posting's "Positive mindset and can-do attitude", "Self-starter",
   "Team player", "Strong communication skills" or "Passion for ..." has no line on a resume that shows it, so it always
   scored as not met: it sat in the Gaps row and pulled the must-haves count and the fit down. Two changes. The scorer is

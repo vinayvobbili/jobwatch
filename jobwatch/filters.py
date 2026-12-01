@@ -306,6 +306,8 @@ def onsite_elsewhere(job: Job, f: Filters) -> str | None:
     if remote_offer(job.description) and any(w.lower() == "remote" for w in f.locations):
         return None  # remote by arrangement: the queue says to ask
     places, home = there
+    if _flagged(job):  # the card's own chip says (Remote): don't say on-site beside it
+        return f"marked remote by its board, but listed in {places}, not {home}"
     return f"on-site in {places}, not {home}{' or remote' if len(f.locations) > len(_wanted(f)) else ''}"
 
 
@@ -316,7 +318,8 @@ def office_shown(job: Job, f: Filters) -> str | None:
     if not (name := _office_company(job, f)) or not (there := _elsewhere(job, f)):
         return None
     places, home = there
-    return f"{name} has an office near {home}; role is on-site {places}: ask if the {home} office is an option"
+    how = f"marked remote by its board, but listed in {places}" if _flagged(job) else f"role is on-site {places}"
+    return f"{name} has an office near {home}; {how}: ask if the {home} office is an option"
 
 
 def office_city(job: Job, f: Filters) -> str | None:
@@ -329,6 +332,12 @@ def _wanted(f: Filters) -> list[str]:
     return [w for w in f.locations if w.lower() != "remote"]
 
 
+def _flagged(job: Job) -> bool:
+    """Whether the board's remote flag is what makes the card say "(Remote)" (job.places) for the job's places, and
+    the posting's own text asks for no office time: the one case where "on-site" would sit beside a Remote chip."""
+    return bool(job.remote) and not office_time(job.description)
+
+
 def _elsewhere(job: Job, f: Filters) -> tuple[str, str] | None:
     """(the job's places, as a short list; the person's first place) for a job to go to somewhere that isn't the
     person's and says nothing of remote; None otherwise. The shared first look of onsite_elsewhere and office_shown."""
@@ -339,9 +348,13 @@ def _elsewhere(job: Job, f: Filters) -> tuple[str, str] | None:
         return None
     if any(is_remote(loc) for loc in job.locations) or remote_title(job.title):
         return None  # remote in words: place_rejection says where, and for whom
-    if job.remote and len(job.locations) < 2 and not office_time(job.description):
+    # The board's remote flag (the card's chips say "(Remote)" for it) over one place is remote from there (often the
+    # office of a remote job), and over several it is when one of them is the whole US ("United States; Canada"). With
+    # office time in the text, or several places none of them the whole US, it isn't taken for remote.
+    if job.remote and not office_time(job.description) and \
+            (len(job.locations) < 2 or any(in_us(loc) and not names_a_region(loc) for loc in job.locations)):
         return None
-    places = "; ".join(job.locations[:3]) + (f" and {len(job.locations) - 3} more" if len(job.locations) > 3 else "")
+    places ="; ".join(job.locations[:3]) + (f" and {len(job.locations) - 3} more" if len(job.locations) > 3 else "")
     return places, wanted[0] if wanted else "your area"
 
 

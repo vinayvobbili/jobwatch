@@ -365,11 +365,17 @@ _OFFICE_TIME = re.compile(
     r"|\boffice\b[^.\n]{0,60}\b(?:\d|two|three|four|five)\s*(?:x\b|days?\b|times\b|/\s*(?:wk|week)\b)", re.I)
 
 
+_NO_OFFICE = re.compile(r"\b(?:not|no|never|without|nor|isn't|aren't|doesn't|don't|won't)\b[^.;\n]{0,25}$", re.I)
+
+
 def office_time(text: str) -> str | None:
     """The words in a posting saying the work includes time in an office ("our office in Denver (LoDo) 2/week",
-    "hybrid"); None when it says none."""
-    m = _OFFICE_TIME.search(text or "")
-    return " ".join(m.group(0).split()) if m else None
+    "hybrid"); None when it says none, or says there is none ("there is no minimum in-office requirement", "not a
+    hybrid role")."""
+    for m in _OFFICE_TIME.finditer(text or ""):
+        if not _NO_OFFICE.search(text[max(0, m.start() - 40):m.start()]):
+            return " ".join(m.group(0).split())
+    return None
 
 
 def names_no_place(location: str) -> bool:

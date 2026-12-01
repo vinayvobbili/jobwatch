@@ -33,6 +33,15 @@ def _shown(fit: dict) -> str:
     return f"{round(fit['score'])}/100" + (", stale score" if fit.get("stale") else "")
 
 
+def _strong(fit: dict) -> str:
+    """A strong score as the advice says it: "a strong fit (82/100)". A posting that lists no must-haves (its
+    requirements were all nice-to-haves, so the score rests on those alone) is not a perfect match whatever the
+    number: "a high score (100/100), but the posting lists no must-haves"."""
+    if fit.get("must_haves_total") == 0:
+        return f"a high score ({_shown(fit)}), but the posting lists no must-haves, so it rests on nice-to-haves"
+    return f"a strong fit ({_shown(fit)})"
+
+
 @dataclass
 class Advice:
     action: str                                     # "queue", "skip", "ask" (queue it, but ask first) or "score"
@@ -207,7 +216,7 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     if pay and score is not None and score >= CLOSE:
         go.append(pay)
     if score is not None and score >= STRONG_FIT:
-        go.append(("strong_fit", f"a strong fit ({_shown(fit)})"))
+        go.append(("strong_fit", _strong(fit)))
     if entry.contacts:
         who = entry.contacts[0]
         go.append(("contact", f"you know {who['name']} there: ask for a referral first"
@@ -260,7 +269,11 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
         return {"call": "hold", "text": f"Hold off: another role at {company} is at {stage} now; ask your recruiter "
                                         f"there about this one instead of applying cold, or {later}"}
     if "place" in why and said.action == "skip":  # still the person's call (they may pick an office elsewhere)
-        return {"call": "stretch", "text": f"{go}, but it's a stretch: {why['place']}. Ask the recruiter about your "
+        # The fit ring is about skills, the place is a separate check: with a score on the card, say that, so
+        # "stretch" never reads as a second opinion on a 100.
+        lead = f"the place is the stretch, not the fit ({score}/100 is about skills)" \
+            if score is not None and score >= STRONG_FIT else "it's a stretch"
+        return {"call": "stretch", "text": f"{go}, but {lead}: {why['place']}. Ask the recruiter about your "
                                            "area or remote first."}
     if "place_office" in why:  # allowed through by its company's nearby office: conditional, never a plain Queue it
         return {"call": "stretch", "text": f"{go}, ask first: {why['place_office']}.",
@@ -278,7 +291,7 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     if said and said.action == "queue":
         return {"call": "apply", "text": f"{go}: {said.reasons[0]}."}
     if score is not None:
-        return {"call": "apply", "text": f"{go}: a strong fit ({_shown(fit)})."}
+        return {"call": "apply", "text": f"{go}: {_strong(fit)}."}
     return None
 
 

@@ -151,6 +151,82 @@ def test_a_posting_over_60_days_old_sinks_below_the_rest_and_says_to_check_it_is
     assert go(setup, entry(job(3, days=OLD_DAYS))).ranked[0].flags == []  # 60 days is still in
 
 
+def board_read(store, hours_ago=2, entry="lever:globex"):
+    """The board was read `hours_ago` before NOW, with jobs (board_checks.read_at); returns when, as the stamps are."""
+    read = NOW - timedelta(hours=hours_ago)
+    store.save_board_read(entry, 1.0, 5)
+    stamp = read.isoformat(timespec="microseconds")
+    store.db.execute("UPDATE board_checks SET read_at=? WHERE entry=?", (stamp, entry))
+    return read
+
+
+def old_one(setup, record, company="Globex"):
+    """A fit-100 posting 77 days old (job 1, with this record) against a fit-50 one 50 days old: the order it makes."""
+    return go(setup, entry(job(1, days=77, company=company), fit=100, record=record), entry(job(2, days=50), fit=50))
+
+
+def listed(read, minutes_before=1):
+    """A record of a job that read listed: store.sync stamped it just before the read was recorded."""
+    return {"last_seen": (read - timedelta(minutes=minutes_before)).isoformat(timespec="microseconds")}
+
+
+def test_an_old_posting_its_board_still_lists_is_ranked_by_the_rules_with_its_age_and_no_flag(setup):
+    _, store = setup
+    read = board_read(store)
+    old, fresh = job(1, days=77, company="Globex"), job(2, days=2, company="Globex")
+    got = go(setup, entry(old, fit=100, record=listed(read)), entry(fresh, fit=60),
+             entry(job(3, days=40, company="Globex"), fit=50))
+    pick = got.by_key()[old.key]
+    assert pick.flags == [] and pick.group == 0
+    assert pick.line == "Posted 77 days ago; pay above your floor; fit 100"
+    assert [r.rule for r in pick.card_reasons] == ["pay"]  # the card's meta line has the age, the ring the fit
+    assert "check it is still open" not in pick.line
+    assert keys(got) == ["2", "3", "1"]  # the 60+ day band is the last band, but inside the one group
+    # and it outranks an equally old posting with a worse fit: the usual value rules decide
+    other = job(4, days=77, company="Globex")
+    got = go(setup, entry(other, fit=70, record=listed(read)), entry(old, fit=100, record=listed(read)))
+    assert keys(got) == ["1", "4"]
+
+
+def test_an_old_posting_not_seen_on_its_boards_latest_read_stays_last_and_flagged(setup):
+    _, store = setup
+    read = board_read(store)
+    rows = {
+        "hand-added after the read": {"last_seen": (read + timedelta(minutes=30)).isoformat()},
+        "last seen on an older read": {"last_seen": (read - timedelta(days=1)).isoformat()},
+        "never stamped": {},
+    }
+    for what, record in rows.items():
+        got = old_one(setup, record)
+        assert keys(got) == ["2", "1"], what
+        assert got.ranked[1].flags[0].rule == "open" and got.ranked[1].line.endswith("check it is still open"), what
+    # a board that is not watched lists nothing the page can trust
+    board_read(store, entry="lever:hooli")
+    hooli = old_one(setup, listed(read), company="Hooli")
+    assert keys(hooli) == ["2", "1"] and hooli.ranked[1].flags[0].rule == "open"
+
+
+def test_an_old_posting_on_a_board_read_long_ago_stays_flagged(setup):
+    _, store = setup
+    read = board_read(store, hours_ago=24 * 4)  # past LISTED_DAYS
+    got = old_one(setup, listed(read))
+    assert keys(got) == ["2", "1"] and got.ranked[1].flags[0].rule == "open"
+    read = board_read(store, hours_ago=24 * 2)  # within it
+    assert old_one(setup, listed(read)).by_key()["lever:globex:1"].flags == []
+
+
+def test_a_posting_the_board_lists_that_is_not_old_or_that_may_have_closed_is_not_changed(setup):
+    _, store = setup
+    read = board_read(store)
+    got = go(setup, entry(job(1, days=OLD_DAYS, company="Globex"), record=listed(read)))
+    assert got.ranked[0].flags == []  # 60 days: in, listed or not
+    closed = {**listed(read), "closed": "2026-11-28T00:00:00+00:00"}
+    got = go(setup, entry(job(2, days=5, company="Globex"), record=closed))
+    assert got.ranked[0].flags[0].text == "the posting may have closed: check it is still open"  # found closed once
+    got = go(setup, entry(job(3, days=90, company="Globex"), record=closed))
+    assert got.ranked[0].group == 2 and got.ranked[0].flags[0].rule == "open"  # old and found closed: still checked
+
+
 def test_a_posting_that_may_have_closed_sinks_and_is_flagged(setup):
     got = go(setup, entry(job(1, days=2), record={"closed": "2026-11-28T00:00:00+00:00"}), entry(job(2, days=40)))
     assert keys(got) == ["2", "1"]

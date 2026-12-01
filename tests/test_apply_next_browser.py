@@ -66,8 +66,11 @@ def queue(watchlist, jobs):
         store.set_status([GLOBEX_ML, INITECH, ACME, GLOBEX_OLD], "queued")
         old, _ = store.find(GLOBEX_OLD)  # the fake board's date is read as today: make it the 90 days it should be
         old.posted = datetime.now(UTC) - timedelta(days=90, hours=1)
+        # ...and off its board's latest read (an old posting its board still lists ranks like any other, see applynext)
+        gone = (datetime.now(UTC) - timedelta(days=10)).isoformat(timespec="microseconds")
         with store.db:
-            store.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(old.to_dict()), GLOBEX_OLD))
+            store.db.execute("UPDATE jobs SET data=?, last_seen=? WHERE key=?",
+                             (json.dumps(old.to_dict()), gone, GLOBEX_OLD))
         for key, value in ((GLOBEX_ML, 90), (INITECH, 86), (ACME, 70), (GLOBEX_OLD, 80)):
             store.save_score(key, rid, {"score": value, "must_haves_met": 4, "must_haves_total": 4, "gaps": [],
                                         "summary": "", "scored_by": "claude:claude-sonnet-5-5", "flags": []})

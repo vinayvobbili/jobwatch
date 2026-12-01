@@ -693,7 +693,9 @@ def warnings(job: Job, f: Filters) -> list[str]:
     if f.min_salary and job.salary_min is not None and (job.salary_max or job.salary_min) < f.min_salary:
         out.append(f"pay {job.pay()} is below ${f.min_salary / 1000:.0f}K")
     if why := place_problem(job, f):
-        where = f"location: {'; '.join(job.locations[:3])}" + (f" ({why})" if why != "location" else "")
+        # job.places, as the card's chips say them ("Canada (Remote)" when the board's flag says remote), never a bare
+        # "location: Canada" beside a Remote chip
+        where = f"location: {'; '.join(job.places[:3])}" + (f" ({why})" if why != "location" else "")
         if office := office_nearby(job, f):
             where += f"; {office} has an office near you: ask the recruiter about working from it in the phone screen"
         if offer := remote_offered(job, f):
