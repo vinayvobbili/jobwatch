@@ -568,6 +568,20 @@ a.psrc .ico { flex: none; align-self: center; opacity: .6; transition: opacity .
 a.psrc:hover, a.psrc:focus-visible { text-decoration: underline; text-underline-offset: 2px; filter: brightness(1.07) saturate(1.1); transform: translateY(-1px); }
 a.psrc:hover .ico, a.psrc:focus-visible .ico { opacity: 1; }
 a.psrc:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* In a job's details, the chips for what you were told (Recruiter, Glassdoor, Ask) open the Pay details dialog: buttons that look as their chip does */
+button.psrc { appearance: none; border: 0; font-family: inherit; font-size: 12.5px; line-height: inherit; cursor: pointer;
+  transition: transform .15s, filter .15s; }
+button.psrc.psrc-none { border: 1px dashed var(--muted); opacity: .85; }
+button.psrc .ico { flex: none; align-self: center; opacity: .55; transition: opacity .15s; }
+button.psrc:hover, button.psrc:focus-visible { filter: brightness(1.07) saturate(1.1); transform: translateY(-1px); opacity: 1; }
+button.psrc:hover .ico, button.psrc:focus-visible .ico { opacity: 1; }
+button.psrc:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.payrow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 10px; }
+.payrow .psrcs { flex: 1 1 280px; min-width: 0; }
+.payrow .payedit { flex: none; margin: 2px 0 4px; }
+.dialog.story-dialog.pay-dialog, :root[data-width] .dialog.story-dialog.pay-dialog { max-width: 760px; }  /* a form, not a page: Wide and Full do not stretch it */
+.pay-dialog .sd-body .panel { border: 0; box-shadow: none; background: none; padding: 0; margin: 0; }
+@media (prefers-reduced-motion: reduce) { button.psrc { transition: none; } button.psrc:hover, button.psrc:focus-visible { transform: none; } }
 a.paylink { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 a.paylink:hover { text-decoration: underline; color: var(--accent); }
 a.paylink .ico { vertical-align: -1px; margin-left: 3px; opacity: .65; }
@@ -4631,18 +4645,33 @@ function toldPay(j) {
 // small external-link icon, opening the page where the figure can be checked in a new tab. The chip has no click of its
 // own, so link and chip never compete. Without an address (Recruiter and Ask, from your notes; a job added by hand) it
 // is a plain chip: never an empty or "#" link. Rendering a link sends nothing anywhere.
-function payChip(s) {
+// In a job's details (`edit`: a function that opens the Pay details dialog, given the button to give focus back to) the chips
+// for what you were told, Recruiter, Glassdoor and Ask, are the way to type it in: a chip that is not a link, with a value
+// or dimmed without one, is a button for that dialog; a chip that is a link stays a link.
+const PAY_TOLD = ["recruiter", "glassdoor", "ask"];
+const PAY_ADD = "Add what the recruiter said";
+function payChip(s, edit) {
   const cls = `psrc psrc-${s.key}${s.rate ? " rate" : ""}`, title = s.tip || s.detail || s.value, text = s.short || s.value;
-  if (!/^https?:\/\/\S+$/i.test(s.href || "")) return h("span", { class: cls, title }, h("b", {}, s.label), text);
+  if (!/^https?:\/\/\S+$/i.test(s.href || "")) {
+    if (edit && PAY_TOLD.includes(s.key)) return payEditChip(s, cls, `${title}. Click to change what the recruiter said`, text, edit);
+    return h("span", { class: cls, title }, h("b", {}, s.label), text);
+  }
   return h("a", { class: cls, href: s.href, target: "_blank", rel: "noopener noreferrer", title, "data-src": s.key,
     onclick: e => e.stopPropagation() }, h("b", {}, s.label), text, icon("external", 11));
 }
-function paySources(job) {
+function payEditChip(s, cls, title, text, edit) {
+  return h("button", { class: cls, type: "button", title, "data-src": s.key, "data-edit": "1",
+    onclick: e => { e.stopPropagation(); edit(e.currentTarget, s.value ? null : PAY_ADD); } },
+    h("b", {}, s.label), text, icon("pencil", 11));
+}
+function paySources(job, edit) {
   const items = job.pay_sources;
   if (!items) return job.pay ? h("span", { class: payClass("paychip", job.pay) }, job.pay) : null;
   return h("div", { class: "psrcs", "data-pay": job.key }, [...items.map(s => s.value
-    ? payChip(s)
-    : h("span", { class: "psrc psrc-none", title: s.reason }, h("b", {}, s.label), s.blank)),
+    ? payChip(s, edit)
+    : edit && PAY_TOLD.includes(s.key)
+      ? payEditChip(s, "psrc psrc-none", `${PAY_ADD}. ${s.reason}`, s.blank, edit)
+      : h("span", { class: "psrc psrc-none", title: s.reason }, h("b", {}, s.label), s.blank)),
     // A guess for a posting with no pay (estimate.py): always marked Est., with its basis on hover.
     job.est_pay ? h("span", { class: "psrc psrc-est", title: `${job.est_pay.detail} An estimate, not a posted figure.`,
       "data-est": job.key }, h("b", {}, "Est."), job.est_pay.label.replace(/^Est\. /, "")) : null,
@@ -4712,6 +4741,74 @@ function lcaWhy(l, src) {
       " too large for a browser to open: save it, then find a case number in its CASE_NUMBER column") : null];
 }
 
+// A job's pay chips and their working drawn again wherever they are on the page (its card, its details), from `j`.
+// The ones in the details dialog keep their way to the Pay details dialog.
+function repay(j) {
+  const key = CSS.escape(j.key);
+  document.querySelectorAll(`[data-pay="${key}"]`).forEach(el => el.replaceWith(paySources(j, el.closest("#dialog") ? payEditor(j) : null)));
+  document.querySelectorAll(`[data-paywhy="${key}"]`).forEach(el => el.replaceWith(payWhy(j)));
+}
+// What the details' pay chips and button call: the Pay details dialog for this job.
+const payEditor = j => (opener, title) => openPayDetails(j, opener, title);
+// The details' pay row: the chips, and the "Pay details" button that opens the dialog to type in what a recruiter said.
+function payRow(j) {
+  return h("div", { class: "payrow" }, paySources(j, payEditor(j)),
+    h("button", { class: "btn payedit", type: "button", "data-payedit": j.key,
+      title: "What a recruiter said about pay: the base, bonus, equity, what you asked for and what they offered",
+      onclick: e => payEditor(j)(e.currentTarget) }, icon("pencil", 13), " Pay details"));
+}
+// The Pay details form (the Comps tab's own: compForm) as a dialog above the details, for one job `j` (its details, with
+// the `comp` kept): Esc or a click outside closes only it, and focus goes back to `opener` (the button or chip that
+// opened it, else the details' button). Saving keeps it as the Comps tab's form does (/api/comp), draws the job's pay
+// chips again, and offers Undo.
+async function openPayDetails(j, opener, title) {
+  const heading = title || `Pay details: ${j.company}`;
+  const shade = h("div", { class: "overlay story-shade pay-shade", style: "display:flex", onclick: e => { if (e.target === shade) close(); } });
+  const box = h("div", { class: "dialog story-dialog pay-dialog", role: "dialog", "aria-modal": "true", "aria-label": heading, tabindex: "-1" });
+  const back = () => {
+    const to = opener && opener.isConnected ? opener : document.querySelector(`#dialog [data-payedit="${CSS.escape(j.key)}"]`);
+    if (to) to.focus();
+  };
+  const close = () => { shade.remove(); document.removeEventListener("keydown", keys, true); back(); };
+  const keys = e => { if (e.key === "Escape") { e.stopImmediatePropagation(); close(); } else if (e.key === "Tab") trapTab(box, e); };
+  document.addEventListener("keydown", keys, true);
+  const body = h("div", { class: "sd-body" });
+  let before = {};  // what was kept when the dialog opened: what Undo puts back
+  box.append(h("div", { class: "sd-head" }, icon("pencil", 18), h("h2", {}, heading), closeButton(close)), body);
+  shade.append(box);
+  document.body.append(shade);
+  box.focus();
+  const form = () => compForm({ key: j.key, company: j.company, comp: j.comp }, {
+    untitled: true, close,
+    saved: async () => {
+      close();
+      try { await refreshPay(j); } catch (e) { toast(`Saved, but the chips did not refresh: ${e.message}`); return; }
+      back();  // the chip that opened the dialog was drawn anew: the button takes the focus
+      toast(`Kept what the recruiter said about ${j.company}`, async () => {
+        try {
+          await api("/api/comp", { key: j.key, ...Object.fromEntries(COMP_FORM_FIELDS.map(k => [k, before[k] || ""])), note: before.note || "" });
+          await refreshPay(j);
+        } catch (e) { toast(`Not undone: ${e.message}`); }
+      }, null, "Undo", 8000);
+    },
+  });
+  try {
+    if (j.comp === undefined) j.comp = (await api("/api/job?key=" + encodeURIComponent(j.key))).comp;  // details drawn before the page kept it
+    before = { ...(j.comp || {}) };
+    fill(body, form());
+  } catch (e) { fill(body, h("p", { class: "error" }, e.message)); }
+  const first = box.querySelector("input");
+  if (first) first.focus();
+}
+// The job's details read again, after its pay details changed: its pay chips and working are drawn again on the page.
+async function refreshPay(j) {
+  const fresh = await api("/api/job?key=" + encodeURIComponent(j.key));
+  for (const k of ["comp", "pay_sources", "est_pay", "expected_pay", "lca_pay"]) j[k] = fresh[k];
+  detailsDirty = true;  // closing the details draws the cards behind them again, with their advice
+  repay(j);
+  watchPay([j], "details");
+}
+
 // Fills in expected pay that's still being looked up in the background, until none is left. One poll per
 // `scope`, so the Details dialog doesn't stop the page's.
 const payTimers = {};
@@ -4727,8 +4824,7 @@ function watchPay(jobs, scope = "page") {
         if (!(j.key in r.pay) || (r.pay[j.key] && r.pay[j.key].pending)) continue;
         j.expected_pay = r.pay[j.key];
         if (r.sources && r.sources[j.key]) j.pay_sources = r.sources[j.key];
-        document.querySelectorAll(`[data-pay="${CSS.escape(j.key)}"]`).forEach(el => el.replaceWith(paySources(j)));
-        document.querySelectorAll(`[data-paywhy="${CSS.escape(j.key)}"]`).forEach(el => el.replaceWith(payWhy(j)));
+        repay(j);
         // the advice and the bottom line again, now that the pay is known (a job applied to is past advice)
         if (r.advice && j.key in r.advice && !APPLIED.includes(j.status)) {
           Object.assign(j, r.advice[j.key]);
@@ -6019,7 +6115,7 @@ async function openDetails(key) {
           h("div", { class: "note-full", title: "The whole note, newest first" }, noteTimeline(j.note))] : null,
         linkNote(j),
         j.duplicate_of ? h("div", { class: "warns" }, dupeBadge(j.duplicate_of), " ", dupeNote(j.duplicate_of)) : null,
-        paySources(j),
+        payRow(j),
         payWhy(j),
         gapsLine(j.fit),
         storyNote(j.fit),
@@ -11710,26 +11806,30 @@ function compFormBox(title, hint, fields, extra, onsave) {
   const inputs = Object.fromEntries(fields.map(([k, , ph]) => [k, textInput(extra.values[k], ph)]));
   const note = extra.note ? areaInput([], extra.note.placeholder) : null;
   if (note) note.value = extra.values.note || "";
-  const close = () => { compView.editing = null; compView.health = null; render(); };
-  return panel(title, h("p", { class: "small muted" }, hint),
+  // `extra.close`, `extra.saved` and `extra.untitled`: the form as a dialog's body, which has its own head and goes away on its own
+  const close = extra.close || (() => { compView.editing = null; compView.health = null; render(); });
+  return panel(extra.untitled ? null : title, h("p", { class: "small muted" }, hint),
     h("div", { class: "comp-form" }, fields.map(([k, label]) => field(label, inputs[k])), note ? field("Note", note, null, "wide") : null),
     h("div", { class: "row actions", style: "margin-top:12px" },
       h("button", { class: "btn primary", onclick: async () => {
         try {
           await onsave({ ...Object.fromEntries(fields.map(([k]) => [k, inputs[k].value])), ...(note ? { note: note.value } : {}) });
-          close();
+          await (extra.saved || close)();
         } catch (e) { toast(e.message); }
       } }, "Save"),
       h("button", { class: "btn", onclick: close }, "Cancel")));
 }
-function compForm(o) {
-  const fields = [["base", "Base range they gave", "165-195K"], ["bonus", "Bonus", "10% target"],
-    ["equity", "Equity", "40K RSUs over 4 years"], ["signon", "Sign-on", "15K"], ["asked", "You asked for", "210-230K"],
-    ["offered", "They offered", "180K"], ["glassdoor", "Glassdoor (typed in by you)", "170-210K"],
-    ["role", "Role: product, customer or internal", "product"], ["career_note", "Career note", "observability product, staff IC"]];
+const COMP_FORM = [["base", "Base range they gave", "165-195K"], ["bonus", "Bonus", "10% target"],
+  ["equity", "Equity", "40K RSUs over 4 years"], ["signon", "Sign-on", "15K"], ["asked", "You asked for", "210-230K"],
+  ["offered", "They offered", "180K"], ["glassdoor", "Glassdoor (typed in by you)", "170-210K"],
+  ["role", "Role: product, customer or internal", "product"], ["career_note", "Career note", "observability product, staff IC"]];
+const COMP_FORM_FIELDS = COMP_FORM.map(([k]) => k);
+// The Pay details form for one job (`o`: key, company and the kept comp). On the Comps tab it replaces the table's head; as
+// a dialog (openPayDetails) `nav` is { close, saved, untitled } (see compFormBox).
+function compForm(o, nav = {}) {
   return compFormBox(`Pay details: ${o.company}`,
     "As the recruiter said them. Amounts like 165-195K are read to mark the highest; blank clears a field. Role and career note feed the career part of the suggestion.",
-    fields, { values: o.comp, note: { placeholder: "e.g. 195K most likely their max" } },
+    COMP_FORM, { values: o.comp || {}, note: { placeholder: "e.g. 195K most likely their max" }, ...nav },
     values => api("/api/comp", { key: o.key, ...values }));
 }
 function healthForm(name, h0) {

@@ -87,6 +87,13 @@ steps aside and is never written over it.
 - **Recruiter** and **Ask** are from your own notes and emails, so they are never links; their hover says "From your
   notes". A job you added by hand with no posting link has no link on its Posted chip either.
 
+**Type in what a recruiter said from the job's details.** Open a job's **Details** and click **Pay details** beside
+its pay chips, or click the Recruiter, Ask or (dimmed) Glassdoor chip itself (the dimmed ones say "Add what the
+recruiter said"; a chip that is a link, such as Posted, stays a link). The same form as on the Comps tab opens as a
+dialog above the details: base, bonus, equity, sign-on, what you asked for, what they offered, Glassdoor, role, career
+note and a note. Save keeps it (the same as `jobwatch comp`) and the chips and the card behind show it at once, with an
+Undo for 8 seconds. Esc closes only the dialog and puts the focus back on the button you used.
+
 Showing a link sends nothing anywhere: no site is contacted until you click it. The same links are in the card's
 "How the pay was worked out" (a **Sources** line), and the Comps table's Glassdoor row links to the same search.
 

@@ -16,6 +16,14 @@
   (hover: "From the recruiter, not a posted range"); the Queue and Today cards show it as their Recruiter chip. A posted
   pay always wins and is never overwritten by it.
 
+- Added: **type in what a recruiter said about pay from a job's details.** The Pay details form was only on the Comps
+  tab, so a job card had no way to record a recruiter's base, bonus, what you asked for or what they offered. The
+  details now have a **Pay details** button beside the pay chips, and the Recruiter, Ask and dimmed Glassdoor chips
+  open the same form (a title says "Add what the recruiter said"); a chip that is a link stays a link. It is the Comps
+  tab's own form (`compForm`, no second copy of the fields) as a dialog above the details on the dialog stack: Esc
+  closes only it, focus goes back to the button, and Save (the same `/api/comp`) draws the chips and the card behind
+  again with no reload, with an 8-second Undo. `/api/job` also returns the kept `comp` for the form.
+
 - Fixed: **a job card no longer contradicts itself.** One remote card (header "United States (Remote) +1 more", fit
   100) also said "it's a stretch: on-site in United States; Canada" and showed "In its favor" behind a red cross. Root
   causes, each fixed where it was: (1) a posting that said "there is no minimum in-office requirement" was read as

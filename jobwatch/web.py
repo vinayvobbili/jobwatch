@@ -2203,6 +2203,7 @@ class App:
                     "link_note": job.link_note or None, "staffing": cfg.staffing(job),
                     "pay": job.pay(), "salary_max": job.salary_max, "pay_per": job.pay_per or None,
                     "told_pay": comps.told_pay(job.pay(), store.comp(job.key)),
+                    "comp": store.comp(job.key),  # what a recruiter said about pay: the Pay details form's values
                     "locations": job.places, "text": job.to_text(),
                     "contacts": known.at(job.display_company, job.company) if known else [],
                     "find_referral": contacts.linkedin_search(job.display_company),

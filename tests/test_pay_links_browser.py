@@ -82,7 +82,7 @@ def check_posted_only(chips):
     assert chips.locator('a[href=""], a[href="#"], a:not([href])').count() == 0
 
 
-def check_links(chips):
+def check_links(chips, editable=False):
     by = {a.get_attribute("data-src"): a for a in chips.locator("a.psrc").all()}
     assert set(by) == {"levels", "glassdoor"}  # the posting lists no pay: no Posted link, its dashed chip says so
     for src, a in by.items():
@@ -95,10 +95,11 @@ def check_links(chips):
     assert by["glassdoor"].get_attribute("href").startswith(
         "https://www.glassdoor.com/Search/results.htm?keyword=Acme%20Senior%20Software%20Engineer")
     assert "Glassdoor salary search" in by["glassdoor"].get_attribute("title")
-    # from your notes: a plain chip with the words on hover, never a link
+    # from your notes: a plain chip with the words on hover, never a link (in the Details dialog a button that opens the
+    # Pay details form: tests/test_pay_details_dialog_browser.py)
     recruiter = chips.locator(".psrc-recruiter")
     sync_api.expect(recruiter).to_have_count(1)
-    assert recruiter.evaluate("e => e.tagName") == "SPAN"
+    assert recruiter.evaluate("e => e.tagName") == ("BUTTON" if editable else "SPAN")
     assert recruiter.get_attribute("title").startswith("From your notes")
     assert chips.locator('a[href=""], a[href="#"], a:not([href])').count() == 0  # never an empty or "#" link
 
@@ -130,7 +131,7 @@ def test_the_details_dialog_has_the_same_links_and_a_sources_line(estimated, qui
     acme_card(quiet).get_by_role("button", name="Details", exact=True).click()
     dialog = quiet.locator("#dialog")
     sync_api.expect(dialog.locator(".psrcs a.psrc[data-src=levels]")).to_be_visible(timeout=15000)
-    check_links(dialog.locator(".psrcs"))
+    check_links(dialog.locator(".psrcs"), editable=True)
     sources = dialog.locator(".paysrcs")
     sync_api.expect(sources).to_contain_text("Sources:")
     assert sources.locator("a").first.get_attribute("href") == LEVELS_PAGE
