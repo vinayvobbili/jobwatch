@@ -69,6 +69,7 @@ from . import (
     reached,
     referrals,
     rehearse,
+    relink,
     reminders,
     reply,
     report,
@@ -813,6 +814,18 @@ def cmd_fill_text(args, cfg, store):
         return
     out = filltext.fill_text(cfg, store, statuses=statuses, limit=args.limit, dry_run=args.dry_run)
     print(filltext.summary(out, args.dry_run))
+
+
+def cmd_relink(args, cfg, store):
+    """`relink KEY URL`: make URL the job's link, keeping the old one as the second link, and read the posting's text
+    from it (see relink.py). Nothing else about the job changes."""
+    text = None
+    if args.text:
+        text = sys.stdin.read() if str(args.text) == "-" else args.text.expanduser().read_text(encoding="utf-8")
+        if not text.strip():
+            raise ValueError(f"{args.text} is empty: leave --text out to read the posting from the link")
+    print(relink.summary(relink.relink(cfg, store, args.key, args.url, text=text, keep_old=args.keep_old,
+                                       reason=args.reason, dry_run=args.dry_run)))
 
 
 def cmd_link_activity(args, cfg, store):
@@ -2885,6 +2898,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=filltext.CAP, help=f"jobs looked at in a run (default {filltext.CAP})")
     p.add_argument("--dry-run", action="store_true", help="say what would be filled in; record nothing")
     p.set_defaults(func=cmd_fill_text)
+
+    p = sub.add_parser("relink", help="give a tracked job a different link (a recruiter's posting for a LinkedIn "
+                       "alert's): the old link stays as its second; the text is read from the new link")
+    p.add_argument("key", help="the job's key, posting id or company")
+    p.add_argument("url", help="the new link (http or https, no sign-in in it)")
+    p.add_argument("--text", type=Path, metavar="FILE", help="the posting's text, instead of reading it from the link "
+                   "(- reads stdin); it replaces the text there")
+    p.add_argument("--keep-old", dest="keep_old", action="store_true", default=True, help="keep the old link as the "
+                   "job's second link, the card's Also on link (the default)")
+    p.add_argument("--drop-old", dest="keep_old", action="store_false", help="don't keep the old link as the second "
+                   "link (it is still in the note line)")
+    p.add_argument("--reason", default="", metavar="WORDS", help='say where the link came from in the note line '
+                   '("from the recruiter")')
+    p.add_argument("--dry-run", action="store_true", help="read the link and say what would change; record nothing")
+    p.set_defaults(func=cmd_relink, read_only_when_dry=True)
 
     p = sub.add_parser("link-activity", help="link the Activity rows that name no job yet to the one job each "
                        "names (company and title, when exactly one job has them)")

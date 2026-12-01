@@ -66,6 +66,29 @@ round, jobwatch reads the words as before. An application added by hand with onl
 later with `--text` (a copy from a job board, or `-` to paste it), so it can be scored and `jobwatch prep`
 has something to work from; the posting kept with the application is replaced with it.
 
+### A better link for a job you already track
+
+A job tracked from a LinkedIn alert keeps the LinkedIn link, and its title opens it, even after a recruiter sends
+the real posting. `jobwatch relink` gives the job that link without touching anything else:
+
+```
+jobwatch relink KEY "https://initech.example/careers/principal-engineer" --reason "from the recruiter"
+jobwatch relink KEY URL --text posting.txt     # the posting's text from a file (- reads stdin), not from the link
+jobwatch relink KEY URL --drop-old             # don't keep the old link as the second one
+jobwatch relink KEY URL --dry-run              # read the link, say what would change, record nothing
+```
+
+The new link becomes the job's own, and the old one stays as its second link (the card's "Also on LinkedIn" link; the
+default, `--keep-old`). A dated line in the note says what changed and holds the old link. When the job has no posting
+text, or only what LinkedIn or Indeed showed, jobwatch reads it from the new link: a board it reads, the page's
+job-posting markup, or the page's plain text (a hiring tool's page such as Breezy's), where the site's robots.txt allows.
+When the page can't be read, the link is still set, the text there stays, and the command says so; it never invents
+text. A job with a company-page text already keeps it unless you pass `--text`. The key, status, applied day,
+the notes already there, rounds, package and follow-ups never change. A link that is another tracked job's own is
+refused with that job's key (it is probably the same opening: `jobwatch dupes`), and so is a link that isn't http or
+https or has a user name or password in it. It is for jobs added by hand or from an alert; a job from a watched board
+keeps its board's link. (`jobwatch mark KEY --url` sets a link too, but doesn't keep the old one.)
+
 ## Applications that go quiet
 
 Many applications never get a reply, and their follow-up days pile up in the past. An application with no news

@@ -26,6 +26,17 @@
   its board's latest read (added by hand, alert-only, a board you do not watch, seen on an older read) still goes
   last with the flag.
 
+- Added: **`jobwatch relink KEY URL` gives a job you already track a better link.** A job tracked from a LinkedIn
+  alert kept the LinkedIn link as its own, and its title opened it, even after a recruiter sent the real posting; the
+  only ways to change a link were `jobwatch add`, which could start a second application, and `mark --url`, which
+  dropped the old link. `relink` makes the new link the job's own, keeps the old one as its second link (the card's
+  "Also on" link; `--drop-old` to not), reads the posting's text from the new link when the job has none or has only
+  what LinkedIn or Indeed showed (a board jobwatch reads, the page's job-posting markup, or its plain text, as for a
+  Breezy page; `--text FILE` gives it instead), and adds a dated note line holding the old link. It never changes the
+  key, status, applied day, earlier notes, rounds, package or follow-ups, and a page it can't read leaves the text there
+  alone and says so. It refuses a link that is another tracked job's (naming it, and pointing to `jobwatch dupes`),
+  a link that isn't http or https, and one with a sign-in in it. `--dry-run` reads the link and records nothing.
+
 - Fixed: **a personality trait is no longer a gap.** A posting's "Positive mindset and can-do attitude", "Self-starter",
   "Team player", "Strong communication skills" or "Passion for ..." has no line on a resume that shows it, so it always
   scored as not met: it sat in the Gaps row and pulled the must-haves count and the fit down. Two changes. The scorer is

@@ -2129,6 +2129,30 @@ def page_posting(url: str, get=None) -> Job:
                              company_name=_sitemap_company(host)), get)
 
 
+PAGE_TEXT_MIN = 200  # a page with less readable text than this is not a posting
+# What a page holds that isn't its text: scripts, styles, the head, menus, the site's header and footer, comments
+_NOT_PAGE_TEXT = re.compile(r"<(script|style|head|noscript|svg|nav|footer|header)\b.*?</\1\s*>|<!--.*?-->",
+                            re.I | re.S)
+
+
+def page_text(url: str, get=None) -> str:
+    """The readable text of a posting's page on a site jobwatch has no reader for and whose page carries no JobPosting
+    markup (a hiring tool's own page, as Breezy's is: the description is in the page's body): for a job whose
+    link was given by hand. Read where robots.txt allows, once. Raises SourceError, saying why, when the page can't be
+    read, or has no more text than a menu and a footer."""
+    parsed = urlparse(url if "//" in url else f"https://{url}")
+    if not parsed.netloc:
+        raise SourceError(f"{url} isn't a web address")
+    host, link = parsed.netloc.lower(), parsed._replace(scheme="https", fragment="").geturl()
+    get = get or get_text
+    if not _site_robots(host, get)[1](link):
+        raise SourceError(f"{host}'s robots.txt doesn't allow reading {link}")
+    text = html_to_text(_NOT_PAGE_TEXT.sub(" ", get(link) or ""))
+    if len(text) < PAGE_TEXT_MIN:
+        raise SourceError(f"{link}: the page has no posting text on it (it may need a script or a sign-in to show it)")
+    return text
+
+
 def _sitemap_peek(host: str, get) -> list[Job]:
     """The roles on a site if its sitemap links job pages and a few of them carry JobPosting markup, else []."""
     get = get or get_text

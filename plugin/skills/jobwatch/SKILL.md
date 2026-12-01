@@ -126,7 +126,10 @@ exactly what was sent.
   browser (never a link: jobwatch doesn't fetch linkedin.com). Use it for who an interviewer is.
 - `check_postings`: whether queued jobs and open applications are still posted.
 - `list_jobs`: jobs by status. `find_duplicates`: the same opening tracked twice.
-- `add_application`: an application found elsewhere, from its link or pasted text.
+- `add_application`: an application found elsewhere, from its link or pasted text. For a job already tracked from a
+  LinkedIn alert that a recruiter then gave the real posting link for, never add it again (that makes a duplicate
+  application): tell the user to run `jobwatch relink KEY URL`, which makes the link the job's own, keeps the LinkedIn
+  link as its second and reads the posting's text, leaving its status, notes and dates alone.
 - `list_skill_gaps`: what the matching jobs ask for that the resume doesn't show, with courses to close it.
 - `list_boards`, `remove_board`, `dismiss_suggested_board`: manage the watchlist.
 

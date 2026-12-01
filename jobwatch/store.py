@@ -874,6 +874,19 @@ class Store:
             with self.db:
                 self.db.execute("UPDATE jobs SET alert_url=COALESCE(alert_url, ?) WHERE key=?", (url.strip(), key))
 
+    def clear_alert_url(self, key: str):
+        """Forget the second link (a link given for the job has become its first)."""
+        with self.db:
+            self.db.execute("UPDATE jobs SET alert_url=NULL WHERE key=?", (key,))
+
+    def keys_with_url(self, urls: list[str]) -> list[str]:
+        """The keys of the jobs whose own link is exactly one of these, in key order."""
+        if not urls:
+            return []
+        rows = self.db.execute("SELECT key FROM jobs WHERE json_extract(data, '$.url') IN "
+                               f"({','.join('?' * len(urls))}) ORDER BY key", urls)
+        return [r["key"] for r in rows]
+
     def linkedin_indeed_jobs(self) -> list[tuple[Job, dict]]:
         """(job, record) pairs of the open jobs added by hand or from an alert whose link goes to LinkedIn or Indeed
         (the caller tells a posting's link from another page there) and that have their posting text: the ones the
