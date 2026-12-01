@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fixed: **the Comps tab's Compare "Add" button no longer does nothing in silence.** With an empty box it clicked and
+  nothing happened; with a job or company already in the comparison it quietly skipped it. Add is now dimmed, with a
+  tooltip ("Type a job or company first"), while the box is empty and turns on as soon as something is typed or a
+  suggestion picked; adding one that is already there says "Already in the comparison" and lights its chip for a
+  moment. The box's hint is now a plain instruction ("To add a job or company, type its name here, then click Add"),
+  and the box is wide enough to show all of it. The picked chips wrap onto more rows (a long "Company: Title" breaks
+  inside its chip) so every one stays in view in a narrow window.
+
 - Added: **name the end client of a job found through a staffing firm.** A job from a recruiter is tracked under the
   firm's name, and there was no way to name the client once it came out: `add` refused ("already tracked"), `resolve
   --name` only works for unnamed-client board rows, and nothing renamed. New `jobwatch client KEY "Globex Health"` makes
