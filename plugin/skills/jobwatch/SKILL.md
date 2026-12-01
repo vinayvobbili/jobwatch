@@ -135,6 +135,9 @@ exactly what was sent.
   LinkedIn alert that a recruiter then gave the real posting link for, never add it again (that makes a duplicate
   application): tell the user to run `jobwatch relink KEY URL`, which makes the link the job's own, keeps the LinkedIn
   link as its second and reads the posting's text, leaving its status, notes and dates alone.
+  Likewise when a staffing firm's job turns out to have a named client: never add it again; tell the user to run
+  `jobwatch client KEY "Client name"` (`--clear` undoes it), which makes the client the company, keeps the firm as
+  "via" in the title and the Staffing firm tag, and keeps the key and everything on the job.
 - `list_skill_gaps`: what the matching jobs ask for that the resume doesn't show, with courses to close it.
 - `list_boards`, `remove_board`, `dismiss_suggested_board`: manage the watchlist.
 

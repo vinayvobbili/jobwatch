@@ -5052,6 +5052,7 @@ function dupeNote(d) {
 // row says what to do about it (ask the client's name), so the tag itself doesn't warn.
 const STAFFING_TIPS = {
   marked: "Marked by you as a staffing firm.",
+  via: "Found through a staffing firm: the end client is named, the firm is in the title (via ...).",
   guessed: "Guessed from the posting (the company's name, or wording such as “our client” or C2C). " +
     "Mark the company as a staffing firm to be sure." };
 function staffingBadge(job) {
@@ -5061,6 +5062,7 @@ function staffingBadge(job) {
 // The toggle in the job's details: marks the company (as the card shows it) a staffing firm, or takes the mark off. It
 // saves at once; a failed save puts it back and says why; the toast undoes it. `onChange(job)` redraws the details.
 function staffingToggle(j, onChange) {
+  if (j.staffing === "via") return null;  // the client is named: the firm is in the title, and the client is no staffing firm
   const on = j.staffing === "marked";
   const b = h("button", { class: "btn small staff-toggle", type: "button", "aria-pressed": String(on),
     title: on ? "Take the staffing firm mark off this company" : "Mark this company as a staffing firm: its jobs go after other companies' in Apply next, never left out" },

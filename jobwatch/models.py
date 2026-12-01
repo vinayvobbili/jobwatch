@@ -34,6 +34,9 @@ class Job:
     posting_url: str = ""
     # An HN post's links to boards jobwatch can read ("greenhouse:acme"): ones to suggest watching. Not read.
     boards: list[str] = field(default_factory=list)
+    # The staffing firm a job was found through, once its end client is named (`jobwatch client KEY NAME`): company_name
+    # is then the client's, and this is the firm's. "" for every other job.
+    agency: str = ""
 
     @property
     def key(self) -> str:

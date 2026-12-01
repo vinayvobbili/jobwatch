@@ -8,7 +8,14 @@ installed. Every person and company is made up."""
 import pytest
 
 from .test_browser import browser, page, sync_api, watchlist  # noqa: F401 (fixtures)
-from .test_referrals_page import card, company_names, open_referrals, quiet_page, referrals_page, row  # noqa: F401 (fixtures)
+from .test_referrals_page import (  # noqa: F401 (fixtures)
+    card,
+    company_names,
+    open_referrals,
+    quiet_page,
+    referrals_page,
+    row,
+)
 
 
 def add_button(page):

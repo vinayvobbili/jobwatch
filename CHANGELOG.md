@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Added: **name the end client of a job found through a staffing firm.** A job from a recruiter is tracked under the
+  firm's name, and there was no way to name the client once it came out: `add` refused ("already tracked"), `resolve
+  --name` only works for unnamed-client board rows, and nothing renamed. New `jobwatch client KEY "Globex Health"` makes
+  the client the job's company (its card, `comps`, `health`, `comp`, `calendar`, the company page, people you know),
+  keeps the firm as "via" at the end of the title ("... (via Initech Staffing)") and in the job's new `agency` field, so
+  the Staffing firm tag and warning stay (a new "via" kind, never a toggle that would mark the client). The key, status,
+  notes, rounds, reminders, calendar events, pay kept with `comp`, package and follow-ups never change; a dated note line
+  says what happened, and the output says whether health is kept under the client's name yet. `jobwatch client KEY
+  --clear` (or an empty name) puts the firm back and takes the "via" off the title. For jobs added by hand or from an
+  alert; a board's job gets its company from the board.
+
 - Fixed: **a posting that states one base figure now has a posted pay, and `relink` reads it.** A posting saying "$180,000
   annual base salary target, plus bonus and equity" kept no posted pay, because only ranges, labelled fields and
   hourly wages were read. A single figure beside a base, starting or target word ("base salary target of $150K",

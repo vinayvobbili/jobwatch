@@ -34,6 +34,7 @@ from . import (
     backup,
     boardfirst,
     chat,
+    client,
     closed_notice,
     company,
     comps,
@@ -840,6 +841,12 @@ def cmd_repay(args, cfg, store):
     else:
         print(f"{job.key}: the posting text states no pay" if job.description.strip()
               else f"{job.key}: it has no posting text to read a pay from")
+
+
+def cmd_client(args, cfg, store):
+    """`client KEY NAME`: name the end client of a job found through a staffing firm (the firm stays as "via", see
+    client.py); `client KEY --clear` (or an empty NAME) puts the firm back."""
+    print(client.summary(client.name_client(store, args.key, args.name, clear=args.clear)))
 
 
 def cmd_link_activity(args, cfg, store):
@@ -2936,6 +2943,15 @@ def build_parser() -> argparse.ArgumentParser:
                    '("from the recruiter")')
     p.add_argument("--dry-run", action="store_true", help="read the link and say what would change; record nothing")
     p.set_defaults(func=cmd_relink, read_only_when_dry=True)
+
+    p = sub.add_parser("client", help="name the end client of a job found through a staffing firm: the client becomes "
+                       "its company (card, comps, health, comp, calendar), the firm stays as \"via\" in the title and "
+                       "keeps the Staffing firm tag; the key and everything kept on the job stay")
+    p.add_argument("key", help="the job's key, posting id or company")
+    p.add_argument("name", nargs="?", default="", help="the client's name (an empty name does what --clear does)")
+    p.add_argument("--clear", action="store_true", help="undo it: the staffing firm is the company again and the "
+                   "via is taken off the title")
+    p.set_defaults(func=cmd_client)
 
     p = sub.add_parser("repay", help="read a job's posted pay again from its saved posting text, when it has none")
     p.add_argument("key", help="the job's key, posting id or company")

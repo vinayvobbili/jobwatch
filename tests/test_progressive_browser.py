@@ -11,7 +11,13 @@ import pytest
 from jobwatch import config
 from jobwatch.store import Store
 
-from .test_browser import assert_no_object_text, browser, jobs, sync_api, watchlist  # noqa: F401  (the same fake boards and browser)
+from .test_browser import (  # noqa: F401  (the same fake boards and browser)
+    assert_no_object_text,
+    browser,
+    jobs,
+    sync_api,
+    watchlist,
+)
 
 expect = sync_api.expect
 

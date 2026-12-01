@@ -92,6 +92,25 @@ refused with that job's key (it is probably the same opening: `jobwatch dupes`),
 https or has a user name or password in it. It is for jobs added by hand or from an alert; a job from a watched board
 keeps its board's link. (`jobwatch mark KEY --url` sets a link too, but doesn't keep the old one.)
 
+### Naming the client of a staffing firm's job
+
+A recruiter's job is tracked under the firm's name, and the real employer often comes out only in a later call.
+`jobwatch client` names it without losing anything kept on the job:
+
+```
+jobwatch client KEY "Globex Health"     # the client becomes the company; the firm stays as "via"
+jobwatch client KEY --clear             # undo it (an empty name does the same)
+```
+
+The client is now the job's company everywhere: its card, `comps`, `calendar`, `jobwatch company`, and the name its
+health (`jobwatch health "Globex Health" ...`) and people you know are looked up under. The firm stays on the job as
+"via": at the end of the title ("Principal Engineer (via Initech Staffing)"; a title that already says "via" the firm
+is left as it is) and as the card's Staffing firm tag and warning, which the client's name doesn't get. The firm's own
+health is no longer the job's. The key (it keeps the firm's name), status, notes, rounds, reminders, calendar
+events, pay kept with `comp`, package and follow-ups are never touched; a dated line in the note says what changed
+and `--clear` puts the firm back. Naming a different client later keeps the first firm; the same client again changes
+nothing. It is for jobs added by hand or from an alert; a job from a watched board gets its company from the board.
+
 ## Applications that go quiet
 
 Many applications never get a reply, and their follow-up days pile up in the past. An application with no news

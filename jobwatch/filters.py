@@ -440,7 +440,10 @@ STAFFING_TAG = "Staffing firm"
 # What the tag says it rests on, for its tooltip: the person's own mark, or the guess below.
 STAFFING_MARKED = "marked"
 STAFFING_GUESSED = "guessed"
+STAFFING_VIA = "via"  # the end client is named; the firm it came through is kept on the job (`jobwatch client`)
 STAFFING_WHY = {STAFFING_MARKED: "Marked by you as a staffing firm.",
+                STAFFING_VIA: "Found through a staffing firm: the end client is named, the firm is in the title "
+                              "(via ...).",
                 STAFFING_GUESSED: "Guessed from the posting (the company's name, or wording such as “our client” or "
                                   "C2C). Mark the company as a staffing firm to be sure."}
 
@@ -460,10 +463,13 @@ def guessed_staffing(job: Job) -> bool:
 
 
 def staffing_source(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | None:
-    """Why the job counts as a staffing firm's: "marked" (its company is on the staffing_firms you keep), "guessed"
-    (the posting looks like an agency's: staffing_firm) or None. A mark wins over a guess."""
+    """Why the job counts as a staffing firm's: "marked" (its company is on the staffing_firms you keep), "via" (its
+    end client was named and the firm kept on the job: Job.agency), "guessed" (the posting looks like an agency's:
+    staffing_firm) or None. A mark wins over "via", and "via" over a guess."""
     if marked_staffing(job, names):
         return STAFFING_MARKED
+    if job.agency:
+        return STAFFING_VIA
     return STAFFING_GUESSED if guessed_staffing(job) else None
 
 
