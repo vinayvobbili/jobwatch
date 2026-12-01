@@ -105,7 +105,8 @@ jobwatch client KEY --clear             # undo it (an empty name does the same)
 The client is now the job's company everywhere: its card, `comps`, `calendar`, `jobwatch company`, and the name its
 health (`jobwatch health "Globex Health" ...`) and people you know are looked up under. The firm stays on the job as
 "via": at the end of the title ("Principal Engineer (via Initech Staffing)"; a title that already says "via" the firm
-is left as it is) and as the card's Staffing firm tag and warning, which the client's name doesn't get. The firm's own
+is left as it is) and as the card's "via Initech Staffing" tag and warning ("ask full-time vs contract"), which the
+client's name doesn't get as a Staffing firm. The firm's own
 health is no longer the job's. The key (it keeps the firm's name), status, notes, rounds, reminders, calendar
 events, pay kept with `comp`, package and follow-ups are never touched; a dated line in the note says what changed
 and `--clear` puts the firm back. Naming a different client later keeps the first firm; the same client again changes

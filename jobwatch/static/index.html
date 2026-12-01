@@ -5062,7 +5062,8 @@ const STAFFING_TIPS = {
     "Mark the company as a staffing firm to be sure." };
 function staffingBadge(job) {
   return job?.staffing ? h("span", { class: "badge staffing", "data-staffing": job.staffing,
-    title: STAFFING_TIPS[job.staffing] || "" }, "Staffing firm") : null;
+    title: STAFFING_TIPS[job.staffing] || "" },
+    job.staffing === "via" && job.agency ? `via ${job.agency}` : "Staffing firm") : null;  // the client is named: the firm only
 }
 // The toggle in the job's details: marks the company (as the card shows it) a staffing firm, or takes the mark off. It
 // saves at once; a failed save puts it back and says why; the toast undoes it. `onChange(job)` redraws the details.

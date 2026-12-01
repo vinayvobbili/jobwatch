@@ -49,8 +49,9 @@ def site_of(host: str) -> str:
 
 def _names(job: Job) -> set[str]:
     """The company's name (also without its "&": Globex & Initech is globexinitech.com as often as
-    globexandinitech.com), and its board's when that's a plain name (a Workday board's isn't)."""
-    board = key(job.company) if re.fullmatch(r"[a-z0-9-]+", job.company or "") else ""
+    globexandinitech.com), and its board's when that's a plain name (a Workday board's isn't). Not for a job whose
+    client is named (Job.agency): its board name is the staffing firm's, and the client's logo is not the firm's."""
+    board = key(job.company) if re.fullmatch(r"[a-z0-9-]+", job.company or "") and not job.agency else ""
     name = job.display_company or ""
     return {k for k in (key(name), key(name.replace("&", " ")), board) if len(k) >= MIN_NAME}
 

@@ -832,7 +832,8 @@ class App:
                 "same_title": len(e.same_title), "keys": e.keys,
                 "find_referral": contacts.linkedin_search(j.display_company), "salary_max": j.salary_max,
                 "pay_per": j.pay_per or None, "warnings": e.warnings, "link_note": j.link_note or None,
-                "staffing": e.staffing,  # "marked" (by you), "guessed" (from the posting) or null
+                "staffing": e.staffing,  # "marked" (by you), "via" (client named), "guessed" (posting) or null
+                "agency": j.agency or None,  # the staffing firm, when "via"
                 "duplicate_of": e.duplicate.to_dict() if e.duplicate else None,
                 # from a LinkedIn or Indeed alert or list, and found on the company's own board: its posting there
                 "company_posting": boardfirst.company_posting(j, e.record) or None,
@@ -2201,6 +2202,7 @@ class App:
             fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id)) if resume else None
             return {"key": job.key, "title": job.title, "company": job.display_company, "url": job.url,
                     "link_note": job.link_note or None, "staffing": cfg.staffing(job),
+                    "agency": job.agency or None,
                     "pay": job.pay(), "salary_max": job.salary_max, "pay_per": job.pay_per or None,
                     "told_pay": comps.told_pay(job.pay(), store.comp(job.key)),
                     "comp": store.comp(job.key),  # what a recruiter said about pay: the Pay details form's values

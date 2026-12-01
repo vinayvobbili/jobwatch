@@ -399,8 +399,9 @@ def get_job(key: Key) -> dict:
     text, the warning to heed; null when there's none. Check it before drafting a referral request or an
     application. staffing_firm, when the posting is from a staffing or recruiting agency (one the person marked with
     set_company_staffing, or one guessed from the posting), is the warning to heed (ask the client's name, and
-    full-time vs contract); null otherwise. staffing says which: marked (by the person) or guessed (from the
-    posting's wording). pay_sources has one entry per pay source,
+    full-time vs contract); null otherwise. staffing says which: marked (by the person), via (the client is named:
+    the job's company is the client's and agency is the firm it came through, so the warning is only "via <agency>:
+    ask full-time vs contract") or guessed (from the posting's wording). pay_sources has one entry per pay source,
     in order: posted (the posting's range), levels (Levels.fyi), lca (H-1B filings), recruiter (what set_comp kept),
     glassdoor (only what the person typed in: never fetched) and ask (the base to ask for); each is {label, value,
     reason, blank, ...}: value is null when the source has nothing, and reason says why (blank is TBD when it will be
@@ -429,7 +430,8 @@ def get_job(key: Key) -> dict:
                                                                               result=result)) else None,
                 "locations": job.places, "text": job.to_text(), **rec,
                 "duplicate_of": same.to_dict() if same else None,
-                "staffing_firm": staffing_firm(job, cfg.staffing_firms), "staffing": cfg.staffing(job), "fit": fit,
+                "staffing_firm": staffing_firm(job, cfg.staffing_firms), "staffing": cfg.staffing(job),
+                "agency": job.agency or None, "fit": fit,
                 "unscored_reason": None if fit else unscored_reason(cfg, store, job, record=rec),
                 "contacts": known.at(job.display_company, job.company) if known else [],
                 "find_referral": contacts.linkedin_search(job.display_company),

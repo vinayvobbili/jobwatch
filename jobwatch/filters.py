@@ -465,12 +465,27 @@ def guessed_staffing(job: Job) -> bool:
 def staffing_source(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | None:
     """Why the job counts as a staffing firm's: "marked" (its company is on the staffing_firms you keep), "via" (its
     end client was named and the firm kept on the job: Job.agency), "guessed" (the posting looks like an agency's:
-    staffing_firm) or None. A mark wins over "via", and "via" over a guess."""
+    staffing_firm) or None. A job with its client named is "via" the firm (its board name is the firm's, so only a
+    mark of the client's own name makes it "marked"); otherwise a mark wins over a guess."""
+    if job.agency:
+        mine = company_key(job.display_company)
+        return STAFFING_MARKED if any(company_key(str(n)) == mine for n in names) else STAFFING_VIA
     if marked_staffing(job, names):
         return STAFFING_MARKED
-    if job.agency:
-        return STAFFING_VIA
     return STAFFING_GUESSED if guessed_staffing(job) else None
+
+
+def staffing_label(kind: str | None, agency: str = "") -> str:
+    """What the staffing tag reads: "Staffing firm", or "via Initech Staffing" for a job whose client is named."""
+    return f"via {agency}" if kind == STAFFING_VIA and agency else STAFFING_TAG
+
+
+def staffing_warning(kind: str | None, agency: str = "") -> str:
+    """The warning for a staffing firm's job (STAFFING_WARNING), or, once its client is named, only what is left to
+    ask: "via Initech Staffing: ask full-time vs contract (W-2, C2C)"."""
+    if kind == STAFFING_VIA and agency:
+        return f"via {agency}: ask full-time vs contract (W-2, C2C)"
+    return STAFFING_WARNING
 
 
 def staffing_firm(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | None:
@@ -480,7 +495,7 @@ def staffing_firm(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | No
     a name ending in Staffing/Recruiting. A name ending in Talent, Solutions or Consulting Group counts only with
     the word staffing, contract or client in the text. One "contract" elsewhere, or a big employer's "Talent
     Acquisition" team, says nothing."""
-    return STAFFING_WARNING if staffing_source(job, names) else None
+    return staffing_warning(kind, job.agency) if (kind := staffing_source(job, names)) else None
 
 
 CLIENT_NOT_NAMED = "client not named"

@@ -26,7 +26,7 @@ from datetime import date
 from . import estimate, lca, paysources, timeline
 from .config import COMP_WEIGHTS, Config, Goals
 from .contacts import company_key
-from .filters import STAFFING_WARNING, STAFFING_WHY
+from .filters import STAFFING_VIA, STAFFING_WHY, staffing_warning
 from .score import resume_id
 from .store import COMP_FIELDS, ENDED, STAGES, Store
 from .text import pay_label
@@ -532,7 +532,8 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
         day, source = next_date(rec, stored.get(job.key, []), today)
         rows.append({
             "key": job.key, "kind": "job", "company": job.display_company, "title": job.title, "url": job.url,
-            "staffing": cfg.staffing(job),  # marked, guessed or None (filters.staffing_source)
+            "staffing": cfg.staffing(job),  # marked, via, guessed or None (filters.staffing_source)
+            "agency": job.agency or None,  # the staffing firm a job whose client is named came through
             "status": rec["status"], "applied_at": rec["applied_at"], "next_step": rec["next_step"],
             "follow_up": rec["follow_up"], "next_date": day, "next_date_from": source,
             "pay": job.pay(), "pay_max": job.salary_max or job.salary_min,
@@ -584,7 +585,9 @@ def text(v: dict) -> str:
             fit_line += " *" if r["key"] in best["fit"] else ""
             fit_line += f"; gaps: {'; '.join(fit['gaps'])}" if fit["gaps"] else ""
         know = "; ".join(p["name"] + (f" ({p['position']})" if p["position"] else "") for p in r["contacts"])
-        rest = [("staffing firm", r.get("staffing") and STAFFING_WARNING + f" ({STAFFING_WHY[r['staffing']]})"),
+        rest = [(f"via {r['agency']}" if r.get("staffing") == STAFFING_VIA and r.get("agency") else "staffing firm",
+                 r.get("staffing") and staffing_warning(r["staffing"], r.get("agency") or "")
+                 .removeprefix(f"via {r.get('agency')}: ") + f" ({STAFFING_WHY[r['staffing']]})"),
                 ("place", "; ".join(r["places"])),
                 ("posted pay", star(r, "pay", r["pay"])),
                 ("est. pay", (r.get("pay_estimate") or {}).get("label")

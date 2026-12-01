@@ -111,6 +111,30 @@ def test_a_guessed_firm_says_so_in_its_tooltip_and_an_ordinary_company_has_no_ta
     shut(page)
 
 
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_a_job_whose_client_is_named_says_via_the_firm_not_staffing_firm(jobs, browser, server, watchlist, scheme):
+    from jobwatch.store import Store
+
+    store = Store(config.load(watchlist).state)
+    try:  # `jobwatch client` on a job from a recruiter: the client is its company, the firm is kept as agency
+        job, _ = store.find(ACME_101)
+        job.company_name, job.agency = "Hooli Health", "Initech Staffing"
+        store.update(job)
+    finally:
+        store.close()
+    page = open_page(browser, server, color_scheme=scheme)
+    expect(tag(page, ACME_101)).to_have_text("via Initech Staffing")
+    expect(tag(page, ACME_101)).to_have_attribute("title", STAFFING_WHY["via"])
+    expect(card(page, ACME_101).locator(".warns")).to_contain_text("via Initech Staffing: ask full-time vs contract")
+    assert "ask the client's name" not in card(page, ACME_101).inner_text()
+    assert "Staffing firm" not in card(page, ACME_101).inner_text()
+    snap(page, f"staffing-via-card-{scheme}")
+    card(page, ACME_101).locator(".btn.act-details").click()
+    expect(page.locator("#dialog .badge.staffing")).to_have_text("via Initech Staffing")
+    expect(page.locator("#dialog .staff-toggle")).to_have_count(0)  # the client is no staffing firm to mark
+    shut(page)
+
+
 def test_at_phone_width_the_tag_stays_inside_the_card_and_nothing_spills_sideways(jobs, browser, server, watchlist):
     mark(watchlist, "Acme")
     page = open_page(browser, server, viewport=PHONE, color_scheme="light")

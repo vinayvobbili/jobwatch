@@ -95,7 +95,7 @@ from . import (
 )
 from .config import BACKENDS, ConfigError, credit_entry, duration, fallback_entry
 from .contacts import REACH
-from .filters import KINDS, STAFFING_TAG, STAFFING_WARNING, STAFFING_WHY, rejection
+from .filters import KINDS, STAFFING_WHY, rejection, staffing_label, staffing_warning
 from .gaplist import gap_items
 from .localday import local_day
 from .rounds import ROUNDS
@@ -1075,7 +1075,8 @@ def cmd_show(args, cfg, store):
     if same := dupes.check(store, job.key):
         print(f"Check: {same.line}")
     if staffing := cfg.staffing(job):
-        print(f"Check: {STAFFING_WARNING}\n{STAFFING_TAG}: {STAFFING_WHY[staffing]}")
+        print(f"Check: {staffing_warning(staffing, job.agency)}\n"
+              f"{staffing_label(staffing, job.agency)}: {STAFFING_WHY[staffing]}")
     if (contacts := load_contacts(cfg)) and (known := contacts.at(job.display_company, job.company)):
         print("\n".join(report.know_lines(known, most=10)))
     if home := store.candidate_home(job):

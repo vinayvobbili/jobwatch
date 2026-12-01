@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from . import failures, lca, levels, storyfit
 from .alerts import LABELS
 from .boardfirst import alert_link
-from .filters import STAFFING_TAG, STAFFING_WHY
+from .filters import STAFFING_WHY, staffing_label
 from .localday import local_day
 from .models import Job
 from .quiet import parked, snoozed_until
@@ -156,7 +156,7 @@ def _line(e: Entry) -> list[str]:
     if warns := [w for w in e.warnings if not (e.duplicate and w == e.duplicate.line)]:
         out.append(f"**Check:** {'; '.join(warns)}")
     if e.staffing:  # the tag the page shows, and what it rests on
-        out.append(f"**{STAFFING_TAG}:** {STAFFING_WHY[e.staffing]}")
+        out.append(f"**{staffing_label(e.staffing, j.agency)}:** {STAFFING_WHY[e.staffing]}")
     if e.keywords:
         out.append(f"Keywords: {', '.join(e.keywords)}")
     out += know_lines(e.contacts)

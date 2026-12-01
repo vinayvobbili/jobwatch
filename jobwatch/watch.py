@@ -36,7 +36,6 @@ from .config import AGE_DECAY, UNKNOWN_SOURCE, AgeDecay, Board, Config, fallback
 from .contacts import Contacts, company_key
 from .filters import (
     KINDS,
-    STAFFING_WARNING,
     Filters,
     board_reads,
     company_note,
@@ -49,6 +48,7 @@ from .filters import (
     relevance,
     remote_offered,
     staffing_firm,
+    staffing_warning,
     title_ok,
 )
 from .localday import local_day
@@ -1358,7 +1358,7 @@ def _matching(cfg: Config, store: Store, statuses: tuple[str, ...],
         if same:
             e.warnings.append(same.line)
         if e.staffing:  # Today's card says it too, with the warning the queue has
-            e.warnings.append(STAFFING_WARNING)
+            e.warnings.append(staffing_warning(e.staffing, job.agency))
     return entries, rejected
 
 

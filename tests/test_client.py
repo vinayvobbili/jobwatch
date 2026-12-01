@@ -2,13 +2,22 @@
 becomes its company (card, comps, health, comp, calendar), the firm stays as "via" in the title and keeps the Staffing
 firm tag; the key and everything kept on the job stay; `--clear` undoes it. Every company here is made up."""
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
-from jobwatch import cli, client, comps, config, ics
-from jobwatch.filters import STAFFING_VIA
+from jobwatch import applynext, cli, client, company, comps, config, ics, logos
+from jobwatch.filters import (
+    STAFFING_VIA,
+    STAFFING_WARNING,
+    staffing_firm,
+    staffing_label,
+    staffing_warning,
+)
 from jobwatch.store import Store
+
+from . import test_applynext
 
 FIRM, CLIENT, TITLE = "Initech Staffing", "Globex Health", "Principal Engineer"
 
@@ -93,7 +102,7 @@ def test_the_card_says_who_the_client_is(store, key, watchlist, capsys):
     capsys.readouterr()
     cli.main(["-c", str(watchlist), "show", key])
     out = capsys.readouterr().out
-    assert f"Company: {CLIENT}" in out and f"# {TITLE} (via {FIRM})" in out and "Staffing firm:" in out
+    assert f"Company: {CLIENT}" in out and f"# {TITLE} (via {FIRM})" in out and f"via {FIRM}:" in out
 
 
 def test_clear_puts_the_firm_back_and_takes_the_via_off(store, key, watchlist, capsys):
@@ -149,3 +158,48 @@ def test_a_job_from_a_board_is_refused(store):
     store.keep(job)
     with pytest.raises(ValueError, match="comes from its board"):
         client.name_client(store, job.key, CLIENT)
+
+
+# -- what a job whose client is named says: "via <firm>", never "Staffing firm" or "ask the client's name"
+
+def test_a_job_through_a_marked_firm_is_via_it_not_marked_itself(store, key, watchlist):
+    """The job's board name is the firm's (initech-staffing), so a mark of the firm used to make the client "marked"."""
+    marked, _ = config.mark_staffing(watchlist, FIRM)
+    client.name_client(store, key, CLIENT)
+    assert marked.staffing(store.find(key)[0]) == STAFFING_VIA
+
+
+def test_the_words_say_via_the_firm_and_no_longer_ask_for_the_client(store, key, cfg, watchlist, capsys):
+    assert staffing_label(STAFFING_VIA, FIRM) == f"via {FIRM}" and staffing_label("marked", FIRM) == "Staffing firm"
+    assert staffing_warning("guessed", FIRM) == STAFFING_WARNING  # only a named client changes the words
+    client.name_client(store, key, CLIENT)
+    job = store.find(key)[0]
+    assert staffing_firm(job, cfg.staffing_firms) == f"via {FIRM}: ask full-time vs contract (W-2, C2C)"
+    cli.main(["-c", str(watchlist), "show", key])
+    out = capsys.readouterr().out
+    assert f"Check: via {FIRM}: ask full-time vs contract" in out and f"\nvia {FIRM}: Found through" in out
+    assert "ask the client's name" not in out and "Staffing firm:" not in out
+    text = comps.text(comps.view(cfg, store, ("screening",)))
+    assert f"via {FIRM}: " in text and "ask the client's name" not in text
+
+
+def test_apply_next_flags_it_via_the_firm(store, cfg):
+    job = test_applynext.job(1, company=CLIENT)
+    job.agency = FIRM
+    got = applynext.order(cfg, store, [test_applynext.entry(job)], now=test_applynext.NOW)
+    assert [(r.rule, r.text) for r in got.ranked[0].flags] == [("staffing", f"via {FIRM}: ask full-time vs contract")]
+
+
+def test_the_page_and_the_tools_get_the_firm_s_name(store, key, cfg):
+    client.name_client(store, key, CLIENT)
+    row = comps.view(cfg, store, ("screening",))["opportunities"][0]
+    assert (row["staffing"], row["agency"]) == (STAFFING_VIA, FIRM)
+    assert company.view(cfg, store, CLIENT)["jobs"][0]["agency"] == FIRM
+
+
+def test_the_clients_logo_is_never_looked_for_on_the_firm_s_site(store, key):
+    client.name_client(store, key, CLIENT)
+    job = store.find(key)[0]
+    assert logos._names(replace(job, agency="")) == {logos.key(CLIENT), logos.key(FIRM)}  # the board is the firm's
+    assert logos._names(job) == {logos.key(CLIENT)}
+    assert [site for site, _ in logos.sites([job])] == ["globexhealth.com"]

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed: **a job whose client is named says "via <firm>", not "Staffing firm", and shows the client's logo.** After
+  `jobwatch client`, the client (not a staffing firm) still wore the "Staffing firm" tag, the "ask the client's name"
+  warning and, when the firm was marked, "Marked by you as a staffing firm", because the job's board name is still the
+  firm's; and its card could show the firm's logo, because the logo lookup also tried the board name's site. Now the tag
+  on the Today, Queue, Comps and Details cards reads "via Initech Staffing" (same calm style and tooltip; no "Mark as a
+  staffing firm" toggle on it), the Check line, `show`, `comps`, the prep sheet and Apply next say "via Initech
+  Staffing: ask full-time vs contract (W-2, C2C)", and the page, `comps` and the MCP tools carry the firm as `agency`.
+  Only a mark of the client's own name makes it "marked". The logo lookup ignores a named-client job's board name; run
+  `jobwatch logos --again "Globex Health"` once to drop a firm logo kept under the client's name.
+
 - Fixed: **the Comps tab's Compare "Add" button no longer does nothing in silence.** With an empty box it clicked and
   nothing happened; with a job or company already in the comparison it quietly skipped it. Add is now dimmed, with a
   tooltip ("Type a job or company first"), while the box is empty and turns on as soon as something is typed or a

@@ -45,7 +45,7 @@ from datetime import UTC, date, datetime, timedelta
 from .advice import BUSY, TURNED_DOWN, WEEK, History
 from .config import ApplyNext, Config
 from .contacts import last_contact
-from .filters import STAFFING_WARNING, kept_open
+from .filters import STAFFING_VIA, STAFFING_WARNING, kept_open
 from .store import STAGES, Store, closed_state
 from .watch import STRONG_FIT, Entry, place_problem, plural
 
@@ -294,9 +294,11 @@ def _pick(cfg: Config, e: Entry, history: History, now: datetime, listed: bool =
     wrong_place = bool(place_problem(job, cfg.filters_for(job)))
     if wrong_place:
         reasons.append(Reason("location", "location needs an exception"))
-    staffing = bool(cfg.staffing(job))
-    if staffing:
-        flags.append(Reason("staffing", STAFFING_FLAG))
+    kind = cfg.staffing(job)
+    staffing = bool(kind)
+    if staffing:  # a job whose client is named says which firm it came through, and no longer asks for the client
+        flags.append(Reason("staffing", f"via {job.agency}: ask full-time vs contract"
+                            if kind == STAFFING_VIA and job.agency else STAFFING_FLAG))
     band, fresh, age = _freshness(e, now)
     if fresh:
         reasons.append(fresh)
@@ -371,7 +373,8 @@ def rules(cfg: Config | None = None) -> Rules:
         "however fresh it is, because the client behind it is not named and you have to ask for it. A staffing firm is "
         "a company you marked on its card, with `jobwatch company NAME --staffing` or in the staffing_firms list of "
         "your watchlist, or one jobwatch guesses from the posting's wording. The job is flagged \"staffing firm: ask "
-        "the client's name\" and is never left out: a staffing firm's job can be a good one.",
+        "the client's name\" and is never left out: a staffing firm's job can be a good one. A job whose client you "
+        "named (`jobwatch client`) ranks the same way and is flagged \"via\" the firm instead.",
         f"Freshness. Newer postings first, in bands: {bands}, then older ones. Inside a band the day does not matter, "
         "so what comes "
         f"next decides. A posting with no date counts as {low} to {high} days old, never fresh, and as "
