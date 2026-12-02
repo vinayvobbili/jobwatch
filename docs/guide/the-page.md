@@ -82,7 +82,9 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   withdrawal is one pick away.
 - **Queue:** your short list. Apply on the company's site, then press **I applied**. The pace line counts
   it: once you reach your 3 for the day it says so, and at 5 that the rest can wait until tomorrow. It's
-  advice; nothing is ever blocked.
+  advice; nothing is ever blocked. An empty Queue meets you with **Pip**, the page's mascot, peeking over an empty
+  tray, and one button, **Find jobs on Today**, where jobs are queued from. Pip cheers when you clear the last one.
+  The bob and blink stop if your system asks for reduced motion.
 - Long lists come in pages (12, 24, 48 or 96 at a time, kept per browser).
 - A tab never makes you stare at a blank page. It draws its heading, its filters and grey placeholders the size of
   the cards at once (a soft shimmer, still if your system asks for reduced motion), and fills each part in as its

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added: **Pip, the page's mascot, and a lively empty Queue.** An empty Queue now shows Pip (an original little bird,
+  drawn in the page, in three moods: waiting, celebrating, curious) peeking over an empty tray, a warm headline, one
+  plain line on what to do and one button, **Find jobs on Today**, on a calm neutral card. Clearing the last queued job
+  makes Pip cheer. Pip wears the theme's colours in light and dark, bobs and blinks gently, and stands still under
+  prefers-reduced-motion. `mascot(mood)` and `livelyEmpty(...)` in the page are the reusable parts for other empty
+  states.
+
 - Added: **Vercel AI Gateway is a preset in Settings → AI & fit scores → Cloud providers.** Pick it and the base URL
   (`https://ai-gateway.vercel.sh/v1`) and the name `vercel` are filled in, and the provider's keychain item is
   `vercel-ai-gateway` (not `jobwatch-vercel`), the one shortlist-ai's `--backend vercel` and `shortlist vercel-eval`
