@@ -40,6 +40,7 @@ BASE = {
     "secrets": "name value",
     "referral_feedback": "person verdict note set_at",
     "added_people": "person name company title note reach url email phone added_at",
+    "profile_links": "company_key name_key name company url set_at",
     "comps": "key base bonus equity signon asked offered note set_at",
     "company_health": "company name listing stage raised revenue headcount layoffs rating risk sources as_of set_at",
     "activity": "at kind text ok detail by",

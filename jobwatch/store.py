@@ -15,7 +15,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from . import actjobs, copymark, gaptier, linkedin, rounds, scorestate, softtraits, storyfit
-from .contacts import clean_person, company_key, person_key
+from .contacts import clean_link, clean_person, company_key, link_keys, person_key
 from .degrees import reconcile
 from .models import Job
 from .package import POSTING, Package
@@ -274,6 +274,15 @@ CREATE TABLE IF NOT EXISTS added_people (
     email TEXT NOT NULL DEFAULT '',
     phone TEXT NOT NULL DEFAULT '',
     added_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS profile_links (
+    company_key TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    company TEXT NOT NULL,
+    url TEXT NOT NULL,
+    set_at TEXT NOT NULL,
+    PRIMARY KEY (company_key, name_key)
 );
 CREATE TABLE IF NOT EXISTS comps (
     key TEXT PRIMARY KEY,
@@ -2543,6 +2552,29 @@ class Store:
     def added_people(self) -> list[dict]:
         """Everyone added by hand, the first added first."""
         return [self._added(r) for r in self.db.execute("SELECT * FROM added_people ORDER BY added_at, person")]
+
+    # -- profile links kept on their own (an interviewer's): not contacts, so never listed or suggested for a referral
+
+    def set_profile_link(self, name: str, company: str, url: str) -> dict:
+        """Keep a person's LinkedIn profile link, replacing any saved for that name at that company (however either
+        is spelled). Returns {name, company, url}. Raises ValueError for a missing name or company, or a bad link."""
+        p = clean_link(name, company, url)
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO profile_links (company_key, name_key, name, company, url, set_at) "
+                            "VALUES (?, ?, ?, ?, ?, ?)",
+                            (*link_keys(p["name"], p["company"]), p["name"], p["company"], p["url"], _now()))
+        return p
+
+    def remove_profile_link(self, name: str, company: str) -> bool:
+        """Forget the profile link saved for this name at this company. Returns whether there was one."""
+        with self.db:
+            return bool(self.db.execute("DELETE FROM profile_links WHERE company_key=? AND name_key=?",
+                                        link_keys(name, company)).rowcount)
+
+    def profile_links(self) -> list[dict]:
+        """Every profile link kept on its own: {name, company, url}."""
+        return [dict(r) for r in self.db.execute("SELECT name, company, url FROM profile_links "
+                                                 "ORDER BY company_key, name_key")]
 
     @staticmethod
     def _added(r: sqlite3.Row) -> dict:

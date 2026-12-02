@@ -5,9 +5,9 @@ sentence and a note.
           the people, from the application's structured rounds (timeline.py), never from the next step's free text
   step    the free-text next step, only when it is not already the event and not a prep instruction
   with    the people at the next event, one each: the name, the role in parentheses and a trailing tag
-          ("coordinating") apart, and a LinkedIn link: their profile when it is known (a connection, or someone added
-          by hand with a --url), else a people search for the name and the company; text that is not a name stays as
-          written, with no link
+          ("coordinating") apart, and a LinkedIn link: their profile when it is known (saved with `rounds --profile`,
+          a connection, or someone added by hand with a --url), else a people search for the name and the company;
+          text that is not a name stays as written, with no link
   prep   the prep sheet written for the next round (roundsheets.for_card: by its date or interviewer; `choices`, a
           menu of the sheets, when nothing tells them apart; the application's main sheet when no round is ahead), and
           the next step's words when they are a prep instruction ("Prepare a walk-through")
@@ -29,7 +29,7 @@ from datetime import date
 
 from . import appstatus, payyear
 from .comps import amount
-from .contacts import person_search
+from .contacts import link_of, person_search
 from .store import ENDED
 
 OUTCOME_MAX = 80  # characters of how a round went: a few words, the rest is in the timeline
@@ -105,11 +105,12 @@ def parse_person(text: str | None) -> dict:
     return {"text": text, "name": " ".join(name), "role": role, "tag": tag}
 
 
-def who_list(who: str | None, companies, known) -> list[dict]:
+def who_list(who: str | None, companies, known, links=()) -> list[dict]:
     """The people at an event, one dict each: parse_person's, plus `kind` ("profile" when their LinkedIn profile is
-    known from `known` (Contacts: a connection, or someone added by hand, at one of `companies`), "search" for a
-    LinkedIn people search of the name and company, None for text that is no name) and `url`. A lowercase word
-    alone ("coordinating") tags the person before it."""
+    known: a link saved on its own (`links`, Store.profile_links), else from `known` (Contacts: a connection, or
+    someone added by hand), either at one of `companies`; "search" for a LinkedIn people search of the name and
+    company, None for text that is no name) and `url`. A lowercase word alone ("coordinating") tags the person
+    before it."""
     out: list[dict] = []
     for seg in people(who):
         got = parse_person(seg)
@@ -119,7 +120,8 @@ def who_list(who: str | None, companies, known) -> list[dict]:
             continue
         got.update(kind=None, url=None)
         if got["name"]:
-            profile = known.profile_of(got["name"], companies) if known else None
+            profile = link_of(links, got["name"], companies) or (
+                known.profile_of(got["name"], companies) if known else None)
             got.update(kind="profile" if profile else "search",
                        url=profile or person_search(got["name"], next((c for c in companies if c), "")))
         out.append(got)
@@ -169,11 +171,12 @@ def _cut(text: str | None, most: int = OUTCOME_MAX) -> str:
 
 
 def build(rec: dict, tl: dict, follow: str, today: date, sheet: dict | None = None, comp: dict | None = None,
-          posted: tuple | None = None, companies: tuple = (), known=None) -> dict:
+          posted: tuple | None = None, companies: tuple = (), known=None, links=()) -> dict:
     """The card's fields. `tl` is the application's timeline (timeline.build), `follow` its report.follow_kind,
     `sheet` roundsheets.for_card (the prep sheet of the next round, if there is one), `comp` what a recruiter said
     about pay and `posted` the job's posted range (low, high, label). `companies` are the names the job's company
-    goes by and `known` the Contacts, for the LinkedIn links of the people at the next event."""
+    goes by, `known` the Contacts and `links` the profile links saved on their own (Store.profile_links), for the
+    LinkedIn links of the people at the next event."""
     ended = rec.get("status") in ENDED or tl.get("over")
     nxt = None if ended else tl.get("next")
     event = nxt and {"what": nxt["label"], "day": nxt.get("day"), "time": nxt.get("time") or "",
@@ -189,7 +192,8 @@ def build(rec: dict, tl: dict, follow: str, today: date, sheet: dict | None = No
     follow_field = day and follow and follow != "hidden" and {
         "kind": follow, "day": day, "text": appstatus.follow_text(day, follow, today)}
     sheet = sheet or {}
-    out = {"event": event or None, "step": step, "with": who_list(nxt.get("who"), companies, known) if nxt else [],
+    out = {"event": event or None, "step": step,
+           "with": who_list(nxt.get("who"), companies, known, links) if nxt else [],
            "prep": ({"sheet": sheet.get("sheet"), "title": sheet.get("sheet_title"), "note": prep_line,
                      "why": sheet.get("sheet_why") or "", "choices": sheet.get("sheet_choices") or []}
                     if prep_line or ((sheet.get("sheet") or sheet.get("sheet_choices")) and not ended) else None),

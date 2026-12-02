@@ -493,6 +493,22 @@ jobwatch rounds KEY --edit 2 --kind technical --note "Live coding"
 jobwatch rounds KEY --delete 2
 ```
 
+### An interviewer's profile link
+
+Each name under **With** on an application's card opens that person on LinkedIn. When jobwatch doesn't know their
+profile, the link is a people search for the name and company. Save the profile once and the name opens it:
+
+```
+jobwatch rounds KEY --profile "Dana Lee=linkedin.com/in/dana-lee"   # repeat --profile for several people
+jobwatch rounds KEY --profile "Dana Lee="                           # forget it
+```
+
+Only the link is kept, for that name at the application's company (so every application there uses it). It does not
+make them a contact: they never show on Referrals, in "You know" lines or as someone to ask for a referral. Use the
+name as the round's `--with` spells it; jobwatch says so when no round of the application names them. It also works
+beside `--add` or `--edit` in one command. Someone you could ask for a referral is [added as a
+contact](contacts.md#people-who-arent-on-linkedin) instead, and their `--url` links the card too.
+
 ### Rounds from your notes
 
 If you already kept notes, jobwatch can propose the rounds they describe. It reads the dated History lines for a round

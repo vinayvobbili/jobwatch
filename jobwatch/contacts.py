@@ -9,6 +9,9 @@ LinkedIn: Settings > Data privacy > Get a copy of your data. Either file works:
 Someone who isn't on LinkedIn (or isn't a connection) is added by hand and kept in jobwatch's own store, so a fresh
 LinkedIn export never drops them (see Store.add_person and referrals.add).
 
+Someone you only want a link for, such as an interviewer, is not a contact: just their profile link is kept
+(Store.set_profile_link, `jobwatch rounds KEY --profile "Name=URL"`), and nothing here lists or suggests them.
+
 Everything stays on your machine.
 """
 
@@ -194,6 +197,39 @@ def clean_person(name: str = "", company: str = "", title: str = "", note: str =
     if got["email"] and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", got["email"]):
         raise ValueError(f"{got['email']!r} isn't an email address")
     return got
+
+
+def clean_link(name: str, company: str, url: str) -> dict:
+    """A profile link kept on its own (Store.set_profile_link), checked and tidied: {name, company, url}. Raises
+    ValueError, in words for the person who typed it, when something is missing or wrong."""
+    name, company = " ".join(name.split()), " ".join(company.split())
+    if not name:
+        raise ValueError("a profile link needs a name")
+    if not company_key(company):
+        raise ValueError("a profile link needs a company")
+    if not (slug := profile_key(url.strip())):
+        raise ValueError(f"{url.strip()!r}: a LinkedIn link looks like linkedin.com/in/their-name")
+    return {"name": name, "company": company, "url": "https://www.linkedin.com/in/" + slug}
+
+
+def parse_link(text: str) -> tuple[str, str]:
+    """(name, link) of a "Name=URL" argument; the link is "" for "Name=", which forgets the one saved. The link may
+    hold "=" itself (a query string)."""
+    name, equals, url = text.partition("=")
+    if not (equals and name.strip()):
+        raise ValueError(f"{text!r}: write it as Name=URL (Name= forgets the link saved)")
+    return " ".join(name.split()), url.strip()
+
+
+def link_keys(name: str, company: str) -> tuple[str, str]:
+    """What a saved profile link is looked up by: the company and the name, however either is spelled."""
+    return company_key(company), _name_key(name)
+
+
+def link_of(links, name: str, companies) -> str | None:
+    """The profile link saved for this name at one of these companies (Store.profile_links), or None."""
+    wanted = {link_keys(name, c) for c in companies if c}
+    return next((p["url"] for p in links if link_keys(p["name"], p["company"]) in wanted), None)
 
 
 def hand_note(person: dict) -> str:

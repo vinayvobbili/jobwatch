@@ -34,6 +34,7 @@ from . import (
     ats,
     backup,
     boardfirst,
+    cardfields,
     chat,
     client,
     closed_notice,
@@ -99,7 +100,7 @@ from . import (
     variants,
 )
 from .config import BACKENDS, ConfigError, credit_entry, duration, fallback_entry
-from .contacts import REACH
+from .contacts import REACH, clean_link, link_keys, link_of, parse_link
 from .filters import KINDS, STAFFING_WHY, hidden_line, rejection, staffing_label, staffing_warning
 from .gaplist import gap_items
 from .localday import local_day
@@ -1839,8 +1840,11 @@ def cmd_notes(args, cfg, store):
 
 def cmd_rounds(args, cfg, store):
     """`rounds KEY`: an application's interview rounds, the done ones and the next; --add, --edit, --done and
-    --delete change them; --backfill proposes done rounds from the History (a dry run until --apply --only KEY...)."""
+    --delete change them; --profile keeps a person's LinkedIn link (not a contact); --backfill proposes done rounds
+    from the History (a dry run until --apply --only KEY...)."""
     if args.backfill:
+        if args.people_links:
+            raise ValueError("--profile goes with the one application: jobwatch rounds KEY --profile \"Name=URL\"")
         if args.keys:
             raise ValueError("--backfill takes --only KEY..., not keys")
         if args.apply and not args.only:
@@ -1853,6 +1857,13 @@ def cmd_rounds(args, cfg, store):
     if len(args.keys) != 1:
         raise ValueError("give the one application: jobwatch rounds KEY")
     job, rec = store.find(args.keys[0])
+    company, links = job.display_company, [parse_link(given) for given in args.people_links or []]
+    saved = store.profile_links() if links else []
+    for name, url in links:  # all checked before anything is written
+        if url:
+            clean_link(name, company, url)
+        elif not link_of(saved, name, (company,)):
+            raise ValueError(f"no profile link is saved for {name} at {company}")
     fields = {"day": args.date, "time": args.time, "length": args.length, "who": args.who, "mode": args.mode,
               "outcome": args.outcome, "note": args.note}
     fields = {k: v for k, v in fields.items() if v is not None}
@@ -1880,8 +1891,19 @@ def cmd_rounds(args, cfg, store):
         timeline.change(store, job.key, "delete", args.delete)
         print(f"deleted round #{args.delete}")
     store.sync_rounds(job.key)
-    print(timeline.text(f"{job.display_company}: {job.title}  ({rec['status']})",
-                        timeline.for_job(store, *store.find(job.key))))
+    tl = timeline.for_job(store, *store.find(job.key))
+    named = {link_keys(p["name"], company) for r in tl["items"]
+             for p in cardfields.who_list(r.get("who"), (company,), None) if p["name"]}
+    for name, url in links:
+        if not url:
+            store.remove_profile_link(name, company)
+            print(f"Forgot {name}'s profile link at {company}.")
+            continue
+        p = store.set_profile_link(name, company, url)
+        print(f"{p['name']} at {p['company']}: {p['url']} (a link only, not a contact)")
+        if link_keys(name, company) not in named:
+            print(f"  note: no round of this application names {p['name']}, so check the spelling against --with")
+    print(timeline.text(f"{company}: {job.title}  ({rec['status']})", tl))
 
 
 def cmd_notify_closed(args, cfg, store):
@@ -3420,6 +3442,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--time", metavar="TIME", help="when it starts: 14:30 or 2:30 PM")
     p.add_argument("--length", metavar="TIME", help="how long, e.g. 45m, 1h")
     p.add_argument("--with", dest="who", metavar="PEOPLE", help="who you met or will meet")
+    p.add_argument("--profile", dest="people_links", action="append", metavar="NAME=URL", help="keep the "
+                   "linkedin.com/in/ link of someone you are meeting at this company, so their name on the card opens "
+                   "it; they are not made a contact or suggested for a referral. NAME= forgets it; repeatable")
     p.add_argument("--mode", metavar="WHERE", help="Teams, Zoom, Phone, Onsite...")
     p.add_argument("--outcome", metavar="TEXT", help="how it went, in a few words")
     p.add_argument("--note", metavar="TEXT", help="what you want to remember about it")

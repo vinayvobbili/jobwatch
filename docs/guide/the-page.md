@@ -108,8 +108,9 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   application with only a free-text next step shows it as **Next step**); then **With** (who is on the call, one name a line: the role in parentheses in muted text after the name, a
   trailing word such as "coordinating" as a small tag, and each name linked to their LinkedIn, to their profile when
   jobwatch knows it, else to a LinkedIn people search for the name and company; the tooltip says which. To make a
-  name a profile link, add the person once with `jobwatch referrals --add "Dana Lee" --company Initech --url
-  linkedin.com/in/dana-lee`, see [Contacts](contacts.md)), **Prep**
+  name a profile link, save it once with `jobwatch rounds KEY --profile "Dana Lee=linkedin.com/in/dana-lee"`; that
+  keeps the link only, see [An interviewer's profile link](tracking.md#an-interviewers-profile-link). Someone you
+  could ask for a referral is [added as a contact](contacts.md) instead), **Prep**
   (the sheet written for the next round, or a menu of them; see [Prep sheets](tracking.md#interviews)), **Last round** (and how it went), **Follow up**, **Pay** (the full width of the card, one fact a line with only the
   lines that have a figure: Published, Told, Asked, Offered, then by the year Base, Bonus, Equity, One-time sign-on and
   a bold Total a year, left out when only the base is known; never a 4-year total, see

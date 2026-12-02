@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added: **`jobwatch rounds KEY --profile "Name=URL"` keeps an interviewer's LinkedIn profile link without making them
+  a contact.** Their name under **With** on the card then opens the profile instead of a people search, for every
+  application at that company, and they never show on Referrals, in "You know" lines or as someone to ask for a
+  referral. `--profile "Name="` forgets it; repeat `--profile` for several people.
 - Added: **Pip, the page's mascot, and a lively empty Queue.** An empty Queue now shows Pip (an original little bird,
   drawn in the page, in three moods: waiting, celebrating, curious) peeking over an empty tray, a warm headline, one
   plain line on what to do and one button, **Find jobs on Today**, on a calm neutral card. Clearing the last queued job
