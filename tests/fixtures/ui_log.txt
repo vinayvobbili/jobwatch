@@ -1,0 +1,57 @@
+jobwatch is running at http://jobwatch.localhost:8765/  (watchlist: /srv/initech/jobwatch.yaml). Press Ctrl+C to stop.
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+Fetching 11 files:   0%|          | 0/11 [00:00<?, ?it/s]Fetching 11 files: 100%|██████████| 11/11 [00:00<00:00, 4227.74it/s]
+jobwatch ui: extension: BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 49602)
+Traceback (most recent call last):
+  File "/srv/initech/jobwatch/web.py", line 3566, in _extension
+    self._json(HTTPStatus.OK, data)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/srv/initech/jobwatch/web.py", line 3180, in _send
+    self.end_headers()
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/srv/initech/jobwatch/web.py", line 3575, in _extension
+    self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{type(e).__name__}: {e}"})
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+jobwatch ui: looking for ashby:initech:c1 on its company's board: ConnectionError: Max retries exceeded
+Why do you want to join Initech? I like platform work and the team I met.
+2026-12-01T16:30:00 jobwatch is running at http://jobwatch.localhost:8765/  (watchlist: /srv/initech/jobwatch.yaml). Press Ctrl+C to stop.
+2026-12-01T16:31:12 jobwatch ui: ext /ext/draft backend=local ms=900 outcome=ok
+2026-12-01T16:35:00 jobwatch ui: pay lookup stopped: TimeoutError: timed out
+2026-12-02T09:10:01 jobwatch ui: ext /ext/draft backend=local ms=27500 outcome=ok
+2026-12-02T09:11:00 jobwatch ui: ext /ext/draft backend=local ms=580 outcome=ok
+2026-12-02T09:13:00 jobwatch ui: ext /ext/draft backend=local ms=120004 outcome=client-gone
+2026-12-02T09:14:00 jobwatch ui: extension: BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 49703)
+Traceback (most recent call last):
+  File "/srv/initech/jobwatch/web.py", line 3566, in _extension
+    self._json(HTTPStatus.OK, data)
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/srv/initech/jobwatch/web.py", line 3575, in _extension
+    self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{type(e).__name__}: {e}"})
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+2026-12-02T09:20:00 jobwatch ui: client gone after 120.0 s
+2026-12-02T09:25:00 jobwatch ui: extension: ConnectionError: server 7 refused
+2026-12-02T09:25:00 jobwatch ui: ext /ext/reply backend=local ms=40 outcome=error error=ConnectionError msg=server 7 refused
+2026-12-02T09:26:00 jobwatch ui: ext /ext/cover backend=claude:claude-sonnet-5-5 ms=800 outcome=error error=ValueError
+2026-12-02T09:27:00 jobwatch ui: pay lookup stopped: TimeoutError: timed out

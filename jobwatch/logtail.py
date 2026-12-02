@@ -19,18 +19,19 @@ def parse_line(line: str) -> dict:
     return {"at": f"{m.group(1)}T{clock}", "text": line[m.end():].strip()}
 
 
-def tail(path: Path, lines: int = LINES) -> list[str] | None:
-    """The file's last non-empty lines, oldest first; None when there's no such file (yet) or it can't be read."""
+def tail(path: Path, lines: int = LINES, max_bytes: int = _TAIL_BYTES) -> list[str] | None:
+    """The file's last non-empty lines, oldest first (of its last `max_bytes`); None when there's no such file (yet)
+    or it can't be read."""
     try:
         with open(path, "rb") as f:
             f.seek(0, 2)
             size = f.tell()
-            f.seek(max(0, size - _TAIL_BYTES))
+            f.seek(max(0, size - max_bytes))
             data = f.read()
     except OSError:
         return None
     rows = data.decode("utf-8", errors="replace").splitlines()
-    if size > _TAIL_BYTES:
+    if size > max_bytes:
         rows = rows[1:]  # the first may be cut in half
     return [r for r in rows if r.strip()][-lines:]
 

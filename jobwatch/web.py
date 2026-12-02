@@ -105,6 +105,7 @@ from . import (
     suggest,
     tailor,
     timeline,
+    uilog,
     videos,
 )
 from .config import ConfigError
@@ -280,7 +281,7 @@ class Scorer:
             except Exception as e:  # never take the page down: say why scoring stopped
                 self.error = f"{type(e).__name__}: {e}" if not isinstance(e, ScoringUnavailable) else str(e)
                 self.stopped = self.error
-                print(f"jobwatch: background scoring stopped: {self.error}", file=sys.stderr)
+                uilog.say(f"jobwatch: background scoring stopped: {self.error}")
                 self.app.log("score", "Background scoring stopped", ok=False, detail=[self.error], by="background",
                              notable=True)
             with self._lock:
@@ -498,12 +499,12 @@ class Refresher:
                     self.after_scheduled(out)
             except Exception as e:  # never take the page down: say why, and try again later
                 self.error = f"{type(e).__name__}: {e}"
-                print(f"jobwatch: scheduled check for new jobs failed: {self.error}", file=sys.stderr)
+                uilog.say(f"jobwatch: scheduled check for new jobs failed: {self.error}")
             try:
                 if self.mail_due():
                     self.read_mail()
             except Exception as e:  # the same: the next read is a while off, and the next check reads it too
-                print(f"jobwatch: reading job-alert emails failed: {type(e).__name__}: {e}", file=sys.stderr)
+                uilog.say(f"jobwatch: reading job-alert emails failed: {type(e).__name__}: {e}")
             self.refresh_lca()
             self._stop.wait(self.tick)
 
@@ -528,7 +529,7 @@ class Refresher:
                 store.close()
             return True
         except Exception as e:  # never take the page down: tried again tomorrow
-            print(f"jobwatch: refreshing the H-1B LCA data failed: {type(e).__name__}: {e}", file=sys.stderr)
+            uilog.say(f"jobwatch: refreshing the H-1B LCA data failed: {type(e).__name__}: {e}")
             return False
 
 
@@ -582,7 +583,7 @@ class PayLookup:
             finally:
                 store.close()
         except Exception as e:  # never take the page down
-            print(f"jobwatch: pay lookup stopped: {type(e).__name__}: {e}", file=sys.stderr)
+            uilog.say(f"jobwatch: pay lookup stopped: {type(e).__name__}: {e}")
         finally:
             with self._lock:
                 self._thread, self._todo = None, []  # what's left is asked for on the page's next look
@@ -627,7 +628,7 @@ class LogoLookup:
             finally:
                 store.close()
         except Exception as e:  # never take the page down
-            print(f"jobwatch: logo lookup stopped: {type(e).__name__}: {e}", file=sys.stderr)
+            uilog.say(f"jobwatch: logo lookup stopped: {type(e).__name__}: {e}")
         finally:
             with self._lock:
                 self._thread, self._todo = None, []
@@ -688,7 +689,7 @@ class Solver:
             done["said"] = str(e)
         except Exception as e:  # never take the page down
             done["said"] = f"The browser window stopped: {type(e).__name__}: {e}"
-            print(f"jobwatch: solving {entry}'s check stopped: {type(e).__name__}: {e}", file=sys.stderr)
+            uilog.say(f"jobwatch: solving {entry}'s check stopped: {type(e).__name__}: {e}")
         try:
             done["status"] = self.app._with_store(lambda cfg, store: failures.status(
                 entry, next((b.name or b.board for b in cfg.boards if b.entry == entry), entry),
@@ -769,7 +770,7 @@ class App:
         try:
             return self._with_store(lambda cfg, store: store.ensure_indexes())
         except Exception as e:  # a convenience: the page works without it
-            print(f"jobwatch: building the store's indexes stopped: {type(e).__name__}: {e}", file=sys.stderr)
+            uilog.say(f"jobwatch: building the store's indexes stopped: {type(e).__name__}: {e}")
             return []
 
     def warm_queue(self):
@@ -784,7 +785,7 @@ class App:
         try:
             self._with_store(run)
         except Exception as e:  # a convenience: the Queue works without it
-            print(f"jobwatch: warming the Queue stopped: {type(e).__name__}: {e}", file=sys.stderr)
+            uilog.say(f"jobwatch: warming the Queue stopped: {type(e).__name__}: {e}")
 
     def start_background(self):
         """The work nobody is waiting for, once the page has had its first answers (see STARTUP_WAIT): the indexes,
@@ -1341,8 +1342,7 @@ class App:
             try:
                 said = self._with_store(lambda cfg, store: autofill.find_on_board(cfg, store, key))
             except Exception as e:  # never take the page down: the job keeps the text the page showed
-                print(f"jobwatch ui: looking for {key} on its company's board: {type(e).__name__}: {e}",
-                      file=sys.stderr)
+                uilog.say(f"jobwatch ui: looking for {key} on its company's board: {type(e).__name__}: {e}")
                 return
             if said:
                 self.log("mail", f"Looked for {key}: {said}", jobs=[key])
@@ -1605,7 +1605,7 @@ class App:
         try:
             self._with_store(lambda cfg, store: store.log(kind, text, ok, detail, by, notable, jobs))
         except Exception as e:
-            print(f"jobwatch: activity not logged: {type(e).__name__}: {e}", file=sys.stderr)
+            uilog.say(f"jobwatch: activity not logged: {type(e).__name__}: {e}")
 
     def get_activity(self, q) -> dict:
         """What jobwatch has been doing, newest first (kind: only one kind; since: only after that ISO time;
@@ -2070,7 +2070,7 @@ class App:
             return self._with_store(lambda cfg, store: morning.run(
                 cfg, store, scheduled=True, port=self.port, wait=lambda: self.scorer.wait(morning.SCORE_WAIT)))
         except Exception as e:  # a notification that can't show (no permission, not a Mac) is tried at the next check
-            print(f"jobwatch: the morning digest failed: {type(e).__name__}: {e}", file=sys.stderr)
+            uilog.say(f"jobwatch: the morning digest failed: {type(e).__name__}: {e}")
 
     def get_contact(self, q) -> dict:
         """Whom to contact about a job: who its posting and your notes name, who you know there and LinkedIn searches
@@ -3157,7 +3157,20 @@ def make_handler(app: App, token: str, port_ref: list[int]):
         def log_message(self, fmt, *args):  # quiet: the terminal shows only errors
             pass
 
+        _started = 0.0  # when _handle began this request (time.monotonic)
+        _call: uilog.Call | None = None  # the draft request being logged (see _extension)
+        _gone = False  # the caller hung up before the answer was written
+
         def _send(self, status: int, body: bytes, ctype: str, filename: str | None = None):
+            try:
+                self._send_now(status, body, ctype, filename)
+            except uilog.CLIENT_GONE:  # the caller gave up waiting (the extension does after DRAFT_TIMEOUT_MS)
+                self.close_connection = True
+                self._gone = True
+                if self._call is None:  # a logged draft request says so in its own line
+                    uilog.say(f"jobwatch ui: client gone after {time.monotonic() - self._started:.1f} s")
+
+        def _send_now(self, status: int, body: bytes, ctype: str, filename: str | None = None):
             self.send_response(status)
             self.send_header("Content-Type", ctype)
             if filename:  # a stored file: named for saving, and sandboxed so it can't script this page's origin
@@ -3225,7 +3238,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             except (ConfigError, ValueError) as e:
                 self._json(HTTPStatus.BAD_REQUEST, {"error": str(e)})
             except Exception as e:
-                print(f"jobwatch ui: rehearse: {type(e).__name__}: {e}", file=sys.stderr)
+                uilog.say(f"jobwatch ui: rehearse: {type(e).__name__}: {e}")
                 self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{type(e).__name__}: {e}"})
 
         def _prep_save(self, url):
@@ -3252,7 +3265,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             except (ConfigError, ValueError) as e:
                 self._json(HTTPStatus.BAD_REQUEST, {"error": str(e)})
             except Exception as e:
-                print(f"jobwatch ui: prep save: {type(e).__name__}: {e}", file=sys.stderr)
+                uilog.say(f"jobwatch ui: prep save: {type(e).__name__}: {e}")
                 self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{type(e).__name__}: {e}"})
 
         def do_OPTIONS(self):
@@ -3356,7 +3369,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the page stopped the reply or went away
             except Exception as e:
-                print(f"jobwatch ui: chat: {type(e).__name__}: {e}", file=sys.stderr)
+                uilog.say(f"jobwatch ui: chat: {type(e).__name__}: {e}")
                 try:
                     line({"error": f"{type(e).__name__}: {e}"})
                 except OSError:
@@ -3401,6 +3414,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             return self.headers.get("Host", "") in {f"{h}:{port_ref[0]}" for h in HOSTS}
 
         def _handle(self, method: str):
+            self._started = time.monotonic()
             if not self._host_ok():
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "unexpected Host"})
             url = urlparse(self.path)
@@ -3520,8 +3534,15 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             except (ConfigError, ScoringUnavailable, chat.ChatUnavailable, sources.SourceError, ValueError) as e:
                 self._json(HTTPStatus.BAD_REQUEST, {"error": str(e)})
             except Exception as e:  # show it in the page rather than hang the request
-                print(f"jobwatch ui: {type(e).__name__}: {e}", file=sys.stderr)
+                uilog.say(f"jobwatch ui: {type(e).__name__}: {e}")
                 self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{type(e).__name__}: {e}"})
+
+        @staticmethod
+        def _backend(endpoint: str) -> str:
+            try:
+                return uilog.backend_for(endpoint, app._cfg())
+            except Exception:  # no watchlist or a mistake in it: the line says so rather than not coming
+                return "unknown"
 
         def _extension(self, method: str, url):
             """The browser extension's calls (see chrome-extension/API.md): its own token, kept across restarts, and
@@ -3533,6 +3554,9 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             if not secrets.compare_digest(self.headers.get("X-Jobwatch-Extension", ""), app.ext_token()):
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "missing or wrong token: copy it from jobwatch's "
                                                                   "Settings > Browser extension"})
+            # A draft waits on a model, for seconds or minutes: its line says how long, with which backend and how it
+            # ended (uilog.py), so a "Drafting..." that failed can be told from one the caller gave up on.
+            call = self._call = uilog.Call(url.path) if method == "POST" and url.path in uilog.ENDPOINTS else None
             try:
                 length = int(self.headers.get("Content-Length") or 0)
                 if length > MAX_UPLOAD:
@@ -3563,16 +3587,25 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                             "/ext/add-applications": app.ext_add_applications}[url.path](body)
                 else:
                     raise ApiError("not found", HTTPStatus.NOT_FOUND)
+                if call:
+                    call.answered(data)
                 self._json(HTTPStatus.OK, data)
             except ApiError as e:
+                call and call.failed(e)
                 self._json(e.status, {"error": str(e)})
             except KeyError as e:
+                call and call.failed(e)
                 self._json(HTTPStatus.NOT_FOUND, {"error": e.args[0]})
             except (ConfigError, sources.SourceError, ValueError) as e:
+                call and call.failed(e)
                 self._json(HTTPStatus.BAD_REQUEST, {"error": str(e)})
             except Exception as e:
-                print(f"jobwatch ui: extension: {type(e).__name__}: {e}", file=sys.stderr)
+                call and call.failed(e)
+                uilog.say(f"jobwatch ui: extension: {type(e).__name__}: {e}")
                 self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{type(e).__name__}: {e}"})
+            finally:
+                if call:
+                    call.finish(self._backend(url.path), self._gone)
 
         def do_GET(self):
             self._handle("GET")
@@ -3591,6 +3624,12 @@ class _Server(ThreadingHTTPServer):
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
 
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], uilog.CLIENT_GONE):  # a page or the extension went away mid-answer
+            uilog.say("jobwatch ui: client gone")
+        else:
+            super().handle_error(request, client_address)
+
 
 def serve(config_path: Path, port: int = 8765, open_browser: bool = True, token: str | None = None,
           role: str = "", background: bool = True, note: str = "") -> ThreadingHTTPServer:
@@ -3605,8 +3644,8 @@ def serve(config_path: Path, port: int = 8765, open_browser: bool = True, token:
     server.app = app
     port_ref[0] = app.port = server.server_address[1]
     url = f"http://{DEV_HOST if role == 'dev' else APP_HOST}:{port_ref[0]}/"
-    print(f"jobwatch{' (dev)' if role == 'dev' else ''} is running at {url}  (watchlist: {config_path}). "
-          "Press Ctrl+C to stop.", file=sys.stderr)
+    uilog.say(f"jobwatch{' (dev)' if role == 'dev' else ''} is running at {url}  (watchlist: {config_path}). "
+              "Press Ctrl+C to stop.")
     if open_browser:
         threading.Timer(0.3, webbrowser.open, (url,)).start()
     if not background:

@@ -9,6 +9,21 @@
   opened (its id is kept in session storage) and still on that site; a tab you took to another site is left alone. One kept
   tab for each site. Also, the panel's busy buttons (Draft with jobwatch, Tailor a resume, Fill selected, Add as applied)
   show the spinner and the seconds ("Drafting... 7s"; a still dot with Reduce motion). No new permission; extension 0.13.5.
+
+- Added: **`jobwatch doctor` says why a draft failed, in one screen.** The extension's "Drafting..." that never came
+  back used to take a hunt through the UI log and the model server. The command reads the log's errors grouped by root
+  cause (a hung-up caller's `BrokenPipeError` fallout folded into "client gave up", each traceback cut to its first real
+  exception, with counts and when each was last written), lists the last draft requests slowest first with their time
+  and outcome, probes the local model server named by `LOCAL_LLM_URL` (reachable? a tiny completion's time, and
+  "cold" when the first call is over 10 s and the second is fast) beside its launchd job's state, adds one line on the
+  scoring chain and the Claude credit, and ends with `likely cause:` when a rule fits (a client that gave up before a
+  cold model answered, a model server that is down, an API timeout, credit used up). `--since 1h|today`, `--drafts N`,
+  `--no-probe`, `--format json`. To feed it, `jobwatch ui` now starts every log line with a local time, writes one line
+  for each draft, reply and cover letter the extension asks for (endpoint, backend, milliseconds, ok, error or
+  client-gone, and an error's class; never a question, an answer, a thread, a name or a posting), and a caller that
+  hangs up before the answer is one short "client gone" line instead of a traceback. The new lines appear once the
+  page is updated.
+
 - Added: **the count in "1 application already in flight at Initech" and in a card's Check row ("1 open") is a link.** One
   application opens it (its details dialog); several open the company's page, which lists them. A real link or button
   (Tab reaches it, Enter follows it) that never triggers the card's own click. The words are the same in the CLI, the JSON

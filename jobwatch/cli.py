@@ -42,6 +42,7 @@ from . import (
     cover,
     credit,
     cues,
+    doctor,
     drill,
     dupes,
     estimate,
@@ -1029,6 +1030,15 @@ def cmd_scores(args, cfg, store):
             print("No decision made yet.")
     else:
         _scores_status(cfg, store)
+
+
+def cmd_doctor(args, cfg, store):
+    """`doctor`: why a draft failed, in one screen (see doctor.py): the UI log's errors by root cause, the draft
+    requests it logged with their times, the local model server's probe and launchd job, the scoring chain, and one
+    sentence when a known cause fits."""
+    rep = doctor.run(cfg, store, since=args.since, drafts=args.drafts, log=args.log,
+                     probe=None if args.no_probe else doctor.probe_model)
+    print(doctor.as_json(rep) if args.format == "json" else "\n".join(doctor.render(rep)))
 
 
 def cmd_activity(args, cfg, store):
@@ -3061,6 +3071,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--count", action="store_true",
                    help="only how many entries match (all of them, whatever --limit says)")
     p.set_defaults(func=cmd_activity, read_only=True)
+
+    p = sub.add_parser("doctor", help="why a draft failed, in one screen: the UI log's errors by root cause and its "
+                       "draft requests with their times, the local model server (a tiny completion: cold or warm), "
+                       "its launchd job, the scoring chain, and a likely cause")
+    p.add_argument("--since", default="", metavar="WHEN",
+                   help="only the log from then on: today, or a time ago such as 30m, 1h, 2d (default: all of it)")
+    p.add_argument("--drafts", type=int, default=10, metavar="N",
+                   help="the last N draft requests, slowest first (default: 10)")
+    p.add_argument("--log", type=Path, default=None, metavar="FILE",
+                   help="the UI log to read (default: ~/Library/Logs/jobwatch-ui.log)")
+    p.add_argument("--no-probe", action="store_true",
+                   help="don't ask the local model for a completion (the probe loads it if it is idle)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_doctor, read_only=True)
 
     p = sub.add_parser("show", help="a job's full posting text")
     p.add_argument("key", help="job key, its posting id, or its company")
