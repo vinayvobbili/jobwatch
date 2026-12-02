@@ -535,6 +535,9 @@ class Entry:
     lca: lca.Estimate | None = None  # base pay filed for H-1B hires (queue only)
     est: estimate.PayEstimate | None = None  # a guess at the base when the posting lists none (queue only)
     duplicate: dupes.Match | None = None  # a job acted on that it's (maybe) the same opening as; also in warnings
+    # the company's earlier applications (company_history, one of the warnings) and the keys of its open ones
+    history: str = ""
+    history_keys: list[str] = field(default_factory=list)
     focus: int = 0  # how many of the watchlist's focus patterns its title matches: the work wanted most, ranked first
     # "marked" (you marked its company a staffing firm), "guessed" (its posting looks like an agency's) or None; the
     # warning is among `warnings` where those are made (see filters.staffing_source)
@@ -638,6 +641,7 @@ def entries_for(cfg: Config, store: Store, rows: list[tuple[Job, dict]], pay_bud
             e.warnings.insert(0, e.duplicate.line)
         if history := company_history(job, applications):
             e.warnings.insert(1 if e.duplicate else 0, history)
+            e.history, e.history_keys = history, company_open_keys(job, applications)
         if reader:
             e.pay = levels.expected(cfg, store, job, reader=reader)
             if warn := levels.below(e.pay, cfg.filters_for(job).min_salary):
@@ -657,16 +661,25 @@ def _month_day(stamp: str | None) -> str:
     return f"{d.month}/{d.day}"
 
 
+def _company_others(job: Job, applications: list[tuple[Job, dict]]) -> list[tuple[Job, dict]]:
+    """The other applications at the job's company, oldest first."""
+    mine = dupes.companies(job)
+    return [(other, rec) for other, rec in sorted(applications, key=lambda r: r[1]["status_at"] or "")
+            if other.key != job.key and dupes.companies(other) & mine]
+
+
+def company_open_keys(job: Job, applications: list[tuple[Job, dict]]) -> list[str]:
+    """The keys of the applications company_history counts as open (oldest first), so a page can link its "1 open"."""
+    return [other.key for other, rec in _company_others(job, applications) if rec["status"] not in ENDED]
+
+
 def company_history(job: Job, applications: list[tuple[Job, dict]]) -> str | None:
     """What the other applications at the job's company came to: "at Initech before: 3 rejected (9/16, 10/29,
     11/1), 1 open (applied 10/30)". Rejected and withdrawn ones are dated by when they ended, open ones by when
     they went out. None when there are none."""
-    mine = dupes.companies(job)
     ended: dict[str, list[str]] = {}
     open_ = []
-    for other, rec in sorted(applications, key=lambda r: r[1]["status_at"] or ""):
-        if other.key == job.key or not dupes.companies(other) & mine:
-            continue
+    for _, rec in _company_others(job, applications):
         if rec["status"] in ENDED:
             ended.setdefault(rec["status"], []).append(_month_day(rec["status_at"]))
         else:

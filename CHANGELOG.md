@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added: **the count in "1 application already in flight at Initech" and in a card's Check row ("1 open") is a link.** One
+  application opens it (its details dialog); several open the company's page, which lists them. A real link or button
+  (Tab reaches it, Enter follows it) that never triggers the card's own click. The words are the same in the CLI, the JSON
+  and the MCP tools; the Queue's JSON reasons and flags now carry `keys` (the applications counted) when there are some.
+
 - Fixed: **MyGreenhouse's Applications page no longer adds a second record for a company it spells with more words.** Its
   card said "Initech United" for the application tracked as "Initech", so `--add-applications` tracked it again. A card
   now counts as the tracked application when its company is the tracked one with words added or dropped after the name

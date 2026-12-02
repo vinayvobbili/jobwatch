@@ -706,6 +706,12 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
   text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .an-note button:hover { text-decoration-color: currentColor; }
 .an-note button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+/* a count inside a card's sentence that opens what it counts ("1" in "1 application already in flight at X", "2 open"): the
+   same accent link as the "(i)" above, a button or a link by what it opens, with an underline on hover and a focus ring */
+.inlink { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; text-decoration: underline transparent;
+  text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: 3px; }
+.inlink:hover { text-decoration-color: currentColor; }
+.inlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .an-sep { grid-column: 1 / -1; margin: 10px 0 -4px; }
 .an-sep h3 { margin: 0; font-size: 11.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
 .an-sep p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
@@ -5128,7 +5134,13 @@ function staffingToggle(j, onChange) {
 // The card's Check row warnings: all but the duplicate one, which the Note row says (dupeNote).
 function warnsLine(job) {
   const rest = (job.warnings || []).filter(w => !(job.duplicate_of && w === job.duplicate_of.text));
-  return rest.length ? h("div", { class: "warns" }, rest.join(" · ")) : null;
+  return rest.length ? h("div", { class: "warns" }, rest.flatMap((w, i) => [i ? " · " : "", historyNodes(job, w)])) : null;
+}
+// The company-history warning ("at X before: 1 rejected (9/16), 2 open (applied 10/30, 11/2)") with its "2 open" a link to
+// those applications (countLink); any other warning as it is.
+function historyNodes(job, w) {
+  const m = job.history?.keys.length && w === job.history.text && /^([\s\S]*\b)(\d+ open)\b([\s\S]*)$/.exec(w);
+  return m ? [m[1], countLink(job, job.history.keys, m[2]), m[3]] : w;
 }
 
 // The server can take a moment to answer a button on a card (Queue checks for a duplicate, an application keeps its
@@ -9157,11 +9169,29 @@ const classed = (el, name) => { el.classList.add(name); return el; };
 // fit number (the score ring shows it). Nothing (null) when that leaves no reason and no flag: no empty line.
 function applyWhy(job, card = false) {
   const a = job.apply_next;
-  const why = ((card && a.card_reasons) || a.reasons || []).map(r => r.text).join("; "), flags = (a.flags || []).map(f => f.text).join("; ");
+  const why = (card && a.card_reasons) || a.reasons || [], flags = a.flags || [];
   if (a.rank == null) return h("span", { class: "an-why" }, a.not_now);
-  if (!why && !flags) return null;
-  if (!why) return h("span", { class: "an-why" }, h("span", { class: "an-flag" }, upFirst(flags)));
-  return h("span", { class: "an-why" }, upFirst(why), flags ? ["; ", h("span", { class: "an-flag" }, flags)] : null);
+  if (!why.length && !flags.length) return null;
+  if (!why.length) return h("span", { class: "an-why" }, h("span", { class: "an-flag" }, reasonNodes(job, flags, true)));
+  return h("span", { class: "an-why" }, reasonNodes(job, why, true),
+    flags.length ? ["; ", h("span", { class: "an-flag" }, reasonNodes(job, flags))] : null);
+}
+// The reasons as one line's nodes, joined by "; ". A reason that counts jobs (`keys`, the in-flight applications) has its
+// leading number as a link to them; its words are the same plain ones the CLI and the JSON say.
+function reasonNodes(job, list, capital = false) {
+  return list.flatMap((r, i) => {
+    const text = capital && !i ? upFirst(r.text) : r.text, m = r.keys?.length && /^(\d+)([\s\S]*)$/.exec(text);
+    return [i ? "; " : "", m ? [countLink(job, r.keys, m[1]), m[2]] : text];
+  });
+}
+// A count in a card's text ("1" in "1 application already in flight at X") as a link to what it counts: one job opens its
+// details dialog (the one the Details button opens), several open the company's page, which lists them. A real link
+// (the company page has an address) or button, so Tab reaches it, and its click never reaches the card's own handlers.
+function countLink(job, keys, text) {
+  const one = keys.length === 1, name = job.company;
+  const go = e => { e.preventDefault(); e.stopPropagation(); if (one) openDetails(keys[0]); else openCompany(name); };
+  return h(one ? "button" : "a", { class: "inlink", type: one ? "button" : null, href: one ? null : "#company/" + encodeURIComponent(name),
+    "aria-label": `Open the application${one ? "" : "s"} at ${name}`, onclick: go }, text);
 }
 // The card's line: its place in the order (a small neutral number) and why. Nothing for a job the server did not rank,
 // or for one with nothing left to say.

@@ -127,6 +127,10 @@ class History:
         offer), one each; one that's likely closed (see in_play) doesn't count. Queued roles aren't in flight."""
         return [status for key, _, status in self._at(entry) if status in IN_FLIGHT and key not in self.gone]
 
+    def in_flight_keys(self, entry: Entry) -> list[str]:
+        """The job keys of those applications (in_flight), so a page can link them."""
+        return [key for key, _, status in self._at(entry) if status in IN_FLIGHT and key not in self.gone]
+
     def turned_down(self, entry: Entry) -> int:
         """Other roles at the company that ended in a rejection, whenever."""
         return sum(1 for _, _, status in self._at(entry) if status == "rejected")

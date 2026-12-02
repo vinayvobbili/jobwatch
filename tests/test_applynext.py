@@ -290,6 +290,24 @@ def test_a_strong_fit_at_a_company_with_an_application_in_flight_is_only_flagged
     assert [f.rule for f in got.ranked[0].flags] == ["company"]
 
 
+def test_the_in_flight_flag_names_the_applications_by_key_for_a_page_to_link_and_the_line_stays_plain(setup):
+    cfg, store = setup
+    first, _ = save_job(store, company="Globex", title="Platform Engineer", status="applied", applied="2026-11-20")
+    second, _ = save_job(store, company="Globex", title="Data Engineer", status="screening", applied="2026-11-22")
+    save_job(store, company="Globex", title="Old Engineer", status="rejected", applied="2026-10-01")
+    got = order(cfg, store, [entry(job(1, company="Globex", days=1)), entry(job(2, company="Initech", days=1))],
+                now=NOW)
+    globex, initech = got.ranked
+    flag = next(f for f in globex.flags if f.rule == "company")
+    assert flag.text == "2 applications already in flight at Globex"
+    assert sorted(flag.keys) == sorted([first.key, second.key])  # the rejected one is not in flight
+    assert "2 applications already in flight at Globex" in globex.line
+    # the JSON says the keys with the reason; a reason with nothing to link says no keys at all
+    said = globex.to_dict()
+    assert next(f for f in said["flags"] if f["rule"] == "company")["keys"] == flag.keys
+    assert all("keys" not in r for r in said["reasons"]) and initech.flags == []
+
+
 def test_a_busy_week_at_one_company_is_flagged(setup):
     cfg, store = setup
     for n in (1, 2):

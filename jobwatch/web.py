@@ -834,6 +834,8 @@ class App:
                 "same_title": len(e.same_title), "keys": e.keys,
                 "find_referral": contacts.linkedin_search(j.display_company), "salary_max": j.salary_max,
                 "pay_per": j.pay_per or None, "warnings": e.warnings, "link_note": j.link_note or None,
+                # the "at Initech before: ..." warning (one of `warnings`) and its open applications, to link
+                "history": {"text": e.history, "keys": e.history_keys} if e.history_keys else None,
                 "staffing": e.staffing,  # "marked" (by you), "via" (client named), "guessed" (posting) or null
                 "agency": j.agency or None,  # the staffing firm, when "via"
                 "duplicate_of": e.duplicate.to_dict() if e.duplicate else None,

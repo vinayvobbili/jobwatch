@@ -73,9 +73,10 @@ class Reason:
     age: bool = False  # the posting's age ("posted 4 days ago"): the Queue card's meta line already shows it
     fit: bool = False  # the fit number ("fit 83"): the Queue card's score ring already shows it
     musthaves: bool = False  # "2 must-have gaps": the card's "must-haves 8/10" line (shown with a score) says it
+    keys: list[str] = field(default_factory=list)  # the jobs its number counts ("2 applications ..."): the page links
 
     def to_dict(self) -> dict:
-        return {"rule": self.rule, "text": self.text}
+        return {"rule": self.rule, "text": self.text, **({"keys": self.keys} if self.keys else {})}
 
 
 @dataclass
@@ -232,8 +233,8 @@ def _company(entry: Entry, history: History) -> list[Reason]:
     """What the company already has from you: applications in flight, a busy week, rejections."""
     name = entry.job.display_company
     out = []
-    if flying := history.in_flight(entry):
-        out.append(Reason("company", f"{plural(len(flying), 'application')} already in flight at {name}"))
+    if flying := history.in_flight_keys(entry):
+        out.append(Reason("company", f"{plural(len(flying), 'application')} already in flight at {name}", keys=flying))
     if (n := history.applied_lately(entry)) >= BUSY:
         out.append(Reason("company", f"you applied to {plural(n, 'role')} at {name} this past week"))
     if (n := history.turned_down(entry)) >= TURNED_DOWN and not history.talking(entry):

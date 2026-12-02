@@ -4,7 +4,7 @@ import pytest
 
 from jobwatch.filters import Filters, company_note
 from jobwatch.models import Job
-from jobwatch.watch import company_history, warnings
+from jobwatch.watch import company_history, company_open_keys, warnings
 
 
 def job(company: str = "Initech", n: int = 1) -> Job:
@@ -30,6 +30,18 @@ def test_a_job_is_not_its_own_history_and_no_history_says_nothing():
     assert company_history(job("Initech", 1), apps) is None
     assert company_history(job("Umbrella"), apps) is None
     assert company_history(job("Umbrella"), []) is None
+
+
+def test_the_open_applications_the_history_counts_are_named_by_key_so_a_page_can_link_them():
+    apps = [app("Initech", 1, "rejected", "2026-09-10"), app("Initech", 3, "applied", "2026-10-30"),
+            app("Initech, Inc.", 4, "interviewing", "2026-10-01"), app("Globex", 5, "applied", "2026-10-02")]
+    inc, plain = job("Initech, Inc.", 4).key, job("Initech", 3).key
+    assert company_open_keys(job("Initech", 9), apps) == [inc, plain]  # oldest first
+    assert company_open_keys(job("Initech", 3), apps) == [inc]  # never the job itself
+    assert company_open_keys(job("Umbrella"), apps) == []
+    # the text says the same as before
+    assert company_history(job("Initech", 9), apps) == (
+        "at Initech before: 1 rejected (9/10), 2 open (applied 10/1, 10/30)")
 
 
 def test_a_company_note_is_its_own_warning():
