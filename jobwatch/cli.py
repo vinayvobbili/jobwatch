@@ -378,7 +378,8 @@ def cmd_score(args, cfg, store):
             print(f"== {p['name']}{' (edited)' if p['edited'] else ''}: {p['about']}\n{p['text']}\n")
         if info["editable"]:
             print(f"jobwatch adds this line to the job_system prompt, edited or not (softtraits.py):\n"
-                  f"{softtraits.RULE}")
+                  f"{softtraits.RULE}\n\nand these to the score_system prompt, edited or not, when scoring.context "
+                  f"sends profile facts or a story digest (scorecontext.py):\n{scorecontext.RULE}")
         return
     if args.cost:
         return _cost(cfg, store)
@@ -500,9 +501,11 @@ def _score_one(args, cfg, store):
         if (fit := store.score(job.key, rid)) and not fit.get("stale"):
             print(f"{job.display_company}: {job.title}: already scored {fit['score']:.0f}/100 "
                   f"(`jobwatch score {job.key} --force` scores it again).")
+            print("\n".join(_fit_lines("stored", fit)))
             return
     if args.dry_run:
         return _score_dry(cfg, store, job, rid)
+    was = store.score(job.key, rid)
     entry = next((e for e in scoring_line(cfg, store) if job.key in e.keys), None) or Entry(job, rec, 0.0, [])
     _, errors = score_entries(cfg, store, [entry], by="cli", force=True, progress=lambda m: None)
     if errors:
@@ -510,6 +513,8 @@ def _score_one(args, cfg, store):
     fit = entry.fit
     print(f"{job.display_company}: {job.title}: {fit['score']:.0f}/100, must-haves "
           f"{fit['must_haves_met']}/{fit['must_haves_total']}")
+    if was:  # scored again: the score it replaced, then the new one, as --dry-run prints them
+        print("\n".join(_fit_lines("was", was) + _fit_lines("now", store.score(job.key, rid))))
 
 
 def _fit_lines(label: str, fit: dict | None) -> list[str]:
@@ -522,7 +527,9 @@ def _fit_lines(label: str, fit: dict | None) -> list[str]:
     out = [f"{label}: {fit['score']:.0f}/100, must-haves {fit['must_haves_met']}/{fit['must_haves_total']} "
            f"(by {fit.get('scored_by') or 'an unnamed scorer'}; read: {how}"
            + (f", context {made['id']}" if made.get("id") else "") + ")"]
-    gaps = [gaptier.say(i) for i in gaptier.ordered(fit)] or gap_items(fit.get("soft_gaps"))
+    partly = {r.get("requirement") for r in fit.get("requirements") or [] if r.get("verdict") == "partial"}
+    gaps = ([gaptier.say(i) + (" (partly met)" if fit.get("gaps") and i["gap"] in partly else "")
+             for i in gaptier.ordered(fit)] or gap_items(fit.get("soft_gaps")))
     out += [f"  gap: {g}" for g in gaps] or ["  no gaps"]
     return out + [f"  flag: {f}" for f in fit.get("flags") or []]  # a core cap says why the number is low
 

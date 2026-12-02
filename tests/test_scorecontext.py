@@ -251,7 +251,7 @@ def test_the_preview_prints_exactly_what_is_sent(setup, shortlist, web, capsys):
 def test_show_context_for_another_setting_and_as_json(setup, capsys):
     cli.main(["-c", str(setup), "scores", "--show-context", "--context", "resume"])
     out = capsys.readouterr().out
-    assert "no profile facts, no stories" in out and "Profile facts:" not in out  # only where you are based is added
+    assert "no profile facts, no stories" in out and scorecontext.FACTS_HEADING not in out  # only where you are based
     cli.main(["-c", str(setup), "scores", "--show-context", "--context", "resume_facts", "--json"])
     d = json.loads(capsys.readouterr().out)
     assert d["mode"] == "resume_facts" and d["stories"] == [] and d["facts"] and d["local_only"] == ""
@@ -334,9 +334,10 @@ def test_the_page_api_previews_any_setting(setup):
     app = App(setup)
     d = app.get_scoring_context({"mode": ["resume_facts_stories"]})
     assert d["saved"] == "resume_facts_stories" and d["sent"] and d["stories"] and d["local_only"]
-    assert d["tokens"] == d["resume_tokens"] + d["sent_tokens"]
+    assert d["tokens"] == d["resume_tokens"] + d["sent_tokens"] + d["rule_tokens"] and d["rule"] == scorecontext.RULE
     only = app.get_scoring_context({"mode": ["resume"]})  # the resume and where you are based, no profile fact
     assert only["facts"] == [] and only["candidate"] and scorecontext.CANDIDATE_HEADING in only["sent"]
+    assert only["rule"] == "" and only["rule_tokens"] == 0  # where you are based needs no reading rule
     with pytest.raises(Exception, match="mode is one of"):
         app.get_scoring_context({"mode": ["all"]})
 
@@ -366,3 +367,176 @@ def test_with_a_real_shortlist_ai_the_preview_is_the_payload(setup, tmp_path):
     job = JobSpec(title="Data Engineer", requirements=[Requirement(id="py", description="Python", kind="must_have")])
     pipeline.match_jobs(setup.parent / "cv.md", {"de": job}, Model(), context=ctx.text)
     assert ctx.sent.startswith(pipeline.CONTEXT_HEADING) and ctx.sent in sent[0]
+
+
+# A profile as a person writes it, with what must never reach the scorer: YAML comments (a confirmation's
+# circumstances, a "never claim" note), a notes key, a fact a guardrail forbids, a private role. Beside it, the
+# guardrail's own reason and an answers file with pay, immigration and a reason for leaving. All made up.
+RAW_PROFILE = """\
+# Never claim Kubernetes: coursework only. Left Hooli in the reorg (see notes).
+name: Dana Acme
+contact:
+- dana@example.com
+- Boulder, CO
+notes: Globex recruiter said the band tops out at 196K; medical leave in March
+skills:
+  # Confirmed 2026-10-01 (user): from the Umbrella call, kept off the resume deliberately
+  partners: "Partnership: tie data work to business value, and present it to executives"
+  k8s: "Platforms: Kubernetes operators"
+roles:
+- id: initech
+  title: Staff Data Engineer
+  org: Initech, Boulder, CO
+  bullets:
+    # Not stated: team size. Never word this as managing anyone.
+    crossteam: Lead cross-team work with product and design on the reporting apps
+- id: bakery
+  private: true
+  title: Weekend baker
+  org: Globex Bakery
+  bullets:
+    bread: Ran the sourdough line
+"""
+RAW_GUARDRAILS = """\
+forbidden:
+- id: kubernetes
+  pattern: Kubernetes
+  why: Coursework only, never hands-on
+"""
+RAW_ANSWERS = """\
+salary_expectation: 196000
+why_leaving: The Hooli reorg cut my team
+work_authorization:
+  authorized_us: true
+  sponsorship_now_or_future: false
+  status: H-1B transfer pending
+  expires: 2027-03-01
+"""
+NEVER_SENT = ("Never claim", "Hooli", "reorg", "196", "medical", "Confirmed 2026", "Umbrella", "deliberately",
+              "Not stated", "managing anyone", "Kubernetes", "Coursework only", "never hands-on", "sourdough",
+              "Weekend baker", "Bakery", "salary", "why_leaving", "H-1B", "2027", "dana@example.com")
+
+
+def test_only_resume_grade_fact_text_reaches_the_scorer_on_any_backend(watchlist, web, tmp_path, monkeypatch):
+    """The rule: the scorer gets the resume, where you are based and may work (candidatefacts.py), and each fact's
+    own text (scorecontext.facts_from: skills, role bullets under their title and employer, projects, education,
+    certifications, about lines). Never a YAML comment, a notes or other private key, a private entry, a fact a
+    guardrail forbids, a guardrail's reason, or anything else in the answers file. Through the real shortlist-ai, every
+    text any model call gets (resume, posting, score and years prompts) is checked; every backend scores through
+    these same prompts (score_jobs), so one check covers claude, agy and local."""
+    pipeline = pytest.importorskip("shortlist_ai.pipeline")
+    if not hasattr(pipeline, "with_context"):
+        pytest.skip("this shortlist-ai takes no context")
+    from shortlist_ai import backends
+    from shortlist_ai.prompts import PROMPTS, request_text
+    from shortlist_ai.schema import CandidateAssessment, JobSpec, Requirement, RequirementAssessment, Resume
+
+    from jobwatch import softtraits
+    from jobwatch.models import Job
+
+    folder = watchlist.parent
+    (folder / "cv.md").write_text(RESUME)
+    (folder / "profile.yaml").write_text(RAW_PROFILE)
+    (folder / "guardrails.yaml").write_text(RAW_GUARDRAILS)
+    (folder / "answers.yaml").write_text(RAW_ANSWERS)
+    raw = yaml.safe_load(watchlist.read_text())
+    raw.update({"resume": "cv.md", "scoring": {"backend": "local", "context": "resume_facts"}})
+    watchlist.write_text(yaml.safe_dump(raw))
+    cfg = config.load(watchlist)
+    ctx = scorecontext.build(cfg)
+    systems: list[str] = []
+    seen: list[str] = []
+
+    class Model:
+        name, model, reads_documents = "fake", "fake-1", False
+
+        def structured(self, system, content, output_type):
+            systems.append(system)
+            seen.append(request_text(content))
+            if output_type is Resume:
+                return Resume(full_name="Dana Acme", email=None, phone=None, location=None, links=[], summary=None,
+                              experience=[], education=[], skills=["Python"], certifications=[], languages=[])
+            if output_type is JobSpec:
+                return JobSpec(title="Data Lead", requirements=[
+                    Requirement(id="exec", description="Tie data work to business value for executives",
+                                kind="must_have")])
+            return CandidateAssessment(assessments=[RequirementAssessment(
+                requirement_id="exec", verdict="met", evidence=["tie data work to business value"],
+                reasoning="A profile fact says so.")], summary="Fits.")
+
+    monkeypatch.setattr(backends, "get_backend", lambda name, *a: Model())
+    job = Job("greenhouse", "acme", "1", "Data Lead", "https://example.com/1",
+              description="Tie data work to business value for executives. Python.")
+    results, errors = score_jobs([job], cfg.resume, "local", tmp_path / "cache", context=ctx.text,
+                                 context_mode=cfg.score_context)
+    assert errors == {} and results[job.key]["score"] > 0
+    sent = "\n".join(seen)
+    assert "Partnership: tie data work to business value, and present it to executives" in sent
+    assert "Staff Data Engineer at Initech: Lead cross-team work with product and design on the reporting apps" in sent
+    assert "Authorized to work in the United States; needs no visa sponsorship" in sent
+    assert scorecontext.FACTS_HEADING in sent  # labelled as a second source
+    for never in NEVER_SENT:
+        assert never not in sent, never
+    # the system prompts are shortlist-ai's own, with only jobwatch's fixed rules added: no profile text
+    defaults = {p.default for p in PROMPTS.values()}
+    for system in systems:
+        assert system.replace(f"\n{softtraits.RULE}", "").replace(f"\n{scorecontext.RULE}", "") in defaults
+    assert any(scorecontext.RULE in s for s in systems)  # how to read the facts
+
+
+def test_the_facts_rule_goes_to_score_system_only_with_facts(setup):
+    pytest.importorskip("shortlist_ai.prompts")
+    from jobwatch.score import sent_prompts
+
+    cfg = config.load(setup)
+    facts, alone = scorecontext.build(cfg, "resume_facts").text, scorecontext.build(cfg, "resume").text
+    assert scorecontext.adds_facts(facts) and not scorecontext.adds_facts(alone)  # where you live is no fact
+    assert scorecontext.adds_facts(scorecontext.build(cfg, "resume_facts_stories").text)
+    assert scorecontext.RULE in sent_prompts(None, facts=True)["score_system"]
+    assert "score_system" not in sent_prompts(None)
+    edited = sent_prompts({"score_system": "Judge."}, facts=True)["score_system"]
+    assert edited == f"Judge.\n{scorecontext.RULE}"  # an edited prompt gets it too, once
+    assert sent_prompts({"score_system": edited}, facts=True)["score_system"] == edited
+
+
+def test_editing_the_profile_stales_no_score_and_queues_none(setup, shortlist, web):
+    """A fact added to the profile changes what new scores read (the context id), never the scores you have: no
+    score is marked stale and no job goes back in the scoring line (a re-score is your explicit choice)."""
+    cfg = config.load(setup)
+    store = Store(cfg.state)
+    watch.fetch_all(cfg, store)
+    key = watch.unscored(cfg, store)[0].job.key
+    before = cfg.context_id
+    store.save_score(key, resume_id(cfg.resume, cfg.prompts, before), FIT)
+    store.close()
+    profile = yaml.safe_load((setup.parent / "profile.yaml").read_text())
+    profile["skills"]["exec"] = "Partnership: tie data work to business value"
+    (setup.parent / "profile.yaml").write_text(yaml.safe_dump(profile, sort_keys=False))
+    later = config.load(setup)
+    assert later.context_id != before and "tie data work to business value" in scorecontext.current(later).text
+    store = Store(later.state)
+    rid = resume_id(later.resume, later.prompts, later.context_id)
+    assert not store.score(key, rid).get("stale") and scorestate.status(later, store)["older"] == 0
+    assert key not in [e.job.key for e in watch.unscored(later, store)]
+    store.close()
+
+
+def test_score_one_job_shows_the_stored_score_and_after_force_the_old_beside_the_new(setup, shortlist, web, capsys):
+    cfg = config.load(setup)
+    store = Store(cfg.state)
+    watch.fetch_all(cfg, store)
+    key = watch.unscored(cfg, store)[0].job.key
+    rows = [{"requirement": "Kafka", "kind": "must_have", "verdict": "partial"},
+            {"requirement": "Spark", "kind": "must_have", "verdict": "not_met"}]
+    store.save_score(key, resume_id(cfg.resume, cfg.prompts, cfg.context_id),
+                     {**FIT, "score": 50, "gaps": ["Kafka", "Spark"], "requirements": rows})
+    store.close()
+    cli.main(["-c", str(setup), "score", key])
+    out = capsys.readouterr().out
+    assert "already scored 50/100" in out and "stored: 50/100, must-haves 7/17" in out
+    assert "  gap: Kafka (partly met)\n  gap: Spark\n" in out  # a must-have shown in part says so
+    cli.main(["-c", str(setup), "score", key, "--force"])
+    out = capsys.readouterr().out
+    was, now = out.split("\nwas: ")[1].split("\nnow: ")
+    assert was.startswith("50/100") and "  gap: Kafka (partly met)" in was
+    assert now.startswith("65/100") and "  gap: pairing on AI tools" in now

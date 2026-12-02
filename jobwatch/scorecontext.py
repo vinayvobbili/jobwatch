@@ -31,6 +31,10 @@ profile drops the home location, so without these lines a "Based in the United S
 requirement could not be checked and showed as a gap. They come from the profile's contact line and the answers file
 beside the watchlist; nothing is sent that those files don't say.
 
+When facts or a digest are sent, the scorer is also told how to read them (RULE, added to its score_system prompt for
+every backend: see score.sent_prompts): a requirement the resume or the facts cover is no gap, and no line is read past
+its words, so a fact about one company never stands for "across many companies".
+
 Everything here is plain code: the same files give the same text, and `jobwatch scores --show-context` (or Settings
 > AI & fit scores > What the scorer sees) prints exactly what is sent. Scores record which context made them (a hash of
 the text, part of the resume id they are stored under: see score.resume_id), and a change of context never makes
@@ -52,9 +56,20 @@ LABELS = {RESUME: "Resume and where you are based and may work", FACTS: "Resume 
           STORIES: "Resume, profile facts and a story digest"}
 CANDIDATE_HEADING = ("Where the candidate is based and may work (facts to check location, work-authorization and "
                      "based-in requirements against):")
-FACTS_HEADING = "Profile facts:"
+FACTS_HEADING = "Profile facts (also confirmed by the candidate, not on the resume):"
 STORIES_HEADING = "Project digest (the candidate's own projects, as resume-style claims):"
 LOCAL_ONLY = "Full stories never leave your Mac: only the digest lines below are sent."
+# What the scorer is told about the facts (added to its score_system prompt, edited or not, whenever the context
+# carries profile facts or a digest: see score.sent_prompts). Not part of a score's id: it never makes one stale.
+RULE = (
+    "- The profile may end with profile facts and a project digest: claims the candidate confirmed that are not on "
+    "the resume. They count as much as the resume. A requirement that either the resume or those facts cover is "
+    "judged by the same rules as any other, never not_met only because the resume leaves it out; quote the fact as "
+    "evidence.\n"
+    "- Read every line, the resume's and the facts', for exactly what it says and no more: work at one company is "
+    "not experience across many companies, a skill named is not years of it, and working with a group is not "
+    "leading or advising it. What a requirement asks beyond a line's words is still missing (partial, or not_met)."
+)
 
 # Keys whose values are never sent, wherever they sit in the profile (a whole word, any case: pay_target, notes...)
 _PRIVATE_KEY = re.compile(r"(?:^|_)(?:private|personal|family|immigration|visa|pay|salary|compensation|comp|notes?|"
@@ -385,6 +400,12 @@ class Context:
         return with_context("", self.text).lstrip("\n")
 
 
+def adds_facts(text: str) -> bool:
+    """Whether a context's text carries profile facts or a story digest (not only where you are based), so the
+    scorer is told how to read them (RULE)."""
+    return FACTS_HEADING in (text or "") or STORIES_HEADING in (text or "")
+
+
 def tokens(text: str) -> int:
     """About how many tokens a text is to Claude (a token is about four characters of English)."""
     return (len(text) + 3) // 4
@@ -497,11 +518,13 @@ def render(ctx: Context) -> str:
     """The preview `jobwatch scores --show-context` prints: what is sent, in order, each part with its size, then
     what was left out and why (that list is never sent)."""
     sent = ctx.sent
-    total = tokens(ctx.resume) + tokens(sent)
+    rule = tokens(RULE) if adds_facts(ctx.text) else 0
+    total = tokens(ctx.resume) + tokens(sent) + rule
     out = [f"Fit scores read: {LABELS.get(ctx.mode, ctx.mode)} (scoring.context: {ctx.mode})"
            + (f", context {ctx.id}" if ctx.id else ""),
            f"About {total:,} tokens in all: the resume about {tokens(ctx.resume):,}"
-           + (f", the added facts about {tokens(sent):,}" if sent else "") + ".",
+           + (f", the added facts about {tokens(sent):,}" if sent else "")
+           + (f", the scorer's rule for reading them about {rule:,}" if rule else "") + ".",
            LOCAL_ONLY if ctx.mode == STORIES else
            "Your stories are not sent." if ctx.mode == FACTS else
            "Only the resume and where you are based and may work are sent: no profile facts, no stories."
@@ -523,9 +546,10 @@ def render(ctx: Context) -> str:
 def as_dict(ctx: Context) -> dict:
     """The preview for the page: the same parts as render, as data."""
     sent = ctx.sent
+    rule = RULE if adds_facts(ctx.text) else ""
     return {"mode": ctx.mode, "label": LABELS.get(ctx.mode, ctx.mode), "id": ctx.id, "modes": dict(LABELS),
             "resume": ctx.resume, "resume_tokens": tokens(ctx.resume), "sent": sent, "sent_tokens": tokens(sent),
-            "tokens": tokens(ctx.resume) + tokens(sent),
+            "rule": rule, "rule_tokens": tokens(rule), "tokens": tokens(ctx.resume) + tokens(sent) + tokens(rule),
             "candidate": ctx.candidate, "facts": [f.text for f in ctx.facts],
             "stories": [s.line for s in ctx.stories if s.line],
             "left": [f"{x.what}: {x.why}" for x in ctx.left]

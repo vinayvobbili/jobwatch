@@ -7,6 +7,23 @@
   (Tab reaches it, Enter follows it) that never triggers the card's own click. The words are the same in the CLI, the JSON
   and the MCP tools; the Queue's JSON reasons and flags now carry `keys` (the applications counted) when there are some.
 
+- Changed: **a fit score no longer lists as a gap what your profile facts cover.** With `scoring.context: resume_facts`
+  (or `resume_facts_stories`) the scorer already read your profile's confirmed facts, but nothing told it how to weigh
+  them, so a requirement only a fact covered ("tie data work to business value", "work with product and design") still
+  came back missing. The facts now come under their own label, "Profile facts (also confirmed by the candidate, not on
+  the resume)", and the score_system prompt, edited or not, gets two rules whenever facts or a story digest are sent: a
+  requirement the resume or the facts cover is judged like any other, never missing only because the resume leaves it
+  out; and no line is read past its words (one company is not "across many companies", a skill named is not years of
+  it). Every backend (Claude, agy, the local model, a provider) scores through the same prompts. What is sent is
+  unchanged: each fact's own resume text only (skills, role bullets, projects, education, certifications, about lines),
+  never a YAML comment, a notes or other private key, an entry marked private, a fact a guardrail forbids or anything
+  from the answers file beyond where you may work; a new test feeds a made-up profile with all of those through the real
+  scoring pipeline and checks no model call sees them. The rules add about 165 tokens (about 2%) to what a score reads;
+  `scores --show-context` counts them. **Scores you have keep their gaps until scored again:** neither the rules nor a
+  changed profile makes a score stale or puts a job back in the scoring line (`jobwatch score KEY --force`, or
+  `scores --stale` on the ones you pick, scores again). `jobwatch score KEY` now prints a scored job's stored score with
+  its gaps, and `--force` prints the score it replaced beside the new one.
+
 - Fixed: **MyGreenhouse's Applications page no longer adds a second record for a company it spells with more words.** Its
   card said "Initech United" for the application tracked as "Initech", so `--add-applications` tracked it again. A card
   now counts as the tracked application when its company is the tracked one with words added or dropped after the name

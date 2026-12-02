@@ -29,6 +29,8 @@ from pathlib import Path
 
 from . import softtraits
 from .models import Job
+from .scorecontext import RULE as FACTS_RULE
+from .scorecontext import adds_facts
 
 INSTALL_HINT = "pip install 'jobwatch[score]' (for the local model, run an OpenAI-compatible server: see LOCAL_LLM_URL)"
 
@@ -175,17 +177,22 @@ def _editable_prompts():
     return PROMPTS
 
 
-def sent_prompts(prompts: Mapping[str, str] | None) -> dict[str, str]:
+def sent_prompts(prompts: Mapping[str, str] | None, facts: bool = False) -> dict[str, str]:
     """The prompts to send: the edited ones (scoring.prompts), with softtraits.RULE added to job_system (the edited
-    text, or shortlist-ai's own) so the scorer skips personality traits. Not part of resume_id: it is how jobwatch
-    uses the prompt, not an edit, so it never makes a stored score stale. A shortlist-ai that can't take prompts
-    gets none."""
+    text, or shortlist-ai's own) so the scorer skips personality traits, and with facts (the context carries profile
+    facts or a story digest: scorecontext.adds_facts) scorecontext.RULE added to score_system, so a requirement the
+    facts cover is no gap and no fact is stretched past its words. Every backend scores through these. Not part of
+    resume_id: it is how jobwatch uses the prompt, not an edit, so it never makes a stored score stale. A
+    shortlist-ai that can't take prompts gets none."""
     out = dict(prompts or {})
-    if (defaults := _editable_prompts()) is None or "job_system" not in defaults:
+    if (defaults := _editable_prompts()) is None:
         return out
-    base = out.get("job_system") or defaults["job_system"].default
-    if softtraits.RULE not in base:
-        out["job_system"] = f"{base.rstrip()}\n{softtraits.RULE}"
+    for name, rule, wanted in (("job_system", softtraits.RULE, True), ("score_system", FACTS_RULE, facts)):
+        if not wanted or name not in defaults:
+            continue
+        base = out.get(name) or defaults[name].default
+        if rule not in base:
+            out[name] = f"{base.rstrip()}\n{rule}"
     return out
 
 
@@ -334,7 +341,7 @@ def score_jobs(jobs: list[Job], resume: Path, backend: str, cache_dir: Path, wor
                                  f"use edited prompts: {UPDATE_HINT}, or reset them in Settings")
     if prompts and (problem := check_prompts(prompts)):
         raise ScoringUnavailable(f"scoring.prompts: {problem}")
-    sent = sent_prompts(prompts)
+    sent = sent_prompts(prompts, facts=adds_facts(context))
     edits = {"prompts": sent} if sent else {}  # none: works with a shortlist-ai from before prompts
     # Never score with the resume alone what will be stored as scored with more (see scorecontext).
     if context and not takes_context():
