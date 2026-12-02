@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -97,6 +98,16 @@ def test_serve_dev_will_not_start_on_the_real_store(real, snap, monkeypatch):
     with pytest.raises(devmode.DevError, match="real store"):
         devmode.serve_dev(0, where=snap.state.parent.parent)
     assert digest(real.state.parent) == before
+
+
+def test_a_dev_page_that_refused_to_start_leaves_the_process_not_dev(real, snap, monkeypatch):
+    """serve_dev marks the process dev (copymark.reason: nothing is shown) before it checks; a refusal must undo
+    that, or whatever runs next in the process (here, the next tests on an xdist worker) is silent for no reason."""
+    monkeypatch.delenv(PROD_STATE_ENV, raising=False)
+    snap.config.write_text(snap.config.read_text().replace(str(snap.state), str(real.state)))
+    with pytest.raises(devmode.DevError, match="real store"):
+        devmode.serve_dev(0, where=snap.state.parent.parent)
+    assert PROD_STATE_ENV not in os.environ
 
 
 def test_a_dev_process_opens_no_store_in_the_real_folder(real, snap, monkeypatch):

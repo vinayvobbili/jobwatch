@@ -253,8 +253,16 @@ def serve_dev(port: int = DEV_PORT, online: bool = False, where: Path | None = N
     from .web import serve
 
     snap = load_snapshot(where)
+    before = os.environ.get(PROD_STATE_ENV)
     os.environ[PROD_STATE_ENV] = str(snap.prod_state.parent)
-    check_isolated(snap.config, snap.prod_config, snap.prod_state)
+    try:
+        check_isolated(snap.config, snap.prod_config, snap.prod_state)
+    except DevError:  # it never started: this process is not a dev page (copymark.reason would say it was)
+        if before is None:
+            del os.environ[PROD_STATE_ENV]
+        else:
+            os.environ[PROD_STATE_ENV] = before
+        raise
     if not online:
         offline()
     server = serve(snap.config, port=port, open_browser=False, role="dev", background=False, note=note(snap, online))

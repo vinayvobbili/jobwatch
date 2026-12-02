@@ -280,13 +280,19 @@ def no_real_notifications(monkeypatch):
 def no_copy_marks_leak(tmp_path_factory, monkeypatch):
     """A test that opens a marked copy makes its process silent (copymark.register): forget it at both ends. The
     real page's launchd job isn't read either, so no test sees this Mac's live state file (tests/test_copymark.py
-    points copymark._plist at one of its own)."""
+    points copymark._plist at one of its own). Dev mode is a process-wide env var (store.PROD_STATE_ENV, which
+    devmode.serve_dev sets with os.environ, not monkeypatch): a test that left it set made every later test on that
+    xdist worker "dev", and morning.run showed nothing. It is cleared at both ends too; a test that wants dev mode
+    sets it with monkeypatch.setenv."""
     from jobwatch import copymark
+    from jobwatch.store import PROD_STATE_ENV
 
     copymark.reset()
+    os.environ.pop(PROD_STATE_ENV, None)
     monkeypatch.setattr(copymark, "_plist", lambda: tmp_path_factory.getbasetemp() / "no-such-ui.plist")
     yield
     copymark.reset()
+    os.environ.pop(PROD_STATE_ENV, None)
 
 
 @pytest.fixture

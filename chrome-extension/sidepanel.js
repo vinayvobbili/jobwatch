@@ -221,7 +221,10 @@
     // If it was closed or taken somewhere else, say so and offer the site's front page.
     const drawTab = () => {
       const kept = seen.state === 'stopped' && seen.kept;
-      const shape = kept ? `${kept.site}:${kept.open}:${note}` : '';
+      // What is on screen decides whether to draw again: the same words are not drawn twice, or a button the person is
+      // pressing is replaced under the pointer (a click that never lands) when a storage change and a press both refresh.
+      const said = kept && !kept.open ? note || `The ${kept.name} tab was moved or closed.` : '';
+      const shape = kept ? `${kept.site}:${kept.open}:${said}` : '';
       if (shape === tabShown) return;
       tabShown = shape;
       tab.hidden = !kept;
@@ -233,7 +236,7 @@
       };
       tab.replaceChildren(...(kept.open
         ? [h('button', { id: 'auto-open-tab', class: 'ghost', title: `Bring the ${kept.name} tab that needs you to the front`, textContent: 'Open the tab', onclick: () => press(false) })]
-        : [h('div', { id: 'auto-tab-note', class: 'meta', textContent: note || `The ${kept.name} tab was moved or closed.` }),
+        : [h('div', { id: 'auto-tab-note', class: 'meta', textContent: said }),
           h('button', { id: 'auto-open-front', class: 'ghost', title: `Open ${kept.name}'s front page in a new tab`, textContent: `Open ${kept.name}'s front page`, onclick: () => press(true) })]));
     };
     const draw = () => {

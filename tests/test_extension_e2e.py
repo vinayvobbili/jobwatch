@@ -1140,15 +1140,28 @@ STOP_FOR_A_PERSON = """async ([site, name]) => {
 TAB_ACTIVE = "async (id) => (await chrome.tabs.get(id)).active"
 
 
+TAB_IDS = "async () => (await chrome.tabs.query({})).map((t) => t.id)"
+CLOSE_TABS_OTHER_THAN = "async (keep) => { for (const t of await chrome.tabs.query({})) if (!keep.includes(t.id)) await chrome.tabs.remove(t.id); }"
+FORGET_THE_STOP = "async () => { await chrome.storage.local.remove('autoRead'); await chrome.storage.session.remove('autoReadKept'); }"
+
+
+def stop_with_a_kept_tab(stack, ext):
+    """A LinkedIn tab the browser kept open for a person, and the auto-reader stopped for a sign-in: (its page, its tab id).
+    The tab is found by its own address: another test's LinkedIn tab (the front page one a press opens) may still be closing."""
+    kept = stack.context.new_page()
+    address = stack.url("www.linkedin.com", "/jobs/view/4000000001/")
+    kept.goto(address)
+    tab_id = harness.tab_id_for(ext, address)
+    ext.evaluate(STOP_FOR_A_PERSON, ["linkedin", "LinkedIn"])
+    ext.evaluate("async (id) => chrome.storage.session.set({ autoReadKept: { linkedin: { tabId: id, at: Date.now() } } })", tab_id)
+    return kept, tab_id
+
+
 def test_the_pause_notice_brings_the_kept_tab_forward_and_says_when_it_was_moved(stack, ext, panels):
     page, panel, _url = careers_panel(stack, ext, panels)
-    before = set(stack.context.pages)
-    kept = stack.context.new_page()
+    tabs = ext.evaluate(TAB_IDS)
     try:
-        kept.goto(stack.url("www.linkedin.com", "/jobs/view/4000000001/"))
-        tab_id = ext.evaluate("async () => (await chrome.tabs.query({url: '*://www.linkedin.com/*'}))[0].id")
-        ext.evaluate(STOP_FOR_A_PERSON, ["linkedin", "LinkedIn"])
-        ext.evaluate("async (id) => chrome.storage.session.set({ autoReadKept: { linkedin: { tabId: id, at: Date.now() } } })", tab_id)
+        kept, tab_id = stop_with_a_kept_tab(stack, ext)
         panel.wait_for_selector("#auto-open-tab")
         assert "Auto-read paused: LinkedIn asked for a sign-in" in panel.inner_text("#auto-read")
         page.bring_to_front()
@@ -1166,9 +1179,43 @@ def test_the_pause_notice_brings_the_kept_tab_forward_and_says_when_it_was_moved
         harness.wait_until(lambda: ext.evaluate("async () => (await chrome.tabs.query({})).length") == count + 1, what="the front page's tab")
         assert kept.url.startswith(stack.url("careers.initech.example", "/"))  # never navigated away or closed by the panel
     finally:
-        ext.evaluate("async () => { await chrome.storage.local.remove('autoRead'); await chrome.storage.session.remove('autoReadKept'); }")
-        for opened in set(stack.context.pages) - before:
-            opened.close()
+        ext.evaluate(FORGET_THE_STOP)
+        ext.evaluate(CLOSE_TABS_OTHER_THAN, tabs)  # the kept tab and the front page a press opened, as the browser sees them
+        page.close()
+
+
+SLOW_OPEN_TAB_ANSWER = """() => {
+  const real = chrome.runtime.sendMessage.bind(chrome.runtime);
+  window.__answered = false;
+  chrome.runtime.sendMessage = async (msg) => {
+    const reply = await real(msg);
+    if (msg.type === 'autoReadOpenTab') { await new Promise((done) => setTimeout(done, 600)); window.__answered = true; }
+    return reply;
+  };
+}"""
+
+
+def test_the_pause_notice_is_drawn_once_when_the_press_and_a_storage_change_both_refresh_it(stack, ext, panels):
+    """Pressing "Open the tab" on a tab that was moved makes the service worker forget it: that storage change refreshes the
+    notice at once, and the press refreshes it again when its own answer arrives. Both say the same words, so the second
+    must not draw them again: a button replaced under the pointer loses the click (a detached element on a busy runner)."""
+    page, panel, _url = careers_panel(stack, ext, panels)
+    tabs = ext.evaluate(TAB_IDS)
+    try:
+        kept, _tab_id = stop_with_a_kept_tab(stack, ext)
+        panel.wait_for_selector("#auto-open-tab")
+        kept.goto(stack.url("careers.initech.example", "/"))  # the person took the tab to a page of their own
+        panel.evaluate(SLOW_OPEN_TAB_ANSWER)  # the press hears back after the storage change has redrawn the notice
+        panel.click("#auto-open-tab")
+        panel.wait_for_selector("#auto-tab-note")
+        button = panel.locator("#auto-open-front").element_handle()
+        panel.wait_for_function("() => window.__answered === true")
+        panel.evaluate("async () => { await chrome.runtime.sendMessage({ type: 'autoReadStatus' }); }")  # the press's refresh is in
+        assert button.evaluate("(node) => node.isConnected"), "the notice was drawn again over the button the person pressed"
+        assert panel.locator("#auto-open-front").count() == 1
+    finally:
+        ext.evaluate(FORGET_THE_STOP)
+        ext.evaluate(CLOSE_TABS_OTHER_THAN, tabs)
         page.close()
 
 

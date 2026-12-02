@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **the full test suite no longer fails by order, and a refused `jobwatch dev` leaves no dev mode behind.**
+  `serve_dev` marked its process as dev (nothing shown, nothing written to Reminders) before checking that the page was
+  safe to start, and left the mark when it refused; on a parallel test worker every later test then ran as "dev" and
+  `morning`, `reminders` and the MCP tools failed. It now puts the process back as it was, and the tests clear the mark
+  at both ends. The extension's pause notice is drawn once when a press and a storage change both refresh it, so the
+  "Open the front page" button is not replaced under the pointer.
+
 - Fixed: **an application card's Prep field shows the sheet written for its next round.** The field always showed the
   application's one main sheet, so a card whose next round is the VP round on 12/7 could show the sheet written for the
   earlier panel on 11/30. It now uses the same rule as each round's Prep sheet button, for the round the Next event
