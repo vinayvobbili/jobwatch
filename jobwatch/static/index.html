@@ -11756,6 +11756,7 @@ function likelihoodControl(o) {
       catch (e) { o.comp.likelihood = was; all.forEach(f => f()); toast("Couldn't save the chance of an offer: " + e.message); }
     });
     saves.set(o.key, save);
+    return save;
   };
   show();
   return h("div", { class: "odds" }, h("div", { class: "seg-ctl", role: "group", "aria-label": `Chance of an offer from ${o.company}, your estimate` },
