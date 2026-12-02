@@ -55,6 +55,10 @@ after, then `find_board` and `add_board` for each company, which creates the fil
    "Recommended Jobs", a search) goes to `import_job_list`: run the extractor (`jobwatch import-list --script`) on
    the tab with the browser's JavaScript tool, then pass its records; it reports how many jobwatch already had and
    tracks the rest. A Ladders job is the company's own: apply on the company's own site, never through Ladders.
+   A MyGreenhouse (my.greenhouse.io) list works the same, its jobs being the boards' own postings (the result's
+   `unwatched` lists boards not on the watchlist: `add_board` them); its Applications page is a reconciliation (the
+   result's `applications` says which are missing or under another status; `add_applications=true` adds the missing
+   as applied, with an approximate day, only when the user asks).
    `list_unplaced_jobs` lists the ones it couldn't find on the company's board, with why.
 3. **Show what's new.** `get_digest` ranks the new matches. Show the top few, not the whole list, each with
    why it fits and anything to check first (pay, location).

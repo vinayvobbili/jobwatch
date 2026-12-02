@@ -156,3 +156,64 @@ def test_ladders_the_cards_are_read_once_each_and_not_the_pane_or_its_similar_jo
         assert page.evaluate("JWList.lastRun") == {"pages": 1, "jobs": 4, "nextUrl": None}
     finally:
         page.close()
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_a_mygreenhouse_cards_text_reads_as_a_record(tmp_path):
+    js = tmp_path / "case.js"
+    js.write_text(f"""const L = require({json.dumps(str(SCRIPT))});
+console.log(JSON.stringify([
+  L.parseMyGreenhouseJob("Senior Platform Engineer\\nInitech\\nRemote\\nBoulder, CO\\n+ 2 more\\n$150,000 - $190,000\\nPosted · 2 weeks ago\\nDismiss", "4100001", "initechinc", "Senior Platform Engineer"),
+  L.parseMyGreenhouseJob("Security Engineer\\nGlobex Corporation\\nRemote\\nViewed · Just now", "4100002", "globex", ""),
+  L.parseMyGreenhouseJob("Data Analyst\\nUmbrella Corp\\nCanada\\nPosted\\n·\\nYesterday", "4100003", "umbrellacorp", ""),
+  L.parseMyGreenhouseJob("Only a title", "1", "x", ""),
+  L.parseMyGreenhouseApplication("Staff Security Engineer\\nInitech\\nApplied · 1 day ago\\nChoose Dream Job", "9001", "Staff Security Engineer", true),
+  L.parseMyGreenhouseApplication("Principal Engineer\\nHooli\\nNot selected\\n·\\n2 months ago\\nDream Job", "9003", "", false),
+  L.mygreenhouseJobLink("/jobs/initechinc/4100001?from_recommendation=true"), L.mygreenhouseJobLink("https://my.greenhouse.io/jobs/globex/7"),
+  L.mygreenhouseJobLink("https://example.com/jobs/globex/7"), L.mygreenhouseJobLink("/applications/9001"),
+]));""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    first, viewed, split, empty, applied, dream, link, abs_link, other_host, not_job = json.loads(r.stdout)
+    assert first == {"source": "mygreenhouse", "id": "4100001", "board": "initechinc", "title": "Senior Platform Engineer",
+                     "company": "Initech", "location": "Remote; Boulder, CO", "pay": "$150,000 - $190,000",
+                     "posted": "2 weeks ago", "url": "https://my.greenhouse.io/jobs/initechinc/4100001"}
+    assert viewed["location"] == "Remote" and viewed["posted"] == ""  # "Viewed" is not when it was posted
+    assert split["location"] == "Canada" and split["posted"] == "Yesterday"
+    assert empty is None
+    assert applied == {"source": "mygreenhouse", "kind": "application", "id": "9001", "title": "Staff Security Engineer",
+                       "company": "Initech", "status": "Applied", "applied": "1 day ago", "active": True, "dream": False}
+    assert dream["status"] == "Not selected" and dream["applied"] == "2 months ago" and dream["dream"] and not dream["active"]
+    assert link == ["initechinc", "4100001"] and abs_link == ["globex", "7"] and other_host is None and not_job is None
+
+
+QUICK = "pacing: {scrollMs: [120, 120], nextMs: [5, 5], settleMs: [5, 5], pollMs: 5}"
+
+
+def test_mygreenhouse_the_recommended_jobs_are_read_by_their_links_and_next_swaps_the_page(browser):
+    page = open_list(browser, "mygreenhouse_jobs.html")
+    try:
+        assert page.evaluate("JWList.sourceOf({source: 'mygreenhouse'})") == "mygreenhouse"
+        got = page.evaluate("JWList.readAll({source: 'mygreenhouse', " + QUICK + "})")
+        assert [(r["board"], r["id"]) for r in got] == [("initechinc", "4100001"), ("globex", "4100002"),
+                                                         ("umbrellacorp", "4100003"), ("hooli", "4100004")]
+        assert got[0]["title"] == "Senior Platform Engineer" and got[0]["location"] == "Remote; Boulder, CO"
+        assert got[0]["pay"] == "$150,000 - $190,000" and got[0]["posted"] == "2 weeks ago"
+        assert got[1]["company"] == "Globex Corporation" and got[1]["posted"] == ""
+        assert got[3]["company"] == "Hooli" and got[3]["pay"] == "$150,000 - $190,000"
+    finally:
+        page.close()
+
+
+def test_mygreenhouse_the_applications_load_as_the_list_scrolls_and_each_is_read_once(browser):
+    page = open_list(browser, "mygreenhouse_applications.html")
+    try:
+        assert len(page.evaluate("JWList.readList(document, {source: 'mygreenhouse'})")) == 3  # before scrolling
+        got = page.evaluate("JWList.readAll({source: 'mygreenhouse', " + QUICK + "})")
+        assert [r["id"] for r in got] == ["9001", "9002", "9003", "9004", "9005"]
+        assert all(r["kind"] == "application" and r["active"] for r in got)
+        assert got[0] == {"source": "mygreenhouse", "kind": "application", "id": "9001", "title": "Staff Security Engineer",
+                          "company": "Initech", "status": "Applied", "applied": "1 day ago", "active": True, "dream": False}
+        assert got[1]["applied"] == "Last week" and got[2]["dream"] and got[3]["applied"] == "4 months ago"
+    finally:
+        page.close()

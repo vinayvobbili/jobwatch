@@ -472,13 +472,13 @@ delete it in your Google account if you stop using jobwatch or think it got out.
 
 Alert emails carry a site's top few matches; its lists ("Jobs based on your preferences", "Jobs that match your
 profile" and searches on LinkedIn, "Jobs for you" and searches on Indeed, "Recommended Jobs" and searches on
-Ladders) show many more. `jobwatch import-list` takes such a list, read in your own browser (jobwatch never fetches
+Ladders, "Recommended jobs" and searches on MyGreenhouse) show many more. `jobwatch import-list` takes such a list, read in your own browser (jobwatch never fetches
 linkedin.com, indeed.com or theladders.com), and tells you how many of its jobs jobwatch already had: its coverage.
 The rest are tracked.
 
 The list is read by the extractor, a script that runs on the page you have open:
 
-- **The browser extension:** on the list's tab (LinkedIn, Indeed or Ladders), click the extension's icon to open the side
+- **The browser extension:** on the list's tab (LinkedIn, Indeed, Ladders or MyGreenhouse), click the extension's icon to open the side
   panel and press **Read the jobs on this list**. It scrolls each page to its end, reads the cards, goes on to the next page
   (up to ten), and shows what jobwatch made of them. On Ladders, the extension reads only the tab you clicked its icon on
   (it has no script of its own there), and "Note jobs while I browse" isn't offered.
@@ -508,6 +508,18 @@ page; or `not on its board`: the company's board is known but the job isn't on i
 under another title). Each import records the reason; for a job imported before that, it is taken from the run kept in
 `import-list.jsonl` or, failing that, guessed from what's known of the company now (shown as guessed). A job that has
 since been found on its board drops out. The MCP tool is `list_unplaced_jobs`.
+
+**MyGreenhouse** (my.greenhouse.io) is read the same way: its "Recommended jobs" and job searches are the companies'
+own Greenhouse postings (`/jobs/<board>/<id>`), so each is read from its company's board, watched or not, and tracked as a
+new job. A company whose board isn't on your watchlist is listed under "Boards not on your watchlist" (and in the
+suggested boards, where one step adds it). Its **Applications page** (my.greenhouse.io/applications, which loads its cards
+as it scrolls) is a reconciliation: open it and press **Read the jobs on this list**, and jobwatch says which of your
+applications it has the same, has under another status, or is missing (`jobwatch import-list apps.json` prints the same
+lists). `--add-applications` (or the panel's **Add N as applied**) records the missing ones as applied. The page says only
+"Applied · Last week", so the day applied is worked out from it, a week back for "Last week", 30 days for a month, and the
+job's note says it is approximate; an application whose age can't be read is not added, so it isn't dated today. No
+reminders are made. A record of that page has `kind: "application"`, `status` and `applied` besides the usual fields; a job's
+has `board`.
 
 **Ladders** is a list of the companies' own jobs, and you apply on the company's own site, never through Ladders (not
 its Apply4Me, a paid service that applies for you). A Ladders record also has `url`, the job's page there. That link is

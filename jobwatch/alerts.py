@@ -884,7 +884,8 @@ class _Tracked:
 
 LABELS = {"linkedin-alert": "LinkedIn", "builtin-alert": "Built In", "indeed-alert": "Indeed",
           # a list of jobs the site showed the person (joblist.py)
-          "linkedin-list": "LinkedIn job list", "indeed-list": "Indeed job list", "ladders-list": "Ladders job list"}
+          "linkedin-list": "LinkedIn job list", "indeed-list": "Indeed job list", "ladders-list": "Ladders job list",
+          "mygreenhouse-list": "MyGreenhouse job list"}
 
 
 LOOKUP_AGAIN = timedelta(days=7)  # a company looked up under its name with no board found isn't looked up sooner

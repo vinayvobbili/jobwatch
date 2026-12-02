@@ -71,6 +71,14 @@ there. Ladders' jobs are the companies' own: the job's page on Ladders is kept i
 is Ladders' own estimate (kept in the note, not as the job's pay), and you apply on the company's own site. It needs a jobwatch
 that lists `list-ladders` in `/ext/ping`; an older one gets a note to update, not the button.
 
+**MyGreenhouse** (my.greenhouse.io) works the same way (no script of its own, no site access of its own, passive mode not
+offered), on its "Recommended jobs", a job search and its **Applications page**. Its jobs are the companies' own Greenhouse
+postings, read from their boards (and the boards that aren't on your watchlist are offered as suggested boards). On the
+Applications page the extension scrolls the list to load every card and your jobwatch compares the applications with its
+own: which it is missing, which it has under another status. **Add N as applied** records the missing ones; the page says only
+"Last week" or "1 month ago", so the day is approximate and its note says so. It needs a jobwatch that lists
+`list-mygreenhouse` in `/ext/ping`.
+
 ## Jobs from LinkedIn alerts
 
 A job that came from a LinkedIn alert has no posting text. On Today, **Open on LinkedIn** opens its LinkedIn page. There,
@@ -153,7 +161,7 @@ background.js       service worker; the only code that talks to jobwatch (API.md
                     icon is clicked; keeps pending submissions per tab
 logic.js            classification, matching, option picking, the review plan; no DOM, tested with node
 page.js             content script per frame: scan, fill, read company and title, watch for the person's submit
-job-lists.js        reads LinkedIn / Indeed / Ladders job lists, paced like a person (PACING); a copy ships in jobwatch/static
+job-lists.js        reads LinkedIn / Indeed / Ladders / MyGreenhouse job lists, paced like a person (PACING); a copy ships in jobwatch/static
 passive.js          content script on LinkedIn and Indeed: notes the job cards seen while browsing (passive mode)
 read-posting.js     content script on LinkedIn and Indeed: reads a job's description, only on a page opened with #jobwatch-read (Read posting)
 auto-read.js        the auto-read scheduler as pure functions: limits and ceilings, the pause, which job, when to stop, the status line

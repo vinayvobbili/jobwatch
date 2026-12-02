@@ -726,17 +726,29 @@ def import_job_alerts(
 @server.tool(annotations=_hints(web=True))
 def import_job_list(
     records: Annotated[list[dict], Field(description=(
-        "The jobs on a LinkedIn, Indeed or Ladders job list page, as the extractor returns them: {source, id, "
-        "title, company, location, pay, posted} each (a Ladders one also has url). Run the extractor (`jobwatch "
-        "import-list --script` prints it) on the list's tab with the browser's JavaScript tool, its text followed "
-        "by `await JWList.readAll()` (every page of a LinkedIn list in one call; on Indeed or Ladders, `await "
-        "JWList.readPage()` a page at a time, going to the link `JWList.next()` gives), and pass the records "
-        "here."))],
+        "The jobs on a LinkedIn, Indeed, Ladders or MyGreenhouse job list page, as the extractor returns them: "
+        "{source, id, title, company, location, pay, posted} each (a Ladders one also has url, a MyGreenhouse one "
+        "board; a record of MyGreenhouse's Applications page has kind \"application\", status and applied). Run "
+        "the extractor (`jobwatch import-list --script` prints it) on the list's tab with the browser's "
+        "JavaScript tool, its text followed by `await JWList.readAll()` (every page of a LinkedIn or MyGreenhouse "
+        "list in one call; on Indeed or Ladders, `await JWList.readPage()` a page at a time, going to the link "
+        "`JWList.next()` gives), and pass the records here."))],
     dry_run: Annotated[bool, Field(description="Say what would be tracked, and record nothing.")] = False,
+    add_applications: Annotated[bool, Field(description=(
+        "For MyGreenhouse's Applications page: also track the applications jobwatch is missing as applied, on the "
+        "day worked out from the page's \"Last week\" and so on (approximate, said so in the note). False only "
+        "reports them."))] = False,
 ) -> dict:
-    """Take in a LinkedIn, Indeed or Ladders job list the person had open ("Jobs based on your preferences", "Jobs
-    that match your profile", "Jobs for you", Ladders' "Recommended Jobs", a search's results), read in their own
-    browser; jobwatch never fetches linkedin.com, indeed.com or theladders.com. A Ladders job's page is only a
+    """Take in a LinkedIn, Indeed, Ladders or MyGreenhouse job list the person had open ("Jobs based on your
+    preferences", "Jobs that match your profile", "Jobs for you", Ladders' "Recommended Jobs", MyGreenhouse's
+    search results or "Recommended jobs", a search's results), read in their own browser; jobwatch never fetches
+    linkedin.com, indeed.com, theladders.com or my.greenhouse.io. A MyGreenhouse job is the company's own
+    Greenhouse posting (read from its board, watched or not): the result's unwatched lists the boards that aren't
+    on the watchlist (add_board with the entry, or list_suggested_boards). MyGreenhouse's Applications page
+    (my.greenhouse.io/applications) is a reconciliation, not tracked as jobs: the result's applications says which
+    applications jobwatch has the same, under another status (other) or is missing (missing, each with applied_on,
+    the day worked out; approximate unless under a week), and with add_applications adds the missing ones as
+    applied. A Ladders job's page is only a
     reference, kept in a note: the person applies on the company's own site, never through Ladders (not its
     Apply4Me), and the job's link is the company's board posting when it's found. Each job is matched to a tracked
     one (its link on the site, or its company and title); each new one is looked for on the company's own board and
@@ -751,7 +763,8 @@ def import_job_list(
     text alone, with why."""
     cfg, store = _open()
     try:
-        return joblist.take(cfg, store, joblist.records(records), dry_run=dry_run).to_dict()
+        return joblist.take(cfg, store, joblist.records(records), dry_run=dry_run,
+                            add_applications=add_applications).to_dict()
     finally:
         store.close()
 

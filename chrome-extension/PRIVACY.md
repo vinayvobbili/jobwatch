@@ -19,6 +19,17 @@ script that runs on Ladders and no access to it of its own: it reaches the list 
 icon, and only after you press the button. Passive mode does not run on Ladders. Nothing else on the page is read, and
 nothing is sent anywhere else.
 
+**MyGreenhouse job lists and Applications page:** the same button works on my.greenhouse.io's "Recommended jobs", a job
+search and your Applications page. On a job list it reads the same fields from each job card (the job's number and the
+Greenhouse board its link names, title, company, place, pay and how long ago it was posted). On the Applications page it
+scrolls the list's own scroll area to load its cards and reads each application's card: its title, company, status
+("Applied") and how long ago you applied. Like Ladders, the extension has no script that runs on MyGreenhouse and no access
+to it of its own: it reaches the page only on the tab where you clicked the jobwatch icon, and only after you press the
+button. It clicks nothing on the page (never Apply, Dismiss or Save). Your own jobwatch compares the applications with its
+records and shows which are missing; it records them as applied only when you press the separate **Add as applied** button,
+which sends the same rows back to your own jobwatch. Passive mode does not run on MyGreenhouse. Nothing else on the page is
+read, and nothing is sent anywhere else.
+
 **Passive mode (off by default; you turn it on with a checkbox in the side panel):** on LinkedIn and Indeed, a small script
 runs in the pages you browse there. When the address is a list of jobs, it notes the job cards the page has already
 drawn, with no scrolling, clicking or opening of anything by the extension: the same fields as above (the job's number

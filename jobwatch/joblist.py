@@ -44,7 +44,7 @@ from datetime import UTC, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 
-from . import alerts, company, linkedin, sources, suggest
+from . import alerts, company, linkedin, mygreenhouse, sources, suggest
 from .localday import local_day
 from .store import MANUAL, Store, day
 
@@ -53,7 +53,12 @@ LOOKUP_WORKERS = 6  # companies whose boards are looked for at once
 LOOKUP_BUDGET = 240.0  # seconds the lookups may take in all: the extension waits on the import, so not open-ended
 # Each site's link to one of its jobs, by its id: the form alerts.clean_link gives, so a job from an alert matches
 LINKS = {"linkedin": "https://www.linkedin.com/jobs/view/{}/", "indeed": "https://www.indeed.com/viewjob?jk={}"}
-NAMES = {"linkedin": "LinkedIn", "indeed": "Indeed", "ladders": "Ladders"}
+NAMES = {"linkedin": "LinkedIn", "indeed": "Indeed", "ladders": "Ladders", "mygreenhouse": "MyGreenhouse"}
+# MyGreenhouse lists the jobs of every Greenhouse board: a job is the board's own posting, /jobs/<board>/<id> there
+# (the board comes with the record), read from the board whether it's watched or not
+GREENHOUSE_JOB = "https://job-boards.greenhouse.io/{}/jobs/{}"
+_MY_JOB = re.compile(r"^https://my\.greenhouse\.io/jobs/([\w-]+)/(\d+)(?:[/?#]|$)")
+_BOARD = re.compile(r"[\w-]{1,80}")
 # Aggregators: the job is the company's own, and its page on the site is only a reference (kept in a note, never the
 # job's link): the person applies on the company's own site, never through the aggregator
 REFERENCE = {"ladders": re.compile(r"https://www\.theladders\.com/job/[\w-]+_\d+")}
@@ -101,6 +106,15 @@ class Record:
     id: str = ""
     source: str = "linkedin"
     link: str = ""  # an aggregator's page for the job (see REFERENCE)
+    board: str = ""  # MyGreenhouse: the Greenhouse board the job is on
+    # MyGreenhouse's Applications page: kind "application", with the status the page shows ("Applied"), how long ago
+    # ("Last week"), whether it is on the Active tab, and whether the person marked it their Dream Job (see
+    # mygreenhouse.py)
+    kind: str = ""
+    status: str = ""
+    applied: str = ""
+    active: bool | None = None
+    dream: bool = False
 
     @property
     def reference(self) -> bool:
@@ -110,11 +124,17 @@ class Record:
     def url(self) -> str:
         if self.reference:
             return self.link
+        if self.source == "mygreenhouse":
+            return GREENHOUSE_JOB.format(self.board, self.id) if self.board and self.id and not self.kind else ""
         return LINKS[self.source].format(self.id) if self.id and self.source in LINKS else ""
 
     def to_dict(self) -> dict:
+        extra = {"board": self.board} if self.board else {}
+        if self.kind:
+            extra |= {"kind": self.kind, "status": self.status, "applied": self.applied, "active": self.active,
+                      "dream": self.dream}
         return {"source": self.source, "id": self.id, "title": self.title, "company": self.company,
-                "location": self.location, "pay": self.pay, "posted": self.posted,
+                "location": self.location, "pay": self.pay, "posted": self.posted, **extra,
                 **({"url": self.link} if self.link else {})}
 
 
@@ -152,11 +172,29 @@ def records(data) -> list[Record]:
                    location=" ".join(str(raw.get("location") or "").split()), pay=str(raw.get("pay") or "").strip(),
                    posted=str(raw.get("posted") or "").strip(), id=re.sub(r"[^\w-]", "", jid), source=source,
                    link=_reference_link(source, raw.get("url")))
-        if not (r.title and r.company) or (r.id and (r.source, r.id) in ids):
+        if source == "mygreenhouse":
+            _mygreenhouse(r, raw)
+        if not (r.title and r.company) or (r.id and (r.source, r.kind, r.id) in ids):
             continue
-        ids.add((r.source, r.id))
+        ids.add((r.source, r.kind, r.id))
         out.append(r)
     return out
+
+
+def _mygreenhouse(r: Record, raw: dict):
+    """What a MyGreenhouse record adds: for a job, its Greenhouse board (given, or read from its my.greenhouse.io
+    link); for an application, what the Applications page says of it (a record's kind is "application")."""
+    if raw.get("kind") == "application":
+        r.kind = "application"
+        r.status = " ".join(str(raw.get("status") or "").split()) or "Applied"
+        r.applied = " ".join(str(raw.get("applied") or "").split())
+        r.active = False if raw.get("active") is False else True
+        r.dream = bool(raw.get("dream"))
+        return
+    board = str(raw.get("board") or "").strip()
+    if not _BOARD.fullmatch(board) and (m := _MY_JOB.match(str(raw.get("url") or "").strip())):
+        board, r.id = m.group(1), r.id or m.group(2)
+    r.board = board if _BOARD.fullmatch(board) else ""
 
 
 @dataclass
@@ -196,6 +234,10 @@ class Result:
     dry_run: bool = False
     at: str = ""
     cut: int = 0  # companies whose board lookup ran out of the budget: their jobs are tracked from the list
+    # MyGreenhouse: the Applications page set against what's tracked (see mygreenhouse.py), and the boards of the
+    # jobs it listed that aren't on the watchlist ({company, entry, jobs} each)
+    applications: mygreenhouse.Reconciliation | None = None
+    unwatched: list[dict] = field(default_factory=list)
 
     @property
     def sources(self) -> list[str]:
@@ -209,10 +251,14 @@ class Result:
     def to_dict(self) -> dict:
         return {"at": self.at, "dry_run": self.dry_run, **self.counts(),
                 "by_source": {src: self.counts(src) for src in self.sources},
-                "jobs": [s.to_dict() for s in self.seen]}
+                "jobs": [s.to_dict() for s in self.seen], "unwatched": self.unwatched,
+                "applications": self.applications.to_dict() if self.applications else None}
 
 
 def _alert(r: Record) -> alerts.Alert:
+    if r.source == "mygreenhouse":  # the board's own posting: read from there (a supported board's link)
+        return alerts.Alert(r.title, r.company, r.location, r.pay.replace("/yr", ""), r.url, "ats" if r.url else "",
+                            via(r.source))
     if r.reference:  # the pay is the aggregator's own estimate: kept in the note, not as the job's pay
         aside = f"Its pay estimate (not the employer's): {r.pay}." if r.pay else ""
         return alerts.Alert(r.title, r.company, r.location, "", r.url, r.source if r.url else "", via(r.source),
@@ -229,11 +275,18 @@ def _via(store: Store, key: str) -> str | None:
 
 
 def take(cfg, store: Store, recs: list[Record], dry_run: bool = False, page=None, follow: bool = True,
-         now: datetime | None = None, budget: float = LOOKUP_BUDGET) -> Result:
+         now: datetime | None = None, budget: float = LOOKUP_BUDGET, add_applications: bool = False) -> Result:
     """Take in a list's jobs (see the module's docstring). dry_run: nothing is recorded (not even the history);
     the result says what would be. follow=False looks for no boards: each new job is tracked as listed. The boards
-    are looked for `budget` seconds at most; a company not done by then is tracked as listed (Result.cut)."""
+    are looked for `budget` seconds at most; a company not done by then is tracked as listed (Result.cut).
+    MyGreenhouse's applications (records of kind application) are not jobs to track: they are set against what's
+    tracked (Result.applications), and only with add_applications are the missing ones added, as applied."""
+    apps = [r for r in recs if r.kind == "application"]
+    recs = [r for r in recs if r.kind != "application"]
     result = Result(dry_run=dry_run, at=(now or datetime.now(UTC)).isoformat(timespec="seconds"))
+    if apps:
+        result.applications = mygreenhouse.reconcile(cfg, store, apps, add=add_applications and not dry_run)
+        result.applications.dry_run = dry_run
     taker = alerts.Taker(cfg, store, alerts.Intake(), follow=follow, dry_run=dry_run, page=page, every=True)
     # The companies of the jobs not tracked yet have their boards looked for at once: the slow part
     cut: set[str] = set()
@@ -285,9 +338,22 @@ def take(cfg, store: Store, recs: list[Record], dry_run: bool = False, page=None
         else:
             s.outcome, s.board = "added", f"{f.job.source}:{f.job.company}"
         result.seen.append(s)
-    if not dry_run:
+    result.unwatched = _unwatched(cfg, result.seen)
+    if not dry_run and result.seen:
         append_history(cfg, result)
     return result
+
+
+def _unwatched(cfg, seen: list[Seen]) -> list[dict]:
+    """The boards of the MyGreenhouse jobs listed that aren't on the watchlist, most jobs first: company, entry
+    (source:board, what `jobwatch suggest --add` and add_board take) and how many of the jobs are on it."""
+    found: dict[str, dict] = {}
+    for s in seen:
+        r = s.record
+        entry = f"greenhouse:{r.board}" if r.source == "mygreenhouse" and r.board else ""
+        if entry and not suggest.watched(cfg.boards, r.company, entry):
+            found.setdefault(entry, {"company": r.company, "entry": entry, "jobs": 0})["jobs"] += 1
+    return sorted(found.values(), key=lambda b: (-b["jobs"], b["company"].lower()))
 
 
 def _textless(job) -> bool:
@@ -381,8 +447,14 @@ def summary(r: Result) -> str:
     if r.cut:
         out.append(f"{r.cut} company's board lookup ran out of time: their jobs are tracked from the list, and "
                    "found on their boards when those are watched or the list is read again.")
-    if not r.seen:
+    if r.applications:
+        out += mygreenhouse.summary(r.applications)
+    elif not r.seen:
         out.append("No jobs in the list.")
+    if r.unwatched:
+        out.append("Boards not on your watchlist:")
+        out += [f"  {b['company']} ({b['entry']}): {b['jobs']} job(s)  `jobwatch suggest --add {b['entry']}`"
+                for b in r.unwatched]
     if added := [s for s in r.seen if s.outcome == "added"]:
         out.append("Added (status new):")
         out += [f"  {s.key}  {s.record.company}: {s.record.title}"

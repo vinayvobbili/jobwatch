@@ -181,7 +181,7 @@
     refresh();
     return h('div', { class: 'list-options' },
       h('label', {}, 'Pages to read ', pages),
-      site === 'ladders' ? null : h('label', { title: 'Keeps the jobs shown on LinkedIn and Indeed lists while you browse, on this computer, until you press Import.' },
+      site === 'ladders' || site === 'mygreenhouse' ? null : h('label', { title: 'Keeps the jobs shown on LinkedIn and Indeed lists while you browse, on this computer, until you press Import.' },
         on, ' Note jobs while I browse'));
   };
 
@@ -608,13 +608,55 @@
     const unplaced = (r.unplaced || []).map((j, i) => h('div', { class: 'row', style: `animation-delay:${Math.min(i, 12) * 25}ms` },
       h('div', { class: 'q', textContent: `${j.company}: ${j.title}` }),
       h('div', { class: 'meta', textContent: [j.location, j.why].filter(Boolean).join(' · ') })));
+    const boards = (r.unwatched || []).map((b) => h('div', { class: 'row' },
+      h('div', { class: 'q', textContent: `${b.company}: ${b.jobs} job${b.jobs === 1 ? '' : 's'}` }),
+      h('div', { class: 'meta', textContent: `Board ${b.entry} isn't on your watchlist.` })));
     view(h('div', { class: 'scroll' },
       r.stopped ? h('div', { class: 'note', textContent: r.stopped }) : null,
       h('div', { class: 'rows' }, sites),
       unplaced.length ? h('div', { class: 'note', textContent: "Couldn't place these on their company's board. They're tracked from the list; watch the company's board in jobwatch and they're filled in." }) : null,
-      unplaced.length ? h('div', { class: 'rows' }, unplaced) : null),
-    h('footer', {}, h('span', { class: 'count', textContent: `${(r.added || []).length} added` }),
+      unplaced.length ? h('div', { class: 'rows' }, unplaced) : null,
+      boards.length ? h('div', { class: 'note', textContent: "These companies' boards aren't on your watchlist. They're offered under suggested boards in jobwatch, where one step adds each." }) : null,
+      boards.length ? h('div', { class: 'rows' }, boards) : null,
+      r.applications ? applications(r.applications) : null),
+    h('footer', {}, h('span', { class: 'count', textContent: r.applications && !(r.added || []).length ? `${r.applications.counts.seen} applications` : `${(r.added || []).length} added` }),
       h('a', { class: 'go linkbtn', href: r.link, target: '_blank', rel: 'noopener', textContent: 'See them in jobwatch' })));
+  }
+
+  /** MyGreenhouse's Applications page against jobwatch: the counts, the applications jobwatch is missing (with a button to
+   * add them as applied, on the day worked out from the page's "Last week"; approximate ones say so) and the ones it has
+   * under another status. */
+  function applications(a) {
+    const c = a.counts;
+    const when = (x) => `applied ${x.applied}${x.approximate && x.applied_on ? `, about ${x.applied_on}` : ''}`;
+    const rows = (list, tail) => list.map((x, i) => h('div', { class: 'row', style: `animation-delay:${Math.min(i, 12) * 25}ms` },
+      h('div', { class: 'q', textContent: `${x.company}: ${x.title}` }),
+      h('div', { class: 'meta', textContent: tail(x) })));
+    const addable = (a.missing || []).filter((x) => x.applied_on);
+    const done = h('span', { class: 'meta', id: 'apps-done' });
+    const add = h('button', { id: 'apps-add', class: 'go', textContent: `Add ${addable.length} as applied`, disabled: !addable.length,
+      title: 'Tracks each as applied on the day worked out from the page (approximate, and said so in its note). No reminders are made.' });
+    add.addEventListener('click', async () => {
+      add.disabled = true;
+      add.textContent = 'Adding...';
+      const r = await send({ type: 'addApplications', applications: addable });
+      if (!r.ok) {
+        add.disabled = false;
+        add.textContent = `Add ${addable.length} as applied`;
+        return toast(r.error, false);
+      }
+      add.hidden = true;
+      done.textContent = `${r.added.length} added as applied${r.skipped.length ? `, ${r.skipped.length} skipped (already tracked or no day)` : ''}.`;
+    });
+    return h('div', { id: 'applications' },
+      h('div', { class: 'rows' }, h('div', { class: 'row' },
+        h('div', { class: 'q', textContent: `MyGreenhouse applications: ${c.seen}` }),
+        h('div', { class: 'meta', textContent: `${c.same + c.repeated} same in jobwatch, ${c.other} with another status, ${c.missing + c.added} missing${c.added ? ` (${c.added} added)` : ''}.` }))),
+      (a.missing || []).length ? h('div', { class: 'note', textContent: 'jobwatch is missing these:' }) : null,
+      (a.missing || []).length ? h('div', { class: 'rows' }, rows(a.missing, (x) => `${when(x)}${x.why ? ` · ${x.why}` : ''}`)) : null,
+      (a.missing || []).length ? h('div', { class: 'row' }, add, done) : null,
+      (a.other || []).length ? h('div', { class: 'note', textContent: 'jobwatch has these under another status:' }) : null,
+      (a.other || []).length ? h('div', { class: 'rows' }, rows(a.other, (x) => `${when(x)} · jobwatch: ${x.jobwatch_status}`)) : null);
   }
 
   async function importList() {
@@ -623,7 +665,7 @@
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       tabId = tab && tab.id;
     }
-    if (!tabId) return failed('No tab to read. Open a job list on LinkedIn, Indeed or Ladders and try again.');
+    if (!tabId) return failed('No tab to read. Open a job list on LinkedIn, Indeed, Ladders or MyGreenhouse and try again.');
     busy = true;
     const readId = tabId;
     importing = readId;

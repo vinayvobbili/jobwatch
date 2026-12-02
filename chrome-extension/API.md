@@ -49,8 +49,9 @@ names what jobwatch offers beyond filling: the side panel shows **Save this post
 `posting` (`POST /ext/posting`), so an older jobwatch, which sends no `features`, gets no button that would fail. The
 other names: `import-list`, `reply`, `ats` (`POST /ext/ats`), `cover` (`POST /ext/cover`) and `list-ladders` (a jobwatch
 that takes Ladders records in `POST /ext/import-list`: it keeps a Ladders job's page only as a reference note and its pay
-estimate out of the job's pay; without it the panel offers no Read the jobs on this list on a Ladders list) and
-`auto-read` (`GET /ext/read-queue` and `POST /ext/read-report`, below: the extension offers reading postings by itself only
+estimate out of the job's pay; without it the panel offers no Read the jobs on this list on a Ladders list),
+`list-mygreenhouse` (a jobwatch that takes MyGreenhouse records, jobs and applications, in `POST /ext/import-list` and has
+`POST /ext/add-applications`; without it the panel offers no button on my.greenhouse.io) and `auto-read` (`GET /ext/read-queue` and `POST /ext/read-report`, below: the extension offers reading postings by itself only
 to a jobwatch that has them).
 
 ### How a page is matched to a job
@@ -217,8 +218,9 @@ named is attached to the package. A page jobwatch doesn't know yet is added from
 
 ### `POST /ext/import-list`
 
-Sent when the person presses **Read the jobs on this list** on a LinkedIn, Indeed or Ladders list of jobs (only shown when
-`/ext/ping`'s `features` has `import-list`, and for Ladders `list-ladders` too). The extension reads the list's cards with
+Sent when the person presses **Read the jobs on this list** on a LinkedIn, Indeed, Ladders or MyGreenhouse list of jobs (only
+shown when `/ext/ping`'s `features` has `import-list`, and for Ladders `list-ladders`, for MyGreenhouse `list-mygreenhouse`
+too). The extension reads the list's cards with
 `job-lists.js`, page after page (up to ten), and sends them all at once:
 
 ```json
@@ -230,11 +232,31 @@ A Ladders record (`source: "ladders"`, `id`: the number ending the job's path) a
 is a reference, kept in the job's note and never as where to apply (the jobs are the companies' own); the `pay` is Ladders'
 own estimate, so it goes in the note too, not in the job's pay.
 
+A MyGreenhouse job record (`source: "mygreenhouse"`, `id`: the job's number, `board`: the Greenhouse board its link names,
+`/jobs/<board>/<id>`; `url` optional) is the company's own Greenhouse posting: jobwatch reads it from that board whether the
+board is watched or not, and the answer's `unwatched` lists the boards that aren't (`company`, `entry` such as
+`greenhouse:hooli`, `jobs`), which also show up in the suggested boards. A record of MyGreenhouse's Applications page
+has `kind: "application"`, `status` ("Applied"), `applied` (how long ago, as the page says it: "Last week"), `active` and
+`dream`, and is not tracked as a job: the answer's `applications` compares it with jobwatch's own records: `counts`
+(`seen`, `same`, `other`, `missing`, `added`, `repeated`), `missing` (each with `company`, `title`, `applied`, `applied_on`:
+the day worked out from the page's words, and `approximate`), `other` (tracked under another status, with
+`jobwatch_status`), `added` and every `rows`. Nothing is recorded by the read itself.
+
 jobwatch counts the jobs it already tracks and looks for each new one on the company's own board (see
 `jobwatch import-list`); that can take a few minutes for a long list. → the counts overall and per site
 (`seen`, `tracked`, `earlier`, `added`, `unplaced`, `coverage` from 0 to 1: tracked over seen, `note`: "Same list as before: nothing new" when most was imported earlier, `by_source`), `summary` (the text
 `jobwatch import-list` prints), and `added` and `unplaced`: the jobs, each with `company`, `title`, `location`, `key`
 and, for unplaced ones, `why`. No records: `400`.
+
+### `POST /ext/add-applications`
+
+Sent when the person presses **Add N as applied** after reading MyGreenhouse's Applications page (needs `list-mygreenhouse`).
+It sends back the `missing` rows the import answered with: `{"applications": [{"company": "Hooli", "title": "Principal
+Engineer", "applied": "1 month ago", "applied_on": "2026-11-01", "approximate": true, "portal_status": "Applied",
+"link": "https://my.greenhouse.io/applications/31"}]}`. Each is tracked as applied on `applied_on` (a row with none is
+skipped: an application with no day would be dated today), with a note that says where it came from and that the day is
+approximate, and no reminder. One already tracked is skipped. → `{"added": [{"key", "company", "title"}], "skipped":
+[{"company", "title", "why"}]}`. A body that isn't a list of rows: `400`.
 
 ### `POST /ext/posting`
 

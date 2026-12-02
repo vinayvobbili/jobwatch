@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Added: **MyGreenhouse (my.greenhouse.io) lists and Applications page, for `import-list`, the MCP `import_job_list` and
+  the extension's Read the jobs on this list.** A MyGreenhouse job ("Recommended jobs", a search) is the company's own
+  Greenhouse posting (`/jobs/<board>/<id>`): it is read from that board whether the board is watched or not and tracked
+  as a new job, and the boards that aren't on the watchlist are listed (`unwatched`; they also show up in the suggested
+  boards, one step to add). MyGreenhouse's **Applications page** is a reconciliation, not tracked as jobs: the result says
+  which applications jobwatch has the same, under another status, or is missing. `jobwatch import-list FILE
+  --add-applications` (the MCP tool's `add_applications`, the panel's **Add N as applied** button, new call `POST
+  /ext/add-applications`) records the missing ones as applied; the page says only "Applied: Last week", so the day is worked
+  out from it (a week back, a month 30 days), said to be approximate in the job's note, and an application whose age
+  can't be read is left unadded rather than dated today. No reminders are made. `/ext/ping` lists a new feature,
+  `list-mygreenhouse`. The extension (0.13.5, not yet in the Web Store) reaches MyGreenhouse through activeTab only: no new
+  permission, host or content script.
+
 - Added: **a company's page says how many open roles your filters hide, and lists them on request.** In the "Your
   matches" view, a "Hidden by your filters" box beside the page counts them by the filter that hid them (30 by title, 2
   by place, 1 by fit), and "Show them here" lists them below the other roles without leaving the page or changing the

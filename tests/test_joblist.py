@@ -395,3 +395,54 @@ def test_a_slow_import_doesnt_block_a_save_or_a_check(server, web, monkeypatch):
         release.set()
         t.join(15)
     assert done and done[0][0] == 200
+
+
+def mygreenhouse(title, company, board, id, **kw):
+    return rec(title, company, "Remote; Boulder, CO", id=id, source="mygreenhouse", board=board,
+               posted="2 weeks ago", **kw)
+
+
+def test_a_mygreenhouse_job_is_the_boards_own_posting_and_an_unwatched_board_is_offered(setup, web):
+    """MyGreenhouse lists the jobs of every Greenhouse board, each linked as /jobs/<board>/<id>: the job is read from
+    that posting, watched board or not; a board that isn't watched becomes a suggestion, and the result names it."""
+    cfg, store = setup
+    r = joblist.take(cfg, store, joblist.records([
+        mygreenhouse("Senior Software Engineer, Platform", "Acme", "acme", "101"),        # a watched board's job
+        mygreenhouse("Platform Engineer", "Hooli", "hooli", "500", pay="$180,000 - $270,000"),  # not watched
+        mygreenhouse("Analyst", "Hooli", "hooli", "999")]))                               # no longer on the board
+    got = {s.record.id: s for s in r.seen}
+    assert got["101"].outcome == "tracked" and got["101"].key == "greenhouse:acme:101"
+    added = got["500"]
+    assert added.outcome == "added" and added.key == "greenhouse:hooli:500" and added.board == "greenhouse:hooli"
+    job, record = store.find(added.key)
+    assert record["status"] == "new" and record["via"] == "mygreenhouse-list"
+    assert job.url == "https://job-boards.greenhouse.io/hooli/jobs/500"
+    assert got["999"].outcome == "unplaced" and got["999"].why == "not on its board"
+    assert store.find(got["999"].key)[0].url == "https://job-boards.greenhouse.io/hooli/jobs/999"
+    # the company is noted for the suggested-boards list, with the board the posting is on
+    hooli = next(s for s in suggest.suggestions(cfg, store, limit=0) if s.company == "hooli")
+    assert hooli.entry == "greenhouse:hooli" and hooli.found_by == "posting"
+    assert r.unwatched == [{"company": "Hooli", "entry": "greenhouse:hooli", "jobs": 2}]
+    text = joblist.summary(r)
+    assert "MyGreenhouse: seen 3 job(s), 1 already tracked, 1 added" in text
+    assert "Boards not on your watchlist:" in text and "Hooli (greenhouse:hooli): 2 job(s)" in text
+    assert "jobwatch suggest --add greenhouse:hooli" in text
+    assert not [u for u in web.calls if "my.greenhouse.io" in u]  # MyGreenhouse itself is never fetched
+
+
+def test_a_mygreenhouse_board_added_to_the_watchlist_drops_from_the_unwatched(setup):
+    cfg, store = setup
+    first = joblist.take(cfg, store, joblist.records([mygreenhouse("Platform Engineer", "Hooli", "hooli", "500")]))
+    assert first.unwatched
+    cfg.boards.append(config.Board("greenhouse", "hooli", "Hooli"))
+    again = joblist.take(cfg, store, joblist.records([mygreenhouse("Platform Engineer", "Hooli", "hooli", "500")]))
+    assert again.unwatched == [] and again.seen[0].outcome == "earlier"
+
+
+def test_a_mygreenhouse_link_is_read_whichever_way_the_extractor_gave_it():
+    got = joblist.records([
+        {"source": "mygreenhouse", "id": "7", "title": "A", "company": "B", "url": "https://my.greenhouse.io/jobs/globex/7"},
+        {"source": "mygreenhouse", "id": "8", "title": "A", "company": "C", "board": "../x y"},
+        {"source": "mygreenhouse", "id": "9", "title": "A", "company": "D", "board": "initech"}])
+    assert [r.url for r in got] == ["https://job-boards.greenhouse.io/globex/jobs/7", "",
+                                    "https://job-boards.greenhouse.io/initech/jobs/9"]

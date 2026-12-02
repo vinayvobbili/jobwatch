@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- A made-up MyGreenhouse Applications page in the shape job-lists.js reads: application cards (div.application-card
+     with an a.application-card__title-control to /applications/<id>) in a scrolling list that loads more cards as it is
+     scrolled to its end; the Active and Inactive tabs. Every name is invented. -->
+<html>
+<head><meta charset="utf-8">
+<style>
+  .applications-list__scroll-area { height: 300px; overflow-y: auto; }
+  .application-card { height: 140px; border: 1px solid #ccc; }
+</style></head>
+<body>
+<div role="tablist"><button role="tab" aria-selected="true">Active (5)</button><button role="tab" aria-selected="false">Inactive (1)</button></div>
+<div class="applications-list__scroll-area" id="list">
+  <div class="application-card"><div><a class="application-card__title-control" href="/applications/9001">Staff Security Engineer</a></div><div>Initech</div><div>Applied · 1 day ago</div><button>Choose Dream Job</button></div>
+  <div class="application-card"><div><a class="application-card__title-control" href="/applications/9002">Detection Engineer</a></div><div>Globex Corporation</div><div>Applied · Last week</div></div>
+  <div class="application-card"><div><a class="application-card__title-control" href="/applications/9003">Principal Engineer</a></div><div>Hooli</div><div>Applied · 1 month ago</div><div>Dream Job</div></div>
+</div>
+<script>
+  // the rest of the list arrives when it is scrolled to the bottom, once
+  const list = document.getElementById('list');
+  let loaded = false;
+  list.addEventListener('scroll', () => {
+    if (loaded || list.scrollTop + list.clientHeight < list.scrollHeight - 20) return;
+    loaded = true;
+    setTimeout(() => {
+      list.insertAdjacentHTML('beforeend',
+        '<div class="application-card"><div><a class="application-card__title-control" href="/applications/9004?x=1">Platform Engineer</a></div><div>Umbrella Corp</div><div>Applied · 4 months ago</div></div>' +
+        '<div class="application-card"><div><a class="application-card__title-control" href="/applications/9005">Platform Engineer</a></div><div>Umbrella Corp</div><div>Applied · 4 months ago</div></div>');
+    }, 50);
+  });
+</script>
+</body>
+</html>

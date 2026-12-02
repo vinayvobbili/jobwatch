@@ -295,6 +295,7 @@
 
   const LINKEDIN_HOST = /(^|\.)linkedin\.com$/;
   const LADDERS_HOST = /(^|\.)theladders\.com$/;
+  const MYGREENHOUSE_HOST = /(^|\.)my\.greenhouse\.io$/;
 
   function urlOf(url) {
     try {
@@ -330,7 +331,8 @@
   /** The job site whose list of jobs this address shows, for "Read the jobs on this list" (job-lists.js reads it): 'linkedin'
    * on LinkedIn's jobs pages (a search, "Jobs based on your preferences"), 'indeed' on Indeed's home page ("Jobs for
    * you") and its searches, 'ladders' on theladders.com's "Recommended Jobs" and its searches (a job's own page,
-   * /job/<slug>_<id>, is not a list), else ''. */
+   * /job/<slug>_<id>, is not a list), 'mygreenhouse' on my.greenhouse.io's dashboard ("Recommended jobs"), job search
+   * and Applications page (a job's own page, /jobs/<board>/<id>, is not a list), else ''. */
   function listMode(url) {
     const u = urlOf(url);
     if (!u) return '';
@@ -338,16 +340,18 @@
     if (LINKEDIN_HOST.test(host)) return /^\/jobs(\/|$)/.test(u.pathname) && !/^\/jobs\/view\//.test(u.pathname) ? 'linkedin' : '';
     if (/(^|\.)indeed\.com$/.test(host)) return /^\/(?:$|jobs\/?$|q-|m\/jobs)/.test(u.pathname) ? 'indeed' : '';
     if (LADDERS_HOST.test(host)) return /^\/(?:recommended|jobs)(?:[-/]|$)/.test(u.pathname) ? 'ladders' : '';
+    if (MYGREENHOUSE_HOST.test(host)) return /^\/(?:$|dashboard\/?$|jobs\/?$|applications(?:\/\d+)?\/?$)/.test(u.pathname) ? 'mygreenhouse' : '';
     return '';
   }
 
   // The sites whose lists are read, as the panel names them; Ladders' jobs are the companies' own, and an older
   // jobwatch (no `list-ladders` feature in /ext/ping) would put a Ladders job's pay estimate in the job's pay
-  const LIST_SITES = { linkedin: 'LinkedIn', indeed: 'Indeed', ladders: 'Ladders' };
-  const LIST_FEATURE = { ladders: 'list-ladders' };
+  const LIST_SITES = { linkedin: 'LinkedIn', indeed: 'Indeed', ladders: 'Ladders', mygreenhouse: 'MyGreenhouse' };
+  const LIST_FEATURE = { ladders: 'list-ladders', mygreenhouse: 'list-mygreenhouse' };
 
   /** Whether a jobwatch that offers `features` (its /ext/ping) can take this site's list: every site takes `import-list`;
-   * Ladders also needs `list-ladders`, the jobwatch that knows Ladders' page is only a reference. */
+   * Ladders also needs `list-ladders`, the jobwatch that knows Ladders' page is only a reference, and MyGreenhouse
+   * `list-mygreenhouse` (its jobs are the boards' own postings, and its Applications page is a reconciliation). */
   function listSupported(source, features) {
     const have = features || [];
     return have.includes('import-list') && (!LIST_FEATURE[source] || have.includes(LIST_FEATURE[source]));
@@ -511,8 +515,9 @@
     const list = listMode(url);
     if (list) {
       // passive mode (jobs noted while browsing) runs only on LinkedIn and Indeed, where the content script is
-      return { kind: 'list', list, heading: 'Job list', detail: LIST_SITES[list], primary: 'import-list',
-        matches: ['import-list', ...(list === 'ladders' ? [] : ['passive-import']), ...reply, ...(postingMode(url) === 'linkedin' ? ['posting'] : [])] };
+      const applications = list === 'mygreenhouse' && /^\/applications/.test(u.pathname);
+      return { kind: 'list', list, heading: applications ? 'Applications' : 'Job list', detail: LIST_SITES[list], primary: 'import-list',
+        matches: ['import-list', ...(list === 'ladders' || list === 'mygreenhouse' ? [] : ['passive-import']), ...reply, ...(postingMode(url) === 'linkedin' ? ['posting'] : [])] };
     }
     if (postingMode(url) === 'linkedin') {
       return { kind: 'posting', heading: 'Job posting', detail: oneLine(String(title || '').replace(/^\(\d+\+?\)\s*/, '').replace(/\s*\|\s*LinkedIn.*$/i, '')),

@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- A made-up MyGreenhouse "Recommended jobs" carousel in the shape job-lists.js reads: cards whose title links to
+     /jobs/<board>/<id> (board slugs differ from company names), the company, the places, the pay when shown, and
+     "Posted · ..." or "Viewed · ..."; a Next page button that swaps the next page of cards in place. Every name is
+     invented. -->
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<h2>Recommended jobs</h2>
+<div id="cards">
+  <div class="job-card">
+    <div class="logo"><img alt="Initech" src="data:,"></div>
+    <a href="/jobs/initechinc/4100001?from_recommendation=true">Senior Platform Engineer</a>
+    <div>Initech</div>
+    <div>Remote</div>
+    <div>Boulder, CO</div>
+    <div>+ 2 more</div>
+    <div>$150,000 - $190,000</div>
+    <div>Posted · 2 weeks ago</div>
+    <button>Dismiss</button>
+  </div>
+  <div class="job-card">
+    <a href="/jobs/globex/4100002?from_recommendation=true">Security Engineer</a>
+    <div>Globex Corporation</div>
+    <div>Remote</div>
+    <div>Viewed · Just now</div>
+  </div>
+  <div class="job-card">
+    <a href="/jobs/umbrellacorp/4100003">Data Analyst</a>
+    <div>Umbrella Corp</div>
+    <div>Canada</div>
+    <div>Posted · Yesterday</div>
+  </div>
+</div>
+<button aria-label="Next page" id="next">Next page</button>
+<script>
+  document.getElementById('next').addEventListener('click', () => {
+    document.getElementById('cards').innerHTML =
+      '<div class="job-card"><a href="/jobs/hooli/4100004?from_recommendation=true">Principal Engineer</a><div>Hooli</div><div>Remote</div><div>$150,000 - $190,000</div><div>Posted · 3 days ago</div></div>';
+    document.getElementById('next').disabled = true;
+  });
+</script>
+</body>
+</html>

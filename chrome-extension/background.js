@@ -142,6 +142,7 @@ async function handle(msg, tabId, sender) {
     case 'importState': return { running: [...listImports].map(([tabId, source]) => ({ tabId, source })) };
     case 'passiveSeen': return sender.tab ? passiveSeen(msg.records) : {};
     case 'importPassive': return importPassive();
+    case 'addApplications': return addApplications(msg.applications);
     case 'tailor': return tailor(tabId);
     case 'ats': return ats(tabId);
     case 'cover': return cover(tabId, msg.tone, msg.emphasis);
@@ -652,7 +653,7 @@ function loaded(tabId) {
 }
 
 /**
- * "Read the jobs on this list": reads the jobs on the LinkedIn, Indeed or Ladders list in this tab (job-lists.js), page after
+ * "Read the jobs on this list": reads the jobs on the LinkedIn, Indeed, Ladders or MyGreenhouse list in this tab (job-lists.js), page after
  * page up to the pages setting, and sends them to jobwatch, which counts the ones it had and tracks the rest. Only the
  * cards' title, company, place, pay and age go, with each job's id on the site (and, on Ladders, the job's page there,
  * which jobwatch keeps only as a reference); the person pressed the button. LinkedIn swaps its pages in place; Indeed
@@ -664,7 +665,7 @@ async function importList(tabId) {
   const settings = await pairedSettings();
   const maxPages = await listPages();
   const source = JW.listMode(await tabUrl(tabId));
-  if (!source) throw new Expected('Open a job list on LinkedIn (Jobs, a search), Indeed (Jobs for you, a search) or Ladders (Recommended Jobs, a search), then try again.');
+  if (!source) throw new Expected('Open a job list on LinkedIn (Jobs, a search), Indeed (Jobs for you, a search), Ladders (Recommended Jobs, a search) or MyGreenhouse (Recommended jobs, a search, Applications), then try again.');
   const asked = await status(); // an older jobwatch is told before the pages are read, not after
   if (asked.reachable && !JW.listSupported(source, asked.features)) throw new Expected(JOB_OLD(`${JW.LIST_SITES[source]} lists`));
   if (listImports.has(tabId)) throw new Expected(JW.IMPORT_RUNNING);
@@ -736,9 +737,22 @@ async function readAndImport(tabId, source, settings, maxPages) {
     }
   }
   if (!byId.size) throw new Expected('No jobs found on this page. Open the list itself (not one job), and try again.');
-  listProgress(tabId, `Looking for the ${byId.size} jobs on their companies' own boards. This can take a few minutes.`);
+  const applications = [...byId.values()].every((r) => r.kind === 'application');
+  listProgress(tabId, applications ? `Comparing the ${byId.size} applications with jobwatch.`
+    : `Looking for the ${byId.size} jobs on their companies' own boards. This can take a few minutes.`);
   const r = await api('/ext/import-list', { method: 'POST', body: { records: [...byId.values()] }, settings, timeout: LIST_IMPORT_TIMEOUT_MS, slow: LIST_IMPORT_SLOW });
   return { ...r, stopped, link: `${settings.serverUrl}/#today` };
+}
+
+/**
+ * The "Add N as applied" button after a MyGreenhouse Applications page was read: sends back the applications jobwatch
+ * said it was missing (its own rows, with the day it worked out and whether that is approximate) for it to track as
+ * applied. Pressed by the person; jobwatch skips any tracked since.
+ */
+async function addApplications(rows) {
+  const list = (Array.isArray(rows) ? rows : []).slice(0, 200);
+  if (!list.length) throw new Expected('No applications to add.');
+  return api('/ext/add-applications', { method: 'POST', body: { applications: list } });
 }
 
 /** The pages to read, as the person set them in the panel: a whole number from 1 to 10, else the default. */

@@ -57,6 +57,7 @@ from . import (
     logos,
     mock,
     morning,
+    mygreenhouse,
     notes,
     offices,
     outreach,
@@ -1547,10 +1548,11 @@ def cmd_import_list(args):
         raise ValueError("give the list's records: a JSON file from the extractor (`jobwatch import-list --script` "
                          "prints it), or - to read stdin")
     raw = sys.stdin.read() if args.file == "-" else Path(args.file).expanduser().read_text(encoding="utf-8")
-    recs = joblist.records(raw)
+    recs = joblist.records(mygreenhouse.records_from_text(raw) if args.applications_text else raw)
     store = Store(cfg.state)
     try:
-        r = joblist.take(cfg, store, recs, dry_run=args.dry_run, follow=not args.no_follow)
+        r = joblist.take(cfg, store, recs, dry_run=args.dry_run, follow=not args.no_follow,
+                         add_applications=args.add_applications)
     finally:
         store.close()
     print(json.dumps(r.to_dict(), indent=2, ensure_ascii=False) if args.format == "json" else joblist.summary(r))
@@ -3146,6 +3148,11 @@ def build_parser() -> argparse.ArgumentParser:
                    "(YYYY-MM-DD, today, yesterday or -N days)")
     p.add_argument("--dry-run", action="store_true", help="show what would be tracked, and record nothing")
     p.add_argument("--no-follow", action="store_true", help="look for no boards: track each new job as listed")
+    p.add_argument("--applications-text", action="store_true", help="the file is the visible text of MyGreenhouse's "
+                   "Applications page (a browser tool's page-text read), not the extractor's JSON records")
+    p.add_argument("--add-applications", action="store_true", help="for MyGreenhouse's Applications page: track the "
+                   "applications jobwatch is missing as applied (the day worked out from the page's \"Last week\" "
+                   "and so on, said to be approximate in the note); without it the page is only reported on")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_import_list, needs_config=False)
 

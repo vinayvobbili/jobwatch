@@ -28,7 +28,8 @@ EXTENSION_DIR = Path(__file__).resolve().parents[1]
 DEMO_DIR = EXTENSION_DIR / "demo"
 
 HOSTS = ("job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com",
-         "careers.initech.example", "www.linkedin.com", "www.theladders.com")
+         "careers.initech.example", "www.linkedin.com", "www.theladders.com",
+         "my.greenhouse.io")
 TLS_HOSTS = ("jobs.ashbyhq.com",)
 ROUTES = [
     (r"^/initech/jobs/\d+$", "greenhouse.html"),
@@ -42,6 +43,8 @@ ROUTES = [
     (r"^/jobs/collections/[^/]+/?$", "linkedin-jobs.html"),
     (r"^/recommended/?$", "ladders-jobs.html"),  # www.theladders.com: page 1 of a list, its Next link goes to page 2
     (r"^/jobs/search-jobs/?$", "ladders-jobs-2.html"),
+    (r"^/applications/?$", "mygreenhouse-applications.html"),  # my.greenhouse.io: Applications, loads as it scrolls
+    (r"^/dashboard/?$", "mygreenhouse-jobs.html"),  # my.greenhouse.io: "Recommended jobs", Next page swaps in place
     (r"^/messaging/thread/[^/]+/?$", "linkedin-messages.html"),
     (r"^/jobs/view/\d+/?$", "linkedin-job.html"),
 ]

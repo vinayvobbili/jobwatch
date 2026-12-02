@@ -1,16 +1,17 @@
 # Chrome Web Store Listing: jobwatch: Application Filler
 
-> Last Updated: 2026-11-28
+> Last Updated: 2026-12-01
 
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; the listing shows 0.12.0, updated 2026-11-18)
 
-**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.13.4**
-(`dist/jobwatch-extension-0.13.4.zip`, built by `python chrome-extension/tools/package.py`; it carries 0.13.2's reading postings
-by itself, with the new `alarms` and `idle` permissions, 0.13.3's fix to how a closed posting is read, and 0.13.4's re-checking of
-LinkedIn and Indeed jobs for a closed posting: no new permission, no new host). Its paste
-blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.13.4" below, and the developer's manual-test
-checklist in "Manual test checklist for 0.13.4".
+**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.13.5**
+(`dist/jobwatch-extension-0.13.5.zip`, built by `python chrome-extension/tools/package.py`; it carries 0.13.2's reading postings
+by itself, with the new `alarms` and `idle` permissions, 0.13.3's fix to how a closed posting is read, 0.13.4's re-checking of
+LinkedIn and Indeed jobs for a closed posting, and 0.13.5's MyGreenhouse lists and Applications page, read through activeTab like
+Ladders: no new permission, no new host, no new content script). **Not submitted: the developer approves that.** Its paste
+blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.13.5" below, and the developer's manual-test
+checklists in "Manual test checklist for 0.13.5" (MyGreenhouse) and "Manual test checklist for 0.13.4".
 
 Everything the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) asks for, in the order it asks.
 This file is for the developer and is not packaged (`tools/package.py` leaves out `.md` files). Build the upload and
@@ -48,7 +49,8 @@ How it works
 • Read the form and submit it yourself. The extension never clicks Submit, Next or any button that sends the form.
 • When you press the form's own Submit, jobwatch keeps the answers as they stood (your edits included) in that job's application package, and the panel says so. That alone never marks the job applied: only a confirmation page does. Your answers are kept for the next form and for interview prep.
 • On a LinkedIn job, press Open the company's posting and the extension presses LinkedIn's Apply button for you, so the company's own page opens. jobwatch reads the posting there. On a company page it can't read, press Save this posting to jobwatch.
-• On a LinkedIn, Indeed or Ladders list of jobs, press Read the jobs on this list to send the list's job cards to your jobwatch. While you browse LinkedIn and Indeed, the job cards you see are also noted on your computer (not on Ladders), and nothing leaves it until you press Import. A checkbox in the side panel turns this off.
+• On a LinkedIn, Indeed, Ladders or MyGreenhouse list of jobs, press Read the jobs on this list to send the list's job cards to your jobwatch. While you browse LinkedIn and Indeed, the job cards you see are also noted on your computer (not on Ladders or MyGreenhouse), and nothing leaves it until you press Import. A checkbox in the side panel turns this off.
+• On MyGreenhouse's Applications page, the same button sends your applications (job title, company, status and how long ago you applied) to your jobwatch, which shows which ones it is missing or has under another status. Adding the missing ones to jobwatch as applied is a separate button you press.
 • When your jobwatch holds a LinkedIn or Indeed job with no posting text, its Read posting button opens that job in a tab behind the one you are on. The extension reads the job's description there, gives it to your jobwatch and closes the tab. It reads only a page your own jobwatch opened.
 • On a LinkedIn conversation with a recruiter, press Draft reply to this conversation. The extension reads that one open conversation and gives it to your jobwatch, which writes a draft with the model on your computer. The panel shows the draft, warnings and what to check, and says where it was written. Put in the message box types it into LinkedIn's box. The extension never presses Send: you read it and send it yourself.
 • On a job's page, press ATS check to see which of the posting's keywords the resume jobwatch keeps for that job doesn't show (checked by jobwatch on your computer, with no model, and nothing is changed). Press Cover letter to have jobwatch draft one with the model on your computer and keep it with the job. The panel shows the letter to edit and copy. Fill the cover letter box puts it in the form's own cover letter box only if that box is empty (Replace is a second, separate press) and never presses Submit.
@@ -56,14 +58,14 @@ How it works
 Works with
 • Greenhouse, Lever and Ashby application forms, including a Greenhouse form embedded in a company's own page.
 • Other single-page application forms, on a best-effort basis.
-• LinkedIn, Indeed and Ladders lists of jobs.
+• LinkedIn, Indeed, Ladders and MyGreenhouse lists of jobs, and MyGreenhouse's Applications page.
 • Fields another tool (Chrome autofill, a password manager) already filled are left alone.
 
 Privacy
 • On application forms it reads only the tab where you click the icon, and only when you press Fill this application.
 • Page content and your answers go only to the jobwatch on your own computer (127.0.0.1). The authors run no server and receive nothing.
 • A draft is written by the model you chose in jobwatch's settings: one on your own computer, or a cloud API you set up with your own key.
-• On LinkedIn, Indeed and Ladders it reads only the job cards of a list (job number, title, company, place, pay, how long ago it was posted, and on Ladders the job's page address), and on a LinkedIn job page only the address. It reads Ladders only on the tab where you click the icon. It presses LinkedIn's Apply button only when you ask, and never Easy Apply or Submit.
+• On LinkedIn, Indeed, Ladders and MyGreenhouse it reads only the job cards of a list (job number, title, company, place, pay, how long ago it was posted, and on Ladders the job's page address), and on a LinkedIn job page only the address. On MyGreenhouse's Applications page it reads only each application's card (title, company, status, how long ago). It reads Ladders and MyGreenhouse only on the tab where you click the icon. It presses LinkedIn's Apply button only when you ask, and never Easy Apply or Submit.
 • Only when you press Draft reply, it reads the one LinkedIn conversation that is open (the messages already on screen, no scrolling, no other conversation) and gives it to your jobwatch. It never presses Send. If you set jobwatch to use a cloud model for replies, jobwatch (not the extension) sends the conversation to it, and the panel says so.
 • When you press Fill this application, ATS check or Cover letter, the extension sends your jobwatch the page's address and the company and job title the page shows, so it can tell which job you mean. It reads nothing else for them; the page's fields are looked at for a cover letter box only to offer to fill it, and nothing from them is kept or sent.
 • No analytics, tracking or advertising.
@@ -76,7 +78,7 @@ Productivity › Workflow & Planning
 
 **Single Purpose** (the dashboard wording is in "Paste blocks for 0.13.0" below)
 
-Connect the user's browser to their own local jobwatch app for job applications: fill application forms with the user's details and earlier answers after they review each field, and send the jobs on a LinkedIn, Indeed or Ladders list they have open to that app.
+Connect the user's browser to their own local jobwatch app for job applications: fill application forms with the user's details and earlier answers after they review each field, and send the jobs on a LinkedIn, Indeed, Ladders or MyGreenhouse list (and MyGreenhouse's applications) they have open to that app.
 
 **Primary Language**
 
@@ -123,11 +125,21 @@ card with Pages to read, Note jobs while I browse and the seen-while-browsing ba
 were regenerated for 0.12.0. All data is made up (Jordan Rivera, Initech,
 Dana Whitfield).
 
-## Paste blocks for 0.13.4
+## Paste blocks for 0.13.5
+
+0.13.5 adds **MyGreenhouse** (my.greenhouse.io: its job lists, "Recommended jobs", and its Applications page) to Read the jobs on
+this list. It is read through `activeTab` on the tab where the user clicked the icon, exactly like Ladders: **no new permission,
+no host permission, no content script** (a test guards that `greenhouse` is not in the manifest). Changed blocks: the host
+box (its Ladders paragraph now names MyGreenhouse; still under 1,000 characters), Single purpose (below), activeTab, scripting and
+tabs (below), the Website content row, the test instructions (step 8) and the privacy policy. The Applications page is read-only on
+the site: the extension scrolls the list to load its cards and reads each card's title, company, status and "applied" age; the
+user's jobwatch compares them with its own records, and **adds the missing ones as applied only when the user presses a separate
+button** in the panel (`POST /ext/add-applications` on the user's own jobwatch; the day applied is worked out from the page's
+"Last week" and so on, and noted as approximate).
 
 One block per dashboard field (Privacy practices tab; the Package tab has no What's new field). Checked against `manifest.json`,
 `passive.js`, `read-posting.js`, `page-bridge.js`, `auto-read.js`, `auto-reader.js`, `job-lists.js`, `reply.js`, `background.js`
-and `sidepanel.js` on 2026-11-28. What is submitted is exactly `dist/jobwatch-extension-0.13.4.zip`
+and `sidepanel.js` on 2026-12-01. What is submitted is exactly `dist/jobwatch-extension-0.13.5.zip`
 (`python chrome-extension/tools/package.py`). **Order of submissions:** 0.13.0 is in review; 0.13.1 waits on it (its own notes are
 not in this file); 0.13.2 and 0.13.3 were prepared but never submitted and 0.13.4 replaces them (0.13.4 is 0.13.2 plus the
 closed-posting fix and the re-check below, **no new permission, host permission or content script**); 0.13.4 is built on top of
@@ -179,6 +191,12 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
 
+### What's new (0.13.5)
+
+No dashboard field (see 0.13.0's note); for the GitHub release notes and the listing description:
+
+New: Read the jobs on this list now works on MyGreenhouse (my.greenhouse.io): its "Recommended jobs", a job search and your Applications page. Each job is the company's own Greenhouse posting, so your jobwatch reads it from the company's board, and tells you which companies' boards are not on your watchlist yet. On the Applications page the extension scrolls the list, reads each application (title, company, status, how long ago you applied) and your jobwatch shows which ones it does not have, or has under another status. A separate button, Add N as applied, records the missing ones in jobwatch; because the page says only "Last week" or "1 month ago", the day applied is approximate and the note says so. The extension reads MyGreenhouse only on the tab where you click its icon and only when you press the button, and it never presses Apply, Dismiss or Save. No new permission or site access. It needs the newest jobwatch (`pip install -U jobwatch`).
+
 ### What's new (0.13.4)
 
 No dashboard field (see 0.13.0's note); for the GitHub release notes and the listing description:
@@ -201,15 +219,15 @@ New: Read postings automatically, off until you turn it on in jobwatch's Setting
 
 ### Single purpose
 
-Help with job applications by connecting the browser to the user's own jobwatch app, which runs on their computer. The extension fills job application forms from the user's saved details and earlier answers after the user reviews each field, and sends the job listings from a LinkedIn, Indeed or Ladders list the user has open to that same local app. When the user asks, it also drafts a reply to a recruiter's LinkedIn conversation the user has open (it reads that conversation, the local app writes the draft, and the user chooses whether it is typed into the message box; the user sends it), and checks the resume against a job's posting and drafts a cover letter with the local app, which the user may put in the form's cover letter box. If the user turns it on in their own jobwatch (off by default), it also reads the postings of LinkedIn and Indeed jobs the app picks that have no text, one at a time in a background tab, slowly and a few a day, and gives the text to that same local app.
+Help with job applications by connecting the browser to the user's own jobwatch app, which runs on their computer. The extension fills job application forms from the user's saved details and earlier answers after the user reviews each field, and sends the job listings from a LinkedIn, Indeed, Ladders or MyGreenhouse list (and MyGreenhouse's applications) the user has open to that same local app. When the user asks, it also drafts a reply to a recruiter's LinkedIn conversation the user has open (it reads that conversation, the local app writes the draft, and the user sends it), and checks the resume against a job's posting and drafts a cover letter with the local app, which the user may put in the form's cover letter box. If the user turns it on in their own jobwatch (off by default), it also reads the postings of LinkedIn and Indeed jobs the app picks that have no text, one at a time in a background tab, slowly and a few a day, and gives the text to that same local app.
 
 ### Justification: activeTab
 
-Reads the application form's questions and fills the ticked fields, only on the tab where the user clicked the extension's icon and pressed Fill this application. It is also the only access to a Ladders list (theladders.com): Read the jobs on this list reads that list only on the tab where the user clicked the icon, and only after the user presses the button.
+Reads the application form's questions and fills the ticked fields, only on the tab where the user clicked the extension's icon and pressed Fill this application. It is also the only access to a Ladders or MyGreenhouse list (theladders.com, my.greenhouse.io): Read the jobs on this list reads that list only on the tab where the user clicked the icon, and only after the user presses the button.
 
 ### Justification: scripting
 
-Injects the script that finds a form's fields and writes the ticked values into the tab, only after the user presses Fill this application. Also injects the job-list reader into the user's LinkedIn, Indeed or Ladders tab when the user presses Read the jobs on this list, and the script that presses LinkedIn's Apply button when the user presses Open the company's posting. When the user presses Draft reply to this conversation, it injects the script that reads the open LinkedIn conversation, and, when the user presses Put in the message box, the script that types the draft into that conversation's message box (it clicks nothing and never presses Send). When the user presses Fill the cover letter box, it injects one function that writes the letter into an empty cover letter box (it never touches a file field and never presses Submit). All scripts ship inside the package; no remote code is loaded.
+Injects the script that finds a form's fields and writes the ticked values into the tab, only after the user presses Fill this application. Also injects the job-list reader into the user's LinkedIn, Indeed, Ladders or MyGreenhouse tab when the user presses Read the jobs on this list, and the script that presses LinkedIn's Apply button when the user presses Open the company's posting. When the user presses Draft reply to this conversation, it injects the script that reads the open LinkedIn conversation, and, when the user presses Put in the message box, the script that types the draft into that conversation's message box (it clicks nothing and never presses Send). When the user presses Fill the cover letter box, it injects one function that writes the letter into an empty cover letter box (it never touches a file field and never presses Submit). All scripts ship inside the package; no remote code is loaded.
 
 ### Justification: storage
 
@@ -221,7 +239,7 @@ Shows the review (each field, where its value came from, and the Fill selected b
 
 ### Justification: tabs
 
-Reads the address and title of tabs so the panel offers the right buttons for the site the user is on; the one new tab that LinkedIn's Apply button opens (within two minutes of the press), whose address goes to the user's local jobwatch; and a form's tab after a scan, to notice that the page now looks like a submission confirmation so jobwatch can record the application. During a list import the user started (LinkedIn, Indeed or Ladders), it also moves that same list tab to the list's next page. When the user's own jobwatch asks to read a posting (its Read posting button), it opens that LinkedIn or Indeed job in a tab behind the current one, waits for it to load and closes it. If the user has turned on Read postings automatically in their own jobwatch (off by default), it does the same for the jobs jobwatch picks, one at a time, and reads which tab the user is on, only to wait while that is a LinkedIn or Indeed tab. For a window where Chrome has no side panel (an installed web app) it opens the same panel in a small popup window beside it.
+Reads the address and title of tabs so the panel offers the right buttons for the site the user is on; the one new tab that LinkedIn's Apply button opens (within two minutes of the press), whose address goes to the user's local jobwatch; and a form's tab after a scan, to notice that the page now looks like a submission confirmation so jobwatch can record the application. During a list import the user started (LinkedIn, Indeed, Ladders or MyGreenhouse), it also moves that same list tab to the list's next page. When the user's own jobwatch asks to read a posting (its Read posting button), it opens that LinkedIn or Indeed job in a tab behind the current one, waits for it to load and closes it. If the user has turned on Read postings automatically in their own jobwatch (off by default), it does the same for the jobs jobwatch picks, one at a time, and reads which tab the user is on, only to wait while that is a LinkedIn or Indeed tab. For a window where Chrome has no side panel (an installed web app) it opens the same panel in a small popup window beside it.
 
 ### Host permission justification (the dashboard field; 1,000 characters at most)
 
@@ -229,9 +247,9 @@ The dashboard has one box for every match pattern, content-script sites included
 
 Local app (http://127.0.0.1/*, http://localhost/*; a small script also runs on these and *.localhost, for jobwatch's own page): the only network destination is the jobwatch app on the user's own computer. It supplies the user's details, answers and resume and receives job cards and applications. Nothing goes to the developer or a third party.
 
-LinkedIn and Indeed (https://www.linkedin.com/*, https://*.indeed.com/*): the script acts only on a list of jobs, or a job page jobwatch opened with #jobwatch-read or #jobwatch-recheck (Read posting, or capped, opt-in automatic reading and re-checks, off by default) and reads its description, or only its closed notice. On a list it reads only the cards drawn (title, company, place, pay, date), never profiles or account data. Messages: only on Draft reply. Passive mode is off by default. Read the jobs on this list runs only when pressed.
+LinkedIn and Indeed (https://www.linkedin.com/*, https://*.indeed.com/*): the script acts only on a list of jobs, or a job page jobwatch opened with #jobwatch-read or #jobwatch-recheck (Read posting; opt-in automatic reads, off by default) and reads its description, or only its closed notice. On a list it reads only the cards drawn (title, company, place, pay, date), never profiles or account data. Messages: only on Draft reply. Passive mode is off by default. Read the jobs on this list runs only when pressed.
 
-Ladders (theladders.com): no host access; read through activeTab, on the tab where the user clicked the icon.
+Ladders and MyGreenhouse (theladders.com, my.greenhouse.io): no host access; activeTab only, on the tab where the user clicked the icon.
 
 ### Justification: host permissions (http://127.0.0.1/* and http://localhost/*)
 
@@ -249,9 +267,11 @@ Re-checking for a closed posting (new in 0.13.4; part of the same opt-in automat
 
 Passive mode (off by default; the user opts in with a checkbox in the side panel): once the user ticks it, as the user browses a list, the script notes those cards, with no scrolling, clicking or page-opening by the extension, and keeps them in the extension's local Chrome storage on the user's computer (up to 1000 jobs). Nothing is sent anywhere until the user presses Import in the side panel; then the jobs go only to the user's own local jobwatch and are deleted from the extension. With the checkbox off (the default), the script reads and stores nothing.
 
-Read the jobs on this list (LinkedIn, Indeed and, new in 0.13.0, Ladders): only when the user presses this button, the extension scrolls the list the user has open and moves it to the list's next page, up to the number of pages the user sets (4 by default, at most 10), reads the same job cards, and sends them to the user's local jobwatch. It reads only pages of that list in the user's own tab and never opens other pages or crawls.
+Read the jobs on this list (LinkedIn, Indeed and, new in 0.13.0, Ladders; new in 0.13.5, MyGreenhouse): only when the user presses this button, the extension scrolls the list the user has open and moves it to the list's next page, up to the number of pages the user sets (4 by default, at most 10), reads the same job cards, and sends them to the user's local jobwatch. It reads only pages of that list in the user's own tab and never opens other pages or crawls.
 
 Ladders (theladders.com, new in 0.13.0): no content script and no host permission. When the user presses Read the jobs on this list on a Ladders list ("Recommended Jobs", a search), the extension injects the same job-list reader (activeTab: the tab where the user clicked the icon) and reads the same fields from the cards: the job's number, title, company, place, pay (Ladders' own estimate), how long ago it was posted and the address of the job's page on Ladders. The jobs go only to the user's local jobwatch, which keeps Ladders' page only as a reference note. Passive mode does not run on Ladders.
+
+MyGreenhouse (my.greenhouse.io, new in 0.13.5): no content script and no host permission, the same as Ladders. When the user presses Read the jobs on this list on MyGreenhouse's "Recommended jobs", a job search or the Applications page, the extension injects the same job-list reader (activeTab) and reads the cards: for a job, its number, board, title, company, place, pay and how long ago it was posted; for an application, its title, company, status and how long ago it was applied. On the Applications page it scrolls the list's own container to load the rest of the cards (the page loads them as it scrolls); it clicks nothing and never presses Apply, Dismiss or Save. The records go only to the user's local jobwatch, which compares the applications with its own and shows which are missing. Only when the user presses the separate "Add N as applied" button in the panel does jobwatch record them (the extension sends the rows back to the user's own jobwatch). Passive mode does not run there.
 
 Content script on the user's own jobwatch page (http://localhost/*, http://*.localhost/*, http://127.0.0.1/*; `page-bridge.js`, new since 0.12.0): so that the Read posting button on the user's jobwatch page can open a posting in a background tab instead of taking the user away from the page. It passes the page's request (a LinkedIn or Indeed job address) to the extension's service worker and the answer back, and reads nothing else from the page. The service worker acts only for the address and port the extension is paired with, and refuses any other local page. It also tells the page what the extension can do (a `ping`, answered with a fixed list), so the page works with an older extension too. Nothing goes to the developer or any third party.
 
@@ -301,6 +321,17 @@ New: ATS check and Cover letter, on a job's page. ATS check shows which of the p
 
 New: import the jobs from a LinkedIn or Indeed list into your own jobwatch. Press "Read the jobs on this list" on a list you have open, or tick "Note jobs while I browse" in the side panel (it is off by default) and import the jobs noted while you browsed. The jobs go only to the jobwatch on your own computer. Also: one side panel per tab, and list imports can run in several tabs at once. This version adds LinkedIn and Indeed (job-list pages) as a site the extension runs on; the privacy policy is updated.
 
+## Manual test checklist for 0.13.5
+
+For the developer, before submitting 0.13.5 (MyGreenhouse). Built and tested against made-up pages only; the real page's job
+cards on search and "Recommended jobs" were not inspected (their reader is heuristic, see "Known Issues"). Reload the unpacked
+extension, sign in to my.greenhouse.io and run the newest jobwatch:
+1. Open my.greenhouse.io/applications, click the jobwatch icon: the panel's lead card says "Applications / MyGreenhouse" and offers Read job list; there is no "Note jobs while I browse" checkbox.
+2. Press it. The list scrolls by itself; the result says how many applications there are (45 in the developer's account), how many jobwatch has the same, under another status and is missing, and lists the missing ones with "applied Last week, about <day>".
+3. Press "Add N as applied": jobwatch gets them as applied (Applications tab), each with a note naming MyGreenhouse and saying the day is approximate, no reminder; pressing the read again shows them as the same.
+4. Open my.greenhouse.io's dashboard ("Recommended jobs") and a job search, press Read job list: the result counts the jobs jobwatch had and lists the boards that are not on the watchlist; confirm each job's title, company, place, pay and posted age came out right in jobwatch (the card reader there is a best guess).
+5. In chrome://extensions confirm the site access did not change (nothing for greenhouse.io) and that the extension never clicked anything on the page.
+
 ## Manual test checklist for 0.13.4
 
 For the developer, before submitting 0.13.4 (it carries 0.13.2's feature and 0.13.3's fix). For 0.13.4's re-check, with Read
@@ -342,6 +373,7 @@ Each entry matches what the code does (checked against `background.js`, `sidepan
 | Content script on `https://www.linkedin.com/*` and `https://*.indeed.com/*` | content_scripts matches (a host access, not in `host_permissions`) | Passive mode, off by default and opt-in with a side-panel checkbox: once the user ticks it, when the address is a list of jobs, a small script notes the job cards the page has already drawn (job number, title, company, place, pay, age) and keeps them in the extension's storage on this computer until the user presses Import. With the checkbox off (the default) it reads and stores nothing. It also lets the Read the jobs on this list button reach those two sites' lists, and (`read-posting.js`, 0.13.0) reads a job page's description only when its address ends in `#jobwatch-read`, which only the user's own jobwatch adds; 0.13.4: when it ends in `#jobwatch-recheck` (automatic re-check, same opt-in), it reads only the closed notice and reports closed or open, never the text. |
 | Content script on `http://localhost/*`, `http://*.localhost/*` and `http://127.0.0.1/*` | content_scripts matches (the first and last are already in `host_permissions`; `*.localhost` is a match only) | `page-bridge.js`, 0.13.0: lets the Read posting button on the user's own jobwatch page open the posting in a background tab and tells that page when it is read, and what the extension can do (a `ping`). It reads nothing from the page but that request; the service worker refuses any local page that is not the paired jobwatch's address and port. |
 | Ladders (`https://www.theladders.com/*`) | none (activeTab only) | **Not in the manifest.** Read the jobs on this list reads a Ladders list only on the tab where the user clicked the icon (activeTab), by injecting the same list reader (`scripting`). No content script, no host permission, no passive mode there. |
+| MyGreenhouse (`https://my.greenhouse.io/*`) | none (activeTab only) | **Not in the manifest** (0.13.5; a test guards that `greenhouse` is not in it). The same as Ladders: job lists and the Applications page are read only on the tab where the user clicked the icon, after the button is pressed; the list's own scroll container is scrolled to load its cards, and nothing on the page is clicked. |
 
 No other host permissions are requested. On an application form the extension reads only the active tab after the
 user clicks its icon.
@@ -380,7 +412,7 @@ Tick **Personally identifiable information**, **Health information**, **Personal
 | Location | No | | The city and state in the user's details are an address for the form, not the device's location. | |
 | Web history | No | | Only the active tab's address, and the address of the one tab LinkedIn's Apply button opens, are used, only to give to the user's own jobwatch; nothing is kept as a history. | |
 | User activity | No | | No clicks, keystrokes or mouse movement are recorded. After a scan it only notices that the form was submitted (the form's submit event, or a click on its Submit button), so it can send the answers as they stood to jobwatch. | |
-| Website content | Yes | No (only to the user's own jobwatch) | Reads the form's questions, answer options, current values, the page address, and the company and job title shown on the page; on LinkedIn and Indeed lists, the job cards; with Save this posting to jobwatch, the job text a company's page shows. Sent to the local jobwatch to find earlier answers, draft an answer, import jobs, keep the answers when the user presses Submit, and record the application. With ATS check and Cover letter the page's company and job title go to the local jobwatch to tell which job it is. | No |
+| Website content | Yes | No (only to the user's own jobwatch) | Reads the form's questions, answer options, current values, the page address, and the company and job title shown on the page; on LinkedIn, Indeed, Ladders and MyGreenhouse lists, the job cards, and on MyGreenhouse's Applications page each application's card (title, company, status, how long ago); with Save this posting to jobwatch, the job text a company's page shows. Sent to the local jobwatch to find earlier answers, draft an answer, import jobs, keep the answers when the user presses Submit, and record the application. With ATS check and Cover letter the page's company and job title go to the local jobwatch to tell which job it is. | No |
 
 ### Data Use Certification
 
@@ -433,7 +465,7 @@ The extension fills job application forms from the jobwatch app, which runs on t
 6. ATS check and Cover letter (optional): in jobwatch, queue a job (or press Save this posting to jobwatch on its page), set a resume in Settings, then open the job's page and press "ATS check" (a keyword check on the computer, no model) or "Cover letter" (needs a local model set up in jobwatch). "Fill the cover letter box" fills an empty cover letter box on a form, only when pressed, and never submits. The extension sends jobwatch only the page's address, company and job title for these two.
 7. Draft reply (optional): it needs a LinkedIn account and an open message conversation, and a local model set up in jobwatch, so a reviewer can skip it. Nothing is read from LinkedIn unless Draft reply is pressed on an open conversation.
 
-8. Job lists and Read posting (optional): they need an account on LinkedIn, Indeed or Ladders, so a reviewer can skip them. On a list of jobs (for example theladders.com/recommended after signing in), click the icon and press "Read the jobs on this list": the panel shows the job cards read and what jobwatch made of them. Nothing is read from the list until that press. "Read posting" is a button on a job's card in jobwatch itself (it needs a job that came from a LinkedIn or Indeed alert), and opens that job behind the current tab.
+8. Job lists and Read posting (optional): they need an account on LinkedIn, Indeed, Ladders or MyGreenhouse (my.greenhouse.io: its Applications page and "Recommended jobs"), so a reviewer can skip them. On a list of jobs (for example theladders.com/recommended after signing in), click the icon and press "Read the jobs on this list": the panel shows the job cards read and what jobwatch made of them. Nothing is read from the list until that press. "Read posting" is a button on a job's card in jobwatch itself (it needs a job that came from a LinkedIn or Indeed alert), and opens that job behind the current tab.
 
 9. Read postings automatically (0.13.2, optional, needs a LinkedIn or Indeed account): in jobwatch, Settings > Applying > "Read postings automatically" is off by default and says, with the limits, that LinkedIn may restrict accounts that look automated. It only does anything once ticked and saved; then, for a LinkedIn or Indeed job that came from an alert and has no posting text, the extension opens that job in a background tab, copies the posting to jobwatch and closes the tab, one job at a time, 2 to 3 minutes apart, at most 25 a day for each site. The side panel shows the state ("Reading postings: 3 of 12 today · next in 2m") with Pause, Resume and Off, and the options page has a checkbox that turns it off in the browser. Reviewers can skip it: it never runs unless turned on, and the `alarms` and `idle` permissions serve only it.
 
@@ -441,6 +473,7 @@ The extension fills job application forms from the jobwatch app, which runs on t
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 0.13.5 | 2026-12-01 (prepared) | Upload: `dist/jobwatch-extension-0.13.5.zip` (`python chrome-extension/tools/package.py`), on top of 0.13.4. MyGreenhouse (my.greenhouse.io) for Read the jobs on this list: its "Recommended jobs", job search and Applications page (`job-lists.js`: job and application card readers, the list's own scroll container scrolled to load the rest; `listMode`, `LIST_SITES` and `LIST_FEATURE` in `logic.js`; the panel's Applications view with an "Add N as applied" button, `addApplications` in `background.js` calling the new `POST /ext/add-applications`). Reached through activeTab like Ladders: **no new permission, host permission or content script**, no `greenhouse` in the manifest (a test guards it). The panel offers it only to a jobwatch that lists `list-mygreenhouse` in `/ext/ping`. Data types and certifications unchanged; `PRIVACY.md` names MyGreenhouse. Not tried against the real signed-in site's job-search and dashboard cards (the Applications page's structure was read from the real page; the manual checklist is "Manual test checklist for 0.13.5"). | Prepared (not submitted; the developer approves) |
 | 0.13.3 | 2026-11-28 (prepared) | Upload: `dist/jobwatch-extension-0.13.3.zip`, replacing 0.13.2 (never submitted; everything in its row below is in 0.13.3). Closed postings: Read posting reads the page's top card as well as its text and sends the notice's words with `closed: true` (`closed_text`); one list of wordings shared with jobwatch's server; an open-looking page is read once more after 0.8 s for a notice drawn late; the page bridge passes `not_scored`, `scoring` and `reopened` on to jobwatch's page, which showed "scoring it now" for a posting the server had found closed. **No new permission, host permission or content script.** | prepared |
 | 0.13.2 | 2026-11-28 (prepared) | Upload: `dist/jobwatch-extension-0.13.2.zip` (after 0.13.0 is approved; 0.13.1 is separate). Read postings automatically (`auto-read.js` scheduler, `auto-reader.js` service-worker loop, `/ext/read-queue` and `/ext/read-report`, a status line with Pause / Resume / Off in the side panel and on jobwatch's Today, a kill switch on the options page; off by default, opt-in in jobwatch's Settings). **New permissions: `alarms`, `idle`.** No new host permission, no new content script. Limits: one job at a time, a random 2 to 3 minute pause, 25 a day per site and 50 in all, stops for the day at the first sign of trouble. Data types and certifications unchanged; `PRIVACY.md` has a new paragraph. Not yet tried against real LinkedIn or Indeed (the developer's manual checklist is in "Manual test checklist for 0.13.2"). | Prepared (not submitted; waits for 0.13.0) |
 | 0.13.0 | 2026-11-25 (prepared) | Upload: `dist/jobwatch-extension-0.13.0.zip` (built with `python chrome-extension/tools/package.py`; 81,098 bytes, 21 files, nothing else is in it). Ladders lists for Read the jobs on this list (`job-lists.js` already read Ladders; the panel, `listMode` in `logic.js` and the service worker now offer it, reached through activeTab: **no new permission and no new host**, no `theladders.com` in the manifest; the panel offers it only to a jobwatch that lists `list-ladders` in `/ext/ping`). Also in this version, never submitted before: Read posting (`read-posting.js` on the LinkedIn/Indeed content-script entry, `page-bridge.js` on the local addresses, a background tab, the capability `ping`, and a fallback for an older extension), ATS check and Cover letter, the panel as a popup window for installed web apps, Draft reply (frames, shadow roots, InMail, message bubble). Permissions and `host_permissions` are the same as 0.12.0; the content scripts changed (see "Paste blocks for 0.13.0"). The privacy practices answers (data types, certifications) are unchanged; the privacy policy (`PRIVACY.md`) now names Ladders. | Ready to submit (not submitted) |
@@ -455,6 +488,8 @@ Fill in the 0.10.0 date from the dashboard. The 0.9.0 date is the listing's "Upd
 
 - 0.10.0 submitted for review 2026-11-14; live.
 - 0.12.0 submitted for review 2026-11-17 (auto-publish when approved; the host-permission banner warned of an in-depth review); live 2026-11-18.
+- 0.13.5 prepared 2026-12-01 (MyGreenhouse lists and Applications page, via activeTab; no manifest change but the version).
+  Not submitted: the developer approves that separately.
 - 0.13.3 prepared 2026-11-28 in place of 0.13.2 (the same, plus a closed-posting fix that adds no permission, host permission or
   content script: it reads the same page's top card and passes jobwatch's answer on to jobwatch's own page).
 - 0.13.2 prepared 2026-11-28, to be submitted after 0.13.0 is approved (0.13.1 is separate). Notes to the reviewer: it adds two
@@ -471,6 +506,13 @@ Fill in the 0.10.0 date from the dashboard. The 0.9.0 date is the listing's "Upd
 
 ### Known Issues / Limitations
 
+- 0.13.5 (prepared, not submitted): MyGreenhouse. The Applications page's cards are read by their real structure
+  (`div.application-card`, `a.application-card__title-control`, the list in `div.applications-list__scroll-area`, which loads
+  its cards as it scrolls). The job cards of a job search and of the dashboard's "Recommended jobs" were seen only as text and
+  links (`/jobs/<board>/<id>`), so their reader is a best guess (the smallest block around a job's link with four or more
+  lines and no other job's link): check it on the real page. The page gives only "Applied · Last week", so the day applied is
+  approximate and jobwatch says so in the note. Built and tested against made-up pages only (`demo/mygreenhouse-*.html`,
+  `tests/fixtures/lists/mygreenhouse_*.html`, `tests/test_extension_e2e.py`).
 - 0.13.0 (prepared, not submitted): ATS check and Cover letter. Two
   new tiles in the Apply group (`ats`, `cover`), shown only when jobwatch's `/ext/ping` lists those features. Pressing
   one sends the local jobwatch the page's address plus the company and title the page shows (`pageInfo` in

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Applications | MyGreenhouse (demo)</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 0; background: #f4f6f9; }
+  header { background: #fff; padding: 14px 24px; font-weight: 700; color: #1d6b52; border-bottom: 1px solid #ddd; }
+  main { max-width: 560px; margin: 16px auto; padding: 0 16px; }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  [role=tablist] { margin-bottom: 8px; }
+  [role=tab] { border: 0; background: none; padding: 6px 10px; cursor: pointer; }
+  [role=tab][aria-selected=true] { font-weight: 700; border-bottom: 2px solid #1d6b52; }
+  .applications-list__scroll-area { height: 360px; overflow-y: auto; }
+  .application-card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; height: 130px; box-sizing: border-box; }
+  .application-card__title-control { font-weight: 600; color: #1d6b52; text-decoration: none; }
+  .application-card div { color: #555; font-size: 13px; }
+</style>
+</head>
+<body>
+<!-- A made-up MyGreenhouse Applications page: cards in a list that loads the rest as it is scrolled to its end. -->
+<header>MyGreenhouse (demo)</header>
+<main>
+  <h1>Applications</h1>
+  <div role="tablist"><button role="tab" aria-selected="true">Active (5)</button><button role="tab" aria-selected="false">Inactive (0)</button></div>
+  <div class="applications-list__scroll-area" id="list">
+    <div class="application-card"><div><a class="application-card__title-control" href="/applications/9001">Staff Security Engineer</a></div><div>Initech</div><div>Applied · 1 day ago</div></div>
+    <div class="application-card"><div><a class="application-card__title-control" href="/applications/9002">Detection Engineer</a></div><div>Globex Corporation</div><div>Applied · Last week</div></div>
+    <div class="application-card"><div><a class="application-card__title-control" href="/applications/9003">Principal Engineer</a></div><div>Hooli</div><div>Applied · 1 month ago</div></div>
+  </div>
+</main>
+<script>
+  const list = document.getElementById('list');
+  let loaded = false;
+  list.addEventListener('scroll', () => {
+    if (loaded || list.scrollTop + list.clientHeight < list.scrollHeight - 20) return;
+    loaded = true;
+    {
+      list.insertAdjacentHTML('beforeend',
+        '<div class="application-card"><div><a class="application-card__title-control" href="/applications/9004">Platform Engineer</a></div><div>Umbrella Corp</div><div>Applied · 4 months ago</div></div>' +
+        '<div class="application-card"><div><a class="application-card__title-control" href="/applications/9005">Security Architect</a></div><div>Soylent</div><div>Applied · 2 weeks ago</div></div>');
+    }
+  });
+</script>
+</body>
+</html>

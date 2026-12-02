@@ -924,6 +924,59 @@ def test_a_ladders_list_is_read_page_by_page_and_sent_with_its_pages_as_referenc
         page.close()
 
 
+def test_the_mygreenhouse_applications_page_is_read_as_it_scrolls_and_the_missing_are_added_on_a_click(stack, ext, panels):
+    """On my.greenhouse.io's Applications page the panel leads with Applications, reads every card (the list loads more
+    as it scrolls), sends each application with its status and how long ago, shows what jobwatch is missing and has
+    under another status, and adds the missing ones as applied only when the button is pressed."""
+    url = stack.url("my.greenhouse.io", "/applications")
+    page = open_form(stack, ext, url)
+    try:
+        panel = harness.side_panel(stack, url)
+        panels.append(panel)
+        panel.wait_for_selector("#lead.list")
+        assert panel.inner_text("#lead h2") == "Applications" and panel.inner_text("#lead .detail") == "MyGreenhouse"
+        assert panel.locator("#passive-on").count() == 0
+        panel.click("#lead-go")
+        panel.wait_for_selector("#applications", timeout=60000)
+        records = stack.server.imports[-1]["records"]
+        assert [r["id"] for r in records] == ["9001", "9002", "9003", "9004", "9005"]
+        assert {r["kind"] for r in records} == {"application"} and records[1]["applied"] == "Last week"
+        assert (records[0]["title"], records[0]["company"], records[0]["status"]) == ("Staff Security Engineer", "Initech", "Applied")
+        text = panel.inner_text("#applications")
+        assert "MyGreenhouse applications: 5" in text and "1 same in jobwatch, 2 with another status, 2 missing" in text
+        assert "Globex Corporation: Detection Engineer" in text and "applied Last week, about 2026-11-01" in text
+        assert stack.server.added_applications == []  # nothing is added until the button is pressed
+        assert panel.inner_text("#apps-add") == "Add 2 as applied"
+        panel.click("#apps-add")
+        panel.wait_for_selector("#apps-done:not(:empty)", timeout=20000)
+        assert "2 added as applied" in panel.inner_text("#apps-done")
+        assert [a["company"] for a in stack.server.added_applications] == ["Globex Corporation", "Soylent"]
+    finally:
+        stack.server.imports.clear()
+        stack.server.added_applications.clear()
+        page.close()
+
+
+def test_the_mygreenhouse_recommended_jobs_are_read_with_their_boards(stack, ext, panels):
+    url = stack.url("my.greenhouse.io", "/dashboard")
+    page = open_form(stack, ext, url)
+    try:
+        panel = harness.side_panel(stack, url)
+        panels.append(panel)
+        panel.wait_for_selector("#lead.list")
+        assert panel.inner_text("#lead h2") == "Job list" and panel.inner_text("#lead .detail") == "MyGreenhouse"
+        panel.click("#lead-go")
+        panel.wait_for_selector(".row .badge", timeout=60000)
+        records = stack.server.imports[-1]["records"]
+        assert [(r["board"], r["id"]) for r in records] == [("initechinc", "4100001"), ("globex", "4100002"), ("hooli", "4100004")]
+        assert records[0]["pay"] == "$150,000 - $190,000" and records[0]["posted"] == "2 weeks ago"
+        assert "MyGreenhouse: 3 jobs" in panel.inner_text("body")
+    finally:
+        stack.server.imports.clear()
+        stack.server.imported.clear()
+        page.close()
+
+
 def test_a_jobwatch_that_does_not_know_ladders_reads_no_ladders_list(stack, ext, panels):
     """An older jobwatch would put Ladders' pay estimate in the job's pay: its panel offers no button on Ladders, and
     still reads the other sites."""

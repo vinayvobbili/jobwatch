@@ -115,7 +115,9 @@ class State:
         self.token = TOKEN
         self.know_every_page = False  # live_check.py: every page is a known job, with a resume
         # /ext/ping's features (web.EXT_FEATURES); an older jobwatch has none
-        self.features = ["posting", "reply", "import-list", "ats", "cover", "list-ladders", "auto-read", "auto-recheck"]
+        self.features = ["posting", "reply", "import-list", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
+                         "list-mygreenhouse"]
+        self.added_applications: list[dict] = []  # /ext/add-applications: the rows the panel sent back
         self.replies: list[dict] = []  # /ext/reply: what the extension sent from a conversation
         self.reply_answer: dict = {}  # /ext/reply: fields to change in the canned answer (local, warnings, ...)
         self.reply_delay = 0.0  # /ext/reply: seconds to take before answering, to see the panel's working view
@@ -228,7 +230,8 @@ def _handler(state: State):
                                  **({"closed": True} if body.get("closed") else {})})
             elif self.path == "/ext/import-list":
                 state.imports.append(body)
-                records = body.get("records", [])
+                apps = [r for r in body.get("records", []) if r.get("kind") == "application"]
+                records = [r for r in body.get("records", []) if r.get("kind") != "application"]
                 # made-up coverage: half were already tracked; the others are added the first time, and the same
                 # list again finds them already added by that earlier import (as jobwatch's joblist.py says it)
                 fresh = [r for r in records if int(r["id"]) % 2 == 0 and (r["source"], r["id"]) not in state.imported]
@@ -246,8 +249,24 @@ def _handler(state: State):
                         c["note"] = ("Same list as before: nothing new" if not c["added"]
                                      else f"Mostly the same list as before: {c['added']} new")
                 state.imported.update((r["source"], r["id"]) for r in fresh)
-                self._json(200, {"by_source": by_source, "added": added, "unplaced": [],
-                                 "link": "http://127.0.0.1:8765/#today"})
+                # made-up reconciliation of an Applications page: by id, a third are tracked the same, a third under
+                # another status, a third missing (with the approximate day jobwatch worked out)
+                rows = [{"company": r["company"], "title": r["title"], "id": r["id"], "applied": r["applied"],
+                         "portal_status": r["status"], "outcome": ("same", "other", "missing")[int(r["id"]) % 3],
+                         "jobwatch_status": "queued", "applied_on": "2026-11-01", "approximate": True,
+                         "link": f"https://my.greenhouse.io/applications/{r['id']}"} for r in apps]
+                by = lambda outcome: [r for r in rows if r["outcome"] == outcome]  # noqa: E731
+                applications = ({"counts": {"seen": len(rows), "same": len(by("same")), "other": len(by("other")),
+                                            "missing": len(by("missing")), "added": 0, "repeated": 0},
+                                 "missing": by("missing"), "other": by("other"), "added": [], "rows": rows}
+                                if apps else None)
+                self._json(200, {"by_source": by_source, "added": added, "unplaced": [], "unwatched": [],
+                                 "applications": applications, "link": "http://127.0.0.1:8765/#today"})
+            elif self.path == "/ext/add-applications":
+                state.added_applications.extend(body.get("applications", []))
+                self._json(200, {"added": [{"key": f"manual:{a['company'].lower()}", "company": a["company"],
+                                            "title": a["title"]} for a in body.get("applications", [])],
+                                 "skipped": []})
             elif self.path == "/ext/answers":
                 # The answers as they stood at the person's Submit; the job is not marked applied by this call.
                 state.answers.append(body)

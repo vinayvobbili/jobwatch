@@ -77,6 +77,7 @@ from . import (
     logtail,
     mock,
     morning,
+    mygreenhouse,
     offices,
     onboard,
     outreach,
@@ -183,7 +184,8 @@ NO_ADVICE = {"advice": None, "verdict": None, "fit_why": None}  # a card with no
 UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", ".zip")}
 # What the extension may offer beyond filling forms, named in /ext/ping: an extension paired with an older jobwatch
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
-EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read", "auto-recheck")
+EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
+                "list-mygreenhouse")
 
 
 class ApiError(Exception):
@@ -1359,6 +1361,15 @@ class App:
         return {**{k: v for k, v in d.items() if k != "jobs"}, "summary": joblist.summary(r),
                 "added": [j for j in d["jobs"] if j["outcome"] == "added"],
                 "unplaced": [j for j in d["jobs"] if j["outcome"] == "unplaced"]}
+
+    def ext_add_applications(self, body) -> dict:
+        """The applications MyGreenhouse's Applications page lists that jobwatch was missing (the `missing` rows
+        ext_import_list gave), tracked as applied on the day worked out from the page (see mygreenhouse.py). Ones
+        tracked since are skipped, so a second click adds nothing."""
+        rows = body.get("applications")
+        if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+            raise ApiError("send the missing applications as a list")
+        return self._with_store(lambda cfg, store: mygreenhouse.add_missing(cfg, store, rows))
 
     def get_onboarding(self, q) -> dict:
         """Whether first-run onboarding can offer "Suggest titles from my resume": ready, or why not, and where the
@@ -3536,7 +3547,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                     data = app.ext_read_queue(query)
                 elif method == "POST" and url.path in ("/ext/draft", "/ext/submitted", "/ext/answers", "/ext/posting",
                                                        "/ext/tailor", "/ext/import-list", "/ext/reply", "/ext/ats",
-                                                       "/ext/cover", "/ext/read-report"):
+                                                       "/ext/cover", "/ext/read-report", "/ext/add-applications"):
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):
                         raise ApiError("send a JSON object")
@@ -3545,7 +3556,8 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                             "/ext/posting": app.ext_posting, "/ext/tailor": app.ext_tailor,
                             "/ext/import-list": app.ext_import_list, "/ext/reply": app.ext_reply,
                             "/ext/ats": app.ext_ats, "/ext/cover": app.ext_cover,
-                            "/ext/read-report": app.ext_read_report}[url.path](body)
+                            "/ext/read-report": app.ext_read_report,
+                            "/ext/add-applications": app.ext_add_applications}[url.path](body)
                 else:
                     raise ApiError("not found", HTTPStatus.NOT_FOUND)
                 self._json(HTTPStatus.OK, data)

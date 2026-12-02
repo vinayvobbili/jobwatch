@@ -48,6 +48,8 @@ def test_the_manifest_asks_for_little():
         (["http://localhost/*", "http://*.localhost/*", "http://127.0.0.1/*"], ["page-bridge.js"])]
     # Ladders lists are read with activeTab (the icon click on that tab), like any other site: no host of its own
     assert "theladders" not in json.dumps(manifest)
+    # ... and MyGreenhouse's lists and Applications page the same way: no host, no content script
+    assert "greenhouse" not in json.dumps(manifest)
     assert "default_popup" not in manifest["action"]  # the toolbar button opens the side panel instead
     for name in (manifest["background"]["service_worker"], manifest["side_panel"]["default_path"],
                  manifest["options_page"], *manifest["icons"].values()):
@@ -241,6 +243,14 @@ def test_the_job_lists_import_this_list_reads(tmp_path):
         "https://www.theladders.com/": "",
         "https://www.theladders.com/career-advice/resume": "",
         "https://www.notheladders.com/recommended": "",
+        "https://my.greenhouse.io/": "mygreenhouse",
+        "https://my.greenhouse.io/dashboard": "mygreenhouse",
+        "https://my.greenhouse.io/jobs?query=security%20engineer&location=Boulder": "mygreenhouse",
+        "https://my.greenhouse.io/applications": "mygreenhouse",
+        "https://my.greenhouse.io/applications/106528482": "mygreenhouse",
+        "https://my.greenhouse.io/jobs/initechinc/4100001": "",
+        "https://my.greenhouse.io/settings": "",
+        "https://job-boards.greenhouse.io/initech/jobs/4012345": "",
         "https://jobs.lever.co/globex/aaaa-1111": "",
         "": "",
     }
@@ -251,9 +261,10 @@ def test_the_job_lists_import_this_list_reads(tmp_path):
 @needs_node
 def test_a_ladders_list_needs_a_jobwatch_that_keeps_its_pages_as_references(tmp_path):
     cases = [("linkedin", ["import-list"]), ("indeed", ["import-list"]), ("ladders", ["import-list"]),
-             ("ladders", ["import-list", "list-ladders"]), ("ladders", ["list-ladders"]), ("linkedin", []), ("ladders", None)]
+             ("ladders", ["import-list", "list-ladders"]), ("ladders", ["list-ladders"]), ("linkedin", []), ("ladders", None),
+             ("mygreenhouse", ["import-list", "list-ladders"]), ("mygreenhouse", ["import-list", "list-mygreenhouse"])]
     got = run_js(tmp_path, f"console.log(JSON.stringify({json.dumps(cases)}.map(([s, f]) => JW.listSupported(s, f))));")
-    assert got == [True, True, False, True, False, False, False]
+    assert got == [True, True, False, True, False, False, False, False, True]  # MyGreenhouse needs list-mygreenhouse
 
 
 @needs_node
@@ -458,6 +469,8 @@ CONTEXT_CASES = [
     ("https://www.linkedin.com/jobs/collections/recommended", "Jobs | LinkedIn", "list", "Job list", "LinkedIn", "import-list"),
     ("https://www.indeed.com/jobs?q=platform", "", "list", "Job list", "Indeed", "import-list"),
     ("https://www.theladders.com/recommended", "Recommended Jobs | Ladders", "list", "Job list", "Ladders", "import-list"),
+    ("https://my.greenhouse.io/applications", "Applications | MyGreenhouse", "list", "Applications", "MyGreenhouse", "import-list"),
+    ("https://my.greenhouse.io/dashboard", "Dashboard | MyGreenhouse", "list", "Job list", "MyGreenhouse", "import-list"),
     ("https://www.linkedin.com/jobs/view/3912345678/", "Platform Engineer | Initech | LinkedIn", "posting", "Job posting", "Platform Engineer | Initech", "posting"),
     ("https://jobs.lever.co/initech/0a1b2c3d", "", "posting", "Job posting", "Initech", "posting"),
     ("https://careers.globex.example/jobs/senior-engineer", "", "posting", "Job posting", "", "posting"),
@@ -481,11 +494,11 @@ def test_the_panel_leads_with_what_the_page_is(tmp_path, url, title, kind, headi
 def test_the_tiles_that_suit_a_page_are_the_ones_left_lit(tmp_path):
     got = run_js(tmp_path, """console.log(JSON.stringify([
       'https://www.linkedin.com/jobs/search/?currentJobId=3912345678', 'https://www.linkedin.com/feed/', 'https://www.example.com/',
-      'https://www.theladders.com/jobs/search-jobs?title=sre'
+      'https://www.theladders.com/jobs/search-jobs?title=sre', 'https://my.greenhouse.io/applications'
     ].map(u => JW.pageContext(u, '').matches)));""")
     # a list with a job open also offers the company's posting; any LinkedIn page can have a conversation in a bubble;
     # passive mode runs only where the content script does (LinkedIn, Indeed), so a Ladders list doesn't light it
-    assert got == [["import-list", "passive-import", "reply", "posting"], ["reply"], [], ["import-list"]]
+    assert got == [["import-list", "passive-import", "reply", "posting"], ["reply"], [], ["import-list"], ["import-list"]]
 
 
 @needs_node

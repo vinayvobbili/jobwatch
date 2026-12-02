@@ -7,6 +7,10 @@
  *  - ladders: theladders.com's "Recommended Jobs" (/recommended) and a search's results. id: the number ending the
  *    job's path (/job/<slug>_<id>); url: that path on Ladders, which is only a reference: the jobs are the companies'
  *    own, and the person applies on the company's own site, never through Ladders.
+ *  - mygreenhouse: my.greenhouse.io's job search and "Recommended jobs" (id and board from the job's link,
+ *    /jobs/<board>/<id>: the company's own Greenhouse posting), and its Applications page (/applications): one record
+ *    per application with kind "application", the status the page shows and how long ago ("Last week"; the page gives
+ *    no day). id: the application's own number. The Applications page loads its cards as its list scrolls.
  *
  * Running this file defines JWList; nothing is read until one of its calls is made:
  *  - JWList.readPage(): the current page (its results scrolled to the end first: cards render as they scroll into
@@ -258,9 +262,123 @@
     return [...best];
   }
 
+  // --- MyGreenhouse ---------------------------------------------------------------------------------------------
+
+  const MYGH_JOB = /^\/jobs\/([\w-]{1,80})\/(\d+)\/?$/;
+  const MYGH_APPLICATION = /^\/applications\/(\d+)\/?$/;
+  const MYGH_NOISE = /^(?:\+\s*\d+\s*more|new|save|saved|dismiss|apply|easy apply|choose dream job|dream job|viewed|applied)$/i;
+
+  /** [board, id] of a MyGreenhouse job link ("/jobs/<board>/<id>", with or without a query), or null. */
+  function mygreenhouseJobLink(href) {
+    try {
+      const u = new URL(href, 'https://my.greenhouse.io/');
+      const m = /(^|\.)my\.greenhouse\.io$/i.test(u.hostname) && u.pathname.match(MYGH_JOB);
+      return m ? [m[1], m[2]] : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** One MyGreenhouse job card's text as a record, or null with no title and company. The company's own Greenhouse
+   * posting is /jobs/<board>/<id>, so `board` and `id` come from the card's link. The text runs: the title, the
+   * company, the places ("Remote", "Boulder, CO", "+ 2 more"), the pay when shown ("$150K - $190K"), then "Posted ·
+   * 2 weeks ago" or, on a job already seen, "Viewed · Just now". `titleText` is the link's own text. */
+  function parseMyGreenhouseJob(text, id, board, titleText) {
+    const lines = linesOf(text);
+    const want = cleanTitle(titleText || lines[0]);
+    const at = Math.max(0, lines.findIndex((l) => cleanTitle(l) === want));
+    const title = want;
+    const company = lines[at + 1] || '';
+    if (!title || !company) return null;
+    const places = [];
+    let pay = '';
+    let posted = '';
+    const rest = lines.slice(at + 2);
+    for (let i = 0; i < rest.length; i += 1) {
+      const l = rest[i];
+      const m = l.match(/^posted\s*[·•:]?\s*(.*)$/i);
+      if (m) {
+        posted = m[1] || rest[i + 1] || '';
+        i += m[1] ? 0 : 1;
+      } else if (PAY.test(l)) {
+        if (!pay) pay = l.match(PAY)[0].trim();
+      } else if (!MYGH_NOISE.test(l) && !/^viewed\b|^applied\b/i.test(l) && !posted && places.length < 4) {
+        places.push(l);
+      }
+    }
+    return {
+      source: 'mygreenhouse', id: String(id || ''), board: String(board || ''), title, company,
+      location: places.join('; '), pay, posted,
+      url: board && id ? `https://my.greenhouse.io/jobs/${board}/${id}` : '',
+    };
+  }
+
+  /** The job cards: each link to /jobs/<board>/<id>, with the smallest ancestor that holds the card's text (4 lines
+   * or more) and no other job's link. One card per job id. */
+  function mygreenhouseJobCards(doc) {
+    const best = new Map();
+    const idsIn = (el) => new Set([...el.querySelectorAll('a[href*="/jobs/"]')].map((a) => (mygreenhouseJobLink(a.getAttribute('href')) || [])[1]).filter(Boolean));
+    for (const a of doc.querySelectorAll('a[href*="/jobs/"]')) {
+      const link = mygreenhouseJobLink(a.getAttribute('href'));
+      if (!link || best.has(link[1])) continue;
+      let card = null;
+      for (let el = a; el && el !== doc.body; el = el.parentElement) {
+        if (idsIn(el).size > 1) break;
+        if (linesOf(el.innerText).length >= 4) {
+          card = el;
+          break;
+        }
+      }
+      if (card) best.set(link[1], Object.assign(card, { jwBoard: link[0], jwTitle: textOf(a) }));
+    }
+    return [...best];
+  }
+
+  /** One Applications-page card as a record: the title, the company, then "Applied · Last week" (the status the page
+   * shows, and how long ago: it never gives a day). `active`: the page's Active tab (false on Inactive). */
+  function parseMyGreenhouseApplication(text, id, titleText, active) {
+    const lines = linesOf(text);
+    const title = cleanTitle(titleText || lines[0]);
+    const at = Math.max(0, lines.findIndex((l) => cleanTitle(l) === title));
+    const company = lines[at + 1] || '';
+    if (!title || !company) return null;
+    const rest = lines.slice(at + 2);
+    const parts = rest.filter((l) => !/^(?:dream job|choose dream job)$/i.test(l)).join(' · ').split(/\s*[·•]\s*/);
+    return {
+      source: 'mygreenhouse', kind: 'application', id: String(id || ''), title, company,
+      status: parts[0] || '', applied: parts[1] || '', active: active !== false,
+      dream: rest.some((l) => /^dream job$/i.test(l)),
+    };
+  }
+
+  function mygreenhouseApplicationCards(doc) {
+    const best = new Map();
+    const tab = doc.querySelector('[role="tab"][aria-selected="true"]');
+    const active = !(tab && /inactive/i.test(textOf(tab)));
+    for (const a of doc.querySelectorAll('a.application-card__title-control, .application-card a[href*="/applications/"]')) {
+      const m = (a.getAttribute('href') || '').split(/[?#]/)[0].match(/\/applications\/(\d+)\/?$/);
+      if (!m || best.has(m[1])) continue;
+      const card = a.closest('.application-card');
+      if (card) best.set(m[1], Object.assign(card, { jwTitle: textOf(a), jwActive: active }));
+    }
+    return [...best];
+  }
+
+  /** The Applications page's cards, or else the job cards of a search or the dashboard. */
+  function mygreenhouseCards(doc) {
+    return doc.querySelector('.application-card') ? mygreenhouseApplicationCards(doc) : mygreenhouseJobCards(doc);
+  }
+
+  function mygreenhouseParse(el, id) {
+    return el.classList && el.classList.contains('application-card')
+      ? parseMyGreenhouseApplication(el.innerText || '', id, el.jwTitle, el.jwActive)
+      : parseMyGreenhouseJob(el.innerText || '', id, el.jwBoard, el.jwTitle);
+  }
+
   // --- The site's page ------------------------------------------------------------------------------------------
 
   const SITES = {
+    mygreenhouse: { cards: mygreenhouseCards, parse: mygreenhouseParse, spa: false },
     linkedin: { cards: linkedinCards, parse: (el, id) => parseLinkedIn(el.innerText || '', id, linkedinTitle(el)), spa: true },
     indeed: { cards: indeedCards, parse: parseIndeed, spa: false },
     ladders: { cards: laddersCards, parse: (el, id) => parseLadders(el.innerText || '', id, el.jwLink), spa: false },
@@ -269,7 +387,8 @@
   function sourceOf(opts) {
     if (opts && opts.source) return opts.source;
     const host = (root.location && root.location.hostname) || '';
-    return /(^|\.)indeed\.[a-z.]+$/i.test(host) ? 'indeed' : /(^|\.)theladders\.com$/i.test(host) ? 'ladders' : 'linkedin';
+    return /(^|\.)indeed\.[a-z.]+$/i.test(host) ? 'indeed' : /(^|\.)theladders\.com$/i.test(host) ? 'ladders'
+      : /(^|\.)my\.greenhouse\.io$/i.test(host) ? 'mygreenhouse' : 'linkedin';
   }
 
   /** Every job card on the page as it is now, one record per id, in the order they're listed. */
@@ -300,15 +419,22 @@
     const clock = pacer(opts);
     let steady = 0;
     let seen = -1;
+    const kept = new Map(); // a list that drops the cards scrolled past still gives them
+    const keep = () => {
+      const now = readList(doc, opts);
+      for (const r of now) kept.set(`${r.kind || ''}:${r.id}`, r);
+      return now.length;
+    };
     for (let i = 0; i < MAX_SCROLLS && steady < STEADY_ROUNDS; i += 1) {
       box.scrollTop = Math.min(box.scrollTop + Math.max(box.clientHeight * clock.between(clock.pacing.stepFrac), 300), box.scrollHeight);
       await clock.sleep(clock.between(clock.pacing.scrollMs));
-      const n = readList(doc, opts).length;
+      const n = keep();
       const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
       steady = atEnd && n === seen ? steady + 1 : 0;
       seen = n;
     }
-    return readList(doc, opts);
+    keep();
+    return [...kept.values()];
   }
 
   const usable = (el) => !el.disabled && el.getAttribute('aria-disabled') !== 'true';
@@ -382,7 +508,7 @@
     return [...byId.values()];
   }
 
-  const api = { parseLinkedIn, parseIndeed, parseLadders, ladderLink, readList, readPage, next, readAll, findNext, cleanTitle, sourceOf, PACING, DEFAULT_MAX_PAGES, lastRun: null };
+  const api = { parseLinkedIn, parseIndeed, parseLadders, ladderLink, parseMyGreenhouseJob, parseMyGreenhouseApplication, mygreenhouseJobLink, readList, readPage, next, readAll, findNext, cleanTitle, sourceOf, PACING, DEFAULT_MAX_PAGES, lastRun: null };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JWList = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
