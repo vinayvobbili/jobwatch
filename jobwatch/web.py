@@ -2248,16 +2248,38 @@ class App:
             store.wake_snoozed()
             if not (v := company.view(cfg, store, text, every)):
                 raise ApiError(f"no tracked job is at a company matching {text!r}", HTTPStatus.NOT_FOUND)
-            def carded(jobs):  # what a job card shows, for these jobs of the view
-                found = [store.find(j["key"]) for j in jobs]
-                entries = entries_for(cfg, store, found)
-                for e in entries:
-                    if e.record.get("status") not in IN_LINE:
-                        e.warnings = e.warnings[:1] if e.duplicate else []
-                cards = self._cards(cfg, store, entries, most=cfg.pay.today, line=False)
-                on_rounds = timeline.summaries(store, found)
-                return [{**card, **j, "rounds": on_rounds.get(j["key"])} for card, j in zip(cards, jobs, strict=True)]
-            return {**v, "jobs": carded(v["jobs"]), "may_have_closed": carded(v["may_have_closed"])}
+            return {**v, "jobs": self._company_cards(cfg, store, v["jobs"]),
+                    "may_have_closed": self._company_cards(cfg, store, v["may_have_closed"])}
+        return self._with_store(run)
+
+    def _company_cards(self, cfg, store, jobs: list[dict]) -> list[dict]:
+        """What a job card shows, for these jobs of a company's page (company.view's dicts, kept on the cards)."""
+        found = [store.find(j["key"]) for j in jobs]
+        entries = entries_for(cfg, store, found)
+        for e in entries:
+            if e.record.get("status") not in IN_LINE:
+                e.warnings = e.warnings[:1] if e.duplicate else []
+        cards = self._cards(cfg, store, entries, most=cfg.pay.today, line=False)
+        on_rounds = timeline.summaries(store, found)
+        return [{**card, **j, "rounds": on_rounds.get(j["key"])} for card, j in zip(cards, jobs, strict=True)]
+
+    def get_company_hidden(self, q) -> dict:
+        """A page of the open roles a company's page leaves out under your filters (see company.hidden_roles), each
+        with its card and the filter that hid it: `key` the company's (the page's `key`), `offset`, `limit` (25) and
+        `search` (words in the title)."""
+        def number(name, default):
+            try:
+                return int((q.get(name) or [str(default)])[0])
+            except ValueError:
+                raise ApiError(f"{name} must be a number") from None
+
+        key, search = (q.get("key") or [""])[0], (q.get("search") or [""])[0]
+        offset, limit = number("offset", 0), number("limit", company.HIDDEN_PAGE)
+
+        def run(cfg, store):
+            if (v := company.hidden_roles(cfg, store, key, offset, limit, search)) is None:
+                raise ApiError(f"no tracked job is at a company with the key {key!r}", HTTPStatus.NOT_FOUND)
+            return {**v, "jobs": self._company_cards(cfg, store, v["jobs"])}
         return self._with_store(run)
 
     def post_posting(self, body) -> dict:
@@ -3023,6 +3045,7 @@ ROUTES = {
     ("GET", "/api/job"): App.get_job,
     ("GET", "/api/companies"): App.get_companies,
     ("GET", "/api/company"): App.get_company,
+    ("GET", "/api/company/hidden"): App.get_company_hidden,
     ("GET", "/api/snoozed"): App.get_snoozed,
     ("POST", "/api/mark"): App.post_mark,
     ("GET", "/api/applications"): App.get_applications,

@@ -742,6 +742,25 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .closed-head:hover { color: var(--text); }
 .closed-cards { margin-top: 12px; opacity: .6; transition: opacity .15s; }
 .closed-cards:hover, .closed-cards:focus-within { opacity: .92; }
+/* The roles your filters hide: a box beside the page counts them (by filter), a group below lists them on request */
+.hb-lead { display: flex; align-items: center; gap: 7px; font-size: 14px; margin: 2px 0 4px; }
+.hb-lead svg { color: var(--warn); flex: none; }
+.hb-lead b { font-size: 21px; letter-spacing: -.02em; }
+.hb-why { margin: 6px 0 8px; }
+.hb-toggle { margin-top: 8px; }
+.hidden-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hidden-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.hidden-tools[hidden] { display: none; }
+.hidden-tools input[type=search] { width: min(360px, 100%); }
+.hidden-count { color: var(--muted); font-size: 13.5px; }
+.hidden-cards { margin-top: 12px; }
+.hidden-cards:empty { display: none; }
+.hidden-foot { margin-top: 14px; display: grid; justify-items: start; gap: 10px; }
+.hidden-foot:empty { display: none; }
+.hidden-foot .cards { width: 100%; }
+.hidden-chip { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); font-weight: 600;
+  background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.card.job.filtered-out { border-style: dashed; }
 .fitbox small.reconciled { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .fitbox small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 5px; white-space: nowrap; }
 .scorer { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px;
@@ -13382,7 +13401,9 @@ function companyCard(j, i, c) {
     : j.status === "skipped" ? [queueIt(), applyButton(j), details(), score()]
     : [queueIt(), applyButton(j, () => act("queued", `📌 Queued and opened: ${j.title}. Submit it there.`)),
       snoozeButton(j, act), closedState(j) === "closed" ? null : skipIt(), details(), score()];
-  return jobCard(j, actions, i, companyFacts(j, today), stageChip(j, today), { people: false, after: whoPanel });
+  const card = jobCard(j, actions, i, companyFacts(j, today), j.hidden ? hiddenChip(j) : stageChip(j, today), { people: false, after: whoPanel });
+  if (j.hidden) card.classList.add("filtered-out");  // listed on request, though your filters hide it
+  return card;
 }
 
 // The jobs a company's page folds away: skipped ones, and postings found closed (their buttons stay on the cards). An
@@ -13453,11 +13474,100 @@ async function renderCompany() {
   }
 }
 
+// The open roles your filters hide from a company's page ("Your matches"): a box beside the page counts them by the
+// filter that hid them, and a button lists them below the other roles, HIDDEN_PAGE at a time (a bank's board has
+// thousands), best fit first, with a title search. What is open and searched is kept for this visit, never saved.
+const HIDDEN_PAGE = 25;
+const HIDDEN_KINDS = { company: "company", client: "client not named", title: "title", excluded: "words you exclude",
+  department: "department", place: "place", pay: "pay", age: "age", fit: "fit" };
+const hiddenState = new Map();  // company key -> { open, search, jobs, matching, more, loaded, loading, error, seq, left }
+function hiddenOf(c) {
+  let st = hiddenState.get(c.key);
+  if (!st) hiddenState.set(c.key, st = { open: false, search: "", jobs: [], matching: 0, more: 0, loaded: false, loading: false, error: "", seq: 0, left: c.left_out });
+  if (st.left !== c.left_out) Object.assign(st, { left: c.left_out, jobs: [], matching: 0, more: 0, loaded: false, error: "" });  // the roles changed: read them again
+  return st;
+}
+const hiddenWhy = by => Object.entries(by).map(([k, n]) => [k, `${n.toLocaleString()} by ${HIDDEN_KINDS[k] || k}`]);
+// Why a listed role is hidden, on its card where the stage chip goes; the tooltip is the sentence `jobwatch show` prints.
+function hiddenChip(j) {
+  return h("span", { class: "chip hidden-chip", title: j.hidden.line }, icon("eyeoff", 12), `Hidden: ${j.hidden.short}`);
+}
+// The box and the list for one company's hidden roles: { side, section }, both kept up to date by one paint().
+function hiddenControl(c) {
+  const st = hiddenOf(c), n = c.left_out;
+  const side = h("div", {}), head = h("div", { class: "hidden-head" }), tools = h("div", { class: "hidden-tools" });
+  const list = h("div", { class: "cards grid-cards top-aligned hidden-cards" }), foot = h("div", { class: "hidden-foot" });
+  const section = h("section", { class: "closed-group hidden-group", "data-group": "hidden", "data-hidden-group": n }, head, tools, list, foot);
+  let timer = 0, drawn = 0;
+  const search = h("input", { type: "search", placeholder: "Search these roles by title", "aria-label": "Search the hidden roles by title", value: st.search,
+    oninput: () => { clearTimeout(timer); timer = setTimeout(() => { st.search = search.value.trim(); load(false); }, 250); } });
+  const count = h("span", { class: "hidden-count", "aria-live": "polite" });
+  tools.append(search, count);
+  const toggle = (on, from) => {
+    st.open = on;
+    if (on && !st.loaded && !st.loading) load(false);
+    paint();
+    (from || head).querySelector("button")?.focus({ preventScroll: true });
+    if (on) section.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" });
+  };
+  async function load(more) {
+    const seq = ++st.seq;
+    if (!more) Object.assign(st, { jobs: [], matching: 0, more: 0 });
+    Object.assign(st, { loading: true, error: "", more: more ? st.more : 0 });
+    paint();
+    try {
+      const r = await api(`/api/company/hidden?key=${encodeURIComponent(c.key)}&offset=${st.jobs.length}&limit=${HIDDEN_PAGE}&search=${encodeURIComponent(st.search)}`,
+        undefined, false, tabCtl?.signal);
+      if (seq !== st.seq) return;
+      st.jobs.push(...r.jobs);
+      Object.assign(st, { matching: r.matching, more: r.more, loaded: true });
+      watchPay(st.jobs, "hidden");
+    } catch (e) {
+      if (seq !== st.seq) return;
+      if (isAbort(e)) { st.loading = false; st.loaded = false; return; }  // the tab was left: the next draw asks again
+      st.error = e.message;
+    }
+    st.loading = false;
+    paint();
+  }
+  function paint() {
+    fill(side, panel("Hidden by your filters",
+      h("div", { class: "hb-lead" }, icon("eyeoff", 16), h("b", {}, n.toLocaleString()), ` open role${n === 1 ? "" : "s"} your filters hide`),
+      h("div", { class: "chips hb-why" }, hiddenWhy(c.left_out_by).map(([k, text]) =>
+        h("span", { class: "chip hb-kind", "data-kind": k, title: `Hidden by your ${HIDDEN_KINDS[k] || k} filter` }, text))),
+      h("div", { class: "pmore" }, "Not counted as open on this page."),
+      h("button", { class: "btn ghost hb-toggle", "aria-expanded": String(st.open), onclick: () => toggle(!st.open, side),
+        title: st.open ? "List only the roles your filters pass again" : "List them here, 25 at a time. Settings → Display and files → Company page lists them every time" },
+        st.open ? "Hide them again" : "Show them here")));
+    fill(head, h("button", { class: "closed-head", "aria-expanded": String(st.open), onclick: () => toggle(!st.open),
+      title: st.open ? "Fold them away" : "Open roles your filters hide, listed 25 at a time" },
+      icon("chevron", 14), h("span", {}, `Hidden by your filters (${n.toLocaleString()})`)),
+      st.open ? h("button", { class: "btn ghost", onclick: () => toggle(false) }, "Hide them again") : null);
+    section.classList.toggle("open", st.open);
+    tools.hidden = !st.open;  // (the box stays in place, so it keeps the cursor while a search is typed)
+    count.textContent = !st.loaded ? "" : st.search ? `${st.matching.toLocaleString()} match “${st.search}”: showing ${st.jobs.length.toLocaleString()}`
+      : `Showing ${st.jobs.length.toLocaleString()} of ${st.matching.toLocaleString()}, best fit first`;
+    if (!st.open || st.jobs.length < drawn) { list.replaceChildren(); drawn = 0; }  // (a new search starts the list again)
+    for (; st.open && drawn < st.jobs.length; drawn++) list.append(companyCard(st.jobs[drawn], drawn % HIDDEN_PAGE, c));
+    fill(foot, !st.open ? null
+      : st.loading ? [st.jobs.length ? null : skelCards(3), loadingNote(st.jobs.length ? "Loading more…" : "Loading the hidden roles…")]
+      : st.error ? h("div", { class: "warns", role: "alert" }, `Couldn't load them: ${st.error} `, h("button", { class: "btn ghost", onclick: () => load(st.jobs.length > 0) }, "Try again"))
+      : !st.jobs.length ? h("div", { class: "muted hidden-none" }, st.search ? `No hidden role has “${st.search}” in its title.` : "Nothing to list: they were acted on or closed since.")
+      : st.more ? h("button", { class: "btn ghost hidden-more", onclick: () => load(true) },
+        `Show ${Math.min(HIDDEN_PAGE, st.more)} more`, h("span", { class: "muted" }, ` (${st.more.toLocaleString()} left)`))
+      : null);
+  }
+  paint();
+  if (st.open && !st.loaded && !st.loading) load(false);
+  return { side, section };
+}
+
 function drawCompany(c) {
   const v = companyView;
   const w = c.watch;
   const tiles = h("div", {}), list = h("div", { class: "cards grid-cards top-aligned" }), showing = h("div", { class: "showing" }), pager = h("div", {});
   const closedBox = h("div", {}), checkingBox = h("div", {});
+  const hiddenBox = c.left_out ? hiddenControl(c) : null;
   const maybe = c.may_have_closed || [], checking = c.checking_unacted || 0;
   drawCompanyTiles = () => fill(tiles, companyTiles(c));
   const draw = () => {
@@ -13474,11 +13584,6 @@ function drawCompany(c) {
   const showChecking = () => { remember(CHECKING_GROUP.key, "1"); draw(); checkingBox.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const more = [
     c.more_open ? h("div", { class: "small muted" }, `${c.more_open} more open role${c.more_open === 1 ? "" : "s"} you haven't acted on: see Today`) : null,
-    c.left_out ? h("div", { class: "small muted" },
-      `${c.left_out} open role${c.left_out === 1 ? "" : "s"} your filters leave out (` +
-      Object.entries(c.left_out_by).map(([k, n]) => `${k} ${n}`).join(", ") + "). ",
-      h("button", { class: "btn ghost", onclick: () => openCompany(c.company, true),
-        title: "Settings → Display → Company page lists them every time" }, "Show them")) : null,
     c.closed_unacted ? h("div", { class: "small muted" }, `${c.closed_unacted} closed posting${c.closed_unacted === 1 ? "" : "s"} you never acted on, not listed`) : null,
     checking ? h("div", { class: "small muted", "data-checking": checking }, `${checking} may have closed, checking: not counted as open` +
       (maybe.length ? ". " : (checking ? ` (your filters leave ${checking === 1 ? "it" : "them all"} out)` : "")),
@@ -13494,9 +13599,10 @@ function drawCompany(c) {
         boardWatch(c.company, { title: w.entry ? `Watch ${w.entry}` : "Look for its board by name and watch it",
           onWatched: () => render() })),
       more.length ? panel("Not listed", more) : null,
+      hiddenBox?.side,
       c.also.length ? panel("Also matches", h("div", { class: "chips" },
         c.also.map(n => h("button", { class: "chip toggle", onclick: () => openCompany(n) }, n)))) : null,
-    ], [h("div", { class: "status-row" }, showing), list, pager, checkingBox, closedBox]));
+    ], [h("div", { class: "status-row" }, showing), list, pager, checkingBox, closedBox, hiddenBox?.section]));
   drawCompanyTiles();
   draw();
   watchPay(c.jobs);

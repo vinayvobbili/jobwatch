@@ -95,7 +95,7 @@ from . import (
 )
 from .config import BACKENDS, ConfigError, credit_entry, duration, fallback_entry
 from .contacts import REACH
-from .filters import KINDS, STAFFING_WHY, rejection, staffing_label, staffing_warning
+from .filters import KINDS, STAFFING_WHY, hidden_line, rejection, staffing_label, staffing_warning
 from .gaplist import gap_items
 from .localday import local_day
 from .rounds import ROUNDS
@@ -1085,10 +1085,7 @@ def cmd_show(args, cfg, store):
            if scorable(job) and cfg.resume and cfg.resume.is_file() else None)
     # Why a job that came in isn't on Today: the first filter it fails.
     if hidden := rejection(job, cfg.filters_for(job), fit):
-        kind, why = hidden
-        why = {"title": "the title matches none of your titles",
-               "location": "the location matches none of your places"}.get(why, why)
-        print(f"Hidden from Today by your {kind} filter: {why}")
+        print(hidden_line(*hidden))
     if not scorable(job):
         print(f"{MANY_ROLES[1]}.")
     elif fit:

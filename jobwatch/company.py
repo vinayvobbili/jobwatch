@@ -21,16 +21,26 @@ from . import dupes, jobpass, quiet, report, rounds, sources, suggest
 from .boardfirst import alert_link
 from .config import Config, ConfigError
 from .config import mark_staffing as mark_company
-from .filters import KINDS, STAFFING_GUESSED, STAFFING_MARKED, STAFFING_WHY, focus_hits, rejection
+from .filters import (
+    KINDS,
+    STAFFING_GUESSED,
+    STAFFING_MARKED,
+    STAFFING_WHY,
+    focus_hits,
+    hidden_line,
+    hidden_short,
+    rejection,
+)
 from .localday import local_day
 from .models import Job
 from .package import Package
-from .score import resume_id
 from .store import CLOSED_HOW, ENDED, MANUAL, STAGES, STATUSES, Store, _letters, closed_state
-from .watch import _fits, load_contacts
+from .watch import job_fits, load_contacts
 
 MIN_KEY = 2     # a shorter search ("a") would match nearly everything
 OPEN_SHOWN = 25  # open roles listed that you haven't acted on: a watched board can have hundreds
+HIDDEN_PAGE = 25  # roles the filters hide that the page lists at a time, on request (a bank's board has thousands)
+HIDDEN_MOST = 100  # the most one call gives, whatever it asks for
 
 PLACES_SHOWN = 2  # a job's places on its text line before "+N"
 
@@ -173,6 +183,13 @@ def _job(store: Store, job: Job, rec: dict, index: dupes.Index, quiet_found: dic
             "duplicate_of": same.to_dict() if same else None}
 
 
+def _listed(cfg: Config, store: Store, rows: list[tuple[Job, dict]], index: dupes.Index,
+            quiet_found: dict) -> list[dict]:
+    """The jobs of a company's page, one dict each (see _job), with whether the firm is a staffing one."""
+    return [{**_job(store, j, rec, index, quiet_found), "staffing": cfg.staffing(j), "agency": j.agency or None}
+            for j, rec in rows]
+
+
 def _watch(cfg: Config, store: Store, name: str, jobs: list[Job]) -> dict:
     """Whether the company's board is on the watchlist and, when it isn't, what to pass add_board."""
     on = [e for j in jobs for e in suggest.posted_on(j)]
@@ -190,13 +207,14 @@ def _watch(cfg: Config, store: Store, name: str, jobs: list[Job]) -> dict:
             "suggested": bool(row)}
 
 
-def _left_out(cfg: Config, store: Store, rows: list[tuple[Job, dict]]) -> dict[str, str]:
-    """The open roles not acted on that Today's filters would hide, each key -> its filter (filters.KINDS): what
-    view() leaves out under display.company: matches. Not their age: an older role still open at a company you
-    looked up is one to see. Nor one you wrote a note, next step or follow-up on: you're keeping an eye on it."""
-    fits = (_fits(store, resume_id(cfg.resume, cfg.prompts, cfg.context_id))
-            if cfg.resume and cfg.resume.is_file() else {})
-    return {job.key: r[0] for job, rec in rows
+def _left_out(cfg: Config, store: Store, rows: list[tuple[Job, dict]],
+              fits: dict[str, dict] | None = None) -> dict[str, tuple[str, str]]:
+    """The open roles not acted on that Today's filters would hide, each key -> (its filter (filters.KINDS), why):
+    what view() leaves out under display.company: matches. Not their age: an older role still open at a company you
+    looked up is one to see. Nor one you wrote a note, next step or follow-up on: you're keeping an eye on it.
+    `fits`: the fit scores, when the caller has them already (job_fits)."""
+    fits = job_fits(cfg, store) if fits is None else fits
+    return {job.key: r for job, rec in rows
             if not (rec.get("note") or rec.get("next_step") or rec.get("follow_up"))
             and (r := rejection(job, replace(cfg.filters_for(job), max_age_days=None), fits.get(job.key)))}
 
@@ -240,7 +258,7 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
     checking.sort(key=lambda r: r[1].get("closed") or "", reverse=True)  # the latest found gone first
     every = cfg.company_view == "all" if every is None else every
     filtered = {} if every else _left_out(cfg, store, unacted + checking)
-    hide = {r[0].key: filtered[r[0].key] for r in unacted if r[0].key in filtered}
+    hide = {r[0].key: filtered[r[0].key][0] for r in unacted if r[0].key in filtered}
     open_ = [r for r in unacted if r[0].key not in hide]
     listed = acted + open_
     shown = acted + open_[:OPEN_SHOWN]
@@ -258,17 +276,53 @@ def view(cfg: Config, store: Store, text: str, every: bool | None = None,
     return {"company": best["name"], "query": text.strip(), "key": key,
             "staffing": staffing_of(cfg, best["name"], jobs),
             "counts": {s: counts[s] for s in counts},
-            "jobs": [{**_job(store, j, rec, index, quiet_), "staffing": cfg.staffing(j), "agency": j.agency or None}
-                     for j, rec in shown],
+            "jobs": _listed(cfg, store, shown, index, quiet_),
             "closed_unacted": closed_unacted, "checking_unacted": len(checking), "checking_passing": len(maybe),
-            "may_have_closed": [{**_job(store, j, rec, index, quiet_), "staffing": cfg.staffing(j),
-                                 "agency": j.agency or None} for j, rec in maybe[:OPEN_SHOWN]],
+            "may_have_closed": _listed(cfg, store, maybe[:OPEN_SHOWN], index, quiet_),
             "more_open": len(listed) - len(shown), "statuses": list(statuses),
             "where": [w for w in where if w.strip()],
             "left_out": len(hide), "left_out_by": {k: by[k] for k in KINDS if by[k]}, "every": every,
             "contacts": known.at(*names) if known else [],
             "find_referral": people.linkedin_search(best["name"]), "watch": _watch(cfg, store, best["name"], jobs),
             "careers": careers(cfg, store, best["name"], jobs), "also": [f["name"] for f in found[1:]]}
+
+
+def hidden_roles(cfg: Config, store: Store, key: str, offset: int = 0, limit: int = HIDDEN_PAGE,
+                 search: str = "") -> dict | None:
+    """One page of the open roles at the company with this key (view's "key") that its page leaves out under
+    display.company: matches, the ones view counts as left_out (the same rule, _left_out). Each says which filter hid
+    it and why (hidden: kind, why, short, line: see filters.hidden_line), best fit first and then by title, the ones
+    with no score last. `search`: words that all appear in the title. total and by (filter -> count) are of all that
+    are hidden, matching of those the search finds, more of those after this page. At most HIDDEN_MOST in a call.
+    None when no company has the key."""
+    if not (group := _groups(store).get(key)):
+        return None
+    index = jobpass.acted_index(store)
+    mine = _mine(store, key)
+    unacted = [r for r in mine if _order(r[1]) == 4 and not r[1].get("closed")]
+    fits = job_fits(cfg, store)
+    why = _left_out(cfg, store, unacted, fits)
+    hid = [r for r in unacted if r[0].key in why]
+
+    def best(r):
+        score = (fits.get(r[0].key) or {}).get("score")
+        return (score is None, -(score or 0), r[0].title.lower())
+    hid.sort(key=best)
+    words = search.lower().split()
+    found = [r for r in hid if all(w in r[0].title.lower() for w in words)]
+    limit = min(max(limit, 1), HIDDEN_MOST)
+    offset = max(offset, 0)
+    page = found[offset:offset + limit]
+    by = Counter(why[r[0].key][0] for r in hid)
+    quiet_ = quiet.find(store.applications(), cfg.quiet, known=load_contacts(cfg))
+    jobs = _listed(cfg, store, page, index, quiet_)
+    for job in jobs:
+        kind, reason = why[job["key"]]
+        job["hidden"] = {"kind": kind, "why": reason, "short": hidden_short(kind, reason),
+                         "line": hidden_line(kind, reason)}
+    return {"company": group["names"].most_common(1)[0][0], "key": key, "total": len(hid),
+            "by": {k: by[k] for k in KINDS if by[k]}, "matching": len(found), "offset": offset, "jobs": jobs,
+            "more": max(0, len(found) - offset - len(page))}
 
 
 def staffing_of(cfg: Config, name: str, jobs: list[Job]) -> str | None:

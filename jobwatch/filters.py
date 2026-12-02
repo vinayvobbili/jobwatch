@@ -404,6 +404,20 @@ def rejection(job: Job, f: Filters, fit: dict | None = None, client: bool = True
     return None
 
 
+# What `rejection` calls a reason when it is only the filter's own name, in words a person reads.
+_PLAIN_WHY = {"title": "the title matches none of your titles", "location": "the location matches none of your places"}
+
+
+def hidden_line(kind: str, why: str) -> str:
+    """The sentence that says why a job isn't on Today (`jobwatch show`, a card on a company's page)."""
+    return f"Hidden from Today by your {kind} filter: {_PLAIN_WHY.get(why, why)}"
+
+
+def hidden_short(kind: str, why: str) -> str:
+    """The same in a chip's few words: "fit 38/100", "pay $90K", or the filter's name when the reason is only that."""
+    return kind if why in _PLAIN_WHY else why
+
+
 def reject_reason(job: Job, f: Filters, fit: dict | None = None, client: bool = True) -> str | None:
     """Why the job fails the filters, or None if it passes. client=False leaves out the "client not named" rule."""
     r = rejection(job, f, fit, client)

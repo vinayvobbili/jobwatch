@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Added: **a company's page says how many open roles your filters hide, and lists them on request.** In the "Your
+  matches" view, a "Hidden by your filters" box beside the page counts them by the filter that hid them (30 by title, 2
+  by place, 1 by fit), and "Show them here" lists them below the other roles without leaving the page or changing the
+  saved setting. They come 25 at a time, best fit first and then by title, with a title search and a "Show 25 more"
+  button, so a bank's thousands of tellers never draw at once. Each card has a chip saying why it was hidden (its
+  tooltip is the sentence `jobwatch show` prints), and "Hide them again" folds the list. Skipped roles stay in the
+  Closed group; the "every role" view is unchanged. New call: `GET /api/company/hidden`.
+
 - Fixed: **a remote job whose posting text lists the states it is open in is left out for a home state not on the
   list.** A Greenhouse job placed "United States (Remote)" said in its text "eligible for full-time remote work in one
   of our entities: CA, CO, ID, ... and WA", and the home-state rule read only its places, so it was scored a strong
