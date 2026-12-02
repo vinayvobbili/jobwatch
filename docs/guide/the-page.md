@@ -105,7 +105,9 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   (Zoom, Teams, phone, onsite), built from the round's timeline, never from dates read out of free text (an
   application with only a free-text next step shows it as **Next step**); then **With** (who is on the call), **Prep**
   (the prep sheet), **Last round** (and how it went), **Follow up**, **Pay** and **Progress** (the round dots), each
-  left out when there is nothing to say. The notes are not on the card. **Notes** at the foot, with the number of
+  left out when there is nothing to say. The fit is the same ring as on a job card (click it to score again; an empty
+  ring when the application has no score), and a round you flagged as the last one reads "Round 3 of 3 · final" with
+  a flag for its dot and a **Final round** badge in Next event. The notes are not on the card. **Notes** at the foot, with the number of
   dated entries, opens them in a large dialog as a dated timeline, newest first: the arrows step to the next
   application with notes ("3 of 12"), Esc closes it and focus goes back to the button. A **follow-up day** always
   has its words ("Follow up Dec 3 · tomorrow"). One that falls after the next scheduled round says "Follow up Dec 14

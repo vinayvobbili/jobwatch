@@ -5,11 +5,13 @@ Dec 3 · tomorrow"), "after the round" when a round comes first, and nothing at 
 Playwright or its browser isn't installed."""
 
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
+import re
 from datetime import date, timedelta
 
 import pytest
 
 from jobwatch import config
+from jobwatch.score import resume_id
 from jobwatch.store import Store
 
 from .test_app_statuses_browser import open_applications, settle
@@ -33,10 +35,16 @@ def short(iso: str) -> str:
 def cards(watchlist):
     """Four made-up applications: one with a round ahead (with who and how) and a follow-up before it, one with a
     follow-up before its round, one with a follow-up after its round, and one with only a follow-up. List it before
-    `page` in a test's arguments."""
-    s = Store(config.load(watchlist).state)
+    `page` in a test's arguments. Initech has a fit score of 85; the others have none."""
+    cv = watchlist.parent / "cv.md"
+    cv.write_text("# Jane Doe")
+    config.save(watchlist, {"resume": str(cv)})
+    cfg = config.load(watchlist)
+    s = Store(cfg.state)
     ahead = s.add("Initech", "Platform Engineer", status="interviewing", applied=day(-20), note=NOTE,
                   follow_up=day(1)).key
+    s.save_score(ahead, resume_id(cfg.resume, cfg.prompts, cfg.context_id), {
+        "score": 85.0, "must_haves_met": 3, "must_haves_total": 3, "gaps": [], "summary": "Strong.", "flags": []})
     s.add_round(ahead, kind="panel", day=day(2), time="15:00", length=45, who="Dana Lee (SVP Engineering), Sam Ortiz",
                 mode="Zoom")
     s.add_round(ahead, kind="recruiter_screen", state="done", day=day(-9), outcome="Liked the platform work")
@@ -46,6 +54,10 @@ def cards(watchlist):
     after = s.add("Umbrella", "Support Engineer", status="interviewing", applied=day(-15), follow_up=day(14)).key
     s.add_round(after, kind="technical", day=day(5), time="11:00", mode="Phone")
     s.add("Hooli", "Field Engineer", applied=day(-3), follow_up=day(10), note="Applied through a friend.")
+    last = s.add("Soylent", "Staff Engineer", status="interviewing", applied=day(-25)).key  # the last round is flagged
+    s.add_round(last, kind="recruiter_screen", state="done", day=day(-12), outcome="Moved on")
+    s.add_round(last, kind="technical", state="done", day=day(-5), outcome="Strong")
+    s.add_round(last, kind="executive", day=day(4), time="13:00", who="Pat Kim", mode="Zoom", final=True)
     s.close()
 
 
@@ -83,6 +95,43 @@ def test_the_follow_up_day_is_labelled_and_hidden_before_a_round(cards, page):
     expect(after.locator("[data-field=follow] .fl-val")).to_have_text(f"{short(day(14))} · after the round")
     plain = card(page, "Hooli")
     expect(plain.locator("[data-field=follow] .fl-val")).to_have_text(f"{short(day(10))} · in 10 days")
+    assert page.errors == []
+
+
+def test_a_flagged_final_round_is_known_in_the_chip_the_dots_and_the_event(cards, page):
+    open_applications(page)
+    final = card(page, "Soylent")
+    chip = final.locator("[data-field=progress] .rchip")
+    expect(chip).to_have_text("Round 3 of 3 · final")  # the total is known: never "of ?"
+    expect(chip.locator(".rd")).to_have_count(3)  # no trailing dashed dot
+    expect(chip.locator(".rd.later")).to_have_count(0)
+    expect(chip.locator(".rd.flag[data-final] svg")).to_have_count(1)
+    assert chip.locator(".rd").last.get_attribute("class").startswith("rd flag")  # the flag is the last dot
+    expect(final.locator("[data-field=event] .ev-final")).to_have_text("Final round")
+    # the same card without the flag: "of ?", the dashed dot, no badge
+    plain = card(page, "Initech").locator("[data-field=progress] .rchip")
+    expect(plain).to_have_text("Round 2 of ?")
+    expect(plain.locator(".rd.later")).to_have_count(1)
+    expect(plain.locator(".rd.flag")).to_have_count(0)
+    expect(card(page, "Initech").locator(".ev-final")).to_have_count(0)
+    assert page.errors == []
+
+
+def test_the_fit_is_the_shared_ring_never_a_pill(cards, page):
+    open_applications(page)
+    scored = card(page, "Initech")
+    expect(scored.locator(".app-head .fitbox.scored .ring.hi span[role=img]")).to_have_text("85")
+    expect(scored.locator(".app-head .fitbox")).to_have_attribute("title", re.compile(r"^Excellent fit: 85/100"))
+    expect(scored.locator(".rescore-btn")).to_have_count(1)  # score again, as on a job card
+    empty = card(page, "Globex")
+    expect(empty.locator(".app-head .fitbox:not(.scored) .ring span")).to_have_text("–")
+    expect(empty.locator(".app-head .fitbox")).to_have_attribute("title", "Not scored yet")
+    expect(page.locator(".app-fit")).to_have_count(0)  # no "Fit 85" pill anywhere on a card
+    expect(scored).not_to_contain_text("Fit 85")
+    # the ring sits at the card's top right, where a job card's does
+    ring, box = scored.locator(".fitbox .ring").bounding_box(), scored.bounding_box()
+    assert ring["y"] - box["y"] < 60 and box["x"] + box["width"] - (ring["x"] + ring["width"]) < 60
+    assert ring["width"] == 48
     assert page.errors == []
 
 

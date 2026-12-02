@@ -846,8 +846,9 @@ def list_applications(
     person whether to mark it rejected or withdrawn; never change it on your own), advice, and contacts the
     person knows there. rounds is
     null for an application with no interview rounds, else chip ("Round 3 of ? · next: Panel Mon Nov 30"), done,
-    held, number, typical, dots (each round's state) and next (kind, label, day, time, length); get_rounds has
-    the whole timeline."""
+    held, number, typical, total (the number of rounds when the last one is flagged final: "Round 3 of 3 ·
+    final"), dots (each round's state) and next (kind, label, day, time, length, final); get_rounds has the whole
+    timeline."""
     cfg, store = _open()
     try:
         fields = ("status", "applied_at", "status_at", "next_step", "round", "length", "follow_up", "note", "closed")
@@ -1315,6 +1316,9 @@ def set_round(
     mode: Annotated[str | None, Field(description="Where: Teams, Zoom, Phone, Onsite...")] = None,
     outcome: Annotated[str | None, Field(description="How it went, in a few words (\"Went well\").")] = None,
     note: Annotated[str | None, Field(description="What to remember about it, one line.")] = None,
+    final: Annotated[bool | None, Field(description=(
+        "true when the person says this is the last round of the process (the application then reads \"Round 3 of 3 · "
+        "final\" and not \"of ?\"); false to clear it. Leave it out otherwise: never guess it."))] = None,
 ) -> dict:
     """Add, edit, finish or delete one interview round of an application (see get_rounds for the rounds and
     their ids). Use it to record a round that happened or is booked when the person says so, or how one went.
@@ -1324,7 +1328,7 @@ def set_round(
     _, store = _open()
     try:
         fields = {"kind": kind, "day": day, "time": time, "length": length, "who": who, "mode": mode,
-                  "outcome": outcome, "note": note}
+                  "outcome": outcome, "note": note, "final": final}
         timeline.change(store, key, action, round_id, **{k: v for k, v in fields.items() if v is not None})
         job, rec = store.find(key)
         return timeline.payload(store, job, rec)

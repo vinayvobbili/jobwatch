@@ -1,10 +1,12 @@
-"""The Applications tab shows each application's fit score beside its pay ("Fit 82", or "no score"), in Cards and Table
-views, and sorts the list by fit score or by the top of the posted pay, with "Current order" (the default) leaving it
-as it was. Cold applications (applied, no round on record) sit under Waiting and show the same chips and take the same
-sorts. Headless Chromium through Playwright; the jobs are made up. With JOBWATCH_SHOTS=<folder> the tab is saved as
-applications-fit-dark.png. Skipped where Playwright or its browser isn't installed."""
+"""The Applications tab shows each application's fit score as the job cards' ring (an empty ring when there is none) on
+a card, and as a "Fit 82" or "no score" chip in the Table, and sorts the list by fit score or by the top of the posted
+pay, with "Current order" (the default) leaving it as it was. Cold applications (applied, no round on record) sit
+under Waiting and show the same chips and take the same sorts. Headless Chromium through Playwright; the jobs are
+made up. With JOBWATCH_SHOTS=<folder> the tab is saved as applications-fit-dark.png. Skipped where Playwright or its
+browser isn't installed."""
 
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -69,15 +71,18 @@ def titles(page, scope=".card.app"):
     return page.locator(f"{scope} .title").all_inner_texts()
 
 
-def test_the_fit_chip_sits_beside_the_pay_on_every_card_and_says_no_score_when_there_is_none(apps, page):
+def test_the_fit_ring_sits_in_the_header_of_every_card_and_is_empty_when_there_is_no_score(apps, page):
     open_applications(page)
     card = page.locator(".card.app", has_text="Initech")
-    expect(card.locator(".app-fit")).to_have_text("Fit 70")
-    expect(card.locator(".app-fit")).to_have_attribute("title", "Fit score 70 out of 100")
-    pay, fit = (card.locator(sel).bounding_box() for sel in (".pay", ".app-fit"))
-    assert abs(pay["y"] - fit["y"]) < 8  # on the same line as the pay chip
-    expect(page.locator(".card.app", has_text="Hooli").locator(".app-fit")).to_have_text("no score")
-    expect(page.locator(".card.app .app-fit")).to_have_count(5)
+    expect(card.locator(".app-head .fitbox.scored span[role=img]")).to_have_text("70")
+    expect(card.locator(".app-head .fitbox")).to_have_attribute("title", re.compile(r"fit: 70/100"))
+    head, ring = (card.locator(sel).bounding_box() for sel in (".app-head", ".fitbox"))
+    assert abs((head["x"] + head["width"]) - (ring["x"] + ring["width"])) < 8  # the ring ends the header
+    hooli = page.locator(".card.app", has_text="Hooli").locator(".app-head .fitbox")
+    expect(hooli.locator(".ring span")).to_have_text("–")
+    expect(hooli).to_have_attribute("title", "Not scored yet")
+    expect(page.locator(".card.app .app-head .fitbox")).to_have_count(5)
+    expect(page.locator(".card.app .app-fit")).to_have_count(0)  # the "Fit 70" pill is gone from the cards
 
 
 def test_cold_ones_wait_and_a_called_one_is_what_needs_you_and_all_show_the_chips(apps, page):
@@ -85,8 +90,8 @@ def test_cold_ones_wait_and_a_called_one_is_what_needs_you_and_all_show_the_chip
     heads = [t.lower() for t in page.locator(".section h3").all_inner_texts()]
     assert heads == ["your move", "awaiting reply: recent"]
     assert titles(page)[0] == "Data Engineer"  # Globex, first under Your move
-    expect(page.locator(".card.app", has_text="Globex").locator(".app-fit")).to_have_text("Fit 64")
-    expect(page.locator(".card.app", has_text="Soylent").locator(".app-fit")).to_have_text("Fit 55")
+    expect(page.locator(".card.app", has_text="Globex").locator(".fitbox span[role=img]")).to_have_text("64")
+    expect(page.locator(".card.app", has_text="Soylent").locator(".fitbox span[role=img]")).to_have_text("55")
 
 
 def test_the_table_shows_the_chips_too(apps, page):
@@ -104,7 +109,7 @@ def test_sorting_by_fit_puts_the_best_first_and_the_unscored_last(apps, page):
     expect(sort).to_have_value("")  # the current order unless asked
     before = titles(page)
     sort.select_option("fit")
-    waiting = titles(page, ".card.app:has(.app-fit)")
+    waiting = titles(page, ".card.app:has(.fitbox)")
     assert [t for t in waiting if t != "Data Engineer"] == ["Platform Engineer", "Data Lead", "Analyst", "SRE"]
     sort.select_option("")
     assert titles(page) == before  # back to how it was
@@ -144,4 +149,4 @@ def test_looks_right_in_both_themes_and_at_a_narrow_width(apps, page, scheme):
     snap(page, f"applications-fit-{scheme}")
     page.set_viewport_size({"width": 390, "height": 900})
     assert not sticking_out(page), "these reach past the right edge of the screen"
-    expect(page.locator(".card.app .app-fit").first).to_be_visible()
+    expect(page.locator(".card.app .fitbox").first).to_be_visible()

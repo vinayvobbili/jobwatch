@@ -17,7 +17,7 @@ import shutil
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from jobwatch import logos, stories, storyfit
+from jobwatch import logos, stories, storyfit, timeline
 from jobwatch.contacts import TIES_FILE
 from jobwatch.models import Job
 from jobwatch.score import resume_id
@@ -295,6 +295,9 @@ def extras(out: Path, store: Store):
                 follow_up="+9", note="\n".join(notes))
     store.add_round("ashby:initech:c0", kind="recruiter_screen", state="done",
                     day=(date.today() - timedelta(days=10)).isoformat(), outcome="Went well; moved to a panel")
+    store.add_round("ashby:initech:c0", kind="coding_assessment", state="done",
+                    day=(date.today() - timedelta(days=6)).isoformat(), outcome="Design liked")
+    timeline.flag_next(store, "ashby:initech:c0", True)  # the panel is the last round: "Round 3 of 3 · final"
     store.track("workable:umbrella:U0Z9Y8", next_step=f"Recruiter call {at(2, '2:15-3:00 PM')}")
     quiet = store.add("Soylent", "Principal Engineer", "https://jobs.example.com/soylent/p1", "applied",
                       applied=(date.today() - timedelta(days=30)).isoformat(), note="Via a recruiter",

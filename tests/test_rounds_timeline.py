@@ -1,6 +1,7 @@
 """The interview rounds timeline: rounds as structured records, written when the next step moves, the timeline the
 Details dialog, the lists and the MCP tools show, and the backfill that proposes done rounds from the History."""
 
+import sqlite3
 import time
 from datetime import date, datetime, timedelta
 
@@ -221,6 +222,81 @@ def test_add_edit_done_delete(store):
 def test_a_round_that_isnt_valid(store, fields, message):
     with pytest.raises(ValueError, match=message):
         store.add_round(KEY, **fields)
+
+
+def test_the_final_flag_is_stored_set_and_cleared(store):
+    plain = store.add_round(KEY, kind="technical", day="2026-11-10")
+    assert store.get_round(KEY, plain)["final"] == 0 and timeline.public(store.get_round(KEY, plain))["final"] is False
+    last = store.add_round(KEY, kind="panel", day=at(4)[:10], final=True)
+    assert store.get_round(KEY, last)["final"] == 1 and timeline.public(store.get_round(KEY, last))["final"] is True
+    store.edit_round(KEY, last, who="Sam Ortiz")  # an edit that leaves it out keeps it
+    assert store.get_round(KEY, last)["final"] == 1
+    store.edit_round(KEY, last, final=False)
+    assert store.get_round(KEY, last)["final"] == 0
+    store.edit_round(KEY, plain, final="yes")
+    assert store.get_round(KEY, plain)["final"] == 1
+
+
+def test_a_state_file_from_before_the_flag_gets_the_column(tmp_path):
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE interview_rounds (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, "
+                "kind TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'scheduled', day TEXT, "
+                "time TEXT NOT NULL DEFAULT '', length INTEGER, who TEXT NOT NULL DEFAULT '', "
+                "mode TEXT NOT NULL DEFAULT '', outcome TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', "
+                "source TEXT NOT NULL DEFAULT 'you', created_at TEXT NOT NULL)")
+    old.execute("INSERT INTO interview_rounds (key, kind, state, day, created_at) VALUES "
+                "('lever:initech:eng', 'hr', 'done', '2026-11-02', '2026-11-02T10:00:00')")
+    old.commit()
+    old.close()
+    s = Store(path)
+    [r] = s.rounds_for(["lever:initech:eng"])["lever:initech:eng"]
+    assert (r["kind"], r["final"]) == ("hr", 0)  # the row that was there is not final
+    s.edit_round("lever:initech:eng", r["id"], final=True)
+    assert s.get_round("lever:initech:eng", r["id"])["final"] == 1
+    s.close()
+
+
+@pytest.mark.parametrize("rows, chip, total", [
+    # the next round is flagged: the total is the rounds there are
+    ([{}, {"id": 2, "kind": "hiring_manager", "day": "2026-11-24"},
+      {"id": 3, "kind": "panel", "state": "scheduled", "day": "2026-11-30", "time": "12:00", "final": 1}],
+     "Round 3 of 3 · final · next: Panel / onsite loop Mon Nov 30 12 PM", 3),
+    # nothing flagged: still "of ?"
+    ([{}, {"id": 2, "kind": "panel", "state": "scheduled", "day": "2026-11-30", "time": "12:00"}],
+     "Round 2 of ? · next: Panel / onsite loop Mon Nov 30 12 PM", None),
+    # the flagged round is later than the next one: the total is known, the next is not the last
+    ([{}, {"id": 2, "kind": "technical", "state": "scheduled", "day": "2026-11-30", "time": "12:00"},
+      {"id": 3, "kind": "executive", "state": "scheduled", "day": "2026-12-04", "final": 1}],
+     "Round 2 of 3 · next: Tech interview Mon Nov 30 12 PM", 3),
+    # the flagged round was held: nothing to come, and the count is known
+    ([{}, {"id": 2, "kind": "executive", "day": "2026-11-24", "final": 1}], "2 rounds done · none scheduled", 2),
+    # a round after the flagged one: the data disagrees, so "?"
+    ([{}, {"id": 2, "kind": "panel", "state": "scheduled", "day": "2026-11-30", "time": "12:00", "final": 1},
+      {"id": 3, "kind": "hr", "state": "scheduled", "day": "2026-12-04"}],
+     "Round 2 of ? · next: Panel / onsite loop Mon Nov 30 12 PM", None),
+    # two flagged: also not known
+    ([{"final": 1}, {"id": 2, "kind": "panel", "state": "scheduled", "day": "2026-11-30", "final": 1}],
+     "Round 2 of ? · next: Panel / onsite loop Mon Nov 30", None),
+])
+def test_the_chip_knows_the_total_when_the_last_round_is_flagged(rows, chip, total):
+    tl = timeline.build(rec(), [stored(**r) for r in rows], None, TODAY, NOW)
+    assert (tl["chip"], tl["total"]) == (chip, total)
+    assert timeline.known_total(tl["items"]) == total
+
+
+def test_the_lists_get_the_flag_dot_and_never_a_trailing_unknown(store):
+    store.add_round(KEY, kind="recruiter_screen", day="2026-11-02")
+    store.add_round(KEY, kind="panel", day=at(4)[:10], final=True)
+    [row] = [(j, r) for j, r in store.applications() if j.key == KEY]
+    got = timeline.summaries(store, [row])[KEY]
+    assert (got["total"], got["dots"], got["final_dot"], got["next"]["final"]) == (2, ["done", "next"], 1, True)
+    assert got["chip"].startswith("Round 2 of 2 · final")
+    store.edit_round(KEY, store.rounds_for([KEY])[KEY][1]["id"], final=False)
+    [row] = [(j, r) for j, r in store.applications() if j.key == KEY]
+    got = timeline.summaries(store, [row])[KEY]
+    assert (got["total"], got["final_dot"], got["next"]["final"]) == (None, None, False)
+    assert got["chip"].startswith("Round 2 of ~4")  # the posting's four rounds: a hint, not the flagged total
 
 
 def test_a_round_from_the_next_step_keeps_its_day_but_takes_its_kind_and_length(store):
@@ -456,6 +532,37 @@ def test_the_command_lists_adds_finishes_and_deletes(watchlist, capsys):
         cli.main([*c, "rounds", "field-engineer", "--done"])
 
 
+def test_the_command_flags_the_final_round(watchlist, capsys):
+    c = ("-c", str(watchlist))
+    run(capsys, *c, "add", "Initech", "Field Engineer", "--status", "interviewing")
+    run(capsys, *c, "rounds", "field-engineer", "--add", "technical", "--date", "2026-11-10", "--done")
+    out = run(capsys, *c, "rounds", "field-engineer", "--add", "panel", "--date", "+4", "--time", "2pm", "--final").out
+    assert "added round #2 (final)" in out
+    out = run(capsys, *c, "rounds", "field-engineer").out
+    assert "(final)" in out and "no later rounds" in out and "not scheduled yet" not in out
+    out = run(capsys, *c, "rounds", "field-engineer", "--edit", "2", "--no-final").out
+    assert "round #2: changed, no longer the final round" in out and "(final)" not in out.split("\n", 1)[1]
+    assert "Later rounds: not scheduled yet" in out
+    out = run(capsys, *c, "rounds", "field-engineer", "--edit", "1", "--final").out
+    assert "round #1: changed, now the final round" in out
+    for bad in (["--final"], ["--add", "hr", "--final", "--no-final"]):
+        with pytest.raises(SystemExit, match="final"):
+            cli.main([*c, "rounds", "field-engineer", *bad])
+
+
+def test_mark_flags_the_round_its_next_step_makes(watchlist, capsys):
+    c = ("-c", str(watchlist))
+    run(capsys, *c, "add", "Initech", "Field Engineer", "--status", "interviewing")
+    out = run(capsys, *c, "mark", "field-engineer", "--next", f"Panel with Dana Lee {at(4)}", "--round", "panel",
+              "--final").out
+    assert "round #1 is now the final round" in out
+    assert "(final)" in run(capsys, *c, "rounds", "field-engineer").out
+    assert "no longer the final round" in run(capsys, *c, "mark", "field-engineer", "--no-final").out
+    run(capsys, *c, "add", "Globex", "Analyst", "--status", "interviewing")
+    with pytest.raises(SystemExit, match="no scheduled round"):
+        cli.main([*c, "mark", "analyst", "--final"])
+
+
 def test_the_command_records_a_round_when_the_next_step_is_set(watchlist, capsys):
     c = ("-c", str(watchlist))
     run(capsys, *c, "add", "Initech", "Field Engineer", "--status", "interviewing", "--next",
@@ -561,6 +668,24 @@ def test_get_and_set_round(watchlist, monkeypatch):
     with pytest.raises(mcp.ToolError, match="round must be"):
         mcp.set_round("initech", "add", kind="chat")  # type: ignore[arg-type]
     assert "kind" in TOOLS["set_round"].input_schema["properties"] and rounds.ROUNDS
+
+
+def test_the_mcp_tool_sets_and_clears_the_final_flag(watchlist, monkeypatch):
+    monkeypatch.setattr(mcp, "_changed_since_start", lambda: None)
+    monkeypatch.setenv("JOBWATCH_CONFIG", str(watchlist))
+    mcp.add_application("Initech", "Field Engineer", status="interviewing")
+    mcp.set_round("initech", "add", kind="technical", day="2026-11-01", outcome="Went well")
+    made = mcp.set_round("initech", "add", kind="panel", day=at(4)[:10], final=True)
+    assert made["chip"].startswith("Round 2 of 2 · final · next: ") and made["total"] == 2
+    assert [i["final"] for i in made["items"]] == [False, True]
+    [listed] = [a for a in mcp.list_applications() if a["key"].endswith("field-engineer")]
+    assert listed["rounds"]["total"] == 2 and listed["rounds"]["final_dot"] == 1 and listed["rounds"]["next"]["final"]
+    rid = made["items"][1]["id"]
+    kept = mcp.set_round("initech", "edit", round_id=rid, who="Sam Ortiz")  # leaving it out keeps it
+    assert kept["items"][1]["final"] is True
+    cleared = mcp.set_round("initech", "edit", round_id=rid, final=False)
+    assert cleared["chip"].startswith("Round 2 of ? · next: ") and cleared["total"] is None
+    assert "final" in TOOLS["set_round"].input_schema["properties"]
 
 
 def test_every_kind_has_its_help():

@@ -1935,6 +1935,7 @@ class App:
                 {"key": j.key, "title": j.title, "company": j.display_company, "url": j.url, "pay": j.pay(),
                  "alert_url": boardfirst.alert_link(rec) or None,
                  "fit": (fits.get(j.key) or {}).get("score"), "salary_max": j.salary_max or j.salary_min,  # the sorts
+                 "fit_info": fits.get(j.key),  # the whole score: the card draws the same ring a job card does
                  "manual": j.source == MANUAL, "has_text": bool(j.description.strip()),
                  "due": report.follow_up_due(rec, found.get(j.key)), "quiet": found.get(j.key),
                  "no_contact": quiet.uncontacted(rec),  # cold: applied, no round on record, no follow-up to draft

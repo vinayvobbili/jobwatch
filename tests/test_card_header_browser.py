@@ -83,9 +83,10 @@ MEASURE = """card => {
   const pills = ".badge, .chip, .fitchip, .fitstats small, .when-chip, .sent-chip";
   for (const el of parts) {
     const b = box(el);
-    if (rb && b[0] < rb[2] - 0.5 && b[2] > rb[0] + 0.5 && b[1] < rb[3] - 0.5 && b[3] > rb[1] + 0.5)
-      out.over.push(say(el));
-    if (rb && b[2] > rb[0] + 0.5 && !ring.contains(el)) out.right.push(say(el));
+    if (rb && !ring.contains(el) && b[0] < rb[2] - 0.5 && b[2] > rb[0] + 0.5 && b[1] < rb[3] - 0.5
+        && b[3] > rb[1] + 0.5) out.over.push(say(el));
+    // (an application's stage select wraps onto a row of its own under the ring on a phone: not beside it)
+    if (rb && b[2] > rb[0] + 0.5 && b[1] < rb[3] - 0.5 && !ring.contains(el)) out.right.push(say(el));
     const pill = el.matches(pills);
     if (pill && el.scrollWidth > el.clientWidth + 1) out.clipped.push(say(el));
   }

@@ -447,6 +447,13 @@ The timeline reads from the top, oldest first:
 On the Applications and Company tabs each application gets a one-line chip such as
 `Round 3 of ? · next: Panel Mon Nov 30` and a strip of dots, one for each round.
 
+When you are told a round is the last one, flag it: `jobwatch rounds KEY --edit 3 --final` (or `--add panel --final`,
+`mark KEY --next ... --round panel --final` for the round the next step makes, or `final` on the `set_round` tool).
+The number of rounds is then known, so the chip reads `Round 3 of 3 · final`, the last dot is a flag and no dashed
+"later" dot follows, the card's Next event shows a **Final round** badge and the timeline drops its "Later rounds"
+node. `--no-final` takes the flag off. A flag never comes from the words of a note or a next step. If a round comes
+after the one flagged final, jobwatch can't tell how many there are and says `of ?` again.
+
 **Add round** opens a short form: the kind (hover a kind to read what it is), the date and time, how long, who, where,
 how it went, and a note. Enter saves and Esc cancels. **Open** on a round shows all of it in a large dialog, where you can
 edit it, mark it done with how it went, or delete it. Esc closes that dialog first and then the Details dialog under it.

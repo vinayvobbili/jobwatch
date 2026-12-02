@@ -57,7 +57,8 @@ def build(rec: dict, tl: dict, follow: str, today: date, sheet: dict | None = No
     ended = rec.get("status") in ENDED or tl.get("over")
     nxt = None if ended else tl.get("next")
     event = nxt and {"what": nxt["label"], "day": nxt.get("day"), "time": nxt.get("time") or "",
-                     "length": nxt.get("length"), "how": nxt.get("mode") or "", "kind": nxt.get("kind") or ""}
+                     "length": nxt.get("length"), "how": nxt.get("mode") or "", "kind": nxt.get("kind") or "",
+                     "final": bool(nxt.get("final"))}  # the flag on the round, never read from the step's words
     step = "" if ended else " ".join((rec.get("next_step") or "").split())
     prep_line = step if _PREP.match(step) else ""
     if prep_line or (nxt and nxt.get("source") == "next_step"):  # the event already says it, or the prep field does

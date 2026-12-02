@@ -1195,6 +1195,9 @@ def cmd_mark(args, cfg, store):
     for k in keys:
         store.track(k, next_step=getattr(args, "next", None), follow_up=getattr(args, "follow_up", None),
                     round=getattr(args, "round", None), length=getattr(args, "length", None))
+        if getattr(args, "final", False) or getattr(args, "no_final", False):
+            rid = timeline.flag_next(store, k, bool(args.final))
+            print(f"  {k}: round #{rid} is {'now' if args.final else 'no longer'} the final round")
         if getattr(args, "url", None) is not None:
             print(f"  {k}: {set_link(store, k, args.url)}")
         if getattr(args, "add_note", None):
@@ -1853,6 +1856,12 @@ def cmd_rounds(args, cfg, store):
     fields = {"day": args.date, "time": args.time, "length": args.length, "who": args.who, "mode": args.mode,
               "outcome": args.outcome, "note": args.note}
     fields = {k: v for k, v in fields.items() if v is not None}
+    if args.final and args.no_final:
+        raise ValueError("--final and --no-final contradict each other")
+    if args.final or args.no_final:
+        if args.add is None and args.edit is None and not args.done:
+            raise ValueError("--final and --no-final go with --add or --edit ID: which round is the last one?")
+        fields["final"] = bool(args.final)
     if args.done == "" and args.add is None:
         raise ValueError("--done ID marks a round done; --done alone goes with --add (a round that already happened)")
     if args.kind is not None:
@@ -1860,10 +1869,13 @@ def cmd_rounds(args, cfg, store):
     if args.add is not None:
         if args.done == "":
             fields["state"] = "done"
-        print(f"added round #{timeline.change(store, job.key, 'add', kind=args.add, **fields)['id']}")
+        print(f"added round #{timeline.change(store, job.key, 'add', kind=args.add, **fields)['id']}"
+              + (" (final)" if fields.get("final") else ""))
     elif args.done or args.edit is not None:
         timeline.change(store, job.key, "done" if args.done else "edit", int(args.done or args.edit), **fields)
-        print(f"round #{args.done or args.edit}: {'done' if args.done else 'changed'}")
+        now_final = ", now the final round" if fields.get("final") else ", no longer the final round"
+        print(f"round #{args.done or args.edit}: {'done' if args.done else 'changed'}"
+              + (now_final if "final" in fields else ""))
     elif args.delete is not None:
         timeline.change(store, job.key, "delete", args.delete)
         print(f"deleted round #{args.delete}")
@@ -3132,6 +3144,10 @@ def build_parser() -> argparse.ArgumentParser:
                    "company when that names one job (the one you queued or applied to there); and the status, "
                    f"before or after it: {', '.join(STATUSES)}")
     _tracking(p)
+    p.add_argument("--final", action="store_true", help="the next step's round is the last of the process: "
+                   "'Round 3 of 3 · final' (the round --next sets; for another round, `jobwatch rounds KEY --edit ID "
+                   "--final`)")
+    p.add_argument("--no-final", action="store_true", help="the next step's round is not the last after all")
     p.add_argument("--url", metavar="LINK", help="the link for a job you added by hand: its posting, or the "
                    "company's careers site once the posting is gone. For a job from LinkedIn or Indeed, the "
                    "company's own posting (a Zoho Recruit page, a supported board): jobwatch reads it, and its "
@@ -3407,6 +3423,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", metavar="WHERE", help="Teams, Zoom, Phone, Onsite...")
     p.add_argument("--outcome", metavar="TEXT", help="how it went, in a few words")
     p.add_argument("--note", metavar="TEXT", help="what you want to remember about it")
+    p.add_argument("--final", action="store_true", help="with --add or --edit: this is the last round of the process, "
+                   "so the application says 'Round 3 of 3 · final' and not 'of ?'")
+    p.add_argument("--no-final", action="store_true", help="with --edit: it is not the last round after all")
     p.add_argument("--backfill", action="store_true", help="propose done rounds from the dated History lines of "
                    "every application (or those in --only): a dry run unless --apply")
     p.add_argument("--only", nargs="+", metavar="KEY", help="with --backfill: just these applications")

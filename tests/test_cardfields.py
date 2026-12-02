@@ -32,9 +32,15 @@ def build(r, stored=(), follow="", sheet=None, comp=None):
 def test_a_scheduled_round_is_the_next_event_with_what_when_how_and_who():
     got = build(rec(), [rnd(who="Dana Lee (SVP Engineering), Sam Ortiz", mode="Zoom")])
     assert got["event"] == {"what": "Panel / onsite loop", "day": "2026-12-07", "time": "15:00", "length": 45,
-                            "how": "Zoom", "kind": "panel"}
+                            "how": "Zoom", "kind": "panel", "final": False}
     assert got["with"] == ["Dana Lee (SVP Engineering)", "Sam Ortiz"]  # a title's comma stays inside its parentheses
     assert got["step"] == ""  # the structured round says it all
+
+
+def test_the_final_badge_comes_from_the_flag_not_from_the_words():
+    words = rec(next_step="FINAL round with the CEO")
+    assert build(words, [rnd()])["event"]["final"] is False  # the step says final; the round is not flagged
+    assert build(rec(), [rnd(final=1)])["event"]["final"] is True
 
 
 def test_an_undated_round_is_still_the_event_with_no_day():

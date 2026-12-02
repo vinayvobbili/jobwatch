@@ -471,12 +471,11 @@ console.log(JSON.stringify({
                            "skills": ["Python", "on-call"], "avoid": ["Bind", "the old provider"]}
 
 
-def test_an_applications_note_is_clamped_on_the_card():
-    """A note that grows a dated entry at every step would push the card's buttons off screen; Details has it all."""
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
-    rule = re.search(r"^\.app \.note \{([^}]*)\}", page, re.M)
-    assert rule and "-webkit-line-clamp: 3" in rule.group(1) and "overflow: hidden" in rule.group(1)
-    assert 'h("div", { class: "note", title: "Details shows the whole note" }, a.note)' in page_function("appCard")
+def test_an_applications_note_is_not_on_the_card():
+    """A note that grows a dated entry at every step would push the card's buttons off screen: the card shows none of
+    it, only a Notes button (with the count) that opens it as a dated timeline in a large dialog."""
+    card = page_function("appCard")
+    assert 'class: "note"' not in card and "notesButton(a, d)" in card
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")

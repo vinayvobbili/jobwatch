@@ -193,6 +193,7 @@ def build(rec: dict, stored: list[dict], text: str | None = None, today: date | 
     for r in items:
         r["label"] = label(r["kind"])
         r["inferred"] = r.get("source") == "inferred"
+        r["final"] = bool(r.get("final"))
         if r["state"] == "scheduled":
             if held(r, now):
                 r["state"] = "held"
@@ -203,25 +204,36 @@ def build(rec: dict, stored: list[dict], text: str | None = None, today: date | 
     done = sum(r["state"] == "done" for r in items)
     late = sum(r["state"] == "held" for r in items)
     tl = {"items": items, "done": done, "held": late, "next": nxt, "typical": typical_rounds(text),
-          "number": nxt["number"] if nxt else done + late or None, "over": rec.get("status") in OVER}
+          "number": nxt["number"] if nxt else done + late or None, "over": rec.get("status") in OVER,
+          "total": known_total(items)}
     tl["chip"] = chip(tl)
     return tl
 
 
+def known_total(items: list[dict]) -> int | None:
+    """How many rounds the process has, when it says so: the last round, and only it, is flagged final (the person
+    said it is the last), so the number is the rounds there are, this one included. None otherwise, also when a
+    round comes after the one flagged final (the data disagrees with itself: say "?", never guess)."""
+    finals = [r for r in items if r.get("final")]
+    return len(items) if len(finals) == 1 and finals[0] is items[-1] else None
+
+
 def chip(tl: dict) -> str | None:
-    """The one-line summary: "Round 3 of ? · next: Panel Mon Nov 30" (of ~4 when the posting says four rounds),
-    "Round 2 held · how did it go?", "2 rounds done · none scheduled", None for an application with no rounds. An
-    application that is over (rejected, withdrawn) says only how many rounds it had ("2 rounds done"): nothing is to
-    come."""
+    """The one-line summary: "Round 3 of ? · next: Panel Mon Nov 30" (of ~4 when the posting says four rounds; of 3 and
+    "· final" when the next round is flagged the last one), "Round 2 held · how did it go?", "2 rounds done · none
+    scheduled", None for an application with no rounds. An application that is over (rejected, withdrawn) says only
+    how many rounds it had ("2 rounds done"): nothing is to come."""
     n, done, late, nxt = tl["number"], tl["done"], tl["held"], tl["next"]
     if tl.get("over"):  # a round never marked done may not have been held, so only the done ones count
         return f"{done} round{'s' * (done != 1)} done" if done else None
     if not n:
         return None
-    of = f"~{tl['typical']}" if tl["typical"] else "?"
+    total = tl.get("total")
+    of = str(total) if total else f"~{tl['typical']}" if tl["typical"] else "?"
     if nxt:
         when = " ".join(x for x in (short_day(nxt.get("day")), nxt.get("time") and ampm(nxt["time"])) if x)
-        return f"Round {n} of {of} · next: {nxt['label']}" + (f" {when}" if when else ", not dated yet")
+        last = " · final" if total and nxt.get("final") else ""
+        return f"Round {n} of {of}{last} · next: {nxt['label']}" + (f" {when}" if when else ", not dated yet")
     if late:
         return f"Round {done + late} held · how did it go?"
     return f"{done} round{'s' * (done != 1)} done · none scheduled"
@@ -229,8 +241,8 @@ def chip(tl: dict) -> str | None:
 
 def public(r: dict) -> dict:
     """A stored round row as the API and the CLI show it."""
-    return {k: r.get(k) for k in ("id", "kind", "state", "day", "time", "length", "who", "mode", "outcome", "note",
-                                  "source")}
+    return {**{k: r.get(k) for k in ("id", "kind", "state", "day", "time", "length", "who", "mode", "outcome", "note",
+                                     "source")}, "final": bool(r.get("final"))}
 
 
 # -- the backfill: done rounds proposed from the dated History lines
@@ -360,11 +372,15 @@ def summaries(store, rows: list[tuple], tls: dict[str, dict] | None = None) -> d
         tl = tls[job.key]
         if tl["items"]:
             nxt = tl["next"]
+            shown = [r for r in tl["items"] if not tl["over"] or r["state"] in ("done", "held")]
             out[job.key] = {"chip": tl["chip"], "done": tl["done"], "held": tl["held"], "number": tl["number"],
-                            "typical": tl["typical"], "over": tl["over"],
-                            "dots": [r["state"] for r in tl["items"]
-                                     if not tl["over"] or r["state"] in ("done", "held")],
-                            "next":nxt and {k: nxt.get(k) for k in ("kind", "label", "day", "time", "length")}}
+                            "typical": tl["typical"], "over": tl["over"], "total": tl["total"],
+                            "dots": [r["state"] for r in shown],
+                            # which dot is the final round (the page draws it as a flag), when the total is known
+                            "final_dot": next((i for i, r in enumerate(shown) if r.get("final")), None)
+                            if tl["total"] else None,
+                            "next": nxt and {**{k: nxt.get(k) for k in ("kind", "label", "day", "time", "length")},
+                                             "final": bool(nxt.get("final"))}}
     return out
 
 
@@ -390,7 +406,7 @@ def payload(store, job, rec: dict) -> dict:
 
 def change(store, key: str, action: str, round_id: int | None = None, **fields) -> dict:
     """add, edit, done or delete one round of an application (fields: kind, state, day, time, length, who, mode,
-    outcome, note). A round the next step names can't be moved from here (its day and time are the step's words),
+    outcome, note, final). A round the next step names can't be moved from here (its day and time are the step's words),
     but its kind and length go to the application. Returns {"id": ...} for an add."""
     job, _ = store.find(key)
     if fields.get("kind") == "other":
@@ -420,6 +436,19 @@ def change(store, key: str, action: str, round_id: int | None = None, **fields) 
     return {}
 
 
+def flag_next(store, key: str, final: bool) -> int:
+    """Flag (or unflag) the application's next scheduled round as the final one: the round `mark --next` made from
+    the step. Returns its id; says so when there is no scheduled round."""
+    job, rec = store.find(key)
+    store.sync_rounds(job.key)
+    tl = for_job(store, job, rec)
+    nxt = tl["next"]
+    if not nxt or not nxt.get("id"):
+        raise ValueError(f"{job.key} has no scheduled round to flag: set a dated next step with --round first")
+    store.edit_round(job.key, nxt["id"], final=final)
+    return nxt["id"]
+
+
 def proposals(store, only: list[str] | None = None, today: date | None = None) -> list[tuple[str, dict, list[dict]]]:
     """The backfill: (key, record, proposed rounds) for each application, or just those named (`only`)."""
     keys = {store.find(k)[0].key for k in only} if only else None
@@ -446,7 +475,8 @@ def round_line(r: dict) -> str:
     bits = [r["label"] if "label" in r else label(r["kind"]), f"with {r['who']}" if r.get("who") else "",
             f"{r['length']} min" if r.get("length") else "", r.get("mode") or ""]
     tail = " — ".join(x for x in (r.get("outcome"), r.get("note")) if x)
-    mark = "  (inferred from your notes)" if r.get("source") == "inferred" else ""
+    mark = ("  (final)" if r.get("final") else "") + (
+        "  (inferred from your notes)" if r.get("source") == "inferred" else "")
     ident = f"#{r['id']}" if r.get("id") else "·"
     return (f"  {ident:>5}  {r.get('state', 'scheduled'):9} {when:20} {', '.join(b for b in bits if b)}"
             + (f" — {tail}" if tail else "") + mark)
@@ -458,7 +488,9 @@ def text(title: str, tl: dict) -> str:
         return (f"{title}\n  No rounds yet. Add one with `jobwatch rounds KEY --add KIND --date DAY`, "
                 "or set a next step.")
     hint = f" (the posting says about {tl['typical']}: typical, not confirmed)" if tl["typical"] else ""
-    return "\n".join([title, *(round_line(r) for r in tl["items"]), "  Later rounds: not scheduled yet" + hint])
+    later = ("  The last round is flagged final: no later rounds" if tl.get("total")
+             else "  Later rounds: not scheduled yet" + hint)
+    return "\n".join([title, *(round_line(r) for r in tl["items"]), later])
 
 
 def backfill_text(found: list[tuple[str, dict, list[dict]]], applied: bool) -> str:

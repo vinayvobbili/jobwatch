@@ -11,7 +11,14 @@
   skeletons first. A follow-up day reads "Follow up Dec 3 · tomorrow", or "Follow up Dec 14 · after the round" when a
   round comes first; one that falls before a scheduled round is hidden (not on a card, not in Your move, the due
   counts, `jobwatch apps`, the digest, the chat or the company and comps lines) and `jobwatch mark --follow-up` and
-  `mark_job` warn when you set one, and still save it.
+  `mark_job` warn when you set one, and still save it. The card's fit is the same ring as on a job card (same size,
+  colours, tooltip and click to score again; an empty ring when unscored), not a "Fit 85" pill.
+
+- Added: **a round can be flagged as the final one.** `jobwatch rounds KEY --edit ID --final` (also `--add ... --final`,
+  `--no-final`, `mark ... --final` and `final` on the `set_round` tool) stores it with the round. The chip then reads
+  "Round 3 of 3 · final" instead of "of ?", the last dot is a flag with no dashed dot after it, the card's Next event
+  gets a **Final round** badge, and `jobwatch rounds` marks the round "(final)". A round after the flagged one falls
+  back to "of ?".
 
 - Changed: **the Applications tab sorts every application into one place: Open or Closed, with Your move beside them.**
   The top row is All, Open and Closed (Open + Closed = All). Open splits into In progress (Your move, Awaiting their

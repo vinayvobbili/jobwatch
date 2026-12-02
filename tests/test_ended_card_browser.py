@@ -15,7 +15,12 @@ DRAW = """() => {
   const mk = (status, over) => ({ key: "app:" + status, status, company: "Initech", title: "Field Engineer",
     applied_at: "2026-11-01", status_at: new Date().toISOString(), next_step: "Wait for the recruiter's feedback",
     follow_up: "2099-01-05", note: "", quiet: false, rounds: rounds(status === "rejected" || status === "withdrawn",
-      status === "interviewing" || status === "closed" ? "1 round done · none scheduled" : "1 round done"), ...over });
+      status === "interviewing" || status === "closed" ? "1 round done · none scheduled" : "1 round done"),
+    // the card's fields as the server builds them (cardfields.py): an ended application has no step and no follow-up
+    card: status === "rejected" || status === "withdrawn"
+      ? { event: null, step: "", with: [], prep: null, last: null, follow: null, pay: [] }
+      : { event: null, step: "Wait for the recruiter's feedback", with: [], prep: null, last: null,
+          follow: { kind: "plain", day: "2099-01-05" }, pay: [] }, ...over });
   const d = { stages: ["applied", "screening", "interviewing", "offer", "rejected", "withdrawn", "closed"], today,
     reminders: true, reach_stages: [] };
   for (const s of ["interviewing", "rejected", "withdrawn", "closed"]) {
@@ -30,17 +35,17 @@ def test_an_ended_card_has_no_next_step_follow_up_bell_or_none_scheduled(page):
     page.evaluate(DRAW)
     host = page.locator("#ended-cards")
     live = host.locator('[data-status="interviewing"]')
-    sync_api.expect(live.locator(".next")).to_have_count(1)  # the live card keeps them
-    sync_api.expect(live.locator(".when-chip")).to_have_count(1)
+    sync_api.expect(live.locator("[data-field=step]")).to_have_count(1)  # the live card keeps them
+    sync_api.expect(live.locator("[data-field=follow]")).to_have_count(1)
     sync_api.expect(live.locator(".bell-wrap")).to_have_count(1)
     sync_api.expect(live.locator(".rchip")).to_contain_text("none scheduled")
     sync_api.expect(live.locator(".rd.later")).to_have_count(1)
     shut = host.locator('[data-status="closed"]')  # closed by company is not over: its next step still shows
-    sync_api.expect(shut.locator(".next")).to_have_count(1)
+    sync_api.expect(shut.locator("[data-field=step]")).to_have_count(1)
     for status in ("rejected", "withdrawn"):
         card = host.locator(f'[data-status="{status}"]')
-        sync_api.expect(card.locator(".next")).to_have_count(0)
-        sync_api.expect(card.locator(".when-chip")).to_have_count(0)
+        sync_api.expect(card.locator("[data-field=step]")).to_have_count(0)
+        sync_api.expect(card.locator("[data-field=follow]")).to_have_count(0)
         sync_api.expect(card.locator(".bell-wrap")).to_have_count(0)
         sync_api.expect(card.locator(".rchip")).to_have_text("1 round done")
         sync_api.expect(card.locator(".rd.later")).to_have_count(0)

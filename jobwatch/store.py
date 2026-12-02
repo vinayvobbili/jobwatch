@@ -344,6 +344,7 @@ CREATE TABLE IF NOT EXISTS interview_rounds (
     outcome TEXT NOT NULL DEFAULT '',
     note TEXT NOT NULL DEFAULT '',
     source TEXT NOT NULL DEFAULT 'you',
+    final INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS interview_rounds_key ON interview_rounds (key);
@@ -420,7 +421,8 @@ _LATER_COLUMNS = (("pay_pages", "gone", "INTEGER NOT NULL DEFAULT 0"),
                   ("company_health", "kind", "TEXT"), ("company_health", "lca_page", "TEXT"),
                   ("unwatched", "looked_at", "TEXT"), *_BOARD_CHECK_COLUMNS,
                   ("morning_digests", "total", "INTEGER NOT NULL DEFAULT 0"),
-                  ("closed_confirmed", "how", "TEXT"))
+                  ("closed_confirmed", "how", "TEXT"),
+                  ("interview_rounds", "final", "INTEGER NOT NULL DEFAULT 0"))  # the last round of the process
 # What fills such a column in the rows already there (the default fits the others)
 _LATER_BACKFILLS = {("morning_digests", "total"): "UPDATE morning_digests SET total=json_array_length(items)"}
 HISTORY_KEPT = 10  # how many checks of a board's outcomes are remembered (the page shows the last 5)
@@ -1573,7 +1575,7 @@ class Store:
     @staticmethod
     def _round_fields(fields: dict) -> dict:
         """The round fields as stored, checked: kind (rounds.ROUNDS or ""), state, day, time (HH:MM), length (minutes),
-        who, mode, outcome, note. Only the ones given."""
+        who, mode, outcome, note, final (the last round of the process: stored as 0 or 1). Only the ones given."""
         from . import timeline  # a function-level import: timeline reads ics, which reads this module
         out = {}
         for name, value in fields.items():
@@ -1593,6 +1595,8 @@ class Store:
                 out[name] = int(rounds.check_length(value) or 0) or None
             elif name in ("who", "mode", "outcome", "note"):
                 out[name] = " ".join(str(value).split())
+            elif name == "final":
+                out[name] = int(bool(value))
             else:
                 raise ValueError(f"unknown round field {name!r}")
         return out
@@ -1606,7 +1610,7 @@ class Store:
         if clean["state"] == "done" and not clean.get("day"):
             raise ValueError("a round that is done needs the day it was held")
         cols = {"kind": "", "day": None, "time": "", "length": None, "who": "", "mode": "", "outcome": "",
-                "note": "", **clean}
+                "note": "", "final": 0, **clean}
         with self.db:
             cur = self.db.execute(
                 f"INSERT INTO interview_rounds (key, source, created_at, {', '.join(cols)}) "
