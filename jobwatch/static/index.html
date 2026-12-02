@@ -1934,6 +1934,7 @@ select.stage option { color: var(--text); background: var(--panel-solid); }
 .fld .rchip { margin-top: 0; }
 .fl-menu { font: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
 .card.app:has(.sheet-pick.open) { overflow: visible; z-index: 3; }  /* the open menu hangs below the field, past the card's clipped edge */
+.card.app .sheet-menu { width: min(360px, calc(100vw - 110px)); }  /* the field starts ~74px in: on a phone the menu ends inside the page, not under its scrollbar */
 @media (max-width: 560px) { .cfields { grid-template-columns: minmax(0, 1fr); } .ev-day { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .ev-rel.pulse { animation: none; } }
 /* the Notes button, its count, and the dated timeline in its dialog */

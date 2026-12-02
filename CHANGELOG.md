@@ -7,7 +7,8 @@
   earlier panel on 11/30. It now uses the same rule as each round's Prep sheet button, for the round the Next event
   block shows: the sheet with that round's date or interviewer, a small menu of the sheets (title and modified day,
   newest first) when nothing tells them apart, and nothing when the only sheet is dated for another day. With no round
-  ahead it shows the main sheet as before. Hover the field for the sheet's title. See Tracking, "Interviews".
+  ahead it shows the main sheet as before. Hover the field for the sheet's title. On a phone the menu fits inside the
+  card instead of running under the page's scrollbar. See Tracking, "Interviews".
 
 - Changed: **application cards are labelled fields, the notes are one click away, and a follow-up day always says what
   it is.** Each card on the Applications tab has a **Next event** block (what, when, how, with a live "tomorrow" chip

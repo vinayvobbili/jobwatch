@@ -73,6 +73,18 @@ def test_seed_more_adds_the_tutorials_records_and_leaves_the_plain_demo_alone(tm
         plain.close()
 
 
+def test_prep_menu_demo_has_a_menu_for_umbrella_and_a_single_sheet_for_initech(tmp_path):
+    cfg = config.load(load("prep_menu").build(tmp_path / "menu"))
+    assert sorted(p.name for p in cfg.prep.sheets.glob("umbrella-*.html")) == ["umbrella-first.html",
+                                                                                "umbrella-second.html"]
+    store = Store(cfg.state)
+    try:
+        keys = ["ashby:initech:c0", "workable:umbrella:U0Z9Y8"]
+        assert [store.rounds_for(keys)[k][-1]["state"] for k in keys] == ["scheduled", "scheduled"]
+    finally:
+        store.close()
+
+
 def test_seeding_again_only_replaces_a_demo_folder(tmp_path):
     seed = load("seed").seed
     seed(tmp_path / "demo")

@@ -13,7 +13,7 @@ from jobwatch import config
 from jobwatch.store import Store
 
 from .test_app_cards_browser import card
-from .test_app_statuses_browser import open_applications
+from .test_app_statuses_browser import open_applications, settle
 from .test_browser import browser, page, sync_api, watchlist  # noqa: F401 (fixtures)
 
 expect = sync_api.expect
@@ -90,6 +90,35 @@ def test_a_menu_of_the_sheets_stands_in_when_nothing_tells_them_apart(sheets, pa
     assert sheet_tab.title() == "Globex prep, first pass"
     sheet_tab.close()
     expect(menu).to_be_hidden()  # picking one closes it
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_a_long_menu_hangs_past_the_cards_bottom_edge_and_stays_in_the_page(sheets, watchlist, page, width):
+    """Six sheets make the menu taller than what is left of the card under the Prep field: the card lets it hang out
+    (not clipped at its edge), and on a phone it ends inside the card, not under the page's scrollbar."""
+    for n in range(4):
+        sheet(watchlist.parent / "prep", f"globex-extra-{n}.html", f"Globex prep, extra {n}")
+    page.set_viewport_size({"width": width, "height": 800})
+    open_applications(page)
+    c = card(page, "Globex")
+    button = c.get_by_role("button", name="Choose a sheet")
+    button.scroll_into_view_if_needed()
+    button.click()
+    menu = c.get_by_role("menu")
+    expect(menu).to_be_visible()
+    items = menu.get_by_role("menuitem")
+    expect(items).to_have_count(6)
+    settle(page)  # the menu has finished popping in
+    menu.evaluate("el => el.scrollTo(0, el.scrollHeight)")  # its last item, the one furthest down
+    last = items.last
+    assert last.evaluate("""el => { const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }"""), "clipped or covered"
+    box, frame = menu.bounding_box(), c.bounding_box()
+    assert box["y"] + box["height"] > frame["y"] + frame["height"], "the menu was meant to reach past the card"
+    assert box["x"] >= frame["x"] and box["x"] + box["width"] <= frame["x"] + frame["width"], "wider than the card"
+    page.keyboard.press("Escape")
+    expect(menu).to_be_hidden()
     assert page.errors == []
 
 
