@@ -118,7 +118,8 @@ def test_recruiter_and_glassdoor_are_only_what_was_entered():
     comp = {"base": "165-195K", "bonus": "10% target", "equity": "", "offered": "180K", "asked": "210K",
             "glassdoor": "170-210K"}
     s = by_key(paysources.sources(job(None, None), comp=comp))
-    assert s["recruiter"]["value"] == "base 165-195K, bonus 10% target, offered 180K"
+    # the bonus percent is of the offer, which replaces the base
+    assert s["recruiter"]["value"] == "base 165-195K, bonus 10% target = about $18K a year, offered 180K"
     assert s["glassdoor"]["value"] == "170-210K"
 
 
@@ -182,7 +183,8 @@ def test_the_posted_source_carries_the_posted_top_so_the_page_needs_no_other_fie
 def test_what_you_asked_a_recruiter_for_is_the_ask_chip():
     comp = {"base": "210K", "bonus": "20% target", "equity": "40K (vesting not yet asked)", "asked": "240K"}
     s = by_key(paysources.sources(job(), comp=comp, result=EST, levels_on=True))
-    assert s["recruiter"]["value"] == "base 210K, bonus 20% target, equity 40K (vesting not yet asked)"
+    assert s["recruiter"]["value"] == ("base 210K, bonus 20% target = about $42K a year, equity 40K (vesting not yet "
+                                       "asked) = not valued (vesting unclear)")
     assert s["ask"]["value"] == "240K"  # not Levels.fyi's $180K suggestion
     assert "You asked for 240K" in s["ask"]["detail"]
     s = by_key(paysources.sources(job(), comp={"base": "210K"}, result=EST, levels_on=True))
@@ -240,6 +242,18 @@ def test_what_comes_from_your_notes_is_never_a_link():
     assert s["ask"]["tip"].startswith("From your notes: you asked for 210K")
     suggested = by_key(paysources.sources(linked_job(), result=EST, levels_on=True))["ask"]
     assert "href" not in suggested  # Levels.fyi's suggestion is jobwatch's arithmetic, not a page to open
+
+
+def test_the_recruiter_chip_follows_a_bonus_equity_and_sign_on_with_what_they_come_to_by_the_year():
+    comp = {"base": "150K", "bonus": "10% target", "equity": "$80K RSUs over 4 years", "signon": "12K"}
+    chip = by_key(paysources.sources(linked_job(), comp=comp, result=EST, levels_on=True))["recruiter"]
+    assert chip["value"] == ("base 150K, bonus 10% target = about $15K a year, equity $80K RSUs over 4 years "
+                             "= about $20K a year, sign-on 12K (one-time)")
+    assert chip["tip"].endswith("; total a year $185K (base + bonus + equity)")  # the sign-on is not in it
+    comp = {"base": "180K", "equity": "4000 RSU"}
+    chip = by_key(paysources.sources(linked_job(), comp=comp, result=EST, levels_on=True))["recruiter"]
+    assert chip["value"] == "base 180K, equity 4000 RSU = not valued (no share price)"
+    assert "total a year" not in chip["tip"]
 
 
 def test_the_lca_tip_names_the_filing_count_and_years_and_says_when_it_is_other_employers():

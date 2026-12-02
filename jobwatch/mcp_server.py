@@ -886,9 +886,15 @@ def get_comps(
     (must-haves met, top gaps), people the person knows
     there, and the compensation details they were told (base, bonus, equity, sign-on, asked, offered, note; set
     them with set_comp), and the company's health (set it with set_company_health; stale when older than 90
-    days: research it again). best says which opportunity is highest in posted pay, base, offered and fit.
+    days: research it again). Each opportunity's pay_year breaks the pay down by the YEAR, never the 4-year total:
+    base, bonus (a percent is a share of the base per year), equity (its value over its vesting, 4 years when none
+    is said; "not valued" with a reason when it has no price or a clear vesting), the one-time sign-on kept apart,
+    total (base + bonus + equity a year) and first_year (total + sign-on); a part with no figure is "not given" or
+    "not valued", never 0: quote the yearly figures and say which parts are missing. best says which opportunity
+    is highest in posted pay, base, offered, total a year and fit.
     suggestion ranks them by rules (career value from the company's kind and the job's role, pay against the
-    person's target, fit, company health) with the weights, each part's score and input, and a
+    person's target, fit, company health; the pay part reads the total a year when a bonus or equity could be
+    valued, else the base alone, and its input says which) with the weights, each part's score and input, and a
     reason: explain it, and say what is missing (no health kept, no kind or role, no pay known) rather than
     guessing. A part with no real value is scored by the default 50 and listed in the ranking row's "assumed" (its
     part has known: false: say "not found, default 50 assumed"); "fill" says what to look up and run to replace
@@ -915,8 +921,10 @@ def set_comp(
     base: Annotated[str | None, Field(description=(
         "The base salary (range) the recruiter gave, as said: \"165-195K\". An empty string clears it."))] = None,
     bonus: Annotated[str | None, Field(description="Bonus, as said (\"10% target\"). Empty clears it.")] = None,
-    equity: Annotated[str | None, Field(description="Equity, as said (\"40K RSUs over 4 years\"). Empty clears it."
-                                        )] = None,
+    equity: Annotated[str | None, Field(description=(
+        "Equity, as said (\"40K RSUs over 4 years\", \"2000 ISO at 10 strike + 1000 RSU; secondary 20/share\"): "
+        "keep it as said; get_comps works out the value a year (vesting 4 years when none is said). Empty clears it."
+    ))] = None,
     signon: Annotated[str | None, Field(description="Sign-on bonus, as said. Empty clears it.")] = None,
     asked: Annotated[str | None, Field(description="What the person asked for (\"210-230K\"). Empty clears it."
                                        )] = None,

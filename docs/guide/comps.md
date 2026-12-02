@@ -31,6 +31,48 @@ A field you leave out stays; `''` clears it; `--clear` forgets all of a job's or
 90 days (or with no date) is marked stale. Over MCP the tools are `set_comp`, `set_company_health` and
 `get_comps`.
 
+## Pay by the year
+
+What you type is kept as you typed it. Everything `comps` prints, the Comps page, the Recruiter chip and `get_comps`
+(its `pay_year`) works the pay out **by the year**, never as a 4-year total, in labelled parts that line up from one
+job to the next:
+
+```
+base (per year): $180K
+bonus (per year): $12.6K (7% target)
+equity (per year): about $12.5K a year (1,000 ISO x $10 spread + 2,000 RSU x $20 = $50K over 4 years (4-year vesting assumed, no cliff counted))
+one-time sign-on: $15K (not in the yearly total)
+total a year: $205.1K (base + bonus + equity)
+first year: $220.1K (total a year + sign-on)
+```
+
+That came from `--base 180K --bonus "7% target paid twice a year" --equity "1000 ISO at 10 strike + 2000 RSU;
+secondary 20/share" --signon 15K` (made-up figures). The rules:
+
+- **Base** is the offer if one was made, else the base they gave, else the posted range. A range gives a range.
+- **Bonus**: a percent is a share of the base for the year, however often it is paid ("7% target paid twice a year" is
+  7% of the base a year). A dollar figure is the year's. A dollar figure that names a split ("7K twice a year") could be
+  each payment or the year, so it is not valued.
+- **Equity** is its value spread over its vesting: shares times the share price (the secondary, 409A or the like you
+  typed, "20/share"), options by what the price is over the strike ("at 10 strike"), or a dollar grant ("$80K RSUs",
+  "40K RSUs") as it is. The vesting is the years you said ("over 3 years"); with none said, **4 years, with no cliff
+  counted**, and the line says so. A figure said to be yearly ("$25K a year", "30K/yr") is taken as it is.
+- **Sign-on** is one-time. It is shown apart and never in the total a year; only **first year** adds it.
+- **Total a year** = base + bonus + equity, each per year, with the parts it added up.
+
+A part with no figure says so and is never counted as 0. Not typed: "not given". Typed but impossible to turn into a
+number (no share price, no strike, a vesting that is unclear such as "TBD" or "performance", options given in dollars,
+no amount at all, a bonus percent with no base): "not valued", with the reason. It stays out of the total, and the
+total's note says "equity not valued (no share price)"; nothing is guessed. Give the missing price or length and it
+is valued.
+
+**The pay part of the suggestion** reads the **total a year** when a bonus or equity could be valued (its input says
+"total a year (base + bonus + equity)"), else the base alone (the offer, else the base they gave, else the posted range),
+and the line under the suggestion's header says so. The sign-on never counts. So a job with only a base is set
+against your `pay.target` as before, and one with a valued bonus or equity is set against it as a total: keep
+that in mind when you set the target. The weights are unchanged. Hovering a part on the page shows how it was worked
+out (the grant, the vesting assumed) and the words as you typed them.
+
 **Pay chips link to their sources.** A job's pay shows one small chip per source (Posted, Levels, LCA, Recruiter,
 Glassdoor, Ask). **Posted pay hides the estimates (LCA, Levels, Glassdoor):** when the posting lists its pay (a range,
 a single figure, or only one end of it), the pay row is the Posted chip with Recruiter and Ask beside it, and no Levels,
@@ -136,8 +178,8 @@ The suggestion at the top ranks the opportunities by plain rules, no model. Its 
 (25%), pay against your `pay.target` (30%; at target is 80, 10% over 100, 10% under 50), fit score (20%) and
 company health (15%: 70 to start, public +10, layoffs -25, shrinking headcount
 -10, rating of 4.0+ +10 or under 3.3 -10, a private company with under $20M raised -15, a risk note -10; growing
-headcount +10). Pay uses what they offered, else the base they gave, else the posted range: the middle of the
-range, since a nationwide band's top isn't what anyone is paid. Career value
+headcount +10). Pay uses the total a year when a bonus or equity could be valued (see Pay by the year), else what
+they offered, else the base they gave, else the posted range: the middle of the range, since a nationwide band's top isn't what anyone is paid. Career value
 starts from the company's `--kind` (`tech` 80, `consulting` 55, `enterprise` 40: a non-tech business whose IT
 builds for itself, like a bank or insurer) and adds the job's `--role` (`product` +15 for building the company's
 own product, `customer` +5 for forward-deployed or customer-facing engineering, `internal` -5 for internal tools),

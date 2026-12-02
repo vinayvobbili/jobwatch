@@ -12075,6 +12075,24 @@ const STAND_NOTE = "Not part of the order or the score. Dates come from your tra
 const LIKELIHOODS = [["low", "Low"], ["medium", "Medium"], ["high", "High"]];
 // A caption under a value, saying where it came from: yours, or worked out.
 function srcNote(text, mine) { return h("div", { class: "srcnote" + (mine ? " mine" : "") }, mine ? icon("pencil", 11) : null, text); }
+// One part of the pay by the year (a base, bonus, equity or sign-on from payyear.py) as a table cell: its figure, the words as typed
+// under it, and how it was worked out on hover. A part with no figure says so plainly, never 0.
+function payPartCell(p, starred) {
+  if (!p) return null;
+  if (p.state === "not given" || (p.part === "base" && p.from === "posted"))
+    return h("span", { class: "none", title: p.from === "posted" ? "None kept: the posted pay stands in for the total" : "" }, "not given");
+  if (p.state === "not valued")
+    return h("div", {}, h("span", { class: "none", title: p.reason }, `not valued (${p.reason})`), p.text ? srcNote(p.text) : null);
+  const tip = [p.text && `As said: ${p.text}`, p.detail].filter(Boolean).join(". ");
+  return h("div", {}, h("span", { class: starred ? "best" : "", title: (starred ? "Highest of these. " : "") + tip },
+    p.label + (p.part === "base" && p.from === "offered" ? " (the offer)" : "")), p.part !== "base" && p.text ? srcNote(p.text) : null);
+}
+// The total a year or the first year: its figure, and what it adds up (and what was left out as not valued) under it.
+function payTotalCell(t, starred, year) {
+  if (!year) return null;
+  if (!t) return h("span", { class: "none" }, year.total ? "not valued (the sign-on has no figure)" : "not given");
+  return h("div", {}, h("span", { class: starred ? "best" : "", title: starred ? "Highest of these" : "" }, t.label), srcNote(t.note));
+}
 // Your own read of how likely an offer is. Set by hand and never computed: a tap sets it, a tap on the set one clears it. It
 // saves at once; a job has one control in the table and one on its phone card, which are kept in step.
 function likelihoodControl(o) {
@@ -12116,10 +12134,14 @@ const COMP_ROWS = [  // [label, the value (text or an element; null for none), t
   ["Place", o => !o.places.length ? null : o.places.length <= MOST_PLACES ? o.places.join("; ")
     : h("span", { title: o.places.join("; ") }, `${o.places.slice(0, MOST_PLACES).join("; ")} and ${o.places.length - MOST_PLACES} more`)],
   ["Posted pay", o => o.pay || null, "pay"],
-  ["Base", o => o.comp.base, "base"],
-  ["Bonus", o => o.comp.bonus],
-  ["Equity", o => o.comp.equity],
-  ["Sign-on", o => o.comp.signon],
+  // The pay by the year (o.pay_year, worked out in payyear.py): every part labelled and lined up, the typed words under it, a
+  // part with no figure "not given" or "not valued" (never 0), the sign-on apart as one-time and out of the yearly total.
+  ["Base (per year)", (o, d) => payPartCell(o.pay_year && o.pay_year.base, (d.best.base || []).includes(o.key))],
+  ["Bonus (per year)", o => payPartCell(o.pay_year && o.pay_year.bonus)],
+  ["Equity (per year)", o => payPartCell(o.pay_year && o.pay_year.equity)],
+  ["Sign-on (one-time)", o => payPartCell(o.pay_year && o.pay_year.signon)],
+  ["Total a year", (o, d) => payTotalCell(o.pay_year && o.pay_year.total, (d.best.total || []).includes(o.key), o.pay_year)],
+  ["First year", o => payTotalCell(o.pay_year && o.pay_year.first_year, false, o.pay_year)],
   ["You asked", o => o.comp.asked],
   ["Offered", o => o.comp.offered, "offered"],
   ["Glassdoor", o => !o.comp.glassdoor ? null : !o.glassdoor_url ? o.comp.glassdoor
@@ -12150,8 +12172,9 @@ const COMP_ROWS = [  // [label, the value (text or an element; null for none), t
 const ROW_STYLE = {
   "Stage": ["layers", "stand"], "Applied": ["datecheck", "stand"], "Next step": ["flag", "stand"], "Next decision": ["clock", "stand"],
   "Chance of an offer": ["pencil", "stand"], "Place": ["pin", "process"],
-  "Posted pay": ["dollar", "money"], "Base": ["banknote", "money"], "Bonus": ["gift", "money"], "Equity": ["pie", "money"],
-  "Sign-on": ["badge", "money"], "You asked": ["chat", "money"], "Offered": ["award", "money"], "Glassdoor": ["star", "money"],
+  "Posted pay": ["dollar", "money"], "Base (per year)": ["banknote", "money"], "Bonus (per year)": ["gift", "money"],
+  "Equity (per year)": ["pie", "money"], "Sign-on (one-time)": ["badge", "money"], "Total a year": ["trendup", "money"],
+  "First year": ["datecheck", "money"], "You asked": ["chat", "money"], "Offered": ["award", "money"], "Glassdoor": ["star", "money"],
   "Fit": ["target", "fit"], "Gaps": ["alert", "fit"], "Role": ["briefcase", "fit"], "Career note": ["bulb", "fit"],
   "You know": ["users", "people"], "Note": ["note", "people"],
   "Company": ["building", "company"], "Kind": ["layers", "company"], "Raised": ["trendup", "company"], "Revenue": ["dollar", "company"],
@@ -12255,7 +12278,7 @@ const SUGGEST_PARTS = { career: "Career", pay: "Pay", fit: "Fit", health: "Healt
 const SUGGEST_NUDGES = { career: "Add kind and role", pay: "Add pay", fit: "Read posting to score fit", health: "Add health" };
 const HEAD_GOOD = { career: "strong career value", pay: "pay holds up", fit: "strong fit", health: "a healthy company" };
 const HEAD_BAD = { career: "career value is modest", pay: "pay is under target", fit: "fit is thin", health: "health worries" };
-const PAY_KINDS = { offered: "Offered", base: "Told", posted: "Posted", est: "Est." };
+const PAY_KINDS = { total: "Total a year", offered: "Offered", base: "Told", posted: "Posted", est: "Est." };
 const MEDALS = ["gold", "silver", "bronze"];
 const GAUGE_STEP = 10000;
 function scoreTone(n) { return n >= 70 ? "hi" : n >= 50 ? "mid" : "lo"; }
@@ -12333,7 +12356,7 @@ function nudge(k, r, before) {
 function payGauge(m, scale, lo, hi, big) {
   if (!m || !scale) return h("div", { class: "pgauge none" + (big ? " big" : "") }, h("span", { class: "pk" }, "Pay"), "No pay known yet");
   const per = m.rate ? `${m.rate}, about ${money(m.figure)} a year${m.w2 ? " as W-2" : " (a contract rate: no benefits or paid time off)"}` : "";
-  const tip = `${m.label} ${money(m.figure)}` + (per ? ` (${per})` : "") + (lo ? `; your target ${money(lo)}-${money(hi)}` : "");
+  const tip = `${m.label} ${money(m.figure)}` + (m.kind === "total" && m.uses ? ` (${m.uses}, each per year)` : "") + (per ? ` (${per})` : "") + (lo ? `; your target ${money(lo)}-${money(hi)}` : "");
   const band = lo ? h("i", { class: "pg-band", title: `Your target ${money(lo)}-${money(hi)}`,
     style: `left:${gaugePct(scale, lo)}%;width:${Math.max(1.5, Math.round((gaugePct(scale, hi) - gaugePct(scale, lo)) * 10) / 10)}%` }) : null;
   return h("div", { class: "pgauge" + (big ? " big" : ""), title: tip, role: "img", "aria-label": tip },

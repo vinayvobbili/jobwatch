@@ -72,7 +72,8 @@ def test_the_pay_details_button_opens_the_form_above_the_details_and_saving_upda
     expect(page.locator(".pay-dialog")).to_have_count(0)
     # no reload: the details are still open, and the chips show what was said
     expect(page.locator("#overlay")).to_be_visible()
-    expect(recruiter(page, "#dialog")).to_contain_text("base 165-195K, bonus 10% target, offered 180K")
+    expect(recruiter(page, "#dialog")).to_contain_text(
+        "base 165-195K, bonus 10% target = about $18K a year, offered 180K")
     card_chip = page.locator(f'[id="job-{ACME_101}"] .psrcs .psrc-recruiter')  # the card behind too
     expect(card_chip).to_contain_text("base 165-195K")
     expect(page.locator("#dialog [data-payedit]")).to_be_focused()

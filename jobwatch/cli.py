@@ -3707,12 +3707,16 @@ def build_parser() -> argparse.ArgumentParser:
                        "--offered 180K --note '195K most likely their max' --role product --career-note "
                        "'observability product, staff IC'. A field you leave out stays; an empty one "
                        "('') clears it; --clear forgets them all. Amounts like 165-195K are read, so `comps` "
-                       "can mark the highest.")
+                       "can mark the highest. What you type is kept as typed; `comps` works the pay out by the "
+                       "year (base, bonus, equity a year, the one-time sign-on apart, total a year, first year).")
     p.add_argument("key", metavar="KEY", help="the job: its key, posting id or company")
-    p.add_argument("--base", help="the base salary range they gave")
-    p.add_argument("--bonus")
-    p.add_argument("--equity")
-    p.add_argument("--signon", help="sign-on bonus")
+    p.add_argument("--base", help="the base salary range they gave (a year)")
+    p.add_argument("--bonus", help="the bonus: a percent of base is a year's, however often it is paid ('7%% "
+                   "target paid twice a year'), or a yearly figure")
+    p.add_argument("--equity", help="equity as said: '40K RSUs over 4 years', or '2000 ISO at 10 strike + 1000 RSU; "
+                   "secondary 20/share'; valued a year over its vesting (4 years when none is said), or not valued "
+                   "when a price or the vesting is missing")
+    p.add_argument("--signon", help="sign-on bonus (one-time: never in the yearly total)")
     p.add_argument("--asked", help="what you asked for")
     p.add_argument("--offered", help="what they offered")
     p.add_argument("--note", help="a few words, e.g. '195K most likely their max'")

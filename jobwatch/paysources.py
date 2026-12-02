@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from urllib.parse import quote, urlsplit
 
-from . import lca, levels
+from . import lca, levels, payyear
 from .models import Job
 
 LATER = "later"  # a Levels.fyi result not asked for yet: this list only looks up some of its jobs
@@ -166,11 +166,29 @@ def _file_url(url: str | None) -> str | None:
 
 
 def _recruiter(comp: dict | None) -> dict:
-    said = [(label, comp[k]) for k, label in RECRUITER if comp and comp.get(k)]
+    said = [(k, label, comp[k]) for k, label in RECRUITER if comp and comp.get(k)]
     if not said:
         return _src("recruiter", reason="no recruiter figures kept (jobwatch comp KEY --base 165-195K)")
-    value = ", ".join(f"{label} {v}" for label, v in said)
-    return _src("recruiter", value, tip=f"From your notes: {value}")
+    year = payyear.breakdown(comp)
+    value = ", ".join(f"{label} {v}{_by_year(year, k)}" for k, label, v in said)
+    total = year["total"]
+    extra = f"; total a year {total['label']} ({total['note']})" if total and year["scored"] == "total" else ""
+    return _src("recruiter", value, tip=f"From your notes: {value}{extra}")
+
+
+def _by_year(year: dict, key: str) -> str:
+    """What a typed bonus, equity or sign-on comes to, to follow it: " = about $12.6K a year", " (one-time)"; nothing
+    for what was already a yearly figure."""
+    if key == "signon":
+        return " (one-time)"
+    part = year.get(key) if key in ("bonus", "equity") else None
+    if not part:
+        return ""
+    if part["state"] == payyear.NOT_VALUED:
+        return f" = not valued ({part['reason']})"
+    if key == "bonus":
+        return f" = about {payyear.span(part['low'], part['high'])} a year" if part["pct"] else ""
+    return f" = {part['label']}"
 
 
 def _glassdoor(comp: dict | None, job: Job) -> dict:

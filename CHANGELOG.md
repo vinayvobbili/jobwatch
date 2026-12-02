@@ -27,6 +27,17 @@
   When nothing tells the sheets apart the button is a menu of all of them (title and modified day, newest first), and
   its tooltip names the sheet it opens. A done round opens its own date's sheet too. See Tracking, "Prep sheets".
 
+- Changed: **Comps shows pay by the year, never a multi-year total.** `jobwatch comps`, the MCP `get_comps` (new
+  `pay_year` on each opportunity), the Comps page and the Recruiter pay chip now break the pay into labelled parts:
+  base (per year), bonus (per year; a "7% target paid twice a year" is 7% of base a year), equity (per year: its value
+  over its vesting, 4 years with no cliff counted when none is said, or as it is when said to be yearly; for example
+  "1000 ISO at 10 strike + 2000 RSU; secondary 20/share" is $50K, so about $12.5K a year), the one-time sign-on kept
+  apart, **total a year** (base + bonus + equity) and **first year** (total a year + sign-on). Equity with no share
+  price, no strike or an unclear vesting says "not valued" and why, and stays out of the total, never guessed; a part
+  you did not give says "not given", never 0. What you typed is kept as typed. The pay part of the suggestion now
+  reads the total a year when a bonus or equity could be valued (its input says "total a year (base + bonus +
+  equity)"), else the base alone; the weights are unchanged. See Comparing opportunities, "Pay by the year".
+
 - Changed: **the Applications tab sorts every application into one place: Open or Closed, with Your move beside them.**
   The top row is All, Open and Closed (Open + Closed = All). Open splits into In progress (Your move, Awaiting their
   verdict) and Awaiting reply (Recent, Gone quiet, which includes snoozed ones). Closed splits into Offer (only when

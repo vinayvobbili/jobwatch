@@ -17,6 +17,7 @@ pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 PIECES = [page_const(n) for n in ("partText", "SUGGEST_PARTS", "SUGGEST_NUDGES", "HEAD_GOOD", "HEAD_BAD", "PAY_KINDS",
                                   "MEDALS", "GAUGE_STEP", "ICONS", "ROW_STYLE", "COMP_ROWS", "LIKELIHOODS", "STAND_NOTE",
                                   "STAFFING_TIPS")] \
+    + [page_function(n) for n in ("payPartCell", "payTotalCell")] \
     + [page_function(n) for n in ("staffingBadge", "sourceLabel", "sourceLinks", "scoreMoves", "rowGroup", "compRowClass", "compLabel",
                                   "compActions", "compHead", "opensStand", "srcNote", "likelihoodControl", "timingNote")] \
     + [page_function(n) for n in ("money", "scoreTone", "rankHeadline", "gaugeScale", "gaugePct", "payMarker",
@@ -447,17 +448,62 @@ console.log(JSON.stringify({
     group = {label: c[0] for label, c in zip(labels, out["chips"], strict=True)}
     assert [group[x] for x in ("Stage", "Applied", "Next step", "Next decision", "Chance of an offer")] == ["rowlab g-stand"] * 5
     assert group["Place"] == "rowlab g-process"
-    assert [group[x] for x in ("Posted pay", "Base", "Bonus", "Equity", "Sign-on", "You asked", "Offered", "Glassdoor")] \
-        == ["rowlab g-money"] * 8
+    assert [group[x] for x in ("Posted pay", "Base (per year)", "Bonus (per year)", "Equity (per year)", "Sign-on (one-time)",
+                               "Total a year", "First year", "You asked", "Offered", "Glassdoor")] == ["rowlab g-money"] * 10
+    # the pay by the year reads top to bottom: its parts, then the total a year, then the first year (with the one-time sign-on)
+    assert labels[labels.index("Base (per year)"):labels.index("First year") + 1] == [
+        "Base (per year)", "Bonus (per year)", "Equity (per year)", "Sign-on (one-time)", "Total a year", "First year"]
     assert [group[x] for x in ("Fit", "Gaps")] == ["rowlab g-fit"] * 2
     assert [group[x] for x in ("You know", "Note")] == ["rowlab g-people"] * 2
     assert group["Layoffs"] == "rowlab g-company"
     # each block's first row starts a rule, and the rows inside it don't
     starts = [label for label, cls in zip(labels, out["rowClasses"], strict=True) if "g-first" in cls]
-    assert starts[:5] == ["Stage", "Place", "Posted pay", "Fit", "You know"] and "Base" not in starts and "Gaps" not in starts
+    assert starts[:5] == ["Stage", "Place", "Posted pay", "Fit", "You know"] and "Base (per year)" not in starts and "Gaps" not in starts
     # where it stands comes first, apart from the value rows, with one caption above it; the value rows never read it
     assert labels[:5] == ["Stage", "Applied", "Next step", "Next decision", "Chance of an offer"]
     assert [i for i in range(len(labels)) if out["opens"][i]] == [0]
+
+
+def test_the_pay_rows_line_up_part_by_part_with_not_given_and_not_valued_never_zero():
+    out = run("""
+const part = (name, over) => ({ part: name, state: "valued", text: null, label: "", reason: null, ...over });
+const initech = { key: "i", kind: "job", comp: {}, pay_year: {
+  base: part("base", { text: "180K", label: "$180K", from: "base", low: 180000, high: 180000 }),
+  bonus: part("bonus", { text: "7% target paid twice a year", label: "$12.6K (7% target)", pct: "7%" }),
+  equity: part("equity", { text: "1000 ISO at 10 strike + 2000 RSU; secondary 20/share", label: "about $12.5K a year",
+    detail: "1,000 ISO x $10 spread + 2,000 RSU x $20 = $50K over 4 years (4-year vesting assumed, no cliff counted)" }),
+  signon: part("signon", { text: "15K", label: "$15K" }),
+  total: { label: "$205.1K", note: "base + bonus + equity" }, first_year: { label: "$220.1K", note: "base + bonus + equity + sign-on" } } };
+const globex = { key: "g", kind: "job", comp: {}, pay_year: {
+  base: part("base", { text: "165-195K", label: "$165K\\u2013$195K", from: "offered" }),
+  bonus: part("bonus", { state: "not given", label: "not given" }),
+  equity: part("equity", { state: "not valued", text: "4000 RSU", label: "not valued", reason: "no share price" }),
+  signon: part("signon", { state: "not valued", text: "negotiable", label: "not valued", reason: "no figure to read" }),
+  total: { label: "$165K\\u2013$195K", note: "base; equity not valued (no share price)" }, first_year: null } };
+const umbrella = { key: "u", kind: "job", comp: {}, pay_year: {
+  base: part("base", { state: "valued", label: "$170K", from: "posted" }), bonus: part("bonus", { state: "not given", label: "not given" }),
+  equity: part("equity", { state: "not given", label: "not given" }), signon: part("signon", { state: "not given", label: "not given" }),
+  total: null, first_year: null } };
+const company = { key: "company:x", kind: "company", comp: {}, pay_year: null };
+const d = { best: { base: [], total: ["i"] } };
+const getter = label => COMP_ROWS.find(r => r[0] === label)[1];
+const cells = o => ["Base (per year)", "Bonus (per year)", "Equity (per year)", "Sign-on (one-time)", "Total a year", "First year"]
+  .map(l => { const v = getter(l)(o, d); return v === null ? null : text(v); });
+const titles = o => all(getter("Equity (per year)")(o, d), n => n.attrs.title).map(n => n.attrs.title);
+console.log(JSON.stringify({ i: cells(initech), g: cells(globex), u: cells(umbrella), c: cells(company), eq: titles(initech),
+  star: byClass(getter("Total a year")(initech, d), "best").length, noStar: byClass(getter("Total a year")(globex, d), "best").length }));""")
+    i = out["i"]
+    assert i[0] == "$180K" and i[1].startswith("$12.6K (7% target)") and i[2].startswith("about $12.5K a year")
+    assert i[3].startswith("$15K") and i[4] == "$205.1Kbase + bonus + equity" and i[5].startswith("$220.1K")
+    # the grant and the vesting assumed are on hover, with the words as typed
+    assert "4-year vesting assumed" in out["eq"][0] and "As said: 1000 ISO at 10 strike" in out["eq"][0]
+    g = out["g"]
+    assert g[0].startswith("$165K–$195K (the offer)") and g[1] == "not given" and g[2].startswith("not valued (no share price)")
+    assert g[3].startswith("not valued (no figure to read)") and g[4].startswith("$165K–$195K") and "equity not valued" in g[4]
+    assert g[5] == "not valued (the sign-on has no figure)"
+    assert out["u"] == ["not given", "not given", "not given", "not given", "not given", "not given"]  # the posted pay is its own row
+    assert out["c"] == [None] * 6  # a company-only column has no pay: its cells are the dash
+    assert out["star"] == 1 and out["noStar"] == 0 and all("0" != c for c in g + i)
 
 
 def test_a_column_head_keeps_the_buttons_for_the_row_below_and_the_card():

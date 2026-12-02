@@ -171,7 +171,8 @@ class Pay:
     round: int = 5000          # the ask is rounded up to this (0: not rounded)
     today: int = 15            # Today's jobs (most relevant first) whose pay is looked up
     # Your own numbers, for the prep sheet (annual base, in the posting's currency; 0: not set). The floor is
-    # private: it is shown on your own sheet and never put in anything sent to Claude (see prep.py).
+    # private: it is shown on your own sheet and never put in anything sent to Claude (see prep.py). The Comps
+    # pay part sets a job's total a year (base + bonus + equity, when those could be valued) against the target.
     target: int = 0            # what you'd like to be offered (the low end when target_max is set)
     target_max: int = 0        # the top of a target range (0: a single target); `target: 180000-210000` sets both
     floor: int = 0             # the least you'd accept

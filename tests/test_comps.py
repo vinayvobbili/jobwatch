@@ -89,7 +89,8 @@ def test_view_lists_live_stages_best_value_first(tracked):
     assert acme["fit"] == {"score": 84, "met": 5, "total": 6, "gaps": ["Rust", "Kafka", "Go"], "stale": False}
     assert v["opportunities"][2]["fit"]["met"] == 3 and v["opportunities"][1]["fit"] is None
     assert v["best"] == {"pay": ["manual:acme:platform-engineer"], "base": ["manual:acme:platform-engineer"],
-                         "offered": [], "fit": ["manual:acme:platform-engineer"]}  # one offer isn't a comparison
+                         "offered": [], "total": ["manual:acme:platform-engineer"],
+                         "fit": ["manual:acme:platform-engineer"]}  # one offer isn't a comparison
     store.close()
 
 
@@ -124,11 +125,62 @@ def test_text_marks_the_highest_in_a_row(tracked):
     store.set_comp("acme", base="165-195K", note="max is 195K")
     store.set_comp("globex", base="150-190K")
     out = comps.text(comps.view(cfg, store))
-    assert "Acme: Platform Engineer\n" in out and "    stage: interviewing" in out and "  base: 165-195K *" in out
-    assert "  base: 150-190K\n" in out and "  posted pay: $170K–$210K *" in out and "  note: max is 195K" in out
+    assert "Acme: Platform Engineer\n" in out and "    stage: interviewing" in out \
+        and "  base (per year): $165K–$195K *\n" in out
+    assert "  base (per year): $150K–$190K\n" in out and "  posted pay: $170K–$210K *" in out
+    assert "  note: max is 195K" in out
     assert "gaps: Rust; Kafka; Go" in out and out.endswith("* highest in its row")
     assert comps.text({"stages": ["offer"], "opportunities": [], "best": {}}).startswith("Nothing to compare")
     store.close()
+
+
+def block(out: str, head: str) -> str:
+    """One company's block of `jobwatch comps`, from its heading to the blank line."""
+    return out[out.index(head):].split("\n\n")[0]
+
+
+def pay_block(text: str) -> list[str]:
+    """The lines of a block that break the pay down by the year."""
+    labels = ("base (per year)", "bonus (per year)", "equity (per year)", "one-time sign-on", "total a year",
+              "first year")
+    return [line for line in text.splitlines() if line.strip().startswith(labels)]
+
+
+def test_cli_prints_the_pay_by_the_year_part_by_part(tracked, capsys):
+    c = ["-c", str(tracked)]
+    cli.main([*c, "comp", "initech", "--base", "180K", "--bonus", "7% target paid twice a year",
+              "--equity", "1000 ISO at 10 strike + 2000 RSU; secondary 20/share", "--signon", "15K"])
+    cli.main([*c, "comp", "globex", "--base", "165-195K", "--bonus", "10%", "--equity", "4000 RSU"])
+    cli.main([*c, "comp", "acme", "--base", "170K", "--equity", "some RSUs"])
+    capsys.readouterr()
+    cli.main([*c, "comps"])
+    out = capsys.readouterr().out
+    assert pay_block(block(out, "Initech: ML Engineer\n")) == [
+        "  base (per year): $180K",
+        "  bonus (per year): $12.6K (7% target)",
+        "  equity (per year): about $12.5K a year (1,000 ISO x $10 spread + 2,000 RSU x $20 = $50K over 4 years "
+        "(4-year vesting assumed, no cliff counted))",
+        "  one-time sign-on: $15K (not in the yearly total)",
+        "  total a year: $205.1K (base + bonus + equity)",
+        "  first year: $220.1K (total a year + sign-on)"]
+    assert pay_block(block(out, "Globex: Data Lead\n")) == [  # the highest in a row is starred
+        "  base (per year): $165K–$195K *",
+        "  bonus (per year): $16.5K–$19.5K (10% of base)",
+        "  equity (per year): not valued (no share price)",
+        "  one-time sign-on: not given",
+        "  total a year: $181.5K–$214.5K (base + bonus; equity not valued (no share price)) *"]
+    assert pay_block(block(out, "Acme: Platform Engineer\n")) == [
+        "  base (per year): $170K",
+        "  bonus (per year): not given",
+        "  equity (per year): not valued (no amount to read)",
+        "  one-time sign-on: not given",
+        "  total a year: $170K (base; equity not valued (no amount to read))"]
+    assert pay_block(block(out, "Initech: ML Engineer\n")) and "equity (per year): 0" not in out
+    # what was typed is kept as typed
+    cli.main([*c, "comps", "--format", "json", "initech"])
+    [row] = json.loads(capsys.readouterr().out)["opportunities"]
+    assert row["comp"]["equity"] == "1000 ISO at 10 strike + 2000 RSU; secondary 20/share"
+    assert row["pay_year"]["total"]["mid"] == 205100 and row["pay_year"]["equity"]["annual"] == 12500
 
 
 def test_cli_sets_clears_and_compares(tracked, capsys):
@@ -327,9 +379,49 @@ def test_the_pay_marker_is_the_figure_the_pay_part_reads(tracked):
     s = comps.view(config.load(tracked), store)["suggestion"]
     assert (s["target_low"], s["target_high"]) == (150000, 170000)
     pay = {r["company"]: r["pay"] for r in s["ranking"]}
-    assert pay["Initech"] == {"kind": "offered", "figure": 190000, "rate": None, "w2": False}
-    assert pay["Acme"] == {"kind": "base", "figure": 187200, "rate": "$90/hr", "w2": True}
-    assert pay["Globex"] == {"kind": "posted", "figure": 175000, "rate": None, "w2": False}
+    assert pay["Initech"] == {"kind": "offered", "figure": 190000, "uses": "base only", "rate": None, "w2": False}
+    assert pay["Acme"] == {"kind": "base", "figure": 187200, "uses": "base only", "rate": "$90/hr", "w2": True}
+    assert pay["Globex"] == {"kind": "posted", "figure": 175000, "uses": "base only", "rate": None, "w2": False}
+    store.close()
+
+
+def test_the_pay_part_reads_the_total_a_year_when_a_bonus_or_equity_adds_to_the_base(tracked):
+    cfg = config.load(tracked)
+    store = Store(cfg.state)
+    store.set_comp("initech", base="150K", bonus="10% target", equity="$80K RSUs over 4 years", signon="30K")
+    store.set_comp("globex", base="150K", signon="30K")  # a sign-on is one-time: the base alone is read
+    s = comps.view(cfg, store)["suggestion"]
+    pay = {r["company"]: r["pay"] for r in s["ranking"]}
+    assert pay["Initech"] == {"kind": "total", "figure": 185000, "uses": "base + bonus + equity", "rate": None,
+                              "w2": False}
+    assert (pay["Globex"]["kind"], pay["Globex"]["figure"]) == ("base", 150000)
+    inputs = {r["company"]: r["parts"]["pay"]["input"] for r in s["ranking"]}
+    assert inputs["Initech"] == "$185K total a year (base + bonus + equity) vs the best of these"
+    assert inputs["Globex"] == "$150K base told vs the best of these"
+    # the weights are untouched
+    assert s["weights"] == config.load(tracked).comps.weights
+    out = comps.suggestion_text(s)
+    assert "pay reads the total a year (base + bonus + equity, each per year" in out and "else the base alone" in out
+    store.close()
+
+
+def test_the_pay_score_of_a_total_equals_that_of_the_same_figure_typed_as_a_base(tracked):
+    cfg = config.load(tracked)
+    store = Store(cfg.state)
+    store.set_comp("initech", base="150K", bonus="10%", equity="$80K RSUs over 4 years")
+    store.set_comp("globex", base="185K")
+    score = {r["company"]: r["parts"]["pay"]["score"] for r in comps.view(cfg, store)["suggestion"]["ranking"]}
+    assert score["Initech"] == score["Globex"] == 80  # both are the best of these: ratio 1
+    store.close()
+
+
+def test_worth_reads_the_same_total(tracked):
+    cfg = config.load(tracked)
+    store = Store(cfg.state)
+    store.set_comp("initech", base="150K", bonus="10%", equity="$80K RSUs over 4 years")
+    job = store.find("initech")[0]
+    got = comps.worth(cfg, store, [(job, None)])[job.key]["parts"]["pay"]
+    assert "$185K total a year (base + bonus + equity)" in got["input"]
     store.close()
 
 
