@@ -80,8 +80,9 @@ def test_the_presets_fill_in_a_base_url_and_custom_leaves_it_blank(server, mac):
     status, data = call(server, "/api/ai/providers", method="GET")
     assert status == 200 and data["keychain"] is True and data["providers"] == []
     by_id = {p["id"]: p for p in data["presets"]}
-    assert list(by_id) == ["openrouter", "groq", "google", "custom"]
+    assert list(by_id) == ["openrouter", "groq", "google", "vercel", "custom"]
     assert by_id["openrouter"]["url"].startswith("https://openrouter.ai")
+    assert by_id["vercel"]["url"] == "https://ai-gateway.vercel.sh/v1" and by_id["vercel"]["name"] == "vercel"
     assert by_id["custom"]["url"] == ""
     assert all(p["url"].startswith("https://") for p in data["presets"][:-1])
 
@@ -106,6 +107,27 @@ def test_a_bad_name_or_url_is_refused(server, mac, watchlist, body, why):
     status, data = call(server, "/api/ai/providers/add", body)
     assert status == 400 and why in data["error"]
     assert "providers" not in scoring_of(watchlist)
+
+
+def test_the_vercel_preset_reads_the_keychain_item_shortlist_ai_uses(server, mac, watchlist):
+    """One `security add-generic-password -s vercel-ai-gateway` serves jobwatch and shortlist-ai's vercel backend."""
+    preset = next(p for p in providers.PRESETS if p["id"] == "vercel")
+    assert call(server, "/api/ai/providers/add", {"name": preset["name"], "url": preset["url"]})[0] == 200
+    assert scoring_of(watchlist)["providers"] == {"vercel": {"url": preset["url"], "keychain": "vercel-ai-gateway"}}
+    assert config.load(watchlist).provider("vercel").item == "vercel-ai-gateway"
+    _, data = call(server, "/api/ai/providers", method="GET")
+    assert data["providers"][0]["item"] == "vercel-ai-gateway" and data["providers"][0]["env"] == "VERCEL_API_KEY"
+    assert [link["label"] for link in data["providers"][0]["links"]] == [link["label"] for link in preset["links"]]
+    status, saved = call(server, "/api/ai/providers/key", {"name": "vercel", "key": KEY})
+    assert status == 200 and saved == {"saved": True, "item": "vercel-ai-gateway"}
+    (cmd, kw), = mac.calls
+    assert "-s vercel-ai-gateway " in kw["input"] and KEY not in "".join(cmd)
+
+
+def test_a_preset_without_a_keychain_item_leaves_the_default(server, mac, watchlist):
+    assert call(server, "/api/ai/providers/add", {"name": "router", "url": "https://openrouter.ai/api/v1"})[0] == 200
+    assert scoring_of(watchlist)["providers"] == {"router": {"url": "https://openrouter.ai/api/v1"}}
+    assert config.load(watchlist).provider("router").item == "jobwatch-router"
 
 
 def test_the_same_name_twice_is_refused(server, mac):

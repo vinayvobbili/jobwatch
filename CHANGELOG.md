@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added: **Vercel AI Gateway is a preset in Settings → AI & fit scores → Cloud providers.** Pick it and the base URL
+  (`https://ai-gateway.vercel.sh/v1`) and the name `vercel` are filled in, and the provider's keychain item is
+  `vercel-ai-gateway` (not `jobwatch-vercel`), the one shortlist-ai's `--backend vercel` and `shortlist vercel-eval`
+  read, so one `security add-generic-password -s vercel-ai-gateway -a "$USER" -w` serves both. Models are gateway ids
+  (`amazon/ergo-1.0`, `alibaba/qwen3.7-flash`); a preset that names a keychain item writes it into the provider's
+  block when it is added.
+
 - Fixed: **the full test suite no longer fails by order, and a refused `jobwatch dev` leaves no dev mode behind.**
   `serve_dev` marked its process as dev (nothing shown, nothing written to Reminders) before checking that the page was
   safe to start, and left the mark when it refused; on a parallel test worker every later test then ran as "dev" and

@@ -19,7 +19,9 @@ from .score import Provider
 KEY = re.compile(r"[A-Za-z0-9._~+/=:-]{8,512}")
 TIMEOUT = 30  # seconds for one call
 
-# Where the page's picker starts: the base url each hosted API documents. "name" is the suggested provider name.
+# Where the page's picker starts: the base url each hosted API documents. "name" is the suggested provider name;
+# "keychain", when there is one, the macOS item the provider's key goes in (else jobwatch-<name>): Vercel's is the
+# one shortlist-ai's vercel backend reads, so a single `security add-generic-password` serves both.
 PRESETS = (
     {"id": "openrouter", "label": "OpenRouter", "name": "openrouter", "url": "https://openrouter.ai/api/v1",
      "links": [{"label": "Keys", "url": "https://openrouter.ai/settings/keys"},
@@ -31,6 +33,10 @@ PRESETS = (
      "url": "https://generativelanguage.googleapis.com/v1beta/openai",
      "links": [{"label": "Keys", "url": "https://aistudio.google.com/apikey"},
                {"label": "Usage", "url": "https://aistudio.google.com/usage"}]},
+    {"id": "vercel", "label": "Vercel AI Gateway", "name": "vercel", "url": "https://ai-gateway.vercel.sh/v1",
+     "keychain": "vercel-ai-gateway",
+     "links": [{"label": "Docs", "url": "https://vercel.com/docs/ai-gateway"},
+               {"label": "Model list", "url": "https://ai-gateway.vercel.sh/v1/models"}]},
     {"id": "custom", "label": "Custom (any OpenAI-compatible API)", "name": "", "url": "", "links": []},
 )
 
@@ -193,7 +199,8 @@ def check(p: Provider, key: str, model: str) -> dict:
 
 def add(scoring: dict, name: str, url: str) -> dict:
     """The scoring section with provider `name` at `url` added. ValueError says what's wrong with either. The
-    keychain item is left to default (jobwatch-<name>); config.save checks the result in full."""
+    keychain item is the one of the preset at that url, when it names one, else it is left to default
+    (jobwatch-<name>); config.save checks the result in full."""
     name, url = (name or "").strip(), (url or "").strip().rstrip("/")
     if not _PROVIDER_NAME.fullmatch(name) or name in BACKENDS:
         raise ValueError(f"a provider's name is lowercase letters, digits, dashes and underscores (not "
@@ -203,7 +210,8 @@ def add(scoring: dict, name: str, url: str) -> dict:
     have = dict(scoring.get("providers") or {})
     if name in have:
         raise ValueError(f"there is a provider named {name} already")
-    return {**scoring, "providers": {**have, name: {"url": url}}}
+    keychain = next((p["keychain"] for p in PRESETS if p.get("keychain") and p["url"] == url), "")
+    return {**scoring, "providers": {**have, name: {"url": url, **({"keychain": keychain} if keychain else {})}}}
 
 
 def remove(scoring: dict, name: str) -> dict:
