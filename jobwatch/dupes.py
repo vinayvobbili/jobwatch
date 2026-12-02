@@ -79,16 +79,29 @@ _URL = re.compile(r"(?:https?://)?(?:[\w-]+\.)+[a-z]{2,}/[^\s<>\"')]+", re.I)
 _REPOSTED = re.compile(r"\bre-?post(?:ed|ing)?\b", re.I)
 
 
-def company_key(name: str) -> str:
-    """A company's name with case, punctuation and suffixes set aside: "Globex Investments" and "globex",
-    "Initech, Inc." and "initech". Names that are really different ("Hewlett Packard Enterprise", "hpe") stay
-    different."""
+def company_words(name: str) -> list[str]:
+    """A company's name as lowercase words, with a leading "the" and trailing suffixes (Inc, Investments) set aside."""
     words = re.findall(r"[a-z0-9]+", name.lower().replace("&", " and "))
     if words[:1] == ["the"] and len(words) > 1:
         words = words[1:]
     while len(words) > 1 and words[-1] in _COMPANY_SUFFIXES:
         words.pop()
-    return "".join(words)
+    return words
+
+
+def company_key(name: str) -> str:
+    """A company's name with case, punctuation and suffixes set aside: "Globex Investments" and "globex",
+    "Initech, Inc." and "initech". Names that are really different ("Hewlett Packard Enterprise", "hpe") stay
+    different."""
+    return "".join(company_words(name))
+
+
+def company_extends(a: str, b: str) -> bool:
+    """One name is the other with more words after it ("Initech United" and "Initech": a site's longer legal name),
+    suffixes and case aside. Looser than company_key, for a caller that also has the job's title to go on."""
+    x, y = company_words(a), company_words(b)
+    short, long_ = sorted((x, y), key=len)
+    return bool(short) and long_[:len(short)] == short
 
 
 def company_names(source: str, board: str, name: str = "") -> set[str]:

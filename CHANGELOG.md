@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Fixed: **MyGreenhouse's Applications page no longer adds a second record for a company it spells with more words.** Its
+  card said "Initech United" for the application tracked as "Initech", so `--add-applications` tracked it again. A card
+  now counts as the tracked application when its company is the tracked one with words added or dropped after the name
+  (suffixes and case aside) and the title matches; the same title at another company is still missing.
+- Added: **`jobwatch remove KEY`** takes one wrongly tracked job out with what was kept about it (a duplicate an import
+  added). A dry run unless `--apply`, which copies the database first. A job that holds interview rounds, pay notes, drafted
+  replies, a saved package or a note of your own is listed and stays unless `--force`; a job another one points to as its
+  twin is never removed.
+
 - Added: **MyGreenhouse (my.greenhouse.io) lists and Applications page, for `import-list`, the MCP `import_job_list` and
   the extension's Read the jobs on this list.** A MyGreenhouse job ("Recommended jobs", a search) is the company's own
   Greenhouse posting (`/jobs/<board>/<id>`): it is read from that board whether the board is watched or not and tracked

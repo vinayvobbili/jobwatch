@@ -153,7 +153,7 @@ def reconcile(cfg, store: Store, apps, today: date | None = None, add: bool = Fa
             row.outcome, row.key = "repeated", seen[key].key
             out.rows.append(row)
             continue
-        found = tracked.match(rec.company, rec.title)
+        found = tracked.match(rec.company, rec.title, longer=True)
         if found:
             job, state = store.find(found)
             row.key, row.status, row.jobwatch_day = found, state["status"], state.get("applied_at")
@@ -187,7 +187,7 @@ def add_missing(cfg, store: Store, rows: list[dict], today: date | None = None) 
             skipped.append({"company": company, "title": title, "why": "no company or title"})
         elif not re.fullmatch(r"\d{4}-\d\d-\d\d", day):
             skipped.append({"company": company, "title": title, "why": "no day to record it on"})
-        elif key := tracked.match(company, title):
+        elif key := tracked.match(company, title, longer=True):
             skipped.append({"company": company, "title": title, "why": f"already tracked as {key}"})
         else:
             link = str(r.get("link") or "")

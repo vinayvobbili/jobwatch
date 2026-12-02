@@ -74,6 +74,7 @@ from . import (
     rehearse,
     relink,
     reminders,
+    remove,
     reply,
     report,
     resolve,
@@ -1861,6 +1862,24 @@ def cmd_prune(args, cfg, store):
     print(f"Copy of the database: {prune.copy_before(store)}")
     prune.apply(store, p)
     print(f"State file {size / 1e6:,.0f} MB -> {store.path.stat().st_size / 1e6:,.0f} MB")
+
+
+def cmd_remove(args, cfg, store):
+    """Take one wrongly tracked job out, with what was kept about it: a dry run, or --apply (see remove.py)."""
+    p = remove.plan(store, args.key)
+    print(f"{p.label}  `{p.key}`")
+    if p.blocked:
+        raise SystemExit(f"jobwatch: not removable: {p.blocked}")
+    if p.held:
+        print(f"It holds {', '.join(p.held)}" + ("." if args.force else ": --force removes it with them."))
+    if not args.apply:
+        print("Nothing changed: add --apply to remove it (after a copy of the database).")
+        return
+    if p.held and not args.force:
+        raise SystemExit(f"jobwatch: {p.key} holds {', '.join(p.held)}: add --force to remove it with them")
+    print(f"Copy of the database: {prune.copy_before(store)}")
+    remove.apply(store, p, force=args.force)
+    print(f"Removed {p.key}.")
 
 
 def _tidy_line(found: dict) -> str:
@@ -3888,6 +3907,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--days", type=int, default=prune.DAYS, help=f"how old a job is, in days (default {prune.DAYS})")
     p.add_argument("--apply", action="store_true", help="do it: copy the database first, then VACUUM")
     p.set_defaults(func=cmd_prune)
+
+    p = sub.add_parser("remove", help="take one wrongly tracked job out (a duplicate an import added under another "
+                       "spelling of the company) with what was kept about it. A dry run unless --apply; a job that "
+                       "holds rounds, pay notes, a package or a note of your own needs --force")
+    p.add_argument("key", metavar="KEY", help="the job's key (a unique ending of it works)")
+    p.add_argument("--apply", action="store_true", help="do it: copy the database first")
+    p.add_argument("--force", action="store_true", help="remove it although it holds what you kept (listed first)")
+    p.set_defaults(func=cmd_remove)
 
     p = sub.add_parser("tidy", help="clear what only a live application has from the ones that are over: a rejected "
                        "or withdrawn application keeps no next step, follow-up day or unfinished round (marking one "

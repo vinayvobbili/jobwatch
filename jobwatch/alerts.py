@@ -849,6 +849,7 @@ class _Tracked:
     def __init__(self, store: Store):
         self.links: dict[str, str] = {}
         self.names: dict[str, list[tuple[str, str]]] = {}
+        self.labels: dict[str, str] = {}  # each of those names, as the job spells its company
         self.store = store
         self.added: dict[str, Job] = {}  # the jobs taken in since; the rest are read from the store when asked for
         self.closed: set[str] = set()  # the keys of the jobs whose posting is marked closed
@@ -869,15 +870,26 @@ class _Tracked:
         if job.url:
             self.links.setdefault(clean_link(job.url), job.key)
         for name in {job.display_company, job.company}:
-            self.names.setdefault(linkedin._bare(name.replace("-", " ")), []).append((job.title, job.key))
+            bare = linkedin._bare(name.replace("-", " "))
+            self.names.setdefault(bare, []).append((job.title, job.key))
+            self.labels.setdefault(bare, name.replace("-", " "))
 
-    def match(self, company: str, title: str, url: str = "") -> str | None:
-        if url and (key := self.links.get(clean_link(url))):
-            return key
+    def _titled(self, bare: str, title: str) -> list[str]:
         # The same words, or the same once punctuation and seniority's spelling are set aside ("Sr." and "Senior")
         key = dupes.title_key(title)
-        same = [k for t, k in self.names.get(linkedin._bare(company), [])
+        return [k for t, k in self.names.get(bare, [])
                 if linkedin.same_words(t, title) or (key[0] and dupes.title_key(t) == key)]
+
+    def match(self, company: str, title: str, url: str = "", longer: bool = False) -> str | None:
+        """The tracked job at this company with this title. longer: a company whose name is another's with more
+        words ("Initech United", "Initech") counts as the same, for a list that spells companies its own way."""
+        if url and (key := self.links.get(clean_link(url))):
+            return key
+        same = self._titled(linkedin._bare(company), title)
+        if not same and longer:
+            for bare, label in self.labels.items():
+                if dupes.company_extends(label, company):
+                    same += self._titled(bare, title)
         # One whose posting is open before one marked closed: a job posted again is tracked beside the old one
         return next((k for k in same if k not in self.closed), same[0] if same else None)
 

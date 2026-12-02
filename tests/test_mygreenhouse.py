@@ -223,3 +223,29 @@ def test_the_extension_reads_the_applications_and_adds_the_missing_ones_on_a_cli
     again = json.loads(data)  # a second click adds nothing: it is tracked now
     assert again["added"] == [] and len(again["skipped"]) == 1
     assert request(server, "POST", "/ext/add-applications", {"applications": "nope"}, headers=ok)[0] == 400
+
+
+def test_a_longer_company_name_is_the_same_company_for_an_application_with_the_same_title(setup):
+    """MyGreenhouse's card says "Initech United" for the company tracked as Initech: not a second application."""
+    cfg, store = setup
+    apps = joblist.records([
+        app("Staff Security Engineer", "Initech United", "31 minutes ago"),  # Initech, under its longer name
+        app("Detection Engineer", "Globex", "Last week"),                    # Globex Corporation, under a shorter one
+        app("Platform Engineer", "Umbrella Pharma", "Last week"),            # Umbrella, rejected there
+        app("Chief Engineer", "Initech United", "Last week"),                # another title: still missing
+        app("Staff Security Engineer", "Hooli United", "Last week")])        # another company: still missing
+    r = mygreenhouse.reconcile(cfg, store, apps, TODAY)
+    assert [row.outcome for row in r.rows] == ["same", "other", "other", "missing", "missing"]
+    assert r.rows[0].key.startswith("manual:initech:") and r.rows[1].key.startswith("manual:globex")
+    assert r.rows[3].key == "" and "2 missing" in "\n".join(mygreenhouse.summary(r))
+
+
+def test_an_application_under_a_longer_company_name_is_not_added_a_second_time(setup):
+    cfg, store = setup
+    before = len(list(store.iter_jobs()))
+    r = mygreenhouse.reconcile(cfg, store, joblist.records([app("Staff Security Engineer", "Initech United")]),
+                               TODAY, add=True)
+    assert r.rows[0].outcome == "same" and len(list(store.iter_jobs())) == before
+    got = mygreenhouse.add_missing(cfg, store, [{"company": "Initech United", "title": "Staff Security Engineer",
+                                                 "applied_on": "2026-12-01"}], TODAY)
+    assert got["added"] == [] and "already tracked" in got["skipped"][0]["why"]
