@@ -16,8 +16,8 @@ from collections import Counter
 from dataclasses import replace
 from urllib.parse import quote_plus, urlparse
 
+from . import appstatus, dupes, jobpass, quiet, report, rounds, sources, suggest
 from . import contacts as people
-from . import dupes, jobpass, quiet, report, rounds, sources, suggest
 from .boardfirst import alert_link
 from .config import Config, ConfigError
 from .config import mark_staffing as mark_company
@@ -179,6 +179,7 @@ def _job(store: Store, job: Job, rec: dict, index: dupes.Index, quiet_found: dic
             "status_at": _day(rec.get("status_at")), "next_step": rec.get("next_step"),
             "round": rec.get("round"), "length": rounds.length_of(rec), "follow_up": rec.get("follow_up"),
             "due": report.follow_up_due(rec, (quiet_found or {}).get(job.key)), "note": rec.get("note"),
+            "follow": report.follow_kind(rec),
             "via": rec.get("via"), "package": pkg, "has_package": any(pkg.values()),
             "duplicate_of": same.to_dict() if same else None}
 
@@ -186,6 +187,7 @@ def _job(store: Store, job: Job, rec: dict, index: dupes.Index, quiet_found: dic
 def _listed(cfg: Config, store: Store, rows: list[tuple[Job, dict]], index: dupes.Index,
             quiet_found: dict) -> list[dict]:
     """The jobs of a company's page, one dict each (see _job), with whether the firm is a staffing one."""
+    appstatus.annotate(store, rows)  # a follow-up day before a scheduled round is not due, and not listed
     return [{**_job(store, j, rec, index, quiet_found), "staffing": cfg.staffing(j), "agency": j.agency or None}
             for j, rec in rows]
 
@@ -421,8 +423,9 @@ def _line(j: dict) -> list[str]:
     if place := place_text(j.get("locations")):
         facts.append(place)
     out = [f"  {j['company'] + ': ' if j.get('company') else ''}{j['title']}", f"    {' · '.join(facts)}"]
-    if j["next_step"] or j["follow_up"]:
-        step = " · ".join(x for x in (j["next_step"], f"follow up {j['follow_up']}" if j["follow_up"] else "") if x)
+    follow = (f"follow up {j['follow_up']}" + (" (after the round)" if j.get("follow") == report.AFTER_ROUND else "")
+              if j["follow_up"] and j.get("follow") != report.HIDDEN else "")  # none before a scheduled round
+    if step := " · ".join(x for x in (j["next_step"], follow) if x):
         out.append(("    Due: " if j["due"] else "    Next: ") + step)
     if j["note"]:
         shown, cut = note_preview(j["note"])

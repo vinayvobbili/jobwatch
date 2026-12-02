@@ -141,7 +141,7 @@ def home_context(cfg: Config, store: Store) -> str:
         bits = [f"{j.display_company} — {j.title}: {rec['status']}",
                 f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
                 f"next step: {rec['next_step']}" if rec.get("next_step") else "",
-                f"follow up {rec['follow_up']}{due}" if rec.get("follow_up") else "",
+                f"{report.follow_phrase(rec)}{due}" if report.follow_phrase(rec) else "",
                 f"note: {rec['note']}" if rec.get("note") else ""]
         out.append("- " + " | ".join(b for b in bits if b))
     out += ["", learn.summary(learn.gather(cfg, store, entries=d.entries))]

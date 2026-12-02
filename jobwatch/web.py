@@ -52,6 +52,7 @@ from . import (
     autoread,
     backup,
     boardfirst,
+    cardfields,
     challenge,
     chat,
     closed_notice,
@@ -79,6 +80,7 @@ from . import (
     mock,
     morning,
     mygreenhouse,
+    notelog,
     offices,
     onboard,
     outreach,
@@ -1915,7 +1917,10 @@ class App:
             closed_notice.collect(store)  # postings that closed since the page last asked
             notices = closed_notice.unseen(store)
             new = {n["key"] for n in notices}
-            on_rounds = timeline.summaries(store, rows)
+            tls = timeline.timelines(store, rows)
+            on_rounds = timeline.summaries(store, rows, tls)
+            kept = store.comps()
+            today_on = date.today()
             interviewed = reached.find(store, [r for r in rows if r[1]["status"] in ENDED])  # how far the ended got
             fits = store.scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id)) \
                 if cfg.resume and cfg.resume.is_file() else {}  # the card's fit chip and the fit sort
@@ -1923,7 +1928,7 @@ class App:
             return {"rounds_found": timeline.found_counts(store, rows), "stages": STAGES,
                     "reach_stages": reached.stages(), "layout": appstatus.layout(),
                     "today": date.today().isoformat(), "reminders": reminders.enabled(cfg),
-                    "cold_days": cfg.quiet.cold,
+                    "cold_days": cfg.quiet.cold, "sheets_base": self._sheets_base(store),
                     "closed_notices": [{k: n[k] for k in ("key", "company", "title", "status", "day", "application",
                                                           "action")} for n in notices],
                     "applications": comps.with_told([
@@ -1937,6 +1942,10 @@ class App:
                  "closed_day": closed_notice.local_day(rec.get("closed")), "closed_new": j.key in new,
                  "closed_state": closed_state(rec),
                  "snoozed_until": quiet.snoozed_until(rec), "rounds": on_rounds.get(j.key),
+                 "card": cardfields.build(rec, tls[j.key], places[j.key]["follow"], today_on,
+                                          None if rec["status"] in ENDED else interviews.sheet_fields(
+                                              cfg.prep.sheets, j, rec), kept.get(j.key)),
+                 "note_entries": notelog.entries(rec.get("note")), "note_count": notelog.count(rec.get("note")),
                  "reached": interviewed.get(j.key) and {k: interviewed[j.key][k]
                                                         for k in ("stage", "rounds", "evidence")},
                  "package": Package(store.packages, j.key).summary(),
@@ -2247,6 +2256,7 @@ class App:
                         stored=store.rounds_for([job.key]).get(job.key, [])),
                     **self._pay(cfg, store, [(job, None)]).get(job.key, {}),
                     "rounds": timeline.payload(store, job, rec),
+                    "follow": appstatus.follow_for(store, job, rec),
                     "closed_state": closed_state(rec),
                     "closed_how": store.closed_how(job.key) if closed_state(rec) == "closed" else None,
                     **{k: rec.get(k) for k in ("status", "status_at", "note", "closed", "first_seen", "next_step",

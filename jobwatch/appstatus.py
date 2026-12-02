@@ -27,7 +27,7 @@ from datetime import date
 
 from . import interviews, reached
 from .quiet import snoozed_until
-from .report import follow_up_due
+from .report import AFTER_ROUND, HIDDEN, follow_kind, follow_up_due
 from .store import ENDED
 
 OPEN, CLOSED = "open", "closed"
@@ -97,7 +97,7 @@ def _move(rec: dict, q: dict | None, today: date, round_day: str | None) -> dict
     """The one reason an open application is on you, or None."""
     if round_day:
         return {"kind": "round", "text": f"Round to prep on {_day_text(round_day, today)}", "day": round_day}
-    if follow_up_due(rec, q, today.isoformat()):
+    if follow_up_due(rec, q, today.isoformat(), round_day):
         return {"kind": "followup", "text": f"Follow-up due {_day_text(rec['follow_up'], today)}",
                 "day": rec["follow_up"]}
     step = (rec.get("next_step") or "").strip()
@@ -110,18 +110,84 @@ def place(rec: dict, q: dict | None = None, today: str | None = None, round_day:
           reach: str = reached.NONE) -> dict:
     """The place of one application: top (open, closed), chip, sub ("" when its chip has none) and move (None, or
     {kind, text}). `q` is its quiet.assess, `round_day` the first day (ISO) of a round scheduled from today on, and
-    `reach` how far it got when it is rejected (reached.find's stage, "none" when nothing is recorded)."""
+    `reach` how far it got when it is rejected (reached.find's stage, "none" when nothing is recorded). `follow` is
+    how its follow-up day relates to that round (report.follow_kind): the page shows no follow-up chip for "hidden"."""
     day = date.fromisoformat(today) if today else date.today()
     status = rec["status"]
     if status in ENDED or status == "offer":
         chip = {"rejected": "rejected", "withdrawn": "withdrawn", "closed": "position_closed"}.get(status, "offer")
         sub = ("other" if reach == "informal" else reach) if chip == "rejected" else ""
-        return {"top": CLOSED, "chip": chip, "sub": sub, "move": None}
+        return {"top": CLOSED, "chip": chip, "sub": sub, "move": None, "follow": follow_kind(rec, round_day)}
     move = _move(rec, q, day, round_day)
+    follow = follow_kind(rec, round_day)
     if status in IN_PROGRESS_STATUSES:
-        return {"top": OPEN, "chip": "in_progress", "sub": "your_move" if move else "verdict", "move": move}
+        return {"top": OPEN, "chip": "in_progress", "sub": "your_move" if move else "verdict", "move": move,
+                "follow": follow}
     quiet = bool(snoozed_until(rec, day) or q)
-    return {"top": OPEN, "chip": "awaiting", "sub": "quiet" if quiet else "recent", "move": move}
+    return {"top": OPEN, "chip": "awaiting", "sub": "quiet" if quiet else "recent", "move": move, "follow": follow}
+
+
+def _short_day(value: str, today: date) -> str:
+    d = date.fromisoformat(value)
+    return f"{d:%b} {d.day}" + (f", {d.year}" if d.year != today.year else "")
+
+
+def _relative(value: str, today: date) -> str:
+    n = (date.fromisoformat(value) - today).days
+    return ("today" if n == 0 else "tomorrow" if n == 1 else "yesterday" if n == -1 else
+            f"in {n} days" if n > 0 else f"{-n} days ago")
+
+
+def follow_text(day: str | None, kind: str, today: date) -> str:
+    """The follow-up chip's words, the same the page draws: "Follow up Dec 3 · tomorrow", or "Follow up Dec 14 · after
+    the round" when it falls after the next scheduled round; "" when there is none or it is before the round (then it
+    is not shown at all). Never a bare date."""
+    if not day or kind in ("", HIDDEN):
+        return ""
+    return f"Follow up {_short_day(day, today)} · " + ("after the round" if kind == AFTER_ROUND
+                                                       else _relative(day, today))
+
+
+FOLLOW_TIP = "The day to check in if you haven't heard back."
+FOLLOW_AFTER_TIP = "The day to check in after the round, if you haven't heard back."
+
+
+def rounds_of(store, rows: list[tuple], today: str | None = None) -> dict[str, str]:
+    """{job key: the first day (ISO) of a round scheduled from today on} for the open applications in `rows`: what
+    the "next: <round> <day>" chip and "Round to prep" read. Two reads however many applications there are."""
+    day = today or date.today().isoformat()
+    stored = store.rounds_for()
+    opened = [r for r in rows if r[1]["status"] not in ENDED]
+    return scheduled_rounds(stored, interviews.upcoming(opened, date.fromisoformat(day), stored=stored), day)
+
+
+def annotate(store, rows: list[tuple], today: str | None = None) -> list[tuple]:
+    """Give each open application's record its `next_round` (the day of its next scheduled round, when it has one),
+    so report.follow_up_due and every list and count built on it ignore a follow-up day that is before the round.
+    Store.applications calls this; the rows come back as given."""
+    recs = {job.key: rec for job, rec in rows}
+    for key, day in rounds_of(store, rows, today).items():
+        if key in recs:
+            recs[key]["next_round"] = day
+    return rows
+
+
+def follow_for(store, job, rec: dict, today: str | None = None) -> str:
+    """report.follow_kind of one application (for the Details dialog and the Comps table, which have one record
+    and not the whole list): "" for none, "hidden" before a scheduled round, "after_round", "plain"."""
+    return follow_kind(rec, rounds_of(store, [(job, rec)], today).get(job.key))
+
+
+def follow_warning(store, key: str, today: str | None = None) -> str:
+    """One line for `jobwatch mark --follow-up` and the assistant's tool when the saved follow-up day is before the
+    application's next scheduled round (it is kept, but hidden until then); "" otherwise."""
+    job, rec = store.find(key)
+    day = rounds_of(store, [(job, rec)], today).get(job.key)
+    if follow_kind(rec, day) != HIDDEN:
+        return ""
+    when = date.fromisoformat(day)
+    return (f"  {job.key}: the follow-up day {rec['follow_up']} is before the round on {when:%a %b} {when.day} "
+            f"({day}), so it stays hidden and nothing is due until then; it is saved.")
 
 
 def scheduled_rounds(stored: dict[str, list[dict]], upcoming=(), today: str | None = None) -> dict[str, str]:
@@ -153,9 +219,7 @@ def for_store(store, rows: list[tuple], found: dict[str, dict] | None = None, to
     far the ended ones got once (`reach`, when the caller has reached.find's answer already), never a query per
     application. The page, `jobwatch applications` and the assistant's tool all come here, so their counts agree."""
     day = today or date.today().isoformat()
-    stored = store.rounds_for()
-    opened = [r for r in rows if r[1]["status"] not in ENDED]
-    rounds = scheduled_rounds(stored, interviews.upcoming(opened, date.fromisoformat(day), stored=stored), day)
+    rounds = rounds_of(store, rows, day)
     if reach is None:
         reach = reached.find(store, [r for r in rows if r[1]["status"] in ENDED])
     return places(rows, found, day, rounds, reach)

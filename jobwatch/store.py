@@ -1226,11 +1226,14 @@ class Store:
 
     def applications(self) -> list[tuple[Job, dict]]:
         """Everything applied to. Open applications come first, those with the soonest follow-up day at the top,
-        then the most recent; rejected, withdrawn and closed-by-company ones last."""
+        then the most recent; rejected, withdrawn and closed-by-company ones last. Each open one's record carries
+        `next_round` when a round is scheduled (appstatus.annotate), so a follow-up day before it is never due."""
+        from . import appstatus  # appstatus reads this module's ENDED
+
         rows = self.jobs(STAGES, include_closed=True)
         rows.sort(key=lambda r: r[1]["applied_at"] or "", reverse=True)
         rows.sort(key=lambda r: (r[1]["status"] in ENDED, r[1]["follow_up"] is None, r[1]["follow_up"] or ""))
-        return rows
+        return appstatus.annotate(self, rows)
 
     def applied_on(self, on: str | date) -> int:
         """How many applications went out on this day, whatever stage they're at now. applied_at is the local

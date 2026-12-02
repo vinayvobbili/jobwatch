@@ -599,8 +599,9 @@ def mark_job(
         same = dupes.check(store, job.key) if status == "queued" else None
         kept = (f" Replaced a {lost:,}-character note; `jobwatch notes {job.key} --undo` brings it back." if lost
                 else "")
+        early = (" " + appstatus.follow_warning(store, job.key).strip()) if follow_up else ""
         return (f"{job.key}: {status or rec['status']}{said}" + (f". Check: {same.line}" if same else "") + kept
-                + warning)
+                + early + warning)
     finally:
         store.close()
 

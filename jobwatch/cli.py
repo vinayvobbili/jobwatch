@@ -1200,6 +1200,8 @@ def cmd_mark(args, cfg, store):
         if getattr(args, "add_note", None):
             store.add_note(k, args.add_note)
         print(f"{k}: {args.status or store.find(k)[1]['status']}")
+        if getattr(args, "follow_up", None) and (heads_up := appstatus.follow_warning(store, k)):
+            print(heads_up)
         if args.status == "queued" and (same := dupes.check(store, k)):  # queued all the same: the person decides
             print(f"  Check: {same.line}")
         _attach(store.package(k), getattr(args, "attach", None) or [])

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Changed: **application cards are labelled fields, the notes are one click away, and a follow-up day always says what
+  it is.** Each card on the Applications tab has a **Next event** block (what, when, how, with a live "tomorrow" chip
+  that turns amber within two days; from the round's timeline, never read out of free text, which shows as **Next
+  step**) and a grid of **With**, **Prep**, **Last round**, **Follow up**, **Pay** and **Progress**, each left out
+  when empty. The note is no longer on the card: **Notes** (with a count) opens a large dialog with a dated timeline,
+  newest first, with arrows between applications, Esc to close and focus back on the button. The page loads cards as
+  skeletons first. A follow-up day reads "Follow up Dec 3 · tomorrow", or "Follow up Dec 14 · after the round" when a
+  round comes first; one that falls before a scheduled round is hidden (not on a card, not in Your move, the due
+  counts, `jobwatch apps`, the digest, the chat or the company and comps lines) and `jobwatch mark --follow-up` and
+  `mark_job` warn when you set one, and still save it.
+
 - Changed: **the Applications tab sorts every application into one place: Open or Closed, with Your move beside them.**
   The top row is All, Open and Closed (Open + Closed = All). Open splits into In progress (Your move, Awaiting their
   verdict) and Awaiting reply (Recent, Gone quiet, which includes snoozed ones). Closed splits into Offer (only when

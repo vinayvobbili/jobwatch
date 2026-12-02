@@ -132,6 +132,8 @@ def sideways(page) -> int:
 
 # The dialogs and forms that only open on a click (or a few, in order): (tab, buttons, name).
 CLICKS = (("applied", ("Add an application",), "applied-add"),
+          # a card's notes: a dated timeline in a large dialog. Before Table, which the page keeps as the view.
+          ("applied", ("Notes",), "applied-notes"),
           ("applied", ("Table",), "applied-table"),
           ("today", ("Show all",), "today-all"),
           ("today", ("Show all", "Next →"), "today-page2"),

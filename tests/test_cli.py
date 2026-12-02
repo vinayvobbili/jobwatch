@@ -145,7 +145,8 @@ def test_add_mark_and_list_applications(watchlist, capsys):
     run(capsys, *c, "mark", "screening", "staff-engineer", "--note", "recruiter screen done")
     out = run(capsys, *c, "apps").out
     assert "2 applied" not in out and "1 applied, 1 screening. **1 to follow up on now.**" in out
-    assert f"### Umbrella: Principal Engineer\n**applied** · applied {applied}\n**Due:** call Ana by 2000-01-02" in out
+    head = f"### Umbrella: Principal Engineer\n**applied** · applied {applied}\n"
+    assert head + "**Due:** call Ana · follow up 2000-01-02" in out
     assert "### Globex: [Staff Engineer](https://globex.example/1)" in out and "Note: recruiter screen done" in out
     assert "Globex" not in run(capsys, *c, "applications", "--due").out
     with pytest.raises(SystemExit, match="isn't a date"):

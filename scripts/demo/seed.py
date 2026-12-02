@@ -285,7 +285,16 @@ def extras(out: Path, store: Store):
             for n, _, _, (m, last) in CONNECTIONS if m}
     (out / "connections" / TIES_FILE).write_text(json.dumps(ties, indent=1))
 
-    store.track("ashby:initech:c0", next_step=f"Panel interview {at(3, '10:00 AM')}")
+    def ago(n: int) -> str:
+        d = date.today() - timedelta(days=n)
+        return f"{d.month}/{d.day}"
+
+    notes = (f"{ago(10)}: Recruiter screen went well.", f"{ago(6)}: Sent the take-home; they liked the design.",
+             f"{ago(1)}: Panel confirmed.")
+    store.track("ashby:initech:c0", next_step=f"Panel interview {at(3, '10:00 AM')} with Dana Lee and Sam Ortiz",
+                follow_up="+9", note="\n".join(notes))
+    store.add_round("ashby:initech:c0", kind="recruiter_screen", state="done",
+                    day=(date.today() - timedelta(days=10)).isoformat(), outcome="Went well; moved to a panel")
     store.track("workable:umbrella:U0Z9Y8", next_step=f"Recruiter call {at(2, '2:15-3:00 PM')}")
     quiet = store.add("Soylent", "Principal Engineer", "https://jobs.example.com/soylent/p1", "applied",
                       applied=(date.today() - timedelta(days=30)).isoformat(), note="Via a recruiter",

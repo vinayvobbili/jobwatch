@@ -27,6 +27,7 @@ from . import estimate, lca, paysources, timeline
 from .config import COMP_WEIGHTS, Config, Goals
 from .contacts import company_key
 from .filters import STAFFING_VIA, STAFFING_WHY, staffing_warning
+from .report import follow_kind
 from .score import resume_id
 from .store import COMP_FIELDS, ENDED, STAGES, Store
 from .text import pay_label
@@ -536,6 +537,7 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
             "agency": job.agency or None,  # the staffing firm a job whose client is named came through
             "status": rec["status"], "applied_at": rec["applied_at"], "next_step": rec["next_step"],
             "follow_up": rec["follow_up"], "next_date": day, "next_date_from": source,
+            "follow": follow_kind(rec, day if source == "round" else None),
             "pay": job.pay(), "pay_max": job.salary_max or job.salary_min,
             "pay_estimate": guess.to_dict() if guess else None,
             "places": job.places, "lca_pay": lca.as_dict(filed),
@@ -577,7 +579,8 @@ def text(v: dict) -> str:
     blocks = []
     for r in rows:
         c, fit = r["comp"], r["fit"]
-        follow = f"(follow up {r['follow_up']})" if r["follow_up"] else ""
+        after = ", after the round" if r.get("follow") == "after_round" else ""
+        follow = f"(follow up {r['follow_up']}{after})" if r["follow_up"] and r.get("follow") != "hidden" else ""
         next_step = " ".join(x for x in (r["next_step"], follow) if x)
         fit_line = ""
         if fit:

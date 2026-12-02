@@ -39,6 +39,12 @@ jobwatch notes c1 c2 --from-backup 2026-11-24 --restore
 The day you applied is kept as an application moves through the stages. `--next ""` or `--follow-up ""`
 clears a field.
 
+A follow-up day is the day to check in if you haven't heard back. If it falls before the application's next
+scheduled round, `jobwatch mark` (and the assistant's `mark_job`) say so in one line, naming the round's day, and save
+it anyway: until the round it is hidden everywhere (the cards, Your move, the counts, `jobwatch apps`, the digest, the
+chat), since you are about to meet them anyway. A follow-up after the round is shown as "Follow up Dec 14 · after
+the round" (in lists, "follow up 2026-12-14 (after the round)").
+
 To give every job at one company a status in one go (you've decided against the company, or want all its new roles
 queued), use `--company`:
 

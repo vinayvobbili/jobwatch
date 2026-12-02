@@ -344,13 +344,20 @@ def for_job(store, job, rec: dict, stored: list[dict] | None = None, today: date
     return build(rec, stored, job.description, today, now)
 
 
-def summaries(store, rows: list[tuple]) -> dict[str, dict]:
-    """The lists' view of each application's timeline, by key: the chip, the counts, the next round and the dots
-    (the states of its rounds in order), for applications that have rounds."""
+def timelines(store, rows: list[tuple]) -> dict[str, dict]:
+    """Every application's timeline by key (one read of all their rounds, however many applications there are)."""
     every = store.rounds_for([j.key for j, _ in rows])
+    return {job.key: for_job(store, job, rec, every.get(job.key, [])) for job, rec in rows}
+
+
+def summaries(store, rows: list[tuple], tls: dict[str, dict] | None = None) -> dict[str, dict]:
+    """The lists' view of each application's timeline, by key: the chip, the counts, the next round and the dots
+    (the states of its rounds in order), for applications that have rounds. `tls` is timelines() when the caller
+    has it already."""
+    tls = timelines(store, rows) if tls is None else tls
     out = {}
-    for job, rec in rows:
-        tl = for_job(store, job, rec, every.get(job.key, []))
+    for job, _ in rows:
+        tl = tls[job.key]
         if tl["items"]:
             nxt = tl["next"]
             out[job.key] = {"chip": tl["chip"], "done": tl["done"], "held": tl["held"], "number": tl["number"],

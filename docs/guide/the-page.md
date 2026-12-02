@@ -99,7 +99,18 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   which includes the ones you snoozed, with how many and when the next wakes; see
   [Applications that go quiet](tracking.md#applications-that-go-quiet)). **Closed** holds **Offer** (shown only
   while you have one), **Rejected**, **Withdrawn by you** and **Position closed** (the company took the posting down:
-  jobwatch can't tell whether it was filled or pulled). Every row of chips adds up to the chip above it, and a chip
+  jobwatch can't tell whether it was filled or pulled). Every application is a card of labelled fields, not a
+  sentence and a note: the header (logo, title, company, pay, fit, stage); a **Next event** block with what (the
+  round's kind), when (the day and time, with a live "tomorrow" chip that turns amber within two days), and how
+  (Zoom, Teams, phone, onsite), built from the round's timeline, never from dates read out of free text (an
+  application with only a free-text next step shows it as **Next step**); then **With** (who is on the call), **Prep**
+  (the prep sheet), **Last round** (and how it went), **Follow up**, **Pay** and **Progress** (the round dots), each
+  left out when there is nothing to say. The notes are not on the card. **Notes** at the foot, with the number of
+  dated entries, opens them in a large dialog as a dated timeline, newest first: the arrows step to the next
+  application with notes ("3 of 12"), Esc closes it and focus goes back to the button. A **follow-up day** always
+  has its words ("Follow up Dec 3 · tomorrow"). One that falls after the next scheduled round says "Follow up Dec 14
+  · after the round". One that falls before it is hidden: you are about to meet them, so it is on no card, in no
+  Your move or due count and in no list, and it stays saved and shows again in Edit. Every row of chips adds up to the chip above it, and a chip
   with nothing in it is hidden where that is the clearer thing. **Your move** sits beside the top row as a highlight,
   not a fourth bucket: it counts, once, what is on you in Open (a round to prep, a follow-up due, or a reply to send,
   each shown on its card with the reason), so it overlaps In progress and Awaiting reply and is not part of the sums.

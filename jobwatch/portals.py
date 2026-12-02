@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from . import sources
 from .models import Job
 from .quiet import snoozed_until
+from .report import HIDDEN, follow_kind
 from .store import MANUAL, OPEN
 
 GREENHOUSE_HOME = "https://my.greenhouse.io/applications"
@@ -130,7 +131,8 @@ def build(store, quiet: dict[str, dict] | None = None, company: str = "", everyt
             "req": req_id(job, found[0] if found else job.source) or None, "posting": job.url or None,
             "applied": rec.get("applied_at"), "days": _days(rec.get("applied_at"), today),
             "status": rec["status"], "next_step": rec.get("next_step") or None,
-            "follow_up": rec.get("follow_up") or None, "quiet": job.key in (quiet or {})})
+            "follow_up": (rec.get("follow_up") or None) if follow_kind(rec) != HIDDEN else None,  # none before a round
+            "quiet": job.key in (quiet or {})})
     order = list(LABELS)
     portals = sorted(groups.values(), key=lambda g: (order.index(g["kind"]), g["id"]))
     for g in portals:

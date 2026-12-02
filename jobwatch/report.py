@@ -258,19 +258,47 @@ def _picked(p: Pick, said: str) -> list[str]:
     return [block[0], said, *block[1:]]
 
 
-def due(rec: dict, today: str | None = None) -> bool:
-    """An open application (or a queued job) whose follow-up day has come. A skipped job's leftover follow-up
-    isn't due: skipping it ended it."""
+PLAIN, AFTER_ROUND, HIDDEN = "plain", "after_round", "hidden"  # what follow_kind says
+
+
+def follow_kind(rec: dict, round_day: str | None = None) -> str:
+    """How an application's follow-up day relates to its next scheduled round: "" for none (or an ended
+    application), HIDDEN when it falls before the round (chasing someone you are about to meet is pointless, so it is
+    shown, counted and reminded nowhere), AFTER_ROUND when it is after it (the check-in once the round is done) and
+    PLAIN otherwise. `round_day` is the round's day (ISO); without it the record's own `next_round` is used
+    (Store.applications sets it). A follow-up on the round's own day is PLAIN: for a meeting with no time it is
+    that day's marker."""
+    follow = rec.get("follow_up")
+    if not follow or rec["status"] in ENDED:
+        return ""
+    nxt = round_day or rec.get("next_round")
+    return PLAIN if not nxt or follow == nxt else HIDDEN if follow < nxt else AFTER_ROUND
+
+
+def follow_phrase(rec: dict, round_day: str | None = None) -> str:
+    """The follow-up day as the text lists say it: "follow up 2026-12-14 (after the round)", "follow up 2026-12-03",
+    "" for none or one before the round (not shown anywhere)."""
+    kind = follow_kind(rec, round_day)
+    if not kind or kind == HIDDEN:
+        return ""
+    return f"follow up {rec['follow_up']}" + (" (after the round)" if kind == AFTER_ROUND else "")
+
+
+def due(rec: dict, today: str | None = None, round_day: str | None = None) -> bool:
+    """An open application (or a queued job) whose follow-up day has come, and isn't before its next round. A
+    skipped job's leftover follow-up isn't due: skipping it ended it."""
     return (bool(rec.get("follow_up")) and rec["status"] in ("queued", *STAGES) and rec["status"] not in ENDED
-            and rec["follow_up"] <= (today or date.today().isoformat()))
+            and rec["follow_up"] <= (today or date.today().isoformat())
+            and follow_kind(rec, round_day) != HIDDEN)
 
 
-def follow_up_due(rec: dict, q: dict | None = None, today: str | None = None) -> bool:
+def follow_up_due(rec: dict, q: dict | None = None, today: str | None = None, round_day: str | None = None) -> bool:
     """A follow-up to act on now: due(), unless the application is parked (`q` is its quiet.assess: cold, or quiet
     for so long that chasing it is pointless). Every list, count, tile, reminder and tool that says "follow up now"
     asks this one, so they all agree; due() alone only says the day has come. An application with no recruiter
-    contact on record (quiet.uncontacted) is never one: it waits, and goes quiet in time."""
-    return due(rec, today) and not parked(q) and not uncontacted(rec)
+    contact on record (quiet.uncontacted) is never one: it waits, and goes quiet in time. One whose follow-up day
+    is before its next scheduled round never is either (follow_kind)."""
+    return due(rec, today, round_day) and not parked(q) and not uncontacted(rec)
 
 
 # The older four-way split of the applications: needs (a follow-up to act on now, or someone replied: screening,
@@ -327,10 +355,8 @@ def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None
                  job.pay(), f"resume score {s['score']}" if (s := (resume_scores or {}).get(job.key)) else "",
                  {"closed": "posting closed", "checking": "posting may have closed"}.get(closed_state(rec), "")]
         out += [f"### {job.display_company}: {title}", " · ".join(f for f in facts if f)]
-        if rec.get("next_step") or rec.get("follow_up"):
-            when = f" by {rec['follow_up']}" if rec.get("follow_up") else ""
-            due_now = follow_up_due(rec, (quiet or {}).get(job.key), today)
-            out.append(("**Due:** " if due_now else "Next: ") + (rec.get("next_step") or "follow up") + when)
+        if line := " · ".join(x for x in (rec.get("next_step"), follow_phrase(rec)) if x):  # none before a round
+            out.append(("**Due:** " if follow_up_due(rec, (quiet or {}).get(job.key), today) else "Next: ") + line)
         if q := (quiet or {}).get(job.key):
             out.append(quiet_line(q))
         if until := snoozed_until(rec):
