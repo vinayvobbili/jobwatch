@@ -161,3 +161,20 @@ def round_sheets(folder: Path | None, job: Job, rec: dict, timeline: dict) -> di
     timeline["sheet_choices"] = [{"name": s.name, "title": s.title,
                                   "modified": datetime.fromtimestamp(s.modified).date().isoformat()} for s in sheets]
     return timeline
+
+
+def for_card(folder: Path | None, job: Job, rec: dict, tl: dict) -> dict:
+    """What an application card's Prep field needs: the sheet this module picks for the card's NEXT round (the round
+    its Next event block shows), as `sheet`, `sheet_title`, `sheet_why`, and `sheet_choices` ({name, title, modified},
+    newest first) when the rule gives a menu of several sheets instead. A menu of one sheet is not offered: that sheet
+    is clearly written for another day, so the field shows nothing. With no round ahead, the application's main sheet
+    (interviews.sheet_fields) as before. `tl` is timeline.build's."""
+    nxt = tl.get("next")
+    if not nxt:
+        return {**interviews.sheet_fields(folder, job, rec), "sheet_why": "", "sheet_choices": []}
+    own = {"items": [dict(r) for r in tl["items"]]}
+    round_sheets(folder, job, rec, own)
+    r = next(own["items"][i] for i, o in enumerate(tl["items"]) if o is nxt)
+    choices = own["sheet_choices"] if r["sheet_menu"] and len(own["sheet_choices"]) > 1 else []
+    return {"sheet": r["sheet"], "sheet_title": r["sheet_title"], "sheet_why": r["sheet_why"] if r["sheet"] else "",
+            "sheet_choices": choices}

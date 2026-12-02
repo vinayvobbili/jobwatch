@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **an application card's Prep field shows the sheet written for its next round.** The field always showed the
+  application's one main sheet, so a card whose next round is the VP round on 12/7 could show the sheet written for the
+  earlier panel on 11/30. It now uses the same rule as each round's Prep sheet button, for the round the Next event
+  block shows: the sheet with that round's date or interviewer, a small menu of the sheets (title and modified day,
+  newest first) when nothing tells them apart, and nothing when the only sheet is dated for another day. With no round
+  ahead it shows the main sheet as before. Hover the field for the sheet's title. See Tracking, "Interviews".
+
 - Changed: **application cards are labelled fields, the notes are one click away, and a follow-up day always says what
   it is.** Each card on the Applications tab has a **Next event** block (what, when, how, with a live "tomorrow" chip
   that turns amber within two days; from the round's timeline, never read out of free text, which shows as **Next

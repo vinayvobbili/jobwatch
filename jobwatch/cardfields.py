@@ -5,7 +5,9 @@ sentence and a note.
           the people, from the application's structured rounds (timeline.py), never from the next step's free text
   step    the free-text next step, only when it is not already the event and not a prep instruction
   with    the people at the next event
-  prep    the prep sheet, and the next step's words when they are a prep instruction ("Prepare a walk-through")
+  prep    the prep sheet written for the next round (roundsheets.for_card: by its date or interviewer; `choices`, a
+          menu of the sheets, when nothing tells them apart; the application's main sheet when no round is ahead), and
+          the next step's words when they are a prep instruction ("Prepare a walk-through")
   last    the latest round that is done, with how it went in a few words
   follow  the follow-up day with its label (report.follow_kind: none before a scheduled round, "after the round"
           after one); the page draws the same words
@@ -53,7 +55,8 @@ def _cut(text: str | None, most: int = OUTCOME_MAX) -> str:
 
 def build(rec: dict, tl: dict, follow: str, today: date, sheet: dict | None = None, comp: dict | None = None) -> dict:
     """The card's fields. `tl` is the application's timeline (timeline.build), `follow` its report.follow_kind,
-    `sheet` interviews.sheet_fields (the prep sheet, if there is one) and `comp` what a recruiter said about pay."""
+    `sheet` roundsheets.for_card (the prep sheet of the next round, if there is one) and `comp` what a recruiter said
+    about pay."""
     ended = rec.get("status") in ENDED or tl.get("over")
     nxt = None if ended else tl.get("next")
     event = nxt and {"what": nxt["label"], "day": nxt.get("day"), "time": nxt.get("time") or "",
@@ -71,8 +74,9 @@ def build(rec: dict, tl: dict, follow: str, today: date, sheet: dict | None = No
     pay = [[label, " ".join(str(comp[key]).split())] for key, label in PAY_LINES if comp and comp.get(key)]
     sheet = sheet or {}
     out = {"event": event or None, "step": step, "with": people(nxt.get("who")) if nxt else [],
-           "prep": ({"sheet": sheet.get("sheet"), "title": sheet.get("sheet_title"), "note": prep_line}
-                    if prep_line or (sheet.get("sheet") and not ended) else None),
+           "prep": ({"sheet": sheet.get("sheet"), "title": sheet.get("sheet_title"), "note": prep_line,
+                     "why": sheet.get("sheet_why") or "", "choices": sheet.get("sheet_choices") or []}
+                    if prep_line or ((sheet.get("sheet") or sheet.get("sheet_choices")) and not ended) else None),
            "last": last and {"what": last["label"], "day": last.get("day"),
                              "outcome": _cut(last.get("outcome") or last.get("note"))},
            "follow": follow_field or None, "pay": pay}

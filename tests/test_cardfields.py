@@ -56,16 +56,25 @@ def test_only_free_text_shows_as_a_next_step_line_and_nothing_is_parsed_out_of_i
 
 def test_a_prep_instruction_in_the_next_step_is_the_prep_note_not_a_next_step():
     got = build(rec(next_step="Prepare a 10 minute system design walk-through"), [rnd()])
-    assert got["prep"] == {"sheet": None, "title": None, "note": "Prepare a 10 minute system design walk-through"}
+    assert got["prep"] == {"sheet": None, "title": None, "why": "", "choices": [],
+                           "note": "Prepare a 10 minute system design walk-through"}
     assert got["step"] == ""
 
 
 def test_the_prep_sheet_joins_the_prep_note():
     got = build(rec(next_step="Review the team's roadmap post"), [rnd()],
                 sheet={"sheet": "initech-platform.html", "sheet_title": "Initech: Platform"})
-    assert got["prep"] == {"sheet": "initech-platform.html", "title": "Initech: Platform",
+    assert got["prep"] == {"sheet": "initech-platform.html", "title": "Initech: Platform", "why": "", "choices": [],
                            "note": "Review the team's roadmap post"}
     assert build(rec(), [rnd()], sheet={"sheet": "a.html", "sheet_title": None})["prep"]["note"] == ""
+
+
+def test_a_menu_of_sheets_is_a_prep_field_with_no_sheet_picked():
+    choices = [{"name": "b.html", "title": "Initech prep B", "modified": "2026-12-01"},
+               {"name": "a.html", "title": "Initech prep A", "modified": "2026-11-20"}]
+    got = build(rec(), [rnd()], sheet={"sheet": None, "sheet_title": None, "sheet_choices": choices})
+    assert got["prep"]["sheet"] is None and got["prep"]["choices"] == choices and "prep" in got["fields"]
+    assert build(rec("rejected"), [rnd()], sheet={"sheet_choices": choices})["prep"] is None  # nothing on an ended card
 
 
 def test_the_last_round_is_the_latest_done_one_with_its_outcome():

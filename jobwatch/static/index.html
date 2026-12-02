@@ -1932,6 +1932,8 @@ select.stage option { color: var(--text); background: var(--panel-solid); }
 .fl-sub { font-size: 12.5px; color: var(--muted); }
 .fl-link { color: var(--accent); font-weight: 650; text-decoration: none; } .fl-link:hover { text-decoration: underline; }
 .fld .rchip { margin-top: 0; }
+.fl-menu { font: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
+.card.app:has(.sheet-pick.open) { overflow: visible; z-index: 3; }  /* the open menu hangs below the field, past the card's clipped edge */
 @media (max-width: 560px) { .cfields { grid-template-columns: minmax(0, 1fr); } .ev-day { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .ev-rel.pulse { animation: none; } }
 /* the Notes button, its count, and the dated timeline in its dialog */
@@ -6066,13 +6068,21 @@ function roundSheet(r, rs, base) {
     title: `Opens "${r.sheet_title || r.sheet}" in a new tab (${r.sheet_why})` }, icon("file", 12), "Prep sheet");
   const choices = rs.sheet_choices || [];
   if (!r.sheet_menu || !choices.length) return null;
+  return sheetMenu(choices, base, { cls: "btn small", label: "Prep sheet ▾", withIcon: true,
+    title: `${choices.length} prep sheets for this application and none is clearly for this round: pick one` });
+}
+// A small menu of prep sheets ({name, title, modified}, newest first), opened by a button: the round's Prep sheet button
+// and the card's Prep field share it. Esc closes the menu only (not a dialog under it), a click away or a pick closes it.
+function sheetMenu(choices, base, { cls, label, title, withIcon }) {
+  const href = name => base + encodeURIComponent(name);
   const wrap = h("span", { class: "sheet-pick" });
   const list = h("div", { class: "sheet-menu", role: "menu", "aria-label": "Prep sheets of this application" },
-    choices.map(c => h("a", { role: "menuitem", href: href(c.name), target: "_blank", rel: "noopener", onclick: () => close() },
+    choices.map(c => h("a", { role: "menuitem", href: href(c.name), target: "_blank", rel: "noopener",
+      onclick: e => { e.stopPropagation(); close(); } },
       h("b", {}, c.title), h("small", {}, `modified ${fmtDay(c.modified)}`))));
-  const button = h("button", { class: "btn small", type: "button", "aria-haspopup": "menu", "aria-expanded": "false",
-    title: `${choices.length} prep sheets for this application and none is clearly for this round: pick one`,
-    onclick: () => (wrap.classList.contains("open") ? close() : open()) }, icon("file", 12), "Prep sheet ▾");
+  const button = h("button", { class: cls, type: "button", "aria-haspopup": "menu", "aria-expanded": "false", title,
+    onclick: e => { e.stopPropagation(); wrap.classList.contains("open") ? close() : open(); } },
+    withIcon ? icon("file", 12) : null, label);
   const away = e => { if (!wrap.contains(e.target)) close(); };
   const keys = e => { if (e.key === "Escape") { e.stopPropagation(); close(); button.focus(); } };  // not the dialog's Esc
   const close = () => {
@@ -10232,9 +10242,13 @@ function fieldGrid(a, d) {
   const c = a.card || {}, boxes = [];
   if (c.with?.length) boxes.push(fieldBox("with", "users", "With", h("div", { class: "fl-val clamp2", title: c.with.join(", ") }, c.with.join(", "))));
   if (c.prep) boxes.push(fieldBox("prep", "file", "Prep", h("div", { class: "fl-val" },
+    // the sheet written for the next round (the Next event's), or a menu of the sheets when nothing says which is its
     c.prep.sheet && d.sheets_base ? h("a", { class: "fl-link", href: d.sheets_base + encodeURIComponent(c.prep.sheet), target: "_blank", rel: "noopener",
-      title: `Open ${c.prep.sheet} in a new tab: the drill clips and the practice page are linked at its top`, onclick: e => e.stopPropagation() },
-      c.prep.title || c.prep.sheet.replace(/\.html?$/i, "")) : null,
+      title: `Opens "${c.prep.title || c.prep.sheet}" in a new tab` + (c.prep.why ? ` (${c.prep.why})` : "") + ": the drill clips and the practice page are linked at its top",
+      onclick: e => e.stopPropagation() }, c.prep.title || c.prep.sheet.replace(/\.html?$/i, ""))
+      : !c.prep.sheet && c.prep.choices?.length && d.sheets_base ? sheetMenu(c.prep.choices, d.sheets_base, { cls: "fl-link fl-menu", label: "Choose a sheet ▾",
+        title: `${c.prep.choices.length} prep sheets for this application and none is clearly for the next round: "${c.prep.choices.map(s => s.title).join('", "')}"` })
+      : null,
     c.prep.note ? h("div", { class: "fl-sub clamp2", title: c.prep.note }, c.prep.note) : null)));
   if (c.last) boxes.push(fieldBox("last", "check", "Last round", h("div", { class: "fl-val" }, h("b", {}, c.last.what),
     c.last.day ? ` · ${fmtDay(c.last.day, d.today)}` : "", c.last.outcome ? h("div", { class: "fl-sub clamp2", title: c.last.outcome }, c.last.outcome) : null)));

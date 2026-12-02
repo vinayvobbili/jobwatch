@@ -437,6 +437,12 @@ nothing tells them apart, the button becomes a small menu of all the application
 newest first, so nothing is guessed. Hover the button to see which sheet it opens. A done round shows its own sheet
 the same way, or no button when none matches.
 
+The **Prep** field on an application's card on the Applications tab follows the same rule for the card's next round (the
+one its Next event block shows): the sheet written for that round, or the same small menu ("Choose a sheet") when
+nothing tells the sheets apart, so a card whose next round is the VP round never shows the earlier panel's sheet. When
+the only sheet is dated for another day the field shows no sheet. With no round ahead it shows the application's main
+sheet. Hover the field to see the sheet's title.
+
 ## Interview rounds
 
 Every application can show the rounds of its interview process as a timeline: open **Details** and look for

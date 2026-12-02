@@ -1945,8 +1945,8 @@ class App:
                  "closed_state": closed_state(rec),
                  "snoozed_until": quiet.snoozed_until(rec), "rounds": on_rounds.get(j.key),
                  "card": cardfields.build(rec, tls[j.key], places[j.key]["follow"], today_on,
-                                          None if rec["status"] in ENDED else interviews.sheet_fields(
-                                              cfg.prep.sheets, j, rec), kept.get(j.key)),
+                                          None if rec["status"] in ENDED else roundsheets.for_card(
+                                              cfg.prep.sheets, j, rec, tls[j.key]), kept.get(j.key)),
                  "note_entries": notelog.entries(rec.get("note")), "note_count": notelog.count(rec.get("note")),
                  "reached": interviewed.get(j.key) and {k: interviewed[j.key][k]
                                                         for k in ("stage", "rounds", "evidence")},
