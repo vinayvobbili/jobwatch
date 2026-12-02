@@ -601,12 +601,13 @@ def load_contacts(cfg: Config, store: Store | None = None) -> Contacts | None:
 
 
 def quiet_applications(cfg: Config, store: Store, rows: list[tuple[Job, dict]] | None = None,
-                       today: date | None = None) -> dict[str, dict]:
+                       today: date | None = None, known: Contacts | None = None) -> dict[str, dict]:
     """{key: quiet.assess(...)} for the applications that have gone quiet or cold (every application when `rows`
     is None), with the people you know counted: the one place each list, count and tool gets what decides whether
-    an application is a follow-up due (report.follow_up_due), so they agree."""
+    an application is a follow-up due (report.follow_up_due), so they agree. `known`: the contacts, when the caller
+    has loaded them already (else they are loaded here)."""
     return quiet.find(store.applications() if rows is None else rows, cfg.quiet, today,
-                      known=load_contacts(cfg, store))
+                      known=known or load_contacts(cfg, store))
 
 
 def queue(cfg: Config, store: Store, pay_budget: int = 0) -> list[Entry]:

@@ -300,6 +300,15 @@ class Contacts:
             raise ValueError(f"{len(found)} connections are called {who!r}: use a linkedin.com/in/ link")
         return found[0]
 
+    def profile_of(self, name: str, companies) -> str | None:
+        """The LinkedIn profile link of the one person of this name who works at one of these companies (a connection,
+        or someone added by hand with a --url, even one left out of suggestions), or None: no link kept, or two
+        different ones."""
+        keys = {k for c in companies if (k := company_key(c))}
+        slugs = {profile_key(p["url"]) for p in self.everyone if _name_key(p["name"]) == _name_key(name)
+                 and company_key(p.get("company", "")) in keys and profile_key(p.get("url", ""))}
+        return "https://www.linkedin.com/in/" + slugs.pop() if len(slugs) == 1 else None
+
     def left_out(self, *names: str) -> list[dict]:
         """The connections at a company that are never suggested: marked Don't use, or in connections_skip
         (from_file)."""
@@ -322,6 +331,13 @@ def import_archive(data: bytes, folder: Path) -> tuple[Path, int, int]:
     (folder / TIES_FILE).write_text(json.dumps(ties, indent=1, sort_keys=True), encoding="utf-8")
     known = sum(1 for g in Contacts(people, ties).by_company.values() for p in g if p.get("strength"))
     return out, len(people), known
+
+
+def person_search(name: str, company: str) -> str:
+    """People search for one person by name and company, for when their profile link is not known."""
+    from urllib.parse import quote
+
+    return "https://www.linkedin.com/search/results/people/?keywords=" + quote(f"{name} {company}".strip())
 
 
 def linkedin_search(company: str) -> str:

@@ -1932,6 +1932,29 @@ select.stage option { color: var(--text); background: var(--panel-solid); }
 .fl-sub { font-size: 12.5px; color: var(--muted); }
 .fl-link { color: var(--accent); font-weight: 650; text-decoration: none; } .fl-link:hover { text-decoration: underline; }
 .fld .rchip { margin-top: 0; }
+/* With: one person a line; the LinkedIn mark is solid blue for a known profile and a dimmer outline for a search */
+.fl-people { display: flex; flex-direction: column; gap: 3px; }
+.cpl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
+.cpl-name { font-weight: 650; }
+.cpl-li { display: inline-flex; vertical-align: -2px; margin-left: 5px; color: #0a66c2; }
+.cpl-name[data-link="search"] .cpl-li { color: var(--muted); opacity: .85; }
+.cpl-name:hover .cpl-li { color: var(--accent); opacity: 1; }
+:root[data-theme="dark"] .cpl-li { color: #6cb4ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cpl-li { color: #6cb4ff; } }
+:root[data-theme="dark"] .cpl-name[data-link="search"] .cpl-li { color: var(--muted); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cpl-name[data-link="search"] .cpl-li { color: var(--muted); } }
+.cpl-role { font-size: 12.5px; color: var(--muted); }
+.cpl-tag { font-size: 11.5px; font-weight: 650; color: var(--muted); padding: 0 8px; border-radius: 999px; background: var(--chip); }
+/* Pay: one fact a line, the chips and the figures each lined up in a column; the by-the-year lines start after a small gap */
+.cpay { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+.cpay-line { display: contents; }
+.cpay-chip { display: inline-flex; align-items: center; gap: 5px; justify-self: start; font-size: 11.5px; font-weight: 700; padding: 1px 9px 1px 7px;
+  border-radius: 999px; color: var(--chip-text); background: var(--chip); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); white-space: nowrap; }
+.cpay-chip svg { color: var(--fc); }
+.cpay-val { font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cpay-line.first-year > * { margin-top: 5px; }
+.cpay-line.total .cpay-val { font-weight: 800; }
+.cpay-line.total .cpay-chip { color: var(--fc); background: color-mix(in srgb, var(--fc) 16%, transparent); }
 .fl-menu { font: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
 .card.app:has(.sheet-pick.open) { overflow: visible; z-index: 3; }  /* the open menu hangs below the field, past the card's clipped edge */
 .card.app .sheet-menu { width: min(360px, calc(100vw - 110px)); }  /* the field starts ~74px in: on a phone the menu ends inside the page, not under its scrollbar */
@@ -3394,6 +3417,7 @@ const ICONS = {
   trendup: "M23 6l-9.5 9.5-5-5L1 18M17 6h6v6",
   trenddown: "M23 18l-9.5-9.5-5 5L1 6M17 18h6v-6",
   link: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
+  linkedin: "M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6zM2 9h4v12H2zM4 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
 };
 function icon(name, size = 15) {
   const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
@@ -10236,12 +10260,34 @@ function eventBlock(a, d) {
           title: ev.day ? `${weekdayOf(ev.day)} ${fmtDay(ev.day, d.today)}` : "" }, text) : null),
       c.step ? h("div", { class: "ev-sub clamp2", title: c.step }, h("b", {}, "Next step "), c.step) : null));
 }
-// One labelled field: a tinted icon chip, a small label over the value.
-const fieldBox = (id, ico, label, ...value) => h("div", { class: "fld", "data-field": id },
+// One person at the next event, on a line of their own (cardfields.who_list): the name linked to their LinkedIn profile when
+// jobwatch knows it, else to a LinkedIn people search for the name and company (the tooltip says which), the role muted after the
+// name and a trailing tag ("coordinating") as a small muted chip. Text that is no name is shown as it was written, unlinked.
+function personLine(p) {
+  const rest = [p.role ? h("span", { class: "cpl-role" }, p.role) : null, p.tag ? h("span", { class: "cpl-tag" }, p.tag) : null];
+  if (!p.name) return h("div", { class: "cpl", "data-person": "" }, h("span", { class: "cpl-name" }, p.text));
+  const profile = p.kind === "profile";
+  return h("div", { class: "cpl", "data-person": p.name }, h("a", { class: "cpl-name fl-link", href: p.url, target: "_blank", rel: "noopener noreferrer",
+    "data-link": p.kind, onclick: e => e.stopPropagation(),
+    title: profile ? `Open ${p.name}'s LinkedIn profile in a new tab` : `Search LinkedIn for ${p.name} in a new tab: no profile link is saved for them` },
+    p.name, h("span", { class: "cpl-li" }, icon("linkedin", 12))), ...rest);
+}
+// The pay on a card, one fact a line (cardfields.pay_lines): a small icon and label chip, then the figure. Only the lines that have
+// a figure come from the server; the by-the-year lines end in the bold total a year. What was typed stays in Comps.
+const PAY_ICONS = { published: "building", told: "chat", asked: "target", offered: "badge", base: "banknote", bonus: "award",
+  equity: "pie", signon: "gift", total: "trendup" };
+function payLines(lines) {
+  const yearly = lines.findIndex(l => ["base", "bonus", "equity", "signon", "total"].includes(l.key));
+  return h("div", { class: "cpay fl-val" }, lines.map((l, i) => h("div", { class: "cpay-line" + (l.bold ? " total" : "") + (i === yearly && i > 0 ? " first-year" : ""),
+    "data-line": l.key }, h("span", { class: "cpay-chip", title: l.tip || l.label }, icon(PAY_ICONS[l.key] || "dollar", 12), l.label),
+    h("span", { class: "cpay-val", title: l.tip || "" }, l.text))));
+}
+// One labelled field: a tinted icon chip, a small label over the value. The pay spans the card's whole width.
+const fieldBox = (id, ico, label, ...value) => h("div", { class: "fld" + (id === "pay" ? " wide" : ""), "data-field": id },
   h("span", { class: "fl-ico" }, icon(ico, 14)), h("div", { class: "fl-body" }, h("div", { class: "fl-label" }, label), ...value));
 function fieldGrid(a, d) {
   const c = a.card || {}, boxes = [];
-  if (c.with?.length) boxes.push(fieldBox("with", "users", "With", h("div", { class: "fl-val clamp2", title: c.with.join(", ") }, c.with.join(", "))));
+  if (c.with?.length) boxes.push(fieldBox("with", "users", "With", h("div", { class: "fl-val fl-people" }, c.with.map(personLine))));
   if (c.prep) boxes.push(fieldBox("prep", "file", "Prep", h("div", { class: "fl-val" },
     // the sheet written for the next round (the Next event's), or a menu of the sheets when nothing says which is its
     c.prep.sheet && d.sheets_base ? h("a", { class: "fl-link", href: d.sheets_base + encodeURIComponent(c.prep.sheet), target: "_blank", rel: "noopener",
@@ -10258,7 +10304,7 @@ function fieldGrid(a, d) {
     boxes.push(fieldBox("follow", "clock", "Follow up", h("div", { class: "fl-val" + late, title: `${followWords(a, d.today)}. ${followTip(a)}` },
       followWhen({ ...a, follow_up: c.follow.day, place: { follow: c.follow.kind } }, d.today))));
   }
-  if (c.pay?.length) boxes.push(fieldBox("pay", "dollar", "Pay", h("div", { class: "fl-val" }, c.pay.map(([k, v]) => `${k} ${v}`).join(" · "))));
+  if (c.pay?.length) boxes.push(fieldBox("pay", "dollar", "Pay", payLines(c.pay)));
   if (a.rounds?.chip) boxes.push(h("div", { class: "fld wide", "data-field": "progress" }, h("span", { class: "fl-ico" }, icon("layers", 14)),
     h("div", { class: "fl-body" }, h("div", { class: "fl-label" }, "Progress"),
       // the dots and "Round 2 of 4": what is next is the Next event block's

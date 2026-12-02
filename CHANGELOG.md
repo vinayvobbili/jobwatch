@@ -8,6 +8,14 @@
   read, so one `security add-generic-password -s vercel-ai-gateway -a "$USER" -w` serves both. Models are gateway ids
   (`amazon/ergo-1.0`, `alibaba/qwen3.7-flash`); a preset that names a keychain item writes it into the provider's
   block when it is added.
+- Changed: **an application card's With and Pay fields.** **With** puts one person on each line: the name linked to
+  their LinkedIn (their profile when jobwatch knows it from your connections or from someone added by hand with
+  `jobwatch referrals --add NAME --company CO --url linkedin.com/in/...`, else a LinkedIn people search for the name and
+  company, with a tooltip saying which), a role in parentheses as muted text after the name, and a trailing word such as
+  "coordinating" as a small tag; text that is not a name stays as written. **Pay** spans the card's full width and shows
+  one fact a line, only the ones with a figure: Published, Told, Asked, Offered, then by the year Base, Bonus,
+  Equity, One-time sign-on and a bold Total a year (left out when only the base is known), never a 4-year total. What
+  you typed stays in Comps and the Details.
 
 - Fixed: **the full test suite no longer fails by order, and a refused `jobwatch dev` leaves no dev mode behind.**
   `serve_dev` marked its process as dev (nothing shown, nothing written to Reminders) before checking that the page was

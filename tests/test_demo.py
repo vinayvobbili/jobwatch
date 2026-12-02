@@ -1,12 +1,14 @@
 """The demo the videos are recorded on (scripts/demo/seed.py): made-up companies, jobs and records in its own folder."""
 
 import importlib.util
+from datetime import date
 from pathlib import Path
 
 import pytest
 
-from jobwatch import config
+from jobwatch import cardfields, config, timeline
 from jobwatch.store import Store
+from jobwatch.watch import load_contacts
 
 DEMO = Path(__file__).resolve().parents[1] / "scripts" / "demo"
 
@@ -83,6 +85,28 @@ def test_prep_menu_demo_has_a_menu_for_umbrella_and_a_single_sheet_for_initech(t
         assert [store.rounds_for(keys)[k][-1]["state"] for k in keys] == ["scheduled", "scheduled"]
     finally:
         store.close()
+
+
+def test_card_people_pay_demo_has_linked_people_and_the_pay_by_the_year(tmp_path):
+    cfg = config.load(load("card_people_pay").build(tmp_path / "card"))
+    store = Store(cfg.state)
+    try:
+        rows = {j.key: (j, rec) for j, rec in store.applications()}
+        tls = timeline.timelines(store, list(rows.values()))
+        known = load_contacts(cfg, store)
+        got = {}
+        for key in ("ashby:initech:c0", "workable:umbrella:U0Z9Y8"):
+            job, rec = rows[key]
+            got[key] = cardfields.build(rec, tls[key], "", date.today(), None, store.comps().get(key),
+                                        (job.salary_min, job.salary_max, job.pay()), (job.display_company,), known)
+    finally:
+        store.close()
+    initech, umbrella = got["ashby:initech:c0"], got["workable:umbrella:U0Z9Y8"]
+    assert [(p["name"], p["kind"]) for p in initech["with"]] == [("Dana Lee", "profile"), ("Sam Ortiz", "search")]
+    assert [x["key"] for x in initech["pay"]][-1] == "total" and "equity" in [x["key"] for x in initech["pay"]]
+    assert [(p["name"], p["role"], p["tag"]) for p in umbrella["with"]] == [
+        ("Morgan Hale", "SR VP", ""), ("Casey Whitman", "", "coordinating")]
+    assert [x["key"] for x in umbrella["pay"]] == ["published", "told"]  # "top of the band, flexible" has no figure
 
 
 def test_seeding_again_only_replaces_a_demo_folder(tmp_path):

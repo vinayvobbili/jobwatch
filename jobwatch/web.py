@@ -1914,7 +1914,8 @@ class App:
     def get_applications(self, q) -> dict:
         def run(cfg, store):
             rows = store.applications()
-            found = quiet_applications(cfg, store, rows)
+            known = load_contacts(cfg, store)  # once: the quiet check and the LinkedIn links read the same people
+            found = quiet_applications(cfg, store, rows, known=known)
             closed_notice.collect(store)  # postings that closed since the page last asked
             notices = closed_notice.unseen(store)
             new = {n["key"] for n in notices}
@@ -1946,7 +1947,8 @@ class App:
                  "snoozed_until": quiet.snoozed_until(rec), "rounds": on_rounds.get(j.key),
                  "card": cardfields.build(rec, tls[j.key], places[j.key]["follow"], today_on,
                                           None if rec["status"] in ENDED else roundsheets.for_card(
-                                              cfg.prep.sheets, j, rec, tls[j.key]), kept.get(j.key)),
+                                              cfg.prep.sheets, j, rec, tls[j.key]), kept.get(j.key),
+                                          (j.salary_min, j.salary_max, j.pay()), (j.display_company, j.company), known),
                  "note_entries": notelog.entries(rec.get("note")), "note_count": notelog.count(rec.get("note")),
                  "reached": interviewed.get(j.key) and {k: interviewed[j.key][k]
                                                         for k in ("stage", "rounds", "evidence")},

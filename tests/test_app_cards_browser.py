@@ -48,11 +48,21 @@ def cards(watchlist):
     s.add_round(ahead, kind="panel", day=day(2), time="15:00", length=45, who="Dana Lee (SVP Engineering), Sam Ortiz",
                 mode="Zoom")
     s.add_round(ahead, kind="recruiter_screen", state="done", day=day(-9), outcome="Liked the platform work")
+    job, _ = s.find(ahead)  # a posted band, what a recruiter said, and a known LinkedIn profile for one interviewer
+    job.salary_min, job.salary_max = 150000, 190000
+    s.update(job)
+    s.set_comp(ahead, base="$180K", asked="$190K", bonus="7% target paid twice a year", signon="$15K",
+               equity="40K RSUs over 4 years")
+    s.add_person("Dana Lee", "Initech", url="https://www.linkedin.com/in/dana-lee")
     before = s.add("Globex", "Data Analyst", status="interviewing", applied=day(-18), follow_up=day(3),
                    note="11/20: Phone screen done.").key
     s.add_round(before, kind="technical", day=day(6), time="10:00", mode="Teams")
+    job, _ = s.find(before)  # only a posted band: one Pay line
+    job.salary_min, job.salary_max = 160000, 190000
+    s.update(job)
     after = s.add("Umbrella", "Support Engineer", status="interviewing", applied=day(-15), follow_up=day(14)).key
-    s.add_round(after, kind="technical", day=day(5), time="11:00", mode="Phone")
+    s.add_round(after, kind="technical", day=day(5), time="11:00", mode="Phone",
+                who="Casey Whitman (Recruiter) coordinating")
     s.add("Hooli", "Field Engineer", applied=day(-3), follow_up=day(10), note="Applied through a friend.")
     last = s.add("Soylent", "Staff Engineer", status="interviewing", applied=day(-25)).key  # the last round is flagged
     s.add_round(last, kind="recruiter_screen", state="done", day=day(-12), outcome="Moved on")
@@ -73,7 +83,7 @@ def test_a_card_has_labelled_fields_and_no_note_text(cards, page):
     expect(c.locator("[data-field=event] .ev-day")).to_contain_text("3:00–3:45 PM")
     expect(c.locator("[data-field=event] .ev-how")).to_have_text("Zoom")
     expect(c.locator("[data-field=with] .fl-label")).to_have_text("With")
-    expect(c.locator("[data-field=with] .fl-val")).to_contain_text("Dana Lee (SVP Engineering), Sam Ortiz")
+    expect(c.locator("[data-field=with] .cpl")).to_have_count(2)
     expect(c.locator("[data-field=last] .fl-label")).to_have_text("Last round")
     expect(c.locator("[data-field=last] .fl-val")).to_contain_text("Liked the platform work")
     # the notes are not on the card at all
@@ -81,6 +91,64 @@ def test_a_card_has_labelled_fields_and_no_note_text(cards, page):
     expect(c).not_to_contain_text("Sent the take-home")
     expect(c.locator(".note")).to_have_count(0)
     expect(c.locator(".notes-btn .nb")).to_have_text("3")
+    assert page.errors == []
+
+
+def test_the_people_are_a_line_each_linked_to_their_linkedin(cards, page):
+    open_applications(page)
+    people = card(page, "Initech").locator("[data-field=with] .cpl")
+    dana, sam = people.nth(0), people.nth(1)
+    link = dana.locator("a.cpl-name")  # a known profile (added by hand with its link): straight to it
+    expect(link).to_have_text("Dana Lee")
+    expect(link).to_have_attribute("href", "https://www.linkedin.com/in/dana-lee")
+    expect(link).to_have_attribute("data-link", "profile")
+    expect(link).to_have_attribute("target", "_blank")
+    expect(link).to_have_attribute("rel", re.compile("noopener"))
+    expect(link).to_have_attribute("title", "Open Dana Lee's LinkedIn profile in a new tab")
+    expect(link.locator("svg.ico")).to_have_count(1)  # the small LinkedIn mark
+    expect(dana.locator(".cpl-role")).to_have_text("SVP Engineering")
+    search = sam.locator("a.cpl-name")  # nobody saved for them: a people search for the name and the company
+    expect(search).to_have_attribute("href", "https://www.linkedin.com/search/results/people/?keywords=Sam%20Ortiz%20Initech")
+    expect(search).to_have_attribute("data-link", "search")
+    expect(search).to_have_attribute("title", re.compile("^Search LinkedIn for Sam Ortiz"))
+    assert dana.bounding_box()["y"] + 10 < sam.bounding_box()["y"]  # one name to a line
+    tagged = card(page, "Umbrella").locator("[data-field=with] .cpl")
+    expect(tagged).to_have_count(1)
+    expect(tagged.locator("a.cpl-name")).to_have_text("Casey Whitman")
+    expect(tagged.locator(".cpl-role")).to_have_text("Recruiter")
+    expect(tagged.locator(".cpl-tag")).to_have_text("coordinating")
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_pay_spans_the_card_one_fact_a_line_by_the_year(cards, page, scheme):
+    page.evaluate(f"document.documentElement.dataset.theme = {scheme!r}")
+    open_applications(page)
+    c = card(page, "Initech")
+    pay = c.locator("[data-field=pay]")
+    fields, box = c.locator(".cfields").bounding_box(), pay.bounding_box()
+    assert abs(box["width"] - fields["width"]) < 1 and abs(box["x"] - fields["x"]) < 1  # both columns of the card
+    assert pay.locator(".cpay-line").evaluate_all("els => els.map(e => e.dataset.line)") == [
+        "published", "told", "asked", "base", "bonus", "equity", "signon", "total"]
+    for key, text in [("published", "$150K–$190K"), ("told", "$180K"), ("asked", "$190K"), ("base", "$180K"),
+                      ("bonus", "$12.6K (7% target)"), ("equity", "$10K"), ("signon", "$15K"), ("total", "$202.6K")]:
+        expect(pay.locator(f"[data-line={key}] .cpay-val")).to_have_text(text)
+    expect(pay.locator("[data-line=equity] .cpay-chip")).to_have_text("Equity a year")
+    ys = [pay.locator(f"[data-line={k}] .cpay-val").bounding_box()["y"] for k in
+          ("published", "told", "asked", "base", "bonus", "equity", "signon", "total")]
+    assert ys == sorted(set(ys))  # each fact on a line of its own, top to bottom
+    assert int(pay.locator("[data-line=total] .cpay-val").evaluate("el => getComputedStyle(el).fontWeight")) >= 700
+    assert int(pay.locator("[data-line=base] .cpay-val").evaluate("el => getComputedStyle(el).fontWeight")) < 700
+    expect(pay).not_to_contain_text("4 years")  # by the year, never the vesting's total
+    expect(pay).not_to_contain_text("not given")
+    assert page.errors == []
+
+
+def test_a_pay_with_one_fact_is_one_line_and_none_is_no_field(cards, page):
+    open_applications(page)
+    expect(card(page, "Globex").locator("[data-field=pay] .cpay-line")).to_have_count(1)
+    expect(card(page, "Globex").locator("[data-field=pay] .cpay-val")).to_have_text("$160K–$190K")
+    expect(card(page, "Umbrella").locator("[data-field=pay]")).to_have_count(0)
     assert page.errors == []
 
 
