@@ -276,6 +276,19 @@ def no_real_notifications(monkeypatch):
     assert not attempts, f"a test tried to start {attempts[0][0]} for real: fake the sender (the `popped` fixture)"
 
 
+@pytest.fixture(autouse=True)
+def no_copy_marks_leak(tmp_path_factory, monkeypatch):
+    """A test that opens a marked copy makes its process silent (copymark.register): forget it at both ends. The
+    real page's launchd job isn't read either, so no test sees this Mac's live state file (tests/test_copymark.py
+    points copymark._plist at one of its own)."""
+    from jobwatch import copymark
+
+    copymark.reset()
+    monkeypatch.setattr(copymark, "_plist", lambda: tmp_path_factory.getbasetemp() / "no-such-ui.plist")
+    yield
+    copymark.reset()
+
+
 @pytest.fixture
 def popped(monkeypatch):
     """`morning.notify` faked, wherever it is called from: what it was asked to show."""

@@ -22,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import APP_HOST
+from . import APP_HOST, copymark
 
 # The calls each tab makes when it opens, all at once: the page's own paths. {company} is a company with a tracked
 # job (see pick_company); a tab that needs one is left out when there is none.
@@ -229,7 +229,7 @@ def profile(app, path: str, top: int = 12) -> str:
 
 def copy_store(source: Path, dest: Path) -> Path:
     """A consistent copy of a state database (SQLite's own backup, the source opened read-only), so timing a real
-    store changes nothing in it."""
+    store changes nothing in it. The copy is marked as one (see copymark.py): nothing is shown from it."""
     src = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
     try:
         dst = sqlite3.connect(dest)
@@ -239,7 +239,7 @@ def copy_store(source: Path, dest: Path) -> Path:
             dst.close()
     finally:
         src.close()
-    return dest
+    return copymark.mark(dest, source, "timing")
 
 
 def copy_app(config_path: Path, store_copy: Path):

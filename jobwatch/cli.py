@@ -39,6 +39,7 @@ from . import (
     company,
     comps,
     config,
+    copymark,
     cover,
     credit,
     cues,
@@ -340,9 +341,30 @@ def cmd_solve(args, cfg, store):
         raise SystemExit(1)
 
 
+REALLY_HELP = ("show it although this state file isn't the live one (a copy made by hand): a notification, popup or "
+               "reminder from a copy is refused otherwise. A copy jobwatch made itself never shows one (copymark.py)")
+
+
+def _live_only(args, cfg, command: str):
+    """A command that notifies refuses a state file that isn't the live one, unless --really-notify."""
+    try:
+        copymark.require_live(cfg.state, getattr(args, "really_notify", False), command)
+    except ValueError as e:
+        raise SystemExit(f"jobwatch: {e}") from None
+
+
+def cmd_unmark_copy(args, cfg, store):
+    """`unmark-copy`: take the copy mark off this watchlist's state file."""
+    store.close()
+    path = Path(cfg.state).expanduser()
+    print(f"{path} is no longer marked as a copy." if copymark.clear(path) else f"{path} was not marked as a copy.")
+
+
 def _morning(args, cfg, store) -> str:
     """`digest --notify`: tell you the new matches in a macOS notification and save the digest page (see morning.py);
     with -o, the page is also written to that file. Nothing is marked shown."""
+    if not args.dry_run:
+        _live_only(args, cfg, "digest --notify")
     try:
         said = morning.run(cfg, store, dry_run=args.dry_run, by="cli")
     except closed_notice.NoticeError as e:
@@ -361,6 +383,8 @@ def cmd_digest(args, cfg, store):
 
 
 def cmd_run(args, cfg, store):
+    if args.notify and not args.dry_run:
+        _live_only(args, cfg, "run --notify")
     print(report.fetch_summary(fetch_all(cfg, store)), file=sys.stderr)
     if args.notify:
         print(_morning(args, cfg, store))
@@ -1859,6 +1883,8 @@ def cmd_notify_closed(args, cfg, store):
         print(f"Popping up closed postings {closed_notice.install(cfg.path)} ({closed_notice.LABEL}); "
               f"log: {closed_notice.log_path()}")
         return
+    if not args.dry_run:
+        _live_only(args, cfg, "notify-closed")
     print(closed_notice.run(cfg, store, dry_run=args.dry_run, test=args.test))
 
 
@@ -1985,6 +2011,7 @@ def cmd_reminders(args, cfg, store):
     if not reminders.enabled(cfg):
         raise ValueError("follow-up reminders are off: add `follow_ups: reminders` to the watchlist "
                          "(macOS only)")
+    _live_only(args, cfg, "reminders sync")
     try:
         done = reminders.sync(cfg, store)
     except reminders.RemindersError as e:
@@ -2876,6 +2903,7 @@ def build_parser() -> argparse.ArgumentParser:
                        "check does this by itself once a day unless `morning: {notify: off}` (see the guide)")
         p.add_argument("--dry-run", action="store_true", help="with --notify: print what it would say; show nothing, "
                        "save nothing")
+        p.add_argument("--really-notify", action="store_true", help=REALLY_HELP)
         p.set_defaults(func=func)
 
     p = sub.add_parser("score", help="score Today's unscored jobs against your resume, most relevant first")
@@ -3394,6 +3422,7 @@ def build_parser() -> argparse.ArgumentParser:
                    "daily at 9:00 through launchd (macOS).")
     p.add_argument("--dry-run", action="store_true", help="print what the popup would say; check nothing, tell no one")
     p.add_argument("--test", action="store_true", help="pop up a sample notification")
+    p.add_argument("--really-notify", action="store_true", help=REALLY_HELP)
     p.add_argument("--install", action="store_true", help="run it daily at 9:00 through launchd (macOS)")
     p.add_argument("--uninstall", action="store_true", help="stop the daily job and remove it")
     p.add_argument("--recheck", action="store_true",
@@ -3412,7 +3441,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("reminders", help="follow-ups in Apple Reminders (follow_ups: reminders in the watchlist)")
     p.add_argument("action", choices=["sync"], help="sync: make Reminders match every follow-up day now "
                    "(creates, moves and completes jobwatch's own reminders only; safe to repeat)")
+    p.add_argument("--really-notify", action="store_true", help=REALLY_HELP)
     p.set_defaults(func=cmd_reminders)
+
+    p = sub.add_parser("unmark-copy", help="take the copy mark off the state file: for a copy put back as the real "
+                       "file (jobwatch's own copies are marked, and show no notification or reminder)")
+    p.set_defaults(func=cmd_unmark_copy)
 
     p = sub.add_parser("attach", help="keep what you sent with an application: the resume, a cover letter, the "
                                       "form's answers (copies, so later edits don't change them)")

@@ -22,7 +22,7 @@ import sys
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from . import APP_HOST, service
+from . import APP_HOST, copymark, service
 from .closed_notice import NoticeError, popup
 from .config import MORNING_PAGE, Config
 from .localday import local_day
@@ -75,6 +75,9 @@ def notify(title: str, body: str, url: str = ""):
     osascript shows the text only (a notification it sends can't open a page). NoticeError when neither can show it."""
     if sys.platform != "darwin":
         raise NoticeError("the notification is macOS only: use --dry-run to read what it would say")
+    if copymark.reason():  # a copy or dev: whoever called us went around run()'s check
+        print(copymark.said(f"{title}\n{body}\n{url}".rstrip()))
+        return
     if tool := shutil.which("terminal-notifier"):
         cmd = [tool, "-title", title, "-message", body or " ", "-group", "jobwatch-morning", "-sound", "default"]
         r = subprocess.run(cmd + (["-open", url] if url else []), capture_output=True, text=True, check=False)
@@ -109,6 +112,8 @@ def run(cfg: Config, store: Store, scheduled: bool = False, dry_run: bool = Fals
     url = digest_url(store, port)
     if dry_run:
         return f"Would say:\n{title}\n{body}\n{url}"
+    if copymark.reason():  # a copy of the state file, or dev: print it, show nothing, save nothing
+        return copymark.said(f"{title}\n{body}\n{url}")
     show(title, body, url)  # first, so a notification that failed is tried again by the next check
     store.save_morning_digest(day, items, total, now)
     store.log("boards", f"Morning digest: {total} new match{'es' * (total != 1)}", detail=[line(i) for i in items],

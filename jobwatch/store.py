@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from . import actjobs, gaptier, linkedin, rounds, scorestate, softtraits, storyfit
+from . import actjobs, copymark, gaptier, linkedin, rounds, scorestate, softtraits, storyfit
 from .contacts import clean_person, company_key, person_key
 from .degrees import reconcile
 from .models import Job
@@ -596,6 +596,7 @@ class Store:
                     "CREATE TEMP TABLE closed_confirmed (key TEXT, closed TEXT, confirmed_at TEXT, how TEXT)")
             if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='interview_rounds'").fetchone():
                 self.db.execute("CREATE TEMP TABLE interview_rounds (key TEXT)")  # none recorded: has_rounds is 0
+            copymark.register(path, self.db)
             return
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, timeout=BUSY)
@@ -608,7 +609,8 @@ class Store:
                 self.db.execute("PRAGMA journal_mode=WAL")
         except sqlite3.OperationalError:  # another connection is switching it, or using it: a later open will
             pass
-        older = not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='unwatched_jobs'").fetchone()
+        copymark.register(path, self.db)  # a copy made by jobwatch's helpers: nothing may be shown from this process
+        older =not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='unwatched_jobs'").fetchone()
         self.db.executescript(_SCHEMA + scorestate.SCHEMA)
         have = {r["name"] for r in self.db.execute("PRAGMA table_info(jobs)")}
         with self.db:

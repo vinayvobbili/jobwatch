@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Fixed: **a check on a copy of your data no longer pops a real notification.** Running `jobwatch digest --notify` on a
+  copy of the state file once showed a real macOS notification, because nothing said the file was a copy. The copies
+  jobwatch makes (`prune`/`remove`'s safety copy, `timing --copy`, `ui --copy`, the dev snapshot) now carry a mark
+  inside the file, and on a marked copy, and in dev mode, the morning digest, the closed-posting popup and every
+  Reminders write print what they would have shown behind `[not shown: this is a copy]` and show nothing. For a copy
+  made by hand with `cp`, `digest --notify`, `run --notify`, `notify-closed` and `reminders sync` refuse when their
+  state file isn't the one the page's launchd job runs on, unless `--really-notify` is given. `jobwatch unmark-copy`
+  takes the mark off a copy put back as the real file. See Prod and dev, "Copies of the state file".
+
 - Changed: **when the extension's automatic reading stops for a sign-in or a security check, the tab stays open for you.** The
   page (LinkedIn or Indeed) it was reading is kept behind your other tabs, never focused or navigated away, and the panel's
   pause notice gets an "Open the tab" button that brings it and its window forward; if the tab was moved or closed, the notice

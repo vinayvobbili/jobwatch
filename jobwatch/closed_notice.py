@@ -21,7 +21,7 @@ import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from . import localday
+from . import copymark, localday
 from .service import ServiceError, _domain, _launchctl, _mac
 from .store import IN_PROGRESS, STATUSES, Store, closed_state
 
@@ -177,6 +177,9 @@ def popup(title: str, body: str):
     script, so a title with a quote or a backslash can't break out of it."""
     if sys.platform != "darwin":
         raise NoticeError("the popup is macOS only: use --dry-run to read what it would say")
+    if copymark.reason():  # a copy of the state file, or dev: print it, show nothing
+        print(copymark.said(f"{title}\n{body}"))
+        return
     script = ["on run argv", "display notification (item 1 of argv) with title (item 2 of argv)", "end run"]
     r = subprocess.run(["osascript", *(a for line in script for a in ("-e", line)), body or " ", title],
                        capture_output=True, text=True, check=False)
@@ -191,6 +194,8 @@ def run(cfg, store: Store, dry_run: bool = False, test: bool = False, get=None, 
     if test:
         title, body = summary([{"company": "Initech", "title": "Principal Architect"},
                                {"company": "Globex", "title": "Staff Engineer"}])
+        if copymark.reason():
+            return copymark.said(f"{title}\n{body}")
         show(title, body)
         return f"Popped a test notification: {title}\n{body}"
     warning = ""
@@ -215,6 +220,8 @@ def run(cfg, store: Store, dry_run: bool = False, test: bool = False, get=None, 
     if not notices:
         return f"{warning}No newly closed postings ({held} could not be confirmed just now, so nobody was told)."
     title, body = summary(notices)
+    if copymark.reason():  # a copy of the state file, or dev: nobody is told, nothing is marked told
+        return copymark.said(f"{title}\n{body}")
     show(title, body)
     store.mark_closed_notified([n["key"] for n in notices])
     store.log("boards", f"Told you {len(notices)} posting{'s' * (len(notices) != 1)} taken down",

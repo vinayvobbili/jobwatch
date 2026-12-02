@@ -21,6 +21,7 @@ import subprocess
 import sys
 from datetime import date, datetime
 
+from . import copymark
 from .comps import LIVE
 from .quiet import snoozed_until, uncontacted
 from .store import ENDED, IN_PROGRESS, Store
@@ -104,6 +105,8 @@ def build_script(body: str, args: dict) -> str:
 
 def run_script(script: str, timeout: int = 120) -> dict:
     """Run JXA through osascript and return the JSON it printed."""
+    if why := copymark.reason():  # the callers below print and stop before this; this is the last line of defence
+        raise RemindersError(f"Reminders not touched: {why}")
     try:
         proc = subprocess.run(["osascript", "-l", "JavaScript", "-e", script], check=False, capture_output=True,
                               text=True, timeout=timeout)
@@ -182,6 +185,9 @@ def refresh(cfg, store: Store, keys: list[str]) -> None:
     never raises: it is called inside marking, snoozing and the page, which must not fail over a reminder."""
     if not enabled(cfg) or not keys:
         return
+    if copymark.reason():
+        print(copymark.said(f"Reminders: would update the follow-up of {len(set(keys))} application(s)"))
+        return
     try:
         items, drop = [], []
         rows = [store.find(key) for key in dict.fromkeys(keys)]
@@ -202,6 +208,9 @@ def sync(cfg, store: Store) -> dict:
     deleted, kept.
     Raises RemindersError (the command prints it); off or not a Mac: nothing happens."""
     if not enabled(cfg):
+        return {"created": 0, "moved": 0, "deleted": 0, "kept": 0}
+    if copymark.reason():
+        print(copymark.said("Reminders: would make them match every follow-up day"))
         return {"created": 0, "moved": 0, "deleted": 0, "kept": 0}
     everything = cfg.follow_ups == "reminders-all"
     found = quiet_applications(cfg, store)
@@ -225,5 +234,8 @@ def add_once(title: str, due: datetime, notes: str = "") -> dict:
         raise RemindersError("a reminder needs a title")
     if sys.platform != "darwin":
         raise RemindersError("reminders need macOS")
+    if copymark.reason():
+        print(copymark.said(f"Reminder: {title.strip()}, due {due:%Y-%m-%d %H:%M}"))
+        return {}
     return run_script(build_script(ONCE_BODY, {"title": title.strip(), "due": int(due.timestamp()),
                                                "notes": notes.strip()}))

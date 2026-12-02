@@ -36,10 +36,29 @@ Dev never touches your real data or accounts:
   look-ups. Every connection off this computer is refused (the local model, on this computer, still answers), and so are
   the programs that reach accounts or the screen (`osascript`, `security`, `agy`, `claude`). `jobwatch dev --online`
   lifts that for a test that needs it; the background work stays off.
+- Nothing shows a notification or touches Reminders from dev, or from any copy (see **Copies of the state file**
+  below): the senders print what they would have shown behind `[not shown: this is dev mode]` and stop.
 - The page says so: "jobwatch (dev)" in the tab, an amber icon, and an amber strip across the top that stays in view.
 
 Dev runs the tree's own `.venv` when it has one, else the Python `jobwatch` was installed with, with the tree first on
 its path. A tree with new dependencies needs a `.venv` of its own.
+
+## Copies of the state file
+
+To check a fix against your data, run jobwatch on a copy, never on the real state file. A copy made by jobwatch itself
+(`jobwatch timing --copy`, `jobwatch ui --copy`, the dev snapshot, and the safety copy `prune` and `remove` make
+before they change anything) carries a mark, a `copy_mark` table inside the file, so the mark survives `cp` and a copy
+of a copy. A process that opens a marked file shows nothing: `digest --notify`, `run --notify` and `notify-closed` print
+what they would have said behind `[not shown: this is a copy]` (and tell no one, save no digest, mark nothing told),
+and every Reminders write (`reminders sync`, a follow-up day, the bell) prints what it would have done and stops.
+
+A copy made by hand with `cp` has no mark. So the commands that notify (`digest --notify`, `run --notify`,
+`notify-closed`, `reminders sync`) also refuse when their state file isn't the one the page's launchd job runs on,
+unless you pass `--really-notify`; `--dry-run` always works. That check needs the page's launchd job
+(`io.github.jobwatch.ui`) to be installed: without it, jobwatch can't tell which file is live and doesn't refuse.
+
+A marked copy that you put back as the real file (a restored `.before-prune`) stays silent until
+`jobwatch unmark-copy` takes the mark off.
 
 ## Deploy
 

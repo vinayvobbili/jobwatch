@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from . import copymark
 from .package import _safe
 from .store import MANUAL, Store, slimmed
 
@@ -117,9 +118,9 @@ def apply(store: Store, p: Plan) -> None:
 
 def copy_before(store: Store) -> Path:
     """A whole copy of the state file, made with SQLite's own backup (safe while another process writes), next to
-    it; returns where."""
+    it, marked as a copy (see copymark.py); returns where."""
     dest = store.path.with_name(store.path.name + ".before-prune")
     with sqlite3.connect(dest) as out:
         store.db.backup(out)
     out.close()
-    return dest
+    return copymark.mark(dest, store.path, "prune")

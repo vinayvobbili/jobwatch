@@ -16,6 +16,9 @@ What keeps it apart from the real data:
   look-ups. And offline(): every connection off this computer is refused (loopback, like the local model, is
   allowed), and so are the programs that reach accounts or the screen (osascript drives Reminders and notifications,
   `security` reads the keychain, agy and claude spend quota). `--online` lifts that for a test that needs it.
+- Nothing is shown from it either, even where osascript is allowed (`--online`): every notification and Reminders
+  write checks copymark.reason(), which says "this is dev mode" while store.PROD_STATE_ENV is set, and prints what
+  it would have shown. The dev store is itself a marked copy (timing.copy_store), as is every copy jobwatch makes.
 """
 
 from __future__ import annotations
