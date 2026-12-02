@@ -6,6 +6,7 @@ JOBWATCH_SHOTS=<folder> the tab is saved as comps-odds-{light,dark,narrow}.png f
 Playwright or its browser isn't installed."""
 
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
+from contextlib import contextmanager
 from datetime import date, timedelta
 
 import pytest
@@ -47,6 +48,30 @@ def open_comps(page):
     sync_api.expect(page.locator("table.comps")).to_be_visible(timeout=15000)
 
 
+@contextmanager
+def saved(page, n=1):
+    """Leave the block only once n saves of a job's numbers (POST /api/comp) have been answered: the page shows a pick
+    at once, so only the answer says the store has it (networkidle says nothing of a request not yet sent)."""
+    answered = []
+
+    def done(response):
+        if response.request.method == "POST" and response.url.endswith("/api/comp"):
+            answered.append(response)
+        return len(answered) >= n
+
+    with page.expect_response(done):
+        yield
+
+
+def likelihood(watchlist):
+    """The chance of an offer from Initech as the store has it now."""
+    store = Store(config.load(watchlist).state)
+    try:
+        return (store.comp(INITECH) or {}).get("likelihood")
+    finally:
+        store.close()
+
+
 def head_order(page):
     return page.locator("table.comps thead tr.hd th:not(.lbl) .co-cell > b").all_inner_texts()
 
@@ -83,26 +108,48 @@ def test_the_chance_of_an_offer_is_your_own_pick_saved_at_once_and_cleared_by_a_
     page.set_viewport_size({"width": 1280, "height": 1500})
     open_comps(page)
     assert level(page, "Initech", "High").get_attribute("aria-pressed") == "false"
-    level(page, "Initech", "High").click()
+    with saved(page):  # the control answers at once; the store has it only once the save has been answered
+        level(page, "Initech", "High").click()
     sync_api.expect(level(page, "Initech", "High")).to_have_attribute("aria-pressed", "true")
     assert level(page, "Globex", "High").get_attribute("aria-pressed") == "false"  # only that job
-    store = Store(config.load(watchlist).state)
-    assert store.comp(INITECH)["likelihood"] == "high"
-    store.close()
+    assert likelihood(watchlist) == "high"
     open_comps(page)
     sync_api.expect(level(page, "Initech", "High")).to_have_attribute("aria-pressed", "true")  # kept
     level(page, "Initech", "Low").focus()
-    page.keyboard.press("Enter")  # a button: the keyboard sets it too
+    with saved(page):
+        page.keyboard.press("Enter")  # a button: the keyboard sets it too
     sync_api.expect(level(page, "Initech", "Low")).to_have_attribute("aria-pressed", "true")
     sync_api.expect(level(page, "Initech", "High")).to_have_attribute("aria-pressed", "false")
-    level(page, "Initech", "Low").click()  # the same level again clears it
+    assert likelihood(watchlist) == "low"
+    with saved(page):
+        level(page, "Initech", "Low").click()  # the same level again clears it
     sync_api.expect(level(page, "Initech", "Low")).to_have_attribute("aria-pressed", "false")
-    page.wait_for_load_state("networkidle")
-    store = Store(config.load(watchlist).state)
-    assert (store.comp(INITECH) or {}).get("likelihood") is None
-    store.close()
+    assert likelihood(watchlist) is None
     # marked as yours, apart from the worked-out dates
     assert page.locator(".srcnote.mine").first.inner_text() == "Your estimate"
+
+
+def test_quick_taps_are_saved_in_the_order_they_were_made(decisions, page, watchlist):
+    """Two taps made before the first save is answered must not race: the second goes out only once the first is
+    answered, so the store ends on the last tap, not on whichever request the server happened to finish last."""
+    page.set_viewport_size({"width": 1280, "height": 1500})
+    open_comps(page)
+    sent = []
+
+    def first_waits(route):  # keep the first save in the browser until answered; let any other through
+        sent.append(route)
+        if len(sent) > 1:
+            route.continue_()
+
+    page.route("**/api/comp", first_waits)
+    level(page, "Initech", "Low").click()
+    level(page, "Initech", "Low").click()  # the same level again: clears it
+    sync_api.expect(level(page, "Initech", "Low")).to_have_attribute("aria-pressed", "false")  # shown at once
+    page.wait_for_timeout(500)
+    assert len(sent) == 1  # the clearing waits its turn behind the first save
+    with saved(page, 2):  # the first save is answered, then the second goes out and is answered
+        sent[0].continue_()
+    assert likelihood(watchlist) is None
 
 
 def test_two_decisions_more_than_two_weeks_apart_get_one_notice_naming_both_ends(decisions, page, watchlist):

@@ -11745,12 +11745,17 @@ function likelihoodControl(o) {
   const all = (compView.odds ||= new Map()).get(o.key) || [];
   all.push(show);
   compView.odds.set(o.key, all);
-  const pick = async k => {
+  const pick = k => {
     const was = o.comp.likelihood, next = was === k ? null : k;
     o.comp.likelihood = next;
     all.forEach(f => f());
-    try { await api("/api/comp", { key: o.key, likelihood: next || "" }); }
-    catch (e) { o.comp.likelihood = was; all.forEach(f => f()); toast("Couldn't save the chance of an offer: " + e.message); }
+    // one save at a time per job: two quick taps are answered in the order they were made, so the last one wins
+    const saves = compView.saves ||= new Map();
+    const save = (saves.get(o.key) || Promise.resolve()).then(async () => {
+      try { await api("/api/comp", { key: o.key, likelihood: next || "" }); }
+      catch (e) { o.comp.likelihood = was; all.forEach(f => f()); toast("Couldn't save the chance of an offer: " + e.message); }
+    });
+    saves.set(o.key, save);
   };
   show();
   return h("div", { class: "odds" }, h("div", { class: "seg-ctl", role: "group", "aria-label": `Chance of an offer from ${o.company}, your estimate` },
