@@ -25,6 +25,11 @@ PANEL = "main .wait-screen"
 KEY = "jobwatch.today-first-load"
 
 
+# In the page: how many animations that will end (not the sliding bar, which never does) are still running.
+RUNNING_ANIMATIONS_JS = """() => document.getAnimations().filter(
+  a => a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime)).length"""
+
+
 @pytest.fixture
 def slow_today(browser, server, jobs):
     """Opens Today with its list held back, on a fake clock: slow_today(seed=8, context=…, **context options).
@@ -45,6 +50,7 @@ def slow_today(browser, server, jobs):
         page.held_extra = Held(page, "part=extra") if hold_extra else None  # the second call, held when a test says so
         page.goto(f"http://127.0.0.1:{server}/#today")
         page.held.seen(page)
+        page.wait_for_function(f"({RUNNING_ANIMATIONS_JS})() === 0")  # the fade-ins run in real time: let them end
         opened.append((page, ctx))
         return page
 
@@ -514,3 +520,10 @@ def test_the_label_changes_in_with_the_tip_when_motion_is_allowed(slow_today):
     page.clock.run_for(1500)
     for part in ("wait-ico", "wait-kind", "wait-text"):                 # all three slide in together, no jump
         assert style_of(page, f"{PANEL} .{part}", "animationName") == "wait-swap", part
+
+
+def test_the_page_is_handed_over_with_its_fade_ins_ended(slow_today):
+    # the fade-ins are CSS animations in real time (the fake clock doesn't move them), and a box read during one is
+    # shifted by its translateY: the fixture waits them out, so a test that measures boxes never races them
+    page = slow_today(seed=300)
+    assert page.evaluate(RUNNING_ANIMATIONS_JS) == 0
