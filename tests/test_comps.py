@@ -320,7 +320,7 @@ def test_the_suggestion_weighs_career_pay_fit_and_health(tracked):
     assert sum(s["weights"].values()) == pytest.approx(1)
     assert [r["company"] for r in s["ranking"]] == ["Initech", "Acme", "Globex"]
     initech, acme, globex = s["ranking"]
-    assert initech["parts"]["pay"]["input"] == "$190K offered vs your $180K-$210K target"
+    assert initech["parts"]["pay"]["input"] == "$190K offered vs your $180K-$210K base target"
     assert set(initech["parts"]) == {"career", "pay", "fit", "health"}  # how far along it is has no part
     assert initech["total"] == round(sum(comps.WEIGHTS[k] * p["score"] for k, p in initech["parts"].items()))
     # no real value found: the default 50 is the last resort, marked, never quietly counted
@@ -334,9 +334,9 @@ def test_the_suggestion_weighs_career_pay_fit_and_health(tracked):
     assert globex["parts"]["health"] == {"score": 20, "input": "recent layoffs, shrinking headcount, "
                                                                 "thin funding ($12.0M raised)", "known": True}
     # pay is the middle of the range posted ($160K-$190K): a band's top isn't what anyone is paid
-    assert globex["reason"] == ("Posted pay $175K is 10% under your $180K-$210K target, but its health counts against "
-                                "it: recent layoffs, shrinking headcount, thin funding ($12.0M raised).")
-    assert comps.suggestion_text(s).startswith("Suggestion (pay vs your $180K-$210K target; weights: career 28%, "
+    assert globex["reason"] == ("Posted pay $175K is 10% under your $180K-$210K base target, but its health counts "
+                                "against it: recent layoffs, shrinking headcount, thin funding ($12.0M raised).")
+    assert comps.suggestion_text(s).startswith("Suggestion (pay vs your $180K-$210K base target; weights: career 28%, "
                                                "pay 33%, fit 22%, health 17%)")
     store.close()
 
@@ -379,49 +379,144 @@ def test_the_pay_marker_is_the_figure_the_pay_part_reads(tracked):
     s = comps.view(config.load(tracked), store)["suggestion"]
     assert (s["target_low"], s["target_high"]) == (150000, 170000)
     pay = {r["company"]: r["pay"] for r in s["ranking"]}
-    assert pay["Initech"] == {"kind": "offered", "figure": 190000, "uses": "base only", "rate": None, "w2": False}
-    assert pay["Acme"] == {"kind": "base", "figure": 187200, "uses": "base only", "rate": "$90/hr", "w2": True}
-    assert pay["Globex"] == {"kind": "posted", "figure": 175000, "uses": "base only", "rate": None, "w2": False}
+    assert pay["Initech"] == {"kind": "offered", "figure": 190000, "rate": None, "w2": False}
+    assert pay["Acme"] == {"kind": "base", "figure": 187200, "rate": "$90/hr", "w2": True}
+    assert pay["Globex"] == {"kind": "posted", "figure": 175000, "rate": None, "w2": False}
     store.close()
 
 
-def test_the_pay_part_reads_the_total_a_year_when_a_bonus_or_equity_adds_to_the_base(tracked):
+BASE_TARGET = "pay:\n  target: 180000-210000\n"
+
+
+def pay_of(s: dict) -> dict:
+    """{company: its pay part} of a suggestion."""
+    return {r["company"]: r["parts"]["pay"] for r in s["ranking"]}
+
+
+def test_a_role_with_big_equity_is_scored_on_its_base_against_the_base_target(tracked):
+    tracked.write_text(tracked.read_text() + BASE_TARGET)
     cfg = config.load(tracked)
     store = Store(cfg.state)
     store.set_comp("initech", base="150K", bonus="10% target", equity="$80K RSUs over 4 years", signon="30K")
-    store.set_comp("globex", base="150K", signon="30K")  # a sign-on is one-time: the base alone is read
+    store.set_comp("globex", base="150K", signon="30K")  # the same base, nothing to add: a sign-on is one-time
     s = comps.view(cfg, store)["suggestion"]
-    pay = {r["company"]: r["pay"] for r in s["ranking"]}
-    assert pay["Initech"] == {"kind": "total", "figure": 185000, "uses": "base + bonus + equity", "rate": None,
-                              "w2": False}
-    assert (pay["Globex"]["kind"], pay["Globex"]["figure"]) == ("base", 150000)
-    inputs = {r["company"]: r["parts"]["pay"]["input"] for r in s["ranking"]}
-    assert inputs["Initech"] == "$185K total a year (base + bonus + equity) vs the best of these"
-    assert inputs["Globex"] == "$150K base told vs the best of these"
-    # the weights are untouched
-    assert s["weights"] == config.load(tracked).comps.weights
+    pay = pay_of(s)
+    # $150K is 23% under the $195K middle: 11. The $185K total a year does not lift it (that would score 40)
+    assert pay["Initech"]["score"] == pay["Globex"]["score"] == 11
+    assert pay["Initech"]["input"] == ("$150K base told vs your $180K-$210K base target; "
+                                       "total a year $185K (base + bonus + equity)")
+    assert pay["Globex"]["input"] == "$150K base told vs your $180K-$210K base target"
+    marker = {r["company"]: r["pay"] for r in s["ranking"]}
+    assert (marker["Initech"]["kind"], marker["Initech"]["figure"]) == ("base", 150000)
+    assert s["weights"] == config.load(tracked).comps.weights  # the weights are untouched
     out = comps.suggestion_text(s)
-    assert "pay reads the total a year (base + bonus + equity, each per year" in out and "else the base alone" in out
+    assert "pay scores the base" in out and "shown beside it, never scored" in out and "total a year $185K" in out
     store.close()
 
 
-def test_the_pay_score_of_a_total_equals_that_of_the_same_figure_typed_as_a_base(tracked):
+def test_a_job_with_only_a_base_is_scored_as_before(tracked):
+    tracked.write_text(tracked.read_text() + BASE_TARGET)
     cfg = config.load(tracked)
     store = Store(cfg.state)
-    store.set_comp("initech", base="150K", bonus="10%", equity="$80K RSUs over 4 years")
-    store.set_comp("globex", base="185K")
-    score = {r["company"]: r["parts"]["pay"]["score"] for r in comps.view(cfg, store)["suggestion"]["ranking"]}
-    assert score["Initech"] == score["Globex"] == 80  # both are the best of these: ratio 1
+    store.set_comp("initech", base="190K")
+    pay = pay_of(comps.view(cfg, store)["suggestion"])["Initech"]
+    assert pay["score"] == 72 and pay["input"] == "$190K base told vs your $180K-$210K base target"
     store.close()
 
 
-def test_worth_reads_the_same_total(tracked):
+def test_a_bonus_or_equity_that_could_not_be_valued_adds_no_total(tracked):
+    tracked.write_text(tracked.read_text() + BASE_TARGET)
+    cfg = config.load(tracked)
+    store = Store(cfg.state)
+    store.set_comp("initech", base="190K", equity="4000 RSU")  # no share price: not valued
+    pay = pay_of(comps.view(cfg, store)["suggestion"])["Initech"]
+    assert pay["input"] == "$190K base told vs your $180K-$210K base target"
+    store.close()
+
+
+def test_a_job_with_no_base_told_scores_its_posted_band_and_shows_the_total_beside_it(tracked):
+    tracked.write_text(tracked.read_text() + BASE_TARGET)
+    cfg = config.load(tracked)
+    store = Store(cfg.state)
+    store.set_comp("acme", equity="$40K RSUs over 4 years")  # posted $170K-$210K, middle $190K
+    pay = pay_of(comps.view(cfg, store)["suggestion"])
+    assert pay["Acme"]["score"] == 72  # the posted middle, $190K, as a base
+    assert pay["Acme"]["input"] == ("$190K posted vs your $180K-$210K base target; "
+                                    "total a year $200K (base + equity)")
+    assert pay["Globex"]["input"] == "$175K posted vs your $180K-$210K base target"
+    store.close()
+
+
+def test_the_offer_is_the_base_when_one_was_made(tracked):
+    tracked.write_text(tracked.read_text() + BASE_TARGET)
+    cfg = config.load(tracked)
+    store = Store(cfg.state)
+    store.set_comp("initech", base="150K", offered="170K", equity="$80K RSUs over 4 years")
+    pay = pay_of(comps.view(cfg, store)["suggestion"])["Initech"]
+    assert pay["input"] == "$170K offered vs your $180K-$210K base target; total a year $190K (base + equity)"
+    store.close()
+
+
+def test_without_a_target_pay_is_set_against_the_best_base_told(tracked):
+    cfg = config.load(tracked)
+    store = Store(cfg.state)
+    store.set_comp("initech", base="150K", equity="$200K RSUs over 4 years")  # $200K a year in all
+    store.set_comp("globex", base="180K")
+    pay = pay_of(comps.view(cfg, store)["suggestion"])
+    assert pay["Globex"]["score"] == 80 and pay["Initech"]["score"] < 80  # the base is what is compared
+    assert pay["Initech"]["input"] == "$150K base told vs the best of these; total a year $200K (base + equity)"
+    store.close()
+
+
+def test_a_total_target_shows_how_the_total_compares_and_never_drives_the_score(tracked):
+    tracked.write_text(tracked.read_text() + BASE_TARGET)
+    cfg = config.load(tracked)
+    store = Store(cfg.state)
+    store.set_comp("initech", base="150K", bonus="10% target", equity="$80K RSUs over 4 years")
+    plain = pay_of(comps.view(cfg, store)["suggestion"])["Initech"]
+    tracked.write_text(tracked.read_text() + "  target_total: 190K-200K\n")
+    cfg = config.load(tracked)
+    assert (cfg.pay.target_total, cfg.pay.target_total_max) == (190000, 200000)
+    store.set_comp("globex", base="150K")
+    s = comps.view(cfg, store)["suggestion"]
+    with_total = pay_of(s)["Initech"]
+    assert with_total["score"] == plain["score"] == 11
+    assert with_total["input"] == ("$150K base told vs your $180K-$210K base target; total a year $185K "
+                                   "(base + bonus + equity) is 5% under your $190K-$200K total target")
+    assert pay_of(s)["Globex"]["input"] == "$150K base told vs your $180K-$210K base target"  # no total to compare
+    store.set_comp("initech", equity="$120K RSUs over 4 years")  # $150K + $15K + $30K = $195K, the range's middle
+    got = pay_of(comps.view(cfg, store)["suggestion"])["Initech"]["input"]
+    assert got.endswith("total a year $195K (base + bonus + equity) is about at your $190K-$200K total target")
+    store.close()
+
+
+@pytest.mark.parametrize("pay, want", [
+    ("{target_total: 190000}", (190000, 0)), ("{target_total: 190K-200K}", (190000, 200000)),
+    ("{target_total: 190000, target_total_max: 200000}", (190000, 200000)), ("{}", (0, 0))])
+def test_the_total_target_is_a_number_or_a_range(tmp_path, pay, want):
+    path = tmp_path / "jobwatch.yaml"
+    path.write_text(f"companies: []\npay: {pay}\n")
+    cfg = config.load(path)
+    assert (cfg.pay.target_total, cfg.pay.target_total_max) == want
+
+
+@pytest.mark.parametrize("pay", ["{target_total: 200000-190000}", "{target_total: lots}",
+                                 "{target_total: 190000, target_total_max: 180000}"])
+def test_a_bad_total_target_is_refused(tmp_path, pay):
+    path = tmp_path / "jobwatch.yaml"
+    path.write_text(f"companies: []\npay: {pay}\n")
+    with pytest.raises(config.ConfigError, match=r"pay\.target_total"):
+        config.load(path)
+
+
+def test_worth_scores_the_base_too(tracked):
+    tracked.write_text(tracked.read_text() + BASE_TARGET)
     cfg = config.load(tracked)
     store = Store(cfg.state)
     store.set_comp("initech", base="150K", bonus="10%", equity="$80K RSUs over 4 years")
     job = store.find("initech")[0]
     got = comps.worth(cfg, store, [(job, None)])[job.key]["parts"]["pay"]
-    assert "$185K total a year (base + bonus + equity)" in got["input"]
+    assert got["score"] == 11 and got["input"].startswith("$150K base told vs your $180K-$210K base target")
     store.close()
 
 
@@ -616,7 +711,7 @@ def test_worth_orders_jobs_by_the_same_rules_as_the_suggestion(tracked):
     assert acme["parts"]["career"] == {"score": 95, "input": "tech company, builds product", "known": True}
     assert acme["parts"]["fit"]["score"] == 84 and "progress" not in acme["parts"]
     assert globex["parts"]["career"]["score"] == 50 and globex["parts"]["fit"]["input"] == "not scored"
-    assert globex["parts"]["pay"]["input"] == "$175K posted vs your $180K-$210K target"
+    assert globex["parts"]["pay"]["input"] == "$175K posted vs your $180K-$210K base target"
     parts = acme["parts"]
     assert acme["score"] == round((0.25 * parts["career"]["score"] + 0.25 * parts["pay"]["score"]
                                    + 0.2 * parts["fit"]["score"] + 0.15 * parts["health"]["score"]) / 0.85)
@@ -667,7 +762,7 @@ def test_an_hourly_offer_is_scored_and_explained_as_a_contract_rate(tracked):
     assert (row["offered_mid"], row["asked_mid"]) == (187200, 270400)
     acme = next(r for r in v["suggestion"]["ranking"] if r["company"] == "Acme")
     pay = acme["parts"]["pay"]
-    assert pay["known"] and pay["input"] == "$90/hr, about $187K a year as W-2 offered vs your $180K-$210K target"
+    assert pay["known"] and pay["input"] == "$90/hr, about $187K a year as W-2 offered vs your $180K-$210K base target"
     assert "no benefits or paid time off" in acme["reason"] and "M offered" not in acme["reason"]
     store.close()
 

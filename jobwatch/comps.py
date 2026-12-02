@@ -144,9 +144,11 @@ def aged(health: dict | None, today: date | None = None) -> dict | None:
     return {**health, "age_days": days, "stale": days is None or days > STALE_DAYS}
 
 
-def _target(cfg: Config) -> tuple[float, str] | None:
-    """The pay target from the watchlist's pay: settings, as (middle, words); None when none is set."""
-    low, high = cfg.pay.target, cfg.pay.target_max or cfg.pay.target
+def _target(cfg: Config, total: bool = False) -> tuple[float, str] | None:
+    """The pay target from the watchlist's pay: settings, as (middle, words); None when none is set. The base
+    target (pay.target), or with `total` the total a year's (pay.target_total), which is only shown."""
+    low, high = (cfg.pay.target_total, cfg.pay.target_total_max or cfg.pay.target_total) if total \
+        else (cfg.pay.target, cfg.pay.target_max or cfg.pay.target)
     if not low:
         return None
     return (low + high) / 2, _k(low) + (f"-{_k(high)}" if high != low else "")
@@ -207,70 +209,80 @@ def _per_hour(rate: tuple[float, float]) -> str:
 
 
 def _figure(row: dict) -> tuple[float | None, str]:
-    """(middle in dollars, kind) of the pay the pay part reads: the total a year ("total": base + the bonus and
-    equity that could be valued, when one of them adds to the base), else the offer, else the base they gave
-    ("base"), else the posted range's middle ("posted"). A sign-on is one-time and never in it."""
-    year = row.get("pay_year") or {}
-    if year.get("scored") == "total":
-        return year["total"]["mid"], "total"
+    """(middle in dollars, kind) of the pay the pay part reads: the offer, else the base they gave ("base"), else
+    the posted range's middle ("posted"). Always a base: the bonus, equity and sign-on never move it (the total a
+    year is only shown beside it, see _total_clause)."""
     return next(((row[f"{k}_mid"], k) for k in ("offered", "base") if row[f"{k}_mid"]), (row["pay_mid"], "posted"))
 
 
 def _said(row: dict, kind: str) -> str | None:
     """What was typed for the base the pay figure stands on (to see a contract rate), else None."""
-    if kind == "total":
-        kind = row["pay_year"]["total"]["from_base"]
-    return (row.get("comp") or {}).get(kind) if kind in ("offered", "base") else None
+    return (row.get("comp") or {}).get(kind) if kind != "posted" else None
 
 
 def _top(rows: list[dict]) -> float:
-    """The highest pay figure told (not only posted), else the highest posted middle: what pay is set against when
+    """The highest base told (not only posted), else the highest posted middle: what pay is set against when
     there is no target."""
     told = [f[0] for r in rows if (f := _figure(r))[1] != "posted" and f[0]]
     return max(told, default=0) or max((r["pay_mid"] or 0 for r in rows), default=0) or 1
 
 
 def pay_marker(row: dict) -> dict | None:
-    """The pay figure the pay part reads, for the page's gauge: {kind: total, offered, base or posted, figure:
-    yearly dollars, uses: what the figure adds up ("base + bonus + equity", "base only"), rate: "$90/hr" for a
-    contract rate (else None), w2: the rate is said to be W-2}; None with no pay known."""
+    """The pay figure the pay part reads, for the page's gauge: {kind: offered, base or posted, figure: yearly
+    dollars, rate: "$90/hr" for a contract rate (else None), w2: the rate is said to be W-2}; None with no pay
+    known."""
     figure, kind = _figure(row)
     if not figure:
         return None
     said = _said(row, kind)
     rate = hourly(said)
-    return {"kind": kind, "figure": round(figure), "uses": (row.get("pay_year") or {}).get("uses") or kind,
-            "rate": _per_hour(rate) if rate else None, "w2": bool(rate and re.search(r"\bw-?2\b", said, re.I))}
+    return {"kind": kind, "figure": round(figure), "rate": _per_hour(rate) if rate else None,
+            "w2": bool(rate and re.search(r"\bw-?2\b", said, re.I))}
 
 
-def _pay(row: dict, target: tuple[float, str] | None, top: float) -> tuple[int, str, str]:
-    """(part, input, phrase): the pay known for the job against your target; with no target, against the highest of
-    these. The figure is the total a year (base + bonus + equity, each per year) when a bonus or equity could be
-    valued, else the offer, else the base they gave, else the posted range; the sign-on, one-time, is never in it.
-    The middle of a range, not the top: a nationwide band ("$94K-$316K") isn't what anyone is paid. At the target is
-    80, 10% over 100, 10% under 50, 30% under 0."""
+def _total_clause(row: dict, total_target: tuple[float, str] | None) -> str:
+    """"total a year $185K (base + bonus + equity)", with how it sits against `pay.target_total` when one is set;
+    "" when no bonus or equity could be valued. Shown beside the base the pay part scores, never scored."""
+    year = row.get("pay_year")
+    if not year or not year["adds"]:
+        return ""
+    total = year["total"]
+    clause = f"total a year {_k(total['mid'])} ({' + '.join(total['includes'])})"
+    if total_target:
+        ratio = total["mid"] / total_target[0]
+        gap = abs(ratio - 1)
+        where = "about at" if gap < 0.03 else f"{gap:.0%} {'over' if ratio > 1 else 'under'}"
+        clause += f" is {where} your {total_target[1]} total target"
+    return clause
+
+
+def _pay(row: dict, target: tuple[float, str] | None, top: float,
+         total_target: tuple[float, str] | None = None) -> tuple[int, str, str]:
+    """(part, input, phrase): the base known for the job (offered, else the base they gave, else as posted) against
+    your base target; with no target, against the highest of these. The middle of a range, not the top: a
+    nationwide band ("$94K-$316K") isn't what anyone is paid. At the target is 80, 10% over 100, 10% under 50, 30%
+    under 0. A bonus or equity that could be valued adds a second clause with the total a year (and its place
+    against `total_target`, `pay.target_total`); it is shown, never scored, and the sign-on is never in it."""
     figure, kind = _figure(row)
     if not figure:
         return NEUTRAL, "no pay known", "no pay is known yet"
     what = "base told" if kind == "base" else kind
-    if kind == "total":
-        what = f"total a year ({row['pay_year']['uses']})"
     ratio = figure / target[0] if target else figure / top
     part = max(0, min(100, round(80 + (ratio - 1) * 300)))
-    against = f"your {target[1]} target" if target else "the best of these"
+    against = f"your {target[1]} base target" if target else "the best of these"
     gap = abs(ratio - 1)
     where = "about at" if gap < 0.03 else f"{gap:.0%} {'over' if ratio > 1 else 'under'}"
+    total = _total_clause(row, total_target)
     said = _said(row, kind)
     if rate := hourly(said):
         per = _per_hour(rate)
         w2 = " as W-2" if re.search(r"\bw-?2\b", said, re.I) else ""
         yearly = f"{per}, about {_k(figure)} a year{w2}"
-        return (part, f"{yearly} {what} vs {against}",
+        return (part, f"{yearly} {what} vs {against}" + (f"; {total}" if total else ""),
                 f"{what} pay {yearly} (at {HOURS} hours; a contract rate has no benefits or paid time off) "
-                f"is {where} {against}")
-    if kind == "total":
-        return part, f"{_k(figure)} {what} vs {against}", f"pay of {_k(figure)} {what} is {where} {against}"
-    return part, f"{_k(figure)} {what} vs {against}", f"{what} pay {_k(figure)} is {where} {against}"
+                f"is {where} {against}" + (f", with {total}" if total else ""))
+    return (part, f"{_k(figure)} {what} vs {against}" + (f"; {total}" if total else ""),
+            f"{what} pay {_k(figure)} is {where} {against}" + (f", with {total}" if total else ""))
 
 
 def _fit(row: dict) -> tuple[int, str, str]:
@@ -386,11 +398,12 @@ def suggest(cfg: Config, rows: list[dict]) -> dict:
     ranking. The stage never enters it: a job moving to a later stage keeps its place (a tie keeps the order of
     `rows`)."""
     weights = cfg.comps.weights
-    target = _target(cfg)
+    target, total_target = _target(cfg), _target(cfg, total=True)
     top = _top(rows)
     ranking = []
     for r in rows:
-        parts = dict(zip(WEIGHTS, (_career(r, cfg.goals), _pay(r, target, top), _fit(r), _health(r)), strict=True))
+        parts = dict(zip(WEIGHTS, (_career(r, cfg.goals), _pay(r, target, top, total_target), _fit(r), _health(r)),
+                         strict=True))
         total = round(sum(weights[k] * p[0] for k, p in parts.items()))
         known = {k: p for k, p in parts.items() if p[1] not in UNKNOWN}
         best = max(known, key=lambda k: parts[k][0] * weights[k], default=None)
@@ -414,13 +427,12 @@ def suggest(cfg: Config, rows: list[dict]) -> dict:
 def worth(cfg: Config, store: Store, jobs: list[tuple]) -> dict[str, dict]:
     """{job key: {"score", "parts"}}: how worth it each (job, fit) pair is, for Today's and the queue's "Worth it"
     order. The same rules as the Comps suggestion (career, pay, fit, company health; the comps.weights), from what
-    is kept: the pay is the
-    middle of the posted range (or what a recruiter told you, if kept; the total a year when a bonus or equity was
-    kept that could be valued, see _figure), the career and health those of its
-    company, and a part with no real value to be found takes the NEUTRAL default (listed in "assumed"). fit is
-    the stored score as the lists carry it, or None.
+    is kept: the pay is the middle of the posted range (or the base a recruiter told you, if kept; see _figure),
+    the career and health those of its company, and a part with no real value to be found takes the NEUTRAL
+    default (listed in "assumed"). fit is the stored score as the lists carry it, or None.
     Health and comp details are read once for all of them, so thousands of jobs are cheap."""
     healths, kept, target = store.healths(), store.comps(), _target(cfg)
+    total_target = _target(cfg, total=True)
     aged_by: dict[str, dict | None] = {}
     rows = []
     for job, fit in jobs:
@@ -440,7 +452,8 @@ def worth(cfg: Config, store: Store, jobs: list[tuple]) -> dict[str, dict]:
     weights = cfg.comps.weights
     out = {}
     for r in rows:
-        parts = {"career": _career(r, cfg.goals), "pay": _pay(r, target, top), "fit": _fit(r), "health": _health(r)}
+        parts = {"career": _career(r, cfg.goals), "pay": _pay(r, target, top, total_target), "fit": _fit(r),
+                 "health": _health(r)}
         score = sum(weights[k] * p[0] for k, p in parts.items())
         out[r["key"]] = {"score": round(score), "parts": {k: _shown(p) for k, p in parts.items()},
                          "assumed": [k for k, p in parts.items() if p[1] in UNKNOWN]}
@@ -689,10 +702,10 @@ def health_lines(h: dict | None) -> list[tuple[str, str]]:
 def suggestion_text(s: dict) -> str:
     """The ranking with the weights and each part, for the terminal."""
     weights = ", ".join(f"{k} {w:.0%}" for k, w in s["weights"].items())
-    out = [f"Suggestion (pay {'vs your ' + s['target'] + ' target' if s['target'] else 'vs the best of these'}; "
+    out = [f"Suggestion (pay vs {'your ' + s['target'] + ' base target' if s['target'] else 'the best of these'}; "
            f"weights: {weights})",
-           "  pay reads the total a year (base + bonus + equity, each per year; the sign-on is one-time and left out) "
-           "where a bonus or equity could be valued, else the base alone."]
+           "  pay scores the base (the offer, else the base they gave, else the posted range). Where a bonus or equity "
+           "could be valued, the total a year (base + bonus + equity) is shown beside it, never scored."]
     for n, r in enumerate(s["ranking"], 1):
         parts = ", ".join(part_text(k, p) for k, p in r["parts"].items())
         assumed = f"  ({len(r['assumed'])} assumed)" if r["assumed"] else ""

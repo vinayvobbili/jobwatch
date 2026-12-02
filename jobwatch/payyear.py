@@ -214,13 +214,13 @@ def _sum(low: float, high: float, includes: list[str], left_out: list[dict], **m
 
 
 def breakdown(comp: dict | None, posted: tuple | None = None) -> dict:
-    """{base, bonus, equity, signon (each a part, see equity), total, first_year, scored, uses}.
+    """{base, bonus, equity, signon (each a part, see equity), total, first_year, adds}.
 
     posted is the job's posted range, (low, high, label), used as the base only when no base or offer was kept.
     total is base + bonus + equity per year (None with no base; a part not valued is left out of it and named in
-    left_out); first_year adds the one-time sign-on (None when the sign-on cannot be read). scored says what the pay
-    part of the suggestion reads: "total" when a bonus or equity adds to the base, else "base" (None without one);
-    uses says it in words."""
+    left_out); first_year adds the one-time sign-on (None when the sign-on cannot be read). adds says a bonus or
+    equity could be valued and adds to the base: the suggestion then shows the total beside the base it scores
+    (comps._pay), never scoring on it."""
     comp = comp or {}
     base = _base(comp, posted)
     got = (base["low"], base["high"]) if base["state"] == VALUED else None
@@ -244,6 +244,4 @@ def breakdown(comp: dict | None, posted: tuple | None = None) -> dict:
             with_sign_on = [*includes, "sign-on"] if sign["state"] == VALUED and plus else includes
             first = _sum(low + plus, high + plus, with_sign_on, left_out)
     adds = any((parts[n]["high"] or 0) > 0 for n in ("bonus", "equity") if parts[n]["state"] == VALUED)
-    scored = None if not total else "total" if adds else "base"
-    uses = None if not total else " + ".join(total["includes"]) if adds else "base only"
-    return {**parts, "total": total, "first_year": first, "scored": scored, "uses": uses}
+    return {**parts, "total": total, "first_year": first, "adds": bool(total and adds)}

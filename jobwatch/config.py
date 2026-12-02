@@ -171,14 +171,17 @@ class Pay:
     round: int = 5000          # the ask is rounded up to this (0: not rounded)
     today: int = 15            # Today's jobs (most relevant first) whose pay is looked up
     # Your own numbers, for the prep sheet (annual base, in the posting's currency; 0: not set). The floor is
-    # private: it is shown on your own sheet and never put in anything sent to Claude (see prep.py). The Comps
-    # pay part sets a job's total a year (base + bonus + equity, when those could be valued) against the target.
-    target: int = 0            # what you'd like to be offered (the low end when target_max is set)
+    # private: it is shown on your own sheet and never put in anything sent to Claude (see prep.py). The target is
+    # a BASE (a year): the Comps pay part scores a job's base against it. The total a year (base + bonus + equity)
+    # is only shown beside it; target_total, when set, says how that total compares (shown, never scored).
+    target: int = 0            # the base you'd like to be offered (the low end when target_max is set)
     target_max: int = 0        # the top of a target range (0: a single target); `target: 180000-210000` sets both
+    target_total: int = 0      # the total a year (base + bonus + equity) you'd like; a range works the same way
+    target_total_max: int = 0
     floor: int = 0             # the least you'd accept
 
 
-def _target(raw, path: Path) -> tuple[int, int]:
+def _target(raw, path: Path, name: str = "pay.target") -> tuple[int, int]:
     """pay.target as (low, high): a whole number, or a range written 180000-210000 or 180K-210K; (n, 0) for one."""
     if isinstance(raw, str):
         parts = [p.strip().lower().replace(",", "").replace("$", "") for p in re.split(r"\s*[-–—]\s*|\s+to\s+", raw)]
@@ -188,9 +191,9 @@ def _target(raw, path: Path) -> tuple[int, int]:
             n = []
         if len(n) == 2 and 0 < n[0] <= n[1]:
             return n[0], n[1]
-        raise ConfigError(f"{path}: pay.target must be a whole number or a range like 180000-210000 "
+        raise ConfigError(f"{path}: {name} must be a whole number or a range like 180000-210000 "
                           f"(low first), got {raw!r}")
-    return _whole(raw, "pay.target", path, "0 leaves it unset"), 0
+    return _whole(raw, name, path, "0 leaves it unset"), 0
 
 
 def _pay(raw, path: Path) -> Pay:
@@ -206,12 +209,19 @@ def _pay(raw, path: Path) -> Pay:
         top = _whole(raw["target_max"], "pay.target_max", path, "0 means a single target")
     if top and top < target:
         raise ConfigError(f"{path}: pay.target_max ({top}) is below pay.target ({target}): the range goes low to high")
+    total, total_top = _target(raw.get("target_total", Pay.target_total), path, "pay.target_total")
+    if "target_total_max" in raw:
+        total_top = _whole(raw["target_total_max"], "pay.target_total_max", path, "0 means a single target")
+    if total_top and total_top < total:
+        raise ConfigError(f"{path}: pay.target_total_max ({total_top}) is below pay.target_total ({total}): "
+                          "the range goes low to high")
     return Pay(levels=raw.get("levels", False), years=years, region=str(raw.get("region") or "").strip(),
                ask_over=_between(raw.get("ask_over", Pay.ask_over), "pay.ask_over", path, 0, 100,
                                  "percent over the level's median base", whole=False),
                round=_whole(raw.get("round", Pay.round), "pay.round", path, "0 doesn't round"),
                today=_whole(raw.get("today", Pay.today), "pay.today", path, "0 looks up none of Today's"),
                target=target, target_max=top if top != target else 0,
+               target_total=total, target_total_max=total_top if total_top != total else 0,
                floor=_whole(raw.get("floor", Pay.floor), "pay.floor", path, "0 leaves it unset"))
 
 
@@ -1730,7 +1740,8 @@ def defaults() -> dict:
             "morning": asdict(Morning()),
             "speech": asdict(Speech()),
             "incoming": {"sources": dict.fromkeys(INCOMING_SOURCES, True), "gmail_account": ""},
-            "pay": {k: v for k, v in asdict(Pay()).items() if k not in ("years", "target", "target_max", "floor")},
+            "pay": {k: v for k, v in asdict(Pay()).items()
+                    if k not in ("years", "target", "target_max", "target_total", "target_total_max", "floor")},
             "comps": {"weights": dict(COMP_WEIGHTS)},
             "goals": {"track": Goals.track},
             "applicant": {k: v for k, v in asdict(Applicant()).items() if v},
@@ -1930,8 +1941,10 @@ scoring:
 #   ask_over: 10           # ask this many percent over the level's median base
 #   round: 5000            # rounded up to this
 #   today: 15              # how many of Today's jobs get looked up
-#   target: 180000         # your target base: shown on prep sheets next to the posted range
+#   target: 180000         # your target BASE a year: the Comps pay score and the prep sheet use it
 #   # target: 180000-210000  # or a range (or target_max: 210000 beside target: 180000)
+#   # target_total: 200000   # optional: the total a year (base + bonus + equity) you'd like; Comps shows how a job's
+#   #                        # total compares, never scores on it (a range works too: 190000-200000)
 #   floor: 150000          # your private floor: on your own sheet only, never sent to Claude
 
 # What you want next: the Comps tab's career part scores jobs against it. Best first; "any" cares about none.

@@ -893,8 +893,9 @@ def get_comps(
     "not valued", never 0: quote the yearly figures and say which parts are missing. best says which opportunity
     is highest in posted pay, base, offered, total a year and fit.
     suggestion ranks them by rules (career value from the company's kind and the job's role, pay against the
-    person's target, fit, company health; the pay part reads the total a year when a bonus or equity could be
-    valued, else the base alone, and its input says which) with the weights, each part's score and input, and a
+    person's base target, fit, company health; the pay part scores the base alone, and when a bonus or equity could
+    be valued its input adds "total a year $X (base + bonus + equity)" beside it, never scored) with the weights,
+    each part's score and input, and a
     reason: explain it, and say what is missing (no health kept, no kind or role, no pay known) rather than
     guessing. A part with no real value is scored by the default 50 and listed in the ranking row's "assumed" (its
     part has known: false: say "not found, default 50 assumed"); "fill" says what to look up and run to replace

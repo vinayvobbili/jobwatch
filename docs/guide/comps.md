@@ -66,11 +66,17 @@ no amount at all, a bonus percent with no base): "not valued", with the reason. 
 total's note says "equity not valued (no share price)"; nothing is guessed. Give the missing price or length and it
 is valued.
 
-**The pay part of the suggestion** reads the **total a year** when a bonus or equity could be valued (its input says
-"total a year (base + bonus + equity)"), else the base alone (the offer, else the base they gave, else the posted range),
-and the line under the suggestion's header says so. The sign-on never counts. So a job with only a base is set
-against your `pay.target` as before, and one with a valued bonus or equity is set against it as a total: keep
-that in mind when you set the target. The weights are unchanged. Hovering a part on the page shows how it was worked
+**The pay part of the suggestion** scores the **base** (the offer, else the base they gave, else the posted range)
+against `pay.target`, which is a **base** target (a year). The bonus, equity and sign-on never move the score. When a
+bonus or equity could be valued, the pay part's line adds a short second clause with the **total a year** for comparison:
+
+```
+$150K base told vs your $180K-$210K base target; total a year $185K (base + bonus + equity)
+```
+
+Set the optional `pay.target_total` (a number or a range, like `pay.target`) to see how that total sits against what you
+want in all: "...; total a year $185K (base + bonus + equity) is 5% under your $190K-$200K total target". It is
+shown only, never scored. The weights are unchanged. Hovering a part on the page shows how it was worked
 out (the grant, the vesting assumed) and the words as you typed them.
 
 **Pay chips link to their sources.** A job's pay shows one small chip per source (Posted, Levels, LCA, Recruiter,
@@ -175,11 +181,11 @@ than two dates, or all within 14 days, there is no note; `get_comps` carries it 
 ## The suggestion
 
 The suggestion at the top ranks the opportunities by plain rules, no model. Its default weights are career value
-(25%), pay against your `pay.target` (30%; at target is 80, 10% over 100, 10% under 50), fit score (20%) and
+(25%), pay against your `pay.target`, a base (30%; at target is 80, 10% over 100, 10% under 50), fit score (20%) and
 company health (15%: 70 to start, public +10, layoffs -25, shrinking headcount
 -10, rating of 4.0+ +10 or under 3.3 -10, a private company with under $20M raised -15, a risk note -10; growing
-headcount +10). Pay uses the total a year when a bonus or equity could be valued (see Pay by the year), else what
-they offered, else the base they gave, else the posted range: the middle of the range, since a nationwide band's top isn't what anyone is paid. Career value
+headcount +10). Pay is the base: what they offered, else the base they gave, else the posted range (the total a
+year is shown beside it, not scored; see Pay by the year): the middle of the range, since a nationwide band's top isn't what anyone is paid. Career value
 starts from the company's `--kind` (`tech` 80, `consulting` 55, `enterprise` 40: a non-tech business whose IT
 builds for itself, like a bank or insurer) and adds the job's `--role` (`product` +15 for building the company's
 own product, `customer` +5 for forward-deployed or customer-facing engineering, `internal` -5 for internal tools),

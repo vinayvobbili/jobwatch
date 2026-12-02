@@ -172,7 +172,7 @@ def _recruiter(comp: dict | None) -> dict:
     year = payyear.breakdown(comp)
     value = ", ".join(f"{label} {v}{_by_year(year, k)}" for k, label, v in said)
     total = year["total"]
-    extra = f"; total a year {total['label']} ({total['note']})" if total and year["scored"] == "total" else ""
+    extra = f"; total a year {total['label']} ({total['note']})" if total and year["adds"] else ""
     return _src("recruiter", value, tip=f"From your notes: {value}{extra}")
 
 

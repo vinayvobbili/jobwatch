@@ -102,7 +102,7 @@ def test_the_breakdown_adds_base_bonus_and_equity_and_the_sign_on_only_to_the_fi
     assert b["total"]["includes"] == ["base", "bonus", "equity"] and b["total"]["left_out"] == []
     assert b["total"]["label"] == "$185K"
     assert b["first_year"]["low"] == 197000 and b["first_year"]["label"] == "$197K"
-    assert b["scored"] == "total" and b["total"]["from_base"] == "base"
+    assert b["adds"] is True and b["total"]["from_base"] == "base"
 
 
 def test_a_base_range_gives_a_range_total_and_an_offer_replaces_the_base():
@@ -128,12 +128,13 @@ def test_no_base_means_no_total_and_a_posted_base_stands_in():
     assert (b["base"]["from"], b["total"]["low"], b["total"]["high"]) == ("posted", 170000, 190000)
 
 
-def test_the_pay_score_reads_the_total_only_when_a_bonus_or_equity_adds_to_the_base():
-    assert payyear.breakdown({"base": "180K"})["scored"] == "base"
+def test_the_total_is_shown_beside_the_base_only_when_a_bonus_or_equity_adds_to_it():
+    assert payyear.breakdown({"base": "180K"})["adds"] is False
     # a sign-on is one-time: never in the yearly figure
-    assert payyear.breakdown({"base": "180K", "signon": "15K"})["scored"] == "base"
-    assert payyear.breakdown({"base": "180K", "bonus": "10%"})["scored"] == "total"
-    assert payyear.breakdown({})["scored"] is None
+    assert payyear.breakdown({"base": "180K", "signon": "15K"})["adds"] is False
+    assert payyear.breakdown({"base": "180K", "equity": "4000 RSU"})["adds"] is False  # not valued
+    assert payyear.breakdown({"base": "180K", "bonus": "10%"})["adds"] is True
+    assert payyear.breakdown({})["adds"] is False
 
 
 def test_a_sign_on_that_cannot_be_read_leaves_the_first_year_out():

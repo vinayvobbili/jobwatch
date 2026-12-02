@@ -42,9 +42,12 @@
   "1000 ISO at 10 strike + 2000 RSU; secondary 20/share" is $50K, so about $12.5K a year), the one-time sign-on kept
   apart, **total a year** (base + bonus + equity) and **first year** (total a year + sign-on). Equity with no share
   price, no strike or an unclear vesting says "not valued" and why, and stays out of the total, never guessed; a part
-  you did not give says "not given", never 0. What you typed is kept as typed. The pay part of the suggestion now
-  reads the total a year when a bonus or equity could be valued (its input says "total a year (base + bonus +
-  equity)"), else the base alone; the weights are unchanged. See Comparing opportunities, "Pay by the year".
+  you did not give says "not given", never 0. What you typed is kept as typed. The pay part of the suggestion still
+  scores the **base** (the offer, else the base they gave, else the posted range) against `pay.target`, which is a base
+  target; when a bonus or equity could be valued, its line adds "total a year $185K (base + bonus + equity)" beside it,
+  never scored. An optional `pay.target_total` (a number or a range) says how that total compares ("is 5% under your
+  $190K-$200K total target"), also never scored. The weights are unchanged. See Comparing opportunities, "Pay by the
+  year".
 
 - Changed: **the Applications tab sorts every application into one place: Open or Closed, with Your move beside them.**
   The top row is All, Open and Closed (Open + Closed = All). Open splits into In progress (Your move, Awaiting their
