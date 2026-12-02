@@ -25,8 +25,8 @@ const text = n => typeof n === "string" ? n : [n.attrs?.class || "", ...(n.kids 
 
 def run_js(tmp_path, body):
     fns = "".join(page_function(n) for n in ("hhmm12", "roundTimes", "roundDayName", "roundWhen", "roundDots",
-                                              "roundsDots", "roundsTip", "roundsChip", "roundNode", "roundsList",
-                                              "roundsEmpty"))
+                                              "roundsDots", "roundsTip", "roundsChip", "roundSheet", "roundNode",
+                                              "roundsList", "roundsEmpty"))
     consts = "const ROUND_LOOK = {panel: ['users', '#5a5cf2'], '': ['chat', '#64748b']};" \
              "const roundLook = k => ROUND_LOOK[k] || ROUND_LOOK[''];" \
              "const roundClass = s => s === 'next' ? 'upnext' : s;" \

@@ -1782,6 +1782,17 @@ input[type=url]:focus { outline: none; border-color: var(--accent); box-shadow: 
 .rtext { display: flex; gap: 7px; align-items: baseline; font-size: 13.5px; color: var(--text); }
 .rhint { font-size: 12.5px; color: var(--muted); }
 .racts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+/* a round's Prep sheet menu: all the application's sheets, when nothing says which one is for this round */
+.sheet-pick { position: relative; display: inline-flex; }
+.sheet-menu { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; width: min(360px, 80vw);
+  max-height: 260px; overflow-y: auto; padding: 6px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--panel-solid); box-shadow: var(--shadow-hover); animation: bell-pop .18s ease-out; }
+.sheet-pick.open .sheet-menu { display: grid; gap: 2px; }
+.rnode:has(.sheet-pick.open) { z-index: 3; }  /* each node animates in as a layer of its own: the open menu rises above the ones after it */
+.sheet-menu a { display: grid; gap: 1px; padding: 7px 10px; border-radius: 9px; color: var(--text); text-decoration: none; }
+.sheet-menu a:hover, .sheet-menu a:focus-visible { background: var(--accent-soft); outline: none; }
+.sheet-menu a b { font-size: 13.5px; }
+.sheet-menu a small { color: var(--muted); font-size: 12px; }
 .btn.small { padding: 3px 10px; font-size: 12.5px; }
 .rchip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin-top: 4px; padding: 2px 11px 2px 9px;
   border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--accent); background: var(--accent-soft); }
@@ -6045,6 +6056,37 @@ function roundForm(rs, r, { label, submit, cancel }) {
   return form;
 }
 
+// The Prep sheet button of one round: the sheet written for that round (the server matched its date or interviewer; the
+// tooltip names it, so a wrong match shows before the click), or, when nothing tells the application's sheets apart,
+// a menu of all of them, newest first. A round with neither shows no button.
+function roundSheet(r, rs, base) {
+  if (!base) return null;
+  const href = name => base + encodeURIComponent(name);
+  if (r.sheet) return h("a", { class: "btn small", href: href(r.sheet), target: "_blank", rel: "noopener",
+    title: `Opens "${r.sheet_title || r.sheet}" in a new tab (${r.sheet_why})` }, icon("file", 12), "Prep sheet");
+  const choices = rs.sheet_choices || [];
+  if (!r.sheet_menu || !choices.length) return null;
+  const wrap = h("span", { class: "sheet-pick" });
+  const list = h("div", { class: "sheet-menu", role: "menu", "aria-label": "Prep sheets of this application" },
+    choices.map(c => h("a", { role: "menuitem", href: href(c.name), target: "_blank", rel: "noopener", onclick: () => close() },
+      h("b", {}, c.title), h("small", {}, `modified ${fmtDay(c.modified)}`))));
+  const button = h("button", { class: "btn small", type: "button", "aria-haspopup": "menu", "aria-expanded": "false",
+    title: `${choices.length} prep sheets for this application and none is clearly for this round: pick one`,
+    onclick: () => (wrap.classList.contains("open") ? close() : open()) }, icon("file", 12), "Prep sheet ▾");
+  const away = e => { if (!wrap.contains(e.target)) close(); };
+  const keys = e => { if (e.key === "Escape") { e.stopPropagation(); close(); button.focus(); } };  // not the dialog's Esc
+  const close = () => {
+    wrap.classList.remove("open"); button.setAttribute("aria-expanded", "false");
+    document.removeEventListener("click", away, true); window.removeEventListener("keydown", keys, true);
+  };
+  const open = () => {
+    wrap.classList.add("open"); button.setAttribute("aria-expanded", "true");
+    document.addEventListener("click", away, true); window.addEventListener("keydown", keys, true);
+    list.querySelector("a")?.focus();
+  };
+  wrap.append(button, list);
+  return wrap;
+}
 // One round of the timeline: its dot, kind, when, who and where, how it went (done), or what to do (next).
 function roundNode(r, rs, ctx) {
   const [ic, color] = roundLook(r.kind), today = ctx.today, j = ctx.j;
@@ -6052,9 +6094,7 @@ function roundNode(r, rs, ctx) {
   const pieces = [r.who ? h("span", { class: "rwho" }, icon("users", 12), `with ${r.who}`) : null,
     r.mode ? h("span", { class: "rmode" }, r.mode) : null,
     r.length && !r.time ? h("span", { class: "rmode" }, `${r.length} min`) : null].filter(Boolean);
-  const sheet = r.state === "next" && j.sheets && j.sheets.length && j.sheets_base
-    ? h("a", { class: "btn small", href: j.sheets_base + encodeURIComponent(j.sheets[0]), target: "_blank", rel: "noopener",
-      title: `Your prep sheet, ${j.sheets[0]}, in a new tab` }, icon("file", 12), "Prep sheet") : null;
+  const sheet = roundSheet(r, rs, j.sheets_base);
   const li = h("li", { class: `rnode ${roundClass(r.state)}`, style: `--rc:${color};--n:${Math.min(r.number, 10)}`,
     "aria-current": r.state === "next" ? "step" : null, "data-round": r.id ?? "", "data-state": r.state },
     h("span", { class: "rdot", title: `${roundWord(r)}: ${r.label}` }, r.state === "done" ? icon("check", 15) : icon(ic, 14)),
@@ -6162,7 +6202,7 @@ function openRoundDialog(r0, rs, ctx, mode) {
       r.note ? h("div", { class: "rnote-full" }, r.note) : null,
       !r.outcome && !r.note && r.state === "done" ? h("p", { class: "muted" }, "No outcome or note yet. Edit the round to add how it went.") : null,
       h("div", { class: "row" },
-        r.state === "next" ? sheetChip(j, j.sheets_base) : null,
+        r.sheet ? sheetChip({ sheet: r.sheet, sheet_title: r.sheet_title }, j.sheets_base) : roundSheet(r, rs, j.sheets_base),
         j.url ? jobTitleLink(j, null, "Open the posting ↗") : null, altLink(j),
         h("span", { class: "muted small" }, r.source === "inferred" ? "Proposed from your notes (inferred). Edit it to make it yours."
           : r.source === "next_step" ? "Kept from your next step." : "Added by you.")),

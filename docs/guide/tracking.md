@@ -427,6 +427,16 @@ carrying no marker. Link the playlist and the practice page from the sheet itsel
 serves the folder at an address with a secret in it, like the calendar feed, only to this computer, and
 sandboxed: a sheet can't run scripts.
 
+With a sheet per round, each round's **Prep sheet** button (on the round in Details) opens the sheet written for that
+round, not the application's main one. The sheet is the one whose file name or `<title>` has the round's date (`12/7`,
+`Dec 7`, `December 7th`, `7 Dec` or `2026-12-07`; a year, when the title gives one, has to be the round's), or, when
+sheets tie or none has the date, the one that names who the round is with. Failing both, the next round gets the sheet
+your note names, else the only sheet that isn't dated for another day. A sheet dated for another day (the panel's
+`11/30` against a round on `12/7`) is never opened for this round on its own account. When several sheets are left and
+nothing tells them apart, the button becomes a small menu of all the application's sheets, title and modified day,
+newest first, so nothing is guessed. Hover the button to see which sheet it opens. A done round shows its own sheet
+the same way, or no button when none matches.
+
 ## Interview rounds
 
 Every application can show the rounds of its interview process as a timeline: open **Details** and look for

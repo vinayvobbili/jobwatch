@@ -98,6 +98,7 @@ from . import (
     report,
     resumescore,
     rolekinds,
+    roundsheets,
     scorecontext,
     scorestate,
     scorestats,
@@ -2156,7 +2157,7 @@ class App:
     def post_rounds(self, body) -> dict:
         """Change one application's interview rounds: `action` add, edit, done or delete, the round's `id` (not for
         add) and `fields` (kind, state, day, time, length, who, mode, outcome, note). Returns the rounds as the
-        Details dialog shows them (see timeline.payload)."""
+        Details dialog shows them (see timeline.payload), each with its prep sheet (see roundsheets)."""
         fields = body.get("fields") or {}
         if not isinstance(fields, dict):
             raise ApiError("fields must be an object")
@@ -2167,7 +2168,7 @@ class App:
             except (ValueError, KeyError, TypeError) as e:
                 raise ApiError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
             job, rec = store.find(body.get("key") or "")
-            return timeline.payload(store, job, rec)
+            return roundsheets.round_sheets(cfg.prep.sheets, job, rec, timeline.payload(store, job, rec))
         return self._with_store(run)
 
     def get_rounds_found(self, q) -> dict:
@@ -2256,7 +2257,7 @@ class App:
                         rec.get("next_step"), round_id=rec.get("round"), length=length_of(rec),
                         stored=store.rounds_for([job.key]).get(job.key, [])),
                     **self._pay(cfg, store, [(job, None)]).get(job.key, {}),
-                    "rounds": timeline.payload(store, job, rec),
+                    "rounds": roundsheets.round_sheets(cfg.prep.sheets, job, rec, timeline.payload(store, job, rec)),
                     "follow": appstatus.follow_for(store, job, rec),
                     "closed_state": closed_state(rec),
                     "closed_how": store.closed_how(job.key) if closed_state(rec) == "closed" else None,

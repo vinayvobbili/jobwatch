@@ -20,6 +20,13 @@
   gets a **Final round** badge, and `jobwatch rounds` marks the round "(final)". A round after the flagged one falls
   back to "of ?".
 
+- Fixed: **a round's Prep sheet button opens the sheet written for that round.** With several hand-written sheets for
+  one application, the button on a round (Details, Rounds) always opened the application's one main sheet, so the VP
+  round could open the earlier panel's sheet. Each round now takes the sheet whose file name or title has its date
+  (`12/7`, `Dec 7`, `2026-12-07`) or, when sheets tie, the name of who it is with; never a sheet dated for another day.
+  When nothing tells the sheets apart the button is a menu of all of them (title and modified day, newest first), and
+  its tooltip names the sheet it opens. A done round opens its own date's sheet too. See Tracking, "Prep sheets".
+
 - Changed: **the Applications tab sorts every application into one place: Open or Closed, with Your move beside them.**
   The top row is All, Open and Closed (Open + Closed = All). Open splits into In progress (Your move, Awaiting their
   verdict) and Awaiting reply (Recent, Gone quiet, which includes snoozed ones). Closed splits into Offer (only when

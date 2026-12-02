@@ -168,21 +168,24 @@ def job_sheet(folder: Path | None, job: Job, rec: dict) -> str | None:
     rehearse page, a playlist, a module): the company's newest that doesn't name another posting's number (a company
     you apply to often has a sheet per opening)."""
     found = sheets(folder, job.display_company, job.company)
-    text = " ".join(rec.get(k) or "" for k in ("note", "next_step"))
-    # a sheet the note names is the one, whatever its name starts with ("acme-sam-screen.html" for Acme Corp)
-    anywhere = sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in SHEET_TYPES) \
-        if folder and folder.is_dir() else []
-
-    def is_sheet(name: str) -> bool:
-        return sheet_role(folder / name) == "sheet"
-
-    labelled = [n for n in (m.group(1) for m in _LABELLED.finditer(text)) if n in anywhere]
-    named = [(m.start(), s) for s in anywhere if (m := re.search(rf"(?<![\w.-]){re.escape(s)}", text))]
-    for name in [*reversed(labelled), *(s for _, s in sorted(named))]:
-        if is_sheet(name):
+    for name in named_sheets(folder, rec):
+        if sheet_role(folder / name) == "sheet":
             return name
     own = " ".join((job.id, job.title, job.url or ""))
-    return next((s for s in found if all(n in own for n in _REQ.findall(Path(s).stem)) and is_sheet(s)), None)
+    return next((s for s in found if all(n in own for n in _REQ.findall(Path(s).stem))
+                 and sheet_role(folder / s) == "sheet"), None)
+
+
+def named_sheets(folder: Path | None, rec: dict) -> list[str]:
+    """The pages of the folder an application's note or next step names by file name, whatever the name starts with
+    ("acme-sam-screen.html" for Acme Corp): the ones labelled "Prep sheet:" (the last first), then the others in the
+    order they are named."""
+    text = " ".join(rec.get(k) or "" for k in ("note", "next_step"))
+    anywhere = sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in SHEET_TYPES) \
+        if folder and folder.is_dir() else []
+    labelled = [n for n in (m.group(1) for m in _LABELLED.finditer(text)) if n in anywhere]
+    named = [(m.start(), s) for s in anywhere if (m := re.search(rf"(?<![\w.-]){re.escape(s)}", text))]
+    return [*reversed(labelled), *(s for _, s in sorted(named))]
 
 
 def job_sheets(folder: Path | None, job: Job, rec: dict) -> list[str]:
