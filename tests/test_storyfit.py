@@ -263,6 +263,24 @@ def test_show_and_the_digest_say_what_your_stories_cover(env):
     assert any(f'covered [must] {KAFKA}: your story "Tamed a backed-up event queue"' in line for line in lines)
 
 
+def test_the_fit_minimum_reads_the_same_score_without_working_out_the_gaps(env, monkeypatch):
+    """The filters' last rule needs a job's score (and story score) only: Scores.for_min_fit gives those at once, and
+    the full fit (gaps, tiers) only for a job with story evidence, whose story score the evidence makes."""
+    from jobwatch import gaptier
+    cfg, store, rid, key = env
+    plain = store.scores(rid)
+    runs = []
+    real = gaptier.annotate
+    monkeypatch.setattr(gaptier, "annotate", lambda *a, **k: runs.append(1) or real(*a, **k))
+    assert plain.for_min_fit(key)["score"] == 50.0 and plain.for_min_fit("greenhouse:nobody:1") is None
+    assert runs == []
+    store.save_story_evidence(key, storyfit.check(store.score(key, rid), BANK, model=False))
+    counted = Store(cfg.state, story_fit=True)
+    scores = counted.scores(rid)
+    assert scores.for_min_fit(key)["story_score"] == scores[key]["story_score"] == 85.0
+    counted.close()
+
+
 def test_story_fit_counts_toward_the_fit_minimum_when_set(env):
     cfg, store, rid, key = env
     store.save_story_evidence(key, storyfit.check(store.score(key, rid), BANK, model=False))

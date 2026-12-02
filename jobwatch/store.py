@@ -501,6 +501,17 @@ class Scores(Mapping):
         ev = self._evidence.get(key)
         return storyfit.annotate(fit, json.loads(ev), self._story_fit) if ev else fit
 
+    def for_min_fit(self, key: str) -> dict | None:
+        """What the filters' fit minimum reads of a job's fit (filters.rejection): its score, and the story score
+        where there is one. The stored score is never changed by the reads above (gaps, tiers, stale flags), so
+        without story evidence it is all there is, and it costs a JSON parse where the whole read costs about a
+        millisecond; a job with evidence gets the full read. None for a job with no score, as get() gives."""
+        if key not in self._raw:
+            return None
+        if self._evidence.get(key):
+            return self[key]
+        return {"score": json.loads(self._raw[key][0]).get("score")}
+
     def __iter__(self):
         return iter(self._raw)
 
@@ -739,6 +750,12 @@ class Store:
         except OSError:
             out.append(None)
         return tuple(out)
+
+    def data_version(self) -> int:
+        """SQLite's count of commits made by OTHER connections (this process's others too) since this one began:
+        it doesn't move for this connection's own writes. Read before and after a write of its own, equal means
+        nothing else was written meanwhile (see jobpass.set_status)."""
+        return self.db.execute("PRAGMA data_version").fetchone()[0]
 
     def catalog_stamp(self) -> tuple:
         """What changes when a job comes in, goes, or is read again by a check of its board (its title, places and

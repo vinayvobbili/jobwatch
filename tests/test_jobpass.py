@@ -365,3 +365,74 @@ def test_a_result_made_while_a_write_lands_is_made_again(setup):
     assert jobpass.remembered(store, "x", (), make) == 1
     assert jobpass.remembered(store, "x", (), make) == 2  # the first was made from an older file: not served
     assert jobpass.remembered(store, "x", (), make) == 2
+
+
+def test_todays_seen_marks_do_not_make_the_next_calls_judge_the_table_again(setup, judgings):
+    """Today's list moves its new jobs to shown, a write; the page's next calls (the extra part, hidden, Referrals)
+    used to judge all 63,000 jobs again because of it."""
+    from jobwatch.web import App
+    _, store, path = setup
+    app = App(path, background=False)
+    first = app.get_digest({"part": ["list"]})
+    listed = {k for j in first["jobs"] if j["status"] == "new" for k in j["keys"]}
+    assert listed and not listed & {j.key for j, _ in store.jobs(("new",))}   # the jobs it listed are marked seen
+    app.get_digest({"part": ["extra"], "token": [first["token"]]})
+    app.get_hidden({})
+    app.get_referrals({})
+    assert len(app.get_digest({"part": ["list"]})["jobs"]) == len(first["jobs"])
+    assert judgings == [1]
+
+
+def test_the_pass_kept_through_the_seen_marks_is_the_pass_judged_afresh(setup, judgings):
+    cfg, store, path = setup
+    from jobwatch.web import App
+    App(path, background=False).get_digest({"part": ["list"]})
+    kept = watch.judged_pass(cfg, store)
+    assert len(judgings) == 1
+    jobpass.forget()
+    assert watch.judged_pass(cfg, store) == kept and len(judgings) == 2
+
+
+def test_a_write_by_another_connection_during_the_seen_marks_is_not_kept_through(setup, judgings):
+    cfg, store, _ = setup
+    watch.judged_pass(cfg, store)
+    other = Store(cfg.state)
+    other.keep(job(13, "Staff Engineer"))
+    other.close()
+    jobpass.set_status(store, ["greenhouse:initech:1"], "shown")
+    assert "greenhouse:initech:13" in [v.key for v in watch.judged_pass(cfg, store).verdicts]
+    assert len(judgings) == 2
+
+
+class CountingFits(dict):
+    """The stored fit scores, counting each read: reading one works out its gaps and tiers (about a millisecond)."""
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.reads = []
+
+    def get(self, key, default=None):
+        self.reads.append(key)
+        return super().get(key, default)
+
+
+def test_a_fit_is_read_only_for_a_job_nothing_else_turns_away(setup):
+    """min_fit is the filters' last rule: most of the table is rejected before it, so its scores aren't worked out."""
+    cfg, store, _ = setup
+    fits = CountingFits({"greenhouse:initech:1": FIT})
+    verdicts = {v.key: v for v in jobpass.judge_rows(cfg, fits, store.iter_jobs(("new", "shown")))}
+    assert verdicts["greenhouse:initech:1"].kind == "fit"          # still turned away by it
+    others = [k for k, v in verdicts.items() if v.kind in (None, "fit") or v.alone]   # alone: only its company's rule
+    assert sorted(set(fits.reads)) == sorted(others) and len(fits.reads) == len(others)
+    assert len(verdicts) > len(others)                               # and some were turned away without a read
+
+
+def test_the_data_version_moves_for_another_connections_write_and_not_for_its_own(setup):
+    _, store, _ = setup
+    before = store.data_version()
+    store.add_note("greenhouse:initech:1", "mine")
+    assert store.data_version() == before
+    other = Store(store.path)
+    other.add_note("greenhouse:initech:1", "theirs")
+    other.close()
+    assert store.data_version() != before

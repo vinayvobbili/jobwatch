@@ -167,6 +167,20 @@ def test_ui_copy_serves_the_page_over_a_copy_and_changes_nothing_in_the_store(wa
     assert state.read_bytes() == before
 
 
+def test_cold_profile_is_of_the_first_call_on_a_fresh_app(watchlist, web, tmp_path, capsys):
+    App(watchlist).post_fetch({})
+    copied = timing.copy_store(config.load(watchlist).state, tmp_path / "copy.db")
+    assert "get_digest" in timing.profile_cold(watchlist, copied, "/api/digest?part=list")
+    cli.main(["-c", str(watchlist), "timing", "--cold", "--copy", "--profile", "/api/digest?part=list"])
+    assert "where the first /api/digest?part=list spends" in capsys.readouterr().err
+    cli.main(["-c", str(watchlist), "timing", "--cold", "--copy", "--profile", "/api/digest?part=list",
+              "--after-write"])
+    assert "where the call after a write to /api/digest?part=list spends" in capsys.readouterr().err
+    cli.main(["-c", str(watchlist), "timing", "--cold", "--copy", "--profile", "/api/digest?part=extra",
+              "--after", "/api/digest?part=list"])
+    assert "where the first /api/digest?part=extra spends" in capsys.readouterr().err
+
+
 def test_profile_names_where_a_call_spends_its_time(watchlist, web):
     app = App(watchlist)
     app.post_fetch({})

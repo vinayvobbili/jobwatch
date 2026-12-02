@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import html
 import re
 from html.parser import HTMLParser
@@ -304,6 +305,28 @@ _REMOTE_LIMIT = re.compile(
     r"|open\s+to\s+(?:\w+\s+)?(?:candidates|applicants)\s+(?:\w+\s+)?(?:in|within)\b(?P<e>[^\n]+)", re.I)
 
 
+_BY_TEXT_MAX = 20_000
+
+
+def _once_per_text(fn):
+    """fn(text) remembered by the text's hash and length, as filters._any_text does: every pass of the filters over
+    the table asks of each unplaced job's posting, a few thousand of them a second apiece, and a posting's text
+    rarely changes. Cleared when it gets big. A caller gets its own copy of a list."""
+    kept: dict[tuple[int, int], object] = {}
+
+    @functools.wraps(fn)
+    def wrapper(text):
+        k = (hash(text), len(text or ""))
+        if k not in kept:
+            if len(kept) >= _BY_TEXT_MAX:
+                kept.clear()
+            kept[k] = fn(text)
+        got = kept[k]
+        return list(got) if isinstance(got, list) else got
+    return wrapper
+
+
+@_once_per_text
 def remote_states_in_text(text: str) -> list[str]:
     """The states a posting's text limits a remote job to; [] when it doesn't (or says the whole US). The looser
     wordings count only as a list of two or more states: one state mentioned there is no limit."""
@@ -384,6 +407,7 @@ _REMOTE_OFFER = re.compile(
 _NOT = re.compile(r"\b(?:not|no|never|isn't|aren't|won't|cannot|can't)\b[^.;\n]{0,25}$", re.I)
 
 
+@_once_per_text
 def remote_offer(text: str) -> str | None:
     """The words in a posting saying remote can be arranged ("unless designated remote", "remote candidates
     will be considered"); None when it says none, or says it's not ("we are not open to remote")."""

@@ -1792,7 +1792,8 @@ class App:
                    "defaults": {"fit": cfg.today_fit, "pay": cfg.today_pay, "posted": cfg.today_posted},
                    "role_kinds": rolekinds.labels()}  # Today's Roles checkboxes; each job's "roles" are its kinds
             # "New" shows once: the next visit lists these as seen.
-            store.set_status([k for e in d.entries if e.record.get("status") == "new" for k in e.keys], "shown")
+            jobpass.set_status(store, [k for e in d.entries if e.record.get("status") == "new" for k in e.keys],
+                               "shown")
             return out
         return self._with_store(run)
 

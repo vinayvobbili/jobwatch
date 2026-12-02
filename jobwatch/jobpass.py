@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from typing import NamedTuple
 
 from .config import Config
-from .filters import excluded_company, rejection
+from .filters import Filters, excluded_company, rejection
 from .models import Job
 from .store import Store
 
@@ -47,16 +47,26 @@ class Pass(NamedTuple):
         return [v for v in self.verdicts if v.status in statuses]
 
 
+def _rejection(job: Job, f: Filters, fits: dict[str, dict]) -> tuple[str, str] | None:
+    """filters.rejection with the job's stored fit score, read only when it can matter: min_fit is the last rule, so
+    a job turned away by another is judged without it, and reading a score (its gaps, tiers and story fit worked
+    out) costs about a millisecond a job, most of the table's time when only a few hundred jobs get that far."""
+    r = rejection(job, f, None)
+    if r is None and f.min_fit:
+        r = rejection(job, f, getattr(fits, "for_min_fit", fits.get)(job.key))   # Scores: just what min_fit reads
+    return r
+
+
 def judge_rows(cfg: Config, fits: dict[str, dict], rows: Iterable[tuple[Job, dict]]) -> list[Verdict]:
     """Run every filter over these jobs, one at a time (the postings are never all in memory)."""
     out = []
     for job, rec in rows:
-        f, fit = cfg.filters_for(job), fits.get(job.key)
-        r = rejection(job, f, fit)
+        f = cfg.filters_for(job)
+        r = _rejection(job, f, fits)
         name = alone = None
         if r and r[0] == "company":
             name = excluded_company(job, f.exclude_companies)
-            alone = not rejection(job, replace(f, exclude_companies=[]), fit)
+            alone = not _rejection(job, replace(f, exclude_companies=[]), fits)
         out.append(Verdict(job.key, rec["status"], job.source, rec["first_seen"], job.age_days(),
                            r[0] if r else None, r[1] if r else None, name, bool(alone)))
     return out
@@ -107,6 +117,26 @@ def remembered(store: Store, name: str, made_from: tuple, make: Callable[[], obj
         with _guard:
             _kept[where] = (stamp, value)
         return value
+
+
+def set_status(store: Store, keys: list[str], status: str):
+    """store.set_status(keys, status), and the remembered pass is kept through it when it is only a move between
+    Today's own statuses (new -> shown, what Today does to every job it lists) and no other connection wrote while it
+    ran: each of those jobs' verdict is the same but for its status, which is changed in the kept pass. Without this
+    each visit to Today made the next call (the extra part, hidden, Referrals) judge the whole table again."""
+    before_data, before = store.data_version(), store.stamp()
+    store.set_status(keys, status)
+    if status not in STATUSES or store.data_version() != before_data:
+        return
+    after, hour = store.stamp(), datetime.now(UTC).strftime("%Y%m%d%H")
+    moved = set(keys)
+    with _guard:
+        for where, (stamp, value) in list(_kept.items()):
+            # a job from outside the pass (a queued one moved back) would need judging: that pass is made again
+            if where[:2] == (str(store.path), "pass") and stamp[0] == (before, hour) \
+                    and moved <= {v.key for v in value.verdicts}:
+                patched = Pass([v._replace(status=status) if v.key in moved else v for v in value.verdicts])
+                _kept[where] = (((after, hour), stamp[1]), patched)
 
 
 def forget():

@@ -2491,6 +2491,11 @@ def cmd_timing(args):
             copied = timing.copy_store(config.load(cfg_path).state, Path(scratch.name) / "state.db")
         if args.cold:
             try:
+                for path in args.profile:   # each on a fresh app: the first call's cost, not a warm one's
+                    where = timing.profile_cold(cfg_path, copied, path, after_write=args.after_write,
+                                                after=tuple(args.after))
+                    print(f"-- where the {'call after a write to' if args.after_write else 'first'} {path} "
+                          f"spends its time\n{where}", file=sys.stderr)
                 steps = timing.cold_start(cfg_path, copied)
             finally:
                 scratch.cleanup()
@@ -3763,7 +3768,13 @@ def build_parser() -> argparse.ArgumentParser:
                    "started server (page, API, Today's first data), then building the store's indexes and what "
                    "they save; needs --copy")
     p.add_argument("--profile", action="append", default=[], metavar="PATH", help="also list the functions one "
-                   "call (such as /api/queue) spends its time in; repeat it for more (not with --url)")
+                   "call (such as /api/queue) spends its time in; repeat it for more (not with --url); with --cold, "
+                   "the first call of a freshly started server")
+    p.add_argument("--after", action="append", default=[], metavar="PATH", help="with --cold --profile: a call made "
+                   "first, as the page makes it, so the profiled call is the one that follows (repeat it, in order)")
+    p.add_argument("--after-write", action="store_true", help="with --cold --profile: the call made again after a "
+                   "write (a score, a check of the boards) dropped what the server remembered, in a server that "
+                   "has run for a while")
     p.add_argument("--json", action="store_true", help="print JSON instead of the table")
     p.set_defaults(func=cmd_timing, needs_config=False)
 

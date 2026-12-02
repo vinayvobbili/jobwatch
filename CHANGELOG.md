@@ -24,6 +24,14 @@
   `scores --stale` on the ones you pick, scores again). `jobwatch score KEY` now prints a scored job's stored score with
   its gaps, and `--force` prints the score it replaced beside the new one.
 
+- Fixed: **Today, Referrals and the rest of the page no longer wait on a second pass of the filters.** Opening Today marks
+  the jobs it lists as seen, a write, and that write made the page's next calls (Today's extra part, hidden, Referrals) run
+  every filter over the whole table again, seconds on a big one. The remembered pass now carries through that move. The
+  pass itself is quicker too: a job's fit score is worked out only for the jobs every other filter lets through, and a
+  posting's remote states and remote offer are read once per text. `jobwatch timing --copy --cold --profile PATH` now says
+  where the first call of a fresh server spends its time (`--after PATH` first makes the calls before it, `--after-write`
+  profiles the call after a write).
+
 - Fixed: **MyGreenhouse's Applications page no longer adds a second record for a company it spells with more words.** Its
   card said "Initech United" for the application tracked as "Initech", so `--add-applications` tracked it again. A card
   now counts as the tracked application when its company is the tracked one with words added or dropped after the name

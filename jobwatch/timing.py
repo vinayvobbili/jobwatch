@@ -307,3 +307,30 @@ def cold_start(config_path: Path, store_copy: Path | None = None, clock: Callabl
 def render_cold(steps: dict[str, float]) -> str:
     rows = (f"{ms:>10.0f}  {name}" for name, ms in steps.items())
     return "cold start, ms from the server starting:\n" + "\n".join(rows)
+
+
+def _get(app, path: str):
+    from urllib.parse import parse_qs, urlsplit
+
+    from .web import ROUTES
+    url = urlsplit(path)
+    return ROUTES[("GET", url.path)](app, parse_qs(url.query))
+
+
+def profile_cold(config_path: Path, store_copy: Path, path: str, top: int = 25, after_write: bool = False,
+                 after: tuple[str, ...] = ()) -> str:
+    """Where the FIRST call of a freshly started server spends its time (see profile): a new App over the copy, no
+    call made before, so the caches the page fills as it goes are empty. `after`: calls made first, as the page
+    makes them (Today's list, then its extra part), so what is profiled is the call that follows them.
+    after_write: the call is made once first and then again with what is remembered per write (jobpass.forget)
+    dropped, as in a server that has run for a while when the scorer or a check of the boards has written: the
+    second is profiled."""
+    from . import jobpass
+
+    app = copy_app(config_path, store_copy)
+    for earlier in after:
+        _get(app, earlier)
+    if after_write:
+        _get(app, path)
+        jobpass.forget()
+    return profile(app, path, top)

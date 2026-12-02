@@ -15,6 +15,34 @@ from jobwatch.text import (
 )
 
 
+class CountingPattern:
+    """A compiled pattern that counts how many texts it was run over."""
+
+    def __init__(self, real):
+        self.real, self.runs = real, 0
+
+    def finditer(self, text, *a):
+        self.runs += 1
+        return self.real.finditer(text, *a)
+
+
+def test_a_postings_remote_limits_and_remote_offer_are_worked_out_once_per_text(monkeypatch):
+    """Every pass of the filters over the table asks both of each unplaced job's posting (a few thousand a pass,
+    a second between them); a posting's text rarely changes."""
+    from jobwatch import text
+    states, offer = CountingPattern(text._REMOTE_LIMIT), CountingPattern(text._REMOTE_OFFER)
+    monkeypatch.setattr(text, "_REMOTE_LIMIT", states)
+    monkeypatch.setattr(text, "_REMOTE_OFFER", offer)
+    posting = "Unique one-off text. Remote locations: Texas and Ohio. We are open to remote candidates. (a test)"
+    first = text.remote_states_in_text(posting)
+    first.append("XX")                                     # a caller's changes don't reach the next
+    assert text.remote_states_in_text(posting) == ["TX", "OH"] and states.runs == 1
+    assert text.remote_offer(posting) == text.remote_offer(posting) == "open to remote candidates"
+    assert offer.runs == 1
+    assert text.remote_states_in_text(posting + "!") == ["TX", "OH"] and states.runs == 2   # another text
+    assert text.remote_offer(None) is None
+
+
 def test_html_to_text_handles_escaped_markup_and_lists():
     text = html_to_text("&lt;p&gt;Intro&lt;/p&gt;&lt;ul&gt;&lt;li&gt;One&lt;/li&gt;&lt;li&gt;Two&lt;/li&gt;&lt;/ul&gt;")
     assert text == "Intro\n- One\n- Two"
