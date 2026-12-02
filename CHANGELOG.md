@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Changed: **the Applications tab sorts every application into one place: Open or Closed, with Your move beside them.**
+  The top row is All, Open and Closed (Open + Closed = All). Open splits into In progress (Your move, Awaiting their
+  verdict) and Awaiting reply (Recent, Gone quiet, which includes snoozed ones). Closed splits into Offer (only when
+  there is one), Rejected (by furthest stage reached, a stage nobody reached has no chip), Withdrawn by you and
+  Position closed. Your move is a highlight counted once across Open: a round to prep, a follow-up due or a reply to
+  send, each with its reason on the card. Every row adds up to its parent, and the page, `jobwatch applications`
+  (header line, `--due`, `--cold`, `--status`, `--stage`, `--by-stage`, `--reached`, `--count`, `--width` as before)
+  and the MCP `list_applications` (new `place` field) show the same numbers. Old `#applied/needs`, `waiting` and
+  `quiet` links land on Your move, Recent and Gone quiet.
+
 - Fixed: **a check on a copy of your data no longer pops a real notification.** Running `jobwatch digest --notify` on a
   copy of the state file once showed a real macOS notification, because nothing said the file was a copy. The copies
   jobwatch makes (`prune`/`remove`'s safety copy, `timing --copy`, `ui --copy`, the dev snapshot) now carry a mark

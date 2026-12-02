@@ -83,8 +83,8 @@ def test_the_fit_chip_sits_beside_the_pay_on_every_card_and_says_no_score_when_t
 def test_cold_ones_wait_and_a_called_one_is_what_needs_you_and_all_show_the_chips(apps, page):
     open_applications(page)
     heads = [t.lower() for t in page.locator(".section h3").all_inner_texts()]
-    assert heads == ["follow up now", "waiting to hear"]
-    assert titles(page)[0] == "Data Engineer"  # Globex, first under Follow up now
+    assert heads == ["your move", "awaiting reply: recent"]
+    assert titles(page)[0] == "Data Engineer"  # Globex, first under Your move
     expect(page.locator(".card.app", has_text="Globex").locator(".app-fit")).to_have_text("Fit 64")
     expect(page.locator(".card.app", has_text="Soylent").locator(".app-fit")).to_have_text("Fit 55")
 

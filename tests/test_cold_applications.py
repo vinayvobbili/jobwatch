@@ -1,5 +1,5 @@
 """A cold application (still at applied, no recruiter contact on record: no stored round) is never a follow-up: it is
-not under Needs you or Follow up now, has no reminder or calendar day, and the assistant is told not to offer a draft
+not under Your move or Follow up now, has no reminder or calendar day, and the assistant is told not to offer a draft
 for it. An explicit draft still works, and anything past applied, or with a recorded round, behaves as before."""
 
 import pytest
@@ -72,15 +72,16 @@ def test_the_tab_the_count_and_the_tools_leave_a_cold_one_out(watchlist, apps, c
     assert "Globex" in out and "Hooli" in out and "Initech" not in out and "Umbrella" not in out
 
 
-def test_apps_cold_lists_the_cold_ones_and_counts_those_that_left_needs_you(watchlist, apps, capsys):
+def test_apps_cold_lists_the_cold_ones_and_counts_those_that_left_your_move(watchlist, apps, capsys):
     cli.main(["-c", str(watchlist), "apps", "--cold"])
     out = capsys.readouterr().out
     assert out.startswith("2 cold applications (applied, no recruiter call or round on record). 1 would be under "
-                          "Needs you without the rule.")
+                          "Your move without the rule.")
     lines = {name: next(x for x in out.splitlines() if name in x) for name in ("Initech", "Umbrella")}
     assert "Globex" not in out and "Hooli" not in out
-    assert "was under Needs you" in lines["Initech"]  # its follow-up day is past and it is young
-    assert "was under Needs you" not in lines["Umbrella"]  # long quiet already: parked before the rule
+    assert "was under Your move" in lines["Initech"]  # its follow-up day is past and it is young
+    assert "was under Your move" not in lines["Umbrella"]  # long quiet already: parked before the rule
+    assert "Open, awaiting reply, recent" in lines["Initech"] and "gone quiet" in lines["Umbrella"]
 
 
 def test_apps_cold_says_so_when_there_are_none(watchlist, tmp_path, capsys):

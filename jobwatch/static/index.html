@@ -1680,6 +1680,13 @@ input[type=url]:focus { outline: none; border-color: var(--accent); box-shadow: 
 .sub-filter[hidden] { display: none; }
 .sub-filter .sf.small { padding: 3px 11px; font-size: 12.5px; }
 .sub-label { flex-basis: 100%; }
+/* Your move: a highlight beside All, Open and Closed (apart from their sums), and its one-line reason on a card */
+.sf-gap { width: 1px; align-self: stretch; margin: 2px 6px; background: var(--line); }
+.sf.move:not(.on) { border-style: dashed; border-color: color-mix(in srgb, var(--sc) 55%, var(--line));
+  background: color-mix(in srgb, var(--sc) 7%, var(--panel-solid)); }
+.move-line { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; color: var(--text); }
+.move-line .dot { width: 8px; height: 8px; border-radius: 3px; background: var(--sc); flex: none; }
+.move-line b { color: color-mix(in srgb, var(--sc) 75%, var(--text)); }
 /* The furthest stage reached, the evidence as chips, and the Timeline button */
 .reached-note { margin: 0 0 12px; max-width: 78ch; }
 .reached { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
@@ -3340,8 +3347,8 @@ function heroHead(eyebrow, before, phrase, sub) {
 }
 // Big numbers across the top: [value, label, class].
 function hero(tiles) {
-  return h("div", { class: "hero" }, tiles.map(([n, label, cls]) =>
-    h("div", { class: "stat " + (cls || "") }, (() => { const el = h("div", { class: "num" }, "0"); countUp(el, n); return el; })(),
+  return h("div", { class: "hero" }, tiles.map(([n, label, cls, tip]) =>
+    h("div", { class: "stat " + (cls || ""), title: tip || null }, (() => { const el = h("div", { class: "num" }, "0"); countUp(el, n); return el; })(),
       h("div", { class: "lbl" }, label))));
 }
 function section(title, n, cls) {
@@ -9408,29 +9415,41 @@ const freshDue = a => !!a.due;
 // An application the server parked (see quiet.parked): it is under Gone quiet, never a follow-up.
 const parked = a => !!(a.quiet && (a.quiet.cold || a.quiet.long));
 
-// Two levels over the list. The groups (the server's `group`, report.group_of) are exclusive and add up to All; under a
-// group, its stages. The bare "applied" stage is called "Awaiting reply" wherever the tab names a stage; the stage
-// dropdown keeps the real status names.
-const APP_GROUPS = [
-  ["needs", "Needs you", "var(--warn)", "A follow-up to act on now, or someone replied: screening, interviewing, offer."],
-  ["waiting", "Waiting", "#14b8a6", "Applied and still within the quiet days: nothing for you to do yet."],
-  ["quiet", "Quiet", "var(--muted)", "No news for weeks, or snoozed. Cold ones (no reply in a couple of weeks) are never follow-ups."],
-  ["closed", "Closed", "var(--s-rejected)", "Rejected, withdrawn or closed by company."],
-];
-const stageLabel = s => s === "applied" ? "Awaiting reply" : s === "snoozed" ? "Snoozed" : STAGE_NAMES[s] || s;
-const appGroup = a => a.group;
-// The stage chip an application sits under inside its group: a snoozed one is its own (it can be at any stage).
-const appStage = a => a.group === "quiet" && a.snoozed_until ? "snoozed" : a.status;
-
-// The filter (a group, then a stage inside it; the pipeline picks a stage alone, by the real status), the search, cards
-// or a table, and the table's sort. The group is kept in the URL (#applied/quiet) and in this browser. open: which
-// folds the person opened. sub: under Rejected or Withdrawn, the furthest stage reached ("any" for any interview, else
-// a round kind, "unknown" or "none": see reachedStage).
-function startGroup() {
-  const m = /^#applied\/(\w+)/.exec(location.hash), g = m ? m[1] : remembered("apps.group", "");
-  return APP_GROUPS.some(x => x[0] === g) ? g : "";
+// Three rows of chips over the list, from the server's `layout` (appstatus.py) and each application's `place`: the top
+// row (All, Open, Closed, and Your move), the chips under the top picked, and sub-chips under a chip that has them.
+// Every application is in exactly one leaf, so each row adds up to its parent: Open + Closed = All. Your move is the one
+// highlight across Open (a round to prep, a follow-up due, a reply to send): an application on it is also counted once
+// in its chip, so it stands apart from the sums. The bare "applied" status is called "Awaiting reply" wherever the tab
+// names a status; the status dropdown keeps the real names.
+const TOP_COLORS = { open: "var(--s-interviewing)", closed: "var(--s-rejected)", move: "var(--warn)" };
+const CHIP_COLORS = { in_progress: "var(--s-screening)", awaiting: "#14b8a6", offer: "var(--s-offer)", rejected: "var(--s-rejected)",
+  withdrawn: "var(--s-withdrawn)", position_closed: "var(--s-closed)" };
+const SUB_COLORS = { your_move: "var(--warn)", verdict: "var(--s-screening)", recent: "#14b8a6", quiet: "var(--muted)" };
+const MOVE_COLORS = { round: "var(--s-interviewing)", followup: "var(--warn)", reply: "var(--s-screening)" };
+const SUB_LABELS = { in_progress: "In progress, whose turn it is", awaiting: "Awaiting reply, by age", rejected: "Rejected, by how far it got" };
+// Zero-count chips that stay hidden until they have one: Offer, and each furthest stage under Rejected.
+const HIDDEN_AT_ZERO = ["offer"];
+// Where an old link (#applied/needs) or a choice kept in this browser goes now (mirrors appstatus.OLD_GROUPS; a test checks).
+const OLD_GROUPS = { needs: ["move", "", ""], waiting: ["open", "awaiting", "recent"], quiet: ["open", "awaiting", "quiet"],
+  closed: ["closed", "", ""] };
+const stageLabel = s => s === "applied" ? "Awaiting reply" : STAGE_NAMES[s] || s;
+// A path like "open/awaiting/quiet", "move/followup" or an old "needs" as a view, or null for one that isn't.
+function viewOfPath(path) {
+  const [a = "", b = "", c = ""] = String(path || "").split("/");
+  if (OLD_GROUPS[a] && a !== "closed") { const [top, chip, sub] = OLD_GROUPS[a]; return { top, chip, sub }; }  // "closed" is a top now too
+  if (a === "move") return { top: "move", chip: "", sub: b };
+  return a === "open" || a === "closed" ? { top: a, chip: b, sub: c } : null;
 }
-const appView = { group: startGroup(), stage: "", sub: "", q: "", view: remembered("apps.view", "cards"), sort: "next",
+const pathOfView = v => [v.top, v.top === "move" ? v.sub : v.chip, v.top === "move" ? "" : v.sub].filter(Boolean).join("/");
+
+// The filter (a top, a chip and a sub-chip; the pipeline picks a status alone), the search, cards or a table, and the
+// table's sort. The place is kept in the URL (#applied/open/awaiting/quiet) and in this browser. open: which folds the
+// person opened.
+function startView() {
+  const m = /^#applied\/([\w/]+)/.exec(location.hash);
+  return viewOfPath(m ? m[1] : remembered("apps.place", remembered("apps.group", ""))) || { top: "", chip: "", sub: "" };
+}
+const appView = { ...startView(), status: "", q: "", view: remembered("apps.view", "cards"), sort: "next",
   dir: 1, page: 1, open: {}, order: ["fit", "pay"].includes(remembered("apps.order", "")) ? remembered("apps.order", "") : "" };
 // The list's order beside the default one (groups, then the follow-up day): best fit first, or the top of the posted
 // pay band first; an application with no score or no posted pay goes last. Each group keeps its place, and the table is
@@ -9448,31 +9467,44 @@ function appFit(a) {
 // How far an ended application got: a round kind (the furthest held), "other" (a round of no kind), "unknown" (evidence
 // of an interview but no round held) or "none" (nothing recorded). The server's `reached`, see reached.py.
 const reachedStage = a => a.reached ? a.reached.stage : "none";
-// The sub-pills under Rejected and Withdrawn, and whether an application is on the one picked.
-const SUBS_UNDER = ["rejected", "withdrawn"];
-const subMatch = (a, sub) => !sub || (sub === "any" ? reachedStage(a) !== "none" : reachedStage(a) === sub);
-
-// Whether an application is in what is picked: its group, and its stage (inside a group the stage chip, else the status).
-function appMatch(a, view) {
-  return (!view.group || a.group === view.group) && (!view.stage || (view.group ? appStage(a) : a.status) === view.stage);
+// Whether an application is in what is picked: the status picked on the pipeline, and its place (top, chip, sub-chip;
+// under Your move the sub is what is owed: a round, a follow-up or a reply).
+function appMatch(a, v) {
+  const p = a.place;
+  if (v.status && a.status !== v.status) return false;
+  if (v.top === "move") return !!p.move && (!v.sub || p.move.kind === v.sub);
+  return (!v.top || p.top === v.top) && (!v.chip || p.chip === v.chip) && (!v.sub || p.sub === v.sub);
 }
 
-// How many are in each group: the numbers on the top row and the tiles, which add up to all of them.
-function groupCounts(all) {
-  const n = {};
-  for (const [g] of APP_GROUPS) n[g] = all.filter(a => a.group === g).length;
+// How many are at each place, in one pass: the numbers on every row and the tiles. Open + Closed = all, the chips under a
+// top add up to it, the sub-chips to their chip. move counts Your move on its own, and moves splits it by reason.
+function placeCounts(all) {
+  const n = { all: all.length, open: 0, closed: 0, move: 0, chips: {}, subs: {}, moves: {} };
+  for (const { place: p } of all) {
+    n[p.top]++;
+    n.chips[p.chip] = (n.chips[p.chip] || 0) + 1;
+    if (p.sub) (n.subs[p.chip] = n.subs[p.chip] || {})[p.sub] = (n.subs[p.chip][p.sub] || 0) + 1;
+    if (p.move) { n.move++; n.moves[p.move.kind] = (n.moves[p.move.kind] || 0) + 1; }
+  }
   return n;
 }
-
-// The stages inside a group with how many are in each, [[stage, n], ...] in the order of a process, none left out
-// but the empty ones; a snoozed one is its own stage (last). They add up to the group.
-function stageChips(all, group, stages) {
-  const mine = all.filter(a => a.group === group);
-  return [...stages, "snoozed"].map(s => [s, mine.filter(a => appStage(a) === s).length]).filter(c => c[1]);
+// The top a chip belongs to, from the layout.
+const topOfChip = (layout, chip) => Object.keys(layout.chips).find(t => layout.chips[t].some(c => c.id === chip)) || "";
+// A view with only what the layout knows (an old link or a kept choice may name a chip that is gone).
+function sane(v, layout) {
+  const chips = v.top === "move" ? [] : layout.chips[v.top] || (v.top ? [] : Object.values(layout.chips).flat());
+  const chip = chips.some(c => c.id === v.chip) ? v.chip : "";
+  const subs = v.top === "move" ? layout.moves : layout.subs[chip] || [];
+  return { top: ["open", "closed", "move"].includes(v.top) ? v.top : "", chip, sub: subs.some(s => s.id === v.sub) ? v.sub : "" };
 }
-const STAGE_TIPS = { applied: "Applied, nobody has replied.", snoozed: "Put to sleep until a day you picked.",
-  rejected: "Pick it to see how far each one got: recruiter screen, hiring manager, and so on.",
-  withdrawn: "Pick it to see how far each one got: recruiter screen, hiring manager, and so on." };
+// The leaf an application sits in, to group the cards: In progress and Awaiting reply by their sub-chip, the closed ones by chip.
+const leafOf = a => ["in_progress", "awaiting"].includes(a.place.chip) ? `${a.place.chip}/${a.place.sub}` : a.place.chip;
+const LEAVES = [["in_progress/your_move", "Your move", "hot"], ["in_progress/verdict", "Awaiting their verdict", "live"],
+  ["awaiting/recent", "Recent", null], ["awaiting/quiet", "Gone quiet", "quiet"], ["offer", "Offer", "live"],
+  ["rejected", "Rejected", null], ["withdrawn", "Withdrawn by you", null], ["position_closed", "Position closed", null]];
+// Your move's own order: a round soonest first, then follow-ups, then replies.
+const MOVE_RANK = { round: 0, followup: 1, reply: 2 };
+const byMove = (x, y) => MOVE_RANK[x.place.move.kind] - MOVE_RANK[y.place.move.kind] || (x.place.move.day || "").localeCompare(y.place.move.day || "");
 
 // A per-browser preference; storage can be blocked (private windows), so it's never required.
 function remembered(key, fallback) {
@@ -9499,12 +9531,13 @@ function settingsGroupOf(name) {
 }
 // Where a URL hash goes: "#settings/ai" is Settings on its AI tab, and an old card anchor ("#set-pay") opens the tab holding it.
 function pageOfHash(hash, tabs) {
-  const [base, sub] = String(hash || "").replace(/^#/, "").split("/");
+  const parts = String(hash || "").replace(/^#/, "").split("/"), [base, sub] = parts;
   if (base === "company" && tabs.includes(base)) {  // "#company/Globex%20Inc" is that company's page
     try { return { tab: base, sub: sub ? decodeURIComponent(sub) : null }; } catch { return { tab: base, sub: null }; }
   }
-  if (tabs.includes(base)) {  // "#applied/quiet" is the Applications tab on its Quiet group
-    return { tab: base, sub: base === "settings" ? settingsGroupOf(sub) : base === "applied" && /^(needs|waiting|quiet|closed)$/.test(sub) ? sub : null };
+  if (tabs.includes(base)) {  // "#applied/open/awaiting/quiet" is the Applications tab on its Gone quiet chip (an old "#applied/quiet" still works)
+    return { tab: base, sub: base === "settings" ? settingsGroupOf(sub) : base === "applied" && viewOfPath(parts.slice(1).join("/"))
+      ? pathOfView(viewOfPath(parts.slice(1).join("/"))) : null };
   }
   if (base.startsWith("set-") && settingsGroupOf(base)) return { tab: "settings", sub: settingsGroupOf(base), card: base };
   return null;
@@ -9613,106 +9646,126 @@ async function renderApplied() {
   const ctx = loadCtx();
   await dataTab(ctx, "/api/applications", {
     what: "your applications", kind: "applied", skeleton: [skelHero(4), skelRows(6)],
-    head: pagehead("Applications", "What needs you comes first, then what is waiting. Quiet and closed ones are folded away below.",
+    head: pagehead("Applications", APPS_SUBTITLE,
       h("button", { class: "btn primary", disabled: true }, icon("plus", 14), "Add an application")),
     draw: drawApplied });
 }
+const APPS_SUBTITLE = "Your move comes first, then what is in progress and what is waiting for a reply. Gone quiet and closed ones are folded away below.";
+// The pipeline's closed statuses are chips of their own under Closed; the others cut across the chips by status.
+const STATUS_CHIP = { offer: "offer", rejected: "rejected", withdrawn: "withdrawn", closed: "position_closed" };
 
 function drawApplied(d) {
-  const all = d.applications;
-  const counts = {};
+  const all = d.applications, lay = d.layout;
+  Object.assign(appView, sane(appView, lay));  // an old link or kept choice may name a chip that is gone
+  const counts = {}, placeN = placeCounts(all);
   for (const a of all) counts[a.status] = (counts[a.status] || 0) + 1;
-  const groupN = groupCounts(all);
   const addArea = h("div", {}), body = h("div", {}), showing = h("div", { class: "showing" }), pager = h("div", {});
-  const filters = h("div", { class: "status-filter group-filter", role: "group", "aria-label": "Filter by group" });
-  const stageFilters = h("div", { class: "status-filter sub-filter stage-filter", role: "group", "aria-label": "Filter by stage" });
+  const filters = h("div", { class: "status-filter group-filter", role: "group", "aria-label": "Filter by Open, Closed or Your move" });
+  const stageFilters = h("div", { class: "status-filter sub-filter stage-filter", role: "group", "aria-label": "Filter by status" });
   const search = h("input", { type: "search", placeholder: "Search companies, roles, notes" });
   search.value = appView.q;
   search.oninput = () => { appView.q = search.value; draw(); };
   const orderSel = h("select", { class: "apps-order", "aria-label": "Sort applications", title: "Sort the list by fit score or by the top of the posted pay" },
     APP_ORDERS.map(([v, label]) => h("option", { value: v }, v ? `Sort: ${label}` : label)));
   orderSel.onchange = () => { appView.order = orderSel.value; remember("apps.order", appView.order); draw(); };
-  // A group, or "" for All (the groups' own list: needs you first, then waiting, with quiet and closed folded away).
-  const setGroup = g => {
-    appView.group = appView.group === g && !appView.stage ? "" : g; appView.stage = ""; appView.sub = "";
-    remember("apps.group", appView.group);
-    try { history.replaceState(null, "", "#applied" + (appView.group ? "/" + appView.group : "")); } catch { /* not kept: fine */ }
+  // The place picked is kept in the address (#applied/open/awaiting/quiet) and in this browser.
+  const keep = () => {
+    remember("apps.place", pathOfView(appView));
+    try { history.replaceState(null, "", "#applied" + (pathOfView(appView) ? "/" + pathOfView(appView) : "")); } catch { /* not kept: fine */ }
     redraw();
   };
-  // The pipeline picks a stage by its real status: an ended one is in Closed, any other cuts across the groups.
-  const pick = s => {
-    if (appView.stage === s) appView.stage = "";
-    else { appView.stage = s; appView.group = isEndedStatus(s) ? "closed" : ""; }
-    appView.sub = ""; redraw();
+  // A top (Open, Closed, Your move), or "" for All. Picking the one that is on goes back to All.
+  const setTop = t => {
+    const again = appView.top === t && !appView.chip && !appView.sub && !appView.status;
+    Object.assign(appView, { top: again ? "" : t, chip: "", sub: "", status: "" });
+    keep();
   };
-  const subFilters = h("div", { class: "status-filter sub-filter reach-filter", role: "group", "aria-label": "Filter by how far it got" });
-  // Under Rejected (or Withdrawn): how far each got, by the furthest round held. Any interview first, then each stage
-  // that has some (in the order of a process), then the ones whose stage can't be told and the ones with nothing recorded.
+  // A chip under the top (its own top comes with it when All was picked), then a sub-chip, or what is owed under Your move.
+  const setChip = c => {
+    const again = appView.chip === c;
+    Object.assign(appView, { chip: again ? "" : c, sub: "", status: "" });
+    if (!again) appView.top = topOfChip(lay, c);
+    keep();
+  };
+  const setSub = s => { appView.sub = appView.sub === s ? "" : s; keep(); };
+  // The pipeline picks by the real status: a closed one is its chip under Closed, any other cuts across the chips.
+  const pick = s => {
+    const chip = STATUS_CHIP[s];
+    if (appView.status === s || (chip && appView.chip === chip)) Object.assign(appView, { top: "", chip: "", sub: "", status: "" });
+    else if (chip) Object.assign(appView, { top: "closed", chip, sub: "", status: "" });
+    else Object.assign(appView, { top: "", chip: "", sub: "", status: s });
+    keep();
+  };
+  const chipBtn = (cls, label, n, color, tip, on, click) => h("button", { class: "sf" + cls + (on ? " on" : ""),
+    style: color ? `--sc:${color}` : null, title: tip, "aria-pressed": on ? "true" : "false", onclick: click },
+    color ? h("i", { class: "dot" }) : null, label, h("span", { class: "c" }, n));
+  const subFilters = h("div", { class: "status-filter sub-filter reach-filter", role: "group", "aria-label": "Filter by where it stands" });
+  // The third row, under In progress, Awaiting reply or Rejected: In progress by whose turn it is, Awaiting reply by age
+  // (with the snoozed ones said), Rejected by how far it got, in the order of a process. A furthest stage nobody
+  // reached has no chip until somebody does; the rest always show, so each row adds up to its chip.
   const drawSubs = () => {
-    const mine = SUBS_UNDER.includes(appView.stage) ? all.filter(a => a.status === appView.stage) : [];
-    const count = s => mine.filter(a => subMatch(a, s)).length;
-    const pills = [{ id: "any", label: "Interviewed (any)", help: "Every one with evidence it got to an interview stage: " +
-        "all the pills below except No interview yet.", color: "var(--s-interviewing)" },
-      ...(d.reach_stages || []).map(s => ({ ...s, color: ["unknown", "none"].includes(s.id) ? "var(--muted)" : roundLook(s.id === "other" ? "" : s.id)[1] }))]
-      .map(p => ({ ...p, n: count(p.id) })).filter(p => p.n || appView.sub === p.id);
-    subFilters.hidden = !mine.length;
-    fill(subFilters, mine.length ? [h("span", { class: "sub-label small muted" }, `${STAGE_NAMES[appView.stage]}, by how far it got`),
-      pills.map(p => h("button", { class: "sf small" + (appView.sub === p.id ? " on" : ""), style: `--sc:${p.color}`,
-        "aria-pressed": appView.sub === p.id ? "true" : "false", title: p.help,
-        onclick: () => { appView.sub = appView.sub === p.id ? "" : p.id; redraw(); } },
-        h("i", { class: "dot" }), p.label, h("span", { class: "c" }, p.n)))] : null);
+    const chip = appView.chip, subs = appView.top === "move" ? [] : lay.subs[chip] || [];
+    const items = subs.map(s => [s, (placeN.subs[chip] || {})[s.id] || 0]).filter(([s, n]) => chip !== "rejected" || n || appView.sub === s.id);
+    const asleep = chip === "awaiting" ? all.filter(a => a.snoozed_until && a.place.sub === "quiet") : [];
+    const wake = asleep.map(a => a.snoozed_until).sort()[0];
+    subFilters.hidden = !subs.length;
+    fill(subFilters, subs.length ? [h("span", { class: "sub-label small muted" }, SUB_LABELS[chip] || chip,
+      asleep.length ? ` · ${asleep.length} snoozed, next back ${fmtDay(wake, d.today)}` : ""),
+      items.map(([s, n]) => chipBtn(" small", s.label, n, chip === "rejected" ? (["unknown", "none"].includes(s.id) ? "var(--muted)"
+        : roundLook(s.id === "other" ? "" : s.id)[1]) : SUB_COLORS[s.id], s.tip, appView.sub === s.id, () => setSub(s.id)))] : null);
   };
   const stages = h("div", {});
   const drawStages = () => fill(stages, d.stages.filter(s => counts[s]).map(s =>
-    h("button", { class: "facet" + (appView.stage === s ? " on" : ""), style: `--sc:var(--s-${s})`, onclick: () => pick(s) },
+    h("button", { class: "facet" + (appView.status === s || (STATUS_CHIP[s] && appView.chip === STATUS_CHIP[s]) ? " on" : ""),
+      style: `--sc:var(--s-${s})`, onclick: () => pick(s) },
       h("span", {}, h("i", { class: "dot" }), stageLabel(s)), h("span", { class: "c" }, counts[s]))));
-  // The top row: All, then the four groups, which are exclusive and add up to All (a group with none still shows,
-  // so the numbers always add up). Picking one again goes back to All.
+  // The top row: All, Open and Closed (Open + Closed = All), then Your move apart from them: a shortcut across Open,
+  // whose applications are counted in the Open chips too. Picking the one that is on goes back to All.
   const drawFilters = () => fill(filters,
-    [["", "All", all.length, null, "Needs you and waiting first; quiet and closed are folded away below."],
-      ...APP_GROUPS.map(([g, label, color, tip]) => [g, label, groupN[g], color, tip])]
-      .map(([g, label, n, color, tip]) => {
-        const on = g ? appView.group === g : !appView.group && !appView.stage;
-        return h("button", { class: "sf" + (on ? " on" : ""), style: color ? `--sc:${color}` : null, title: tip,
-          "aria-pressed": on ? "true" : "false", onclick: () => setGroup(g) },
-          color ? h("i", { class: "dot" }) : null, label, h("span", { class: "c" }, n));
-      }));
-  // The second row, under a chosen group: the stages inside it, each with its count (they add up to the group).
+    chipBtn("", "All", placeN.all, null, "Everything you applied to: Open and Closed.", !appView.top && !appView.status, () => setTop("")),
+    lay.tops.map(t => chipBtn("", t.label, placeN[t.id], TOP_COLORS[t.id], t.tip, appView.top === t.id, () => setTop(t.id))),
+    h("span", { class: "sf-gap", "aria-hidden": "true" }),
+    chipBtn(" move", "Your move", placeN.move, TOP_COLORS.move, lay.move_tip, appView.top === "move", () => setTop("move")));
+  // The second row: the chips under the top picked (Open and Closed both under All), each with its count, which add up
+  // to the top; under Your move, what is owed instead. Offer shows only while there is one.
   const drawStageRow = () => {
-    const chips = appView.group ? stageChips(all, appView.group, d.stages) : [];
-    stageFilters.hidden = !appView.group;
-    fill(stageFilters, appView.group ? [h("span", { class: "sub-label small muted" },
-      `${APP_GROUPS.find(x => x[0] === appView.group)[1]}, by stage`),
-      chips.map(([s, n]) => h("button", { class: "sf small" + (appView.stage === s ? " on" : ""),
-        style: `--sc:${s === "snoozed" ? "#0ea5e9" : `var(--s-${s})`}`, "aria-pressed": appView.stage === s ? "true" : "false",
-        title: STAGE_TIPS[s] || null,
-        onclick: () => { appView.stage = appView.stage === s ? "" : s; appView.sub = ""; redraw(); } },
-        h("i", { class: "dot" }), stageLabel(s), h("span", { class: "c" }, n)))] : null);
+    const moving = appView.top === "move", tops = appView.top && !moving ? [appView.top] : lay.tops.map(t => t.id);
+    const items = moving
+      ? lay.moves.map(m => [m, placeN.moves[m.id] || 0, MOVE_COLORS[m.id], appView.sub === m.id, () => setSub(m.id)])
+      : tops.flatMap(t => lay.chips[t]).map(c => [c, placeN.chips[c.id] || 0, CHIP_COLORS[c.id], appView.chip === c.id, () => setChip(c.id)])
+        .filter(([c, n, , on]) => n || on || !HIDDEN_AT_ZERO.includes(c.id));
+    fill(stageFilters, h("span", { class: "sub-label small muted" }, moving ? "Your move, by what is owed"
+      : appView.top ? `${lay.tops.find(t => t.id === appView.top).label}, by status` : "By status"),
+      items.map(([c, n, color, on, click]) => chipBtn(" small", c.label, n, color, c.tip, on, click)));
   };
   const redraw = () => { drawStages(); drawFilters(); drawStageRow(); drawSubs(); draw(); };
 
   const draw = () => {
     const q = appView.q.trim().toLowerCase();
-    const apps = byOrder(all.filter(a => appMatch(a, appView) && (!appView.sub || subMatch(a, appView.sub)) &&
+    const apps = byOrder(all.filter(a => appMatch(a, appView) &&
       (!q || `${a.company} ${a.title} ${a.note || ""} ${a.next_step || ""}`.toLowerCase().includes(q))));
     orderSel.value = appView.order;
-    // With a stage picked under Rejected or Withdrawn the list is flat cards, the latest ending first, each with what
-    // says it got that far.
-    const interviewed = !!appView.sub && SUBS_UNDER.includes(appView.stage);
+    // With a furthest stage picked under Rejected the list is flat cards, the latest ending first, each with what says it
+    // got that far.
+    const interviewed = appView.chip === "rejected" && !!appView.sub;
     const table = appView.view === "table" && !interviewed;
-    // Cards come grouped, what needs you first (a follow-up, then a conversation), then waiting, with the quiet and
-    // closed ones folded away below; the table is sorted, and a page is a slice of that order.
-    const g = name => apps.filter(a => appGroup(a) === name);
-    const due = apps.filter(a => appGroup(a) === "needs" && freshDue(a)), live = apps.filter(a => appGroup(a) === "needs" && !freshDue(a));
+    const moving = appView.top === "move";
+    // Open (or All) with nothing narrower picked is the overview: Your move first, then what is in progress and recent,
+    // with Gone quiet and Closed folded away below. Anything narrower lists its own chips, unfolded, each application
+    // once, so a section's number is its chip's. The table is sorted, and a page is a slice of the order.
+    const overview = !moving && !appView.chip && !appView.status && appView.top !== "closed";
+    const leaf = id => apps.filter(a => leafOf(a) === id);
+    const moves = apps.filter(a => a.place.move).sort(byMove), rest = id => leaf(id).filter(a => !a.place.move);
+    const verdict = rest("in_progress/verdict"), recent = rest("awaiting/recent");
     const ordered = interviewed ? [...apps].sort((x, y) => (y.status_at || "").localeCompare(x.status_at || ""))
-      : table ? (appView.order ? apps : sortApps(apps, d)) : [...due, ...live, ...g("waiting")];
-    const pg = paged(ordered, appView, JSON.stringify([appView.group, appView.stage, q, appView.view, appView.sort, appView.dir, appView.order]), draw);
+      : table ? (appView.order ? apps : sortApps(apps, d))
+      : moving ? moves : overview ? [...moves, ...verdict, ...recent] : LEAVES.flatMap(([id]) => leaf(id));
+    const pg = paged(ordered, appView, JSON.stringify([appView.top, appView.chip, appView.sub, appView.status, q, appView.view, appView.sort, appView.dir, appView.order]), draw);
     const page = pg.items;
     const inPage = list => page.filter(a => list.includes(a));
-    const closed = g("closed"), gone = g("quiet");
-    // A fold opens by itself when its group is the one picked, or what you searched for is inside it.
-    const wanted = name => appView.open[name] || appView.group === name || !!appView.stage
-      || (q && { closed, quiet: gone }[name].length > 0);
+    const closed = apps.filter(a => a.place.top === "closed"), gone = rest("awaiting/quiet");
+    // A fold opens by itself when what you searched for is inside it.
+    const wanted = name => appView.open[name] || (q && { closed, quiet: gone }[name].length > 0);
     let i = 0;
     const group = (title, list, cls, n) => list.length
       ? [section(title, n, cls), h("div", { class: "grid-cards" }, list.map(a => appCard(a, d, i++)))] : null;
@@ -9729,8 +9782,8 @@ function drawApplied(d) {
     const asleep = gone.filter(a => a.snoozed_until), nextWake = asleep.map(a => a.snoozed_until).sort()[0];
     fill(showing, (apps.length === all.length ? `${all.length} applications` : `Showing ${apps.length} of ${all.length}`) +
       (pg.range ? ` · ${pg.range}` : ""),
-      apps.length !== all.length || appView.group || appView.stage ? h("button", { class: "btn ghost", onclick: () => {
-        appView.stage = ""; appView.sub = ""; appView.q = ""; search.value = ""; setGroup(""); } }, "Clear filters") : null,
+      apps.length !== all.length || appView.top || appView.status ? h("button", { class: "btn ghost", onclick: () => {
+        appView.q = ""; search.value = ""; setTop(""); } }, "Clear filters") : null,
       h("span", { class: "spacer" }), orderSel,
       segmented([["cards", "Cards"], ["table", "Table"]], appView.view, v => { appView.view = v; remember("apps.view", v); draw(); }));
     fill(body, all.length ? null : emptyState("No applications yet. Mark a queued job “I applied”, or add one you " +
@@ -9743,16 +9796,19 @@ function drawApplied(d) {
             "round never marked done) but no round held, so how far they got isn't known. Add the rounds in the timeline.") : null,
           h("div", { class: "grid-cards" }, page.map(a => appCard(a, d, i++)))]
         : table ? appTable(page, d, draw)
-        : [group("Follow up now", inPage(due), "hot", due.length), group("Live", inPage(live), "live", live.length),
-          group("Waiting to hear", inPage(g("waiting")), null, g("waiting").length),
-          fold("quiet", "Quiet", gone, [d.cold_days ? `cold after ${d.cold_days} days with no reply` : "",
+        : moving ? group("Your move", inPage(moves), "hot", moves.length)
+        : overview ? [group("Your move", inPage(moves), "hot", moves.length),
+          group("Awaiting their verdict", inPage(verdict), "live", verdict.length),
+          group("Awaiting reply: recent", inPage(recent), null, recent.length),
+          fold("quiet", "Gone quiet", gone, [d.cold_days ? `cold after ${d.cold_days} days with no reply` : "",
             asleep.length ? `${asleep.length} snoozed, next back ${fmtDay(nextWake, d.today)}` : ""].filter(Boolean).join(" · ")),
-          fold("closed", "Closed", closed, "rejected, withdrawn and closed by company")]);
+          fold("closed", "Closed", closed, "rejected, withdrawn by you and position closed")]
+        : LEAVES.map(([id, title, cls]) => group(title, inPage(leaf(id)), cls, leaf(id).length)));
     fill(pager, pg.nav);
   };
 
   put(
-    pagehead("Applications", "What needs you comes first, then what is waiting. Quiet and closed ones are folded away below.",
+    pagehead("Applications", APPS_SUBTITLE,
       // the feed's address is asked for when it's wanted: follow-ups and interviews, for a calendar app on this computer
       h("button", { class: "btn ghost", onclick: async () => {
           try { location.href = `webcal://${location.host}${(await api("/api/calendar")).path}`; } catch (e) { toast(e.message); } },
@@ -9760,8 +9816,11 @@ function drawApplied(d) {
         icon("calendar", 14), "Add to calendar"),
       h("button", { class: "btn primary", onclick: () => fill(addArea, addForm(d)) }, icon("plus", 14), "Add an application")),
     layout([
-      // the tiles are the groups, the same numbers as the top row, so nothing is counted twice
-      hero(APP_GROUPS.map(([g, label]) => [groupN[g], g === "needs" ? "need you" : label.toLowerCase(), g === "needs" ? "lead" : ""])),
+      // the tiles are the same numbers as the chips; Your move is the shortcut across Open, so it is also inside the next two
+      hero([[placeN.move, "your move", "lead", lay.move_tip],
+        [placeN.chips.in_progress || 0, "in progress", "", "Screening or interviewing: a company is talking to you."],
+        [placeN.chips.awaiting || 0, "awaiting reply", "", "Applied, and nobody has answered yet."],
+        [placeN.closed, "closed", "", "Rejected, withdrawn by you, position closed, or an offer in hand."]]),
       all.length ? h("div", { class: "pipeline panel" }, h("h4", {}, "Pipeline"),
         h("div", { class: "bar-track" }, d.stages.filter(s => counts[s]).map((s, n) =>
           h("button", { class: "seg", style: `flex:${counts[s]};--sc:var(--s-${s});animation-delay:${n * 90}ms`,
@@ -9784,7 +9843,7 @@ const APP_COLUMNS = [
 
 // The table's order: the column picked (appView.sort), either way (appView.dir).
 function sortApps(apps, d) {
-  const byNext = a => [freshDue(a) ? 0 : isEndedStatus(a.status) ? 2 : 1, a.follow_up || "9999", a.applied_at ? -Date.parse(a.applied_at) : 0];
+  const byNext = a => [a.place.move ? 0 : isEndedStatus(a.status) ? 2 : 1, a.follow_up || "9999", a.applied_at ? -Date.parse(a.applied_at) : 0];
   const key = {
     company: a => [a.company.toLowerCase()], title: a => [a.title.toLowerCase()],
     status: a => [d.stages.indexOf(a.status)], applied_at: a => [a.applied_at || ""], next: byNext }[appView.sort];
@@ -9949,10 +10008,17 @@ function nextLine(a, today) {
     a.follow_up ? h("span", { class: "when-chip" }, icon("calendar", 12), `${fmtDay(a.follow_up, today)} · ${relDay(a.follow_up, today)}`) : null);
 }
 
-// Whether the application cards show how far each got: a stage is picked under Rejected or Withdrawn.
-function showsReach() { return !!appView.sub && appView.sub !== "none" && SUBS_UNDER.includes(appView.stage); }
+// Whether the application cards show how far each got: a furthest stage is picked under Rejected.
+function showsReach() { return appView.chip === "rejected" && !!appView.sub && appView.sub !== "none"; }
 
-// Under an ended application when a stage is picked under Rejected or Withdrawn: the furthest stage, when it ended, the
+// Why an application is on you, in one line (the server's place.move): a round to prep, a follow-up due, a reply to send.
+function moveLine(a) {
+  const m = a.place && a.place.move;
+  return m ? h("div", { class: "move-line", style: `--sc:${MOVE_COLORS[m.kind]}`,
+    title: "Your move. It is also counted once in its Open chip." }, h("i", { class: "dot" }), h("b", {}, "Your move"), h("span", {}, m.text)) : null;
+}
+
+// Under an ended application when a furthest stage is picked under Rejected: the furthest stage, when it ended, the
 // evidence as small chips ("rounds done: recruiter screen 11/12, technical 11/20"), and a button to its rounds
 // timeline (the Details dialog).
 function reachedBlock(a, d) {
@@ -9993,7 +10059,7 @@ function appCard(a, d, i = 0) {
           h("div", { class: "meta" }, h("b", {}, a.company), facts.map(f => [h("span", { class: "sep" }, "·"), f]),
             altLink(a) ? [h("span", { class: "sep" }, "·"), altLink(a)] : null)),
         stage),
-      nextLine(a, d.today), roundsChip(a.rounds), showsReach() ? reachedBlock(a, d) : null,
+      moveLine(a), nextLine(a, d.today), roundsChip(a.rounds), showsReach() ? reachedBlock(a, d) : null,
       a.note ? h("div", { class: "note", title: "Details shows the whole note" }, a.note) : null,
       a.quiet ? quietBar(a, d) : null,
       h("div", { class: "app-foot" },
@@ -10116,7 +10182,7 @@ function trackFields(a) {
     el: h("div", {}, h("div", { class: "grid" },
       h("div", {}, h("label", {}, "Next step"), nextStep),
       h("div", {}, h("label", {}, "Round ", h("span", { class: "hint" }, "makes the next step a meeting")), round),
-      h("div", {}, h("label", {}, "Follow up by ", h("span", { class: "hint" }, "shows under Follow up now on that day")), followUp),
+      h("div", {}, h("label", {}, "Follow up by ", h("span", { class: "hint" }, "shows under Your move on that day")), followUp),
       h("div", {}, h("label", {}, "Applied on"), applied)),
       h("label", {}, "Notes"), note),
     values: () => ({ next_step: nextStep.value, round: round.value, follow_up: followUp.value, applied_at: applied.value, note: note.value }),
@@ -12213,7 +12279,7 @@ const TAB_INFO = {
     about: "Applications lists every job you applied to and where it stands, with the next step and a follow-up day.",
     can: [
       "Move a job between stages: applied, screening, interviewing, offer, rejected, withdrawn or closed.",
-      "Filter with the pills over the list (Live, Waiting, Follow up now, or one stage), or click the bar above them.",
+      "Filter with the pills over the list (All, Open, Closed, Your move, or a status under them), or click the bar above them.",
       "Switch between Cards and a sortable Table.",
       "Add an application you found elsewhere, such as a referral or a recruiter.",
       "See what you sent: the resume, the cover letter and your form answers.",
@@ -13743,7 +13809,7 @@ async function loading(button, work, delay = 150) {
 function go(name) {
   tab = name;
   history.replaceState(null, "", "#" + name + (name === "company" && companyView.q ? "/" + encodeURIComponent(companyView.q)
-    : name === "applied" && appView.group ? "/" + appView.group : ""));
+    : name === "applied" && pathOfView(appView) ? "/" + pathOfView(appView) : ""));
   return render();
 }
 for (const b of document.querySelectorAll("#tabs button")) b.onclick = () => go(b.dataset.tab);
@@ -13753,8 +13819,8 @@ window.addEventListener("hashchange", () => {
   const to = pageOfHash(location.hash, TABS);
   if (!to || !settings) return;
   if (to.tab === "company" && to.sub && to.sub !== companyView.q) return openCompany(to.sub);
-  if (to.tab === "applied" && to.sub && to.sub !== appView.group) {
-    Object.assign(appView, { group: to.sub, stage: "", sub: "" });
+  if (to.tab === "applied" && to.sub && to.sub !== pathOfView(appView)) {
+    Object.assign(appView, viewOfPath(to.sub), { status: "" });
     tab = to.tab; render();
   }
   else if (to.tab !== tab) { tab = to.tab; render(); }

@@ -20,6 +20,7 @@ from . import (
     alerts,
     answers,
     applynext,
+    appstatus,
     company,
     comps,
     config,
@@ -827,11 +828,15 @@ def list_applications(
     candidate_home is the company's page for checking its status, when it has one (Workday). Use it to see what
     needs a follow-up (due: the day has come and it is not cold or quiet for weeks); for jobs not applied to yet
     use list_queued_jobs, and for any status use list_jobs. no_contact is true for a cold application (still
-    applied, no recruiter call or round on record): it is never due, never under needs, and gets no follow-up
-    email or reminder (a LinkedIn note to a named recruiter is still fine: find_contact). group is where it
-    sits on the Applications tab:
-    needs (a follow-up to act on, or someone replied), waiting (applied, nothing to do yet), quiet (no news for
-    weeks, cold or snoozed) or closed.
+    applied, no recruiter call or round on record): it is never due, never under Your move, and gets no follow-up
+    email or reminder (a LinkedIn note to a named recruiter is still fine: find_contact). place is where it
+    sits on the Applications tab: top (open or closed), chip (open: in_progress, awaiting; closed: offer,
+    rejected, withdrawn, position_closed), sub (in_progress: your_move or verdict, i.e. awaiting their verdict;
+    awaiting: recent or quiet, i.e. gone quiet, snoozed ones too; rejected: the furthest stage reached, "none"
+    for no interview) and move: null, or why it is on the person now (kind round, followup or reply, with text
+    such as "Round to prep on 12/7"). An application in move is also counted once in its chip. position_closed
+    means the posting was filled or pulled: never say someone else was selected. group is the older four-way
+    version of the same (needs, waiting, quiet, closed).
     quiet is set on an application with no stage change or note for weeks (the watchlist's quiet: days per
     stage): days, since, posting_open, long (quiet so long that it sorts below the fresher ones), cold (still
     applied with no reply for the watchlist's quiet.cold days, nobody involved and no follow-up day ahead: it is
@@ -848,11 +853,12 @@ def list_applications(
         rows = store.applications()
         found = watch.quiet_applications(cfg, store, rows)
         on_rounds = timeline.summaries(store, rows)
+        places = appstatus.for_store(store, rows, found)
         return [{"key": j.key, "company": j.display_company, "title": j.title, "url": j.url,
                  "alert_url": alert_link(rec) or None, "pay": j.pay(),
                  "candidate_home": store.candidate_home(j), "due": report.follow_up_due(rec, found.get(j.key)),
                  "no_contact": quiet.uncontacted(rec), "quiet": found.get(j.key),
-                 "group": report.group_of(rec, found.get(j.key)),
+                 "group": report.group_of(rec, found.get(j.key)), "place": places[j.key],
                  "closed_state": closed_state(rec), "rounds": on_rounds.get(j.key),
                  **{k: rec.get(k) for k in fields}}
                 for j, rec in quiet.order(rows, found) if report.follow_up_due(rec, found.get(j.key)) or not due_only]

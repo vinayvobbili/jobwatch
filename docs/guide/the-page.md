@@ -93,18 +93,24 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   seconds until the program answers, which on a big history can take a few seconds after a restart.
 - **Applications:** every job you applied to and where it stands (applied, screening, interviewing, offer,
   rejected, withdrawn, closed by company), with the next step and a follow-up day. Every application is in exactly
-  one of four groups, the chips on the top row, and their counts (and the four tiles above) add up to **All**:
-  **Needs you** (a follow-up to act on now, or someone replied: screening, interviewing, offer), **Waiting**
-  (applied, within the quiet days: nothing to do yet), **Quiet** (no news for weeks, or snoozed; see
-  [Applications that go quiet](tracking.md#applications-that-go-quiet)) and **Closed** (rejected, withdrawn, closed by
-  company). By default the list shows what needs you, then what is waiting, with Quiet and Closed folded away below.
-  Pick a group and a second row of smaller chips shows its stages with counts (**Awaiting reply** is an application
-  at `applied` that nobody has answered; **Snoozed** sits under Quiet); pick the group again to go back to All. The
-  group is kept in the address (`#applied/quiet`) and in this browser. Click the pipeline bar to cut across the
-  groups by status. Picking **Rejected** or **Withdrawn** adds a third row of smaller
-  chips, one for each furthest stage reached (recruiter screen, hiring manager, tech interview, and so on,
-  with counts), each listing its applications with
-  [the evidence](tracking.md#who-interviewed-then-said-no). Switch between **Cards** and a sortable **Table**.
+  one place. The top row is **All**, **Open** and **Closed**, and Open + Closed = All. **Open** holds **In
+  progress** (a company is talking to you: screening or interviewing; under it **Your move** and **Awaiting their
+  verdict**) and **Awaiting reply** (you applied and nobody has answered; under it **Recent** and **Gone quiet**,
+  which includes the ones you snoozed, with how many and when the next wakes; see
+  [Applications that go quiet](tracking.md#applications-that-go-quiet)). **Closed** holds **Offer** (shown only
+  while you have one), **Rejected**, **Withdrawn by you** and **Position closed** (the company took the posting down:
+  jobwatch can't tell whether it was filled or pulled). Every row of chips adds up to the chip above it, and a chip
+  with nothing in it is hidden where that is the clearer thing. **Your move** sits beside the top row as a highlight,
+  not a fourth bucket: it counts, once, what is on you in Open (a round to prep, a follow-up due, or a reply to send,
+  each shown on its card with the reason), so it overlaps In progress and Awaiting reply and is not part of the sums.
+  By default the list shows Your move, then what awaits their verdict, then recent applications, with Gone quiet and
+  Closed folded away below. Pick a chip to narrow the list and pick it again to go back; the choice is kept in the
+  address (`#applied/open/awaiting/quiet`) and in this browser, and the older `#applied/needs`, `waiting` and `quiet`
+  links land on Your move, Recent and Gone quiet. Click the pipeline bar to cut across the chips by status. Picking
+  **Rejected** adds a row of smaller chips, one for each furthest stage reached (no interview, recruiter screen, hiring
+  manager, tech interview, and so on, with counts; a stage nobody reached has no chip), each listing its applications
+  with [the evidence](tracking.md#who-interviewed-then-said-no). Switch between **Cards** and a sortable
+  **Table**. In a terminal, `jobwatch applications` prints the same counts in its header line.
   **Add an application** covers jobs you found elsewhere, such as a referral or a recruiter. A posting that
   closed shows "posting closed Nov 17", an amber badge until you clear it, and a line in the **Closed postings**
   strip on top; [`jobwatch notify-closed`](tracking.md#closed-postings) pops that up on your Mac once a day.

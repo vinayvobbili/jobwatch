@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from jobwatch import cli, config, quiet, report
+from jobwatch import appstatus, cli, config, quiet, report
 from jobwatch import store as store_module
 from jobwatch import web as web_module
 from jobwatch.contacts import Contacts
@@ -26,7 +26,7 @@ class Frozen(date):
 
 @pytest.fixture(autouse=True)
 def frozen(monkeypatch):
-    for module in (store_module, quiet, report, web_module):
+    for module in (store_module, quiet, report, web_module, appstatus):
         monkeypatch.setattr(module, "date", Frozen)
 
 
@@ -254,7 +254,8 @@ def test_cli_names_who_you_know_and_follows_the_quiet_settings(watchlist, seeded
 def test_cli_apps_sorts_stale_below_and_due_collapses_them(watchlist, seeded, capsys):
     cli.main(["-c", str(watchlist), "apps"])
     out = capsys.readouterr().out
-    assert "3 applied. **2 to follow up on now.** Needs you 2, waiting 0, quiet 1 (`jobwatch quiet`), closed 0." in out
+    assert ("3 applied. **2 to follow up on now.** Open 3: in progress 0 (your move 0, awaiting their verdict 0), "
+            "awaiting reply 3 (recent 1, gone quiet 2 (`jobwatch quiet`)). Closed 0. Your move 2 in all.") in out
     assert out.index("Acme Robotics") < out.index("Globex") < out.index("Initech")  # the stale one last
     cli.main(["-c", str(watchlist), "apps", "--due"])
     out = capsys.readouterr().out

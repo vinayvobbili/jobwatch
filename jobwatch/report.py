@@ -273,15 +273,15 @@ def follow_up_due(rec: dict, q: dict | None = None, today: str | None = None) ->
     return due(rec, today) and not parked(q) and not uncontacted(rec)
 
 
-# Where an application sits on the Applications tab, the groups that add up to all of them: needs you (a follow-up
-# to act on now, or someone replied: screening, interviewing, offer), waiting (applied, within the quiet days: nothing
-# to do), quiet (no news for weeks, cold ones and snoozed ones) and closed (rejected, withdrawn, closed by company).
+# The older four-way split of the applications: needs (a follow-up to act on now, or someone replied: screening,
+# interviewing, offer), waiting (applied, within the quiet days: nothing to do), quiet (no news for weeks, cold ones
+# and snoozed ones) and closed (rejected, withdrawn, closed by company). The Applications tab now says Open and Closed
+# with Your move across them (appstatus.py); this stays as the assistant's tool's `group` and for old links.
 GROUPS = ("needs", "waiting", "quiet", "closed")
 
 
 def group_of(rec: dict, q: dict | None = None, today: str | None = None) -> str:
-    """The group (see GROUPS) of an application; `q` is its quiet.assess. The page, `jobwatch apps` and the
-    assistant's tool all ask this one, so their counts agree."""
+    """The older group (see GROUPS) of an application; `q` is its quiet.assess."""
     day = date.fromisoformat(today) if today else date.today()
     if rec["status"] in ENDED:
         return "closed"
@@ -302,8 +302,11 @@ def quiet_line(q: dict) -> str:
 
 def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None,
                           homes: dict[str, str | None] | None = None, quiet: dict[str, dict] | None = None,
-                          more: str = "", resume_scores: dict[str, dict | None] | None = None) -> str:
-    """resume_scores: {job key: resumescore.compact(...)}: a job with one shows "resume 87" among its facts."""
+                          more: str = "", resume_scores: dict[str, dict | None] | None = None,
+                          places: dict[str, dict] | None = None) -> str:
+    """resume_scores: {job key: resumescore.compact(...)}: a job with one shows "resume 87" among its facts.
+    places: {job key: appstatus place} (appstatus.for_store), for the counts under the heading; without it they are
+    worked out from the records alone, which can't see a scheduled round or how far a rejection got."""
     if not rows:
         return "No applications yet. Mark a job applied, or add one with `jobwatch add \"Company\" \"Title\"`.\n"
     counts: dict[str, int] = {}
@@ -312,12 +315,12 @@ def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None
     late = sum(follow_up_due(rec, (quiet or {}).get(job.key), today) for job, rec in rows)
     out = [f"# Applications ({len(rows)})", "", ", ".join(f"{n} {s}" for s, n in counts.items())
            + (f". **{late} to follow up on now.**" if late else "."), ""]
-    groups = [group_of(rec, (quiet or {}).get(job.key), today) for job, rec in rows]
-    asleep = sum(bool(snoozed_until(rec, date.fromisoformat(today) if today else None)) for _, rec in rows)
-    quiet_n = groups.count("quiet")
-    out[-2] += (f" Needs you {groups.count('needs')}, waiting {groups.count('waiting')}, quiet {quiet_n}"
-                + (f" ({asleep} snoozed; `jobwatch quiet`)" if asleep else " (`jobwatch quiet`)" if quiet_n else "")
-                + f", closed {groups.count('closed')}.")
+    from . import appstatus  # appstatus asks this module for follow_up_due
+
+    placed = places or appstatus.places(rows, quiet, today)
+    day = date.fromisoformat(today) if today else None
+    asleep = sum(bool(snoozed_until(rec, day)) and placed[job.key]["sub"] == "quiet" for job, rec in rows)
+    out[-2] += " " + appstatus.summary(appstatus.tally(placed), asleep)
     for job, rec in rows:
         title = f"[{job.title}]({job.url})" if job.url else job.title
         facts = [f"**{rec['status']}**", f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
@@ -343,8 +346,10 @@ def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None
 
 
 def cold_markdown(rows: list[tuple[Job, dict]], quiet: dict[str, dict] | None = None, today: str | None = None) -> str:
-    """The cold applications (quiet.uncontacted: applied, no round on record), each with the group it sits in and
-    whether it would be under Needs you if the rule didn't keep it out. Changes nothing."""
+    """The cold applications (quiet.uncontacted: applied, no round on record), each with where it sits and whether it
+    would be under Your move if the rule didn't keep it out. Changes nothing."""
+    from . import appstatus  # appstatus asks this module for follow_up_due
+
     day = date.fromisoformat(today) if today else date.today()
     cold = [(job, rec) for job, rec in rows if uncontacted(rec)]
     if not cold:
@@ -352,12 +357,12 @@ def cold_markdown(rows: list[tuple[Job, dict]], quiet: dict[str, dict] | None = 
     was = {job.key: not snoozed_until(rec, day) and due(rec, day.isoformat()) and not parked((quiet or {}).get(job.key))
            for job, rec in cold}
     out = [f"{len(cold)} cold application{'s' * (len(cold) != 1)} (applied, no recruiter call or round on record). "
-           f"{sum(was.values())} would be under Needs you without the rule.", ""]
+           f"{sum(was.values())} would be under Your move without the rule.", ""]
     for job, rec in cold:
-        facts = [group_of(rec, (quiet or {}).get(job.key), day.isoformat()),
+        facts = [appstatus.label(appstatus.place(rec, (quiet or {}).get(job.key), day.isoformat())),
                  f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
                  f"follow-up {rec['follow_up']}" if rec.get("follow_up") else "",
-                 "was under Needs you" if was[job.key] else ""]
+                 "was under Your move" if was[job.key] else ""]
         out.append(f"- {job.display_company}: {job.title} ({', '.join(f for f in facts if f)}) `{job.key}`")
     return "\n".join(out) + "\n"
 

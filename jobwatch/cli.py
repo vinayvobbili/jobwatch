@@ -30,6 +30,7 @@ from . import (
     alerts_job,
     answers,
     applynext,
+    appstatus,
     ats,
     backup,
     boardfirst,
@@ -1753,7 +1754,8 @@ def cmd_applications(args, cfg, store):
             return
     scores = {j.key: resumescore.compact(store.package(j.key).resume_score()) for j, _ in rows}
     _write(report.applications_markdown(rows, homes={j.key: store.candidate_home(j) for j, _ in rows},
-                                        quiet=found, more=more, resume_scores=scores), args.out)
+                                        quiet=found, more=more, resume_scores=scores,
+                                        places=appstatus.for_store(store, rows, found)), args.out)
 
 
 def cmd_quiet(args, cfg, store):
@@ -3304,7 +3306,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--due", action="store_true", help="only applications to follow up on now")
     p.add_argument("--cold", action="store_true",
                    help="the cold applications (applied, no recruiter call or round on record), with how many would "
-                   "be under Needs you without that rule; changes nothing")
+                   "be under Your move without that rule; changes nothing")
     p.add_argument("--status", action="append", default=[], choices=STAGES, metavar="STATUS",
                    help="one line each for the applications at this status (" + ", ".join(STAGES) + "), newest "
                    "first; repeat for any of several: --status rejected --status withdrawn")

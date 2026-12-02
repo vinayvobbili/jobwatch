@@ -1,6 +1,6 @@
-"""One definition of "follow up now" and of an application's group (needs you, waiting, quiet, closed): the Applications
-tab, the tab bar's count, the CLI, the MCP tools, the markdown list and the reminders all agree on the same set, and an
-application cold for two weeks is quiet, never a follow-up."""
+"""One definition of "follow up now" and of an application's group (your move, recent, gone quiet, closed): the
+Applications tab, the tab bar's count, the CLI, the MCP tools, the markdown list and the reminders all agree on the
+same set, and an application cold for two weeks is quiet, never a follow-up."""
 
 import pytest
 
@@ -56,7 +56,8 @@ def test_the_cli_the_markdown_and_the_mcp_tools_agree(watchlist, apps, capsys, m
     out = capsys.readouterr().out
     assert "Globex" in out and not any(c in out for c in ("Initech", "Umbrella", "Soylent", "Stark", "Vehement"))
     cli.main(["-c", str(watchlist), "apps"])
-    assert ("Needs you 2, waiting 2, quiet 3 (1 snoozed; `jobwatch quiet`), closed 1." in capsys.readouterr().out)
+    assert ("Open 7: in progress 1 (your move 0, awaiting their verdict 1), awaiting reply 6 (recent 3, gone quiet 3 "
+            "(1 snoozed; `jobwatch quiet`)). Closed 1 (1 rejected). Your move 1 in all." in capsys.readouterr().out)
     rows = mcp_server.list_applications()
     assert {r["key"]: r["group"] for r in rows} == {key: GROUPS[k] for k, key in apps.items()}
     assert {r["key"] for r in mcp_server.list_applications(due_only=True)} == {apps[k] for k in DUE}

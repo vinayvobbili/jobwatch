@@ -46,6 +46,7 @@ from . import (
     advice,
     ai,
     applynext,
+    appstatus,
     ats,
     autofill,
     autoread,
@@ -1918,8 +1919,9 @@ class App:
             interviewed = reached.find(store, [r for r in rows if r[1]["status"] in ENDED])  # how far the ended got
             fits = store.scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id)) \
                 if cfg.resume and cfg.resume.is_file() else {}  # the card's fit chip and the fit sort
+            places = appstatus.for_store(store, rows, found, date.today().isoformat(), interviewed)
             return {"rounds_found": timeline.found_counts(store, rows), "stages": STAGES,
-                    "reach_stages": reached.stages(),
+                    "reach_stages": reached.stages(), "layout": appstatus.layout(),
                     "today": date.today().isoformat(), "reminders": reminders.enabled(cfg),
                     "cold_days": cfg.quiet.cold,
                     "closed_notices": [{k: n[k] for k in ("key", "company", "title", "status", "day", "application",
@@ -1931,7 +1933,7 @@ class App:
                  "manual": j.source == MANUAL, "has_text": bool(j.description.strip()),
                  "due": report.follow_up_due(rec, found.get(j.key)), "quiet": found.get(j.key),
                  "no_contact": quiet.uncontacted(rec),  # cold: applied, no round on record, no follow-up to draft
-                 "group": report.group_of(rec, found.get(j.key)),
+                 "group": report.group_of(rec, found.get(j.key)), "place": places[j.key],
                  "closed_day": closed_notice.local_day(rec.get("closed")), "closed_new": j.key in new,
                  "closed_state": closed_state(rec),
                  "snoozed_until": quiet.snoozed_until(rec), "rounds": on_rounds.get(j.key),

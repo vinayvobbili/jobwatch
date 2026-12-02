@@ -918,47 +918,76 @@ console.log(JSON.stringify(["score", "pay", "mail", "boards", "something-else"].
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
-def test_applications_groups_and_stages_add_up_to_all(tmp_path):
-    """The top row's four groups are exclusive and add up to All; under a group its stage chips add up to the group
-    (a snoozed one is its own stage); a group and a stage narrow the list; the bare applied stage is Awaiting reply."""
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
-    fresh_due = re.search(r"^const freshDue = .*;$", page, re.M).group(0)
+def test_applications_chips_add_up_to_all_in_the_page_as_in_the_server(tmp_path):
+    """The page counts the chips in one pass over the places the server sent and gets the server's numbers: Open +
+    Closed = All, the chips under a top add up to it, each sub-chip row to its chip, Your move apart from the sums. A
+    pick narrows the list the way the chips say, an old link or a kept choice lands on its new chip, and one naming a
+    chip that is gone falls back to what exists."""
+    from jobwatch import appstatus
+
+    from .test_appstatus import CASES, TODAY_ISO
+
+    placed = {k: appstatus.place(r, q, TODAY_ISO, day, reach) for k, (r, q, day, reach) in CASES.items()}
     js = tmp_path / "apps.js"
-    js.write_text(page_const("STAGE_NAMES") + "\n" + page_const("APP_GROUPS") + "\n" + page_const("stageLabel") + "\n"
-                  + fresh_due + "\n" + page_function("isEndedStatus") + "\n" + page_const("appGroup") + "\n"
-                  + page_const("appStage") + "\n" + page_function("appMatch") + "\n" + page_function("groupCounts")
-                  + "\n" + page_function("stageChips") + """
-const stages = ["applied", "screening", "interviewing", "offer", "rejected", "withdrawn", "closed"];
-const all = [
-  { status: "interviewing", group: "needs" }, { status: "applied", group: "needs", due: true },
-  { status: "applied", group: "waiting" }, { status: "applied", group: "waiting" },
-  { status: "applied", group: "quiet" }, { status: "screening", group: "quiet" },
-  { status: "applied", group: "quiet", snoozed_until: "2026-12-01" },
-  { status: "rejected", group: "closed" }, { status: "withdrawn", group: "closed" },
-  { status: "closed", group: "closed" },
-];
-const n = groupCounts(all);
-const sums = APP_GROUPS.map(([g]) => [g, stageChips(all, g, stages).reduce((t, c) => t + c[1], 0) === n[g]]);
-const pick = view => all.filter(a => appMatch(a, view)).length;
-console.log(JSON.stringify({ n, total: Object.values(n).reduce((a, b) => a + b, 0), all: all.length, sums,
-  quiet: stageChips(all, "quiet", stages), needs: stageChips(all, "needs", stages),
-  picks: [pick({ group: "", stage: "" }), pick({ group: "quiet", stage: "" }),
-    pick({ group: "quiet", stage: "snoozed" }), pick({ group: "quiet", stage: "applied" }),
-    pick({ group: "", stage: "applied" }), pick({ group: "closed", stage: "rejected" })],
-  names: [stageLabel("applied"), stageLabel("screening"), stageLabel("closed"), stageLabel("snoozed")],
-  order: APP_GROUPS.map(g => g[0]) }));
+    js.write_text(page_const("STAGE_NAMES") + "\n" + page_const("OLD_GROUPS") + "\n" + page_const("stageLabel") + "\n"
+                  + page_function("viewOfPath") + "\n" + page_const("pathOfView") + "\n" + page_function("appMatch")
+                  + "\n" + page_function("placeCounts") + "\n" + page_const("topOfChip") + "\n" + page_function("sane")
+                  + "\n" + page_const("leafOf") + "\n" + page_const("LEAVES") + "\n" + page_const("MOVE_RANK") + "\n"
+                  + page_const("byMove") + f"""
+const lay = {json.dumps(appstatus.layout())};
+const placed = {json.dumps(placed)};
+const all = Object.entries(placed).map(([name, place]) => ({{ name, status: "x", place }}));
+const n = placeCounts(all), names = v => all.filter(a => appMatch(a, v)).map(a => a.name);
+const view = path => viewOfPath(path);
+console.log(JSON.stringify({{ n,
+  tops: n.open + n.closed, chips: lay.tops.map(t => lay.chips[t.id].reduce((s, c) => s + (n.chips[c.id] || 0), 0)),
+  subs: Object.keys(n.subs).map(c => [c, Object.values(n.subs[c]).reduce((a, b) => a + b, 0) === n.chips[c]]),
+  moveSplit: Object.values(n.moves).reduce((a, b) => a + b, 0),
+  picks: {{ all: names({{}}).length, open: names(view("open")).length, move: names(view("move")),
+    followups: names(view("move/followup")), quiet: names(view("open/awaiting/quiet")),
+    rejectedNone: names(view("closed/rejected/none")), rejectedAny: names(view("closed/rejected")).length,
+    status: [names({{ status: "nobody" }}).length, names({{ status: "x", top: "closed" }}).length] }},
+  old: ["needs", "waiting", "quiet", "closed"].map(g => pathOfView(viewOfPath(g))), oldGroups: OLD_GROUPS,
+  paths: [pathOfView(view("move/reply")), pathOfView(view("open/in_progress/verdict")), view("bogus")],
+  sane: [sane({{ top: "open", chip: "rejected", sub: "none" }}, lay),
+    sane({{ top: "closed", chip: "rejected", sub: "none" }}, lay),
+    sane({{ top: "", chip: "awaiting", sub: "quiet" }}, lay), sane({{ top: "move", chip: "", sub: "followup" }}, lay),
+    sane({{ top: "move", chip: "", sub: "recent" }}, lay)],
+  topOfChip: [topOfChip(lay, "rejected"), topOfChip(lay, "awaiting"), topOfChip(lay, "nope")],
+  leaves: [...new Set(all.map(leafOf))], leafNames: LEAVES.map(l => l[0]),
+  order: all.filter(a => a.place.move).sort(byMove).map(a => a.name),
+  names: [stageLabel("applied"), stageLabel("screening")] }}));
 """, encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
-    assert out["n"] == {"needs": 2, "waiting": 2, "quiet": 3, "closed": 3}
-    assert out["total"] == out["all"] == 10
-    assert all(ok for _, ok in out["sums"])
-    assert out["quiet"] == [["applied", 1], ["screening", 1], ["snoozed", 1]]
-    assert out["needs"] == [["applied", 1], ["interviewing", 1]]
-    assert out["picks"] == [10, 3, 1, 1, 5, 1]
-    assert out["names"] == ["Awaiting reply", "Screening", "Closed by company", "Snoozed"]
-    assert out["order"] == ["needs", "waiting", "quiet", "closed"]
+    t = appstatus.tally(placed)
+    assert out["n"] == t  # the page counts what the server counts
+    assert out["tops"] == out["n"]["all"] == len(CASES) and out["chips"] == [out["n"]["open"], out["n"]["closed"]]
+    assert all(ok for _, ok in out["subs"]) and {c for c, _ in out["subs"]} == {"in_progress", "awaiting", "rejected"}
+    assert out["moveSplit"] == out["n"]["move"] == 6
+    picks = out["picks"]
+    assert picks["all"] == len(CASES) and picks["open"] == 11
+    # Your move: open ones only
+    assert picks["move"] == ["round", "chase", "reply", "recent_due", "recent_round", "quiet_due"]
+    assert picks["followups"] == ["chase", "recent_due", "quiet_due"]
+    assert picks["quiet"] == ["cold", "long", "quiet_due", "asleep"]
+    assert picks["rejectedNone"] == ["rej_none_1", "rej_none_2"] and picks["rejectedAny"] == 9
+    assert picks["status"] == [0, 13]  # a status narrows the list, with or without a top
+    # #applied/needs and the rest
+    assert out["old"] == ["move", "open/awaiting/recent", "open/awaiting/quiet", "closed"]
+    assert out["oldGroups"] == {k: list(v) for k, v in appstatus.OLD_GROUPS.items()}  # the page's copy is the server's
+    assert out["paths"] == ["move/reply", "open/in_progress/verdict", None]
+    assert out["sane"] == [{"top": "open", "chip": "", "sub": ""}, {"top": "closed", "chip": "rejected", "sub": "none"},
+                           {"top": "", "chip": "awaiting", "sub": "quiet"},
+                           {"top": "move", "chip": "", "sub": "followup"},
+                           {"top": "move", "chip": "", "sub": ""}]
+    assert out["topOfChip"] == ["closed", "open", ""]
+    assert out["leafNames"] == ["in_progress/your_move", "in_progress/verdict", "awaiting/recent", "awaiting/quiet",
+                                "offer", "rejected", "withdrawn", "position_closed"]
+    assert set(out["leaves"]) == set(out["leafNames"])  # every leaf the server can send has a section on the page
+    assert out["order"] == ["recent_round", "round", "chase", "recent_due", "quiet_due", "reply"]  # by reason, then day
+    assert out["names"] == ["Awaiting reply", "Screening"]
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
