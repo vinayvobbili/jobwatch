@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **a remote job whose posting text lists the states it is open in is left out for a home state not on the
+  list.** A Greenhouse job placed "United States (Remote)" said in its text "eligible for full-time remote work in one
+  of our entities: CA, CO, ID, ... and WA", and the home-state rule read only its places, so it was scored a strong
+  fit and queued. The text rule now also reads "remote work ... in one of our states/entities/locations: ...",
+  "remote in the following states: ..." and "open to candidates in ...", but only for a list of two or more states
+  (never a list of offices, cities or one state mentioned in passing). The card says "remote only in CA, CO, ...".
+
 - Fixed: **a job its company took down and posted again now comes in from the next alert as a new, open job.** An
   alert for "Platform Engineer" at Initech matched the old record of the same company and title by name, even though
   that record's posting had closed (a 404, or gone from the board), and left it alone: the live posting under its new

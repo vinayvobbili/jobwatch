@@ -297,16 +297,25 @@ _REMOTE_LIMIT = re.compile(
     r"remote\s+locations?\s*:(?P<a>[^\n]+)"
     r"|remote\s+(?:only\s+)?(?:in|from|within)\b(?P<b>[^\n]+)"
     r"|(?:must|required\s+to|need\s+to|should)\s+(?:currently\s+)?(?:reside|live|be\s+located|be\s+based)"
-    r"\s+(?:in|within)\b(?P<c>[^\n]+)", re.I)
+    r"\s+(?:in|within)\b(?P<c>[^\n]+)"
+    # Looser wordings, trusted only for a list of two or more states (see remote_states_in_text): "eligible for
+    # full-time remote work in one of our entities: CA, CO, ...", "open to candidates in California and Oregon".
+    r"|remote(?:ly)?\b[^\n.:;]{0,80}?\b(?:entities|states|locations|jurisdictions)\s*:(?P<d>[^\n]+)"
+    r"|open\s+to\s+(?:\w+\s+)?(?:candidates|applicants)\s+(?:\w+\s+)?(?:in|within)\b(?P<e>[^\n]+)", re.I)
 
 
 def remote_states_in_text(text: str) -> list[str]:
-    """The states a posting's text limits a remote job to; [] when it doesn't (or says the whole US)."""
+    """The states a posting's text limits a remote job to; [] when it doesn't (or says the whole US). The looser
+    wordings count only as a list of two or more states: one state mentioned there is no limit."""
     out: list[str] = []
     for m in _REMOTE_LIMIT.finditer(_DC.sub(" DC ", text)):
         # Up to the end of the sentence; "D.C." is "DC" by now, so a period ends it.
-        segment = re.split(r"\.(?:\s|$)|\.$", m.group("a") or m.group("b") or m.group("c"))[0]
-        out += state_list(segment) or []
+        segment = re.split(r"\.(?:\s|$)|\.$", m.group("a") or m.group("b") or m.group("c") or m.group("d")
+                           or m.group("e"))[0]
+        states = state_list(segment) or []
+        if (m.group("d") or m.group("e")) and len(states) < 2:
+            continue
+        out += states
     return list(dict.fromkeys(out))
 
 
