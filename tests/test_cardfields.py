@@ -190,15 +190,15 @@ def test_told_and_asked_are_lines_and_a_part_with_no_figure_is_not():
 
 def test_equity_bonus_and_sign_on_are_by_the_year_with_a_total_a_year():
     comp = {"base": "$180K", "bonus": "7% target paid twice a year", "signon": "$15K",
-            "equity": "1000 ISO at 10 strike + 2000 RSU; secondary 20/share", "asked": "$190K", "offered": "$200K"}
+            "equity": "1000 ISO at 10 strike + 2000 RSU; secondary 20/share", "asked": "$190K", "offered": "$150K"}
     got = cardfields.pay_lines(comp, (150000, 190000, "$150K–$190K"))
     assert keys(got) == ["published", "told", "asked", "offered", "base", "bonus", "equity", "signon", "total"]
     by = {x["key"]: x for x in got}
-    assert by["offered"]["text"] == "$200K" and by["base"]["text"] == "$200K"  # the year is built on the offer
-    assert by["bonus"]["text"] == "$14K (7% target)"
+    assert by["offered"]["text"] == "$150K" and by["base"]["text"] == "$150K"  # the year is built on the offer
+    assert by["bonus"]["text"] == "$10.5K (7% target)"
     assert by["equity"]["text"] == "$12.5K" and by["equity"]["label"] == "Equity a year"
     assert by["signon"]["text"] == "$15K" and by["signon"]["label"] == "One-time sign-on"
-    assert by["total"]["text"] == "$226.5K" and by["total"]["bold"] is True and by["total"]["label"] == "Total a year"
+    assert by["total"]["text"] == "$173K" and by["total"]["bold"] is True and by["total"]["label"] == "Total a year"
     assert not any(x["bold"] for x in got if x["key"] != "total")
     assert "over 4 years" in by["equity"]["tip"]  # how it was worked out stays on hover; the card never says it
 
