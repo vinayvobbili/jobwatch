@@ -108,6 +108,8 @@ class State:
         self.submitted: list[dict] = []
         self.answers: list[dict] = []  # /ext/answers: a snapshot per Submit press
         self.drafts: list[dict] = []
+        self.draft_delay = 0.0  # /ext/draft: seconds to take before answering, to see the panel's busy button
+        self.draft_error = ""  # /ext/draft: answer with this error (HTTP 503) instead of a draft
         self.postings: list[dict] = []
         self.imports: list[dict] = []  # /ext/import-list: a snapshot per import
         self.imported: set[tuple[str, str]] = set()  # (site, id) of the jobs an earlier import added
@@ -179,6 +181,10 @@ def _handler(state: State):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             if self.path == "/ext/draft":
                 state.drafts.append(body)
+                if state.draft_delay:
+                    time.sleep(state.draft_delay)
+                if state.draft_error:
+                    return self._json(503, {"error": state.draft_error})
                 # The real endpoint (autofill.draft) has the chat's model answer from the resume, stories and
                 # posting; here a canned answer stands in for it, one that quotes demo/resume.html.
                 canned = next((a for q, a in DRAFTS.items() if q in body["question"].lower()), None)

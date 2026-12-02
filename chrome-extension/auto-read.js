@@ -61,14 +61,14 @@
   function freshState(day) {
     return {
       day, linkedin: 0, indeed: 0, rechecks: 0, tried: [], noText: 0, mode: 'on', nextAt: 0, current: null,
-      pausedDay: '', pausedKind: '', pausedReason: '', queued: 0, serverOn: null, deferred: false, last: null,
+      pausedDay: '', pausedKind: '', pausedReason: '', pausedSite: '', queued: 0, serverOn: null, deferred: false, last: null,
     };
   }
 
   /** The state on `day`: a new day starts the counters again and clears the day's stop (it "resumes tomorrow"). */
   function rollDay(state, day) {
     if (state.day === day) return state;
-    return { ...state, day, linkedin: 0, indeed: 0, rechecks: 0, tried: [], noText: 0, pausedDay: '', pausedKind: '', pausedReason: '' };
+    return { ...state, day, linkedin: 0, indeed: 0, rechecks: 0, tried: [], noText: 0, pausedDay: '', pausedKind: '', pausedReason: '', pausedSite: '' };
   }
 
   /** The reads left today: { linkedin, indeed }, each under its own cap and both under the ceiling for the two together. */
@@ -143,7 +143,25 @@
   }
 
   function stopped(state, trouble, site) {
-    return { ...state, pausedDay: state.day, pausedKind: trouble.kind, pausedReason: stopText(trouble.why, site) };
+    return { ...state, pausedDay: state.day, pausedKind: trouble.kind, pausedReason: stopText(trouble.why, site), pausedSite: SITES[site] ? site : '' };
+  }
+
+  const FRONT_PAGES = { linkedin: 'https://www.linkedin.com/', indeed: 'https://www.indeed.com/' };
+
+  /** 'linkedin' or 'indeed' for any page of the two (by its host only), else ''. The tab left open for a human check may
+   * have moved on from the job to a sign-in or security page, and that is still the site. */
+  function siteOfHost(url) {
+    let u;
+    try { u = new URL(url); } catch { return ''; }
+    if (/(^|\.)linkedin\.com$/i.test(u.hostname)) return 'linkedin';
+    if (/(^|\.)indeed\.com$/i.test(u.hostname)) return 'indeed';
+    return '';
+  }
+
+  /** Whether `tab` is still the one the reader kept for `site` (`record`: { tabId } as kept in session storage): the same
+   * tab id, and the tab still on that site. A tab the person took somewhere of their own is never ours to close or focus. */
+  function ownedTab(site, record, tab) {
+    return !!(record && tab && site && tab.id === record.tabId && siteOfHost(tab.url || '') === site);
   }
 
   /**
@@ -209,7 +227,7 @@
     switch (name) {
       case 'pause': return { ...state, mode: 'paused' };
       case 'off': return { ...state, mode: 'off' };
-      case 'resume': return { ...again, mode: 'on', pausedDay: '', pausedKind: '', pausedReason: '', noText: 0 };
+      case 'resume': return { ...again, mode: 'on', pausedDay: '', pausedKind: '', pausedReason: '', pausedSite: '', noText: 0 };
       case 'on': return { ...again, mode: 'on' };
       default: throw new Error(`unknown command ${name}`);
     }
@@ -263,7 +281,7 @@
 
   const api = {
     LIMITS, SITES, limitsFrom, localDay, freshState, rollDay, remaining, pauseMs, pick, onJobSite, troubleFromUrl,
-    troubleFromPage, stopText, afterRead, opened, decide, command, view, countdown, statusLine,
+    troubleFromPage, stopText, FRONT_PAGES, siteOfHost, ownedTab, afterRead, opened, decide, command, view, countdown, statusLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JWAuto = api;

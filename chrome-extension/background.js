@@ -123,6 +123,9 @@ async function handle(msg, tabId, sender) {
     case 'ping': return { capabilities: CAPABILITIES };
     case 'autoReadStatus':
     case 'autoReadCommand': return autoReadControl(msg, sender);
+    case 'autoReadOpenTab': // the panel's "Open the tab" brings a tab to the front: only the extension's own pages may ask
+      if (!String(sender.url || '').startsWith(chrome.runtime.getURL(''))) throw new Expected('Only the extension can do that.');
+      return autoReader.openKept(msg.front === true);
     case 'open': return open(tabId);
     case 'status': return status();
     case 'test': return { ...(await api('/ext/ping', { settings: msg.settings })) };

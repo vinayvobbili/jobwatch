@@ -51,5 +51,14 @@ button { font: inherit; cursor: pointer; }
 }
 .elapsed { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--accent); font-variant-numeric: tabular-nums; }
 @keyframes jw-spin { to { transform: rotate(360deg); } }
-/* reduced motion: the spinner stops turning; the counter is text and keeps ticking */
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* a button that is busy ("Drafting... 7s"): the same spinner and counter, small, inside it */
+button.busy { display: inline-flex; align-items: center; gap: 7px; }
+button.busy .spinner { width: 12px; height: 12px; }
+button.busy .elapsed { color: inherit; opacity: .8; }
+.go.busy .spinner { border-color: rgba(255, 255, 255, .35); border-top-color: #fff; border-right-color: rgba(255, 255, 255, .8); }
+/* reduced motion: the spinner stops turning and becomes a still dot; the counter is text and keeps ticking */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+  .spinner { width: 8px; height: 8px; border: 0; background: var(--accent); }
+  .go.busy .spinner { background: #fff; }
+}

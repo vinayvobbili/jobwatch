@@ -81,6 +81,26 @@
   }
   window.addEventListener('pagehide', stopWorking);
 
+  /** The same spinner and seconds counter inside a button that is busy ("Drafting... 7s"); the button is disabled. Returns the
+   * function that ends it: it stops the counter and puts `text` back, the button enabled (`enable` false: left disabled). */
+  function busyButton(btn, label) {
+    const started = Date.now();
+    const secs = h('span', { class: 'elapsed', textContent: JW.elapsedLabel(0) });
+    btn.disabled = true;
+    btn.classList.add('busy');
+    btn.replaceChildren(h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', { textContent: label }), secs);
+    const timer = setInterval(() => {
+      if (secs.isConnected) secs.textContent = JW.elapsedLabel((Date.now() - started) / 1000);
+      else clearInterval(timer); // the panel drew another view over this button
+    }, 1000);
+    return (text, enable = true) => {
+      clearInterval(timer);
+      btn.classList.remove('busy');
+      btn.textContent = text;
+      btn.disabled = !enable;
+    };
+  }
+
   // --- pairing -------------------------------------------------------------------------------------
 
   async function checkPairing() {
@@ -192,13 +212,36 @@
   function autoReadCard() {
     const line = h('div', { class: 'auto-line', role: 'status' });
     const buttons = h('div', { class: 'auto-buttons' });
-    const el = h('section', { id: 'auto-read', class: 'auto', hidden: true }, h('h3', { textContent: 'Reading postings' }), line, buttons);
+    const tab = h('div', { class: 'auto-tab', hidden: true });
+    const el = h('section', { id: 'auto-read', class: 'auto', hidden: true }, h('h3', { textContent: 'Reading postings' }), line, tab, buttons);
     let seen = null;
+    let note = ''; // what the last press on the tab's button found, until the next status says otherwise
+    let tabShown = '';
+    // The page that needed a person (a sign-in, a security check) is kept open behind the others: this brings it to the front.
+    // If it was closed or taken somewhere else, say so and offer the site's front page.
+    const drawTab = () => {
+      const kept = seen.state === 'stopped' && seen.kept;
+      const shape = kept ? `${kept.site}:${kept.open}:${note}` : '';
+      if (shape === tabShown) return;
+      tabShown = shape;
+      tab.hidden = !kept;
+      if (!kept) { tab.replaceChildren(); note = ''; return; }
+      const press = async (front) => {
+        const r = await send({ type: 'autoReadOpenTab', front });
+        note = r.ok && r.opened ? (front ? `Opened ${kept.name}'s front page.` : '') : `The ${kept.name} tab was moved or closed.`;
+        await refresh();
+      };
+      tab.replaceChildren(...(kept.open
+        ? [h('button', { id: 'auto-open-tab', class: 'ghost', title: `Bring the ${kept.name} tab that needs you to the front`, textContent: 'Open the tab', onclick: () => press(false) })]
+        : [h('div', { id: 'auto-tab-note', class: 'meta', textContent: note || `The ${kept.name} tab was moved or closed.` }),
+          h('button', { id: 'auto-open-front', class: 'ghost', title: `Open ${kept.name}'s front page in a new tab`, textContent: `Open ${kept.name}'s front page`, onclick: () => press(true) })]));
+    };
     const draw = () => {
       if (!seen || !seen.paired) { el.hidden = true; return; }
       el.hidden = false;
       el.dataset.state = seen.state;
       line.textContent = JW_AUTO.statusLine(seen, Date.now());
+      drawTab();
       buttons.replaceChildren(...seen.buttons.map((name) => h('button', {
         class: 'ghost', title: AUTO_BUTTONS[name][1], textContent: AUTO_BUTTONS[name][0],
         onclick: async () => { seen = await send({ type: 'autoReadCommand', command: name }); draw(); },
@@ -208,7 +251,7 @@
     const tickTimer = setInterval(() => { if (!el.isConnected) { clearInterval(tickTimer); return; } draw(); }, 1000);
     const onChange = (changes, area) => {
       if (!el.isConnected) { chrome.storage.onChanged.removeListener(onChange); return; }
-      if (area === 'local' && changes.autoRead) refresh();
+      if ((area === 'local' && changes.autoRead) || (area === 'session' && changes.autoReadKept)) refresh();
     };
     chrome.storage.onChanged.addListener(onChange);
     refresh();
@@ -507,10 +550,10 @@
       item.kind === 'file' && item.source !== 'resume' ? null : edit,
       item.kind === 'file' ? h('div', { class: 'meta', textContent: item.source === 'resume' ? `Attaches ${item.value} from jobwatch${state.resume && state.resume.tailored ? ', tailored for this job' : ', your default resume'}` : 'Attach this one yourself' }) : null,
       item.source === 'resume' && state.canTailor && !(state.resume && state.resume.tailored)
-        ? h('button', { class: 'small', textContent: 'Tailor a resume for this job', onclick: (e) => tailorResume(item, e.target) }) : null,
+        ? h('button', { class: 'small', textContent: 'Tailor a resume for this job', onclick: (e) => tailorResume(item, e.currentTarget) }) : null,
       m ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}, ${Math.round(m.score * 100)}% alike. Check it fits this job.` }) : null,
       meta,
-      !item.key && (item.kind === 'text' || item.kind === 'textarea') ? h('button', { class: 'small', textContent: item.source === 'draft' ? 'Draft again' : 'Draft with jobwatch', onclick: (e) => draft(item, e.target) }) : null);
+      !item.key && (item.kind === 'text' || item.kind === 'textarea') ? h('button', { class: 'small', textContent: item.source === 'draft' ? 'Draft again' : 'Draft with jobwatch', onclick: (e) => draft(item, e.currentTarget) }) : null);
   }
 
   function count() {
@@ -637,14 +680,10 @@
     const add = h('button', { id: 'apps-add', class: 'go', textContent: `Add ${addable.length} as applied`, disabled: !addable.length,
       title: 'Tracks each as applied on the day worked out from the page (approximate, and said so in its note). No reminders are made.' });
     add.addEventListener('click', async () => {
-      add.disabled = true;
-      add.textContent = 'Adding...';
+      const finish = busyButton(add, 'Adding...');
       const r = await send({ type: 'addApplications', applications: addable });
-      if (!r.ok) {
-        add.disabled = false;
-        add.textContent = `Add ${addable.length} as applied`;
-        return toast(r.error, false);
-      }
+      finish(`Add ${addable.length} as applied`, !r.ok);
+      if (!r.ok) return toast(r.error, false);
       add.hidden = true;
       done.textContent = `${r.added.length} added as applied${r.skipped.length ? `, ${r.skipped.length} skipped (already tracked or no day)` : ''}.`;
     });
@@ -692,15 +731,14 @@
   }
 
   async function draft(item, btn) {
-    btn.disabled = true;
-    btn.textContent = 'Drafting...';
+    const was = btn.textContent;
+    const done = busyButton(btn, 'Drafting...');
     // The form's other written answers go along, so the draft doesn't retell a story one of them already tells.
     const others = state.items.filter((it) => it !== item && !it.key && (it.kind === 'text' || it.kind === 'textarea') && (it.value || '').trim())
       .map((it) => ({ question: it.question, answer: it.value }));
     const r = await send({ type: 'draft', tabId, question: item.question, others });
+    done(was);
     if (!r.ok) {
-      btn.disabled = false;
-      btn.textContent = 'Draft with jobwatch';
       toast(r.error, false);
       return;
     }
@@ -711,12 +749,10 @@
   }
 
   async function tailorResume(item, btn) {
-    btn.disabled = true;
-    btn.textContent = 'Tailoring... (a minute or two)';
+    const done = busyButton(btn, 'Tailoring... (a minute or two)');
     const r = await send({ type: 'tailor', tabId });
+    done('Tailor a resume for this job');
     if (!r.ok) {
-      btn.disabled = false;
-      btn.textContent = 'Tailor a resume for this job';
       toast(r.error, false);
       return;
     }
@@ -733,14 +769,12 @@
     const chosen = state.items.filter((it) => it.checked && it.value);
     const go = $('fill');
     busy = true;
-    go.disabled = true;
-    go.textContent = 'Filling...';
+    const done = busyButton(go, 'Filling...');
     const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source }) => ({ id, kind, value, source })) });
     busy = false;
+    done('Fill selected', !r.ok); // enabled again only if nothing was filled
     if (!state) return;
-    go.textContent = 'Fill selected';
     if (!r.ok) {
-      go.disabled = false;
       toast(r.error, false);
       return;
     }

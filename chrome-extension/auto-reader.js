@@ -7,13 +7,17 @@
  * The state lives in chrome.storage.local ("autoRead"): the service worker is stopped and started all day. Every change
  * goes through `serial`, so two events never change it at once. A page is opened with active: false in the person's last
  * used window, once, with the reader's marker in its address; nothing is clicked or scrolled and no link is followed.
- * The tab closes as soon as the text is copied; after a sign of trouble it stays open behind the others, for the person.
+ * The tab closes as soon as the text is copied. When a page needs a person (a sign-in, a security check, an account notice,
+ * or two pages in a row with no posting text) the tab stays open behind the others, and its id is kept in session storage
+ * ("autoReadKept", one tab for each site): the panel's "Open the tab" button brings it to the front, and Resume or the
+ * next day closes it, but only while it is that tab and still on that site: a tab the person took elsewhere is theirs.
  */
 import { ApiError, api, getSettings } from './lib.js';
 
 const JWAuto = globalThis.JWAuto;
 const JWRead = globalThis.JWRead;
 const KEY = 'autoRead';
+const KEPT = 'autoReadKept'; // chrome.storage.session: { [site]: { tabId, at } }, the tab left open for a person, per site
 const TICK = 'autoread-tick';   // every minute: the worker may have been stopped since the last event
 const NEXT = 'autoread-next';   // at the moment the pause between two reads ends
 const WATCH = 'autoread-watch'; // when the page being read has had its time
@@ -85,6 +89,56 @@ async function lastWindow() {
   }
 }
 
+// --- the tab left open for a person --------------------------------------------------------------------------
+
+async function keptTabs() {
+  const { [KEPT]: kept } = await chrome.storage.session.get(KEPT);
+  return kept || {};
+}
+
+async function tabOf(id) {
+  try { return await chrome.tabs.get(id); } catch { return null; } // closed
+}
+
+/** The tab kept for `site` if it is still ours: the recorded tab, on that site. Else null. */
+async function ownedKept(site, kept) {
+  const record = kept[site];
+  const tab = record ? await tabOf(record.tabId) : null;
+  return JWAuto.ownedTab(site, record, tab) ? tab : null;
+}
+
+async function closeIfOwned(site, kept) {
+  const tab = await ownedKept(site, kept);
+  if (tab) await chrome.tabs.remove(tab.id).catch(() => {});
+}
+
+/** Leave the tab just read open for the person: record it as the one kept for its site, closing the one kept before (if it
+ * is still ours). False when the tab is not on the site (it went elsewhere): nothing is kept. */
+async function keepTab(site, tabId) {
+  const tab = await tabOf(tabId);
+  if (!tab || JWAuto.siteOfHost(tab.url || '') !== site) return false;
+  const kept = await keptTabs();
+  if (kept[site] && kept[site].tabId !== tabId) await closeIfOwned(site, kept);
+  await chrome.storage.session.set({ [KEPT]: { ...kept, [site]: { tabId, at: Date.now() } } });
+  return true;
+}
+
+/** Close every tab kept for a person that is still ours, and forget them all: the stop is over (Resume, or a new day). */
+async function releaseKept() {
+  const kept = await keptTabs();
+  if (!Object.keys(kept).length) return;
+  for (const site of Object.keys(kept)) await closeIfOwned(site, kept);
+  await chrome.storage.session.remove(KEPT);
+}
+
+async function forgetKept(tabId) {
+  const kept = await keptTabs();
+  const sites = Object.keys(kept).filter((site) => kept[site].tabId === tabId);
+  if (!sites.length) return;
+  for (const site of sites) delete kept[site];
+  await chrome.storage.session.set({ [KEPT]: kept });
+}
+
 // --- one step ----------------------------------------------------------------------------------------------
 
 /** Look at the state and do what it says: nothing, wait, or open the next page. Called by every alarm and event. */
@@ -92,6 +146,7 @@ export function tick() {
   return serial(async () => {
     let s = await load();
     const now = Date.now();
+    if (s.pausedDay !== s.day) await releaseKept(); // no stop today (a new day, or Resume): no tab is kept for a person
     const limits = limitsOf(s);
     const ctx = { now, day: s.day, limits, active: await activity(), haveWindow: !!(await lastWindow()) };
     const todo = JWAuto.decide(s, ctx);
@@ -147,13 +202,17 @@ async function report(body) {
   } catch { /* the Activity entry is a nicety */ }
 }
 
-/** A read has ended: the state moves on (a pause, maybe the day's stop), jobwatch hears of what went wrong, the tab closes. */
+/** A read has ended: the state moves on (a pause, maybe the day's stop), jobwatch hears of what went wrong, the tab closes.
+ * A stop that needs a person (trouble, or two pages in a row with no text) leaves the tab open instead, recorded as the
+ * tab kept for its site, before the state is saved so the panel finds it when it hears of the stop. */
 async function end(s, outcome, { close }) {
   const cur = s.current;
   const next = JWAuto.afterRead(s, outcome, Date.now(), limitsOf(s));
+  const needsPerson = !!cur && next.pausedDay === next.day && s.pausedDay !== s.day && (outcome.kind === 'trouble' || outcome.kind === 'no_text');
+  const kept = needsPerson && await keepTab(cur.site, cur.tabId);
   await save(next);
   schedule(next.nextAt);
-  if (cur && close) await chrome.tabs.remove(cur.tabId).catch(() => {});
+  if (cur && close && !kept) await chrome.tabs.remove(cur.tabId).catch(() => {});
   if (!cur) return;
   // a re-check says so (kind), so jobwatch does not treat its failure as a read that gave no text
   const base = { key: cur.key, site: cur.site, reason: outcome.reason || '', ...(cur.kind === 'recheck' ? { kind: 'recheck' } : {}) };
@@ -257,8 +316,9 @@ export function onTabUpdated(tabId, change, tab) {
 
 /** The person closed the page being read: not a sign of trouble, but not a read either. */
 export function onTabRemoved(tabId) {
-  if (openTab !== undefined && openTab !== tabId) return;
   return serial(async () => {
+    await forgetKept(tabId); // the person closed the tab kept for them
+    if (openTab !== undefined && openTab !== tabId) return;
     const s = await load();
     if (s.current && s.current.tabId === tabId) await end(s, { kind: 'cancelled', site: s.current.site, reason: 'the tab was closed' }, { close: false });
   });
@@ -271,7 +331,38 @@ export async function status() {
   const settings = await getSettings();
   if (!settings.token) return { paired: false };
   const s = await load();
-  return { paired: true, ...JWAuto.view(s, { limits: limitsOf(s), day: s.day }) };
+  return { paired: true, ...JWAuto.view(s, { limits: limitsOf(s), day: s.day }), kept: await keptView(s) };
+}
+
+/** The tab a stop for a person left open, for the panel: { site, name, open } (open: it is still there and still ours),
+ * or null when today has no such stop. */
+async function keptView(s) {
+  if (s.pausedDay !== s.day || !s.pausedSite) return null;
+  return { site: s.pausedSite, name: JWAuto.SITES[s.pausedSite], open: !!(await ownedKept(s.pausedSite, await keptTabs())) };
+}
+
+/** The panel's "Open the tab": bring the kept tab and its window to the front (the one thing here that takes focus, and only
+ * because the person pressed it). { opened: true }, or { opened: false } when that tab was closed or taken elsewhere; with
+ * `front`, open the site's front page in a new tab instead. */
+export function openKept(front) {
+  return serial(async () => {
+    const s = await load();
+    const site = s.pausedDay === s.day ? s.pausedSite : '';
+    if (!site) return { opened: false };
+    let tab = front ? null : await ownedKept(site, await keptTabs());
+    if (front) tab = await chrome.tabs.create({ url: JWAuto.FRONT_PAGES[site], active: true });
+    if (!tab) { await forgetSite(site); return { opened: false }; }
+    await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+    if (!front) await chrome.tabs.update(tab.id, { active: true });
+    return { opened: true, front: !!front };
+  });
+}
+
+async function forgetSite(site) {
+  const kept = await keptTabs();
+  if (!kept[site]) return;
+  delete kept[site];
+  await chrome.storage.session.set({ [KEPT]: kept });
 }
 
 /** pause, resume, off or on (the person pressed it in the popup or on jobwatch's page); the new status. */
@@ -279,6 +370,7 @@ export function command(name) {
   return serial(async () => {
     const s = await load();
     const next = JWAuto.command(s, name, Date.now(), limitsOf(s));
+    if (name === 'resume') await releaseKept(); // the person has seen to the check: the tab kept for them closes (if still ours)
     await save(next);
     schedule(next.nextAt);
     await report({ event: { pause: 'paused', resume: 'resumed', off: 'off', on: 'on' }[name] });

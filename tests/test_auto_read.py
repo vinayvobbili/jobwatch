@@ -319,19 +319,24 @@ def worker_case(tmp_path, body: str):
     (tmp_path / "package.json").write_text('{"type": "module"}', encoding="utf-8")
     (tmp_path / "case.mjs").write_text(f"""let clock = Date.UTC(2026, 10, 28, 15, 0, 0);
 Date.now = () => clock;
-const kept = {{}}, tabs = [], removed = [], alarms = [], calls = [], badge = [];
+const kept = {{}}, session = {{}}, tabs = [], removed = [], focused = [], alarms = [], calls = [], badge = [];
 let idleState = 'idle', activeTab = {{ id: 1, url: 'https://example.com/' }}, windows = true;
 const jobwatch = {{ enabled: true, limits: {{ per_day: 25, pause_min: 120, pause_max: 180 }}, jobs: [], waiting: 0, postingAnswer: {{ ok: true, status: 200, body: {{ where: 'today', has_text: true }} }} }};
 const keys = (k) => (Array.isArray(k) ? k : [k]);
 globalThis.chrome = {{
   storage: {{ local: {{
     get: async (k) => (k === 'settings' ? {{ settings: {{ serverUrl: 'http://127.0.0.1:8765', token: 'secret' }} }} : Object.fromEntries(keys(k).filter((x) => x in kept).map((x) => [x, structuredClone(kept[x])]))),
-    set: async (o) => Object.assign(kept, structuredClone(o)) }} }},
+    set: async (o) => Object.assign(kept, structuredClone(o)) }},
+    session: {{ get: async (k) => Object.fromEntries(keys(k).filter((x) => x in session).map((x) => [x, structuredClone(session[x])])),
+      set: async (o) => Object.assign(session, structuredClone(o)), remove: async (k) => {{ for (const x of keys(k)) delete session[x]; }} }} }},
   alarms: {{ create: (name, info) => alarms.push([name, info]), get: async () => null }},
   idle: {{ queryState: async () => idleState, setDetectionInterval() {{}} }},
-  tabs: {{ query: async () => (activeTab ? [activeTab] : []), create: async (o) => {{ const t = {{ id: 100 + tabs.length, ...o }}; tabs.push(t); return t; }},
-    remove: async (id) => {{ removed.push(id); }} }},
-  windows: {{ getLastFocused: async () => {{ if (!windows) throw new Error('none'); return {{ id: 9 }}; }} }},
+  tabs: {{ query: async () => (activeTab ? [activeTab] : []), create: async (o) => {{ const t = {{ id: 100 + tabs.length, windowId: 9, ...o }}; tabs.push(t); return t; }},
+    get: async (id) => {{ const t = tabs.find((x) => x.id === id && !x.gone); if (!t) throw new Error('No tab with id'); return {{ ...t }}; }},
+    update: async (id, props) => {{ focused.push(['tab', id, props]); return {{ id }}; }},
+    remove: async (id) => {{ removed.push(id); const t = tabs.find((x) => x.id === id); if (t) t.gone = true; }} }},
+  windows: {{ getLastFocused: async () => {{ if (!windows) throw new Error('none'); return {{ id: 9 }}; }},
+    update: async (id, props) => {{ focused.push(['window', id, props]); return {{ id }}; }} }},
   action: {{ setBadgeText: async (o) => badge.push(o.text), setBadgeBackgroundColor: async () => {{}}, setTitle: async () => {{}} }},
 }};
 globalThis.fetch = async (url, init = {{}}) => {{
@@ -538,7 +543,7 @@ for (let i = 0; i < 3; i++) {
 }
 console.log(JSON.stringify({ outcomes, tabs: tabs.length, removed, reports: reports().map((r) => r.outcome || r.event) }));""")
     assert got["outcomes"] == ["1:false", "2:true", "2:true"]
-    assert got["tabs"] == 2 and got["removed"] == [100, 101]  # an empty page is closed; after the second, nothing more
+    assert got["tabs"] == 2 and got["removed"] == [100]  # an empty page is closed; the second stops the day, so its tab stays for the person
     assert got["reports"] == ["no_text", "no_text", "paused"]
 
 
@@ -755,3 +760,168 @@ await A.onTabRemoved(lastTab().id);
 console.log(JSON.stringify({ reports: reports(), stopped: state().pausedDay === state().day }));""")
     assert got["reports"] == [{"outcome": "cancelled", "key": "manual:umbrella:job-1", "site": "linkedin", "reason": "the tab was closed",
                                "kind": "recheck"}] and got["stopped"] is False
+
+
+# --- a pause that needs a person leaves the tab open for them ----------------------------------------------------------------
+
+SIGNIN = "{ error: 'the page asks to sign in.', wall: 'signin' }"
+# three ways the day can stop for a person, each ending with the last tab the reader opened (`lastTab()`) as the one to keep
+PAUSES = {
+    "signin": f"await A.tick(); await A.onFailed({SIGNIN}, sender(lastTab()));",
+    "authwall": "await A.tick(); { const w = lastTab(); await A.onTabUpdated(w.id, { url: 'https://www.linkedin.com/authwall?trk=x' }, { id: w.id, url: 'https://www.linkedin.com/authwall?trk=x' }); }",
+    "no_text": "for (let i = 0; i < 2; i++) { await A.tick(); await A.onFailed({ error: 'no posting text', wall: '' }, sender(lastTab())); at(181000); }",
+}
+JOBS = "jobwatch.jobs = [li(1), li(2), li(3)]; jobwatch.waiting = 3; await ready();"
+
+
+@needs_node
+def test_the_pure_helpers_name_the_site_by_host_and_know_which_tab_is_still_ours(tmp_path):
+    got = run_pure(tmp_path, """const rec = { tabId: 7 };
+console.log(JSON.stringify({
+  hosts: ['https://www.linkedin.com/authwall?x=1', 'https://secure.indeed.com/auth', 'https://news.example/linkedin.com', 'nonsense', ''].map(A.siteOfHost),
+  owned: [A.ownedTab('linkedin', rec, { id: 7, url: 'https://www.linkedin.com/checkpoint/challenge' }), A.ownedTab('linkedin', rec, { id: 7, url: 'https://news.example/' }),
+    A.ownedTab('linkedin', rec, { id: 8, url: 'https://www.linkedin.com/feed/' }), A.ownedTab('linkedin', rec, null), A.ownedTab('linkedin', undefined, { id: 7, url: 'https://www.linkedin.com/' }),
+    A.ownedTab('indeed', rec, { id: 7, url: 'https://www.linkedin.com/' })],
+  site: [A.afterRead({ ...A.freshState('d'), current: { site: 'indeed' } }, { kind: 'trouble', site: 'indeed', trouble: { kind: 'signin', why: 'x' } }, 0, A.limitsFrom()).pausedSite,
+    A.command({ ...A.freshState('d'), pausedSite: 'indeed', pausedDay: 'd' }, 'resume', 1, A.limitsFrom()).pausedSite, A.rollDay({ ...A.freshState('d'), pausedSite: 'indeed' }, 'e').pausedSite],
+  front: A.FRONT_PAGES }));""")
+    assert got["hosts"] == ["linkedin", "indeed", "", "", ""]
+    assert got["owned"] == [True, False, False, False, False, False]  # moved away, another tab, no record, another site: not ours
+    assert got["site"] == ["indeed", "", ""] and got["front"] == {"linkedin": "https://www.linkedin.com/", "indeed": "https://www.indeed.com/"}
+
+
+@needs_node
+@pytest.mark.parametrize("how, closed", [("signin", []), ("authwall", []), ("no_text", [100])])
+def test_a_pause_that_needs_a_person_keeps_the_last_tab_open_without_taking_focus_and_records_it(tmp_path, how, closed):
+    got = worker_case(tmp_path, f"""{JOBS}
+{PAUSES[how]}
+const t = lastTab(), s = state(), status = await A.status();
+console.log(JSON.stringify({{ id: t.id, active: t.active, url: t.url, removed, focused, kept: session.autoReadKept, stopped: s.pausedDay === s.day, site: s.pausedSite, status: status.kept }}));""")
+    assert got["stopped"] is True and got["site"] == "linkedin"
+    assert got["removed"] == closed  # an earlier empty page is closed as before; the one that stopped the day is not
+    assert got["id"] not in got["removed"] and got["url"].endswith("#jobwatch-read")  # not closed, not navigated away
+    assert got["active"] is False and got["focused"] == []  # opened behind, never brought forward by itself
+    assert list(got["kept"]) == ["linkedin"] and got["kept"]["linkedin"]["tabId"] == got["id"]
+    assert got["status"] == {"site": "linkedin", "name": "LinkedIn", "open": True}
+
+
+@needs_node
+def test_a_good_read_keeps_no_tab_and_the_panel_has_nothing_to_open(tmp_path):
+    got = worker_case(tmp_path, f"""{JOBS}
+await A.tick(); await read(lastTab());          // a good read: the tab closes, nothing is kept
+console.log(JSON.stringify({{ removed, kept: session.autoReadKept || null, status: (await A.status()).kept, opened: await A.openKept(false), tabs: tabs.length }}));""")
+    assert got["removed"] == [100] and got["kept"] is None and got["status"] is None
+    assert got["opened"] == {"opened": False} and got["tabs"] == 1
+
+
+@needs_node
+def test_open_the_tab_brings_the_kept_tab_and_its_window_forward_and_keeps_the_record(tmp_path):
+    got = worker_case(tmp_path, f"""{JOBS}
+{PAUSES['signin']}
+const id = lastTab().id;
+const opened = await A.openKept(false);
+console.log(JSON.stringify({{ id, opened, focused, removed, kept: session.autoReadKept }}));""")
+    assert got["opened"] == {"opened": True, "front": False}
+    assert got["focused"] == [["window", 9, {"focused": True}], ["tab", got["id"], {"active": True}]]
+    assert got["removed"] == [] and list(got["kept"]) == ["linkedin"]
+
+
+@needs_node
+@pytest.mark.parametrize("gone", ["moved", "closed"])
+def test_open_the_tab_says_when_the_tab_was_moved_or_closed_and_then_opens_the_front_page(tmp_path, gone):
+    leave = "lastTab().url = 'https://news.example/inbox';" if gone == "moved" else "await A.onTabRemoved(lastTab().id); lastTab().gone = true;"
+    got = worker_case(tmp_path, f"""{JOBS}
+{PAUSES['signin']}
+{leave}
+const status = await A.status();
+const tried = await A.openKept(false), none = focused.length;
+const front = await A.openKept(true);
+console.log(JSON.stringify({{ status: status.kept, tried, none, front, focused, kept: session.autoReadKept || {{}}, tabs: tabs.map((t) => [t.url, t.active]), removed, stopped: state().pausedDay === state().day }}));""")
+    assert got["status"] == {"site": "linkedin", "name": "LinkedIn", "open": False}
+    assert got["tried"] == {"opened": False} and got["none"] == 0  # nothing is focused that is not ours
+    assert got["front"] == {"opened": True, "front": True}
+    assert got["tabs"][-1] == ["https://www.linkedin.com/", True]  # the site's front page, in a new tab, because the person asked
+    assert got["focused"] == [["window", 9, {"focused": True}]] and got["kept"] == {}
+    assert got["removed"] == [] and got["stopped"] is True  # a tab the person moved is never closed; the day is still stopped
+
+
+@needs_node
+def test_open_the_tab_is_refused_when_nothing_is_stopped_for_a_person(tmp_path):
+    got = worker_case(tmp_path, """await A.tick();
+const front = await A.openKept(true);
+console.log(JSON.stringify({ front, tabs: tabs.length, focused }));""")
+    assert got == {"front": {"opened": False}, "tabs": 0, "focused": []}
+
+
+@needs_node
+@pytest.mark.parametrize("how", ["resume", "next_day"])
+def test_resume_or_the_next_day_closes_the_kept_tab_but_no_other_linkedin_tab(tmp_path, how):
+    again = "await A.command('resume');" if how == "resume" else "at(24 * 3600 * 1000); await A.tick();"
+    got = worker_case(tmp_path, f"""{JOBS}
+tabs.push({{ id: 500, windowId: 9, url: 'https://www.linkedin.com/feed/' }});   // the person's own LinkedIn tab, never ours
+{PAUSES['signin']}
+const id = lastTab().id;
+const before = {{ removed: [...removed], kept: session.autoReadKept }};
+{again}
+console.log(JSON.stringify({{ id, before, removed, kept: session.autoReadKept || null, stopped: state().pausedDay === state().day }}));""")
+    assert got["before"]["removed"] == [] and got["before"]["kept"]["linkedin"]["tabId"] == got["id"]
+    assert got["removed"] == [got["id"]] and got["kept"] is None and got["stopped"] is False
+
+
+@needs_node
+@pytest.mark.parametrize("how", ["resume", "next_day"])
+def test_a_kept_tab_the_person_took_somewhere_else_is_never_closed(tmp_path, how):
+    again = "await A.command('resume');" if how == "resume" else "at(24 * 3600 * 1000); await A.tick();"
+    got = worker_case(tmp_path, f"""{JOBS}
+{PAUSES['signin']}
+lastTab().url = 'https://mail.example/inbox';                      // the person went on to their own page in that tab
+{again}
+console.log(JSON.stringify({{ removed, kept: session.autoReadKept || null }}));""")
+    assert got == {"removed": [], "kept": None}
+
+
+@needs_node
+def test_a_tab_with_no_record_is_not_ours_even_on_the_same_site(tmp_path):
+    got = worker_case(tmp_path, f"""{JOBS}
+{PAUSES['signin']}
+delete session.autoReadKept;                                       // e.g. the browser restarted: session storage is gone
+await A.command('resume');
+console.log(JSON.stringify({{ removed }}));""")
+    assert got["removed"] == []
+
+
+@needs_node
+def test_the_person_closing_the_kept_tab_forgets_it(tmp_path):
+    got = worker_case(tmp_path, f"""{JOBS}
+{PAUSES['signin']}
+await A.onTabRemoved(lastTab().id);
+const record = session.autoReadKept;
+await A.command('resume');
+console.log(JSON.stringify({{ record, removed }}));""")
+    assert got == {"record": {}, "removed": []}
+
+
+@needs_node
+@pytest.mark.parametrize("older_moved", [False, True])
+def test_at_most_one_kept_tab_for_a_site_a_second_pause_replaces_the_record_and_closes_the_older_tab_it_owns(tmp_path, older_moved):
+    got = worker_case(tmp_path, f"""{JOBS}
+{PAUSES['signin']}
+const first = lastTab();
+if ({str(older_moved).lower()}) first.url = 'https://mail.example/inbox';
+// a second pause without the first having been closed: a read is open again (state set up by hand, as no tick may run between)
+const pauseAgain = async (site, url) => {{
+  const t = {{ id: 600 + tabs.length, windowId: 9, active: false, url }};
+  tabs.push(t);
+  kept.autoRead = {{ ...kept.autoRead, pausedDay: '', pausedKind: '', pausedSite: '', pausedReason: '', current: {{ tabId: t.id, key: 'k' + t.id, site, id: '', kind: 'read', startedAt: clock }} }};
+  await A.onFailed({SIGNIN}, sender(t));
+  return t;
+}};
+const second = await pauseAgain('linkedin', 'https://www.linkedin.com/jobs/view/4000000009/#jobwatch-read');
+const afterSecond = {{ removed: [...removed], kept: structuredClone(session.autoReadKept) }};
+const indeed = await pauseAgain('indeed', 'https://www.indeed.com/viewjob?jk=aaaaaaaaaaaaaaaa#jobwatch-read');
+console.log(JSON.stringify({{ first: first.id, second: second.id, indeed: indeed.id, afterSecond, kept: session.autoReadKept, removed }}));""")
+    assert got["afterSecond"]["removed"] == ([] if older_moved else [got["first"]])  # the older tab closes only if it is still ours
+    assert list(got["afterSecond"]["kept"]) == ["linkedin"] and got["afterSecond"]["kept"]["linkedin"]["tabId"] == got["second"]
+    assert sorted(got["kept"]) == ["indeed", "linkedin"]  # one for each site, the other's untouched
+    assert got["kept"]["linkedin"]["tabId"] == got["second"] and got["kept"]["indeed"]["tabId"] == got["indeed"]
+    assert got["removed"] == got["afterSecond"]["removed"]

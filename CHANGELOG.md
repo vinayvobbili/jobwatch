@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Changed: **when the extension's automatic reading stops for a sign-in or a security check, the tab stays open for you.** The
+  page (LinkedIn or Indeed) it was reading is kept behind your other tabs, never focused or navigated away, and the panel's
+  pause notice gets an "Open the tab" button that brings it and its window forward; if the tab was moved or closed, the notice
+  says so and offers the site's front page. Resume, or the next day, closes it, but only if it is still the tab the reader
+  opened (its id is kept in session storage) and still on that site; a tab you took to another site is left alone. One kept
+  tab for each site. Also, the panel's busy buttons (Draft with jobwatch, Tailor a resume, Fill selected, Add as applied)
+  show the spinner and the seconds ("Drafting... 7s"; a still dot with Reduce motion). No new permission; extension 0.13.5.
 - Added: **the count in "1 application already in flight at Initech" and in a card's Check row ("1 open") is a link.** One
   application opens it (its details dialog); several open the company's page, which lists them. A real link or button
   (Tab reaches it, Enter follows it) that never triggers the card's own click. The words are the same in the CLI, the JSON

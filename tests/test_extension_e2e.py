@@ -64,6 +64,7 @@ def ext(stack):
         calls.clear()
     stack.server.tailored = False
     stack.server.ats_answer, stack.server.cover_answer, stack.server.cover_delay = {}, {}, 0.0
+    stack.server.draft_delay, stack.server.draft_error = 0.0, ""
     yield page
     page.close()
 
@@ -1123,5 +1124,83 @@ def test_a_local_page_that_is_not_jobwatch_cannot_open_tabs_through_the_bridge(s
         answer = page.evaluate("() => window.answers[0]")
         assert answer["ok"] is False and "Only your own jobwatch page" in answer["error"]
         assert ext.evaluate(LINKEDIN_TABS) == []
+    finally:
+        page.close()
+
+
+# --- the pause notice's "Open the tab" ---------------------------------------------------------------------------
+
+STOP_FOR_A_PERSON = """async ([site, name]) => {
+  const p = (n) => String(n).padStart(2, '0'), d = new Date();
+  const day = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  await chrome.storage.local.set({ autoRead: { day, linkedin: 1, indeed: 0, rechecks: 0, tried: [], noText: 0, mode: 'on', nextAt: 0,
+    current: null, pausedDay: day, pausedKind: 'signin', pausedSite: site, queued: 0, serverOn: true, deferred: false, last: null,
+    pausedReason: `Auto-read paused: ${name} asked for a sign-in. Resumes tomorrow, or press Resume after you check ${name}.` } });
+}"""
+TAB_ACTIVE = "async (id) => (await chrome.tabs.get(id)).active"
+
+
+def test_the_pause_notice_brings_the_kept_tab_forward_and_says_when_it_was_moved(stack, ext, panels):
+    page, panel, _url = careers_panel(stack, ext, panels)
+    before = set(stack.context.pages)
+    kept = stack.context.new_page()
+    try:
+        kept.goto(stack.url("www.linkedin.com", "/jobs/view/4000000001/"))
+        tab_id = ext.evaluate("async () => (await chrome.tabs.query({url: '*://www.linkedin.com/*'}))[0].id")
+        ext.evaluate(STOP_FOR_A_PERSON, ["linkedin", "LinkedIn"])
+        ext.evaluate("async (id) => chrome.storage.session.set({ autoReadKept: { linkedin: { tabId: id, at: Date.now() } } })", tab_id)
+        panel.wait_for_selector("#auto-open-tab")
+        assert "Auto-read paused: LinkedIn asked for a sign-in" in panel.inner_text("#auto-read")
+        page.bring_to_front()
+        harness.wait_until(lambda: not ext.evaluate(TAB_ACTIVE, tab_id), what="the kept tab to be behind")
+        panel.click("#auto-open-tab")
+        harness.wait_until(lambda: ext.evaluate(TAB_ACTIVE, tab_id), what="the kept tab to come to the front")
+        # the person took that tab to a page of their own: it is no longer ours, so say so and offer the front page instead
+        kept.goto(stack.url("careers.initech.example", "/"))
+        panel.click("#auto-open-tab")
+        panel.wait_for_selector("#auto-tab-note")
+        assert "LinkedIn tab was moved or closed" in panel.inner_text("#auto-tab-note")
+        assert panel.locator("#auto-open-tab").count() == 0
+        count = ext.evaluate("async () => (await chrome.tabs.query({})).length")
+        panel.click("#auto-open-front")
+        harness.wait_until(lambda: ext.evaluate("async () => (await chrome.tabs.query({})).length") == count + 1, what="the front page's tab")
+        assert kept.url.startswith(stack.url("careers.initech.example", "/"))  # never navigated away or closed by the panel
+    finally:
+        ext.evaluate("async () => { await chrome.storage.local.remove('autoRead'); await chrome.storage.session.remove('autoReadKept'); }")
+        for opened in set(stack.context.pages) - before:
+            opened.close()
+        page.close()
+
+
+# --- a busy button shows a spinner and the seconds -----------------------------------------------------------------
+
+
+def test_the_draft_button_shows_a_spinner_and_the_seconds_and_is_restored_after_a_failure_and_a_draft(stack, ext, panels):
+    url = stack.url("jobs.lever.co", "/initech/6f1b2c/apply")
+    page = open_form(stack, ext, url)
+    try:
+        panel = start_panel(stack, panels, url)
+        button = row(panel, "Current company").locator("button.small")
+        assert button.inner_text() == "Draft with jobwatch"
+        # a failure: the spinner and the seconds while it waits, then the button as it was, and the error shown
+        stack.server.draft_delay, stack.server.draft_error = 2.2, "jobwatch's model is not running"
+        button.click()
+        panel.wait_for_selector(".row button.busy .spinner")
+        assert button.is_disabled() and button.inner_text().startswith("Drafting...")
+        panel.wait_for_function("() => /Drafting\\.\\.\\.\\s*[1-9]\\d*s/.test(document.querySelector('.row button.busy').textContent)", timeout=10000)
+        assert "not running" in toast_text(panel)
+        assert panel.locator(".row .spinner").count() == 0 and panel.locator(".row button.busy").count() == 0
+        assert button.inner_text() == "Draft with jobwatch" and button.is_enabled()
+        # a draft, with reduced motion asked for: the spinner stands still, the seconds still count
+        panel.emulate_media(reduced_motion="reduce")
+        stack.server.draft_error = ""
+        panel.evaluate("() => document.getElementById('toast')?.remove()")
+        button.click()
+        panel.wait_for_selector(".row button.busy .spinner")
+        assert panel.evaluate("() => getComputedStyle(document.querySelector('.row button.busy .spinner')).animationName") == "none"
+        panel.wait_for_function("() => /Drafting\\.\\.\\.\\s*[1-9]\\d*s/.test(document.querySelector('.row button.busy').textContent)", timeout=10000)
+        panel.wait_for_selector(".badge.draft")
+        assert panel.locator(".row .spinner").count() == 0 and panel.locator(".row button.busy").count() == 0
+        assert row(panel, "Current company").locator("button.small").inner_text() == "Draft again"
     finally:
         page.close()
