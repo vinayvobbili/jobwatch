@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 from jobwatch import cli, config
+from jobwatch.store import Store
 
 
 def run(capsys, *argv):
@@ -137,6 +138,9 @@ def test_add_mark_and_list_applications(watchlist, capsys):
     applied = (date.today() - timedelta(days=10)).isoformat()  # recent: not gone quiet yet
     assert run(capsys, *c, "add", "Umbrella", "Principal Engineer", "--on", applied, "--next", "call Ana",
                "--follow-up", "2000-01-02").out == "manual:umbrella:principal-engineer: applied\n"
+    store = Store(config.load(watchlist).state)  # a recruiter call on record: without one it is cold, never due
+    store.add_round("manual:umbrella:principal-engineer", kind="recruiter_screen", state="done", day=applied)
+    store.close()
     run(capsys, *c, "add", "Globex", "Staff Engineer", "--url", "https://globex.example/1")
     run(capsys, *c, "mark", "screening", "staff-engineer", "--note", "recruiter screen done")
     out = run(capsys, *c, "apps").out

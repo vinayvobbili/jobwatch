@@ -1687,6 +1687,10 @@ def cmd_applications_reached(args, cfg, store):
 
 
 def cmd_applications(args, cfg, store):
+    if args.cold:
+        rows = store.applications()
+        _write(report.cold_markdown(rows, quiet_applications(cfg, store, rows)), args.out)
+        return
     if args.status or args.reached or args.stage or args.count or args.by_stage:
         if args.due or args.out:
             raise ValueError("--status, --reached, --stage, --count and --by-stage list applications one to a line: "
@@ -3208,6 +3212,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("applications", aliases=["apps"],help="where each application stands, follow-ups first")
     p.add_argument("--due", action="store_true", help="only applications to follow up on now")
+    p.add_argument("--cold", action="store_true",
+                   help="the cold applications (applied, no recruiter call or round on record), with how many would "
+                   "be under Needs you without that rule; changes nothing")
     p.add_argument("--status", action="append", default=[], choices=STAGES, metavar="STATUS",
                    help="one line each for the applications at this status (" + ", ".join(STAGES) + "), newest "
                    "first; repeat for any of several: --status rejected --status withdrawn")

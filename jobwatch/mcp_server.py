@@ -813,7 +813,10 @@ def list_applications(
     """Every application (applied or a later stage) and where it stands, follow-ups due soonest first;
     candidate_home is the company's page for checking its status, when it has one (Workday). Use it to see what
     needs a follow-up (due: the day has come and it is not cold or quiet for weeks); for jobs not applied to yet
-    use list_queued_jobs, and for any status use list_jobs. group is where it sits on the Applications tab:
+    use list_queued_jobs, and for any status use list_jobs. no_contact is true for a cold application (still
+    applied, no recruiter call or round on record): it is never due, never under needs, and gets no follow-up
+    email or reminder (a LinkedIn note to a named recruiter is still fine: find_contact). group is where it
+    sits on the Applications tab:
     needs (a follow-up to act on, or someone replied), waiting (applied, nothing to do yet), quiet (no news for
     weeks, cold or snoozed) or closed.
     quiet is set on an application with no stage change or note for weeks (the watchlist's quiet: days per
@@ -835,7 +838,8 @@ def list_applications(
         return [{"key": j.key, "company": j.display_company, "title": j.title, "url": j.url,
                  "alert_url": alert_link(rec) or None, "pay": j.pay(),
                  "candidate_home": store.candidate_home(j), "due": report.follow_up_due(rec, found.get(j.key)),
-                 "group": report.group_of(rec, found.get(j.key)), "quiet": found.get(j.key),
+                 "no_contact": quiet.uncontacted(rec), "quiet": found.get(j.key),
+                 "group": report.group_of(rec, found.get(j.key)),
                  "closed_state": closed_state(rec), "rounds": on_rounds.get(j.key),
                  **{k: rec.get(k) for k in fields}}
                 for j, rec in quiet.order(rows, found) if report.follow_up_due(rec, found.get(j.key)) or not due_only]
@@ -1343,7 +1347,11 @@ def draft_followup(
     and warnings: what to check before sending (a figure the tracker doesn't hold, a stock opener, a word about
     pay, no interviewer's name); drafted is false, with the why in warnings, when no model could run. It only drafts:
     nothing is sent or saved, and the person reads the email and sends it themselves. Offer it at the
-    application's follow-up day or after an interview."""
+    application's follow-up day or after an interview. With no named recruiter or contact on file (no_contact true),
+    nothing is drafted: the warning says so, and the next step is find_contact (a LinkedIn note to a named
+    recruiter is the way in), never a letter to nobody. Never offer a follow-up (not a thank-you) for an
+    application still at applied with no recruiter call or round on record (list_applications no_contact):
+    the person doesn't follow up on cold applications. Draft one only when they ask for it."""
     cfg, store = _open()
     try:
         return followup.draft(cfg, store, key, thanks=thanks, interviewers=interviewers)

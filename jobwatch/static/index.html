@@ -1032,6 +1032,14 @@ a.ref-logo { cursor: pointer; } a.ref-logo:hover { transform: scale(1.06); box-s
 .fitpill { flex: none; min-width: 36px; text-align: center; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; border-radius: 999px;
   padding: 1px 8px; color: var(--c1); background: color-mix(in srgb, var(--c1) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c1) 38%, transparent); }
 .fitpill.none { --c1: var(--muted); border-style: dashed; font-weight: 600; }
+/* An application's fit score beside its pay: coloured like the ring on a Today card (hi, mid, lo), dashed when none */
+.app-fit { display: inline-flex; align-items: center; flex: none; font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums;
+  border-radius: 999px; padding: 1px 9px; color: var(--c1); white-space: nowrap; cursor: help;
+  background: color-mix(in srgb, var(--c1) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c1) 38%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28); }
+.app-fit.hi { --c1: var(--good); } .app-fit.mid { --c1: var(--warn); } .app-fit.lo { --c1: var(--bad); }
+.app-fit.none { --c1: var(--muted); border-style: dashed; font-weight: 600; }
+.apps-order { width: auto; max-width: 100%; }
 .ref-job .stagebadge { flex: none; padding: 0 8px; font-size: 11.5px; }
 .empty.ref-first { max-width: 720px; margin: 28px auto; padding: 28px 30px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
   border-radius: 18px; border: 1px solid var(--line); background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--panel-solid); }
@@ -2232,7 +2240,7 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .scores-decide input[type=text] { width: 100%; }
 .scores-by { margin: 6px 0 0; padding-left: 18px; }
 .scores-log { margin-top: 14px; display: grid; gap: 2px; }
-.showing { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; margin: 0 0 10px; min-height: 30px; }
+.showing { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; margin: 0 0 10px; min-height: 30px; }
 .pace:empty { display: none; }
 .pace { display: flex; margin: 0 0 10px; }
 .pace span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 16px; font-size: 13.5px;
@@ -5787,7 +5795,9 @@ function followupButton(a) {
             } }, "Copy"),
             h("button", { class: "btn ghost", onclick: draft }, "Redraft"),
             h("span", { class: "small muted" }, "A draft: read it and send it yourself."))] : null,
-        r.warnings.length ? h("div", { class: "problems" }, r.warnings.join("\n")) : null);
+        r.warnings.length ? h("div", { class: "problems" }, r.warnings.join("\n")) : null,
+        // nobody to write to: no letter, but the way to find someone is one click away
+        r.no_contact ? whoToContact(a) : null);
     } catch (e) {
       fill(out, h("div", { class: "fu-head" }, kind), h("div", { class: "problems" }, e.message));
       out.dataset.tone = "warn";
@@ -9391,7 +9401,19 @@ function startGroup() {
   return APP_GROUPS.some(x => x[0] === g) ? g : "";
 }
 const appView = { group: startGroup(), stage: "", sub: "", q: "", view: remembered("apps.view", "cards"), sort: "next",
-  dir: 1, page: 1, open: {} };
+  dir: 1, page: 1, open: {}, order: ["fit", "pay"].includes(remembered("apps.order", "")) ? remembered("apps.order", "") : "" };
+// The list's order beside the default one (groups, then the follow-up day): best fit first, or the top of the posted
+// pay band first; an application with no score or no posted pay goes last. Each group keeps its place, and the table is
+// flat. Picking a table column's head gives the order back to the table's own sort.
+const APP_ORDERS = [["", "Current order"], ["fit", "Fit score"], ["pay", "Posted pay"]];
+const orderValue = { fit: a => a.fit == null ? -1 : a.fit, pay: a => a.salary_max || -1 };
+const byOrder = apps => orderValue[appView.order] ? [...apps].sort((x, y) => orderValue[appView.order](y) - orderValue[appView.order](x)) : apps;
+// The fit score as a small chip, beside the pay on a card and under it in the table: "Fit 82", or "no score".
+function appFit(a) {
+  const s = a.fit == null ? null : Math.round(a.fit);
+  return h("span", { class: "app-fit " + (s == null ? "none" : fitClass(s)),
+    title: s == null ? "No fit score yet" : `Fit score ${s} out of 100` }, s == null ? "no score" : `Fit ${s}`);
+}
 
 // How far an ended application got: a round kind (the furthest held), "other" (a round of no kind), "unknown" (evidence
 // of an interview but no round held) or "none" (nothing recorded). The server's `reached`, see reached.py.
@@ -9577,6 +9599,9 @@ function drawApplied(d) {
   const search = h("input", { type: "search", placeholder: "Search companies, roles, notes" });
   search.value = appView.q;
   search.oninput = () => { appView.q = search.value; draw(); };
+  const orderSel = h("select", { class: "apps-order", "aria-label": "Sort applications", title: "Sort the list by fit score or by the top of the posted pay" },
+    APP_ORDERS.map(([v, label]) => h("option", { value: v }, v ? `Sort: ${label}` : label)));
+  orderSel.onchange = () => { appView.order = orderSel.value; remember("apps.order", appView.order); draw(); };
   // A group, or "" for All (the groups' own list: needs you first, then waiting, with quiet and closed folded away).
   const setGroup = g => {
     appView.group = appView.group === g && !appView.stage ? "" : g; appView.stage = ""; appView.sub = "";
@@ -9638,8 +9663,9 @@ function drawApplied(d) {
 
   const draw = () => {
     const q = appView.q.trim().toLowerCase();
-    const apps = all.filter(a => appMatch(a, appView) && (!appView.sub || subMatch(a, appView.sub)) &&
-      (!q || `${a.company} ${a.title} ${a.note || ""} ${a.next_step || ""}`.toLowerCase().includes(q)));
+    const apps = byOrder(all.filter(a => appMatch(a, appView) && (!appView.sub || subMatch(a, appView.sub)) &&
+      (!q || `${a.company} ${a.title} ${a.note || ""} ${a.next_step || ""}`.toLowerCase().includes(q))));
+    orderSel.value = appView.order;
     // With a stage picked under Rejected or Withdrawn the list is flat cards, the latest ending first, each with what
     // says it got that far.
     const interviewed = !!appView.sub && SUBS_UNDER.includes(appView.stage);
@@ -9649,8 +9675,8 @@ function drawApplied(d) {
     const g = name => apps.filter(a => appGroup(a) === name);
     const due = apps.filter(a => appGroup(a) === "needs" && freshDue(a)), live = apps.filter(a => appGroup(a) === "needs" && !freshDue(a));
     const ordered = interviewed ? [...apps].sort((x, y) => (y.status_at || "").localeCompare(x.status_at || ""))
-      : table ? sortApps(apps, d) : [...due, ...live, ...g("waiting")];
-    const pg = paged(ordered, appView, JSON.stringify([appView.group, appView.stage, q, appView.view, appView.sort, appView.dir]), draw);
+      : table ? (appView.order ? apps : sortApps(apps, d)) : [...due, ...live, ...g("waiting")];
+    const pg = paged(ordered, appView, JSON.stringify([appView.group, appView.stage, q, appView.view, appView.sort, appView.dir, appView.order]), draw);
     const page = pg.items;
     const inPage = list => page.filter(a => list.includes(a));
     const closed = g("closed"), gone = g("quiet");
@@ -9675,7 +9701,7 @@ function drawApplied(d) {
       (pg.range ? ` · ${pg.range}` : ""),
       apps.length !== all.length || appView.group || appView.stage ? h("button", { class: "btn ghost", onclick: () => {
         appView.stage = ""; appView.sub = ""; appView.q = ""; search.value = ""; setGroup(""); } }, "Clear filters") : null,
-      h("span", { class: "spacer" }),
+      h("span", { class: "spacer" }), orderSel,
       segmented([["cards", "Cards"], ["table", "Table"]], appView.view, v => { appView.view = v; remember("apps.view", v); draw(); }));
     fill(body, all.length ? null : emptyState("No applications yet. Mark a queued job “I applied”, or add one you " +
         "applied to somewhere else. The first one is the hardest."),
@@ -9740,7 +9766,7 @@ function appTable(rows, d, redraw) {
   const head = h("tr", {}, APP_COLUMNS.map(([k, label, cls]) => k
     ? h("th", { "aria-sort": appView.sort === k ? (appView.dir > 0 ? "ascending" : "descending") : null },
       h("button", { class: "sort" + (appView.sort === k ? " on" : ""), onclick: () => {
-        appView.dir = appView.sort === k ? -appView.dir : 1; appView.sort = k; redraw(); } },
+        appView.dir = appView.sort === k ? -appView.dir : 1; appView.sort = k; appView.order = ""; remember("apps.order", ""); redraw(); } },
         label, h("span", { class: "arrow" }, appView.sort === k ? (appView.dir > 0 ? "↑" : "↓") : "")))
     : h("th", { class: cls }, label)));
   return h("div", { class: "table-wrap" }, h("table", { class: "apps" },
@@ -9754,7 +9780,7 @@ function appRow(a, d) {
   stage.onchange = () => changeStage(a, d, stage);
   const view = () => fill(tr,
     h("td", { class: "co" }, h("div", { class: "co-cell" }, monogram(a.company, true), h("b", {}, a.company))),
-    h("td", { class: "role" }, [a.url ? jobTitleLink(a, null) : a.title, " ", altLink(a)], a.pay ? h("div", { class: payClass("pay", a.pay) + " small" }, a.pay) : toldPay(a) ? h("div", { class: "small" }, toldPay(a)) : null),
+    h("td", { class: "role" }, [a.url ? jobTitleLink(a, null) : a.title, " ", altLink(a)], h("div", { class: "small" }, a.pay ? h("span", { class: payClass("pay", a.pay) }, a.pay) : toldPay(a), " ", appFit(a))),
     h("td", {}, stage),
     h("td", { class: "nowrap" }, a.applied_at ? [fmtDay(a.applied_at, d.today), h("div", { class: "muted small" }, relDay(a.applied_at, d.today))] : ""),
     h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"), roundsChip(a.rounds),
@@ -9925,6 +9951,7 @@ function appCard(a, d, i = 0) {
       onclick: async () => { try { await api("/api/closed/dismiss", { key: a.key }); render(); } catch (e) { toast(e.message); } } },
       `closed ${closedOn}`) : null,
     a.pay ? h("span", { class: payClass("pay", a.pay) }, a.pay) : toldPay(a),
+    appFit(a),
     closedState(a) === "closed" ? `posting closed ${closedOn}` : closedState(a) === "checking" ? h("span", { class: "badge checking",
       title: "Found closed once. jobwatch looks again before calling it closed." }, "checking") : null].filter(Boolean);
   const view = () => { const [draftBtn, draftBox] = isEndedStatus(a.status) ? [null, null] : followupButton(a); fill(card,

@@ -12,7 +12,7 @@ from .boardfirst import alert_link
 from .filters import STAFFING_WHY, staffing_label
 from .localday import local_day
 from .models import Job
-from .quiet import parked, snoozed_until
+from .quiet import parked, snoozed_until, uncontacted
 from .score import scorer_label
 from .sources import candidate_home
 from .store import ENDED, STAGES, TALKING, closed_state
@@ -268,8 +268,9 @@ def due(rec: dict, today: str | None = None) -> bool:
 def follow_up_due(rec: dict, q: dict | None = None, today: str | None = None) -> bool:
     """A follow-up to act on now: due(), unless the application is parked (`q` is its quiet.assess: cold, or quiet
     for so long that chasing it is pointless). Every list, count, tile, reminder and tool that says "follow up now"
-    asks this one, so they all agree; due() alone only says the day has come."""
-    return due(rec, today) and not parked(q)
+    asks this one, so they all agree; due() alone only says the day has come. An application with no recruiter
+    contact on record (quiet.uncontacted) is never one: it waits, and goes quiet in time."""
+    return due(rec, today) and not parked(q) and not uncontacted(rec)
 
 
 # Where an application sits on the Applications tab, the groups that add up to all of them: needs you (a follow-up
@@ -339,6 +340,26 @@ def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None
     if more:
         out.append(more)
     return "\n".join(out).rstrip() + "\n"
+
+
+def cold_markdown(rows: list[tuple[Job, dict]], quiet: dict[str, dict] | None = None, today: str | None = None) -> str:
+    """The cold applications (quiet.uncontacted: applied, no round on record), each with the group it sits in and
+    whether it would be under Needs you if the rule didn't keep it out. Changes nothing."""
+    day = date.fromisoformat(today) if today else date.today()
+    cold = [(job, rec) for job, rec in rows if uncontacted(rec)]
+    if not cold:
+        return "No cold applications.\n"
+    was = {job.key: not snoozed_until(rec, day) and due(rec, day.isoformat()) and not parked((quiet or {}).get(job.key))
+           for job, rec in cold}
+    out = [f"{len(cold)} cold application{'s' * (len(cold) != 1)} (applied, no recruiter call or round on record). "
+           f"{sum(was.values())} would be under Needs you without the rule.", ""]
+    for job, rec in cold:
+        facts = [group_of(rec, (quiet or {}).get(job.key), day.isoformat()),
+                 f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
+                 f"follow-up {rec['follow_up']}" if rec.get("follow_up") else "",
+                 "was under Needs you" if was[job.key] else ""]
+        out.append(f"- {job.display_company}: {job.title} ({', '.join(f for f in facts if f)}) `{job.key}`")
+    return "\n".join(out) + "\n"
 
 
 def quiet_markdown(rows: list[tuple[Job, dict]], found: dict[str, dict]) -> str:

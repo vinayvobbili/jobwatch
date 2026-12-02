@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import rounds
 from .models import Job
+from .quiet import uncontacted
 from .store import ENDED
 
 PRODID = "-//jobwatch//follow-ups//EN"
@@ -305,7 +306,7 @@ def calendar(rows: list[tuple[Job, dict]], today: date | None = None, now: datet
         name, step = f"{job.display_company} — {job.title}", (rec.get("next_step") or "").strip()
         about = "\n".join(filter(None, [f"Next step: {step}" if step else "", f"Posting: {job.url}" if job.url else "",
                                          f"jobwatch key: {job.key}"]))
-        if rec.get("follow_up"):
+        if rec.get("follow_up") and not uncontacted(rec):  # a cold application has nobody to follow up with
             on = date.fromisoformat(rec["follow_up"])
             lines += _event(_uid(job.key, "followup"), now, f"Follow up: {name}", about, job.url,
                             {"DTSTART;VALUE=DATE:": on.strftime("%Y%m%d"),

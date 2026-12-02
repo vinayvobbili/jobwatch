@@ -1902,6 +1902,8 @@ class App:
             new = {n["key"] for n in notices}
             on_rounds = timeline.summaries(store, rows)
             interviewed = reached.find(store, [r for r in rows if r[1]["status"] in ENDED])  # how far the ended got
+            fits = store.scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id)) \
+                if cfg.resume and cfg.resume.is_file() else {}  # the card's fit chip and the fit sort
             return {"rounds_found": timeline.found_counts(store, rows), "stages": STAGES,
                     "reach_stages": reached.stages(),
                     "today": date.today().isoformat(), "reminders": reminders.enabled(cfg),
@@ -1911,8 +1913,10 @@ class App:
                     "applications": comps.with_told([
                 {"key": j.key, "title": j.title, "company": j.display_company, "url": j.url, "pay": j.pay(),
                  "alert_url": boardfirst.alert_link(rec) or None,
+                 "fit": (fits.get(j.key) or {}).get("score"), "salary_max": j.salary_max or j.salary_min,  # the sorts
                  "manual": j.source == MANUAL, "has_text": bool(j.description.strip()),
                  "due": report.follow_up_due(rec, found.get(j.key)), "quiet": found.get(j.key),
+                 "no_contact": quiet.uncontacted(rec),  # cold: applied, no round on record, no follow-up to draft
                  "group": report.group_of(rec, found.get(j.key)),
                  "closed_day": closed_notice.local_day(rec.get("closed")), "closed_new": j.key in new,
                  "closed_state": closed_state(rec),

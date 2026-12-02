@@ -22,7 +22,7 @@ import sys
 from datetime import date, datetime
 
 from .comps import LIVE
-from .quiet import snoozed_until
+from .quiet import snoozed_until, uncontacted
 from .store import ENDED, IN_PROGRESS, Store
 from .watch import quiet_applications
 
@@ -153,7 +153,7 @@ def item(job, rec: dict, everything: bool = False, q: dict | None = None) -> dic
     if rec["status"] not in IN_PROGRESS or not rec.get("follow_up"):
         return None
     if not everything and rec["status"] not in LIVE and (
-            snoozed_until(rec) or waiting(rec.get("next_step")) or (q and q["cold"])):
+            snoozed_until(rec) or waiting(rec.get("next_step")) or (q and q["cold"]) or uncontacted(rec)):
         return None
     notes = [rec["next_step"]] if rec.get("next_step") else []
     if job.url:

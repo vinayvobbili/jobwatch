@@ -21,7 +21,8 @@ SAID = ("SUBJECT:\nFollowing up on the Platform Engineer application\nBODY:\nHel
 @pytest.fixture
 def cfg(tmp_path):
     path = tmp_path / "jobwatch.yaml"
-    path.write_text(yaml.safe_dump({"companies": [], "state": "state.db", "reply": {"followup": "local"}}))
+    path.write_text(yaml.safe_dump({"companies": [], "state": "state.db", "reply": {"followup": "local"},
+                                    "applicant": {"first_name": "Jordan", "last_name": "Rivera"}}))
     return config.load(path)
 
 
@@ -135,12 +136,46 @@ def test_the_code_flags_what_the_model_got_wrong_and_leaves_the_text_alone(cfg, 
     assert got["subject"] == "Following up: Platform Engineer"  # no subject given: one is made
 
 
-def test_no_name_means_hello_and_a_warning(cfg, store, model):
+NO_ONE = "No recruiter contact on file: nobody to send this to. Find one with Who to contact (LinkedIn) first."
+
+
+def test_no_one_named_means_no_letter_and_a_pointer_to_who_to_contact(cfg, store, model):
     j = store.add("Globex", "Data Engineer", status="applied", applied="2026-03-09")
-    model["said"] = "SUBJECT:\nThanks\nBODY:\nHello,\n\nWhere does it stand?"
     got = followup.draft(cfg, store, j.key, today=TODAY)
-    assert got["to"] == [] and any("No interviewer's name found" in w for w in got["warnings"])
-    assert "No one is named: greet with Hello," in model["prompt"]
+    assert not got["drafted"] and got["body"] == "" and got["to"] == [] and got["no_contact"]
+    assert got["warnings"] == [NO_ONE]
+    assert "prompt" not in model  # no model was asked to write to nobody
+    assert NO_ONE in followup.render(got)
+
+
+def test_the_applicants_own_name_in_a_note_is_not_a_recipient(cfg, store, model):
+    j = store.add("Initech", "Data Engineer", status="applied", applied="2026-03-09",
+                  note="2026-03-09: Applied through the Workday portal; the confirmation email went to Jordan.")
+    got = followup.draft(cfg, store, j.key, today=TODAY)
+    assert not got["drafted"] and got["to"] == [] and got["warnings"] == [NO_ONE]
+    assert "prompt" not in model
+
+
+def test_a_recruiter_named_on_a_round_is_a_contact(cfg, store, model):
+    j = store.add("Globex", "Data Engineer", status="applied", applied="2026-03-09")
+    store.add_round(j.key, kind="recruiter_screen", state="done", day="2026-03-12", who="Dana Whitaker")
+    got = followup.draft(cfg, store, j.key, today=TODAY)
+    assert got["drafted"] and got["to"] == ["Dana Whitaker"] and "First name: Dana" in model["prompt"]
+
+
+def test_a_person_you_name_yourself_is_a_contact_even_with_none_on_file(cfg, store, model):
+    j = store.add("Globex", "Data Engineer", status="applied", applied="2026-03-09")
+    got = followup.draft(cfg, store, j.key, interviewers=["Sam Okafor"], today=TODAY)
+    assert got["drafted"] and got["to"] == ["Sam Okafor"]
+
+
+def test_the_page_and_the_tool_say_the_same_when_there_is_no_one(cfg, store, model, monkeypatch):
+    j = store.add("Globex", "Data Engineer", status="applied", applied="2026-03-09")
+    assert App(cfg.path).post_followup({"key": j.key})["warnings"] == [NO_ONE]
+    mcp = pytest.importorskip("jobwatch.mcp_server")
+    monkeypatch.setenv("JOBWATCH_CONFIG", str(cfg.path))
+    assert mcp.draft_followup(j.key)["warnings"] == [NO_ONE]
+    assert "find_contact" in mcp.draft_followup.__doc__
 
 
 def test_a_thank_you_with_no_interview_on_record_says_so(cfg, store, model):
@@ -303,7 +338,7 @@ def test_words_of_your_own_in_reply_deny_keep_a_line_at_home(tmp_path, store, mo
     j = store.add("Initech", "Data Engineer", status="applied", applied="2026-03-09",
                   note="2026-03-10: I run PROJECT ZED at Hooli. 2026-03-11: Screen booked. "
                        "2026-03-12: pied piper knows. 2026-03-13: Dana is the recruiter")
-    followup.draft(cfg, store, j.key, today=TODAY)
+    followup.draft(cfg, store, j.key, interviewers=["Dana Whitaker"], today=TODAY)
     sent = fake.sent()
     assert "Hooli" not in sent and "ZED" not in sent.upper().replace("DENIED", "")
     assert "Pied" not in sent  # the employer in the watchlist, with no reply.deny needed
@@ -326,17 +361,17 @@ def test_only_the_dated_safe_lines_newest_first_up_to_a_few(cloud, store):
     cfg, fake = cloud
     note = " ".join(f"2026-03-{n:02d}: Step {n} went fine." for n in range(1, 12))
     j = store.add("Globex", "Data Engineer", status="applied", applied="2026-03-09", note=note)
-    followup.draft(cfg, store, j.key, today=TODAY)
+    followup.draft(cfg, store, j.key, interviewers=["Dana Whitaker"], today=TODAY)
     system = fake.calls[0]["system"]
     assert system.count("went fine") == followup.MAX_LINES and "2026-03-11: Step 11" in system
-    assert "Step 1 went" not in system and "No one is named: greet with Hello," in system
+    assert "Step 1 went" not in system and "First name: Dana" in system
 
 
 def test_with_no_safe_lines_none_are_sent(cloud, store):
     cfg, fake = cloud
     j = store.add("Globex", "Data Engineer", status="applied", applied="2026-03-09",
                   note="2026-03-10: Notice period two weeks. 2026-03-11: 180K base")
-    followup.draft(cfg, store, j.key, today=TODAY)
+    followup.draft(cfg, store, j.key, interviewers=["Dana Whitaker"], today=TODAY)
     assert "## The notes (the user's own, newest first)\nNone." in fake.calls[0]["system"]
 
 

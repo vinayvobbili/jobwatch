@@ -74,6 +74,14 @@ def _cold(job: Job, rec: dict, quiet: Quiet, days: int, today: date, known: Cont
             and not _in_touch(job, known, today, quiet.cold))
 
 
+def uncontacted(rec: dict) -> bool:
+    """A cold application: still at applied with no interview round stored (no recruiter call or later round, held
+    or booked; Store.find and applications say so in has_rounds). Nobody has answered, so it is never a follow-up
+    due, a follow-up reminder or a suggested follow-up email, whatever its follow-up day says. A record that doesn't
+    say (no has_rounds) counts as in touch."""
+    return rec["status"] == "applied" and rec.get("has_rounds") == 0
+
+
 def parked(q: dict | None) -> bool:
     """A quiet application (see assess) that is no follow-up due: it went cold, or has been quiet for so long
     that it only clutters the list."""

@@ -53,10 +53,15 @@ def cfg_with(follow_ups="reminders"):
 
 
 def add(store, company="Initech", title="Platform Engineer", follow_up="2026-11-20", **kw):
-    """An applied job with a day and a next step, so it qualifies; next_step="" makes it a plain applied one."""
+    """An applied job with a day and a next step, so it qualifies; next_step="" makes it a plain applied one. It has
+    had a recruiter call on record (a cold one, called=False, never gets a reminder)."""
+    called = kw.pop("called", True)
     url = f"https://jobs.{company.lower()}.example/1"
     kw.setdefault("next_step", "check for a reply")
-    return store.add(company, title, url=url, follow_up=follow_up, **kw).key
+    key = store.add(company, title, url=url, follow_up=follow_up, **kw).key
+    if called:
+        store.add_round(key, kind="recruiter_screen", state="done", day="2026-11-10")
+    return key
 
 
 def test_a_follow_up_makes_one_reminder_with_its_marker(store, osa):
@@ -113,6 +118,15 @@ def test_a_next_step_with_a_day_qualifies_at_applied(store, osa):
     key = add(store, next_step="nudge")
     reminders.refresh(cfg_with(), store, [key])
     assert [i["key"] for i in osa.calls[0]["items"]] == [key]
+
+
+def test_a_cold_application_has_no_reminder_even_with_an_action_and_a_day(store, osa):
+    key = add(store, next_step="nudge", called=False)
+    reminders.refresh(cfg_with(), store, [key])
+    assert osa.calls[0]["items"] == [] and osa.calls[0]["drop"] == [key]
+    store.add_round(key, kind="recruiter_screen", state="done", day="2026-11-10")  # a call on record brings it back
+    reminders.refresh(cfg_with(), store, [key])
+    assert [i["key"] for i in osa.calls[1]["items"]] == [key]
 
 
 def test_a_plain_applied_one_with_only_a_day_has_none(store, osa):

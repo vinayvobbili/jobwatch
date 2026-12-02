@@ -236,8 +236,13 @@ def test_track_applications(app, web):
     app.post_track({"key": "c1", "status": "interviewing", "note": "panel next week", "follow_up": ""})
     d = app.get_applications({})
     rows = {a["key"]: a for a in d["applications"]}
-    assert list(rows) == ["manual:umbrella:principal-engineer", "ashby:initech:c1"]  # the due one first
-    assert rows["manual:umbrella:principal-engineer"]["due"] and rows["manual:umbrella:principal-engineer"]["manual"]
+    assert list(rows) == ["manual:umbrella:principal-engineer", "ashby:initech:c1"]  # the follow-up day first
+    assert rows["manual:umbrella:principal-engineer"]["manual"]
+    assert not rows["manual:umbrella:principal-engineer"]["due"]  # applied, no recruiter call on record: cold
+    app.post_rounds({"key": "manual:umbrella:principal-engineer", "action": "add",
+                     "fields": {"kind": "recruiter_screen", "state": "done", "day": applied}})
+    rows = {a["key"]: a for a in app.get_applications({})["applications"]}
+    assert rows["manual:umbrella:principal-engineer"]["due"]  # a call on record: a follow-up is due
     assert (rows["ashby:initech:c1"]["status"], rows["ashby:initech:c1"]["note"]) == ("interviewing", "panel next week")
     assert rows["ashby:initech:c1"]["applied_at"] == d["today"]
     with pytest.raises(ApiError, match="status must be"):

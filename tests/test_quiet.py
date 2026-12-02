@@ -30,9 +30,13 @@ def frozen(monkeypatch):
         monkeypatch.setattr(module, "date", Frozen)
 
 
-def put(store, company, title, status="applied", news="2026-10-01", note=None, follow_up=None, closed=False):
-    """An application whose last news was on `news` (the day applied, for one still at applied)."""
+def put(store, company, title, status="applied", news="2026-10-01", note=None, follow_up=None, closed=False,
+        called=True):
+    """An application whose last news was on `news` (the day applied, for one still at applied). It has had a
+    recruiter call on record unless called=False: one at applied with none is cold, never a follow-up due."""
     job = store.add(company, title, status=status, applied=news, follow_up=follow_up)
+    if called:
+        store.add_round(job.key, kind="recruiter_screen", state="done", day=news)
     store.db.execute("UPDATE jobs SET status_at=?, note=?, closed=? WHERE key=?",
                      (f"{news}T09:00:00+00:00", note, "2026-10-10T00:00:00+00:00" if closed else None, job.key))
     store.db.commit()

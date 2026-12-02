@@ -372,8 +372,10 @@ def _letters(text: str | None) -> str:
 
 # A job's record carries closed_confirmed: 1 when its closed mark was seen again by a later check (the second look
 # a closed posting needs before it counts as closed: see closed_notices), else 0: the mark alone is still 'checking'.
+# and has_rounds: 1 when any interview round is stored for it (a recruiter call or later round, held or booked), else 0:
+# an application still at applied with none is cold (quiet.uncontacted).
 _ROW = ("SELECT *, EXISTS (SELECT 1 FROM closed_confirmed c WHERE c.key=jobs.key AND c.closed=jobs.closed) "
-        "AS closed_confirmed FROM jobs")
+        "AS closed_confirmed, EXISTS (SELECT 1 FROM interview_rounds r WHERE r.key=jobs.key) AS has_rounds FROM jobs")
 _ROW_ID = _ROW.replace("SELECT *,", "SELECT rowid AS rid, *,", 1)  # the same, with when it was recorded (the order)
 
 def closed_state(rec: dict) -> str | None:
@@ -581,6 +583,8 @@ class Store:
                 # every closed mark 'checking' for the _ROW queries
                 self.db.execute(
                     "CREATE TEMP TABLE closed_confirmed (key TEXT, closed TEXT, confirmed_at TEXT, how TEXT)")
+            if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='interview_rounds'").fetchone():
+                self.db.execute("CREATE TEMP TABLE interview_rounds (key TEXT)")  # none recorded: has_rounds is 0
             return
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, timeout=BUSY)

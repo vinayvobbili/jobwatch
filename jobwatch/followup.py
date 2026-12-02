@@ -105,6 +105,34 @@ def names_in(text: str, company: str = "") -> list[str]:
     return found[:MAX_NAMES]
 
 
+NO_CONTACT = ("No recruiter contact on file: nobody to send this to. Find one with Who to contact (LinkedIn) "
+              "first.")  # the draft's only line when no one is named (the card offers Who to contact beside it)
+_SPLIT_WHO = re.compile(r"\s*(?:,|;|&|\band\b)\s*")
+
+
+def _is_you(name: str, cfg: Config) -> bool:
+    """The name is the applicant's own (applicant: first_name, preferred_name, last_name): a note like "the
+    confirmation email went to Jordan" names the user, who is never the one to write to."""
+    me = cfg.applicant
+    words = name.lower().split()
+    firsts = {x.strip().lower() for x in (me.first_name, me.preferred_name) if x.strip()}
+    last = me.last_name.strip().lower()
+    return bool(words and words[0] in firsts and (len(words) == 1 or not last or words[-1] == last))
+
+
+def contacts_of(cfg: Config, store: Store, key: str, rec: dict, company: str) -> list[str]:
+    """The people on file to write to, at most MAX_NAMES: those a round names (its `who`), then those the next
+    step or the note names after a cue ("call with", "recruiter"), never the applicant's own name."""
+    from_rounds = [w.strip() for r in store.rounds_for([key]).get(key, []) for w in _SPLIT_WHO.split(r["who"] or "")]
+    from_text = names_in(" ".join(filter(None, [rec.get("next_step"), rec.get("note")])), company)
+    found = []
+    for name in (*from_rounds, *from_text):
+        name = " ".join(name.split())
+        if name and name not in found and not _is_you(name, cfg):
+            found.append(name)
+    return found[:MAX_NAMES]
+
+
 def _ago(day: str | None, today: date) -> str:
     if not day:
         return "on a day the tracker doesn't have"
@@ -257,17 +285,17 @@ def draft(cfg: Config, store: Store, key: str, thanks: bool = False, interviewer
                          "nothing to follow up on")
     kind = "thanks" if thanks else "followup"
     names = [" ".join(n.split()) for n in interviewers or [] if n.strip()][:MAX_NAMES] \
-        or names_in(" ".join(filter(None, [rec.get("next_step"), rec.get("note")])), job.display_company)
-    prompt = api_context(job, rec, first_name(names), thanks, today, (*cfg.employer, *cfg.reply.deny))
+        or contacts_of(cfg, store, job.key, rec, job.display_company)
     out = {"key": job.key, "company": job.display_company, "title": job.title, "kind": kind, "to": names,
            "subject": "", "body": "", "warnings": [], "model": None, "local": True, "written_by": None,
-           "drafted": False}
+           "drafted": False, "no_contact": not names}
     if thanks and rec["status"] == "applied":
         out["warnings"].append("No interview or call is on record (the stage is still applied): check the thank-you "
                                "matches a conversation you had.")
-    if not names:
-        out["warnings"].append("No interviewer's name found in the next step or note: the greeting is \"Hello,\". "
-                               "Pass --interviewer NAME to address someone.")
+    if not names:  # nobody to write to: a letter to "Hello," would be addressed to no one (or to the user himself)
+        out["warnings"].append(NO_CONTACT)
+        return out
+    prompt = api_context(job, rec, first_name(names), thanks, today, (*cfg.employer, *cfg.reply.deny))
     try:
         text, where = write(cfg, prompt, out["warnings"])
     except chat.ChatUnavailable as e:

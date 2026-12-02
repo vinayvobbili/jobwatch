@@ -86,6 +86,8 @@ def test_home_chat_sees_todays_jobs_and_applications(watchlist, web, fake_model)
     app = App(watchlist)
     app.post_fetch({})
     app.post_track({"key": "c1", "status": "applied", "follow_up": "2000-01-01", "next_step": "ping the recruiter"})
+    app.post_rounds({"key": "c1", "action": "add", "fields": {"kind": "recruiter_screen", "state": "done",
+                                                              "day": "1999-12-30"}})  # a call on record: not cold
     info, pieces = app.chat({"messages": [{"role": "user", "content": "What should I do first?"}]})
     assert "".join(p for p in pieces if isinstance(p, str)) == "Hello, there."
     assert info["backend"] == fake_model["backend"]

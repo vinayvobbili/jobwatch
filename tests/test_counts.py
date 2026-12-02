@@ -22,7 +22,8 @@ def app(watchlist, web):
     store = Store(config.load(watchlist).state)
     store.add("Initech", "Platform Engineer", status="queued")
     store.add("Globex", "Data Engineer", status="queued")
-    store.add("Umbrella", "SRE", status="applied", follow_up=(TODAY - DAY).isoformat())          # due
+    called = store.add("Umbrella", "SRE", status="applied", follow_up=(TODAY - DAY).isoformat())  # due
+    store.add_round(called.key, kind="recruiter_screen", state="done", day=(TODAY - 3 * DAY).isoformat())
     store.add("Hooli", "ML Engineer", status="applied", follow_up=(TODAY + 3 * DAY).isoformat())  # not yet
     store.add("Vandelay", "Backend Engineer", status="interviewing", follow_up=TODAY.isoformat(),
               next_step=f"call {TODAY:%m/%d} 2:00 PM")                                            # due, and today
@@ -55,6 +56,9 @@ def test_counts_follow_the_actions(app):
     assert app.get_counts({}) == what_the_page_counted(app)
     assert app.get_counts({})["queue"] == 0 and app.get_counts({})["applications"] == 6
     app.post_track({"key": queued[1], "follow_up": (TODAY - DAY).isoformat()})
+    assert app.get_counts({})["due"] == 2 == what_the_page_counted(app)["due"]  # cold: no recruiter call on record
+    app.post_rounds({"key": queued[1], "action": "add", "fields": {"kind": "recruiter_screen", "state": "done",
+                                                                   "day": (TODAY - 2 * DAY).isoformat()}})
     assert app.get_counts({})["due"] == 3 == what_the_page_counted(app)["due"]
 
 
