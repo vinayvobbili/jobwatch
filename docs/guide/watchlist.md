@@ -99,7 +99,7 @@ learning:                                 # Skills to build
 display:                                  # the browser page
   theme: system                           # system, light or dark
   width: standard                         # standard, wide or full
-  mascot: true                            # false hides Pip, the little bird beside each tab's headline
+  mascot: true                            # false hides Pip, the clickable little bird beside each tab's headline
   today: 10                               # Today's picks, and the digest's length; 0 shows every match
   today_defaults: {fit: 80, pay: 250000, posted: 7}  # the Fit score, Top pay and Posted within (days) chips
                                           # Today opens on; fit and pay unset or 0 are Any, posted unset is 7, 0 is Any

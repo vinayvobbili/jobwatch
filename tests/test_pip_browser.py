@@ -188,7 +188,7 @@ def test_pip_sits_beside_the_headline_and_nothing_moves_as_the_data_arrives(toda
     assert head["height"] <= 112, head                               # and the cards are not pushed down far
     assert pip["x"] + pip["width"] <= say["x"]                       # the line is Pip's, beside it
     assert pip["x"] + pip["width"] <= title["x"]
-    assert page.locator(f"{HEAD} button, {HEAD} a").count() == 0     # nothing that looks like a control
+    assert page.locator(f"{HEAD} button:not(.pip-btn), {HEAD} a").count() == 0     # nothing but Pip to press
     expect(page.locator(f"{HEAD} h1")).to_have_text("Your best-fit roles, ranked and ready")
     assert say["height"] > 0 and fits(page, SAY)
     inside_the_width(page, HEAD)

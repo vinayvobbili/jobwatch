@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New: **Pip does tricks.** Click the page's mascot, anywhere it appears, for a hop, a spin, a flip, a wing flap, a
+  wave, peekaboo, a dance, a shake that sheds a few feathers or a burst of confetti, never the same one twice running,
+  with a short cheerful line in a speech bubble. Keep clicking and it giggles, gets dizzy and then goes back to work;
+  now and then there is a party hat. Pip's eyes follow the pointer a little while it rests on it. Nothing on the page
+  moves: the bubble and the loose bits lie over it, take no clicks, and go after a few seconds or on Esc. Pip is a
+  real button (Tab, then Enter or Space) and the line is read out politely. With reduced motion a click changes Pip's
+  face and shows the line, nothing moving. No sound, and nothing is sent or saved. Hiding the mascot hides it all.
 - Fixed: **reloading or updating the extension left errors behind** ("Extension context invalidated") on pages it was
   already on, such as a LinkedIn tab being re-checked. The copy of the extension left on a page now stops quietly: no
   error, no more looks at the page, no timer; a tab with Read posting's banner says to press it again. A job page being
