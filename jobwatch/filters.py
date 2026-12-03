@@ -93,13 +93,16 @@ class Filters:
     # The companies you marked as staffing firms (the watchlist's own staffing_firms list, copied here by config.load
     # so every filter set knows them), by name like exclude_companies. Never a filter: see staffing_source.
     staffing_firms: list[str] = field(default_factory=list)
+    # The ones you said are not (not_staffing_firms, copied the same way): the guess is off for them.
+    not_staffing_firms: list[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, d: dict | None) -> Filters:
         d = d or {}
-        if "staffing_firms" in d:
-            raise ValueError("staffing_firms is a setting of its own, not one of filters: put it at the top of the "
-                             "watchlist, beside filters")
+        for own in ("staffing_firms", "not_staffing_firms"):
+            if own in d:
+                raise ValueError(f"{own} is a setting of its own, not one of filters: put it at the top of the "
+                                 "watchlist, beside filters")
         unknown = set(d) - set(cls.__dataclass_fields__)
         if unknown:
             raise ValueError(f"unknown filter setting(s): {', '.join(sorted(unknown))}")
@@ -564,17 +567,19 @@ def guessed_staffing(job: Job) -> bool:
     return staffing_evidence(job) is not None
 
 
-def staffing_source(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | None:
+def staffing_source(job: Job, names: list[str] | tuple[str, ...] = (),
+                    cleared: list[str] | tuple[str, ...] = ()) -> str | None:
     """Why the job counts as a staffing firm's: "marked" (its company is on the staffing_firms you keep), "via" (its
     end client was named and the firm kept on the job: Job.agency), "guessed" (the posting looks like an agency's:
     staffing_firm) or None. A job with its client named is "via" the firm (its board name is the firm's, so only a
-    mark of the client's own name makes it "marked"); otherwise a mark wins over a guess."""
+    mark of the client's own name makes it "marked"); otherwise a mark wins over a guess. No guess is made for a
+    company on `cleared` (not_staffing_firms: you said it isn't one)."""
     if job.agency:
         mine = company_key(job.display_company)
         return STAFFING_MARKED if any(company_key(str(n)) == mine for n in names) else STAFFING_VIA
     if marked_staffing(job, names):
         return STAFFING_MARKED
-    return STAFFING_GUESSED if guessed_staffing(job) else None
+    return STAFFING_GUESSED if not excluded_company(job, list(cleared)) and guessed_staffing(job) else None
 
 
 def staffing_label(kind: str | None, agency: str = "") -> str:
@@ -590,14 +595,15 @@ def staffing_warning(kind: str | None, agency: str = "") -> str:
     return STAFFING_WARNING
 
 
-def staffing_firm(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | None:
+def staffing_firm(job: Job, names: list[str] | tuple[str, ...] = (),
+                  cleared: list[str] | tuple[str, ...] = ()) -> str | None:
     """The warning for a posting from a staffing or recruiting agency (never a filter: it stays visible), or None.
     A company you marked (`names`, the watchlist's staffing_firms) always counts. Otherwise, sure signs: the text
     speaks for "our client", or says C2C, W2 contract, contract-to-hire, or that the company is a staffing firm; or
     a name ending in Staffing/Recruiting. A name ending in Talent, Solutions or Consulting Group counts only with
     the word staffing, contract or client in the text. One "contract" elsewhere, or a big employer's "Talent
     Acquisition" team, says nothing."""
-    return staffing_warning(kind, job.agency) if (kind := staffing_source(job, names)) else None
+    return staffing_warning(kind, job.agency) if (kind := staffing_source(job, names, cleared)) else None
 
 
 CLIENT_NOT_NAMED = "client not named"

@@ -1479,16 +1479,16 @@ class App:
         return {"added": len(new.boards) > len(cfg.boards), "entry": entry, "name": name, "companies": len(new.boards)}
 
     def post_company_staffing(self, body) -> dict:
-        """Mark a company as a staffing firm, or take its mark off (`company`: its name as a card shows it; `staffing`:
-        true or false): the watchlist's staffing_firms list, as `jobwatch company NAME --staffing` writes it (the file
+        """Mark a company as a staffing firm, or say it isn't one (`company`: its name as a card shows it; `staffing`:
+        true, false, or null to take back either): as `jobwatch company NAME --staffing` writes the watchlist (the file
         is rewritten, the old one kept as .bak, its comments and layout kept). changed is false when the company was
-        in that state already: the page offers Undo only for a change."""
+        in that state already: the page offers Undo only for a change, and sends back `was`."""
         name, on = body.get("company") or "", body.get("staffing")
         name = name.strip() if isinstance(name, str) else ""
         if not name:
             raise ApiError("Say which company.")
-        if not isinstance(on, bool):
-            raise ApiError("staffing is true (mark the company) or false (take the mark off)")
+        if "staffing" not in body or not (on is None or isinstance(on, bool)):
+            raise ApiError("staffing is true (mark the company), false (it isn't one) or null (take back either)")
         with self.lock:
             cfg = self._cfg()
             try:

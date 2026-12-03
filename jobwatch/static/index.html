@@ -6662,7 +6662,7 @@ function staffingToggle(j, onChange) {
     detailsDirty = true;
     toast(r.changed ? (to ? `Marked ${company} as a staffing firm` : `${company} is no longer marked as a staffing firm`)
       : r.line, r.changed ? async () => {
-      try { await api("/api/company/staffing", { company, staffing: on }); } catch (e) { toast(`Not undone: ${e.message}`); return; }
+      try { await api("/api/company/staffing", { company, staffing: r.was }); } catch (e) { toast(`Not undone: ${e.message}`); return; }
       detailsDirty = true;
       onChange();
     } : null);

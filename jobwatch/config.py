@@ -1105,10 +1105,15 @@ class Config:
         """The companies you marked as staffing firms (the watchlist's staffing_firms)."""
         return self.filters.staffing_firms
 
+    @property
+    def not_staffing_firms(self) -> list[str]:
+        """The companies you said aren't staffing firms (the watchlist's not_staffing_firms)."""
+        return self.filters.not_staffing_firms
+
     def staffing(self, job) -> str | None:
         """Why the job counts as a staffing firm's: "marked" (you marked its company), "guessed" (its posting looks
         like an agency's) or None (see filters.staffing_source)."""
-        return staffing_source(job, self.staffing_firms)
+        return staffing_source(job, self.staffing_firms, self.not_staffing_firms)
 
     def filters_for(self, job) -> Filters:
         """The filters a job is judged by: its board's own (a watchlist entry's filters:), else the first track
@@ -1355,8 +1360,8 @@ def locate(explicit: str | Path | None = None) -> Path:
         return DEFAULT_PATHS[1]
 
 
-SETTINGS = ("companies", "filters", "staffing_firms", "keywords", "focus", "resume", "connections",
-            "connections_skip", "employer", "stories", "resume_kit", "scoring",
+SETTINGS = ("companies", "filters", "staffing_firms", "not_staffing_firms", "keywords", "focus", "resume",
+            "connections", "connections_skip", "employer", "stories", "resume_kit", "scoring",
             "chat", "prep", "reply",
             "learning", "display", "pace", "calendar", "morning", "pay", "comps", "goals", "applicant", "alerts",
             "suggestions", "slow_boards", "ui", "incoming", "speech", "fetch_every", "follow_ups", "autoread",
@@ -1579,22 +1584,26 @@ def remove_board(path: Path, entry: str) -> Config:
     return save(path, {"companies": kept})
 
 
-def mark_staffing(path: Path, name: str, on: bool = True) -> tuple[Config, bool]:
-    """Mark a company as a staffing firm (on) or take its mark off, in the watchlist's staffing_firms list; the name
-    is the company as a card shows it. Matched on the normalised name (dupes.company_key: case, punctuation and "Inc."
-    aside), so "initech, inc." marks or unmarks "Initech". Returns the new config and whether the file changed: marking
-    one already marked, or unmarking one that isn't, changes nothing. The file keeps its comments and layout
-    (see save)."""
+def mark_staffing(path: Path, name: str, on: bool | None = True) -> tuple[Config, bool]:
+    """Say a company is a staffing firm (on: the watchlist's staffing_firms list) or isn't one (False: the
+    not_staffing_firms list, which turns jobwatch's guess off for it), or neither (None: off both, so only the guess
+    is left); the name is the company as a card shows it. Matched on the normalised name (dupes.company_key: case,
+    punctuation and "Inc." aside), so "initech, inc." marks or unmarks "Initech". Returns the new config and whether
+    the file changed: saying what is already said changes nothing. The file keeps its comments and layout (see
+    save)."""
     name = name.strip()
     key = dupes.company_key(name)
     if not key:
         raise ConfigError("Say which company.")
-    have = list(((yaml.safe_load(path.read_text()) or {}) if path.is_file() else {}).get("staffing_firms") or [])
-    marked = any(dupes.company_key(str(n)) == key for n in have)
-    if on == marked:
+    raw = (yaml.safe_load(path.read_text()) or {}) if path.is_file() else {}
+    changes = {}
+    for setting, wanted in (("staffing_firms", on is True), ("not_staffing_firms", on is False)):
+        have = list(raw.get(setting) or [])
+        if wanted != any(dupes.company_key(str(n)) == key for n in have):
+            changes[setting] = [*have, name] if wanted else [n for n in have if dupes.company_key(str(n)) != key]
+    if not changes:
         return (load(path) if path.is_file() else Config(path=path, boards=[])), False
-    kept = [*have, name] if on else [n for n in have if dupes.company_key(str(n)) != key]
-    return save(path, {"staffing_firms": kept}), True
+    return save(path, changes), True
 
 
 def load(explicit: str | Path | None = None) -> Config:
@@ -1714,9 +1723,11 @@ def load(explicit: str | Path | None = None) -> Config:
                       "employer", path)
     connections_skip = _texts(raw.get("connections_skip"), "connections_skip", path)
     staffing = _company_names(raw.get("staffing_firms"), "staffing_firms", path)
+    not_staffing = _company_names(raw.get("not_staffing_firms"), "not_staffing_firms", path)
     tracks = _tracks(raw.get("tracks"), raw.get("filters") or {}, path)
     for f in (filters, *own.values(), *(t[1] for t in tracks)):  # every filter set knows who you marked
         f.staffing_firms = list(staffing)
+        f.not_staffing_firms = list(not_staffing)
     return Config(
         path=path, boards=boards, unknown=[b for b in listed if b.source not in SOURCES], filters=filters,
         board_filters=own, tracks=tracks,
@@ -1843,8 +1854,10 @@ filters:
 # punctuation and "Inc." aside. Their jobs get a "Staffing firm" tag and the warning to ask for the client's name, rank
 # after other jobs in Apply next (never left out), and their boards are never watched on their own. jobwatch also
 # guesses from a posting's wording; this list is for the ones it misses. `jobwatch company NAME --staffing` adds one,
-# `--no-staffing` takes it off, and so does the toggle on a job's card.
+# and so does the toggle on a job's card.
 # staffing_firms: [Acme Tech Group, Globex Staffing]
+# Companies the guess gets wrong: `--no-staffing` (or taking the mark off) adds one here.
+# not_staffing_firms: [Initech]
 
 # Today (and `jobwatch digest`) lead with your best few matches; the rest are a click (or --all) away.
 # display:

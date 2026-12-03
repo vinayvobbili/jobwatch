@@ -186,7 +186,8 @@ jobwatch guesses a staffing firm from a posting's wording. When you know a compa
 every tab, then carries the staffing warning and a neutral "Staffing firm" tag (hover it: it says whether you marked it
 or jobwatch guessed), and in Apply next it goes after the other companies' jobs that are equal so far, flagged
 "staffing firm: ask the client's name". It is never left out: a staffing firm's job can be a good one. The Undo in the
-toast, or `--no-staffing`, takes the mark off. See the watchlist guide for `staffing_firms`.
+toast puts back what you had said before; `--no-staffing` says the company isn't one, which also stops the guess. See
+the watchlist guide for `staffing_firms` and `not_staffing_firms`.
 
 The guess comes from what only an agency's posting says: it speaks for "our client", offers C2C or a W-2 contract,
 says contract-to-hire, or calls the company a staffing firm. Not from the same words said otherwise: an employer

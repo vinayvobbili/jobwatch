@@ -114,7 +114,7 @@ def test_history_starts_from_the_stage_an_older_file_was_at(tmp_path):
     s = Store(path)
     try:
         assert [h["status"] for h in s.status_history()[job.key]] == ["interviewing"]
-        assert s.db.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert s.db.execute("PRAGMA user_version").fetchone()[0] == 3
     finally:
         s.close()
     s = Store(path)  # opened again: not seeded twice

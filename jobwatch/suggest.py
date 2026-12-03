@@ -428,8 +428,9 @@ def unwatchable(cfg: Config, s: Suggestion) -> str | None:
     if any(linkedin.same_company(n, s.name) for n in cfg.staffing_firms):
         return "marked by you as a staffing firm"
     industries = " ".join(j.department or "" for j in [*s.jobs, *s.engaged])
-    if _AGENCY_NAME.search(s.name) or _AGENCY_INDUSTRY.search(industries) or any(
-            staffing_firm(j) for j in s.jobs):
+    cleared = any(linkedin.same_company(n, s.name) for n in cfg.not_staffing_firms)
+    if not cleared and (_AGENCY_NAME.search(s.name) or _AGENCY_INDUSTRY.search(industries) or any(
+            staffing_firm(j) for j in s.jobs)):
         return "a staffing or recruiting agency"
     if _COLLEGE_NAME.search(s.name) or _COLLEGE_INDUSTRY.search(industries):
         return "a college or university"

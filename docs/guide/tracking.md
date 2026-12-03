@@ -660,12 +660,12 @@ jobwatch company acme --status new --status queued   # only jobs in these status
 jobwatch company acme --status new --keys            # just their keys, one a line, for scripts
 jobwatch company acme --where Denver --where "Fort Collins"   # only jobs placed in either: every one, none cut
 jobwatch company acme --where remote --count         # just how many; `jobwatch list --where NC` works across companies
-jobwatch company "Acme Tech Group" --staffing        # mark it a staffing firm (--no-staffing takes the mark off)
+jobwatch company "Acme Tech Group" --staffing        # mark it a staffing firm (--no-staffing: it isn't one)
 ```
 
 A company you marked (or one jobwatch guesses is a staffing firm) shows a "Staffing firm" line under its name. The
-mark is the watchlist's `staffing_firms` list (see the watchlist guide): the command prints what it changed and keeps
-your comments and layout. The name is the company as a card shows it, so what you read is what you type.
+mark is the watchlist's `staffing_firms` list, and `--no-staffing` writes `not_staffing_firms` (see the watchlist
+guide): the command prints what it changed and keeps your comments and layout. The name is the company as a card shows it, so what you read is what you type.
 
 It finds the company under any status (new, queued, applied, interviewing, rejected, skipped...), open or
 closed postings, and shows each job with its dates, next step, follow-up and note, whether a package was

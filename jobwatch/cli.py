@@ -4343,10 +4343,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("name", nargs="+", help="the company's name, part of it, or its domain (acme.com); with "
                    "--staffing or --no-staffing, its name as a job's card shows it")
     p.add_argument("--staffing", action=argparse.BooleanOptionalAction, default=None,
-                   help="mark the company a staffing firm (--no-staffing takes the mark off): its jobs carry the "
-                   "staffing warning and a Staffing firm tag, rank after other companies' in Apply next (never left "
-                   "out), and its board is never watched on its own. Written to the watchlist's staffing_firms list "
-                   "(the old file is kept as .bak); nothing else is read or shown")
+                   help="mark the company a staffing firm: its jobs carry the staffing warning and a Staffing firm "
+                   "tag, rank after other companies' in Apply next (never left out), and its board is never watched "
+                   "on its own. --no-staffing says it isn't one: the mark comes off, and jobwatch stops guessing it "
+                   "is. Written to the watchlist's staffing_firms and not_staffing_firms lists (the old file is kept "
+                   "as .bak); nothing else is read or shown")
     p.add_argument("--all", action="store_true", help="also the open roles your filters leave out (display.company: "
                    "all lists them every time)")
     p.add_argument("--status", action="append", choices=STATUSES, metavar="STATUS",

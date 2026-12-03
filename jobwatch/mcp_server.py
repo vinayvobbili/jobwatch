@@ -422,7 +422,8 @@ def get_job(key: Key) -> dict:
                                                                               result=result)) else None,
                 "locations": job.places, "text": job.to_text(), **_tracked(job, rec),
                 "duplicate_of": same.to_dict() if same else None,
-                "staffing_firm": staffing_firm(job, cfg.staffing_firms), "staffing": cfg.staffing(job),
+                "staffing_firm": staffing_firm(job, cfg.staffing_firms, cfg.not_staffing_firms),
+                "staffing": cfg.staffing(job),
                 "agency": job.agency or None, "fit": fit,
                 "unscored_reason": None if fit else unscored_reason(cfg, store, job, record=rec),
                 "contacts": known.at(job.display_company, job.company) if known else [],
@@ -963,16 +964,17 @@ def set_company_staffing(
         "The company's name as a job's card shows it (\"Acme Tech Group\"); case, punctuation and suffixes such as "
         "Inc don't matter."))],
     staffing: Annotated[bool, Field(description=(
-        "true marks the company a staffing firm; false takes the mark off."))] = True,
+        "true marks the company a staffing firm; false says it isn't one (the mark comes off, and so does the "
+        "guess)."))] = True,
 ) -> dict:
-    """Mark a company as a staffing firm (an agency, or a job board that reposts other companies' jobs), or take the
-    mark off: the watchlist's staffing_firms list. Only the person says so: jobwatch also guesses from a posting's
-    wording, and that guess can't be turned off here. Every job of a marked company carries the staffing warning (ask
-    the client's name, and full-time vs contract) and a Staffing firm tag, ranks after other companies' in
-    list_queued_jobs' order (never left out), and its board is never watched on its own. Returns company, staffing
-    (marked now), changed (false when it was in that state already), marked (every company marked) and line (what
-    to tell the person). The watchlist is rewritten (a copy of the old one is kept as .bak; comments and layout in a
-    hand-written file are kept)."""
+    """Mark a company as a staffing firm (an agency, or a job board that reposts other companies' jobs), or say it
+    isn't one: the watchlist's staffing_firms and not_staffing_firms lists. Only the person says so: jobwatch otherwise
+    guesses from a posting's wording. Every job of a marked company carries the staffing warning (ask the client's
+    name, and full-time vs contract) and a Staffing firm tag, ranks after other companies' in list_queued_jobs' order
+    (never left out), and its board is never watched on its own. Returns company, staffing (as asked), was (what had
+    been said before: true, false or null), changed (false when it was said already), marked (every company marked)
+    and line (what to tell the person). The watchlist is rewritten (a copy of the old one is kept as .bak; comments
+    and layout in a hand-written file are kept)."""
     try:
         return mark_company_staffing(_config(), company, staffing)
     except ValueError as e:

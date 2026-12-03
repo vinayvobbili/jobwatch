@@ -701,6 +701,19 @@ class Store:
                 self.db.execute("PRAGMA user_version=2")
             except Exception as e:  # history missing for an old application is no reason to stop
                 print(f"jobwatch: status history not started: {type(e).__name__}: {e}", file=sys.stderr)
+        if self.db.execute("PRAGMA user_version").fetchone()[0] == 2:  # from before a guessed board's owner was read
+            try:
+                self.forget_guessed_boards("recruitee")
+                self.db.execute("PRAGMA user_version=3")
+            except Exception as e:  # a wrong suggestion left standing is no reason to stop
+                print(f"jobwatch: guessed boards not forgotten: {type(e).__name__}: {e}", file=sys.stderr)
+
+    def forget_guessed_boards(self, source: str) -> int:
+        """Forget the boards of one source that were only found under a company's name, so each is looked for again
+        (a lookup now leaves out a board that names another owner: sources.another_companys). Returns how many."""
+        with self.db:
+            return self.db.execute("UPDATE unwatched SET entry=NULL, found_by=NULL, found_at=NULL, looked_at=NULL "
+                                   "WHERE found_by='name' AND entry LIKE ?", (f"{source}:%",)).rowcount
 
     def seed_status_history(self) -> int:
         """Start each application's status history with the stage it is at and the day it got there (status_at), the

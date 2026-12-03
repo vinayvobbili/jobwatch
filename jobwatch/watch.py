@@ -758,7 +758,7 @@ def warnings(job: Job, f: Filters) -> list[str]:
     out += red_flags(job, f)
     if note := company_note(job, f):
         out.append(note)
-    if staffing := staffing_firm(job, f.staffing_firms):
+    if staffing := staffing_firm(job, f.staffing_firms, f.not_staffing_firms):
         out.append(staffing)
     return out
 

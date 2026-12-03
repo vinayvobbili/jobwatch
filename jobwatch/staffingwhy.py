@@ -47,7 +47,7 @@ def scan(cfg: Config, store: Store, company: str = "", include_closed: bool = Tr
         c.jobs += 1
         src = sources.SOURCES.get(job.source)
         c.own_board = c.own_board or bool(src and not src.many_companies)
-        if staffing_source(job, cfg.staffing_firms) != STAFFING_GUESSED:
+        if staffing_source(job, cfg.staffing_firms, cfg.not_staffing_firms) != STAFFING_GUESSED:
             continue
         rule, wording, around = staffing_evidence(job)
         c.guessed += 1

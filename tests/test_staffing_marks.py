@@ -136,7 +136,7 @@ def test_marking_and_unmarking_round_trips_the_file_as_it_was(tmp_path):
         assert kept in text
     assert "staffing_firms:" in text and "Acme Tech Group" in text
     assert path.with_name("jobwatch.yaml.bak").read_text() == HAND
-    cfg, changed = config.mark_staffing(path, "acme tech group, inc.", on=False)  # any spelling of the name
+    cfg, changed = config.mark_staffing(path, "acme tech group, inc.", on=None)  # any spelling of the name
     assert changed and cfg.staffing_firms == []
     assert path.read_text() == HAND  # the list went away with its last name
 
@@ -150,13 +150,30 @@ def test_a_second_mark_is_added_and_one_unmark_leaves_the_other(tmp_path):
     assert changed and cfg.staffing_firms == ["Acme Tech Group"] and "# a recruiter" not in path.read_text()
 
 
-def test_marking_one_already_marked_or_unmarking_one_that_is_not_changes_nothing(tmp_path):
+def test_saying_what_is_already_said_changes_nothing(tmp_path):
     path = tmp_path / "jobwatch.yaml"
-    path.write_text(HAND + "staffing_firms: [Umbrella]\n")
+    path.write_text(HAND + "staffing_firms: [Umbrella]\nnot_staffing_firms: [Initech]\n")
     before = path.read_text()
     assert config.mark_staffing(path, "umbrella llc")[1] is False  # "LLC" aside, it is Umbrella
     assert config.mark_staffing(path, "Initech", on=False)[1] is False
+    assert config.mark_staffing(path, "Hooli", on=None)[1] is False
     assert path.read_text() == before and not path.with_name("jobwatch.yaml.bak").exists()
+
+
+def test_no_staffing_turns_a_guess_off_and_can_be_taken_back(watchlist):
+    guessed = Job(source="greenhouse", company="initech", id="1", title="Security Engineer",
+                  url="https://example.com/1", company_name="Initech", description="Our client is seeking an engineer.")
+    assert config.load(watchlist).staffing(guessed) == "guessed"
+    got = company.mark_staffing(config.load(watchlist), "Initech, Inc.", on=False)
+    cfg = config.load(watchlist)
+    assert got["changed"] and got["was"] is None and "won't guess" in got["line"]
+    assert cfg.staffing(guessed) is None and cfg.not_staffing_firms == ["Initech, Inc."]
+    assert not any("staffing" in w.lower() for w in warnings(guessed, cfg.filters_for(guessed)))
+    marked = company.mark_staffing(cfg, "Initech")  # the later word wins
+    assert marked["was"] is False and config.load(watchlist).staffing(guessed) == "marked"
+    assert config.load(watchlist).not_staffing_firms == []
+    company.mark_staffing(config.load(watchlist), "Initech", on=None)
+    assert config.load(watchlist).staffing(guessed) == "guessed"
 
 
 def test_a_blank_name_is_refused(tmp_path):
@@ -178,9 +195,9 @@ def test_the_view_says_what_changed_and_what_a_guess_still_does(watchlist):
     again = company.mark_staffing(config.load(watchlist), "Acme Tech Group")
     assert not again["changed"] and again["line"] == "Acme Tech Group is already marked as a staffing firm."
     off = company.mark_staffing(config.load(watchlist), "Acme Tech Group", on=False)
-    assert off["changed"] and not off["staffing"] and "still guesses" in off["line"]
+    assert off["changed"] and not off["staffing"] and off["was"] is True and "won't guess" in off["line"]
     assert company.mark_staffing(config.load(watchlist), "Acme Tech Group", on=False)["line"] == (
-        "Acme Tech Group wasn't marked as a staffing firm.")
+        "Acme Tech Group is already marked as not a staffing firm.")
     with pytest.raises(ValueError, match="which company"):
         company.mark_staffing(config.load(watchlist), " ")
 

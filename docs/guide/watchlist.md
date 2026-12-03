@@ -354,7 +354,7 @@ company names, written the way a card shows them (case, punctuation and "Inc." d
 staffing_firms: [Acme Tech Group, Globex Staffing]
 ```
 
-The easy way to change it is `jobwatch company "Acme Tech Group" --staffing` (`--no-staffing` takes the mark off),
+The easy way to change it is `jobwatch company "Acme Tech Group" --staffing` (`--no-staffing` says it isn't one),
 the "Mark as a staffing firm" button in a job's details, or the `set_company_staffing` tool. Each prints what changed
 and rewrites the file with your comments and layout kept, leaving the old one as `jobwatch.yaml.bak`. A name you
 mark is matched against every job's company, so one command covers every job there.
@@ -368,8 +368,14 @@ What a mark does, for every job at that company, on every tab, in `jobwatch show
 - `suggestions.auto_watch` never adds the company's board on its own, as if it were on `suggestions.never_watch`
   (a board you add yourself is still watched, and an application in flight there still counts).
 
-A mark can't turn the guess off: a posting that reads like an agency's keeps the tag whether or not its company is
-listed. `staffing_firms` is a list of its own, not a filter: it is not allowed under `filters:`.
+When the guess is wrong, `jobwatch company "Initech" --no-staffing` (or taking a mark off in the page) adds the
+company to `not_staffing_firms`: its jobs are no longer guessed to be an agency's.
+
+```yaml
+not_staffing_firms: [Initech]
+```
+
+Both are lists of their own, not filters: they are not allowed under `filters:`.
 
 ## Hacker News' Who is hiring
 

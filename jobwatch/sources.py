@@ -3607,6 +3607,48 @@ def boards_on_page(url: str, page=None) -> list[tuple[str, str]]:
     return found
 
 
+# Boards whose postings give the name the board's owner goes by: a guessed slug can be anyone's
+_SELF_NAMED = ("workable", "recruitee")
+
+
+def _same_owner(company: str, owner: str) -> bool:
+    """Could `owner`, the name a board gives itself, be the company looked for? The same name, a longer one starting
+    with it ("Initech" and "Initech Nederland"), a shorter one of two words or more, the one with a suffix a board
+    name takes, its initials or its brand. The first word of a longer name alone isn't enough."""
+    from .dupes import company_words  # dupes imports this module
+
+    host = company.strip().lower()
+    wanted = [company_words(company)]
+    if _DOMAIN.fullmatch(host):
+        wanted.append(company_words(host.split(".")[0]))
+    theirs = company_words(owner)
+    b = "".join(theirs)
+    if not b:
+        return True  # nothing to go by (a name in another script)
+    for mine in filter(None, wanted):
+        a = "".join(mine)
+        spelled = re.sub(r"\d", lambda m: _DIGITS[int(m.group())], a)
+        extra = {x.lstrip(".") for x in _SUFFIXES}
+        if (b in (a, spelled) or theirs[:len(mine)] == mine
+                or (len(theirs) > 1 and mine[:len(theirs)] == theirs)
+                or (a.startswith(b) and a[len(b):] in extra)
+                or (b.startswith(a) and b[len(a):] in extra)
+                or any(len(x) > 2 and len(y) == len(x) and x == "".join(w[0] for w in y)
+                       for x, y in ((a, theirs), (b, mine)))
+                or b in _BRANDS.get(mine[0], [])):
+            return True
+    return False
+
+
+def another_companys(company: str, source: str, jobs: list[Job]) -> bool:
+    """Is a board found by guessing its name from the company's plainly someone else's: every one of its roles gives
+    an owner's name, and none could be this company (see _same_owner)."""
+    if source not in _SELF_NAMED or not jobs:
+        return False
+    return all(j.company_name and j.company_name != j.company and not _same_owner(company, j.company_name)
+               for j in jobs)
+
+
 def probe(company: str, get=None, page=None, limited: set[str] | None = None,
           untested: set[str] | None = None) -> list[tuple[str, str, list[Job]]]:
     """Find a company's boards by trying likely board names on every source: (source, board, open roles).
@@ -3619,7 +3661,8 @@ def probe(company: str, get=None, page=None, limited: set[str] | None = None,
     saying so. `untested`, when given, gets the sources this company's guesses got no answer from (they said slow
     down, or were asked too often already): "no board found" isn't a no there (see untested_note).
 
-    A guessed name can belong to a different company, so check a role or two before adding a board. Roles on
+    A guessed name can belong to a different company: a board that names another as its owner is left out (see
+    another_companys), but not every board says, so check a role or two before adding one. Roles on
     a searched board (Workday, Eightfold, Avature, iCIMS, Jobvite, a sitemap) are listed, not read in full: a
     sample of up to PROBE_CAP. A careers page or job link whose page links to no board with open roles (a company
     can leave an old ATS's links behind) is tried as a Jibe site on its host. One whose page links to no board at all
@@ -3699,7 +3742,8 @@ def probe(company: str, get=None, page=None, limited: set[str] | None = None,
         return jobs
 
     with ThreadPoolExecutor(max_workers=8) as pool:
-        hits = [(s, n, jobs) for (s, n), jobs in zip(tries, pool.map(lambda t: guess(*t), tries), strict=True) if jobs]
+        hits = [(s, n, jobs) for (s, n), jobs in zip(tries, pool.map(lambda t: guess(*t), tries), strict=True)
+                if jobs and not another_companys(company, s, jobs)]
         for found in pool.map(_impatient(lambda n: probe_workday(n, get)), [n for n in names if "-" not in n]):
             hits += [("workday", board, jobs) for board, jobs in found]
         for found in pool.map(_impatient(lambda n: probe_avature(n, get)), [n for n in names if "-" not in n]):
@@ -3711,7 +3755,8 @@ def probe(company: str, get=None, page=None, limited: set[str] | None = None,
     hits, linked = _careers_boards(company, read, guess)
     if hits or "workable" in linked:
         return hits
-    return [("workable", names[0], jobs)] if (jobs := guess("workable", names[0])) else []
+    jobs = guess("workable", names[0])
+    return [("workable", names[0], jobs)] if jobs and not another_companys(company, "workable", jobs) else []
 
 
 def _careers_boards(company: str, read, guess) -> tuple[list[tuple[str, str, list[Job]]], set[str]]:

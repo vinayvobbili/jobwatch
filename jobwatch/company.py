@@ -339,12 +339,16 @@ def staffing_of(cfg: Config, name: str, jobs: list[Job]) -> str | None:
     return STAFFING_MARKED if STAFFING_MARKED in kinds else STAFFING_GUESSED if STAFFING_GUESSED in kinds else None
 
 
-def mark_staffing(cfg: Config, name: str, on: bool = True) -> dict:
-    """Mark the company a staffing firm (`jobwatch company NAME --staffing`), or take the mark off (on=False), in the
-    watchlist's staffing_firms list (the file is rewritten, the old one kept as .bak, its comments and layout kept).
-    {"company": the name, "staffing": whether it is marked now, "changed": whether the file changed, "marked": the
-    companies marked, "line": what to tell the person}."""
+def mark_staffing(cfg: Config, name: str, on: bool | None = True) -> dict:
+    """Mark the company a staffing firm (`jobwatch company NAME --staffing`), say it isn't one (on=False: the mark
+    comes off and so does jobwatch's guess), or take back either (None), in the watchlist (the file is rewritten, the
+    old one kept as .bak, its comments and layout kept). {"company": the name, "staffing": on, "was": what had been
+    said before (true, false or None), "changed": whether the file changed, "marked": the companies marked, "line":
+    what to tell the person}."""
     name = " ".join(name.split())
+    key = dupes.company_key(name)
+    was = next((said for said, names in ((True, cfg.staffing_firms), (False, cfg.not_staffing_firms))
+                if any(dupes.company_key(n) == key for n in names)), None)
     try:
         new, changed = mark_company(cfg.path, name, on)
     except ConfigError as e:
@@ -355,11 +359,16 @@ def mark_staffing(cfg: Config, name: str, on: bool = True) -> dict:
                 "staffing warning and a Staffing firm tag, rank after other companies' in Apply next (never left "
                 "out), and its board is never watched on its own." if changed
                 else f"{name} is already marked as a staffing firm.")
+    elif on is False:
+        did = (f"{name} is no longer marked as a staffing firm, and jobwatch won't guess it is one" if was
+               else f"jobwatch won't guess {name} is a staffing firm")
+        line = (f"{did} ({new.path}; the old file is kept as {bak})." if changed
+                else f"{name} is already marked as not a staffing firm.")
     else:
-        line = (f"{name} is no longer marked as a staffing firm ({new.path}; the old file is kept as {bak}). jobwatch "
-                "still guesses from a posting's wording, which can't be turned off." if changed
-                else f"{name} wasn't marked as a staffing firm.")
-    return {"company": name, "staffing": on, "changed": changed, "marked": list(new.staffing_firms), "line": line}
+        line = (f"Took back what you said about {name} ({new.path}; the old file is kept as {bak}): only jobwatch's "
+                "guess from a posting's wording is left." if changed else f"You hadn't said anything about {name}.")
+    return {"company": name, "staffing": on, "was": was, "changed": changed, "marked": list(new.staffing_firms),
+            "line": line}
 
 
 def careers(cfg: Config, store: Store, name: str, jobs: list[Job]) -> dict:

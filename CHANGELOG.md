@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: **a board that only shared a company's slug was suggested as theirs.** A lookup by name now leaves out a
+  Workable or Recruitee board whose roles all name another company as the owner. Recruitee boards found by name before
+  are forgotten once and looked for again.
+- Fixed: **`--no-staffing` couldn't undo a guess.** It now says the company isn't a staffing firm: the mark comes off
+  and jobwatch stops guessing it is (the watchlist's new `not_staffing_firms` list). Undo in the page puts back what
+  was said before.
 - Changed: **Pip's speech bubble waits until you ask.** It rolls out of Pip when the pointer or the keyboard's focus is
   on Pip, stays while you cross to its speaker, and rolls back a moment after you leave (Esc rolls it up at once). It
   still comes out by itself, briefly, for news: a list just cleared, new jobs a check found, a save done or failed.
