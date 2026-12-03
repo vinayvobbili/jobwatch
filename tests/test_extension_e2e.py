@@ -1174,6 +1174,27 @@ WATCH_THE_PRESS = """() => {
 }"""
 
 
+# A status read that comes in after the tab was moved but before the press rightly replaces "Open the tab" with the "moved"
+# note, and the click then has nothing to land on. So reads asked for from here on wait until the press is on its way (one
+# already asked for is let in first).
+HOLD_READS_UNTIL_THE_PRESS = """async () => {
+  const real = chrome.runtime.sendMessage.bind(chrome.runtime);
+  await real({ type: 'autoReadStatus' });
+  let press;
+  const pressed = new Promise((done) => { press = done; });
+  window.__held = 0;
+  chrome.runtime.sendMessage = async (msg) => {
+    if (msg.type === 'autoReadStatus') { window.__held += 1; await pressed; }
+    if (msg.type === 'autoReadOpenTab') press();
+    return real(msg);
+  };
+}"""
+TOUCH_THE_STOP = """async () => {
+  const { autoRead } = await chrome.storage.local.get('autoRead');
+  await chrome.storage.local.set({ autoRead: { ...autoRead, queued: autoRead.queued + 1 } });
+}"""
+
+
 def test_the_pause_notice_brings_the_kept_tab_forward_and_says_when_it_was_moved(stack, ext, panels):
     page, panel, _url = careers_panel(stack, ext, panels)
     tabs = ext.evaluate(TAB_IDS)
@@ -1188,6 +1209,7 @@ def test_the_pause_notice_brings_the_kept_tab_forward_and_says_when_it_was_moved
         harness.wait_until(lambda: ext.evaluate(TAB_ACTIVE, tab_id), what="the kept tab to come to the front")
         panel.wait_for_function("() => window.__settled === true")
         # the person took that tab to a page of their own: it is no longer ours, so say so and offer the front page instead
+        panel.evaluate(HOLD_READS_UNTIL_THE_PRESS)
         kept.goto(stack.url("careers.initech.example", "/"))
         panel.click("#auto-open-tab")
         panel.wait_for_selector("#auto-tab-note")
@@ -1223,7 +1245,10 @@ def test_the_pause_notice_is_drawn_once_when_the_press_and_a_storage_change_both
     try:
         kept, _tab_id = stop_with_a_kept_tab(stack, ext)
         panel.wait_for_selector("#auto-open-tab")
+        panel.evaluate(HOLD_READS_UNTIL_THE_PRESS)
         kept.goto(stack.url("careers.initech.example", "/"))  # the person took the tab to a page of their own
+        ext.evaluate(TOUCH_THE_STOP)  # as on a busy runner: a storage change lands between the move and the press
+        panel.wait_for_function("() => window.__held > 0")
         panel.evaluate(SLOW_OPEN_TAB_ANSWER)  # the press hears back after the storage change has redrawn the notice
         panel.click("#auto-open-tab")
         panel.wait_for_selector("#auto-tab-note")
