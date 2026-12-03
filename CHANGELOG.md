@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Added: **search words for a board with more roles than one read takes.** A read returns at most 1,000 results a
+  search, and a title filter written as a regex is applied only to what was read, so on a very big board a role that
+  fits could pass by unseen. `search_words: [robotics, compiler engineer]` on a Workday, Eightfold, Oracle, Amazon or
+  SmartRecruiters board asks its own search for each word too and merges the results, each role once (at most 10
+  words). Words only add to what a check already asks for, and no role is marked closed for missing from a cut read
+  or from a board read by words alone. `jobwatch search-words --cut` lists the watched boards that get cut (with
+  `WORD... --dry-run` it tries the words on each of them and says which are worth keeping),
+  `jobwatch search-words BOARD WORD... --dry-run` (`--read` to apply every filter) counts the roles a word finds
+  that the plain read misses without saving anything, and the same command sets, shows and clears them. Settings has
+  a box for them, the MCP server's `add_board` takes `search_words`, a check says when a board's read was cut (in its
+  output and on Activity), and `jobwatch why <link>` says when search words would help.
+- Fixed: **the companies in Settings are one card each again.** Their names sat in a second box inside the card,
+  borrowed from the who-to-contact panel's styling, which cut them short.
 - Added: **Pip on Today and on the loading panel.** Beside Today's headline Pip now says one true thing about the page,
   in a speech bubble and with a pose to match: reading while jobs, pay or fit scores are still coming, minding a tray of
   letters when jobs are waiting ("3 new jobs waiting!"), waiting when nothing is new, cheering when everything is

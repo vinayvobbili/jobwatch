@@ -219,13 +219,26 @@ def board_reads(b, f: Filters) -> dict:
     """What a board's reader (sources.fetch) is asked for under these filters: `search` (title words), else, for a
     source that finds places by keyword, `places` (the plain words of the location filters), and the board's own
     page limit. A job those leave in is still checked by the filters: this only keeps a board of thousands from
-    being read, and saved, whole."""
+    being read, and saved, whole.
+
+    The board's own search_words are asked for besides, never instead: with no plain title word, the whole board
+    ("") is still asked for first, so its newest roles are read whatever their titles."""
     reads: dict = {"search": search_terms(f)}
     if b.source in PLACE_SEARCH and not reads["search"] and (places := place_terms(f)):
         reads["places"] = places
     if b.max_pages:
         reads["max_pages"] = b.max_pages
+    if b.search_words:
+        asked = reads["search"] or [""]
+        have = {t.lower() for t in asked}
+        reads["search"] = asked + [w for w in b.search_words if w.lower() not in have]
     return reads
+
+
+def word_limited(b, reads: dict) -> bool:
+    """Whether a board with search_words is read by words alone, never asked for its whole list: a role missing
+    from such a read may only not match the words, so it isn't taken as closed."""
+    return bool(b.search_words) and "" not in reads.get("search", ())
 
 
 # Which filter a job failed, in the order they're checked: what rejection() names first.

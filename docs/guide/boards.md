@@ -47,9 +47,14 @@ jobwatch reads those feeds for the companies on your watchlist:
   reads its pages better.
 - **A search reads at most 1,000 results.** On a searched board with more, the rest are never asked for, so a role
   missing from that list isn't taken as closed. With no plain title word to search for, the 1,000 are of the whole
-  board, which on a very big one may reach back a day or less. Saw a role elsewhere that jobwatch doesn't have?
-  `jobwatch why <posting link>` reads it, says what your filters make of it, and says whether a check's read of its
-  board holds it. Nothing is saved.
+  board, which on a very big one may reach back a day or less. A check says when a board's read was cut. Saw a role
+  elsewhere that jobwatch doesn't have? `jobwatch why <posting link>` reads it, says what your filters make of it,
+  and says whether a check's read of its board holds it. Nothing is saved.
+- **Search words reach past the 1,000.** A title filter that is a regex is applied after the read, so on a very big
+  board it only ever sees the newest roles. `search_words` on the board's entry asks the company's own search for
+  each word as well, and the results are merged, each role once (see
+  [search words](watchlist.md#search-words-for-a-big-board)). Workday, Eightfold, Oracle, Amazon and
+  SmartRecruiters boards take them.
 - **Within the rules:** it reads public APIs meant for this, and follows robots.txt. SmartRecruiters' own API
   host asks crawlers to stay away, so jobwatch doesn't use it: it reads the company's public careers site
   (careers.smartrecruiters.com, and each posting's page on jobs.smartrecruiters.com), which robots.txt leaves

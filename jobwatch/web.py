@@ -408,7 +408,7 @@ class Refresher:
     def _fetch(cfg, store, by: str = "") -> dict:
         r = fetch_all(cfg, store, by=by)
         return {"boards": r.boards, "jobs": r.jobs, "new": len(r.new), "errors": r.errors, "warnings": r.warnings,
-                "summary": report.fetch_summary(r)}
+                "cut": r.cut, "summary": report.fetch_summary(r)}
 
     def mail_due(self, now: datetime | None = None) -> bool:
         """Whether the mailbox is due a read of its own (alerts.imap.every): none since that long ago, alone or in a
@@ -916,6 +916,7 @@ class App:
             companies.append({"source": b.source, "board": b.board, "name": b.name,
                               **({"careers": b.careers} if b.careers else {}),
                               **({"filters": b.filters} if b.filters else {}),
+                              **({"search_words": list(b.search_words)} if b.search_words else {}),
                               **({"health": health} if health else {}),
                               **({} if b.source in sources.SOURCES else {"error": config.UNKNOWN_SOURCE})})
         every = raw.get("fetch_every")
@@ -925,6 +926,9 @@ class App:
         return {"path": str(self.path), "exists": self.path.is_file(), "version": __version__,
                 "file_version": self._file_version(),
                 "companies": companies, "filters": raw.get("filters") or {}, "keywords": raw.get("keywords") or {},
+                # the sources whose boards take search_words, and how many one may have
+                "word_search": [n for n, s in sources.SOURCES.items() if s.word_search],
+                "max_search_words": config.MAX_SEARCH_WORDS,
                 "resume": raw.get("resume"), "connections": raw.get("connections"),
                 "resume_kit": raw.get("resume_kit"), "tailor_setup": tailor.SETUP,
                 "tailor_ready": tailor.ready(str(raw.get("resume_kit") or "")),
@@ -952,13 +956,16 @@ class App:
     def post_settings(self, body) -> dict:
         settings = {k: v for k, v in body.items() if k in config.SETTINGS}
         if "companies" in settings:  # each board's name, careers link and filters are kept (see config._item)
-            # filters and max_pages are written in the file only: a board the page sends without them keeps the file's
+            # filters and max_pages are written in the file only: a board the page sends without them keeps the file's,
+            # as one sent without search_words keeps those (sent empty: taken off)
             old = {(b.source, b.board): b for c in config._companies(self.path)
                    for b in [config._board(c, self.path, strict=False)]}
             kept = lambda c: old.get((c["source"], c["board"]), config.Board("", ""))  # noqa: E731
+            words = lambda c: (config._search_words(c["search_words"], c, self.path) if "search_words" in c  # noqa: E731
+                               else kept(c).search_words)
             settings["companies"] = [config._item(config.Board(
                 c["source"], c["board"], c.get("name") or "", (c.get("careers") or "").strip(),
-                c["filters"] if isinstance(c.get("filters"), dict) else kept(c).filters, kept(c).max_pages))
+                c["filters"] if isinstance(c.get("filters"), dict) else kept(c).filters, kept(c).max_pages, words(c)))
                 for c in settings["companies"]]
         talk = settings.get("chat")
         if isinstance(talk, dict) and str(talk.get("prompt") or "").strip() == chat.SYSTEM.strip():

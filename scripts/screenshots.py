@@ -119,8 +119,8 @@ def save_unchanged(page) -> str:
     """Press Save on Settings without changing anything, as a check that what the page shows saves as it is:
     "" when it did, else what the page said."""
     page.locator(".snav .btn.primary").click(timeout=5000)
-    page.wait_for_function("!['', 'Saving…'].includes(document.querySelector('.snav span[role=status]').textContent)",
-                           timeout=10000)
+    page.wait_for_function("!/^(Saving…|$)/.test(document.querySelector('.snav span[role=status]').textContent)",
+                           timeout=10000)  # while it saves the status counts seconds: "Saving… 0s"
     said = page.locator(".snav span[role=status]").text_content()
     return "" if said == "Saved." else said
 
@@ -138,7 +138,8 @@ CLICKS = (("applied", ("Add an application",), "applied-add"),
           ("today", ("Show all",), "today-all"),
           ("today", ("Show all", "Next →"), "today-page2"),
           ("today", ("Filters",), "today-filters"),
-          ("today", ("Details",), "details"))
+          ("today", ("Details",), "details"),
+          ("settings", ("Edit",), "settings-company"))  # the first watched company, being edited
 # Settings with its folded editors open (the prompts, the IMAP account), the whole page.
 SETTINGS_OPEN = "for (const d of document.querySelectorAll('main details')) d.open = true"
 

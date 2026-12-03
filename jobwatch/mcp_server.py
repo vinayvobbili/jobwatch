@@ -203,7 +203,8 @@ def _lca(est) -> dict:
 
 def _boards(cfg: config.Config) -> list[dict]:
     return [{"entry": b.entry, "name": b.name, "careers": sources.careers_url(b.source, b.board),
-             "careers_link": b.careers} for b in cfg.boards]
+             "careers_link": b.careers, **({"search_words": list(b.search_words)} if b.search_words else {})}
+            for b in cfg.boards]
 
 
 @server.tool(annotations=_hints(read_only=True, web=True))
@@ -253,8 +254,8 @@ def find_board(
 @server.tool(annotations=READ)
 def list_boards() -> dict:
     """The boards on the watchlist (entry, display name, careers: the board's own page, careers_link: the
-    company's own careers site when the watchlist gives one) and where the watchlist file is. Use it to see what
-    fetch_jobs checks; add_board and remove_board change it."""
+    company's own careers site when the watchlist gives one, search_words when it has them) and where the
+    watchlist file is. Use it to see what fetch_jobs checks; add_board and remove_board change it."""
     cfg = _config()
     return {"watchlist": str(cfg.path), "boards": _boards(cfg)}
 
@@ -268,15 +269,20 @@ def add_board(
     careers: Annotated[str, Field(description=(
         "The company's own careers site (https://...), for a board whose hosted job pages are offline (fetch_jobs "
         "warns about those): its jobs then link there."))] = "",
+    search_words: Annotated[list[str] | None, Field(description=(
+        "Words the board's own search is asked for too, one search each, for a board with more roles than one read "
+        "returns (fetch_jobs says its read was cut), e.g. [\"robotics\", \"compiler engineer\"]. Workday, "
+        "Eightfold, Oracle, Amazon and SmartRecruiters boards only; at most 10. They replace the board's words; "
+        "[] takes them off; omit to leave them."))] = None,
 ) -> dict:
     """Add a company's board to the watchlist, so fetch_jobs checks it from now on. Find the entry with
     find_board first and check its sample titles: a guessed board name can belong to another company
     (list_suggested_boards gives entries for companies whose jobs keep coming in from alerts or HN). Adding
-    one that's already there only updates its name and careers link. For Google, leave name empty: each role
-    keeps its own employer (Google, YouTube, DeepMind). Creates the watchlist when there is none yet. The
-    watchlist is rewritten (a copy of the old one is kept as .bak; comments and layout in a hand-written file are
-    kept)."""
-    cfg = config.add_board(config.locate(os.environ.get("JOBWATCH_CONFIG")), entry, name, careers)
+    one that's already there only updates its name, careers link and search words. For Google, leave name empty:
+    each role keeps its own employer (Google, YouTube, DeepMind). Creates the watchlist when there is none yet.
+    The watchlist is rewritten (a copy of the old one is kept as .bak; comments and layout in a hand-written file
+    are kept)."""
+    cfg = config.add_board(config.locate(os.environ.get("JOBWATCH_CONFIG")), entry, name, careers, search_words)
     return {"watchlist": str(cfg.path), "boards": _boards(cfg)}
 
 
@@ -336,8 +342,9 @@ def dismiss_suggested_board(
 @server.tool(annotations=_hints(idempotent=True, web=True))
 def fetch_jobs() -> str:
     """Check every board in the watchlist and record new roles. Returns counts, each board that failed to load
-    (skipped; the rest are still recorded), and warnings: a board whose hosted job pages are offline while its
-    jobs are still listed, which needs the company's careers site (add_board with careers). Run it before
+    (skipped; the rest are still recorded), warnings: a board whose hosted job pages are offline while its
+    jobs are still listed, which needs the company's careers site (add_board with careers), and cuts: a board with
+    more roles than one read returns, which search words would help (add_board with search_words). Run it before
     get_digest, which lists the new roles themselves."""
     cfg, store = _open()
     try:

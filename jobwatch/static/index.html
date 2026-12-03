@@ -2250,7 +2250,8 @@ label.check.off { opacity: .55; cursor: not-allowed; }
   border-radius: 12px; background: var(--panel-solid); transition: border-color .15s, transform .15s; }
 .company:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); transform: translateY(-1px); }
 .company .mono { width: 32px; height: 32px; border-radius: 9px; font-size: 12.5px; }
-.company .who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.company .who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: none; animation: none; }  /* not the .who panel */
 .company .who b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .company .who span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .company .x { border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 7px; padding: 3px 7px;
@@ -2604,8 +2605,11 @@ label.check input { flex: none; width: auto; margin: 0; }
 .company .x { display: grid; place-items: center; }
 @media (hover: none) { .company .x { opacity: .75; } }  /* no hover on a touch screen: always there */
 .company.editing { grid-column: span 2; align-items: flex-start; }
+.companies:has(> .editing) { align-items: start; }  /* the others keep their height beside the one being edited */
 .company.editing .who { gap: 6px; }
-.company.editing input { padding: 5px 9px; font-size: 13.5px; }
+.company.editing input { padding: 5px 9px; font-size: 13.5px; margin: 0; }
+.company .who .also svg { color: var(--accent); vertical-align: -1px; margin-right: 4px; }
+.company.editing .who .words-hint { white-space: normal; }
 .unsaved { color: var(--warn); font-weight: 600; }
 .snav { position: sticky; top: var(--head, 64px); z-index: 4; display: flex; align-items: center; gap: 12px;
   margin: -6px 0 14px; padding: 8px 10px 8px 14px; border: 1px solid var(--line); border-radius: var(--radius);
@@ -13573,16 +13577,25 @@ function renderSettings() {
   const companies = s.companies.map(c => ({ ...c }));
   const companyList = h("div", { class: "companies" });
   const watching = h("span", { class: "muted small" });
-  let editing = null;  // the company whose name and careers link are being edited
-  // Its name as shown, and careers: the company's own site, where its jobs link while its board's hosted pages
-  // are offline. Edited in place; saved with the rest.
+  let editing = null;  // the company whose name, careers link and search words are being edited
+  // Its name as shown; careers: the company's own site, where its jobs link while its board's hosted pages are
+  // offline; and, for a board with a search of its own, words that search is asked for too (search_words), for a
+  // company with more openings than one check reads. Edited in place; saved with the rest.
   const editRow = c => {
     const name = textInput(c.name, c.board), careers = textInput(c.careers, "https://… (only if its board's pages are offline)");
     name.oninput = () => { c.name = name.value.trim(); };
     careers.oninput = () => { c.careers = careers.value.trim(); };
+    let words = null;
+    if ((s.word_search || []).includes(c.source)) {
+      words = textInput((c.search_words || []).join(", "), "Search words, e.g. robotics, compiler engineer");
+      words.setAttribute("aria-label", "Search words");
+      words.oninput = () => { c.search_words = words.value.split(",").map(w => w.trim()).filter(Boolean); };
+    }
     setTimeout(() => name.focus());
     return h("div", { class: "company editing" }, h("div", { class: "who" },
-      h("span", {}, `${c.source}:${c.board}`), name, careers),
+      h("span", {}, `${c.source}:${c.board}`), name, careers, words,
+      words ? h("span", { class: "words-hint" }, "Search words, separated by commas: this company's own search is " +
+        `asked for each too, for one with more openings than a check reads (at most ${s.max_search_words}).`) : null),
       h("button", { class: "btn", onclick: () => { editing = null; drawCompanies(); } }, "Done"));
   };
   // A board that fails or is paused (c.health, see failures.py) says so in plain words under its name, with Retry now,
@@ -13613,8 +13626,10 @@ function renderSettings() {
     h("div", { class: "company" + (c.error ? " bad" : "") + (c.health || HEALTH_SOLVED.has(`${c.source}:${c.board}`) ? " health" : ""), title: c.error || null }, monogram(c.name || c.board),
       h("div", { class: "who" }, h("b", {}, c.name || c.board), h("span", {}, `${c.source}:${c.board}`),
         c.careers ? h("span", { title: "Its jobs link to the company's own careers site" }, link(c.careers, "careers site ↗")) : null,
+        c.search_words && c.search_words.length ? h("span", { class: "also",
+          title: `Its own search is also asked for: ${c.search_words.join(", ")}` }, icon("search", 11), c.search_words.join(", ")) : null,
         c.error ? h("span", { class: "err" }, "Unknown source: update jobwatch or remove") : null),
-      h("button", { class: "x", title: `Edit ${c.name || c.board}'s name or careers link`, "aria-label": "Edit",
+      h("button", { class: "x", title: `Edit ${c.name || c.board}'s ${(s.word_search || []).includes(c.source) ? "name, careers link or search words" : "name or careers link"}`, "aria-label": "Edit",
         onclick: () => { editing = i; drawCompanies(); } }, icon("pencil", 13)),
       h("button", { class: "x", title: `Stop watching ${c.name || c.board}`, "aria-label": "Remove",
         onclick: () => { companies.splice(i, 1); editing = null; drawCompanies(); } }, "✕"),
@@ -14406,7 +14421,8 @@ document.getElementById("fetchBtn").onclick = async () => {
     const failed = Object.keys(r.errors).length, warned = Object.keys(r.warnings || {}).length;
     status.textContent = `${r.new} new of ${r.jobs.toLocaleString()} open jobs` + (failed ? ` · ${failed} failed` : "") +
       (warned ? ` · ${warned} to look at` : "");
-    status.title = [...Object.entries(r.errors), ...Object.entries(r.warnings || {})].map(([b, e]) => `${b}: ${e}`).join("\n");
+    status.title = [...Object.entries(r.errors), ...Object.entries(r.warnings || {}), ...Object.entries(r.cut || {})]
+      .map(([b, e]) => `${b}: ${e}`).join("\n");
     tab = "today"; lastTab = null; await render();
     if (r.new) { toast(`✨ ${r.new} new job${r.new === 1 ? "" : "s"} to look at`, null, "win"); confetti(btn, { count: 40, power: .6 }); }
     else toast("No new jobs since the last check. Fresh ones land every day.", null, "onward");

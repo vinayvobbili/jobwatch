@@ -191,12 +191,14 @@ class Listed(list):
     listed past the cap: they are still on the board, so Store.sync neither closes them nor leaves them marked (a
     big careers site's sitemap lists every role in one file, and the ones past the cap had read as closed). `cut`:
     the rest of the list was never asked for (a searched board with more results than the cap), so which roles it
-    still holds isn't known and a role missing from the read isn't taken as closed."""
+    still holds isn't known and a role missing from the read isn't taken as closed. `cut_terms`: the search terms
+    whose results were cut ("" is the whole board), for a board read by searching."""
 
-    def __init__(self, jobs, also=(), cut=False):
+    def __init__(self, jobs, also=(), cut=False, cut_terms=()):
         super().__init__(jobs)
         self.also = frozenset(also)
-        self.cut = cut
+        self.cut_terms = tuple(cut_terms)
+        self.cut = bool(cut or self.cut_terms)
 
 
 RETRIES = 5  # a board that says "slow down" (429) or "busy" (503) is asked again, waiting longer each time (~1 min)
@@ -555,14 +557,15 @@ def _details(items: list, read: Callable, workers: int = 4) -> list:
 def fetch_workday(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     get = get or get_json
     api, public, tenant = _workday_parts(board)
-    postings, cut = {}, False
+    postings, cut = {}, []
     for term in search or [""]:
         def page(offset, term=term):
             d = get(f"{api}/jobs", body={"appliedFacets": {}, "limit": WORKDAY_PAGE, "offset": offset,
                                          "searchText": term})
             return d.get("jobPostings") or [], d.get("total") or 0
         results = _search_all(page, WORKDAY_PAGE, cap)
-        cut |= results.cut
+        if results.cut:
+            cut.append(term)
         for p in results:
             if p.get("externalPath"):
                 postings.setdefault(p["externalPath"].rsplit("_", 1)[-1], p)
@@ -578,17 +581,42 @@ def fetch_workday(board: str, get=None, search=(), wanted=None, known=None, cap=
         if wanted and not wanted(j.title):
             return j  # listed, not read: the title filter drops it anyway
         return _unread_if_refused(lambda: _workday_read(j, api, p["externalPath"], get), j)
-    return Listed(_details(list(postings.items()), job), cut=cut)
+    return Listed(_details(list(postings.items()), job), cut_terms=cut)
 
 
 def search_totals(source: str, board: str, terms: list[str], get=None) -> dict[str, int] | None:
     """How many postings the board says it lists for each search term ("" is the whole board), one request a term,
-    to set against how many a read takes (SEARCH_CAP a term); None for a source not asked (only Workday is)."""
-    if source != "workday":
+    to set against how many a read takes (SEARCH_CAP a term); None for a source whose list doesn't say. A Jibe site
+    has no search: only the whole board ("") is counted."""
+    get = get or get_json
+    if source == "workday":
+        api = _workday_parts(board)[0]
+
+        def total(term):
+            return get(f"{api}/jobs", body={"appliedFacets": {}, "limit": WORKDAY_PAGE, "offset": 0,
+                                            "searchText": term}).get("total")
+    elif source == "eightfold":
+        api, domain = _eightfold_parts(board)
+
+        def total(term):
+            return ((get(_eightfold_search(api, domain, term, 0)) or {}).get("data") or {}).get("count")
+    elif source == "oracle":
+        api, site, _ = _oracle_parts(board)
+
+        def total(term):
+            return _oracle_page(get, api, site, term, 0).get("TotalJobsCount")
+    elif source == "amazon":
+        anywhere = _amazon_anywhere(board)
+
+        def total(term):
+            return _amazon_page(get, term, 0, anywhere).get("hits")
+    elif source == "jibe":
+        def total(term):
+            return (get(_jibe_url(board, 0)) or {}).get("totalCount")
+        terms = [""]
+    else:
         return None
-    api = _workday_parts(board)[0]
-    return {term: (get or get_json)(f"{api}/jobs", body={"appliedFacets": {}, "limit": WORKDAY_PAGE, "offset": 0,
-                                                        "searchText": term}).get("total") or 0 for term in terms}
+    return {term: total(term) or 0 for term in terms}
 
 
 def _workday_read(j: Job, api: str, path: str, get) -> Job:
@@ -679,14 +707,13 @@ def _eightfold_posting(board: str, pid: str, get) -> Job:
 def fetch_eightfold(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     get = _paced(get or get_json, EIGHTFOLD_GAP)
     api, domain = _eightfold_parts(board)
-    positions, cut = {}, False
+    positions, cut = {}, []
     stopped = None  # the error a rate-limited board stopped with, once some pages were read
     for term in search or [""]:
         offset, total = 0, 1
         while offset < min(total, cap) and not stopped:
-            url = f"{api}/search?domain={quote(domain)}&query={quote(term)}&start={offset}&sort_by=timestamp"
             try:
-                d = (get(url) or {}).get("data") or {}
+                d = (get(_eightfold_search(api, domain, term, offset)) or {}).get("data") or {}
             except SourceError as e:
                 if not positions or isinstance(e, (NotFound, Refused)):
                     raise
@@ -696,7 +723,8 @@ def fetch_eightfold(board: str, get=None, search=(), wanted=None, known=None, ca
             for p in found:
                 positions.setdefault(str(p["id"]), p)
             offset = offset + EIGHTFOLD_PAGE if found else total
-        cut |= total > cap
+        if total > cap:
+            cut.append(term)
 
     backfill = [EIGHTFOLD_BACKFILL]  # re-reads left this run: a big board's stored jobs are caught up over a few runs
 
@@ -723,7 +751,11 @@ def fetch_eightfold(board: str, get=None, search=(), wanted=None, known=None, ca
     jobs = _details(list(positions.items()), job, EIGHTFOLD_WORKERS)
     if stopped:
         raise Partial(f"{stopped}; kept the {len(jobs)} newest roles, older ones stay as they were", jobs)
-    return Listed(jobs, cut=cut)
+    return Listed(jobs, cut_terms=cut)
+
+
+def _eightfold_search(api: str, domain: str, term: str, offset: int) -> str:
+    return f"{api}/search?domain={quote(domain)}&query={quote(term)}&start={offset}&sort_by=timestamp"
 
 
 # -- Jibe (Google's careers-site product, over iCIMS and others): board is the site's host, e.g.
@@ -747,12 +779,16 @@ def _text_remote(text: str) -> bool:
     return bool(_REMOTE_TEXT.search(text)) and not _NOT_REMOTE_TEXT.search(text)
 
 
+def _jibe_url(board: str, offset: int) -> str:
+    return f"https://{board}/api/jobs?page={offset // JIBE_PAGE + 1}&limit={JIBE_PAGE}"
+
+
 def fetch_jibe(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     """Every role on a Jibe careers site. Small enough to read whole, so `search` and `wanted` aren't needed."""
     get = get or get_json
 
     def page(offset):
-        d = get(f"https://{board}/api/jobs?page={offset // JIBE_PAGE + 1}&limit={JIBE_PAGE}") or {}
+        d = get(_jibe_url(board, offset)) or {}
         if not isinstance(d, dict):  # some other site's /api/jobs: not a Jibe site (see probe)
             raise SourceError(f"{board}: not a Jibe careers site")
         return [j.get("data") or {} for j in d.get("jobs") or []], d.get("totalCount") or 0
@@ -864,10 +900,11 @@ def fetch_smartrecruiters(board: str, get=None, search=(), wanted=None, known=No
     role, up to `cap`, with no terms), reading in full the ones whose titles pass `wanted` and aren't `known`."""
     get = get or get_text
     listed: dict[str, tuple[str, str, str]] = {}
-    cut = False
+    cut = []
     for term in search or [""]:
         found = _sr_listed(board, term, get, cap)
-        cut |= len(found) >= cap
+        if len(found) >= cap:
+            cut.append(term)
         for item in found:
             listed.setdefault(item[0], item)
 
@@ -880,7 +917,7 @@ def fetch_smartrecruiters(board: str, get=None, search=(), wanted=None, known=No
         if wanted and not wanted(j.title):
             return j
         return _unread_if_refused(lambda: _sr_read(j, get), j)
-    return Listed(_details(list(listed.values()), job), cut=cut)
+    return Listed(_details(list(listed.values()), job), cut_terms=cut)
 
 
 def _sr_meta(page: str, prop: str) -> str:
@@ -948,17 +985,14 @@ def _oracle_remote(r: dict, places: list[str]) -> bool | None:
 def fetch_oracle(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     get = get or get_json
     api, site, pod = _oracle_parts(board)
-    reqs, cut = {}, False
+    reqs, cut = {}, []
     for term in search or [""]:
-        # the finder's own separators (, ;) and quotes can't be in a keyword
-        keyword = quote(" ".join(re.sub(r'[",;]', " ", term).split()), safe="")
-        def page(offset, keyword=keyword):
-            d = ((get(f"{api}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations"
-                      f"&finder=findReqs;siteNumber={site},limit={ORACLE_PAGE},offset={offset}"
-                      + (f",keyword={keyword}" if keyword else "")) or {}).get("items") or [{}])[0]
+        def page(offset, term=term):
+            d = _oracle_page(get, api, site, term, offset)
             return d.get("requisitionList") or [], d.get("TotalJobsCount") or 0
         results = _search_all(page, ORACLE_PAGE, cap, ORACLE_WORKERS)
-        cut |= results.cut
+        if results.cut:
+            cut.append(term)
         for r in results:
             if r.get("Id"):
                 reqs.setdefault(str(r["Id"]), r)
@@ -975,7 +1009,16 @@ def fetch_oracle(board: str, get=None, search=(), wanted=None, known=None, cap=S
         if wanted and not wanted(j.title):
             return j
         return _unread_if_refused(lambda: _oracle_read(j, api, site, get), j)
-    return Listed(_details(list(reqs.items()), job, ORACLE_WORKERS), cut=cut)
+    return Listed(_details(list(reqs.items()), job, ORACLE_WORKERS), cut_terms=cut)
+
+
+def _oracle_page(get, api: str, site: str, term: str, offset: int) -> dict:
+    """One page of the requisitions a keyword finds ("": all of them), with how many there are (TotalJobsCount)."""
+    # the finder's own separators (, ;) and quotes can't be in a keyword
+    keyword = quote(" ".join(re.sub(r'[",;]', " ", term).split()), safe="")
+    return ((get(f"{api}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations"
+                 f"&finder=findReqs;siteNumber={site},limit={ORACLE_PAGE},offset={offset}"
+                 + (f",keyword={keyword}" if keyword else "")) or {}).get("items") or [{}])[0]
 
 
 def _oracle_read(j: Job, api: str, site: str, get) -> Job:
@@ -2266,20 +2309,26 @@ def fetch_amazon(board: str, get=None, search=(), wanted=None, known=None, cap=S
     first and up to `cap` a term; its newest with no terms. A result has the role's full text, so nothing more
     is read and `known` isn't needed; a role whose title fails `wanted` is kept without its text."""
     get = get or get_json
-    anywhere, found, cut = _amazon_anywhere(board), {}, False
+    anywhere, found, cut = _amazon_anywhere(board), {}, []
     for term in search or [""]:
         def page(offset, term=term):
-            d = get(_amazon_url(term, offset, anywhere)) or {}
-            if d.get("error"):
-                raise SourceError(f"amazon.jobs: {d['error']}")
+            d = _amazon_page(get, term, offset, anywhere)
             return d.get("jobs") or [], d.get("hits") or 0
         results = _search_all(page, AMAZON_PAGE, cap, AMAZON_WORKERS)
-        cut |= results.cut
+        if results.cut:
+            cut.append(term)
         for p in results:
             if p.get("id_icims"):
                 found.setdefault(str(p["id_icims"]), p)
     return Listed([_amazon_job(p, board, read=not (wanted and not wanted((p.get("title") or "").strip())))
-                   for p in found.values()], cut=cut)
+                   for p in found.values()], cut_terms=cut)
+
+
+def _amazon_page(get, term: str, offset: int, anywhere: bool) -> dict:
+    d = get(_amazon_url(term, offset, anywhere)) or {}
+    if d.get("error"):
+        raise SourceError(f"amazon.jobs: {d['error']}")
+    return d
 
 
 def _amazon_posting(pid: str, board: str, get) -> Job:
@@ -2851,6 +2900,8 @@ class Source:
     posts: bool = False
     # Read newest first, only partway (a VC portfolio board): a job missing from a read hasn't closed.
     newest_first: bool = False
+    # The board's own search is asked for each search term, so a watchlist entry may add search_words to them.
+    word_search: bool = False
     # Settings its fetch takes besides the common ones (fetch's keyword arguments): the places to search for, the
     # most search pages to read. A source that doesn't list one is never passed it.
     options: tuple[str, ...] = ()
@@ -2865,17 +2916,18 @@ SOURCES = {
                     parse_ashby, "https://jobs.ashbyhq.com/{board}", hosted=ASHBY_HOSTED),
     "workable": Source("workable", "https://apply.workable.com/api/v1/widget/accounts/{board}?details=true",
                        parse_workable, "https://apply.workable.com/{board}/"),
-    "workday": Source("workday", "", None, "https://{tenant}.{pod}.myworkdayjobs.com/{site}", fetch_workday),
+    "workday": Source("workday", "", None, "https://{tenant}.{pod}.myworkdayjobs.com/{site}", fetch_workday,
+                      word_search=True),
     "eightfold": Source("eightfold", "", None, "https://{tenant}.eightfold.ai/careers?domain={domain}",
-                        fetch_eightfold),
+                        fetch_eightfold, word_search=True),
     "jibe": Source("jibe", "", None, "https://{board}/careers-home/jobs", fetch_jibe),
     "rippling": Source("rippling", "", None, "https://ats.rippling.com/{board}/jobs", fetch_rippling),
     "google": Source("google", "", None, GOOGLE_JOBS, fetch_google),
-    "amazon": Source("amazon", "", None, AMAZON_JOBS + "/en/search", fetch_amazon),
+    "amazon": Source("amazon", "", None, AMAZON_JOBS + "/en/search", fetch_amazon, word_search=True),
     "oracle": Source("oracle", "", None, "https://{pod}.oraclecloud.com/hcmUI/CandidateExperience/en/sites/{site}",
-                     fetch_oracle),
+                     fetch_oracle, word_search=True),
     "smartrecruiters": Source("smartrecruiters", "", None, "https://careers.smartrecruiters.com/{board}",
-                              fetch_smartrecruiters),
+                              fetch_smartrecruiters, word_search=True),
     "avature": Source("avature", "", None, "https://{board}/SearchJobs", fetch_avature,
                       options=("places", "max_pages")),
     "icims": Source("icims", "", None, "https://{host}/jobs/search", fetch_icims),

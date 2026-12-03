@@ -28,6 +28,7 @@ from . import (
     linkedin,
     quiet,
     scorecontext,
+    searchwords,
     softtraits,
     sources,
     suggest,
@@ -50,6 +51,7 @@ from .filters import (
     staffing_firm,
     staffing_warning,
     title_ok,
+    word_limited,
 )
 from .localday import local_day
 from .models import Job
@@ -74,6 +76,7 @@ class FetchReport:
     kinds: dict[str, str] = field(default_factory=dict)  # "source:board" -> why it failed (see failures.classify)
     paused: list[str] = field(default_factory=list)  # boards this check paused (see failures.should_pause)
     resumed: list[str] = field(default_factory=list)  # paused boards whose weekly retry found them answering
+    cut: dict[str, str] = field(default_factory=dict)  # "source:board" -> its read was cut (searchwords.cut_line)
 
 
 MAILBOX = "alerts.imap"  # the errors key for a mailbox that couldn't be read
@@ -360,7 +363,11 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
                 report.warnings[b.entry] = offline_warning(b)
             report.boards += 1
             report.jobs += len(jobs)
-            whole = b.entry not in partial and not src.newest_first and not getattr(jobs, "cut", False)
+            if line := searchwords.cut_line(b, jobs):
+                report.cut[b.entry] = line
+            # a read that isn't the whole board (stopped, cut, or asked by words alone) closes nothing it left out
+            words_only = word_limited(b, board_reads(b, cfg.filters_of(b)))
+            whole = not (b.entry in partial or src.newest_first or getattr(jobs, "cut", False) or words_only)
             keys = set(found := store.sync(b.source, b.board, jobs, close_missing=whole,
                                            spare=FOLLOWED if src.search else ()))
             report.new += found
@@ -445,6 +452,7 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
               + ([f"{plural(len(repeated), 'board')} still failing the same way as before: {', '.join(repeated)}. "
                   "They are listed under Boards needing attention."] if repeated else [])
               + [f"Look at: {b}: {w}" for b, w in report.warnings.items()]
+              + [f"Cut: {b}: {line}" for b, line in report.cut.items()]
               + ([f"{report.jobs:,} open jobs, {checked} new, {checked - len(yours)} hidden by your filters"]
                  if report.boards else []), by=by,
               notable=not report.boards and bool(boards) and not only,  # every board failed: no network, or worse
@@ -752,8 +760,12 @@ def _listed(job: Job, get, boards: dict) -> list[Job]:
     return boards[k]
 
 
-def _open_ids(job: Job, get, boards: dict) -> set[str]:
-    return {j.id for j in _listed(job, get, boards)}
+def _on_board(job: Job, get, boards: dict) -> bool | None:
+    """Whether the job is in its board's list now; None when it isn't but the list was cut, so it may be past it."""
+    listed = _listed(job, get, boards)
+    if any(j.id == job.id for j in listed):
+        return True
+    return None if getattr(listed, "cut", False) else False
 
 
 # A posting tracked this long before the job it might repost closed was open alongside it: another opening.
@@ -846,7 +858,7 @@ def still_open(job: Job, get=None, page=None, boards: dict | None = None,
         except sources.NotFound:
             return False
     if job.source in sources.SOURCES:
-        return job.id in _open_ids(job, get, boards)
+        return _on_board(job, get, boards)
     if not job.url or linkedin.job_id(job.url):
         return None
     if not sources.detect(job.url):
@@ -945,7 +957,10 @@ def check_postings(store: Store, statuses: tuple[str, ...] = CHECKED,
                 pages[job.source, job.company] = hosted.check(job.source, job.company)
             if mark_hosted(job, pages[job.source, job.company], careers.get((job.source, job.company), "")):
                 store.update(job)
-        if up is None:
+        if up is None and job.source in sources.SOURCES and job.source not in (*BY_PAGE, "vc"):
+            out.append(Check(job, "unknown", "its board has more roles than a read takes, and it isn't among those "
+                             "read: check it yourself"))
+        elif up is None:
             out.append(Check(job, "unknown", "no link jobwatch can read" if not job.url else "jobwatch can't read "
                              "that site: check it yourself"))
         elif store.set_closed(job.key, not up):

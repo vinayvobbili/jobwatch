@@ -254,6 +254,44 @@ What it can't do, honestly:
 Nothing is deleted without you: pausing only skips the board, and your `jobwatch.yaml` is never changed by it. The
 counts live in jobwatch's own database; `jobwatch fetch` lists failed, paused and resumed boards the same way.
 
+## Search words for a big board
+
+One read of a searched board returns at most 1,000 results a search. A company with many thousands of openings may
+add that many in a day or two, and a title filter written as a regex is applied only to what was read, so a role
+that fits can pass by unseen. `search_words` asks the board's own search for each word too:
+
+```yaml
+companies:
+  - board: workday:initech.wd5/External
+    name: Initech
+    search_words: [robotics, compiler engineer]
+```
+
+- Each word is one search on the company's side (its idea of a match, usually the title and the posting's text),
+  read up to 1,000 results. A board takes at most 10 words. Each costs requests on every check, so a few specific
+  ones beat many broad ones.
+- Words only add. A check still asks what it asked before (a search for each plain-word title filter, or else the
+  whole board's newest 1,000) and merges the words' results with it, each role once. Your filters then judge every
+  role as usual.
+- A role missing from a read that was cut, or from a board read by words alone (no whole-board search), is never
+  marked closed.
+- Boards of these sources take them: `workday`, `eightfold`, `oracle`, `amazon` and `smartrecruiters`. Other boards
+  are read whole, or have no search to ask.
+
+```sh
+jobwatch search-words --cut                               # which watched boards have more roles than a read takes
+jobwatch search-words --cut robotics compiler --dry-run   # try words on each of them: what they add, which to keep
+jobwatch search-words Initech robotics --dry-run          # what a word would find that the plain read misses
+jobwatch search-words Initech robotics --dry-run --read   # and read those postings: how many pass every filter
+jobwatch search-words Initech robotics "compiler engineer"  # save them (they replace the board's words)
+jobwatch search-words Initech                             # show them
+jobwatch search-words Initech --clear                     # take them off
+```
+
+`--cut` and `--dry-run` save nothing. In the page's Settings, editing such a company shows a box for its words, and
+the MCP server's `add_board` takes `search_words`. A check that cuts a board's read says so, in its output and on
+Activity, and `jobwatch why <posting link>` says when search words would help.
+
 ## Filters for one board
 
 A board can have filters of its own, for jobs your usual ones would hide: a college's adjunct openings, say,

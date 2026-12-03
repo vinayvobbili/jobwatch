@@ -4,8 +4,9 @@
 
 `jobwatch-mcp` offers these tools to Claude Code or any MCP client:
 
-- **Watchlist:** `find_board`, `list_boards`, `add_board`, `remove_board`, `list_suggested_boards`,
-  `dismiss_suggested_board`
+- **Watchlist:** `find_board`, `list_boards`, `add_board` (with `search_words` for a board that has
+  [more roles than one read takes](watchlist.md#search-words-for-a-big-board)), `remove_board`,
+  `list_suggested_boards`, `dismiss_suggested_board`
 - **New jobs:** `fetch_jobs`, `import_job_alerts`, `import_job_list`, `list_unplaced_jobs` (the list jobs not found on
   their company's board, with why), `get_digest`, `get_job`, `list_jobs`, `list_skill_gaps`
 - **Applying:** `mark_job`, `mark_company_jobs` (a status for every job at one company), `list_queued_jobs`, `check_postings`, `add_application`, `list_applications`,

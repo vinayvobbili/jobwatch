@@ -35,6 +35,7 @@ def fetch_summary(r: FetchReport) -> str:
     out += [f"  paused {board}: it stays on the watchlist and is asked again once a week" for board in r.paused]
     out += [f"  resumed {board}: it answers again" for board in r.resumed]
     out += [f"  warning {board}: {text}" for board, text in r.warnings.items()]
+    out += [f"  cut {board}: {text}" for board, text in r.cut.items()]
     return "\n".join(out)
 
 

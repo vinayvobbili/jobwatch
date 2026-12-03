@@ -32,6 +32,8 @@ class ConfigError(ValueError):
 
 
 MAX_PAGES = 5000  # the most search pages of one Avature portal a board may ask to read
+# The most search_words one board may have: each is a search of its own, up to sources.SEARCH_CAP results a check.
+MAX_SEARCH_WORDS = 10
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,9 @@ class Board:
     # An Avature portal lists its results a few at a time: how many search pages of it are read at most (0: the
     # default, sources.AVATURE_PAGES). A list that stops at the limit is said not to be the whole board.
     max_pages: int = field(default=0, compare=False)
+    # Words the board's own search is asked for too, besides what the filters ask for (filters.board_reads): for a
+    # board with more roles than one read returns. Only for a source with a search (Source.word_search).
+    search_words: tuple[str, ...] = field(default=(), compare=False)
 
     @property
     def label(self) -> str:
@@ -1157,7 +1162,33 @@ def _board(entry, path: Path, strict: bool = True) -> Board:
     if isinstance(pages, bool) or not isinstance(pages, int) or not 0 <= pages <= MAX_PAGES:
         raise ConfigError(f"{path}: {entry['source']}:{entry['board']}: max_pages is how many search pages of a "
                           f"portal are read at most, a whole number from 1 to {MAX_PAGES}, got {pages!r}")
-    return Board(str(entry["source"]), str(entry["board"]), entry.get("name") or "", careers, dict(own), pages)
+    words = _search_words(entry.get("search_words"), entry, path)
+    return Board(str(entry["source"]), str(entry["board"]), entry.get("name") or "", careers, dict(own), pages, words)
+
+
+def _search_words(raw, entry: dict, path: Path) -> tuple[str, ...]:
+    """search_words: a word or a list of them ([AI, security automation]), each said once whatever its case."""
+    if raw is None or raw == []:
+        return ()
+    where = f"{path}: {entry['source']}:{entry['board']}"
+    source = SOURCES.get(entry["source"])
+    if not (source and source.word_search):
+        takes = ", ".join(n for n, s in SOURCES.items() if s.word_search)
+        raise ConfigError(f"{where}: search_words is for a board with a search of its own ({takes})")
+    listed = [raw] if isinstance(raw, str) else raw
+    if isinstance(listed, list):
+        words = [" ".join(w.split()) for w in _texts(listed, f"{entry['source']}:{entry['board']}: search_words", path)]
+    if not isinstance(listed, list) or any(isinstance(w, (list, dict, type(None))) for w in listed) or not all(words):
+        raise ConfigError(f"{where}: search_words are words to search the board for, such as "
+                          f"[AI, security automation], got {raw!r:.80}")
+    seen: dict[str, str] = {}
+    for w in words:
+        seen.setdefault(w.lower(), w)
+    once = tuple(seen.values())
+    if len(once) > MAX_SEARCH_WORDS:
+        raise ConfigError(f"{where}: at most {MAX_SEARCH_WORDS} search_words (each is a search of its own, at every "
+                          f"check), got {len(once)}")
+    return once
 
 
 def _texts(raw, name: str, path: Path) -> list[str]:
@@ -1228,11 +1259,12 @@ def _tracks(raw, base: dict, path: Path) -> list[tuple[list[str], Filters]]:
 def _item(b: Board) -> str | dict:
     """A board as the watchlist writes it: "greenhouse:stripe", or a mapping when it has a name, careers link or
     filters of its own."""
-    if not (b.name or b.careers or b.filters or b.max_pages):
+    if not (b.name or b.careers or b.filters or b.max_pages or b.search_words):
         return b.entry
     return {"source": b.source, "board": b.board, **({"name": b.name} if b.name else {}),
             **({"careers": b.careers} if b.careers else {}), **({"filters": b.filters} if b.filters else {}),
-            **({"max_pages": b.max_pages} if b.max_pages else {})}
+            **({"max_pages": b.max_pages} if b.max_pages else {}),
+            **({"search_words": list(b.search_words)} if b.search_words else {})}
 
 
 FETCH_EVERY = timedelta(hours=6)  # fetch_every's default
@@ -1508,20 +1540,31 @@ def _same(entry, board: Board, path: Path) -> bool:
     return (b.source, b.board) == (board.source, board.board)
 
 
-def add_board(path: Path, entry: str, name: str = "", careers: str = "") -> Config:
+def add_board(path: Path, entry: str, name: str = "", careers: str = "",
+              search_words: list[str] | None = None) -> Config:
     """Add a board ("greenhouse:stripe", as find_board gives it) to the watchlist, creating the file if needed.
-    careers: the company's own careers site, for a board whose hosted job pages are offline. Adding one that's
-    already there only updates its name and careers link, when given; the rest of its entry is kept."""
-    new = _board({"board": entry, "careers": careers}, path)  # checks the careers link too
+    careers: the company's own careers site, for a board whose hosted job pages are offline. search_words: words its
+    own search is asked for too (None: left as they are; []: none). Adding one that's already there only updates its
+    name, careers link and search words, when given; the rest of its entry is kept."""
+    # checks the careers link and the search words too
+    new = _board({"board": entry, "careers": careers, "search_words": search_words}, path)
     companies = _companies(path)
     at = next((i for i, e in enumerate(companies) if _same(e, new, path)), None)
     if at is None:
-        companies.append(_item(Board(new.source, new.board, name, new.careers)))
-    elif name or new.careers:
+        companies.append(_item(Board(new.source, new.board, name, new.careers, search_words=new.search_words)))
+    elif name or new.careers or search_words is not None:
         old = _board(companies[at], path, strict=False)
         companies[at] = _item(Board(new.source, new.board, name or old.name, new.careers or old.careers, old.filters,
-                                    old.max_pages))
+                                    old.max_pages, old.search_words if search_words is None else new.search_words))
     return save(path, {"companies": companies})
+
+
+def set_search_words(path: Path, entry: str, words: list[str]) -> Config:
+    """Replace a watched board's search_words ([]: take them off); the rest of its entry is kept."""
+    wanted = _board(entry, path, strict=False)
+    if not any(_same(e, wanted, path) for e in _companies(path)):
+        raise ConfigError(f"{entry!r} isn't on the watchlist")
+    return add_board(path, entry, search_words=list(words))
 
 
 def remove_board(path: Path, entry: str) -> Config:
@@ -1763,6 +1806,7 @@ companies:
   # - {source: greenhouse, board: stripe, name: Stripe}
   # - {board: ashby:acme, careers: https://acme.example/careers}   # its Ashby pages are offline: link here
   # - {board: greenhouse:initech, filters: {titles: [adjunct, instructor], min_salary: 0}}  # its own filters
+  # - {board: workday:initech.wd5/External, search_words: [robotics]}  # more roles than a read takes: search too
 
 # A kind of job judged by other filters wherever it comes from (an alert email's too), by its title:
 # tracks:

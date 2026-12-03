@@ -88,6 +88,7 @@ from . import (
     scorecontext,
     scorestate,
     scorestats,
+    searchwords,
     softtraits,
     sources,
     speech,
@@ -1511,6 +1512,67 @@ def cmd_why(args, cfg, store):
     """Why a posting isn't tracked: what the filters say of it, and whether a check's read of its board holds it."""
     v = whynot.explain(cfg, store, args.link)
     print(json.dumps(v, indent=2, ensure_ascii=False) if args.format == "json" else whynot.text(v))
+
+
+def cmd_search_words(args):
+    """A board's search words: shown, set or cleared (the watchlist is rewritten, the old one kept as .bak), tried
+    without saving (--dry-run), and which watched boards' reads are cut (--cut). See searchwords.py."""
+    from .challenge import board_named
+
+    cfg = config.load(args.config)
+
+    def tracked():  # which roles are tracked already, for a dry run: never creates or writes the database
+        return Store(cfg.state, read_only=True) if Path(cfg.state).expanduser().is_file() else None
+
+    if args.cut:
+        words = [w for w in (args.board, *args.words) if w]  # with --cut every word given is a word: no board
+        if words and not args.dry_run:
+            raise ValueError("--cut tries words only with --dry-run (it saves nothing): add it")
+        if args.dry_run:
+            if not words:
+                raise ValueError("name the words to try: jobwatch search-words --cut WORD... --dry-run")
+            store = tracked()
+            try:
+                got = searchwords.try_cut(cfg, store, words, read=args.read,
+                                          progress=lambda line: print(line, file=sys.stderr, flush=True))
+            finally:
+                if store:
+                    store.close()
+            text = searchwords.cut_text
+        else:
+            got, text = searchwords.survey(cfg), searchwords.survey_text
+        print(json.dumps(got, indent=2, ensure_ascii=False) if args.format == "json" else text(got))
+        return
+    if not args.board:
+        if args.clear or args.dry_run:
+            raise ValueError("name a board and the words: jobwatch search-words BOARD WORD... --dry-run")
+        rows = [b for b in cfg.boards if b.search_words]
+        print("\n".join(f"{b.entry}  {b.label}: {', '.join(b.search_words)}" for b in rows) if rows else
+              "No board has search words. `jobwatch search-words --cut` says which boards' reads are cut.")
+        return
+    b = board_named(cfg, args.board)
+    if args.dry_run:
+        words = args.words or list(b.search_words)
+        if not words:
+            raise ValueError("name a board and the words to try: jobwatch search-words BOARD WORD... --dry-run")
+        store = tracked()
+        try:
+            got = searchwords.try_words(cfg, store, b, words, read=args.read)
+        finally:
+            if store:
+                store.close()
+        print(json.dumps(got, indent=2, ensure_ascii=False) if args.format == "json"
+              else searchwords.try_text(got, args.show))
+        return
+    if args.words or args.clear:
+        new = config.set_search_words(cfg.path, b.entry, [] if args.clear else args.words)
+        words = board_named(new, b.entry).search_words
+        saved = f"({new.path}; the old file is kept as {new.path.name}.bak)"
+        print(f"{b.label} now also searches for {', '.join(map(repr, words))} {saved}: the next check reads them."
+              if words else f"{b.label} has no search words now {saved}.")
+        return
+    print(f"{b.entry}  {b.label}: " + (", ".join(b.search_words) if b.search_words else "no search words. Try some: "
+                                       + searchwords.command(b.entry)))
 
 
 def cmd_answers(args, cfg, store):
@@ -4065,6 +4127,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("board", metavar="BOARD", help="the board, by name or entry, as the watchlist has it")
     p.add_argument("--apply", action="store_true", help="drop them: copy the database first, then VACUUM")
     p.set_defaults(func=cmd_discard, read_only=True)
+
+    p = sub.add_parser("search-words", help="words a board's own search is asked for too, for a board with more roles "
+                       "than one read returns: show, set, try (--dry-run) or find the boards that need them (--cut)")
+    p.add_argument("board", nargs="?", metavar="BOARD", help="a watched board, by name or entry, as `jobwatch list` "
+                   "shows it; none: the boards that have search words")
+    p.add_argument("words", nargs="*", metavar="WORD", help="the words, one a search (quote a phrase): they replace "
+                   "the board's own, and the watchlist is rewritten (the old one kept as .bak)")
+    p.add_argument("--clear", action="store_true", help="take the board's search words off")
+    p.add_argument("--dry-run", action="store_true", help="save nothing: count the roles your title filters keep that "
+                   "the words (or the board's own) find and a read without them misses")
+    p.add_argument("--read", action="store_true", help="with --dry-run, read those postings in full and say how many "
+                   "pass every filter (a request each)")
+    p.add_argument("--show", type=int, default=20, metavar="N", help="with --dry-run, how many of those roles to list "
+                   "(default 20)")
+    p.add_argument("--cut", action="store_true", help="which watched boards have more roles than a check reads; with "
+                   "WORD... --dry-run, try those words on each of them")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_search_words, needs_config=False)
 
     p = sub.add_parser("why", help="why a role you saw elsewhere isn't tracked: reads the posting from its link, says "
                        "what your filters make of it and whether a check's read of its board holds it. Read-only")
