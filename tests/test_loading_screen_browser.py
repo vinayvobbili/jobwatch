@@ -67,6 +67,14 @@ def slow_today(browser, server, jobs):
         ctx.close()
 
 
+def run_and_settle(page, ms):
+    """The fake clock moved on `ms`, and the fade-ins that began meanwhile (the panel's, its tip's) over. They are CSS,
+    in real time: a box measured before then is still sliding, and two measured one after the other can seem to
+    overlap."""
+    page.clock.run_for(ms)
+    page.wait_for_function(f"({RUNNING_ANIMATIONS_JS})() === 0")
+
+
 def snap(page, name):
     """With JOBWATCH_SHOTS=<folder> set, the page is saved there as <name>.png, for looking at the panel."""
     if folder := os.environ.get("JOBWATCH_SHOTS"):
@@ -309,7 +317,7 @@ def test_the_label_is_small_muted_and_neutral_never_the_tips_accent(slow_today, 
 
 def test_the_label_sits_above_the_text_below_the_icon_and_is_read_first_as_a_phrase(slow_today):
     page = slow_today(seed=300)
-    page.clock.run_for(1500)
+    run_and_settle(page, 1500)
     order = page.eval_on_selector(f"{PANEL} .wait-line", "e => [...e.children].map(c => c.className.split(' ')[0])")
     assert order == ["wait-ico", "wait-kind", "wait-text"], order        # the reading order is the screen reader's too
     icon, label, text = (page.locator(f"{PANEL} .wait-line .{c}").bounding_box() for c in order)
@@ -340,7 +348,7 @@ TIP_FIT_JS = """() => {
 
 def test_every_tip_fits_the_fixed_height_and_the_panel_sits_clear_of_the_header(slow_today):
     page = slow_today(viewport={"width": 1280, "height": 720})
-    page.clock.run_for(2000)
+    run_and_settle(page, 2000)
     over, text = page.evaluate(TIP_FIT_JS)
     assert over <= 0, (over, text)                                      # even the longest tip stays inside the area
     for scroll in (0, 300):                                             # at rest and scrolled under the header
