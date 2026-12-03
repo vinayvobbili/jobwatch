@@ -69,6 +69,7 @@ from . import (
     offices,
     origin,
     outreach,
+    pagetrim,
     paysources,
     portals,
     prep,
@@ -100,6 +101,7 @@ from . import (
     softtraits,
     sources,
     speech,
+    staffingwhy,
     stories,
     storyfind,
     storyfit,
@@ -1483,6 +1485,27 @@ def cmd_ratings(args, cfg, store):
     found = ratings.plan(cfg, store, tuple(args.also), tuple(args.keep))
     copy = ratings.apply(cfg, store, found) if args.apply else None
     print(ratings.text(found, args.apply, copy))
+
+
+def cmd_trim_pages(args, cfg, store):
+    """`jobwatch trim-pages`: saved posting texts that run on into a job site's sidebar and footer, listed; cut with
+    --apply (pagetrim.py)."""
+    found = pagetrim.plan(store)
+    copy = pagetrim.apply(store, found) if args.apply else None
+    if args.format == "json":
+        print(json.dumps(pagetrim.to_dict(found, args.apply, copy), indent=2, ensure_ascii=False))
+        return
+    print(pagetrim.text(found, args.apply, copy))
+
+
+def cmd_staffing_why(args, cfg, store):
+    """`jobwatch staffing-why`: the companies with jobs guessed to be a staffing firm's, and the wording each guess
+    rests on (staffingwhy.py). Read-only."""
+    found = staffingwhy.scan(cfg, store, args.company or "", include_closed=not args.open)
+    if args.format == "json":
+        print(json.dumps([c.to_dict() for c in found], indent=2, ensure_ascii=False))
+        return
+    print(staffingwhy.text(found, args.limit))
 
 
 def cmd_pay_check(args, cfg, store):
@@ -4430,6 +4453,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--also", action="append", default=[], metavar="NAME", help="take the number off a name that "
                    "would be left (repeatable)")
     p.set_defaults(func=cmd_ratings, read_only=True)
+
+    p = sub.add_parser("trim-pages", help="saved posting texts that run on into a job site's own sidebar and footer "
+                       "(a page read while it was still loading): listed, and cut with --apply, after a copy of the "
+                       "database. Read-only without --apply")
+    p.add_argument("--apply", action="store_true", help="cut them: copy the database first")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_trim_pages, read_only=True)
+
+    p = sub.add_parser("staffing-why", help="why jobs are guessed to be a staffing firm's: the wording each guess "
+                       "rests on, by company, the companies with the most tracked jobs first. Read-only")
+    p.add_argument("company", nargs="?", help="only this company")
+    p.add_argument("--open", action="store_true", help="only jobs whose postings are still open")
+    p.add_argument("--limit", type=int, default=staffingwhy.LIMIT, metavar="N", help="companies listed "
+                   f"(default {staffingwhy.LIMIT})")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_staffing_why, read_only=True)
 
     p = sub.add_parser("logos", help="look up the company logos the page shows (from each company's own site), "
                        "for the companies named or every one with an open job")

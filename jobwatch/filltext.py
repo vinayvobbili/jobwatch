@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 from . import alerts, closed_phrases, sources
 from .models import Job
 from .store import MANUAL, Store
+from .text import without_site_chrome
 
 SITES = {"linkedin": "LinkedIn", "indeed": "Indeed"}
 STATUSES = ("new", "shown", "queued")  # the jobs one is about to look at or apply to
@@ -85,7 +86,7 @@ def posting_from_page(site: str, page_text: str) -> PagePosting:
     if s:
         rest = page_text[s.end():]
         e = end.search(rest)
-        text = (rest[:e.start()] if e else rest).strip()
+        text = without_site_chrome((rest[:e.start()] if e else rest).strip())
         if len(text) >= MIN_TEXT:
             said = closed_phrases.notice_in(page_text[:s.start()])  # the top card: everything above the description
             return PagePosting(site, with_pay(site, page_text[:s.start()], text), bool(said), said)

@@ -188,6 +188,20 @@ or jobwatch guessed), and in Apply next it goes after the other companies' jobs 
 "staffing firm: ask the client's name". It is never left out: a staffing firm's job can be a good one. The Undo in the
 toast, or `--no-staffing`, takes the mark off. See the watchlist guide for `staffing_firms`.
 
+The guess comes from what only an agency's posting says: it speaks for "our client", offers C2C or a W-2 contract,
+says contract-to-hire, or calls the company a staffing firm. Not from the same words said otherwise: an employer
+turning agencies or C2C away, asking for time at a staffing agency, or naming a team "Talent Solutions". To see the
+wording each guess rests on, by company:
+
+```
+jobwatch staffing-why                      # the companies with the most tracked jobs first: a big employer there
+jobwatch staffing-why "Globex"             # one company
+```
+
+A posting read from a LinkedIn page that was still loading can bring the site's sidebar and footer with it. New text
+is stored without them; `jobwatch trim-pages` lists what was kept before, and `--apply` cuts it, after a copy of the
+database.
+
 `dupes` only compares jobs inside one company. To match across companies:
 
 ```

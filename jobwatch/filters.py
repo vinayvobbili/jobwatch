@@ -475,14 +475,29 @@ def red_flags(job: Job, f: Filters) -> list[str]:
 
 STAFFING_WARNING = "staffing firm: ask the client's name, and full-time vs contract (W-2, C2C)"
 
-# What only an agency's posting says: it speaks for a client, or names the contract terms agencies sell.
+# What only an agency's posting says: it speaks for a client, names the contract terms agencies sell, or says the
+# company is an agency. "Staffing agency" or "talent solutions" alone say nothing: an employer turns agencies away in
+# those words, asks for time at one, or has a team of that name.
 _AGENCY_PHRASE = re.compile(
-    r"on behalf of (?:our|its|their) client|our client(?: is (?:seeking|looking|hiring)|,? an?\b)|"
+    r"(?P<behalf>on behalf of (?:our|its|their) client)|our client(?: is (?:seeking|looking|hiring)|,? an?\b)|"
     r"\bfor our client,? we are (?:seeking|looking|hiring)|"
     r"\bfor our client(?: in [\w ]{1,30})?,\s*an? (?:\w+ ){0,3}leader in the [^.\n]{1,60}\bspace\b|"
-    r"\bc2c\b|corp(?:oration)?[- ]to[- ]corp(?:oration)?|\bw-?2 (?:contract|only|or c2c)|contract[- ]to[- ]hire|"
-    r"(?:we are|is) an? (?:\w+ ){0,2}(?:staffing|recruiting) (?:firm|agency|company)|"
-    r"\b(?:staffing|talent) solutions\b|\brecruiting firm\b|\bstaffing (?:firm|agency)\b", re.I)
+    r"(?P<terms>(?<![\w-])c2c\b|corp(?:oration)?[- ]to[- ]corp(?:oration)?|\bw-?2 (?:contract|only|or c2c)|"
+    r"contract[- ]to[- ]hire)|"
+    r"(?:we are|we['’]re|\bis) an? (?:[\w-]+ ){0,3}(?:staffing|recruiting) (?:firm|agency|company)|"
+    r"\bas an? (?:[\w-]+ ){0,3}(?:staffing|recruiting) (?:firm|agency), (?:we|our)\b|"
+    r"\((?:an? )?(?:staffing|recruiting) (?:firm|agency)\)|"
+    r"\b(?:staffing|talent) solutions(?:,? (?:inc|llc|ltd)\b| (?:firm|company|provider|agency)\b|"
+    r"[^.\n]{0,40}\b(?:connects|matches|places)\b[^.\n]{0,60}\b(?:employers|clients|companies)\b)|"
+    r"(?:\bwe (?:provide|offer|deliver|speciali[sz]e in)|\bspeciali[sz]es in(?: providing)?|\bprovider of)"
+    r"(?: [\w&/-]+,?){0,5}? (?:staffing|talent) solutions\b", re.I)
+_CLAUSE_END = re.compile(r"[.;!?\n]|\bbut\b")
+# Terms a posting turns away ("No agencies or C2C", "C2C arrangements are not accepted").
+_REFUSED_BEFORE = re.compile(r"\b(?:no|not|cannot|unable)\b|n['’]t\b", re.I)
+_CHIP = re.compile(r"\b(?:chip|die)[- ]to[- ](?:chip|die)\b|\b(?:PCIe|NVLink|SerDes)\b", re.I)  # a chip's C2C link
+_REFUSED_AFTER = re.compile(r"(?:\b(?:not|never)|n['’]t)\s+(?:be(?:ing)?\s+)?(?:accepted|available|considered|"
+                            r"eligible|offered|supported|permitted|allowed|an option)\b", re.I)
+_HIRING = re.compile(r"\b(?:hir|recruit|seek|search|looking|position|role|opening|opportunit|candidate)", re.I)
 # Names that are an agency's alone, and ones (Talent, Solutions...) that any company might have.
 _AGENCY_NAME = re.compile(r"\b(?:staffing|recruiting|recruitment)(?: (?:group|inc\.?|llc|solutions))?$|"
                           r"^(?:the )?ladders(?:,? (?:inc|llc)\.?)?$", re.I)  # Ladders doesn't name its clients
@@ -508,12 +523,45 @@ def marked_staffing(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | 
     return excluded_company(job, list(names))
 
 
-def guessed_staffing(job: Job) -> bool:
-    """True when the posting looks like an agency's, by its text or its company's name alone (see staffing_firm)."""
+def staffing_evidence(job: Job) -> tuple[str, str, str] | None:
+    """What a guess that the posting is an agency's rests on: (rule, the wording that matched, the text around it).
+    The rule is "text" (what only an agency's posting says), "name" (a name that is an agency's alone) or "name and
+    text" (an ambiguous name, with a contract word in the posting). None: no guess."""
     name = job.display_company.strip()
     text = f"{job.listed_title}\n{job.description}"
-    return bool(_AGENCY_PHRASE.search(text) or _AGENCY_NAME.search(name)
-                or (_MAYBE_AGENCY_NAME.search(name) and _CONTRACT_WORDS.search(text)))
+    if m := _agency_wording(text):
+        return "text", " ".join(m.group(0).split()), _around(text, m)
+    if m := _AGENCY_NAME.search(name):
+        return "name", m.group(0), name
+    if _MAYBE_AGENCY_NAME.search(name) and (m := _CONTRACT_WORDS.search(text)):
+        return "name and text", m.group(0), _around(text, m)
+    return None
+
+
+def _agency_wording(text: str) -> re.Match | None:
+    """The first wording in a posting that only an agency's would use (_AGENCY_PHRASE). Not counted: contract terms
+    the posting turns away ("No C2C"), a chip's C2C link, and "on behalf of our client" said of work done for
+    clients, not of hiring."""
+    for m in _AGENCY_PHRASE.finditer(text):
+        before = _CLAUSE_END.split(text[max(0, m.start() - 80):m.start()])[-1]
+        after = _CLAUSE_END.split(text[m.end():m.end() + 80])[0]
+        if m["terms"] and (_REFUSED_BEFORE.search(before) or _REFUSED_AFTER.search(after)
+                           or _CHIP.search(f"{before} {after}")):
+            continue
+        if m["behalf"] and before.strip(" \t*•·-–\"'(") and not _HIRING.search(f"{before} {after}"):
+            continue
+        return m
+    return None
+
+
+def _around(text: str, m: re.Match, side: int = 80) -> str:
+    """A match with up to `side` characters of the text on each side of it, on one line."""
+    return " ".join(text[max(0, m.start() - side):m.end() + side].split())
+
+
+def guessed_staffing(job: Job) -> bool:
+    """True when the posting looks like an agency's, by its text or its company's name alone (see staffing_firm)."""
+    return staffing_evidence(job) is not None
 
 
 def staffing_source(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | None:

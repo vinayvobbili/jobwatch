@@ -34,6 +34,24 @@ _ROLE_WORD = re.compile(r"\b(?:engineer|developer|manager|scientist|designer|arc
 _LEAD_WORD = re.compile(r"\b(?:lead|head|director|vp|cto|chief)\b", re.I)
 
 
+# LinkedIn's own sidebar and footer, below everything about the job. A page read while the sections under the posting
+# were still loading has none of the headings that end a description, so these come in with its text; the footer's
+# menu ("Talent Solutions") once made an employer look like a staffing firm. Cut here, where text is stored, so it
+# holds for whatever read the page, an installed extension of any version included.
+_SITE_FOOTER = re.compile(r"^LinkedIn Corporation © \d{4}\s*$", re.M)
+_SITE_ASIDE = re.compile(r"^(?:Job search smarter with Premium|Looking for talent\?|"
+                         r"About\s+Accessibility\s+Talent Solutions)\s*$", re.M)
+
+
+def without_site_chrome(text: str) -> str:
+    """A posting's text without a job site's own sidebar and footer after it. Only a text holding LinkedIn's copyright
+    line, surely a page's, is cut: from its Premium offer, "Looking for talent?" or footer menu, whichever is first."""
+    if not (foot := _SITE_FOOTER.search(text)):
+        return text
+    first = _SITE_ASIDE.search(text, 0, foot.start())
+    return text[:(first or foot).start()].rstrip()
+
+
 def names_one_role(title: str) -> bool:
     """Does a post's title name one role? "Staff Engineers (Python)" and "Senior or Lead Data Engineer" do;
     "Designer + iOS Developer", "Engineering & Data Science" (a department) and "Multiple roles" don't."""

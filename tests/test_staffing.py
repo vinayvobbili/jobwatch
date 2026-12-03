@@ -35,6 +35,15 @@ def job(company: str = "Initech", text: str = "Build detection pipelines.", titl
     "for our client we are hiring a principal engineer.",
     "For our client, a leader in the enterprise technology space, we need an engineer.",
     "For our client in Boulder, a global leader in the consumer technology space, we are growing.",
+    "We’re a boutique recruiting agency in Boulder.",
+    "As a staffing firm, we place engineers.",
+    "Senior Engineer. Hooli People (staffing firm), Boulder, CO.",
+    "Company: Globex Talent Solutions Inc.",
+    "Hooli specializes in providing IT consulting, staffing solutions and software services.",
+    "We provide staffing solutions to employers.",
+    "Hooli is recruiting for this role on behalf of our client.",
+    "W2 only, no C2C.",
+    "Not sponsoring visas, but open to C2C.",
 ])
 def test_agency_phrases_are_flagged(text):
     assert staffing_firm(job("Globex", text)) == STAFFING_WARNING
@@ -64,6 +73,23 @@ def test_ambiguous_names_need_a_contract_word_in_the_text(name):
     ("Initech", "We are seeking a detection engineer. Ladders of seniority are clear here."),
     ("Ladders Holdings", "Build a platform for our customers."),
     ("Stepladders", "Build a platform for our customers."),
+    # an employer turning agencies and their terms away
+    ("Initech", "We do not accept unsolicited resumes from any staffing agency or recruiting firm."),
+    ("Initech", "If a resume is sent by a staffing firm with no signed agreement, no fee is owed."),
+    ("Initech", "No agencies or C2C. Interviews are on camera."),
+    ("Initech", "C2C and 1099 arrangements are not accepted."),
+    ("Initech", "This position is not available for Corp-to-Corp (C2C), Contract-to-Hire (C2H) or third parties."),
+    ("Initech", "This isn't a contract-to-hire role."),
+    # other things said in the same words
+    ("Initech", "Experience at a high-growth startup or a staffing firm is a plus."),
+    ("Initech", "2 years of recruiting, in-house or in a staffing agency environment."),
+    ("Initech", "You will scale innovative talent solutions across HR."),
+    ("Initech", "Join the Initech Talent Solutions team."),
+    ("Initech", "Validate links such as PCIe, NVLink-C2C and Ethernet."),
+    ("Initech", "Validate USB, C2C (Chip-to-Chip) and HDMI."),
+    ("Initech", "If something breaks, we work with product teams to fix the issue on behalf of our client."),
+    # a job site's own footer menu, kept with a posting read while the page was still loading
+    ("Initech", "Build things.\n\nAbout\n\nAccessibility\n\nTalent Solutions\n\nCommunity Guidelines"),
 ])
 def test_ordinary_postings_are_not_flagged(company, text):
     assert staffing_firm(job(company, text)) is None

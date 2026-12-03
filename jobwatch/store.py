@@ -21,7 +21,7 @@ from .models import Job
 from .package import POSTING, Package
 from .score import resume_family, unjudged
 from .sources import SOURCES, candidate_home, detect
-from .text import names_one_role, parse_pay
+from .text import names_one_role, parse_pay, without_site_chrome
 
 # queued: to apply to next. After applying: applied, then screening, interviewing, offer, or it ends: rejected (they
 # said no), withdrawn (you ended it) or closed (the company took the posting down: "Closed by company").
@@ -1664,7 +1664,7 @@ class Store:
         if job.source != MANUAL and job.description.strip():
             raise ValueError(f"{job.display_company}: {job.title} comes from its board, which gave its text, so "
                              "jobwatch keeps that")
-        job.description = text.strip()
+        job.description = without_site_chrome(text.strip())
         if posting:
             if job.salary_min is None and posting.salary_min is not None:
                 job.set_pay(posting.salary_min, posting.salary_max, posting.currency, posting.pay_per)
@@ -1936,7 +1936,8 @@ class Store:
             n += 1
             id_ = f"{base}-{n}"
         job = Job(source=MANUAL, company=board, id=id_, title=title, url=url, company_name=company,
-                  locations=[location.strip()] if location.strip() else [], description=description.strip())
+                  locations=[location.strip()] if location.strip() else [],
+                  description=without_site_chrome(description.strip()))
         if job.description and (pay := parse_pay(job.description)):
             job.set_pay(*pay[:2], "USD", pay[2])
         now = _now()
