@@ -147,7 +147,7 @@ def pay_lines(comp: dict | None, posted: tuple | None) -> list[dict]:
             lines.append(_line(key, label, payyear.span(*got), " ".join(comp[field].split())))
     year = payyear.breakdown(comp, posted) if comp else None
     shown = {name: year[name] for name in ("bonus", "equity", "signon")
-             if year and year[name]["state"] == payyear.VALUED and (year[name]["high"] or year[name].get("annual"))}
+             if year and year[name]["state"] == payyear.VALUED and year[name]["high"]}
     if not shown:
         return lines
     base, from_ = year["base"], {"offered": "the offer", "base": "the base you were told", "posted": "the posted range"}
@@ -156,7 +156,7 @@ def pay_lines(comp: dict | None, posted: tuple | None) -> list[dict]:
     if part := shown.get("bonus"):
         lines.append(_line("bonus", "Bonus a year", part["label"], part["text"]))
     if part := shown.get("equity"):
-        lines.append(_line("equity", "Equity a year", payyear.money(part["annual"]), part["detail"]))
+        lines.append(_line("equity", "Equity a year", payyear.span(part["low"], part["high"]), part["detail"]))
     if part := shown.get("signon"):
         lines.append(_line("signon", "One-time sign-on", part["label"], "Paid once: not in the total a year"))
     if year["total"] and len(year["total"]["includes"]) > 1:

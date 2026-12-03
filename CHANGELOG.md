@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **equity noted as "per year or grant not confirmed" was counted as a yearly figure** and added to the total a
+  year, because "per year" was read on its own. Words that leave the period open ("per year or grant", "annual or
+  total", "a year, not confirmed", "vesting not confirmed") now leave the equity or a dollar bonus "not valued", with
+  the reason, and out of the total. A range of equity ("30-40K a year") also gives a range now, not its high end.
 - Fixed: **a tab left open overnight stopped the 6:00 deploy.** `jobwatch deploy --if-idle` skipped with "you are in
   the page" because anything the open page asked for counted as use, and it asks for notices every minute with nobody
   there. Only your own mouse, keys, wheel or touch in the prod page count now.

@@ -56,7 +56,11 @@ secondary 20/share" --signon 15K` (made-up figures). The rules:
 - **Equity** is its value spread over its vesting: shares times the share price (the secondary, 409A or the like you
   typed, "20/share"), options by what the price is over the strike ("at 10 strike"), or a dollar grant ("$80K RSUs",
   "40K RSUs") as it is. The vesting is the years you said ("over 3 years"); with none said, **4 years, with no cliff
-  counted**, and the line says so. A figure said to be yearly ("$25K a year", "30K/yr") is taken as it is.
+  counted**, and the line says so. A figure said to be yearly ("$25K a year", "30K/yr") is taken as it is. A range
+  ("30-40K a year") gives a range. "per Dana" (who told you) is not a rate.
+- **A period left open** is never read as yearly: "per year or grant", "annual or total", "a year, not confirmed" and
+  the like leave the equity "not valued (per year or grant not said)", and a dollar bonus "not valued (per year or
+  total not said)". Type what you learn and it is valued.
 - **Sign-on** is one-time. It is shown apart and never in the total a year; only **first year** adds it.
 - **Total a year** = base + bonus + equity, each per year, with the parts it added up.
 

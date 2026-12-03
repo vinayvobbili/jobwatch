@@ -62,6 +62,83 @@ def test_equity_that_cannot_be_turned_into_a_number_says_why_and_is_never_guesse
     assert e["label"] == "not valued"
 
 
+@pytest.mark.parametrize("said", [
+    "30-40K per Dana Example; per year or grant not confirmed",
+    "40K per year or grant",
+    "40K a year or total?",
+    "$40K annual or total",
+    "$40K total or annual",
+    "40K annually or one-time",
+    "40K annual/total",
+    "$40K per year or per grant",
+    "40K a year or over 4 years",
+    "40K, grant or per year",
+    "40K per year or the whole grant",
+    "40K per year not confirmed",
+    "40K a year, not confirmed",
+    "40K a year (unconfirmed)",
+    "$40K yearly, to be confirmed",
+    "40K RSUs, whether annual hasn't been confirmed",
+    "$40K RSUs; period not specified",
+    "40K RSUs, didn't say if per year",
+])
+def test_a_period_left_open_is_not_read_as_yearly(said):
+    e = payyear.equity(said)
+    assert (e["state"], e["reason"], e["low"], e["high"]) == ("not valued", "per year or grant not said", None, None)
+    b = payyear.breakdown({"base": "180K", "equity": said})
+    assert b["total"]["low"] == b["total"]["high"] == 180000
+    assert "equity not valued (per year or grant not said)" in b["total"]["note"]
+
+
+@pytest.mark.parametrize("said", ["$80K RSUs, vesting not confirmed", "$80K RSUs, vesting unconfirmed",
+                                  "$80K RSUs over 4 years, not yet confirmed", "$80K RSUs; vesting TBC"])
+def test_a_vesting_not_confirmed_is_unclear(said):
+    assert payyear.equity(said)["reason"] == "vesting unclear"
+
+
+@pytest.mark.parametrize("said, annual", [
+    ("40K a year", 40000),
+    ("40K per year", 40000),
+    ("40K per year per Dana Example", 40000),
+    ("$40K a year, share count not confirmed", 40000),
+    ("98K RSUs over 3 years", 32667),
+    ("$80K grant over 4 years, not confirmed in writing", 20000),
+    ("40K per Dana Example", 10000),  # "per someone" is who said it, not a rate: the usual vesting is assumed
+    ("40K RSUs per the recruiter, over 4 years", 10000),
+])
+def test_yearly_words_and_grants_still_read_and_per_someone_is_no_rate(said, annual):
+    assert payyear.equity(said)["annual"] == annual
+
+
+def test_a_range_of_equity_gives_a_range_not_its_high_end():
+    e = payyear.equity("30-40K a year")
+    assert (e["low"], e["high"], e["annual"], e["grant"]) == (30000, 40000, None, None)
+    assert e["label"] == "about $30K–$40K a year" and e["detail"] == "$30K–$40K a year, as said"
+    e = payyear.equity("$60K to $80K RSUs over 4 years")
+    assert (e["low"], e["high"]) == (15000, 20000)
+    e = payyear.equity("1000-2000 RSU; secondary 20/share")
+    assert (e["low"], e["high"]) == (5000, 10000)
+    assert "1,000 RSU x $20 to 2,000 RSU x $20" in e["detail"]
+    assert payyear.equity("2026 - 40K RSUs")["annual"] == 10000  # a year and a figure, no range
+    b = payyear.breakdown({"base": "180K", "equity": "30-40K a year"})
+    assert (b["total"]["low"], b["total"]["high"]) == (210000, 220000)
+
+
+@pytest.mark.parametrize("said", ["15K per year or total not confirmed", "15K annual or one-time?",
+                                  "15K a year, not confirmed", "$15K; period unknown",
+                                  "10% per year or one-time"])
+def test_a_bonus_with_the_period_left_open_is_not_valued(said):
+    b = payyear.bonus(said, (180000, 180000))
+    assert (b["state"], b["reason"]) == ("not valued", "per year or total not said")
+
+
+@pytest.mark.parametrize("said, low", [("15K a year", 15000), ("15K per year per Dana Example", 15000),
+                                       ("15K target, start date not confirmed", 15000),
+                                       ("10% target, payout date not confirmed", 18000)])
+def test_a_yearly_bonus_still_reads(said, low):
+    assert payyear.bonus(said, (180000, 180000))["low"] == low
+
+
 def test_no_equity_is_not_given_never_zero():
     for said in (None, "", "  "):
         e = payyear.equity(said)

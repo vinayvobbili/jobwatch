@@ -4,7 +4,9 @@ never writes anything back.
 
 - base, bonus and equity are each worked out per year: a bonus percent is a share of the base for the year, however
   many times it is paid; equity is its value spread over its vesting (4 years when none is said, no cliff counted),
-  or taken as it is when it is said to be yearly;
+  or taken as it is when it is said to be yearly; a range gives a range;
+- words that leave the period open ("per year or grant", "annual or total", "per year not confirmed") are never read
+  as yearly: that equity or dollar bonus is not valued;
 - the sign-on is one-time: it is shown apart, and only the first year adds it;
 - a part that cannot be turned into a number says so plainly ("not valued", with the reason) and is left out of the
   total, never guessed; a part not given is "not given", never 0;
@@ -30,10 +32,34 @@ _OTHER = r"shares?|units?|stock|equity|grant"
 _COMP = re.compile(rf"(?<![\w.])(\$)?(\d[\d,]*(?:\.\d+)?)\s*([kKmM](?![A-Za-z]))?"
                    rf"(?:\s*(?:in|of)\b)?(?:\s*(?P<kind>{_OPTION}|{_RSU}|{_OTHER})\b)?", re.I)
 _ANNUAL = re.compile(r"\b(?:a|per|each|every)\s+(?:year|yr)\b|/\s*(?:year|yr)\b|\bannual(?:ly)?\b|\byearly\b", re.I)
+_LENGTH = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|whole|full|entire)"
+# what a figure is when it isn't by the year: the whole grant, a total, paid once
+_WHOLE = (r"(?:(?:per|a|an|the|as|in|if|whether|it'?s?|is|that|this|for|whole|entire|full|new[\s-]hire|initial)\s+)*"
+          r"(?:(?:grant|total|altogether|overall|one[\s-]?time|one[\s-]?off|lump[\s-]?sum|up[\s-]?front)\b|"
+          rf"(?:{_LENGTH}[\s-]*)(?:years?|yrs?)[\s-]+(?:total|grant|value|combined)\b|"
+          rf"(?:over|across|for)\s+(?:(?:the|all)\s+)?(?:{_LENGTH}[\s-]*)?(?:years?|yrs?|vest\w*)\b)")
+_OR = r"\s*[,(]?\s*(?:\bor\b|\bvs\b\.?|\bversus\b|/)\s*"
+# a choice between the two, either way round ("per year or grant", "total or annual"): the period is not known
+_EITHER = re.compile(rf"(?:{_ANNUAL.pattern}){_OR}{_WHOLE}|"
+                     rf"\b{_WHOLE}{_OR}(?:(?:if|whether)\s+)?(?:{_ANNUAL.pattern})", re.I)
+_DOUBT = re.compile(r"\?|\b(?:tbd|tba|tbc|unknown|unclear|unsure|unconfirmed|unspecified|unstated|"
+                    r"to\s+be\s+(?:confirmed|determined)|to\s+confirm|confirm\s+(?:if|whether))\b|"
+                    r"(?:\bnot|n['’]t)\s+(?:(?:yet|been|being|fully)\s+)*"
+                    r"(?:asked|known|said|say|given|stated|clear|sure|confirmed|confirm|specified|specify|mentioned)\b",
+                    re.I)
+_FILLER = re.compile(r"\b(?:yet|still|but|and|this|that|it|is|was|has|did|which|either|way)\b|[\s()–—-]", re.I)
+_CLAUSE = re.compile(r";|,(?!\d)|\.(?!\d)")
+_BY_YEAR = re.compile(rf"{_ANNUAL.pattern}|\bperiod\b", re.I)  # a doubt about these is about the year or the grant
+_PERIOD = re.compile(rf"{_BY_YEAR.pattern}|\b(?:years?|yrs?|grant|total|vest\w*|one[\s-]?time)\b", re.I)
 _CLIFF = re.compile(r"cliff(?:\s+(?:of|at)|\s*:)?\s*\d+\s*(?:years?|yrs?|months?)", re.I)
 _WORD_YEARS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
                "ten": 10}
 _YEARS = re.compile(rf"(\d+(?:\.\d+)?|{'|'.join(_WORD_YEARS)})[\s-]*(?:years?|yrs?)\b(?!\s*cliff)", re.I)
+# two ends of a range of dollars or shares: "30-40K", "$30,000 to $40,000", "1000-2000 RSU"
+_SPAN = re.compile(r"(?<![\w.])(?P<d1>\$)?(?P<a>\d[\d,]*(?:\.\d+)?)\s*(?P<k1>[kKmM](?![A-Za-z]))?\s*(?:-|–|—|\bto\b)\s*"
+                   r"(?P<d2>\$)?(?P<b>\d[\d,]*(?:\.\d+)?)\s*(?P<k2>[kKmM](?![A-Za-z]))?"
+                   rf"(?P<unit>\s*(?:{_OPTION}|{_RSU}|{_OTHER})\b)?", re.I)
+_SCALE = {"": 1, "k": 1000, "m": 1_000_000}
 _UNCLEAR = re.compile(r"\b(?:tbd|tba|unknown|unclear|unsure|not\s+sure|performance|psus?|depends?|varies|variable)\b|"
                       r"\?|\bover\s+(?:a\s+few|several|some|many)\b|"
                       r"\bnot\s+(?:yet\s+)?(?:asked|known|said|given|stated|clear|sure)\b", re.I)
@@ -73,10 +99,27 @@ def _not_valued(part: str, text: str, reason: str, **more) -> dict:
     return _part(part, NOT_VALUED, text, NOT_VALUED, reason=reason, **more)
 
 
+def _doubted(text: str) -> str | None:
+    """The clause that says the period or the vesting is not known ("per year not confirmed", "vesting TBC"), or None.
+    A clause that is nothing but the doubt ("40K a year, not confirmed") is about the one before it; a doubt about
+    something else ("share count not confirmed") is not about the period."""
+    clauses: list[str] = []
+    for clause in filter(str.strip, _CLAUSE.split(text)):
+        if clauses and _DOUBT.search(clause) and not _FILLER.sub("", _DOUBT.sub("", clause)):
+            clauses[-1] += f" {clause}"
+        else:
+            clauses.append(clause)
+    return next((c for c in clauses if _DOUBT.search(c) and _PERIOD.search(c)), None)
+
+
 def _vesting(text: str) -> tuple[int | None, bool, str | None]:
     """(years, assumed, why not): 1 for a figure said to be yearly; the years said; VEST_YEARS assumed when none is
-    said; why not when what was said is unclear (a word with no years, two different lengths, or an odd one)."""
-    if _UNCLEAR.search(text):
+    said; why not when what was said is unclear (per year or the whole grant left open, a word with no years, two
+    different lengths, or an odd one). "per <someone>" (as they said it) is not a rate."""
+    doubt = _doubted(text)
+    if _EITHER.search(text) or (doubt and _BY_YEAR.search(doubt)):
+        return None, False, "per year or grant not said"
+    if doubt or _UNCLEAR.search(text):
         return None, False, "vesting unclear"
     if _ANNUAL.search(text):
         return 1, False, None
@@ -97,13 +140,59 @@ def _number(pattern: re.Pattern, text: str) -> tuple[float | None, str]:
     return (next(float(g) for g in m.groups() if g) if m else None), pattern.sub(" ", text)
 
 
+def _ends(text: str) -> tuple[str, str]:
+    """text with every range of dollars or shares read at its low end, and at its high end. A K or M, a $ or the kind
+    of share said at one end applies to both ("30-40K", "1000-2000 RSU")."""
+    def end(m: re.Match, high: bool) -> str:
+        scales = (m["k1"] or m["k2"] or "", m["k2"] or m["k1"] or "")
+        low, top = (float(m[g].replace(",", "")) * _SCALE[k.lower()] for g, k in zip("ab", scales, strict=True))
+        if not (m["k2"] or (m["d1"] and m["d2"]) or m["unit"]) or low > top:  # "2026 - 40K" is no range
+            return m[0]
+        return f"{m['d1'] or m['d2'] or ''}{m['b' if high else 'a']}{scales[high]}{m['unit'] or ''}"
+
+    return _SPAN.sub(lambda m: end(m, False), text), _SPAN.sub(lambda m: end(m, True), text)
+
+
+def _grant(text: str, strike: float | None, price: float | None) -> tuple[float, list[str], str | None]:
+    """(what the grant text names is worth in dollars, how each count of shares was priced, why not)."""
+    grant, parts = 0.0, []
+    for m in _COMP.finditer(text):
+        dollar, number, scale, kind = m.group(1), m.group(2), (m.group(3) or "").lower(), m.group("kind")
+        if not (kind or dollar or scale):
+            continue
+        n = float(number.replace(",", "")) * _SCALE[scale]
+        option = bool(kind and re.fullmatch(_OPTION, kind, re.I))
+        if (dollar or (scale and price is None and not option)) or (not kind and not option):
+            if option:
+                return 0, [], "options given in dollars, no strike price"
+            grant += n
+            continue
+        if option:
+            if strike is None:
+                return 0, [], "no strike price"
+            if price is None:
+                return 0, [], "no share price"
+            spread = price - strike
+            grant += n * max(spread, 0)
+            parts.append(f"{n:,.0f} {kind} x {share(spread)} spread" if spread > 0 else
+                         f"{n:,.0f} {kind} under water ({share(price)} against a {share(strike)} strike)")
+            continue
+        if price is None:
+            return 0, [], "no share price"
+        grant += n * price
+        parts.append(f"{n:,.0f} {kind} x {share(price)}")
+    return grant, parts, None if grant or parts else "no amount to read"
+
+
 def equity(said: str | None) -> dict:
     """The equity as yearly dollars: {part, state, text, label ("about $21K a year"), annual, low, high, grant (its
-    whole value), years, assumed (the years were not said), detail (how it was worked out), reason}.
+    whole value), years, assumed (the years were not said), detail (how it was worked out), reason}. A range ("30-40K
+    a year") gives low and high, with no single annual or grant.
 
     A number with $ is dollars; with a K or M and no share price it is dollars too ("40K RSUs"); otherwise it is
     shares, valued at the share price (the secondary, 409A or the like), and options only by what the price is over
-    the strike. Anything that needs a price, strike or vesting that was not said is not valued, with the reason."""
+    the strike. Anything that needs a price, strike, period or vesting that was not said is not valued, with the
+    reason."""
     said = (said or "").strip()
     if not said:
         return _part("equity", NOT_GIVEN, None, NOT_GIVEN, annual=None, low=None, high=None)
@@ -115,46 +204,26 @@ def equity(said: str | None) -> dict:
     years, assumed, why = _vesting(rest)
     if why:
         return fail(why)
-    grant, parts = 0.0, []
-    for m in _COMP.finditer(_CLIFF.sub(" ", rest)):
-        dollar, number, scale, kind = m.group(1), m.group(2), (m.group(3) or "").lower(), m.group("kind")
-        if not (kind or dollar or scale):
-            continue
-        n = float(number.replace(",", "")) * {"": 1, "k": 1000, "m": 1_000_000}[scale]
-        option = bool(kind and re.fullmatch(_OPTION, kind, re.I))
-        if (dollar or (scale and price is None and not option)) or (not kind and not option):
-            if option:
-                return fail("options given in dollars, no strike price")
-            grant += n
-            continue
-        if option:
-            if strike is None:
-                return fail("no strike price")
-            if price is None:
-                return fail("no share price")
-            spread = price - strike
-            grant += n * max(spread, 0)
-            parts.append(f"{n:,.0f} {kind} x {share(spread)} spread" if spread > 0 else
-                         f"{n:,.0f} {kind} under water ({share(price)} against a {share(strike)} strike)")
-            continue
-        if price is None:
-            return fail("no share price")
-        grant += n * price
-        parts.append(f"{n:,.0f} {kind} x {share(price)}")
-    if not grant and not parts:
-        return fail("no amount to read")
-    annual = round(grant / years)
+    (grant, parts, why), (top, top_parts, top_why) = (_grant(t, strike, price) for t in _ends(_CLIFF.sub(" ", rest)))
+    if why or top_why:
+        return fail(why or top_why)
+    low, high = round(grant / years), round(top / years)
+    one = grant == top
     assumption = f" ({VEST_YEARS}-year vesting assumed, no cliff counted)" if assumed else ""
-    when = f"{money(grant)} a year, as said" if years == 1 else f"{money(grant)} over {years} years{assumption}"
-    detail = (" + ".join(parts) + " = " if parts else "") + when
-    return _part("equity", VALUED, said, f"about {money(annual)} a year", annual=annual, low=annual, high=annual,
-                 grant=round(grant), years=years, assumed=assumed, detail=detail)
+    when = f"{span(grant, top)} a year, as said" if years == 1 else f"{span(grant, top)} over {years} years{assumption}"
+    priced = " + ".join(parts)
+    if parts != top_parts:
+        priced = f"{priced} to {' + '.join(top_parts)}"
+    detail = (f"{priced} = " if priced else "") + when
+    return _part("equity", VALUED, said, f"about {span(low, high)} a year", annual=low if one else None, low=low,
+                 high=high, grant=round(grant) if one else None, years=years, assumed=assumed, detail=detail)
 
 
 def bonus(said: str | None, base: tuple[float, float] | None) -> dict:
     """The bonus per year: {part, state, text, label ("$12.6K (7% target)"), low, high, pct, reason}. A percent is a
     share of the base for the year, however many times it is paid ("7% target paid twice a year" is 7%); dollars are
-    the year's figure, unless a split is named (twice, quarterly): then it is not clear and not valued."""
+    the year's figure, unless a split is named (twice, quarterly) or the period is left open ("a year or one-time",
+    "annual not confirmed"): then it is not clear and not valued."""
     said = (said or "").strip()
     if not said:
         return _part("bonus", NOT_GIVEN, None, NOT_GIVEN, low=None, high=None, pct=None)
@@ -163,7 +232,10 @@ def bonus(said: str | None, base: tuple[float, float] | None) -> dict:
     def fail(why: str) -> dict:
         return _not_valued("bonus", said, why, low=None, high=None, pct=None)
 
-    if m := _PERCENT.search(said):
+    open_period = "per year or total not said"
+    if _EITHER.search(said):
+        return fail(open_period)
+    if m := _PERCENT.search(said):  # a share of the base is by the year by itself: only a choice leaves it open
         low_pct, high_pct = sorted((float(m.group(1)), float(m.group(2) or m.group(1))))
         pct = f"{low_pct:g}%" if low_pct == high_pct else f"{low_pct:g}-{high_pct:g}%"
         if not base:
@@ -174,6 +246,8 @@ def bonus(said: str | None, base: tuple[float, float] | None) -> dict:
     got = _amount(said)
     if not got:
         return fail("no figure to read")
+    if _doubted(said):
+        return fail(open_period)
     if _SPLIT.search(said):
         return fail("it is not clear whether the figure is each payment or the year")
     return _part("bonus", VALUED, said, span(*got), low=got[0], high=got[1], pct=None)
