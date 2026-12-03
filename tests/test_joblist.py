@@ -354,7 +354,8 @@ def test_a_board_lookup_that_never_answers_doesnt_hold_the_import_forever(setup,
         return real(self, company)
     monkeypatch.setattr(alerts._Resolver, "company_boards", stuck)
     try:
-        r = joblist.take(cfg, store, joblist.records(LIST), budget=0.3)
+        # 3s, not less: Hooli's lookup shares the budget, and a loaded CI runner once took over 0.3s for it
+        r = joblist.take(cfg, store, joblist.records(LIST), budget=3)
     finally:
         release.set()
     got = {s.record.id: s for s in r.seen}

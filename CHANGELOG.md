@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **a card's menu of prep sheets could spill past the card.** In a smaller window, or where the scrollbar takes
+  room of its own (Linux, Windows), the Choose a sheet menu ran past the card's right edge. It now moves left to end
+  inside the card.
 - Fixed: **a dry run of search words on big boards could run for hours and show nothing.** Reading an Eightfold
   board's postings in full (`--read`) asked for them back to back, so the board answered "slow down" and every one of
   up to 300 postings was waited on for a minute or more; nothing limited the whole run, and its results came only at

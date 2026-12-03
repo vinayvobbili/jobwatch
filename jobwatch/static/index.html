@@ -6676,8 +6676,18 @@ function sheetMenu(choices, base, { cls, label, title, withIcon }) {
     wrap.classList.remove("open"); button.setAttribute("aria-expanded", "false");
     document.removeEventListener("click", away, true); window.removeEventListener("keydown", keys, true);
   };
+  // under the button, moved left as far as it takes to end inside its card (or the window): the Prep field sits in the
+  // card's right column, which a smaller window or a scrollbar that takes room leaves narrower than the menu
+  const fit = () => {
+    list.style.left = "";
+    const card = wrap.closest(".card, .rk-card");
+    const edge = card ? card.getBoundingClientRect().right : document.documentElement.clientWidth;
+    const over = wrap.getBoundingClientRect().left + list.offsetWidth + 10 - edge;  // offsetWidth: not the pop-in's scale
+    if (over > 0) list.style.left = `${-Math.ceil(over)}px`;
+  };
   const open = () => {
     wrap.classList.add("open"); button.setAttribute("aria-expanded", "true");
+    fit();
     document.addEventListener("click", away, true); window.addEventListener("keydown", keys, true);
     list.querySelector("a")?.focus();
   };

@@ -170,7 +170,9 @@ def test_notify_closed_test_popup_on_a_copy_shows_nothing(tmp_path, capsys):
     assert NOT_SHOWN in capsys.readouterr().out
 
 
-def test_the_senders_themselves_refuse_on_a_copy(tmp_path, capsys):
+def test_the_senders_themselves_refuse_on_a_copy(tmp_path, capsys, monkeypatch):
+    # off macOS both senders stop at "macOS only" before they look for a copy; conftest keeps osascript from starting
+    monkeypatch.setattr(morning.sys, "platform", "darwin")
     _, cfg = make_live(tmp_path)
     _, copy = copy_of(tmp_path, cfg)
     Store(copy).close()
