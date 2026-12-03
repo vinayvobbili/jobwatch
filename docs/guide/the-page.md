@@ -84,9 +84,16 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   withdrawal is one pick away.
 - **Queue:** your short list. Apply on the company's site, then press **I applied**. The pace line counts
   it: once you reach your 3 for the day it says so, and at 5 that the rest can wait until tomorrow. It's
-  advice; nothing is ever blocked. An empty Queue meets you with **Pip**, the page's mascot, peeking over an empty
-  tray, and one button, **Find jobs on Today**, where jobs are queued from. Pip cheers when you clear the last one.
-  The bob and blink stop if your system asks for reduced motion.
+  advice; nothing is ever blocked. An empty Queue meets you with **Pip** peeking over an empty tray, and one
+  button, **Find jobs on Today**, where jobs are queued from. Pip cheers when you clear the last one.
+- **Pip**, the page's mascot, sits beside the headline of every tab, in the same spot and size, with a
+  mood and a small prop for each: excited or focused when interviews are coming and relaxed over a mug when none are,
+  eager on the Queue, hopeful on Applications (cheering for an offer), a detective on a company's page, counting coins
+  on Comps, waving on Referrals, studying on Skills, busy or dozing on Activity and tinkering on Settings. It looks
+  worried when something couldn't load. The one line in its speech bubble comes from what that tab already shows, so
+  it asks for nothing more, changes when the page does, and moves nothing as the data arrives. It stands still if your
+  system asks for reduced motion. For a quieter page, **Settings → Today & display → Mascot → Hide** (or
+  `display: {mascot: false}` in the watchlist) takes it away everywhere.
 - Long lists come in pages (12, 24, 48 or 96 at a time, kept per browser).
 - A tab never makes you stare at a blank page. It draws its heading, its filters and grey placeholders the size of
   the cards at once (a soft shimmer, still if your system asks for reduced motion), and fills each part in as its
@@ -160,7 +167,8 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   [prompt that scores fit](fit-scores.md#the-fit-score-prompt); your LinkedIn connections; the [chat](chat.md)'s model,
   reply length and instructions; [expected pay](watchlist.md); [job-alert emails](applying.md#job-alert-emails) from
   a mailbox; [Companies to watch](applying.md#companies-to-watch) and [Skills to build](skills.md); and the
-  page's theme (system, light or dark) and width (standard, wide or full, for a big monitor). Each setting
+  page's theme (system, light or dark), width (standard, wide or full, for a big monitor) and **Mascot** (Show or
+  Hide Pip). Each setting
   says in a line what it does, a blank one shows its default, and a bad value is refused with why, leaving
   the file as it was.
 - **About this tab:** every tab has a small **i** at the top right of the page. It opens a large dialog that says,
@@ -181,7 +189,7 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   starts and ends, not every second; the count keeps running with reduced motion on, only the spinning stops.
 - **A slow tab or dialog shows a loading panel.** Open any tab for the first time and, if its data takes more than a
   second, a calm panel appears under the tab's heading, over the placeholders, with Pip holding on to its top edge and
-  reading along (on Today the header's Pip waits faintly meanwhile): a progress bar with "4 / 8 seconds"
+  reading along (the header's Pip waits faintly meanwhile): a progress bar with "4 / 8 seconds"
   (the time the last load took in this browser; past it the bar slides and says "Still working, 24 s"), and a
   job-hunt tip that changes every 10 seconds, and after every two or three of those a short usage tip about the page
   ("Hover a score ring and press **Score again** to redo it with a model you pick."); each one is about the page only

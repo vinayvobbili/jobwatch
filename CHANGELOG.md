@@ -6,6 +6,16 @@
   IDS" or "Initech Data Systems (IDS)". jobwatch looked for a logo under the name and initials run together, found
   none and showed initials, though it had the company's logo under its plain name. Initials written beside a name,
   either way round, are now set aside for logos; any other second name is left as it is.
+- Added: **Pip on every tab.** The page's mascot now sits beside the headline of every tab, in the same spot and size,
+  with a mood and a prop for each: excited or focused before an interview and relaxed with none, eager on the Queue,
+  hopeful or cheering on Applications, a detective on a company's page, counting coins on Comps, waving on Referrals,
+  studying on Skills, busy or dozing on Activity, tinkering on Settings, and worried when something couldn't load (on
+  Today too, in place of puzzled). Its one-line bubble is made from what the tab already shows, and the header keeps
+  its size, so nothing moves as data arrives. **Settings → Today & display → Mascot** (Show or Hide;
+  `display.mascot`) turns it off for a quieter page. `scripts/screenshots.py --headers` puts every tab's header on a
+  contact sheet. The README now says what the name means.
+- Fixed: **the welcome card on a first run is readable again.** The sheen over every card had replaced its colored
+  background, leaving white words on a pale card.
 - Added: **your own title for a job**, for a candidacy that moved to another role. `jobwatch mark KEY --title "Lead
   Software Engineer"` (an empty one clears it) or the card's **Edit** changes what cards, lists, Interviews, Comps and
   the commands show, with "posted as ..." beside it. It survives later board reads, and filters, boards, job alerts,

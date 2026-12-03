@@ -41,7 +41,8 @@ Tests use canned board responses and never touch the network, except the check t
 link still resolves: `JOBWATCH_LINK_TESTS=1 pytest tests/test_learn.py`. To see how `jobwatch ui` looks after a change,
 `scripts/screenshots.py` captures every tab in light and dark, at wide, desktop and phone widths, plus the
 chat with a canned reply (it needs
-`pip install playwright && python -m playwright install chromium`).
+`pip install playwright && python -m playwright install chromium`). `--headers` puts every tab's header (the mascot
+beside the headline) on one contact sheet per size, and every pose of the mascot on another.
 When a tab feels slow, `jobwatch timing` measures it: it makes each tab's API calls (what the page itself asks for)
 a few times and lists them slowest first, against a running page (`--url jobwatch.localhost:8765`) or, without one,
 against the watchlist's store in a server started for the purpose. Today marks the jobs it lists as seen, so add

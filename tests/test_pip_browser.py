@@ -187,8 +187,8 @@ def test_pip_sits_beside_the_headline_and_nothing_moves_as_the_data_arrives(toda
     assert all(abs(was - now) <= 3 for was, now in zip(before, after, strict=True)), (before, after)  # (3: Pip's bob)
     head, pip, title, say = box(page, HEAD), box(page, PIP), box(page, f"{HEAD} h1"), box(page, SAY)
     narrow = name == "phone"
-    assert pip["width"] >= (68 if narrow else 96)                    # clearly visible, not a tiny icon
-    assert head["height"] <= (240 if narrow else 118), head          # and the cards are not pushed down far
+    assert pip["width"] >= (62 if narrow else 76)                    # clearly visible, not a tiny icon
+    assert head["height"] <= (240 if narrow else 112), head          # and the cards are not pushed down far
     assert pip["x"] + pip["width"] <= say["x"]                       # the line is Pip's, beside it
     if not narrow:
         assert pip["x"] + pip["width"] <= title["x"]
@@ -245,7 +245,7 @@ def test_a_list_that_cannot_come_is_said_beside_the_headline(today):
     page.held.fail("the list is down")
     expect(page.locator("main .part-error")).to_contain_text("today's jobs")
     expect(page.locator(SAY)).to_have_text("I couldn't load today's jobs.")
-    assert mood(page) == "curious"
+    assert mood(page) == "worried"
     assert page.locator(HEAD).get_attribute("data-state") == "error"
 
 
@@ -253,9 +253,9 @@ def test_a_list_that_cannot_come_is_said_beside_the_headline(today):
     (lambda d: d["scoring"].update(running=True, left=12), "reading", "reading",
      r"^\d+ jobs? waiting\. Still reading 12\.$"),
     (lambda d: d["checked"].update(running=True), "reading", "reading", r"^\d+ jobs? waiting\. Checking for more…$"),
-    (lambda d: d["checked"].update(error="the network was down"), "error", "curious",
+    (lambda d: d["checked"].update(error="the network was down"), "error", "worried",
      r"^The last board check failed\.$"),
-    (lambda d: d["scoring"].update(running=False, error="no model answered"), "error", "curious",
+    (lambda d: d["scoring"].update(running=False, error="no model answered"), "error", "worried",
      r"^Fit scoring stopped\.$"),
     (lambda d: d.update(pace={"daily": 3, "max": 5, "met": True, "line": "Applied today: 3 of 3"}), "done",
      "celebrating", r"^Today's pace is met\. Nicely done!$"),
@@ -295,8 +295,8 @@ def test_the_line_stays_short_and_the_most_pressing_thing_wins(today):
     ]
     got = page.evaluate(SAYS_JS, states)
     assert [(g[0], g[1]) for g in got] == [
-        ("reading", "loading"), ("curious", "error"), ("reading", "reading"), ("reading", "reading"),
-        ("curious", "error"), ("curious", "error"), ("ready", "new"), ("reading", "reading"),
+        ("reading", "loading"), ("worried", "error"), ("reading", "reading"), ("reading", "reading"),
+        ("worried", "error"), ("worried", "error"), ("ready", "new"), ("reading", "reading"),
         ("reading", "reading"), ("reading", "reading"), ("waiting", "quiet"), ("celebrating", "done"),
         ("waiting", "quiet"), ("celebrating", "done")], got
     lines = [g[2] for g in got]

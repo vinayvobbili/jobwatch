@@ -16,6 +16,8 @@ at 2x, named for the slides that use them (today.png, chat.png, prep.png, ...).
 
 --logo [SIZE] draws only the page's brand mark, as a square logo.png (512 px unless given), for a listing.
 
+--headers cuts out every tab's header (the mascot beside the headline) onto one contact sheet for each size.
+
 The chat scenes show a canned reply (--reply FILE for your own): screenshots never call a model, and never
 check the boards.
 """
@@ -23,6 +25,7 @@ check the boards.
 from __future__ import annotations
 
 import argparse
+import base64
 import os
 import threading
 from contextlib import contextmanager
@@ -270,6 +273,85 @@ def demo(config: Path, out: Path, reply: str = CANNED):
     print(f"Wrote the demo's screenshots to {out}")
 
 
+HEAD_TABS = ("today", "interviews", "queue", "applied", "company", "comps", "referrals", "skills", "activity",
+             "settings")
+HEAD = "main .pagehead.pip-head"
+# In the page: every one of the mascot's poses, named, in place of the page.
+POSES_JS = """theme => {
+  document.documentElement.dataset.theme = theme;
+  const cell = name => {
+    const d = document.createElement('div');
+    d.style.cssText = 'display:grid;justify-items:center;gap:4px';
+    d.append(mascot(name, 128), Object.assign(document.createElement('span'), { textContent: name }));
+    return d;
+  };
+  const grid = document.createElement('div');
+  grid.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:14px;padding:16px';
+  grid.append(...Object.keys(PIP_MOODS).map(cell));
+  document.body.replaceChildren(grid);
+  document.body.style.cssText = 'margin:0;min-height:0';
+}"""
+
+
+def headers(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop", "phone"), tabs=HEAD_TABS):
+    """Every tab's header (Pip beside the headline) cut out and laid on one contact sheet for each size,
+    pip-tabs-SIZE.png: how the mascot looks from tab to tab without reading twenty pages. Company shows the first
+    watched company. pip-tabs-poses.png has every pose, whatever the data shows today."""
+    out.mkdir(parents=True, exist_ok=True)
+    folder = config.expanduser().resolve().parent
+    with serving(config) as url, sync_playwright() as p:
+        browser = p.chromium.launch()
+        for size in sizes:
+            w, h = SIZES[size]
+            if size != "phone":
+                w = 900  # a window narrow enough that two headers read side by side
+            shots = []
+            for theme in themes:
+                page = browser.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
+                page.goto(url)
+                page.wait_for_selector(HEAD)
+                company = page.evaluate("(c => c.name || c.board || '')(settings.companies[0] || {})")
+                for tab in tabs:
+                    open_tab(page, url, f"company/{company}" if tab == "company" else tab, settle=0)
+                    page.wait_for_selector(f'{HEAD}[data-pip="{tab}"]:not([data-state="loading"])')
+                    page.wait_for_load_state("networkidle")
+                    page.wait_for_timeout(700)
+                    hide_folder(page, folder)
+                    # the theme asked for, whatever the watchlist says
+                    page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+                    box = page.locator(HEAD).bounding_box()
+                    clip = {"x": 0, "y": max(0, box["y"] - 10), "width": w, "height": box["height"] + 20}
+                    shots.append((theme, tab, page.screenshot(clip=clip, animations="disabled")))
+                page.close()
+            if size != "phone":  # one tab a row, its themes side by side
+                shots.sort(key=lambda s: tabs.index(s[1]))
+            _sheet(browser, shots, out / f"pip-tabs-{size}.png", w, columns=5 if size == "phone" else len(themes))
+        poses = []
+        for theme in themes:
+            page = browser.new_page(viewport={"width": 900, "height": 200}, color_scheme=theme)
+            page.goto(url)
+            page.wait_for_selector(HEAD)
+            page.wait_for_load_state("networkidle")
+            page.evaluate(POSES_JS, theme)
+            poses.append((theme, "every pose", page.locator("body").screenshot(animations="disabled")))
+            page.close()
+        _sheet(browser, poses, out / "pip-tabs-poses.png", 900, columns=1)
+        browser.close()
+    print(f"Wrote the header sheets to {out}")
+
+
+def _sheet(browser, shots, path: Path, width: int, columns: int):
+    """The cut-outs ((theme, name, png) each) as one picture, each under its name, `columns` to a row."""
+    cells = "".join(f'<figure><figcaption>{tab} · {theme}</figcaption><img src="data:image/png;base64,'
+                    f'{base64.b64encode(png).decode()}" width="{width}"></figure>' for theme, tab, png in shots)
+    page = browser.new_page(viewport={"width": columns * (width + 12) + 12, "height": 200})
+    page.set_content('<style>body{margin:0;padding:12px;background:#767b8c;font:600 12px system-ui;color:#fff;'
+                     f'display:grid;gap:12px;grid-template-columns:repeat({columns},{width}px);align-items:start}}'
+                     'figure{margin:0}figcaption{padding:0 0 3px}img{display:block;border-radius:8px}</style>' + cells)
+    page.screenshot(path=path, full_page=True)
+    page.close()
+
+
 def logo(out: Path, size: int = 512):
     """The page's brand mark (the first <svg> in its header) as a square PNG, logo.png in out: for a listing or
     an avatar, drawn from the page itself so it never drifts from it."""
@@ -298,6 +380,8 @@ def main():
     ap.add_argument("--pages", action="store_true", help="each tab a screen at a time too (TAB-THEME-SIZE-p1.png...)")
     ap.add_argument("--demo", action="store_true", help="the README demo video's scenes (scripts/demo)")
     ap.add_argument("--reply", type=Path, metavar="FILE", help="what the chat answers, instead of a generic reply")
+    ap.add_argument("--headers", action="store_true", help="every tab's header, with the mascot, on one contact "
+                    "sheet for each size (pip-tabs-SIZE.png; sizes: desktop and phone unless given)")
     ap.add_argument("--logo", type=int, nargs="?", const=512, metavar="SIZE",
                     help="only the brand mark, as a SIZE-pixel square logo.png (default 512); needs no watchlist")
     args = ap.parse_args()
@@ -306,6 +390,9 @@ def main():
     if not args.config:
         ap.error("-c/--config is required (except with --logo)")
     reply = args.reply.read_text(encoding="utf-8").strip() if args.reply else CANNED
+    if args.headers:
+        return headers(args.config, args.out, tuple(args.theme or ("light", "dark")),
+                       tuple(args.size or ("desktop", "phone")))
     if args.demo:
         return demo(args.config, args.out, reply)
     sizes = tuple(args.size or ("wide", "desktop", "phone"))  # ultrawide only when asked for

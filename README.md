@@ -32,8 +32,7 @@ Already have Python? `pipx install jobwatch` works too.
 A page opens on your computer and walks you through four short steps: about you and your resume, the jobs you
 want, the companies to watch, and (optionally) fit scores and job-alert emails. Then press **Check for new
 jobs**. Install the page as an app from Chrome's address bar to keep it in its own window, or run
-`jobwatch service install` to have it always running, on macOS, Linux or Windows (a launchd agent, a systemd user
-unit or a Task Scheduler task).
+`jobwatch service install` to have it always running, on macOS, Linux or Windows.
 
 **Or run it from Claude:**
 
@@ -55,7 +54,7 @@ OpenAI-compatible server, `LOCAL_LLM_URL` if it isn't at `http://127.0.0.1:8010/
 
 ## Example
 
-All of this is made-up data. A digest entry (the same text `jobwatch run` prints and `get_digest` returns):
+A made-up digest entry, as `jobwatch run` prints it:
 
 ```
 # jobwatch digest
@@ -129,17 +128,20 @@ Fit 78/100, must-haves 4/6 (scored by Qwen3.5-9B · local)
 Everything stays on your computer, except what a model you choose for fit scores and chat receives: the Claude API
 or Antigravity get the posting and your resume (and your stories, for drafted answers). On-device models send nothing.
 
+**Meet Pip**, the page's little bird, named for the first crack a hatching chick makes in its egg (it "pips").
+Fitting for breaking into a new job, and for something you can `pip install`.
+
 ## Tutorials
 
 Seven videos of two minutes or less, made from made-up data. If one stops early, reload the page.
 
 - [Getting started](https://github.com/user-attachments/assets/f95f85df-406f-4ede-b84c-59569d1a586a): install, the four onboarding steps, Today.
 - [Your daily routine](https://github.com/user-attachments/assets/8653c4ca-a79d-4135-9be1-51ba3c9fccf6): picks, a job's details, the queue, "I applied", the prep sheet.
-- [Where the AI runs](https://github.com/user-attachments/assets/40e6f2cb-c201-4da9-ba21-77bdacc464b8): the Claude API, Antigravity or this Mac; what leaves your computer.
+- [Where the AI runs](https://github.com/user-attachments/assets/40e6f2cb-c201-4da9-ba21-77bdacc464b8): what leaves your computer.
 - [Applying](https://github.com/user-attachments/assets/9d021676-85da-4ce1-8d42-f3808b4ae03b): the queue, job-alert emails, status emails, companies to watch.
 - [Tracking applications](https://github.com/user-attachments/assets/e2e43a54-83d2-4154-9229-a063fafefe44): stages, follow-ups, the calendar feed, Interviews.
 - [Interview prep](https://github.com/user-attachments/assets/c8ac1030-700f-4cdd-823d-4b92cd411bf3): prep sheets, drafted answers, a mock interview, a drill video.
-- [Comps and who you know](https://github.com/user-attachments/assets/42eb0edb-945e-4caf-95c0-3eeae6fdada6): pay, career value and company health side by side; the people you know there.
+- [Comps and who you know](https://github.com/user-attachments/assets/42eb0edb-945e-4caf-95c0-3eeae6fdada6): pay and company health side by side.
 
 ## Why it doesn't auto-apply
 

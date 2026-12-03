@@ -2320,13 +2320,23 @@ label.check.off { opacity: .55; cursor: not-allowed; }
 .wait-screen .mascot { position: absolute; right: 22px; bottom: calc(100% - 7px); width: 92px; height: auto; pointer-events: none; }
 .wait-wrap .wait-screen, .wait-wrap.inline .wait-screen { margin-top: 68px; }
 @media (max-width: 480px) { .wait-screen .mascot { width: 80px; right: 16px; } .wait-wrap .wait-screen, .wait-wrap.inline .wait-screen { margin-top: 58px; } }
-/* Today's header (todayHead): Pip beside the headline, its line in a speech bubble on the "Today" row. Every height is
-   fixed, so nothing moves as the data arrives (tests/test_pip_browser.py). */
-main > .pagehead.pip-head { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; align-items: center; }
-.pip-spot { width: 100px; height: 106px; }
-.pip-text { min-width: 0; }
-.pip-top { display: flex; align-items: center; height: 28px; margin-bottom: 4px; }
-.pip-say { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; height: 28px; padding: 0 13px;
+/* Pip beside the headline of every tab (pipHead): the same spot and size everywhere, its line in a speech bubble on the
+   row over the headline (on Today that row also holds the eyebrow). Every height is fixed, so nothing moves as the data
+   arrives (tests/test_pip_browser.py, tests/test_pip_tabs_browser.py). The page starts a little higher with Pip there,
+   so the content isn't pushed far down. */
+:root:not([data-mascot="off"]) main { padding-top: 18px; }
+:root:not([data-mascot="off"]) button.btn.tab-info { top: 18px; }
+main > .pagehead.pip-head { display: grid; grid-template-columns: 80px minmax(0, 1fr) fit-content(46%);
+  grid-template-areas: "pip top top" "pip title acts" "pip sub acts"; grid-template-rows: auto auto 1fr;
+  gap: 0 16px; align-items: start; margin-bottom: 14px; }
+.pip-head .pip-text { display: contents; }
+main > .pagehead.pip-head > .pip-spot { grid-area: pip; width: 80px; height: 85px; }
+.pip-head .pip-top { grid-area: top; display: flex; align-items: center; min-width: 0; height: 26px; margin-bottom: 2px; }
+.pip-head h1 { grid-area: title; min-width: 0; overflow-wrap: anywhere; }
+.pip-head .sub { grid-area: sub; min-width: 0; margin-top: 4px; overflow-wrap: anywhere; }
+.pip-acts { grid-area: acts; align-self: center; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
+  gap: 8px 12px; min-width: 0; margin-left: 0; }
+.pip-say { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; height: 26px; padding: 0 13px;
   border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 55%), var(--panel-solid);
   box-shadow: 0 1px 2px rgba(20, 26, 46, .06); }
 :root[data-theme="dark"] .pip-say { background: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 55%), var(--panel-solid); }
@@ -2334,25 +2344,88 @@ main > .pagehead.pip-head { display: grid; grid-template-columns: auto minmax(0,
 .pip-say::before { content: ""; position: absolute; left: -5px; top: calc(50% - 4px); width: 8px; height: 8px; transform: rotate(45deg);
   background: var(--panel-solid); border: solid var(--line); border-width: 0 0 1px 1px; }
 .pip-say .eyebrow { flex: none; margin: 0; }
-.pip-line { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+.pip-line { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 600; line-height: 1.3; color: var(--text); }
 .pip-head[data-state="error"] .pip-say, .pip-head[data-state="error"] .pip-say::before { border-color: color-mix(in srgb, var(--warn) 65%, var(--line)); }
-/* one Pip at a time to watch: while the loading panel, with its own, is up, the header's waits faint and still */
+/* one Pip at a time to watch: while the loading panel, with its own, is up, the header's waits faint and still; it holds
+   still over an empty state with a Pip of its own too */
 .pip-spot, .pip-say { transition: opacity .4s; }
 main:has(.wait-screen:not([hidden])) .pip-head[data-state="loading"] :is(.pip-spot, .pip-say) { opacity: .4; }
 main:has(.wait-screen:not([hidden])) .pip-head[data-state="loading"] .pip-spot * { animation-play-state: paused; }
+main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
 @media (max-width: 640px) {
-  /* a phone: Pip and its bubble on the first row (clear of the "i" button), the headline under them at full width */
-  main > .pagehead.pip-head { margin-right: 0; column-gap: 12px; grid-template-areas: "pip top" "title title" "sub sub"; }
-  .pip-head .pip-text { display: contents; }
-  .pip-spot { grid-area: pip; width: 72px; height: 77px; }
-  .pip-spot .mascot { width: 72px; height: auto; }
-  .pip-top { grid-area: top; height: 77px; margin: 0 48px 0 0; min-width: 0; }
-  .pip-say { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; height: auto; max-height: 77px; padding: 4px 11px; }
+  /* a phone: Pip and its bubble on the first row (clear of the "i" button), the headline under them at full width and
+     the header's buttons under that */
+  :root:not([data-mascot="off"]) main { padding-top: 14px; }
+  :root:not([data-mascot="off"]) button.btn.tab-info { top: 14px; }
+  main > .pagehead.pip-head { margin-right: 0; grid-template-columns: 64px minmax(0, 1fr); grid-template-rows: auto;
+    grid-template-areas: "pip top" "title title" "sub sub" "acts acts"; gap: 0 12px; }
+  main > .pagehead.pip-head > .pip-spot { width: 64px; height: 68px; }
+  .pip-spot .mascot { width: 64px; height: auto; }
+  .pip-head .pip-top { height: 68px; margin: 0 48px 0 0; }
+  .pip-say { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; height: auto; max-height: 68px; padding: 4px 11px; }
   .pip-line { white-space: normal; }
-  .pip-head h1.hero-title { grid-area: title; font-size: 32px; margin-top: 6px; }
-  .pip-head .sub { grid-area: sub; }
+  .pip-head h1 { margin-top: 6px; }
+  .pip-head h1.hero-title { font-size: 32px; }
+  .pip-acts { justify-content: flex-start; margin-top: 10px; }
 }
-.mascot[data-mood="celebrating"] .m-bob { animation: mascot-hop 1.1s ease-in-out infinite; }
+/* Settings → Today & display → Mascot: Hide (display.mascot: false): no Pip and no bubbles anywhere, the headers as
+   they were without them (Today keeps its plain eyebrow) */
+:root[data-mascot="off"] :is(.mascot, .pip-spot, .pip-line, .pip-hello) { display: none !important; }
+:root[data-mascot="off"] .pip-top:not(:has(.eyebrow)) { display: none !important; }
+:root[data-mascot="off"] main > .pagehead.pip-head { display: flex; align-items: center; gap: 16px; margin: 0 48px 18px 0; }
+:root[data-mascot="off"] .pip-head .pip-text { display: block; flex: 1; min-width: 0; }
+:root[data-mascot="off"] .pip-head .pip-top { display: block; height: auto; margin: 0 0 6px; }
+:root[data-mascot="off"] .pip-say { display: contents; }
+:root[data-mascot="off"] .pip-say::before { display: none; }
+:root[data-mascot="off"] .pip-head h1 { margin-top: 0; }
+:root[data-mascot="off"] .pip-head .sub { margin-top: 6px; }
+:root[data-mascot="off"] .pip-acts { display: contents; }
+:root[data-mascot="off"] .wait-wrap .wait-screen { margin-top: 20px; }
+:root[data-mascot="off"] .wait-wrap.inline .wait-screen { margin-top: 4px; }
+/* the welcome card (renderWelcome, renderOnboarding): Pip waving in a soft white halo on the gradient */
+.welcome.with-pip { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; }
+.pip-hello { display: grid; place-items: center; width: 136px; height: 136px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .96) 56%, rgba(255, 255, 255, .45) 66%, transparent 71%); }
+:root[data-theme="dark"] .pip-hello { background: radial-gradient(circle, rgba(16, 20, 38, .72) 56%, rgba(16, 20, 38, .3) 66%, transparent 71%); }
+.welcome .pip-top { display: flex; margin: 0 0 12px; }
+.welcome .pip-say { height: auto; min-height: 28px; padding: 3px 13px; color: var(--text); }
+.welcome .pip-line { white-space: normal; }
+:root[data-mascot="off"] .welcome.with-pip { display: block; }
+:root[data-mascot="off"] .welcome .pip-top { display: none !important; }
+@media (max-width: 640px) {
+  .welcome.with-pip { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .pip-hello { width: 112px; height: 112px; }
+  .pip-hello .mascot { width: 88px; height: auto; }
+}
+/* each pose's props, in the theme's colours */
+.mascot .m-feet { fill: none; stroke: var(--warn); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.mascot .m-brow { fill: none; stroke: #1b1f3a; stroke-width: 3.2; stroke-linecap: round; }
+.mascot .m-prop { fill: var(--panel-solid); stroke: color-mix(in srgb, var(--accent) 60%, var(--line)); stroke-width: 1.8; stroke-linejoin: round; }
+.mascot .m-warm { fill: var(--accent-2); stroke: color-mix(in srgb, var(--accent-2) 65%, #000); stroke-width: 1.5; stroke-linejoin: round; }
+.mascot .m-hat { fill: color-mix(in srgb, var(--accent) 48%, #1b1f3a); stroke: color-mix(in srgb, var(--accent) 80%, #fff); stroke-width: 1.5; stroke-linejoin: round; }
+.mascot .m-gold { fill: var(--warn); stroke: color-mix(in srgb, var(--warn) 62%, #000); stroke-width: 1.4; stroke-linejoin: round; }
+.mascot .m-leaf { fill: var(--good); stroke: color-mix(in srgb, var(--good) 65%, #000); stroke-width: 1.2; stroke-linejoin: round; }
+.mascot .m-stalk { fill: none; stroke: var(--good); stroke-width: 3.5; stroke-linecap: round; }
+.mascot .m-rod { fill: none; stroke: color-mix(in srgb, var(--accent-2) 70%, #000); stroke-width: 6; stroke-linecap: round; }
+.mascot .m-steel { fill: #aeb8d4; stroke: #5d6787; stroke-width: 1.6; stroke-linejoin: round; }
+.mascot .m-glass { fill: #fff; fill-opacity: .3; stroke: var(--accent-2); stroke-width: 4.5; }
+.mascot .m-trail { fill: none; stroke: var(--accent-2); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 3 6; }
+.mascot .m-steam { fill: none; stroke: color-mix(in srgb, var(--text) 38%, transparent); stroke-width: 2.8; stroke-linecap: round; }
+.mascot .m-drop { fill: #7fd0ff; stroke: #2f86c9; stroke-width: 1.4; }
+.mascot .m-spark, .mascot .m-heart { fill: var(--accent-2); }
+.mascot .m-zzz { fill: var(--accent-2); font: 800 17px system-ui, sans-serif; }
+.mascot .m-float { animation: mascot-bob 2.6s ease-in-out infinite; }
+.mascot .m-steam { animation: mascot-steam 2.8s ease-in-out infinite; }
+.mascot .m-wave { animation: mascot-wave 1.5s ease-in-out infinite; transform-box: view-box; transform-origin: 112px 90px; }
+.mascot .m-spin { animation: mascot-spin 5s linear infinite; transform-box: fill-box; transform-origin: center; }
+.mascot .m-zzz { animation: mascot-twinkle 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.mascot .m-zzz:nth-of-type(2n) { animation-delay: -.8s; }
+@keyframes mascot-steam { 50% { transform: translateY(-4px); opacity: .35; } }
+@keyframes mascot-wave { 50% { transform: rotate(-16deg); } }
+@keyframes mascot-spin { to { transform: rotate(360deg); } }
+.mascot:is([data-mood="celebrating"], [data-mood="cheering"]) .m-bob { animation: mascot-hop 1.1s ease-in-out infinite; }
+.mascot[data-mood="excited"] .m-bob { animation: mascot-hop 1.7s ease-in-out infinite; }
+.mascot[data-mood="dozing"] .m-bob { animation-duration: 6.5s; }
 .mascot .m-eyes { animation: mascot-blink 5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .mascot .m-conf > * { animation: mascot-twinkle 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .mascot .m-conf > :nth-child(2n) { animation-delay: -.5s; } .mascot .m-conf > :nth-child(3n) { animation-delay: -1s; }
@@ -2360,6 +2433,8 @@ main:has(.wait-screen:not([hidden])) .pip-head[data-state="loading"] .pip-spot *
 @keyframes mascot-hop { 40% { transform: translateY(-9px); } }
 @keyframes mascot-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.08); } }
 @keyframes mascot-twinkle { 50% { opacity: .25; transform: scale(.7); } }
+/* a header drawn again (a tab refreshing itself) picks up the bob where it was, from the page's own clock */
+.pip-spot .mascot :is(.m-bob, .m-eyes, .m-wave, .m-spin) { animation-delay: var(--pip-clock, 0s); }
 @media (prefers-reduced-motion: reduce) { .mascot * { animation: none !important; } .empty.lively { animation: none; } }
 main.quiet .card, main.quiet .stat, main.quiet .seg, main.quiet .ring, main.quiet .stat.lead::after { animation: none; }
 /* wide layout: sidebar + content */
@@ -3009,6 +3084,7 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
 @media screen {
   /* containers: the top-edge highlight comes with --shadow; the sheen is a layer over their own background */
   .card, .fbar, .pipeline, .panel, .table-wrap, .dialog { background-image: var(--gloss-sheen-panel); }
+  .card.welcome { background-image: var(--gloss-sheen-panel), var(--grad); }  /* its white words need the gradient */
   .stat:not(.lead) { background-image: var(--gloss-sheen-panel), linear-gradient(160deg,
     color-mix(in srgb, var(--accent) 10%, var(--panel)), color-mix(in srgb, var(--accent-2) 5%, var(--panel)) 75%); }
   .dialog { box-shadow: var(--gloss-edge-panel), 0 30px 80px -20px rgba(0, 0, 0, .5), 0 0 70px -28px var(--accent); }
@@ -3215,10 +3291,11 @@ const ROLE = "__JOBWATCH_ROLE__";
 // so the page opens in the right colors before the settings arrive.
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 function applyDisplay(d) {
-  const theme = (d && d.theme) || "system", width = (d && d.width) || "standard";
+  const theme = (d && d.theme) || "system", width = (d && d.width) || "standard", pip = !(d && d.mascot === false);
   document.documentElement.dataset.theme = theme === "system" ? (darkQuery.matches ? "dark" : "light") : theme;
   document.documentElement.dataset.width = width;
-  remember("display", JSON.stringify({ theme, width }));
+  document.documentElement.dataset.mascot = pip ? "on" : "off";  // (off: the CSS hides Pip and its bubbles)
+  remember("display", JSON.stringify({ theme, width, mascot: pip }));
 }
 function lastDisplay() { try { return JSON.parse(remembered("display", "{}")); } catch { return {}; } }
 darkQuery.addEventListener("change", () => applyDisplay((settings && settings.display) || lastDisplay()));
@@ -3586,13 +3663,17 @@ function section(title, n, cls) {
 }
 function emptyState(text, extra) { return h("div", { class: "empty" }, icon("inbox", 30), text, extra); }
 
-// Pip, the page's own mascot (original art, drawn here): a round little bird with a tuft who minds a tray at the edge of
-// an empty state. One component, several moods: "waiting" (peeks over an empty tray), "ready" (the tray has cards in it),
-// "reading" (over an open book), "celebrating" (wings up over a tray with a tick, confetti), "curious" (tilts its head, a
-// "?" over it) and "peeking" (head and wings over a ledge, reading along: the loading panel's top edge). The colours are
-// the theme's (--accent for the body, --accent-2 for the cheeks, --good for the tick), so Pip is right in light and dark;
-// the bob, blink, reading eyes and confetti stop under prefers-reduced-motion (the .mascot CSS). Empty states take Pip
-// with livelyEmpty(), Today's header with todayHead(), the loading panel in waitScreen().
+// Pip, the page's own mascot (original art, drawn here): a round little bird with a tuft. One component, many moods, each
+// a drawing in PIP_MOODS. Over a tray, for empty states: "waiting" (peeks over an empty one), "ready" (it has cards in
+// it), "celebrating" (wings up over a tick, confetti) and "curious" (tilts its head, a "?" over it). "reading" is over an
+// open book, "peeking" is head and wings over a ledge (the loading panel's top edge). Standing, with a prop, for the tab
+// headers: "excited" (microphone), "focused" (note cards), "relaxed" (a warm mug), "eager" (a paper plane), "hopeful"
+// (a potted sprout), "cheering" (pom-poms), "detective" (hat and magnifying glass), "counting" (coins), "waving",
+// "studying" (cap and book), "busy" (gears), "dozing" (nightcap), "tinkering" (goggles and wrench) and "worried" (an
+// error). The colours are the theme's (--accent for the body, --accent-2 for the cheeks, --good for what grows), so Pip
+// is right in light and dark; every movement stops under prefers-reduced-motion (the .mascot CSS). Empty states take Pip
+// with livelyEmpty(), each tab's header with pipHead(), the loading panel in waitScreen(), the welcome card with
+// welcomeCard(). Settings can hide the lot (display.mascot).
 const PIP_TRAY = inside => `<path class="m-tray" d="M28 100 H132 L124 140 Q123 145 118 145 H42 Q37 145 36 140 Z"/>
   <path class="m-rim" d="M24 99 Q24 95 28 95 H132 Q136 95 136 99 Q136 104 132 104 H28 Q24 104 24 99Z"/>${inside}`;
 const PIP_EMPTY_TRAY = `<path class="m-slot" d="M50 118 H110 M58 129 H102"/>`;
@@ -3606,7 +3687,92 @@ const PIP_SMILE = `<path class="m-mouth" d="M73 85 Q80 92 87 85"/>`;
 const PIP_BODY = `<path class="m-tuft" d="M72 34 Q68 19 76 22 M84 33 Q88 16 97 21"/><ellipse class="m-body" cx="80" cy="78" rx="44" ry="46"/>
   <ellipse class="m-sheen" cx="62" cy="48" rx="16" ry="8" transform="rotate(-28 62 48)"/>`;
 const PIP_SHADOW = `<ellipse class="m-shadow" cx="80" cy="147" rx="54" ry="3.5"/>`;
+// The standing pose of the tab headers: feet on the ground, the body 14 units down from the tray poses'. `body` is drawn
+// with it (its coordinates: the face, wings, a hat), `props` over it in the drawing's own, `back` behind and still.
+const PIP_STAND = (body, props = "", back = "") => `${PIP_SHADOW}${back}<path class="m-feet" d="M66 134 V145 M58 146 H72 M94 134 V145 M88 146 H102"/>
+  <g class="m-bob"><g transform="translate(0 14)">${PIP_BODY}${body}</g>${props}</g>`;
+const PIP_WING = (x, y, turn, cls = "") => `<ellipse class="m-wing${cls}" cx="${x}" cy="${y}" rx="8" ry="14" transform="rotate(${turn} ${x} ${y})"/>`;
+const PIP_LEFT = PIP_WING(39, 91, 18), PIP_RIGHT = PIP_WING(121, 91, -18);  // wings at its sides
+const PIP_HAPPY_EYES = `<path class="m-happy" d="M55 68 Q65 58 75 68 M85 68 Q95 58 105 68"/>`;
+const PIP_SHUT_EYES = `<path class="m-happy" d="M56 65 Q65 73 74 65 M86 65 Q95 73 104 65"/>`;
+const PIP_GRIN = `<path class="m-mouth-open" d="M70 82 Q80 100 90 82 Z"/>`;
+const PIP_SPARK = (x, y, r = 6) => `<path class="m-spark" d="M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r}Z"/>`;
+const PIP_COIN = (x, y) => `<ellipse class="m-gold" cx="${x}" cy="${y}" rx="13" ry="5"/>`;
+const PIP_GEAR = (x, y, r, cls = "m-steel") => {
+  const points = Array.from({ length: 32 }, (_, i) => {
+    const a = i / 32 * 2 * Math.PI, d = i % 4 < 2 ? r : r * .74;
+    return `${(x + d * Math.cos(a)).toFixed(1)} ${(y + d * Math.sin(a)).toFixed(1)}`;
+  });
+  return `<g class="m-spin"><path class="${cls}" d="M${points.join(" L")}Z"/><circle class="m-prop" cx="${x}" cy="${y}" r="${(r * .3).toFixed(1)}"/></g>`;
+};
 const PIP_MOODS = {
+  excited: { label: "Pip, the mascot, excited, with a microphone", art: PIP_STAND(
+    `${PIP_WING(34, 70, -40)}${PIP_FACE(PIP_OPEN_EYES(1, -1), PIP_GRIN)}`,
+    `<rect class="m-hat" x="108" y="100" width="9" height="28" rx="4" transform="rotate(22 112 114)"/><circle class="m-steel" cx="119" cy="95" r="12"/>
+     <path class="m-spine" d="M110 91 H128 M109 97 H129 M116 84 V106 M123 84 V106"/>${PIP_WING(108, 127, 60)}
+     <g class="m-conf">${PIP_SPARK(28, 38, 8)}${PIP_SPARK(135, 52, 7)}${PIP_SPARK(24, 108, 5)}</g>`) },
+  focused: { label: "Pip, the mascot, focused, going over its note cards", art: PIP_STAND(
+    `${PIP_FACE(`${PIP_OPEN_EYES(0, 3, true)}<path class="m-brow" d="M57 51 L72 53 M103 51 L88 53"/>`, `<path class="m-mouth" d="M74 85 Q80 90 86 85"/>`)}`,
+    `<rect class="m-prop" x="56" y="107" width="46" height="31" rx="4" transform="rotate(-9 79 122)"/><rect class="m-prop" x="57" y="108" width="47" height="32" rx="4"/>
+     <path class="m-mark" d="M64 117 H90"/><path class="m-slot" d="M64 126 H97 M64 133 H88"/>${PIP_WING(55, 124, -52)}${PIP_WING(107, 124, 52)}`) },
+  relaxed: { label: "Pip, the mascot, relaxed, with a warm mug", art: PIP_STAND(
+    `${PIP_LEFT}${PIP_FACE(PIP_SHUT_EYES, `<path class="m-mouth" d="M72 84 Q80 92 88 84"/>`)}`,
+    `<path class="m-prop" d="M128 113 Q142 113 140 122 Q138 130 127 129" style="fill:none;stroke-width:3.5"/><rect class="m-warm" x="97" y="105" width="32" height="31" rx="7"/>
+     <path class="m-steam" d="M106 99 Q100 92 106 86 Q111 80 106 74 M119 99 Q113 92 119 86"/>${PIP_WING(100, 125, 62)}`) },
+  eager: { label: "Pip, the mascot, eager, sending off a paper plane", art: PIP_STAND(
+    `${PIP_LEFT}${PIP_WING(122, 66, 42)}${PIP_FACE(PIP_OPEN_EYES(3, -3), PIP_GRIN)}`,
+    `<g class="m-float"><path class="m-prop" d="M101 39 L142 20 L127 56 L119 45 Z"/><path class="m-mark" d="M119 45 L142 20"/></g>
+     <path class="m-trail" d="M98 24 Q82 18 66 22 M106 56 Q112 62 108 70"/>`) },
+  hopeful: { label: "Pip, the mascot, hopeful, minding a little sprout", art: PIP_STAND(
+    `${PIP_LEFT}${PIP_FACE(PIP_OPEN_EYES(1, -3), PIP_SMILE)}`,
+    `<path class="m-stalk" d="M119 117 Q118 104 121 95"/><path class="m-leaf" d="M120 105 Q105 106 102 91 Q118 89 120 105Z"/><path class="m-leaf" d="M121 96 Q123 81 140 80 Q139 97 121 96Z"/>
+     <path class="m-warm" d="M103 117 H136 L131 143 Q130 146 126 146 H113 Q109 146 108 143 Z"/><rect class="m-warm" x="100" y="114" width="39" height="8" rx="3"/>${PIP_WING(103, 130, 55)}
+     <g class="m-conf">${PIP_SPARK(130, 40, 7)}${PIP_SPARK(28, 52, 5)}</g>`) },
+  cheering: { label: "Pip, the mascot, cheering with pom-poms", art: PIP_STAND(
+    `${PIP_WING(36, 66, -48)}${PIP_WING(124, 66, 48)}${PIP_FACE(PIP_HAPPY_EYES, PIP_GRIN)}`,
+    `${[[29, 62, "m-warm"], [131, 62, "m-gold"]].map(([x, y, c]) => `<g class="m-float">${[[0, 0], [-8, -5], [8, -5], [-7, 6], [7, 6], [0, -10], [0, 10]]
+       .map(([dx, dy]) => `<circle class="${c}" cx="${x + dx}" cy="${y + dy}" r="6"/>`).join("")}</g>`).join("")}
+     <g class="m-conf"><rect class="c1" x="46" y="20" width="6" height="6" rx="2"/><circle class="c3" cx="108" cy="22" r="3.5"/><rect class="c4" x="134" y="96" width="6" height="6" rx="2" transform="rotate(25 137 99)"/>
+       <circle class="c2" cx="24" cy="100" r="3.5"/><circle class="c1" cx="80" cy="17" r="3"/></g>`) },
+  detective: { label: "Pip, the mascot, a detective with a magnifying glass", art: PIP_STAND(
+    `${PIP_LEFT}${PIP_FACE(`${PIP_OPEN_EYES(2, 1)}<circle class="m-eye" cx="97" cy="66" r="14"/><circle class="m-pupil" cx="99" cy="68" r="8"/><circle class="m-glint" cx="102" cy="65" r="2.6"/>`,
+      `<path class="m-mouth" d="M70 88 Q77 93 86 87"/>`)}
+     <path class="m-hat" d="M44 47 Q48 17 80 17 Q112 17 116 47 Q80 37 44 47Z"/><path class="m-hat" d="M44 47 Q31 49 29 58 Q42 57 52 50 Z M116 47 Q129 49 131 58 Q118 57 108 50 Z"/>
+     <path class="m-spine" d="M80 18 V40 M60 22 Q56 32 57 43 M100 22 Q104 32 103 43"/><circle class="m-warm" cx="80" cy="17" r="3.5"/>`,
+    `<path class="m-rod" d="M110 94 L134 126"/><circle class="m-glass" cx="97" cy="80" r="18"/>${PIP_WING(125, 124, -38)}`) },
+  counting: { label: "Pip, the mascot, counting stacks of coins", art: PIP_STAND(
+    `${PIP_FACE(PIP_OPEN_EYES(2, 3), `<path class="m-mouth" d="M73 85 Q80 93 87 85"/>`)}`,
+    `${[142, 135, 128].map(y => PIP_COIN(34, y)).join("")}${[142, 135, 128, 121, 114].map(y => PIP_COIN(125, y)).join("")}
+     ${PIP_WING(47, 113, -38)}${PIP_WING(109, 108, 62)}<g class="m-float"><circle class="m-gold" cx="125" cy="92" r="11"/><path class="m-spine" d="M125 86 V98"/></g>
+     <g class="m-conf">${PIP_SPARK(135, 52, 6)}${PIP_SPARK(24, 96, 5)}</g>`) },
+  waving: { label: "Pip, the mascot, waving hello", art: PIP_STAND(
+    `${PIP_LEFT}${PIP_FACE(PIP_OPEN_EYES(0, 0), PIP_GRIN)}`,
+    `<g class="m-wave"><ellipse class="m-wing" cx="128" cy="67" rx="9.5" ry="23" transform="rotate(32 128 67)"/></g>
+     <path class="m-trail" d="M132 34 Q142 42 142 54 M122 26 Q128 28 132 31"/>
+     <g class="m-float"><path class="m-heart" d="M30 48 C20 40 19 30 26 28 Q30 27 31 33 Q33 27 38 29 C45 33 39 42 30 48Z"/></g>`) },
+  studying: { label: "Pip, the mascot, studying in a graduation cap", art: PIP_STAND(
+    `${PIP_FACE(PIP_OPEN_EYES(0, 3, true), PIP_SMILE)}
+     <path class="m-hat" d="M56 35 Q80 27 104 35 L104 45 Q80 38 56 45Z"/><path class="m-hat" d="M36 31 L80 16 L124 31 L80 46Z"/>
+     <path class="m-stalk" d="M80 30 L117 35 V50"/><circle class="m-gold" cx="117" cy="53" r="4.5"/>`,
+    `<path class="m-tray" d="M44 112 Q62 105 80 114 Q98 105 116 112 V139 Q98 133 80 143 Q62 133 44 139 Z"/>
+     <path class="m-slot" d="M53 119 Q63 117 72 121 M53 129 Q63 127 72 131 M88 121 Q97 117 107 119 M88 131 Q97 127 107 129"/><path class="m-spine" d="M80 114 V143"/>
+     ${PIP_WING(45, 123, -34)}${PIP_WING(115, 123, 34)}`) },
+  busy: { label: "Pip, the mascot, busy at work among turning gears", art: PIP_STAND(
+    `${PIP_LEFT}${PIP_FACE(`${PIP_OPEN_EYES(3, 1)}<path class="m-brow" d="M56 52 L73 53 M104 52 L87 53"/>`, `<path class="m-mouth" d="M73 87 Q80 84 87 87"/>`)}`,
+    `${PIP_GEAR(121, 117, 21)}${PIP_GEAR(135, 87, 10, "m-gold")}${PIP_WING(103, 112, 70)}<path class="m-trail" d="M26 52 H16 M30 66 H18 M26 80 H20"/>`) },
+  dozing: { label: "Pip, the mascot, dozing in a nightcap", art: PIP_STAND(
+    `${PIP_WING(41, 95, 10)}${PIP_WING(119, 95, -10)}${PIP_FACE(PIP_SHUT_EYES, `<ellipse class="m-mouth-open" cx="80" cy="88" rx="3.5" ry="4"/>`)}
+     <path class="m-hat" d="M46 46 Q56 14 86 19 Q112 22 126 54 Q112 42 114 49 Q82 33 46 46Z"/><path class="m-prop" d="M45 44 Q80 30 115 47 L112 55 Q80 40 48 52Z"/>
+     <circle class="m-prop" cx="128" cy="59" r="7"/>`,
+    `<text class="m-zzz" x="20" y="42">z</text><text class="m-zzz" x="28" y="28">Z</text>`) },
+  tinkering: { label: "Pip, the mascot, tinkering with a wrench", art: PIP_STAND(
+    `${PIP_LEFT}${PIP_FACE(PIP_OPEN_EYES(2, 2), `<path class="m-mouth" d="M72 86 Q80 93 88 85"/><path class="m-mouth" d="M84 90 Q87 95 89 87"/>`)}
+     <path class="m-brow" d="M38 52 Q80 34 122 52" opacity=".55"/><circle class="m-glass" cx="65" cy="43" r="9.5"/><circle class="m-glass" cx="95" cy="43" r="9.5"/>`,
+    `<g transform="rotate(32 121 104)"><path class="m-steel" d="M117 92 Q106 88 107 76 Q108 70 113 67 V79 H129 V67 Q135 70 135 77 Q135 89 125 92 V132 Q121 137 117 132 Z"/></g>
+     ${PIP_WING(112, 115, 62)}${PIP_GEAR(28, 128, 12, "m-gold")}`) },
+  worried: { label: "Pip, the mascot, worried", art: PIP_STAND(
+    `${PIP_FACE(`${PIP_OPEN_EYES(0, 2)}<path class="m-brow" d="M55 54 L72 47 M105 54 L88 47"/>`, `<path class="m-mouth" d="M70 89 Q74 83 78 88 Q82 93 86 87 Q88 85 90 87"/>`)}`,
+    `${PIP_WING(56, 112, -62)}${PIP_WING(104, 112, 62)}<g class="m-float"><path class="m-drop" d="M128 38 Q139 54 133 60 Q128 65 123 60 Q117 54 128 38Z"/></g>`) },
   waiting: { label: "Pip, the mascot, peeking over an empty tray", art: `${PIP_SHADOW}
     <g class="m-bob">${PIP_BODY}${PIP_FACE(PIP_OPEN_EYES(0, 1), PIP_SMILE)}</g>
     ${PIP_TRAY(PIP_EMPTY_TRAY)}${PIP_WINGS_DOWN}` },
@@ -3645,24 +3811,122 @@ function mascot(mood = "waiting", width = 168, box = null) {
   t.innerHTML = `<svg class="mascot" data-mood="${name}" viewBox="${view}" width="${width}" height="${Math.round(width * tall / w)}" role="img" aria-label="${PIP_MOODS[name].label}">${PIP_MOODS[name].art}</svg>`;
   return t.content.firstElementChild;
 }
-// Today's header: Pip beside the headline, saying in one short line what is true of the page (pipSays). It is drawn at the
-// same size from the first state to the last, so nothing under it moves as the data arrives. Returns { el, say(state) }.
+// Every tab's header: Pip beside the headline (any pagehead: the same spot and size on all of them), saying in one short
+// line what is true of the tab (pipLine). It is drawn at the same size from the first state to the last, so nothing under
+// it moves as the data arrives. `name` is the tab (a key of PIP_TABS, or "today"), `state` what the line goes by to start
+// with; el.pipSay(state) says it again. Returns the header.
 const PIP_HEAD_BOX = "16 14 128 136";  // closer in than the empty states' drawing: Pip is bigger in the same room
-function todayHead() {
-  const el = heroHead("Today", "Your best-fit roles, ", "ranked and ready", todayLine(greeting(new Date().getHours()), settings.companies.length));
-  const text = el.firstElementChild, spot = h("div", { class: "pip-spot" }), line = h("span", { class: "pip-line" });
+function pipHead(name, el, state) {
+  const text = el.firstElementChild, acts = [...el.children].slice(1);
+  const spot = h("div", { class: "pip-spot" }), line = h("span", { class: "pip-line" });
+  const eyebrow = text.querySelector(":scope > .eyebrow");  // (Today's "Today": it shares the bubble)
   text.classList.add("pip-text");
-  text.prepend(h("div", { class: "pip-top" }, h("div", { class: "pip-say" }, text.firstElementChild, line)));  // (the eyebrow, "Today")
+  text.prepend(h("div", { class: "pip-top" }, h("div", { class: "pip-say" }, eyebrow, line)));
+  if (acts.length) el.append(h("div", { class: "pip-acts" }, acts));
   el.prepend(spot);
   el.classList.add("pip-head");
-  const say = state => {
-    const s = pipSays(state);
-    if (spot.firstElementChild?.dataset.mood !== s.mood) fill(spot, mascot(s.mood, 100, PIP_HEAD_BOX));  // kept while it holds
+  el.dataset.pip = name;
+  el.style.setProperty("--pip-clock", `-${Math.round(performance.now())}ms`);
+  el.pipSay = now => {
+    const s = pipLine(name, now);
+    if (spot.firstElementChild?.dataset.mood !== s.mood) fill(spot, mascot(s.mood, 80, PIP_HEAD_BOX));  // kept while it holds
     el.dataset.state = s.state;
     if (line.textContent !== s.line) line.textContent = s.line;
   };
-  say({ phase: "loading" });
-  return { el, say };
+  el.pipSay(state || { phase: "loading" });
+  return el;
+}
+// Today's header. Returns { el, say(state) }.
+function todayHead() {
+  const el = pipHead("today", heroHead("Today", "Your best-fit roles, ", "ranked and ready",
+    todayLine(greeting(new Date().getHours()), settings.companies.length)));
+  return { el, say: el.pipSay };
+}
+// What Pip says on each tab but Today, from the data the tab already has, as data: its usual pose (mood), its line while
+// loading, what it couldn't load, and says(state) -> [mood, line, state?] for the drawn tab. Lines are 40 characters at
+// most, warm whatever the news, and count only what they are given.
+const pipCount = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const PIP_TABS = {
+  // live, today (calls still ahead today), done (today's, once all are over), later, unset (no time yet)
+  interviews: { mood: "focused", loading: "Checking your upcoming calls…", what: "your interviews", says: s =>
+    s.live ? ["focused", "On a call now. You've got this!"]
+    : s.today ? ["excited", `${s.today === 1 ? "One call" : `${s.today} calls`} today. You've got this!`]
+    : s.done ? ["relaxed", "Today's calls are done. Breathe!"]
+    : s.later ? ["focused", `${s.later} coming up. ${s.later === 1 ? "Time to get ready." : "One prep at a time."}`]
+    : s.unset ? ["focused", `${pipCount(s.unset, "call")} to put a time on.`]
+    : ["relaxed", "Nothing booked. Enjoy the calm!"] },
+  // n (jobs queued), cleared (it had some, and the last was just handled), extraFailed
+  queue: { mood: "eager", loading: "Fetching your queue…", what: "your queue", says: s =>
+    s.extraFailed ? ["worried", "Some pay and advice didn't load.", "error"]
+    : s.cleared ? ["celebrating", "Queue cleared. Nicely done!", "done"]
+    : !s.n ? ["relaxed", "Room for your next good one."]
+    : ["eager", s.n === 1 ? "1 job ready. Let's send it!" : `${s.n} jobs ready. One at a time!`] },
+  // total, offers, move (your move), inProgress, awaiting
+  applied: { mood: "hopeful", loading: "Fetching your applications…", what: "your applications", says: s =>
+    !s.total ? ["hopeful", "Your first one starts the story."]
+    : s.offers ? ["cheering", s.offers === 1 ? "An offer is in! Take a bow." : `${s.offers} offers are in! Take a bow.`]
+    : s.move ? ["hopeful", s.move === 1 ? "1 move is yours. You've got this!" : `${s.move} waiting on you. Small steps!`]
+    : s.inProgress ? ["cheering", `${s.inProgress} in progress. Keep it rolling!`]
+    : s.awaiting ? ["hopeful", `${s.awaiting} awaiting a reply. Fingers crossed!`]
+    : ["hopeful", "Onward! The next yes is out there."] },
+  // none (no company picked), jobs, inProgress, people (known there), open (to act on), watched
+  company: { mood: "detective", loading: "Digging into the records…", what: "this company", says: s => ["detective",
+    s.none ? "Which company shall we look into?"
+    : s.inProgress ? `Case open: ${s.inProgress} in progress here!`
+    : s.people ? `Clue: you know ${s.people === 1 ? "1 person" : `${s.people} people`} here!`
+    : s.open ? `${pipCount(s.open, "open role")} to look into.`
+    : s.jobs ? "Here's the whole story so far."
+    : s.watched ? "Quiet here for now. I'll keep watch." : "Not watched yet. Add its board?"] },
+  // rows (side by side), offers
+  comps: { mood: "counting", loading: "Stacking up the numbers…", what: "the comparison", says: s => ["counting",
+    !s.rows ? "Add a job and I'll start counting."
+    : s.offers ? (s.offers === 1 ? "An offer on the table. Let's count!" : `${s.offers} offers on the table. Let's count!`)
+    : s.rows === 1 ? "1 on the table. Add one to compare." : `Comparing ${s.rows} side by side.`] },
+  // connections (some are in), companies (where you know someone)
+  referrals: { mood: "waving", loading: "Looking for friendly faces…", what: "your referrals", says: s => ["waving",
+    !s.connections ? "Hi! Bring your connections along."
+    : !s.companies ? "No overlaps yet. Add someone you know."
+    : s.companies === 1 ? "1 company with a friendly face!" : `You know people at ${s.companies} companies!`] },
+  // jobs (matching), resume (one is set), gaps (skills it doesn't show)
+  skills: { mood: "studying", loading: "Reading what the jobs ask for…", what: "your skills", says: s =>
+    !s.jobs ? ["studying", "Check for new jobs and I'll study up."]
+    : !s.resume ? ["studying", "Add your resume and I'll compare."]
+    : s.gaps ? ["studying", `${pipCount(s.gaps, "skill")} worth a look. Let's learn!`]
+    : ["cheering", "Your resume covers them. Nice!"] },
+  // boards, scoring (left), pay: running now; attention (boards that need it); logsError
+  activity: { mood: "busy", loading: "Opening the logbook…", what: "the activity", says: s =>
+    s.logsError ? ["worried", "Some logs didn't load.", "error"]
+    : s.boards ? ["busy", "I'm checking the boards right now."]
+    : s.scoring ? ["busy", s.left ? `Scoring jobs: ${s.left} to go.` : "I'm scoring jobs right now."]
+    : s.pay ? ["busy", "I'm looking up pay right now."]
+    : s.attention ? ["worried", s.attention === 1 ? "1 board needs a little help." : `${s.attention} boards need a little help.`]
+    : ["dozing", "All quiet. I'll wake up for news."] },
+  // companies (watched), dirty (unsaved changes), saving, saved, error (the save didn't go through)
+  settings: { mood: "tinkering", loading: "Opening the toolbox…", what: "your settings", says: s =>
+    s.error ? ["worried", "That didn't save. The reason's below.", "error"]
+    : s.saving ? ["tinkering", "Tucking your changes in."]
+    : s.dirty ? ["tinkering", "Unsaved changes. Press Save settings."]
+    : s.saved ? ["cheering", "Saved. Nice tuning!", "done"]
+    : ["tinkering", !s.companies ? "Add a few companies and I'll look."
+      : `Watching ${s.companies === 1 ? "1 company" : `${s.companies} companies`}. Tune away!`] },
+  // the welcome card: empty (set up before, no companies now), step (of the first-run questions, from 0)
+  welcome: { mood: "waving", loading: "Hi, I'm Pip! Let's set things up.", what: "the welcome", says: s => ["waving",
+    s.empty ? "Hi! Point me at a few companies." : s.step ? "You're doing great. Keep going!" : "Hi, I'm Pip! Let's set things up."] },
+};
+// What Pip says on a tab, given what the tab knows: {mood, state, line}. state: "loading", "error" (a worried Pip), else
+// how it is drawn. s.phase "loading" or "failed" comes before the tab's data.
+function pipLine(name, s) {
+  if (name === "today") return pipSays(s);
+  const tab = PIP_TABS[name];
+  if (s.phase === "loading") return { mood: tab.mood, state: "loading", line: tab.loading };
+  if (s.phase === "failed") return { mood: "worried", state: "error", line: `I couldn't load ${tab.what}.` };
+  const [mood, line, state = "quiet"] = tab.says(s);
+  return { mood, state, line };
+}
+// The welcome card: Pip waving beside what it says (a title, a text and what follows).
+function welcomeCard(state, ...kids) {
+  return h("div", { class: "card welcome with-pip" }, h("div", { class: "pip-hello" }, mascot("waving", 108, PIP_HEAD_BOX)),
+    h("div", {}, h("div", { class: "pip-top" }, h("div", { class: "pip-say" }, h("span", { class: "pip-line" }, pipLine("welcome", state).line))), kids));
 }
 // What Pip says on Today, from what the page already knows, the most pressing thing first: {mood, state, line}.
 // state: phase ("loading", "failed", else drawn), had (jobs the list came with), total (jobs still on Today), shown (the
@@ -3674,10 +3938,10 @@ function pipSays(s) {
   const say = (mood, state, line) => ({ mood, state, line });
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   if (s.phase === "loading") return say("reading", "loading", "Fetching today's jobs…");
-  if (s.phase === "failed") return say("curious", "error", "I couldn't load today's jobs.");
-  if (s.checkError) return say("curious", "error", "The last board check failed.");
-  if (s.scoring?.error && !s.scoring.running) return say("curious", "error", "Fit scoring stopped.");
-  if (s.extraFailed) return say("curious", "error", "Some pay and advice didn't load.");
+  if (s.phase === "failed") return say("worried", "error", "I couldn't load today's jobs.");
+  if (s.checkError) return say("worried", "error", "The last board check failed.");
+  if (s.scoring?.error && !s.scoring.running) return say("worried", "error", "Fit scoring stopped.");
+  if (s.extraFailed) return say("worried", "error", "Some pay and advice didn't load.");
   if (s.pending) return say("reading", "reading", s.pending === "worth" ? "Working out what each is worth…" : "Looking up pay…");
   if (s.arrived) return say("ready", "new", `${count(s.arrived, "new job")} just came in!`);
   const noun = s.picks ? "pick" : "job", n = count(s.shown, noun);
@@ -3898,6 +4162,7 @@ async function dataTab(ctx, path, { head, skeleton, what, draw, kind }) {
     wait?.finish(false);
     if (isAbort(e)) throw e;
     place();
+    head.pipSay?.({ phase: "failed" });
     fill(host, partError(e, () => render(), what));
   }
 }
@@ -8898,7 +9163,7 @@ const onboarding = { step: 0 };
 
 function renderWelcome() {
   if (remembered("onboarded", "")) {
-    return put(h("div", { class: "card welcome" },
+    return put(welcomeCard({ empty: true },
       h("h2", {}, "Nothing to watch yet"),
       h("p", {}, "jobwatch looks at the careers pages of companies you choose. Add a few and it starts looking."),
       h("div", { class: "row" },
@@ -8918,7 +9183,7 @@ function renderOnboarding() {
   };
   const ctx = { step: n, last: n === last, back: () => move(n - 1), next: () => n === last ? finish() : move(n + 1) };
   put(h("div", { class: "onboard" },
-    h("div", { class: "card welcome" },
+    welcomeCard({ step: n },
       h("h2", {}, n === 0 ? "Welcome to jobwatch" : ONBOARD_STEPS[n]),
       h("p", {}, n === 0 ? "jobwatch checks the careers pages of companies you choose and shows you the new jobs that match " +
         "what you're looking for. It runs on your computer, and it never applies for you. A few questions first; " +
@@ -9653,10 +9918,13 @@ async function renderQueue() {
     fill(subText, "Jobs you picked to apply to, " + ({ next: "in the order to apply to them.", worth: "most worth it first." }[queueView.sort] || "oldest first."));
     fill(noteHost, queueView.sort === "next" && (!ao || ao.ranked.length) ? applyNote() : null);
   };
+  const head = pipHead("queue", pagehead("Apply queue", [subText, noteHost],
+    h("button", { class: "btn primary", onclick: () => fill(addArea, addForm(null)) }, icon("plus", 14), "Add a job")));
   // The numbers on the cards, from what is queued now (a job that left leaves a gap).
   const drawNext = () => {
     const ao = applyOrder(queueJobs);
     queuePlace = ao.place;
+    if (rows) head.pipSay({ n: queueJobs.length, cleared: rows.length > 0 && !queueJobs.length, extraFailed });
     drawHead(rows ? ao : null);
     for (const el of list.querySelectorAll(".an-line[data-apply-next]")) {
       const n = queuePlace.get(el.dataset.applyNext), rank = el.querySelector(".an-rank");
@@ -9695,8 +9963,7 @@ async function renderQueue() {
   const wait = ctx.wait("Loading your queue", { kind: "queue", path: listPath });  // the loading panel, if it is slow
   wait?.parts(2);  // the list, then the pay and advice
   const place = ctx.shell(
-    pagehead("Apply queue", [subText, noteHost],
-      h("button", { class: "btn primary", onclick: () => fill(addArea, addForm(null)) }, icon("plus", 14), "Add a job")),
+    head,
     addArea,
     wait?.node,
     classed(layout([
@@ -9731,7 +9998,7 @@ async function renderQueue() {
   const settled = () => { if (listDone && (extraDone || !needsExtra())) { wait?.finish(!failed); ctx.drawn(); } };
   const loadExtra = () => {
     fill(extraNote, null);
-    return ctx.swr(extraPath, d => { extra = d; if (rows) paint(false); }).then(() => { wait?.part(); extraDone = true; settled(); }, e => {
+    return ctx.swr(extraPath, d => { extra = d; extraFailed = false; if (rows) paint(false); }).then(() => { wait?.part(); extraDone = true; settled(); }, e => {
       failed = true;
       if (isAbort(e)) return;
       extraFailed = true;
@@ -9748,6 +10015,7 @@ async function renderQueue() {
       if (isAbort(e)) throw e;
       wait?.finish(false);
       place();
+      head.pipSay({ phase: "failed" });
       fill(listHost, partError(e, () => render(), "the queue"));
     }),
     loadExtra(),
@@ -10002,7 +10270,14 @@ function meetingTime(m) { return m.start ? `${clock(m.start)}–${clock(m.end)}`
 
 async function renderInterviews() {
   await dataTab(loadCtx(), "/api/interviews", { what: "your interviews", kind: "interviews", skeleton: skelCards(3),
-    head: pagehead("Interviews", "Today's calls and the next two weeks."), draw: drawInterviews });
+    head: pipHead("interviews", pagehead("Interviews", "Today's calls and the next two weeks.")), draw: drawInterviews });
+}
+
+// What Pip goes by on Interviews: a call on now, today's still ahead (or all done), later ones, ones with no time yet.
+function interviewsState(timed, today, unset, now = new Date()) {
+  const ahead = today.filter(i => new Date(i.end) >= now);
+  return { live: timed.filter(i => new Date(i.start) <= now && new Date(i.end) >= now).length, today: ahead.length,
+    done: ahead.length ? 0 : today.length, later: timed.length - today.length, unset: unset.length };
 }
 
 function drawInterviews(d) {
@@ -10012,8 +10287,9 @@ function drawInterviews(d) {
   let n = 0;
   const group = (title, list, cls) => list.length
     ? [section(title, list.length, cls), h("div", { class: "grid-cards" }, list.map(iv => interviewCard(iv, d, n++)))] : null;
-  put(pagehead("Interviews", [today.length ? `${today.length} today` : "Nothing today",
+  put(pipHead("interviews", pagehead("Interviews", [today.length ? `${today.length} today` : "Nothing today",
     later.length ? `${later.length} more in the next two weeks` : null].filter(Boolean).join(" · ")),
+    interviewsState(timed, today, unset)),
     d.interviews.length ? null : emptyState("No interviews or calls coming up. Put one in an application's next step, " +
       "like “Interview with Sam Tue 3/10 2:00 PM ET”, and it shows here."),
     group("Today", today), group("Coming up", later),
@@ -10066,8 +10342,9 @@ async function renderApplied() {
   const ctx = loadCtx();
   await dataTab(ctx, "/api/applications", {
     what: "your applications", kind: "applied", skeleton: [skelHero(4), skelCards(4)],
-    head: pagehead("Applications", APPS_SUBTITLE,
-      h("button", { class: "btn primary", disabled: true }, icon("plus", 14), "Add an application")),
+    head: pipHead("applied", pagehead("Applications", APPS_SUBTITLE,  // (both buttons from the start: nothing moves)
+      h("button", { class: "btn ghost", disabled: true }, icon("calendar", 14), "Add to calendar"),
+      h("button", { class: "btn primary", disabled: true }, icon("plus", 14), "Add an application"))),
     draw: drawApplied });
 }
 const APPS_SUBTITLE = "Your move comes first, then what is in progress and what is waiting for a reply. Gone quiet and closed ones are folded away below.";
@@ -10229,13 +10506,15 @@ function drawApplied(d) {
   };
 
   put(
-    pagehead("Applications", APPS_SUBTITLE,
+    pipHead("applied", pagehead("Applications", APPS_SUBTITLE,
       // the feed's address is asked for when it's wanted: follow-ups and interviews, for a calendar app on this computer
       h("button", { class: "btn ghost", onclick: async () => {
           try { location.href = `webcal://${location.host}${(await api("/api/calendar")).path}`; } catch (e) { toast(e.message); } },
         title: "Subscribe your calendar app to your follow-up days and interviews. jobwatch gives your calendar app nothing but this link, which only works on this computer." },
         icon("calendar", 14), "Add to calendar"),
       h("button", { class: "btn primary", onclick: () => fill(addArea, addForm(d)) }, icon("plus", 14), "Add an application")),
+      { total: all.length, offers: counts.offer || 0, move: placeN.move, inProgress: placeN.chips.in_progress || 0,
+        awaiting: placeN.chips.awaiting || 0 }),
     layout([
       // the tiles are the same numbers as the chips; Your move is the shortcut across Open, so it is also inside the next two
       hero([[placeN.move, "your move", "lead", lay.move_tip],
@@ -11212,7 +11491,7 @@ function displayCard(s) {
     try {
       // display.today is saved with the rest of Settings: keep what's saved now
       const display = { ...(settings.display || {}), theme: d.theme, width: d.width, company: d.company,
-        ...(d.story_fit !== undefined ? { story_fit: d.story_fit } : {}) };
+        ...(d.story_fit !== undefined ? { story_fit: d.story_fit } : {}), ...(d.mascot !== undefined ? { mascot: d.mascot } : {}) };
       await api("/api/settings", { display });
       settings.display = display;
       msg.textContent = "Saved."; msg.className = "small muted";
@@ -11225,6 +11504,8 @@ function displayCard(s) {
         "System follows your computer. Saved at once."),
       field("Page width", segmented([["standard", "Standard"], ["wide", "Wide"], ["full", "Full"]], d.width, v => set("width", v)),
         "Wider fits more on a big monitor."),
+      field("Mascot", segmented([["show", "Show"], ["hide", "Hide"]], d.mascot === false ? "hide" : "show", v => set("mascot", v === "show")),
+        "Pip, the little bird beside each tab's headline and on empty pages. Hide it for a quieter page."),
       field("Company page", segmented([["matches", "Your matches"], ["all", "Every role"]], d.company, v => set("company", v)),
         "Which open roles a company's page lists: the ones your filters pass (place, pay, title, text), or all of them."),
       storyFitField(d, set),
@@ -12262,8 +12543,8 @@ function refNoCompany() {
     h("p", { class: "small muted" }, "Add the companies you are interested in and check for new jobs: ",
       h("a", { href: "#settings/search" }, "Settings → Your search"), ". Their cards appear here as soon as a tracked job is at a company where you know someone."));
 }
-const REF_HEAD = () => pagehead("Referrals", "People you know (your LinkedIn connections, and anyone you add by hand) at the companies you're tracking: a referral gets read before " +
-  "an application does. Set each person to Ask first or Skip with the pill beside their name.");
+const REF_HEAD = state => pipHead("referrals", pagehead("Referrals", "People you know (your LinkedIn connections, and anyone you add by hand) at the companies you're tracking: a referral gets read before " +
+  "an application does. Set each person to Ask first or Skip with the pill beside their name."), state);
 
 async function renderReferrals() {
   await dataTab(loadCtx(), "/api/referrals", { what: "the people you know", kind: "referrals", head: REF_HEAD(), draw: drawReferrals,
@@ -12271,7 +12552,7 @@ async function renderReferrals() {
 }
 
 function drawReferrals(d) {
-  const head = REF_HEAD();
+  const head = REF_HEAD({ connections: d.has_connections, companies: d.has_connections ? refCompanies(d).length : 0 });
   // "Add a person": someone who isn't a LinkedIn connection (a friend, an ex-colleague); the first button of the toolbar, with or without LinkedIn data
   const addBtn = h("button", { class: "btn primary ref-add", type: "button", "aria-haspopup": "dialog",
     title: "Add someone you know who isn't a LinkedIn connection: a friend, an ex-colleague, someone you met", onclick: () => openAddPerson() }, icon("plus", 14), "Add a person");
@@ -13197,8 +13478,7 @@ async function renderComps() {
   const query = picked ? picked.map(p => `${p.kind === "job" ? "key" : "company"}=${encodeURIComponent(p.id)}`).join("&")
     : "stages=" + (compView.applied ? "screening,interviewing,offer,applied" : "screening,interviewing,offer");
   const ctx = loadCtx();
-  const head = pagehead("Comps", "Opportunities and companies side by side. Pay as posted comes from the job; what recruiters told you " +
-    "and what you know of a company you add with Pay details and Company health (or `jobwatch comp` and `jobwatch health`).");
+  const head = compsHead();
   const host = h("div", {}, skelRows(2), skelRows(5));
   const path = "/api/comps?" + query;
   const wait = ctx.wait("Loading the comparison", { kind: "comps", path });  // the loading panel, if it is slow
@@ -13209,9 +13489,12 @@ async function renderComps() {
     if (isAbort(e)) throw e;
     if (picked) { pickSave(null); toast("Something picked is gone: back to the live ones"); return renderComps(); }
     place();
+    head.pipSay({ phase: "failed" });
     fill(host, partError(e, () => render(), "the comparison"));
   }
 }
+const compsHead = state => pipHead("comps", pagehead("Comps", "Opportunities and companies side by side. Pay as posted comes from the job; what recruiters told you " +
+  "and what you know of a company you add with Pay details and Company health (or `jobwatch comp` and `jobwatch health`)."), state);
 
 // One calm line at the top when two live processes decide more than two weeks apart (comps.decision_gap words it, so the
 // text report and the tool say the same). It is worked out from your dates, and says so; it is not part of the ranking.
@@ -13241,8 +13524,7 @@ function drawComps(d) {
       h("dt", {}, compLabel(r[0])), h("dd", {}, compValue(o, d, r))])))));
   const company = compView.health && rows.find(o => o.company === compView.health);
   const form = editing ? compForm(editing) : company ? healthForm(company.company, company.health) : null;
-  put(pagehead("Comps", "Opportunities and companies side by side. Pay as posted comes from the job; what recruiters told you " +
-      "and what you know of a company you add with Pay details and Company health (or `jobwatch comp` and `jobwatch health`)."),
+  put(compsHead({ rows: rows.length, offers: rows.filter(o => o.status === "offer").length }),
     timingNote(d.timing), suggestionPanel(d.suggestion, rows), comparePicker(d),
     picked ? null : h("div", { style: "margin:10px 0" }, include.el),
     form,
@@ -13259,7 +13541,7 @@ const TIMELINES = [["week", "Week"], ["month", "Month"], ["quarter", "Quarter"],
 async function renderSkills() {
   const q = skillsView.timeline ? "?timeline=" + skillsView.timeline : "";
   await dataTab(loadCtx(), "/api/skills" + q, { what: "your skills", kind: "skills", draw: drawSkills,
-    head: pagehead("Skills to build", "What your matching jobs ask for that your resume doesn't show, and where to learn it."),
+    head: pipHead("skills", pagehead("Skills to build", "What your matching jobs ask for that your resume doesn't show, and where to learn it.")),
     skeleton: layout([skelHero(2), skelPanel()], skelCards(4)) });
 }
 
@@ -13300,7 +13582,8 @@ function drawSkills(d) {
     h("div", { class: "card" }, h("ul", { class: "opts" }, d.blockers.map(b =>
       h("li", {}, h("b", {}, b.label), h("span", { class: "small muted" },
         b.gaps.map(g => `${g.company}: ${g.gap}`).join(" · "))))))) : null;
-  put(pagehead("Skills to build", `What your matching jobs ask for that your resume doesn't show, and where to learn it. From ${d.jobs} jobs${d.scored ? `, ${d.scored} with fit scores` : ""}.`),
+  put(pipHead("skills", pagehead("Skills to build", `What your matching jobs ask for that your resume doesn't show, and where to learn it. From ${d.jobs} jobs${d.scored ? `, ${d.scored} with fit scores` : ""}.`),
+      { jobs: d.jobs, resume: d.has_resume, gaps: gaps.length }),
     layout(side, h("div", {},
       h("div", { class: "cards grid-cards" }, shown.length ? shown.map(card)
         : emptyState(d.jobs ? "Your resume covers what your matching jobs ask for. 💪" : "No matching jobs yet: check for new jobs first.")),
@@ -13374,7 +13657,8 @@ async function renderActivity() {
   const evPath = "/api/activity?kind=" + (activityView.kind.startsWith("log:") ? ACT_KINDS[0][0] : activityView.kind);
   const wait = ctx.wait("Loading the activity", { kind: "activity", path: evPath });  // the loading panel, if it is slow
   wait?.parts(2);  // the logs, and the events
-  const place = ctx.shell(pagehead("Activity", "What jobwatch has been doing: checking the boards, reading your job-alert emails, scoring jobs and looking up pay. It updates by itself."), wait?.node, host);
+  const head = activityHead();
+  const place = ctx.shell(head, wait?.node, host);
   // The events are what the page is for: it is drawn as they land, and the panel goes with it. The other programs' logs
   // only add their chips (and are the page itself when one of them is shown, which waits for them): they are drawn in
   // when they land, and a failure of them is a note with Retry, the events staying.
@@ -13400,10 +13684,13 @@ async function renderActivity() {
     wait?.finish(false);
     if (isAbort(e)) throw e;
     place();
+    head.pipSay({ phase: "failed" });
     fill(host, partError(e, () => render(), "the activity list"));
   }
   activityTick();
 }
+const activityHead = state => pipHead("activity", pagehead("Activity",
+  "What jobwatch has been doing: checking the boards, reading your job-alert emails, scoring jobs and looking up pay. It updates by itself."), state);
 
 function drawActivity(logs, d, logsError = null) {
   // other programs' logs the watchlist names (ui.activity_logs) get a chip each, beside jobwatch's own lists
@@ -13467,7 +13754,8 @@ function drawActivity(logs, d, logsError = null) {
         h("span", { class: "src-badge" }, log.name)));
     }
   }
-  put(pagehead("Activity", "What jobwatch has been doing: checking the boards, reading your job-alert emails, scoring jobs and looking up pay. It updates by itself."),
+  put(activityHead({ boards: d.now.boards, scoring: s.running, left: s.left, pay: d.now.pay, attention: (d.attention || []).length,
+      logsError: !!logsError }),
     layout(side, h("div", {}, activityView.kind === ACT_KINDS[0][0] ? boardsNeedingAttention(d.attention) : null,
       rows.length ? rows
       : emptyState("Nothing yet. What jobwatch does shows up here as it happens."))));
@@ -13785,6 +14073,9 @@ function renderSettings() {
   const exampleJobs = numInput(learning.jobs, D.learning.jobs);
 
   const saveMsg = h("span", { class: "small muted", role: "status" });
+  const head = pipHead("settings", pagehead("Settings", h("span", {}, "Your watchlist, saved to ", h("code", {}, s.path))),
+    { companies: companies.length });
+  const pipNote = now => head.pipSay({ companies: companies.length, ...now });
   const save = async () => {
     const keywords = {};
     for (const row of kwRows.children) {
@@ -13800,6 +14091,7 @@ function renderSettings() {
       today_defaults: merged(shown.today_defaults, { posted: numberOf(postedN) }),
       age_decay: merged(shown.age_decay, { grace_days: numberOf(grace), per_day: numberOf(perDay), cutoff_days: numberOf(cutoff) }) });
     fill(saveMsg, busyNote("Saving…")); saveMsg.className = "small muted";
+    pipNote({ saving: true });
     try {
       await api("/api/settings", { companies: companies.map(c => ({ ...c, careers: c.careers || null })),
         filters, keywords, scoring: scoringValues(), chat: chatC.values(),
@@ -13813,8 +14105,9 @@ function renderSettings() {
         fetch_every: every.value === everyNow && (s.fetch_every === null || s.fetch_every === undefined) ? null : every.value });
       settings = await api("/api/settings");
       saveMsg.textContent = "Saved."; saveMsg.className = "small muted";
+      pipNote({ saved: true });
       if (companies.length) toast("Saved. Press “Check for new jobs” to look now.");
-    } catch (e) { saveMsg.textContent = e.message; saveMsg.className = "small error"; }
+    } catch (e) { saveMsg.textContent = e.message; saveMsg.className = "small error"; pipNote({ error: true }); }
   };
 
   const companiesCard = setCard("companies", "Companies you watch", null,
@@ -13940,11 +14233,12 @@ function renderSettings() {
   const dirty = e => {
     if (e.target.closest("#set-display")) return;  // theme and width save at once
     saveMsg.textContent = "Unsaved changes"; saveMsg.className = "small unsaved";
+    pipNote({ dirty: true });
   };
   grid.addEventListener("input", dirty);
   grid.addEventListener("change", dirty);
   grid.addEventListener("click", e => { if (e.target.closest(".company .x, .kw .btn, .prompt .btn, .list-item .btn")) dirty(e); });
-  put(pagehead("Settings", h("span", {}, "Your watchlist, saved to ", h("code", {}, s.path))), bar, grid,
+  put(head, bar, grid,
     h("div", { class: "row end" }, h("button", { class: "btn primary", onclick: save }, icon("check", 14), "Save settings")),
     // jobwatch has no usage tracking, so a star is the only way its author learns anyone uses it
     h("p", { class: "small muted", style: "text-align:center;margin-top:24px" }, "Does jobwatch help your search? ",
@@ -14191,12 +14485,12 @@ async function renderCompany() {
   const v = companyView, sub = "Everything tracked at one company, whatever its status.";
   if (!v.q) {
     jumpNext = true;  // nothing to read here yet: straight to the box
-    return putCompany(pagehead("Company", sub, jumpBox),
+    return putCompany(pipHead("company", pagehead("Company", sub, jumpBox), { none: true }),
       emptyState("Type a company's name in the search box above to see its jobs here."));
   }
   const ctx = loadCtx(), path = "/api/company?q=" + encodeURIComponent(v.q) + (v.every ? "&all=1" : "");
   // the head, the box and placeholders at once while the jobs load (a refresh of the open page keeps what's drawn)
-  const head = pagehead("Company", `Looking up ${v.q}…`, jumpBox);
+  const head = pipHead("company", pagehead("Company", `Looking up ${v.q}…`, jumpBox));
   const wait = ctx.wait(`Loading ${v.q}`, { kind: "company", path });  // the loading panel, if it is slow
   if (!ctx.has(path) && !main.classList.contains("quiet")) {
     putCompany(head, wait?.node, layout([skelHero(2), skelPanel()], [skelRows(1), skelCards(4)]));
@@ -14206,6 +14500,7 @@ async function renderCompany() {
   catch (e) {
     wait?.finish(false);
     if (isAbort(e)) throw e;
+    head.pipSay({ phase: "failed" });
     putCompany(head, partError(e, () => render(), "this company"));
   }
 }
@@ -14305,7 +14600,10 @@ function drawCompany(c) {
   const closedBox = h("div", {}), checkingBox = h("div", {});
   const hiddenBox = c.left_out ? hiddenControl(c) : null;
   const maybe = c.may_have_closed || [], checking = c.checking_unacted || 0;
-  drawCompanyTiles = () => fill(tiles, companyTiles(c));
+  const pipFacts = () => ({ jobs: c.jobs.length, inProgress: ["screening", "interviewing", "offer"].reduce((n, s) => n + (c.counts[s] || 0), 0),
+    people: c.contacts.length, open: (c.counts.new || 0) + (c.counts.shown || 0), watched: !!w.watched });
+  let head = null;
+  drawCompanyTiles = () => { fill(tiles, companyTiles(c)); head?.pipSay(pipFacts()); };
   const draw = () => {
     const closed = c.jobs.filter(inClosedGroup), live = c.jobs.filter(j => !inClosedGroup(j));
     const pg = paged(live, v, c.company, draw);
@@ -14326,8 +14624,9 @@ function drawCompany(c) {
       maybe.length ? h("button", { class: "btn ghost", onclick: showChecking, title: CHECKING_GROUP.tip },
         `Show the ${(c.checking_passing || maybe.length) === 1 ? "one" : c.checking_passing || maybe.length} your filters pass`) : null) : null,
   ].filter(Boolean);
+  head = pipHead("company", pagehead(c.company, "Everything tracked here, whatever its status.", careersChip(c.company, c.careers), jumpBox), pipFacts());
   putCompany(
-    pagehead(c.company, "Everything tracked here, whatever its status.", careersChip(c.company, c.careers), jumpBox),
+    head,
     layout([
       tiles,
       c.contacts.length || c.find_referral ? panel("People you know", peopleRow(c, 8, true), h("div", { class: "pmore" }, addPersonButton(c.company))) : null,
@@ -14358,7 +14657,7 @@ async function render() {
     if (tab === "settings") {
       // read again, so a board that failed since (its health) is shown as it is now
       const ctx = loadCtx(), wait = ctx.wait("Loading your settings", { kind: "settings" });  // the loading panel, if it is slow
-      ctx.shell(pagehead("Settings", h("span", {}, "Your watchlist, saved to ", h("code", {}, settings.path || "your watchlist file"))), wait?.node);
+      ctx.shell(pipHead("settings", pagehead("Settings", h("span", {}, "Your watchlist, saved to ", h("code", {}, settings.path || "your watchlist file")))), wait?.node);
       try { settings = await api("/api/settings"); } catch { /* the last copy will do */ }
       await wait?.settle();
       wait?.finish(true);

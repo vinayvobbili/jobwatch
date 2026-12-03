@@ -1,0 +1,456 @@
+"""Pip beside the headline of every tab, in a real browser (headless Chromium through Playwright): the same spot and
+size everywhere, each tab with its own pose and prop, and a one-line speech bubble that says something true of the data
+the tab already has, warm and never discouraging. Nothing moves as the data arrives, a failed load gets a worried Pip,
+it fits a phone in the light and the dark theme, stands still under prefers-reduced-motion, and Settings can hide it
+(kept in the watchlist and in this browser). Screenshots go to JOBWATCH_SHOTS when it is set. The data is made up.
+Skipped where Playwright or its browser isn't installed."""
+# ruff: noqa: F811  (the fixtures come from test_browser by name, as test_pip_browser's do)
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+from jobwatch import config
+from jobwatch.store import Store
+
+from .test_browser import assert_no_object_text, browser, jobs, sync_api, watchlist  # noqa: F401
+from .test_loading_screen_browser import RUNNING_ANIMATIONS_JS, snap
+from .test_progressive_browser import Held
+
+expect = sync_api.expect
+ACME = "greenhouse:acme:101"
+HEAD = "main .pagehead.pip-head"
+SPOT = f"{HEAD} .pip-spot"
+PIP = f"{SPOT} svg.mascot"
+SAY = f"{HEAD} .pip-line"
+PHONE = {"width": 390, "height": 844}
+THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"}),
+          ("phone", {"viewport": PHONE, "color_scheme": "light"})]
+TABS = ["today", "interviews", "queue", "applied", "company", "comps", "referrals", "skills", "activity", "settings"]
+# tab: the call that brings its data (company: with a company picked)
+CALLS = {"interviews": "/api/interviews", "queue": "/api/queue?part=list", "applied": "/api/applications",
+         "company": "/api/company?", "comps": "/api/comps?", "referrals": "/api/referrals", "skills": "/api/skills",
+         "activity": "/api/activity?kind="}
+
+
+@pytest.fixture
+def opened(browser, server, jobs):
+    """opened(tab, hold=None, change=None, **context options): the page on `tab`. `hold` keeps a matching call back (as
+    `page.held`); `change` is (part of a url, edit(body)): that call's answer is edited on its way to the page."""
+    pages = []
+
+    def open_(tab="today", hold=None, change=None, **options):
+        ctx = browser.new_context(**options)
+        page = ctx.new_page()
+        page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.held = Held(page, hold) if hold else None
+        if change:
+            part, edit = change
+
+            def answer(route):
+                got = route.fetch()
+                body = got.json()
+                edit(body)
+                route.fulfill(response=got, body=json.dumps(body))
+            page.route(lambda url: part in url, answer)
+        page.base = f"http://127.0.0.1:{server}/"
+        page.goto(page.base + "#" + tab)
+        if hold:
+            page.held.seen(page)
+        else:
+            drawn(page, tab.split("/")[0])
+        pages.append((page, ctx))
+        return page
+
+    yield open_
+    for page, ctx in pages:
+        if page.held:
+            page.held.release()
+        assert page.errors == []
+        assert_no_object_text(page)
+        page.close()
+        ctx.close()
+
+
+def drawn(page, tab):
+    expect(page.locator(f'{HEAD}[data-pip="{tab}"]:not([data-state=loading])')).to_have_count(1, timeout=10000)
+
+
+def go(page, tab):
+    page.locator(f'#tabs button[data-tab="{tab}"]').click()
+    drawn(page, tab)
+
+
+def settle(page):
+    page.wait_for_function(f"({RUNNING_ANIMATIONS_JS})() === 0")
+
+
+def box(page, selector):
+    return page.locator(selector).first.bounding_box()
+
+
+def says(page, mood, line):
+    expect(page.locator(PIP)).to_have_attribute("data-mood", mood)
+    expect(page.locator(SAY)).to_have_text(re.compile(line))
+
+
+def fits(page, selector):
+    return page.eval_on_selector(selector, "e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight")
+
+
+def no_sideways_scroll(page):
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    head = box(page, HEAD)
+    assert head["x"] >= 0 and head["x"] + head["width"] <= page.viewport_size["width"], head
+
+
+def spots(page):
+    """Pip's spot and the headline's top left corner, measured inside the page body (the app's top bar can grow)."""
+    main, spot, title = box(page, "main"), box(page, SPOT), box(page, f"{HEAD} h1")
+    return [round(v) for v in (spot["x"] - main["x"], spot["y"] - main["y"], spot["width"], spot["height"],
+                               title["x"] - main["x"], title["y"] - main["y"])]
+
+
+def with_status(watchlist, status, keys=(ACME,)):
+    store = Store(config.load(watchlist).state)
+    try:
+        store.set_status(list(keys), status)
+    finally:
+        store.close()
+
+
+# -- every tab -------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("name, options", [*THEMES, ("wide", {"viewport": {"width": 1920, "height": 1000}})])
+def test_every_tab_has_pip_in_the_same_spot_at_the_same_size(opened, name, options):
+    page = opened(**options)
+    seen, moods = {}, {}
+    for tab in TABS:
+        go(page, tab)
+        expect(page.locator(PIP)).to_have_count(1)
+        pip = page.locator(PIP)
+        assert pip.get_attribute("role") == "img" and "Pip" in pip.get_attribute("aria-label")
+        settle(page)
+        seen[tab], moods[tab] = spots(page), pip.get_attribute("data-mood")
+        line = page.locator(SAY).inner_text().strip()
+        assert 0 < len(line) <= 40, (tab, line)
+        assert fits(page, SAY), (tab, line)
+        no_sideways_scroll(page)
+        head, say = box(page, HEAD), box(page, f"{HEAD} .pip-say")
+        assert say["y"] + say["height"] <= box(page, f"{HEAD} h1")["y"] + 1, tab    # the bubble sits over the headline
+        if name != "phone":
+            assert seen[tab][2] >= 76, tab                                          # clearly visible
+            two = tab in ("comps", "referrals", "activity", "applied", "skills", "settings")  # (a longer second line)
+            assert head["height"] <= (130 if two else 112), (tab, head)             # and the page isn't pushed far down
+        snap(page, f"pip-tabs-{tab}-{name}")
+    assert len({tuple(v) for v in seen.values()}) == 1, seen
+    assert len(set(moods.values())) >= 8, moods                                     # each tab its own feeling
+
+
+@pytest.mark.parametrize("tab, mood, line", [
+    ("interviews", "relaxed", r"^Nothing booked\. Enjoy the calm!$"),
+    ("queue", "relaxed", r"^Room for your next good one\.$"),
+    ("applied", "hopeful", r"^Your first one starts the story\.$"),
+    ("company", "detective", r"^Which company shall we look into\?$"),
+    ("comps", "counting", r"^Add a job and I'll start counting\.$"),
+    ("referrals", "waving", r"^Hi! Bring your connections along\.$"),
+    ("skills", "studying", r"."),
+    ("activity", "dozing", r"^All quiet\. I'll wake up for news\.$"),
+    ("settings", "tinkering", r"^Watching 2 companies\. Tune away!$"),
+])
+def test_each_tab_has_its_own_pose_and_line(opened, tab, mood, line):
+    page = opened(tab)
+    says(page, mood, line)
+
+
+def test_a_company_page_is_a_detectives(opened):
+    page = opened("company/Acme")
+    says(page, "detective", r"^\d+ open roles? to look into\.$")
+
+
+def test_the_queue_is_eager_then_cheers_when_it_is_cleared(opened, watchlist):
+    with_status(watchlist, "queued")
+    page = opened("queue")
+    says(page, "eager", r"^1 job ready\. Let's send it!$")
+    page.locator(".card.job .btn.act-remove").click()
+    says(page, "celebrating", r"^Queue cleared\. Nicely done!$")
+    # the empty queue has its own Pip in the card: the header's holds still, one Pip at a time to watch
+    expect(page.locator("main .empty.lively svg.mascot")).to_have_count(1)
+    states = page.eval_on_selector_all(f"{PIP} *", "all => all.map(n => getComputedStyle(n).animationPlayState)")
+    assert set(states) == {"paused"}
+
+
+def test_applications_cheer_an_interview_and_stay_hopeful_after_a_rejection(opened, watchlist):
+    with_status(watchlist, "interviewing")
+    page = opened("applied")
+    assert page.locator(PIP).get_attribute("data-mood") in ("cheering", "hopeful")
+    expect(page.locator(SAY)).to_contain_text("1 ")
+    with_status(watchlist, "rejected")
+    page.reload()
+    drawn(page, "applied")
+    says(page, "hopeful", r"^Onward! The next yes is out there\.$")
+
+
+def meeting(day, start, scheduled=True):
+    return {"key": ACME, "company": "Acme", "title": "Platform Engineer", "status": "interviewing",
+            "scheduled": scheduled, "day": day, "start": f"{day}T{start}:00", "end": f"{day}T{start[:2]}:59:00",
+            "label": "Interview", "next_step": "Interview with Sam", "round_label": None, "pay": None,
+            "posted_as": None, "sheet": None}
+
+
+@pytest.mark.parametrize("pick, mood, line", [
+    (lambda d: [meeting("2099-01-05", "10:00")], "excited", r"^One call today\. You've got this!$"),
+    (lambda d: [meeting("2099-01-09", "10:00"), meeting("2099-01-12", "10:00")], "focused",
+     r"^2 coming up\. One prep at a time\.$"),
+    (lambda d: [meeting("2000-01-05", "10:00")], "relaxed", r"^Today's calls are done\. Breathe!$"),
+], ids=["today", "later", "done"])
+def test_interviews_follow_the_calendar(opened, pick, mood, line):
+    def edit(body):
+        body["interviews"] = pick(body)
+        first = body["interviews"][0]["day"]
+        body["today"] = first if first in ("2099-01-05", "2000-01-05") else "2099-01-05"
+    page = opened("interviews", change=("/api/interviews", edit))
+    says(page, mood, line)
+
+
+def test_activity_is_busy_while_something_runs(opened):
+    page = opened("activity", change=("/api/activity?kind=", lambda d: d["now"].update(boards=True)))
+    says(page, "busy", r"^I'm checking the boards right now\.$")
+
+
+def test_settings_follows_what_you_change_and_save(opened):
+    page = opened("settings")
+    page.locator("#set-tab-today").click()
+    first = page.locator("#set-today input[type=number]").first
+    first.fill("7")
+    says(page, "tinkering", r"^Unsaved changes\. Press Save settings\.$")
+    page.get_by_role("button", name="Save settings").first.click()
+    says(page, "cheering", r"^Saved\. Nice tuning!$")
+    page.route(lambda url: url.endswith("/api/settings"), lambda route: route.fulfill(
+        status=500, content_type="application/json", body='{"error": "the disk is full"}')
+        if route.request.method == "POST" else route.continue_())
+    first.fill("8")
+    page.get_by_role("button", name="Save settings").first.click()
+    says(page, "worried", r"^That didn't save\. The reason's below\.$")
+
+
+@pytest.mark.parametrize("tab", CALLS)
+def test_a_tab_that_cannot_load_has_a_worried_pip(opened, tab):
+    page = opened("company/Acme" if tab == "company" else tab, hold=CALLS[tab])
+    expect(page.locator(HEAD)).to_have_attribute("data-state", "loading")
+    page.held.fail("the data is down")
+    expect(page.locator("main .part-error")).to_contain_text("the data is down")
+    expect(page.locator(HEAD)).to_have_attribute("data-state", "error")
+    says(page, "worried", r"^I couldn't load ")
+    assert fits(page, SAY)
+
+
+@pytest.mark.parametrize("name, options", THEMES)
+@pytest.mark.parametrize("tab", CALLS)
+def test_nothing_moves_as_the_data_arrives(opened, watchlist, tab, name, options):
+    if tab == "queue":  # (the usual queue, with something in it: its order's note stays under the headline)
+        with_status(watchlist, "queued")
+    page = opened("company/Acme" if tab == "company" else tab, hold=CALLS[tab], **options)
+    expect(page.locator(HEAD)).to_have_attribute("data-state", "loading")
+    settle(page)
+    before, height = spots(page), box(page, HEAD)["height"]
+    page.held.release()
+    drawn(page, tab)
+    settle(page)
+    after = spots(page)
+    assert all(abs(was - now) <= 1 for was, now in zip(before, after, strict=True)), (before, after)
+    if name != "phone":  # (on a phone a tab's own longer second line may wrap, as it did before Pip)
+        assert abs(box(page, HEAD)["height"] - height) <= 2, (height, box(page, HEAD))
+
+
+# -- the lines -------------------------------------------------------------------------------------------------------
+
+STATES = {
+    "today": [{"total": 0, "shown": 0, "had": 3}, {"total": 5, "shown": 5, "had": 5, "fresh": 2}],
+    "interviews": [{"live": 1}, {"today": 1}, {"today": 12}, {"done": 2}, {"later": 1}, {"later": 14}, {"unset": 1},
+                   {"unset": 23}, {}],
+    "queue": [{"n": 0}, {"n": 0, "cleared": True}, {"n": 1}, {"n": 999}, {"n": 3, "extraFailed": True}],
+    "applied": [{"total": 0}, {"total": 9, "offers": 1}, {"total": 9, "offers": 12}, {"total": 9, "move": 1},
+                {"total": 999, "move": 999}, {"total": 400, "inProgress": 400}, {"total": 999, "awaiting": 999},
+                {"total": 31}],
+    "company": [{"none": True}, {"jobs": 9, "inProgress": 2}, {"jobs": 4, "people": 1}, {"jobs": 4, "people": 88},
+                {"jobs": 4, "open": 1}, {"jobs": 999, "open": 999}, {"jobs": 0, "watched": False},
+                {"jobs": 0, "watched": True}, {"jobs": 3, "watched": True}],
+    "comps": [{"rows": 0}, {"rows": 1}, {"rows": 12}, {"rows": 2, "offers": 1}, {"rows": 9, "offers": 4}],
+    "referrals": [{"connections": False}, {"connections": True, "companies": 0}, {"connections": True, "companies": 1},
+                  {"connections": True, "companies": 999}],
+    "skills": [{"jobs": 0}, {"jobs": 9, "resume": False}, {"jobs": 9, "resume": True, "gaps": 0},
+               {"jobs": 9, "resume": True, "gaps": 1}, {"jobs": 9, "resume": True, "gaps": 999}],
+    "activity": [{}, {"boards": True}, {"scoring": True}, {"scoring": True, "left": 999}, {"pay": True},
+                 {"attention": 1}, {"attention": 99}, {"logsError": True}],
+    "settings": [{"companies": 0}, {"companies": 1}, {"companies": 999}, {"companies": 2, "dirty": True},
+                 {"companies": 2, "saving": True}, {"companies": 2, "saved": True}, {"companies": 2, "error": True}],
+    "welcome": [{}],
+}
+LINES_JS = """states => Object.fromEntries(Object.entries(states).map(([tab, list]) => [tab,
+  [{ phase: "loading" }, ...(tab === "welcome" ? [] : [{ phase: "failed" }]), ...list].map(s => {
+    const r = pipLine(tab, s);
+    return { given: s, mood: r.mood, state: r.state, line: r.line, known: r.mood in PIP_MOODS }; })]))"""
+# (an error says what broke in plain words; everything else keeps its chin up)
+GLOOM = re.compile(r"reject|fail|never|no luck|sorry|bad\b|lost|nobody|only", re.I)
+
+
+def every_line(page):
+    return page.evaluate(LINES_JS, STATES)
+
+
+def test_every_line_is_short_warm_and_only_counts_what_it_was_given(opened):
+    got = every_line(opened())
+    assert set(got) == {*TABS, "welcome"}
+    for tab, rows in got.items():
+        for r in rows:
+            assert r["known"], (tab, r)                                     # a pose that is drawn
+            assert 0 < len(r["line"]) <= 40, (tab, len(r["line"]), r["line"])
+            given = {int(v) for v in r["given"].values() if isinstance(v, int) and not isinstance(v, bool)}
+            assert {int(n) for n in re.findall(r"\d+", r["line"])} <= given, (tab, r)
+            if r["state"] != "error":
+                assert not GLOOM.search(r["line"]), (tab, r)
+            else:
+                assert r["mood"] == "worried", (tab, r)
+
+
+@pytest.mark.parametrize("width", [320, 390, 761, 1000])
+def test_the_longest_lines_fit_their_bubble_without_growing_the_header(opened, width):
+    page = opened("queue", viewport={"width": width, "height": 800})
+    lines = sorted({r["line"] for rows in every_line(page).values() for r in rows}, key=len)[-12:]
+    for tab in ("queue", "applied", "settings"):
+        go(page, tab)
+        settle(page)
+        height = box(page, HEAD)["height"]
+        for line in lines:
+            page.eval_on_selector(SAY, "(e, line) => { e.textContent = line; }", line)
+            assert fits(page, SAY), (tab, line)
+            assert abs(box(page, HEAD)["height"] - height) <= 1, (tab, line)
+        no_sideways_scroll(page)
+
+
+# (which of these poses have anything animating, each drawn on the page for a moment)
+MOVING_JS = """poses => poses.filter(p => {
+  const m = mascot(p);
+  document.querySelector('main').append(m);
+  const on = [...m.querySelectorAll('*')].some(n => getComputedStyle(n).animationName !== 'none');
+  m.remove();
+  return on;
+})"""
+
+
+def test_every_pose_stands_still_when_asked_for_less_motion_and_wears_the_theme(opened):
+    still = opened(reduced_motion="reduce")
+    poses = still.evaluate("Object.keys(PIP_MOODS)")
+    assert {"excited", "focused", "relaxed", "eager", "hopeful", "cheering", "detective", "counting", "waving",
+            "studying", "busy", "dozing", "tinkering", "worried"} <= set(poses)
+    assert still.evaluate(MOVING_JS, poses) == []
+    lively = opened(reduced_motion="no-preference")
+    assert len(lively.evaluate(MOVING_JS, poses)) == len(poses)
+    fills = [opened(color_scheme=s).eval_on_selector(f"{PIP} .m-body", "e => getComputedStyle(e).fill")
+             for s in ("light", "dark")]
+    assert fills[0] != fills[1]
+
+
+# (the page's accent gradient, as a computed background-image)
+GRADIENT_JS = """() => {
+  const e = document.createElement('div');
+  e.style.backgroundImage = 'var(--grad)';
+  document.body.append(e);
+  const gradient = getComputedStyle(e).backgroundImage;
+  e.remove();
+  return gradient;
+}"""
+
+
+def test_the_welcome_card_has_pip_waving(opened):
+    page = opened()
+    page.evaluate("remember('onboarded', ''); onboarding.step = 0; renderWelcome()")
+    pip = page.locator("main .card.welcome svg.mascot")
+    expect(pip).to_have_attribute("data-mood", "waving")
+    expect(page.locator("main .card.welcome .pip-line")).to_have_text("Hi, I'm Pip! Let's set things up.")
+    expect(page.locator("main .card.welcome h2")).to_have_text("Welcome to jobwatch")
+    # its white words sit on the accent gradient (the gloss layer over every card must not replace it)
+    gradient = page.evaluate(GRADIENT_JS)
+    assert gradient in page.eval_on_selector("main .card.welcome", "e => getComputedStyle(e).backgroundImage")
+    snap(page, "pip-tabs-welcome")
+
+
+# -- Show or hide ----------------------------------------------------------------------------------------------------
+
+def seen_pips(page):
+    return page.locator("svg.mascot:visible, .pip-line:visible").count()
+
+
+def test_settings_hides_the_mascot_and_remembers_it(opened, watchlist):
+    page = opened("settings")
+    page.locator("#set-tab-today").click()
+    field = page.locator("#set-display .field").filter(has_text="Mascot")
+    expect(field.get_by_role("button", name="Show")).to_have_class(re.compile(r"\bon\b"))  # shown by default
+    field.get_by_role("button", name="Hide").click()
+    expect(page.locator("#set-display")).to_contain_text("Saved.")
+    assert page.evaluate("document.documentElement.dataset.mascot") == "off"
+    assert seen_pips(page) == 0
+    assert yaml.safe_load(watchlist.read_text())["display"]["mascot"] is False
+    # a quiet page everywhere: no mascot and no bubble, the headlines where they always were, Today keeps its eyebrow
+    for tab in ("today", "queue", "applied", "interviews"):
+        page.locator(f'#tabs button[data-tab="{tab}"]').click()
+        expect(page.locator(f'{HEAD}[data-pip="{tab}"]:not([data-state=loading])')).to_have_count(1)
+        assert seen_pips(page) == 0, tab
+        title, head = box(page, f"{HEAD} h1"), box(page, HEAD)
+        assert abs(title["x"] - head["x"]) <= 1, tab                        # no gap where Pip was
+        if tab == "today":
+            expect(page.locator(f"{HEAD} .eyebrow")).to_be_visible()
+        else:
+            assert abs(title["y"] - head["y"]) <= 14, (tab, title, head)    # no empty bubble row over it
+        snap(page, f"pip-tabs-off-{tab}")
+    assert page.evaluate("waitScreen(null, { inline: true }).node.querySelector('svg.mascot') !== null")
+    page.reload()
+    assert page.evaluate("document.documentElement.dataset.mascot") == "off"
+    expect(page.locator(f"{HEAD}:not([data-state=loading])")).to_have_count(1)
+    assert seen_pips(page) == 0
+    go_ = page.locator('#tabs button[data-tab="settings"]')
+    go_.click()
+    page.locator("#set-tab-today").click()
+    field.get_by_role("button", name="Show").click()
+    expect(page.locator(PIP)).to_be_visible()
+    expect(page.locator(SAY)).to_be_visible()
+    expect(page.locator("#set-display")).to_contain_text("Saved.")
+    assert yaml.safe_load(watchlist.read_text())["display"]["mascot"] is True
+
+
+def test_the_browser_opens_quiet_before_the_settings_arrive(opened):
+    page = opened()
+    page.evaluate("applyDisplay({ mascot: false })")
+    page.held = Held(page, "/api/settings")
+    page.reload()
+    page.held.seen(page)
+    assert page.evaluate("document.documentElement.dataset.mascot") == "off"
+
+
+def test_the_contact_sheet_of_every_tabs_header(watchlist, jobs, tmp_path, browser):
+    # (the `browser` fixture skips where Playwright can't run; the command starts its own, so in another process)
+    script = Path(__file__).parent.parent / "scripts" / "screenshots.py"
+    subprocess.run([sys.executable, str(script), "-c", str(watchlist), "-o", str(tmp_path / "sheet"), "--headers",
+                    "--size", "desktop", "--theme", "light"], check=True, capture_output=True, timeout=120)
+    for name in ("pip-tabs-desktop.png", "pip-tabs-poses.png"):
+        sheet = tmp_path / "sheet" / name
+        assert sheet.read_bytes().startswith(b"\x89PNG") and sheet.stat().st_size > 20_000, name
+
+
+def test_the_watchlists_mascot_setting(tmp_path):
+    path = tmp_path / "jobwatch.yaml"
+    path.write_text("companies: [greenhouse:acme]\n")
+    assert config.load(path).mascot is True
+    assert config.defaults()["display"]["mascot"] is True
+    path.write_text("companies: [greenhouse:acme]\ndisplay: {mascot: off}\n")
+    assert config.load(path).mascot is False
+    path.write_text("companies: [greenhouse:acme]\ndisplay: {mascot: sometimes}\n")
+    with pytest.raises(config.ConfigError, match=r"display\.mascot"):
+        config.load(path)
