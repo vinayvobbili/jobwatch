@@ -573,6 +573,7 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
         day, source = next_date(rec, stored.get(job.key, []), today)
         rows.append({
             "key": job.key, "kind": "job", "company": job.display_company, "title": job.title, "url": job.url,
+            "posted_as": job.posted_as or None,  # the posting's title, when yours is shown
             "staffing": cfg.staffing(job),  # marked, via, guessed or None (filters.staffing_source)
             "agency": job.agency or None,  # the staffing firm a job whose client is named came through
             "status": rec["status"], "applied_at": rec["applied_at"], "next_step": rec["next_step"],
@@ -643,7 +644,9 @@ def text(v: dict) -> str:
                 ("note", c["note"]), ("role", ROLE_WORDS.get(c["role"])), ("career note", c["career_note"]),
                 *health_lines(r["health"]), ("link", r["url"]), ("key", r["key"])]
         head = f"{r['company']}: {r['title']}" if r["kind"] == "job" else f"{r['company']} [company only]"
-        stands = [("stage", r["status"]), ("applied", r["applied_at"]), ("next", next_step),
+        if r.get("posted_as"):
+            head += f" (posted as {r['posted_as']})"
+        stands =[("stage", r["status"]), ("applied", r["applied_at"]), ("next", next_step),
                   ("next decision", r["next_date"] and f"{r['next_date']} ({NEXT_FROM[r['next_date_from']]})"),
                   ("likelihood", c["likelihood"] and f"{c['likelihood']} (your own estimate)")]
         stands = [f"    {name}: {value}" for name, value in stands if value]

@@ -166,7 +166,7 @@ def _remote_ok(job: Job, country: str) -> bool:
     if remote_in_listed_countries(job.locations):
         return True
     # The posting's own remote flag (or a title that says it: "... (remote)"), with the location saying where.
-    return (bool(job.remote) or remote_title(job.title)) and \
+    return (bool(job.remote) or remote_title(job.listed_title)) and \
         (anywhere or not job.locations or any(in_us(loc) for loc in job.locations))
 
 
@@ -190,7 +190,7 @@ def remote_states(job: Job) -> list[str]:
 def focus_hits(job: Job, focus: list[str]) -> int:
     """How many of the watchlist's focus patterns (the work wanted most) the job's title matches: 0 is none.
     The more it hits, the higher it's listed: "Cybersecurity AI Engineer" (security and AI) above "AI Engineer"."""
-    return sum(bool(_any([p], job.title)) for p in focus)
+    return sum(bool(_any([p], job.listed_title)) for p in focus)
 
 
 def title_ok(title: str, f: Filters) -> bool:
@@ -271,7 +271,8 @@ def place_rejection(job: Job, f: Filters) -> str | None:
     remote_wanted = len(wanted) < len(f.locations)
     if any(w.lower() in loc.lower() for w in wanted for loc in job.locations):
         return None
-    remote = remote_wanted and (job.remote or remote_title(job.title) or any(is_remote(loc) for loc in job.locations))
+    remote = remote_wanted and (job.remote or remote_title(job.listed_title)
+                                or any(is_remote(loc) for loc in job.locations))
     states = remote_states(job) if remote and f.home_state else []
     # Remote only in the home state ("Remote - Colorado") is remote for this person.
     if not ((remote_wanted and _remote_ok(job, f.remote_country)) or f.home_state in states):
@@ -359,7 +360,7 @@ def _elsewhere(job: Job, f: Filters) -> tuple[str, str] | None:
     wanted = _wanted(f)
     if any(w.lower() in loc.lower() for w in wanted for loc in job.locations):
         return None
-    if any(is_remote(loc) for loc in job.locations) or remote_title(job.title):
+    if any(is_remote(loc) for loc in job.locations) or remote_title(job.listed_title):
         return None  # remote in words: place_rejection says where, and for whom
     # The board's remote flag (the card's chips say "(Remote)" for it) over one place is remote from there (often the
     # office of a remote job), and over several it is when one of them is the whole US ("United States; Canada"). With
@@ -392,11 +393,11 @@ def rejection(job: Job, f: Filters, fit: dict | None = None, client: bool = True
         return "company", f"company {name!r}"
     if client and unnamed_client(job):
         return "client", CLIENT_NOT_NAMED
-    if f.titles and not _any_text(f.titles, job.title):
+    if f.titles and not _any_text(f.titles, job.listed_title):
         return "title", "title"
-    if p := _any_text(f.exclude_titles, job.title):
+    if p := _any_text(f.exclude_titles, job.listed_title):
         return "excluded", f"title matches {p!r}"
-    if f.exclude_text and (p := _any_text(f.exclude_text, f"{job.title}\n{job.description}")):
+    if f.exclude_text and (p := _any_text(f.exclude_text, f"{job.listed_title}\n{job.description}")):
         return "excluded", f"text matches {p!r}"
     if job.department and (p := _any(f.exclude_departments, job.department)):
         return "department", f"department matches {p!r}"
@@ -441,7 +442,7 @@ def red_flags(job: Job, f: Filters) -> list[str]:
     """The filters.flags a posting's text matches: "clearance: “active TS/SCI clearance required”"."""
     out = []
     for pattern, why in f.flags.items():
-        if m := re.search(pattern, f"{job.title}\n{job.description}", re.I):
+        if m := re.search(pattern, f"{job.listed_title}\n{job.description}", re.I):
             out.append(f"{why}: “{' '.join(m.group(0).split())}”")
     return out
 
@@ -484,7 +485,7 @@ def marked_staffing(job: Job, names: list[str] | tuple[str, ...] = ()) -> str | 
 def guessed_staffing(job: Job) -> bool:
     """True when the posting looks like an agency's, by its text or its company's name alone (see staffing_firm)."""
     name = job.display_company.strip()
-    text = f"{job.title}\n{job.description}"
+    text = f"{job.listed_title}\n{job.description}"
     return bool(_AGENCY_PHRASE.search(text) or _AGENCY_NAME.search(name)
                 or (_MAYBE_AGENCY_NAME.search(name) and _CONTRACT_WORDS.search(text)))
 
@@ -552,7 +553,7 @@ def relevance(job: Job, keywords: dict[str, float]) -> tuple[float, list[str]]:
     score, hits = 0.0, []
     for kw, weight in keywords.items():
         pattern = kw[3:] if kw.startswith("re:") else r"(?<!\w)" + re.escape(kw) + r"(?:s|es)?(?!\w)"
-        in_title = re.search(pattern, job.title, re.I)
+        in_title = re.search(pattern, job.listed_title, re.I)
         if in_title or re.search(pattern, job.description, re.I):
             score += weight * (2 if in_title else 1)
             hits.append(kw)

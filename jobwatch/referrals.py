@@ -121,7 +121,7 @@ def job_details(cfg: Config, store: Store, keys: set[str], rows: dict) -> dict[s
                     "place": "; ".join(job.places[:2]) + (f" +{len(job.places) - 2}" if len(job.places) > 2 else ""),
                     "pay": job.pay(), "seen": local_day(rec["first_seen"]), "closed": state == "closed",
                     "checking": state == "checking", "closed_day": local_day(rec["closed"]) or None,
-                    "off": not title_ok(job.title, cfg.filters_for(job))}
+                    "off": not title_ok(job.listed_title, cfg.filters_for(job))}
     return out
 
 

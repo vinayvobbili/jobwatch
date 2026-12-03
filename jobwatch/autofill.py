@@ -104,7 +104,8 @@ def _by_name(store: Store, company: str, title: str) -> tuple[Job, dict] | None:
     if not (company.strip() and title.strip()):
         return None
     like = [(j, r) for j, r in store.open_at(linkedin.company_names(company)[-1])
-            if linkedin.same_company(j.display_company, company) and linkedin.same_words(j.title, title)]
+            if linkedin.same_company(j.display_company, company)
+            and any(linkedin.same_words(t, title) for t in j.titles)]
     return like[0] if len(like) == 1 else None
 
 
@@ -384,7 +385,8 @@ def _listing(store: Store, pid: str, links: list[str], company: str, title: str,
     like = []
     if company and title:
         like = sorted(((j, r) for j, r in store.open_at(linkedin.company_names(company)[-1])
-                       if linkedin.same_company(j.display_company, company) and linkedin.same_title(j.title, title)),
+                       if linkedin.same_company(j.display_company, company)
+                       and any(linkedin.same_title(t, title) for t in j.titles)),
                       key=lambda p: p[1]["first_seen"], reverse=True)
     return next(((j, r) for j, r in like if not j.description.strip() and j.source == MANUAL),
                 like[0] if like else None)
@@ -542,7 +544,7 @@ def find_on_board(cfg: Config, store: Store, key: str, get=None, page=None) -> s
     job, rec = store.find(key)
     if job.source != MANUAL or rec.get("closed"):
         return ""
-    p = linkedin.Posting(id="", title=job.title, company=job.display_company, location=", ".join(job.locations),
+    p = linkedin.Posting(id="", title=job.listed_title, company=job.display_company, location=", ".join(job.locations),
                          description=job.description)
     found = linkedin.on_board(p, [(b.source, b.board, b.name) for b in cfg.boards], get, page)
     if not found:

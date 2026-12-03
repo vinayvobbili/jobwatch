@@ -251,7 +251,7 @@ def backfill_text(cfg, store: Store, page=None, scope: str = "mine", limit: int 
             out.would_look += 1
             continue
         try:
-            found = resolver.on_board(job.title, job.display_company, ", ".join(job.locations), strict=True)
+            found = resolver.on_board(job.listed_title, job.display_company, ", ".join(job.locations), strict=True)
         except sources.SourceError:
             found = None  # the board didn't answer: both the link and the text stay
         if not found and linkedin._bare(job.display_company) in resolver.deferred:
@@ -431,7 +431,7 @@ def _probe(cfg, store: Store, out: Report, most: int, page, now, bucket: str = "
             continue
         seen.add(key)
         try:
-            found = resolver.on_board(job.title, job.display_company, ", ".join(job.locations))
+            found = resolver.on_board(job.listed_title, job.display_company, ", ".join(job.locations))
         except sources.SourceError:
             row.live = "error"
             continue
@@ -441,7 +441,7 @@ def _probe(cfg, store: Store, out: Report, most: int, page, now, bucket: str = "
             row.live = "no board"
         elif not found:
             row.live = "not listed"
-        elif why := resolver.refused(job.display_company, job.title, found):
+        elif why := resolver.refused(job.display_company, job.listed_title, found):
             row.live = f"guess: {why}"
         else:
             row.live = "listed" if linkedin.places_agree(job.locations, found.locations) else "elsewhere"

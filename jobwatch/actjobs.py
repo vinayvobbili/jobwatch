@@ -59,10 +59,12 @@ def scan(db: sqlite3.Connection, wanted: set[Name]) -> dict[Name, list[str]]:
     if not wanted:
         return found
     for r in db.execute("SELECT key, company, json_extract(data, '$.company_name') AS name, "
-                        "json_extract(data, '$.title') AS title FROM jobs"):
-        k = (_norm(r["name"] or r["company"]), _norm(r["title"]))
-        if k in wanted:
-            found.setdefault(k, []).append(r["key"])
+                        "json_extract(data, '$.title') AS title, json_extract(data, '$.posted_title') AS posted "
+                        "FROM jobs"):
+        # a job the person retitled is named by either: an older line has the posting's title
+        for title in {_norm(r["title"]), _norm(r["posted"] or r["title"])}:
+            if (k := (_norm(r["name"] or r["company"]), title)) in wanted:
+                found.setdefault(k, []).append(r["key"])
     return found
 
 
@@ -90,7 +92,7 @@ def sheet_jobs(rows: Iterable[tuple], name: str) -> list[str]:
     stem = Path(name).stem.lower()
     at = [(j, rec) for j, rec in rows
           if any(s and (stem == s or stem.startswith(s + "-")) for s in (_slug(j.display_company), _slug(j.company)))
-          and all(n in " ".join((j.id, j.title, j.url or "")) for n in _REQ.findall(stem))]
+          and all(n in " ".join((j.id, *j.titles, j.url or "")) for n in _REQ.findall(stem))]
     if len(at) > 1:
         at = [(j, rec) for j, rec in at if rec.get("status") in ("applied", "screening", "interviewing")] or at
     return [at[0][0].key] if len(at) == 1 else []

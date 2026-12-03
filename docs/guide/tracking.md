@@ -98,6 +98,22 @@ refused with that job's key (it is probably the same opening: `jobwatch dupes`),
 https or has a user name or password in it. It is for jobs added by hand or from an alert; a job from a watched board
 keeps its board's link. (`jobwatch mark KEY --url` sets a link too, but doesn't keep the old one.)
 
+### Changing a job's title
+
+A candidacy can move to another role part way through, and the card would keep the old posting's title. Give the job
+your own:
+
+```
+jobwatch mark KEY --title "Lead Software Engineer" --add-note "moved to the lead role"
+jobwatch mark KEY --title ""            # back to the posting's title
+```
+
+The card's **Edit** has the same box. Yours is what shows on cards, lists, Interviews, Comps and in the commands'
+output, with **posted as ...** beside it (after the company, never before the title); a search finds the job by either.
+It survives later board reads, and a posting the board renames changes only what "posted as" says. Matching still knows
+the posting's: filters judge it, and a board, a job alert, an email or a repost under either title is still this job
+(`jobwatch dupes` compares both). `--title` is for one job, so it is refused with several keys or with `--company`.
+
 ### Naming the client of a staffing firm's job
 
 A recruiter's job is tracked under the firm's name, and the real employer often comes out only in a later call.

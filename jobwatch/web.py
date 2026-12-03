@@ -829,8 +829,8 @@ class App:
     @staticmethod
     def _entry(e) -> dict:
         j = e.job
-        return {"key": j.key, "title": j.title, "company": j.display_company, "url": j.url,
-                "apply_url": sources.apply_url(j.url), "where": j.where,
+        return {"key": j.key, "title": j.title, "posted_as": j.posted_as or None, "company": j.display_company,
+                "url": j.url, "apply_url": sources.apply_url(j.url), "where": j.where,
                 "locations": j.places, "pay": j.pay(), "age_days": j.age_days(), "department": j.department,
                 "status": e.record.get("status"), "note": e.record.get("note"), "closed": e.record.get("closed"),
                 "closed_state": closed_state(e.record), "status_at": e.record.get("status_at"),
@@ -1942,8 +1942,8 @@ class App:
                     "closed_notices": [{k: n[k] for k in ("key", "company", "title", "status", "day", "application",
                                                           "action")} for n in notices],
                     "applications": comps.with_told([
-                {"key": j.key, "title": j.title, "company": j.display_company, "url": j.url, "pay": j.pay(),
-                 "alert_url": boardfirst.alert_link(rec) or None,
+                {"key": j.key, "title": j.title, "posted_as": j.posted_as or None, "company": j.display_company,
+                 "url": j.url, "pay": j.pay(), "alert_url": boardfirst.alert_link(rec) or None,
                  "fit": (fits.get(j.key) or {}).get("score"), "salary_max": j.salary_max or j.salary_min,  # the sorts
                  "fit_info": fits.get(j.key),  # the whole score: the card draws the same ring a job card does
                  "manual": j.source == MANUAL, "has_text": bool(j.description.strip()),
@@ -2151,6 +2151,8 @@ class App:
             raise ApiError(f"status must be one of {', '.join(STATUSES)}")
         if (round_id := body.get("round")) is not None and round_id not in (*ROUNDS, ""):
             raise ApiError(f"round must be one of {', '.join(ROUNDS)}")
+        if (title := body.get("title")) is not None and not isinstance(title, str):
+            raise ApiError("title must be text")
 
         def run(cfg, store):
             key = store.find(body.get("key") or "")[0].key
@@ -2159,6 +2161,8 @@ class App:
             store.track(key, note=body.get("note"), next_step=body.get("next_step"),
                         follow_up=body.get("follow_up"), applied=body.get("applied_at"), round=round_id,
                         length=body.get("length"))
+            if title is not None:  # your own title for the job; "" goes back to the posting's
+                store.set_title(key, title)
             if body.get("add_note"):
                 store.add_note(key, body["add_note"])
             reminders.refresh(cfg, store, [key])
@@ -2242,7 +2246,8 @@ class App:
             known = load_contacts(cfg)
             resume = bool(cfg.resume and cfg.resume.is_file())
             fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id)) if resume else None
-            return {"key": job.key, "title": job.title, "company": job.display_company, "url": job.url,
+            return {"key": job.key, "title": job.title, "posted_as": job.posted_as or None,
+                    "company": job.display_company, "url": job.url,
                     "link_note": job.link_note or None, "staffing": cfg.staffing(job),
                     "agency": job.agency or None,
                     "pay": job.pay(), "salary_max": job.salary_max, "pay_per": job.pay_per or None,

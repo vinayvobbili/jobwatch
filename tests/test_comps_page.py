@@ -18,7 +18,7 @@ PIECES = [page_const(n) for n in ("partText", "SUGGEST_PARTS", "SUGGEST_NUDGES",
                                   "MEDALS", "GAUGE_STEP", "ICONS", "ROW_STYLE", "COMP_ROWS", "LIKELIHOODS", "STAND_NOTE",
                                   "STAFFING_TIPS")] \
     + [page_function(n) for n in ("payPartCell", "payTotalCell")] \
-    + [page_function(n) for n in ("staffingBadge", "sourceLabel", "sourceLinks", "scoreMoves", "rowGroup", "compRowClass", "compLabel",
+    + [page_function(n) for n in ("staffingBadge", "postedAs", "sourceLabel", "sourceLinks", "scoreMoves", "rowGroup", "compRowClass", "compLabel",
                                   "compActions", "compHead", "opensStand", "srcNote", "likelihoodControl", "timingNote")] \
     + [page_function(n) for n in ("money", "scoreTone", "rankHeadline", "gaugeScale", "gaugePct", "payMarker",
                                   "suggestStats", "statTile", "rankMedal", "scoreRing", "partBar", "nudge", "payGauge",

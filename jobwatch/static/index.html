@@ -624,6 +624,17 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
   align-items: center; }
 .meta b { color: var(--text); font-weight: 600; }
 .meta .sep { opacity: .45; }
+/* "posted as ...": the posting's title, small, where the person gave the job their own (never before the title) */
+.posted-as { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; color: var(--muted); }
+.posted-as svg { flex: none; opacity: .7; }
+.posted-as span { min-width: 0; overflow-wrap: anywhere; }
+/* one line where the title beside it is one line too (its tooltip says it all); elsewhere it wraps, whole, on a phone */
+.jc-meta .posted-as span, .cmp-who .posted-as span, .co-posted .posted-as span {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.role > .posted-as { display: flex; font-size: 13px; }
+.posted-line { display: flex; min-width: 0; margin: -4px 0 8px; font-size: 13px; }
+.co-posted { display: flex; min-width: 0; margin-top: 2px; font-size: 12.5px; font-weight: 400; }
+.cmp-who .posted-as, .rk-title .posted-as { display: flex; font-size: 12.5px; }
 .pay { color: var(--good); font-weight: 650; font-variant-numeric: tabular-nums; }
 /* an hourly (rate) pay shown as a year's: amber, not the green of a salary */
 .pay.rate, .paychip.rate { color: var(--warn, #b45309); }
@@ -3435,10 +3446,17 @@ function jobTitleLink(job, cls, text) {
   if (job.url) a.title = `${text || job.title}\n${titleLinkTip(job)}`;
   return a;
 }
+// The posting's title, small, when the person gave the job their own (`jobwatch mark KEY --title`, or Edit): beside
+// the title shown, never before it. Null for every other job.
+function postedAs(job) {
+  if (!job.posted_as) return null;
+  return h("span", { class: "posted-as", title: `The title shown is yours. The posting calls this job: ${job.posted_as}` },
+    icon("pencil", 11), h("span", {}, `posted as ${job.posted_as}`));
+}
 // A LinkedIn job search for a job, from its public title and company only (never its note, pay or people), to find the
-// posting there: the hiring team and the people you know.
+// posting there: the hiring team and the people you know. By the posting's title, when yours is shown.
 const linkedinJobSearch = job =>
-  "https://www.linkedin.com/jobs/search/?keywords=" + encodeURIComponent(`${job.title} ${job.company}`);
+  "https://www.linkedin.com/jobs/search/?keywords=" + encodeURIComponent(`${job.posted_as || job.title} ${job.company}`);
 // The job's second link, a small plain text link at the end of its meta line (and beside the posting link where there is
 // no meta line): the LinkedIn (or Indeed...) page it came in by, tooltip "Also posted on LinkedIn"; for a job with no such
 // page (one read from a company's board), a LinkedIn search for it. Null for a job whose own link is LinkedIn already.
@@ -5370,7 +5388,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     onclick: () => openCompany(job.company),
     onkeydown: e => { if (e.key === "Enter") openCompany(job.company); } }, job.company), placeItem(job.locations),
     age(job.age_days) ? h("span", { class: "posted", title: age(job.age_days) }, age(job.age_days).replace(/^posted /, "")) : null,
-    altLink(job)]
+    postedAs(job), altLink(job)]
     .filter(Boolean);
   // The title always leads its line, at the same spot on every card (muscle memory): the chips (the company page's stage,
   // new, closed, duplicate, staffing firm, same-title count) follow the company, place and age on the meta line.
@@ -6538,6 +6556,7 @@ async function openDetails(key) {
         fallbackNote(j.fit, j.key),
         // the "·" before the link stays on the text's last line, so a wrapped link never starts a line with a dot
         h("div", { class: "meta" }, [j.company, j.locations.join("; "), j.pay || (j.told_pay ? `${j.told_pay} told by the recruiter` : "")].filter(Boolean).join(" · ") + (alt ? " ·" : ""), alt),
+        j.posted_as ? h("div", { class: "meta" }, postedAs(j)) : null,
         h("div", { class: "staff-row" }, staffingBadge(j), staffingToggle(j, () => openDetails(j.key))),
         detailsFacts(j),
         j.meeting ? h("div", { class: "iv-banner" },
@@ -8503,7 +8522,7 @@ function companyCounts(jobs, v, into = {}) {
   const q = v.q.trim().toLowerCase();
   for (const k of Object.keys(into)) delete into[k];
   for (const j of jobs)
-    if ((!q || `${j.title} ${j.company}`.toLowerCase().includes(q)) && [...v.kws].every(k => j.keywords.includes(k)) &&
+    if ((!q || `${j.title} ${j.posted_as || ""} ${j.company}`.toLowerCase().includes(q)) && [...v.kws].every(k => j.keywords.includes(k)) &&
         quickNarrow(j, v)) into[j.company] = (into[j.company] || 0) + 1;
   if (v.company && !(v.company in into)) into[v.company] = 0;  // the picked one stays listed, to unpick
   return into;
@@ -8737,7 +8756,7 @@ function drawTodayPage(d, state) {
       return;
     }
     const q = v.q.trim().toLowerCase();
-    const through = (j, posted) => (!q || `${j.title} ${j.company}`.toLowerCase().includes(q)) &&
+    const through = (j, posted) => (!q || `${j.title} ${j.posted_as || ""} ${j.company}`.toLowerCase().includes(q)) &&
       (!v.company || j.company === v.company) && [...v.kws].every(k => j.keywords.includes(k)) &&
       quickNarrow(j, { ...v, posted });
     let jobs = todayJobs.filter(j => through(j, v.posted));
@@ -10020,7 +10039,8 @@ function interviewCard(iv, d, i = 0) {
           iv.round_label ? h("span", { class: "badge round", title: "The interview round set on this application" }, iv.round_label) : null,
           h("div", { class: "meta" }, h("b", {}, iv.company), h("span", { class: "sep" }, "·"), STAGE_NAMES[iv.status] || iv.status,
             iv.pay ? [h("span", { class: "sep" }, "·"), h("span", { class: payClass("pay", iv.pay) }, iv.pay)]
-              : toldPay(iv) ? [h("span", { class: "sep" }, "·"), toldPay(iv)] : null)),
+              : toldPay(iv) ? [h("span", { class: "sep" }, "·"), toldPay(iv)] : null),
+          iv.posted_as ? h("div", { class: "posted-line" }, postedAs(iv)) : null),
         h("div", { class: "iv-when" + (live ? " now" : "") }, h("b", {}, meetingTime(iv)), h("span", {}, `${iv.label} · ${when}`))),
       h("div", { class: "next" }, h("span", { class: "what" }, iv.next_step)),
       sheetChip(iv, d.sheets_base)));
@@ -10143,7 +10163,7 @@ function drawApplied(d) {
   const draw = () => {
     const q = appView.q.trim().toLowerCase();
     const apps = byOrder(all.filter(a => appMatch(a, appView) &&
-      (!q || `${a.company} ${a.title} ${a.note || ""} ${a.next_step || ""}`.toLowerCase().includes(q))));
+      (!q || `${a.company} ${a.title} ${a.posted_as || ""} ${a.note || ""} ${a.next_step || ""}`.toLowerCase().includes(q))));
     orderSel.value = appView.order;
     // With a furthest stage picked under Rejected the list is flat cards, the latest ending first, each with what says it
     // got that far.
@@ -10270,7 +10290,7 @@ function appRow(a, d) {
   stage.onchange = () => changeStage(a, d, stage);
   const view = () => fill(tr,
     h("td", { class: "co" }, h("div", { class: "co-cell" }, monogram(a.company, true), h("b", {}, a.company))),
-    h("td", { class: "role" }, [a.url ? jobTitleLink(a, null) : a.title, " ", altLink(a)], h("div", { class: "small" }, a.pay ? h("span", { class: payClass("pay", a.pay) }, a.pay) : toldPay(a), " ", appFit(a))),
+    h("td", { class: "role" }, [a.url ? jobTitleLink(a, null) : a.title, " ", altLink(a)], postedAs(a), h("div", { class: "small" }, a.pay ? h("span",{ class: payClass("pay", a.pay) }, a.pay) : toldPay(a), " ", appFit(a))),
     h("td", {}, stage),
     h("td", { class: "nowrap" }, a.applied_at ? [fmtDay(a.applied_at, d.today), h("div", { class: "muted small" }, relDay(a.applied_at, d.today))] : ""),
     h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"), roundsChip(a.rounds),
@@ -10598,7 +10618,8 @@ function appCard(a, d, i = 0) {
         h("div", {},
           a.url ? jobTitleLink(a, "title") : h("span", { class: "title", style: "font-weight:700;font-size:17px" }, a.title),
           h("div", { class: "meta" }, h("b", {}, a.company), facts.map(f => [h("span", { class: "sep" }, "·"), f]),
-            altLink(a) ? [h("span", { class: "sep" }, "·"), altLink(a)] : null)),
+            altLink(a) ? [h("span", { class: "sep" }, "·"), altLink(a)] : null),
+          a.posted_as ? h("div", { class: "posted-line" }, postedAs(a)) : null),
         stage,
         // the same fit ring a job card has (fitBox: tooltip, stale mark, score again), or its empty ring when not scored
         fitBox(a.fit_info, a.key) || noFitBox(a)),
@@ -10711,8 +10732,11 @@ function sentChip(a) {
     icon("clip", 13), parts.length ? parts.join(" · ") : "Add what you sent");
 }
 
-// Next step, follow-up day, day applied and note: shared by the edit and add forms.
+// Next step, follow-up day, day applied and note: shared by the edit and add forms. Editing a saved job (one with a
+// key) has its title too, sent only when changed, so a save never retitles by itself.
 function trackFields(a) {
+  const title = a.key ? h("input", { type: "text", class: "own-title", "aria-label": "Title" }) : null;
+  if (title) { title.value = a.title; title.placeholder = a.posted_as || a.title; }
   const nextStep = h("input", { type: "text", placeholder: "e.g. check in with the recruiter" }); nextStep.value = a.next_step || "";
   const round = h("select", {}, h("option", { value: "" }, "None"),
     Object.entries(ROUND_NAMES).map(([id, name]) => h("option", { value: id }, name)));
@@ -10721,13 +10745,18 @@ function trackFields(a) {
   const applied = h("input", { type: "date" }); applied.value = a.applied_at || "";
   const note = h("textarea", { placeholder: "Recruiter, referral, pay range, what you answered…" }); note.value = a.note || "";
   return {
-    el: h("div", {}, h("div", { class: "grid" },
+    el: h("div", {},
+      title ? h("div", {}, h("label", {}, "Title ", h("span", { class: "hint" }, a.posted_as
+        ? `yours; posted as ${a.posted_as}. Empty goes back to it`
+        : "change it if the role changed; the posting's stays shown as “posted as”")), title) : null,
+      h("div", { class: "grid" },
       h("div", {}, h("label", {}, "Next step"), nextStep),
       h("div", {}, h("label", {}, "Round ", h("span", { class: "hint" }, "makes the next step a meeting")), round),
       h("div", {}, h("label", {}, "Follow up by ", h("span", { class: "hint" }, "shows under Your move on that day")), followUp),
       h("div", {}, h("label", {}, "Applied on"), applied)),
       h("label", {}, "Notes"), note),
-    values: () => ({ next_step: nextStep.value, round: round.value, follow_up: followUp.value, applied_at: applied.value, note: note.value }),
+    values: () => ({ next_step: nextStep.value, round: round.value, follow_up: followUp.value, applied_at: applied.value, note: note.value,
+      ...(title && title.value.trim() !== a.title ? { title: title.value } : {}) }),
   };
 }
 
@@ -12509,6 +12538,7 @@ function compHead(o, withActions = true) {
     h("div", { class: "co-sub" },
       o.kind === "job" ? h("span", { class: "co-title", title: o.title }, o.url ? link(o.url, o.title) : o.title) : h("span", { class: "muted small" }, "company only"),
       staffingBadge(o)),
+    o.posted_as ? h("div", { class: "co-posted" }, postedAs(o)) : null,
     withActions ? compActions(o) : null];
 }
 // While the table's head row is stuck under the nav it gets .stuck (a soft shadow under it), and a table wider than its box
@@ -12723,7 +12753,8 @@ function rankWhyBody(r, n, ctx, nav) {
     title: label + " (arrow key)", disabled: to < 0 || to >= total, onclick: () => nav.go(to) }, text);
   return [
     h("div", { class: "rk-head" }, rankMedal(n), monogram(r.company),
-      h("div", { class: "rk-title" }, h("h2", {}, r.company), h("div", { class: "muted small" }, r.url ? link(r.url, r.title) : r.title)),
+      h("div", { class: "rk-title" }, h("h2", {}, r.company), h("div", { class: "muted small" }, r.url ? link(r.url, r.title) : r.title),
+        opp && postedAs(opp)),
       h("div", { class: "rk-step" }, step("Previous job", n - 1, "‹"), h("span", { class: "rk-count", "aria-live": "polite" }, `${n + 1} of ${total}`),
         step("Next job", n + 1, "›")),
       closeButton(nav.close)),
@@ -13100,7 +13131,7 @@ function suggestCard(r, n, ctx) {
   // no stage on the card: how far along a job is plays no part in its rank (it is in the table, under "Where it stands")
   return h("li", { class: "cmp-card" + (MEDALS[n] ? " m-" + MEDALS[n] : ""), style: `--i:${n}` },
     h("div", { class: "cmp-top" }, rankMedal(n), monogram(r.company), h("div", { class: "cmp-who" }, h("b", { title: r.company }, r.company), sub,
-      staffingBadge(opp)), scoreRing(r)),
+      opp && postedAs(opp), staffingBadge(opp)), scoreRing(r)),
     assumed.length ? h("div", { class: "cmp-meta" }, h("span", { class: "asm-badge" + (r.mostly_assumed ? " heavy" : ""),
       title: "Parts with no real value, scored by the default 50: " + assumed.map(k => SUGGEST_PARTS[k]).join(", ") },
     r.mostly_assumed ? `mostly assumed (${assumed.length})` : `${assumed.length} assumed`)) : null,

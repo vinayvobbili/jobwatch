@@ -236,8 +236,7 @@ def match(mail: Email, entries: list[tuple]) -> tuple[Match | None, str]:
     for job, rec in entries:
         level = _level(mail, job)
         ids = dupes.Signature.of(job, rec.get("note")).ids & mail.ids
-        words = dupes.title_key(job.title)[0]
-        title = bool(words) and f" {words} " in f" {seen} "
+        title = any(words and f" {words} " in f" {seen} " for words, _ in map(dupes.title_key, job.titles))
         if level or ids:
             scored.append((level, bool(ids), bool(title), job, rec))
     if not scored:

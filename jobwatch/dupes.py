@@ -164,8 +164,8 @@ class Signature:
     """What two jobs are compared by."""
     job: Job
     companies: set[str]
-    title: str
-    levels: frozenset[str]
+    # (title_key) of each title the job goes by: the one it shows, and the posting's when the person gave their own
+    titles: tuple[tuple[str, frozenset[str]], ...]
     ids: set[str]       # every id the job goes by: its posting id, reqs, ids in its links and note
     reqs: set[str]      # the ones that are requisition numbers, which two different openings can't share
     note_ids: set[str]  # the ones only its note names (another posting it's related to, say)
@@ -177,11 +177,12 @@ class Signature:
 
     @classmethod
     def of(cls, job: Job, note: str | None = "") -> Signature:
-        title, levels = title_key(job.title)
+        titles = tuple(title_key(t) for t in job.titles)
         note = note or ""
         ids: set[str] = set()
-        reqs = _text_reqs(f"{job.title} {job.description}")
-        reqs |= {i for i in map(_norm_id, (m.group(1) for m in _BRACKETED_REQ.finditer(job.title))) if i}
+        said = " ".join(job.titles)
+        reqs = _text_reqs(f"{said} {job.description}")
+        reqs |= {i for i in map(_norm_id, (m.group(1) for m in _BRACKETED_REQ.finditer(said))) if i}
         if job.source != MANUAL and (pid := _norm_id(job.id)):
             ids.add(pid)
             if job.source in _REQ_BOARDS:
@@ -201,8 +202,8 @@ class Signature:
             reposted_as |= named
             reposted_reqs |= named_reqs
         note_ids |= reposted_as
-        return cls(job, companies(job), title, levels, own | note_ids, reqs | note_reqs | reposted_reqs,
-                   note_ids - own, reposted_as)
+        return cls(job, companies(job), titles, own | note_ids, reqs | note_reqs | reposted_reqs, note_ids - own,
+                   reposted_as)
 
     @property
     def own_reqs(self) -> set[str]:
@@ -240,10 +241,9 @@ def same_opening(a: Signature, b: Signature) -> str | None:
             return None  # each posted under its own req: a note naming the other's is about a second opening
         first = sorted(shared)[0]
         return f"same req {first}" if shared & (a.reqs | b.reqs) else f"same posting id {first}"
-    if not a.title or a.title != b.title or len(a.title.split()) < 2:
+    if not any(t == u and len(t.split()) >= 2 and not (x and y and x != y)  # "Senior" and "Staff": two openings
+               for t, x in a.titles for u, y in b.titles):
         return None
-    if a.levels and b.levels and a.levels != b.levels:
-        return None  # "Senior Engineer" and "Staff Engineer": two openings
     if a.own_reqs and b.own_reqs:
         return None  # different reqs: two openings with one title (a note's reqs may be a repost's)
     if a.job.source == b.job.source != MANUAL and a.job.company == b.job.company:

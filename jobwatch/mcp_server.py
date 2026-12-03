@@ -430,8 +430,8 @@ def get_job(key: Key) -> dict:
                if cfg.resume and cfg.resume.is_file() else None)
         same = dupes.check(store, job.key)
         result, est = levels.for_one_job(cfg, store, job), lca.for_one_job(cfg, job, unposted_only=True)
-        return {"key": job.key, "company": job.display_company, "title": job.title, "url": job.url,
-                "link_note": job.link_note or None,
+        return {"key": job.key, "company": job.display_company, "title": job.title,
+                "posted_as": job.posted_as or None, "url": job.url, "link_note": job.link_note or None,
                 "pay": job.pay(), "pay_per": job.pay_per or None,
                 "pay_sources": paysources.as_dict(paysources.gather(cfg, store, job, result, est)),
                 "pay_estimate": guess.to_dict() if (guess := estimate.for_job(cfg, store, job, filings=est,
@@ -863,8 +863,8 @@ def list_applications(
         found = watch.quiet_applications(cfg, store, rows)
         on_rounds = timeline.summaries(store, rows)
         places = appstatus.for_store(store, rows, found)
-        return [{"key": j.key, "company": j.display_company, "title": j.title, "url": j.url,
-                 "alert_url": alert_link(rec) or None, "pay": j.pay(),
+        return [{"key": j.key, "company": j.display_company, "title": j.title, "posted_as": j.posted_as or None,
+                 "url": j.url, "alert_url": alert_link(rec) or None, "pay": j.pay(),
                  "candidate_home": store.candidate_home(j), "due": report.follow_up_due(rec, found.get(j.key)),
                  "no_contact": quiet.uncontacted(rec), "quiet": found.get(j.key),
                  "group": report.group_of(rec, found.get(j.key)), "place": places[j.key],

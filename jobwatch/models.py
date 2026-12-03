@@ -37,10 +37,35 @@ class Job:
     # The staffing firm a job was found through, once its end client is named (`jobwatch client KEY NAME`): company_name
     # is then the client's, and this is the firm's. "" for every other job.
     agency: str = ""
+    # The posting's title, kept when the person set their own (`jobwatch mark KEY --title`: a candidacy moved to
+    # another role during the process): `title` is then theirs, everywhere it shows, and every later write of the
+    # posting keeps it (Store.sync, keep, update). "" for every other job.
+    posted_title: str = ""
 
     @property
     def key(self) -> str:
         return f"{self.source}:{self.company}:{self.id}"
+
+    @property
+    def listed_title(self) -> str:
+        """What the posting calls the job, whatever title the person gave it: what filters judge, and what a board
+        lists it as."""
+        return self.posted_title or self.title
+
+    @property
+    def posted_as(self) -> str:
+        """The posting's title when it isn't the one shown, else ""."""
+        return self.posted_title if self.posted_title != self.title else ""
+
+    @property
+    def titles(self) -> tuple[str, ...]:
+        """Every title the job goes by, the one shown first: what another listing or an email may call it."""
+        return (self.title, self.posted_as) if self.posted_as else (self.title,)
+
+    def retitle(self, own: str) -> None:
+        """Show `own`, the person's title, keeping the posting's in posted_title; "" shows the posting's again."""
+        listed = self.listed_title
+        self.title, self.posted_title = (own, listed) if own else (listed, "")
 
     @property
     def display_company(self) -> str:
@@ -91,6 +116,8 @@ class Job:
     def to_text(self) -> str:
         """The posting as one document: what a scorer (or a person tailoring a resume) reads."""
         head = [f"# {self.title}", f"Company: {self.display_company}"]
+        if self.posted_as:
+            head.append(f"Posted as: {self.posted_as}")
         if self.places:
             head.append(f"Location: {'; '.join(self.places)}")
         if self.pay():
@@ -103,6 +130,8 @@ class Job:
         d = asdict(self)
         d["posted"] = self.posted.isoformat() if self.posted else None
         d["key"] = self.key
+        if not self.posted_title:
+            del d["posted_title"]  # only a job the person retitled carries it
         return d
 
     @classmethod

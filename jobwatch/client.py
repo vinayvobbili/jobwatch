@@ -68,7 +68,9 @@ def name_client(store: Store, key: str, client: str, clear: bool = False) -> Cli
         if not _names_firm(job.title, firm):
             out.new_title = job.title + _via(firm)
         job.company_name, job.agency, job.title = client, firm, out.new_title
-        store.update(job)
+        if job.posted_title and not _names_firm(job.posted_title, firm):  # the posting's title came the same way
+            job.posted_title += _via(firm)
+        store.update(job, titles=True)
         store.add_note(job.key, f"client named: {client}, found through {firm}")
     out.health = bool(store.health(client))
     return out
@@ -82,7 +84,8 @@ def _clear(store: Store, job: Job) -> Client:
     if job.title.endswith(suffix):
         out.new_title = job.title[: -len(suffix)]
     job.company_name, job.agency, job.title = firm, "", out.new_title
-    store.update(job)
+    job.posted_title = job.posted_title.removesuffix(suffix)
+    store.update(job, titles=True)
     store.add_note(job.key, f"client cleared: back to {firm} (the client was {out.company})")
     return out
 

@@ -117,9 +117,14 @@ def lca_browse(est: lca.Estimate) -> str:
             f"{est.search_url}" if est.search_url else "")
 
 
+def posted_note(job: Job) -> str:
+    """"posted as <the posting's title>" for a job shown under the person's own (Job.posted_title), else ""."""
+    return f"posted as {job.posted_as}" if job.posted_as else ""
+
+
 def _line(e: Entry) -> list[str]:
     j = e.job
-    facts = [j.display_company, "; ".join(j.places[:3]) + (" …" if len(j.places) > 3 else "")]
+    facts = [j.display_company, posted_note(j), "; ".join(j.places[:3]) + (" …" if len(j.places) > 3 else "")]
     if j.pay():
         facts.append(j.pay())
     if (age := j.age_days()) is not None:
@@ -352,8 +357,9 @@ def applications_markdown(rows: list[tuple[Job, dict]], today: str | None = None
     out[-2] += " " + appstatus.summary(appstatus.tally(placed), asleep)
     for job, rec in rows:
         title = f"[{job.title}]({job.url})" if job.url else job.title
-        facts = [f"**{rec['status']}**", f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
-                 job.pay(), f"resume score {s['score']}" if (s := (resume_scores or {}).get(job.key)) else "",
+        facts = [f"**{rec['status']}**", posted_note(job),
+                 f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
+                 job.pay(),f"resume score {s['score']}" if (s := (resume_scores or {}).get(job.key)) else "",
                  {"closed": "posting closed", "checking": "posting may have closed"}.get(closed_state(rec), "")]
         out += [f"### {job.display_company}: {title}", " · ".join(f for f in facts if f)]
         if line := " · ".join(x for x in (rec.get("next_step"), follow_phrase(rec)) if x):  # none before a round
@@ -386,7 +392,7 @@ def cold_markdown(rows: list[tuple[Job, dict]], quiet: dict[str, dict] | None = 
     out = [f"{len(cold)} cold application{'s' * (len(cold) != 1)} (applied, no recruiter call or round on record). "
            f"{sum(was.values())} would be under Your move without the rule.", ""]
     for job, rec in cold:
-        facts = [appstatus.label(appstatus.place(rec, (quiet or {}).get(job.key), day.isoformat())),
+        facts = [posted_note(job), appstatus.label(appstatus.place(rec, (quiet or {}).get(job.key), day.isoformat())),
                  f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
                  f"follow-up {rec['follow_up']}" if rec.get("follow_up") else "",
                  "was under Your move" if was[job.key] else ""]
@@ -402,8 +408,8 @@ def quiet_markdown(rows: list[tuple[Job, dict]], found: dict[str, dict]) -> str:
     out = [f"# Gone quiet ({len(found)})", ""]
     for job, rec in sorted((r for r in rows if r[0].key in found), key=lambda r: -found[r[0].key]["days"]):
         title = f"[{job.title}]({job.url})" if job.url else job.title
-        out += [f"### {job.display_company}: {title}", f"**{rec['status']}** · " + quiet_line(found[job.key]),
-                f"`{job.key}`", ""]
+        facts = [f"**{rec['status']}**", posted_note(job), quiet_line(found[job.key])]
+        out += [f"### {job.display_company}: {title}", " · ".join(f for f in facts if f), f"`{job.key}`", ""]
     out.append("To push one out: `jobwatch snooze KEY [--days 7]`. To end one: `jobwatch mark rejected KEY` (or "
                "withdrawn). A cold one (no reply in a couple of weeks) is no follow-up due: a note (`jobwatch mark "
                "KEY --add-note TEXT`) or a follow-up day ahead brings it back. `jobwatch check` refreshes whether the "

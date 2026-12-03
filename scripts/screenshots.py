@@ -36,7 +36,7 @@ from jobwatch.web import serve
 
 SIZES = {"ultrawide": (2560, 1440), "wide": (1920, 1080), "laptop": (1600, 1000), "desktop": (1280, 900),
          "phone": (390, 844)}
-TABS = ("today", "queue", "applied", "skills", "settings")
+TABS = ("today", "interviews", "queue", "applied", "comps", "skills", "settings")
 DEMO_VIEW = {"width": 1280, "height": 760}  # the demo's slides show it 1200 px wide, cropped from the top
 
 CANNED = ("Three stand out:\n\n1. **The best fit** matches most of your must-haves.\n"
@@ -72,8 +72,17 @@ def open_tab(page, url: str, tab: str, settle: int = 1200):
     page.wait_for_timeout(settle)  # let entrance animations settle
 
 
+def why_timed_out(e: PlaywrightTimeout) -> str:
+    """A timeout's first line, with what it waited for and the last thing that stood in the way."""
+    lines = [line.strip(" -") for line in e.message.splitlines() if line.strip()]
+    said = [line for line in lines[1:] if line.startswith(("waiting for locator", "waiting for get_by"))
+            or any(sign in line for sign in ("intercepts", "not stable", "not visible", "not enabled"))]
+    return " | ".join([lines[0], *said[:1], *(said[-1:] if len(said) > 1 else [])])
+
+
 def fill_package(page):
     """Open the first application's details, attach a sample resume and save one answer, as a person would."""
+    page.get_by_role("button", name="Cards", exact=True).click(timeout=5000)  # the table's shot leaves it a table
     page.get_by_role("button", name="Details").first.click(timeout=5000)
     page.locator(".sent input[type=file]").set_input_files(
         {"name": "Resume_Sample.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 sample"}, timeout=5000)
@@ -134,6 +143,7 @@ def sideways(page) -> int:
 CLICKS = (("applied", ("Add an application",), "applied-add"),
           # a card's notes: a dated timeline in a large dialog. Before Table, which the page keeps as the view.
           ("applied", ("Notes",), "applied-notes"),
+          ("applied", ("Edit",), "applied-edit"),  # a card's form: title, next step, follow-up, notes
           ("applied", ("Table",), "applied-table"),
           ("today", ("Show all",), "today-all"),
           ("today", ("Show all", "Next →"), "today-page2"),
@@ -194,7 +204,7 @@ def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES),
                         fill_package(page)
                         page.screenshot(path=out / f"applied-sent-{theme}-{size}.png")
                     except PlaywrightTimeout as e:
-                        print(f"{theme}/{size}: skipped applied-sent: {e.message.splitlines()[0]}")
+                        print(f"{theme}/{size}: skipped applied-sent: {why_timed_out(e)}")
                 # Chat: Today's floating panel, then the column in a job's details, each after one question.
                 for name, button in (("chat-home", "Ask jobwatch"), ("chat-job", "Details")) if "today" in tabs else ():
                     open_tab(page, url, "today", settle=0)

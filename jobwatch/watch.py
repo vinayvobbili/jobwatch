@@ -747,10 +747,10 @@ def _listed(job: Job, get, boards: dict) -> list[Job]:
     searched for the job's title (nothing is read in full). An HN thread is read whole, once."""
     src = sources.SOURCES[job.source]
     searched = bool(src.search) and not src.many_companies
-    k = (job.source, job.company, job.title if searched else "")
+    k = (job.source, job.company, job.listed_title if searched else "")
     if k not in boards:
         try:
-            boards[k] = sources.fetch(job.source, job.company, get, search=[job.title], wanted=_never)
+            boards[k] = sources.fetch(job.source, job.company, get, search=[job.listed_title], wanted=_never)
         except sources.NotFound:  # the board is gone (a company that moved to another ATS): nothing open on it
             boards[k] = []
         else:
@@ -785,7 +785,7 @@ def find_repost(store: Store, job: Job, note: str = "", get=None, boards: dict |
     src = sources.SOURCES.get(job.source)
     if not src or src.many_companies:
         return []
-    want = dupes.title_key(job.title)
+    want = dupes.title_key(job.listed_title)
     if len(want[0].split()) < 2:  # just "Engineer": too common to say it's the same opening (as dupes says)
         return []
     try:
@@ -1159,7 +1159,7 @@ def scorable(job: Job) -> bool:
     one role reads like any other posting, and small companies that post only there are scored with it. A VC
     portfolio board's job is one posting, scored like any other."""
     src = sources.SOURCES.get(job.source)
-    return not (src and src.posts) or names_one_role(job.title)
+    return not (src and src.posts) or names_one_role(job.listed_title)
 
 
 def closed_why(rec: dict | None) -> dict | None:
@@ -2062,7 +2062,7 @@ def _group(entries: list[Entry]) -> list[Entry]:
     for e in entries:
         e.same_title = []
     for e in entries:
-        k = (e.job.source, e.job.company, " ".join(e.job.title.lower().split()))
+        k = (e.job.source, e.job.company, " ".join(e.job.listed_title.lower().split()))
         if k in first:
             first[k].same_title.append(e.job)
         else:

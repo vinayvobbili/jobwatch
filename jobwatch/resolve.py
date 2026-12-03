@@ -66,11 +66,11 @@ def twins(store: Store) -> list[Twin]:
     wanted: dict[tuple, list[tuple[Job, dict, tuple[int, int]]]] = {}
     for job, rec in store.iter_jobs(ELIGIBLE):
         if unnamed_client(job) and (pay := pay_of(job)) and (remote := is_remote(job)) is not None:
-            wanted.setdefault((title_key(job.title), remote), []).append((job, rec, pay))
+            wanted.setdefault((title_key(job.listed_title), remote), []).append((job, rec, pay))
     best: dict[str, tuple[Job, dict]] = {}
     for job, rec in store.iter_jobs():  # open jobs only
         # the cheap checks first: only these titles' postings are read for pay
-        if not (rows := wanted.get((title_key(job.title), is_remote(job)))) or agency_name(job.display_company):
+        if not (rows := wanted.get((title_key(job.listed_title), is_remote(job)))) or agency_name(job.display_company):
             continue
         if not (pay := pay_of(job)):
             continue
@@ -89,10 +89,10 @@ def near_misses(store: Store, found: list[Twin]) -> list[tuple[Job, list[str]]]:
     rows = [(job, rec) for job, rec in store.iter_jobs(ELIGIBLE) if unnamed_client(job) and job.key not in matched]
     by_title: dict[tuple, list[Job]] = {}
     for job, _ in rows:
-        by_title.setdefault(title_key(job.title), []).append(job)
+        by_title.setdefault(title_key(job.listed_title), []).append(job)
     lines: dict[str, list[tuple[int, str]]] = {}
     for other, rec in store.iter_jobs():
-        if not (mine := by_title.get(title_key(other.title))) or agency_name(other.display_company):
+        if not (mine := by_title.get(title_key(other.listed_title))) or agency_name(other.display_company):
             continue
         for job in mine:
             how = []

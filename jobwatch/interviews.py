@@ -171,7 +171,7 @@ def job_sheet(folder: Path | None, job: Job, rec: dict) -> str | None:
     for name in named_sheets(folder, rec):
         if sheet_role(folder / name) == "sheet":
             return name
-    own = " ".join((job.id, job.title, job.url or ""))
+    own = " ".join((job.id, *job.titles, job.url or ""))
     return next((s for s in found if all(n in own for n in _REQ.findall(Path(s).stem))
                  and sheet_role(folder / s) == "sheet"), None)
 
@@ -220,7 +220,8 @@ def new_tab_links(sheet: bytes) -> bytes:
 
 def to_dict(i: Interview, folder: Path | None) -> dict:
     j, rec, m = i.job, i.rec, i.meeting
-    return {"key": j.key, "title": j.title, "company": j.display_company, "url": j.url, "pay": j.pay(),
+    return {"key": j.key, "title": j.title, "posted_as": j.posted_as or None, "company": j.display_company,
+            "url": j.url, "pay": j.pay(),
             "alert_url": alert_link(rec) or None, "day": i.day.isoformat(), "scheduled": m is not None,
             "start": m.start.isoformat() if m else None, "end": m.end.isoformat() if m else None,
             "zoned": bool(m and m.zoned), "label": m.label if m else rounds.kind(rec.get("round")) or "Interview",

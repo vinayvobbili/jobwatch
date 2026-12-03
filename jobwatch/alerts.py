@@ -871,7 +871,7 @@ class _Tracked:
             self.links.setdefault(clean_link(job.url), job.key)
         for name in {job.display_company, job.company}:
             bare = linkedin._bare(name.replace("-", " "))
-            self.names.setdefault(bare, []).append((job.title, job.key))
+            self.names.setdefault(bare, []).extend((t, job.key) for t in job.titles)
             self.labels.setdefault(bare, name.replace("-", " "))
 
     def _titled(self, bare: str, title: str) -> list[str]:
@@ -1253,9 +1253,11 @@ def kept_match(store: Store, boards: list[tuple[str, str, str]], job: Job) -> tu
     listed: the one open posting with the title (see linkedin.on_board's rules), in a place that agrees; ambiguous:
     two that can't be told apart; elsewhere: the title in another place; closed: the title only on closed ones; not
     listed: no posting kept there has the title (a searched board keeps only the watchlist's titles)."""
-    title = job.title
+    title = job.listed_title
     rows = store.board_rows([(s, b) for s, b, _ in boards],
                             title_ok=lambda _s, _c, t: linkedin.title_tier(t, title) is not None)
+    for j, _ in rows:
+        j.retitle("")  # compared as its board posts it, whatever title the person gave it
     live = {j.key: (linkedin.title_tier(j.title, title), j) for j, rec in rows if not rec.get("closed")}
     if not live:
         return ("closed" if rows else "not listed"), None
@@ -1313,7 +1315,7 @@ def backfill(cfg, store: Store, page=None, limit: int = BACKFILL_CAP, dry_run: b
             result.waiting += 1
             continue
         try:
-            found = resolver.on_board(job.title, job.display_company, ", ".join(job.locations), strict=True)
+            found = resolver.on_board(job.listed_title, job.display_company, ", ".join(job.locations), strict=True)
         except sources.SourceError:
             found = None
         if not found and linkedin._bare(job.display_company) in resolver.deferred:

@@ -59,9 +59,10 @@ MANUAL = "manual"  # the source of applications added by hand (found elsewhere, 
 # A post listing several roles in a thread of many companies' posts (HN's Who is hiring) isn't fit-scored (see
 # watch.scorable): a score saved for one before that is left out when scores are read (it stays in the file, unused).
 # A post for one role is scored, so its score counts. one_role is names_one_role, added to each connection.
+_LISTED_TITLE = "COALESCE(json_extract(data, '$.posted_title'), json_extract(data, '$.title'))"  # Job.listed_title
 _SCORED = ("key NOT IN (SELECT key FROM jobs WHERE source IN ({}) "
-           "AND NOT one_role(json_extract(data, '$.title')))").format(
-    ", ".join(f"'{s.name}'" for s in SOURCES.values() if s.posts) or "''")
+           "AND NOT one_role({}))").format(
+    ", ".join(f"'{s.name}'" for s in SOURCES.values() if s.posts) or "''", _LISTED_TITLE)
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -530,9 +531,17 @@ class Scores(Mapping):
         return len(self._raw)
 
 
+def _posting(data: str) -> Job:
+    """A stored job as its board posts it: a title the person gave it (Job.posted_title) set aside."""
+    job = Job.from_dict(json.loads(data))
+    job.retitle("")
+    return job
+
+
 class KnownJobs(Mapping):
-    """A board's stored jobs by key, each read from the database when asked for. A board's reads run in worker
-    threads, so each thread reads through a connection of its own."""
+    """A board's stored jobs by key, each read from the database when asked for, as the board posts it (under the
+    posting's title: a read of the board hands these back to Store.sync). A board's reads run in worker threads, so
+    each thread reads through a connection of its own."""
 
     def __init__(self, path: Path, keys: set[str], board: tuple[str, str] = ("", "")):
         self._path, self._keys, self._board, self._local = path, keys, board, threading.local()
@@ -540,7 +549,7 @@ class KnownJobs(Mapping):
     def values(self):
         """Each job, one at a time, in one query (not a read per key)."""
         for row in self._db().execute("SELECT data FROM jobs WHERE source=? AND company=?", self._board):
-            yield Job.from_dict(json.loads(row[0]))
+            yield _posting(row[0])
 
     def _db(self) -> sqlite3.Connection:
         if (db := getattr(self._local, "db", None)) is None:
@@ -553,7 +562,7 @@ class KnownJobs(Mapping):
         row = self._db().execute("SELECT data FROM jobs WHERE key=?", (key,)).fetchone()
         if not row:
             raise KeyError(key)
-        return Job.from_dict(json.loads(row[0]))
+        return _posting(row[0])
 
     def __contains__(self, key) -> bool:
         return key in self._keys
@@ -799,7 +808,7 @@ class Store:
             where += " AND closed IS NOT NULL"
         if title_ok:
             self.db.create_function("title_ok", 3, lambda *a: int(bool(title_ok(*a))))
-            where += " AND title_ok(source, company, json_extract(data, '$.title'))"
+            where += f" AND title_ok(source, company, {_LISTED_TITLE})"
         found = []
         for source, company in boards:
             for r in self.db.execute(f"{_ROW_ID} WHERE source=? AND company=?{where}", (source, company, *args)):
@@ -837,14 +846,17 @@ class Store:
         listed = set(getattr(jobs, "also", ()))
         self._titles.clear()
         with self.db:
+            self._begin_write()
             rows = self.db.execute("SELECT key, slim, status, closed FROM jobs WHERE source=? AND company=?",
                                    (source, company)).fetchall()
             known = {r["key"] for r in rows}
             slim = {r["key"] for r in rows if r["slim"] and r["status"] == "new"}  # not acted on: text stays dropped
+            own = self._own_titles([j.key for j in jobs])
             for job in jobs:
                 if known and job.key not in known and job.posted and \
                         (datetime.now(UTC) - job.posted).days > REPOST_DAYS:
                     job.posted = datetime.now(UTC)  # reposted: new to the board today, not months old
+                job.retitle(own.get(job.key, ""))  # the job as kept: a title the person gave it stays theirs
                 data = json.dumps(slimmed(job.to_dict()) if job.key in slim else job.to_dict())
                 try:
                     # The key is unique across the whole table, so a role already recorded is updated whoever
@@ -879,6 +891,8 @@ class Store:
         now = _now()
         self._titles.clear()
         with self.db:
+            self._begin_write()
+            job.retitle(self._own_titles([job.key]).get(job.key, ""))
             new = self.db.execute("INSERT OR IGNORE INTO jobs (key, source, company, data, first_seen, last_seen) "
                                   "VALUES (?, ?, ?, ?, ?, ?)", (job.key, job.source, job.company,
                                                                 json.dumps(job.to_dict()), now, now)).rowcount
@@ -886,6 +900,37 @@ class Store:
                 self.db.execute("UPDATE jobs SET data=?, last_seen=?, closed=NULL, slim=NULL WHERE key=?",
                                 (json.dumps(job.to_dict()), now, job.key))
         return bool(new)
+
+    def _begin_write(self) -> None:
+        """Take the write lock now (inside `with self.db`), so what is read next can't change before it is
+        written over."""
+        if not self.db.in_transaction:
+            self.db.execute("BEGIN IMMEDIATE")
+
+    def _own_titles(self, keys: list[str]) -> dict[str, str]:
+        """{key: title} of those of these jobs the person gave a title of their own (Job.posted_title)."""
+        own = {}
+        for i in range(0, len(keys), 500):  # SQLite's limit on query variables
+            chunk = keys[i:i + 500]
+            for r in self.db.execute(f"SELECT key, data FROM jobs WHERE key IN ({','.join('?' * len(chunk))}) "
+                                     "AND instr(data, '\"posted_title\"')", chunk):
+                if (d := json.loads(r["data"])).get("posted_title"):
+                    own[r["key"]] = d["title"]
+        return own
+
+    def set_title(self, key: str, title: str) -> tuple[Job, str]:
+        """Give a job a title of the person's own (a candidacy moved to another role during the process), shown
+        everywhere in place of the posting's, which stays on the job as posted_title and survives every later read
+        of the posting. An empty title, or the posting's own, goes back to the posting's. The posting kept with an
+        application (see package.py) is left as it was. Returns the job and the title it showed before."""
+        self._titles.clear()
+        with self.db:
+            self._begin_write()
+            job = self.find(key)[0]
+            before, own = job.title, " ".join(title.split())
+            job.retitle("" if own == job.listed_title else own)
+            self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
+        return job, before
 
     def has(self, key: str) -> bool:
         """Whether a job with exactly this key is recorded."""
@@ -1182,7 +1227,7 @@ class Store:
         """Every job with only what says where it is and who posts it (source, board, company name, title and
         places; no link, pay or text), in no order: for a count over all of them, which would read every
         posting's text for nothing. SQLite picks the fields out, so no posting is parsed here."""
-        sql = ("SELECT key, source, company, json_extract(data, '$.company_name'), json_extract(data, '$.title'), "
+        sql = (f"SELECT key, source, company, json_extract(data, '$.company_name'), {_LISTED_TITLE}, "
                "json_extract(data, '$.locations') FROM jobs" + ("" if include_closed else " WHERE closed IS NULL"))
         for key, source, company, name, title, places in self.db.execute(sql):
             yield Job(source, company, key, title or "", "", company_name=name or "",
@@ -1213,8 +1258,8 @@ class Store:
         text = text.strip().lower()
         if not text:
             return []
-        fields = ("note", "next_step", "via", "json_extract(data, '$.title')", "company",
-                  "json_extract(data, '$.company_name')", "key", "json_extract(data, '$.url')")
+        fields = ("note", "next_step", "via", "json_extract(data, '$.title')", "json_extract(data, '$.posted_title')",
+                  "company", "json_extract(data, '$.company_name')", "key", "json_extract(data, '$.url')")
         rows = self.db.execute(f"{_ROW} WHERE {' OR '.join(f'instr(lower({f}), ?)' for f in fields)} "
                                "ORDER BY first_seen DESC", [text] * len(fields)).fetchall()
         return [(Job.from_dict(json.loads(r["data"])), {k: r[k] for k in r.keys() if k != "data"}) for r in rows]
@@ -1738,7 +1783,7 @@ class Store:
         if job.source != MANUAL:
             return None
         found = {}
-        for req in {m.group(1).upper() for m in _REQ.finditer(f"{job.title} {job.url} {job.id}")}:
+        for req in {m.group(1).upper() for m in _REQ.finditer(f"{' '.join(job.titles)} {job.url} {job.id}")}:
             digits = re.sub(r"\D", "", req)
             rows = self.db.execute("SELECT data FROM jobs WHERE source!=? AND json_extract(data, '$.id') LIKE ?",
                                    (MANUAL, f"%{digits}%"))
@@ -2035,10 +2080,15 @@ class Store:
             self.db.execute("INSERT OR REPLACE INTO drafts (key, inputs, reply, made_at) VALUES (?, ?, ?, ?)",
                             (key, inputs, reply, _now()))
 
-    def update(self, job: Job):
-        """Save a recorded job's posting data as it is now (a fetch does this for a watched board's jobs)."""
+    def update(self, job: Job, titles: bool = False):
+        """Save a recorded job's posting data as it is now (a fetch does this for a watched board's jobs). A title
+        the person gave it is the stored one's, whatever this copy holds (it may have been read before the change),
+        unless `titles`: the caller read the job just now and means to write its titles too."""
         self._titles.clear()
         with self.db:
+            self._begin_write()
+            if not titles:
+                job.retitle(self._own_titles([job.key]).get(job.key, ""))
             self.db.execute("UPDATE jobs SET data=?, slim=NULL WHERE key=?", (json.dumps(job.to_dict()), job.key))
 
     # Checks for new jobs: when each ran and what it found, so the page can say when the boards were last checked

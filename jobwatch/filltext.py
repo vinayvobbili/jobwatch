@@ -135,7 +135,7 @@ def fill_text(cfg, store: Store, page=None, get=None, read_browser=None, statuse
 
 def _fill_one(store: Store, job: Job, resolver, get, read_browser, dry_run: bool) -> Outcome:
     try:
-        found = resolver.on_board(job.title, job.display_company, ", ".join(job.locations))
+        found = resolver.on_board(job.listed_title, job.display_company, ", ".join(job.locations))
     except sources.SourceError:
         found = None
     if found:

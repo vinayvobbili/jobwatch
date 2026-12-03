@@ -170,8 +170,8 @@ def _job(store: Store, job: Job, rec: dict, index: dupes.Index, quiet_found: dic
     same = index.match(job, rec)
     pkg = Package(store.packages, job.key).summary()
     state = closed_state(rec)
-    return {"key": job.key, "title": job.title, "url": job.url, "alert_url": alert_link(rec) or None,
-            "locations": job.places, "pay": job.pay(),
+    return {"key": job.key, "title": job.title, "posted_as": job.posted_as or None, "url": job.url,
+            "alert_url": alert_link(rec) or None, "locations": job.places, "pay": job.pay(),
             "status": rec["status"], "closed": _day(rec.get("closed")), "closed_state": state,
             "closed_how": store.closed_how(job.key) if state == "closed" else None,
             "first_seen": _day(rec.get("first_seen")),
@@ -422,6 +422,8 @@ def _line(j: dict) -> list[str]:
         facts.append("package saved")
     if place := place_text(j.get("locations")):
         facts.append(place)
+    if j.get("posted_as"):
+        facts.insert(1, f"posted as {j['posted_as']}")
     out = [f"  {j['company'] + ': ' if j.get('company') else ''}{j['title']}", f"    {' · '.join(facts)}"]
     follow = (f"follow up {j['follow_up']}" + (" (after the round)" if j.get("follow") == report.AFTER_ROUND else "")
               if j["follow_up"] and j.get("follow") != report.HIDDEN else "")  # none before a scheduled round

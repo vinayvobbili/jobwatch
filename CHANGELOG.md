@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added: **your own title for a job**, for a candidacy that moved to another role. `jobwatch mark KEY --title "Lead
+  Software Engineer"` (an empty one clears it) or the card's **Edit** changes what cards, lists, Interviews, Comps and
+  the commands show, with "posted as ..." beside it. It survives later board reads, and filters, boards, job alerts,
+  emails and duplicate detection still know the job by its posted title too.
 - Added: **search words for a board with more roles than one read takes.** A read returns at most 1,000 results a
   search, and a title filter written as a regex is applied only to what was read, so on a very big board a role that
   fits could pass by unseen. `search_words: [robotics, compiler engineer]` on a Workday, Eightfold, Oracle, Amazon or

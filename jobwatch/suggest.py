@@ -356,7 +356,7 @@ def find_job_board(store: Store, s: Suggestion, get=None, page=None):
     from .alerts import UNREAD_SITES, Robots  # alerts imports this module
 
     jobs = [*s.jobs, *s.engaged]
-    titles = list(dict.fromkeys(j.title for j in jobs if j.title))
+    titles = list(dict.fromkeys(j.listed_title for j in jobs if j.title))  # as a board would list them
     robots = Robots(page)
     for link in dict.fromkeys(j.posting_url or j.url for j in jobs if j.posting_url or j.url):
         host = urlparse(link).netloc.lower()

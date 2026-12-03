@@ -1154,6 +1154,8 @@ def _mark_company(args, cfg, store):
     for flag in ("url", "text", "attach"):
         if getattr(args, flag, None):
             raise ValueError(f"--{flag} is for one job: leave it out with --company")
+    if getattr(args, "title", None) is not None:  # an empty one too: it clears
+        raise ValueError("--title is for one job: leave it out with --company")
     status = args.what[0]
     r = company.mark_all(store, args.company, status, tuple(args.only_status or ()), args.include_active,
                          args.dry_run, note=args.note, add_note=args.add_note, on=args.on, next_step=args.next,
@@ -1182,6 +1184,9 @@ def cmd_mark(args, cfg, store):
     if args.note is not None and not args.note.strip():  # a "$(...)" that failed and printed nothing, most likely
         raise ValueError("--note is empty and would erase the note; leave it out to keep the note")
     keys = [store.find(k)[0].key for k in args.keys]
+    title = getattr(args, "title", None)
+    if title is not None and len(keys) > 1:
+        raise ValueError("--title is for one job: give just one")
     lost = {k: store.would_replace(k, args.note) for k in keys}  # the notes --note is about to replace
     if args.status:
         store.set_status(keys, args.status, args.note, on=getattr(args, "on", None))
@@ -1203,6 +1208,10 @@ def cmd_mark(args, cfg, store):
             print(f"  {k}: round #{rid} is {'now' if args.final else 'no longer'} the final round")
         if getattr(args, "url", None) is not None:
             print(f"  {k}: {set_link(store, k, args.url)}")
+        if title is not None:
+            job, before = store.set_title(k, title)
+            kept = f"posted as {job.posted_as}" if job.posted_as else "as posted"
+            print(f"  {k}: title: {before} -> {job.title} ({kept})")
         if getattr(args, "add_note", None):
             store.add_note(k, args.add_note)
         print(f"{k}: {args.status or store.find(k)[1]['status']}")
@@ -1972,7 +1981,8 @@ def cmd_rounds(args, cfg, store):
         print(f"{p['name']} at {p['company']}: {p['url']} (a link only, not a contact)")
         if link_keys(name, company) not in named:
             print(f"  note: no round of this application names {p['name']}, so check the spelling against --with")
-    print(timeline.text(f"{company}: {job.title}  ({rec['status']})", tl))
+    posted = f", posted as {job.posted_as}" if job.posted_as else ""
+    print(timeline.text(f"{company}: {job.title}  ({rec['status']}{posted})", tl))
 
 
 def cmd_notify_closed(args, cfg, store):
@@ -3245,6 +3255,9 @@ def build_parser() -> argparse.ArgumentParser:
                    "text and pay replace what LinkedIn showed; the LinkedIn link stays as the second")
     p.add_argument("--text", type=Path, metavar="FILE", help="the posting's text for a job you added by hand (found "
                    "later, or from a copy once the posting is gone), to score and prep it (- reads stdin)")
+    p.add_argument("--title", metavar="TITLE", help="your own title for one job (a candidacy moved to another role "
+                   "during the process): shown everywhere in place of the posting's, which shows as \"posted as\", and "
+                   "kept through later reads of the posting; \"\" goes back to the posting's")
     p.add_argument("--attach", type=Path, action="append", metavar="FILE",
                    help="keep a copy of what you sent (the resume, a cover letter); repeat for more")
     p.add_argument("--company", metavar="NAME", help="instead of one job, every job at this company (its name, or "

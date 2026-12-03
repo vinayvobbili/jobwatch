@@ -99,7 +99,7 @@ def application_sheets(folder: Path | None, job: Job, rec: dict) -> list[Sheet]:
     name carries another posting's number, and the ones its note or next step names."""
     if not folder or not folder.is_dir():
         return []
-    own = " ".join((job.id, job.title, job.url or ""))
+    own = " ".join((job.id, *job.titles, job.url or ""))
     ours = [n for n in interviews.sheets(folder, job.display_company, job.company)
             if all(r in own for r in interviews._REQ.findall(Path(n).stem))]
     out = []
