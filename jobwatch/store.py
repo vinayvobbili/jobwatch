@@ -1680,11 +1680,12 @@ class Store:
         if rec["status"] in STAGES or (kept.dir / POSTING).is_file():  # applied before, queued again for a reposting
             kept.keep_posting(job, again=True)
 
-    def read_pay(self, key: str) -> bool:
+    def read_pay(self, key: str, text: str | None = None) -> bool:
         """Read the posted pay again from the job's saved text, when it has none (a pay that is there is never
-        changed: it may be a board's, or set by hand). True when one was found and kept."""
+        changed: it may be a board's, or set by hand). `text`: read it from this instead (the posting's page read
+        again, with the pay its header shows), leaving the saved text as it is. True when one was found and kept."""
         job, rec = self.find(key)
-        if job.salary_min is not None or not (pay := parse_pay(job.description)):
+        if job.salary_min is not None or not (pay := parse_pay(job.description if text is None else text)):
             return False
         job.set_pay(*pay[:2], "USD", pay[2])
         with self.db:

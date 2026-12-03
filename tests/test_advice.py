@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from jobwatch import cli, config
-from jobwatch.advice import Advice, History, advise, verdict
+from jobwatch.advice import Advice, History, advise, explain, verdict
 from jobwatch.models import Job
 from jobwatch.score import resume_id
 from jobwatch.store import Store
@@ -331,7 +331,9 @@ def test_a_job_on_site_only_outside_your_places_never_says_queue_whatever_the_pa
                                 "not Denver or remote"]
         assert said.line.endswith("(though the posted pay goes up to $170K, within your $150K–$170K target)")
         call = verdict(e, history, said)  # still the person's call (they may pick an office elsewhere), never green
-        assert call["call"] == "stretch" and "not Denver or remote" in call["text"]
+        # scored: a stretch to ask about; never scored (and nobody there): nothing speaks for it, so skip it
+        assert call["call"] == ("stretch" if fit_ else "skip") and "not Denver or remote" in call["text"]
+        assert fit_ or not call["text"].startswith("Queue it")
     poor = entry(abroad(), fit(40))
     assert verdict(poor, history, advise(cfg, poor, history)) == {
         "call": "skip", "text": "Skip it: not a close match (40/100)."}
@@ -461,7 +463,7 @@ def test_the_cli_explains_one_jobs_card(watchlist, capsys):
     store.close()
     cli.main(["-c", str(watchlist), "advice", key])
     out = capsys.readouterr().out
-    assert "fit:     not scored" in out and "verdict: Queue it, but it's a stretch: on-site in Austin, Texas;" in out
+    assert "fit:     not scored" in out and "verdict: Skip it: on-site in Austin, Texas;" in out
     # the verdict says the place reason, so the advice line only adds what it left out (the pay)
     assert "advice:  In its favor: the posted pay goes up to $170K" in out and out.count("on-site in Austin") == 1
     cli.main(["-c", str(watchlist), "advice", key, "--format", "json"])
@@ -577,4 +579,63 @@ def test_the_ask_says_unconfirmed_when_few_tech_jobs_were_seen_at_the_nearby_off
     cfg.filters.nearby_offices = cfg.filters.known_offices = ["Umbrella"]
     other = abroad(["Austin, Texas"], remote=None, description="Hybrid, 3 days a week.", company="Umbrella")
     assert advise(cfg, entry(other, fit(85)), History(store)).reasons[0].endswith("is an option")  # known: no doubt
+    store.close()
+
+
+def test_a_skipped_job_gets_no_queue_it_however_it_is_judged(watchlist):
+    """The card under a company's "Closed (1)": an on-site admin role from a whole-board read, skipped from the page,
+    unscored, no text, and a bottom line that said "Queue it, but it's a stretch". Skipped is decided: no advice."""
+    cfg = cfg_with(watchlist, BIG_PAY)
+    store = Store(cfg.state)
+    history = History(store)
+    for status in ("skipped", "applied", "rejected"):
+        e = entry(abroad(), fit(85), status=status)
+        assert verdict(e, history, advise(cfg, e, history)) is None
+        assert App._advice(cfg, e, history, {}) == {"advice": None, "verdict": None, "fit_why": None}
+    j = abroad()
+    store.sync(j.source, j.company, [j])
+    store.set_status([j.key], "skipped")
+    shown = explain(cfg, store, j.key)
+    assert (shown["advice"], shown["verdict"]) == (None, None)
+    store.close()
+
+
+def test_an_unscored_job_on_site_elsewhere_says_skip_unless_someone_there_speaks_for_it(watchlist):
+    cfg = cfg_with(watchlist, BIG_PAY)
+    store = Store(cfg.state)
+    history = History(store)
+    alone = entry(abroad(), None)
+    assert verdict(alone, history, advise(cfg, alone, history)) == {
+        "call": "skip", "text": "Skip it: on-site in Austin, Texas; Chicago, Illinois; Portland, Oregon and 1 more, "
+                                "not Denver or remote."}
+    known = entry(abroad(), None, [{"name": "Pat Lee"}])  # someone to ask: still the person's call, a stretch
+    assert verdict(known, history, advise(cfg, known, history))["call"] == "stretch"
+    store.close()
+
+
+# A remote-tagged posting whose text ties it to offices (the wording's shape only; the firm and places are made up)
+TIED = ("Initech is looking for a Security Operations Engineer to join our team in our Boulder, Tempe or Madison "
+        "offices.\n\nThis position offers the flexibility to be fully remote while working within reasonable "
+        "commuting distance from any of our offices.\n\nYou will run detections and automate response.")
+
+
+def test_a_remote_tag_the_text_ties_to_offices_says_ask_first_never_a_plain_apply(watchlist):
+    """The card: "Remote" from an alert, fit 90, "Apply: a strong fit (90/100)", while the posting says remote only
+    within commuting distance of its offices, none near the person."""
+    cfg = cfg_with(watchlist, BIG_PAY)
+    store = Store(cfg.state)
+    history = History(store)
+    tied = abroad(["Remote"], remote=True, description=TIED, company="Initech")
+    e = entry(tied, fit(90, 4, 4), status="queued")
+    said = advise(cfg, e, history)
+    assert (said.action, said.codes) == ("ask", ["place_tied"])
+    note = "tagged remote, but its text ties it to offices in Boulder, Tempe or Madison: confirm Denver works first"
+    assert said.reasons == [note]
+    assert verdict(e, history, said) == {
+        "call": "stretch", "text": f"Apply, ask first: {note}. The 90/100 is about skills, not the place."}
+    # the text naming one of your places (an office may be yours), or a plain remote posting: no flag
+    near = abroad(["Remote"], remote=True, description=TIED.replace("Madison", "Denver"), company="Initech")
+    plain = abroad(["Remote"], remote=True, description="Fully remote. We have offices in Boulder and Tempe.")
+    for j in (near, plain):
+        assert "place_tied" not in (advise(cfg, entry(j, fit(90, 4, 4)), history).codes)
     store.close()

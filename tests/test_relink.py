@@ -283,6 +283,20 @@ def test_repay_says_when_the_text_states_no_pay_or_there_is_none(store, cfg, wat
     assert "no posting text to read a pay from" in capsys.readouterr().out
 
 
+def test_repay_reads_a_pay_from_text_given_and_keeps_the_saved_text(store, cfg, watchlist, capsys, tmp_path):
+    """The pay a posting's page shows outside its description (Indeed's header) never reached the saved text."""
+    key = applied_job(store, text=TEXT)
+    given = tmp_path / "pay.txt"
+    given.write_text("Nothing here but words.")
+    cli.main(["-c", str(watchlist), "repay", key, "--text", str(given)])
+    assert "the text given states no pay" in capsys.readouterr().out
+    given.write_text("Pay: $150,000 - $160,000 a year")
+    cli.main(["-c", str(watchlist), "repay", key, "--text", str(given)])
+    assert f"{key}: posted pay set to $150K–$160K, read from the text given" in capsys.readouterr().out
+    job = store.find(key)[0]
+    assert job.pay() == "$150K–$160K" and job.description == TEXT.strip()
+
+
 def test_a_linkedin_link_is_not_read(store, cfg, pages):
     key = applied_job(store)
     store.set_url(key, "https://globex.example/careers/old")

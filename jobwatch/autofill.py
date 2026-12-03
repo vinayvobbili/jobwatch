@@ -495,6 +495,13 @@ def _posting(cfg: Config, store: Store, body: dict, get=None) -> dict:
     if found := _listing(store, pid, links, company, title, jk):
         job = found[0]
         if job.description.strip():
+            # the text is kept; a pay the page shows (its header's, as the reader puts it before the text) fills a gap
+            if text and store.read_pay(job.key, text):
+                job = store.find(job.key)[0]
+                store.add_note(job.key, f"Posted pay {job.pay()} read from the page you had open, by the browser "
+                                        "extension")
+                return _posted(store, job, f"jobwatch already has this posting's text; posted pay set to {job.pay()}",
+                               False, auto)
             return _posted(store, job, "jobwatch already has this posting's text", False, auto)
         if job.source != MANUAL:
             raise ValueError(f"{job.display_company}: {job.title} comes from its board, which sets its link and text: "

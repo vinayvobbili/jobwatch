@@ -13,7 +13,9 @@ from .text import (
     in_us,
     is_remote,
     names_a_region,
+    office_tie,
     office_time,
+    offices_named,
     remote_in_listed_countries,
     remote_offer,
     remote_states_in_text,
@@ -326,6 +328,27 @@ def onsite_elsewhere(job: Job, f: Filters) -> str | None:
     if _flagged(job):  # the card's own chip says (Remote): don't say on-site beside it
         return f"marked remote by its board, but listed in {places}, not {home}"
     return f"on-site in {places}, not {home}{' or remote' if len(f.locations) > len(_wanted(f)) else ''}"
+
+
+def remote_tied(job: Job, f: Filters) -> str | None:
+    """For a job tagged remote (its place says so, or its board's flag) whose text ties it to the company's offices
+    ("within commuting distance of any of our offices", "join our team in our Boulder or Tempe offices"): a short
+    note to confirm your place works ("tagged remote, but its text ties it to offices in Boulder or Tempe: confirm
+    Denver works first"). None for any other job, when the text names one of your places (one of its offices may be
+    yours), or when remote isn't one of your places (the place rules judge it then)."""
+    wanted = _wanted(f)
+    if not any(w.lower() == "remote" for w in f.locations) or not job.description:
+        return None
+    if not (job.remote or any(is_remote(loc) for loc in job.locations) or remote_title(job.listed_title)):
+        return None
+    if not (tie := office_tie(job.description)):
+        return None
+    if any(re.search(rf"(?<!\w){re.escape(w)}(?!\w)", job.description, re.I) for w in wanted):
+        return None
+    where = offices_named(job.description)
+    home = wanted[0] if wanted else "your area"
+    said = f"offices in {where}" if where else f"its offices (\"{tie}\")"
+    return f"tagged remote, but its text ties it to {said}: confirm {home} works first"
 
 
 def office_shown(job: Job, f: Filters) -> str | None:

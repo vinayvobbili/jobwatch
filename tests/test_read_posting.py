@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from jobwatch import filltext
+from jobwatch import filltext, text
 
 from .test_filltext import INDEED_PAGE, LINKEDIN_PAGE, NOT_FOUND_INDEED, REAL_SHAPE, REMOVED_LINKEDIN, SIGN_IN
 
@@ -49,6 +49,52 @@ console.log(JSON.stringify([R.readPage(withElement, {json.dumps(IN)}), R.readPag
     element, text = got
     assert element["text"] == "x" * 300 and element["company"] == "Initech" and element["id"] == "9cf96221e712e37e"
     assert text["text"] == filltext.posting_from_page("indeed", INDEED_PAGE).text
+
+
+# Indeed's page as drawn in late 2026: the pay in the header and in "Job details", none in the description, and no
+# #jobDescriptionText element (made-up job, the layout's shape only)
+INDEED_HEADER_PAY = """Skip to main content
+Security Operations Engineer
+Initech LLP
+Remote
+$150,000 - $160,000 a year
+Full-time
+Apply on company site
+Job details
+$150,000 - $160,000 a year
+Health insurance, Dental insurance
+Full-time
+Remote
+Full job description
+
+Initech is looking for a Security Operations Engineer to join our team in our Boulder or Tempe offices. You will run
+the detection pipeline, tune alerts and automate response for the firm. Initech offers competitive compensation and
+benefits, including tuition reimbursement and a retirement contribution.
+
+Report job
+"""
+
+
+@needs_node
+def test_the_pay_an_indeed_page_shows_outside_its_description_is_kept_before_it(tmp_path):
+    """The extension took the description alone, so a pay shown only in the header never reached jobwatch: the card
+    said "pay not posted" for a posting that lists one. Indeed's own estimate is never taken for the posted pay."""
+    estimated = INDEED_HEADER_PAY.replace("$150,000 - $160,000 a year", "Estimated $150,000 - $160,000 a year")
+    hourly = INDEED_HEADER_PAY.replace("$150,000 - $160,000 a year", "Pay: $70 - $80 an hour")
+    pages = [INDEED_HEADER_PAY, estimated, hourly]
+    own = INDEED_HEADER_PAY.split("Full job description\n\n")[1].split("\n\nReport job")[0]
+    got = run_js(tmp_path, f"""const pages = {json.dumps(pages)};
+const doc = (t, own) => ({{ body: {{ innerText: t }}, querySelector: (s) => own && s === '#jobDescriptionText' ? {{ innerText: own }} : null }});
+console.log(JSON.stringify([...pages.map(p => R.readPage(doc(p), {json.dumps(IN)}).text),
+  R.readPage(doc(pages[0], {json.dumps(own)}), {json.dumps(IN)}).text]));""")
+    py = [filltext.posting_from_page("indeed", p).text for p in pages]
+    assert got[:3] == py  # the extension's reader and jobwatch's agree
+    assert got[0].startswith("Pay: $150,000 - $160,000 a year\n\nInitech is looking for")
+    assert got[1].startswith("Initech is looking for") and got[2].startswith("Pay: $70 - $80 an hour\n\n")
+    assert got[3] == got[0]  # the description's own element: the header's pay comes along too
+    assert text.parse_pay(got[0]) == (150000, 160000, "")
+    # a description with a pay line of its own keeps its text as it was
+    assert filltext.posting_from_page("indeed", INDEED_PAGE).text.startswith("About Initech")
 
 
 @needs_node

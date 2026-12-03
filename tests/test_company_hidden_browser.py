@@ -231,6 +231,26 @@ def test_roles_that_never_come_stop_the_wait_with_an_error_and_try_again(initech
     shut(page)
 
 
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_a_skipped_role_and_an_unscored_one_elsewhere_never_say_queue_it(initech, browser, server, scheme):
+    """A whole-board read's on-site admin role, skipped from the page, sat in "Closed (1)" under "Queue it, but it's a
+    stretch: on-site in ...", with Queue and Apply under it. Skipped is decided: Queue stays as the way back, no
+    bottom line, no Apply. A hidden unscored role on-site elsewhere says to skip it."""
+    page = open_company(browser, server, scheme)
+    page.locator(".closed-head", has_text="Closed (1)").click()
+    card = page.locator(".closed-cards .card.job")
+    expect(card).to_have_count(1)
+    expect(card.locator(".act-queue")).to_have_count(1)
+    expect(card.locator(".verdict")).to_have_count(0)
+    expect(card.locator(".act-apply")).to_have_count(0)
+    box(page).locator(".hb-toggle").click()
+    omaha = page.locator(CARDS, has_text="Network Engineer II")
+    expect(omaha.locator(".verdict")).to_contain_text("Skip it: on-site in Omaha, NE")
+    expect(page.locator(".card.job .verdict", has_text="Queue it")).to_have_count(0)
+    snap(page, f"company-skipped-no-advice-{scheme}")
+    shut(page)
+
+
 def test_the_every_role_view_has_no_box(initech, browser, server):
     initech.write_text(initech.read_text() + "display:\n  company: all\n")
     page = open_company(browser, server)

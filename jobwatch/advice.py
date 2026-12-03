@@ -10,7 +10,7 @@ from . import offices
 from . import quiet as quiet_
 from .config import Config, Quiet
 from .dupes import Index, companies, company_key
-from .filters import office_city, office_shown, onsite_elsewhere
+from .filters import office_city, office_shown, onsite_elsewhere, remote_tied
 from .officelink import office_jobs_url, search_place
 from .score import brief
 from .store import STAGES, Store, closed_state
@@ -25,6 +25,14 @@ OFFICE_PROOF = 2  # tech jobs seen at a nearby office before the ask stops sayin
 IN_PLAY = ("queued", "applied", "screening", "interviewing", "offer")
 IN_FLIGHT = ("applied", "screening", "interviewing", "offer")  # an application still open
 TALKING = ("screening", "interviewing", "offer")  # they're talking to you: past rejections there aren't a no
+# Past advice: applied or further, or skipped by you. A skipped job's card keeps Queue as the way back, never a
+# suggestion to take it.
+DECIDED = (*STAGES, "skipped")
+
+
+def past_advice(record: dict | None) -> bool:
+    """Whether a job is past advice (its status is in DECIDED): no suggestion and no bottom line."""
+    return (record or {}).get("status") in DECIDED
 
 
 def _shown(fit: dict) -> str:
@@ -233,6 +241,8 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
         return Advice("skip", [r for _, r in skip], [r for _, r in unscored + go], [c for c, _ in skip])
     if shown:
         return Advice("ask", [shown], codes=["place_office"], link=link)
+    if tied := remote_tied(job, places):  # a "Remote" tag the text takes back: confirm first, whatever the fit
+        return Advice("ask", [tied], [r for _, r in go + unscored], codes=["place_tied"])
     if go:  # a contact: queue it, the pay fact after it
         return Advice("queue", [r for _, r in go + unscored + extra], codes=[c for c, _ in go + unscored + extra])
     if unscored:
@@ -250,6 +260,8 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     Today, apply once queued), or go ahead as a stretch when must-haves are missing or the fit is only fair. None
     while the job has no fit score and nothing else to go on."""
     fit, company = entry.fit, entry.job.display_company
+    if past_advice(entry.record):  # applied, or skipped by you: decided, so no bottom line
+        return None
     if closed_state(entry.record or {}) == "closed":  # confirmed by a second look: the one reason that settles it
         return {"call": "skip", "text": "The posting is closed."}
     why = dict(zip(said.codes, said.reasons, strict=False)) if said else {}  # older advice may carry no codes
@@ -273,6 +285,8 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
         return {"call": "hold", "text": f"Hold off: another role at {company} is at {stage} now; ask your recruiter "
                                         f"there about this one instead of applying cold, or {later}"}
     if "place" in why and said.action == "skip":  # still the person's call (they may pick an office elsewhere)
+        if score is None and not entry.contacts:  # nothing speaks for it: no score, nobody there to ask
+            return {"call": "skip", "text": f"Skip it: {why['place']}."}
         # The fit ring is about skills, the place is a separate check: with a score on the card, say that, so
         # "stretch" never reads as a second opinion on a 100.
         lead = f"the place is the stretch, not the fit ({score}/100 is about skills)" \
@@ -282,6 +296,9 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     if "place_office" in why:  # allowed through by its company's nearby office: conditional, never a plain Queue it
         return {"call": "stretch", "text": f"{go}, ask first: {why['place_office']}.",
                 **({"link": said.link} if said.link else {})}
+    if "place_tied" in why:  # tagged remote, tied to offices in the text: never a plain go-ahead, however strong
+        about = f" The {score}/100 is about skills, not the place." if score is not None and score >= STRONG_FIT else ""
+        return {"call": "stretch", "text": f"{go}, ask first: {why['place_tied']}.{about}"}
     if said and said.action == "score":  # never scored, pay the only fact: the score comes first
         return {"call": "score", "text": f"Score it first{f' ({said.how})' if said.how else ''}: {said.reasons[0]}."}
     met, total = (fit.get("must_haves_met", 0), fit.get("must_haves_total", 0)) if fit else (0, 0)
@@ -313,6 +330,8 @@ REASONS = {
            "told to score it first",
     "place_office": "the job is on-site only outside your places but its company has a nearby office "
                     "(filters.nearby_offices): it shows, with the ask to work from that office",
+    "place_tied": "the job is tagged remote, but its text ties it to the company's offices (commuting distance, "
+                  "\"join our team in our ... offices\") and names none of your places: confirm first",
     "strong_fit": f"a fit score of {STRONG_FIT} or more",
     "contact": "someone you know works there",
     "fresh": f"posted in the last {FRESH} days (only alongside another reason to queue)",
@@ -329,7 +348,7 @@ def explain(cfg: Config, store: Store, key: str) -> dict:
     e = Entry(job, record, 0, [], fit=brief(job_fit(cfg, store, job.key)), duplicate=Index(store).match(job, record),
               contacts=known.at(job.display_company, job.company) if known else [])
     history = History(store, quiet=cfg.quiet)
-    said = advise(cfg, e, history)
+    said = None if past_advice(record) else advise(cfg, e, history)
     fit = e.fit.get("score") if e.fit else None
     bottom = (verdict(e, history, said) or {}).get("text")
     return {"key": job.key, "title": job.title, "places": job.places, "fit": None if fit is None else round(fit),

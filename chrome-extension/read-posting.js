@@ -31,6 +31,10 @@
   const LINKEDIN_END = /^(?:[….]{1,3}\s*more|Benefits found in job post|Set alert for similar jobs|Show more|About the company|More jobs)\s*$/m;
   const INDEED_START = /^Full job description\s*$/m;
   const INDEED_END = /^(?:Report job|Hiring Lab|Career advice)\s*$/m;
+  // Indeed shows the employer's pay in the job's header and its "Job details", above the description ("$150,000 -
+  // $160,000 a year"), never in it: kept as a "Pay:" line before the description, so jobwatch reads the pay. An
+  // "Estimated ..." pay is Indeed's guess, never kept. The SAME pattern as jobwatch/filltext.py's _INDEED_PAY.
+  const INDEED_PAY = /^(?:Pay\s*:?\s*)?(\$[\d,.]+[Kk]?(?:\s*[-–]\s*\$[\d,.]+[Kk]?)?\s+(?:a|an|per)\s+(?:year|hour|month|week|day))\b/;
   // The words that say the posting is closed (LinkedIn's red line under the title, Indeed's expired notice). The SAME list
   // as jobwatch/closed_phrases.py's FRAGMENTS (tests/test_closed_phrases.py compares them): add a wording to both.
   const CLOSED_FRAGMENTS = [
@@ -189,7 +193,7 @@
       const text = (e ? rest.slice(0, e.index) : rest).trim();
       if (text.length >= MIN_TEXT) {
         const closed_text = closedNoticeIn(pageText.slice(0, s.index));
-        return { text, closed: !!closed_text, closed_text };
+        return { text: withPay(site, pageText.slice(0, s.index), text), closed: !!closed_text, closed_text };
       }
     }
     const gone = goneNotice(pageText);
@@ -201,6 +205,24 @@
   }
 
   const textOf = (el) => (el ? String(el.innerText || el.textContent || '').trim() : '');
+
+  /** The pay an Indeed page shows above its description ("$150,000 - $160,000 a year"), '' when it shows none or only
+   * Indeed's estimate. `top`: the page's text above the description. Mirrors jobwatch/filltext.py's top_pay. */
+  function topPay(site, top) {
+    if (site !== 'indeed') return '';
+    for (const line of String(top || '').split('\n')) {
+      const m = INDEED_PAY.exec(line.trim());
+      if (m && !/estimat/i.test(line)) return m[1];
+    }
+    return '';
+  }
+
+  /** The description with the page's own pay (topPay) as a "Pay:" line before it, when the page shows one and the
+   * description has no pay line of its own. Mirrors jobwatch/filltext.py's with_pay. */
+  function withPay(site, top, text) {
+    const pay = topPay(site, top);
+    return pay && !topPay(site, text) ? `Pay: ${pay}\n\n${text}` : text;
+  }
 
   /** What this page says about the job: { site, id, title, company, text, closed } or { error }. `doc` is the page's
    * document (anything with body.innerText and querySelector, in tests), `url` its address. */
@@ -215,7 +237,8 @@
     let read = postingFromText(site, page);
     if (own.length >= MIN_TEXT) {
       const closed_text = closedNotice(page.replace(own, ''));
-      read = { text: own, closed: !!closed_text, closed_text };
+      const at = page.indexOf(own.slice(0, 60));
+      read = { text: withPay(site, at > 0 ? page.slice(0, at) : '', own), closed: !!closed_text, closed_text };
     }
     if (read.error) return { error: read.error, wall: read.wall || '', ...(read.gone ? { gone: read.gone } : {}) };
     // the top card's own elements too: the banner can be in a line the page's text puts after the description's marker
@@ -249,7 +272,7 @@
     return { error: read.error, wall: '' };
   }
 
-  const api = { CLOSED_FRAGMENTS, GONE_FRAGMENTS, GONE_STATUS, goneNotice, goneOf, failure, closedNotice, closedNoticeIn, topCardNotice, siteOf, jobId, postingFromText, readPage, recheckPage, readUrl, recheckUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH, HASH_RECHECK };
+  const api = { CLOSED_FRAGMENTS, GONE_FRAGMENTS, GONE_STATUS, goneNotice, goneOf, failure, closedNotice, closedNoticeIn, topCardNotice, topPay, siteOf, jobId, postingFromText, readPage, recheckPage, readUrl, recheckUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH, HASH_RECHECK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JWRead = api;
 

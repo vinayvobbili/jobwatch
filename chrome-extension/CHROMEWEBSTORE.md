@@ -17,6 +17,12 @@ blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.13.6" 
 developer's manual-test checklists in "Manual test checklist for 0.13.6", "Manual test checklist for 0.13.5" (MyGreenhouse) and
 "Manual test checklist for 0.13.4".
 
+**In the code, not yet in a version (goes into the next one's "What's new"):** reading an Indeed posting keeps the pay its
+header and "Job details" show ("$150,000 - $160,000 a year") as a "Pay:" line before the description, so jobwatch reads the
+posted pay (Indeed's own "Estimated" pay is never kept); before, only the description was sent and a header-only pay was lost.
+No new permission, host or content script. Manual check: Read posting on an Indeed job whose pay shows only in its header; the
+card shows that pay.
+
 Everything the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) asks for, in the order it asks.
 This file is for the developer and is not packaged (`tools/package.py` leaves out `.md` files). Build the upload and
 the images first:

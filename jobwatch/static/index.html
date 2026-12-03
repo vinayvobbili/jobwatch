@@ -5117,10 +5117,12 @@ function cityLinked(text, link) {
 // A job card's Why row: the reasons for and against, ticked or crossed; the card's bottom line (verdictLine) makes
 // the call and says its own reason, so with that line showing the Why row leaves out what it already says (advice.rest,
 // from the server) and says what is left, or nothing (whyRow then falls back to the fit's own reason). With the bottom
-// line hidden (a snoozed job) it keeps every reason.
+// line hidden (a snoozed job) it keeps every reason. A skipped job is past advice (advice.past_advice): none, even on a
+// card drawn before it was skipped.
+const NO_BOTTOM_LINE = ["snoozed", "skipped"];  // already decided: the card's bottom line is hidden
 function adviceLine(job) {
   const a = job.advice;
-  if (!a || (job.status === "queued" && a.action === "queue")) return null;
+  if (!a || job.status === "skipped" || (job.status === "queued" && a.action === "queue")) return null;
   const s = job.verdict && job.status !== "snoozed" && a.rest ? a.rest : a;
   if (!s.reasons.length && !s.though.length) return null;
   const why = s.reasons.length ? s.reasons.join("; ") + (s.though.length ? ` (though ${s.though[0]})` : "")
@@ -5618,7 +5620,7 @@ const noAdvice = job => h("span", { class: "kv-none", "data-advice": job.key }, 
 const VERDICT_ICON = { apply: "check", stretch: "zap", hold: "pause", skip: "x", score: "gauge" };
 function verdictLine(job) {
   const v = job.verdict;
-  if (!v || job.status === "snoozed") return h("span", { "data-verdict": job.key, hidden: true });  // already decided
+  if (!v || NO_BOTTOM_LINE.includes(job.status)) return h("span", { "data-verdict": job.key, hidden: true });  // already decided
   return h("div", { class: `verdict ${v.call}`, "data-verdict": job.key, title: v.text },
     h("span", { class: "vic" }, icon(VERDICT_ICON[v.call] || "check", 14)), h("span", { class: "vtext" }, cityLinked(v.text, v.link)));
 }
@@ -14630,9 +14632,11 @@ function companyCard(j, i, c) {
       actButton("applied", { onclick: () => act("applied") }),
       snoozeButton(j, act), skipIt(), details(), score()]
     : j.status === "snoozed" ? [queueIt("Queue now"), applyButton(j), skipIt(), details(), score()]
-    : j.status === "skipped" ? [queueIt(), applyButton(j), details(), score()]
+    // skipped: Queue is the way back, no Apply beside it; a closed posting: nothing to apply to
+    : j.status === "skipped" ? [queueIt(), details(), score()]
+    : closedState(j) === "closed" ? [details(), score()]
     : [queueIt(), applyButton(j, () => act("queued", `📌 Queued and opened: ${j.title}. Submit it there.`)),
-      snoozeButton(j, act), closedState(j) === "closed" ? null : skipIt(), details(), score()];
+      snoozeButton(j, act), skipIt(), details(), score()];
   const card = jobCard(j, actions, i, companyFacts(j, today), j.hidden ? hiddenChip(j) : stageChip(j, today), { people: false, after: whoPanel });
   if (j.hidden) card.classList.add("filtered-out");  // listed on request, though your filters hide it
   return card;

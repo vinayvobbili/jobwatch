@@ -919,7 +919,10 @@ class App:
     @staticmethod
     def _advice(cfg, e, history, pay: dict[str, dict]) -> dict:
         """Queue or skip this job, and why (advice.py), with its expected pay from `pay` (see _pay) when known;
-        and the card's bottom line (advice.verdict). The advice's "rest" is what the Why row adds to that line."""
+        and the card's bottom line (advice.verdict). The advice's "rest" is what the Why row adds to that line. A job
+        applied to or skipped is past advice (advice.past_advice): none of it."""
+        if advice.past_advice(e.record):
+            return dict(NO_ADVICE)
         said = advice.advise(cfg, e, history, (pay.get(e.job.key) or {}).get("expected_pay"))
         bottom = advice.verdict(e, history, said)
         return {"advice": said.to_dict((bottom or {}).get("text", "")) if said else None, "verdict": bottom,
@@ -1882,7 +1885,7 @@ class App:
         worth = comps.worth(cfg, store, [(e.job, e.fit) for e in entries])
         open_now = store.in_progress()
         kept = {e.job.key: self._resume_name(store, e.job) for e in entries}
-        # A job applied to is past advice.
+        # A job applied to or skipped is past advice (_advice gives it none).
         late = {e.job.key: {"worth": worth[e.job.key], "resume": kept[e.job.key],
                             # a second small badge beside the fit ring (None until a score is kept: no badge)
                             "resume_score": resumescore.compact(Package(store.packages, e.job.key).resume_score()),
@@ -1891,8 +1894,7 @@ class App:
                             "unscored": None if e.fit else unscored_reason(cfg, store, e.job, why, e.record),
                             "waiting_on": store.waiting_on(e.job, open_now),
                             **pay.get(e.job.key, {}),
-                            **(NO_ADVICE if e.record.get("status") in STAGES
-                               else self._advice(cfg, e, history, pay))} for e in entries}
+                            **self._advice(cfg, e, history, pay)} for e in entries}
         if part == "extra":
             return late
         return [{**quick[e.job.key], **late[e.job.key]} for e in entries]
@@ -2458,7 +2460,7 @@ class App:
         for job, rec in found:
             if wait_for_pay and ((pay.get(job.key) or {}).get("expected_pay") or {}).get("pending"):
                 continue
-            if rec.get("status") in STAGES:
+            if advice.past_advice(rec):
                 said[job.key] = dict(NO_ADVICE)
                 continue
             e = Entry(job, rec, 0, [], fit=brief(fits.get(job.key)),

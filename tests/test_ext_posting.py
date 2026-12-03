@@ -90,6 +90,23 @@ def test_an_indeed_job_is_found_by_its_key_and_gets_the_text_the_extension_read(
     assert new["added"] and "ab12cd34ef56ab78" in _job(app, new["key"])[0].url
 
 
+def test_a_page_read_again_fills_the_pay_its_header_shows_and_keeps_the_text(app):
+    """A job read from Indeed before the reader kept the header's pay: its text says "competitive compensation" and
+    no figure. Read again, the page's "Pay:" line sets the posted pay; the saved text stays, a pay never changes."""
+    indeed = "https://www.indeed.com/viewjob?jk=9cf96221e712e37e"
+    key = _alert_job(app, "Initech", "Security Operations Engineer", indeed)
+    first = "Run detections for Initech. Initech offers competitive compensation and benefits."
+    app.ext_posting({"indeed": indeed, "text": first})
+    assert _job(app, key)[0].pay() == ""
+    again = app.ext_posting({"indeed": indeed, "text": f"Pay: $150,000 - $160,000 a year\n\n{first}"})
+    job, rec = _job(app, key)
+    assert job.pay() == "$150K–$160K" and job.description == first
+    assert "posted pay set to $150K–$160K" in again["said"]
+    assert "Posted pay $150K–$160K read from the page" in rec["note"]
+    app.ext_posting({"indeed": indeed, "text": f"Pay: $90,000 - $95,000 a year\n\n{first}"})
+    assert _job(app, key)[0].pay() == "$150K–$160K"  # a pay that is there is never changed
+
+
 def test_a_job_without_the_linkedin_link_is_found_by_company_and_title(app):
     key = app.post_add({"company": "Umbrella, Inc.", "title": "Platform Engineer (Remote)", "status": "queued"})["key"]
     got = app.ext_posting({"linkedin": "4000000003", "company": "Umbrella", "title": "Platform Engineer",

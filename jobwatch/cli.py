@@ -103,6 +103,7 @@ from . import (
     storyfit,
     suggest,
     tailor,
+    textgaps,
     timeline,
     variants,
     whynot,
@@ -878,15 +879,30 @@ def cmd_relink(args, cfg, store):
 
 def cmd_repay(args, cfg, store):
     """`repay KEY`: read the job's posted pay again from its saved posting text, when it has none (a pay that is
-    there, a board's or one set by hand, is never changed)."""
+    there, a board's or one set by hand, is never changed). --text FILE: read it from that text instead (what the
+    posting's page shows outside its description, "Pay: $150,000 - $160,000 a year"); the saved text stays."""
     job = store.find(args.key)[0]
+    given = None
+    if args.text:
+        given = sys.stdin.read() if str(args.text) == "-" else args.text.expanduser().read_text(encoding="utf-8")
+    where = "the text given" if given is not None else "its posting text"
     if job.salary_min is not None:
         print(f"{job.key}: posted pay is already {job.pay()}; left as it is")
-    elif store.read_pay(job.key):
-        print(f"{job.key}: posted pay set to {store.find(job.key)[0].pay()}, read from its posting text")
+    elif store.read_pay(job.key, given):
+        print(f"{job.key}: posted pay set to {store.find(job.key)[0].pay()}, read from {where}")
+    elif given is not None:
+        print(f"{job.key}: the text given states no pay")
     else:
         print(f"{job.key}: the posting text states no pay" if job.description.strip()
               else f"{job.key}: it has no posting text to read a pay from")
+
+
+def cmd_text_gaps(args, cfg, store):
+    """`text-gaps`: the jobs whose saved posting text states a pay they don't have, or ties a remote tag to the
+    company's offices (textgaps.py). Read-only unless --apply, which sets the pays."""
+    statuses = tuple(args.status) if args.status else textgaps.STATUSES
+    g = textgaps.scan(cfg, store, statuses, every=args.all, apply=args.apply)
+    print(json.dumps(g.to_dict(), indent=2) if args.format == "json" else textgaps.text(g, args.apply))
 
 
 def cmd_client(args, cfg, store):
@@ -3295,7 +3311,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("repay", help="read a job's posted pay again from its saved posting text, when it has none")
     p.add_argument("key", help="the job's key, posting id or company")
+    p.add_argument("--text", type=Path, metavar="FILE", help="read the pay from this text instead (what the posting's "
+                   "page shows outside its description: \"Pay: $150,000 - $160,000 a year\"); the saved posting text "
+                   "is left as it is (- reads stdin)")
     p.set_defaults(func=cmd_repay)
+
+    p = sub.add_parser("text-gaps", help="list the jobs whose saved posting text states a pay they don't have, or "
+                       "ties a remote tag to the company's offices. Read-only unless --apply (sets the pays)")
+    p.add_argument("--status", action="append", choices=STATUSES, metavar="STATUS",
+                   help="only jobs in this status (repeatable; default new, shown and queued)")
+    p.add_argument("--all", action="store_true", help="the jobs your filters hide too (slower)")
+    p.add_argument("--apply", action="store_true", help="set each pay found (a pay that is there is never changed); "
+                   "place gaps are never changed")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_text_gaps)
 
     p = sub.add_parser("link-activity", help="link the Activity rows that name no job yet to the one job each "
                        "names (company and title, when exactly one job has them)")

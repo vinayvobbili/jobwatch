@@ -15,6 +15,19 @@
 - New: **`jobwatch scores --stale --by local` (or claude, agy) picks the scores one backend made**, with --min and
   --queued as before. A dry run unless --apply, since scoring them again spends credit: how many it would mark, how
   many of them are 90+, and about what scoring them again costs at the Claude API's recorded cost per score.
+- Fixed: **a skipped job's card said "Queue it, but it's a stretch".** Skipped is decided, like applied: no suggestion
+  and no bottom line, on the company page's Closed group too, and its Queue button is the way back (no Apply beside it).
+  A posting confirmed closed has no Queue or Apply either. A job never scored that is on-site only elsewhere now says
+  "Skip it: on-site in ..." instead of "Queue it, but it's a stretch" (nothing spoke for it: no score, nobody there).
+- New: **"tagged remote, but its text ties it to offices in ...: confirm your place works first".** A posting an alert
+  or board calls Remote whose text says remote only within commuting distance of its offices, or "join our team in our
+  ... offices", and names none of your places, no longer gets a plain "Apply: a strong fit": it says to ask first.
+- Fixed: **the pay an Indeed page shows only in its header never reached jobwatch.** The extension's reader took the
+  description alone; it now keeps the header's pay as a "Pay:" line before it (never Indeed's estimate), and reading a
+  posting again fills a missing pay without replacing the saved text. `jobwatch repay KEY --text FILE` reads a pay from
+  text you give, the saved text left as it is.
+- New: **`jobwatch text-gaps`** lists the jobs whose saved text states a pay they don't have, or ties a remote tag to
+  offices. Read-only; `--apply` sets the pays.
 - Fixed: **reading postings by itself stopped for the day on removed postings.** A LinkedIn job whose page says "Job id
   provided may not be valid or the job posting has been removed." or an Indeed job that answers "We can't find this
   page" counted as a page with no text, two of them stopped the day, and the same jobs came back every few days to

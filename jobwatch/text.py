@@ -436,6 +436,35 @@ def office_time(text: str) -> str | None:
     return None
 
 
+# A remote posting whose text ties the job to its offices: "remote while working within reasonable commuting distance
+# from any of our offices", "must live within 50 miles of one of our offices", "join our team in our Boulder, Austin or
+# Tempe offices". The board's or alert's "Remote" tag doesn't say so.
+_OFFICE_TIE = re.compile(
+    r"\bwithin (?:a )?(?:reasonable |easy |daily )?commut\w* (?:distance )?(?:of|from|to) (?:any |one |each )?"
+    r"(?:of )?(?:our|the|an?|its) (?:[\w.,' -]{0,80}? )?offices?\b"
+    r"|\b(?:live|reside|be (?:located|based))\s+(?:with)?in\s+\d+\s*(?:miles|mi|km)\s+of\s+(?:an?|our|the|one of our)"
+    r"\s+(?:[\w.,' -]{0,80}? )?offices?\b"
+    r"|\bjoin (?:our|the) team (?:in|at) (?:one of )?our [A-Z][\w.,' &-]{1,160}? offices?\b", re.I)
+_OFFICES_NAMED = re.compile(r"\b(?:in|at) (?:one of )?our ([A-Z][\w.,' &-]{1,160}?) offices?\b")
+
+
+def office_tie(text: str) -> str | None:
+    """The words in a posting that tie a remote job to the company's offices ("within reasonable commuting distance
+    from any of our offices", "join our team in our Boulder or Tempe offices"); None when it says none, or says it's
+    not ("no need to live near an office")."""
+    for m in _OFFICE_TIE.finditer(text or ""):
+        if not _NO_OFFICE.search(text[max(0, m.start() - 40):m.start()]):
+            return " ".join(m.group(0).split())
+    return None
+
+
+def offices_named(text: str) -> str:
+    """The places a posting names as its offices ("in our Boulder, Austin or Tempe offices" -> "Boulder, Austin or
+    Tempe"), the first such list; "" when it names none."""
+    m = _OFFICES_NAMED.search(text or "")
+    return " ".join(m.group(1).split()).rstrip(" ,") if m else ""
+
+
 def names_no_place(location: str) -> bool:
     """True for a bare "Remote" / "Remote-Friendly" with no country or city after it."""
     return not _REMOTE_WORDS.sub("", location).strip()

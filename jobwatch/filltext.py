@@ -37,6 +37,11 @@ _LINKEDIN_END = re.compile(r"^(?:[….]{1,3}\s*more|Benefits found in job post|S
                            r"About the company|More jobs)\s*$", re.M)
 _INDEED_START = re.compile(r"^Full job description\s*$", re.M)
 _INDEED_END = re.compile(r"^(?:Report job|Hiring Lab|Career advice)\s*$", re.M)
+# Indeed shows the employer's pay in the job's header and its "Job details", above the description ("$150,000 -
+# $160,000 a year"), never in it: the reader keeps it as a "Pay:" line before the description, so the pay is read.
+# An "Estimated ..." pay is Indeed's guess, never kept. The SAME pattern as read-posting.js's INDEED_PAY.
+_INDEED_PAY = re.compile(r"^(?:Pay\s*:?\s*)?(\$[\d,.]+[Kk]?(?:\s*[-–]\s*\$[\d,.]+[Kk]?)?\s+(?:a|an|per)\s+"
+                         r"(?:year|hour|month|week|day))\b")
 # The banner saying the posting is closed (LinkedIn's red line under the title, Indeed's "expired" notice): its words
 # are closed_phrases', the one list the extension's reader (chrome-extension/read-posting.js) shares.
 _WALL = [
@@ -83,13 +88,31 @@ def posting_from_page(site: str, page_text: str) -> PagePosting:
         text = (rest[:e.start()] if e else rest).strip()
         if len(text) >= MIN_TEXT:
             said = closed_phrases.notice_in(page_text[:s.start()])  # the top card: everything above the description
-            return PagePosting(site, text, bool(said), said)
+            return PagePosting(site, with_pay(site, page_text[:s.start()], text), bool(said), said)
     if said := closed_phrases.gone(page_text):
         raise PageError(f"{SITES[site]} no longer has the posting: its page says \"{said.rstrip('. ')}\"")
     for pattern, why in _WALL:
         if pattern.search(page_text[:3000]):
             raise PageError(f"{SITES[site]} didn't show the posting: {why}")
     raise PageError(f"{SITES[site]}'s page has no posting text on it (is it the job's own page?)")
+
+
+def top_pay(site: str, top: str) -> str:
+    """The pay an Indeed page shows above its description ("$150,000 - $160,000 a year"), "" when it shows none or
+    only Indeed's estimate. `top`: the page's text above the description."""
+    if site != "indeed":
+        return ""
+    for line in top.splitlines():
+        if (m := _INDEED_PAY.match(line.strip())) and "estimat" not in line.lower():
+            return m.group(1)
+    return ""
+
+
+def with_pay(site: str, top: str, text: str) -> str:
+    """The description with the page's own pay (top_pay) as a "Pay:" line before it, when the page shows one and the
+    description has no pay line of its own."""
+    pay = top_pay(site, top)
+    return f"Pay: {pay}\n\n{text}" if pay and not top_pay(site, text) else text
 
 
 NO_TEXT = ("no_text", "No posting text: add a link to the company's posting or paste it")
