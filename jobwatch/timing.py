@@ -8,17 +8,21 @@ marks the jobs it lists as seen, so point `-c` at a copy of the store to leave t
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import gzip as gzip_mod
 import http.client
 import json
+import os
 import re
+import shutil
 import sqlite3
 import statistics
+import tempfile
 import threading
 import time
 import urllib.parse
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -240,6 +244,37 @@ def copy_store(source: Path, dest: Path) -> Path:
     finally:
         src.close()
     return copymark.mark(dest, source, "timing")
+
+
+@contextlib.contextmanager
+def scratch(kind: str) -> Iterator[Path]:
+    """A temporary folder for a copy of the store, removed afterwards. Its name holds this process's id, so the next
+    one can clear what a process that was killed outright (which nothing can catch) left behind."""
+    sweep(kind)
+    with tempfile.TemporaryDirectory(prefix=f"jobwatch-{kind}-{os.getpid()}-") as folder:
+        yield Path(folder)
+
+
+def sweep(kind: str) -> list[Path]:
+    """Remove the temporary folders of this kind whose process is gone; the ones removed."""
+    if os.name != "posix":  # on Windows signal 0 is no harmless question
+        return []
+    gone = []
+    for folder in Path(tempfile.gettempdir()).glob(f"jobwatch-{kind}-*-*"):
+        if (m := re.fullmatch(rf"jobwatch-{kind}-(\d+)-\w+", folder.name)) and not _alive(int(m[1])):
+            shutil.rmtree(folder, ignore_errors=True)
+            gone.append(folder)
+    return gone
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:  # it's there, and someone else's
+        return True
+    return True
 
 
 def copy_app(config_path: Path, store_copy: Path):

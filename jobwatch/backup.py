@@ -36,6 +36,8 @@ HOUR, MINUTE = 9, 30
 LATE_DAYS = 2  # Today warns past this: a Mac off for a day or a slow upload shouldn't cry wolf
 DRIVES = ("~/Google Drive/My Drive", "~/Dropbox", "~/OneDrive")  # the first of these that exists holds the backups
 FALLBACK = "~/jobwatch-backups"
+GOOGLE = "~/Google Drive"
+STREAMED = "~/Library/CloudStorage"  # where Google Drive for desktop keeps what it streams on a Mac
 _ARCHIVE = re.compile(r"jobwatch-\d{4}-\d{2}-\d{2}\.tar\.gz$")
 
 
@@ -51,6 +53,23 @@ def default_dest() -> Path:
         if (root := Path(drive).expanduser()).is_dir():
             return root / "Backups" / "jobwatch" / name
     return Path(FALLBACK).expanduser()
+
+
+def unsynced(dest: Path) -> str | None:
+    """Why a backup to `dest` would stay on this computer though `dest` names a synced drive, or None. A drive's
+    folder that is missing is never made: the copies in it would look fine and never leave this disk."""
+    google = Path(GOOGLE).expanduser()
+    for drive in DRIVES:
+        root = Path(drive).expanduser()
+        if not dest.is_relative_to(root):
+            continue
+        if not root.is_dir():
+            return f"{root} isn't there (is the drive's app running and signed in?)"
+        if (root.is_relative_to(google) and not (google.is_symlink() or root.is_symlink())
+                and any(Path(STREAMED).expanduser().glob("GoogleDrive-*"))):
+            return (f"{google} is a plain folder, not a link into Google Drive (which is under {STREAMED}): what is "
+                    "written there stays on this computer. Move it aside and link it again")
+    return None
 
 
 def parts(cfg: Config, also: Sequence[Path] = ()) -> list[tuple[Path, str]]:
@@ -93,6 +112,8 @@ def backup(cfg: Config, dest: Path, keep: int = KEEP, day: date | None = None,
             raise BackupError(f"{path} isn't there: fix --also, nothing was backed up")
     if not cfg.state.is_file():
         raise BackupError(f"no database at {cfg.state}: nothing to back up")
+    if why := unsynced(dest):
+        raise BackupError(f"{why}. Nothing was backed up")
     dest.mkdir(parents=True, exist_ok=True)
     target = dest / f"jobwatch-{(day or date.today()).isoformat()}.tar.gz"
     partial = target.with_name(target.name + ".partial")
@@ -164,7 +185,7 @@ def overdue(today: date | None = None) -> dict | None:
         with plist_path().open("rb") as f:
             args = plistlib.load(f)["ProgramArguments"]
         dest = Path(args[args.index("--dest") + 1])
-        newest = archives(dest)
+        newest = [] if unsynced(dest) else archives(dest)  # copies that never left this computer aren't backups
     except (OSError, ValueError, KeyError, IndexError):
         return None
     last = date.fromisoformat(newest[0].name[len("jobwatch-"):-len(".tar.gz")]) if newest else None

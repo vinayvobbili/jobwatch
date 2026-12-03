@@ -1,10 +1,15 @@
 import json
+import os
+import signal
 import sqlite3
+import subprocess
+import sys
 import time
 
 import pytest
 
 from jobwatch import cli, config, timing
+from jobwatch.store import Store
 from jobwatch.web import App
 
 
@@ -165,6 +170,44 @@ def test_ui_copy_serves_the_page_over_a_copy_and_changes_nothing_in_the_store(wa
     t.join(10)
     assert answered == [200] and opened and ".localhost:" in opened[0]
     assert state.read_bytes() == before
+
+
+@pytest.mark.skipif(os.name == "nt", reason="SIGTERM and SIGHUP can't be caught from outside on Windows")
+@pytest.mark.parametrize("how", ["SIGTERM", "SIGHUP", "SIGINT"])
+def test_ui_copy_removes_its_copy_of_the_store_when_killed(watchlist, tmp_path, how):
+    Store(config.load(watchlist).state).close()
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    page = subprocess.Popen([sys.executable, "-m", "jobwatch.cli", "-c", str(watchlist), "ui", "--copy", "--port",
+                             "0", "--no-browser"], env={**os.environ, "TMPDIR": str(temp)}, text=True,
+                            stderr=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+    try:
+        for line in page.stderr:
+            if "showing a copy" in line:
+                break
+        assert [p.name.startswith(f"jobwatch-copy-{page.pid}-") for p in temp.glob("jobwatch-copy-*")] == [True]
+        page.send_signal(getattr(signal, how))
+        page.communicate(timeout=30)
+    finally:
+        page.kill()
+    assert page.returncode == 0 and list(temp.glob("jobwatch-copy-*")) == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the sweep asks the process table, which it only does on posix")
+def test_the_next_copy_clears_what_a_process_killed_outright_left(tmp_path, monkeypatch):
+    monkeypatch.setattr(timing.tempfile, "tempdir", str(tmp_path))
+    ended = subprocess.Popen([sys.executable, "-c", "pass"])
+    ended.wait()
+    left, running, other = (tmp_path / f"jobwatch-copy-{ended.pid}-ab_c1", tmp_path / f"jobwatch-copy-{os.getpid()}-xy",
+                            tmp_path / "jobwatch-copy-k0rbwdml")
+    for folder in (left, running, other):
+        folder.mkdir()
+        (folder / "state.db").write_bytes(b"a copy")
+    with timing.scratch("copy") as mine:
+        assert mine.name.startswith(f"jobwatch-copy-{os.getpid()}-")
+        assert not left.exists() and running.exists() and other.exists()
+    assert not mine.exists()
 
 
 def test_cold_profile_is_of_the_first_call_on_a_fresh_app(watchlist, web, tmp_path, capsys):

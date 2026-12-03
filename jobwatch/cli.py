@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import mimetypes
 import os
@@ -2622,6 +2623,29 @@ def wait_for_interrupt():
     threading.Event().wait()
 
 
+@contextlib.contextmanager
+def _killable():
+    """Inside, a `kill` or a closed terminal ends things the way Ctrl+C does, so what was made on the way (a copy of
+    the store, hundreds of MB) is removed. Only the first one counts: a second must not cut the clearing up short."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    caught = [s for s in (signal.SIGTERM, getattr(signal, "SIGHUP", None))
+              if s is not None and signal.getsignal(s) != signal.SIG_IGN]  # under nohup a hangup stays ignored
+
+    def interrupt(signum, frame):
+        for s in caught:
+            signal.signal(s, signal.SIG_IGN)
+        raise KeyboardInterrupt
+
+    before = {s: signal.signal(s, interrupt) for s in caught}
+    try:
+        yield
+    finally:
+        for s, handler in before.items():
+            signal.signal(s, handler)
+
+
 def cmd_ui(args):
     from .web import serve
 
@@ -2629,27 +2653,27 @@ def cmd_ui(args):
     if log:  # what the Windows service passes: pythonw has no console, so its output goes to a file
         log.parent.mkdir(parents=True, exist_ok=True)
         sys.stdout = sys.stderr = open(log, "a", buffering=1, encoding="utf-8", errors="replace")
-    scratch = None
     if args.copy:  # the page over a copy of the store, with none of the background work (see timing.serve_here)
         from . import timing
 
         cfg_path = config.locate(args.config)
-        scratch = tempfile.TemporaryDirectory(prefix="jobwatch-copy-")
-        copied = timing.copy_store(config.load(cfg_path).state, Path(scratch.name) / "state.db")
-        server, _ = timing.serve_here(cfg_path, copied, port=args.port, band=not args.no_band)
-        url = f"http://{APP_HOST}:{server.server_address[1]}/"
-        print(f"jobwatch is showing a copy of your store at {url}  (nothing you do here changes your data). "
-              "Press Ctrl+C to stop.", file=sys.stderr)
-        if not args.no_browser:
-            webbrowser.open(url)
-        try:
-            wait_for_interrupt()
-        except KeyboardInterrupt:
-            pass
-        finally:
-            server.shutdown()
-            server.server_close()
-            scratch.cleanup()
+        server = None
+        with _killable(), timing.scratch("copy") as folder:
+            try:
+                copied = timing.copy_store(config.load(cfg_path).state, folder / "state.db")
+                server, _ = timing.serve_here(cfg_path, copied, port=args.port, band=not args.no_band)
+                url = f"http://{APP_HOST}:{server.server_address[1]}/"
+                print(f"jobwatch is showing a copy of your store at {url}  (nothing you do here changes your data). "
+                      "Press Ctrl+C to stop.", file=sys.stderr, flush=True)
+                if not args.no_browser:
+                    webbrowser.open(url)
+                wait_for_interrupt()
+            except KeyboardInterrupt:
+                pass
+            finally:
+                if server:
+                    server.shutdown()
+                    server.server_close()
         return
     server = serve(config.locate(args.config), port=args.port, open_browser=not args.no_browser,
                    role="prod" if getattr(args, "prod", False) else "", band=not getattr(args, "no_band", False))
@@ -2666,49 +2690,45 @@ def cmd_timing(args):
 
     from . import timing
 
-    server = scratch = copied = None
+    server = copied = None
     if args.cold and (args.url or not args.copy):
         raise ValueError("--cold starts a server of its own and builds indexes in the store: use it with --copy, "
                          "not --url")
-    if args.url:
-        u = urlparse(args.url if "//" in args.url else f"//{args.url}")
-        host, port = u.hostname or "127.0.0.1", u.port or 8765
-        token = timing.page_token(host, port)
-    else:
-        cfg_path = config.locate(args.config)
-        if not cfg_path.is_file():
-            raise ValueError(f"no watchlist at {cfg_path}")
-        if args.copy:
-            scratch = tempfile.TemporaryDirectory(prefix="jobwatch-timing-")
-            copied = timing.copy_store(config.load(cfg_path).state, Path(scratch.name) / "state.db")
-        if args.cold:
-            try:
+    with _killable(), contextlib.ExitStack() as held:
+        if args.url:
+            u = urlparse(args.url if "//" in args.url else f"//{args.url}")
+            host, port = u.hostname or "127.0.0.1", u.port or 8765
+            token = timing.page_token(host, port)
+        else:
+            cfg_path = config.locate(args.config)
+            if not cfg_path.is_file():
+                raise ValueError(f"no watchlist at {cfg_path}")
+            if args.copy:
+                folder = held.enter_context(timing.scratch("timing"))
+                copied = timing.copy_store(config.load(cfg_path).state, folder / "state.db")
+            if args.cold:
                 for path in args.profile:   # each on a fresh app: the first call's cost, not a warm one's
                     where = timing.profile_cold(cfg_path, copied, path, after_write=args.after_write,
                                                 after=tuple(args.after))
                     print(f"-- where the {'call after a write to' if args.after_write else 'first'} {path} "
                           f"spends its time\n{where}", file=sys.stderr)
                 steps = timing.cold_start(cfg_path, copied)
-            finally:
-                scratch.cleanup()
-            rounded = {k: round(v) for k, v in steps.items()}
-            print(json.dumps(rounded, indent=2) if args.json else timing.render_cold(steps))
-            return
-        server, token = timing.serve_here(cfg_path, copied)
-        host, port = "127.0.0.1", server.server_address[1]
-    try:
-        client = timing.Client(host, port, token, gzip=not args.no_gzip)
-        company = args.company or ("" if args.tab and "company" not in {t.lower() for t in args.tab}
-                                   else timing.pick_company(client))
-        rows = timing.measure(client.get, timing.calls(args.tab, company, args.combined), args.runs)
-        for path in args.profile if server else ():
-            print(f"-- where {path} spends its time\n{timing.profile(server.app, path)}", file=sys.stderr)
-    finally:
-        if server:
-            server.shutdown()
-            server.server_close()
-        if scratch:
-            scratch.cleanup()
+                rounded = {k: round(v) for k, v in steps.items()}
+                print(json.dumps(rounded, indent=2) if args.json else timing.render_cold(steps))
+                return
+            server, token = timing.serve_here(cfg_path, copied)
+            host, port = "127.0.0.1", server.server_address[1]
+        try:
+            client = timing.Client(host, port, token, gzip=not args.no_gzip)
+            company = args.company or ("" if args.tab and "company" not in {t.lower() for t in args.tab}
+                                       else timing.pick_company(client))
+            rows = timing.measure(client.get, timing.calls(args.tab, company, args.combined), args.runs)
+            for path in args.profile if server else ():
+                print(f"-- where {path} spends its time\n{timing.profile(server.app, path)}", file=sys.stderr)
+        finally:
+            if server:
+                server.shutdown()
+                server.server_close()
     print(timing.to_json(rows) if args.json else timing.render(rows))
 
 

@@ -1,5 +1,6 @@
 """`jobwatch backup`: a dated copy of what can't be fetched again, restored from in the last test."""
 
+import os
 import plistlib
 import sqlite3
 import subprocess
@@ -156,6 +157,71 @@ def test_the_folder_is_a_synced_drive_when_there_is_one(tmp_path, monkeypatch):
     assert backup.default_dest() == tmp_path / "jobwatch-backups"
     (tmp_path / "Google Drive" / "My Drive").mkdir(parents=True)
     assert backup.default_dest() == tmp_path / "Google Drive" / "My Drive" / "Backups" / "jobwatch" / "studio"
+
+
+def drive_folder(home):
+    return home / "Google Drive" / "My Drive" / "Backups" / "jobwatch" / "studio"
+
+
+def streamed(home):
+    """A made-up Google Drive for desktop mount, as macOS has it."""
+    mount = home / "Library" / "CloudStorage" / "GoogleDrive-dana@example.com"
+    (mount / "My Drive").mkdir(parents=True)
+    return mount
+
+
+@pytest.mark.parametrize("drive", backup.DRIVES)
+def test_a_synced_drive_that_is_not_there_is_never_made(cfg, tmp_path, monkeypatch, drive):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    with pytest.raises(backup.BackupError, match=r"isn't there.*Nothing was backed up"):
+        backup.backup(cfg, home / drive.removeprefix("~/") / "Backups")
+    assert list(home.iterdir()) == []
+
+
+def test_a_plain_folder_where_the_drive_link_should_be_is_refused(cfg, tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    streamed(home)
+    (home / "Google Drive" / "My Drive").mkdir(parents=True)
+    with pytest.raises(backup.BackupError, match="plain folder"):
+        backup.backup(cfg, drive_folder(home))
+    assert list((home / "Google Drive" / "My Drive").iterdir()) == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="making a link needs rights Windows may not give")
+def test_the_link_into_google_drive_is_backed_up_through(cfg, tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    mount = streamed(home)
+    (home / "Google Drive").symlink_to(mount)
+    archive, _ = backup.backup(cfg, drive_folder(home), day=date(2030, 1, 15))
+    assert (mount / "My Drive" / "Backups" / "jobwatch" / "studio" / archive.name).is_file()
+
+
+def test_a_drive_kept_as_a_real_folder_is_fine_without_a_streamed_one(cfg, tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    (home / "Google Drive" / "My Drive").mkdir(parents=True)
+    assert backup.backup(cfg, drive_folder(home))[0].is_file()
+
+
+def test_today_does_not_count_copies_that_never_left_this_computer(cfg, tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setattr(backup, "plist_path", lambda: tmp_path / "job.plist")
+    with (tmp_path / "job.plist").open("wb") as f:
+        plistlib.dump(backup.definition(tmp_path / "w.yaml", drive_folder(home), 12), f)
+    (home / "Google Drive" / "My Drive").mkdir(parents=True)
+    backup.backup(cfg, drive_folder(home), day=date(2030, 1, 15))
+    assert backup.overdue(today=date(2030, 1, 15)) is None
+    streamed(home)  # the link is gone and the folder in its place is only a folder
+    assert backup.overdue(today=date(2030, 1, 15))["last"] is None
 
 
 def test_the_daily_job_runs_this_jobwatch_with_the_same_folder(tmp_path):

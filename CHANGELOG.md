@@ -5,6 +5,14 @@
 - Fixed: **on a busy computer, part of the page could fail to load**, such as the "updates ready" chip never showing.
   jobwatch let only 5 connections wait to be taken, and a page opens more than that at once, so some were reset. 128
   can wait now.
+- Fixed: **`jobwatch backup` could write for days into a folder that never left the computer.** It made the folder it
+  was given, synced drive and all: with the link at `~/Google Drive` gone, it built a plain folder there and filled
+  it. It now never makes a synced drive's own folder (such as `~/Google Drive/My Drive`), refuses a plain
+  `~/Google Drive` on a Mac where Google Drive streams from `~/Library/CloudStorage`, and exits with the reason;
+  Today doesn't count copies in such a folder as backups.
+- Fixed: **`jobwatch ui --copy` and `timing --copy` left their copy of the database behind when killed** (hundreds of
+  MB each). A `kill` or a closed terminal now ends them like Ctrl+C, and the next one clears what a process killed
+  outright left.
 - Fixed: **equity noted as "per year or grant not confirmed" was counted as a yearly figure** and added to the total a
   year, because "per year" was read on its own. Words that leave the period open ("per year or grant", "annual or
   total", "a year, not confirmed", "vesting not confirmed") now leave the equity or a dollar bonus "not valued", with
