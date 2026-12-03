@@ -40,6 +40,8 @@ its own window with its own icon in the dock or taskbar, install it as an app: i
 icon at the end of the address bar (or ⋮ → Cast, save and share → Install page as app). From there:
 
 - **Today:** new matching jobs, with pay, how long ago they were posted, keywords, and who you know there.
+  Beside the headline **Pip**, the page's mascot, says in one line where things stand: still reading postings, new
+  jobs or picks waiting, nothing new, all caught up, or what failed.
   It leads with **today's picks**: the top 10 in the order you sort by (best fit, newest or top pay), since
   a few good applications a day beat a long list. **Show all** opens every match, and the search and
   company filter always look through all of them. Today opens on **Posted within 7d**, so a posting older than
@@ -178,7 +180,8 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   "of about 40s", and past it says "taking longer than usual" (never an error). Screen readers hear when the work
   starts and ends, not every second; the count keeps running with reduced motion on, only the spinning stops.
 - **A slow tab or dialog shows a loading panel.** Open any tab for the first time and, if its data takes more than a
-  second, a calm panel appears under the tab's heading, over the placeholders: a progress bar with "4 / 8 seconds"
+  second, a calm panel appears under the tab's heading, over the placeholders, with Pip holding on to its top edge and
+  reading along (on Today the header's Pip waits faintly meanwhile): a progress bar with "4 / 8 seconds"
   (the time the last load took in this browser; past it the bar slides and says "Still working, 24 s"), and a
   job-hunt tip that changes every 10 seconds, and after every two or three of those a short usage tip about the page
   ("Hover a score ring and press **Score again** to redo it with a model you pick."); each one is about the page only

@@ -106,7 +106,8 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
    wrap is sticky and zero-high, so the placeholders don't move and the panel stays in view as the page scrolls, under
    the header (--head) with room to spare. Restrained on purpose: a plain panel surface, one accent per tip (the icon and
    the key phrase), the bar in the app's own indigo. No gradient, side border or highlight (tests/test_loading_screen_browser.py). */
-.wait-wrap { position: sticky; top: calc(var(--head, 64px) + 16px); bottom: 23.5rem; height: 0; z-index: 4; }  /* bottom: the panel's height and a margin, so it is pulled up into view when the page puts it below the fold */
+/* (flow-root: the panel's top margin, Pip's room, stays inside the wrap, so it holds when the wrap is stuck too) */
+.wait-wrap { position: sticky; display: flow-root; top: calc(var(--head, 64px) + 16px); bottom: 27rem; height: 0; z-index: 4; }  /* bottom: the panel's height, Pip's room over it and a margin, so it is pulled up into view when the page puts it below the fold */
 .wait-screen { width: min(520px, 100%); margin: 20px auto 0; padding: 26px 32px 24px; text-align: center;
   background: var(--panel-solid); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: 0 1px 2px rgba(20, 26, 46, .05), 0 12px 28px -18px rgba(20, 26, 46, .24);  /* not the gloss --shadow: no inner highlight */
@@ -151,8 +152,8 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
   .wait-screen.indet .wait-fill { animation: none; width: 100%; opacity: .5; }
 }
 @media (max-width: 480px) { .wait-screen { padding: 22px 20px 20px; }
-  .wait-wrap { bottom: 25.5rem; } .wait-tip { height: 12.5rem; } .wait-text { font-size: 1.1rem; } }
-@media (max-width: 360px) { .wait-wrap { bottom: 26.5rem; } .wait-tip { height: 14rem; } }
+  .wait-wrap { bottom: 28rem; } .wait-tip { height: 12.5rem; } .wait-text { font-size: 1.1rem; } }
+@media (max-width: 360px) { .wait-wrap { bottom: 29rem; } .wait-tip { height: 14rem; } }
 .skel-row { height: 58px; margin-bottom: 10px; }
 .stat.skel-stat { min-height: 84px; background: var(--panel); }
 .stat.skel-stat .skel { height: 26px; width: 44%; margin-bottom: 10px; } .stat.skel-stat .skel + .skel { height: 12px; width: 72%; margin: 0; }
@@ -2295,7 +2296,50 @@ label.check.off { opacity: .55; cursor: not-allowed; }
 .mascot .m-bubble text { fill: #fff; font: 800 19px system-ui, sans-serif; }
 .mascot .m-conf .c1 { fill: var(--accent); } .mascot .m-conf .c2 { fill: var(--accent-2); }
 .mascot .m-conf .c3 { fill: var(--good); } .mascot .m-conf .c4 { fill: var(--warn); }
+.mascot .m-sheet { fill: var(--panel-solid); stroke: color-mix(in srgb, var(--accent) 55%, var(--line)); stroke-width: 1.5; }
+.mascot .m-mark { fill: none; stroke: var(--accent-2); stroke-width: 3; stroke-linecap: round; }
+.mascot .m-spine { fill: none; stroke: color-mix(in srgb, var(--accent) 45%, var(--line)); stroke-width: 2; }
+.mascot .m-star { fill: var(--accent-2); stroke: var(--accent-2); stroke-width: 2; stroke-linejoin: round; }
 .mascot .m-bob { animation: mascot-bob 3.6s ease-in-out infinite; }
+.mascot .m-read { animation: mascot-read 3.4s ease-in-out infinite; }
+@keyframes mascot-read { 0%, 100% { transform: translateX(-3.5px); } 55%, 70% { transform: translateX(3.5px); } }
+/* Pip on the loading panel: holding on to its top right edge, reading along, out of the rotating tip's way */
+.wait-screen { position: relative; }
+.wait-screen .mascot { position: absolute; right: 22px; bottom: calc(100% - 7px); width: 92px; height: auto; pointer-events: none; }
+.wait-wrap .wait-screen, .wait-wrap.inline .wait-screen { margin-top: 68px; }
+@media (max-width: 480px) { .wait-screen .mascot { width: 80px; right: 16px; } .wait-wrap .wait-screen, .wait-wrap.inline .wait-screen { margin-top: 58px; } }
+/* Today's header (todayHead): Pip beside the headline, its line in a speech bubble on the "Today" row. Every height is
+   fixed, so nothing moves as the data arrives (tests/test_pip_browser.py). */
+main > .pagehead.pip-head { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; align-items: center; }
+.pip-spot { width: 100px; height: 106px; }
+.pip-text { min-width: 0; }
+.pip-top { display: flex; align-items: center; height: 28px; margin-bottom: 4px; }
+.pip-say { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; height: 28px; padding: 0 13px;
+  border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 55%), var(--panel-solid);
+  box-shadow: 0 1px 2px rgba(20, 26, 46, .06); }
+:root[data-theme="dark"] .pip-say { background: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 55%), var(--panel-solid); }
+/* the bubble's tail, pointing at Pip */
+.pip-say::before { content: ""; position: absolute; left: -5px; top: calc(50% - 4px); width: 8px; height: 8px; transform: rotate(45deg);
+  background: var(--panel-solid); border: solid var(--line); border-width: 0 0 1px 1px; }
+.pip-say .eyebrow { flex: none; margin: 0; }
+.pip-line { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+.pip-head[data-state="error"] .pip-say, .pip-head[data-state="error"] .pip-say::before { border-color: color-mix(in srgb, var(--warn) 65%, var(--line)); }
+/* one Pip at a time to watch: while the loading panel, with its own, is up, the header's waits faint and still */
+.pip-spot, .pip-say { transition: opacity .4s; }
+main:has(.wait-screen:not([hidden])) .pip-head[data-state="loading"] :is(.pip-spot, .pip-say) { opacity: .4; }
+main:has(.wait-screen:not([hidden])) .pip-head[data-state="loading"] .pip-spot * { animation-play-state: paused; }
+@media (max-width: 640px) {
+  /* a phone: Pip and its bubble on the first row (clear of the "i" button), the headline under them at full width */
+  main > .pagehead.pip-head { margin-right: 0; column-gap: 12px; grid-template-areas: "pip top" "title title" "sub sub"; }
+  .pip-head .pip-text { display: contents; }
+  .pip-spot { grid-area: pip; width: 72px; height: 77px; }
+  .pip-spot .mascot { width: 72px; height: auto; }
+  .pip-top { grid-area: top; height: 77px; margin: 0 48px 0 0; min-width: 0; }
+  .pip-say { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; height: auto; max-height: 77px; padding: 4px 11px; }
+  .pip-line { white-space: normal; }
+  .pip-head h1.hero-title { grid-area: title; font-size: 32px; margin-top: 6px; }
+  .pip-head .sub { grid-area: sub; }
+}
 .mascot[data-mood="celebrating"] .m-bob { animation: mascot-hop 1.1s ease-in-out infinite; }
 .mascot .m-eyes { animation: mascot-blink 5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .mascot .m-conf > * { animation: mascot-twinkle 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
@@ -3056,7 +3100,16 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
   .snav > span:empty { display: none; }
   .snav .btn { padding: 6px 10px; }
 }
-/* PROD AND DEV (docs/guide/prod-and-dev.md). The dev page has an amber strip across the top, always in view, so it is
+/* The top bar keeps its shape while a tab's ring and seconds widen it: "Check for new jobs" stays on one line, a laptop
+   draws the tabs a little closer, and a window too narrow for one row gives them a row of their own. */
+.brand, #fetchBtn { flex: none; white-space: nowrap; }
+@media (min-width: 761px) and (max-width: 1380px) { .bar { padding-inline: 20px; gap: 12px; } nav#tabs button { padding-inline: 9px; } }
+@media (min-width: 761px) and (max-width: 1180px) {
+  .bar { flex-wrap: wrap; row-gap: 8px; }
+  nav#tabs { order: 3; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
+  nav#tabs button { flex: 1 0 auto; justify-content: center; }
+}
+/* PROD AND DEV (docs/guide/prod-and-dev.md).The dev page has an amber strip across the top, always in view, so it is
    never taken for the real page; the prod page's header has a calm chip when updates are waiting on origin/main. */
 .devstrip { position: sticky; top: 0; z-index: 6; height: 30px; display: flex; align-items: center; justify-content: center;
   gap: 10px; padding: 0 16px; font-size: 13px; font-weight: 600; color: #3b1d00; white-space: nowrap; overflow: hidden;
@@ -3512,26 +3565,45 @@ function section(title, n, cls) {
 function emptyState(text, extra) { return h("div", { class: "empty" }, icon("inbox", 30), text, extra); }
 
 // Pip, the page's own mascot (original art, drawn here): a round little bird with a tuft who minds a tray at the edge of
-// an empty state. One component, three moods: "waiting" (peeks over an empty tray), "celebrating" (wings up over a tray
-// with a tick, confetti) and "curious" (tilts its head, a "?" over it). The colours are the theme's (--accent for the body,
-// --accent-2 for the cheeks, --good for the tick), so Pip is right in light and dark; the bob, blink and confetti stop
-// under prefers-reduced-motion (the .mascot CSS). Other empty states take Pip with livelyEmpty().
+// an empty state. One component, several moods: "waiting" (peeks over an empty tray), "ready" (the tray has cards in it),
+// "reading" (over an open book), "celebrating" (wings up over a tray with a tick, confetti), "curious" (tilts its head, a
+// "?" over it) and "peeking" (head and wings over a ledge, reading along: the loading panel's top edge). The colours are
+// the theme's (--accent for the body, --accent-2 for the cheeks, --good for the tick), so Pip is right in light and dark;
+// the bob, blink, reading eyes and confetti stop under prefers-reduced-motion (the .mascot CSS). Empty states take Pip
+// with livelyEmpty(), Today's header with todayHead(), the loading panel in waitScreen().
 const PIP_TRAY = inside => `<path class="m-tray" d="M28 100 H132 L124 140 Q123 145 118 145 H42 Q37 145 36 140 Z"/>
   <path class="m-rim" d="M24 99 Q24 95 28 95 H132 Q136 95 136 99 Q136 104 132 104 H28 Q24 104 24 99Z"/>${inside}`;
 const PIP_EMPTY_TRAY = `<path class="m-slot" d="M50 118 H110 M58 129 H102"/>`;
 const PIP_WINGS_DOWN = `<ellipse class="m-wing" cx="43" cy="97" rx="11" ry="7" transform="rotate(-12 43 97)"/>
   <ellipse class="m-wing" cx="117" cy="97" rx="11" ry="7" transform="rotate(12 117 97)"/>`;
 const PIP_FACE = (eyes, mouth) => `<ellipse class="m-cheek" cx="51" cy="82" rx="6" ry="4"/><ellipse class="m-cheek" cx="109" cy="82" rx="6" ry="4"/>${eyes}${mouth}`;
-const PIP_OPEN_EYES = (dx, dy) => `<g class="m-eyes"><circle class="m-eye" cx="65" cy="66" r="11"/><circle class="m-eye" cx="95" cy="66" r="11"/>
-  <circle class="m-pupil" cx="${67 + dx}" cy="${68 + dy}" r="5.5"/><circle class="m-pupil" cx="${97 + dx}" cy="${68 + dy}" r="5.5"/>
-  <circle class="m-glint" cx="${69 + dx}" cy="${66 + dy}" r="1.9"/><circle class="m-glint" cx="${99 + dx}" cy="${66 + dy}" r="1.9"/></g>`;
+const PIP_OPEN_EYES = (dx, dy, reading = false) => `<g class="m-eyes"><circle class="m-eye" cx="65" cy="66" r="11"/><circle class="m-eye" cx="95" cy="66" r="11"/>
+  <g${reading ? ` class="m-read"` : ""}><circle class="m-pupil" cx="${67 + dx}" cy="${68 + dy}" r="5.5"/><circle class="m-pupil" cx="${97 + dx}" cy="${68 + dy}" r="5.5"/>
+  <circle class="m-glint" cx="${69 + dx}" cy="${66 + dy}" r="1.9"/><circle class="m-glint" cx="${99 + dx}" cy="${66 + dy}" r="1.9"/></g></g>`;
+const PIP_SMILE = `<path class="m-mouth" d="M73 85 Q80 92 87 85"/>`;
 const PIP_BODY = `<path class="m-tuft" d="M72 34 Q68 19 76 22 M84 33 Q88 16 97 21"/><ellipse class="m-body" cx="80" cy="78" rx="44" ry="46"/>
   <ellipse class="m-sheen" cx="62" cy="48" rx="16" ry="8" transform="rotate(-28 62 48)"/>`;
 const PIP_SHADOW = `<ellipse class="m-shadow" cx="80" cy="147" rx="54" ry="3.5"/>`;
 const PIP_MOODS = {
   waiting: { label: "Pip, the mascot, peeking over an empty tray", art: `${PIP_SHADOW}
-    <g class="m-bob">${PIP_BODY}${PIP_FACE(PIP_OPEN_EYES(0, 1), `<path class="m-mouth" d="M73 85 Q80 92 87 85"/>`)}</g>
+    <g class="m-bob">${PIP_BODY}${PIP_FACE(PIP_OPEN_EYES(0, 1), PIP_SMILE)}</g>
     ${PIP_TRAY(PIP_EMPTY_TRAY)}${PIP_WINGS_DOWN}` },
+  ready: { label: "Pip, the mascot, minding a tray with letters in it", art: `${PIP_SHADOW}
+    <g transform="rotate(-20 38 82)"><rect class="m-sheet" x="22" y="58" width="32" height="46" rx="4"/><path class="m-mark" d="M28 67 H38 M28 75 H35"/></g>
+    <g transform="rotate(20 122 82)"><rect class="m-sheet" x="106" y="58" width="32" height="46" rx="4"/><path class="m-mark" d="M122 67 H132 M125 75 H132"/></g>
+    <g class="m-bob">${PIP_BODY}${PIP_FACE(PIP_OPEN_EYES(0, 1), `<path class="m-mouth-open" d="M72 83 Q80 96 88 83 Z"/>`)}</g>
+    ${PIP_TRAY(`<path class="m-star" d="M80 111 L83.5 118 L91 119 L85.5 124.5 L87 132 L80 128.5 L73 132 L74.5 124.5 L69 119 L76.5 118 Z"/>`)}${PIP_WINGS_DOWN}` },
+  reading: { label: "Pip, the mascot, reading", art: `${PIP_SHADOW}
+    <g class="m-bob">${PIP_BODY}${PIP_FACE(PIP_OPEN_EYES(0, 3, true), PIP_SMILE)}</g>
+    <path class="m-tray" d="M30 104 Q56 95 80 107 Q104 95 130 104 V141 Q104 133 80 145 Q56 133 30 141 Z"/>
+    <path class="m-slot" d="M42 114 Q56 110 70 117 M42 126 Q56 122 70 129 M90 117 Q104 110 118 114 M90 129 Q104 122 118 126"/>
+    <path class="m-spine" d="M80 107 V145"/>
+    <ellipse class="m-wing" cx="32" cy="116" rx="10" ry="7" transform="rotate(-24 32 116)"/><ellipse class="m-wing" cx="128" cy="116" rx="10" ry="7" transform="rotate(24 128 116)"/>` },
+  // the loading panel's: its bottom is a ledge (the panel's top edge, 8 units above the drawing's own), the body behind
+  // it cut off by the nested svg, the wings over it
+  peeking: { label: "Pip, the mascot, peeking over the edge and reading along", box: "24 10 112 98", art: `
+    <svg x="0" y="0" width="160" height="100" viewBox="0 0 160 100"><g class="m-bob">${PIP_BODY}${PIP_FACE(PIP_OPEN_EYES(0, 3, true), PIP_SMILE)}</g></svg>
+    <ellipse class="m-wing" cx="52" cy="100" rx="12" ry="7"/><ellipse class="m-wing" cx="108" cy="100" rx="12" ry="7"/>` },
   celebrating: { label: "Pip, the mascot, cheering with both wings up", art: `${PIP_SHADOW}
     <g class="m-conf"><rect class="c1" x="20" y="24" width="7" height="7" rx="2"/><circle class="c2" cx="138" cy="30" r="4"/>
       <rect class="c3" x="128" y="62" width="6" height="6" rx="2" transform="rotate(25 131 65)"/><circle class="c4" cx="26" cy="64" r="3.5"/>
@@ -3545,10 +3617,59 @@ const PIP_MOODS = {
       <g class="m-bubble"><circle cx="131" cy="30" r="15"/><path d="M118 40 L113 49 L127 43Z"/><text x="131" y="37" text-anchor="middle">?</text></g></g>
     ${PIP_TRAY(PIP_EMPTY_TRAY)}${PIP_WINGS_DOWN}` },
 };
-function mascot(mood = "waiting", width = 168) {
+function mascot(mood = "waiting", width = 168, box = null) {
   const name = mood in PIP_MOODS ? mood : "waiting", t = document.createElement("template");
-  t.innerHTML = `<svg class="mascot" data-mood="${name}" viewBox="0 0 160 150" width="${width}" height="${Math.round(width * 150 / 160)}" role="img" aria-label="${PIP_MOODS[name].label}">${PIP_MOODS[name].art}</svg>`;
+  const view = box || PIP_MOODS[name].box || "0 0 160 150", [, , w, tall] = view.split(" ").map(Number);
+  t.innerHTML = `<svg class="mascot" data-mood="${name}" viewBox="${view}" width="${width}" height="${Math.round(width * tall / w)}" role="img" aria-label="${PIP_MOODS[name].label}">${PIP_MOODS[name].art}</svg>`;
   return t.content.firstElementChild;
+}
+// Today's header: Pip beside the headline, saying in one short line what is true of the page (pipSays). It is drawn at the
+// same size from the first state to the last, so nothing under it moves as the data arrives. Returns { el, say(state) }.
+const PIP_HEAD_BOX = "16 14 128 136";  // closer in than the empty states' drawing: Pip is bigger in the same room
+function todayHead() {
+  const el = heroHead("Today", "Your best-fit roles, ", "ranked and ready", todayLine(greeting(new Date().getHours()), settings.companies.length));
+  const text = el.firstElementChild, spot = h("div", { class: "pip-spot" }), line = h("span", { class: "pip-line" });
+  text.classList.add("pip-text");
+  text.prepend(h("div", { class: "pip-top" }, h("div", { class: "pip-say" }, text.firstElementChild, line)));  // (the eyebrow, "Today")
+  el.prepend(spot);
+  el.classList.add("pip-head");
+  const say = state => {
+    const s = pipSays(state);
+    if (spot.firstElementChild?.dataset.mood !== s.mood) fill(spot, mascot(s.mood, 100, PIP_HEAD_BOX));  // kept while it holds
+    el.dataset.state = s.state;
+    if (line.textContent !== s.line) line.textContent = s.line;
+  };
+  say({ phase: "loading" });
+  return { el, say };
+}
+// What Pip says on Today, from what the page already knows, the most pressing thing first: {mood, state, line}.
+// state: phase ("loading", "failed", else drawn), had (jobs the list came with), total (jobs still on Today), shown (the
+// cards in view: today's picks, or every match), picks (they are today's picks), fresh (how many of those are new),
+// pending ("pay" or "worth": the order waits for it), extraFailed, checking, checkError, unchecked (the boards never
+// checked), arrived (new jobs a check just found), scoring ({running, left, error}) and paceMet. Lines stay short
+// (40 characters at most): the bubble they're in doesn't grow.
+function pipSays(s) {
+  const say = (mood, state, line) => ({ mood, state, line });
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (s.phase === "loading") return say("reading", "loading", "Fetching today's jobs…");
+  if (s.phase === "failed") return say("curious", "error", "I couldn't load today's jobs.");
+  if (s.checkError) return say("curious", "error", "The last board check failed.");
+  if (s.scoring?.error && !s.scoring.running) return say("curious", "error", "Fit scoring stopped.");
+  if (s.extraFailed) return say("curious", "error", "Some pay and advice didn't load.");
+  if (s.pending) return say("reading", "reading", s.pending === "worth" ? "Working out what each is worth…" : "Looking up pay…");
+  if (s.arrived) return say("ready", "new", `${count(s.arrived, "new job")} just came in!`);
+  const noun = s.picks ? "pick" : "job", n = count(s.shown, noun);
+  const left = s.scoring?.running ? s.scoring.left : 0;
+  if (left) return say("reading", "reading", s.shown ? `${n} waiting. Still reading ${left}.` : `Still reading postings: ${left} to go.`);
+  if (s.checking) return say("reading", "reading", s.shown ? `${n} waiting. Checking for more…` : "Checking the boards for new jobs…");
+  if (!s.total) {
+    if (s.had) return say("celebrating", "done", "All caught up. Nicely done!");
+    return say("waiting", "quiet", s.unchecked ? "No check yet: try Check for new jobs." : "Nothing to review right now.");
+  }
+  if (!s.shown) return say("curious", "quiet", "Nothing matches these filters.");
+  if (s.paceMet) return say("celebrating", "done", "Today's pace is met. Nicely done!");
+  if (s.fresh) return say("ready", "new", s.fresh >= s.shown ? `${count(s.shown, `new ${noun}`)} waiting!` : `${n} waiting, ${s.fresh} of them new!`);
+  return say("waiting", "quiet", `Nothing new. ${n} still waiting.`);
 }
 // An empty state with Pip: the mascot, a warm headline, one plain line and the one next step (a button, or nothing).
 function livelyEmpty(mood, title, text, action) {
@@ -3879,9 +4000,10 @@ function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAUL
   const bar = h("div", { class: "wait-bar", role: "progressbar", "aria-label": title, "aria-valuemin": "0", "aria-valuemax": String(expected) }, fillEl);
   const count = h("p", { class: "wait-count" }), line = h("p", { class: "wait-line wait-tip" });
   const tick = h("span", { hidden: true });  // the spinner clock's own ticker, never seen: onTick draws the panel
-  // the tip is the panel's focal point, right under the title; the bar and its seconds sit below it, quieter
+  // the tip is the panel's focal point, right under the title; the bar and its seconds sit below it, quieter. Pip holds
+  // on to the top edge, to the side, and reads along.
   const el = h("div", { class: "wait-screen", role: "group", "aria-label": title, hidden: true },
-    h("p", { class: "wait-title" }, title), line, bar, count, note ? h("p", { class: "wait-note" }, note) : null, tick);
+    mascot("peeking", 92), h("p", { class: "wait-title" }, title), line, bar, count, note ? h("p", { class: "wait-note" }, note) : null, tick);
   const lead = inline ? h("div", { class: "muted wait-lead" }, busyNote(`${title}…`, { since })) : null;
   const started = since && since < Date.now() ? since : Date.now();
   let slot = -1, shown = lastWaitLine, seconds = 0, total = 0, done = 0, shownAt = 0, over = false;
@@ -5412,6 +5534,7 @@ async function mark(job, status, note, label, undoStatus) {
   if (tab === "today") {
     todayJobs = todayJobs.filter(j => j.key !== job.key);
     if (todayJobs.length && !main.querySelector(".card.job")) drawToday();
+    else sayToday();  // (one card fewer, or none left)
   }
   if (tab === "queue") {
     queueJobs = queueJobs.filter(j => j.key !== job.key);
@@ -7548,10 +7671,11 @@ function facetList(counts, active, onpick, most = 12, toggle = null) {
 // Fit scores are worked out in the background after each check for new jobs: say how far along, and offer to
 // show the new ones (redrawing on its own would move cards while you read).
 let scoringTimer = null;
-function watchScoring(first, el) {
+function watchScoring(first, el, told) {  // told(status): each time it is read
   clearTimeout(scoringTimer);
   const seen = first.done;
   const draw = s => {
+    told?.(s);
     const fresh = s.done - seen;
     const show = fresh > 0 ? h("button", { class: "btn ghost", onclick: () => renderToday() },
       `Show ${fresh} new score${fresh === 1 ? "" : "s"}`) : null;
@@ -7763,11 +7887,12 @@ function backupLate(b) {
 // When the boards were last checked. The page checks them by itself every few hours (fetch_every in the
 // watchlist) and the button checks now; a check that finishes while you read offers to show what it found.
 let checkedTimer = null;
-function watchChecked(first, el) {
+function watchChecked(first, el, told) {  // told(status): each time it is read
   clearTimeout(checkedTimer);
   const seen = first.at;
   const hours = n => n === 24 ? "day" : n % 24 === 0 ? `${n / 24} days` : n === 1 ? "hour" : `${+n.toFixed(1)} hours`;
   const draw = c => {
+    told?.(c);
     const failed = Object.keys(c.errors || {}), warned = Object.keys(c.warnings || {});
     const fresh = c.at !== seen && !c.running && c.new ? h("button", { class: "btn ghost", onclick: () => renderToday() },
       `Show ${c.new} new job${c.new === 1 ? "" : "s"}`) : null;
@@ -8234,13 +8359,13 @@ async function openHidden(kind) {
 // Applications sent today against the watchlist's pace: "Applied today: 1 of 3". Advice only: nothing is held
 // back once it's met. Nothing shows when the pace is off (pace.daily 0). "I applied" redraws it.
 let drawPace = () => {};
-function paceLine(el, p) {
+function paceLine(el, p, again) {  // again(pace): told each time the pace is read anew
   const draw = p => {
     el.classList.toggle("met", !!(p && p.met));
     fill(el, p ? h("span", { title: `Your pace: ${p.daily} a day, ${p.max} at most (Settings)` }, p.line) : null);
   };
   drawPace = async () => {
-    try { if (el.isConnected) draw((await api("/api/pace")).pace); } catch { /* a hint, not the page */ }
+    try { if (el.isConnected) { const { pace } = await api("/api/pace"); draw(pace); again?.(pace); } } catch { /* a hint, not the page */ }
   };
   draw(p);
   return el;
@@ -8379,7 +8504,7 @@ function companyCounts(jobs, v, into = {}) {
   if (v.company && !(v.company in into)) into[v.company] = 0;  // the picked one stays listed, to unpick
   return into;
 }
-let todayJobs = [], todayCanScore = false, drawToday = () => {};
+let todayJobs = [], todayCanScore = false, drawToday = () => {}, sayToday = () => {};  // sayToday: Pip's line, again
 
 // Today's Roles list: a checkbox per kind of work ([key, label] from the server), with how many of Today's jobs
 // name it. Unticking one hides the jobs that are only that kind (see roleShown); the name shows that kind alone,
@@ -8460,7 +8585,7 @@ async function renderToday() {
   const ctx = loadCtx();
   const listPath = "/api/digest?part=list", extraPath = "/api/digest?part=extra";
   let built = null, extra = null, hidden = null;  // built: what the page drawn from the list answers to (see drawTodayPage)
-  const head = () => heroHead("Today", "Your best-fit roles, ", "ranked and ready", todayLine(greeting(new Date().getHours()), settings.companies.length));
+  const pip = todayHead();  // one header for the visit: Pip's line follows what the page learns
   const barHost = h("div", {}, filterBar(null));
   // With nothing kept from an earlier visit there is nothing to look at until the list lands: a loading panel keeps
   // the wait company (its time is kept for the next visit's estimate). A revisit draws the last list at once.
@@ -8469,7 +8594,7 @@ async function renderToday() {
   const listHost = h("div", {}, h("div", { class: "status-row" }), skelCards(6)), extraNote = h("div");
   // (above the layout, not in the list: on a narrow screen the side column's placeholders come first, and the panel
   // would sit below the fold)
-  const place = ctx.shell(head(), barHost, wait?.node, layout([skelHero(5), skelPanel(), skelPanel(), skelPanel()], [extraNote, listHost]));
+  const place = ctx.shell(pip.el, barHost, wait?.node, layout([skelHero(5), skelPanel(), skelPanel(), skelPanel()], [extraNote, listHost]));
   // The panel goes as soon as the cards are drawn: the list draws them (each holding the place of its pay and advice) and
   // the second call fills those in behind the panel's back. It waits for the second call only when what is shown needs it
   // (Top pay or Worth it as the order, or a pay chip on: until then the list is placeholders), and goes at once when the
@@ -8480,7 +8605,7 @@ async function renderToday() {
     if (ok) wait?.part();
     if (stages.list && (stages.extra || !built.needsExtra())) { wait?.finish(!stages.failed); ctx.drawn(); }
   };
-  const onList = d => { place(); built = drawTodayPage(d, { extra, hidden, bar: barHost, note: extraNote, wait: wait?.node }); };
+  const onList = d => { place(); built = drawTodayPage(d, { extra, hidden, bar: barHost, note: extraNote, wait: wait?.node, pip }); };
   const loadExtra = () => {
     fill(extraNote, null);
     return ctx.swr(extraPath, x => { extra = x.jobs; built?.setExtra(extra); }).then(() => stageDone("extra"), e => {  // ({jobs: {key: its extra}})
@@ -8493,6 +8618,7 @@ async function renderToday() {
       wait?.finish(false);
       if (isAbort(e)) throw e;
       place();
+      pip.say({ phase: "failed" });
       fill(listHost, partError(e, () => render(), "today's jobs"));
     }),
     loadExtra(),
@@ -8569,6 +8695,16 @@ function drawTodayPage(d, state) {
   };
   drawNarrow();
   const roles = rolesList(d.role_kinds || [], todayJobs, v, () => drawToday());
+  // What Pip says in the header: from the cards in view and what the board check, the scorer and the pace last said.
+  let inView = [], asPicks = false, pending = null, scorer = d.scoring, checks = d.checked, pace = d.pace, arrived = 0;
+  const sayPip = () => {
+    if (!list.isConnected) return;  // (a page drawn over this one says its own)
+    const there = new Set(todayJobs.map(j => j.key)), shown = inView.filter(j => there.has(j.key));
+    state.pip.say({ had: d.jobs.length, total: todayJobs.length, shown: shown.length, picks: asPicks,
+      fresh: shown.filter(j => j.status === "new").length, pending, extraFailed, arrived, scoring: scorer,
+      checking: checks?.running, checkError: checks?.error, unchecked: !!checks && !checks.at, paceMet: !!pace?.met });
+  };
+  sayToday = sayPip;
   const clear = () => {
     Object.assign(v, { q: "", company: "", where: "any", pay: 0, posted: postedDefault });
     setFit(v, 0);
@@ -8588,10 +8724,12 @@ function drawTodayPage(d, state) {
     roles.redraw();
     // Top pay and Worth it need what the second call brings (pay, worth): until it's here the list is placeholders
     // rather than a short, wrong one. Nothing else waits for it.
-    if (needsExtra()) {
+    pending = !needsExtra() ? null : v.sort === "worth" ? "worth" : "pay";
+    if (pending) {
       fill(showing, h("span", { class: "muted" }, v.sort === "worth" ? "Working out what each is worth…" : "Looking up pay…"));
       fill(list, [...skelCards(6).children]);
       fill(pager, null);
+      sayPip();
       return;
     }
     const q = v.q.trim().toLowerCase();
@@ -8610,11 +8748,14 @@ function drawTodayPage(d, state) {
     const narrowed = v.q || v.company || v.kws.size || v.where !== "any" || v.fit || v.pay || v.posted !== postedDefault;
     // Today's picks: the top few in this order. A search, company, keyword or quick narrowing looks through every match.
     const top = d.picks && jobs.length > d.picks;
-    if (top && !narrowed && !v.all) {
+    asPicks = !!(top && !narrowed && !v.all);
+    inView = asPicks ? stayInsert(spreadPicks(jobs, d.picks), STAYING) : jobs;
+    if (asPicks) {
       fill(showing, `Today's ${d.picks} picks, ${SORTED[v.sort]}, of ${jobs.length} matching jobs${olderNote}`);
-      fill(list, stayInsert(spreadPicks(jobs, d.picks), STAYING).map((j, i) => todayCard(j, d.can_score, i)));
+      fill(list, inView.map((j, i) => todayCard(j, d.can_score, i)));
       fill(pager, h("div", { class: "more-all" }, h("button", { class: "btn", onclick: () => { v.all = true; drawToday(); } },
         `Show all ${jobs.length} matching jobs`)));
+      sayPip();
       return;
     }
     const pg = paged(jobs, v, JSON.stringify([v.q, v.company, [...v.kws], v.where, v.fit, v.pay, v.posted, v.sort,
@@ -8636,11 +8777,12 @@ function drawTodayPage(d, state) {
         : "Nothing to review right now. Press “Check for new jobs”, or loosen your filters (the Filters button above): new roles open every day.",
         widen || (v.q.trim() ? elsewhere(v.q) : null)));
     fill(pager, pg.nav);
+    sayPip();
   };
 
   fill(state.bar, filterBar(hidden));
   put(
-    heroHead("Today", "Your best-fit roles, ", "ranked and ready", todayLine(greeting(new Date().getHours()), settings.companies.length)),
+    state.pip.el,
     state.bar,
     state.wait,  // (the loading panel, if the page has one: it floats over the cards until their last part is drawn)
     layout([
@@ -8654,10 +8796,12 @@ function drawTodayPage(d, state) {
       panel("Companies", companies),
       Object.keys(byKw).length ? panel("Keywords", kwChips) : null,
       toWatchPanel(),
-    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace), autoReadChip(), checked, scoring, staleScores, showing), list, pager]));
+    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing), list, pager]));
   drawToday({ keepStaying: true });
-  if (d.checked) watchChecked(d.checked, checked);
-  if (d.scoring) watchScoring(d.scoring, scoring);
+  if (d.checked) watchChecked(d.checked, checked, c => {
+    checks = c; arrived = c.at !== d.checked.at && !c.running ? c.new || 0 : 0; sayPip();
+  });
+  if (d.scoring) watchScoring(d.scoring, scoring, s => { scorer = s; sayPip(); });
   watchScoreState(staleScores);
   watchPay(todayJobs);
   return {

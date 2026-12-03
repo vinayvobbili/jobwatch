@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Added: **Pip on Today and on the loading panel.** Beside Today's headline Pip now says one true thing about the page,
+  in a speech bubble and with a pose to match: reading while jobs, pay or fit scores are still coming, minding a tray of
+  letters when jobs are waiting ("3 new jobs waiting!"), waiting when nothing is new, cheering when everything is
+  handled or the day's pace is met, and puzzled when a list, a board check or scoring failed or the filters match
+  nothing. The header is the same size from its first draw, so nothing under it moves. Every loading panel, on a tab or
+  in a dialog, has Pip holding on to its top edge and reading along; the rotating tip stays the focal point, and while
+  Today's panel is up the header's Pip waits faint and still. Both follow the theme, fit a phone, and stand still under
+  prefers-reduced-motion. Nothing new is fetched for it.
+- Fixed: **"Check for new jobs" no longer wraps onto several lines while a tab loads.** The tab's ring and seconds
+  squeezed the button on a laptop-sized window, which made the top bar taller and moved the page under it. The label
+  stays on one line, the tabs sit a little closer under 1380 px, and under 1180 px they get a row of their own.
 - Added: **`jobwatch rounds KEY --profile "Name=URL"` keeps an interviewer's LinkedIn profile link without making them
   a contact.** Their name under **With** on the card then opens the profile instead of a people search, for every
   application at that company, and they never show on Referrals, in "You know" lines or as someone to ask for a

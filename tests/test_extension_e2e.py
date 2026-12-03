@@ -1157,6 +1157,23 @@ def stop_with_a_kept_tab(stack, ext):
     return kept, tab_id
 
 
+# A press brings the tab forward before the panel hears back and reads the status again. A tab moved in between is seen
+# by that late read, which rightly replaces the button, here under the next click. `__settled` says the press's own read
+# is in.
+WATCH_THE_PRESS = """() => {
+  const real = chrome.runtime.sendMessage.bind(chrome.runtime);
+  let answered = false;
+  window.__settled = false;
+  chrome.runtime.sendMessage = async (msg) => {
+    const readsBack = answered && msg.type === 'autoReadStatus';
+    const reply = await real(msg);
+    if (msg.type === 'autoReadOpenTab') answered = true;
+    if (readsBack) window.__settled = true;
+    return reply;
+  };
+}"""
+
+
 def test_the_pause_notice_brings_the_kept_tab_forward_and_says_when_it_was_moved(stack, ext, panels):
     page, panel, _url = careers_panel(stack, ext, panels)
     tabs = ext.evaluate(TAB_IDS)
@@ -1166,8 +1183,10 @@ def test_the_pause_notice_brings_the_kept_tab_forward_and_says_when_it_was_moved
         assert "Auto-read paused: LinkedIn asked for a sign-in" in panel.inner_text("#auto-read")
         page.bring_to_front()
         harness.wait_until(lambda: not ext.evaluate(TAB_ACTIVE, tab_id), what="the kept tab to be behind")
+        panel.evaluate(WATCH_THE_PRESS)
         panel.click("#auto-open-tab")
         harness.wait_until(lambda: ext.evaluate(TAB_ACTIVE, tab_id), what="the kept tab to come to the front")
+        panel.wait_for_function("() => window.__settled === true")
         # the person took that tab to a page of their own: it is no longer ours, so say so and offer the front page instead
         kept.goto(stack.url("careers.initech.example", "/"))
         panel.click("#auto-open-tab")
