@@ -16,8 +16,8 @@ POSTING = ("Initech builds routers. You will run the field team's deployments an
            "from the first call with a customer to the day the system is theirs.\n\n"
            "Requirements: five years of Python, and patience with other people's networks.\n\n"
            "Pay is $150,000 to $196,000 a year.")
-FOOTER = ("Looking for talent?\n\nStart hiring\n\nAbout\n\nAccessibility\n\nTalent Solutions\n\nCommunity Guidelines\n\n"
-          "LinkedIn Corporation © 2026\n\nSelect language\n\nEnglish (English)")
+FOOTER = ("Looking for talent?\n\nStart hiring\n\nAbout\n\nAccessibility\n\nTalent Solutions\n\n"
+          "Community Guidelines\n\nLinkedIn Corporation © 2026\n\nSelect language\n\nEnglish (English)")
 PREMIUM = "Job search smarter with Premium\n\nPat Example and millions of other members use Premium\n\n" + FOOTER
 
 
@@ -99,8 +99,8 @@ def test_staffing_why_shows_the_wording_a_guess_rests_on(watch, capsys):
     store.close()
     out = run(capsys, "-c", str(watch), "staffing-why").out
     assert "2 jobs at 2 companies counted as a staffing firm's on a guess" in out
-    assert "Globex: 1 of 2\n  text \"our client is seeking\" (1): Analyst Our client is seeking an analyst in Boulder." \
-        in out
+    why = 'text "our client is seeking" (1): Analyst Our client is seeking an analyst in Boulder.'
+    assert f"Globex: 1 of 2\n  {why}" in out
     assert "Umbrella Staffing: 1 of 1\n  name \"staffing\" (1): Umbrella Staffing" in out
     assert "Initech" not in out
     got = json.loads(run(capsys, "-c", str(watch), "staffing-why", "globex", "--format", "json").out)

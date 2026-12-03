@@ -14,7 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import alerts, answers, chat, closed_phrases, filltext, linkedin, sources, stories, tailor
+from . import alerts, answers, chat, closed_phrases, dupes, filltext, linkedin, sources, stories, tailor
 from .config import Config
 from .models import Job
 from .resume import resume_text
@@ -351,6 +351,42 @@ def _own_site(url: str) -> bool:
     return bool(host) and not host.endswith("linkedin.com")
 
 
+def _employers_page(url: str, company: str) -> bool:
+    """Whether a page's link is surely the company's own posting: on a job board jobwatch reads, or on a host that
+    carries the company's name. Never LinkedIn or Indeed, whose links jobwatch moves a job away from."""
+    host = (urlparse(url).hostname or "").lower()
+    if not host or host.endswith(("linkedin.com", "indeed.com")):
+        return False
+    name = dupes.company_key(company)
+    return bool(sources.detect(url)) or (len(name) >= 3 and name in re.sub(r"[^a-z0-9]", "", host))
+
+
+def _holds(page: str, posting: str) -> bool:
+    """Whether a page's text is the posting jobwatch has, not another of the same title: two of three stretches of
+    the posting (its start, middle and end) are on the page, whatever their spacing and punctuation."""
+    have, seen = (re.sub(r"[\W_]+", "", t.lower()) for t in (posting, page))
+    size = 120
+    if len(have) < 3 * size:
+        return False
+    return sum(have[at:at + size] in seen for at in (0, (len(have) - size) // 2, len(have) - size)) >= 2
+
+
+def _to_employer(store: Store, job: Job, rec: dict, links: list[str], text: str) -> str:
+    """A job still linked to LinkedIn or Indeed whose posting is now open on the company's own page gets that page as
+    its link, so its title opens it; the old link stays as the second. What happened, in a few words, or ""."""
+    if job.source != MANUAL or not (job.url == "" or filltext.browser_site(job.url)):
+        return ""
+    link = next((u for u in links if _employers_page(u, job.display_company)), "")
+    if not link or not _holds(text, job.description) or any(k != job.key for k in store.keys_with_url([link])):
+        return ""
+    if job.url and not rec.get("alert_url"):
+        store.set_alert_url(job.key, job.url)
+    store.set_url(job.key, link)
+    store.add_note(job.key, f"Posting found at {link}; the link before was {job.url}" if job.url else
+                   f"Posting found at {link}")
+    return "its title now opens the company's posting"
+
+
 def _indeed_key(given: str) -> str:
     """Indeed's key for a job (the jk of its link, or the key alone), else ''."""
     key = parse_qs(urlparse(given).query).get("jk", [given])[0] if given else ""
@@ -496,13 +532,15 @@ def _posting(cfg: Config, store: Store, body: dict, get=None) -> dict:
         job = found[0]
         if job.description.strip():
             # the text is kept; a pay the page shows (its header's, as the reader puts it before the text) fills a gap
+            said = ["jobwatch already has this posting's text"]
             if text and store.read_pay(job.key, text):
                 job = store.find(job.key)[0]
                 store.add_note(job.key, f"Posted pay {job.pay()} read from the page you had open, by the browser "
                                         "extension")
-                return _posted(store, job, f"jobwatch already has this posting's text; posted pay set to {job.pay()}",
-                               False, auto)
-            return _posted(store, job, "jobwatch already has this posting's text", False, auto)
+                said.append(f"posted pay set to {job.pay()}")
+            if moved := _to_employer(store, job, found[1], links, text):
+                said.append(moved)
+            return _posted(store, store.find(job.key)[0], "; ".join(said), False, auto)
         if job.source != MANUAL:
             raise ValueError(f"{job.display_company}: {job.title} comes from its board, which sets its link and text: "
                              "press Read posting on its card in jobwatch")

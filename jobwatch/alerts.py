@@ -50,7 +50,7 @@ from .localday import local_day
 from .models import Job
 from .origin import LABELS
 from .store import MANUAL, Store, _slug
-from .text import annual, html_to_text, parse_pay, parse_salary, pay_period, split_locations
+from .text import annual, cities, html_to_text, parse_pay, parse_salary, pay_period, split_locations
 
 
 class AlertError(RuntimeError):
@@ -577,13 +577,22 @@ def _parser_for(domain: str, cards: list[Card]):
 
 
 # A LinkedIn alert searching remote jobs only lists each by its country alone ("United States"); its "See all
-# jobs" link carries the search: the workplace filter (f_WT=2), or the filters' names after the keywords.
+# jobs" link carries the search: the workplace filter (f_WT=2), or the filters' names after the keywords. "remote"
+# typed as a search word reads the same there, and such a search lists jobs in offices too: what it says counts only
+# for a card that names no city and no other workplace (unplaced).
 _REMOTE_SEARCH = re.compile(r"linkedin\.com/(?:comm/)?jobs/search[^\s\"'<>]*?"
                             r"(?:[?&]f_WT=(?:\d+(?:,|%2C))*2\b|(?:\+|%20)Remote(?=[&\s\"'<>]|$))", re.I)
+_IN_OFFICE = re.compile(r"\((?:on-?site|hybrid)\)", re.I)
 
 
 def remote_search(markup: str, text: str) -> bool:
     return bool(_REMOTE_SEARCH.search(html.unescape(markup + "\n" + text)))
+
+
+def unplaced(location: str) -> bool:
+    """Whether a card's place leaves it to the alert's search to say the job is remote: no place, a country or a
+    state alone. A card that names a city, or says (On-site) or (Hybrid), speaks for itself."""
+    return not _IN_OFFICE.search(location) and not cities([location])
 
 
 _MATCH_SUBJECT = re.compile(r"^(?P<title>.+?)\s+@\s+(?P<company>[^@]+?)$")
@@ -641,7 +650,7 @@ def parse(msg: EmailMessage) -> list[Alert]:
         a = parse_card(card)
         if a and a.title and a.company and not _BUTTON.match(a.title):
             a.title, a.company, a.via = " ".join(a.title.split()), " ".join(a.company.split()), via
-            a.remote = remote
+            a.remote = remote and unplaced(a.location)
             out.append(a)
     return out
 
@@ -837,11 +846,26 @@ def email_job(a: Alert) -> Job:
     job = Job(source=MANUAL, company=_slug(a.company), id=_slug(a.title), title=a.title,
               url="" if a.reference else a.url,
               company_name=a.company, locations=split_locations(a.location) if a.location else [])
-    if a.remote or re.search(r"\bremote\b", a.location, re.I) or _REMOTE_TITLE.search(a.title):
+    if a.remote or _says_remote(a):
         job.remote = True
     if found := parse_pay(a.pay):
         job.set_pay(*found[:2], "USD", found[2])
     return job
+
+
+def _says_remote(a: Alert) -> bool:
+    """Whether the job's own card says it is remote, in its place or its title (not only the alert's search)."""
+    return bool(re.search(r"\bremote\b", a.location, re.I) or _REMOTE_TITLE.search(a.title))
+
+
+def _takes_remote(known: Job, a: Alert) -> bool:
+    """Whether an alert saying a job is remote may add that to the job as jobwatch has it. Not to one added by hand
+    or from an alert that is set as not remote (by its posting, or by you), which a later alert never overrides; and
+    on the word of a remote search alone, the card saying nothing, not to one that names a city: the fuller entry
+    wins."""
+    if known.remote or (known.source == MANUAL and known.remote is False):
+        return False
+    return _says_remote(a) or not cities(known.locations)
 
 
 class _Tracked:
@@ -1126,8 +1150,8 @@ class Taker:
             emailed = f.job
             f.result, f.job = "known", tracked.get(known) or store.find(known)[0]
             # A job tracked from an earlier email (or found from one on its company's board), which this one says
-            # is remote (its alert searched only remote jobs)
-            if emailed.remote and not f.job.remote:
+            # is remote (its card says so, or its alert searched only remote jobs)
+            if emailed.remote and _takes_remote(f.job, a):
                 f.job.remote = True
                 if not dry_run:
                     store.update(f.job)
@@ -1149,7 +1173,7 @@ class Taker:
         self.resolver.resolve(f)  # can find it on a watched board, with filters of its own
         # The board's job lists the country alone; that the alert's search was for remote jobs is lost
         # with the email's job, and the job then fails a place filter
-        if f.job is not emailed and emailed.remote and not f.job.remote:
+        if f.job is not emailed and emailed.remote and _takes_remote(f.job, f.alert):
             f.job.remote = True
         f.reason = reject_reason(f.job, self.cfg.filters_for(f.job))
 

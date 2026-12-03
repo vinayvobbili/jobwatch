@@ -82,6 +82,7 @@ the real posting. `jobwatch relink` gives the job that link without touching any
 ```
 jobwatch relink KEY "https://initech.example/careers/principal-engineer" --reason "from the recruiter"
 jobwatch relink KEY URL --text posting.txt     # the posting's text from a file (- reads stdin), not from the link
+jobwatch relink KEY URL --keep-text            # move the link only: keep the text there, never read the new link
 jobwatch relink KEY URL --drop-old             # don't keep the old link as the second one
 jobwatch relink KEY URL --dry-run              # read the link, say what would change, record nothing
 ```
@@ -99,6 +100,26 @@ the notes already there, rounds, package and follow-ups never change. A link tha
 refused with that job's key (it is probably the same opening: `jobwatch dupes`), and so is a link that isn't http or
 https or has a user name or password in it. It is for jobs added by hand or from an alert; a job from a watched board
 keeps its board's link. (`jobwatch mark KEY --url` sets a link too, but doesn't keep the old one.)
+
+For a site that doesn't allow reading it, use `--keep-text` (or `--text`). The browser extension does this move by
+itself: when you send the text of a page on the employer's own site (or a hiring tool jobwatch knows) for a job whose
+title still opens a job site's alert, and it is the text jobwatch already has, that page becomes the title's link and
+the job site's stays as the second.
+
+### Correcting where a job is
+
+An alert or a list can say a job is remote when it isn't. A LinkedIn alert's own search for remote jobs counts only for
+a card that names no city and no "(On-site)" or "(Hybrid)", and never adds the tag to a job jobwatch already has in a
+city. `jobwatch place` corrects a record (a job added by hand or from an alert; a board's job takes its place from the
+board):
+
+```
+jobwatch place KEY "Boulder, CO" "Tempe, AZ" --onsite --reason "from the posting"
+jobwatch place KEY --onsite                    # keep the places, take the remote tag off
+```
+
+A job set `--onsite` is never tagged remote again by a later alert, and a dated note says what the place was.
+`jobwatch text-gaps` lists the jobs tagged remote on a LinkedIn alert's word alone while naming a city.
 
 ### Changing a job's title
 
@@ -556,11 +577,13 @@ contact](contacts.md#people-who-arent-on-linkedin) instead, and their `--url` li
 If you already kept notes, jobwatch can propose the rounds they describe. It reads the dated History lines for a round
 that was held ("2026-11-12: Recruiter screen with Dana Lee done, went well") and skips lines about setting one up. A line
 that records a message (a thank-you, a follow-up, an email or text, "sent to the panel") is not a round, and neither is
-one that points back at a round you already have ("spoke with Dana after the panel"). A line that mentions CodeSignal,
-HackerRank, a coding assessment or assignment, a take-home or an online assessment is proposed as a **coding
-assignment** (unless it only says one was sent, is due or is awaited). It only proposes: the Applications tab shows a
-dismissible "Found N rounds in your notes" line, **Review** lists them, and nothing is written until you press **Add**.
-Each added round is tagged "inferred from your notes" until you edit it.
+one that points back at a round you already have ("spoke with Dana after the panel"), or passes on how it went ("Dana
+wrote that the design interview went well" adds no second one). A line that says you did or handed in a CodeSignal,
+HackerRank, coding assessment or assignment, take-home or online assessment is proposed as a **coding assignment**; one
+that only names it, or says it was sent, is due, is awaited or is being put off, is not. A sentence that only lists
+rounds with their days ("Intro call with Dana 11/02, HM round 11/09") gives each. It only proposes: the Applications
+tab shows a dismissible "Found N rounds in your notes" line, **Review** lists them, and nothing is written until you
+press **Add**. Each added round is tagged "inferred from your notes" until you edit it.
 
 **Not now** (on the line or in the list, and Close or Esc there) puts those offers away for good, as does leaving an
 application unticked when you add the others. A round you delete is never proposed again. Only a line that says
@@ -570,6 +593,8 @@ the ones you put away):
 ```
 jobwatch rounds --backfill                          # what it would add, for every application; writes nothing
 jobwatch rounds --backfill --apply --only KEY...    # write them for these applications only
+jobwatch rounds --recheck                           # rounds written from notes that no longer read as saying so
+jobwatch rounds --recheck --all                     # every round written from notes, to look through; both only read
 ```
 
 The `get_rounds` and `set_round` [MCP tools](mcp.md) read and change the same rounds, and `list_applications` carries

@@ -19,7 +19,7 @@ from .config import Config
 from .models import Job
 from .package import Package
 from .store import Store
-from .text import state_code
+from .text import cities
 
 # A title's words that only say where the job is done: "(Remote)", "- Hybrid" at the end, "REMOTE - " before it.
 _WORKPLACE = re.compile(r"[(\[]\s*(?:fully\s+)?(?:remote|hybrid|on-?site)\s*[)\]]"
@@ -27,17 +27,6 @@ _WORKPLACE = re.compile(r"[(\[]\s*(?:fully\s+)?(?:remote|hybrid|on-?site)\s*[)\]
                         r"|^\s*(?:fully\s+)?(?:remote|hybrid|on-?site)\s*(?:\s-|:|\|)\s+")
 _SPELLED = {"sr": "senior", "snr": "senior", "jr": "junior"}
 REPOSTED_AFTER = timedelta(days=7)  # a posting dated this long after the alert named the job may be a new opening
-# A place's parts, and the words in them that name no city.
-_PARTS = re.compile(r"\s+[-–—]\s+|[,/|;:()\[\]]")
-_NO_CITY = {"center", "centre", "store", "support", "virtual", "headquarters", "office", "offices", "campus",
-            "corporate", "remote", "hybrid", "onsite", "site", "building", "tower", "park", "area", "metro",
-            "metropolitan", "greater", "region", "united", "states", "usa", "america", "north", "anywhere",
-            "nationwide", "distributed", "work", "working", "from", "home", "hom", "wfh", "worker", "employee",
-            "fully", "location", "locations", "multiple"}
-_COUNTRIES = {"united states", "united states of america", "united kingdom", "great britain", "england", "scotland",
-              "canada", "india", "germany", "france", "ireland", "australia", "new zealand", "poland", "spain",
-              "netherlands", "mexico", "brazil", "japan", "israel", "china", "switzerland", "sweden", "italy",
-              "portugal", "philippines", "romania", "costa rica", "argentina", "colombia"}
 
 
 @dataclass
@@ -65,26 +54,8 @@ def _specific(words: tuple[str, ...]) -> bool:
     return len(dupes.title_key(" ".join(words))[0].split()) >= 2
 
 
-def _cities(places: list[str]) -> set[str]:
-    """The cities a job's places name: "HEADQUARTERS, BOULDER - 4200" -> {"boulder"}. States, countries,
-    numbers and words for a building or for remote work are none."""
-    out = set()
-    for place in places:
-        parts = [p.strip() for p in _PARTS.split(place) if p.strip()]
-        for i, part in enumerate(parts):
-            if code := state_code(part):
-                # "New York, NY": a city that has its state's name
-                if not (i == 0 and len(part) > 2 and len(parts) > 1 and state_code(parts[1]) == code):
-                    continue
-            if " ".join(part.lower().split()) in _COUNTRIES:
-                continue
-            if words := [w for w in re.findall(r"[^\W\d_]+", part.lower()) if len(w) > 2 and w not in _NO_CITY]:
-                out.add(" ".join(words))
-    return out
-
-
 def _same_place(a: Job, b: Job) -> bool:
-    mine, theirs = _cities(a.locations), _cities(b.locations)
+    mine, theirs = cities(a.locations), cities(b.locations)
     if mine or theirs:
         return bool(mine & theirs)
     return linkedin.places_agree(a.locations, b.locations)

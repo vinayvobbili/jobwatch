@@ -1645,6 +1645,18 @@ class Store:
         with self.db:
             self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
 
+    def set_place(self, key: str, locations: list[str], remote: bool | None = None):
+        """Set where an application added by hand, or a job from an alert or a list, is: its places, and whether it
+        is remote (None: as it was; False: said not to be, which no later alert overrides). See setplace.py."""
+        job, _ = self.find(key)
+        if job.source != MANUAL:
+            raise ValueError(f"{job.display_company}: {job.title} comes from its board, which sets its place")
+        job.locations = list(locations)
+        if remote is not None:
+            job.remote = remote
+        with self.db:
+            self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
+
     def replace_text(self, key: str, text: str):
         """Replace the posting text kept for a job from its board with a fuller one read again (a text that was
         read while the page was only partly served), keeping everything else about it."""

@@ -469,6 +469,96 @@ def test_a_line_pointing_back_with_no_such_round_on_record_is_proposed():
     assert (p["day"], p["kind"]) == ("2026-11-19", "panel")
 
 
+@pytest.mark.parametrize("line", [
+    "2026-11-19: Dana Lee wrote this evening: did fine in the system design interview; a take-home comes next.",
+    "2026-11-19: Dana Lee said the system design interview went well.",
+    "2026-11-19: Heard from Dana: did fine on the system design round.",
+    "2026-11-19: Portal updated. Did great on the system design interview.",
+])
+def test_news_of_how_a_round_went_is_not_a_second_one(line):
+    assert timeline.new_proposals(rec(note=line), [stored(day="2026-11-10", kind="system_design")], TODAY) == []
+    both = rec(note=f"2026-11-10: System design round done with Pat Kim. {line}")
+    assert [p["day"] for p in timeline.new_proposals(both, [], TODAY)] == ["2026-11-10"]
+    assert [p["kind"] for p in timeline.new_proposals(rec(note=line), [], TODAY)] == ["system_design"]  # the only word
+
+
+@pytest.mark.parametrize("line", [
+    "2026-11-19: Second system design round done; Dana said it was the last.",
+    "2026-11-19: System design interview done, Dana said it went well.",
+    "2026-11-19: Did well on the system design round.",
+])
+def test_a_second_round_told_first_hand_is_still_one(line):
+    have = [stored(day="2026-11-10", kind="system_design")]
+    assert [p["day"] for p in timeline.new_proposals(rec(note=line), have, TODAY)] == ["2026-11-19"]
+
+
+@pytest.mark.parametrize("line", [
+    "2026-11-10: Chose to defer the HackerRank test until after the holidays.",
+    "2026-11-10: Pushed the take-home back a week.",
+    "2026-11-10: Pushing out the HackerRank test until after the move.",
+    "2026-11-10: The online assessment was moved to next week.",
+    "2026-11-10: Putting off the coding test.",
+    "2026-11-10: Plan to take the CodeSignal test this weekend.",
+    "2026-11-10: Have not taken the online assessment.",
+    "2026-11-10: Take-home rules from Dana: two hours, any editor.",
+    "2026-11-10: Any language is fine for the take-home.",
+    "2026-11-10: Hardly any questions on the take-home.",
+    "2026-11-10: Dana says the team liked the take-home.",
+    "2026-11-10: Still to come, a HackerRank test of 45 minutes.",
+])
+def test_an_assessment_put_off_still_to_take_or_only_named_is_not_done(line):
+    assert timeline.infer(rec(note=line), TODAY) == []
+
+
+@pytest.mark.parametrize("line", [
+    "2026-11-10: Pushed the take-home to GitHub.",
+    "2026-11-10: Took the CodeSignal test after pushing the other test a week.",
+    "2026-11-10: Finished the coding assignment, decided to take the rest of the day off.",
+])
+def test_an_assessment_that_was_taken_still_counts(line):
+    assert [r["kind"] for r in timeline.infer(rec(note=line), TODAY)] == ["coding_assessment"]
+
+
+def test_a_line_listing_rounds_with_their_days_gives_each():
+    note = "2026-11-20: Tidied the history. Screening call with Sam 11/03, intro with Dana Lee 11/05, HM round 11/10."
+    assert [(r["day"], r["kind"], r["who"]) for r in timeline.infer(rec(note=note), TODAY)] == [
+        ("2026-11-03", "recruiter_screen", "Sam"), ("2026-11-05", "recruiter_screen", "Dana Lee"),
+        ("2026-11-10", "hiring_manager", "")]
+    have = [stored(day="2026-11-05", kind="recruiter_screen"), stored(day="2026-11-10", kind="hiring_manager")]
+    assert [p["day"] for p in timeline.new_proposals(rec(note=note), have, TODAY)] == ["2026-11-03"]
+
+
+@pytest.mark.parametrize("line", [
+    "2026-11-12: Intro call with Sam 11/02.",                      # one alone says nothing of being had
+    "2026-11-12: Intro call 11/16, HM round 11/18.",                # still ahead
+    "2026-11-12: Times offered: intro call 11/02, HM round 11/06.",
+    "2026-11-12: Intro call 11/02, form sent 11/06.",
+    "2026-11-12: Cancelled: intro call 11/02, HM round 11/06.",
+])
+def test_other_lines_with_days_list_no_rounds(line):
+    assert timeline.infer(rec(note=line), TODAY) == []
+
+
+def test_recheck_lists_written_rounds_the_notes_no_longer_say(tmp_path, capsys):
+    watch = tmp_path / "jobwatch.yaml"
+    watch.write_text("companies:\n  - greenhouse:example\nstate: state.db\ncache: cache\n")
+    s = Store(tmp_path / "state.db")
+    job = s.add("Initech", "Field Engineer", status="interviewing")
+    s.add_note(job.key, "Deferred the take-home a week. Recruiter screen done.")
+    today = date.today().isoformat()
+    for kind in ("coding_assessment", "recruiter_screen"):
+        s.add_round(job.key, source="inferred", kind=kind, state="done", day=today)
+    s.add_round(job.key, kind="panel", state="done", day="2026-01-05")  # yours: never listed
+    [(key, _, gone)] = timeline.unsupported(s)
+    assert key == job.key and [r["kind"] for r in gone] == ["coding_assessment"]
+    s.close()
+    out = run(capsys, "-c", str(watch), "rounds", "--recheck").out
+    assert "1 round(s) in 1 application(s)" in out and "Coding assignment" in out and "Recruiter screen" not in out
+    s = Store(tmp_path / "state.db")
+    assert len(s.rounds_for([job.key])[job.key]) == 3  # read-only
+    s.close()
+
+
 SCREEN = "Recruiter screen with Dana Lee done, went well."
 
 

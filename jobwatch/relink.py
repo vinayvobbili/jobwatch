@@ -117,11 +117,12 @@ def _pay_after(job, posting, text: str) -> tuple[str, str]:
 
 
 def relink(cfg, store: Store, key: str, url: str, text: str | None = None, keep_old: bool = True,
-           reason: str = "", dry_run: bool = False, get=None) -> Relinked:
+           reason: str = "", dry_run: bool = False, get=None, keep_text: bool = False) -> Relinked:
     """Make `url` the link of the job `key`, keeping the old link as its second link (keep_old), and give it posting
     text: `text` when given (it replaces what is there), else what the new link's page says when the job has none or
-    has only what LinkedIn or Indeed showed. dry_run reads the page and records nothing. ValueError when the job
-    isn't one added by hand, the link is bad, is the job's own already, or is another tracked job's."""
+    has only what LinkedIn or Indeed showed. keep_text: the text there stays and the new link is never read (a site
+    that doesn't allow it, or a posting known to be the same). dry_run reads the page and records nothing. ValueError
+    when the job isn't one added by hand, the link is bad, is the job's own already, or is another tracked job's."""
     job, rec = store.find(key)
     label = f"{job.display_company}: {job.title}"
     if job.source != MANUAL:
@@ -141,6 +142,8 @@ def relink(cfg, store: Store, key: str, url: str, text: str | None = None, keep_
     new_text, posting = (text or "").strip(), None
     if new_text:
         out.source = "pasted"
+    elif keep_text:
+        out.text, out.chars = ("kept" if had else "none"), len(had)
     elif had and not filltext.browser_site(job.url):
         out.text, out.chars = "kept", len(had)  # the link isn't LinkedIn's or Indeed's: its text was the posting's
     else:

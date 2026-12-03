@@ -6,6 +6,17 @@
   on Pip, stays while you cross to its speaker, and rolls back a moment after you leave (Esc rolls it up at once). It
   still comes out by itself, briefly, for news: a list just cleared, new jobs a check found, a save done or failed.
   With reduced motion it simply shows and hides.
+- Fixed: **an on-site job could be tagged remote** by a LinkedIn alert whose search merely had the word "remote" in it.
+  A search's word now counts only for a card that names no city and no "(On-site)" or "(Hybrid)", and never adds the
+  tag to a job already known to be in a city or set as on-site. New: **`jobwatch place KEY [PLACE...] --onsite`**
+  corrects a record, and `jobwatch text-gaps` lists the jobs tagged remote on an alert's word alone.
+- Fixed: **a job's title kept opening the job site's page after the browser extension sent the employer's own posting**
+  for a job that already had that text. The employer's page becomes the title's link and the job site's stays second.
+  New: **`jobwatch relink --keep-text`** moves a link without reading it.
+- Fixed: **rounds "inferred from your notes" that never happened**: someone's later word on how a round went was a
+  second round, and a line that only named a coding assessment, said it was coming or was being put off, made it done.
+  A sentence listing rounds with their days now gives each. New: **`jobwatch rounds --recheck`** lists the rounds once
+  written from notes that the notes no longer read as saying; it changes nothing.
 - Fixed: **an employer could be tagged a staffing firm** over words that say nothing of the kind: the footer menu of a
   LinkedIn page read while it was still loading ("Talent Solutions"), a line turning agencies or C2C away, a request
   for time at a staffing agency, a team named Talent Solutions, a chip's C2C link, or work done "on behalf of our

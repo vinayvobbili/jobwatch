@@ -273,6 +273,37 @@ def us_states(text: str) -> list[str]:
     return list(dict.fromkeys(c for c in found if c))
 
 
+# A place's parts, and the words in them that name no city.
+_PARTS = re.compile(r"\s+[-–—]\s+|[,/|;:()\[\]]")
+_NO_CITY = {"center", "centre", "store", "support", "virtual", "headquarters", "office", "offices", "campus",
+            "corporate", "remote", "hybrid", "onsite", "site", "building", "tower", "park", "area", "metro",
+            "metropolitan", "greater", "region", "united", "states", "usa", "america", "north", "anywhere",
+            "nationwide", "distributed", "work", "working", "from", "home", "hom", "wfh", "worker", "employee",
+            "fully", "location", "locations", "multiple"}
+_COUNTRIES = {"united states", "united states of america", "united kingdom", "great britain", "england", "scotland",
+              "canada", "india", "germany", "france", "ireland", "australia", "new zealand", "poland", "spain",
+              "netherlands", "mexico", "brazil", "japan", "israel", "china", "switzerland", "sweden", "italy",
+              "portugal", "philippines", "romania", "costa rica", "argentina", "colombia"}
+
+
+def cities(places: list[str]) -> set[str]:
+    """The cities a job's places name: "HEADQUARTERS, BOULDER - 4200" -> {"boulder"}. States, countries,
+    numbers and words for a building or for remote work are none."""
+    out = set()
+    for place in places:
+        parts = [p.strip() for p in _PARTS.split(place) if p.strip()]
+        for i, part in enumerate(parts):
+            if code := state_code(part):
+                # "New York, NY": a city that has its state's name
+                if not (i == 0 and len(part) > 2 and len(parts) > 1 and state_code(parts[1]) == code):
+                    continue
+            if " ".join(part.lower().split()) in _COUNTRIES:
+                continue
+            if words := [w for w in re.findall(r"[^\W\d_]+", part.lower()) if len(w) > 2 and w not in _NO_CITY]:
+                out.add(" ".join(words))
+    return out
+
+
 # A tier for the rest: "all other U.S. states", "any other location", "other U.S. locations", "rest of the US".
 _OTHER_PLACES = re.compile(r"\b(?:all|any)\s+other\b|\bother\s+(?:u\.?s\.?a?\s+)?(?:states|locations|areas|regions)\b"
                            r"|\brest\s+of\s+(?:the\s+)?(?:u\.?s\.?a?|united\s+states|country)\b", re.I)

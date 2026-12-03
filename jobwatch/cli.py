@@ -98,6 +98,7 @@ from . import (
     scorestate,
     scorestats,
     searchwords,
+    setplace,
     softtraits,
     sources,
     speech,
@@ -878,7 +879,13 @@ def cmd_relink(args, cfg, store):
         if not text.strip():
             raise ValueError(f"{args.text} is empty: leave --text out to read the posting from the link")
     print(relink.summary(relink.relink(cfg, store, args.key, args.url, text=text, keep_old=args.keep_old,
-                                       reason=args.reason, dry_run=args.dry_run)))
+                                       reason=args.reason, dry_run=args.dry_run, keep_text=args.keep_text)))
+
+
+def cmd_place(args, cfg, store):
+    """`place KEY [PLACE...] --onsite|--remote`: set where a job added by hand or from an alert really is (setplace.py).
+    A note says what it was."""
+    print(setplace.set_place(store, args.key, args.places, args.remote, args.reason))
 
 
 def cmd_repay(args, cfg, store):
@@ -2097,12 +2104,19 @@ def cmd_notes(args, cfg, store):
 def cmd_rounds(args, cfg, store):
     """`rounds KEY`: an application's interview rounds, the done ones and the next; --add, --edit, --done and
     --delete change them; --profile keeps a person's LinkedIn link (not a contact); --backfill proposes done rounds
-    from the History (a dry run until --apply --only KEY...)."""
-    if args.backfill:
+    from the History (a dry run until --apply --only KEY...); --recheck lists the rounds written from it that it no
+    longer reads as saying."""
+    if args.backfill or args.recheck:
         if args.people_links:
             raise ValueError("--profile goes with the one application: jobwatch rounds KEY --profile \"Name=URL\"")
         if args.keys:
-            raise ValueError("--backfill takes --only KEY..., not keys")
+            raise ValueError("--backfill and --recheck take --only KEY..., not keys")
+        if args.recheck:
+            if args.backfill or args.apply:
+                raise ValueError("--recheck only reads: leave --backfill and --apply out")
+            found = timeline.unsupported(store, args.only, listed=args.all_written)
+            print(timeline.unsupported_text(found, args.all_written))
+            return
         if args.apply and not args.only:
             raise ValueError("--apply writes only for the keys named: --apply --only KEY...")
         found = timeline.proposals(store, args.only)
@@ -3339,8 +3353,11 @@ def build_parser() -> argparse.ArgumentParser:
                        "alert's): the old link stays as its second; the text is read from the new link")
     p.add_argument("key", help="the job's key, posting id or company")
     p.add_argument("url", help="the new link (http or https, no sign-in in it)")
-    p.add_argument("--text", type=Path, metavar="FILE", help="the posting's text, instead of reading it from the link "
-                   "(- reads stdin); it replaces the text there")
+    words = p.add_mutually_exclusive_group()
+    words.add_argument("--text", type=Path, metavar="FILE", help="the posting's text, instead of reading it from the "
+                       "link (- reads stdin); it replaces the text there")
+    words.add_argument("--keep-text", action="store_true", help="keep the text jobwatch has and never read the link "
+                       "(a site that doesn't allow it, or the same posting)")
     p.add_argument("--keep-old", dest="keep_old", action="store_true", default=True, help="keep the old link as the "
                    "job's second link, the card's Also on link (the default)")
     p.add_argument("--drop-old", dest="keep_old", action="store_false", help="don't keep the old link as the second "
@@ -3366,8 +3383,21 @@ def build_parser() -> argparse.ArgumentParser:
                    "is left as it is (- reads stdin)")
     p.set_defaults(func=cmd_repay)
 
-    p = sub.add_parser("text-gaps", help="list the jobs whose saved posting text states a pay they don't have, or "
-                       "ties a remote tag to the company's offices. Read-only unless --apply (sets the pays)")
+    p = sub.add_parser("place", help="say where a job added by hand or from an alert really is, when what the alert "
+                       "said is wrong (an on-site job tagged remote by a search for \"remote\")")
+    p.add_argument("key", help="the job's key, posting id or company")
+    p.add_argument("places", nargs="*", metavar="PLACE", help='the places, replacing the job\'s ("Boulder, CO")')
+    where = p.add_mutually_exclusive_group()
+    where.add_argument("--onsite", dest="remote", action="store_false", default=None,
+                       help="not remote: take the tag off, and a later alert never puts it back")
+    where.add_argument("--remote", dest="remote", action="store_true", help="remote")
+    p.add_argument("--reason", default="", metavar="WORDS",
+                   help='say how you know in the note line ("from the posting")')
+    p.set_defaults(func=cmd_place)
+
+    p = sub.add_parser("text-gaps", help="list the jobs whose saved posting text states a pay they don't have or "
+                       "ties a remote tag to the company's offices, and the ones tagged remote on a LinkedIn alert's "
+                       "word alone. Read-only unless --apply (sets the pays)")
     p.add_argument("--status", action="append", choices=STATUSES, metavar="STATUS",
                    help="only jobs in this status (repeatable; default new, shown and queued)")
     p.add_argument("--all", action="store_true", help="the jobs your filters hide too (slower)")
@@ -3788,7 +3818,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-final", action="store_true", help="with --edit: it is not the last round after all")
     p.add_argument("--backfill", action="store_true", help="propose done rounds from the dated History lines of "
                    "every application (or those in --only): a dry run unless --apply")
-    p.add_argument("--only", nargs="+", metavar="KEY", help="with --backfill: just these applications")
+    p.add_argument("--recheck", action="store_true", help="list the rounds written from your notes that the notes no "
+                   "longer read as saying (read-only)")
+    p.add_argument("--all", dest="all_written", action="store_true", help="with --recheck: every round written from "
+                   "your notes, to look through")
+    p.add_argument("--only", nargs="+", metavar="KEY", help="with --backfill or --recheck: just these applications")
     p.add_argument("--apply", action="store_true", help="with --backfill and --only: write the proposals")
     p.add_argument("--dry-run", action="store_true", help="with --backfill: write nothing (the default without "
                    "--apply)")
