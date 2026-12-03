@@ -34,10 +34,21 @@ def test_requirement_rows_keep_verified_quotes_and_the_requirement_text():
         scored("unlisted", "partial", ["Some line"], kind="nice_to_have"),
     ])
     rows = requirement_rows(result, spec)
-    assert rows[0] == {"id": "python", "requirement": "5 years of Python", "kind": "must_have", "verdict": "met",
-                       "evidence": ["Built Python services"], "evidence_verified": False, "reasoning": "why"}
+    assert rows[0] == {"id": "python", "requirement": "5 years of Python", "kind": "must_have", "core": False,
+                       "verdict": "met", "evidence": ["Built Python services"], "evidence_verified": False,
+                       "reasoning": "why"}
     assert rows[1]["requirement"] == "unlisted"  # no description: the id stands in
     assert requirement_rows(SimpleNamespace(), None) == []
+
+
+def test_requirement_rows_keep_the_core_flag():
+    """A core requirement (the role's central skill, which caps the score) says so, so the score can be worked out
+    again from its rows (recompute.py) and the page can mark it."""
+    core = SimpleNamespace(**{**vars(scored("widgets", "partial", ["Widget kernels"], kind="nice_to_have")),
+                              "core": True})
+    assert requirement_rows(SimpleNamespace(requirements=[core]), None)[0]["core"] is True
+    lines = report.fit_lines({**FIT, "requirements": [{**REQUIREMENTS[1], "core": True}]})
+    assert lines[1] == "  missing [nice, core] Experience with Go"
 
 
 def test_brief_drops_only_the_requirements():

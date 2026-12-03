@@ -80,7 +80,7 @@ def fit_lines(fit: dict) -> list[str]:
                    + "; ".join(fit["soft_traits"]))
     out += storyfit.lines(fit)
     for r in fit.get("requirements") or []:
-        kind = "must" if r["kind"] == "must_have" else "nice"
+        kind = ("must" if r["kind"] == "must_have" else "nice") + (", core" if r.get("core") else "")
         quote = f'  "{_trim(r["evidence"][0], 90)}"' if r.get("evidence") else ""
         out.append(f"  {VERDICTS.get(r['verdict'], r['verdict']):7} [{kind}] {_trim(r['requirement'], 80)}{quote}")
     return out

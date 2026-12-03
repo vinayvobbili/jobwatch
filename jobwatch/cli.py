@@ -78,6 +78,7 @@ from . import (
     questions,
     quiet,
     reached,
+    recompute,
     referrals,
     rehearse,
     relink,
@@ -112,6 +113,7 @@ from .gaplist import gap_items
 from .localday import local_day, local_when
 from .rounds import ROUNDS
 from .score import (
+    INSTALL_HINT,
     UNTIL_RESUMED,
     ScoringUnavailable,
     calls_at_once,
@@ -119,6 +121,7 @@ from .score import (
     paused_until,
     prompt_info,
     resume_id,
+    scorer_id,
     scorer_label,
 )
 from .store import (
@@ -1025,10 +1028,12 @@ def cmd_scores(args, cfg, store):
     current resume is their baseline)."""
     if args.closed:
         return _closed_saved(store)
+    if args.recompute:
+        return _recompute(args, cfg, store)
     if not (cfg.resume and cfg.resume.is_file()):
         raise ConfigError("set `resume:` in the watchlist to a resume file to score fit")
     if (args.keys or args.all or args.apply) and not args.story_check:
-        raise ValueError("KEY, --all and --apply go with --story-check")
+        raise ValueError("KEY, --all and --apply go with --story-check or --recompute")
     if args.context and not args.show_context:
         raise ValueError("--context goes with --show-context (to score with one: jobwatch score KEY --context ...)")
     if args.show_context:
@@ -1054,7 +1059,7 @@ def cmd_scores(args, cfg, store):
         n = scorestate.unmark(store)
         print(f"Took back {plural(n, 'mark')}: those scores stand as they are.")
     elif args.log:
-        rows = scorestate.decisions(store.db, args.limit)
+        rows = scorestate.decisions(store.db, args.limit or 20)
         for d in reversed(rows):
             print(f"{d['at'][:16].replace('T', ' ')}  {d['action']:<6} {d['jobs']:>5} ({d['scope']})  {d['resume']}"
                   + (f"  {d['reason']}" if d["reason"] else ""))
@@ -1062,6 +1067,31 @@ def cmd_scores(args, cfg, store):
             print("No decision made yet.")
     else:
         _scores_status(cfg, store)
+
+
+def _recompute(args, cfg, store):
+    """`scores --recompute`: each job's newest score worked out again from its own verdicts by the scorer in use,
+    with no model call (recompute.py); a dry run unless --apply."""
+    if args.keys or args.all:
+        raise ValueError("KEY and --all go with --story-check")
+    if args.undo:
+        if not args.apply:
+            n = sum(1 for r in store.newest_scores() if json.loads(r["result"]).get("recomputed"))
+            print(f"Would remove {plural(n, 'recomputed score')}, so each job shows the score it was worked out from. "
+                  "A dry run: `jobwatch scores --recompute --undo --apply` removes them.")
+            return
+        n = store.drop_recomputed_scores()
+        print(f"Removed {plural(n, 'recomputed score')}: each job shows the score it was worked out from again.")
+        return
+    try:
+        from shortlist_ai.score import score_of
+    except ImportError:
+        raise ScoringUnavailable("this shortlist-ai can't recompute a score from its verdicts (it has no "
+                                 f"score_of): upgrade it. {INSTALL_HINT}") from None
+    p = recompute.plan(store, cfg.cache, scorer_id(), score_of)
+    if args.apply:
+        recompute.apply(store, p)
+    print("\n".join(recompute.render(store, p, args.apply, args.limit or 0)))
 
 
 def cmd_doctor(args, cfg, store):
@@ -3258,12 +3288,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--context", choices=config.SCORE_CONTEXTS, default=None,
                    help="with --show-context: show this setting instead of the watchlist's (to see it before "
                    "switching it on)")
+    what.add_argument("--recompute", action="store_true",
+                      help="after shortlist-ai changes how verdicts become a number (its weights or core caps), work "
+                      "each job's newest score out again from its own verdicts with the scorer in use: free, no model "
+                      "call. A dry run unless --apply: how many change, by how much, and the moved ones (--limit N)")
     p.add_argument("--json", action="store_true", help="with --show-context: as JSON")
     p.add_argument("keys", nargs="*", metavar="KEY", help="with --story-check: only these jobs")
     p.add_argument("--all", action="store_true", help="with --story-check --apply: every scored job")
     p.add_argument("--apply", action="store_true",
                    help="with --story-check: keep what it finds for the jobs named (or --all), for the page, `show` "
-                   "and the digest")
+                   "and the digest; with --recompute: save the recomputed scores (or with --undo, remove them)")
+    p.add_argument("--undo", action="store_true",
+                   help="with --recompute: remove the scores it saved, so each job shows the one it was worked out "
+                   "from (a dry run unless --apply)")
     p.add_argument("--by", choices=("auto", "tags", "local"), default="auto",
                    help="with --story-check: tags (skills and words, fast), local (also the local model: slow, one "
                    "call per job) or auto (the local model for jobs named, tags for every job)")
@@ -3271,7 +3308,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="with --stale: only scores of at least SCORE (and the --queued ones, with --queued)")
     p.add_argument("--queued", action="store_true", help="with --stale: the queued jobs' scores (and --min's)")
     p.add_argument("--reason", default="", metavar="WHY", help="with --stale or --keep: why, for the log")
-    p.add_argument("--limit", type=int, default=20, metavar="N", help="with --log: the newest N (default: 20)")
+    p.add_argument("--limit", type=int, default=None, metavar="N",
+                   help="with --log: the newest N (default: 20); with --recompute: list the N biggest changes "
+                   "(default: all)")
     p.set_defaults(func=cmd_scores)
 
     p = sub.add_parser("activity", help="what the page and the schedule did (board checks, mail read, scores, "
@@ -4323,9 +4362,10 @@ def _run(argv: list[str] | None):
         if getattr(args, "needs_config", True) is False:
             return args.func(args)
         cfg = config.load(args.config)
-        # opened without changing the file at all (but `resolve --apply` and `--name` write); so is the story check's
-        # dry run (`scores --story-check` without --apply)
+        # opened without changing the file at all (but `resolve --apply` and `--name` write); so are the story check's
+        # and the recompute's dry runs (`scores --story-check` or `--recompute` without --apply)
         read_only = (getattr(args, "read_only", False) or getattr(args, "story_check", False)
+                     or getattr(args, "recompute", False)
                      or (getattr(args, "read_only_when_dry", False) and args.dry_run)) \
             and not getattr(args, "apply", False) and not getattr(args, "name", None)
         if read_only and not Path(cfg.state).expanduser().is_file():

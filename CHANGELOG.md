@@ -14,6 +14,11 @@
   down, digits being of different widths. Its numbers now sit in fixed-width slots of even-width figures, so the chip,
   its buttons and what sits beside it hold still, from 9s to 10s and from minutes to seconds too. The seconds on busy
   buttons and spinners and the loading panel's "24 / 99 seconds" hold their width the same way.
+- New: **`jobwatch scores --recompute` works stored fit scores out again from their own verdicts, free.** When
+  shortlist-ai changes how verdicts become a number (its weights or core caps), each job's newest score gets the
+  number the scorer in use makes of it, with no model call: a dry run that says how many move and by how much, then
+  `--apply`. A recomputed score keeps the day it was made and stays stale if it was. Fit scores now keep which
+  requirements are core (the role's central skill, which caps the score), and "Why this score" marks them ★ core.
 - Fixed: **a page nobody had touched could count as in use.** Some browsers send a pointer move of their own as a page
   opens, at the corner; it no longer holds off the daily update. The note of your input now also finishes loading,
   where it could stay open for as long as the page did.

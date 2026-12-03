@@ -2072,6 +2072,20 @@ class Store:
             self.db.executemany("INSERT INTO scores (key, resume, result, scored_at) VALUES (?, ?, ?, ?)", kept)
         return len(kept), scorer
 
+    def add_scores(self, rows: list[tuple[str, str, dict, str]]):
+        """Save scores made from others without a model (key, resume id, result, when the source was made: see
+        recompute.py), in one transaction. Unlike save_score, a mark or failure on the job stays: no model judged
+        it again."""
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO scores (key, resume, result, scored_at) VALUES (?, ?, ?, ?)",
+                                [(key, resume, json.dumps(result), at) for key, resume, result, at in rows])
+
+    def drop_recomputed_scores(self) -> int:
+        """Remove every score recompute.py saved, so the ones they were made from are each job's newest again (the
+        undo of `scores --recompute --apply`). Returns how many."""
+        with self.db:
+            return self.db.execute("DELETE FROM scores WHERE json_extract(result, '$.recomputed') = 1").rowcount
+
     def save_score(self, key: str, resume: str, result: dict):
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO scores (key, resume, result, scored_at) VALUES (?, ?, ?, ?)",

@@ -5364,6 +5364,8 @@ function whyScore(fit) {
     h("ul", {}, fit.requirements.map(r => h("li", {},
       h("span", { class: `v ${r.verdict}` }, VERDICT[r.verdict] || r.verdict),
       r.requirement, r.kind === "must_have" ? h("span", { class: "muted small" }, " · must-have") : null,
+      r.core ? h("span", { class: "muted small", "data-core": "1",
+        title: "The role's central skill: when it is missing or partly shown, it caps the score" }, " · ★ core") : null,
       r.reconciled ? h("span", { class: "muted small" }, ` · ${r.reconciled}`) : null,
       storyRowChip(fit, r),
       (r.evidence || []).slice(0, 2).map(q => h("q", {}, q))))));
