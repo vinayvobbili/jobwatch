@@ -13,7 +13,7 @@ Ladders, the tab left open with an "Open the tab" button when automatic reading 
 spinner with the seconds on the panel's busy buttons, and 0.13.6's removed postings (a page that says its job was removed or
 can't be found is an answer, not a stop for the day) and the stop's list of pages with why each had no posting, on jobwatch's
 page too: no new permission, no new host, no new content script). **Not submitted: the developer approves that.** Its paste
-blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.13.5" below (with "What's new (0.13.6)"), and the
+blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.13.6" below (with "What's new (0.13.6)"), and the
 developer's manual-test checklists in "Manual test checklist for 0.13.6", "Manual test checklist for 0.13.5" (MyGreenhouse) and
 "Manual test checklist for 0.13.4".
 
@@ -129,7 +129,10 @@ card with Pages to read, Note jobs while I browse and the seen-while-browsing ba
 were regenerated for 0.12.0. All data is made up (Jordan Rivera, Initech,
 Dana Whitfield).
 
-## Paste blocks for 0.13.5
+## Paste blocks for 0.13.6
+
+0.13.6 changes no dashboard block: it is 0.13.5 plus removed postings and a stop's list of pages ("What's new (0.13.6)"),
+with no new permission, host permission or content script, so the blocks below stand as they are for it.
 
 0.13.5 adds **MyGreenhouse** (my.greenhouse.io: its job lists, "Recommended jobs", and its Applications page) to Read the jobs on
 this list. It is read through `activeTab` on the tab where the user clicked the icon, exactly like Ladders: **no new permission,
@@ -143,7 +146,8 @@ button** in the panel (`POST /ext/add-applications` on the user's own jobwatch; 
 
 One block per dashboard field (Privacy practices tab; the Package tab has no What's new field). Checked against `manifest.json`,
 `passive.js`, `read-posting.js`, `page-bridge.js`, `auto-read.js`, `auto-reader.js`, `job-lists.js`, `reply.js`, `background.js`
-and `sidepanel.js` on 2026-12-01. What is submitted is exactly `dist/jobwatch-extension-0.13.5.zip`
+and `sidepanel.js` on 2026-12-01 (`read-posting.js`, `auto-read.js`, `auto-reader.js`, `page-bridge.js` and `background.js` again
+for 0.13.6 on 2026-12-03). What is submitted is exactly `dist/jobwatch-extension-0.13.6.zip`
 (`python chrome-extension/tools/package.py`). **Order of submissions:** 0.13.0 is in review; 0.13.1 waits on it (its own notes are
 not in this file); 0.13.2 and 0.13.3 were prepared but never submitted and 0.13.4 replaces them (0.13.4 is 0.13.2 plus the
 closed-posting fix and the re-check below, **no new permission, host permission or content script**); 0.13.4 is built on top of
