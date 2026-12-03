@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fixed: **a dry run of search words on big boards could run for hours and show nothing.** Reading an Eightfold
+  board's postings in full (`--read`) asked for them back to back, so the board answered "slow down" and every one of
+  up to 300 postings was waited on for a minute or more; nothing limited the whole run, and its results came only at
+  the very end. Those reads are paced now, each board is given a time limit (`--max-seconds`, 600) and is left alone
+  once it keeps saying "slow down", every step is said as it happens, `--cut` prints each board's result as soon as it
+  is done, and an interrupted or killed run keeps what it found. Each result says how long the words add, and `--gap`
+  spaces the requests further apart for a board that still says "slow down". A check holds a board with search words to
+  20 minutes the same way, keeping what it read and closing nothing it didn't reach.
 - Fixed: **a company named with its initials gets its logo.** Some job alerts write a name as "Initech Data Systems /
   IDS" or "Initech Data Systems (IDS)". jobwatch looked for a logo under the name and initials run together, found
   none and showed initials, though it had the company's logo under its plain name. Initials written beside a name,

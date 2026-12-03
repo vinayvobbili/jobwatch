@@ -293,6 +293,19 @@ jobwatch search-words Initech --clear                     # take them off
 the MCP server's `add_board` takes `search_words`. A check that cuts a board's read says so, in its output and on
 Activity, and `jobwatch why <posting link>` says when search words would help.
 
+A big board takes a while: one search can be 100 pages, and an Eightfold board is asked a page a second. So every
+read is held to a limit.
+
+- A dry run says each step as it goes (on stderr), and `--cut` prints each board's result as soon as that board is
+  done. It gives a board 600 seconds (`--max-seconds`) and stops asking sooner if the board says "slow down" three
+  requests running; what it found by then is kept and the words it didn't get to are named. Ctrl-C or a `kill` keeps
+  it too. Each board's result says how long the plain read took and how much time and how many requests the words add.
+- A board that says "slow down" partway through its plain read isn't compared. Try it on its own with more room between
+  requests: `jobwatch search-words BOARD WORD... --dry-run --gap 5 --max-seconds 3600`.
+- A check gives a board with search words 20 minutes, with the same "slow down" rule. A list that didn't finish is
+  kept as far as it got and closes nothing; postings that weren't read are read at a later check. A board that takes
+  two minutes or more is then read every couple of days (`slow_boards`).
+
 ## Filters for one board
 
 A board can have filters of its own, for jobs your usual ones would hide: a college's adjunct openings, say,

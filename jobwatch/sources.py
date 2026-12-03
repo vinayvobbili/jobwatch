@@ -192,13 +192,74 @@ class Listed(list):
     big careers site's sitemap lists every role in one file, and the ones past the cap had read as closed). `cut`:
     the rest of the list was never asked for (a searched board with more results than the cap), so which roles it
     still holds isn't known and a role missing from the read isn't taken as closed. `cut_terms`: the search terms
-    whose results were cut ("" is the whole board), for a board read by searching."""
+    whose results were cut ("" is the whole board), for a board read by searching. `stopped`: why a paged search
+    ended before its last page (a Meter's limit), else None."""
 
-    def __init__(self, jobs, also=(), cut=False, cut_terms=()):
+    def __init__(self, jobs, also=(), cut=False, cut_terms=(), stopped=None):
         super().__init__(jobs)
         self.also = frozenset(also)
         self.cut_terms = tuple(cut_terms)
-        self.cut = bool(cut or self.cut_terms)
+        self.stopped = stopped
+        self.cut = bool(cut or self.cut_terms or stopped)
+
+
+class OutOfTime(Slow):
+    """A Meter's limit ran out: its time, or the board saying slow down again and again. Nothing more is asked."""
+
+
+# When the request under way must be over (time.monotonic), set by a Meter around each of its requests: it is given
+# no longer a timeout than that, and no new try is waited for past it.
+_until: contextvars.ContextVar[float | None] = contextvars.ContextVar("until", default=None)
+BUSY_STOP = 3  # requests in a row refused with "slow down", each after its retries, before a Meter stops asking
+
+
+class Meter:
+    """`get`, for the reads of one board: counts its requests and holds them to `seconds` in all. Once the time is up,
+    or the board has said slow down BUSY_STOP requests running, no further request is made: each raises OutOfTime, so
+    a listing keeps what it has read (see Partial) and the postings left stay unread. `spent` says why, "" while it
+    still asks."""
+
+    def __init__(self, get: Callable, seconds: float):
+        self.get, self.seconds = get, seconds
+        self.until = time.monotonic() + seconds
+        self.requests = 0
+        self.spent = ""
+        self._busy = 0
+        self._lock = threading.Lock()
+
+    def stop(self, why: str):
+        self.spent = self.spent or why
+
+    def _check(self):
+        if time.monotonic() >= self.until:
+            self.stop(f"its {self.seconds:,.0f}-second time limit ran out")
+        if self.spent:
+            raise OutOfTime(f"stopped reading: {self.spent}")
+
+    def __call__(self, *args, **kwargs):
+        self._check()
+        with self._lock:
+            self.requests += 1
+        token = _until.set(self.until)
+        try:
+            got = self.get(*args, **kwargs)
+        except Busy as e:
+            with self._lock:
+                self._busy += 1
+                if self._busy >= BUSY_STOP:
+                    self.stop("the board kept saying slow down (HTTP 429)")
+            if self.spent:
+                raise OutOfTime(f"stopped reading: {self.spent}") from e
+            raise
+        except (Slow, ServerError, Unreachable):
+            if time.monotonic() >= self.until:  # the limit cut this one short
+                self._check()
+            raise
+        else:
+            self._busy = 0
+            return got
+        finally:
+            _until.reset(token)
 
 
 RETRIES = 5  # a board that says "slow down" (429) or "busy" (503) is asked again, waiting longer each time (~1 min)
@@ -244,6 +305,15 @@ def _hiccup_wait(e: urllib.error.HTTPError | None, attempt: int, most: float = M
     return min(HICCUP_WAIT * 2 ** attempt * random.uniform(0.75, 1.25), most)
 
 
+def _pause(seconds: float) -> bool:
+    """Wait before a new try, unless the wait would run past the read's limit (see Meter): then False, and no wait."""
+    until = _until.get()
+    if until is not None and time.monotonic() + seconds >= until:
+        return False
+    time.sleep(seconds)
+    return True
+
+
 def _no_such_host(e: Exception) -> bool:
     """Whether this connection failure says the name doesn't exist (a typo, a closed site): asking again won't help."""
     reason = getattr(e, "reason", e)
@@ -273,8 +343,13 @@ def _read(url: str, timeout: float, body: dict | None, accept: str, headers: dic
     flaky = TRANSIENT_RETRIES if retries > PROBE_RETRIES else 0  # a guess or a turn-taking source isn't asked twice
     busy = hiccups = 0
     while True:
+        patience = timeout
+        if (until := _until.get()) is not None:
+            if (left := until - time.monotonic()) <= 0:
+                raise OutOfTime(f"{url}: stopped reading: the time limit ran out")
+            patience = min(timeout, max(left, 1.0))
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urllib.request.urlopen(req, timeout=patience) as resp:
                 if cookies is not None:
                     for c in resp.headers.get_all("Set-Cookie") or []:
                         name, _, value = c.split(";", 1)[0].partition("=")
@@ -288,20 +363,17 @@ def _read(url: str, timeout: float, body: dict | None, accept: str, headers: dic
                 raise NotFound(f"{url}: HTTP {e.code}") from None
             if e.code in (401, 403):
                 raise Refused(f"{url}: {CHALLENGED if _challenged(e.headers or {}) else f'HTTP {e.code}'}") from None
-            if e.code in (429, 503) and busy < retries:
-                time.sleep(_wait(e, busy, most))
+            if e.code in (429, 503) and busy < retries and _pause(_wait(e, busy, most)):
                 busy += 1
                 continue
-            if e.code in (500, 502, 504) and hiccups < flaky:
-                time.sleep(_hiccup_wait(e, hiccups, most))
+            if e.code in (500, 502, 504) and hiccups < flaky and _pause(_hiccup_wait(e, hiccups, most)):
                 hiccups += 1
                 continue
             raise (Busy if e.code == 429 else ServerError if e.code >= 500 else SourceError)(
                 f"{url}: HTTP {e.code}") from None
         except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as e:
             # a dropped connection (RemoteDisconnected) is one too
-            if hiccups < flaky and not _no_such_host(e):
-                time.sleep(_hiccup_wait(None, hiccups, most))
+            if hiccups < flaky and not _no_such_host(e) and _pause(_hiccup_wait(None, hiccups, most)):
                 hiccups += 1
                 continue
             slow = isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError) \
@@ -516,13 +588,49 @@ def _search_all(page: Callable[[int], tuple[list, int]], size: int, cap: int = S
                 workers: int = 4) -> Listed:
     """Every result of a paged search, up to `cap`: page(offset) -> (results, total).
 
-    The first page says how many there are; the rest are asked for at once. `cut` says there were more than `cap`."""
+    The first page says how many there are; the rest are asked for at once. `cut` says there were more than `cap`,
+    or that a Meter's limit ran out partway (`stopped`)."""
     found, total = page(0)
     offsets = range(size, min(total, cap), size) if found else ()
+
+    def rest(offset):
+        try:
+            return page(offset)[0], None
+        except OutOfTime as e:
+            return [], e
+    stopped = None
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for results, _ in pool.map(page, offsets):
+        for results, why in pool.map(rest, offsets):
             found += results
-    return Listed(found[:cap], cut=total > cap)
+            stopped = stopped or why
+    return Listed(found[:cap], cut=total > cap, stopped=stopped)
+
+
+def _searched(search, page: Callable[[str, int], tuple[list, int]], size: int, cap: int,
+              workers: int = 4) -> tuple[list, list[str], SourceError | None]:
+    """Every term's results of a paged search, page(term, offset) -> (results, total): (the results, the terms whose
+    results were cut, why a Meter's limit stopped the reading after some were read, else None)."""
+    found, cut = [], []
+    for term in search or [""]:
+        try:
+            results = _search_all(lambda offset, term=term: page(term, offset), size, cap, workers)
+        except OutOfTime as e:
+            if not found:
+                raise
+            return found, cut, e
+        found += results
+        if results.stopped:
+            return found, cut, results.stopped
+        if results.cut:
+            cut.append(term)
+    return found, cut, None
+
+
+def _read_so_far(jobs: list, cut: list[str], stopped: SourceError | None) -> Listed:
+    """A searched board's jobs as a read returns them; raises Partial with them when the reading stopped early."""
+    if stopped:
+        raise Partial(f"{stopped}; kept the {len(jobs):,} roles read, the rest stay as they were", jobs)
+    return Listed(jobs, cut_terms=cut)
 
 
 def _unread_if_refused(read: Callable[[], Job], listed: Job) -> Job:
@@ -542,7 +650,7 @@ def _paced(get: Callable, gap: float) -> Callable:
     def paced(*args, **kwargs):
         with lock:
             wait = last[0] + gap - time.monotonic()
-            if wait > 0:
+            if wait > 0 and not getattr(get, "spent", ""):  # a spent Meter asks nothing: no turn to wait for
                 time.sleep(wait)
             last[0] = time.monotonic()
         return get(*args, **kwargs)
@@ -557,18 +665,16 @@ def _details(items: list, read: Callable, workers: int = 4) -> list:
 def fetch_workday(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     get = get or get_json
     api, public, tenant = _workday_parts(board)
-    postings, cut = {}, []
-    for term in search or [""]:
-        def page(offset, term=term):
-            d = get(f"{api}/jobs", body={"appliedFacets": {}, "limit": WORKDAY_PAGE, "offset": offset,
-                                         "searchText": term})
-            return d.get("jobPostings") or [], d.get("total") or 0
-        results = _search_all(page, WORKDAY_PAGE, cap)
-        if results.cut:
-            cut.append(term)
-        for p in results:
-            if p.get("externalPath"):
-                postings.setdefault(p["externalPath"].rsplit("_", 1)[-1], p)
+
+    def page(term, offset):
+        d = get(f"{api}/jobs", body={"appliedFacets": {}, "limit": WORKDAY_PAGE, "offset": offset,
+                                     "searchText": term})
+        return d.get("jobPostings") or [], d.get("total") or 0
+    results, cut, stopped = _searched(search, page, WORKDAY_PAGE, cap)
+    postings = {}
+    for p in results:
+        if p.get("externalPath"):
+            postings.setdefault(p["externalPath"].rsplit("_", 1)[-1], p)
 
     def job(item) -> Job:
         pid, p = item
@@ -581,7 +687,7 @@ def fetch_workday(board: str, get=None, search=(), wanted=None, known=None, cap=
         if wanted and not wanted(j.title):
             return j  # listed, not read: the title filter drops it anyway
         return _unread_if_refused(lambda: _workday_read(j, api, p["externalPath"], get), j)
-    return Listed(_details(list(postings.items()), job), cut_terms=cut)
+    return _read_so_far(_details(list(postings.items()), job), cut, stopped)
 
 
 def search_totals(source: str, board: str, terms: list[str], get=None) -> dict[str, int] | None:
@@ -879,10 +985,11 @@ _SR_LINK = re.compile(r'<a\s[^>]*href="(https://jobs\.smartrecruiters\.com/[^/"]
                       r'<h4[^>]*>(.*?)</h4>', re.S)
 
 
-def _sr_listed(board: str, term: str, get, cap: int) -> list[tuple[str, str, str]]:
+def _sr_listed(board: str, term: str, get, cap: int, found: dict | None = None) -> list[tuple[str, str, str]]:
     """(id, title, link) of every role the careers site lists for a search term (all of them for ""), up to cap.
-    Pages are asked for one at a time until one adds nothing new: the site doesn't say how many there are."""
-    found: dict[str, tuple[str, str, str]] = {}
+    Pages are asked for one at a time until one adds nothing new: the site doesn't say how many there are. `found`,
+    when given, is filled page by page, so it holds what was read when a page fails."""
+    found = {} if found is None else found
     page = 0
     while len(found) < cap:
         query = f"search={quote(term)}&page={page}" if term else f"page={page}"
@@ -900,13 +1007,21 @@ def fetch_smartrecruiters(board: str, get=None, search=(), wanted=None, known=No
     role, up to `cap`, with no terms), reading in full the ones whose titles pass `wanted` and aren't `known`."""
     get = get or get_text
     listed: dict[str, tuple[str, str, str]] = {}
-    cut = []
+    cut, stopped = [], None
     for term in search or [""]:
-        found = _sr_listed(board, term, get, cap)
+        found: dict[str, tuple[str, str, str]] = {}
+        try:
+            _sr_listed(board, term, get, cap, found)
+        except OutOfTime as e:
+            if not (listed or found):
+                raise
+            stopped = e
         if len(found) >= cap:
             cut.append(term)
-        for item in found:
+        for item in list(found.values())[:cap]:
             listed.setdefault(item[0], item)
+        if stopped:
+            break
 
     def job(item) -> Job:
         pid, title, link = item
@@ -917,7 +1032,7 @@ def fetch_smartrecruiters(board: str, get=None, search=(), wanted=None, known=No
         if wanted and not wanted(j.title):
             return j
         return _unread_if_refused(lambda: _sr_read(j, get), j)
-    return Listed(_details(list(listed.values()), job), cut_terms=cut)
+    return _read_so_far(_details(list(listed.values()), job), cut, stopped)
 
 
 def _sr_meta(page: str, prop: str) -> str:
@@ -985,17 +1100,15 @@ def _oracle_remote(r: dict, places: list[str]) -> bool | None:
 def fetch_oracle(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     get = get or get_json
     api, site, pod = _oracle_parts(board)
-    reqs, cut = {}, []
-    for term in search or [""]:
-        def page(offset, term=term):
-            d = _oracle_page(get, api, site, term, offset)
-            return d.get("requisitionList") or [], d.get("TotalJobsCount") or 0
-        results = _search_all(page, ORACLE_PAGE, cap, ORACLE_WORKERS)
-        if results.cut:
-            cut.append(term)
-        for r in results:
-            if r.get("Id"):
-                reqs.setdefault(str(r["Id"]), r)
+
+    def page(term, offset):
+        d = _oracle_page(get, api, site, term, offset)
+        return d.get("requisitionList") or [], d.get("TotalJobsCount") or 0
+    results, cut, stopped = _searched(search, page, ORACLE_PAGE, cap, ORACLE_WORKERS)
+    reqs = {}
+    for r in results:
+        if r.get("Id"):
+            reqs.setdefault(str(r["Id"]), r)
 
     def job(item) -> Job:
         pid, r = item
@@ -1009,7 +1122,7 @@ def fetch_oracle(board: str, get=None, search=(), wanted=None, known=None, cap=S
         if wanted and not wanted(j.title):
             return j
         return _unread_if_refused(lambda: _oracle_read(j, api, site, get), j)
-    return Listed(_details(list(reqs.items()), job, ORACLE_WORKERS), cut_terms=cut)
+    return _read_so_far(_details(list(reqs.items()), job, ORACLE_WORKERS), cut, stopped)
 
 
 def _oracle_page(get, api: str, site: str, term: str, offset: int) -> dict:
@@ -2309,19 +2422,18 @@ def fetch_amazon(board: str, get=None, search=(), wanted=None, known=None, cap=S
     first and up to `cap` a term; its newest with no terms. A result has the role's full text, so nothing more
     is read and `known` isn't needed; a role whose title fails `wanted` is kept without its text."""
     get = get or get_json
-    anywhere, found, cut = _amazon_anywhere(board), {}, []
-    for term in search or [""]:
-        def page(offset, term=term):
-            d = _amazon_page(get, term, offset, anywhere)
-            return d.get("jobs") or [], d.get("hits") or 0
-        results = _search_all(page, AMAZON_PAGE, cap, AMAZON_WORKERS)
-        if results.cut:
-            cut.append(term)
-        for p in results:
-            if p.get("id_icims"):
-                found.setdefault(str(p["id_icims"]), p)
-    return Listed([_amazon_job(p, board, read=not (wanted and not wanted((p.get("title") or "").strip())))
-                   for p in found.values()], cut_terms=cut)
+    anywhere = _amazon_anywhere(board)
+
+    def page(term, offset):
+        d = _amazon_page(get, term, offset, anywhere)
+        return d.get("jobs") or [], d.get("hits") or 0
+    results, cut, stopped = _searched(search, page, AMAZON_PAGE, cap, AMAZON_WORKERS)
+    found = {}
+    for p in results:
+        if p.get("id_icims"):
+            found.setdefault(str(p["id_icims"]), p)
+    return _read_so_far([_amazon_job(p, board, read=not (wanted and not wanted((p.get("title") or "").strip())))
+                         for p in found.values()], cut, stopped)
 
 
 def _amazon_page(get, term: str, offset: int, anywhere: bool) -> dict:
@@ -3000,6 +3112,25 @@ def candidate_home(url: str) -> str | None:
     if not found or found[0] != "workday":
         return None
     return careers_url(*found) + "/userHome"
+
+
+_PAGE_READ = ("smartrecruiters", "avature", "jobvite", "comeet", "sitemap")  # read as web pages, not JSON
+PACE = {"eightfold": EIGHTFOLD_GAP, "amazon": 1.0}  # seconds between a dry run's requests, for sites that mind
+
+
+def default_get(source: str) -> Callable:
+    """The reader a source's fetch and posting use when none is given: JSON, or web pages."""
+    if source == "icims":
+        return lambda url, timeout=ICIMS_TIMEOUT: get_text(url, timeout=timeout)
+    return get_text if source in _PAGE_READ else get_json
+
+
+def metered(source: str, get, seconds: float, gap: float = 0) -> Meter:
+    """A Meter for several reads of one board in a row (a dry run), its requests `gap` seconds apart, and never closer
+    than a site that minds needs (PACE)."""
+    get = get or default_get(source)
+    gap = max(gap, PACE.get(source, 0))
+    return Meter(_paced(get, gap) if gap else get, seconds)
 
 
 def fetch(source: str, board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP,

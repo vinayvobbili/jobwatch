@@ -7,6 +7,7 @@ import json
 import mimetypes
 import os
 import re
+import signal
 import sys
 import tempfile
 import threading
@@ -1523,6 +1524,14 @@ def cmd_why(args, cfg, store):
     print(json.dumps(v, indent=2, ensure_ascii=False) if args.format == "json" else whynot.text(v))
 
 
+def _stop_on_sigterm():
+    """A `kill` ends a long read the way Ctrl-C does: what was found by then is printed."""
+    def interrupt(signum, frame):
+        raise KeyboardInterrupt
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGTERM, interrupt)
+
+
 def cmd_search_words(args):
     """A board's search words: shown, set or cleared (the watchlist is rewritten, the old one kept as .bak), tried
     without saving (--dry-run), and which watched boards' reads are cut (--cut). See searchwords.py."""
@@ -1533,24 +1542,36 @@ def cmd_search_words(args):
     def tracked():  # which roles are tracked already, for a dry run: never creates or writes the database
         return Store(cfg.state, read_only=True) if Path(cfg.state).expanduser().is_file() else None
 
+    def progress(line):  # on stderr, at once, even piped: a dry run takes minutes
+        print(line, file=sys.stderr, flush=True)
+
+    if args.max_seconds <= 0:
+        raise ValueError("--max-seconds is the seconds one board may take: more than 0")
+    if args.gap < 0:
+        raise ValueError("--gap is the seconds between requests: 0 or more")
     if args.cut:
         words = [w for w in (args.board, *args.words) if w]  # with --cut every word given is a word: no board
         if words and not args.dry_run:
             raise ValueError("--cut tries words only with --dry-run (it saves nothing): add it")
-        if args.dry_run:
-            if not words:
-                raise ValueError("name the words to try: jobwatch search-words --cut WORD... --dry-run")
-            store = tracked()
-            try:
-                got = searchwords.try_cut(cfg, store, words, read=args.read,
-                                          progress=lambda line: print(line, file=sys.stderr, flush=True))
-            finally:
-                if store:
-                    store.close()
-            text = searchwords.cut_text
-        else:
-            got, text = searchwords.survey(cfg), searchwords.survey_text
-        print(json.dumps(got, indent=2, ensure_ascii=False) if args.format == "json" else text(got))
+        if not args.dry_run:
+            got = searchwords.survey(cfg, limit=args.max_seconds, progress=progress)
+            print(json.dumps(got, indent=2, ensure_ascii=False) if args.format == "json"
+                  else searchwords.survey_text(got))
+            return
+        if not words:
+            raise ValueError("name the words to try: jobwatch search-words --cut WORD... --dry-run")
+        store = tracked()
+        _stop_on_sigterm()
+        try:
+            # as text, each board's lines are printed as soon as it is done: a run that is stopped has said them
+            got = searchwords.try_cut(
+                cfg, store, words, read=args.read, limit=args.max_seconds, gap=args.gap, progress=progress,
+                show=None if args.format == "json" else lambda text: print(text, flush=True))
+        finally:
+            if store:
+                store.close()
+        if args.format == "json":
+            print(json.dumps(got, indent=2, ensure_ascii=False))
         return
     if not args.board:
         if args.clear or args.dry_run:
@@ -1565,8 +1586,10 @@ def cmd_search_words(args):
         if not words:
             raise ValueError("name a board and the words to try: jobwatch search-words BOARD WORD... --dry-run")
         store = tracked()
+        _stop_on_sigterm()
         try:
-            got = searchwords.try_words(cfg, store, b, words, read=args.read)
+            got = searchwords.try_words(cfg, store, b, words, read=args.read, limit=args.max_seconds,
+                                        gap=args.gap, progress=progress)
         finally:
             if store:
                 store.close()
@@ -4156,6 +4179,10 @@ def build_parser() -> argparse.ArgumentParser:
                    "(default 20)")
     p.add_argument("--cut", action="store_true", help="which watched boards have more roles than a check reads; with "
                    "WORD... --dry-run, try those words on each of them")
+    p.add_argument("--max-seconds", type=float, default=600, metavar="N", help="with --dry-run or --cut, the most "
+                   "seconds spent on one board; what was found by then is kept (default 600)")
+    p.add_argument("--gap", type=float, default=0, metavar="N", help="with --dry-run, seconds between requests to a "
+                   "board, for one that says slow down (Eightfold and Amazon boards are always at least 1 apart)")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_search_words, needs_config=False)
 

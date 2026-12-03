@@ -317,8 +317,12 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
 
     def one(b: Board):
         f, started = cfg.filters_of(b), time.monotonic()
+        meter = None
 
         def read(reader):
+            nonlocal meter
+            if b.search_words:  # each word is more pages and postings: the board's read is held to a time limit
+                reader = meter = sources.Meter(reader or sources.default_get(b.source), searchwords.CHECK_LIMIT)
             return sources.fetch(b.source, b.board, reader, **board_reads(b, f), wanted=lambda t: title_ok(t, f),
                                  known=known.get(b))
         try:
@@ -331,10 +335,13 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
             report.kinds[b.entry] = failures.classify(e)
             return b, None, str(e), None
         took[b.entry] = time.monotonic() - started
+        if meter and meter.spent:  # the list is whole, but not every new posting on it was read
+            unread[b.entry] = f"{meter.spent}: some new postings were left unread, for a later check"
         return b, jobs, None, hosted.ask(b.source, b.board) if (b.source, b.board) in due else None
 
     new: list[Job] = []
     partial: dict[str, str] = {}
+    unread: dict[str, str] = {}
     took: dict[str, float] = {}
     answered: list[tuple[Board, int]] = []  # how many jobs each read: the jobs themselves aren't held past their sync
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -348,6 +355,8 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
             answered.append((b, len(jobs)))
             if b.entry in partial:
                 report.warnings[b.entry] = f"read partway: {partial[b.entry]}"
+            elif b.entry in unread:
+                report.warnings[b.entry] = unread[b.entry]
             up = hosted.answer(b.source, b.board, up) if sources.SOURCES[b.source].hosted else None
             src = sources.SOURCES[b.source]
             for j in jobs:

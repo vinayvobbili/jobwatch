@@ -275,7 +275,8 @@ def test_why_with_words_lists_what_is_asked_and_finds_the_role(opened):
 def test_a_dry_run_counts_what_the_words_add(opened):
     cfg, store = opened()
     got = searchwords.try_words(cfg, store, cfg.boards[0], ["robotics", "compiler", "clerk"], get=board(BIG))
-    assert got["plain"] == {"terms": [], "read": 1000, "cut": True}
+    assert {k: got["plain"][k] for k in ("terms", "read", "cut", "partial")} == {"terms": [], "read": 1000,
+                                                                                 "cut": True, "partial": ""}
     assert [(w["word"], w["total"], w["read"], w["cut"], w["matching"], w["missed"]) for w in got["words"]] == [
         ("robotics", 1, 1, False, 1, 1), ("compiler", 2, 2, False, 1, 1), ("clerk", 1005, 1000, True, 0, 0)]
     assert (got["missed"], got["untracked"], got["passing"]) == (2, 2, None)
