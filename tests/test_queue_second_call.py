@@ -178,4 +178,10 @@ def test_the_script_times_a_cold_and_a_warm_call(seeded, capsys):
     assert seeded.main(["--jobs", "60", "--queued", "6", "--unscored", "2", "--runs", "2", "--profile"]) == 0
     out = capsys.readouterr().out
     assert out.splitlines()[0].startswith("cold") and "(6 cards)" in out
-    assert "warm" in out and "why each job has no score" in out  # the stages that took any time
+    assert any(line.startswith("warm") for line in out.splitlines())  # which stages show depends on the machine
+
+
+def test_the_report_lists_only_the_stages_that_took_any_time(seeded):
+    out = seeded.report([(0.25, {"why each job has no score": 0.01, "pay sources": 0.001}), (0.1, {})], 6)
+    assert out.splitlines() == ["cold    0.25s  (6 cards)", "         0.01s  why each job has no score",
+                                "warm    0.10s  (6 cards)"]
