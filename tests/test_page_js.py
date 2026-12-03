@@ -520,9 +520,10 @@ console.log(JSON.stringify(urls.map(safeUrl)));
 
 
 def page_const(name: str) -> str:
-    """One top-level const's source from the page's script (to the first line ending in ';' at its depth)."""
+    """One top-level const's source from the page's script (to the first line ending in ';' at its depth, a trailing
+    comment allowed)."""
     page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
-    m = re.search(rf"^const {name} = .*?;$", page, re.S | re.M)
+    m = re.search(rf"^const {name} = .*?;(?:[ \t]+//[^\n]*)?$", page, re.S | re.M)
     assert m, f"no const {name} in the page"
     return m.group(0)
 
@@ -1230,7 +1231,7 @@ def test_the_city_in_an_ask_first_line_links_to_the_companys_jobs_there(tmp_path
     the words are unchanged, and a line without the city (or with no link) is plain text."""
     js = tmp_path / "citylink.js"
     js.write_text(page_function("cityLinked") + page_function("adviceLine") + page_const("VERDICT_ICON")
-                  + page_function("verdictLine") + """
+                  + page_const("NO_BOTTOM_LINE") + "\n" + page_function("verdictLine") + """
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity) });
 const icon = name => ({ svg: name });
 const text = "Queue it, ask first: Initech has an office near Denver; role is on-site Austin, TX: " +
@@ -1266,7 +1267,7 @@ def test_a_score_it_first_card_draws_in_amber_with_the_gauge(tmp_path):
     each get a class of their own and the gauge icon; a queued job still shows the Why row."""
     js = tmp_path / "scorefirst.js"
     js.write_text(page_function("cityLinked") + page_function("adviceLine") + page_const("VERDICT_ICON")
-                  + page_function("verdictLine") + """
+                  + page_const("NO_BOTTOM_LINE") + "\n" + page_function("verdictLine") + """
 const h = (tag, attrs, ...kids) => ({ tag, cls: attrs?.class, title: attrs?.title, kids: kids.flat(Infinity) });
 const icon = name => ({ svg: name });
 const advice = { action: "score", reasons: ["the posted pay goes up to $195K"], though: [], codes: ["pay"] };
