@@ -91,6 +91,7 @@ from . import (
     rolekinds,
     scan,
     scorecontext,
+    scoredrift,
     scorestate,
     scorestats,
     searchwords,
@@ -1030,6 +1031,8 @@ def cmd_scores(args, cfg, store):
         return _closed_saved(store)
     if args.recompute:
         return _recompute(args, cfg, store)
+    if args.drift:
+        return _drift(args, cfg, store)
     if not (cfg.resume and cfg.resume.is_file()):
         raise ConfigError("set `resume:` in the watchlist to a resume file to score fit")
     if (args.keys or args.all or args.apply) and not args.story_check:
@@ -1067,6 +1070,16 @@ def cmd_scores(args, cfg, store):
             print("No decision made yet.")
     else:
         _scores_status(cfg, store)
+
+
+def _drift(args, cfg, store):
+    """`scores --drift`: the scores' spread week by week and what changed under them (scoredrift.py), read only."""
+    split = date.fromisoformat(args.split) if args.split else None
+    sources = scoredrift.context_sources(cfg) if cfg.resume and cfg.resume.is_file() else None
+    jobs = store.db.execute("SELECT key, json_extract(data, '$.title') AS title, first_seen FROM jobs").fetchall()
+    titles = {r["key"]: r["title"] or "" for r in jobs}
+    seen = {r["key"]: datetime.fromisoformat(r["first_seen"]).astimezone().date() for r in jobs}
+    print("\n".join(scoredrift.render(scoredrift.rows(store), titles, split, sources, seen)))
 
 
 def _recompute(args, cfg, store):
@@ -3292,6 +3305,13 @@ def build_parser() -> argparse.ArgumentParser:
                       help="after shortlist-ai changes how verdicts become a number (its weights or core caps), work "
                       "each job's newest score out again from its own verdicts with the scorer in use: free, no model "
                       "call. A dry run unless --apply: how many change, by how much, and the moved ones (--limit N)")
+    what.add_argument("--drift", action="store_true",
+                      help="why the scores moved, read only: their spread week by week, by who scored and the "
+                      "context sent, jobs scored more than once by what changed between, the mix of roles, and "
+                      "what the 90+ scores rest on")
+    p.add_argument("--split", default=None, metavar="DAY",
+                   help="with --drift: compare the mix of roles before and from this day (default: the first score "
+                   "made with facts or stories)")
     p.add_argument("--json", action="store_true", help="with --show-context: as JSON")
     p.add_argument("keys", nargs="*", metavar="KEY", help="with --story-check: only these jobs")
     p.add_argument("--all", action="store_true", help="with --story-check --apply: every scored job")
@@ -4365,7 +4385,7 @@ def _run(argv: list[str] | None):
         # opened without changing the file at all (but `resolve --apply` and `--name` write); so are the story check's
         # and the recompute's dry runs (`scores --story-check` or `--recompute` without --apply)
         read_only = (getattr(args, "read_only", False) or getattr(args, "story_check", False)
-                     or getattr(args, "recompute", False)
+                     or getattr(args, "recompute", False) or getattr(args, "drift", False)
                      or (getattr(args, "read_only_when_dry", False) and args.dry_run)) \
             and not getattr(args, "apply", False) and not getattr(args, "name", None)
         if read_only and not Path(cfg.state).expanduser().is_file():
