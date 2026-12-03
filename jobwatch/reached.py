@@ -61,6 +61,7 @@ def find(store, rows: list[tuple], today: date | None = None, now: datetime | No
     today, now = today or date.today(), now or datetime.now()
     keys = [j.key for j, _ in rows]
     history, stored = store.status_history(keys), store.rounds_for(keys)
+    deleted = store.declined_rounds(keys, "deleted")  # a round the person deleted: its line is no evidence
     out: dict[str, dict] = {}
     for job, rec in rows:
         evidence, held, days, seen = [], [], [], set()
@@ -81,7 +82,7 @@ def find(store, rows: list[tuple], today: date | None = None, now: datetime | No
             days.append(r["day"])
             evidence.append(f"{timeline.label(r['kind'])} scheduled {day_text(r['day'], today)}, not marked done"
                             + (" (its time had passed)" if timeline.held(r, now) else ""))
-        told = timeline.new_proposals(rec, mine, today)
+        told = timeline.new_proposals(rec, mine, today, deleted.get(job.key, []))
         if told:
             held += told
             days += [r["day"] for r in told]

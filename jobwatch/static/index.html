@@ -6598,18 +6598,23 @@ const roundShades = [];
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape" || !roundShades.length) return;
   e.stopImmediatePropagation(); e.preventDefault();
-  roundShades[roundShades.length - 1].close();
+  const top = roundShades[roundShades.length - 1];
+  (top.escape || top.close)();
 }, true);
 function roundShade(label, extra = "") {
   const shade = h("div", { class: "overlay rescore-shade rounds-shade", style: "display:flex" });
   const box = h("div", { class: "dialog rounds-dialog " + extra, role: "dialog", "aria-modal": "true", "aria-label": label });
   const was = document.activeElement;
-  const entry = { close: () => { roundShades.splice(roundShades.indexOf(entry), 1); shade.remove(); was?.focus?.(); } };
+  const entry = { close: () => {
+    const at = roundShades.indexOf(entry);
+    if (at < 0) return;
+    roundShades.splice(at, 1); shade.remove(); was?.focus?.();
+  } };
   shade.onclick = e => { if (e.target === shade) entry.close(); };
   shade.append(box);
   document.body.append(shade);
   roundShades.push(entry);
-  return { box, close: entry.close };
+  return { box, close: entry.close, onEscape: fn => { entry.escape = fn; } };  // when Esc means more than closing
 }
 
 // The form to add a round or change one: kind (with what each kind is), date, time, how long, who, where, outcome and
@@ -6739,44 +6744,76 @@ function roundsEmpty() {
   return h("div", { class: "rempty" }, icon("calendar", 26), h("div", {}, h("b", {}, "No rounds yet"),
     h("div", { class: "muted" }, "Add the first round when you have an interview, or set a next step.")));
 }
-const roundsDismissed = () => { try { return JSON.parse(remembered("rounds.found.dismissed", "{}")); } catch { return {}; } };
-function dismissRoundsFound(id, n) { remember("rounds.found.dismissed", JSON.stringify({ ...roundsDismissed(), [id]: n })); }
+// "Not now" on rounds the notes suggest is kept by jobwatch, not this browser: each offer by its application, day and
+// kind, so it stays away after a reload and under any address, and only a line that says something new is offered.
+const offersIn = groups => groups.flatMap(g => g.rounds.map(r => ({ key: g.key, day: r.day, kind: r.kind })));
+const putRoundsAway = proposals => api("/api/rounds/found/dismiss", { proposals });
 
-// What the dated lines of the notes suggest, to read before anything is added: ticked rounds are written when you say so.
+// What the dated lines of the notes suggest, to read before anything is added: ticked rounds are written when you say
+// so. "Not now", Close and Esc put the offers away (a click beside the dialog only closes it).
 function openFoundRounds(groups, done) {
-  const { box, close } = roundShade("Rounds found in your notes");
+  const { box, close, onEscape } = roundShade("Rounds found in your notes");
   const total = groups.reduce((n, g) => n + g.rounds.length, 0), ticked = new Set(groups.map(g => g.key));
   const add = h("button", { class: "btn primary", type: "button" });
+  const problem = h("p", { class: "error", role: "alert", hidden: true });
+  const failed = text => { problem.textContent = text; problem.hidden = false; };
   const sync = () => { add.disabled = !ticked.size; add.replaceChildren(`Add rounds to ${ticked.size} application${ticked.size === 1 ? "" : "s"}`); };
   add.onclick = async () => {
     add.disabled = true;
     try {
       const r = await api("/api/rounds/found", { keys: [...ticked] });
+      const unticked = offersIn(groups.filter(g => !ticked.has(g.key)));
+      if (unticked.length) await putRoundsAway(unticked);
       close(); toast(`Added ${r.added} round${r.added === 1 ? "" : "s"} to your timelines. Edit or delete any of them there.`);
       done(r);
-    } catch (e) { add.disabled = false; toast(e.message); }
+    } catch (e) { add.disabled = false; failed(e.message); }
   };
-  fill(box, h("div", { class: "row", style: "align-items:flex-start" }, h("h2", { style: "flex:1" }, "Rounds found in your notes"), closeButton(close)),
-    h("p", { class: "muted" }, `${total} done round${total === 1 ? "" : "s"} that your notes say were held. They are guesses from your words: read them, untick any application you don't want, and nothing is added until you press the button. Each one is marked "inferred" and can be edited.`),
+  let declining = false, couldNot = false;
+  const decline = async () => {
+    if (couldNot) return close();  // it said why: a second press never leaves the person stuck in the dialog
+    if (declining) return;
+    declining = true;
+    try { await putRoundsAway(offersIn(groups)); close(); done(); }
+    catch (e) { couldNot = true; failed(`These couldn't be put away, so they will be offered again: ${e.message}`); }
+    declining = false;
+  };
+  onEscape(decline);
+  fill(box, h("div", { class: "row", style: "align-items:flex-start" }, h("h2", { style: "flex:1" }, "Rounds found in your notes"), closeButton(decline)),
+    h("p", { class: "muted" }, `${total} done round${total === 1 ? "" : "s"} that your notes say were held. They are guesses from your words: read them, untick any application you don't want, and nothing is added until you press the button. Each one is marked "inferred" and can be edited. What you leave out, or close with Not now, isn't offered again.`),
     h("div", { class: "rfound" }, groups.map(g => h("label", { class: "rfgroup" },
       h("input", { type: "checkbox", checked: true, onchange: e => { e.target.checked ? ticked.add(g.key) : ticked.delete(g.key); sync(); } }),
       h("div", {}, h("b", {}, `${g.company}: ${g.title}`),
         h("ul", {}, g.rounds.map(r => h("li", {}, h("b", {}, r.label), ` · ${roundWhen(r, todayIso(), false)}`,
           r.who ? ` · with ${r.who}` : "", r.note ? h("div", { class: "muted small" }, `“${r.note}”`) : null))))))),
-    h("div", { class: "row actions" }, add, h("button", { class: "btn", type: "button", onclick: close }, "Not now")));
+    problem,
+    h("div", { class: "row actions" }, add, h("button", { class: "btn", type: "button", onclick: decline }, "Not now")));
   sync();
+}
+// A button that runs once at a time: a second press while it waits does nothing (two "Review" presses once opened two
+// dialogs, one behind the other). What goes wrong is said.
+function onceButton(attrs, label, run) {
+  const button = h("button", { type: "button", ...attrs }, label);
+  button.onclick = async () => {
+    button.disabled = true;
+    try { await run(); } catch (e) { toast(e.message); }
+    button.disabled = false;
+  };
+  return button;
 }
 // On Applications: one dismissible line when the notes of any application say rounds were held.
 function roundsFoundStrip(d) {
   const f = d.rounds_found;
-  if (!f || !f.rounds || roundsDismissed().all >= f.rounds) return null;
+  if (!f || !f.rounds) return null;
+  const gone = () => { d.rounds_found = null; strip.remove(); };
   const strip = h("div", { class: "rstrip", role: "status" }, icon("sparkle", 16),
     h("span", {}, h("b", {}, `Found ${f.rounds} round${f.rounds === 1 ? "" : "s"} in your notes`),
       ` across ${f.applications} application${f.applications === 1 ? "" : "s"}. Review them to fill in your timelines; nothing is added on its own.`),
-    h("button", { class: "btn small primary", type: "button", onclick: async () => {
-      try { openFoundRounds((await api("/api/rounds/found")).applications.map(a => ({ ...a, key: a.key })), () => render()); }
-      catch (e) { toast(e.message); } } }, "Review"),
-    h("button", { class: "btn ghost small", type: "button", onclick: () => { dismissRoundsFound("all", f.rounds); strip.remove(); } }, "Not now"));
+    onceButton({ class: "btn small primary" }, "Review", async () => {
+      const groups = (await api("/api/rounds/found")).applications;
+      if (!groups.length) return gone();
+      openFoundRounds(groups, () => { gone(); render(); });
+    }),
+    onceButton({ class: "btn ghost small", title: "Don't offer these again" }, "Not now", async () => { await putRoundsAway(f.proposals); gone(); }));
   return strip;
 }
 
@@ -6847,13 +6884,18 @@ function roundsSection(j, onChange = () => {}) {
       title: "Record an interview you have, had or are waiting to schedule", onclick: () => { adding = !adding; draw(); } }, icon("plus", 13), "Add round");
     const form = adding ? roundForm(rs, { state: "scheduled" }, { label: "Add round", cancel: () => { adding = false; draw(); },
       submit: async v => { try { await ctx.act({ action: "add", fields: v }); adding = false; draw(); toast("Round added."); } catch { /* told */ } } }) : null;
-    const proposed = rs.proposed || [], hide = roundsDismissed()[j.key] >= proposed.length;
-    const offer = proposed.length && !hide ? h("div", { class: "rstrip" }, icon("sparkle", 16),
+    const proposed = rs.proposed || [];
+    const reread = async () => {
+      try { j.rounds = (await api("/api/job?key=" + encodeURIComponent(j.key))).rounds; detailsDirty = true; onChange(j.rounds); draw(); }
+      catch (e) { toast(e.message); }
+    };
+    const found = [{ key: j.key, company: j.company, title: j.title,
+      rounds: proposed.map(p => ({ ...p, label: p.label || (rs.kinds.find(k => k.id === p.kind) || {}).label || "Interview" })) }];
+    const offer = proposed.length ? h("div", { class: "rstrip" }, icon("sparkle", 16),
       h("span", {}, h("b", {}, `Found ${proposed.length} round${proposed.length === 1 ? "" : "s"} in your notes`), ". Look them over before adding."),
-      h("button", { class: "btn small", type: "button", onclick: () => openFoundRounds([{ key: j.key, company: j.company, title: j.title,
-        rounds: proposed.map(p => ({ ...p, label: p.label || (rs.kinds.find(k => k.id === p.kind) || {}).label || "Interview" })) }],
-        async () => { try { j.rounds = (await api("/api/job?key=" + encodeURIComponent(j.key))).rounds; detailsDirty = true; onChange(j.rounds); draw(); } catch (e) { toast(e.message); } }) }, "Review"),
-      h("button", { class: "btn ghost small", type: "button", onclick: () => { dismissRoundsFound(j.key, proposed.length); draw(); } }, "Not now")) : null;
+      h("button", { class: "btn small", type: "button", onclick: () => openFoundRounds(found, reread) }, "Review"),
+      onceButton({ class: "btn ghost small", title: "Don't offer these again" }, "Not now",
+        async () => { await putRoundsAway(offersIn(found)); await reread(); })) : null;
     fill(box, h("div", { class: "d-head rhead" }, icon("users", 14), "Interview rounds",
       n && rs.chip ? h("span", { class: "rchip", title: roundsTip(rs) }, roundsDots(rs), h("span", {}, rs.chip)) : null,
       h("span", { style: "flex:1" }), addBtn), offer, form, n ? roundsList(rs, ctx) : roundsEmpty());

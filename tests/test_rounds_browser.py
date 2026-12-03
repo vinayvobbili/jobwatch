@@ -32,6 +32,12 @@ def open_details(page, key=KEY):
     sync_api.expect(page.locator("#dialog .rounds")).to_be_visible(timeout=10000)
 
 
+def note(watchlist, line):
+    store = Store(config.load(watchlist).state)
+    store.add_note(KEY, line)
+    store.close()
+
+
 def soon(days=3):
     return (date.today() + timedelta(days=days)).isoformat()
 
@@ -123,29 +129,72 @@ def test_rounds_in_the_notes_are_offered_not_added_and_can_be_dismissed(page, wa
     offer.get_by_role("button", name="Not now").click()
     sync_api.expect(rounds.locator(".rstrip")).to_have_count(0)
     page.keyboard.press("Escape")
-    open_details(page)  # remembered by the browser
+    page.evaluate("localStorage.clear()")  # jobwatch keeps it, not this browser
+    open_details(page)
     sync_api.expect(page.locator("#dialog .rounds .rstrip")).to_have_count(0)
-    page.evaluate("localStorage.clear()")
+    note(watchlist, "2026-11-19: Technical interview with Sam Ortiz done.")  # something new is offered again
     open_details(page)
     page.locator("#dialog .rounds .rstrip").get_by_role("button", name="Review").click()
     sync_api.expect(page.locator(".rounds-dialog")).to_contain_text("nothing is added until you press the button")
     page.locator(".rounds-dialog").get_by_role("button", name="Add rounds to 1 application").click()
     nodes = page.locator("#dialog .rounds .rnode")
     sync_api.expect(nodes.nth(0)).to_contain_text("inferred from your notes")
-    sync_api.expect(nodes.nth(0)).to_contain_text("with Dana Lee")
+    sync_api.expect(nodes.nth(0)).to_contain_text("with Sam Ortiz")
+    sync_api.expect(nodes).to_have_count(2)  # the one reviewed and "later rounds": not the one put away
 
 
-def test_the_applications_page_offers_the_notes_rounds_once_for_everything(page, watchlist):
-    seed(watchlist, note="2026-11-12: Recruiter screen with Dana Lee done, went well.")
+def open_applications(page):
     page.goto(page.url.split("#")[0] + "#applied")
     page.reload()
     page.wait_for_load_state("networkidle")
+
+
+def offered(page, watchlist):
+    seed(watchlist, note="2026-11-12: Recruiter screen with Dana Lee done, went well.")
+    open_applications(page)
     strip = page.locator(".rstrip")
     sync_api.expect(strip).to_contain_text("Found 1 round in your notes across 1 application")
-    strip.get_by_role("button", name="Not now").click()
-    page.reload()
-    page.wait_for_load_state("networkidle")
+    return strip
+
+
+def stays_away(page, watchlist):
+    sync_api.expect(page.locator(".rounds-dialog")).to_have_count(0)
     sync_api.expect(page.locator(".rstrip")).to_have_count(0)
+    page.evaluate("localStorage.clear()")  # another browser, or the same page under another name
+    open_applications(page)
+    sync_api.expect(page.locator(".pipeline")).to_be_visible()
+    sync_api.expect(page.locator(".rstrip")).to_have_count(0)
+    assert Store(config.load(watchlist).state).rounds_for() == {}  # nothing was added
+    assert page.errors == []
+
+
+def test_the_applications_page_offers_the_notes_rounds_once_for_everything(page, watchlist):
+    offered(page, watchlist).get_by_role("button", name="Not now").click()
+    stays_away(page, watchlist)
+
+
+@pytest.mark.parametrize("how", ["Not now", "Close", "Escape"])
+def test_declining_the_found_rounds_dialog_puts_the_line_away_for_good(page, watchlist, how):
+    offered(page, watchlist).get_by_role("button", name="Review").click()
+    dialog = page.locator(".rounds-dialog")
+    sync_api.expect(dialog).to_contain_text("Recruiter screen")
+    if how == "Escape":
+        page.keyboard.press("Escape")
+    else:
+        dialog.get_by_role("button", name=how).click()
+    stays_away(page, watchlist)
+
+
+def test_review_pressed_twice_opens_one_dialog_and_a_click_beside_it_declines_nothing(page, watchlist):
+    strip = offered(page, watchlist)
+    page.evaluate("const b = [...document.querySelectorAll('.rstrip button')].find(b => b.textContent === 'Review');"
+                  "b.click(); b.click()")
+    sync_api.expect(page.locator(".rounds-dialog")).to_have_count(1)
+    page.mouse.click(5, 5)  # the shade beside the dialog: closed, not declined
+    sync_api.expect(page.locator(".rounds-dialog")).to_have_count(0)
+    sync_api.expect(strip).to_have_count(1)
+    strip.get_by_role("button", name="Review").click()
+    sync_api.expect(page.locator(".rounds-dialog")).to_have_count(1)
 
 
 def test_the_company_page_shows_the_chip_and_opens_the_timeline(page, watchlist):

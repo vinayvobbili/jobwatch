@@ -1921,7 +1921,23 @@ def cmd_backup(args, cfg, store):
 
 def cmd_notes(args, cfg, store):
     """`notes KEY...`: the note and the notes replaced; --undo brings back the last replaced one; --from-backup reads
-    the note out of an archive, and --restore writes it back in front of the one there now (--dry-run: show only)."""
+    the note out of an archive, and --restore writes it back in front of the one there now (--dry-run: show only);
+    --reword changes one passage of it."""
+    if args.reword is not None or args.to is not None:
+        if args.reword is None or args.to is None:
+            raise ValueError("--reword OLD goes with --to NEW")
+        if args.undo or args.from_backup or args.restore:
+            raise ValueError("--reword changes the note: not with --undo, --from-backup or --restore")
+        if len(args.keys) != 1:
+            raise ValueError("--reword takes the one job: jobwatch notes KEY --reword OLD --to NEW")
+        job, _ = store.find(args.keys[0])
+        before, after = store.reword_note(job.key, args.reword, args.to, dry_run=args.dry_run)
+        print(f"{job.key}: {args.reword!r}\n  now reads: {args.to!r}")
+        if args.dry_run:
+            print("Dry run: nothing changed.")
+        elif after != before:
+            print(f"The note as it was is kept: `jobwatch notes {job.key} --undo` brings it back.")
+        return
     if args.undo:
         if args.from_backup or args.restore:
             raise ValueError("--undo brings back a replaced note; --from-backup and --restore read a backup: not both")
@@ -3547,16 +3563,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_backup)
 
     p = sub.add_parser("notes", help="a job's note and the notes `mark --note` replaced; --undo brings the last one "
-                       "back, and --from-backup reads a note out of a backup (--restore writes it back)")
+                       "back, --reword changes one passage, and --from-backup reads a note out of a backup (--restore "
+                       "writes it back)")
     p.add_argument("keys", nargs="+", metavar="KEY", help="the jobs: key, posting id, or company when it names one")
     p.add_argument("--undo", action="store_true", help="bring back the note the last replacement dropped (the note "
                    "there now takes its place in the history, so undoing again goes back)")
+    p.add_argument("--reword", metavar="OLD", help="change one passage of the note, with --to: OLD has to be in it "
+                   "exactly once, every other character stays, and --undo brings the note back as it was")
+    p.add_argument("--to", metavar="NEW", help="with --reword: what the passage should say")
     p.add_argument("--from-backup", metavar="ARCHIVE", help="read these jobs' notes from a backup archive (a file, or "
                    "the day it was made, YYYY-MM-DD, in --dest) without touching the database, and show them next "
                    "to the notes now")
     p.add_argument("--restore", action="store_true", help="with --from-backup: write the archived note back, "
                    "followed by the note now, so nothing newer is lost (the one replaced goes to the history)")
-    p.add_argument("--dry-run", action="store_true", help="with --restore: show what would change, and change nothing")
+    p.add_argument("--dry-run", action="store_true",
+                   help="with --restore or --reword: show what would change, and change nothing")
     p.add_argument("--dest", type=Path, help="with a day for --from-backup: the backup folder (default: as `backup`)")
     p.set_defaults(func=cmd_notes)
 

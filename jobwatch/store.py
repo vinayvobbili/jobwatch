@@ -364,6 +364,14 @@ CREATE TABLE IF NOT EXISTS interview_rounds (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS interview_rounds_key ON interview_rounds (key);
+CREATE TABLE IF NOT EXISTS round_declined (
+    key TEXT NOT NULL,
+    day TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT '',
+    why TEXT NOT NULL,
+    at TEXT NOT NULL,
+    PRIMARY KEY (key, day, kind)
+);
 CREATE TABLE IF NOT EXISTS story_evidence (
     key TEXT PRIMARY KEY,
     result TEXT NOT NULL,
@@ -623,6 +631,8 @@ class Store:
                     "CREATE TEMP TABLE closed_confirmed (key TEXT, closed TEXT, confirmed_at TEXT, how TEXT)")
             if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='interview_rounds'").fetchone():
                 self.db.execute("CREATE TEMP TABLE interview_rounds (key TEXT)")  # none recorded: has_rounds is 0
+            if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='round_declined'").fetchone():
+                self.db.execute("CREATE TEMP TABLE round_declined (key TEXT, day TEXT, kind TEXT, why TEXT)")
             if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='merged_keys'").fetchone():
                 self.db.execute("CREATE TEMP TABLE merged_keys (old TEXT, new TEXT, at TEXT)")  # none merged
             copymark.register(path, self.db)
@@ -1260,7 +1270,7 @@ class Store:
                 db.execute("DELETE FROM scores WHERE key=? AND resume=?", (new, r["resume"]))
                 db.execute("UPDATE scores SET key=? WHERE key=? AND resume=?", (new, old, r["resume"]))
         moved = ["score_failures", "score_skipped", "drafts", "comps", "story_evidence", "note_history",
-                 "status_history", "interview_rounds", *([] if scored else ["score_stale"])]
+                 "status_history", "interview_rounds", "round_declined", *([] if scored else ["score_stale"])]
         for table in moved:  # OR IGNORE: where `new` has its own, that one stands
             db.execute(f"UPDATE OR IGNORE {table} SET key=? WHERE key=?", (new, old))
         for table in ("scores", "score_stale", *moved, "backfill_tried", "read_tried", "list_unplaced",
@@ -1715,6 +1725,24 @@ class Store:
         self.track(job.key, note=last["note"])
         return last["note"], len((rec.get("note") or "").strip())
 
+    def reword_note(self, key: str, old: str, new: str, dry_run: bool = False) -> tuple[str, str]:
+        """Change one passage of a job's note and leave every other character as it is (a sentence that reads as
+        something it isn't, a typo). The passage has to be there exactly once. The note as it was goes to the history,
+        so `notes KEY --undo` brings it back. Returns the note before and after."""
+        job, rec = self.find(key)
+        before = rec.get("note") or ""
+        if not old.strip() or not new.strip():
+            raise ValueError("give the passage as it is and what it should say")
+        if (found := before.count(old)) != 1:
+            raise ValueError(f"{job.key}: that passage is in the note {found} times, not once: nothing changed")
+        after = before.replace(old, new)
+        if after != before and not dry_run:
+            with self.db:
+                self.db.execute("INSERT INTO note_history (key, note, replaced_at) VALUES (?, ?, ?)",
+                                (job.key, before, _now()))
+                self.db.execute("UPDATE jobs SET note=? WHERE key=?", (after, job.key))
+        return before, after
+
     def add_note(self, key: str, text: str):
         """Add a dated line to the note, keeping what's there (the recruiter's name, what was said before). A line
         that starts with its own date keeps that one: news recorded a few days late."""
@@ -1810,9 +1838,33 @@ class Store:
                                day=None if old["day"] else date.today().isoformat())
 
     def delete_round(self, key: str, round_id: int):
-        self.get_round(key, round_id)
+        """Delete a round the person doesn't want: its day and kind are remembered, so the notes that say it was held
+        don't propose it again."""
+        old = self.get_round(key, round_id)
         with self.db:
             self.db.execute("DELETE FROM interview_rounds WHERE id=?", (round_id,))
+        if old["day"]:
+            self.decline_rounds([(key, old["day"], old["kind"])], "deleted")
+
+    def decline_rounds(self, items: list[tuple[str, str, str]], why: str):
+        """Remember rounds the person said no to, each (job key, day, kind), so they aren't proposed from the notes
+        again: `why` is "deleted" (they removed the round) or "dismissed" (they put the offer away). Deleted stays
+        deleted."""
+        with self.db:
+            self.db.executemany(
+                "INSERT INTO round_declined (key, day, kind, why, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT "
+                "(key, day, kind) DO UPDATE SET why=excluded.why, at=excluded.at WHERE round_declined.why!='deleted'",
+                [(*item, why, _now()) for item in items])
+
+    def declined_rounds(self, keys: list[str] | None = None, why: str | None = None) -> dict[str, list[dict]]:
+        """The rounds said no to, by job key (all jobs when `keys` is None; only those with this `why`, when given):
+        day, kind, why."""
+        out: dict[str, list[dict]] = {}
+        wanted = None if keys is None else set(keys)
+        for r in self.db.execute("SELECT key, day, kind, why FROM round_declined"):
+            if (wanted is None or r["key"] in wanted) and (why is None or r["why"] == why):
+                out.setdefault(r["key"], []).append({"day": r["day"], "kind": r["kind"], "why": r["why"]})
+        return out
 
     def sync_rounds(self, key: str):
         """Keep the meetings the application's next step names as scheduled rounds (source next_step). A scheduled

@@ -2229,7 +2229,7 @@ class App:
             return {"applications": [
                 {"key": key, "title": store.find(key)[0].title, "company": store.find(key)[0].display_company,
                  "status": rec["status"], "rounds": [{**p, "label": timeline.label(p["kind"])} for p in props]}
-                for key, rec, props in timeline.proposals(store) if props]}
+                for key, rec, props in timeline.proposals(store, offered=True) if props]}
         return self._with_store(run)
 
     def post_rounds_found(self, body) -> dict:
@@ -2238,7 +2238,17 @@ class App:
         if not (isinstance(keys, list) and keys and all(isinstance(k, str) for k in keys)):
             raise ApiError("send the keys of the applications to add rounds to")
         return self._with_store(lambda cfg, store: {
-            "added": timeline.apply(store, timeline.proposals(store, keys))})
+            "added": timeline.apply(store, timeline.proposals(store, keys, offered=True))})
+
+    def post_rounds_dismiss(self, body) -> dict:
+        """"Not now" on the offer: the `proposals` shown (each by key, day and kind) aren't offered again (see
+        timeline.dismiss)."""
+        def run(cfg, store):
+            try:
+                return {"dismissed": timeline.dismiss(store, body.get("proposals"))}
+            except (ValueError, KeyError) as e:
+                raise ApiError(str(e.args[0])) from None
+        return self._with_store(run)
 
     def post_remind(self, body) -> dict:
         """A one-off reminder from an application's bell: title, due (YYYY-MM-DDTHH:MM, this computer's time) and an
@@ -3147,6 +3157,7 @@ ROUTES = {
     ("POST", "/api/rounds"): App.post_rounds,
     ("GET", "/api/rounds/found"): App.get_rounds_found,
     ("POST", "/api/rounds/found"): App.post_rounds_found,
+    ("POST", "/api/rounds/found/dismiss"): App.post_rounds_dismiss,
     ("POST", "/api/snooze"): App.post_snooze,
     ("POST", "/api/remind"): App.post_remind,
     ("POST", "/api/score"): App.post_score,

@@ -81,6 +81,36 @@ def test_undo_twice_goes_back_and_with_nothing_replaced_it_says_so(cfg, watchlis
         cli.main([*c, "notes", "platform-engineer", "--undo"])
 
 
+def test_reword_changes_one_passage_and_undo_brings_the_note_back(cfg, watchlist, capsys):
+    c = ("-c", str(watchlist))
+    args = (*c, "notes", "staff-engineer", "--reword", "recruiter screen done.", "--to", "spoke with the recruiter.")
+    assert "Dry run: nothing changed." in run(capsys, *args, "--dry-run").out
+    assert note_of(cfg, "staff-engineer") == LONG
+    assert "--undo` brings it back" in run(capsys, *args).out
+    assert note_of(cfg, "staff-engineer") == LONG.replace("recruiter screen done.", "spoke with the recruiter.")
+    run(capsys, *c, "notes", "staff-engineer", "--undo")
+    assert note_of(cfg, "staff-engineer") == LONG
+
+
+def test_reword_that_only_lengthens_the_end_can_still_be_undone(cfg, watchlist, capsys):
+    c = ("-c", str(watchlist))
+    run(capsys, *c, "notes", "staff-engineer", "--reword", "onsite set.", "--to", "onsite set. Friday.")
+    run(capsys, *c, "notes", "staff-engineer", "--undo")
+    assert note_of(cfg, "staff-engineer") == LONG
+
+
+@pytest.mark.parametrize("old, why", [("never said this", "0 times"), ("2026-10-", "3 times")])
+def test_reword_refuses_a_passage_that_is_not_there_exactly_once(cfg, watchlist, old, why):
+    with pytest.raises(SystemExit, match=why):
+        cli.main(["-c", str(watchlist), "notes", "staff-engineer", "--reword", old, "--to", "x"])
+    assert note_of(cfg, "staff-engineer") == LONG
+
+
+def test_reword_needs_both_halves(cfg, watchlist):
+    with pytest.raises(SystemExit, match="--to"):
+        cli.main(["-c", str(watchlist), "notes", "staff-engineer", "--reword", "done."])
+
+
 def test_the_mcp_tool_refuses_to_replace_a_note_unless_told_to(cfg, watchlist, monkeypatch):
     mcp = pytest.importorskip("jobwatch.mcp_server")
     monkeypatch.setenv("JOBWATCH_CONFIG", str(watchlist))

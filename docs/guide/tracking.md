@@ -27,8 +27,10 @@ jobwatch applications --status rejected --status withdrawn --reached interview  
 
 `--add-note` is how to record news. `--note` replaces the whole note, history included, so it says how much it
 replaced; the replaced note is kept, and `jobwatch notes KEY --undo` brings it back (`jobwatch notes KEY` lists the
-notes replaced). A note lost before that, or longer ago, can be read from a backup without touching the database, and
-written back in front of the note there now so nothing newer is lost:
+notes replaced). To change one passage and leave the rest as it is, give it and what it should say:
+`jobwatch notes KEY --reword "Call went wel." --to "Call went well."` (the passage has to be in the note exactly once;
+`--dry-run` shows it, `--undo` reverses it). A note lost before that, or longer ago, can be read from a backup without
+touching the database, and written back in front of the note there now so nothing newer is lost:
 
 ```
 jobwatch notes c1 c2 --from-backup 2026-11-24                    # the archived notes next to the ones now
@@ -528,12 +530,18 @@ contact](contacts.md#people-who-arent-on-linkedin) instead, and their `--url` li
 ### Rounds from your notes
 
 If you already kept notes, jobwatch can propose the rounds they describe. It reads the dated History lines for a round
-that was held ("2026-11-12: Recruiter screen with Dana Lee done, went well") and skips lines about setting one up. A line that
-mentions CodeSignal, HackerRank, a coding assessment or assignment, a take-home or an online assessment is proposed as
-a **coding assignment** (unless it only says one was sent, is due or is awaited). It
-only proposes: the Applications tab shows a dismissible "Found N rounds in your notes" line, **Review** lists them,
-and nothing is written until you press **Add**. Each added round is tagged "inferred from your notes" until you edit it.
-From a terminal:
+that was held ("2026-11-12: Recruiter screen with Dana Lee done, went well") and skips lines about setting one up. A line
+that records a message (a thank-you, a follow-up, an email or text, "sent to the panel") is not a round, and neither is
+one that points back at a round you already have ("spoke with Dana after the panel"). A line that mentions CodeSignal,
+HackerRank, a coding assessment or assignment, a take-home or an online assessment is proposed as a **coding
+assignment** (unless it only says one was sent, is due or is awaited). It only proposes: the Applications tab shows a
+dismissible "Found N rounds in your notes" line, **Review** lists them, and nothing is written until you press **Add**.
+Each added round is tagged "inferred from your notes" until you edit it.
+
+**Not now** (on the line or in the list, and Close or Esc there) puts those offers away for good, as does leaving an
+application unticked when you add the others. A round you delete is never proposed again. Only a line that says
+something new, another day or another kind of round, brings an offer back. From a terminal (`--backfill` still lists
+the ones you put away):
 
 ```
 jobwatch rounds --backfill                          # what it would add, for every application; writes nothing

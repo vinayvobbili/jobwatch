@@ -334,8 +334,7 @@ def test_infer_reads_done_rounds_from_the_history_and_skips_scheduling_lines():
         ("2026-11-12", "recruiter_screen", "Dana Lee", "Went well"),
         ("2026-11-19", "hiring_manager", "", ""),
         ("2026-11-24", "system_design", "Pat Kim, Lee Cho", "Went well"),
-        ("2026-11-25", "panel", "", ""),  # "the loop"
-    ]
+    ]  # the thank-you of 11/25 is a message, not a round
     assert all(r["state"] == "done" and r["source"] == "inferred" for r in found)
     assert "scheduled" not in found[1]["note"] and found[0]["note"].startswith("Recruiter screen with Dana Lee")
 
@@ -395,7 +394,122 @@ def test_an_undated_first_line_can_start_with_its_day():
 def test_new_proposals_leave_out_rounds_you_already_have(store):
     r = rec(note=HISTORY)
     have = [stored(day="2026-11-12", kind="recruiter_screen")]
-    assert [p["day"] for p in timeline.new_proposals(r, have, TODAY)] == ["2026-11-19", "2026-11-24", "2026-11-25"]
+    assert [p["day"] for p in timeline.new_proposals(r, have, TODAY)] == ["2026-11-19", "2026-11-24"]
+
+
+@pytest.mark.parametrize("line", [
+    "2026-11-12: 11/12: a second thank-you sent to the panel, this time with Dana Lee copied.",
+    "2026-11-12: Thank-you note sent after the loop.",
+    "2026-11-12: Sent a thank-you to everyone I met on the panel.",
+    "2026-11-12: Thanks email to the panel done.",
+    "2026-11-12: Follow-up email sent to the panel.",
+    "2026-11-12: Resent my follow-up to the people I met in the loop.",
+    "2026-11-12: Dana texted: the panel went well.",
+    "2026-11-12: Emailed Pat Kim, who I spoke with in the screen.",
+    "2026-11-12: Sent to the interviewers I talked with in the technical round.",
+    "2026-11-12: Emailed the recruiter about the take-home.",
+    "2026-11-12: Sent a thank-you for the coding assessment.",
+])
+def test_a_message_about_a_round_is_not_a_round_that_was_held(line):
+    assert timeline.infer(rec(note=line), TODAY) == []
+
+
+@pytest.mark.parametrize("line, kind", [
+    ("2026-11-12: Panel done, thank-you sent.", "panel"),
+    ("2026-11-12: Recruiter screen done and sent a thank-you to Dana.", "recruiter_screen"),
+    ("2026-11-12: 11/12 HM round: Sam asked how we sent alerts.", "hiring_manager"),
+    ("2026-11-12: Technical interview done after Sam sent the problem.", "technical"),
+    ("2026-11-12: Follow-up interview with Dana Lee done.", ""),
+    ("2026-11-12: Took the CodeSignal test, sent a thank-you.", "coding_assessment"),
+    ("2026-11-12: Sent the take-home solution to Dana.", "coding_assessment"),
+])
+def test_a_round_that_was_held_still_counts_when_the_line_mentions_a_message(line, kind):
+    [r] = timeline.infer(rec(note=line), TODAY)
+    assert (r["day"], r["kind"]) == ("2026-11-12", kind)
+
+
+@pytest.mark.parametrize("line", [
+    "2026-11-19: Spoke with Dana Lee after the panel.",
+    "2026-11-19: Debriefed with Dana about the panel.",
+    "2026-11-19: Spoke with Dana after the 11/17 panel, an answer comes next week.",
+    "2026-11-19: Where it stands: 11/17 panel done, Sam Ortiz is lined up for 11/27.",
+    "2026-11-19: Talked with Dana about the interview.",
+])
+def test_a_line_that_points_back_at_a_round_you_have_proposes_no_second_one(line):
+    assert timeline.new_proposals(rec(note=line), [stored(day="2026-11-17", kind="panel")], TODAY) == []
+    both = rec(note=f"2026-11-17: Panel done. {line}")  # the round is only proposed itself: still one
+    assert [p["day"] for p in timeline.new_proposals(both, [], TODAY)] == ["2026-11-17"]
+
+
+@pytest.mark.parametrize("line, kind", [
+    ("2026-11-19: Second technical round done.", "technical"),
+    ("2026-11-19: Technical round done after the screen.", "technical"),
+    ("2026-11-19: Second panel done, they asked about the panel before it.", "panel"),
+    ("2026-11-19: System design done, we talked about the call center.", "system_design"),
+])
+def test_a_later_round_of_its_own_is_still_proposed(line, kind):
+    have = [stored(day="2026-11-10", kind="technical"), stored(day="2026-11-11", kind="recruiter_screen"),
+            stored(day="2026-11-12", kind="panel")]
+    assert [(p["day"], p["kind"]) for p in timeline.new_proposals(rec(note=line), have, TODAY)] == [
+        ("2026-11-19", kind)]
+
+
+@pytest.mark.parametrize("line", ["2026-11-12: Technical interview with Will Park done.",
+                                  "2026-11-12: Will Park ran the technical interview: done."])
+def test_someone_named_will_does_not_make_a_held_round_sound_like_one_to_come(line):
+    assert [p["kind"] for p in timeline.infer(rec(note=line), TODAY)] == ["technical"]
+
+
+def test_what_will_happen_is_still_not_a_round():
+    assert timeline.infer(rec(note="2026-11-12: Dana will call when the technical round is done."), TODAY) == []
+
+
+def test_a_line_pointing_back_with_no_such_round_on_record_is_proposed():
+    [p] = timeline.new_proposals(rec(note="2026-11-19: Spoke with Dana after the panel."), [], TODAY)
+    assert (p["day"], p["kind"]) == ("2026-11-19", "panel")
+
+
+SCREEN = "Recruiter screen with Dana Lee done, went well."
+
+
+def test_a_round_you_deleted_is_not_proposed_again(store):
+    store.add_note(KEY, SCREEN)
+    timeline.apply(store, timeline.proposals(store, [KEY]))
+    [r] = store.rounds_for([KEY])[KEY]
+    timeline.change(store, KEY, "delete", r["id"])
+    assert timeline.proposals(store, [KEY])[0][2] == []  # the line is still in the note
+    assert timeline.payload(store, *store.find(KEY))["proposed"] == []
+    assert timeline.found_counts(store, store.applications())["rounds"] == 0
+    store.add_note(KEY, "2026-11-12: Technical interview done.")  # another day, another round: offered
+    assert [p["kind"] for p in timeline.proposals(store, [KEY])[0][2]] == ["technical"]
+
+
+def test_offers_put_away_stay_away_until_the_notes_say_something_new(store):
+    store.add_note(KEY, f"2026-11-10: {SCREEN}")
+    found = timeline.found_counts(store, store.applications())
+    assert (found["rounds"], found["applications"]) == (1, 1)
+    assert timeline.dismiss(store, found["proposals"]) == 1
+    assert timeline.found_counts(store, store.applications()) == {"rounds": 0, "applications": 0, "proposals": []}
+    assert timeline.payload(store, *store.find(KEY))["proposed"] == []
+    assert timeline.proposals(store, [KEY], offered=True)[0][2] == []
+    assert len(timeline.proposals(store, [KEY])[0][2]) == 1  # asked for by name (`rounds --backfill`), still there
+    store.add_note(KEY, "2026-11-12: Technical interview done.")
+    assert [p["day"] for p in timeline.found_counts(store, store.applications())["proposals"]] == ["2026-11-12"]
+
+
+def test_putting_an_offer_away_does_not_undo_that_the_round_was_deleted(store):
+    store.add_note(KEY, f"2026-11-10: {SCREEN}")
+    timeline.apply(store, timeline.proposals(store, [KEY]))
+    timeline.change(store, KEY, "delete", store.rounds_for([KEY])[KEY][0]["id"])
+    timeline.dismiss(store, [{"key": KEY, "day": "2026-11-10", "kind": "recruiter_screen"}])
+    assert timeline.proposals(store, [KEY])[0][2] == []
+
+
+@pytest.mark.parametrize("bad", [None, [], "x", [{}], [{"key": KEY}], [{"key": KEY, "day": "soon", "kind": ""}],
+                                 [{"key": KEY, "day": "2026-11-10", "kind": "lunch"}]])
+def test_putting_offers_away_needs_each_ones_job_day_and_kind(store, bad):
+    with pytest.raises(ValueError):
+        timeline.dismiss(store, bad)
 
 
 def test_the_backfill_proposes_and_applies_only_for_the_keys_named(store, watchlist, capsys):
@@ -631,6 +745,21 @@ def test_the_page_adds_and_changes_rounds_and_offers_the_backfill(watchlist, ser
     assert app.get_job({"key": [key]})["rounds"]["items"][0]["inferred"] is True
     with pytest.raises(ApiError, match="send the keys"):
         app.post_rounds_found({})
+
+
+def test_the_page_puts_an_offer_away(watchlist, server):
+    app = App(watchlist)
+    key = app.post_add({"company": "Initech", "title": "Field Engineer", "status": "applied",
+                        "note": "2026-11-12: Recruiter screen with Pat Kim done."})["key"]
+    offered = app.get_applications({})["rounds_found"]["proposals"]
+    assert offered == [{"key": key, "day": "2026-11-12", "kind": "recruiter_screen"}]
+    assert app.post_rounds_dismiss({"proposals": offered}) == {"dismissed": 1}
+    assert app.get_applications({})["rounds_found"]["rounds"] == 0
+    assert app.get_rounds_found({}) == {"applications": []}
+    assert app.get_job({"key": [key]})["rounds"]["proposed"] == []
+    assert app.post_rounds_found({"keys": [key]}) == {"added": 0}  # what was put away is never written by a click
+    with pytest.raises(ApiError, match="proposals"):
+        app.post_rounds_dismiss({})
 
 
 def test_the_company_view_carries_each_jobs_summary(watchlist, server):

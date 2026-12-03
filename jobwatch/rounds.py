@@ -52,6 +52,11 @@ def kind_from_text(text: str | None) -> str:
     return next((k for k, rx in _KIND_RES if rx.search(t)), "")
 
 
+def kind_words(kind: str, text: str) -> re.Match | None:
+    """Where a text first uses the words of this kind of round, or None."""
+    return dict(_KIND_RES)[kind].search(text)
+
+
 def default_length(round_id: str | None, text: str | None = None) -> int:
     """The minutes a meeting of this kind lasts when no end time, stored length or length in its words says:
     30 for a recruiter screen or an informal chat, else 60. The kind is the round, or else what the text names."""

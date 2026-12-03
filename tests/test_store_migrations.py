@@ -47,6 +47,7 @@ BASE = {
     "note_history": "id key note replaced_at",
     "status_history": "id key status at",
     "interview_rounds": "id key kind state day time length who mode outcome note source created_at",
+    "round_declined": "key day kind why at",
     "story_evidence": "key result checked_at",
     "merged_keys": "old new at",
     "score_stale": "key marked_at reason",

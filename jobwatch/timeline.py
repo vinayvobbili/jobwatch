@@ -7,6 +7,8 @@ that says no more), day, time, length, who, mode, outcome, note, and where it ca
              scheduled round, and when the step is replaced a round whose time has passed becomes done
   you        added or edited by hand (the Details dialog, `jobwatch rounds`, the MCP tool)
   inferred   proposed from the dated History lines by `jobwatch rounds --backfill`, written only on --apply
+A round the person deleted, or an offer they put away, is remembered by day and kind (store.declined_rounds), so
+the same line doesn't offer it again.
 
 `build` joins the stored rounds with the meeting the application's next step names right now (so an application
 that was never synced shows its next round too) and says which round is next. `infer` reads the dated History
@@ -253,10 +255,24 @@ _ANY_DAY = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?(?![\d/])")
 _SENTENCE = re.compile(r"(?<=[.;!?])\s+|\s+[-–—]\s+")
 # A sentence that says the round was held (done, went well, we spoke) ...
 _HELD = re.compile(r"\b(?:done|completed|finished|interviewed|spoke|talked|met|debriefed|went (?:well|badly|fine|ok)|"
-                   r"did (?:well|great|fine)|thank-?you (?:note |email )?(?:sent|written)|sent (?:a )?thank-?you)\b"
-                   r"|\bround:", re.I)
-# ... unless it is about setting one up, waiting on it, or one that did not happen.
-_SETTING_UP = re.compile(r"\b(?:schedul\w*|invit\w*|availab\w*|book(?:ed|ing)|confirm\w*|will|would|upcoming|next|"
+                   r"did (?:well|great|fine))\b|\bround:", re.I)
+# A message written or sent is not a round, whatever round it is about: "thank-you sent to the panel", "texted: the
+# loop went well", "emailed everyone I met". Held words count only ahead of the first sign of one ("Panel done,
+# thank-you sent"). A coding assignment is itself sent in, so there only the messaging words count, not "sent".
+_MESSAGING = (r"\bthank[- ]?you|\bthanks (?:note|e-?mail)|\bfollow[- ]?up (?:note|e-?mail|message|text)|"
+              r"\bfollow(?:ed|ing)[- ]up\b|\b(?:e-?mailed|texted|messaged|forwarded)\b|\bwrote (?:to|back)\b|"
+              r"\b(?:e-?mail|text|message) (?:from|to)\b")
+_MESSAGE = re.compile(_MESSAGING, re.I)
+_MESSAGE_OR_SENT = re.compile(_MESSAGING + r"|\bre-?sent\b|\bsent\b(?=[^,:]{0,60}?\bto\b)|"
+                              r"\b(?:e-?mail|text|message|note|recap|follow[- ]?up) sent\b", re.I)
+# A sentence that points back at a round already had ("spoke with Dana after the panel", "debriefed about the loop").
+_BACK = re.compile(r"\b(?:after|since|following|about|regarding|(?:feedback|debrief) (?:on|from|for))\s+"
+                   r"(?:the|that|my|our)\s+(?:[\w/'’-]+\s+){0,2}?(?:panel|on-?site|loop|screen|round|interview|call)\b"
+                   r"|\b(?:panel|loop|interview|round) (?:feedback|debrief)\b", re.I)
+BACK_DAYS = 60  # how long before the line the round it points back at can be
+# ... unless it is about setting one up, waiting on it, or one that did not happen. ("Will Park" is a person.)
+_SETTING_UP = re.compile(r"\b(?:schedul\w*|invit\w*|availab\w*|book(?:ed|ing)|confirm\w*|"
+                         r"(?<!with )will(?!(?-i: [A-Z][a-z]))|would|upcoming|next|"
                          r"waiting|reminder|to (?:set|arrange)|send dates|propos\w*|reply|replied|draft\w*|"
                          r"ask(?:ed)? (?:the |them )?(?:for|to)|tomorrow|prep(?:are)? for|form|"
                          r"did not|didn't|no-?show|cancel\w*|postpon\w*|reschedul\w*|if passed|not happen)\b", re.I)
@@ -292,26 +308,52 @@ def _day_in(match: re.Match, near: date) -> date | None:
         return None
 
 
+def _compatible(a: str, b: str) -> bool:
+    """Whether two rounds' kinds can be the same round's: equal, or either of no known kind."""
+    return not a or not b or a == b
+
+
+def _says_held(sentence: str, kind: str) -> bool:
+    """Whether a sentence about a round of this kind says it happened (and isn't only about a message)."""
+    if kind == CODING:  # "took the CodeSignal test" needs no held-word; being sent or awaiting one is not held
+        about, message = rounds.kind_words(CODING, sentence), _MESSAGE.search(sentence)
+        return not _CODING_PENDING.search(sentence) and not (message and message.start() < about.start())
+    held_word, message = _HELD.search(sentence), _MESSAGE_OR_SENT.search(sentence)
+    return bool(held_word) and not (message and message.start() < held_word.start())
+
+
+def _only_points_back(sentence: str, kind: str) -> bool:
+    """Whether the only mention of a round of this kind is one pointing back at it ("after the panel")."""
+    if not any(_compatible(kind_from_text(m.group(0)), kind) for m in _BACK.finditer(sentence)):
+        return False
+    rest = _BACK.sub(" ", sentence)
+    return kind_from_text(rest) != kind if kind else not _GENERIC.search(rest)
+
+
 def infer(rec: dict, today: date | None = None) -> list[dict]:
     """The rounds an application's dated History lines say were held, as proposals (state done, source inferred,
     sorted by day), at most one for each day and kind. A line counts when one of its sentences names a round and
-    says it happened ("11/13 HM round: Sam asked about ..."), not when it is about setting one up or waiting.
-    The day is the one inside the sentence ("the 11/13 call"), else the line's own; a future day is never a held
-    round. `who` is the people after "with"; the sentence itself is kept (shortened) as the note."""
+    says it happened ("11/13 HM round: Sam asked about ..."), not when it is about setting one up or waiting, or
+    records a message (a thank-you, a follow-up, an email or text). The day is the one inside the sentence ("the
+    11/13 call"), else the line's own; a future day is never a held round. `who` is the people after "with"; the
+    sentence itself is kept (shortened) as the note."""
+    return [p for p, _, _ in _read(rec, today)]
+
+
+def _read(rec: dict, today: date | None = None) -> list[tuple[dict, set[str], bool]]:
+    """infer's proposals, each with what says it may be a round already had: the days its sentences name, and
+    whether they only point back at one."""
     today = today or date.today()
     found: list[dict] = []
+    named: list[set[str]] = []
+    back: list[bool] = []
     for day_text, text in _entries(rec.get("note")):
         lead = _LEAD_DAY.match(text)
         if not (logged := date.fromisoformat(day_text) if day_text else today if lead else None):
             continue  # an undated line says when only by starting with its day ("11/13 HM round: ...")
         for sentence in _SENTENCE.split(text):
             kind = kind_from_text(sentence)
-            if _SETTING_UP.search(sentence):
-                continue
-            if kind == CODING:  # "took the CodeSignal test" needs no held-word; being sent or awaiting one is not held
-                if _CODING_PENDING.search(sentence):
-                    continue
-            elif not _HELD.search(sentence):
+            if _SETTING_UP.search(sentence) or not _says_held(sentence, kind):
                 continue
             if not kind and not _GENERIC.search(sentence):
                 continue
@@ -324,26 +366,50 @@ def infer(rec: dict, today: date | None = None) -> list[dict]:
             if lead and plain.startswith(lead.group(0).strip()):
                 plain = plain[len(lead.group(0).strip()):].lstrip(" :-–—")
             who = who_from_text(sentence)
-            same = next((r for r in found if r["day"] == on.isoformat()
-                         and (not r["kind"] or not kind or r["kind"] == kind)), None)
-            if same:
+            days, points_back = {d.isoformat() for d in inside}, _only_points_back(sentence, kind)
+            at = next((i for i, r in enumerate(found) if r["day"] == on.isoformat()
+                       and _compatible(r["kind"], kind)), None)
+            if at is not None:
+                same = found[at]
                 same["kind"], same["who"] = same["kind"] or kind, same["who"] or who
+                named[at] |= days
+                back[at] = back[at] and points_back
                 continue
             outcome = "Not moving forward" if _FAILED.search(sentence) else "Went badly" if _BAD.search(
                 sentence) else "Went well" if _WELL.search(sentence) else ""
             found.append({"kind": kind, "state": "done", "day": on.isoformat(), "time": "", "length": None,
                           "who": who, "mode": mode_from_text(sentence), "outcome": outcome,
                           "note": plain[:MAX_NOTE].rstrip(), "source": "inferred"})
-    return sorted(found, key=lambda r: r["day"])
+            named.append(days)
+            back.append(points_back)
+    return sorted(zip(found, named, back, strict=True), key=lambda x: x[0]["day"])
 
 
-def new_proposals(rec: dict, stored: list[dict], today: date | None = None) -> list[dict]:
-    """infer's proposals the application doesn't have yet: no stored round the same day (of the same kind, or of
-    no kind either side), and not the meeting its next step names."""
-    live = live_meetings(rec, today)
-    return [p for p in infer(rec, today)
-            if not any(r["day"] == p["day"] and (not r["kind"] or not p["kind"] or r["kind"] == p["kind"])
-                       for r in [*stored, *live])]
+def _already_had(proposal: dict, named: set[str], points_back: bool, had: list[dict]) -> bool:
+    """Whether a proposal is one of the rounds `had`: the same day, or an earlier one its lines refer back to (they
+    name its day, or only point back at it). Kinds must be compatible."""
+    day = proposal["day"]
+    earliest = (date.fromisoformat(day) - timedelta(days=BACK_DAYS)).isoformat()
+
+    def referred(had_day: str) -> bool:
+        return had_day < day and (had_day in named or (points_back and had_day >= earliest))
+
+    return any(_compatible(r["kind"], proposal["kind"]) and r.get("day") and (r["day"] == day or referred(r["day"]))
+               for r in had)
+
+
+def new_proposals(rec: dict, stored: list[dict], today: date | None = None,
+                  declined: list[dict] | tuple = ()) -> list[dict]:
+    """infer's proposals the application doesn't have yet: no round of a compatible kind (the same, or none either
+    side) stored, named by its next step or proposed from an earlier line, on that day or on an earlier one the line
+    refers back to. `declined` are the rounds the person said no to (store.declined_rounds: one they deleted, an
+    offer they put away), which count the same way."""
+    had = [*stored, *live_meetings(rec, today), *declined]
+    out: list[dict] = []
+    for proposal, named, points_back in _read(rec, today):
+        if not _already_had(proposal, named, points_back, [*had, *out]):
+            out.append(proposal)
+    return out
 
 
 # -- with the store
@@ -386,10 +452,12 @@ def summaries(store, rows: list[tuple], tls: dict[str, dict] | None = None) -> d
 
 def found_counts(store, rows: list[tuple]) -> dict:
     """How many rounds the notes could add, and to how many of these applications: for the Applications page's
-    one dismissible line."""
-    every = store.rounds_for([j.key for j, _ in rows])
-    counts = [len(new_proposals(rec, every.get(j.key, []))) for j, rec in rows]
-    return {"rounds": sum(counts), "applications": sum(bool(n) for n in counts)}
+    one dismissible line. `proposals` says which they are (key, day, kind), so "Not now" puts away just those."""
+    keys = [j.key for j, _ in rows]
+    every, declined = store.rounds_for(keys), store.declined_rounds(keys)
+    found = [{"key": j.key, "day": p["day"], "kind": p["kind"]} for j, rec in rows
+             for p in new_proposals(rec, every.get(j.key, []), declined=declined.get(j.key, []))]
+    return {"rounds": len(found), "applications": len({f["key"] for f in found}), "proposals": found}
 
 
 def payload(store, job, rec: dict) -> dict:
@@ -401,7 +469,8 @@ def payload(store, job, rec: dict) -> dict:
     return {**tl, "next": tl["next"]["number"] if tl["next"] else None,
             "kinds": [{"id": k, "label": v[0], "help": KIND_HELP[k]} for k, v in rounds.ROUNDS.items()]
             + [{"id": "", "label": "Other interview or call", "help": KIND_HELP[""]}],
-            "proposed": [] if rec.get("status") not in STAGES else new_proposals(rec, stored)}
+            "proposed": [] if rec.get("status") not in STAGES else new_proposals(
+                rec, stored, declined=store.declined_rounds([job.key]).get(job.key, []))}
 
 
 def change(store, key: str, action: str, round_id: int | None = None, **fields) -> dict:
@@ -449,12 +518,29 @@ def flag_next(store, key: str, final: bool) -> int:
     return nxt["id"]
 
 
-def proposals(store, only: list[str] | None = None, today: date | None = None) -> list[tuple[str, dict, list[dict]]]:
-    """The backfill: (key, record, proposed rounds) for each application, or just those named (`only`)."""
+def proposals(store, only: list[str] | None = None, today: date | None = None,
+              offered: bool = False) -> list[tuple[str, dict, list[dict]]]:
+    """The backfill: (key, record, proposed rounds) for each application, or just those named (`only`). A round the
+    person deleted is never proposed again. With `offered` (the page's offer) the ones put away with "Not now" are
+    left out too; asked for outright (`jobwatch rounds --backfill`) they are still listed."""
     keys = {store.find(k)[0].key for k in only} if only else None
     rows = [(j, r) for j, r in store.applications() if keys is None or j.key in keys]
     every = store.rounds_for([j.key for j, _ in rows])
-    return [(j.key, r, new_proposals(r, every.get(j.key, []), today)) for j, r in rows]
+    declined = store.declined_rounds([j.key for j, _ in rows], None if offered else "deleted")
+    return [(j.key, r, new_proposals(r, every.get(j.key, []), today, declined.get(j.key, []))) for j, r in rows]
+
+
+def dismiss(store, offers: list[dict]) -> int:
+    """Put offered rounds away ("Not now"), each by its job's key, day and kind as it was offered: the page doesn't
+    offer them again. A line of the notes that says something else (another day, another kind) is offered as usual.
+    Returns how many; ValueError when one isn't a proposal, with nothing kept."""
+    if not (isinstance(offers, list) and offers and all(
+            isinstance(o, dict) and all(isinstance(o.get(k), str) for k in ("key", "day", "kind")) for o in offers)):
+        raise ValueError("send the proposals to put away: each one's key, day and kind")
+    clean = [(store.find(o["key"])[0].key, date.fromisoformat(o["day"]).isoformat(), rounds.check(o["kind"]))
+             for o in offers]
+    store.decline_rounds(clean, "dismissed")
+    return len(clean)
 
 
 def apply(store, found: list[tuple[str, dict, list[dict]]]) -> int:

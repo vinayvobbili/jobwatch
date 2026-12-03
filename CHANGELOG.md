@@ -17,6 +17,14 @@
   year, because "per year" was read on its own. Words that leave the period open ("per year or grant", "annual or
   total", "a year, not confirmed", "vesting not confirmed") now leave the equity or a dollar bonus "not valued", with
   the reason, and out of the total. A range of equity ("30-40K a year") also gives a range now, not its high end.
+- Fixed: **a thank-you in your notes could be offered as an interview round.** A line that records a message (a
+  thank-you, a follow-up, an email or text, "sent to the panel") is no longer read as a round that was held, nor is one
+  that only points back at a round you already have. Someone named Will no longer makes a line read as a round still to
+  come.
+- Fixed: **"Rounds found in your notes" couldn't be put away.** Not now and Close in the list only closed it, and the
+  line stayed. They now put those offers away for good, kept by jobwatch rather than the browser, and Review opens one
+  list however often it is pressed. A round you delete is never proposed again.
+- `jobwatch notes KEY --reword OLD --to NEW` changes one passage of a note and keeps the note as it was for `--undo`.
 - Fixed: **a tab left open overnight stopped the 6:00 deploy.** `jobwatch deploy --if-idle` skipped with "you are in
   the page" because anything the open page asked for counted as use, and it asks for notices every minute with nobody
   there. Only your own mouse, keys, wheel or touch in the prod page count now.
