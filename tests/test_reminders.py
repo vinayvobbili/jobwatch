@@ -158,7 +158,7 @@ def test_a_snoozed_live_one_keeps_its_reminder(store, osa, status):
 
 
 @pytest.mark.parametrize("text", [
-    "Wait for recruiter; if they ask about the COI, answer", "waiting on Varun", "  Await the screen", "Awaiting word",
+    "Wait for recruiter; if they ask about the COI, answer", "waiting on Dana","  Await the screen", "Awaiting word",
     "Passive: nothing to do", "No action", "no action until they write", "Expect to hear back by Friday",
     "None; let it go unless they reach out", "", None])
 def test_a_waiting_next_step_is_not_something_to_do(text):

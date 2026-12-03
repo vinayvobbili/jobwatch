@@ -660,7 +660,7 @@ like `--status`, and combines with it; `--count` prints just how many jobs the v
 To find a job by something you wrote or were told rather than by company, search the notes:
 
 ```
-jobwatch search anthony              # which application did recruiter Anthony call about?
+jobwatch search casey                # which application did recruiter Casey call about?
 jobwatch search "$101/hr"            # --format json
 ```
 

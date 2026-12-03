@@ -231,13 +231,13 @@ def test_the_page_shows_the_length(watchlist, server):
 
 
 @pytest.mark.parametrize("round_id, words, stored", [
-    ("recruiter_screen", "Call with Jack", 30),      # the bug: no length given kept 60 for a 30 minute booking
-    ("informal", "Coffee with Jack", 30),
-    ("hiring_manager", "Call with Jack", 60),
-    ("panel", "Loop with Jack", 60),
-    ("recruiter_screen", "1 hour call with Jack", 60),
-    ("hiring_manager", "30min Video Interview with Jack", 30),
-    ("recruiter_screen", "45 min call with Jack", 45),
+    ("recruiter_screen", "Call with Sam", 30),      # the bug: no length given kept 60 for a 30 minute booking
+    ("informal", "Coffee with Sam", 30),
+    ("hiring_manager", "Call with Sam", 60),
+    ("panel", "Loop with Sam", 60),
+    ("recruiter_screen", "1 hour call with Sam", 60),
+    ("hiring_manager", "30min Video Interview with Sam", 30),
+    ("recruiter_screen", "45 min call with Sam", 45),
 ])
 def test_a_round_made_from_the_next_step_stores_the_kinds_default(watchlist, capsys, round_id, words, stored):
     soon = date.today() + timedelta(days=3)
