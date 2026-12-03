@@ -408,14 +408,21 @@ without its `jobwatch:<key>` line.
 
 ```
 jobwatch reminders sync    # make Reminders match every follow-up now (also done when `jobwatch ui` starts); safe to repeat
+jobwatch reminders sync --dry-run    # only read: list what a sync would create, update and delete
 ```
+
+With full access to Reminders (System Settings > Privacy & Security > Reminders) for whatever runs jobwatch, it reads
+and writes them through EventKit, in about a second. Without it jobwatch goes through the Reminders app's scripting,
+which can take minutes with a few hundred reminders, long enough that a change from `jobwatch mark` gives up; a sync
+says so when that is the way it went. Only one jobwatch writes Reminders at a time (the page, the command line and the
+MCP server take turns), and one that is surplus, a second copy of an application's open reminder, is deleted.
 
 With this on, each application on the Applications page has a bell: it asks for a title (starting with the company),
 a day and time and an optional note, and adds a one-off reminder with the posting's link. A sync leaves those alone.
 
-The first time, macOS asks whether to let your terminal (or the app running jobwatch) control Reminders. If you
-said no, turn it on under System Settings > Privacy & Security > Automation. A failure never stops what you were
-doing: jobwatch prints one line saying so, once.
+Without that access, the first time macOS asks whether to let your terminal (or the app running jobwatch) control
+Reminders. If you said no, turn it on under System Settings > Privacy & Security > Automation. A failure never stops
+what you were doing: jobwatch prints one line saying so, once.
 
 ## Interviews
 

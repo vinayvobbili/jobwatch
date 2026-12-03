@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **a follow-up reminder could be rewritten as another application's**, leaving two of one and none of the
+  other, when a reminder was added or deleted while jobwatch was reading them. A read now holds only if the list stayed
+  the same throughout, a reminder is changed only when its own notes still name the application, and the page, the
+  command line and the MCP server write Reminders one at a time.
+- Fixed: **`jobwatch mark` could hang for two minutes and then leave the reminder as it was** with a few hundred
+  reminders. With full Reminders access, jobwatch now reads and writes through EventKit, which takes about a second.
+- New: **`jobwatch reminders sync --dry-run`** lists what a sync would create, update and delete, and changes nothing.
 - Fixed: **an interview's "Start here" prep sheet stayed on an earlier round's after the application moved up.** The
   Interviews card and the Details dialog now pick the sheet written for the round ahead, as the round's own button
   already did, and also match it by the kind of round its title or file name says. The sheets of other rounds (dated

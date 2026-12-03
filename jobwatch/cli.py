@@ -2288,13 +2288,26 @@ def cmd_reminders(args, cfg, store):
     if not reminders.enabled(cfg):
         raise ValueError("follow-up reminders are off: add `follow_ups: reminders` to the watchlist "
                          "(macOS only)")
-    _live_only(args, cfg, "reminders sync")
+    dry = getattr(args, "dry_run", False)
+    if not dry:
+        _live_only(args, cfg, "reminders sync")
     try:
-        done = reminders.sync(cfg, store)
+        done = reminders.sync(cfg, store, dry_run=dry)
     except reminders.RemindersError as e:
         raise ValueError(str(e)) from None
-    print(f"Reminders: {done['created']} created, {done['moved']} moved, {done['deleted']} deleted, "
-          f"{done['kept']} already right")
+    if dry:
+        for step in done.get("plan", []):
+            day = f"{datetime.fromtimestamp(step['due']):%Y-%m-%d %H:%M}" if step["due"] else "no day"
+            print(f"  would {step['what']}: {day}  {step['title']}")
+        print(f"Reminders, dry run (nothing changed): {done['created']} to create, {done['moved']} to update, "
+              f"{done['deleted']} to delete, {done['kept']} already right")
+    else:
+        print(f"Reminders: {done['created']} created, {done['moved']} moved, {done['deleted']} deleted, "
+              f"{done['kept']} already right")
+    if done.get("skipped"):
+        print(reminders.left_alone(done["skipped"]))
+    if done.get("via") == "scripting":
+        print(reminders.SLOW)
 
 
 def cmd_calendar(args, cfg, store):
@@ -3788,6 +3801,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("reminders", help="follow-ups in Apple Reminders (follow_ups: reminders in the watchlist)")
     p.add_argument("action", choices=["sync"], help="sync: make Reminders match every follow-up day now "
                    "(creates, moves and completes jobwatch's own reminders only; safe to repeat)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="only read Reminders, and list what a sync would create, update and delete")
     p.add_argument("--really-notify", action="store_true", help=REALLY_HELP)
     p.set_defaults(func=cmd_reminders)
 

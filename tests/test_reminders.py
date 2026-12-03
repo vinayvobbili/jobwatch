@@ -215,13 +215,6 @@ def test_sync_twice_asks_for_the_same_thing(store, osa):
     assert osa.calls[0] == osa.calls[1]
 
 
-def test_the_script_finds_reminders_by_the_marker_and_only_those(store, osa):
-    script = reminders.build_script(reminders.SYNC_BODY, {"items": [], "drop": [], "prune": True})
-    assert "_contains: 'jobwatch:'" in script and r"/^jobwatch:(\S+)$/m" in script
-    # nothing outside `found` is ever deleted, moved or created over: no unmarked reminder is reachable
-    assert script.count("app.delete(") == 2 and "found[" in script and "app.delete(h.r)" in script
-
-
 def test_sync_deletes_by_marker_what_no_longer_qualifies(store, osa):
     key = add(store)
     store.track(key, next_step="")  # no longer has a next step
@@ -229,17 +222,59 @@ def test_sync_deletes_by_marker_what_no_longer_qualifies(store, osa):
     reminders.refresh(cfg_with(), store, [key])
     assert osa.calls[0]["items"] == [] and osa.calls[0]["prune"] is True  # prune deletes every marked key not wanted
     assert osa.calls[1]["drop"] == [key]
-    body = reminders.SYNC_BODY
-    assert "app.delete(h.r)" in body and "found[key]" in body and "completed = true" not in body
 
 
-def test_the_script_holds_reminders_by_id_not_by_position():
-    # a whose-query's q[i] is re-evaluated at each use, so deleting one shifts the rest onto the wrong reminders
-    assert "q[i]" not in reminders.SYNC_BODY and "byId(ids[i])" in reminders.SYNC_BODY
+def test_nothing_else_writes_while_one_jobwatch_does(store, osa, monkeypatch):
+    # two processes that both read before either writes would each make the same reminder
+    fcntl = pytest.importorskip("fcntl")
+    held = []
+
+    def while_writing(cmd, **kw):
+        with open(f"{store.path}.reminders-lock", "a") as other, pytest.raises(BlockingIOError):
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        held.append(True)
+        return osa(cmd, **kw)
+
+    monkeypatch.setattr(reminders.subprocess, "run", while_writing)
+    key = add(store)
+    reminders.refresh(cfg_with(), store, [key])
+    reminders.sync(cfg_with(), store)
+    assert held == [True, True]
 
 
-def test_one_a_person_finished_for_the_same_day_is_not_made_again():
-    assert "finished by hand for this day" in reminders.SYNC_BODY
+def test_a_writer_that_never_finishes_is_not_waited_on_for_ever(store, osa, monkeypatch, capsys):
+    fcntl = pytest.importorskip("fcntl")
+    monkeypatch.setattr(reminders, "LOCK_WAIT", 0.3)
+    key = add(store)
+    with open(f"{store.path}.reminders-lock", "a") as other:
+        fcntl.flock(other, fcntl.LOCK_EX)
+        reminders.refresh(cfg_with(), store, [key])
+        with pytest.raises(reminders.RemindersError, match="still writing"):
+            reminders.sync(cfg_with(), store)
+    assert osa.calls == [] and "still writing" in capsys.readouterr().err
+
+
+def test_a_dry_run_asks_only_to_read_and_prints_the_plan(store, osa, capsys, monkeypatch):
+    add(store)
+    monkeypatch.setattr(cli, "_live_only", lambda *a: pytest.fail("a dry run writes nothing: any copy may run it"))
+    osa.reply = {"created": 1, "moved": 0, "deleted": 0, "kept": 2, "via": "eventkit",
+                 "plan": [{"what": "create", "title": "Follow up: Initech — Platform Engineer",
+                           "due": reminders.due_epoch("2026-11-20")}]}
+    cli.cmd_reminders(cli.build_parser().parse_args(["reminders", "sync", "--dry-run"]), cfg_with(), store)
+    out = capsys.readouterr().out
+    assert osa.calls[0]["dry"] is True
+    assert "would create: 2026-11-20 09:00  Follow up: Initech — Platform Engineer" in out
+    assert "nothing changed): 1 to create, 0 to update, 0 to delete, 2 already right" in out
+    assert "scripting" not in out
+
+
+def test_the_slow_way_in_is_said(store, osa, capsys):
+    add(store)
+    osa.reply = {"created": 0, "moved": 0, "deleted": 0, "kept": 1, "via": "scripting", "skipped": 2}
+    cli.cmd_reminders(None, cfg_with(), store)
+    reminders.sync_quietly(cfg_with(), store)
+    got = capsys.readouterr()
+    assert reminders.SLOW in got.out and reminders.SLOW in got.err and "2 reminders left alone" in got.out
 
 
 @pytest.mark.parametrize("setting", ["off", "no", None, False])
