@@ -79,7 +79,7 @@ $150K base told vs your $180K-$210K base target; total a year $185K (base + bonu
 ```
 
 Set the optional `pay.target_total` (a number or a range, like `pay.target`) to see how that total sits against what you
-want in all: "...; total a year $185K (base + bonus + equity) is 5% under your $190K-$200K total target". It is
+want in all: "...; total a year $185K (base + bonus + equity) is 3% under your $186K-$196K total target". It is
 shown only, never scored. The weights are unchanged. Hovering a part on the page shows how it was worked
 out (the grant, the vesting assumed) and the words as you typed them.
 

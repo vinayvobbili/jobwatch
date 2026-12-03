@@ -81,7 +81,7 @@ pay:                                      # expected pay from Levels.fyi: off un
   round: 5000                             # rounded up to this (0: not rounded)
   today: 15                               # how many of Today's jobs get looked up
   target: 180000                          # your target base (a year): prep sheets and the Comps pay score (or a range: 180000-210000)
-  target_total: 200000                    # optional: the total a year (base + bonus + equity) you'd like; Comps shows how a job's total compares, never scores on it
+  target_total: 196000                    # optional: the total a year (base + bonus + equity) you'd like; Comps shows how a job's total compares, never scores on it
   floor: 150000                           # your private floor: your own sheet only, never sent to Claude
 suggestions:                              # Companies to watch
   half_life: 30                           # days: a job this old counts half as much as today's

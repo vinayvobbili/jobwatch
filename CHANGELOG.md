@@ -196,8 +196,8 @@
   you did not give says "not given", never 0. What you typed is kept as typed. The pay part of the suggestion still
   scores the **base** (the offer, else the base they gave, else the posted range) against `pay.target`, which is a base
   target; when a bonus or equity could be valued, its line adds "total a year $185K (base + bonus + equity)" beside it,
-  never scored. An optional `pay.target_total` (a number or a range) says how that total compares ("is 5% under your
-  $190K-$200K total target"), also never scored. The weights are unchanged. See Comparing opportunities, "Pay by the
+  never scored. An optional `pay.target_total` (a number or a range) says how that total compares ("is 3% under your
+  $186K-$196K total target"), also never scored. The weights are unchanged. See Comparing opportunities, "Pay by the
   year".
 
 - Changed: **the Applications tab sorts every application into one place: Open or Closed, with Your move beside them.**

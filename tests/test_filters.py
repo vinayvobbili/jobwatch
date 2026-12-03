@@ -122,7 +122,7 @@ def test_named_places_match_as_text():
 
 
 def test_pay_floor_uses_the_top_of_the_range():
-    f = Filters(min_salary=200_000)
+    f = Filters(min_salary=196_000)
     assert reject_reason(job(salary_min=174_000, salary_max=237_000), f) is None
     assert reject_reason(job(salary_min=120_000, salary_max=160_000), f) == "pay $120K–$160K"
     assert reject_reason(job(), f) is None  # pay not listed passes...
@@ -361,8 +361,8 @@ def test_age_hides_only_jobs_jobwatch_cant_tell_are_still_up():
 def test_rejection_names_the_filter():
     """Which filter hid a job, for "hidden by your filters": the same checks as reject_reason, in its order."""
     f = Filters(titles=["engineer"], exclude_titles=["manager"], exclude_departments=["sales"], locations=["remote"],
-                min_salary=200_000, require_salary=True, max_age_days=30, min_fit=60, exclude_companies=["Initech"])
-    ok = dict(locations=["Remote (United States)"], salary_min=200_000, salary_max=250_000)
+                min_salary=196_000, require_salary=True, max_age_days=30, min_fit=60, exclude_companies=["Initech"])
+    ok = dict(locations=["Remote (United States)"], salary_min=196_000, salary_max=246_000)
     old = datetime.now(UTC) - timedelta(days=45)
     low = {"score": 42.0}
     cases = [

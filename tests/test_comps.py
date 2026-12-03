@@ -474,25 +474,25 @@ def test_a_total_target_shows_how_the_total_compares_and_never_drives_the_score(
     store = Store(cfg.state)
     store.set_comp("initech", base="150K", bonus="10% target", equity="$80K RSUs over 4 years")
     plain = pay_of(comps.view(cfg, store)["suggestion"])["Initech"]
-    tracked.write_text(tracked.read_text() + "  target_total: 190K-200K\n")
+    tracked.write_text(tracked.read_text() + "  target_total: 186K-196K\n")
     cfg = config.load(tracked)
-    assert (cfg.pay.target_total, cfg.pay.target_total_max) == (190000, 200000)
+    assert (cfg.pay.target_total, cfg.pay.target_total_max) == (186000, 196000)
     store.set_comp("globex", base="150K")
     s = comps.view(cfg, store)["suggestion"]
     with_total = pay_of(s)["Initech"]
     assert with_total["score"] == plain["score"] == 11
     assert with_total["input"] == ("$150K base told vs your $180K-$210K base target; total a year $185K "
-                                   "(base + bonus + equity) is 5% under your $190K-$200K total target")
+                                   "(base + bonus + equity) is 3% under your $186K-$196K total target")
     assert pay_of(s)["Globex"]["input"] == "$150K base told vs your $180K-$210K base target"  # no total to compare
-    store.set_comp("initech", equity="$120K RSUs over 4 years")  # $150K + $15K + $30K = $195K, the range's middle
+    store.set_comp("initech", equity="$104K RSUs over 4 years")  # $150K + $15K + $26K = $191K, the range's middle
     got = pay_of(comps.view(cfg, store)["suggestion"])["Initech"]["input"]
-    assert got.endswith("total a year $195K (base + bonus + equity) is about at your $190K-$200K total target")
+    assert got.endswith("total a year $191K (base + bonus + equity) is about at your $186K-$196K total target")
     store.close()
 
 
 @pytest.mark.parametrize("pay, want", [
-    ("{target_total: 190000}", (190000, 0)), ("{target_total: 190K-200K}", (190000, 200000)),
-    ("{target_total: 190000, target_total_max: 200000}", (190000, 200000)), ("{}", (0, 0))])
+    ("{target_total: 186000}", (186000, 0)), ("{target_total: 186K-196K}", (186000, 196000)),
+    ("{target_total: 186000, target_total_max: 196000}", (186000, 196000)), ("{}", (0, 0))])
 def test_the_total_target_is_a_number_or_a_range(tmp_path, pay, want):
     path = tmp_path / "jobwatch.yaml"
     path.write_text(f"companies: []\npay: {pay}\n")
@@ -500,8 +500,8 @@ def test_the_total_target_is_a_number_or_a_range(tmp_path, pay, want):
     assert (cfg.pay.target_total, cfg.pay.target_total_max) == want
 
 
-@pytest.mark.parametrize("pay", ["{target_total: 200000-190000}", "{target_total: lots}",
-                                 "{target_total: 190000, target_total_max: 180000}"])
+@pytest.mark.parametrize("pay", ["{target_total: 196000-186000}", "{target_total: lots}",
+                                 "{target_total: 186000, target_total_max: 176000}"])
 def test_a_bad_total_target_is_refused(tmp_path, pay):
     path = tmp_path / "jobwatch.yaml"
     path.write_text(f"companies: []\npay: {pay}\n")

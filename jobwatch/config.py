@@ -1992,8 +1992,8 @@ scoring:
 #   today: 15              # how many of Today's jobs get looked up
 #   target: 180000         # your target BASE a year: the Comps pay score and the prep sheet use it
 #   # target: 180000-210000  # or a range (or target_max: 210000 beside target: 180000)
-#   # target_total: 200000   # optional: the total a year (base + bonus + equity) you'd like; Comps shows how a job's
-#   #                        # total compares, never scores on it (a range works too: 190000-200000)
+#   # target_total: 196000   # optional: the total a year (base + bonus + equity) you'd like; Comps shows how a job's
+#   #                        # total compares, never scores on it (a range works too: 186000-196000)
 #   floor: 150000          # your private floor: on your own sheet only, never sent to Claude
 
 # What you want next: the Comps tab's career part scores jobs against it. Best first; "any" cares about none.
