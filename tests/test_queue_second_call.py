@@ -48,12 +48,13 @@ def test_each_card_says_what_it_said_before_the_shared_work_was_kept(app):
     got = said(app)
     assert len(got) == 8
     # (what the code said before the shared work was kept: the advice, the bottom line's call, why it has no score,
-    # what its score rests on). Globex's jobs on-site in Austin say to ask first; the other towns say skip.
+    # what its score rests on). Globex's jobs on-site in Austin say to ask first; the other towns say skip, and with
+    # no score yet the bottom line says skip too.
     assert {k: (c["advice"] and c["advice"]["action"], c["verdict"] and c["verdict"]["call"],
                 c["unscored"] and c["unscored"]["text"], c["fit_why"]) for k, c in got.items()} == {
         "greenhouse:globex:0": ("ask", "hold", "In line to score · 1st of 21", None),
-        "greenhouse:globex1:1": ("skip", "stretch", "In line to score · 2nd of 21", None),
-        "greenhouse:umbrella2:2": ("skip", "stretch", "In line to score · 3rd of 21", None),
+        "greenhouse:globex1:1": ("skip", "skip", "In line to score · 2nd of 21", None),
+        "greenhouse:umbrella2:2": ("skip", "skip", "In line to score · 3rd of 21", None),
         "greenhouse:globex:3": ("ask", "hold", None, "Covers the services work in posting 3."),
         "greenhouse:globex4:4": (None, "stretch", None, "Covers the services work in posting 4."),
         "greenhouse:umbrella:5": ("skip", "stretch", None, "Covers the services work in posting 5."),
