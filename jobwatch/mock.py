@@ -10,11 +10,12 @@ page): one question at a time, your answer, and short feedback from the chat's m
 - An answer you keep is saved with the job's package (package.py) and shows on its prep sheet as "Practised
   answers".
 
-The page also has a voice mode: the questions are read aloud, you answer out loud, speech.py turns each recording
-into text you can correct, and Finish gives a report. How you spoke (length, pace, filler words) is counted in
-code, not asked of a model; what you said is read by the chat's model against the posting's asks and, where the
-prep sheet you wrote has one, your reference answer. The same number rule applies to the report as to a tightened
-answer. A session is saved with the job only when you choose.
+The page also has a voice mode: the questions are read aloud (by a browser voice that runs on this computer, never
+an online one), you answer out loud, speech.py turns each recording into text you can correct, and Finish gives a
+report. How you spoke (length, pace, filler words) is counted in code, not asked of a model; what you said is read
+by the chat's model against the posting's asks and, where the prep sheet you wrote has one, your reference answer.
+The same number rule applies to the report as to a tightened answer. A session is saved with the job only when you
+choose.
 
 It runs with the chat's backend and model: on this computer, or Claude when chosen (the posting, your resume and
 your stories then go to Anthropic). The instructions are PROMPT and REPORT.

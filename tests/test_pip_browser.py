@@ -1,10 +1,10 @@
 """Pip, the page's mascot, where it is seen every day, in a real browser (headless Chromium through Playwright):
 peeking over the top edge of the loading panel and reading along (the rotating tip stays the focal point, and Pip goes
-with the panel), and beside Today's headline with a mood and one short line that say what is true of the page: still
-fetching, picks waiting, nothing new, postings still being read, everything handled, or something that failed. The
-header is the same size from its first draw, so nothing under it moves as the data arrives. Both read in the light and
-the dark theme, and stand still under prefers-reduced-motion. Screenshots go to JOBWATCH_SHOTS when it is set. The
-data is made up. Skipped where Playwright or its browser isn't installed."""
+with the panel), and at the top right of Today's header with a mood and one short line that say what is true of the
+page: still fetching, picks waiting, nothing new, postings still being read, everything handled, or something that
+failed. The header is the same size from its first draw, so nothing under it moves as the data arrives. Both read in
+the light and the dark theme, and stand still under prefers-reduced-motion. Screenshots go to JOBWATCH_SHOTS when it
+is set. The data is made up. Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_loading_screen_browser's do)
 
 import json
@@ -170,7 +170,7 @@ def layout(page):
 
 
 @pytest.mark.parametrize("name, options", [*THEMES, ("wide", {"viewport": {"width": 1920, "height": 1000}})])
-def test_pip_sits_beside_the_headline_and_nothing_moves_as_the_data_arrives(today, name, options):
+def test_pip_sits_at_the_top_right_and_nothing_moves_as_the_data_arrives(today, name, options):
     page = today(hold=True, **options)
     expect(page.locator(PIP)).to_have_count(1)
     assert mood(page) == "reading"
@@ -186,9 +186,18 @@ def test_pip_sits_beside_the_headline_and_nothing_moves_as_the_data_arrives(toda
     head, pip, title, say = box(page, HEAD), box(page, PIP), box(page, f"{HEAD} h1"), box(page, SAY)
     assert pip["width"] >= 76                                        # clearly visible, not a tiny icon
     assert head["height"] <= 112, head                               # and the cards are not pushed down far
-    assert pip["x"] + pip["width"] <= say["x"]                       # the line is Pip's, beside it
-    assert pip["x"] + pip["width"] <= title["x"]
-    assert page.locator(f"{HEAD} button:not(.pip-btn), {HEAD} a").count() == 0     # nothing but Pip to press
+    bubble, info, bar = box(page, f"{HEAD} .pip-say"), box(page, "#tabInfoBtn"), box(page, "main .fbar")
+    assert bubble["x"] + bubble["width"] <= pip["x"]                 # the line is Pip's, to its left
+    assert pip["x"] + pip["width"] <= info["x"]                      # Pip at the top right, the "i" past it
+    assert info["x"] - (pip["x"] + pip["width"]) <= 24
+    assert abs(title["x"] - bar["x"]) <= 1                           # the headline flush with what is under it
+    assert title["x"] + title["width"] <= bubble["x"]                # and never under the bubble
+    assert abs((info["x"] + info["width"]) - (bar["x"] + bar["width"])) <= 1  # the unit ends where the page does
+    play = box(page, f"{HEAD} button.brief-play")
+    assert play["y"] >= bubble["y"] + bubble["height"]               # Play brief under the bubble
+    assert abs((play["x"] + play["width"]) - (pip["x"] - 12)) <= 3
+    pressable = page.eval_on_selector_all(f"{HEAD} button, {HEAD} a", "all => all.map(b => b.className)")
+    assert sorted(pressable) == sorted(["pip-mute", "pip-btn", "btn brief-play"])
     expect(page.locator(f"{HEAD} h1")).to_have_text("Your best-fit roles, ranked and ready")
     assert say["height"] > 0 and fits(page, SAY)
     inside_the_width(page, HEAD)

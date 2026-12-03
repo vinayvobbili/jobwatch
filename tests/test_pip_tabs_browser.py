@@ -1,7 +1,7 @@
-"""Pip beside the headline of every tab, in a real browser (headless Chromium through Playwright): the same spot and
-size everywhere, each tab with its own pose and prop, and a one-line speech bubble that says something true of the data
-the tab already has, warm and never discouraging. Nothing moves as the data arrives, a failed load gets a worried Pip,
-it reads in the light and the dark theme, stands still under prefers-reduced-motion, and Settings can hide it
+"""Pip at the top right of every tab's header, in a real browser (headless Chromium through Playwright): the same spot
+and size everywhere, each tab with its own pose and prop, and a one-line speech bubble that says something true of the
+data the tab already has, warm and never discouraging. Nothing moves as the data arrives, a failed load gets a worried
+Pip, it reads in the light and the dark theme, stands still under prefers-reduced-motion, and Settings can hide it
 (kept in the watchlist and in this browser). Screenshots go to JOBWATCH_SHOTS when it is set. The data is made up.
 Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_pip_browser's do)
@@ -128,7 +128,7 @@ def with_status(watchlist, status, keys=(ACME,)):
 @pytest.mark.parametrize("name, options", [*THEMES, ("wide", {"viewport": {"width": 1920, "height": 1000}})])
 def test_every_tab_has_pip_in_the_same_spot_at_the_same_size(opened, name, options):
     page = opened(**options)
-    seen, moods = {}, {}
+    seen, moods, bubbles = {}, {}, {}
     for tab in TABS:
         go(page, tab)
         expect(page.locator(PIP)).to_have_count(1)
@@ -140,14 +140,37 @@ def test_every_tab_has_pip_in_the_same_spot_at_the_same_size(opened, name, optio
         assert 0 < len(line) <= 40, (tab, line)
         assert fits(page, SAY), (tab, line)
         no_sideways_scroll(page)
-        head, say = box(page, HEAD), box(page, f"{HEAD} .pip-say")
-        assert say["y"] + say["height"] <= box(page, f"{HEAD} h1")["y"] + 1, tab    # the bubble sits over the headline
+        head, say, bird = box(page, HEAD), box(page, f"{HEAD} .pip-say"), box(page, SPOT)
+        title, info = box(page, f"{HEAD} h1"), box(page, "#tabInfoBtn")
+        assert say["x"] + say["width"] <= bird["x"], tab                            # the bubble, left of Pip
+        assert bird["x"] + bird["width"] <= info["x"], tab                          # Pip top right, before the "i"
+        assert title["x"] + title["width"] <= say["x"] and abs(title["x"] - head["x"]) <= 1, tab  # flush left, clear
+        bubbles[tab] = [round(say["x"] + say["width"]), round(say["y"] - bird["y"]), round(say["height"])]
         assert seen[tab][2] >= 76, tab                                              # clearly visible
         two = tab in ("comps", "referrals", "activity", "applied", "skills", "settings")  # (a longer second line)
         assert head["height"] <= (130 if two else 112), (tab, head)                 # and the page isn't pushed far down
         snap(page, f"pip-tabs-{tab}-{name}")
     assert len({tuple(v) for v in seen.values()}) == 1, seen
+    assert len({tuple(v) for v in bubbles.values()}) == 1, bubbles                  # the bubble's spot and height too
     assert len(set(moods.values())) >= 8, moods                                     # each tab its own feeling
+
+
+@pytest.mark.parametrize("width", [900, 1280, 2560])
+def test_a_long_headline_wraps_beside_the_corner_never_under_it(opened, width):
+    page = opened("company/Acme", viewport={"width": width, "height": 900})
+    if width > 2000:
+        page.evaluate("document.documentElement.dataset.width = 'full'")
+    settle(page)
+    bird = box(page, SPOT)
+    page.eval_on_selector(f"{HEAD} h1", """h => { h.textContent =
+      'Globex International Holdings and Consolidated Subsidiaries of North America, Incorporated'; }""")
+    title, say, acts = box(page, f"{HEAD} h1"), box(page, f"{HEAD} .pip-say"), box(page, f"{HEAD} .pip-acts")
+    assert title["x"] + title["width"] <= min(say["x"], acts["x"]), (title, say, acts)
+    assert box(page, SPOT) == bird                                                  # Pip hasn't budged
+    main, info = box(page, "main"), box(page, "#tabInfoBtn")
+    assert abs((info["x"] + info["width"]) - (main["x"] + main["width"] - 32)) <= 1  # right-aligned with the content
+    no_sideways_scroll(page)
+    snap(page, f"pip-tabs-long-headline-{width}")
 
 
 @pytest.mark.parametrize("tab, mood, line", [
@@ -433,8 +456,10 @@ def test_the_browser_opens_quiet_before_the_settings_arrive(opened):
 def test_the_contact_sheet_of_every_tabs_header(watchlist, jobs, tmp_path, browser):
     # (the `browser` fixture skips where Playwright can't run; the command starts its own, so in another process)
     script = Path(__file__).parent.parent / "scripts" / "screenshots.py"
-    subprocess.run([sys.executable, str(script), "-c", str(watchlist), "-o", str(tmp_path / "sheet"), "--headers",
-                    "--size", "desktop", "--theme", "light"], check=True, capture_output=True, timeout=120)
+    run = subprocess.run([sys.executable, str(script), "-c", str(watchlist), "-o", str(tmp_path / "sheet"), "--headers",
+                          "--size", "desktop", "--theme", "light"], check=True, capture_output=True, text=True,
+                         timeout=120)
+    assert " header: " not in run.stdout, run.stdout                      # no header out of place
     for name in ("pip-tabs-desktop.png", "pip-tabs-poses.png"):
         sheet = tmp_path / "sheet" / name
         assert sheet.read_bytes().startswith(b"\x89PNG") and sheet.stat().st_size > 20_000, name

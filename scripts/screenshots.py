@@ -16,7 +16,10 @@ at 2x, named for the slides that use them (today.png, chat.png, prep.png, ...).
 
 --logo [SIZE] draws only the page's brand mark, as a square logo.png (512 px unless given), for a listing.
 
---headers cuts out every tab's header (the mascot beside the headline) onto one contact sheet for each size.
+--headers cuts out every tab's header (the headline, with the mascot and its bubble at the top right) onto one contact
+sheet for each size, and reports a header whose headline runs into the bubble or whose mascot is out of place.
+
+--brief presses Play brief on Today and takes it being read, by the voice this computer gives it.
 
 The chat scenes show a canned reply (--reply FILE for your own): screenshots never call a model, and never
 check the boards.
@@ -294,10 +297,26 @@ POSES_JS = """theme => {
 }"""
 
 
+HEAD_CHECK_JS = """() => {
+  const box = s => document.querySelector(s)?.getBoundingClientRect();
+  const head = 'main .pagehead.pip-head ';
+  const pip = box(head + '.pip-spot'), say = box(head + '.pip-say');
+  const title = box(head + 'h1'), info = box('#tabInfoBtn');
+  if (!pip?.width || !say?.width) return [];  // the mascot is hidden
+  const wrong = [];
+  if (title.right > say.left + 1) wrong.push('the headline runs into the bubble');
+  if (say.right > pip.left + 1) wrong.push('the bubble is not left of the mascot');
+  if (pip.right > info.left + 1) wrong.push('the mascot is not left of the "i" button');
+  if (info.right > document.documentElement.clientWidth) wrong.push('the corner runs past the window');
+  return wrong;
+}"""
+
+
 def headers(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",), tabs=HEAD_TABS):
-    """Every tab's header (Pip beside the headline) cut out and laid on one contact sheet for each size,
-    pip-tabs-SIZE.png: how the mascot looks from tab to tab without reading twenty pages. Company shows the first
-    watched company. pip-tabs-poses.png has every pose, whatever the data shows today."""
+    """Every tab's header (the headline, with Pip at the top right) cut out and laid on one contact sheet for each
+    size, pip-tabs-SIZE.png: how the mascot looks from tab to tab without reading twenty pages. Company shows the first
+    watched company. pip-tabs-poses.png has every pose, whatever the data shows today. A header out of place
+    (HEAD_CHECK_JS; not on a phone, whose layout differs) is reported."""
     out.mkdir(parents=True, exist_ok=True)
     folder = config.expanduser().resolve().parent
     with serving(config) as url, sync_playwright() as p:
@@ -320,6 +339,8 @@ def headers(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",
                     hide_folder(page, folder)
                     # the theme asked for, whatever the watchlist says
                     page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+                    for wrong in page.evaluate(HEAD_CHECK_JS) if size != "phone" else ():
+                        print(f"{theme}/{size}: {tab} header: {wrong}")
                     box = page.locator(HEAD).bounding_box()
                     clip = {"x": 0, "y": max(0, box["y"] - 10), "width": w, "height": box["height"] + 20}
                     shots.append((theme, tab, page.screenshot(clip=clip, animations="disabled")))
@@ -339,6 +360,45 @@ def headers(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",
         _sheet(browser, poses, out / "pip-tabs-poses.png", 900, columns=1)
         browser.close()
     print(f"Wrote the header sheets to {out}")
+
+
+BRIEF = ".card.brief"
+HEARD_WITHIN = 200_000  # ms: the voice being made (a first download included), then the brief read to its end
+
+
+def briefs(config: Path, out: Path, themes=("light", "dark")):
+    """Today with the morning brief started, in each theme (brief-THEME.png), read by the voice this computer gives
+    it. The first is played to its end, and each prints its state and voice: a check of the real sound path, though the
+    browser is headless and nothing is heard."""
+    out.mkdir(parents=True, exist_ok=True)
+    folder = config.expanduser().resolve().parent
+    with serving(config) as url, sync_playwright() as p:
+        browser = p.chromium.launch()
+        for n, theme in enumerate(themes):
+            w, h = SIZES["desktop"]
+            page = browser.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
+            errors = []
+            page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+            open_tab(page, url, "today")
+            page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.locator("button.brief-play").click()
+            page.wait_for_selector(f"{BRIEF}:not([data-state=writing]):not([data-state=preparing])",
+                                   timeout=HEARD_WITHIN)
+            page.wait_for_timeout(1200)
+            hide_folder(page, folder)
+            page.screenshot(path=out / f"brief-{theme}.png")
+            box = page.locator(BRIEF)
+            state = box.get_attribute("data-state")
+            said = " ".join(box.locator(".brief-voice, .brief-note:visible").all_inner_texts()).strip()
+            if state == "playing" and not n:
+                page.wait_for_selector(f"{BRIEF}:not([data-state=playing])", timeout=HEARD_WITHIN)
+                state = f"playing, then {box.get_attribute('data-state')}"
+            print(f"{theme}: {state}: {said}")
+            for error in errors:
+                print(f"{theme}: script error: {error}")
+            page.close()
+        browser.close()
+    print(f"Wrote the brief's screenshots to {out}")
 
 
 def _sheet(browser, shots, path: Path, width: int, columns: int):
@@ -382,15 +442,19 @@ def main():
     ap.add_argument("--demo", action="store_true", help="the README demo video's scenes (scripts/demo)")
     ap.add_argument("--reply", type=Path, metavar="FILE", help="what the chat answers, instead of a generic reply")
     ap.add_argument("--headers", action="store_true", help="every tab's header, with the mascot, on one contact "
-                    "sheet for each size (pip-tabs-SIZE.png; sizes: desktop unless given)")
+                    "sheet for each size (pip-tabs-SIZE.png; sizes: desktop unless given), reporting one out of place")
     ap.add_argument("--logo", type=int, nargs="?", const=512, metavar="SIZE",
                     help="only the brand mark, as a SIZE-pixel square logo.png (default 512); needs no watchlist")
+    ap.add_argument("--brief", action="store_true", help="Today with the morning brief being read, with this "
+                    "computer's voice (brief-THEME.png), the first one played to its end")
     args = ap.parse_args()
     if args.logo:
         return logo(args.out, args.logo)
     if not args.config:
         ap.error("-c/--config is required (except with --logo)")
     reply = args.reply.read_text(encoding="utf-8").strip() if args.reply else CANNED
+    if args.brief:
+        return briefs(args.config, args.out, tuple(args.theme or ("light", "dark")))
     if args.headers:
         return headers(args.config, args.out, tuple(args.theme or ("light", "dark")),
                        tuple(args.size or ("desktop",)))

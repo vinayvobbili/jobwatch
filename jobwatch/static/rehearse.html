@@ -331,11 +331,12 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
   <div class="opts">
     <label>Seconds to answer <input type="number" id="secs" min="10" max="600" step="10"></label>
     <label><input type="checkbox" id="speak"> Read the question aloud</label>
+    <span id="novoice" role="status" hidden>No voice runs on this computer in this browser, so questions aren't read aloud.</span>
     <label><input type="checkbox" id="record"> Record me</label>
     <label><input type="checkbox" id="shuffle"> Shuffle</label>
     <label><input type="checkbox" id="shaky"> Shaky first</label>
   </div>
-  <div class="hint"><kbd>Space</kbd> starts and stops the answer, <kbd>M</kbd> says it out loud for feedback, <kbd>1</kbd> Smooth, <kbd>2</kbd> OK, <kbd>3</kbd> Shaky, <kbd>&rarr;</kbd> for the next card. The voice is your browser's, and a recording stays in memory until you move on. Only <b>Say it</b> sends anything: the recording goes to jobwatch ui on this computer, which passes it to your speech-to-text endpoint alone and keeps nothing; each try's numbers stay in this browser.</div>
+  <div class="hint"><kbd>Space</kbd> starts and stops the answer, <kbd>M</kbd> says it out loud for feedback, <kbd>1</kbd> Smooth, <kbd>2</kbd> OK, <kbd>3</kbd> Shaky, <kbd>&rarr;</kbd> for the next card. The voice is one of your browser's that runs on this computer (never an online one), and a recording stays in memory until you move on. Only <b>Say it</b> sends anything: the recording goes to jobwatch ui on this computer, which passes it to your speech-to-text endpoint alone and keeps nothing; each try's numbers stay in this browser.</div>
 </main>
 <script>
 const DATA = __CARDS__;
@@ -402,16 +403,43 @@ function counts() {
   for (const c of CARDS) if (ratings[c.q]) n[ratings[c.q]]++;
   return n;
 }
-function say(text) {
-  try { speechSynthesis.cancel(); } catch { /* no voice here */ }
-  if (!prefs.speak || !("speechSynthesis" in window)) return;
-  try { speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch { /* no voice here */ }
+// Read aloud only with a voice that runs on this computer (localService), never the browser's default, which may be one
+// that sends the words to a cloud service. English, the nicer voices first.
+const NOVELTY_VOICE = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Eddy|Flo|Fred|Good News|Grandma|Grandpa|Jester|Junior|Kathy|Organ|Ralph|Reed|Rocko|Sandy|Shelley|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/;
+function localVoice(voices) {
+  const rank = v => (/premium|enhanced|natural/i.test(v.name) ? 8 : 0) + (/^(Ava|Samantha|Zoe|Allison|Serena|Daniel)\b/.test(v.name) ? 4 : 0)
+    + (/^en[-_]US$/i.test(v.lang) ? 2 : 0) + (v.default ? 1 : 0) - (NOVELTY_VOICE.test(v.name) ? 20 : 0);
+  return [...voices].filter(v => v.localService === true && /^en([-_]|$)/i.test(v.lang)).sort((a, b) => rank(b) - rank(a))[0] || null;
 }
+let saying = 0;   // the question being asked for: a voice that comes late for an earlier one stays quiet
+function hush() { saying++; try { speechSynthesis.cancel(); } catch { /* no voice here */ } }
+function say(text) {
+  hush();
+  if (!prefs.speak || !("speechSynthesis" in window)) return;
+  const mine = saying;
+  const speak = () => {
+    if (mine !== saying) return;
+    try {
+      const voice = localVoice(speechSynthesis.getVoices());
+      $("novoice").hidden = !!voice;
+      if (!voice) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = voice; u.lang = voice.lang;
+      speechSynthesis.speak(u);
+    } catch { /* no voice here */ }
+  };
+  if (speechSynthesis.getVoices().length) return speak();
+  // some browsers list their voices a moment late
+  const late = () => { clearTimeout(wait); speechSynthesis.removeEventListener("voiceschanged", late); speak(); };
+  const wait = setTimeout(late, 1500);
+  speechSynthesis.addEventListener("voiceschanged", late);
+}
+try { speechSynthesis.getVoices(); } catch { /* no voice here */ }   // ask early, so the list is there by the first card
 function points(text) { return text.split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean); }
 function mmss(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 function stopEverything() {
   clearInterval(timer); timer = null;
-  try { speechSynthesis.cancel(); } catch { /* no voice here */ }
+  hush();
   if (recorder && recorder.state !== "inactive") { recorder.onstop = null; recorder.stop(); }
   if (recorder) recorder.stream.getTracks().forEach(t => t.stop());
   recorder = null; dropClip();
@@ -586,7 +614,7 @@ function soundHtml(card) {
 function stopAnswer() {
   if (phase !== "answering") return;
   clearInterval(timer); timer = null;
-  try { speechSynthesis.cancel(); } catch { /* no voice here */ }
+  hush();
   phase = "shown";
   if (recorder && recorder.state !== "inactive") recorder.stop();   // onstop shows the playback
   if (recorder) recorder.stream.getTracks().forEach(t => t.stop());

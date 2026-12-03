@@ -3,8 +3,8 @@
 rating that brings the shaky ones back.
 
 The cards come from drill.from_page, so a hand-written sheet works the same as it does for a drill video. The page
-is one self-contained file (static/rehearse.html with the cards embedded): it speaks with the browser's own voice
-and keeps any recording in memory.
+is one self-contained file (static/rehearse.html with the cards embedded): it speaks with a voice of the browser's that
+runs on this computer, never an online one, and keeps any recording in memory.
 
 Its mic ("Say it") is the one exception to staying on the page: when `jobwatch ui` runs, the recording goes to it
 (/rehearse/transcribe), and from it only to the speech-to-text endpoint (the watchlist's speech.url, see speech.py);

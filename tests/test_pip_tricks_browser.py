@@ -107,7 +107,9 @@ LAYOUT_JS = """() => ({
 BUBBLE_JS = """() => {
   const r = document.querySelector('.pip-fx .pip-pop').getBoundingClientRect();
   const meet = (a, b, c, d) => Math.min(b, d) - Math.max(a, c) > 1;
-  const over = [...document.querySelectorAll('button, a[href], input, select, textarea, summary')].filter(c => {
+  // (a header's speaker is faded out with its line while that header's Pip does its trick: not a control then)
+  const over = [...document.querySelectorAll('button, a[href], input, select, textarea, summary')]
+    .filter(c => !c.matches('.pip-head:has(button.pip-btn[data-trick]) .pip-mute')).filter(c => {
     const o = c.getBoundingClientRect();
     return o.width && meet(r.left, r.right, o.left, o.right) && meet(r.top, r.bottom, o.top, o.bottom);
   }).map(c => c.outerHTML.slice(0, 80));
@@ -280,6 +282,36 @@ def test_nothing_moves_and_the_bubble_covers_no_control(opened, name, options):
             page.wait_for_timeout(350)
             snap(page, f"pip-trick-{trick}-{name}")
     assert page.evaluate(LAYOUT_JS) == before
+
+
+# (every loose bit's path from Pip's middle: where it starts and how far it goes)
+BITS_JS = """() => [...document.querySelectorAll('.pip-fx .pip-bit')].map(b => ({ x: parseFloat(b.style.left),
+  y: parseFloat(b.style.top), dx: parseFloat(b.style.getPropertyValue('--dx')) }))"""
+
+
+@pytest.mark.parametrize("name, options", [*THEMES, ("full", {"viewport": {"width": 2560, "height": 1200}})])
+def test_a_headers_pip_at_the_top_right_opens_leftward_and_downward(opened, name, options):
+    page = opened(**{**LOOK, **options}, reduced_motion="no-preference")
+    if name == "full":
+        page.evaluate("document.documentElement.dataset.width = 'full'")
+    settle(page)
+    pip = page.locator(PIP).bounding_box()
+    assert pip["x"] > page.viewport_size["width"] * .75
+    for trick in [*page.evaluate("PIP_TRICKS"), "giggle", "dizzy", "grumpy", "party"]:
+        play(page, trick)
+        bubble = page.eval_on_selector(BUBBLE, """b => [b.dataset.side, b.offsetLeft, b.offsetTop, b.offsetWidth,
+          b.offsetHeight, document.documentElement.clientWidth]""")
+        side, left, top, wide, tall, window_wide = bubble
+        assert side in ("left", "below"), (trick, bubble)
+        assert left >= 8 and top >= 8 and left + wide <= window_wide - 8, (trick, bubble)
+        assert left + wide <= pip["x"] + pip["width"] + 1, (trick, bubble)            # never off past Pip's right
+        if side == "left":
+            assert top + tall <= pip["y"] + 49, (trick, bubble)                       # clear of the button under it
+        for bit in page.evaluate(BITS_JS):
+            assert bit["dx"] < 0 and bit["x"] + bit["dx"] >= 0, (trick, bit)          # thrown leftward, in the window
+    play(page, "confetti")
+    page.wait_for_timeout(500)
+    snap(page, f"pip-trick-corner-{name}")
 
 
 @pytest.mark.parametrize("name, options", THEMES)

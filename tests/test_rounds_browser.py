@@ -6,6 +6,7 @@ installed."""
 
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
 import os
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -70,9 +71,10 @@ def test_a_new_application_starts_with_an_empty_state_and_the_first_round_is_add
     sync_api.expect(nodes.nth(1)).to_contain_text("Later rounds: not scheduled yet")
     sync_api.expect(rounds.locator(".rempty")).to_have_count(0)
     assert page.errors == []
-    page.keyboard.press("Escape")  # the list behind shows the chip
-    page.wait_for_load_state("networkidle")
-    sync_api.expect(page.locator(".rchip").first).to_contain_text("Round 1 of ? · next: Panel / onsite loop")
+    page.keyboard.press("Escape")  # the list behind is redrawn: its card's Progress chip, what is next in its tip
+    chip = page.locator("#main [data-field=progress] .rchip")  # not just .rchip: the closed dialog keeps its own
+    sync_api.expect(chip).to_have_text("Round 1 of ?")
+    sync_api.expect(chip).to_have_attribute("title", re.compile("next: Panel / onsite loop"))
 
 
 def test_escape_closes_the_cancel_the_form_then_the_round_dialog_then_the_details_one_at_a_time(page, watchlist):

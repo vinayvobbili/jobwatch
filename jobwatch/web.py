@@ -11,6 +11,7 @@ counts how it sounded, and answers no other site's page.
 
 from __future__ import annotations
 
+import base64
 import gzip
 import hashlib
 import html as html_mod
@@ -54,6 +55,7 @@ from . import (
     autoread,
     backup,
     boardfirst,
+    briefvoice,
     cardfields,
     challenge,
     chat,
@@ -64,6 +66,7 @@ from . import (
     contacts,
     cover,
     credit,
+    daybrief,
     deploy,
     dupes,
     estimate,
@@ -184,6 +187,7 @@ STARTUP_DATA_WAIT = 60.0
 TAB_CALLS = ("/api/digest", "/api/queue", "/api/applications", "/api/interviews", "/api/company", "/api/comps",
              "/api/referrals", "/api/skills", "/api/activity")
 PREP_SAVE_MAX = 2 * 1024 * 1024  # the edits to one prep sheet
+BRIEFS_KEPT = 4  # the morning briefs whose words are still held, for the audio asked for after them
 EVENT_PING = 15  # seconds between keep-alive comments on /events
 GZIP_MIN = 1024  # a smaller reply isn't worth compressing
 GZIP_TYPES = ("text/html", "application/json", "text/calendar")  # what compresses well; images and video don't
@@ -768,6 +772,11 @@ class App:
         self.background = background
         self.port: int | None = None  # where the page listens, once serving (the digest's notification opens it)
         self._digest_kept: tuple | None = None  # (token, when, digest) of the last Today list, for its extra call
+        # the morning brief: the words of the last few ({id: sentences}) and the audio of the last one made, held in
+        # memory only; one voice at a time
+        self._briefs: dict[str, list[dict]] = {}
+        self._brief_audio: tuple[str, list[str]] | None = None
+        self._voice_lock = threading.Lock()
         self.first_call = threading.Event()  # set by the first API answer sent, and first_data by the first tab's
         self.first_data = threading.Event()  # (see TAB_CALLS): the startup work waits for them
 
@@ -1853,6 +1862,39 @@ class App:
             raise ApiError(f"kind must be one of {', '.join(KINDS)}")
         limit = int((q.get("limit") or ["100"])[0])
         return self._with_store(lambda cfg, store: hidden(cfg, store, kind, limit))
+
+    def get_brief(self, q) -> dict:
+        """Today's morning brief (daybrief.py): its sentences, an id to ask for its audio by, and `voice`: "kokoro"
+        when this computer makes the sound (POST /api/brief/audio), else null and the page reads it with a browser
+        voice that runs on this computer. Changes nothing."""
+        sentences = self._with_store(daybrief.build)
+        key = daybrief.brief_id(sentences)
+        self._briefs.pop(key, None)
+        self._briefs[key] = sentences
+        while len(self._briefs) > BRIEFS_KEPT:
+            self._briefs.pop(next(iter(self._briefs)), None)
+        kokoro = briefvoice.available()
+        return {"id": key, "sentences": sentences, "voice": "kokoro" if kokoro else None,
+                "voice_name": briefvoice.LABEL if kokoro else None}
+
+    def post_brief_audio(self, body) -> dict:
+        """The sound of a brief GET /api/brief gave (`id`): `clips`, one WAV in base64 for each sentence, made on this
+        computer by Kokoro. The last one made is kept in memory, so playing it again is at once."""
+        key = str(body.get("id") or "")
+        sentences = self._briefs.get(key)
+        if sentences is None:
+            raise ApiError("That brief is out of date (jobwatch restarted). Press Play again.", HTTPStatus.NOT_FOUND)
+        if not briefvoice.available():
+            raise ApiError("Kokoro isn't installed here.", HTTPStatus.CONFLICT)
+        with self._voice_lock:
+            if not self._brief_audio or self._brief_audio[0] != key:
+                try:
+                    wavs = briefvoice.speak([s["text"] for s in sentences], self._cfg().state.parent)
+                except briefvoice.VoiceFailed as e:
+                    uilog.say(f"jobwatch ui: the brief's voice failed: {e}")
+                    raise ApiError(f"Kokoro couldn't make the voice: {e}", HTTPStatus.SERVICE_UNAVAILABLE) from None
+                self._brief_audio = (key, [base64.b64encode(w).decode("ascii") for w in wavs])
+            return {"id": key, "clips": self._brief_audio[1]}
 
     def get_pace(self, q) -> dict:
         """Applications sent today against the watchlist's pace (see watch.pace); null when it's off."""
@@ -3152,6 +3194,8 @@ ROUTES = {
     ("GET", "/api/queue"): App.get_queue,
     ("GET", "/api/counts"): App.get_counts,
     ("GET", "/api/pace"): App.get_pace,
+    ("GET", "/api/brief"): App.get_brief,
+    ("POST", "/api/brief/audio"): App.post_brief_audio,
     ("GET", "/api/jobs"): App.get_jobs,
     ("GET", "/api/job"): App.get_job,
     ("GET", "/api/companies"): App.get_companies,

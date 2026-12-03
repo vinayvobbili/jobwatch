@@ -1041,7 +1041,7 @@ class Config:
     age_decay: AgeDecay = field(default_factory=AgeDecay)  # display.age_decay: how age lowers Best fit's order
     company_view: str = "matches"  # display.company: which open roles a company's page lists (COMPANY_VIEWS)
     story_fit: bool = False    # display.story_fit: count your stories' evidence toward the fit minimum (storyfit.py)
-    mascot: bool = True        # display.mascot: Pip beside each tab's headline and on empty pages (false: a quiet page)
+    mascot: bool = True        # display.mascot: Pip at the top right of tabs and on empty pages (false: a quiet page)
     pace: Pace = field(default_factory=Pace)
     calendar: Calendar = field(default_factory=Calendar)
     morning: Morning = field(default_factory=Morning)
@@ -1852,7 +1852,7 @@ filters:
 #   company: matches     # a company's page lists the open roles your filters pass; all lists every one
 #   today_defaults: {fit: 80, pay: 250000}   # the Fit score and Top pay chips Today opens on (0: Any)
 #   story_fit: true      # count your stories (`jobwatch scores --story-check --apply`) toward the fit minimum
-#   mascot: false        # a quiet page: no Pip, the little bird beside each headline and on empty pages
+#   mascot: false        # a quiet page: no Pip, the little bird at the top right of each tab and on empty pages
 
 # How many applications to send a day: a few good ones beat a burst. Today and the queue say how many went
 # out today. Nothing is ever blocked. daily: 0 turns it off (when looking for work is your full-time job).

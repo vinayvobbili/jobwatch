@@ -19,13 +19,31 @@
   watchlist's board names and the stored jobs. A dry run unless `--apply`; a copy of the database is made first; names
   ending in a number of their own ("Web 3.0") are left alone. A company suggested from such a name is also watched
   without it.
+- New: **Pip makes cozy little sounds.** Each trick has its own soft chirp, coo or trill, made in the browser as it
+  plays (Web Audio: no files, nothing fetched), only on a click or key press on Pip, each under a second and quiet, and
+  a new one cuts the last, so quick clicks never pile up. On by default; the small speaker in Pip's bubble or
+  **Settings → Today & display → Mascot sounds** mutes it, remembered in that browser. A hidden mascot is silent.
+- New: **Play brief on Today reads you the morning**, about 45 seconds of it: the interviews and calls coming up, the
+  follow-ups due, the best new matches and the queue, written by template from jobwatch's own data (no model, and pay
+  is never said). The words are shown with the sentence being read lit, Pip talks beside them, and Pause, Stop and
+  Close work; it never plays by itself. The voice stays on your computer: Kokoro where it is installed (an Apple Silicon
+  Mac with `pip install 'jobwatch[video]'`), with the seconds counted while it is made, else a browser voice that runs
+  on the computer, never an online one; with none, the brief says so and is only shown.
+- Changed: **Pip moved to the top right of every tab's header**, with its speech bubble to its left and Today's Play
+  brief under the bubble, so the headline starts flush left, in line with the content below. The unit keeps its spot and
+  size from tab to tab, and Pip's bubble and confetti open leftward and downward there.
+- Fixed: **the mock interview and the rehearsal page could read your questions with an online voice.** They used the
+  browser's default voice, which in some browsers sends the text to a cloud service. Now they use only a voice that
+  runs on your computer, and say so when there is none.
+- Fixed: **the first Kokoro voice on a computer could fail with "No virtual environment found"** when jobwatch ran from
+  an environment that wasn't activated: its English dictionary now installs into jobwatch's own.
 - New: **Pip does tricks.** Click the page's mascot, anywhere it appears, for a hop, a spin, a flip, a wing flap, a
   wave, peekaboo, a dance, a shake that sheds a few feathers or a burst of confetti, never the same one twice running,
   with a short cheerful line in a speech bubble. Keep clicking and it giggles, gets dizzy and then goes back to work;
   now and then there is a party hat. Pip's eyes follow the pointer a little while it rests on it. Nothing on the page
   moves: the bubble and the loose bits lie over it, take no clicks, and go after a few seconds or on Esc. Pip is a
   real button (Tab, then Enter or Space) and the line is read out politely. With reduced motion a click changes Pip's
-  face and shows the line, nothing moving. No sound, and nothing is sent or saved. Hiding the mascot hides it all.
+  face and shows the line, nothing moving. Nothing is sent or saved. Hiding the mascot hides it all.
 - Fixed: **reloading or updating the extension left errors behind** ("Extension context invalidated") on pages it was
   already on, such as a LinkedIn tab being re-checked. The copy of the extension left on a page now stops quietly: no
   error, no more looks at the page, no timer; a tab with Read posting's banner says to press it again. A job page being

@@ -17,6 +17,7 @@ import gc
 import html as _html
 import importlib.util
 import mimetypes
+import os
 import re
 import shutil
 import subprocess
@@ -369,6 +370,13 @@ class Voices:
         return self.tts.synthesize(text, out_path)
 
 
+def kokoro_env() -> dict[str, str]:
+    """What Kokoro's first run on a computer needs in the environment: its English front end fetches a spaCy model
+    with `uv pip install`, which refuses outside an activated virtual environment (jobwatch ui runs from one without
+    activating it), so this names the one jobwatch runs in."""
+    return {"VIRTUAL_ENV": sys.prefix} if sys.prefix != sys.base_prefix else {}
+
+
 def _renderer():
     """slidecast's Playwright renderer when it's installed, otherwise a Chrome already on this computer."""
     if importlib.util.find_spec("playwright"):
@@ -387,6 +395,8 @@ def render(segs: list[Segment], out: Path, tts=None, renderer=None) -> Path:
     if importlib.util.find_spec("slidecast") is None:
         raise SystemExit("a drill video needs slidecast: pip install 'jobwatch[video]'")
     from slidecast import MLXKokoroTTS, Reel
+    if tts is None:
+        os.environ.update(kokoro_env())
     # A soft bed that dips under the voices, with a chime either end; slidecast composes them here, with numpy.
     reel = Reel(width=WIDTH, height=HEIGHT, tts=Voices(tts or MLXKokoroTTS(phonetic=SAY)),
                 renderer=renderer if renderer is not None else _renderer(),

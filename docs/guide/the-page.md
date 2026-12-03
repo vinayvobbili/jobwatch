@@ -40,8 +40,9 @@ its own window with its own icon in the dock or taskbar, install it as an app: i
 icon at the end of the address bar (or ⋮ → Cast, save and share → Install page as app). From there:
 
 - **Today:** new matching jobs, with pay, how long ago they were posted, keywords, and who you know there.
-  Beside the headline **Pip**, the page's mascot, says in one line where things stand: still reading postings, new
-  jobs or picks waiting, nothing new, all caught up, or what failed.
+  At the top right **Pip**, the page's mascot, says in one line where things stand: still reading postings, new
+  jobs or picks waiting, nothing new, all caught up, or what failed. **Play brief**, under it, reads you the
+  **morning brief** (below).
   It leads with **today's picks**: the top 10 in the order you sort by (best fit, newest or top pay), since
   a few good applications a day beat a long list. **Show all** opens every match, and the search and
   company filter always look through all of them. Today opens on **Posted within 7d**, so a posting older than
@@ -96,14 +97,28 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   it: once you reach your 3 for the day it says so, and at 5 that the rest can wait until tomorrow. It's
   advice; nothing is ever blocked. An empty Queue meets you with **Pip** peeking over an empty tray, and one
   button, **Find jobs on Today**, where jobs are queued from. Pip cheers when you clear the last one.
-- **Pip**, the page's mascot, sits beside the headline of every tab, in the same spot and size, with a
+- **Pip**, the page's mascot, sits at the top right of every tab's header, in the same spot and size, with a
   mood and a small prop for each: excited or focused when interviews are coming and relaxed over a mug when none are,
   eager on the Queue, hopeful on Applications (cheering for an offer), a detective on a company's page, counting coins
   on Comps, waving on Referrals, studying on Skills, busy or dozing on Activity and tinkering on Settings. It looks
-  worried when something couldn't load. The one line in its speech bubble comes from what that tab already shows, so
-  it asks for nothing more, changes when the page does, and moves nothing as the data arrives. It stands still if your
-  system asks for reduced motion. For a quieter page, **Settings → Today & display → Mascot → Hide** (or
-  `display: {mascot: false}` in the watchlist) takes it away everywhere.
+  worried when something couldn't load. The one line in its speech bubble, to its left, comes from what that tab
+  already shows, so it asks for nothing more, changes when the page does, and moves nothing as the data arrives.
+  It stands still if your system asks for reduced motion. For a quieter page, **Settings → Today & display → Mascot
+  → Hide** (or `display: {mascot: false}` in the watchlist) takes it away everywhere.
+- **Click Pip** (or focus it and press Enter) for a trick with a cheerful line, and a soft chirp, coo or trill that
+  goes with it. Quick clicks go from a giggle to dizzy to "back to work", and one new sound cuts the last, so they
+  never pile up. The sounds are made in your browser as they play (no files, nothing fetched), and only ever on a
+  click or key press on Pip. The small speaker in Pip's bubble, or **Settings → Today & display → Mascot sounds**,
+  mutes them (remembered in that browser); a hidden mascot makes no sound.
+- **The morning brief:** **Play brief** on Today reads about 45 seconds of what matters: today's interviews and
+  calls (or the next one in the week ahead), the follow-ups due, the best new matches of the last day and how many
+  jobs wait in your queue. It is written from jobwatch's own data by template, with no model, and pay is never said;
+  your notes and next-step words aren't read either. The words are on screen with the sentence being read lit and Pip
+  talking beside them; **Pause**, **Stop** and **Close** (or Esc) are there, and leaving Today stops it. Nothing plays
+  by itself. **The voice stays on your computer:** on an Apple Silicon Mac with `pip install 'jobwatch[video]'`
+  installed, Kokoro (the drill videos' voice) makes it, with the seconds counting while it does (the first time it
+  downloads the voice model and its English dictionary, a few hundred MB); elsewhere your browser reads it, with only
+  a voice that runs on the computer, never an online one. With no such voice, the brief says so and is only shown.
 - Long lists come in pages (12, 24, 48 or 96 at a time, kept per browser).
 - A tab never makes you stare at a blank page. It draws its heading, its filters and grey placeholders the size of
   the cards at once (a soft shimmer, still if your system asks for reduced motion), and fills each part in as its
@@ -178,8 +193,8 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   [prompt that scores fit](fit-scores.md#the-fit-score-prompt); your LinkedIn connections; the [chat](chat.md)'s model,
   reply length and instructions; [expected pay](watchlist.md); [job-alert emails](applying.md#job-alert-emails) from
   a mailbox; [Companies to watch](applying.md#companies-to-watch) and [Skills to build](skills.md); and the
-  page's theme (system, light or dark), width (standard, wide or full, for a big monitor) and **Mascot** (Show or
-  Hide Pip). Each setting
+  page's theme (system, light or dark), width (standard, wide or full, for a big monitor), **Mascot** (Show or
+  Hide Pip) and **Mascot sounds** (On or Off). Each setting
   says in a line what it does, a blank one shows its default, and a bad value is refused with why, leaving
   the file as it was.
 - **About this tab:** every tab has a small **i** at the top right of the page. It opens a large dialog that says,

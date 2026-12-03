@@ -2359,31 +2359,45 @@ label.check.off { opacity: .55; cursor: not-allowed; }
 .wait-wrap .wait-screen, .wait-wrap.inline .wait-screen { margin-top: 68px; }
 @media (max-width: 480px) { .wait-screen button.pip-btn { right: 16px; } .wait-screen .mascot { width: 80px; }
   .wait-wrap .wait-screen, .wait-wrap.inline .wait-screen { margin-top: 58px; } }
-/* Pip beside the headline of every tab (pipHead): the same spot and size everywhere, its line in a speech bubble on the
-   row over the headline (on Today that row also holds the eyebrow). Every height is fixed, so nothing moves as the data
-   arrives (tests/test_pip_browser.py, tests/test_pip_tabs_browser.py). The page starts a little higher with Pip there,
-   so the content isn't pushed far down. */
+/* Pip at the top right of every tab's header (pipHead), one unit: its line in a speech bubble to its left, the header's
+   buttons (Today's Play brief) under the bubble, the "i" past it; the headline and subtitle are flush left, in line with
+   what is under them. Pip and the bubble are anchored to the right, the same spot and size on every tab, and the
+   bubble's room is a fixed width, so nothing moves as the data arrives (tests/test_pip_browser.py,
+   tests/test_pip_tabs_browser.py). A long headline wraps beside the unit, never under it. The page starts a little
+   higher with Pip there, so the content isn't pushed far down. */
 :root:not([data-mascot="off"]) main { padding-top: 18px; }
 :root:not([data-mascot="off"]) button.btn.tab-info { top: 18px; }
-main > .pagehead.pip-head { display: grid; grid-template-columns: 80px minmax(0, 1fr) fit-content(46%);
-  grid-template-areas: "pip top top" "pip title acts" "pip sub acts"; grid-template-rows: auto auto 1fr;
-  gap: 0 16px; align-items: start; margin-bottom: 14px; }
-.pip-head .pip-text { display: contents; }
+main > .pagehead.pip-head { --pip-room: clamp(260px, 29vw, 320px); display: grid; grid-template-columns: minmax(0, 1fr) auto 80px;
+  grid-template-areas: "text say pip" "text acts pip"; grid-template-rows: 48px minmax(37px, 1fr); column-gap: 12px;
+  align-items: start; margin-bottom: 14px; }
+.pip-head .pip-text { grid-area: text; min-width: 0; padding-right: 12px; }
 main > .pagehead.pip-head > .pip-spot { grid-area: pip; width: 80px; height: 85px; }
-.pip-head .pip-top { grid-area: top; display: flex; align-items: center; min-width: 0; height: 26px; margin-bottom: 2px; }
-.pip-head h1 { grid-area: title; min-width: 0; overflow-wrap: anywhere; }
-.pip-head .sub { grid-area: sub; min-width: 0; margin-top: 4px; overflow-wrap: anywhere; }
-.pip-acts { grid-area: acts; align-self: center; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
-  gap: 8px 12px; min-width: 0; margin-left: 0; }
-.pip-say { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; height: 26px; padding: 0 13px;
-  border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 55%), var(--panel-solid);
+.pip-head .pip-top { grid-area: say; justify-self: end; display: flex; align-items: center; justify-content: flex-end;
+  width: var(--pip-room); max-width: 100%; height: 48px; }
+:root:not([data-mascot="off"]) .pip-head .pip-text > .eyebrow { display: none; }  /* the lit tab already says it */
+.pip-head h1 { min-width: 0; overflow-wrap: anywhere; }
+.pip-head .sub { min-width: 0; margin-top: 4px; overflow-wrap: anywhere; }
+.pip-acts { grid-area: acts; justify-self: end; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
+  gap: 6px 10px; min-width: 0; max-width: min(46vw, 480px); }
+.pip-acts .btn { padding-top: 5px; padding-bottom: 5px; }
+.pip-acts .jump { width: min(320px, 28vw); }
+.pip-acts .jump-list { left: auto; right: 0; }
+.pip-say { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 40px; padding: 0 7px 0 14px;
+  border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 55%), var(--panel-solid);
   box-shadow: 0 1px 2px rgba(20, 26, 46, .06); }
 :root[data-theme="dark"] .pip-say { background: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 55%), var(--panel-solid); }
-/* the bubble's tail, pointing at Pip */
-.pip-say::before { content: ""; position: absolute; left: -5px; top: calc(50% - 4px); width: 8px; height: 8px; transform: rotate(45deg);
-  background: var(--panel-solid); border: solid var(--line); border-width: 0 0 1px 1px; }
-.pip-say .eyebrow { flex: none; margin: 0; }
-.pip-line { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 600; line-height: 1.3; color: var(--text); }
+/* the bubble's tail, pointing right at Pip */
+.pip-say::before { content: ""; position: absolute; right: -5px; top: calc(50% - 4px); width: 8px; height: 8px; transform: rotate(45deg);
+  background: var(--panel-solid); border: solid var(--line); border-width: 1px 1px 0 0; }
+/* a line too long for one row takes two, in the same bubble */
+.pip-line { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  font-size: 13.5px; font-weight: 600; line-height: 1.3; color: var(--text); }
+/* the speaker in the bubble: Pip's sounds on or off */
+button.pip-mute { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent;
+  border-radius: 50%; background: none; color: var(--accent); cursor: pointer; transition: background .15s, border-color .15s; }
+button.pip-mute:hover { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+button.pip-mute[aria-pressed="false"] { color: var(--muted); }
+button.pip-mute .ico { vertical-align: 0; }
 .pip-head[data-state="error"] .pip-say, .pip-head[data-state="error"] .pip-say::before { border-color: color-mix(in srgb, var(--warn) 65%, var(--line)); }
 /* one Pip at a time to watch: while the loading panel, with its own, is up, the header's waits faint and still; it holds
    still over an empty state with a Pip of its own too */
@@ -2397,25 +2411,25 @@ main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
   :root:not([data-mascot="off"]) main { padding-top: 14px; }
   :root:not([data-mascot="off"]) button.btn.tab-info { top: 14px; }
   main > .pagehead.pip-head { margin-right: 0; grid-template-columns: 64px minmax(0, 1fr); grid-template-rows: auto;
-    grid-template-areas: "pip top" "title title" "sub sub" "acts acts"; gap: 0 12px; }
+    grid-template-areas: "pip say" "text text" "acts acts"; column-gap: 12px; }
   main > .pagehead.pip-head > .pip-spot { width: 64px; height: 68px; }
   .pip-spot .mascot { width: 64px; height: auto; }
-  .pip-head .pip-top { height: 68px; margin: 0 48px 0 0; }
-  .pip-say { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; height: auto; max-height: 68px; padding: 4px 11px; }
-  .pip-line { white-space: normal; }
+  .pip-head .pip-top { justify-self: stretch; justify-content: flex-start; width: auto; height: 68px; margin: 0 48px 0 0; }
+  .pip-head .pip-say { height: auto; min-height: 40px; max-height: 68px; padding-top: 3px; padding-bottom: 3px; }
+  .pip-head .pip-say::before { right: auto; left: -5px; border-width: 0 0 1px 1px; }
+  .pip-line { -webkit-line-clamp: 3; }
+  .pip-head .pip-text { padding-right: 0; }
   .pip-head h1 { margin-top: 6px; }
   .pip-head h1.hero-title { font-size: 32px; }
-  .pip-acts { justify-content: flex-start; margin-top: 10px; }
+  .pip-acts { justify-self: start; justify-content: flex-start; max-width: 100%; margin-top: 10px; }
+  .pip-acts .jump { width: auto; }
+  .pip-acts .jump-list { left: 0; right: auto; }
 }
 /* Settings → Today & display → Mascot: Hide (display.mascot: false): no Pip and no bubbles anywhere, the headers as
    they were without them (Today keeps its plain eyebrow) */
-:root[data-mascot="off"] :is(.mascot, .pip-btn, .pip-spot, .pip-line, .pip-hello, .pip-fx) { display: none !important; }
-:root[data-mascot="off"] .pip-top:not(:has(.eyebrow)) { display: none !important; }
+:root[data-mascot="off"] :is(.mascot, .pip-btn, .pip-spot, .pip-top, .pip-line, .pip-mute, .pip-hello, .pip-fx) { display: none !important; }
 :root[data-mascot="off"] main > .pagehead.pip-head { display: flex; align-items: center; gap: 16px; margin: 0 48px 18px 0; }
-:root[data-mascot="off"] .pip-head .pip-text { display: block; flex: 1; min-width: 0; }
-:root[data-mascot="off"] .pip-head .pip-top { display: block; height: auto; margin: 0 0 6px; }
-:root[data-mascot="off"] .pip-say { display: contents; }
-:root[data-mascot="off"] .pip-say::before { display: none; }
+:root[data-mascot="off"] .pip-head .pip-text { flex: 1; padding-right: 0; }
 :root[data-mascot="off"] .pip-head h1 { margin-top: 0; }
 :root[data-mascot="off"] .pip-head .sub { margin-top: 6px; }
 :root[data-mascot="off"] .pip-acts { display: contents; }
@@ -2427,10 +2441,10 @@ main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
   background: radial-gradient(circle, rgba(255, 255, 255, .96) 56%, rgba(255, 255, 255, .45) 66%, transparent 71%); }
 :root[data-theme="dark"] .pip-hello { background: radial-gradient(circle, rgba(16, 20, 38, .72) 56%, rgba(16, 20, 38, .3) 66%, transparent 71%); }
 .welcome .pip-top { display: flex; margin: 0 0 12px; }
-.welcome .pip-say { height: auto; min-height: 28px; padding: 3px 13px; color: var(--text); }
-.welcome .pip-line { white-space: normal; }
+.welcome .pip-say { height: auto; min-height: 30px; padding: 3px 4px 3px 13px; color: var(--text); }
+.welcome .pip-say::before { right: auto; left: -5px; border-width: 0 0 1px 1px; }  /* its Pip is on the left */
+.welcome .pip-line { display: block; }
 :root[data-mascot="off"] .welcome.with-pip { display: block; }
-:root[data-mascot="off"] .welcome .pip-top { display: none !important; }
 @media (max-width: 640px) {
   .welcome.with-pip { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .pip-hello { width: 112px; height: 112px; }
@@ -2488,7 +2502,7 @@ button.pip-btn:focus-visible { outline: 3px solid var(--accent-2); outline-offse
 /* a Pip that was waiting faint or still (under the loading panel, over an empty state) wakes up for its trick */
 button.pip-btn[data-trick], button.pip-btn[data-trick] * { animation-play-state: running !important; }
 main .pip-head .pip-spot:has(button.pip-btn[data-trick]) { opacity: 1 !important; }
-main .pip-head:has(button.pip-btn[data-trick]) .pip-say { opacity: 0 !important; }  /* one thing said at a time */
+main .pip-head:has(button.pip-btn[data-trick]) .pip-say { opacity: 0 !important; pointer-events: none; }  /* one thing said at a time */
 .pip-fx { position: fixed; inset: 0; z-index: 999; overflow: hidden; pointer-events: none; }
 .pip-pop { position: absolute; box-sizing: border-box; width: max-content; max-width: min(250px, calc(100% - 16px)); padding: 9px 15px 10px;
   border: 2px solid var(--accent); border-radius: 16px; background: var(--gloss-sheen-chip), var(--panel-solid); color: var(--text);
@@ -2568,6 +2582,51 @@ main .pip-head:has(button.pip-btn[data-trick]) .pip-say { opacity: 0 !important;
   70% { opacity: 1; transform: translate(calc(var(--dx) * .6), calc(var(--dy) * .75)) rotate(-35deg); } 100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 24px)) rotate(25deg); } }
 @keyframes px-note { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(calc(var(--turn) * .12)); } }
 main.quiet .card, main.quiet .stat, main.quiet .seg, main.quiet .ring, main.quiet .stat.lead::after { animation: none; }
+/* the morning brief (Today → Play brief): Pip talking beside the text, the sentence being read lit. Nothing in a line
+   changes size as it lights, so the lines stay put. */
+button.btn.brief-play { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); font-weight: 650; }
+.card.brief { --stripe: linear-gradient(180deg, var(--accent), var(--accent-2)); display: grid; grid-template-columns: 104px minmax(0, 1fr);
+  gap: 18px; align-items: start; margin: 0 0 16px; border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  animation: none; }  /* (Today's redraws set it back in place: it doesn't rise again each time) */
+.card.brief[hidden] { display: none; }
+.brief-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 36px; }
+.brief-top h3 { display: flex; align-items: center; gap: 8px; }
+.brief-top h3 .ico { color: var(--accent); }
+.brief-voice { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12.5px; }
+.brief-ctl { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.brief-wait { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 10px; margin-top: 8px; font-size: 14px; }
+.brief-wait[hidden] { display: none; }
+.brief-wait .busy-spin { color: var(--accent); }
+.brief-bar { grid-column: 1 / -1; width: min(320px, 100%); height: 6px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--muted) 18%, transparent); }
+.brief-bar i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--grad); transition: width .5s linear; }
+.brief-bar.over i { width: 38% !important; transition: none; animation: wait-slide 1.5s ease-in-out infinite alternate; }
+.brief-note { margin: 8px 0 0; font-size: 13.5px; color: var(--muted); max-width: 90ch; }
+.brief-note.error { color: var(--warn); }
+.brief-lines { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 3px; }
+.brief-lines li { display: flex; align-items: flex-start; gap: 10px; padding: 5px 10px; border: 1px solid transparent; border-radius: 10px;
+  font-size: 14.5px; line-height: 1.5; transition: background .2s, border-color .2s, color .2s; }
+.brief-lines li .ico { flex: none; margin-top: 3px; color: var(--accent); }
+.card.brief:is([data-state="playing"], [data-state="paused"]) .brief-lines li:not(.on) { color: var(--muted); }
+.brief-lines li.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent); color: var(--text); }
+/* its Pip's mouth moves, and the sound shows, only while it is being read; the header's Pip holds still meanwhile */
+.card.brief .m-talk .m-mouth-open { transform: scaleY(.35); transform-box: fill-box; transform-origin: center; }
+.card.brief .m-waves { opacity: 0; }
+.card.brief[data-state="playing"] .m-talk .m-mouth-open { transform: none; animation: brief-talk .42s ease-in-out infinite alternate; }
+.card.brief[data-state="playing"] .m-waves { opacity: 1; }
+.card.brief .m-waves .m-trail:nth-child(2) { animation-delay: -.4s; }
+.card.brief[data-state="playing"] .m-waves .m-trail { animation: mascot-twinkle .9s ease-in-out infinite; transform-box: fill-box; transform-origin: left center; }
+@keyframes brief-talk { from { transform: scaleY(.2); } to { transform: scaleY(1.15); } }
+main:has(.card.brief:not([hidden])) .pip-head .pip-spot * { animation-play-state: paused; }
+:root[data-mascot="off"] .card.brief { grid-template-columns: minmax(0, 1fr); }
+:root[data-mascot="off"] .brief-pip { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .card.brief .m-talk .m-mouth-open { transform: none !important; }
+  .brief-lines li, .brief-bar i { transition: none; }
+  .brief-bar.over i { animation: none; width: 100% !important; opacity: .5; }
+}
+@media (max-width: 640px) { .card.brief { grid-template-columns: minmax(0, 1fr); } .brief-pip { display: none; } }
 /* wide layout: sidebar + content */
 .layout { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 28px; align-items: start; }
 .layout > aside { position: sticky; top: 86px; display: flex; flex-direction: column; gap: 14px;
@@ -3904,6 +3963,9 @@ const PIP_MOODS = {
     `<g class="m-wave"><ellipse class="m-wing" cx="128" cy="67" rx="9.5" ry="23" transform="rotate(32 128 67)"/></g>
      <path class="m-trail" d="M132 34 Q142 42 142 54 M122 26 Q128 28 132 31"/>
      <g class="m-float"><path class="m-heart" d="M30 48 C20 40 19 30 26 28 Q30 27 31 33 Q33 27 38 29 C45 33 39 42 30 48Z"/></g>`) },
+  talking: { label: "Pip, the mascot, reading you the brief", art: PIP_STAND(
+    `${PIP_LEFT}${PIP_RIGHT}${PIP_FACE(PIP_OPEN_EYES(0, 0), `<g class="m-talk"><ellipse class="m-mouth-open" cx="80" cy="88" rx="7.5" ry="6.5"/></g>`)}`,
+    `<g class="m-waves"><path class="m-trail" d="M127 76 Q134 86 127 96"/><path class="m-trail" d="M137 68 Q149 86 137 104"/></g>`) },
   studying: { label: "Pip, the mascot, studying in a graduation cap", art: PIP_STAND(
     `${PIP_FACE(PIP_OPEN_EYES(0, 3, true), PIP_SMILE)}
      <path class="m-hat" d="M56 35 Q80 27 104 35 L104 45 Q80 38 56 45Z"/><path class="m-hat" d="M36 31 L80 16 L124 31 L80 46Z"/>
@@ -4073,6 +4135,7 @@ function pipClick(b) {
   pipTricks.at = now;
   const act = pipPick(pipTricks.streak, b.firstElementChild.dataset.mood), line = pipWords(act);
   pipClear();
+  pipSound(act);
   pipTricks.last = act;
   pipTricks.line = line;
   const layer = h("div", { class: "pip-fx", "aria-hidden": "true" });
@@ -4104,6 +4167,7 @@ function pipClear() {
   const live = pipTricks.live;
   if (!live) return;
   pipTricks.live = null;
+  pipHush();  // its sound goes with it
   live.end();
   delete live.b.dataset.trick;
   pipUndress(live.b);
@@ -4125,18 +4189,26 @@ function pipDress(b) {
   art.querySelector(".m-body").parentNode.append(over);
 }
 // The bubble goes beside its Pip: the first of right, above, below and left that is inside the window and over no
-// control, else the one over the least.
+// control, else the one over the least. A header's Pip, at the top right, opens its bubble to the left (where its line
+// was, clear of the button under it) or below and to the left. Its faded line's speaker is no control meanwhile.
+const PIP_ROW = 48;  // the height of the header's bubble row: what opens to the left stays within it
 function pipPlace(bubble, b) {
   const r = b.getBoundingClientRect(), w = bubble.offsetWidth, tall = bubble.offsetHeight, gap = 12, edge = 8;
   const wide = document.documentElement.clientWidth, high = innerHeight;
   const within = (v, size, room) => Math.max(edge, Math.min(v, room - size - edge));
+  const head = b.closest(".pip-head"), corner = !!head && r.left > wide / 2;
   const controls = [...document.querySelectorAll("button, a[href], input, select, textarea, summary")]
-    .filter(c => c !== b).map(c => c.getBoundingClientRect()).filter(c => c.width && c.height);
+    .filter(c => c !== b && !(head && c.matches(".pip-mute") && head.contains(c)))
+    .map(c => c.getBoundingClientRect()).filter(c => c.width && c.height);
   const shared = (x, y, c) => Math.max(0, Math.min(x + w, c.right) - Math.max(x, c.left))
     * Math.max(0, Math.min(y + tall, c.bottom) - Math.max(y, c.top));
   const mid = r.left + r.width / 2, face = r.top + r.height * .45;
-  const tries = [["right", r.right + gap, face - tall / 2], ["above", mid - w / 2, r.top - tall - gap],
-    ["below", mid - w / 2, r.bottom + gap], ["left", r.left - w - gap, face - tall / 2]].map(([side, x, y]) => {
+  const sides = corner
+    ? [["left", r.left - w - gap, Math.min(r.top + PIP_ROW / 2 - tall / 2, r.top + PIP_ROW - tall)],
+      ["below", r.right - w, r.bottom + gap]]
+    : [["right", r.right + gap, face - tall / 2], ["above", mid - w / 2, r.top - tall - gap],
+      ["below", mid - w / 2, r.bottom + gap], ["left", r.left - w - gap, face - tall / 2]];
+  const tries = sides.map(([side, x, y]) => {
     const left = within(x, w, wide), top = within(y, tall, high);
     const covered = controls.reduce((sum, c) => sum + shared(left, top, c), 0);
     return { side, left, top, cost: covered + 1000 * shared(left, top, r) };
@@ -4145,16 +4217,19 @@ function pipPlace(bubble, b) {
   const across = best.side === "above" || best.side === "below";
   Object.assign(bubble.style, { left: `${Math.round(best.left)}px`, top: `${Math.round(best.top)}px` });
   bubble.dataset.side = best.side;
-  bubble.style.setProperty("--tail", `${Math.round(within(across ? mid - best.left : face - best.top, 6, across ? w : tall))}px`);
+  const to = corner && !across ? r.top + PIP_ROW / 2 : face;  // the corner's tail sits where its line's did
+  bubble.style.setProperty("--tail", `${Math.round(within(across ? mid - best.left : to - best.top, 6, across ? w : tall))}px`);
 }
-// Loose bits from Pip's middle: feathers drift down, confetti pops up and falls, notes float away. Kept inside the window.
+// Loose bits from Pip's middle: feathers drift down, confetti pops up and falls, notes float away. A header's Pip, in the
+// top right corner, throws them all leftward and mostly down. Kept inside the window.
 function pipThrow(layer, b, kind, n) {
   const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const wide = document.documentElement.clientWidth;
+  const wide = document.documentElement.clientWidth, corner = !!b.closest(".pip-head") && r.left > wide / 2;
   for (let i = 0; i < n; i++) {
-    const side = i % 2 ? 1 : -1, reach = r.width * (.35 + Math.random() * .75);
+    const side = corner || !(i % 2) ? -1 : 1, reach = r.width * (corner ? .15 + Math.random() * 1.7 : .35 + Math.random() * .75);
     const dx = Math.max(10 - x, Math.min(side * reach, wide - x - 24));
-    const dy = kind === "feather" ? 20 + Math.random() * 70 : kind === "note" ? -30 - Math.random() * 60 : -45 + Math.random() * 110;
+    const dy = kind === "feather" ? 20 + Math.random() * 70 : kind === "note" ? (corner ? 5 + Math.random() * 65 : -30 - Math.random() * 60)
+      : (corner ? -20 : -45) + Math.random() * 110;
     const bit = h("i", { class: `pip-bit pip-${kind} c${i % 4}` });
     if (kind === "note") bit.textContent = i % 3 ? "♪" : "♫";
     bit.style.cssText = `left:${x}px;top:${y}px;--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px;` +
@@ -4170,19 +4245,356 @@ addEventListener("keydown", e => {
   pipClear();
   if (ours) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
-// Every tab's header: Pip beside the headline (any pagehead: the same spot and size on all of them), saying in one short
-// line what is true of the tab (pipLine). It is drawn at the same size from the first state to the last, so nothing under
-// it moves as the data arrives. `name` is the tab (a key of PIP_TABS, or "today"), `state` what the line goes by to start
-// with; el.pipSay(state) says it again. Returns the header.
+// -- Pip's sounds: soft chirps, coos and trills, made in the browser as they play (Web Audio: no files, nothing fetched
+// or sent), one for each act, only on a click or key press on Pip. Each is under a second and quiet (PIP_VOLUME),
+// through a low-pass so nothing is sharp, and a new one cuts the last, so quick clicks never pile into noise. Muted by
+// the speaker in Pip's bubble or Settings → Mascot sounds (remembered in this browser), and silent with the mascot
+// hidden or while the morning brief is being read.
+const PIP_VOLUME = .13;
+// a note: starts (s), lasts (s), glides from and to (Hz), loudness (0 to 1), its wave and wobble ([times a second, Hz])
+const pipChirp = (at, len, from, to, loud = 1) => ({ at, len, from, to, loud, wave: "sine" });
+const pipCoo = (at, len, from, to, loud = .9) => ({ at, len, from, to, loud, wave: "triangle", wobble: [7, from * .035] });
+const pipTrill = (at, len, from, to, rate, loud = .7) => ({ at, len, from, to, loud, wave: "sine", wobble: [rate, from * .09] });
+const PIP_SOUNDS = {
+  hop: [pipChirp(0, .09, 880, 1320), pipChirp(.12, .1, 990, 1560, .9)],
+  spin: [{ ...pipChirp(0, .44, 520, 1480, .7), wobble: [12, 30] }],
+  flip: [pipChirp(0, .14, 1200, 700), pipChirp(.17, .18, 720, 1400)],
+  flap: [pipTrill(0, .38, 720, 840, 18)],
+  wave: [pipChirp(0, .11, 1050, 1180), pipChirp(.16, .17, 880, 780, .85)],
+  peekaboo: [pipCoo(0, .24, 420, 380), pipChirp(.34, .13, 900, 1500)],
+  dance: [pipChirp(0, .1, 784, 800), pipChirp(.13, .1, 988, 1000), pipChirp(.26, .1, 880, 900), pipChirp(.39, .16, 1175, 1200)],
+  feathers: [pipCoo(0, .38, 470, 390, .8)],
+  confetti: [pipChirp(0, .08, 660, 700, .8), pipChirp(.07, .08, 880, 920, .8), pipChirp(.14, .08, 1100, 1150, .8), pipChirp(.21, .18, 1320, 1500, .8)],
+  giggle: [0, 1, 2, 3].map(i => pipChirp(i * .09, .07, 1350 - i * 70, 1100 - i * 70, .75)),
+  dizzy: [{ ...pipChirp(0, .62, 900, 360, .65), wobble: [9, 70] }],
+  grumpy: [pipCoo(0, .17, 300, 240, .8), pipCoo(.22, .28, 270, 200, .8)],
+  party: [pipChirp(0, .1, 784, 790), pipChirp(.12, .1, 784, 790), pipChirp(.24, .11, 1047, 1060), pipTrill(.38, .38, 1319, 1319, 14)],
+};
+// The act's notes set up on an audio context from `start` (its own clock): {out, sources, end}.
+function pipSchedule(ctx, act, start) {
+  const out = ctx.createGain(), warm = ctx.createBiquadFilter(), sources = [];
+  out.gain.value = PIP_VOLUME;
+  warm.type = "lowpass"; warm.frequency.value = 3200;
+  out.connect(warm); warm.connect(ctx.destination);
+  let end = start;
+  for (const n of PIP_SOUNDS[act]) {
+    const from = start + n.at, to = from + n.len, tone = ctx.createOscillator(), fade = ctx.createGain();
+    tone.type = n.wave;
+    tone.frequency.setValueAtTime(n.from, from);
+    tone.frequency.exponentialRampToValueAtTime(n.to, to);
+    fade.gain.setValueAtTime(0, from);
+    fade.gain.linearRampToValueAtTime(n.loud, from + Math.min(.025, n.len / 3));  // a soft start: no click
+    fade.gain.exponentialRampToValueAtTime(.001, to);
+    tone.connect(fade); fade.connect(out);
+    if (n.wobble) {
+      const wobble = ctx.createOscillator(), depth = ctx.createGain();
+      wobble.frequency.value = n.wobble[0]; depth.gain.value = n.wobble[1];
+      wobble.connect(depth); depth.connect(tone.frequency);
+      wobble.start(from); wobble.stop(to); sources.push(wobble);
+    }
+    tone.start(from); tone.stop(to); sources.push(tone);
+    end = Math.max(end, to);
+  }
+  return { out, sources, end };
+}
+let soundsOn = remembered("sounds", "on") !== "off";
+let pipCtx = null, pipSinging = null;  // the audio context (made at the first sound, never before) and the sound playing
+function pipHush() {
+  const was = pipSinging;
+  pipSinging = null;
+  if (!was) return;
+  const now = pipCtx.currentTime;
+  was.out.gain.setTargetAtTime(0, now, .012);
+  for (const s of was.sources) { try { s.stop(now + .06); } catch { /* it has ended */ } }
+}
+function pipSound(act) {
+  if (!soundsOn || !PIP_SOUNDS[act] || briefTalking()) return;
+  try {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!pipCtx && !Context) return;
+    pipCtx ||= new Context();
+    if (pipCtx.state === "suspended") pipCtx.resume()?.catch?.(() => {});
+    pipHush();
+    pipSinging = pipSchedule(pipCtx, act, pipCtx.currentTime + .03);
+  } catch { /* no sound here: the trick plays on without it */ }
+}
+function paintMute(b) {
+  b.setAttribute("aria-pressed", String(soundsOn));
+  b.title = soundsOn ? "Pip's sounds are on: click to mute" : "Pip is muted: click for sounds";
+  fill(b, icon(soundsOn ? "volume" : "mute", 13));
+}
+// The small speaker in Pip's bubble.
+function muteButton() {
+  const b = h("button", { class: "pip-mute", type: "button", "aria-label": "Pip's sounds", onclick: () => setPipSounds(!soundsOn) });
+  paintMute(b);
+  return b;
+}
+function soundsControl(host = h("div", { class: "sounds-ctl" })) {
+  fill(host, segmented([["on", "On"], ["off", "Off"]], soundsOn ? "on" : "off", v => setPipSounds(v === "on")));
+  return host;
+}
+function paintSounds() {
+  for (const b of document.querySelectorAll(".pip-mute")) paintMute(b);
+  // (the control just clicked has drawn itself, and keeps the focus)
+  for (const c of document.querySelectorAll(".sounds-ctl")) if (!c.contains(document.activeElement)) soundsControl(c);
+}
+function setPipSounds(on) {
+  soundsOn = on;
+  remember("sounds", on ? "on" : "off");
+  if (!on) pipHush();
+  paintSounds();
+  announce(on ? "Pip's sounds are on" : "Pip is muted");
+}
+addEventListener("storage", e => { if (e.key === "jobwatch.sounds") { soundsOn = e.newValue !== "off"; paintSounds(); } });
+
+// -- reading aloud with the browser: only a voice that runs on this computer (localService), never one that sends the
+// text to a cloud service (Chrome's "Google" voices, Edge's "Online" ones), and never the browser's default, which may
+// be one of those. English, the nicer voices first.
+const NOVELTY_VOICE = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Eddy|Flo|Fred|Good News|Grandma|Grandpa|Jester|Junior|Kathy|Organ|Ralph|Reed|Rocko|Sandy|Shelley|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/;
+function localVoice(voices) {
+  const rank = v => (/premium|enhanced|natural/i.test(v.name) ? 8 : 0) + (/^(Ava|Samantha|Zoe|Allison|Serena|Daniel)\b/.test(v.name) ? 4 : 0)
+    + (/^en[-_]US$/i.test(v.lang) ? 2 : 0) + (v.default ? 1 : 0) - (NOVELTY_VOICE.test(v.name) ? 20 : 0);
+  return [...voices].filter(v => v.localService === true && /^en([-_]|$)/i.test(v.lang)).sort((a, b) => rank(b) - rank(a))[0] || null;
+}
+// That voice, once the browser has listed its voices (Chrome does after a moment); null when none runs here.
+function whenLocalVoice(wait = 1500) {
+  const synth = window.speechSynthesis;
+  if (!synth || !window.SpeechSynthesisUtterance) return Promise.resolve(null);
+  if (synth.getVoices().length) return Promise.resolve(localVoice(synth.getVoices()));
+  return new Promise(resolve => {
+    const done = () => { clearTimeout(timer); synth.removeEventListener?.("voiceschanged", done); resolve(localVoice(synth.getVoices())); };
+    const timer = setTimeout(done, wait);
+    synth.addEventListener?.("voiceschanged", done);
+  });
+}
+function localUtterance(text, voice) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = voice;
+  u.lang = voice.lang;
+  return u;
+}
+
+// -- the morning brief: Today's Play button. GET /api/brief writes it from jobwatch's own data (daybrief.py); Kokoro on
+// this computer reads it (POST /api/brief/audio, one clip a sentence), else a browser voice that runs on this computer.
+// Its text is on the page with the sentence being read lit, and Pip beside it talks. It never plays by itself: only
+// Play, Play again and Resume make a sound. Leaving Today or Close stops it.
+const brief = { state: "off", run: 0, data: null, at: 0, player: null, abort: null, ui: null };
+const briefTalking = () => brief.state === "playing";
+const BRIEF_USUAL_S = 10;  // the voice, before this browser has timed one
+const BRIEF_ICONS = { hello: "sparkle", interviews: "calendar", followups: "send", jobs: "briefcase", queue: "bookmark", bye: "star" };
+const BRIEF_NO_VOICE = "No voice on this computer: this browser has none that runs here, only online ones (which would send your brief away) or none at all. So nothing is read out; the brief is below to read.";
+function briefButton() {
+  return h("button", { class: "btn brief-play", type: "button", onclick: briefPlay,
+    title: "Hear today in about 45 seconds: interviews, follow-ups and the best new jobs. The voice stays on this computer." },
+    icon("play", 13), "Play brief");
+}
+// The panel: one for the visit, kept across Today's redraws, hidden until Play.
+function briefBox() {
+  if (brief.ui) return brief.ui.box;
+  const ui = brief.ui = {
+    voice: h("span", { class: "brief-voice" }), ctl: h("div", { class: "brief-ctl" }),
+    wait: h("div", { class: "brief-wait", hidden: true }), note: h("p", { class: "brief-note", role: "status", hidden: true }),
+    lines: h("ol", { class: "brief-lines" }),
+  };
+  ui.box = h("section", { class: "card brief", hidden: true, "aria-label": "Morning brief", "data-state": "off",
+      onkeydown: e => { if (e.key === "Escape" && !pipTricks.live) { e.preventDefault(); briefClose(true); } } },
+    h("div", { class: "brief-pip" }, pipButton("talking", 104, PIP_HEAD_BOX)),
+    h("div", { class: "brief-body" },
+      h("div", { class: "brief-top" }, h("h3", {}, icon("volume", 17), "Morning brief"), ui.voice, ui.ctl),
+      ui.wait, ui.note, ui.lines));
+  return ui.box;
+}
+function briefState(state) {
+  brief.state = state;
+  const ui = brief.ui;
+  ui.box.dataset.state = state;
+  const button = (name, label, onclick, cls = "") => h("button", { class: `btn brief-${name} ${cls}`, type: "button", onclick },
+    icon({ pause: "pause", resume: "play", again: "refresh", stop: "stop" }[name], 13), label);
+  const had = ui.ctl.contains(document.activeElement);
+  fill(ui.ctl,
+    state === "playing" ? button("pause", "Pause", briefPause, "primary") : null,
+    state === "paused" ? button("resume", "Resume", briefResume, "primary") : null,
+    ["writing", "preparing", "playing", "paused"].includes(state) ? button("stop", "Stop", briefStop) : null,
+    ["stopped", "done", "failed"].includes(state) ? button("again", "Play again", briefPlay, "primary") : null,
+    closeButton(() => briefClose(true), true));
+  if (had) ui.ctl.querySelector("button").focus();
+  if (!["playing", "paused"].includes(state)) briefLight(-1);
+}
+function briefNote(text, bad = false) {
+  brief.ui.note.hidden = !text;
+  brief.ui.note.textContent = text || "";
+  brief.ui.note.classList.toggle("error", bad);
+}
+// A wait with its seconds and a bar toward the usual time (past it the bar sweeps: still working).
+function briefWait(words, opts = {}) {
+  const box = brief.ui.wait;
+  box.hidden = !words;
+  if (!words) return fill(box, null);
+  const done = h("i"), bar = h("div", { class: "brief-bar", "aria-hidden": "true" }, done);
+  const expected = (opts.usual && usualSeconds(opts.usual)) || opts.expected || 0;
+  const note = busyNote(words, { ...opts, expected: expected || null, onTick: s => {
+    bar.classList.toggle("over", !!expected && s >= expected);
+    done.style.width = expected ? `${Math.min(95, s / expected * 100)}%` : "";
+  } });
+  fill(box, h("span", { class: "busy-spin", "aria-hidden": "true" }), note, expected ? bar : null);
+  return note.stop;
+}
+function briefLight(at) {
+  [...brief.ui.lines.children].forEach((li, i) => {
+    li.classList.toggle("on", i === at);
+    if (i === at) li.setAttribute("aria-current", "true"); else li.removeAttribute("aria-current");
+  });
+}
+function briefHalt() {
+  brief.run++;
+  brief.abort?.abort();
+  brief.abort = null;
+  brief.player?.stop();
+  brief.player = null;
+}
+function briefStop() {
+  briefHalt();
+  briefWait("");
+  briefState(brief.data ? "stopped" : "failed");
+}
+function briefClose(refocus = false) {
+  if (!brief.ui || brief.ui.box.hidden) return;
+  briefHalt();
+  briefWait("");
+  briefState("off");
+  brief.ui.box.hidden = true;
+  if (refocus) document.querySelector("button.brief-play")?.focus();
+}
+async function briefPlay() {
+  briefBox();
+  if (brief.state === "paused") return briefResume();
+  if (["writing", "preparing", "playing"].includes(brief.state)) return;
+  briefHalt();
+  pipHush();
+  const run = brief.run, ui = brief.ui, abort = brief.abort = new AbortController();
+  ui.box.hidden = false;
+  brief.data = null;
+  fill(ui.lines, null);
+  fill(ui.voice, null);
+  briefNote("");
+  briefState("writing");
+  briefWait("Writing your brief…");
+  let data;
+  try { data = await api("/api/brief", undefined, undefined, abort.signal, 60); }
+  catch (e) {
+    if (run !== brief.run) return;
+    briefWait("");
+    briefState("failed");
+    return briefNote(`Couldn't write the brief: ${e.message}`, true);
+  }
+  if (run !== brief.run) return;
+  brief.data = data;
+  fill(ui.lines, data.sentences.map(s => h("li", { "data-part": s.part }, icon(BRIEF_ICONS[s.part] || "sparkle", 15), h("span", {}, s.text))));
+  let player = null, why = "";
+  if (data.voice === "kokoro") {
+    briefState("preparing");
+    const stop = briefWait("Making the voice on this computer…", { usual: "brief-voice", expected: BRIEF_USUAL_S });
+    try {
+      const audio = await api("/api/brief/audio", { id: data.id }, undefined, abort.signal, 200);
+      if (run !== brief.run) return;
+      stop(true);
+      player = clipPlayer(audio.clips);
+      fill(ui.voice, icon("lock", 12), data.voice_name);
+    } catch (e) {
+      if (run !== brief.run) return;
+      stop();
+      why = `${e.message.replace(/\.$/, "")}. `;
+    }
+  }
+  if (!player) {
+    const voice = await whenLocalVoice();
+    if (run !== brief.run) return;
+    if (!voice) {
+      briefWait("");
+      briefState("silent");
+      return briefNote(why + BRIEF_NO_VOICE, !!why);
+    }
+    player = browserPlayer(voice);
+    fill(ui.voice, icon("lock", 12), `${voice.name}, a voice on this computer`);
+    briefNote(why && `${why}Reading it with your browser's own voice instead.`, true);
+  }
+  briefWait("");
+  brief.player = player;
+  briefSay(0);
+}
+function briefSay(at) {
+  const run = brief.run;
+  if (at >= brief.data.sentences.length) { brief.player = null; return briefState("done"); }
+  brief.at = at;
+  briefState("playing");
+  briefLight(at);
+  brief.player.say(at, () => { if (run === brief.run) briefSay(at + 1); }, why => {
+    if (run !== brief.run) return;
+    briefState("paused");
+    briefLight(at);
+    briefNote(`${why} Press Resume to try again.`, true);
+  });
+}
+function briefPause() {
+  if (brief.state !== "playing") return;
+  brief.player.pause();
+  briefState("paused");
+}
+function briefResume() {
+  if (brief.state !== "paused") return;
+  pipHush();
+  briefNote("");
+  briefState("playing");
+  brief.player.resume();
+}
+// Kokoro's clips, one after the other, in one audio element.
+function clipPlayer(clips) {
+  const audio = new Audio();
+  let failed = () => {};
+  const go = () => audio.play()?.catch?.(e => { if (e.name !== "AbortError") failed("The browser held the sound back."); });
+  const quiet = () => { audio.onended = audio.onerror = null; audio.pause(); };
+  return {
+    say(i, done, fail) {
+      failed = fail;
+      audio.onended = done;
+      audio.onerror = () => failed("The sound couldn't be played.");
+      audio.src = `data:audio/wav;base64,${clips[i]}`;
+      go();
+    },
+    pause: () => audio.pause(),
+    resume: go,
+    stop: quiet,
+  };
+}
+// The browser's voice, one utterance a sentence. A pause drops the sentence and Resume says it again from its start
+// (a browser's own pause doesn't always come back).
+function browserPlayer(voice) {
+  const synth = window.speechSynthesis;
+  let current = null, now = null;
+  const drop = () => { current = null; synth.cancel(); };
+  const go = () => {
+    const u = current = localUtterance(brief.data.sentences[now.at].text, voice);
+    u.onend = () => { if (current === u) { current = null; now.done(); } };
+    u.onerror = () => { if (current === u) { current = null; now.fail("The browser's voice stopped."); } };
+    synth.speak(u);
+  };
+  synth.cancel();
+  return { say(at, done, fail) { now = { at, done, fail }; go(); }, pause: drop, resume: go, stop: drop };
+}
+addEventListener("pagehide", () => briefClose());  // a browser voice would go on talking over the next page
+
+// Every tab's header: Pip at the top right (any pagehead: the same spot and size on all of them), saying in one short
+// line, in a bubble to its left, what is true of the tab (pipLine), the header's buttons under the bubble. It is drawn at
+// the same size from the first state to the last, so nothing under it moves as the data arrives. `name` is the tab (a
+// key of PIP_TABS, or "today"), `state` what the line goes by to start with; el.pipSay(state) says it again. Returns the
+// header.
 const PIP_HEAD_BOX = "16 14 128 136";  // closer in than the empty states' drawing: Pip is bigger in the same room
 function pipHead(name, el, state) {
   const text = el.firstElementChild, acts = [...el.children].slice(1);
   const spot = h("div", { class: "pip-spot" }), line = h("span", { class: "pip-line" });
-  const eyebrow = text.querySelector(":scope > .eyebrow");  // (Today's "Today": it shares the bubble)
   text.classList.add("pip-text");
-  text.prepend(h("div", { class: "pip-top" }, h("div", { class: "pip-say" }, eyebrow, line)));
+  el.append(h("div", { class: "pip-top" }, h("div", { class: "pip-say" }, line, muteButton())), spot);
   if (acts.length) el.append(h("div", { class: "pip-acts" }, acts));
-  el.prepend(spot);
   el.classList.add("pip-head");
   el.dataset.pip = name;
   el.style.setProperty("--pip-clock", `-${Math.round(performance.now())}ms`);
@@ -4202,8 +4614,10 @@ function pipHead(name, el, state) {
 }
 // Today's header. Returns { el, say(state) }.
 function todayHead() {
-  const el = pipHead("today", heroHead("Today", "Your best-fit roles, ", "ranked and ready",
-    todayLine(greeting(new Date().getHours()), settings.companies.length)));
+  const head = heroHead("Today", "Your best-fit roles, ", "ranked and ready",
+    todayLine(greeting(new Date().getHours()), settings.companies.length));
+  head.append(briefButton());
+  const el = pipHead("today", head);
   return { el, say: el.pipSay };
 }
 // What Pip says on each tab but Today, from the data the tab already has, as data: its usual pose (mood), its line while
@@ -4290,7 +4704,7 @@ function pipLine(name, s) {
 // The welcome card: Pip waving beside what it says (a title, a text and what follows).
 function welcomeCard(state, ...kids) {
   return h("div", { class: "card welcome with-pip" }, h("div", { class: "pip-hello" }, pipButton("waving", 108, PIP_HEAD_BOX)),
-    h("div", {}, h("div", { class: "pip-top" }, h("div", { class: "pip-say" }, h("span", { class: "pip-line" }, pipLine("welcome", state).line))), kids));
+    h("div", {}, h("div", { class: "pip-top" }, h("div", { class: "pip-say" }, h("span", { class: "pip-line" }, pipLine("welcome", state).line), muteButton())), kids));
 }
 // What Pip says on Today, from what the page already knows, the most pressing thing first: {mood, state, line}.
 // state: phase ("loading", "failed", else drawn), had (jobs the list came with), total (jobs still on Today), shown (the
@@ -4403,7 +4817,7 @@ async function api(path, body, raw, signal, timeout) {
 // -- progressive loading: a tab draws its shell (head, tiles, placeholders) at once and fills each part as its
 // data lands; a revisited tab shows its last data at once and refreshes behind it; a tab left behind can't draw.
 const memo = new Map();   // path -> { data, json }: the last answer of each tab's calls
-const QUIET_POSTS = /^\/api\/(pay|advice|find|chat|contact)\b/;  // lookups that change nothing a tab shows
+const QUIET_POSTS = /^\/api\/(pay|advice|find|chat|contact|brief)\b/;  // lookups that change nothing a tab shows
 let tabCtl = null;
 const abortError = () => new DOMException("this tab was left", "AbortError");
 const isAbort = e => !!e && e.name === "AbortError";
@@ -7612,8 +8026,8 @@ async function openMock(key, voice = false) {
   }
   m.questions.length ? ask() : done();
 }
-// The mock interview by voice, as a chat. The interviewer's question is read aloud (speechSynthesis; the speaker button
-// mutes it), you answer into the microphone (MediaRecorder; the mic button or space starts and stops) and the recording
+// The mock interview by voice, as a chat. The interviewer's question is read aloud (speechSynthesis, with a voice that
+// runs on this computer; the speaker button mutes it), you answer into the microphone (MediaRecorder; the mic button or space starts and stops) and the recording
 // goes to /api/mock/transcribe, the local speech-to-text server, and comes back as text you can correct. Never the
 // browser's SpeechRecognition, which sends audio to a cloud service. Nothing is kept as audio. The questions come one at
 // a time from /api/mock/next, so a follow-up model can choose them later. Finish gives the report (voiceReport).
@@ -7639,7 +8053,17 @@ async function openVoice(key, m, among = null) {
   const alive = () => log.isConnected;
   const bubble = (cls, ...kids) => { const b = h("div", { class: "vb " + cls }, ...kids); log.append(b); log.scrollTop = log.scrollHeight; return b; };
   const note = (text, cls = "") => bubble("sys " + cls, text);
-  const say = text => { if (voiceOn && synth && text) { synth.cancel(); synth.speak(new SpeechSynthesisUtterance(text)); } };
+  // read aloud only by a voice that runs on this computer (whenLocalVoice): the default one may send the words away
+  let saying = 0, toldNoVoice = false;
+  const hush = () => { saying++; if (synth) synth.cancel(); };
+  async function say(text) {
+    if (!voiceOn || !synth || !text) return;
+    hush();
+    const mine = saying, voice = await whenLocalVoice();
+    if (mine !== saying || !alive()) return;
+    if (voice) return synth.speak(localUtterance(text, voice));
+    if (!toldNoVoice) { toldNoVoice = true; note("No voice runs on this computer in this browser (only online ones, which would send the questions away, or none), so they aren't read aloud."); }
+  }
   function paint() {
     const on = !!rec;
     mic.classList.toggle("rec", on);
@@ -7688,7 +8112,7 @@ async function openVoice(key, m, among = null) {
   async function startRec() {
     if (!current || working || rec) return;
     if (!canRecord) return typeAnswer("This browser can't record. Type your answer.");
-    if (synth) synth.cancel();
+    hush();
     if (pending) { pending.remove(); pending = null; }
     let stream;
     working = true; paint();  // the browser may be asking for the microphone
@@ -7758,13 +8182,13 @@ async function openVoice(key, m, among = null) {
   typed.onclick = () => typeAnswer("");
   skip.onclick = () => {
     if (!current) return;
-    if (synth) synth.cancel();
+    hush();
     if (pending) { pending.remove(); pending = null; }
     transcript.push({ question: current.question, answer: "", seconds: 0 });
     next();
   };
-  speaker.onclick = () => { voiceOn = !voiceOn; remember("mock.voice", voiceOn ? "on" : "off"); if (!voiceOn && synth) synth.cancel(); paint(); };
-  const leave = () => { if (rec) { rec.discard = true; rec.stop(); } if (synth) synth.cancel(); };
+  speaker.onclick = () => { voiceOn = !voiceOn; remember("mock.voice", voiceOn ? "on" : "off"); if (!voiceOn) hush(); paint(); };
+  const leave = () => { if (rec) { rec.discard = true; rec.stop(); } hush(); };
   finish.onclick = () => {
     const answers = transcript.filter(a => a.answer);
     if (!answers.length) return toast("Answer at least one question first");
@@ -9405,7 +9829,7 @@ async function renderToday() {
   const listHost = h("div", {}, h("div", { class: "status-row" }), skelCards(6)), extraNote = h("div");
   // (above the layout, not in the list: on a narrow screen the side column's placeholders come first, and the panel
   // would sit below the fold)
-  const place = ctx.shell(pip.el, barHost, wait?.node, layout([skelHero(5), skelPanel(), skelPanel(), skelPanel()], [extraNote, listHost]));
+  const place = ctx.shell(pip.el, briefBox(), barHost, wait?.node, layout([skelHero(5), skelPanel(), skelPanel(), skelPanel()], [extraNote, listHost]));
   // The panel goes as soon as the cards are drawn: the list draws them (each holding the place of its pay and advice) and
   // the second call fills those in behind the panel's back. It waits for the second call only when what is shown needs it
   // (Top pay or Worth it as the order, or a pay chip on: until then the list is placeholders), and goes at once when the
@@ -9604,6 +10028,7 @@ function drawTodayPage(d, state) {
   fill(state.bar, filterBar(hidden));
   put(
     state.pip.el,
+    briefBox(),
     state.bar,
     state.wait,  // (the loading panel, if the page has one: it floats over the cards until their last part is drawn)
     layout([
@@ -12081,7 +12506,9 @@ function displayCard(s) {
       field("Page width", segmented([["standard", "Standard"], ["wide", "Wide"], ["full", "Full"]], d.width, v => set("width", v)),
         "Wider fits more on a big monitor."),
       field("Mascot", segmented([["show", "Show"], ["hide", "Hide"]], d.mascot === false ? "hide" : "show", v => set("mascot", v === "show")),
-        "Pip, the little bird beside each tab's headline and on empty pages. Click it for a trick, or hide it for a quieter page."),
+        "Pip, the little bird at the top right of each tab and on empty pages. Click it for a trick, or hide it for a quieter page."),
+      field("Mascot sounds", soundsControl(),
+        "Soft chirps and coos when you click Pip. Remembered in this browser. A hidden mascot makes no sound."),
       field("Company page", segmented([["matches", "Your matches"], ["all", "Every role"]], d.company, v => set("company", v)),
         "Which open roles a company's page lists: the ones your filters pass (place, pay, title, text), or all of them."),
       storyFitField(d, set),
@@ -15235,6 +15662,7 @@ async function render() {
   main.classList.toggle("quiet", tab === lastTab);  // entrance animations only when a tab opens
   lastTab = tab;
   abortTab();  // the tab before this one stops waiting: a late answer of its can't draw over this one
+  if (tab !== "today") briefClose();  // its text and Pip leave with Today: so does its voice
   for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.tab === tab);
   document.getElementById("fetchBtn").style.display = settings.companies.length ? "" : "none";
   const home = tab === "today" && settings.exists && settings.companies.length > 0;
