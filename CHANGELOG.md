@@ -135,7 +135,7 @@
 - Changed: **application cards are labelled fields, the notes are one click away, and a follow-up day always says what
   it is.** Each card on the Applications tab has a **Next event** block (what, when, how, with a live "tomorrow" chip
   that turns amber within two days; from the round's timeline, never read out of free text, which shows as **Next
-  step**) and a grid of **With**, **Prep**, **Last round**, **Follow up**, **Pay** and **Progress**, each left out
+  step**) and a grid of **With**, **Prep**, **Previous round**, **Follow up**, **Pay** and **Progress**, each left out
   when empty. The note is no longer on the card: **Notes** (with a count) opens a large dialog with a dated timeline,
   newest first, with arrows between applications, Esc to close and focus back on the button. The page loads cards as
   skeletons first. A follow-up day reads "Follow up Dec 3 · tomorrow", or "Follow up Dec 14 · after the round" when a

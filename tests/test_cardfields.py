@@ -1,6 +1,6 @@
-"""The fields on an application card (cardfields.py): Next event (what, when, how, who), With, Prep, Last round, Follow
-up, Pay, each left out when it has no data, built from the structured rounds and never from the free text; and the
-note splitter (notelog.py) behind the Notes dialog: a dated timeline, newest first, every character kept."""
+"""The fields on an application card (cardfields.py): Next event (what, when, how, who), With, Prep, Previous round,
+Follow up, Pay, each left out when it has no data, built from the structured rounds and never from the free text; and
+the note splitter (notelog.py) behind the Notes dialog: a dated timeline, newest first, every character kept."""
 
 from datetime import date, datetime
 
@@ -78,7 +78,7 @@ def test_a_menu_of_sheets_is_a_prep_field_with_no_sheet_picked():
     assert build(rec("rejected"), [rnd()], sheet={"sheet_choices": choices})["prep"] is None  # nothing on an ended card
 
 
-def test_the_last_round_is_the_latest_done_one_with_its_outcome():
+def test_the_previous_round_is_the_latest_done_one_with_its_outcome():
     done = [rnd("recruiter_screen", "done", "2026-11-12", "10:00", outcome="Went well"),
             rnd("hiring_manager", "done", "2026-11-20", "11:00", outcome="Strong; asked about scale"),
             rnd()]
@@ -233,7 +233,7 @@ def test_no_data_at_all_is_an_empty_card():
                    "fields": []}
 
 
-def test_an_ended_application_has_no_event_but_keeps_its_last_round():
+def test_an_ended_application_has_no_event_but_keeps_its_previous_round():
     stored = [rnd("technical", "done", "2026-11-20", outcome="Not moving forward"), rnd()]
     got = build(rec("rejected", next_step="call Dana"), stored)
     assert got["event"] is None and got["step"] == "" and got["with"] == []

@@ -84,13 +84,27 @@ def test_a_card_has_labelled_fields_and_no_note_text(cards, page):
     expect(c.locator("[data-field=event] .ev-how")).to_have_text("Zoom")
     expect(c.locator("[data-field=with] .fl-label")).to_have_text("With")
     expect(c.locator("[data-field=with] .cpl")).to_have_count(2)
-    expect(c.locator("[data-field=last] .fl-label")).to_have_text("Last round")
+    expect(c.locator("[data-field=last] .fl-label")).to_have_text("Previous round")
     expect(c.locator("[data-field=last] .fl-val")).to_contain_text("Liked the platform work")
     # the notes are not on the card at all
     expect(c).not_to_contain_text("Recruiter screen booked")
     expect(c).not_to_contain_text("Sent the take-home")
     expect(c.locator(".note")).to_have_count(0)
     expect(c.locator(".notes-btn .nb")).to_have_text("3")
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("width", [800, 1080, 1280, 1920])  # one column, the narrowest two, and wider
+def test_the_previous_round_label_stays_on_one_line_inside_the_card(cards, page, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    open_applications(page)
+    c = card(page, "Initech")
+    label = c.locator("[data-field=last] .fl-label")
+    expect(label).to_have_text("Previous round")
+    assert label.evaluate("""el => { const r = document.createRange(); r.selectNodeContents(el);
+        return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; }""") == 1
+    assert label.evaluate("el => el.scrollWidth <= el.clientWidth")
+    assert c.evaluate("el => el.scrollWidth <= el.clientWidth")
     assert page.errors == []
 
 

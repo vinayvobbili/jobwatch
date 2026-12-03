@@ -11,7 +11,7 @@ sentence and a note.
   prep   the prep sheet written for the next round (roundsheets.for_card: by its date or interviewer; `choices`, a
           menu of the sheets, when nothing tells them apart; the application's main sheet when no round is ahead), and
           the next step's words when they are a prep instruction ("Prepare a walk-through")
-  last    the latest round that is done, with how it went in a few words
+  last    the previous round (the latest one that is done), with how it went in a few words
   follow  the follow-up day with its label (report.follow_kind: none before a scheduled round, "after the round"
           after one); the page draws the same words
   pay     the pay, one fact a line and only the ones with a figure: Published (the posted band), Told, Asked, Offered,

@@ -10849,7 +10849,7 @@ function reachedBlock(a, d) {
       icon("calendar", 13), "Timeline"));
 }
 // -- The fields of an application card (cardfields.py builds them on the server from the structured rounds): the NEXT EVENT
-// block (what, when, how, and a live "tomorrow" chip), then a grid of labelled fields (With, Prep, Last round, Follow up, Pay,
+// block (what, when, how, and a live "tomorrow" chip), then a grid of labelled fields (With, Prep, Previous round, Follow up, Pay,
 // Progress), each with its own icon and colour and left out when it has no data. The notes are not on the card: a Notes button
 // opens them as a dated timeline in a large dialog (openNotes).
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -10932,7 +10932,7 @@ function fieldGrid(a, d) {
         title: `${c.prep.choices.length} prep sheets for this application and none is clearly for the next round: "${c.prep.choices.map(s => s.title).join('", "')}"` })
       : null,
     c.prep.note ? h("div", { class: "fl-sub clamp2", title: c.prep.note }, c.prep.note) : null)));
-  if (c.last) boxes.push(fieldBox("last", "check", "Last round", h("div", { class: "fl-val" }, h("b", {}, c.last.what),
+  if (c.last) boxes.push(fieldBox("last", "check", "Previous round", h("div", { class: "fl-val" }, h("b", {}, c.last.what),
     c.last.day ? ` · ${fmtDay(c.last.day, d.today)}` : "", c.last.outcome ? h("div", { class: "fl-sub clamp2", title: c.last.outcome }, c.last.outcome) : null)));
   if (c.follow) {
     const n = dayDiff(c.follow.day, d.today), late = n < 0 && !parked(a) ? " late" : n === 0 && !parked(a) ? " now" : "";
