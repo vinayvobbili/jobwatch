@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **a company named with its initials gets its logo.** Some job alerts write a name as "Initech Data Systems /
+  IDS" or "Initech Data Systems (IDS)". jobwatch looked for a logo under the name and initials run together, found
+  none and showed initials, though it had the company's logo under its plain name. Initials written beside a name,
+  either way round, are now set aside for logos; any other second name is left as it is.
 - Added: **your own title for a job**, for a candidacy that moved to another role. `jobwatch mark KEY --title "Lead
   Software Engineer"` (an empty one clears it) or the card's **Edit** changes what cards, lists, Interviews, Comps and
   the commands show, with "posted as ..." beside it. It survives later board reads, and filters, boards, job alerts,

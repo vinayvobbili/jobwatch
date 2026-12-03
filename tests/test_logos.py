@@ -151,3 +151,41 @@ def test_the_page_shows_a_kept_logo_and_asks_for_one_it_lacks(server, watchlist,
     assert request(server, "GET", f"/logo/wrong/{quote('Acme')}")[0] == 403
     page = request(server, "GET", "/")[1].decode()
     assert "/logo/${TOKEN}/${encodeURIComponent(name)}" in page and 'el.classList.add("logo")' in page
+    # A name with its initials beside it gets the company's logo; the page encodes its "/" in the address.
+    store = Store(watchlist.parent / "state.db")
+    store.save_logo("umbrellagarden", "umbrellagarden.com", "image/png", PNG)
+    store.close()
+    assert request(server, "GET", f"/logo/{TOKEN}/{quote('Umbrella Garden / TUG', safe='')}") == (200, PNG)
+
+
+@pytest.mark.parametrize("name", [
+    "The Umbrella Garden", "Umbrella Garden / TUG", "The Umbrella Garden/TUG", "Umbrella Garden (UG)",
+    "TUG / The Umbrella Garden", "UG (Umbrella Garden)", "The Umbrella Garden, Inc. (T.U.G.)"])
+def test_a_companys_initials_beside_its_name_do_not_make_it_another_company(name):
+    assert logos.key(name) == "umbrellagarden"
+
+
+def test_initials_with_an_ampersand_or_a_skipped_word_count():
+    assert logos.key("Globex & Initech (G&I)") == logos.key("Globex & Initech")
+    assert logos.key("Bank of Umbrella / BU") == logos.key("Bank of Umbrella")
+
+
+@pytest.mark.parametrize("name", [
+    "Globex / Initech", "Umbrella Garden / XYZ", "Umbrella Garden (Remote)", "Umbrella Garden (EU)",
+    "Umbrella Garden / ug", "Globex / TG", "Umbrella Garden (YC W30)"])
+def test_another_name_beside_a_companys_is_not_taken_for_its_initials(name):
+    assert logos.without_alias(name) == name
+
+
+def test_a_name_with_its_initials_is_looked_up_as_the_company(tmp_path, monkeypatch):
+    """A job from an alert, with no link: the domain guessed is the company's name, not the name and initials."""
+    monkeypatch.setattr(logos, "PAUSE", 0)
+    alert = Job(source="manual", company="umbrella-garden-tug", id="1", title="Engineer", url="",
+                company_name="Umbrella Garden / TUG")
+    assert logos.sites([alert]) == [("umbrellagarden.com", True)]
+    store = Store(tmp_path / "state.db")
+    kw, _ = finder({"https://umbrellagarden.com/robots.txt": "", "https://umbrellagarden.com/": "Umbrella Garden"},
+                   {"https://umbrellagarden.com/favicon.ico": PNG})
+    assert logos.look_up(store, ["Umbrella Garden / TUG", "The Umbrella Garden"], [alert], **kw) == ["umbrellagarden"]
+    assert store.logo(logos.key("The Umbrella Garden"))[2] == PNG
+    store.close()
