@@ -98,6 +98,7 @@ from . import (
     tailor,
     timeline,
     variants,
+    whynot,
 )
 from .config import BACKENDS, ConfigError, credit_entry, duration, fallback_entry
 from .contacts import REACH, clean_link, link_keys, link_of, parse_link
@@ -1504,6 +1505,12 @@ def cmd_grep(args, cfg, store):
                              quiet_found=quiet_applications(cfg, store))
     print(json.dumps(v, indent=2, ensure_ascii=False) if args.format == "json" else
           company.posting_hits_text(v, " ".join(args.name)))
+
+
+def cmd_why(args, cfg, store):
+    """Why a posting isn't tracked: what the filters say of it, and whether a check's read of its board holds it."""
+    v = whynot.explain(cfg, store, args.link)
+    print(json.dumps(v, indent=2, ensure_ascii=False) if args.format == "json" else whynot.text(v))
 
 
 def cmd_answers(args, cfg, store):
@@ -4059,6 +4066,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--apply", action="store_true", help="drop them: copy the database first, then VACUUM")
     p.set_defaults(func=cmd_discard, read_only=True)
 
+    p = sub.add_parser("why", help="why a role you saw elsewhere isn't tracked: reads the posting from its link, says "
+                       "what your filters make of it and whether a check's read of its board holds it. Read-only")
+    p.add_argument("link", help="the link to one posting on a board jobwatch reads")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_why, read_only=True)
+
     p = sub.add_parser("hidden", help="what the filters hide from Today, by filter; name one (e.g. excluded) to "
                        "list its jobs and why. Read-only")
     p.add_argument("kind", nargs="?", choices=KINDS, help="the filter whose jobs to list")
@@ -4095,6 +4108,32 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None):
+    try:
+        try:
+            return _run(argv)
+        finally:
+            if sys.stdout is not None:  # None under pythonw
+                sys.stdout.flush()  # a short list is still buffered: a reader that left shows here, not at exit
+    except BrokenPipeError:
+        if not _reader_left():
+            raise
+        # what is still buffered goes nowhere, or the interpreter's own flush at exit would complain about it
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        raise SystemExit(1) from None
+
+
+def _reader_left() -> bool:
+    """Whether a BrokenPipeError was the output's (`jobwatch search x | head`): writing to it breaks again. Another
+    pipe's is a fault to show, and the newline written here then does no harm."""
+    try:
+        sys.stdout.write("\n")
+        sys.stdout.flush()
+    except BrokenPipeError:
+        return True
+    return False
+
+
+def _run(argv: list[str] | None):
     args = build_parser().parse_args(argv)
     if args.command is None:  # bare `jobwatch` opens the page, as `ui` does
         args.func, args.needs_config = cmd_open, False

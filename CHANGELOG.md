@@ -13,6 +13,15 @@
 - Fixed: **"Check for new jobs" no longer wraps onto several lines while a tab loads.** The tab's ring and seconds
   squeezed the button on a laptop-sized window, which made the top bar taller and moved the page under it. The label
   stays on one line, the tabs sit a little closer under 1380 px, and under 1180 px they get a row of their own.
+- Fixed: **a list piped into a command that stops reading early (`jobwatch search widget | head`) no longer ends in a
+  `BrokenPipeError` traceback.** Every command now ends quietly, with exit status 1, once its reader has left.
+- Fixed: **a big searched board no longer closes roles it merely didn't get to.** A check reads at most 1,000 results a
+  search on a board it searches or pages through. With no plain title word to search for, that is the first 1,000 of
+  the whole board, and every role past them was marked closed while still posted. A role missing from a list that was
+  cut now stays as it was.
+- Added: **`jobwatch why <posting link>` says why a role you saw elsewhere isn't tracked.** It reads the posting from
+  its link, says what your filters make of it, and lists its board the way a check does: the words searched, how many
+  of the board's roles are read, whether this one is among them and how far back the read reaches. Read-only.
 - Added: **`jobwatch rounds KEY --profile "Name=URL"` keeps an interviewer's LinkedIn profile link without making them
   a contact.** Their name under **With** on the card then opens the profile instead of a people search, for every
   application at that company, and they never show on Referrals, in "You know" lines or as someone to ask for a

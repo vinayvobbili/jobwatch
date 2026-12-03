@@ -187,13 +187,16 @@ class Partial(SourceError):
 
 
 class Listed(list):
-    """A board's roles as read, when it listed more than the cap it reads: `also` holds the keys of the roles it
-    listed past the cap. They are still on the board, so Store.sync neither closes them nor leaves them marked: a
-    big careers site's sitemap lists every role in one file, and the ones past the cap had read as closed."""
+    """A board's roles as read, when it listed more than the cap it reads. `also` holds the keys of the roles it
+    listed past the cap: they are still on the board, so Store.sync neither closes them nor leaves them marked (a
+    big careers site's sitemap lists every role in one file, and the ones past the cap had read as closed). `cut`:
+    the rest of the list was never asked for (a searched board with more results than the cap), so which roles it
+    still holds isn't known and a role missing from the read isn't taken as closed."""
 
-    def __init__(self, jobs, also=()):
+    def __init__(self, jobs, also=(), cut=False):
         super().__init__(jobs)
         self.also = frozenset(also)
+        self.cut = cut
 
 
 RETRIES = 5  # a board that says "slow down" (429) or "busy" (503) is asked again, waiting longer each time (~1 min)
@@ -507,16 +510,17 @@ def _workday_posted(text: str) -> datetime | None:
     return None if days is None else datetime.now(UTC) - timedelta(days=days)
 
 
-def _search_all(page: Callable[[int], tuple[list, int]], size: int, cap: int = SEARCH_CAP, workers: int = 4) -> list:
+def _search_all(page: Callable[[int], tuple[list, int]], size: int, cap: int = SEARCH_CAP,
+                workers: int = 4) -> Listed:
     """Every result of a paged search, up to `cap`: page(offset) -> (results, total).
 
-    The first page says how many there are; the rest are asked for at once."""
+    The first page says how many there are; the rest are asked for at once. `cut` says there were more than `cap`."""
     found, total = page(0)
     offsets = range(size, min(total, cap), size) if found else ()
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for results, _ in pool.map(page, offsets):
             found += results
-    return found[:cap]
+    return Listed(found[:cap], cut=total > cap)
 
 
 def _unread_if_refused(read: Callable[[], Job], listed: Job) -> Job:
@@ -551,13 +555,15 @@ def _details(items: list, read: Callable, workers: int = 4) -> list:
 def fetch_workday(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     get = get or get_json
     api, public, tenant = _workday_parts(board)
-    postings = {}
+    postings, cut = {}, False
     for term in search or [""]:
         def page(offset, term=term):
             d = get(f"{api}/jobs", body={"appliedFacets": {}, "limit": WORKDAY_PAGE, "offset": offset,
                                          "searchText": term})
             return d.get("jobPostings") or [], d.get("total") or 0
-        for p in _search_all(page, WORKDAY_PAGE, cap):
+        results = _search_all(page, WORKDAY_PAGE, cap)
+        cut |= results.cut
+        for p in results:
             if p.get("externalPath"):
                 postings.setdefault(p["externalPath"].rsplit("_", 1)[-1], p)
 
@@ -572,7 +578,17 @@ def fetch_workday(board: str, get=None, search=(), wanted=None, known=None, cap=
         if wanted and not wanted(j.title):
             return j  # listed, not read: the title filter drops it anyway
         return _unread_if_refused(lambda: _workday_read(j, api, p["externalPath"], get), j)
-    return _details(list(postings.items()), job)
+    return Listed(_details(list(postings.items()), job), cut=cut)
+
+
+def search_totals(source: str, board: str, terms: list[str], get=None) -> dict[str, int] | None:
+    """How many postings the board says it lists for each search term ("" is the whole board), one request a term,
+    to set against how many a read takes (SEARCH_CAP a term); None for a source not asked (only Workday is)."""
+    if source != "workday":
+        return None
+    api = _workday_parts(board)[0]
+    return {term: (get or get_json)(f"{api}/jobs", body={"appliedFacets": {}, "limit": WORKDAY_PAGE, "offset": 0,
+                                                        "searchText": term}).get("total") or 0 for term in terms}
 
 
 def _workday_read(j: Job, api: str, path: str, get) -> Job:
@@ -663,7 +679,7 @@ def _eightfold_posting(board: str, pid: str, get) -> Job:
 def fetch_eightfold(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     get = _paced(get or get_json, EIGHTFOLD_GAP)
     api, domain = _eightfold_parts(board)
-    positions = {}
+    positions, cut = {}, False
     stopped = None  # the error a rate-limited board stopped with, once some pages were read
     for term in search or [""]:
         offset, total = 0, 1
@@ -680,6 +696,7 @@ def fetch_eightfold(board: str, get=None, search=(), wanted=None, known=None, ca
             for p in found:
                 positions.setdefault(str(p["id"]), p)
             offset = offset + EIGHTFOLD_PAGE if found else total
+        cut |= total > cap
 
     backfill = [EIGHTFOLD_BACKFILL]  # re-reads left this run: a big board's stored jobs are caught up over a few runs
 
@@ -706,7 +723,7 @@ def fetch_eightfold(board: str, get=None, search=(), wanted=None, known=None, ca
     jobs = _details(list(positions.items()), job, EIGHTFOLD_WORKERS)
     if stopped:
         raise Partial(f"{stopped}; kept the {len(jobs)} newest roles, older ones stay as they were", jobs)
-    return jobs
+    return Listed(jobs, cut=cut)
 
 
 # -- Jibe (Google's careers-site product, over iCIMS and others): board is the site's host, e.g.
@@ -739,8 +756,9 @@ def fetch_jibe(board: str, get=None, search=(), wanted=None, known=None, cap=SEA
         if not isinstance(d, dict):  # some other site's /api/jobs: not a Jibe site (see probe)
             raise SourceError(f"{board}: not a Jibe careers site")
         return [j.get("data") or {} for j in d.get("jobs") or []], d.get("totalCount") or 0
-    jobs = []
-    for d in _search_all(page, JIBE_PAGE, cap):
+    results = _search_all(page, JIBE_PAGE, cap)
+    jobs = Listed([], cut=results.cut)
+    for d in results:
         rid = str(d.get("req_id") or d.get("slug") or "")
         if not rid:
             continue
@@ -846,8 +864,11 @@ def fetch_smartrecruiters(board: str, get=None, search=(), wanted=None, known=No
     role, up to `cap`, with no terms), reading in full the ones whose titles pass `wanted` and aren't `known`."""
     get = get or get_text
     listed: dict[str, tuple[str, str, str]] = {}
+    cut = False
     for term in search or [""]:
-        for item in _sr_listed(board, term, get, cap):
+        found = _sr_listed(board, term, get, cap)
+        cut |= len(found) >= cap
+        for item in found:
             listed.setdefault(item[0], item)
 
     def job(item) -> Job:
@@ -859,7 +880,7 @@ def fetch_smartrecruiters(board: str, get=None, search=(), wanted=None, known=No
         if wanted and not wanted(j.title):
             return j
         return _unread_if_refused(lambda: _sr_read(j, get), j)
-    return _details(list(listed.values()), job)
+    return Listed(_details(list(listed.values()), job), cut=cut)
 
 
 def _sr_meta(page: str, prop: str) -> str:
@@ -927,7 +948,7 @@ def _oracle_remote(r: dict, places: list[str]) -> bool | None:
 def fetch_oracle(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
     get = get or get_json
     api, site, pod = _oracle_parts(board)
-    reqs = {}
+    reqs, cut = {}, False
     for term in search or [""]:
         # the finder's own separators (, ;) and quotes can't be in a keyword
         keyword = quote(" ".join(re.sub(r'[",;]', " ", term).split()), safe="")
@@ -936,7 +957,9 @@ def fetch_oracle(board: str, get=None, search=(), wanted=None, known=None, cap=S
                       f"&finder=findReqs;siteNumber={site},limit={ORACLE_PAGE},offset={offset}"
                       + (f",keyword={keyword}" if keyword else "")) or {}).get("items") or [{}])[0]
             return d.get("requisitionList") or [], d.get("TotalJobsCount") or 0
-        for r in _search_all(page, ORACLE_PAGE, cap, ORACLE_WORKERS):
+        results = _search_all(page, ORACLE_PAGE, cap, ORACLE_WORKERS)
+        cut |= results.cut
+        for r in results:
             if r.get("Id"):
                 reqs.setdefault(str(r["Id"]), r)
 
@@ -952,7 +975,7 @@ def fetch_oracle(board: str, get=None, search=(), wanted=None, known=None, cap=S
         if wanted and not wanted(j.title):
             return j
         return _unread_if_refused(lambda: _oracle_read(j, api, site, get), j)
-    return _details(list(reqs.items()), job, ORACLE_WORKERS)
+    return Listed(_details(list(reqs.items()), job, ORACLE_WORKERS), cut=cut)
 
 
 def _oracle_read(j: Job, api: str, site: str, get) -> Job:
@@ -1599,7 +1622,7 @@ def fetch_icims(board: str, get=None, search=(), wanted=None, known=None, cap=SE
         if wanted and not wanted(j.title):
             return j
         return _unread_if_refused(lambda: _icims_read(j, get), j)
-    return _details(listed, job, ICIMS_WORKERS)
+    return Listed(_details(listed, job, ICIMS_WORKERS), cut=len(listed) >= cap)
 
 
 def _icims_read(j: Job, get) -> Job:
@@ -2243,18 +2266,20 @@ def fetch_amazon(board: str, get=None, search=(), wanted=None, known=None, cap=S
     first and up to `cap` a term; its newest with no terms. A result has the role's full text, so nothing more
     is read and `known` isn't needed; a role whose title fails `wanted` is kept without its text."""
     get = get or get_json
-    anywhere, found = _amazon_anywhere(board), {}
+    anywhere, found, cut = _amazon_anywhere(board), {}, False
     for term in search or [""]:
         def page(offset, term=term):
             d = get(_amazon_url(term, offset, anywhere)) or {}
             if d.get("error"):
                 raise SourceError(f"amazon.jobs: {d['error']}")
             return d.get("jobs") or [], d.get("hits") or 0
-        for p in _search_all(page, AMAZON_PAGE, cap, AMAZON_WORKERS):
+        results = _search_all(page, AMAZON_PAGE, cap, AMAZON_WORKERS)
+        cut |= results.cut
+        for p in results:
             if p.get("id_icims"):
                 found.setdefault(str(p["id_icims"]), p)
-    return [_amazon_job(p, board, read=not (wanted and not wanted((p.get("title") or "").strip())))
-            for p in found.values()]
+    return Listed([_amazon_job(p, board, read=not (wanted and not wanted((p.get("title") or "").strip())))
+                   for p in found.values()], cut=cut)
 
 
 def _amazon_posting(pid: str, board: str, get) -> Job:

@@ -45,6 +45,11 @@ jobwatch reads those feeds for the companies on your watchlist:
   index of sitemaps), and its postings are read like an Avature portal's. HN's Who is hiring is one request to find the thread and one to read it whole.
   `jobwatch fetch --reread <board>` reads a searched board's stored postings again, as after an update that
   reads its pages better.
+- **A search reads at most 1,000 results.** On a searched board with more, the rest are never asked for, so a role
+  missing from that list isn't taken as closed. With no plain title word to search for, the 1,000 are of the whole
+  board, which on a very big one may reach back a day or less. Saw a role elsewhere that jobwatch doesn't have?
+  `jobwatch why <posting link>` reads it, says what your filters make of it, and says whether a check's read of its
+  board holds it. Nothing is saved.
 - **Within the rules:** it reads public APIs meant for this, and follows robots.txt. SmartRecruiters' own API
   host asks crawlers to stay away, so jobwatch doesn't use it: it reads the company's public careers site
   (careers.smartrecruiters.com, and each posting's page on jobs.smartrecruiters.com), which robots.txt leaves

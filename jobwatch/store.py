@@ -824,14 +824,15 @@ class Store:
         """Record one board's current roles; returns the keys seen for the first time.
 
         Roles that have disappeared from the board are marked closed (and reopened if they come back), unless
-        `close_missing` is off: a board read only partway (sources.Partial) says nothing about the rest, and a
-        board that listed no roles at all closes none. A role already marked that this read leaves out again, at
-        least CONFIRM_AFTER after the mark, is confirmed closed (how 'listing'): the later read is the second look,
-        so a role gone from a board is never 'checking' for good. Roles with a status in `spare` are never closed
-        by a listing: a searched board (Workday, a careers site's sitemap) lists only the roles matching the
-        watchlist's words, up to a cap, so a role you follow that isn't in it may simply not match; the daily check
-        of the posting itself decides (watch.check_postings). Roles a board listed past the cap of those it returns
-        (`jobs` is a sources.Listed: its `also`) are still on the board, so reopened if marked and never closed."""
+        `close_missing` is off: a board read only partway (sources.Partial, or a search cut at the cap: a
+        sources.Listed's `cut`) says nothing about the rest, and a board that listed no roles at all closes none. A
+        role already marked that this read leaves out again, at least CONFIRM_AFTER after the mark, is confirmed
+        closed (how 'listing'): the later read is the second look, so a role gone from a board is never 'checking'
+        for good. Roles with a status in `spare` are never closed by a listing: a searched board (Workday, a careers
+        site's sitemap) lists only the roles matching the watchlist's words, up to a cap, so a role you follow that
+        isn't in it may simply not match; the daily check of the posting itself decides (watch.check_postings).
+        Roles a board listed past the cap of those it returns (`jobs` is a sources.Listed: its `also`) are still on
+        the board, so reopened if marked and never closed."""
         now, new = _now(), []
         listed = set(getattr(jobs, "also", ()))
         self._titles.clear()

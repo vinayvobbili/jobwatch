@@ -360,8 +360,8 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
                 report.warnings[b.entry] = offline_warning(b)
             report.boards += 1
             report.jobs += len(jobs)
-            keys = set(found := store.sync(b.source, b.board, jobs,
-                                           close_missing=b.entry not in partial and not src.newest_first,
+            whole = b.entry not in partial and not src.newest_first and not getattr(jobs, "cut", False)
+            keys = set(found := store.sync(b.source, b.board, jobs, close_missing=whole,
                                            spare=FOLLOWED if src.search else ()))
             report.new += found
             new += [j for j in jobs if j.key in keys]
