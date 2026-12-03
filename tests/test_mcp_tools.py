@@ -1,6 +1,7 @@
 """The MCP tools describe themselves fully: every parameter documented, allowed values listed, overlaps routed."""
 
 import asyncio
+import re
 from typing import get_args
 
 import pytest
@@ -15,6 +16,23 @@ def test_every_parameter_is_described():
     missing = [f"{name}.{param}" for name, t in TOOLS.items()
                for param, schema in t.input_schema.get("properties", {}).items() if not schema.get("description")]
     assert not missing
+
+
+def test_the_instructions_fit_with_room_to_spare():
+    """Claude Code cuts a server's instructions at 4,096 characters, and Claude never sees what follows."""
+    assert len(mcp.server.instructions) <= 3000
+
+
+def test_no_tool_description_is_cut():
+    """A tool loaded upfront has its description cut at the same 4,096 characters."""
+    assert {name: len(t.description) for name, t in TOOLS.items() if len(t.description) > 3900} == {}
+
+
+def test_the_instructions_name_only_real_tools():
+    named = {word for word in re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", mcp.server.instructions)
+             if word.split("_")[0] in VERBS}
+    assert named - set(TOOLS) == set()
+    assert len(named) > 20
 
 
 def test_allowed_values_match_the_store_and_config():

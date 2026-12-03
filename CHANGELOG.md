@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **Claude never saw the end of the MCP server's instructions.** Claude Code cuts them at 4,096 characters
+  and they had grown to 5,450, so the end was lost, with the rule that jobwatch never applies by itself. They are now
+  under 3,000, the rules first and then the order the tools are used in; what each tool does stays in its own
+  description.
 - New: **`jobwatch scores --drift` says why the fit scores moved**, read only: their median and share of 80+ and 90+
   week by week (all scores, and first scores only), by who scored, by the context sent and by scorer; jobs scored more
   than once, each score against the one before, by what changed between them (who, resume, scorer, context); the mix
