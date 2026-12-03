@@ -1,6 +1,7 @@
 """A new resume doesn't make a fit score stale: that's a decision (`jobwatch scores --stale`, or `--keep`). Until
 then a job shows the score it has, flagged when it was made under an older resume, and nothing is scored again."""
 
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -181,6 +182,27 @@ def test_marking_picks_all_queued_or_a_score_and_up(env):
     assert sorted(keys) == sorted([ACME, INITECH]) and scope == "scoring 80+ and queued"
     assert scorestate.pick(cfg, store, queued=True)[0] == [INITECH]
     assert sorted(scorestate.pick(cfg, store)[0]) == sorted([ACME, GLOBEX, INITECH])
+
+
+def test_marking_by_backend_is_a_dry_run_with_its_cost_until_applied(env, capsys):
+    cfg, store, rid = env
+    for key, n, who in ((ACME, 94, "local:local-server"), (GLOBEX, 50, "local:local-server"),
+                        (INITECH, 92, "claude:claude-sonnet-5-5")):
+        store.save_score(key, rid, {**FIT, "score": n, "scored_by": who})
+    store.add_score_cost(day=date(2026, 11, 20), backend="claude", model="claude-sonnet-5-5", batch=False, jobs=10,
+                         input_tokens=100_000, output_tokens=10_000, cache_write_tokens=0, cache_read_tokens=0)
+    keys, scope = scorestate.pick(cfg, store, by="local")
+    assert sorted(keys) == sorted([ACME, GLOBEX]) and scope == "made by local"
+    assert scorestate.pick(cfg, store, min_score=90, by="local") == ([ACME], "scoring 90+ and made by local")
+    cli.main(["-c", str(cfg.path), "scores", "--stale", "--by", "local"])
+    out = capsys.readouterr().out
+    assert out.startswith("Would mark 2 scores stale (made by local), 1 of them 90+: about $0.06 to score again")
+    assert "($0.030 a score, as recorded)" in out
+    assert not scorestate.marks(store.db)
+    cli.main(["-c", str(cfg.path), "scores", "--stale", "--by", "local", "--apply", "--reason", "local scorer"])
+    assert set(scorestate.marks(store.db)) == {ACME, GLOBEX}
+    with pytest.raises(SystemExit, match="--by is the backend"):
+        cli.main(["-c", str(cfg.path), "scores", "--stale", "--by", "tags"])
 
 
 def test_keeping_makes_the_scores_current_without_scoring(env, asked):

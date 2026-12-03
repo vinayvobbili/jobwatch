@@ -16,6 +16,7 @@ scores themselves stay as they were, so nothing is lost by either choice."""
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -166,28 +167,37 @@ def status(cfg: Config, store: Store) -> dict:
     return out
 
 
-def pick(cfg: Config, store: Store, min_score: float | None = None, queued: bool = False) -> tuple[list[str], str]:
+def pick(cfg: Config, store: Store, min_score: float | None = None, queued: bool = False,
+         by: str = "") -> tuple[list[str], str]:
     """(the keys of the scored jobs to mark stale, how they were picked): all of them, or with min_score and/or
-    queued the ones at or above that score and the ones queued."""
+    queued the ones at or above that score and the ones queued; with `by` (a backend: claude, agy, local) only
+    those whose score that backend made (its scored_by; a score made before scores said who is never picked)."""
     rows = store.newest_scores()
+    if by:
+        rows = [r for r in rows if _made_by(r["result"], by)]
+    made = [f"made by {by}"] if by else []
     if min_score is None and not queued:
-        return [r["key"] for r in rows], "all scores"
+        return [r["key"] for r in rows], " and ".join(made) or "all scores"
     in_queue = {r["key"] for r in store.db.execute("SELECT key FROM jobs WHERE status='queued' AND closed IS NULL")}
     keys = [r["key"] for r in rows if (queued and r["key"] in in_queue)
             or (min_score is not None and (r["score"] or 0) >= min_score)]
     scope = " and ".join([*([f"scoring {min_score:g}+"] if min_score is not None else []),
-                          *(["queued"] if queued else [])])
+                          *(["queued"] if queued else []), *made])
     return keys, scope
 
 
+def _made_by(result: str, backend: str) -> bool:
+    return str(json.loads(result).get("scored_by") or "").startswith(f"{backend}:")
+
+
 def mark_stale(cfg: Config, store: Store, reason: str = "", min_score: float | None = None,
-               queued: bool = False, now: str | None = None) -> int:
+               queued: bool = False, now: str | None = None, by: str = "") -> int:
     """Decide that these scores (see pick) are stale: each job is scored again, by the page's background scoring
     when it is on, the Score button or `jobwatch score --rescore`. They go on showing, flagged, until then.
     Returns how many were marked."""
     if not _has_resume(cfg):
         return 0
-    keys, scope = pick(cfg, store, min_score, queued)
+    keys, scope = pick(cfg, store, min_score, queued, by)
     at = now or datetime.now().astimezone().isoformat(timespec="seconds")
     with store.db:
         store.db.executemany("INSERT OR REPLACE INTO score_stale (key, marked_at, reason) VALUES (?, ?, ?)",

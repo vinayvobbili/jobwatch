@@ -1,9 +1,10 @@
 """Your stories against a fit score's gaps (`jobwatch scores --story-check`): a second look, on this computer only.
 
-A fit score reads the resume and nothing else, so something you did that lives in a story (stories.py) and not in a
-resume line comes back as a gap. This checks each requirement a score judged missing or partly met against your
-stories and keeps what it finds beside the score, as story evidence: the requirement, covered or partly, the story
-and a one-line reason. The fit score, its verdicts and its quotes are never changed, and nothing is scored again.
+A fit score reads the resume (and with scoring.context, the profile facts and a story digest: see scorecontext.py),
+so something you did that lives in a story (stories.py) and not in what the scorer reads comes back as a gap. This
+checks each requirement a score judged missing or partly met against your stories and keeps what it finds beside
+the score, as story evidence: the requirement, covered or partly, the story and a one-line reason. The fit score, its
+verdicts and its quotes are never changed, and nothing is scored again.
 
 Two passes, neither of them in the cloud:
 - by tags: the story's skills, title and words against the requirement's (stemmed, common job-ad words left out).
@@ -20,7 +21,9 @@ requirement stays on the Gaps line, and it is not counted as a met must-have or 
 a security clearance is never shown by a story. annotate applies the cap on every read, so evidence stored before it
 (a model's "covered" on a years line) reads capped with no rescan, the way softtraits.reconcile works on old scores.
 
-Your stories never go to the fit scorer (Claude, agy, a provider): that stays resume-only.
+This check sends your stories nowhere. The fit scorer (Claude, agy, a provider) sees them only when scoring.context is
+resume_facts_stories, and then only the sanitized digest scorecontext.py builds (a title, tags and one outcome
+sentence per story), never a story itself.
 
 Shown on the page, in `jobwatch show` and the digest from the stored evidence: the gap a story covers leaves the
 Gaps line for a "Covered by your stories" one, and the must-have count reads "7/10 from the resume · 9/10 with

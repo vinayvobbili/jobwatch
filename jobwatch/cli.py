@@ -1035,8 +1035,15 @@ def cmd_scores(args, cfg, store):
         return _drift(args, cfg, store)
     if not (cfg.resume and cfg.resume.is_file()):
         raise ConfigError("set `resume:` in the watchlist to a resume file to score fit")
-    if (args.keys or args.all or args.apply) and not args.story_check:
-        raise ValueError("KEY, --all and --apply go with --story-check or --recompute")
+    stale_by = args.stale and args.by in STALE_BY
+    if (args.keys or args.all or args.apply) and not args.story_check and not (
+            stale_by and not args.keys and not args.all):
+        raise ValueError("KEY, --all and --apply go with --story-check or --recompute (--apply also with --stale "
+                         "--by BACKEND)")
+    if args.stale and args.by not in (*STALE_BY, "auto"):
+        raise ValueError(f"with --stale, --by is the backend that made the scores: {', '.join(STALE_BY)}")
+    if args.story_check and args.by not in ("auto", "tags", "local"):
+        raise ValueError("with --story-check, --by is auto, tags or local")
     if args.context and not args.show_context:
         raise ValueError("--context goes with --show-context (to score with one: jobwatch score KEY --context ...)")
     if args.show_context:
@@ -1047,6 +1054,8 @@ def cmd_scores(args, cfg, store):
             print(scorecontext.render(ctx))
     elif args.story_check:
         _story_check(args, cfg, store)
+    elif stale_by:
+        _stale_by(args, cfg, store)
     elif args.stale:
         n = scorestate.mark_stale(cfg, store, args.reason, args.min, args.queued)
         print(f"Marked {plural(n, 'score')} stale"
@@ -1070,6 +1079,29 @@ def cmd_scores(args, cfg, store):
             print("No decision made yet.")
     else:
         _scores_status(cfg, store)
+
+
+STALE_BY = ("claude", "agy", "local")  # `scores --stale --by`: the backend whose scores to mark
+
+
+def _stale_by(args, cfg, store):
+    """`scores --stale --by BACKEND`: mark stale the scores that backend made (with --min and --queued, those of
+    them); a dry run unless --apply, since scoring them again spends credit: how many, how many 90+, and about what
+    scoring them again costs at the Claude API's recorded cost per score."""
+    keys, scope = scorestate.pick(cfg, store, args.min, args.queued, args.by)
+    picked = set(keys)
+    high = sum(1 for r in store.newest_scores() if r["key"] in picked and (r["score"] or 0) >= 90)
+    if args.apply:
+        n = scorestate.mark_stale(cfg, store, args.reason, args.min, args.queued, by=args.by)
+        print(f"Marked {plural(n, 'score')} stale ({scope}): `jobwatch score --rescore` scores them again (the page "
+              "does when background scoring is on).")
+        return
+    each = scorestats.average_cost(store)
+    cost = (f"about ${len(keys) * each:.2f} to score again on the Claude API (${each:.3f} a score, as recorded)"
+            if each is not None else "no Claude API cost recorded to estimate from")
+    same = (f" --min {args.min:g}" if args.min is not None else "") + (" --queued" if args.queued else "")
+    print(f"Would mark {plural(len(keys), 'score')} stale ({scope}), {high} of them 90+: {cost}. A dry run: "
+          f"`jobwatch scores --stale --by {args.by}{same} --apply` marks them.")
 
 
 def _drift(args, cfg, store):
@@ -3317,13 +3349,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all", action="store_true", help="with --story-check --apply: every scored job")
     p.add_argument("--apply", action="store_true",
                    help="with --story-check: keep what it finds for the jobs named (or --all), for the page, `show` "
-                   "and the digest; with --recompute: save the recomputed scores (or with --undo, remove them)")
+                   "and the digest; with --recompute: save the recomputed scores (or with --undo, remove them); with "
+                   "--stale --by: mark them")
     p.add_argument("--undo", action="store_true",
                    help="with --recompute: remove the scores it saved, so each job shows the one it was worked out "
                    "from (a dry run unless --apply)")
-    p.add_argument("--by", choices=("auto", "tags", "local"), default="auto",
+    p.add_argument("--by", choices=("auto", "tags", "claude", "agy", "local"), default="auto",
                    help="with --story-check: tags (skills and words, fast), local (also the local model: slow, one "
-                   "call per job) or auto (the local model for jobs named, tags for every job)")
+                   "call per job) or auto (the local model for jobs named, tags for every job); with --stale: only "
+                   "the scores this backend made (claude, agy or local), a dry run with the cost of scoring them "
+                   "again unless --apply")
     p.add_argument("--min", type=float, default=None, metavar="SCORE",
                    help="with --stale: only scores of at least SCORE (and the --queued ones, with --queued)")
     p.add_argument("--queued", action="store_true", help="with --stale: the queued jobs' scores (and --min's)")
@@ -4386,6 +4421,7 @@ def _run(argv: list[str] | None):
         # and the recompute's dry runs (`scores --story-check` or `--recompute` without --apply)
         read_only = (getattr(args, "read_only", False) or getattr(args, "story_check", False)
                      or getattr(args, "recompute", False) or getattr(args, "drift", False)
+                     or (getattr(args, "stale", False) and getattr(args, "by", "") in STALE_BY)
                      or (getattr(args, "read_only_when_dry", False) and args.dry_run)) \
             and not getattr(args, "apply", False) and not getattr(args, "name", None)
         if read_only and not Path(cfg.state).expanduser().is_file():

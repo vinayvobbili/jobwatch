@@ -8,6 +8,9 @@
   of roles before and from a day (`--split`), with the later share of 90+ reweighted to the earlier mix and how many of
   the jobs that came in were scored; and what the 90+ scores rest on (an earlier score under 80, two must-haves or
   fewer, a must-have met only by a quote from the profile facts or the project digest).
+- New: **`jobwatch scores --stale --by local` (or claude, agy) picks the scores one backend made**, with --min and
+  --queued as before. A dry run unless --apply, since scoring them again spends credit: how many it would mark, how
+  many of them are 90+, and about what scoring them again costs at the Claude API's recorded cost per score.
 - Fixed: **reading postings by itself stopped for the day on removed postings.** A LinkedIn job whose page says "Job id
   provided may not be valid or the job posting has been removed." or an Indeed job that answers "We can't find this
   page" counted as a page with no text, two of them stopped the day, and the same jobs came back every few days to
