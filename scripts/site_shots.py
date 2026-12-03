@@ -15,7 +15,7 @@ from pathlib import Path
 WIDTHS = {1440: 900, 375: 800}
 
 
-def shoot(site: Path, out: Path, prefix: str = "site") -> dict[str, int]:
+def shoot(site: Path, out: Path, prefix: str = "site", widths: dict[int, int] = WIDTHS) -> dict[str, int]:
     from playwright.sync_api import sync_playwright
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -31,7 +31,7 @@ def shoot(site: Path, out: Path, prefix: str = "site") -> dict[str, int]:
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            for width, height in WIDTHS.items():
+            for width, height in widths.items():
                 page = browser.new_page(viewport={"width": width, "height": height})
                 page.goto(url)
                 page.wait_for_timeout(1000)  # let the rise-in animations finish

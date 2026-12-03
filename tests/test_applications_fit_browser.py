@@ -143,10 +143,9 @@ def test_the_sort_is_remembered_and_the_page_has_no_script_error(apps, page):
 
 
 @pytest.mark.parametrize("scheme", ["dark", "light"])
-def test_looks_right_in_both_themes_and_at_a_narrow_width(apps, page, scheme):
+def test_looks_right_in_both_themes(apps, page, scheme):
     page.emulate_media(color_scheme=scheme)
     open_applications(page)
     snap(page, f"applications-fit-{scheme}")
-    page.set_viewport_size({"width": 390, "height": 900})
     assert not sticking_out(page), "these reach past the right edge of the screen"
     expect(page.locator(".card.app .fitbox").first).to_be_visible()

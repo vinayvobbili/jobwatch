@@ -1,8 +1,8 @@
 """A staffing firm's jobs in a real browser (headless Chromium through Playwright): the neutral "Staffing firm" tag on a
 card (its tooltip says whether you marked it or jobwatch guessed), the warning in the Check row, and the toggle in the
 job's details: it saves at once, says so with an Undo, goes back with a message when the save fails, and the tag follows
-on the card behind. All of it in the light and dark themes and at phone width (390 px). Screenshots go to JOBWATCH_SHOTS
-when it is set. The data is made up. Skipped where Playwright or its browser isn't installed."""
+on the card behind. All of it in the light and dark themes. Screenshots go to JOBWATCH_SHOTS when it is set. The data
+is made up. Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_apply_next_browser's do)
 
 import json
@@ -18,7 +18,6 @@ from .test_browser import FILTERS, browser, jobs, sync_api  # noqa: F401
 from .test_loading_screen_browser import snap
 
 expect = sync_api.expect
-PHONE = {"width": 390, "height": 844}
 ACME_101 = "greenhouse:acme:101"          # Senior Software Engineer, Platform: posted 3 days ago, so on Today
 GLOBEX_ML = "lever:globex:aaaa-1111"      # a Lever board names no company: the card says "globex"
 
@@ -135,25 +134,6 @@ def test_a_job_whose_client_is_named_says_via_the_firm_not_staffing_firm(jobs, b
     shut(page)
 
 
-def test_at_phone_width_the_tag_stays_inside_the_card_and_nothing_spills_sideways(jobs, browser, server, watchlist):
-    mark(watchlist, "Acme")
-    page = open_page(browser, server, viewport=PHONE, color_scheme="light")
-    expect(tag(page, ACME_101)).to_be_visible()
-    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    inside, edge = card(page, ACME_101).bounding_box(), tag(page, ACME_101).bounding_box()
-    assert edge["x"] >= inside["x"] and edge["x"] + edge["width"] <= inside["x"] + inside["width"]
-    card(page, ACME_101).scroll_into_view_if_needed()
-    page.evaluate("window.scrollBy(0, -80)")
-    snap(page, "staffing-card-phone")
-    open_details(page, ACME_101)
-    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    toggle = page.locator("#dialog .staff-toggle").bounding_box()
-    box = page.locator("#dialog").bounding_box()
-    assert toggle["x"] >= box["x"] and toggle["x"] + toggle["width"] <= box["x"] + box["width"]
-    snap(page, "staffing-details-phone")
-    shut(page)
-
-
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_the_toggle_in_the_details_marks_at_once_with_an_undo_and_the_card_follows(jobs, browser, server, watchlist,
                                                                                   scheme):
@@ -215,9 +195,8 @@ def test_the_toggle_is_a_real_button_with_a_name_and_the_keyboard_works(jobs, br
     shut(page)
 
 
-@pytest.mark.parametrize("options", [{"color_scheme": "light"}, {"color_scheme": "dark"},
-                                     {"viewport": PHONE, "color_scheme": "light"}], ids=["light", "dark", "phone"])
-def test_comps_shows_the_tag_on_a_marked_firms_job_and_not_on_the_other(browser, server, watchlist, options):
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_comps_shows_the_tag_on_a_marked_firms_job_and_not_on_the_other(browser, server, watchlist, scheme):
     from jobwatch.store import Store
 
     mark(watchlist, "Acme Tech Group")
@@ -228,10 +207,9 @@ def test_comps_shows_the_tag_on_a_marked_firms_job_and_not_on_the_other(browser,
             store.add(name, title, status=status, applied="2026-10-01", location="Remote")
     finally:
         store.close()
-    page = open_page(browser, server, "comps", **options)
+    page = open_page(browser, server, "comps", color_scheme=scheme)
     expect(page.locator(".badge.staffing").first).to_be_visible()
     assert page.locator(".badge.staffing").evaluate_all("els => els.every(e => e.textContent === 'Staffing firm')")
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    scheme = "phone" if "viewport" in options else options["color_scheme"]
     snap(page, f"staffing-comps-{scheme}")
     shut(page)

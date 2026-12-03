@@ -5,7 +5,7 @@ wrapping under the name), and "Don't use" at the end of each row, all aligned; "
 under the list. A card on Today, Queue and the rest shows up to three, one per line and cut at the line's end, with
 "+N more" that opens Details; the Company tab's panel lists them the same way, eight and then the rest in place. "Don't
 use" takes the row out in place (the dialog is not drawn again, the count follows, Undo puts the row back where it was),
-and the keyboard goes from one row's button to the next. Light and dark themes and phone width (390 px). JOBWATCH_SHOTS=<folder> saves pictures.
+and the keyboard goes from one row's button to the next. Light and dark themes. JOBWATCH_SHOTS=<folder> saves pictures.
 All people, companies and jobs are made up. Skipped where Playwright or its browser isn't installed."""
 
 import itertools
@@ -20,7 +20,6 @@ from .test_loading_screen_browser import snap
 from .test_referrals_page import CONNECTIONS, open_referrals
 
 expect = sync_api.expect
-PHONE = {"width": 390, "height": 844}
 
 # Three people at Initech and one at Umbrella: a queued job at each.
 THREE = """First Name,Last Name,URL,Email Address,Company,Position,Connected On
@@ -162,25 +161,6 @@ def test_the_keyboard_goes_from_one_dont_use_to_the_next_then_the_search_and_a_r
     page.keyboard.press("Enter")  # the last row: focus goes back to the one before it
     expect(know.locator(".person")).to_have_count(1)
     assert page.evaluate("document.activeElement.closest('.person')?.querySelector('.pname').textContent") == "Bo Chen"
-    assert page.errors == []
-
-
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_a_long_note_wraps_under_the_name_at_phone_width_without_overflow(page, watchlist, scheme):
-    page.emulate_media(color_scheme=scheme)
-    page.set_viewport_size(PHONE)
-    open_queue(page, watchlist)
-    know = open_details(page)
-    bo = know.locator(".person", has_text="Bo Chen")
-    note, button = box(bo.locator(".pnote")), box(bo.locator("button.dont"))
-    assert note["height"] > 40  # wrapped onto several lines
-    assert note["x"] + note["width"] <= button["x"] + 1 or note["y"] >= box(bo.locator(".pname"))["y"]  # never under the button
-    assert page.evaluate("""() => [...document.querySelectorAll('#dialog .know, #dialog .know *')]
-        .filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').length""") == 0
-    assert page.evaluate("document.documentElement.scrollWidth") <= PHONE["width"]
-    dialog = box(page.locator("#dialog"))
-    assert all(box(r)["x"] + box(r)["width"] <= dialog["x"] + dialog["width"] for r in know.locator(".person").all())
-    snap(page, f"people-details-phone-{scheme}")
     assert page.errors == []
 
 

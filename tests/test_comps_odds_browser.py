@@ -1,9 +1,8 @@
 """The Comps tab keeps where an application stands apart from what it is worth, in a real browser: a "Where it
 stands" block (stage, dates, your own chance of an offer) under its own caption, the column heads and the order
-carrying no stage, a low/medium/high control that saves at once and is kept in step between the table and a phone's
-cards, and one calm notice when two live processes decide more than two weeks apart. The data is made up. With
-JOBWATCH_SHOTS=<folder> the tab is saved as comps-odds-{light,dark,narrow}.png for looking at it. Skipped where
-Playwright or its browser isn't installed."""
+carrying no stage, a low/medium/high control that saves at once, and one calm notice when two live processes decide
+more than two weeks apart. The data is made up. With JOBWATCH_SHOTS=<folder> the tab is saved as
+comps-odds-{light,dark}.png for looking at it. Skipped where Playwright or its browser isn't installed."""
 
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
 from contextlib import contextmanager
@@ -178,28 +177,3 @@ def test_the_tab_in_light_and_dark(decisions, page, watchlist, scheme):
     page.set_viewport_size({"width": 1280, "height": 1900})
     open_comps(page)
     snap(page, f"comps-odds-{scheme}")
-
-
-def test_the_tab_at_phone_width_keeps_one_control_per_card_and_no_sideways_scroll(decisions, page, watchlist):
-    store = Store(config.load(watchlist).state)
-    store.set_comp(GLOBEX, likelihood="medium")
-    store.close()
-    page.set_viewport_size({"width": 390, "height": 2600})
-    page.goto(page.url.split("#")[0] + "#comps")
-    page.reload()
-    page.wait_for_load_state("networkidle")
-    sync_api.expect(page.locator(".comp-cards")).to_be_visible(timeout=15000)
-    cards = page.locator(".comp-cards .panel")
-    assert cards.count() == 3
-    group = page.locator(".comp-cards").get_by_role("group", name="Chance of an offer from Globex, your estimate")
-    sync_api.expect(group.get_by_role("button", name="Medium", exact=True)).to_have_attribute("aria-pressed", "true")
-    group.get_by_role("button", name="High", exact=True).click()
-    sync_api.expect(group.get_by_role("button", name="High", exact=True)).to_have_attribute("aria-pressed", "true")
-    sync_api.expect(group.get_by_role("button", name="Medium", exact=True)).to_have_attribute("aria-pressed", "false")
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    page.evaluate("window.scrollTo(0, 0)")
-    sync_api.expect(page.locator(".timing-note")).to_be_visible()
-    snap(page, "comps-odds-narrow-top")
-    cards.nth(1).scroll_into_view_if_needed()
-    page.evaluate("window.scrollBy(0, -90)")  # a little of the card's head, under the sticky nav
-    snap(page, "comps-odds-narrow")

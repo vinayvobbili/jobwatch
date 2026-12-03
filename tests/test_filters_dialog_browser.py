@@ -172,13 +172,12 @@ def test_the_summary_strip_comes_back_with_the_setting_and_stays_remembered(jobs
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-@pytest.mark.parametrize("size", [(1500, 900), (420, 800)])
-def test_the_dialog_fits_the_window_in_light_and_dark(jobs, page, scheme, size):
+def test_the_dialog_fits_the_window_in_light_and_dark(jobs, page, scheme):
     page.emulate_media(color_scheme=scheme)
-    page.set_viewport_size({"width": size[0], "height": size[1]})
+    page.set_viewport_size({"width": 1500, "height": 900})
     slim(page).get_by_role("button", name="Filters, 5 in force").click()
     box = dialog(page).bounding_box()
-    assert 0 <= box["x"] and box["x"] + box["width"] <= size[0] + 1
-    assert box["y"] + box["height"] <= size[1] + 1
+    assert 0 <= box["x"] and box["x"] + box["width"] <= 1501
+    assert box["y"] + box["height"] <= 901
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
     assert page.errors == []

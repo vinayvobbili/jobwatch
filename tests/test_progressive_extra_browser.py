@@ -7,8 +7,8 @@ comes), and when the second call lands the cards are drawn again in place: nothi
 moves, the values fade in, what was typed in a card stays, and no card is drawn twice. A second call that fails leaves
 the cards and says so inline with Retry. The one case that keeps the panel for the second call is an order or filter
 that needs it (Today's Top pay and Worth it, a pay chip; Queue's Worth it): until it lands the list is placeholders,
-not a wrong order. Read in the light and dark themes and at 390 px wide. The page's clock is Playwright's fake one; a
-call is held by keeping its route. The data is made up. Skipped where Playwright or its browser isn't installed."""
+not a wrong order. Read in the light and dark themes. The page's clock is Playwright's fake one; a call is held by
+keeping its route. The data is made up. Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from other test files by name, as test_progressive_browser's do)
 
 import pytest
@@ -20,7 +20,7 @@ from .test_progressive_browser import Held, queue_two
 
 expect = sync_api.expect
 TODAY_PANEL = "main .wait-screen"
-VIEWS = [("light", "light", (1280, 800)), ("dark", "dark", (1280, 800)), ("phone", "light", (390, 800))]
+VIEWS = [("light", "light", (1280, 800)), ("dark", "dark", (1280, 800))]
 
 
 LAYOUT = """() => ({
@@ -183,7 +183,7 @@ def test_queue_worth_it_order_with_a_second_call_that_fails_shows_the_cards_in_t
 
 
 @pytest.mark.parametrize("view, scheme, size", VIEWS)
-def test_queue_cards_with_their_places_held_read_in_each_theme_and_on_a_phone(slow, watchlist, view, scheme, size):
+def test_queue_cards_with_their_places_held_read_in_each_theme(slow, watchlist, view, scheme, size):
     """JOBWATCH_SHOTS=<folder> saves queue-cards-<view>-waiting.png (second call held) and -filled.png."""
     page = queue_page(slow, watchlist, color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
     page.held.release()
@@ -253,7 +253,7 @@ def test_today_an_order_that_needs_the_second_call_keeps_the_panel_for_it(slow_t
 
 
 @pytest.mark.parametrize("view, scheme, size", VIEWS)
-def test_today_cards_with_their_places_held_read_in_each_theme_and_on_a_phone(slow_today, view, scheme, size):
+def test_today_cards_with_their_places_held_read_in_each_theme(slow_today, view, scheme, size):
     page = slow_today(hold_extra=True, color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
     page.clock.run_for(3000)
     page.held.release()

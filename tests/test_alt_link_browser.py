@@ -2,9 +2,9 @@
 under the title (company · place · age), never a chip before the title. A job pulled straight from a company's
 board has no LinkedIn page of its own: the same slot then holds a LinkedIn job search for it (title and company
 only), with another tooltip. A real second link always wins over the search. The link is the same on Today and
-Queue cards, the Details dialog header and the Applications cards and rows; it wraps without breaking the meta line
-at 390 px and does not make a card taller on a wide screen. Headless Chromium through Playwright; the jobs are made
-up. JOBWATCH_SHOTS=<folder> also saves pictures. Skipped where Playwright or its browser isn't installed."""
+Queue cards, the Details dialog header and the Applications cards and rows; it stays inside the meta line and does
+not make a card taller on a wide screen. Headless Chromium through Playwright; the jobs are made up.
+JOBWATCH_SHOTS=<folder> also saves pictures. Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_card_header_browser's do)
 
 from urllib.parse import parse_qs, urlparse
@@ -173,10 +173,9 @@ def test_the_title_still_opens_the_posting_and_does_not_overlap_the_link(drawn):
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-@pytest.mark.parametrize("width", [1280, 390])
-def test_it_never_overflows_and_costs_a_wide_card_no_height(drawn, scheme, width):
+def test_it_never_overflows_and_costs_a_wide_card_no_height(drawn, scheme):
     drawn.emulate_media(color_scheme=scheme)
-    drawn.set_viewport_size({"width": width, "height": 1000})
+    drawn.set_viewport_size({"width": 1280, "height": 1000})
     drawn.wait_for_timeout(700)
     for kind in KINDS:
         for name in drawn.names:
@@ -189,22 +188,21 @@ def test_it_never_overflows_and_costs_a_wide_card_no_height(drawn, scheme, width
                 inMeta: !l || (l.bottom <= m.bottom + .5 && l.top >= m.top - .5),
                 metaFits: meta.scrollWidth <= meta.clientWidth + 1, page: Math.max(0, c.right - innerWidth),
                 h: c.height, rowsH: l ? Math.round(l.height) : 0 }; }""")
-            where = f"{kind} {name} at {width} in {scheme}"
+            where = f"{kind} {name} in {scheme}"
             assert got["inCard"] and got["inMeta"] and got["metaFits"] and got["page"] <= 0, (where, got)
-    if width == 1280:
-        # a wide card is no taller for the link than the same card without it
-        for kind in ("today", "queue"):
-            heights = drawn.evaluate("""sel => { const c = document.querySelector(sel);
-              const had = c.getBoundingClientRect().height, a = c.querySelector('a.altlink'); a.hidden = true;
-              const without = c.getBoundingClientRect().height; a.hidden = false; return [had, without]; }""",
-                                     f'[data-variant="{kind} linkedin"]')
-            assert heights[0] <= heights[1] + 0.5, (kind, heights)
+    # a wide card is no taller for the link than the same card without it
+    for kind in ("today", "queue"):
+        heights = drawn.evaluate("""sel => { const c = document.querySelector(sel);
+          const had = c.getBoundingClientRect().height, a = c.querySelector('a.altlink'); a.hidden = true;
+          const without = c.getBoundingClientRect().height; a.hidden = false; return [had, without]; }""",
+                                 f'[data-variant="{kind} linkedin"]')
+        assert heights[0] <= heights[1] + 0.5, (kind, heights)
     for shot, variant in (("today-search", "today search"), ("queue-wide", "queue wide"), ("app", "app linkedin")):
         drawn.locator(f'[data-variant="{variant}"]').evaluate(
             "c => { c.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90); }")
-        snap(drawn, f"altlink-{shot}-{scheme}-{width}")
+        snap(drawn, f"altlink-{shot}-{scheme}")
     drawn.locator('[data-variant="row search"]').evaluate("c => { c.scrollIntoView({ block: 'center' }); }")
-    snap(drawn, f"altlink-row-{scheme}-{width}")
+    snap(drawn, f"altlink-row-{scheme}")
 
 
 def test_the_details_header_has_the_link_in_its_meta_line(drawn):
@@ -232,6 +230,3 @@ def test_the_details_header_has_the_link_in_its_meta_line(drawn):
     expect(link).to_have_count(1)
     assert link.get_attribute("title") == "Search LinkedIn for this job: hiring team, people you know"
     assert parse_qs(urlparse(link.get_attribute("href")).query) == {"keywords": [f"{TITLE} {COMPANY}"]}
-    drawn.set_viewport_size({"width": 390, "height": 900})
-    assert drawn.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 0
-    snap(drawn, "altlink-details-390")

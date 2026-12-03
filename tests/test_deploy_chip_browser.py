@@ -70,7 +70,7 @@ def test_the_prod_page_offers_the_waiting_updates_and_later_closes(open_page):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("width", [1280, 900, 390])
+@pytest.mark.parametrize("width", [1280, 900])
 def test_the_chip_takes_no_room_from_the_header(open_page, width):
     """It hangs from the header's bottom edge: the tabs and the check button stay where they are, the page is no wider
     with it, and it is inside the window."""

@@ -158,25 +158,25 @@ def test_a_card_over_the_filter_gets_no_chip(today, watchlist):
     expect(card(page, SCORED)).not_to_have_attribute("data-stay", "1")
 
 
-@pytest.mark.parametrize("scheme, width", [("light", 1280), ("dark", 1280), ("dark", 390)])
-def test_the_chip_reads_in_both_themes_and_a_phone_and_the_card_never_animates(today, watchlist, scheme, width):
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_chip_reads_in_both_themes_and_the_card_never_animates(today, watchlist, scheme):
     """No animation on the card kept (reduced motion or not), the chip in the page's width, and a look at it:
     JOBWATCH_SHOTS=/some/folder pytest -k chip_reads writes a picture of the card in each theme."""
     page = today
     page.emulate_media(color_scheme=scheme)
-    page.set_viewport_size({"width": width, "height": 900})
+    page.set_viewport_size({"width": 1280, "height": 900})
     keep_a_card(page, watchlist)
     below = card(page, SCORED)
     chip_ = below.locator(".fitchip.stay")
     expect(chip_).to_be_visible()
     expect(below).to_have_css("animation-name", "none")
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    assert chip_.bounding_box()["x"] + chip_.bounding_box()["width"] <= width  # inside the screen
+    assert chip_.bounding_box()["x"] + chip_.bounding_box()["width"] <= 1280  # inside the screen
     if shots := os.environ.get("JOBWATCH_SHOTS"):
         os.makedirs(shots, exist_ok=True)
         page.mouse.move(0, 0)
         page.wait_for_timeout(1500)  # the ring's own draw-in settles
-        below.screenshot(path=os.path.join(shots, f"staying-card-{scheme}-{width}.png"))
+        below.screenshot(path=os.path.join(shots, f"staying-card-{scheme}.png"))
     assert page.errors == []
 
 

@@ -2,8 +2,8 @@
 logo, whatever the card carries, with the company name under it. Badges and chips (Staffing firm, Already queued,
 new, Closed, the company page's stage, +N more postings) never come before the title or push it right: they follow
 the company, place and age on the meta line. Checked on Today's and the Queue's cards, the company page's card (with
-its stage chip), an application's card (Applied, Closed) and an interview's, light and dark, at widths 1280, 900 and
-390. Headless Chromium through Playwright; the jobs are made up. Skipped where Playwright or its browser isn't
+its stage chip), an application's card (Applied, Closed) and an interview's, light and dark, at widths 1280, 900, 1920
+and 2560. Headless Chromium through Playwright; the jobs are made up. Skipped where Playwright or its browser isn't
 installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser and test_card_header_browser by name)
 
@@ -12,7 +12,7 @@ import pytest
 from .test_browser import browser, chip, jobs, sync_api, watchlist  # noqa: F401
 from .test_card_header_browser import today  # noqa: F401
 
-WIDTHS = [(1280, "standard"), (900, "standard"), (390, "standard"), (1920, "wide"), (2560, "full")]
+WIDTHS = [(1280, "standard"), (900, "standard"), (1920, "wide"), (2560, "full")]
 
 # Cards drawn the way the page draws them, from a real job of the list, each with the chips it is named for. The
 # company page's card takes its stage as a chip too (jobCard's `stage`, here a made-up one).

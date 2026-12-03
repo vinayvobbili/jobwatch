@@ -1,14 +1,11 @@
 """The Comps tab's Compare panel answers its Add button, in a real browser: Add is off (dimmed, with a tooltip) while
 the box is empty and on once something is typed or a suggestion picked, something already in the comparison says
 "Already in the comparison" and lights its chip, and a new name is added. The box's hint is a plain instruction
-shown whole. The picked chips wrap onto more rows so every one is in view at phone width, with no sideways scroll.
-The jobs and companies are made up. With JOBWATCH_SHOTS=<folder> the panel is saved as comps-picker-narrow.png.
-Skipped where Playwright or its browser isn't installed."""
+shown whole. The jobs and companies are made up. Skipped where Playwright or its browser isn't installed."""
 
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
 from .test_browser import browser, page, sync_api, watchlist  # noqa: F401 (fixtures)
 from .test_comps_odds_browser import decisions, open_comps  # noqa: F401 (decisions is a fixture)
-from .test_loading_screen_browser import snap
 
 expect = sync_api.expect
 PANEL = ".panel:has(> h4:text-is('Compare'))"
@@ -83,24 +80,3 @@ def test_add_of_a_new_company_takes_it_in_and_the_same_name_again_is_a_duplicate
     add(page, "UMBRELLA")
     expect(page.locator(TOAST)).to_have_text("Already in the comparison")
     assert page.locator(f"{PANEL} .chip").count() == 4
-
-
-def test_every_picked_chip_stays_in_view_at_phone_width(decisions, page):
-    page.set_viewport_size({"width": 390, "height": 2000})
-    page.goto(page.url.split("#")[0] + "#comps")
-    page.reload()
-    page.wait_for_load_state("networkidle")
-    expect(page.locator(".comp-cards")).to_be_visible(timeout=15000)  # a phone gets cards, not the table
-    for n, name in enumerate(["Umbrella Corporation International Holdings", "Soylent Industries",
-                              "Initech Staffing Partners Group"], start=4):
-        add(page, name)
-        expect(page.locator(f"{PANEL} .chip")).to_have_count(n)  # the panel is drawn again before the next Add
-    chips = page.locator(f"{PANEL} .chip")
-    expect(chips).to_have_count(6)
-    box = page.locator(PANEL).bounding_box()
-    for i in range(6):
-        c = chips.nth(i).bounding_box()
-        inside = c["x"] >= box["x"] - 1 and c["x"] + c["width"] <= box["x"] + box["width"] + 1
-        assert inside, f"chip {i} runs off the panel"
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    snap(page, "comps-picker-narrow")

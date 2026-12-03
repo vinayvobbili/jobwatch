@@ -248,16 +248,3 @@ def test_the_timeline_keeps_every_entry_newest_first(cards, page):
     assert texts[2].startswith("Recruiter screen booked")
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
-
-
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_the_cards_hold_in_a_narrow_frame(cards, page, scheme):
-    page.set_viewport_size({"width": 390, "height": 800})
-    page.evaluate(f"document.documentElement.dataset.theme = {scheme!r}")
-    open_applications(page)
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), scheme
-    c = card(page, "Initech")
-    expect(c.locator("[data-field=event]")).to_be_visible()
-    box = c.bounding_box()
-    assert box["x"] >= 0 and box["x"] + box["width"] <= 391
-    assert page.errors == []

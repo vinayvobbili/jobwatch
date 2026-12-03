@@ -247,17 +247,3 @@ def test_a_stage_chip_shows_only_with_somebody_in_it_and_an_unknown_one_says_why
     card.get_by_role("button", name="Timeline").click()
     expect(page.locator("#dialog .rounds")).to_be_visible(timeout=10000)
     assert page.errors == []
-
-
-@pytest.mark.parametrize("scheme", ["dark", "light"])
-def test_the_rows_wrap_in_a_narrow_frame(apps, page, scheme):
-    page.set_viewport_size({"width": 390, "height": 800})
-    page.evaluate(f"document.documentElement.dataset.theme = {scheme!r}")
-    open_applications(page, "#applied/open/awaiting")
-    settle(page)
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), scheme
-    for name in ("top", "chips", "subs"):
-        expect(row(page, name).last).to_be_visible()
-    box = chip(page, "top", "Your move").bounding_box()
-    assert box and box["x"] >= 0 and box["x"] + box["width"] <= 391  # wrapped onto its own line, not cut off
-    assert page.errors == []

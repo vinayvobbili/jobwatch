@@ -3,7 +3,7 @@
 Hide companies with no good fits) and Today's keyword chips each hold a small track and knob that shows the state without
 colour (the knob's side, and a tick in it when on), keep aria-pressed correct, work from the keyboard with a visible focus,
 do not move the row when flipped, and look different from the one-of-many choices (the sort select, the "Not suggested"
-link). In light and dark, and at phone width (390 px). Screenshots go to JOBWATCH_SHOTS when it is set. All data is made up."""
+link). In light and dark. Screenshots go to JOBWATCH_SHOTS when it is set. All data is made up."""
 
 import re
 
@@ -11,10 +11,9 @@ import pytest
 
 from .test_browser import browser, jobs, page, sync_api  # noqa: F401 (fixtures)
 from .test_loading_screen_browser import snap
-from .test_referrals_page import open_referrals, referrals_page, watchlist  # noqa: F401 (fixtures)
+from .test_referrals_page import referrals_page, watchlist  # noqa: F401 (fixtures)
 
 expect = sync_api.expect
-PHONE = {"width": 390, "height": 844}
 LABELS = ["Ask first", "Working a job", "Hide companies with no good fits"]
 
 
@@ -121,23 +120,6 @@ def test_on_and_off_differ_in_light_and_dark_and_the_track_stands_off_its_chip(r
     page.keyboard.press("Shift+Tab")
     page.keyboard.press("Tab")
     snap(page, f"toggles-row-focus-{scheme}")
-
-
-def test_at_phone_width_the_row_wraps_inside_the_page_and_the_switches_stay_whole(page, watchlist):
-    page.set_viewport_size(PHONE)
-    open_referrals(page, watchlist)
-    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    for label in LABELS:
-        box = chip(page, label).bounding_box()
-        assert box["x"] >= 0 and box["x"] + box["width"] <= PHONE["width"]
-        track = chip(page, label).locator(".sw-track").bounding_box()
-        assert track["width"] >= 22 and track["height"] >= 12
-    chip(page, "Hide companies with no good fits").click()
-    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    page.evaluate("document.documentElement.dataset.theme = 'light'")
-    snap(page, "toggles-row-phone-light")
-    page.evaluate("document.documentElement.dataset.theme = 'dark'")
-    snap(page, "toggles-row-phone-dark")
 
 
 def test_todays_keyword_chips_are_switches_too_with_aria_pressed_and_keep_their_focus(jobs, page):

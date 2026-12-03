@@ -53,10 +53,9 @@ def test_the_worth_it_score_sits_beside_must_haves_with_its_parts_in_the_tooltip
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-@pytest.mark.parametrize("width", [1280, 390])
-def test_the_score_box_stays_inside_its_card_at_every_width_and_theme(today, scheme, width):
+def test_the_score_box_stays_inside_its_card_in_both_themes(today, scheme):
     today.emulate_media(color_scheme=scheme)
-    today.set_viewport_size({"width": width, "height": 900})
+    today.set_viewport_size({"width": 1280, "height": 900})
     box = card(today, SCORED).locator(".fitbox")
     expect(box.locator("small.worth")).to_have_count(1)
     outer = card(today, SCORED).bounding_box()

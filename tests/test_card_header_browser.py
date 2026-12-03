@@ -3,8 +3,8 @@ on the far right in a column that never shrinks, and the title, chips and meta b
 they wrap onto another line instead of running under the ring, and no chip's text is cut. Must-haves and Worth it sit
 with the meta, not beside the ring. Checked on every card variant with many chips (Already queued, Closed, Possible
 duplicate, stale, unscored, the queue's note box, an application), light and dark, at widths
-1280, 900, 600 and 390. Headless Chromium through Playwright; the jobs are made up. Skipped where Playwright or its
-browser isn't installed."""
+1280, 900 and 600 (a narrow desktop window). Headless Chromium through Playwright; the jobs are made up. Skipped where
+Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_staying_card's do)
 
 import pytest
@@ -14,7 +14,7 @@ from jobwatch import config
 from .test_browser import FILTERS, browser, chip, jobs, sync_api, watchlist  # noqa: F401
 from .test_staying_card import SCORED, store_score
 
-WIDTHS = [1280, 900, 600, 390]
+WIDTHS = [1280, 900, 600]
 
 # Cards drawn the way the page draws them, from a real job of the list: the many-chip ones are what the user saw
 # (Already queued beside a ring), the rest each add the chip they are named for. The duplicate's warning is in the Note
@@ -85,7 +85,7 @@ MEASURE = """card => {
     const b = box(el);
     if (rb && !ring.contains(el) && b[0] < rb[2] - 0.5 && b[2] > rb[0] + 0.5 && b[1] < rb[3] - 0.5
         && b[3] > rb[1] + 0.5) out.over.push(say(el));
-    // (an application's stage select wraps onto a row of its own under the ring on a phone: not beside it)
+    // (an application's stage select wraps onto a row of its own under the ring in a narrow window: not beside it)
     if (rb && b[2] > rb[0] + 0.5 && b[1] < rb[3] - 0.5 && !ring.contains(el)) out.right.push(say(el));
     const pill = el.matches(pills);
     if (pill && el.scrollWidth > el.clientWidth + 1) out.clipped.push(say(el));
@@ -170,17 +170,6 @@ def test_must_haves_and_worth_it_sit_with_the_meta_not_beside_the_ring(today):
         assert card.locator(".fitstats small").first.inner_text().startswith("must-haves")
         assert card.locator(".fitstats small.worth").count() == 1
         assert card.locator(".fitring .scorer").inner_text() == "Sonnet 5.5 · API"
-
-
-def test_the_chips_wrap_on_the_meta_line_and_the_title_keeps_its_line(today):
-    today.set_viewport_size({"width": 390, "height": 1000})
-    card = today.locator('[data-variant="every chip"]')
-    assert card.locator(".jc-title > :not(.title)").count() == 0  # nothing but the title (test_title_leads_browser.py)
-    chips = card.locator(".jc-meta > .badge, .jc-meta > .chip")
-    tops = {round(chips.nth(i).bounding_box()["y"]) for i in range(chips.count())}
-    assert len(tops) > 1  # more than one row of pills
-    title = card.locator(".jc-title a.title").bounding_box()
-    assert title["width"] >= 100
 
 
 # The duplicate warning's colour against the card: both as [r, g, b] from the computed style, then WCAG's contrast.

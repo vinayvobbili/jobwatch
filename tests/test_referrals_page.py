@@ -671,18 +671,6 @@ def test_a_card_with_no_good_fit_is_a_header_strip_and_its_people(referrals_page
     page.evaluate("document.querySelector('.ref-grid').style.alignItems = ''")
 
 
-def test_narrow_cards_stack_in_one_column_without_spilling_sideways(referrals_page):
-    page = referrals_page
-    page.set_viewport_size({"width": 390, "height": 800})
-    got = page.evaluate("[...document.querySelectorAll('.card.ref')].map(c => c.getBoundingClientRect().width)")
-    assert got and all(w <= 390 for w in got)
-    # nothing spills out of a card sideways, and no name or title wraps onto a second line
-    assert page.evaluate("[...document.querySelectorAll('.card.ref')].every(c => c.scrollWidth <= c.clientWidth + 1)")
-    assert page.evaluate("[...document.querySelectorAll('.card.ref .ref-name, .card.ref .pp-namebtn, .card.ref .pp-sub')].every(e => e.getBoundingClientRect().height < 30)")
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    assert page.errors == []
-
-
 def test_the_dialog_opens_on_good_fits_with_the_rest_a_tab_away_and_steps_between_companies(referrals_page):
     page = referrals_page
     button = card(page, "Initech").get_by_role("button", name="See the 6 good fits", exact=True)
@@ -772,10 +760,9 @@ def test_the_people_chip_is_the_icon_and_the_count_on_the_names_row_right_aligne
     sync_api.expect(chip).to_have_attribute("title", "2 people you know at Amazon Web Services (AWS): open the list")
     assert chip.locator("svg").count() == 1 and card(page, "Hooli").locator(".ref-know").inner_text() == "1"
     assert aws.locator(".ref-sub, .ref-id").count() == 0  # no second row under the name
-    for width in (1400, 390, 320):
-        page.set_viewport_size({"width": width, "height": 800})
-        for got in page.evaluate(RIBBON_CLEAR):  # one row: the chip at the far right, the name cut short, the stage badge above both
-            assert all(v for k, v in got.items() if k != "box"), (width, got)
+    page.set_viewport_size({"width": 1400, "height": 800})
+    for got in page.evaluate(RIBBON_CLEAR):  # one row: the chip at the far right, the name cut short, the stage badge above both
+        assert all(v for k, v in got.items() if k != "box"), got
     chip.click()
     sync_api.expect(page.locator(".ref-dialog .ref-tab.on")).to_have_text("Overview")
     assert page.errors == []
@@ -1352,10 +1339,10 @@ def found_gone_once(watchlist, *titles):
     store.close()
 
 
-@pytest.mark.parametrize("scheme,width", [("light", 1280), ("dark", 1280), ("light", 390), ("dark", 390)])
-def test_a_card_leaves_out_postings_that_may_have_closed_and_a_muted_line_opens_them(page, watchlist, scheme, width):
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_a_card_leaves_out_postings_that_may_have_closed_and_a_muted_line_opens_them(page, watchlist, scheme):
     page.emulate_media(color_scheme=scheme)
-    page.set_viewport_size({"width": width, "height": 900})
+    page.set_viewport_size({"width": 1280, "height": 900})
     open_referrals(page, watchlist, wait_for_cards=False)
     found_gone_once(watchlist, "Platform Engineer", "Data Engineer", "Cloud Engineer")  # the applied one stays a good fit
     page.reload()
@@ -1374,16 +1361,16 @@ def test_a_card_leaves_out_postings_that_may_have_closed_and_a_muted_line_opens_
       return { size: parseFloat(c.fontSize), line: l.getBoundingClientRect(), card: l.closest('.card.ref').getBoundingClientRect(),
         wide: document.documentElement.scrollWidth, view: innerWidth }; }""")
     assert tone["size"] <= 13 and tone["line"]["right"] <= tone["card"]["right"]  # small, and inside the card
-    assert tone["wide"] <= tone["view"]  # no sideways scroll at phone width
+    assert tone["wide"] <= tone["view"]  # no sideways scroll
     line.scroll_into_view_if_needed()
-    snap(page, f"maybe-closed-card-{scheme}-{width}")
+    snap(page, f"maybe-closed-card-{scheme}")
     line.click()
     dialog = page.locator(".ref-dialog")
     sync_api.expect(dialog).to_be_visible()
     sync_api.expect(dialog.locator(".ref-tab.on")).to_have_text("May have closed (2)")
     sync_api.expect(dialog.locator(".badge.checking")).to_have_count(2)
     assert "Data Engineer" in dialog.inner_text() and "Platform Engineer" in dialog.inner_text()
-    snap(page, f"maybe-closed-dialog-{scheme}-{width}")
+    snap(page, f"maybe-closed-dialog-{scheme}")
     page.keyboard.press("Escape")
     sync_api.expect(dialog).to_be_hidden()
     assert page.errors == []

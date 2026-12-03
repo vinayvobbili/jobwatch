@@ -47,7 +47,7 @@
   handled or the day's pace is met, and puzzled when a list, a board check or scoring failed or the filters match
   nothing. The header is the same size from its first draw, so nothing under it moves. Every loading panel, on a tab or
   in a dialog, has Pip holding on to its top edge and reading along; the rotating tip stays the focal point, and while
-  Today's panel is up the header's Pip waits faint and still. Both follow the theme, fit a phone, and stand still under
+  Today's panel is up the header's Pip waits faint and still. Both follow the theme and stand still under
   prefers-reduced-motion. Nothing new is fetched for it.
 - Fixed: **"Check for new jobs" no longer wraps onto several lines while a tab loads.** The tab's ring and seconds
   squeezed the button on a laptop-sized window, which made the top bar taller and moved the page under it. The label

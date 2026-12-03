@@ -2,8 +2,8 @@
 empty tray, with a warm headline, one line saying what to do and one button that does it (open Today, where jobs are
 queued from). The same Pip celebrates when the last queued job has been handled. The card is a calm neutral surface
 (a hairline border, no tint, no thick side border), the mascot's animation stops under prefers-reduced-motion, and it
-all fits a phone (390 px) in the light and the dark theme. Screenshots go to JOBWATCH_SHOTS when it is set. The data
-is made up. Skipped where Playwright or its browser isn't installed."""
+reads in the light and the dark theme. Screenshots go to JOBWATCH_SHOTS when it is set. The data is made up. Skipped
+where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_apply_next_browser's do)
 
 import pytest
@@ -16,9 +16,7 @@ from .test_loading_screen_browser import snap
 
 expect = sync_api.expect
 ACME = "greenhouse:acme:101"
-PHONE = {"width": 390, "height": 844}
-THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"}),
-          ("phone", {"viewport": PHONE, "color_scheme": "light"})]
+THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"})]
 EMPTY = ".empty.lively"
 
 
@@ -92,7 +90,7 @@ def test_the_card_is_a_calm_neutral_surface(browser, server, jobs, name, options
 
 def test_pip_wears_the_themes_colour_in_light_and_dark(browser, server, jobs):
     fills = {}
-    for name, options in THEMES[:2]:
+    for name, options in THEMES:
         page = open_queue(browser, server, **options)
         fills[name] = page.locator(f"{EMPTY} svg.mascot .m-body").evaluate("e => getComputedStyle(e).fill")
         shut(page)

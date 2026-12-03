@@ -2,9 +2,9 @@
 beside the page counts them by the filter that hid them, a button lists them below the other roles without leaving the
 page or touching the saved setting (collapsed until pressed, 25 at a time, best fit first, with a title search and a
 spinner that counts seconds while a page comes), each card says why it was hidden, and a button hides them again.
-Skipped roles stay in the Closed group, and the "every role" view has no such box. In the light and dark themes and at
-phone width. Screenshots go to JOBWATCH_SHOTS when it is set. The company and its roles are made up. Skipped where
-Playwright or its browser isn't installed."""
+Skipped roles stay in the Closed group, and the "every role" view has no such box. In the light and dark themes.
+Screenshots go to JOBWATCH_SHOTS when it is set. The company and its roles are made up. Skipped where Playwright or its
+browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_staffing_browser's do)
 
 import re
@@ -23,7 +23,6 @@ from .test_progressive_browser import Held
 from .test_staying_card import FIT
 
 expect = sync_api.expect
-PHONE = {"width": 390, "height": 844}
 BOULDER = ["Boulder, CO"]  # one of FILTERS' places
 HEAD = ".hidden-group .closed-head"
 CARDS = ".hidden-cards .card.job"
@@ -202,22 +201,4 @@ def test_the_every_role_view_has_no_box(initech, browser, server):
     page = open_company(browser, server)
     expect(box(page)).to_have_count(0)
     expect(page.locator(HEAD)).to_have_count(0)
-    shut(page)
-
-
-def test_the_box_and_the_list_fit_a_phone(initech, browser, server):
-    page = open_company(browser, server, viewport=PHONE)
-    expect(box(page)).to_be_visible()
-    snap(page, "company-hidden-box-phone")
-
-    def inside(*selectors):  # (the page's own head has a search box wider than a phone; that isn't ours)
-        for sel in selectors:
-            for el in page.locator(sel).all():
-                b = el.bounding_box()
-                assert b["x"] >= 0 and b["x"] + b["width"] <= PHONE["width"] + 1, f"{sel} leaves the screen"
-    inside(".panel:has(> h4:text-is('Hidden by your filters'))", ".hb-kind", ".hb-toggle")
-    box(page).locator(".hb-toggle").click()
-    expect(page.locator(CARDS)).to_have_count(25)
-    inside(".hidden-group", ".hidden-tools input", f"{CARDS}")
-    snap(page, "company-hidden-phone")
     shut(page)

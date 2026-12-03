@@ -93,13 +93,12 @@ def test_a_menu_of_the_sheets_stands_in_when_nothing_tells_them_apart(sheets, pa
     assert page.errors == []
 
 
-@pytest.mark.parametrize("width", [1280, 390])
-def test_a_long_menu_hangs_past_the_cards_bottom_edge_and_stays_in_the_page(sheets, watchlist, page, width):
+def test_a_long_menu_hangs_past_the_cards_bottom_edge_and_stays_in_the_page(sheets, watchlist, page):
     """Six sheets make the menu taller than what is left of the card under the Prep field: the card lets it hang out
-    (not clipped at its edge), and on a phone it ends inside the card, not under the page's scrollbar."""
+    (not clipped at its edge), and it stays within the card's width."""
     for n in range(4):
         sheet(watchlist.parent / "prep", f"globex-extra-{n}.html", f"Globex prep, extra {n}")
-    page.set_viewport_size({"width": width, "height": 800})
+    page.set_viewport_size({"width": 1280, "height": 800})
     open_applications(page)
     c = card(page, "Globex")
     button = c.get_by_role("button", name="Choose a sheet")

@@ -32,6 +32,8 @@ doesn't belong when it checks one feature's wording or layout (CI catches that) 
 server binds port 0, never a fixed one; 8765 and 8888 are prod and dev, which a test never touches), never a path under
 `$HOME`, and set an environment variable only with `monkeypatch`.
 
+jobwatch is a desktop web app; no phone-width tests.
+
 To try a change in the page without restarting the one you use, run it on the dev page: `jobwatch dev --tree <your
 worktree>` serves it at `jobwatch-dev.localhost:8888` on a copy of your data, with nothing going out; the page you use
 moves only with `jobwatch deploy`. See [Prod and dev](prod-and-dev.md). Agents follow the same rule: test on dev
@@ -39,7 +41,7 @@ moves only with `jobwatch deploy`. See [Prod and dev](prod-and-dev.md). Agents f
 
 Tests use canned board responses and never touch the network, except the check that every curated course
 link still resolves: `JOBWATCH_LINK_TESTS=1 pytest tests/test_learn.py`. To see how `jobwatch ui` looks after a change,
-`scripts/screenshots.py` captures every tab in light and dark, at wide, desktop and phone widths, plus the
+`scripts/screenshots.py` captures every tab in light and dark, at wide and desktop widths, plus the
 chat with a canned reply (it needs
 `pip install playwright && python -m playwright install chromium`). `--headers` puts every tab's header (the mascot
 beside the headline) on one contact sheet per size, and every pose of the mascot on another.

@@ -2,9 +2,9 @@
 peeking over the top edge of the loading panel and reading along (the rotating tip stays the focal point, and Pip goes
 with the panel), and beside Today's headline with a mood and one short line that say what is true of the page: still
 fetching, picks waiting, nothing new, postings still being read, everything handled, or something that failed. The
-header is the same size from its first draw, so nothing under it moves as the data arrives. Both fit a phone, in the
-light and the dark theme, and stand still under prefers-reduced-motion. Screenshots go to JOBWATCH_SHOTS when it is
-set. The data is made up. Skipped where Playwright or its browser isn't installed."""
+header is the same size from its first draw, so nothing under it moves as the data arrives. Both read in the light and
+the dark theme, and stand still under prefers-reduced-motion. Screenshots go to JOBWATCH_SHOTS when it is set. The
+data is made up. Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_loading_screen_browser's do)
 
 import json
@@ -23,9 +23,7 @@ HEAD = "main .pagehead.pip-head"
 PIP = f"{HEAD} svg.mascot"
 SAY = f"{HEAD} .pip-line"
 CARDS = "main .cards > .card.job"
-PHONE = {"width": 390, "height": 844}
-THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"}),
-          ("phone", {"viewport": PHONE, "color_scheme": "light"})]
+THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"})]
 
 
 @pytest.fixture
@@ -101,7 +99,7 @@ def slow(today, **options):
     return page
 
 
-@pytest.mark.parametrize("name, options", [*THEMES, ("small", {"viewport": {"width": 320, "height": 640}})])
+@pytest.mark.parametrize("name, options", THEMES)
 def test_pip_peeks_over_the_loading_panel_without_covering_anything_in_it(today, name, options):
     page = slow(today, **options)
     pip = page.locator(PEEK)
@@ -186,12 +184,10 @@ def test_pip_sits_beside_the_headline_and_nothing_moves_as_the_data_arrives(toda
     after = layout(page)
     assert all(abs(was - now) <= 3 for was, now in zip(before, after, strict=True)), (before, after)  # (3: Pip's bob)
     head, pip, title, say = box(page, HEAD), box(page, PIP), box(page, f"{HEAD} h1"), box(page, SAY)
-    narrow = name == "phone"
-    assert pip["width"] >= (62 if narrow else 76)                    # clearly visible, not a tiny icon
-    assert head["height"] <= (240 if narrow else 112), head          # and the cards are not pushed down far
+    assert pip["width"] >= 76                                        # clearly visible, not a tiny icon
+    assert head["height"] <= 112, head                               # and the cards are not pushed down far
     assert pip["x"] + pip["width"] <= say["x"]                       # the line is Pip's, beside it
-    if not narrow:
-        assert pip["x"] + pip["width"] <= title["x"]
+    assert pip["x"] + pip["width"] <= title["x"]
     assert page.locator(f"{HEAD} button, {HEAD} a").count() == 0     # nothing that looks like a control
     expect(page.locator(f"{HEAD} h1")).to_have_text("Your best-fit roles, ranked and ready")
     assert say["height"] > 0 and fits(page, SAY)
@@ -311,7 +307,7 @@ def test_the_line_stays_short_and_the_most_pressing_thing_wins(today):
     assert all(0 < len(line) <= 40 for line in lines), [(len(x), x) for x in lines]
 
 
-@pytest.mark.parametrize("width", [320, 390, 700, 1000])
+@pytest.mark.parametrize("width", [700, 1000])
 def test_the_longest_line_fits_its_bubble_at_every_width(today, width):
     page = today(viewport={"width": width, "height": 800})
     height = box(page, HEAD)["height"]

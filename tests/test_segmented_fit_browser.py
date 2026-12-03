@@ -2,8 +2,8 @@
 """Every segmented control (the choices in a rounded box: Today's Where, Fit score, Top pay, Posted within and sort, Skills'
 How soon, Activity's Show, Settings' Theme and Page width) fits inside its box at every width, in a real browser (headless
 Chromium through Playwright, skipped where it isn't installed): no button's text is wider than the button, no button
-pokes out of the control, and the control stays inside its container, at Standard, Wide and Full page widths, in a 900px
-window and the 360px phone layout, in the light and dark themes, with the sidebar's scrollbar present or not. Labels
+pokes out of the control, and the control stays inside its container, at Standard, Wide and Full page widths and in a
+900px window, in the light and dark themes, with the sidebar's scrollbar present or not. Labels
 that don't fit on one row step down a font size, then wrap onto more rows with equal buttons per row, and a label longer
 than the whole control is cut short with an ellipsis (its full text in the tooltip). The data is made up."""
 
@@ -11,10 +11,10 @@ import pytest
 
 from .test_browser import browser, jobs, page, sync_api, watchlist  # noqa: F401  (fixtures)
 
-# A phone, a narrow window, then a laptop at Standard, a big screen at Wide and a huge one at Full; the short window
+# A laptop at Standard, a short window, a big screen at Wide, a huge one at Full, then a narrow window; the short one
 # makes the sidebar scroll, so its 14px scrollbar takes width from the panel.
 SIZES = [("standard", 1440, 900), ("standard", 1280, 420), ("wide", 1920, 1000), ("full", 2560, 1200),
-         ("standard", 900, 800), ("standard", 360, 740)]
+         ("standard", 900, 800)]
 
 # Each `.seg-ctl` on the page: the buttons whose text is wider than the button, any button outside the control's
 # padding box, a button that isn't the width of its row-mates, and a control wider than the box it sits in.
@@ -85,7 +85,7 @@ def test_a_longer_pay_label_than_expected_still_fits(jobs, page, setting, width,
 
 
 def test_a_label_wider_than_the_whole_control_is_cut_short_with_its_text_in_the_tooltip(jobs, page):
-    open_at(page, "standard", 360, 740, "light")
+    open_at(page, "standard", 1440, 900, "light")
     long = "Remote or hybrid within commuting distance of the office"
     page.evaluate(ADD, [["Any", "Remote"], long])
     page.evaluate(SETTLE)
@@ -95,22 +95,20 @@ def test_a_label_wider_than_the_whole_control_is_cut_short_with_its_text_in_the_
 
 
 def test_the_pay_control_wraps_into_even_rows_when_one_row_is_too_tight(jobs, page):
-    open_at(page, "standard", 360, 740, "light")
+    open_at(page, "standard", 1440, 900, "light")
     page.evaluate(ADD, [["Any", "$1,000K+", "$1,250K+", "$1,500K+", "$2,000K+"], None])
     page.evaluate(SETTLE)
     rows = page.locator("#extra .seg-ctl .seg-row")
     counts = rows.evaluate_all("rs => rs.map(r => r.children.length)")
     assert len(counts) > 1 and max(counts) - min(counts) <= 1, counts
-    # at the standard sidebar width the real Top pay control keeps all five on one row
-    open_at(page, "standard", 1440, 900, "light")
-    page.evaluate(SETTLE)
+    # at the same sidebar width the real Top pay control keeps all five on one row
     pay = page.locator(".hint", has_text="Top pay").first.locator("xpath=following-sibling::div[1]")
     assert pay.locator(".seg-row").count() == 1
 
 
 @pytest.mark.parametrize("tab", ["skills", "activity", "settings/today", "applied"])
 def test_controls_on_the_other_tabs_fit_too(jobs, page, tab):
-    for setting, width, height in [("standard", 1440, 900), ("standard", 900, 800), ("standard", 360, 740)]:
+    for setting, width, height in [("standard", 1440, 900), ("standard", 900, 800)]:
         open_at(page, setting, width, height, "dark")
         page.goto(page.url.split("#")[0] + "#" + tab)
         page.wait_for_load_state("networkidle")
@@ -121,7 +119,7 @@ def test_controls_on_the_other_tabs_fit_too(jobs, page, tab):
 
 
 def test_picking_a_choice_keeps_the_selected_state_and_the_layout(jobs, page):
-    open_at(page, "standard", 360, 740, "light")
+    open_at(page, "standard", 1440, 900, "light")
     pay = page.locator(".hint", has_text="Top pay").first.locator("xpath=following-sibling::div[1]")
     pay.get_by_role("button", name="$300K+", exact=True).click()
     page.evaluate(SETTLE)

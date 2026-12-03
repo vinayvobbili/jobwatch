@@ -1,12 +1,12 @@
-"""Screenshot every tab of `jobwatch ui`, light and dark, desktop and phone width, to check how the page looks.
+"""Screenshot every tab of `jobwatch ui`, light and dark, at desktop widths, to check how the page looks.
 
     pip install playwright && python -m playwright install chromium
     python scripts/screenshots.py -c path/to/jobwatch.yaml -o shots/
-    python scripts/screenshots.py -c path/to/jobwatch.yaml -o shots/ --tab settings --size laptop --size phone
+    python scripts/screenshots.py -c path/to/jobwatch.yaml -o shots/ --tab settings --size laptop --size wide
 
 Settings is also taken with every fold open (settings-open-*.png), then saved unchanged: a save the page refuses
 is reported, as is a page that scrolls sideways. --pages takes each tab a screen at a time as well, for reading
-a long phone page.
+a long page.
 
 Opening Today marks its new jobs as seen, as in the browser: point -c at a copy of your watchlist (with its own
 `state:`) to keep your real history as it is.
@@ -293,7 +293,7 @@ POSES_JS = """theme => {
 }"""
 
 
-def headers(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop", "phone"), tabs=HEAD_TABS):
+def headers(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",), tabs=HEAD_TABS):
     """Every tab's header (Pip beside the headline) cut out and laid on one contact sheet for each size,
     pip-tabs-SIZE.png: how the mascot looks from tab to tab without reading twenty pages. Company shows the first
     watched company. pip-tabs-poses.png has every pose, whatever the data shows today."""
@@ -381,7 +381,7 @@ def main():
     ap.add_argument("--demo", action="store_true", help="the README demo video's scenes (scripts/demo)")
     ap.add_argument("--reply", type=Path, metavar="FILE", help="what the chat answers, instead of a generic reply")
     ap.add_argument("--headers", action="store_true", help="every tab's header, with the mascot, on one contact "
-                    "sheet for each size (pip-tabs-SIZE.png; sizes: desktop and phone unless given)")
+                    "sheet for each size (pip-tabs-SIZE.png; sizes: desktop unless given)")
     ap.add_argument("--logo", type=int, nargs="?", const=512, metavar="SIZE",
                     help="only the brand mark, as a SIZE-pixel square logo.png (default 512); needs no watchlist")
     args = ap.parse_args()
@@ -392,10 +392,10 @@ def main():
     reply = args.reply.read_text(encoding="utf-8").strip() if args.reply else CANNED
     if args.headers:
         return headers(args.config, args.out, tuple(args.theme or ("light", "dark")),
-                       tuple(args.size or ("desktop", "phone")))
+                       tuple(args.size or ("desktop",)))
     if args.demo:
         return demo(args.config, args.out, reply)
-    sizes = tuple(args.size or ("wide", "desktop", "phone"))  # ultrawide only when asked for
+    sizes = tuple(args.size or ("wide", "desktop"))  # ultrawide and phone only when asked for
     shoot(args.config, args.out, tuple(args.theme or ("light", "dark")), sizes, full_page=not args.viewport,
           reply=reply, tabs=tuple(args.tab or TABS), pages=args.pages)
 

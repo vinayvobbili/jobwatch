@@ -2,8 +2,8 @@
 dialog shows a model that can't score now as paused, with why; Score again keeps the dialog open on the shared wait
 panel, naming the model and counting its seconds; a failure is said there in plain words with the list to try again
 or pick another (nothing else scored it, and the score the job had stays). Details shows why a fallback made a
-score, muted, beside it, with an x that puts it away. In light, dark and at a phone's 390 px. The jobs are made up.
-Skipped where Playwright or its browser isn't installed."""
+score, muted, beside it, with an x that puts it away. In light and dark. The jobs are made up. Skipped where
+Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name)
 
 import re
@@ -77,11 +77,11 @@ def _prepare(watchlist):
         store.close()
 
 
-@pytest.mark.parametrize("scheme, width", [("light", 1280), ("dark", 1280), ("light", 390)])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_score_again_waits_with_the_model_named_then_says_why_it_failed_and_details_says_who_stood_in(
-        browser, model, server, jobs, watchlist, scheme, width):
+        browser, model, server, jobs, watchlist, scheme):
     _prepare(watchlist)
-    page = browser.new_page(color_scheme=scheme, viewport={"width": width, "height": 900})
+    page = browser.new_page(color_scheme=scheme, viewport={"width": 1280, "height": 900})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.goto(f"http://127.0.0.1:{server}/#today")
@@ -95,7 +95,7 @@ def test_score_again_waits_with_the_model_named_then_says_why_it_failed_and_deta
     expect(sonnet).to_have_count(1)
     expect(sonnet).to_be_disabled()
     expect(sonnet.locator(".paused-why")).to_contain_text("out of quota")
-    name = f"{scheme}-{width}"
+    name = scheme
     snap(page, f"rescore-{name}-1-paused")
 
     api = dialog.locator(".rescore-pick", has_text="· Claude API")

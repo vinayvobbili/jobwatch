@@ -2,20 +2,18 @@
 Playwright): the Pay details button beside the pay chips and the dimmed Recruiter and Ask chips open the Comps tab's own
 form as a dialog above the details; it saves through /api/comp, the chips (and the card behind) show the figure at once
 with no reload, Undo puts the old values back, Esc closes only the dialog and focus returns to the button, a chip that
-is a link stays a link. Light and dark themes and phone width; screenshots go to JOBWATCH_SHOTS when it is set. The
-data is made up. Skipped where Playwright or its browser isn't installed."""
+is a link stays a link. Light and dark themes; screenshots go to JOBWATCH_SHOTS when it is set. The data is made up.
+Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_staffing_browser's do)
 
 import json
-
-import pytest
 
 from jobwatch import config
 from jobwatch.store import Store
 
 from .test_browser import browser, jobs, sync_api, watchlist  # noqa: F401
 from .test_loading_screen_browser import snap
-from .test_staffing_browser import PHONE, card, open_page, shut
+from .test_staffing_browser import card, open_page, shut
 
 expect = sync_api.expect
 ACME_101 = "greenhouse:acme:101"  # Senior Software Engineer, Platform: on Today
@@ -180,10 +178,8 @@ def test_the_form_dialog_keeps_its_width_at_the_full_width_setting(jobs, browser
     shut(page)
 
 
-@pytest.mark.parametrize("options", [{"color_scheme": "dark"}, {"viewport": PHONE, "color_scheme": "light"}],
-                         ids=["dark", "phone"])
-def test_the_dialog_reads_in_the_dark_theme_and_fits_a_phone(jobs, browser, server, watchlist, options):
-    page = open_page(browser, server, **options)
+def test_the_dialog_reads_in_the_dark_theme(jobs, browser, server, watchlist):
+    page = open_page(browser, server, color_scheme="dark")
     open_details(page)
     recruiter(page, "#dialog").click()
     box = page.locator(".pay-dialog")
@@ -191,10 +187,10 @@ def test_the_dialog_reads_in_the_dark_theme_and_fits_a_phone(jobs, browser, serv
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     inside, view = box.bounding_box(), page.viewport_size
     assert inside["x"] >= 0 and inside["x"] + inside["width"] <= view["width"]
-    snap(page, "pay-details-dialog-" + ("dark" if "dark" in options.values() else "phone"))
+    snap(page, "pay-details-dialog-dark")
     page.keyboard.press("Escape")
     row = page.locator("#dialog .payrow").bounding_box()
     dlg = page.locator("#dialog").bounding_box()
     assert row["x"] >= dlg["x"] and row["x"] + row["width"] <= dlg["x"] + dlg["width"] + 1
-    snap(page, "pay-details-chips-" + ("dark" if "dark" in options.values() else "phone"))
+    snap(page, "pay-details-chips-dark")
     shut(page)

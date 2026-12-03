@@ -5,9 +5,9 @@ restrained: a plain panel, an icon in a soft circle, large text with one semi-bo
 tip, a fixed height, readable in both themes, no gradient or side border), a sliding bar
 and "Still working, N s" once past the expected time, and goes the moment the cards are drawn (the list; the second
 call that adds each one's pay and advice fills in behind it), keeping that load's seconds as the next visit's
-estimate. It works with storage blocked, in the dark theme, with reduced motion and at a narrow width. The page's
-clock is Playwright's fake one (the seconds move when the test moves them); the list call is held by keeping its route.
-The data is made up. Skipped where Playwright or its browser isn't installed."""
+estimate. It works with storage blocked, in the dark theme and with reduced motion. The page's clock is Playwright's
+fake one (the seconds move when the test moves them); the list call is held by keeping its route. The data is made up.
+Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_progressive_browser's do)
 
 import itertools
@@ -336,17 +336,16 @@ TIP_FIT_JS = """() => {
 }"""
 
 
-@pytest.mark.parametrize("width, height", [(1280, 720), (390, 800), (320, 640)])
-def test_every_tip_fits_the_fixed_height_and_the_panel_sits_clear_of_the_header(slow_today, width, height):
-    page = slow_today(viewport={"width": width, "height": height})
+def test_every_tip_fits_the_fixed_height_and_the_panel_sits_clear_of_the_header(slow_today):
+    page = slow_today(viewport={"width": 1280, "height": 720})
     page.clock.run_for(2000)
     over, text = page.evaluate(TIP_FIT_JS)
-    assert over <= 0, (width, over, text)                               # even the longest tip stays inside the area
+    assert over <= 0, (over, text)                                      # even the longest tip stays inside the area
     for scroll in (0, 300):                                             # at rest and scrolled under the header
         page.evaluate(f"scrollTo(0, {scroll})")
         panel, header = page.locator(PANEL).bounding_box(), page.locator("header").bounding_box()
-        assert panel["y"] >= header["y"] + header["height"] + 12, (width, scroll, panel, header)   # room under bars
-        assert panel["y"] + panel["height"] <= height, (width, scroll, panel)                       # all of it in view
+        assert panel["y"] >= header["y"] + header["height"] + 12, (scroll, panel, header)           # room under bars
+        assert panel["y"] + panel["height"] <= 720, (scroll, panel)                                 # all of it in view
 
 
 BORDER_WIDTHS_JS = """e => { const s = getComputedStyle(e);
@@ -455,19 +454,8 @@ def test_the_panel_reads_in_both_themes(slow_today, scheme, dark):
     assert (sum(text) / 3 > 150) == dark                                # light text on dark, dark on light
 
 
-@pytest.mark.parametrize("width", [390, 320])
-def test_the_panel_fits_a_narrow_screen(slow_today, width):
-    page = slow_today(viewport={"width": width, "height": 800})
-    page.clock.run_for(2000)
-    snap(page, f"loading-{width}")
-    box = page.locator(PANEL).bounding_box()
-    assert box and box["x"] >= 0 and box["x"] + box["width"] <= width, box
-    assert page.evaluate("document.documentElement.scrollWidth") <= width
-
-
 @pytest.mark.parametrize("accent", ["indigo", "amber", "green", "rose", "blue"])
-@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720)),
-                                                 ("390", "light", (390, 800))])
+@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720))])
 def test_a_picture_of_the_panel_in_each_accent(slow_today, accent, view, scheme, size):
     """JOBWATCH_SHOTS=<folder> saves loading-<view>-<accent>.png: the same panel with a tip of each accent."""
     page = slow_today(color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
@@ -479,8 +467,7 @@ def test_a_picture_of_the_panel_in_each_accent(slow_today, accent, view, scheme,
 
 
 @pytest.mark.parametrize("control", ["Score again", "Add note", "Mark rejected"])
-@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720)),
-                                                 ("390", "light", (390, 800))])
+@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720))])
 def test_a_picture_of_the_panel_with_a_usage_tip(slow_today, view, scheme, size, control):
     """JOBWATCH_SHOTS=<folder> saves usage-<control>-<view>.png: the panel with a tip naming a page control."""
     page = slow_today(color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
@@ -493,8 +480,7 @@ def test_a_picture_of_the_panel_with_a_usage_tip(slow_today, view, scheme, size,
 
 
 @pytest.mark.parametrize("kind", ["hunt", "usage"])
-@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720)),
-                                                 ("390", "light", (390, 800)), ("390-dark", "dark", (390, 800))])
+@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720))])
 def test_a_picture_of_the_panel_with_each_kinds_label(slow_today, kind, view, scheme, size):
     """JOBWATCH_SHOTS=<folder> saves label-<kind>-<view>.png: the panel with the kind's label (Job hunt tip ...)."""
     page = slow_today(color_scheme=scheme, viewport={"width": size[0], "height": size[1]})

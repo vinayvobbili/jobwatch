@@ -3,9 +3,9 @@ every tab has the button in the same top-right corner, it opens a large dialog w
 outside closes it and focus goes back to the button, Tab stays inside, it sits on the dialog stack (Esc closes only
 the top one), a video is asked for only after Watch is pressed (nothing goes to GitHub or YouTube before), a tab with
 no tutorial shows no video block, a video with a YouTube id plays in a youtube-nocookie.com frame only after the
-click, and it works in the dark theme, with reduced motion and in a narrow window. Every address outside the test
-server is answered by the test, so nothing leaves the machine. The data is made up. Skipped where Playwright or its
-browser isn't installed."""
+click, and it works in the dark theme and with reduced motion. Every address outside the test server is answered by
+the test, so nothing leaves the machine. The data is made up. Skipped where Playwright or its browser isn't
+installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_loading_screen_browser's do)
 
 import json
@@ -338,17 +338,3 @@ def test_it_works_with_reduced_motion(opened):
     expect(page.locator(f"{DIALOG} h2")).to_have_text("Settings")
     page.keyboard.press("Escape")
     expect(page.locator(DIALOG)).to_have_count(0)
-
-
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_it_fits_a_narrow_window(opened, scheme):
-    page = opened(viewport={"width": 390, "height": 760}, color_scheme=scheme)
-    for tab in ("today", "queue", "settings"):
-        go(page, tab)
-        info(page)
-        page.wait_for_timeout(450)                                          # the dialog's rise-in has finished
-        left, _, right, bottom = edges(page, DIALOG)
-        assert left >= 0 and right <= 390 and bottom <= 761 and right - left >= 340
-        assert page.eval_on_selector(DIALOG, "e => e.scrollWidth <= e.clientWidth")
-        page.keyboard.press("Escape")
-        expect(page.locator(DIALOG)).to_have_count(0)

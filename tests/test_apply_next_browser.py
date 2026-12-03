@@ -3,8 +3,8 @@ card carries its own number and ONE plain line saying why), a one-line muted not
 order and opens the rules from a real button, the cards in that order with the jobs that are not now under their own
 heading with the reason, a flag to look at first (check it is still open, a weaker role at a company you already
 applied to) in the text colour and nothing else coloured, the numbers following a job that leaves the queue, and it all
-works in the dark theme and at phone width (390 px). Screenshots go to JOBWATCH_SHOTS when it is set. The data is made
-up. Skipped where Playwright or its browser isn't installed."""
+works in the dark theme. Screenshots go to JOBWATCH_SHOTS when it is set. The data is made up. Skipped where
+Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_why_row_browser's do)
 
 import json
@@ -31,10 +31,8 @@ GLOBEX_OLD = "lever:globex:bbbb-2222"     # 90 days old: check it is still open
 HOOLI = "manual:hooli:platform-engineer"  # no posting date, not scored
 UMBRELLA = "manual:umbrella:field-engineer"  # its note says it is out of the queue
 ORDER = [GLOBEX_ML, INITECH, HOOLI, ACME, GLOBEX_OLD]
-PHONE = {"width": 390, "height": 844}
 NOTE = "Ordered by Apply next. Open (i) for the rules."
-THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"}),
-          ("phone", {"viewport": PHONE, "color_scheme": "light"})]
+THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"})]
 
 
 @pytest.fixture
@@ -315,23 +313,6 @@ def test_a_flag_to_look_at_first_stands_out_by_weight_not_by_a_new_colour_in_bot
         shut(page)
 
 
-def test_at_phone_width_nothing_spills_sideways_and_the_cards_come_before_the_steps(browser, server, queue):
-    page = open_queue(browser, server, viewport=PHONE, color_scheme="light")
-    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    # stacked, the count comes first, then the sort and the cards (no block between), the steps after
-    tops = {name: page.locator(sel).first.bounding_box()["y"] for name, sel in
-            {"count": ".hero", "sort": ".an-sort", "cards": ".cards", "steps": ".an-steps"}.items()}
-    assert tops["count"] < tops["sort"] < tops["cards"] < tops["steps"]
-    for card in cards_of(page).all():
-        edge = card.bounding_box()
-        assert edge["x"] >= 0 and edge["x"] + edge["width"] <= PHONE["width"]
-    # the title row keeps the "i" and the Add a job button on screen beside the title
-    for sel in ("#tabInfoBtn", "main .pagehead .btn.primary"):
-        box = page.locator(sel).bounding_box()
-        assert box["x"] >= 0 and box["x"] + box["width"] <= PHONE["width"], sel
-    shut(page)
-
-
 def test_the_note_follows_the_order_chosen_and_the_title_line_says_which(browser, server, queue):
     page = open_queue(browser, server)
     sub = page.locator("main .pagehead .sub")
@@ -359,7 +340,7 @@ def test_when_a_job_leaves_the_queue_the_numbers_close_the_gap(browser, server, 
     shut(page)
 
 
-@pytest.mark.parametrize("name, options", [*THEMES, ("phone-dark", {"viewport": PHONE, "color_scheme": "dark"})])
+@pytest.mark.parametrize("name, options", THEMES)
 def test_the_about_dialog_explains_the_order_in_the_apps_own_words_and_numbers(browser, server, queue, watchlist,
                                                                                name, options):
     said = applynext.rules(config.load(watchlist))

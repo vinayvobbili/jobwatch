@@ -19,8 +19,8 @@ def test_shoot_writes_hero_and_popover_shots(tmp_path):
         '<button id="gear" aria-expanded="false" onclick="this.setAttribute(\'aria-expanded\',\'true\')">x</button>'
         "<script>addEventListener('keydown',()=>gear.setAttribute('aria-expanded','false'))</script>")
     try:
-        overflow = mod.shoot(site, tmp_path / "out", "t")
+        overflow = mod.shoot(site, tmp_path / "out", "t", widths={1440: 900})
     except Exception as e:  # no browser installed here
         pytest.skip(str(e))
-    assert (tmp_path / "out" / "t-375-popover.png").is_file()
-    assert overflow == {"1440": 0, "375": 0}
+    assert (tmp_path / "out" / "t-1440-popover.png").is_file()
+    assert overflow == {"1440": 0}

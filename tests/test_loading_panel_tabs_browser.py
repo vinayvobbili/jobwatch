@@ -3,9 +3,8 @@ tab whose data is slow to come (its call held back) shows the same calm panel To
 a job-hunt tip) under its head and over its placeholders; a fast load shows none; the panel stays long enough not to
 flicker, is replaced by the tab's own error when the call fails and goes when the page is drawn; after quick switches
 between tabs only the open tab's panel is there; a dialog that loads (the job's details) shows it too. Read in the
-light and dark themes and at 390 px wide. The page's clock is Playwright's fake one (the seconds move when the test
-moves them); a call is held by keeping its route. The data is made up. Skipped where Playwright or its browser
-isn't installed."""
+light and dark themes. The page's clock is Playwright's fake one (the seconds move when the test moves them); a call
+is held by keeping its route. The data is made up. Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_progressive_browser's do)
 
 import itertools
@@ -255,9 +254,8 @@ def test_every_loading_panel_is_made_by_the_one_function():
 
 
 @pytest.mark.parametrize("tab", ["queue", "applied", "comps"])
-@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 760)), ("dark", "dark", (1280, 760)),
-                                                 ("phone", "light", (390, 800))])
-def test_the_panel_reads_in_each_theme_and_on_a_phone(slow, tab, view, scheme, size):
+@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 760)), ("dark", "dark", (1280, 760))])
+def test_the_panel_reads_in_each_theme(slow, tab, view, scheme, size):
     """JOBWATCH_SHOTS=<folder> saves the-<tab>-<view>.png: the tab's panel as a person sees it."""
     hold = TABS[tab][0]
     page = slow(hold=hold, color_scheme=scheme, viewport={"width": size[0], "height": size[1]})

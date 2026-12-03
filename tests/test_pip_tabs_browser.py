@@ -1,7 +1,7 @@
 """Pip beside the headline of every tab, in a real browser (headless Chromium through Playwright): the same spot and
 size everywhere, each tab with its own pose and prop, and a one-line speech bubble that says something true of the data
 the tab already has, warm and never discouraging. Nothing moves as the data arrives, a failed load gets a worried Pip,
-it fits a phone in the light and the dark theme, stands still under prefers-reduced-motion, and Settings can hide it
+it reads in the light and the dark theme, stands still under prefers-reduced-motion, and Settings can hide it
 (kept in the watchlist and in this browser). Screenshots go to JOBWATCH_SHOTS when it is set. The data is made up.
 Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (the fixtures come from test_browser by name, as test_pip_browser's do)
@@ -28,9 +28,7 @@ HEAD = "main .pagehead.pip-head"
 SPOT = f"{HEAD} .pip-spot"
 PIP = f"{SPOT} svg.mascot"
 SAY = f"{HEAD} .pip-line"
-PHONE = {"width": 390, "height": 844}
-THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"}),
-          ("phone", {"viewport": PHONE, "color_scheme": "light"})]
+THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"})]
 TABS = ["today", "interviews", "queue", "applied", "company", "comps", "referrals", "skills", "activity", "settings"]
 # tab: the call that brings its data (company: with a company picked)
 CALLS = {"interviews": "/api/interviews", "queue": "/api/queue?part=list", "applied": "/api/applications",
@@ -144,10 +142,9 @@ def test_every_tab_has_pip_in_the_same_spot_at_the_same_size(opened, name, optio
         no_sideways_scroll(page)
         head, say = box(page, HEAD), box(page, f"{HEAD} .pip-say")
         assert say["y"] + say["height"] <= box(page, f"{HEAD} h1")["y"] + 1, tab    # the bubble sits over the headline
-        if name != "phone":
-            assert seen[tab][2] >= 76, tab                                          # clearly visible
-            two = tab in ("comps", "referrals", "activity", "applied", "skills", "settings")  # (a longer second line)
-            assert head["height"] <= (130 if two else 112), (tab, head)             # and the page isn't pushed far down
+        assert seen[tab][2] >= 76, tab                                              # clearly visible
+        two = tab in ("comps", "referrals", "activity", "applied", "skills", "settings")  # (a longer second line)
+        assert head["height"] <= (130 if two else 112), (tab, head)                 # and the page isn't pushed far down
         snap(page, f"pip-tabs-{tab}-{name}")
     assert len({tuple(v) for v in seen.values()}) == 1, seen
     assert len(set(moods.values())) >= 8, moods                                     # each tab its own feeling
@@ -265,8 +262,7 @@ def test_nothing_moves_as_the_data_arrives(opened, watchlist, tab, name, options
     settle(page)
     after = spots(page)
     assert all(abs(was - now) <= 1 for was, now in zip(before, after, strict=True)), (before, after)
-    if name != "phone":  # (on a phone a tab's own longer second line may wrap, as it did before Pip)
-        assert abs(box(page, HEAD)["height"] - height) <= 2, (height, box(page, HEAD))
+    assert abs(box(page, HEAD)["height"] - height) <= 2, (height, box(page, HEAD))
 
 
 # -- the lines -------------------------------------------------------------------------------------------------------
@@ -320,7 +316,7 @@ def test_every_line_is_short_warm_and_only_counts_what_it_was_given(opened):
                 assert r["mood"] == "worried", (tab, r)
 
 
-@pytest.mark.parametrize("width", [320, 390, 761, 1000])
+@pytest.mark.parametrize("width", [761, 1000])
 def test_the_longest_lines_fit_their_bubble_without_growing_the_header(opened, width):
     page = opened("queue", viewport={"width": width, "height": 800})
     lines = sorted({r["line"] for rows in every_line(page).values() for r in rows}, key=len)[-12:]

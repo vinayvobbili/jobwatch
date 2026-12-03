@@ -165,18 +165,17 @@ def test_the_company_page_shows_the_chip_and_opens_the_timeline(page, watchlist)
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_the_timeline_fits_a_phone_and_honours_reduced_motion(page, watchlist, scheme):
+def test_the_timeline_fits_its_dialog_and_honours_reduced_motion(page, watchlist, scheme):
     seed(watchlist, next_step=f"Panel with Dana Lee and Sam Ortiz on Zoom {soon()}T14:30")
     store = Store(config.load(watchlist).state)
     store.track(KEY, round="panel", note="2026-11-12: Recruiter screen with Pat Kim done, went well.")
     store.close()
     page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
-    page.set_viewport_size({"width": 390, "height": 800})
     open_details(page)
     sync_api.expect(page.locator("#dialog .rnode.upnext")).to_have_count(1)
     sync_api.expect(page.locator("#dialog .rnode.upnext .rdot")).to_have_css("animation-name", "none")
     wide = page.evaluate("const d = document.getElementById('dialog'); d.scrollWidth - d.clientWidth")
     assert wide <= 1  # nothing scrolls sideways
-    if shot := os.environ.get("ROUNDS_SHOT"):  # to look at it: ROUNDS_SHOT=/tmp/x pytest -k phone
+    if shot := os.environ.get("ROUNDS_SHOT"):  # to look at it: ROUNDS_SHOT=/tmp/x pytest -k reduced_motion
         page.locator("#dialog .rounds").screenshot(path=f"{shot}-{scheme}.png")
     assert page.errors == []

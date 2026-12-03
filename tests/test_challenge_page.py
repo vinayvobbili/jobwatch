@@ -45,20 +45,6 @@ def test_a_board_behind_a_bot_check_offers_solve_in_browser_and_says_what_it_doe
     assert page.errors == []
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_the_card_fits_a_phone_in_both_themes(page, blocked, scheme):
-    page.set_viewport_size({"width": 390, "height": 800})
-    page.emulate_media(color_scheme=scheme)
-    checked = row(page, LEVER)
-    button = checked.get_by_role("button", name="Solve in browser")
-    sync_api.expect(button).to_be_visible()
-    assert page.evaluate("document.documentElement.scrollWidth") <= 390  # no sideways scroll
-    for el in (button, checked.locator(".hl-hint")):
-        box = el.bounding_box()
-        assert box["x"] >= 0 and box["x"] + box["width"] <= 390
-    assert page.errors == []
-
-
 def test_solve_shows_its_progress_on_the_card_then_what_was_read(page, blocked, watchlist, monkeypatch):
     go = threading.Event()
 
