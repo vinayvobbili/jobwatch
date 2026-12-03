@@ -59,9 +59,21 @@
 
   const reported = new Set(); // keys already handed over from this page, so a re-render doesn't repeat them
   let timer = null;
+  let observer = null;
+  const runtime = chrome.runtime;
+  const alive = () => { try { return !!runtime.id; } catch { return false; } };
+
+  /** The extension was reloaded or updated under this page: nothing here can be handed over any more, so stop watching. */
+  function stop() {
+    if (observer) observer.disconnect();
+    observer = null;
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  }
 
   async function flush() {
     timer = null;
+    if (!alive()) return stop();
     try {
       const stored = await chrome.storage.local.get(ON_KEY);
       if (!isOn(stored[ON_KEY])) return; // off unless the person opted in: read and store nothing
@@ -72,13 +84,15 @@
       for (const r of fresh) reported.add(keyOf(r));
       await chrome.runtime.sendMessage({ type: 'passiveSeen', records: fresh });
     } catch {
-      /* the extension was reloaded under this page, or the page is going away: nothing to do */
+      if (!alive()) stop(); // else the page is going away: nothing to do
     }
   }
 
   const schedule = () => {
+    if (!alive()) return stop();
     if (timer === null) timer = setTimeout(flush, QUIET_MS);
   };
-  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+  observer = new MutationObserver(schedule);
+  observer.observe(document.documentElement, { childList: true, subtree: true });
   schedule();
 })(typeof globalThis !== 'undefined' ? globalThis : this);

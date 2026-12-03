@@ -321,6 +321,27 @@ export function onTabUpdated(tabId, change, tab) {
   });
 }
 
+/** A page was being read when the extension was reloaded or updated, or when Chrome restarted: the script in it belongs
+ * to the old instance and will never answer. The read is dropped: not a page with no text (it counts nothing toward the
+ * day's stop and jobwatch hears nothing), and the next one waits its pause. Its tab is closed only when it is certainly
+ * the one opened for it: the recorded id, still at that job's address with the reader's marker. Any other tab stays. */
+export function dropOrphaned() {
+  return serial(async () => {
+    const s = await load();
+    const cur = s.current;
+    if (!cur) return;
+    await end(s, { kind: 'orphaned', site: cur.site }, { close: stillAsOpened(cur, await tabOf(cur.tabId)) });
+  });
+}
+
+/** Whether `tab` is as the reader opened it for `cur`. */
+function stillAsOpened(cur, tab) {
+  const url = (tab && tab.url) || '';
+  const site = JWRead.siteOf(url);
+  const marker = cur.kind === 'recheck' ? JWRead.HASH_RECHECK : JWRead.HASH;
+  return site === cur.site && new URL(url).hash === marker && JWRead.jobId(site, url) === cur.id;
+}
+
 /** The person closed the page being read: not a sign of trouble, but not a read either. */
 export function onTabRemoved(tabId) {
   return serial(async () => {
@@ -386,8 +407,10 @@ export function command(name) {
   });
 }
 
-/** Chrome has just started: the first read waits a pause, as if reading had just been turned on. */
+/** Chrome has just started: the first read waits a pause, as if reading had just been turned on. A page that was being
+ * read when it closed is dropped first (tab ids from before a restart name nothing, or another tab). */
 export function startup() {
+  dropOrphaned();
   return serial(async () => {
     const s = await load();
     await save({ ...s, nextAt: Math.max(s.nextAt, Date.now() + JWAuto.pauseMs(limitsOf(s))) });

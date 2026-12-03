@@ -178,8 +178,8 @@
   }
 
   /**
-   * The state after a read ended: { kind: 'read' | 'recheck' | 'gone' | 'no_text' | 'trouble' | 'cancelled' | 'error',
-   * site, reason?, trouble? }. The next read waits a fresh random pause whatever happened. Trouble stops the day; so do
+   * The state after a read ended: { kind: 'read' | 'recheck' | 'gone' | 'no_text' | 'trouble' | 'cancelled' | 'error' |
+   * 'orphaned', site, reason?, trouble? }. The next read waits a fresh random pause whatever happened. Trouble stops the day; so do
    * two pages in a row with no posting text (a read, a re-check's answer or a page that says its posting is gone, in
    * between, starts the count again: each is the site answering about the job). A page that says its posting is gone
    * (removed, not found) is an answer, never a page with no text: jobwatch marks the job as may-have-closed. The stop

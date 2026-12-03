@@ -281,6 +281,33 @@
   if (typeof document === 'undefined' || typeof location === 'undefined' || typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id) return;
   if (location.hash !== HASH && location.hash !== HASH_RECHECK) return; // a page jobwatch didn't open: read nothing
 
+  // Reloading or updating the extension leaves this copy in the page with nobody to talk to (chrome.runtime.id goes, and
+  // sendMessage throws before there is a promise to catch). It then stops where it is: no more looks at the page, no
+  // message, no error. The new extension drops the read itself (auto-reader.js, dropOrphaned).
+  const runtime = chrome.runtime;
+  const alive = () => { try { return !!runtime.id; } catch { return false; } };
+  const ORPHANED = new Error('the extension was reloaded');
+  const RELOADED = "the extension was reloaded. Reload jobwatch's page and press Read posting again.";
+
+  /** Wait `ms`; throws ORPHANED when the extension went away meanwhile, which ends the read. */
+  async function pause(ms) {
+    await new Promise((r) => setTimeout(r, ms));
+    if (!alive()) throw ORPHANED;
+  }
+
+  /** A message to the service worker and its answer; throws ORPHANED when there is no extension to hear it any more. */
+  async function send(message) {
+    if (!alive()) throw ORPHANED;
+    try {
+      return await runtime.sendMessage(message);
+    } catch (e) {
+      throw alive() ? e : ORPHANED;
+    }
+  }
+
+  /** Say something to the service worker and don't wait: an answer that never comes is nothing to do anything about. */
+  const tell = (message) => { send(message).catch(() => {}); };
+
   function banner(text, ok) {
     let el = document.getElementById('jobwatch-read-banner');
     if (!el) {
@@ -299,7 +326,7 @@
    * still drawing is never called gone): what it says then. Any other page is as it was. */
   async function settleGone(seen, look, status) {
     if (!goneOf(seen, status)) return seen;
-    await new Promise((r) => setTimeout(r, SETTLE_MS));
+    await pause(SETTLE_MS);
     return look();
   }
 
@@ -309,36 +336,37 @@
     const status = statusOf(typeof performance === 'undefined' ? null : performance);
     if (BLOCKED_STATUS.includes(status)) {
       const error = `the site refused the page (HTTP ${status})`;
-      chrome.runtime.sendMessage({ type: 'readFailed', error: `${error}.`, status, wall: 'blocked' }).catch(() => {});
+      tell({ type: 'readFailed', error: `${error}.`, status, wall: 'blocked' });
       return banner(`${error}. Open the job on the site yourself to check.`, false);
     }
     const until = Date.now() + WAIT_MS;
     let read = readPage(document, location.href);
     // a page that shows a wall (sign-in, captcha, account notice) is not waited on: only one that is still drawing
     while (read.error && !read.wall && Date.now() < until && /no posting text/.test(read.error)) {
-      await new Promise((r) => setTimeout(r, POLL_MS)); // the page draws the description after it loads
+      await pause(POLL_MS); // the page draws the description after it loads
       read = readPage(document, location.href);
     }
     read = await settleGone(read, () => readPage(document, location.href), status);
     if (read.error) {
       const gone = goneOf(read, status);
       // a tab jobwatch's page opened behind the person's (see page-bridge.js) tells that page, which says so
-      chrome.runtime.sendMessage({ type: 'readFailed', ...failure(read, status) }).catch(() => {});
+      tell({ type: 'readFailed', ...failure(read, status) });
       return banner(gone ? `${failure(read, status).error} The job is likely closed: there is nothing to read here.`
         : `${read.error}. Sign in to the site in this tab if needed, then press Read posting again.`, false);
     }
     // The page draws its top card after the description sometimes: an open-looking page is looked at once more, a moment
     // later, before it is called open (a closed notice that arrives late is as good as one that was there)
     if (!read.closed) {
-      await new Promise((r) => setTimeout(r, SETTLE_MS));
+      await pause(SETTLE_MS);
       const again = readPage(document, location.href);
       if (!again.error && again.closed) read = again;
     }
     try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the page is going away */ }
     let r;
     try {
-      r = await chrome.runtime.sendMessage({ type: 'readPosting', site: read.site, id: read.id, title: read.title, company: read.company, text: read.text, closed: read.closed, closed_text: read.closed_text, url: location.href });
+      r = await send({ type: 'readPosting', site: read.site, id: read.id, title: read.title, company: read.company, text: read.text, closed: read.closed, closed_text: read.closed_text, url: location.href });
     } catch (e) {
+      if (e === ORPHANED) throw e;
       return banner(`couldn't reach the extension: ${e.message}`, false);
     }
     if (!r || !r.ok) return banner((r && r.error) || 'jobwatch did not answer', false);
@@ -353,35 +381,41 @@
   async function recheck() {
     const status = statusOf(typeof performance === 'undefined' ? null : performance);
     if (BLOCKED_STATUS.includes(status)) {
-      chrome.runtime.sendMessage({ type: 'readFailed', error: `the site refused the page (HTTP ${status}).`, status, wall: 'blocked' }).catch(() => {});
+      tell({ type: 'readFailed', error: `the site refused the page (HTTP ${status}).`, status, wall: 'blocked' });
       return;
     }
     const until = Date.now() + WAIT_MS;
     let seen = recheckPage(document, location.href);
     while (seen.error && !seen.wall && Date.now() < until && /no posting text/.test(seen.error)) {
-      await new Promise((r) => setTimeout(r, POLL_MS));
+      await pause(POLL_MS);
       seen = recheckPage(document, location.href);
     }
     seen = await settleGone(seen, () => recheckPage(document, location.href), status);
     if (seen.error) {
-      chrome.runtime.sendMessage({ type: 'readFailed', ...failure(seen, status) }).catch(() => {});
+      tell({ type: 'readFailed', ...failure(seen, status) });
       return;
     }
     if (!seen.closed) { // an open-looking page is looked at once more, for a top card drawn late
-      await new Promise((r) => setTimeout(r, SETTLE_MS));
+      await pause(SETTLE_MS);
       const again = recheckPage(document, location.href);
       if (!again.error && again.closed) seen = again;
     }
     try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the page is going away */ }
-    chrome.runtime.sendMessage({ type: 'recheckPage', site: seen.site, id: seen.id, closed: !!seen.closed, closed_text: seen.closed_text || '' }).catch(() => {});
+    tell({ type: 'recheckPage', site: seen.site, id: seen.id, closed: !!seen.closed, closed_text: seen.closed_text || '' });
   }
 
   /** The service worker closes the tab (chrome.tabs.remove): a page can close only a tab it opened itself with a short
-   * history, which LinkedIn's redirects defeat. window.close is the fallback when the worker doesn't answer ok. */
+   * history, which LinkedIn's redirects defeat. window.close is the fallback when the worker doesn't answer ok. A copy
+   * whose extension is gone leaves the tab as it is. */
   async function closeTab() {
     let r;
-    try { r = await chrome.runtime.sendMessage({ type: 'closeReadTab' }); } catch { r = null; }
-    if (!r || !r.ok) window.close();
+    try { r = await send({ type: 'closeReadTab' }); } catch { r = null; }
+    if (alive() && (!r || !r.ok)) window.close();
   }
-  if (location.hash === HASH_RECHECK) recheck(); else run();
+
+  const rechecking = location.hash === HASH_RECHECK;
+  (rechecking ? recheck() : run()).catch((e) => {
+    if (e !== ORPHANED) throw e;
+    if (!rechecking) banner(RELOADED, false); // not left saying "reading this posting…" for ever
+  });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

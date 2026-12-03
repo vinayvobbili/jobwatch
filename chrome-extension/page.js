@@ -12,8 +12,21 @@
  */
 (function () {
   'use strict';
-  if (globalThis.JWPage) return;
+  // One copy per tab, for as long as its extension is there. A copy left behind when the extension was reloaded or
+  // updated has nobody to talk to: it is stood down, and this one takes its place.
+  const earlier = globalThis.JWPage;
+  if (earlier && earlier.alive && earlier.alive()) return;
+  if (earlier && earlier.standDown) earlier.standDown();
   const JW = globalThis.JW;
+  const runtime = globalThis.chrome && globalThis.chrome.runtime;
+  const alive = () => { try { return !!runtime.id; } catch { return false; } };
+
+  /** Tell the extension something. Once it is gone, nothing is sent and this copy stands down. */
+  function tell(message) {
+    if (!alive()) return standDown();
+    const sent = runtime.sendMessage(message);
+    if (sent) sent.catch(() => {});
+  }
 
   const registry = new Map(); // field id -> {kind, els, ...} from the last scan
   let counter = 0;
@@ -495,17 +508,25 @@
 
   function checkReplaced() {
     checkTimer = 0;
+    if (!alive()) return standDown();
     if (filling) return;
     if (!JW.formReplaced(scanned.length, scanned.filter(stillThere).length)) return;
-    observer.disconnect();
+    stopTracking();
+    tell({ type: 'formChanged' });
+  }
+
+  function stopTracking() {
+    if (observer) observer.disconnect();
     observer = null;
-    chrome.runtime.sendMessage({ type: 'formChanged' });
+    clearTimeout(checkTimer);
+    checkTimer = 0;
   }
 
   function trackForm() {
     scanned = [...registry.values()].map((reg) => reg.els);
     if (observer) return;
     observer = new MutationObserver(() => {
+      if (!alive()) return standDown();
       clearTimeout(checkTimer);
       checkTimer = setTimeout(checkReplaced, 400);
     });
@@ -535,12 +556,13 @@
   }
 
   function capture() {
+    if (!alive()) return standDown();
     const now = Date.now();
     if (now - lastCapture < 1500) return;
     lastCapture = now;
     const file = [...document.querySelectorAll('input[type="file"]')].map((i) => i.files && i.files[0]).find(Boolean);
     const before = JW.looksSubmitted(document.body.innerText);
-    chrome.runtime.sendMessage({ type: 'captured', pairs: collect(), info: info(), resume: file ? file.name : '', frame: location.href });
+    tell({ type: 'captured', pairs: collect(), info: info(), resume: file ? file.name : '', frame: location.href });
     poll(before);
   }
 
@@ -552,8 +574,9 @@
     polling = true;
     for (let i = 0; i < 120; i++) {
       await wait(1000);
+      if (!alive()) break;
       if (JW.looksSubmitted(document.body.innerText) && !currentErrors()) {
-        chrome.runtime.sendMessage({ type: 'looksSubmitted' });
+        tell({ type: 'looksSubmitted' });
         break;
       }
     }
@@ -566,14 +589,24 @@
     return el.type === 'submit' && !/\b(next|continue|back|previous|upload|add|attach|save)\b/i.test(label);
   }
 
+  function onClick(e) {
+    const b = e.target.closest && e.target.closest('button, input[type="submit"], [role="button"]');
+    if (b && isSubmitControl(b)) capture();
+  }
+
   function watch() {
     if (watching) return;
     watching = true;
     document.addEventListener('submit', capture, true);
-    document.addEventListener('click', (e) => {
-      const b = e.target.closest && e.target.closest('button, input[type="submit"], [role="button"]');
-      if (b && isSubmitControl(b)) capture();
-    }, true);
+    document.addEventListener('click', onClick, true);
+  }
+
+  /** Stop watching the page: no listeners, no observer, no timer left behind. */
+  function standDown() {
+    watching = false;
+    document.removeEventListener('submit', capture, true);
+    document.removeEventListener('click', onClick, true);
+    stopTracking();
   }
 
   // --- the job posting on screen (the side panel's "Save this posting to jobwatch"), on a company's page ---------
@@ -586,5 +619,5 @@
     return { title, company, text: JW.tidyText(root.innerText) };
   }
 
-  globalThis.JWPage = { scan, fill, info, collect, watch, gather, readPosting };
+  globalThis.JWPage = { scan, fill, info, collect, watch, gather, readPosting, alive, standDown };
 })();

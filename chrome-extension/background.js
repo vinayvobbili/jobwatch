@@ -97,7 +97,11 @@ const CAPABILITIES = ['readInBackground', 'autoRead'];
 // --- Reading postings by itself (auto-reader.js): the alarms, and the events that make it look again ------------
 
 autoReader.ensureAlarms();
-chrome.runtime.onInstalled.addListener(() => autoReader.ensureAlarms());
+chrome.runtime.onInstalled.addListener((details) => {
+  autoReader.ensureAlarms();
+  // reloaded or updated: a page being read then has a script that can no longer answer
+  if (details && details.reason === 'update') autoReader.dropOrphaned();
+});
 chrome.runtime.onStartup.addListener(() => autoReader.startup());
 chrome.alarms.onAlarm.addListener((alarm) => { if (autoReader.isAutoAlarm(alarm)) autoReader.tick(); });
 chrome.idle.onStateChanged.addListener(() => autoReader.tick()); // the person went idle, or came back: look again

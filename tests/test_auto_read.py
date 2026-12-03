@@ -991,6 +991,40 @@ console.log(JSON.stringify(reports()));""")
 
 
 @needs_node
+@pytest.mark.parametrize("job", ["li(1)", "rc(1)"])
+def test_a_page_being_read_across_a_reload_is_dropped_its_tab_closed_and_nothing_counted(tmp_path, job):
+    """The script in that tab belongs to the old extension and never answers: the new one closes the tab it opened,
+    counts no page with no text, tells jobwatch nothing and reads the next job after a pause."""
+    got = worker_case(tmp_path, f"""jobwatch.jobs = [{job}, li(2)]; jobwatch.waiting = 2;
+await ready(); await A.tick();
+await A.dropOrphaned();
+const after = {{ removed: [...removed], current: state().current, noText: state().noText, pause: state().nextAt - clock, reports: reports() }};
+await A.dropOrphaned();                      // nothing being read: nothing to drop
+at(181000); await A.tick();
+console.log(JSON.stringify({{ after, removed, tabs: tabs.length }}));""")
+    assert got["after"]["removed"] == [100] and got["after"]["current"] is None and got["after"]["noText"] == 0
+    assert got["after"]["reports"] == [] and 120000 <= got["after"]["pause"] <= 180000
+    assert got["removed"] == [100] and got["tabs"] == 2
+
+
+@needs_node
+@pytest.mark.parametrize("url", [
+    "https://www.linkedin.com/jobs/view/4000000001/",                    # the marker is gone: the person may have opened it
+    "https://www.linkedin.com/jobs/view/4000000009/#jobwatch-recheck",   # another job
+    "https://www.linkedin.com/jobs/view/4000000001/#jobwatch-read",      # a read the person asked for, not the re-check
+    "https://www.linkedin.com/feed/",
+    "https://example.com/",
+])
+def test_a_tab_that_is_not_as_the_reader_opened_it_is_never_closed_after_a_reload_or_a_restart(tmp_path, url):
+    got = worker_case(tmp_path, f"""jobwatch.jobs = [rc(1)]; jobwatch.waiting = 1;
+await ready(); await A.tick();
+lastTab().url = {json.dumps(url)};           // taken elsewhere, or the id now names a tab of the person's
+await A.startup();
+console.log(JSON.stringify({{ removed, current: state().current, noText: state().noText }}));""")
+    assert got == {"removed": [], "current": None, "noText": 0}
+
+
+@needs_node
 def test_the_status_of_a_stop_lists_its_pages_and_the_kept_tab(tmp_path):
     got = worker_case(tmp_path, f"""{JOBS}
 {PAUSES['no_text']}

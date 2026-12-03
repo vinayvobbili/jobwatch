@@ -5,23 +5,18 @@
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; the listing shows 0.12.0, updated 2026-11-18)
 
-**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.13.6**
-(`dist/jobwatch-extension-0.13.6.zip`, built by `python chrome-extension/tools/package.py`; it carries 0.13.2's reading postings
+**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.13.7**
+(`dist/jobwatch-extension-0.13.7.zip`, built by `python chrome-extension/tools/package.py`; it carries 0.13.2's reading postings
 by itself, with the new `alarms` and `idle` permissions, 0.13.3's fix to how a closed posting is read, 0.13.4's re-checking of
 LinkedIn and Indeed jobs for a closed posting, and 0.13.5's MyGreenhouse lists and Applications page, read through activeTab like
 Ladders, the tab left open with an "Open the tab" button when automatic reading stops for a sign-in or a security check, and a
-spinner with the seconds on the panel's busy buttons, and 0.13.6's removed postings (a page that says its job was removed or
+spinner with the seconds on the panel's busy buttons, 0.13.6's removed postings (a page that says its job was removed or
 can't be found is an answer, not a stop for the day) and the stop's list of pages with why each had no posting, on jobwatch's
-page too: no new permission, no new host, no new content script). **Not submitted: the developer approves that.** Its paste
-blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.13.6" below (with "What's new (0.13.6)"), and the
-developer's manual-test checklists in "Manual test checklist for 0.13.6", "Manual test checklist for 0.13.5" (MyGreenhouse) and
-"Manual test checklist for 0.13.4".
-
-**In the code, not yet in a version (goes into the next one's "What's new"):** reading an Indeed posting keeps the pay its
-header and "Job details" show ("$150,000 - $160,000 a year") as a "Pay:" line before the description, so jobwatch reads the
-posted pay (Indeed's own "Estimated" pay is never kept); before, only the description was sent and a header-only pay was lost.
-No new permission, host or content script. Manual check: Read posting on an Indeed job whose pay shows only in its header; the
-card shows that pay.
+page too, and 0.13.7's quiet end for the scripts a reload or update leaves on open pages and the pay an Indeed page shows only
+in its header: no new permission, no new host, no new content script). **Not submitted: the developer approves that.** Its
+paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.13.7" below (with "What's new (0.13.7)"), and
+the developer's manual-test checklists in "Manual test checklist for 0.13.7", "Manual test checklist for 0.13.6", "Manual test
+checklist for 0.13.5" (MyGreenhouse) and "Manual test checklist for 0.13.4".
 
 Everything the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) asks for, in the order it asks.
 This file is for the developer and is not packaged (`tools/package.py` leaves out `.md` files). Build the upload and
@@ -135,10 +130,14 @@ card with Pages to read, Note jobs while I browse and the seen-while-browsing ba
 were regenerated for 0.12.0. All data is made up (Jordan Rivera, Initech,
 Dana Whitfield).
 
-## Paste blocks for 0.13.6
+## Paste blocks for 0.13.7
 
-0.13.6 changes no dashboard block: it is 0.13.5 plus removed postings and a stop's list of pages ("What's new (0.13.6)"),
-with no new permission, host permission or content script, so the blocks below stand as they are for it.
+0.13.7 changes no dashboard block: it is 0.13.6 plus a fix for the scripts a reload or update leaves on open pages and an
+Indeed posting's header pay ("What's new (0.13.7)"), with no new permission, host permission or content script, so the blocks
+below stand as they are for it.
+
+0.13.6 changes no dashboard block either: it is 0.13.5 plus removed postings and a stop's list of pages ("What's new
+(0.13.6)"), with no new permission, host permission or content script.
 
 0.13.5 adds **MyGreenhouse** (my.greenhouse.io: its job lists, "Recommended jobs", and its Applications page) to Read the jobs on
 this list. It is read through `activeTab` on the tab where the user clicked the icon, exactly like Ladders: **no new permission,
@@ -153,7 +152,7 @@ button** in the panel (`POST /ext/add-applications` on the user's own jobwatch; 
 One block per dashboard field (Privacy practices tab; the Package tab has no What's new field). Checked against `manifest.json`,
 `passive.js`, `read-posting.js`, `page-bridge.js`, `auto-read.js`, `auto-reader.js`, `job-lists.js`, `reply.js`, `background.js`
 and `sidepanel.js` on 2026-12-01 (`read-posting.js`, `auto-read.js`, `auto-reader.js`, `page-bridge.js` and `background.js` again
-for 0.13.6 on 2026-12-03). What is submitted is exactly `dist/jobwatch-extension-0.13.6.zip`
+for 0.13.6, and with `passive.js`, `page.js` and `job-lists.js` for 0.13.7, on 2026-12-03). What is submitted is exactly `dist/jobwatch-extension-0.13.7.zip`
 (`python chrome-extension/tools/package.py`). **Order of submissions:** 0.13.0 is in review; 0.13.1 waits on it (its own notes are
 not in this file); 0.13.2 and 0.13.3 were prepared but never submitted and 0.13.4 replaces them (0.13.4 is 0.13.2 plus the
 closed-posting fix and the re-check below, **no new permission, host permission or content script**); 0.13.4 is built on top of
@@ -204,6 +203,12 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 ### Justification: idle
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
+
+### What's new (0.13.7)
+
+No dashboard field (see 0.13.0's note); for the GitHub release notes:
+
+Fixed: after the extension was reloaded or updated, pages that were already open could report "Extension context invalidated" errors. What the old version left on a page now stops quietly. A job page being read automatically at that moment is dropped, its tab closed only if it is still just as the extension opened it, and it does not count toward the day's stop; a tab you opened is never closed. A Read posting tab says to press Read posting again, a form you were filling is picked up when you click the icon, and your jobwatch page opens a posting in front until you reload it. Also fixed: reading an Indeed posting now keeps the pay its header and "Job details" show, so jobwatch gets the posted pay even when the description never states it (Indeed's own estimate is never kept). No new permission or site access.
 
 ### What's new (0.13.6)
 
@@ -342,6 +347,20 @@ New: ATS check and Cover letter, on a job's page. ATS check shows which of the p
 ### What's new (0.10.0, live)
 
 New: import the jobs from a LinkedIn or Indeed list into your own jobwatch. Press "Read the jobs on this list" on a list you have open, or tick "Note jobs while I browse" in the side panel (it is off by default) and import the jobs noted while you browsed. The jobs go only to the jobwatch on your own computer. Also: one side panel per tab, and list imports can run in several tabs at once. This version adds LinkedIn and Indeed (job-list pages) as a site the extension runs on; the privacy policy is updated.
+
+## Manual test checklist for 0.13.7
+
+For the developer, before submitting 0.13.7. Built and tested against made-up pages and the demo only (including a real reload
+of the extension in the tests' Chromium):
+1. Clear the Errors list in chrome://extensions. With a LinkedIn or Indeed job list open, a jobwatch page open and an
+   application form scanned, reload the extension, then scroll the list and press Next on the form: no new error.
+2. With Read postings automatically on, reload the extension while a read tab is open: the tab closes, the status shows the
+   next read after a pause, and Activity has no "no posting text" entry for it.
+3. On the form's tab click the icon and fill again; your own Submit is recorded as before.
+4. On the jobwatch page that was open, Read posting opens the job in front and reads it; after reloading the page it reads in
+   the background again.
+5. Read posting on an Indeed job whose pay shows only in its header: the card shows that pay. On one that shows only
+   Indeed's "Estimated" pay, the card shows none.
 
 ## Manual test checklist for 0.13.6
 
@@ -520,6 +539,7 @@ The extension fills job application forms from the jobwatch app, which runs on t
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 0.13.7 | 2026-12-03 (prepared) | Upload: `dist/jobwatch-extension-0.13.7.zip`, on top of 0.13.6. A reload or update no longer leaves errors on open pages: `read-posting.js`, `passive.js`, `page-bridge.js`, `page.js` and `job-lists.js` see that `chrome.runtime.id` is gone and stop (no message, listener, observer or timer), and a newly injected `page.js` replaces the stranded copy. `background.js` (`runtime.onInstalled` with `update`) and `startup` drop a page that was being read (`dropOrphaned`): no strike toward the day's stop, and its tab is closed only if its id, job and `#jobwatch-read` / `#jobwatch-recheck` marker are as opened. Also `read-posting.js` keeps the pay an Indeed page shows above its description as a "Pay:" line (never an estimate). **No new permission, host permission or content script.** | Prepared (not submitted; the developer approves) |
 | 0.13.6 | 2026-12-03 (prepared) | Upload: `dist/jobwatch-extension-0.13.6.zip`, on top of 0.13.5. `read-posting.js` knows a removed posting's page (`GONE_FRAGMENTS`, the same list as jobwatch's `closed_phrases.GONE_FRAGMENTS`, and HTTP 404/410), looks once more after 0.8 s, and reports it as `gone`; `auto-reader.js` sends it to `/ext/read-report` as `outcome: gone` and it no longer counts toward the two-pages-in-a-row stop. A stop keeps the pages that led to it (`pausedPages`: the job's own address, title, company, why), which the page bridge passes to jobwatch's Today (LinkedIn and Indeed https addresses only), and jobwatch's page may now ask for "Open the tab" (`autoReadOpenTab` through the bridge, the paired jobwatch only, as Pause and Resume). **No new permission, host permission or content script.** | Prepared (not submitted; the developer approves) |
 | 0.13.5 | 2026-12-01 (prepared) | Upload: `dist/jobwatch-extension-0.13.5.zip` (`python chrome-extension/tools/package.py`), on top of 0.13.4. MyGreenhouse (my.greenhouse.io) for Read the jobs on this list: its "Recommended jobs", job search and Applications page (`job-lists.js`: job and application card readers, the list's own scroll container scrolled to load the rest; `listMode`, `LIST_SITES` and `LIST_FEATURE` in `logic.js`; the panel's Applications view with an "Add N as applied" button, `addApplications` in `background.js` calling the new `POST /ext/add-applications`). Reached through activeTab like Ladders: **no new permission, host permission or content script**, no `greenhouse` in the manifest (a test guards it). The panel offers it only to a jobwatch that lists `list-mygreenhouse` in `/ext/ping`. Data types and certifications unchanged; `PRIVACY.md` names MyGreenhouse. Not tried against the real signed-in site's job-search and dashboard cards (the Applications page's structure was read from the real page; the manual checklist is "Manual test checklist for 0.13.5"). Also in 0.13.5, still **no new permission**: when automatic reading stops for a sign-in or security check, `auto-reader.js` leaves that tab open and records its id in `chrome.storage.session` (`autoReadKept`, one per site); the panel's "Open the tab" (`autoReadOpenTab`, from the extension's own pages only) focuses it with `tabs.update` and `windows.update`; Resume or the next day closes it with `tabs.remove` only if the id matches and its address (read through the existing `tabs` permission) is still on that site. The panel's busy buttons show the existing spinner and a seconds counter. | Prepared (not submitted; the developer approves) |
 | 0.13.3 | 2026-11-28 (prepared) | Upload: `dist/jobwatch-extension-0.13.3.zip`, replacing 0.13.2 (never submitted; everything in its row below is in 0.13.3). Closed postings: Read posting reads the page's top card as well as its text and sends the notice's words with `closed: true` (`closed_text`); one list of wordings shared with jobwatch's server; an open-looking page is read once more after 0.8 s for a notice drawn late; the page bridge passes `not_scored`, `scoring` and `reopened` on to jobwatch's page, which showed "scoring it now" for a posting the server had found closed. **No new permission, host permission or content script.** | prepared |
@@ -542,6 +562,8 @@ Fill in the 0.10.0 date from the dashboard. The 0.9.0 date is the listing's "Upd
 - 0.13.6 prepared 2026-12-03: removed postings are an answer, not a stop for the day; the stop lists its pages on jobwatch's
   Today with "Open the tab". No manifest change but the version.
   Not submitted: the developer approves that separately.
+- 0.13.7 prepared 2026-12-03: no errors from the scripts a reload or update leaves on open pages, and an Indeed posting's
+  header pay is kept. No manifest change but the version. Not submitted.
 - 0.13.3 prepared 2026-11-28 in place of 0.13.2 (the same, plus a closed-posting fix that adds no permission, host permission or
   content script: it reads the same page's top card and passes jobwatch's answer on to jobwatch's own page).
 - 0.13.2 prepared 2026-11-28, to be submitted after 0.13.0 is approved (0.13.1 is separate). Notes to the reviewer: it adds two

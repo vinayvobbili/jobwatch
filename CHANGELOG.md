@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **reloading or updating the extension left errors behind** ("Extension context invalidated") on pages it was
+  already on, such as a LinkedIn tab being re-checked. The copy of the extension left on a page now stops quietly: no
+  error, no more looks at the page, no timer; a tab with Read posting's banner says to press it again. A job page being
+  read automatically at that moment is dropped by the new copy, its tab closed only if it is still just as the
+  extension opened it, and it no longer counts toward the day's stop (nor after a restart of Chrome, where the old tab
+  number could have named one of your tabs). A form you were filling is picked up again when you click the icon, and
+  jobwatch's own page goes back to opening a posting in front until you reload it. Extension 0.13.7.
 - Fixed: **Claude never saw the end of the MCP server's instructions.** Claude Code cuts them at 4,096 characters
   and they had grown to 5,450, so the end was lost, with the rule that jobwatch never applies by itself. They are now
   under 3,000, the rules first and then the order the tools are used in; what each tool does stays in its own
@@ -25,7 +32,7 @@
 - Fixed: **the pay an Indeed page shows only in its header never reached jobwatch.** The extension's reader took the
   description alone; it now keeps the header's pay as a "Pay:" line before it (never Indeed's estimate), and reading a
   posting again fills a missing pay without replacing the saved text. `jobwatch repay KEY --text FILE` reads a pay from
-  text you give, the saved text left as it is.
+  text you give, the saved text left as it is. Extension 0.13.7.
 - New: **`jobwatch text-gaps`** lists the jobs whose saved text states a pay they don't have, or ties a remote tag to
   offices. Read-only; `--apply` sets the pays.
 - Fixed: **reading postings by itself stopped for the day on removed postings.** A LinkedIn job whose page says "Job id

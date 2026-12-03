@@ -91,27 +91,47 @@
 
   if (typeof document === 'undefined' || typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id) return;
 
+  const runtime = chrome.runtime;
+  const alive = () => { try { return !!runtime.id; } catch { return false; } };
   const mark = () => { document.documentElement.dataset.jobwatchBridge = '1'; };
   if (document.documentElement) mark(); else document.addEventListener('readystatechange', mark, { once: true });
   const tell = (result) => window.postMessage(doneMessage(result), location.origin);
 
   // What this extension can do: asked once, as soon as the page loads (the page may be built before it is answered)
-  const setCaps = (answer) => { document.documentElement.dataset.jobwatchCaps = capsText(answer); };
+  const setCaps = (answer) => { if (alive()) document.documentElement.dataset.jobwatchCaps = capsText(answer); };
   chrome.runtime.sendMessage({ type: 'ping' }).then(setCaps, () => setCaps(null));
 
-  window.addEventListener('message', async (e) => {
+  /** The extension was reloaded or updated under this page: this copy has nobody to ask any more. It stops listening and
+   * takes its marks off the page, which from then on opens a posting in front, as with no extension (the new one reads
+   * it there); reloading the page brings the bridge back. */
+  function standDown() {
+    window.removeEventListener('message', onRead);
+    window.removeEventListener('message', onAutoRead);
+    delete document.documentElement.dataset.jobwatchBridge;
+    delete document.documentElement.dataset.jobwatchCaps;
+  }
+
+  async function onRead(e) {
     if (e.source !== window || !e.data || e.data.type !== REQUEST) return;
     const key = String(e.data.key || '');
+    if (!alive()) { // the page is waiting for this one: tell it, once
+      standDown();
+      return tell({ key, ok: false, error: 'the extension was reloaded. Reload this page, then press Read posting again.' });
+    }
     try {
       const r = await chrome.runtime.sendMessage({ type: 'readInBackground', key, url: String(e.data.url || '') });
       if (!r || !r.ok) tell({ key, ok: false, error: (r && r.error) || 'the extension did not answer' });
     } catch (err) {
       tell({ key, ok: false, error: `couldn't reach the extension: ${err.message}` });
     }
-  });
+  }
 
-  window.addEventListener('message', async (e) => {
+  async function onAutoRead(e) {
     if (e.source !== window || !e.data || e.data.type !== AUTO_REQUEST || !AUTO_COMMANDS.includes(e.data.command)) return;
+    if (!alive()) { // no status: the page hides its auto-read line
+      standDown();
+      return window.postMessage(statusMessage(null), location.origin);
+    }
     let r = null;
     try {
       if (e.data.command === 'open-tab') { // bring the kept tab forward, then answer with the status (it says whether the tab is still there)
@@ -122,7 +142,10 @@
       }
     } catch { /* the extension went away: no status */ }
     window.postMessage(statusMessage(r), location.origin);
-  });
+  }
+
+  window.addEventListener('message', onRead);
+  window.addEventListener('message', onAutoRead);
 
   // The service worker tells the page how the read went: done (the posting is saved) or why not.
   chrome.runtime.onMessage.addListener((msg) => {

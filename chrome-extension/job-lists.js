@@ -63,6 +63,11 @@
   const NEXT_WAIT_MS = 15000; // for the next page's cards after Next is pressed
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Whether the extension this copy came with has been reloaded or updated since: nobody is left to take what it reads,
+  // so a read under way stops scrolling and presses nothing. (In node and on a plain page there is no extension: false.)
+  const runtime = root.chrome && root.chrome.runtime;
+  const hadExtension = !!(runtime && runtime.id);
+  const orphaned = () => { try { return hadExtension && !runtime.id; } catch { return true; } };
   /** The clock and dice of one call: its pacing (defaults plus opts.pacing), a sleep, and a draw from [min, max]. */
   function pacer(opts) {
     const pacing = { ...PACING, ...((opts && opts.pacing) || {}) };
@@ -425,7 +430,7 @@
       for (const r of now) kept.set(`${r.kind || ''}:${r.id}`, r);
       return now.length;
     };
-    for (let i = 0; i < MAX_SCROLLS && steady < STEADY_ROUNDS; i += 1) {
+    for (let i = 0; i < MAX_SCROLLS && steady < STEADY_ROUNDS && !orphaned(); i += 1) {
       box.scrollTop = Math.min(box.scrollTop + Math.max(box.clientHeight * clock.between(clock.pacing.stepFrac), 300), box.scrollHeight);
       await clock.sleep(clock.between(clock.pacing.scrollMs));
       const n = keep();
@@ -466,13 +471,14 @@
     if (!button) return false;
     const clock = pacer(opts);
     await clock.sleep(clock.between(clock.pacing.nextMs)); // a person looks the page over before turning it
+    if (orphaned()) return false;
     const href = button.getAttribute('href');
     if (!site.spa && href && !href.startsWith('#') && !/^javascript:/i.test(href)) {
       return new URL(href, root.location ? root.location.href : 'https://example.com/').href;
     }
     const before = new Set(site.cards(doc).map(([id]) => id));
     button.click();
-    for (let waited = 0; waited < NEXT_WAIT_MS; waited += clock.pacing.pollMs) {
+    for (let waited = 0; waited < NEXT_WAIT_MS && !orphaned(); waited += clock.pacing.pollMs) {
       await clock.sleep(clock.pacing.pollMs);
       const now = site.cards(doc).map(([id]) => id);
       if (now.length && now.some((id) => !before.has(id))) {

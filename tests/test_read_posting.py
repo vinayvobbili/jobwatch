@@ -266,12 +266,13 @@ def background_case(tmp_path, body: str):
     (tmp_path / "package.json").write_text('{"type": "module"}', encoding="utf-8")
     (tmp_path / "case.mjs").write_text(f"""const kept = {{}};
 const closed = [];
+const installed = [];
 let onMessage;
 let jobwatchAnswers = {{ ok: true, status: 200, body: {{ where: 'queue', closed: false }} }};
 const none = {{ addListener() {{}} }};
 const keys = (k) => (Array.isArray(k) ? k : [k]);
 globalThis.chrome = {{
-  runtime: {{ onMessage: {{ addListener: (f) => {{ onMessage = f; }} }}, onInstalled: none, onStartup: none, getURL: (p) => `chrome-extension://x/${{p}}` }},
+  runtime: {{ onMessage: {{ addListener: (f) => {{ onMessage = f; }} }}, onInstalled: {{ addListener: (f) => installed.push(f) }}, onStartup: none, getURL: (p) => `chrome-extension://x/${{p}}` }},
   action: {{ onClicked: none }}, sidePanel: {{ setOptions: async () => {{}} }}, windows: {{ onRemoved: none }},
   alarms: {{ onAlarm: none, get: async () => ({{}}), create() {{}} }}, idle: {{ onStateChanged: none, setDetectionInterval() {{}} }},
   tabs: {{ onRemoved: none, onCreated: none, onUpdated: none, onActivated: none, remove: async (id) => {{ closed.push(id); }}, sendMessage: async () => {{}} }},
@@ -313,6 +314,23 @@ console.log(JSON.stringify({{ before, readOk: readReply.ok, first, again, closed
     assert got["readOk"] is True and got["first"] == {"ok": True}
     assert got["again"]["ok"] is False  # the permission is used up with the tab
     assert got["closed"] == [5]
+
+
+@needs_node
+@pytest.mark.parametrize("reason,closed", [("update", [7]), ("chrome_update", [])])
+def test_a_reload_of_the_extension_drops_the_page_that_was_being_read(tmp_path, reason, closed):
+    """onInstalled with 'update' (what reloading at chrome://extensions gives): the tab auto-read had open is closed."""
+    url = "https://www.linkedin.com/jobs/view/4000000001/#jobwatch-recheck"
+    got = background_case(tmp_path, f"""const state = {{ ...globalThis.JWAuto.freshState('d'),
+  current: {{ tabId: 7, key: 'k', site: 'linkedin', id: '4000000001', kind: 'recheck', startedAt: Date.now() }} }};
+chrome.storage.local.get = async (k) => (k === 'autoRead' ? {{ autoRead: state }} : {{}});
+chrome.tabs.get = async () => ({{ id: 7, url: {json.dumps(url)} }});
+chrome.action.setBadgeText = async () => {{}};
+chrome.action.setTitle = async () => {{}};
+for (const f of installed) f({{ reason: {json.dumps(reason)} }});
+await new Promise((r) => realSetTimeout(r, 50));
+console.log(JSON.stringify(closed));""")
+    assert got == closed
 
 
 @needs_node
