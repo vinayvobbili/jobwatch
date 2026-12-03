@@ -561,6 +561,8 @@ def parse_workable(data: dict, board: str) -> list[Job]:
 
 # -- Workday: board "tenant.wdN/site", from https://tenant.wdN.myworkdayjobs.com/site
 
+WORKDAY_BACKFILL = 100  # stored postings per board re-read each run to add the country they were stored without
+
 WORKDAY_PAGE = 20          # the most Workday returns at once
 SEARCH_CAP = 1000          # postings read per search term, at most: a broad term can match thousands
 
@@ -676,17 +678,29 @@ def fetch_workday(board: str, get=None, search=(), wanted=None, known=None, cap=
         if p.get("externalPath"):
             postings.setdefault(p["externalPath"].rsplit("_", 1)[-1], p)
 
+    def kept(pid: str) -> Job | None:
+        return known.get(f"workday:{board}:{pid}") if known else None
+
+    def unplaced(pid: str) -> bool:
+        """Read in full before the country (and the other ways of saying remote) were read."""
+        s = kept(pid)
+        return bool(s and s.description and s.country is None and (not wanted or wanted(s.title)))
+
+    # chosen before the readers start, so which postings this run reads again doesn't depend on their timing
+    reread = set([pid for pid in postings if unplaced(pid)][:WORKDAY_BACKFILL])
+
     def job(item) -> Job:
         pid, p = item
-        key = f"workday:{board}:{pid}"
-        if known and key in known and known[key].description:
-            return known[key]  # read in full before: postings rarely change
+        stored = kept(pid)
+        if stored and stored.description and pid not in reread:
+            return stored  # read in full before: postings rarely change
         j = Job(source="workday", company=board, id=pid, title=(p.get("title") or "").strip(),
                 url=public + p["externalPath"], company_name=tenant,
                 locations=split_locations(p.get("locationsText") or ""), posted=_workday_posted(p.get("postedOn")))
         if wanted and not wanted(j.title):
             return j  # listed, not read: the title filter drops it anyway
-        return _unread_if_refused(lambda: _workday_read(j, api, p["externalPath"], get), j)
+        read = _unread_if_refused(lambda: _workday_read(j, api, p["externalPath"], get), j)
+        return stored if stored and stored.description and not read.description else read
     return _read_so_far(_details(list(postings.items()), job), cut, stopped)
 
 
@@ -725,13 +739,25 @@ def search_totals(source: str, board: str, terms: list[str], get=None) -> dict[s
     return {term: total(term) or 0 for term in terms}
 
 
+_REMOTE_WORDS = {"remote", "virtual"}
+
+
+def _workday_remote(kind: str | None) -> bool | None:
+    """Whether a Workday remote type says the job is remote. Each company names its own ("Remote", "Remote/Virtual",
+    "Fully Remote"): it counts only when it says nothing else, so "Hybrid/Remote" and "Non-Remote" don't."""
+    words = set(re.findall(r"[a-z]+", (kind or "").lower()))
+    return True if words & _REMOTE_WORDS and words <= _REMOTE_WORDS | {"fully", "worker", "employee"} else None
+
+
 def _workday_read(j: Job, api: str, path: str, get) -> Job:
     """Fill a Workday job from its posting (path: /job/<place>/<title>_<id>)."""
     info = (get(f"{api}{path}") or {}).get("jobPostingInfo") or {}
     j.title = j.title or (info.get("title") or "").strip()
     j.locations = split_locations(info.get("location") or "", *(info.get("additionalLocations") or [])) \
         or j.locations
-    j.remote = True if (info.get("remoteType") or "").lower() == "remote" else None
+    j.remote = _workday_remote(info.get("remoteType"))
+    country = info.get("country") or (info.get("jobRequisitionLocation") or {}).get("country") or {}
+    j.country = (country.get("descriptor") or "").strip()
     j.posted = _time(info.get("startDate")) or j.posted
     j.url = info.get("externalUrl") or j.url
     j.description = html_to_text(info.get("jobDescription") or "")

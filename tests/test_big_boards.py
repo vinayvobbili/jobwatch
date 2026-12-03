@@ -3,7 +3,7 @@
 import pytest
 
 from jobwatch import config, report, sources, text
-from jobwatch.filters import Filters, search_terms, title_ok
+from jobwatch.filters import Filters, rejection, search_terms, title_ok
 from jobwatch.models import Job
 from jobwatch.store import Store
 from jobwatch.watch import fetch_all
@@ -74,6 +74,72 @@ def test_workday_known_postings_are_not_read_again():
     again = sources.fetch("workday", "initech.wd5/External", web, search=["architect"], wanted=wanted,
                           known={j.key: j for j in first})
     assert again[0].description == first[0].description and web.calls == [f"{WD}/jobs"]
+
+
+@pytest.mark.parametrize("kind, remote", [
+    ("Remote", True), ("Remote/Virtual", True), ("Fully Remote", True), ("Virtual", True), ("100% Remote", True),
+    ("Hybrid", None), ("Hybrid/Remote", None), ("Non-Remote", None), ("Remote Eligible", None), ("Onsite", None),
+    ("", None), (None, None)])
+def test_workday_remote_types(kind, remote):
+    assert sources._workday_remote(kind) is remote
+
+
+def office_posting(country="United States of America", kind="Remote/Virtual", title="Widget Engineer (Remote)"):
+    """A posting placed at an office whose name says no country: the country is a field of its own."""
+    info = {"title": title, "location": "HEADQUARTERS, BOULDER - 4200", "remoteType": kind,
+            "startDate": "2026-09-01", "jobDescription": "<p>Build widgets.</p>"}
+    if country:
+        info["country"] = {"descriptor": country}
+    return {"jobPostingInfo": info}
+
+
+def read_office_posting(**kw):
+    listed = wd_posting(900, kw.get("title", "Widget Engineer (Remote)"), "HEADQUARTERS, BOULDER - 4200")
+    web = FakeWeb({f"{WD}/jobs": {"total": 1, "jobPostings": [listed]},
+                   WD + listed["externalPath"]: office_posting(**kw)})
+    return sources.fetch("workday", "initech.wd5/External", web)[0]
+
+
+@pytest.mark.parametrize("kw", [{}, {"kind": ""}, {"title": "Widget Engineer"}])
+def test_a_remote_workday_posting_at_an_office_is_remote_in_its_country(kw):
+    j = read_office_posting(**kw)
+    assert j.country == "United States of America"
+    assert rejection(j, Filters(locations=["remote", "Denver"])) is None
+
+
+@pytest.mark.parametrize("kw", [{"country": "Canada"}, {"country": ""}, {"kind": "Onsite", "title": "Widget Engineer"}])
+def test_a_workday_office_posting_abroad_unplaced_or_on_site_is_not_remote_in_the_us(kw):
+    assert rejection(read_office_posting(**kw), Filters(locations=["remote", "Denver"])) == ("place", "location")
+
+
+def test_a_workday_country_is_kept_with_the_job_and_only_there():
+    j = read_office_posting()
+    assert Job.from_dict(j.to_dict()).country == "United States of America"
+    plain = Job(source="lever", company="globex", id="1", title="Engineer", url="")
+    assert "country" not in plain.to_dict() and Job.from_dict(plain.to_dict()).country is None
+
+
+def stored_wd(n, title, **kw):
+    return Job(source="workday", company="initech.wd5/External", id=f"R{n}", title=title, url="",
+               description="old text", **kw)
+
+
+def test_workday_rereads_stored_postings_kept_without_their_country(monkeypatch):
+    monkeypatch.setattr(sources, "WORKDAY_BACKFILL", 2)
+    titles = {n: f"Engineer {n}" for n in range(1, 7)}
+    listed = [wd_posting(n, t) for n, t in titles.items()]
+    web = FakeWeb({f"{WD}/jobs": {"total": 6, "jobPostings": listed},
+                   **{WD + p["externalPath"]: wd_detail(p) for p in listed[1:]}})  # the first can't be read now
+    web.responses[WD + listed[0]["externalPath"]] = {}  # and answers with nothing in it
+    stored = [stored_wd(1, titles[1]), stored_wd(2, titles[2]), stored_wd(3, titles[3]),
+              stored_wd(4, titles[4], country=""), stored_wd(5, titles[5], country="Canada"), stored_wd(6, titles[6])]
+    known = {j.key: j for j in stored}
+    jobs = {j.id: j for j in sources.fetch("workday", "initech.wd5/External", web, known=known,
+                                           wanted=lambda t: t != titles[6])}
+    assert len([c for c in web.calls if "/job/" in c]) == 2  # the cap: 1 and 2; 3 waits for the next run
+    assert jobs["R1"] is known["workday:initech.wd5/External:R1"]  # an empty answer never wipes the stored text
+    assert jobs["R2"].remote is True and "Python" in jobs["R2"].description and jobs["R2"].country == ""
+    assert all(jobs[f"R{n}"] is known[f"workday:initech.wd5/External:R{n}"] for n in (3, 4, 5, 6))
 
 
 def test_workday_listed_ages():

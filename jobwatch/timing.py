@@ -248,20 +248,24 @@ def copy_app(config_path: Path, store_copy: Path):
     from .web import App
 
     class CopyApp(App):
+        copy = True     # its strip says so (App.strip)
+
         def _cfg(self):
             return dataclasses.replace(super()._cfg(), state=store_copy)
 
     return CopyApp(config_path, background=False)
 
 
-def serve_here(config_path: Path, store_copy: Path | None = None, port: int = 0):
+def serve_here(config_path: Path, store_copy: Path | None = None, port: int = 0, band: bool = True):
     """The page's server over this watchlist on a free port (or `port`), with none of the background work;
-    (server, token). With `store_copy` (see copy_store) the watchlist is read as it is but its store is that copy."""
+    (server, token). With `store_copy` (see copy_store) the watchlist is read as it is but its store is that copy.
+    band: see web.serve."""
     from .web import App, _Server, make_handler
 
     token = "timing-token"
     port_ref = [0]
     app = copy_app(config_path, store_copy) if store_copy else App(config_path, background=False)
+    app.banded = band
     server = _Server(("127.0.0.1", port), make_handler(app, token, port_ref))
     port_ref[0] = server.server_address[1]
     server.app = app

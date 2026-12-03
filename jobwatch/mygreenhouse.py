@@ -133,7 +133,7 @@ def add_one(cfg, store: Store, company: str, title: str, applied_on: str, said: 
         raise ValueError("no day to record the application on")
     job, _ = watch.save_job(store, "", company, title, status="applied", applied=applied_on,
                             note=_note(said, approximate, link, today or date.today().isoformat(), portal),
-                            boards=cfg.boards)
+                            boards=cfg.boards, came=VIA)
     store.set_via(job.key, VIA)
     return job
 

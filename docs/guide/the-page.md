@@ -62,6 +62,16 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   to watch**, at the side, lists
   companies whose jobs keep coming in from alerts or Hacker News posts while you don't watch them (see
   [Companies to watch](applying.md#companies-to-watch)).
+  Under the company, every job card (here and on the Queue, Interviews, Applications, a company's page and Comps)
+  says **where the job came from**, each with its icon: the company's own board by system ("Greenhouse board",
+  "Workday board"), "LinkedIn alert", "Indeed list", "Hacker News", "VC portfolio board", "Added by link", "Pasted".
+  A job seen more than one way names two and counts the rest. Beside them, **Ingested** says when jobwatch first
+  recorded the job, which is not when it was posted; hover either for the exact day and time on your computer.
+  **Details** lists every way it was seen, with when ("time not kept" where an older record didn't keep it), and
+  once Today's jobs come from more than one kind of source, a **Source** chip beside the others narrows to one.
+  `jobwatch show`, `list` and `company` say the same.
+  An entry from an alert and the same posting found later on the company's board
+  [become one](applying.md#an-alerts-job-once-the-companys-board-has-it).
   Today's top is one slim line: the **Filters** button, with how many of your filters are in force, and what they
   leave out ("38 roles hidden by your filters: 20 title · 9 place · 5 pay"; each kind opens a peek at those jobs,
   with a way to change that filter). **Filters** opens a large dialog that says each filter in plain words

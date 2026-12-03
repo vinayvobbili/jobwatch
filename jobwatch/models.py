@@ -41,6 +41,9 @@ class Job:
     # another role during the process): `title` is then theirs, everywhere it shows, and every later write of the
     # posting keeps it (Store.sync, keep, update). "" for every other job.
     posted_title: str = ""
+    # The posting's own country, when the board gives it apart from the places ("United States of America" beside an
+    # office named only "HEADQUARTERS 42"): the place filter counts it. "": read, and none given. None: not read.
+    country: str | None = None
 
     @property
     def key(self) -> str:
@@ -132,6 +135,8 @@ class Job:
         d["key"] = self.key
         if not self.posted_title:
             del d["posted_title"]  # only a job the person retitled carries it
+        if self.country is None:
+            del d["country"]
         return d
 
     @classmethod

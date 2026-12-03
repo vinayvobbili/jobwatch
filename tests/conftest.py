@@ -223,6 +223,8 @@ def no_real_state(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DEFAULT_CACHE", tmp_path / "default-cache")
     monkeypatch.setattr(config, "DEFAULT_PATHS", (tmp_path / "jobwatch.yaml", tmp_path / "home-config.yaml"))
     monkeypatch.delenv("JOBWATCH_CONFIG", raising=False)
+    # nor this computer's prod page, beside which a plain page gets a strip saying it isn't the live one
+    monkeypatch.setenv("JOBWATCH_PROD", str(tmp_path / "no-prod"))
 
 
 @pytest.fixture(autouse=True)

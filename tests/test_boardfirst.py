@@ -70,18 +70,18 @@ def test_a_job_at_a_watched_company_is_matched_to_the_board_by_title(web, watchl
     board(web, "umbrellacorp", posting("umbrellacorp", 7, "Senior Platform Engineer"),
           posting("umbrellacorp", 8, "Sales Lead"))
     key = alert(state, "Sr. Platform Engineer", "Umbrella Corp")
-    fetch_all(config.load(watchlist), state)  # the board's jobs, then the backfill: the board first
-    job, rec = state.find(key)
-    assert job.key == key and "Rust services" in job.description
+    fetch_all(config.load(watchlist), state)  # the board's read takes the entry in (boardmerge.py): the board first
+    job, rec = state.find(key)  # the alert's key still finds it
+    assert job.key == "greenhouse:umbrellacorp:7" and "Rust services" in job.description
     assert job.url == "https://job-boards.greenhouse.io/umbrellacorp/jobs/7"
-    assert "linkedin.com/jobs/view/" in rec["note"]  # the LinkedIn link is kept, as a pointer
+    assert "linkedin.com/jobs/view/" in rec["alert_url"]  # the LinkedIn link is kept, as a pointer
     assert boardfirst.company_posting(job, rec) == job.url  # the card's chip
-    assert key not in read_queue(watchlist, state)
+    assert job.key not in read_queue(watchlist, state)
     yours, today = autoread.recheck_candidates(config.load(watchlist), state)
-    assert key not in [j.key for j in yours + today]  # the board's check covers it now
-    said = [a for a in state.activity() if a["text"].startswith("Matched")]
-    assert said[0]["text"] == "Matched 1 LinkedIn/Indeed job to the company's own board"
-    assert [j["key"] for j in said[0]["jobs"]] == [key]  # the tracked job, not the board's copy
+    assert job.key not in [j.key for j in yours + today]  # the board's check covers it now
+    said = [a for a in state.activity() if a["text"].startswith("Merged")]
+    assert said[0]["text"] == "Merged 1 job from alerts with the same posting on the company's board"
+    assert [j["key"] for j in said[0]["jobs"]] == [job.key]
 
 
 def test_the_kept_board_is_matched_every_run_without_asking_it(web, watchlist, state):

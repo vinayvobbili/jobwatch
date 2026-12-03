@@ -13,7 +13,9 @@
   `get_rounds` and `set_round` (an application's interview rounds as a timeline: add, edit, finish or delete one; `kind` is
   one of recruiter_screen, coding_assessment (a take-home or timed online coding test), hiring_manager, technical,
   system_design, panel, executive, hr, informal or offer_call),
-  `find_duplicates` (`get_job` and `list_queued_jobs` give each job's `duplicate_of`), `get_company`,
+  `find_duplicates` (`get_job` and `list_queued_jobs` give each job's `duplicate_of`; `get_job`, `list_jobs`,
+  `list_queued_jobs` and `list_applications` also give its `sources`, every way it was seen with when, and
+  `ingested`, when jobwatch first recorded it), `get_company`,
   `tailor_resume` (with [resume-kit](https://github.com/vinayvobbili/resume-kit): a resume built for one job and
   kept as its resume), `rate_contact`, `add_contact` and `remove_contact` (someone you know who isn't a LinkedIn
   connection, added by hand), `read_profile` (the roles on a LinkedIn experience page whose text you pasted: who the

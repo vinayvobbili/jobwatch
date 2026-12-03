@@ -14,13 +14,13 @@ from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from . import actjobs, copymark, gaptier, linkedin, rounds, scorestate, softtraits, storyfit
+from . import actjobs, copymark, gaptier, linkedin, origin, rounds, scorestate, softtraits, storyfit
 from .contacts import clean_link, clean_person, company_key, link_keys, person_key
 from .degrees import reconcile
 from .models import Job
 from .package import POSTING, Package
 from .score import resume_family, unjudged
-from .sources import SOURCES, candidate_home
+from .sources import SOURCES, candidate_home, detect
 from .text import names_one_role, parse_pay
 
 # queued: to apply to next. After applying: applied, then screening, interviewing, offer, or it ends: rejected (they
@@ -83,9 +83,15 @@ CREATE TABLE IF NOT EXISTS jobs (
     length TEXT,
     via TEXT,
     duplicate_of TEXT,
-    alert_url TEXT
+    alert_url TEXT,
+    seen_from TEXT
 );
 CREATE INDEX IF NOT EXISTS jobs_board ON jobs (source, company);
+CREATE TABLE IF NOT EXISTS merged_keys (
+    old TEXT PRIMARY KEY,
+    new TEXT NOT NULL,
+    at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS scores (
     key TEXT NOT NULL,
     resume TEXT NOT NULL,
@@ -408,7 +414,8 @@ _ADDED = {"applied_at": "UPDATE jobs SET applied_at=substr(status_at, 1, 10) WHE
           "next_step": None, "follow_up": None, "round": None, "length": None, "via": None,  # round, length: rounds.py
           "duplicate_of": None,
           "slim": None,  # '1': the posting's text was dropped to save space (prune.py), and a fetch keeps it dropped
-          "alert_url": None}  # the LinkedIn or Indeed link a job came in by, once its link is the company's own posting
+          "alert_url": None,  # the LinkedIn or Indeed link a job came in by, once its link is the company's own posting
+          "seen_from": None}  # every way the job was seen, when its record can't say them by itself (origin.py)
 
 
 # The columns a state file from before failures were classified (failures.py) lacks in board_checks
@@ -616,6 +623,8 @@ class Store:
                     "CREATE TEMP TABLE closed_confirmed (key TEXT, closed TEXT, confirmed_at TEXT, how TEXT)")
             if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='interview_rounds'").fetchone():
                 self.db.execute("CREATE TEMP TABLE interview_rounds (key TEXT)")  # none recorded: has_rounds is 0
+            if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='merged_keys'").fetchone():
+                self.db.execute("CREATE TEMP TABLE merged_keys (old TEXT, new TEXT, at TEXT)")  # none merged
             copymark.register(path, self.db)
             return
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -872,6 +881,14 @@ class Store:
                     known.add(job.key)
                 except sqlite3.Error as e:  # one bad role never fails the board's other roles, or the check
                     print(f"jobwatch: skipped {job.key}: {type(e).__name__}: {e}", file=sys.stderr)
+            # a job that came in another way first (an alert, your link): the board's listing it is one more
+            listing = {j.key for j in jobs} | listed
+            for r in self.db.execute("SELECT key, seen_from FROM jobs WHERE source=? AND company=? AND seen_from IS "
+                                     "NOT NULL AND instr(seen_from, '\"via\": \"board\"')=0",
+                                     (source, company)).fetchall():
+                if r["key"] in listing:
+                    seen = origin.add(origin.stored(dict(r)), origin.entry("board", now, source=source))
+                    self.db.execute("UPDATE jobs SET seen_from=? WHERE key=?", (json.dumps(seen), r["key"]))
             # a board that lists nothing at all is down or changed, not empty: it closes nothing (a posting that
             # really went is found by the daily check of the ones you follow)
             spared = {r["key"] for r in rows if r["status"] in spare}
@@ -885,9 +902,10 @@ class Store:
             self.confirm_closed(again, how="listing", only_new=True)
         return new
 
-    def keep(self, job: Job) -> bool:
+    def keep(self, job: Job, came: str = "", url: str = "") -> bool:
         """Record one job read from its link, leaving the rest of its board alone (it may not be watched).
-        Returns whether it's new."""
+        Returns whether it's new. came: how it came in, when not by a read of its board ("link", "linkedin-alert";
+        `url` the link it came by), kept with the ways it was seen (origin.py)."""
         now = _now()
         self._titles.clear()
         with self.db:
@@ -899,7 +917,28 @@ class Store:
             if not new:
                 self.db.execute("UPDATE jobs SET data=?, last_seen=?, closed=NULL, slim=NULL WHERE key=?",
                                 (json.dumps(job.to_dict()), now, job.key))
+            if came:
+                self._saw(job.key, came, url, fresh=bool(new))
         return bool(new)
+
+    def saw(self, key: str, via: str, url: str = "", source: str = ""):
+        """The job was seen one more way (an alert or list that names it, your link to it; "board" with the
+        board's `source`): kept once for each way, with the first time (origin.py)."""
+        with self.db:
+            self._begin_write()
+            self._saw(key, via, url, source)
+
+    def _saw(self, key: str, via: str, url: str = "", source: str = "", fresh: bool = False):
+        """saw(), inside a write already begun. fresh: the job was recorded by this, so it's the only way yet."""
+        if not (r := self.db.execute("SELECT * FROM jobs WHERE key=?", (key,)).fetchone()):
+            return
+        rec = dict(r)
+        have = [] if fresh else origin.sightings(Job.from_dict(json.loads(rec["data"])), rec)
+        if via == "board" and not source:
+            source = rec["source"]
+        seen = origin.add(have, origin.entry(via, rec["first_seen"] if fresh else _now(), url, source))
+        if seen != origin.stored(rec):
+            self.db.execute("UPDATE jobs SET seen_from=? WHERE key=?", (json.dumps(seen), key))
 
     def _begin_write(self) -> None:
         """Take the write lock now (inside `with self.db`), so what is read next can't change before it is
@@ -1159,6 +1198,80 @@ class Store:
                                                   (source, company))}
         return KnownJobs(self.path, keys, (source, company))
 
+    def from_alerts(self) -> list[tuple[Job, dict]]:
+        """(job, record) for the open jobs still tracked from a job alert's or list's own words (source manual),
+        oldest first: the ones that may turn up on a watched board (boardmerge.py)."""
+        rows = self.db.execute(f"{_ROW} WHERE source=? AND closed IS NULL AND (via LIKE '%-alert' OR via LIKE "
+                               "'%-list') ORDER BY first_seen", (MANUAL,)).fetchall()
+        return [(Job.from_dict(json.loads(r["data"])), {k: r[k] for k in r.keys() if k != "data"}) for r in rows]
+
+    def open_links(self, source: str, company: str) -> list[tuple[str, str, str, str | None]]:
+        """(key, listed title, link, second link) of each open job on one board: enough to look for one among a
+        board's thousands without reading every posting (boardmerge.py)."""
+        rows = self.db.execute(f"SELECT key, {_LISTED_TITLE}, json_extract(data, '$.url'), alert_url FROM jobs "
+                               "WHERE source=? AND company=? AND closed IS NULL", (source, company))
+        return [tuple(r) for r in rows]
+
+    def merge_jobs(self, old: str, new: str, old_leads: bool):
+        """Make two entries for one opening one, on `new`'s key (a board's posting: its reads keep it). old_leads:
+        the tracking (status and its day, day applied, next step, follow-up, round) is `old`'s; else `new`'s. Both
+        notes, histories, rounds, scores, pay details and sources are kept; `old` still finds it (merged_keys).
+        The saved package, a folder, is the caller's to move (boardmerge.apply)."""
+        with self.db:
+            self._begin_write()
+            rows = {r["key"]: dict(r) for r in self.db.execute("SELECT * FROM jobs WHERE key IN (?, ?)", (old, new))}
+            if old == new or len(rows) != 2:
+                raise KeyError(f"two jobs to merge are needed: {old}, {new}")
+            ar, br = rows[old], rows[new]
+            a, b = Job.from_dict(json.loads(ar["data"])), Job.from_dict(json.loads(br["data"]))
+            seen = origin.merged(origin.sightings(a, ar), origin.sightings(b, br))
+            if not b.description.strip():
+                b.description = a.description
+            if b.salary_min is None:
+                b.salary_min, b.salary_max, b.currency, b.pay_per = a.salary_min, a.salary_max, a.currency, a.pay_per
+            b.remote = True if a.remote else b.remote
+            if a.posted_title:  # the title you gave it
+                b.retitle(a.title)
+            if a.agency:
+                b.agency, b.company_name = a.agency, a.company_name
+            first, then = sorted((ar, br), key=lambda r: r["first_seen"])
+            tracking = ("status", "status_at", "applied_at", "next_step", "follow_up", "round", "length")
+            kept = {k: (ar if old_leads else br)[k] for k in tracking}
+            if not old_leads and br["status"] == "new" and ar["status"] == "shown":
+                kept.update(status="shown", status_at=ar["status_at"])
+            link = a.url if a.url and a.url != b.url and not detect(a.url) else None  # a job site's: a second link
+            kept.update(
+                data=json.dumps(b.to_dict()), first_seen=first["first_seen"], via=first["via"] or then["via"],
+                note=" ".join(r["note"] for r in (first, then) if r["note"]) or None,
+                alert_url=br["alert_url"] or ar["alert_url"] or link, seen_from=json.dumps(seen),
+                duplicate_of=next((r["duplicate_of"] for r in (br, ar) if r["duplicate_of"] not in (None, old, new)),
+                                  None))
+            self.db.execute(f"UPDATE jobs SET {', '.join(f'{k}=?' for k in kept)} WHERE key=?", (*kept.values(), new))
+            self._move_records(old, new)
+            self.db.execute("DELETE FROM jobs WHERE key=?", (old,))
+
+    def _move_records(self, old: str, new: str):
+        """Give `new` everything kept under `old` outside the jobs table (inside merge_jobs' write)."""
+        db = self.db
+        scored = db.execute("SELECT 1 FROM scores WHERE key=?", (new,)).fetchone()
+        for r in db.execute("SELECT resume, scored_at FROM scores WHERE key=?", (old,)).fetchall():
+            theirs = db.execute("SELECT scored_at FROM scores WHERE key=? AND resume=?", (new, r["resume"])).fetchone()
+            if not theirs or theirs["scored_at"] < r["scored_at"]:  # the newer score of one resume stands
+                db.execute("DELETE FROM scores WHERE key=? AND resume=?", (new, r["resume"]))
+                db.execute("UPDATE scores SET key=? WHERE key=? AND resume=?", (new, old, r["resume"]))
+        moved = ["score_failures", "score_skipped", "drafts", "comps", "story_evidence", "note_history",
+                 "status_history", "interview_rounds", *([] if scored else ["score_stale"])]
+        for table in moved:  # OR IGNORE: where `new` has its own, that one stands
+            db.execute(f"UPDATE OR IGNORE {table} SET key=? WHERE key=?", (new, old))
+        for table in ("scores", "score_stale", *moved, "backfill_tried", "read_tried", "list_unplaced",
+                      "posting_checked", "closed_notices", "closed_confirmed", "unwatched_jobs"):
+            db.execute(f"DELETE FROM {table} WHERE key=?", (old,))
+        db.execute("UPDATE activity SET job_keys=replace(job_keys, ?, ?) WHERE instr(job_keys, ?)>0",
+                   (json.dumps(old), json.dumps(new), json.dumps(old)))
+        db.execute("UPDATE jobs SET duplicate_of=? WHERE duplicate_of=? AND key!=?", (new, old, new))
+        db.execute("UPDATE merged_keys SET new=? WHERE new=?", (new, old))
+        db.execute("INSERT OR REPLACE INTO merged_keys (old, new, at) VALUES (?, ?, ?)", (old, new, _now()))
+
     def manual_jobs(self) -> list[Job]:
         """Every job added by hand or from an alert email (source MANUAL), at any status, open or closed."""
         rows = self.db.execute("SELECT data FROM jobs WHERE source=?", (MANUAL,))
@@ -1306,6 +1419,8 @@ class Store:
         # The full key is one lookup in the key's index. Only a partial key (an ending, or a company's name) reads
         # every row for LIKE: an exact match always wins over the endings, so it never needs that scan.
         rows = self.db.execute(f"{_ROW} WHERE key=?", (key,)).fetchall()
+        if not rows:  # an entry merged into another (merge_jobs) is that one now
+            rows = self.db.execute(f"{_ROW} WHERE key=(SELECT new FROM merged_keys WHERE old=?)", (key,)).fetchall()
         if not rows:
             rows = self.db.execute(f"{_ROW} WHERE key LIKE ?", (f"%{key}",)).fetchall()
         by_company = not rows
@@ -1746,9 +1861,10 @@ class Store:
 
     def add(self, company: str, title: str, url: str = "", status: str = "applied", applied: str | None = None,
             location: str = "", note: str | None = None, next_step: str | None = None,
-            follow_up: str | None = None, description: str = "") -> Job:
+            follow_up: str | None = None, description: str = "", came: str = "") -> Job:
         """Track a job found somewhere jobwatch doesn't read (a referral, a recruiter, LinkedIn...): an application,
-        or one to consider (status queued). description: the posting's text, pasted, so it can be scored."""
+        or one to consider (status queued). description: the posting's text, pasted, so it can be scored. came: where
+        it was found, when something more is known than that you added it by a link, a paste or by hand."""
         company, title, url = company.strip(), title.strip(), url.strip()
         if not company or not title:
             raise ValueError("an application needs a company and a job title")
@@ -1761,6 +1877,7 @@ class Store:
         board, base = _slug(company), _slug(title)
         taken = {r["key"] for r in self.db.execute("SELECT key FROM jobs WHERE source=? AND company=?",
                                                     (MANUAL, board))}
+        taken |= {r["old"] for r in self.db.execute("SELECT old FROM merged_keys")}  # still stands for its merge
         id_, n = base, 1
         while f"{MANUAL}:{board}:{id_}" in taken:
             n += 1
@@ -1770,23 +1887,29 @@ class Store:
         if job.description and (pay := parse_pay(job.description)):
             job.set_pay(*pay[:2], "USD", pay[2])
         now = _now()
+        how = came or ("link" if url else "pasted" if job.description else "hand")
         with self.db:
-            self.db.execute("INSERT INTO jobs (key, source, company, data, first_seen, last_seen) VALUES "
-                            "(?, ?, ?, ?, ?, ?)", (job.key, MANUAL, board, json.dumps(job.to_dict()), now, now))
+            self.db.execute("INSERT INTO jobs (key, source, company, data, first_seen, last_seen, seen_from) VALUES "
+                            "(?, ?, ?, ?, ?, ?, ?)", (job.key, MANUAL, board, json.dumps(job.to_dict()), now, now,
+                                                      json.dumps([origin.entry(how, now, url)])))
         self.set_status([job.key], status, note, on=applied)
         self.track(job.key, next_step=next_step, follow_up=follow_up)
         return job
 
-    def linked(self, job: Job) -> Job | None:
+    def linked(self, job: Job, boards: list[tuple[str, str]] | None = None) -> Job | None:
         """For an application added by hand, the posting a watched board has for the same job: same company, and
-        the requisition id in the title or link ("R0123456", "REQ-4711", "Job 20769") is the posting's id."""
+        the requisition id in the title or link ("R0123456", "REQ-4711", "Job 20769") is the posting's id.
+        boards: look only on these (source, company) boards, each found by its index."""
         if job.source != MANUAL:
             return None
         found = {}
+        scopes = ([("source!=?", (MANUAL,))] if boards is None else
+                  [("source=? AND company=?", board) for board in boards])
         for req in {m.group(1).upper() for m in _REQ.finditer(f"{' '.join(job.titles)} {job.url} {job.id}")}:
             digits = re.sub(r"\D", "", req)
-            rows = self.db.execute("SELECT data FROM jobs WHERE source!=? AND json_extract(data, '$.id') LIKE ?",
-                                   (MANUAL, f"%{digits}%"))
+            # the key ends in the posting's id: asked first, it spares reading every posting's JSON
+            rows = [r for where, args in scopes for r in self.db.execute(
+                f"SELECT data FROM jobs WHERE {where} AND key LIKE ?", (*args, f"%{digits}%"))]
             for r in rows:
                 other = Job.from_dict(json.loads(r["data"]))
                 same_company = job.company.replace("-", "") in (_slug(other.display_company).replace("-", "")

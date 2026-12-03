@@ -7,6 +7,8 @@ __version__ = "0.12.0"
 APP_HOST = "jobwatch.localhost"
 # The dev page's name (`jobwatch dev`, on its own port and a copy of the data), so it never reads as the real one.
 DEV_HOST = "jobwatch-dev.localhost"
+# What scripts/demo/seed.py leaves in the folder of a demo watchlist (made-up data), so its page says it is one.
+DEMO_MARK = ".jobwatch-demo"
 
 # The guide (docs/guide in the repo): where messages send people for the details.
 GUIDE = "https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide"

@@ -48,6 +48,7 @@ from . import dupes, linkedin, sources, suggest
 from .filters import reject_reason, rejection, unnamed_client
 from .localday import local_day
 from .models import Job
+from .origin import LABELS
 from .store import MANUAL, Store, _slug
 from .text import annual, html_to_text, parse_pay, parse_salary, pay_period, split_locations
 
@@ -855,6 +856,8 @@ class _Tracked:
         self.closed: set[str] = set()  # the keys of the jobs whose posting is marked closed
         for job, rec in store.iter_jobs(include_closed=True):  # indexed one at a time: never all held (postings' text)
             self.index(job)
+            if rec.get("alert_url"):  # the link it came in by, kept when its link became the company's posting
+                self.links.setdefault(clean_link(rec["alert_url"]), job.key)
             if rec.get("closed"):
                 self.closed.add(job.key)
 
@@ -892,12 +895,6 @@ class _Tracked:
                     same += self._titled(bare, title)
         # One whose posting is open before one marked closed: a job posted again is tracked beside the old one
         return next((k for k in same if k not in self.closed), same[0] if same else None)
-
-
-LABELS = {"linkedin-alert": "LinkedIn", "builtin-alert": "Built In", "indeed-alert": "Indeed",
-          # a list of jobs the site showed the person (joblist.py)
-          "linkedin-list": "LinkedIn job list", "indeed-list": "Indeed job list", "ladders-list": "Ladders job list",
-          "mygreenhouse-list": "MyGreenhouse job list"}
 
 
 LOOKUP_AGAIN = timedelta(days=7)  # a company looked up under its name with no board found isn't looked up sooner
@@ -1107,6 +1104,8 @@ class Taker:
         same = f"{linkedin._bare(a.company)}|{' '.join(sorted(linkedin._words(a.title)))}"
         if twin := (a.url and self.seen.get(a.url)) or self.seen.get(same):  # a job in two alerts (LinkedIn, Indeed)
             f.job, f.how, f.result, f.reason = twin.job, twin.how, "duplicate", twin.reason
+            if not dry_run:
+                store.saw(f.job.key, a.via, a.url)  # nothing when the twin wasn't tracked
             return f
         if a.url:  # a job with no link is told by its company and title alone
             self.seen[a.url] = f
@@ -1132,6 +1131,8 @@ class Taker:
                 f.job.remote = True
                 if not dry_run:
                     store.update(f.job)
+            if not dry_run:
+                store.saw(f.job.key, a.via, a.url)  # one more place it was seen
             f.reason = reject_reason(f.job, cfg.filters_for(f.job))
             return f
         f.result = "new"
@@ -1214,8 +1215,10 @@ def reposted_note(store: Store, f: Found) -> str:
 
 
 def _record(store: Store, f: Found):
-    store.keep(f.job)
+    store.keep(f.job, came=f.alert.via, url=f.alert.url)
     store.set_via(f.job.key, f.alert.via)
+    if f.how in ("board", "posting") and f.job.source != MANUAL:  # and it was read on the company's board
+        store.saw(f.job.key, "board", url=board_link(f.job))
     if f.same and f.same.strong:
         store.set_duplicate(f.job.key, f.same.other.key)
     if f.repost:
@@ -1349,6 +1352,8 @@ def fill_from_board(store: Store, job: Job, found: Job):
         store.set_alert_url(job.key, job.url)
     store.set_url(job.key, board_link(found))
     store.set_description(job.key, found.description, found)
+    if found.source != MANUAL:
+        store.saw(job.key, "board", url=board_link(found), source=found.source)
 
 
 def board_link(job: Job) -> str:

@@ -24,6 +24,24 @@
   contact sheet. The README now says what the name means.
 - Fixed: **the welcome card on a first run is readable again.** The sheen over every card had replaced its colored
   background, leaving white words on a pale card.
+- Added: **where each job came from, and when it was ingested.** Every job card and row says each way jobwatch saw
+  it, with an icon: the company's own board by system, a LinkedIn or Indeed alert or list, Hacker News, a VC
+  portfolio board, a link or a paste of yours. **Ingested** beside it is when jobwatch first recorded the job, apart
+  from when it was posted, with the exact local time on hover. Details lists every source with when, Today can be
+  narrowed by kind of source, and `jobwatch show`, `list`, `company`, the JSON output and the MCP tools
+  (`sources`, `ingested`) say the same. Older records show what they kept; no time is made up.
+- Added: **one entry for one opening.** A job tracked from an alert's or list's own words, and the same posting read
+  later from the company's watched board, are merged on the board's key, keeping your status, notes, rounds, scores
+  and package and both sources; the old key still finds it. Only on strong evidence (the same link under the same
+  title, the requisition id, or the only open posting with that title word for word in the same city), never when
+  you've acted on both.
+  `jobwatch dupes --merge` is a dry run saying what would merge and what stays apart and why; `--apply` does it.
+- Fixed: **a remote Workday job whose location names an office is no longer left out by the place filter.** Workday
+  says how much of a job is from home in a field of its own, which wasn't read; now it is, with the posting's
+  country, and stored Workday postings are re-read a batch at a time on later checks.
+- Changed: **a page that isn't your live one says so.** `jobwatch dev`, `ui --copy` and a demo watchlist, and a plain
+  `jobwatch ui` on a computer with a prod page set up, have an amber strip across the top naming which it is, with its
+  port, and say it in the tab's title. `ui --no-band` leaves it off for public screenshots.
 - Added: **your own title for a job**, for a candidacy that moved to another role. `jobwatch mark KEY --title "Lead
   Software Engineer"` (an empty one clears it) or the card's **Edit** changes what cards, lists, Interviews, Comps and
   the commands show, with "posted as ..." beside it. It survives later board reads, and filters, boards, job alerts,

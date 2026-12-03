@@ -17,7 +17,7 @@ import shutil
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from jobwatch import logos, stories, storyfit, timeline
+from jobwatch import DEMO_MARK, logos, stories, storyfit, timeline
 from jobwatch.contacts import TIES_FILE
 from jobwatch.models import Job
 from jobwatch.score import resume_id
@@ -25,7 +25,7 @@ from jobwatch.store import Store
 from jobwatch.suggest import company_id
 
 OUT = Path(__file__).resolve().parent / "out" / "demo"
-MARK = ".jobwatch-demo"  # written into the folder, so seeding again only ever clears a demo folder
+MARK = DEMO_MARK  # written into the folder: seeding again only ever clears a demo folder, and its page says DEMO
 
 WATCHLIST = """\
 # jobwatch DEMO watchlist: made-up companies only.
@@ -308,11 +308,12 @@ def extras(out: Path, store: Store):
     unwatched = [(quiet.display_company, quiet.key), (offer.display_company, offer.key)]
     for name, title in (("Pied Piper", "Senior Platform Engineer"), ("Cyberdyne", "AI Engineer")):
         alert = store.add(name, title, f"https://jobs.example.com/{name.lower().replace(' ', '')}/a1", "new",
-                          location="Remote, United States",
+                          location="Remote, United States", came="linkedin-alert",
                           description=posting(f"{name} is hiring.", ["Build Python services and LLM features"],
                                               ["Python", "AWS"], ["Kubernetes"]) + "\n\nPay: $180,000 - $220,000")
         store.set_via(alert.key, "linkedin-alert")
         unwatched.append((name, alert.key))
+    store.saw(unwatched[-1][1], "board", url="https://jobs.ashbyhq.com/cyberdyne/a1", source="ashby")  # seen twice
     for name, key in unwatched:  # a board given for each company, so the page looks none up on the web
         store.note_unwatched(company_id(name), name, key, entry=f"greenhouse:{company_id(name)}",
                              found_by="posting")

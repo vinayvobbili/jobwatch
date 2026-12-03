@@ -131,6 +131,29 @@ jobwatch dupes                             # --strong: only the ones sharing an 
 
 Skip the one you don't need with `jobwatch mark skipped <key>`.
 
+### An alert's job, once the company's board has it
+
+A job a job alert or list brought before jobwatch could find its posting is an entry of its own. When a later check
+reads that company's board (one you added since, say) and the posting is there, the two become **one entry**, on the
+board's key so the next reads keep it up to date. Your status, notes, interview rounds, pay notes, fit scores and
+saved package come with it, both sources stay on the card, and the old key still finds the job.
+
+It only happens on strong evidence:
+
+- the same posting link or LinkedIn job id under the same title, or the posting's requisition id; or
+- the only open posting on that board with the same title word for word (setting aside "(Remote)" or "Hybrid" and
+  "Sr." for "Senior"), in the same city (or neither naming one), under no other requisition id, and not posted more
+  than a week after the alert named the job.
+
+They stay two when you've acted on both, when two alert entries match one posting, when a shared link is under
+another title ("Senior Database Engineer" against "Senior Engineer"), and for a job you added by hand.
+To see what would merge and what is left apart, with the reason, or to merge without waiting for a check:
+
+```
+jobwatch dupes --merge                     # a dry run: nothing is changed
+jobwatch dupes --merge --apply
+```
+
 ### When the client isn't named
 
 A staffing or list source such as Ladders posts a client's job under its own name ("For our client, we are seeking

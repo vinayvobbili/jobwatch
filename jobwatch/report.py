@@ -6,12 +6,12 @@ import json
 from datetime import date
 from typing import TYPE_CHECKING
 
-from . import failures, lca, levels, storyfit
-from .alerts import LABELS
+from . import failures, lca, levels, origin, storyfit
 from .boardfirst import alert_link
 from .filters import STAFFING_WHY, staffing_label
-from .localday import local_day
+from .localday import local_day, local_when
 from .models import Job
+from .origin import LABELS
 from .quiet import parked, snoozed_until, uncontacted
 from .score import scorer_label
 from .sources import candidate_home
@@ -173,6 +173,7 @@ def _line(e: Entry) -> list[str]:
     if notes := ([e.duplicate.plain] if e.duplicate else []) + ([e.record["note"]] if e.record.get("note") else []):
         out.append("Note: " + "\n".join(notes))
     out.append(f"Source: {found_on(j, e.record.get('via'))}")
+    out.append(seen_line(j, e.record))
     if alert := alert_link(e.record):  # the title above is the company's own posting; the alert's link is kept
         out.append(f"Also on: {alert}")
     out.append(f"`{j.key}`" + (f" (via {e.record['via']})" if e.record.get("via") else ""))
@@ -183,6 +184,12 @@ BOARDS = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "worka
           "eightfold": "Eightfold", "jibe": "Jibe", "rippling": "Rippling", "oracle": "Oracle Recruiting Cloud",
           "smartrecruiters": "SmartRecruiters", "avature": "Avature", "icims": "iCIMS",
           "jobvite": "Jobvite", "comeet": "Comeet", "gem": "Gem", "recruitee": "Recruitee"}
+
+
+def seen_line(job: Job, rec: dict) -> str:
+    """"Seen from: LinkedIn alert, also Workday board · ingested 2026-12-02 09:13"."""
+    when = local_when(rec.get("first_seen"))
+    return f"Seen from: {origin.line(job, rec)}" + (f" · ingested {when}" if when else "")
 
 
 def found_on(job: Job, via: str | None = None) -> str:
@@ -421,7 +428,7 @@ def to_json(d: Digest) -> str:
     return json.dumps({
         "jobs": [{**{k: v for k, v in e.job.to_dict().items() if k != "description"},
                   "status": e.record["status"], "first_seen": e.record["first_seen"], "via": e.record.get("via"),
-                  "alert_url": alert_link(e.record) or None,
+                  "alert_url": alert_link(e.record) or None, **origin.fields(e.job, e.record),
                   "relevance": e.relevance, "keywords": e.keywords, "focus": e.focus, "fit": e.fit,
                   "not_scored": None if scorable(e.job) else MANY_ROLES[1], "contacts": e.contacts,
                   "same_title": [{"key": o.key, "url": o.url, "locations": o.locations} for o in e.same_title],

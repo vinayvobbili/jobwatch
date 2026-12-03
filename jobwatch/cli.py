@@ -35,6 +35,7 @@ from . import (
     ats,
     backup,
     boardfirst,
+    boardmerge,
     cardfields,
     chat,
     client,
@@ -65,6 +66,7 @@ from . import (
     mygreenhouse,
     notes,
     offices,
+    origin,
     outreach,
     paysources,
     portals,
@@ -106,7 +108,7 @@ from .config import BACKENDS, ConfigError, credit_entry, duration, fallback_entr
 from .contacts import REACH, clean_link, link_keys, link_of, parse_link
 from .filters import KINDS, STAFFING_WHY, hidden_line, rejection, staffing_label, staffing_warning
 from .gaplist import gap_items
-from .localday import local_day
+from .localday import local_day, local_when
 from .rounds import ROUNDS
 from .score import (
     UNTIL_RESUMED,
@@ -1118,6 +1120,7 @@ def cmd_show(args, cfg, store):
     text = job.to_text().replace(f"Pay: {job.pay()}\n", "", 1) if job.pay() else job.to_text()  # the Pay line below
     print(f"{text}\n---\n{job.key}: {status}, first seen {local_day(rec['first_seen'])}{via}{closed}")
     print(f"Source: {report.found_on(job, rec.get('via'))}")
+    print(report.seen_line(job, rec))
     if job.link_note:
         print(f"Link: {job.link_note}")
     if same := dupes.check(store, job.key):
@@ -1294,7 +1297,16 @@ def cmd_add(args, cfg, store):
 
 
 def cmd_dupes(args, cfg, store):
-    """Pairs of tracked jobs that are (maybe) the same opening, where you acted on one: read-only."""
+    """Pairs of tracked jobs that are (maybe) the same opening, where you acted on one: read-only. With --merge, the
+    entries from alerts that a watched board's postings take in (boardmerge.py): a dry run, or --apply."""
+    if args.apply and not args.merge:
+        raise ValueError("--apply is for --merge: the pairs alone change nothing")
+    if args.merge:
+        found = boardmerge.plan(cfg, store)
+        for m in found.matches if args.apply else ():
+            boardmerge.apply(cfg, store, m)
+        print(boardmerge.text(found, args.apply))
+        return
     print(dupes.pairs_text(dupes.pairs(store, strong_only=args.strong)))
 
 
@@ -2621,7 +2633,7 @@ def cmd_ui(args):
         cfg_path = config.locate(args.config)
         scratch = tempfile.TemporaryDirectory(prefix="jobwatch-copy-")
         copied = timing.copy_store(config.load(cfg_path).state, Path(scratch.name) / "state.db")
-        server, _ = timing.serve_here(cfg_path, copied, port=args.port)
+        server, _ = timing.serve_here(cfg_path, copied, port=args.port, band=not args.no_band)
         url = f"http://{APP_HOST}:{server.server_address[1]}/"
         print(f"jobwatch is showing a copy of your store at {url}  (nothing you do here changes your data). "
               "Press Ctrl+C to stop.", file=sys.stderr)
@@ -2637,7 +2649,7 @@ def cmd_ui(args):
             scratch.cleanup()
         return
     server = serve(config.locate(args.config), port=args.port, open_browser=not args.no_browser,
-                   role="prod" if getattr(args, "prod", False) else "")
+                   role="prod" if getattr(args, "prod", False) else "", band=not getattr(args, "no_band", False))
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -2931,8 +2943,9 @@ def cmd_list(args, cfg, store):
         closed = {"closed": " [closed]", "checking": " [checking: closed once]"}.get(closed_state(rec), "")
         place = f" · {p}" if (p := company.place_text(job.places)) else ""
         note = f"  ({rec['note']})" if rec.get("note") else ""
+        came = f"({origin.line(job, rec)}, ingested {local_when(rec['first_seen'])})"
         print(f"{rec['status']:8} {local_day(rec['status_at'] or rec['first_seen'])}  {job.display_company}: "
-              f"{job.title}{place}{closed}{note}  `{job.key}`")
+              f"{job.title}{place}{closed}{note}  `{job.key}`  {came}")
     if not rows:
         print("no jobs")
 
@@ -3924,6 +3937,8 @@ def build_parser() -> argparse.ArgumentParser:
                    "change to the page")
     p.add_argument("--prod", action="store_true", help="run as the prod page (what `jobwatch deploy --install` sets "
                    "up): its header offers the updates waiting on origin/main")
+    p.add_argument("--no-band", action="store_true", help="leave off the strip that says a page isn't the live one (a "
+                   "demo, a copy, or beside a prod page): for public screenshots and recordings")
     p.set_defaults(func=cmd_ui, needs_config=False)
 
     p = sub.add_parser("deploy", help="move the prod page (jobwatch.localhost:8765, run from a checkout of its own) "
@@ -4011,8 +4026,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("dupes", help="jobs tracked twice: pairs that are the same opening (a shared req or posting "
                        "id) or maybe the same (the same title), where you queued, applied to or skipped one. "
-                       "Read-only: nothing is changed")
+                       "Read-only, but for --merge --apply")
     p.add_argument("--strong", action="store_true", help="only the same opening, not the same title alone")
+    p.add_argument("--merge", action="store_true", help="instead: the jobs tracked from an alert's words whose posting "
+                   "is on a watched board, which a check makes into one entry; a dry run saying which and why")
+    p.add_argument("--apply", action="store_true", help="with --merge: make each such pair one entry now")
     p.set_defaults(func=cmd_dupes, read_only=True)
 
     p = sub.add_parser("resolve", help="rows whose client isn't named (a staffing or list source such as Ladders, "

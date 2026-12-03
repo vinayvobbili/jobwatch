@@ -180,16 +180,17 @@ def _warn(exc: Exception) -> None:
         print(f"jobwatch: follow-up reminders skipped: {exc}", file=sys.stderr)
 
 
-def refresh(cfg, store: Store, keys: list[str]) -> None:
+def refresh(cfg, store: Store, keys: list[str], gone: tuple[str, ...] = ()) -> None:
     """Make Reminders match these applications' follow-up days, after they changed. Does nothing when it's off, and
-    never raises: it is called inside marking, snoozing and the page, which must not fail over a reminder."""
+    never raises: it is called inside marking, snoozing and the page, which must not fail over a reminder.
+    gone: keys that no longer name a job of their own (merged into another), whose reminders are deleted."""
     if not enabled(cfg) or not keys:
         return
     if copymark.reason():
         print(copymark.said(f"Reminders: would update the follow-up of {len(set(keys))} application(s)"))
         return
     try:
-        items, drop = [], []
+        items, drop = [], list(gone)
         rows = [store.find(key) for key in dict.fromkeys(keys)]
         found = quiet_applications(cfg, store, rows)
         for job, rec in rows:

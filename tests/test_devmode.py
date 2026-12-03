@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from jobwatch import config, deploy, devmode
+from jobwatch import DEMO_MARK, cli, config, deploy, devmode, timing
 from jobwatch.store import PROD_STATE_ENV, Store
 from jobwatch.web import serve
 
@@ -188,6 +188,57 @@ def test_a_page_not_run_as_dev_has_none_of_it(role_server):
     port, _ = role_server("")
     page = request(port, "GET", "/")[1].decode()
     assert "<title>jobwatch</title>" in page and "devstrip\"" not in page and 'const ROLE = "";' in page
+
+
+def front(port: int) -> str:
+    return request(port, "GET", "/")[1].decode()
+
+
+def test_a_plain_page_beside_a_prod_page_says_it_is_not_the_live_one(role_server, tmp_path, monkeypatch):
+    monkeypatch.setenv(deploy.PROD_ENV, str(tmp_path / "jobwatch-prod"))
+    (tmp_path / "jobwatch-prod").mkdir()
+    port, srv = role_server("")
+    page = front(port)
+    assert "<title>jobwatch (not live)</title>" in page and 'href="/icon-dev.svg"' in page
+    assert '<div class="devstrip" role="note"><b>NOT LIVE</b><span>' in page and f"port {port}</span>" in page
+    assert 'const ROLE = "";' in page  # dressed, but no other behaviour changes
+    srv.app.banded = False
+    assert "devstrip\"" not in front(port)
+    prod, _ = role_server("prod")
+    assert "<title>jobwatch</title>" in front(prod) and "devstrip\"" not in front(prod)
+
+
+def test_the_dev_strip_names_its_port(role_server):
+    port, _ = role_server("dev", background=False, note="Dev copy · data from Nov 3")
+    assert f"Dev copy · data from Nov 3 · port {port}</span>" in front(port)
+
+
+@pytest.mark.parametrize("demo, name", [(False, "TEST COPY"), (True, "DEMO")])
+def test_a_copy_and_a_demo_say_so_unless_asked_not_to(watchlist, tmp_path, demo, name):
+    if demo:
+        (watchlist.parent / DEMO_MARK).write_text("")
+    Store(config.load(watchlist).state).close()
+    (tmp_path / "copy").mkdir()
+    copy = timing.copy_store(config.load(watchlist).state, tmp_path / "copy" / "state.db")
+    for band in (True, False):
+        server, _ = timing.serve_here(watchlist, copy, band=band)
+        try:
+            port = server.server_address[1]
+            page = front(port)
+            assert (f"<b>{name}</b>" in page and f"port {port}</span>" in page) is band
+            assert (f"<title>jobwatch ({name.lower()})</title>" in page) is band
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
+def test_ui_leaves_the_strip_off_only_when_asked(watchlist, monkeypatch):
+    asked = []
+    quiet = SimpleNamespace(serve_forever=lambda: None, server_close=lambda: None)
+    monkeypatch.setattr("jobwatch.web.serve", lambda *a, **kw: asked.append(kw["band"]) or quiet)
+    cli.main(["-c", str(watchlist), "ui", "--no-browser"])
+    cli.main(["-c", str(watchlist), "ui", "--no-browser", "--no-band"])
+    assert asked == [True, False]
 
 
 def fake_status(behind):

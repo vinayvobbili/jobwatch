@@ -7,6 +7,17 @@ day through local_day instead. The page has the same helper (localDay in static/
 from datetime import date, datetime
 
 
+def local_when(stamp: str | None) -> str:
+    """YYYY-MM-DD HH:MM on this computer's clock, for a stamp with a time; a plain day stays a day (local_day)."""
+    text = (stamp or "").strip()
+    if len(text) > 10:
+        try:
+            return datetime.fromisoformat(text).astimezone().strftime("%Y-%m-%d %H:%M")
+        except ValueError:
+            return ""
+    return local_day(text)
+
+
 def local_day(stamp: str | None) -> str:
     """YYYY-MM-DD, the day on this computer of a stamp such as "2026-11-26T03:13:00+00:00" (a stamp with no zone is
     read as local already). A plain day ("2026-11-26", written from date.today()) comes back as it is, and an empty

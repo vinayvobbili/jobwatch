@@ -500,6 +500,20 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
 .card.job > .jc-note { grid-area: 5 / 1 / 6 / -1; margin-top: 10px; }
 .card.job > .jc-note input { width: 100%; box-sizing: border-box; }
 .card.job > .jc-foot { grid-area: 6 / 1 / 7 / -1; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* where a job came from and when it was ingested (originLine): a line of its own under the company, never before the
+   title; a pill per source, tinted in its kind's colour */
+.origin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; margin: 4px 0 0;
+  font-size: 12px; line-height: 1.4; color: var(--muted); }
+.src { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; padding: 1px 8px;
+  border-radius: 999px; white-space: nowrap; font-weight: 600; color: var(--sc);
+  border: 1px solid color-mix(in srgb, var(--sc) 30%, transparent);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16), transparent 60%), color-mix(in srgb, var(--sc) 9%, transparent); }
+.src .ico { flex: none; }
+.src-name { overflow: hidden; text-overflow: ellipsis; }
+.src-more { font-weight: 650; cursor: help; }
+.ingested { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: help; }
+.seen-from .val { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cs-row .origin, .snoozed-row .origin { margin: 0; }
 /* the title always leads its line and starts at the same spot on every card; the chips (new, closed, Already queued,
    Staffing firm, the company page's stage) sit on the meta line under it, after the company, place and age. They are
    whole pills that wrap onto a line of their own; one wider than the column ends in an ellipsis only as a last resort
@@ -3200,8 +3214,9 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
   nav#tabs { order: 3; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
   nav#tabs button { flex: 1 0 auto; justify-content: center; }
 }
-/* PROD AND DEV (docs/guide/prod-and-dev.md).The dev page has an amber strip across the top, always in view, so it is
-   never taken for the real page; the prod page's header has a calm chip when updates are waiting on origin/main. */
+/* PROD AND DEV (docs/guide/prod-and-dev.md). Any page but the live one (dev, a test copy, a demo, a plain page beside
+   prod: data-role="dev") has an amber strip across the top, always in view, so it is never taken for the real page;
+   the prod page's header has a calm chip when updates are waiting on origin/main. */
 .devstrip { position: sticky; top: 0; z-index: 6; height: 30px; display: flex; align-items: center; justify-content: center;
   gap: 10px; padding: 0 16px; font-size: 13px; font-weight: 600; color: #3b1d00; white-space: nowrap; overflow: hidden;
   background: var(--gloss-sheen), repeating-linear-gradient(135deg, #ffb020 0 18px, #ffa20a 18px 36px);
@@ -3284,7 +3299,8 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
 "use strict";
 const TOKEN = "__JOBWATCH_TOKEN__";
 // "prod" (the page you use, run from the prod checkout: it offers the updates waiting), "dev" (a copy for trying a
-// change: the strip across the top) or "" (a page run any other way). See docs/guide/prod-and-dev.md.
+// change) or "" (a page run any other way). A page that isn't the live one has a strip across the top (web.App.strip).
+// See docs/guide/prod-and-dev.md.
 const ROLE = "__JOBWATCH_ROLE__";
 
 // Theme and page width from the watchlist's display settings. The last ones used are kept in this browser too,
@@ -4486,6 +4502,41 @@ function clock(iso) {
   const t = new Date(iso);
   return t.toLocaleTimeString(undefined, { hour: "numeric", ...(t.getMinutes() ? { minute: "2-digit" } : {}) });
 }
+// "Dec 2, 2026, 9:14 AM": an ISO time as this computer's date and time; a plain day stays a day, anything else is "".
+function exactTime(iso) {
+  const s = String(iso || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return fmtDay(s) + `, ${s.slice(0, 4)}`;
+  const d = new Date(s);
+  return !s || isNaN(d) ? ""
+    : d.toLocaleString("en-US", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+// Where a job came from (the server's `sources`, every way it was seen, the first one first: see origin.py) and when
+// jobwatch ingested it, which is not when it was posted. One icon and one colour per kind of source; two ways are
+// named and any more counted. The tooltips have each with its exact local date and time.
+const SOURCE_LOOK = { board: ["building", "--tip-green"], alert: ["bell", "--tip-orange"], list: ["layers", "--tip-sky"],
+  hn: ["chat", "--tip-rose"], vc: ["trendup", "--tip-violet"], link: ["link", "--tip-indigo"],
+  pasted: ["clip", "--tip-teal"], hand: ["pencil", "--tip-teal"], you: ["pencil", "--tip-teal"] };
+const SOURCES_NAMED = 2;
+const sourcesSaid = list => list.map(s => `${s.label}: ${exactTime(s.at) || "time not kept"}`).join("\n");
+function sourceChips(job) {
+  const all = job?.sources || [];
+  if (!all.length) return [];
+  const tip = `Where jobwatch saw this job:\n${sourcesSaid(all)}`;
+  return [all.slice(0, SOURCES_NAMED).map(s => {
+    const [ico, color] = SOURCE_LOOK[s.kind] || SOURCE_LOOK.you;
+    return h("span", { class: "src", "data-kind": s.kind, style: `--sc:var(${color})`, title: tip },
+      icon(ico, 12), h("span", { class: "src-name" }, s.label));
+  }), all.length > SOURCES_NAMED ? h("span", { class: "src-more", title: tip }, `+${all.length - SOURCES_NAMED}`) : null]
+    .flat().filter(Boolean);
+}
+function originLine(job) {
+  const chips = sourceChips(job), when = exactTime(job?.ingested);
+  if (!chips.length && !when) return null;
+  return h("div", { class: "origin" }, chips, when ? h("span", { class: "ingested",
+    title: `Ingested ${when}: when jobwatch first recorded this job. The posting's own date is separate.` },
+    icon("clock", 12), `Ingested ${/^\d{4}-\d{2}-\d{2}$/.test(job.ingested) ? when : ago(job.ingested)}`) : null);
+}
 // "a", "a and b", "a, b and c".
 function listed(items) { return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`; }
 
@@ -5682,6 +5733,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     h("div", { class: "jc-id" },
       h("div", { class: "jc-title" }, jobTitleLink(job, "title")),
       h("div", { class: "meta jc-meta" }, meta.flatMap((m, n) => n ? [sep(), m] : [m]), tags),
+      originLine(job),
       applyNextLine(job)),
     h("div", { class: "jc-rows" }, cardRows(parts, opts.people === false ? ["people"] : []), opts.after),
     // (a job with no score has a bottom line only for a special reason, so no place is held for it)
@@ -6890,7 +6942,13 @@ function detailsFacts(j) {
   return h("div", { class: "d-facts" },
     h("div", { class: "d-fact stage", style: `--sc:var(--s-${j.status}, var(--accent))` }, h("div", { class: "lbl" }, "Stage"), sel),
     tile("Applied", day(j.applied_at)), tile(closedState(j) === "checking" ? "Posting closed? (checking)" : "Posting closed",
-      j.closed && CLOSED_HOW[j.closed_how] ? `${day(j.closed)} · ${CLOSED_HOW[j.closed_how]}` : day(j.closed)), tile("First seen", day(j.first_seen)));
+      j.closed && CLOSED_HOW[j.closed_how] ? `${day(j.closed)} · ${CLOSED_HOW[j.closed_how]}` : day(j.closed)),
+    tile("Ingested", exactTime(j.ingested || j.first_seen) || null),
+    // every way it was seen, with when, and the link it came with
+    j.sources?.length ? h("div", { class: "d-fact seen-from" }, h("div", { class: "lbl" }, "Seen from"),
+      j.sources.map(s => h("div", { class: "val" }, sourceChips({ sources: [s] }), " ",
+        h("span", { class: "muted small" }, exactTime(s.at) || "time not kept"),
+        s.url && s.url !== j.url ? [" ", link(s.url, "link ↗")] : null))) : null);
 }
 function detailsScore(j) {
   if (j.fit && !j.fit.stale) return null;
@@ -8714,7 +8772,7 @@ function setFit(v, k) {
 }
 // all: every matching job, paged, rather than today's picks (the top display.today in the order picked).
 // where, fit, pay: the quick narrowing (see quickNarrow); "any" and 0 mean off.
-const todayView = { q: "", sort: remembered("today.sort", "fit"), company: "", kws: new Set(), where: "any", fit: 0, pay: 0, posted: 0, page: 1, all: false,
+const todayView = { q: "", sort: remembered("today.sort", "fit"), company: "", kws: new Set(), where: "any", source: "any", fit: 0, pay: 0, posted: 0, page: 1, all: false,
   noScore: keptNoScore(),  // jobs with no fit score yet, while a fit chip is on (Hide whenever one is chosen: setFit)
   noClue: remembered("today.noclue", "hide") === "show" ? "show" : "hide",  // jobs with no pay clue, while a pay chip is on: Hide until chosen
   rolesOff: rolesOffKept() };
@@ -8774,9 +8832,15 @@ const payShown = (j, v) => { const t = payTop(j); return !v.pay || (t == null ? 
 const cluesFirst = (jobs, v) => !v.pay ? jobs : [...jobs.filter(j => payTop(j) != null), ...jobs.filter(j => payTop(j) == null)];
 // With a fit chip on, scored jobs come before the ones not scored yet, each part in the order it was in.
 const scoredFirst = (jobs, v) => !v.fit ? jobs : [...jobs.filter(j => j.fit), ...jobs.filter(j => !j.fit)];
+// The kinds of source Today can be narrowed to: [value, label, the kinds of origin.py's it takes in]. A job seen more
+// than one way is under each.
+const SOURCE_KINDS = [["board", "Boards", ["board"]], ["alert", "Alerts", ["alert"]], ["list", "Lists", ["list"]],
+  ["yours", "Yours", ["link", "pasted", "hand", "you"]], ["hn", "HN", ["hn"]], ["vc", "VC", ["vc"]]];
+const fromSource = (j, value) => !value || value === "any" || !j.sources?.length ||
+  j.sources.some(s => SOURCE_KINDS.find(k => k[0] === value)?.[2].includes(s.kind));
 function quickNarrow(j, v) {
   const where = j.where || [];  // a server from before `where` sends none
-  return roleShown(j, v) && (v.where === "any" || !where.length || where.includes(v.where)) &&
+  return roleShown(j, v) && fromSource(j, v.source) && (v.where === "any" || !where.length || where.includes(v.where)) &&
     (!v.fit || (j.fit ? fitValue(j.fit) >= v.fit : v.noScore !== "hide")) &&  // not scored yet: shows unless set to Hide
     payShown(j, v) &&
     (!v.posted || j.age_days == null || j.age_days <= v.posted);  // no posting date: still shows
@@ -8954,6 +9018,14 @@ function drawTodayPage(d, state) {
     onhide: hideCompany, onshow: showCompany, onhideall: hideCompanies, onshowall: showCompanies,
     hidden: () => (hidden && hidden.companies) || Object.fromEntries(leftOut().map(n => [n, 0])) });
   const narrow = h("div", {});
+  // Offered once there is something to choose between: the kinds of source among Today's jobs.
+  const sourceFilter = () => {
+    const there = SOURCE_KINDS.filter(([k]) => k === v.source || todayJobs.some(j => j.sources?.length && fromSource(j, k)));
+    return there.length < 2 && v.source === "any" ? null : [
+      h("div", { class: "hint", style: "margin-top:8px", title: "Where jobwatch saw the job: a company's own board, a " +
+        "job-alert email, a job list, a link or paste of yours, Hacker News or a VC portfolio board" }, "Source"),
+      segmented([["any", "Any"], ...there.map(([k, label]) => [k, label])], v.source, k => { v.source = k; drawToday(); })];
+  };
   const drawNarrow = () => fill(narrow,
     h("div", { class: "hint" }, "Where"),
     segmented([["any", "Any"], ["remote", "Remote"], ["onsite", "On-site or hybrid"]], v.where, k => { v.where = k; drawToday(); }),
@@ -8975,7 +9047,8 @@ function drawTodayPage(d, state) {
     segmented([["show", "Show"], ["hide", "Hide"]], v.noClue, k => { v.noClue = k; remember("today.noclue", k); drawToday(); }),
     h("div", { class: "hint", style: "margin-top:8px", title: "Jobs with no posting date still show" }, "Posted within"),
     segmented(POSTED.some(([n]) => n === v.posted) ? POSTED
-      : [...POSTED, [v.posted, `${v.posted}d`]].sort((a, b) => a[0] - b[0]), v.posted, k => setPosted(k, false)));
+      : [...POSTED, [v.posted, `${v.posted}d`]].sort((a, b) => a[0] - b[0]), v.posted, k => setPosted(k, false)),
+    sourceFilter());
   const setPosted = (k, redrawChips = true) => {
     v.posted = k; remember("today.posted", k);
     if (redrawChips) drawNarrow();
@@ -8994,7 +9067,7 @@ function drawTodayPage(d, state) {
   };
   sayToday = sayPip;
   const clear = () => {
-    Object.assign(v, { q: "", company: "", where: "any", pay: 0, posted: postedDefault });
+    Object.assign(v, { q: "", company: "", where: "any", source: "any", pay: 0, posted: postedDefault });
     setFit(v, 0);
     remember("today.posted", "");  // forget the choice: back to the watchlist's default
     v.kws.clear(); search.value = ""; drawKws(); drawNarrow(); companies.redraw(); drawToday();
@@ -9033,7 +9106,8 @@ function drawTodayPage(d, state) {
     if (v.sort === "worth") jobs = [...jobs].sort(byWorth);
     jobs = scoredFirst(cluesFirst(focusFirst(jobs, v), v), v);
     // Posted within at the watchlist's default isn't narrowing: the picks still lead (a changed one, Any too, is).
-    const narrowed = v.q || v.company || v.kws.size || v.where !== "any" || v.fit || v.pay || v.posted !== postedDefault;
+    const narrowed = v.q || v.company || v.kws.size || v.where !== "any" || v.source !== "any" || v.fit || v.pay ||
+      v.posted !== postedDefault;
     // Today's picks: the top few in this order. A search, company, keyword or quick narrowing looks through every match.
     const top = d.picks && jobs.length > d.picks;
     asPicks = !!(top && !narrowed && !v.all);
@@ -9046,8 +9120,8 @@ function drawTodayPage(d, state) {
       sayPip();
       return;
     }
-    const pg = paged(jobs, v, JSON.stringify([v.q, v.company, [...v.kws], v.where, v.fit, v.pay, v.posted, v.sort,
-      v.noClue, v.noScore, [...v.rolesOff]]), drawToday);
+    const pg = paged(jobs, v, JSON.stringify([v.q, v.company, [...v.kws], v.where, v.source, v.fit, v.pay, v.posted,
+      v.sort, v.noClue, v.noScore, [...v.rolesOff]]), drawToday);
     const back = top && !narrowed ? h("button", { class: "btn ghost", onclick: () => {
       v.all = false; drawToday(); scrollTo({ top: 0, behavior: REDUCED ? "auto" : "smooth" }); } }, `Back to today's ${d.picks} picks`) : null;
     fill(showing, (pg.range ? `Showing ${pg.range}` + (narrowed ? ` (${todayJobs.length} in all)` : "")
@@ -10035,6 +10109,7 @@ function snoozedPanel() {
         onclick: e => { e.preventDefault(); openCompany(j.company); } }, `${j.company}: ${j.title}`),
       h("div", { class: "hint" }, `Waiting on ${j.waiting_on.map(a => a.title).join(", ")}` +
         (j.back_by ? `; back by ${fmtDay(j.back_by)}` : "")),
+      originLine(j),
       h("div", {}, actButton("queue", { onclick: async () => {
         const done = pending(null);
         try {
@@ -10316,7 +10391,8 @@ function interviewCard(iv, d, i = 0) {
           h("div", { class: "meta" }, h("b", {}, iv.company), h("span", { class: "sep" }, "·"), STAGE_NAMES[iv.status] || iv.status,
             iv.pay ? [h("span", { class: "sep" }, "·"), h("span", { class: payClass("pay", iv.pay) }, iv.pay)]
               : toldPay(iv) ? [h("span", { class: "sep" }, "·"), toldPay(iv)] : null),
-          iv.posted_as ? h("div", { class: "posted-line" }, postedAs(iv)) : null),
+          iv.posted_as ? h("div", { class: "posted-line" }, postedAs(iv)) : null,
+          originLine(iv)),
         h("div", { class: "iv-when" + (live ? " now" : "") }, h("b", {}, meetingTime(iv)), h("span", {}, `${iv.label} · ${when}`))),
       h("div", { class: "next" }, h("span", { class: "what" }, iv.next_step)),
       sheetChip(iv, d.sheets_base)));
@@ -10569,7 +10645,7 @@ function appRow(a, d) {
   stage.onchange = () => changeStage(a, d, stage);
   const view = () => fill(tr,
     h("td", { class: "co" }, h("div", { class: "co-cell" }, monogram(a.company, true), h("b", {}, a.company))),
-    h("td", { class: "role" }, [a.url ? jobTitleLink(a, null) : a.title, " ", altLink(a)], postedAs(a), h("div", { class: "small" }, a.pay ? h("span",{ class: payClass("pay", a.pay) }, a.pay) : toldPay(a), " ", appFit(a))),
+    h("td", { class: "role" }, [a.url ? jobTitleLink(a, null) : a.title, " ", altLink(a)], postedAs(a), h("div", { class: "small" }, a.pay ? h("span",{ class: payClass("pay", a.pay) }, a.pay) : toldPay(a), " ", appFit(a)), originLine(a)),
     h("td", {}, stage),
     h("td", { class: "nowrap" }, a.applied_at ? [fmtDay(a.applied_at, d.today), h("div", { class: "muted small" }, relDay(a.applied_at, d.today))] : ""),
     h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"), roundsChip(a.rounds),
@@ -10667,6 +10743,7 @@ function closedStrip(d) {
         h("a", { onclick: () => go(n) }, `${n.company}: ${n.title}`)),
       LIVE_STAGES.includes(n.status) ? h("span", { class: "cs-live", title: "This application is still in process: a closed posting is not a rejection." }, "live") : null,
       h("span", { class: "cs-meta" }, `${n.application ? STAGE_NAMES[n.status] || n.status : "queued"} · closed ${fmtDay(n.day, d.today)}`),
+      originLine(n),
       asking === n.key ? confirm(ASK[n.action], () => act(n.action, { key: n.key }), () => { asking = null; draw(); }) : [
         n.action ? h("button", { class: "btn ghost", onclick: () => { asking = n.key; draw(); },
           title: n.action === "skip" ? "Skip this queued job: its posting is gone." : "The company took the posting down: mark the application Closed by company." },
@@ -10898,7 +10975,8 @@ function appCard(a, d, i = 0) {
           a.url ? jobTitleLink(a, "title") : h("span", { class: "title", style: "font-weight:700;font-size:17px" }, a.title),
           h("div", { class: "meta" }, h("b", {}, a.company), facts.map(f => [h("span", { class: "sep" }, "·"), f]),
             altLink(a) ? [h("span", { class: "sep" }, "·"), altLink(a)] : null),
-          a.posted_as ? h("div", { class: "posted-line" }, postedAs(a)) : null),
+          a.posted_as ? h("div", { class: "posted-line" }, postedAs(a)) : null,
+          originLine(a)),
         stage,
         // the same fit ring a job card has (fitBox: tooltip, stale mark, score again), or its empty ring when not scored
         fitBox(a.fit_info, a.key) || noFitBox(a)),
@@ -12802,12 +12880,13 @@ function compValue(o, d, [, get, best]) {
   return best && d.best[best].includes(o.key) && typeof v === "string" ? h("span", { class: "best", title: "Highest of these" }, v) : v;
 }
 function compActions(o) {
-  return h("div", { style: "display:flex;gap:6px;margin-top:8px;flex-wrap:wrap" },
-    o.kind === "job" ? h("button", { class: "btn", onclick: () => { compView.editing = o.key; compView.health = null; render(); } }, icon("pencil", 13), " Pay details") : null,
-    h("button", { class: "btn", onclick: () => { compView.health = o.company; compView.editing = null; render(); } }, icon("pencil", 13), " Company health"),
-    o.kind === "job" ? detailsButton(o) : null,
-    compView.picked ? h("button", { class: "btn ghost", title: "Take out of the comparison", "aria-label": "Take " + o.company + " out",
-      onclick: () => { pickSave(compView.picked.filter(p => p.id !== o.key && !(p.kind === "company" && o.kind === "company" && p.id === o.company))); render(); } }, "Remove") : null);
+  return h("div", { class: "comp-acts" }, o.kind === "job" ? originLine(o) : null,
+    h("div", { style: "display:flex;gap:6px;margin-top:8px;flex-wrap:wrap" },
+      o.kind === "job" ? h("button", { class: "btn", onclick: () => { compView.editing = o.key; compView.health = null; render(); } }, icon("pencil", 13), " Pay details") : null,
+      h("button", { class: "btn", onclick: () => { compView.health = o.company; compView.editing = null; render(); } }, icon("pencil", 13), " Company health"),
+      o.kind === "job" ? detailsButton(o) : null,
+      compView.picked ? h("button", { class: "btn ghost", title: "Take out of the comparison", "aria-label": "Take " + o.company + " out",
+        onclick: () => { pickSave(compView.picked.filter(p => p.id !== o.key && !(p.kind === "company" && o.kind === "company" && p.id === o.company))); render(); } }, "Remove") : null));
 }
 // A column's head: medal, logo, company, score ring, then the title. Only value is up here: the stage is in "Where it stands"
 // below. The table keeps this part sticky under the nav (no buttons: compActions sit in the row below, which scrolls away); a

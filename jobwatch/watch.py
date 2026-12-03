@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 from . import (
     alerts,
     boardfirst,
+    boardmerge,
     challenge,
     closed_notice,
     credit,
@@ -261,6 +262,27 @@ def read_mail(cfg: Config, store: Store, page=None, mail=None, by: str = "") -> 
     return report
 
 
+def _merge_alert_entries(cfg: Config, store: Store, report: FetchReport, read: set[tuple[str, str]],
+                         new: list[Job], by: str) -> list[Job]:
+    """Make one entry of each job still tracked from an alert's words and its posting on a board just read
+    (boardmerge.py), into `report` and the Activity log; the new board jobs left, without the ones so merged."""
+    if not read:
+        return new
+    try:
+        merged = boardmerge.run(cfg, store, read)
+    except Exception as e:  # one entry instead of two is a nicety: it never fails a check
+        report.warnings["boardmerge"] = str(e)
+        return new
+    if not merged:
+        return new
+    keys = [m.new.key for m in merged]
+    report.new = [k for k in report.new if k not in keys]
+    n = len(merged)
+    store.log("boards", f"Merged {n} job{'s' * (n != 1)} from alerts with the same posting on the company's board",
+              detail=[boardmerge.line(m) for m in merged][:ACTIVITY_LINES], by=by, jobs=keys[:ACTIVITY_LINES])
+    return [j for j in new if j.key not in keys]
+
+
 def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, mail=None,
               reread: tuple[str, ...] = (), by: str = "", every_board: bool = False, only: str = "") -> FetchReport:
     """Pull the boards in the watchlist that are due (see boards_due; every_board: all of them) and record what is
@@ -388,6 +410,7 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
                     suggest.record_posts(store, cfg, [j for j in jobs if j.key in keys])
                 except Exception as e:  # a suggestion is a hint: it never fails a check
                     report.warnings[b.entry] = f"companies to watch not noted: {e}"
+    new = _merge_alert_entries(cfg, store, report, {(b.source, b.board) for b, _ in answered}, new, by)
     checked = len(report.new)  # the boards' new jobs; the mailbox's come next
     if not only:
         _read_mailbox(cfg, store, report, mail, page, by)
@@ -997,10 +1020,13 @@ def watched_name(cfg: Config, link: str) -> str:
 
 def save_job(store: Store, link: str = "", company: str = "", title: str = "", text: str = "",
              status: str = "queued", note: str | None = None, applied: str | None = None, location: str = "",
-             get=None, page=None, boards: list[Board] = (), find_board: bool = True) -> tuple[Job, bool]:
+             get=None, page=None, boards: list[Board] = (), find_board: bool = True,
+             came: str = "") -> tuple[Job, bool]:
     """Add a job found somewhere else: (the job, whether its posting was read from the link).
     find_board=False keeps a LinkedIn job as given without looking for it on the company's own board (that is
     network reads, so a caller that must answer quickly looks later: see autofill.find_on_board).
+    came: where the person's find was made when it's more than a link or a paste of theirs ("mygreenhouse-list"),
+    kept as the job's source (origin.py).
 
     A link to one job on a supported board (Greenhouse, Lever, Ashby, Workable, Workday, Rippling, Google,
     Amazon, Oracle, SmartRecruiters, Avature, iCIMS, Jobvite, or a careers site's job page with JobPosting markup)
@@ -1015,7 +1041,7 @@ def save_job(store: Store, link: str = "", company: str = "", title: str = "", t
     would (in the digest, no day applied); a job already tracked keeps its status.
     A company whose board isn't in `boards` becomes a suggestion to watch (see suggest.py)."""
     job, read = _save_job(store, link, company, title, text, status, note, applied, location, get, page, boards,
-                          find_board)
+                          find_board, came)
     dupes.record(store, [job])
     suggest.record(store, boards, job)
     return job, read
@@ -1023,7 +1049,7 @@ def save_job(store: Store, link: str = "", company: str = "", title: str = "", t
 
 def _save_job(store: Store, link: str, company: str, title: str, text: str, status: str, note: str | None,
               applied: str | None, location: str, get, page, boards: list[Board],
-              find_board: bool = True) -> tuple[Job, bool]:
+              find_board: bool = True, came: str = "") -> tuple[Job, bool]:
     link, job = link.strip(), None
     if pid := linkedin.job_id(link):
         if not (company.strip() and title.strip()):
@@ -1035,7 +1061,7 @@ def _save_job(store: Store, link: str, company: str, title: str, text: str, stat
         why = f"Found on LinkedIn: {p.url}"
         if job is None:
             job = store.add(p.company, p.title, url=p.url, status=status, note=note, applied=applied,
-                            location=location, description=p.description)
+                            location=location, description=p.description, came=came)
             store.add_note(job.key, why)
             return job, False
         if sources.SOURCES[job.source].search:  # a searched board names only its tenant ("acme")
@@ -1048,12 +1074,13 @@ def _save_job(store: Store, link: str, company: str, title: str, text: str, stat
             raise ValueError("jobwatch can't read that link: give the company and the job title too, and paste "
                              "the posting's text to score it")
         return store.add(company, title, url=link, status=status, note=note, applied=applied, location=location,
-                         description=text), False
+                         description=text, came=came), False
     if company.strip():
         job.company_name = company.strip()
-    store.keep(job)
+    store.keep(job, came=came or "link", url=link)
     if linkedin.job_id(link):
         store.set_alert_url(job.key, link)  # the title opens the company's posting; LinkedIn stays a second link
+        store.saw(job.key, "board", url=job.url)  # it was looked for, and found, there
     _, rec = store.find(job.key)
     if status == "new" and rec["status"] != "new":  # a fresh find never moves a job already shown or acted on
         if note:

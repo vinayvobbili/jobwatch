@@ -29,6 +29,7 @@ from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from functools import cached_property
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
@@ -40,6 +41,7 @@ import yaml
 
 from . import (
     APP_HOST,
+    DEMO_MARK,
     DEV_HOST,
     __version__,
     actjobs,
@@ -83,6 +85,7 @@ from . import (
     notelog,
     offices,
     onboard,
+    origin,
     outreach,
     paysources,
     prep,
@@ -734,10 +737,14 @@ class App:
     With `background`, fit scores are worked out behind the scenes (see Scorer), and so is expected pay (PayLookup).
     The boards are checked on a schedule once `refresher.start()` is called (serve does)."""
 
+    copy = False    # the page over a temporary copy of the store (timing.copy_app)
+    banded = True   # False only when asked: public screenshots and recordings (`jobwatch ui --no-band`)
+
     def __init__(self, config_path: Path, background: bool = False, role: str = "", note: str = ""):
         self.path = config_path
         # "prod": the page you use, run from the prod checkout (deploy.py): it offers the updates on origin/main.
-        # "dev": the page for trying a change (devmode.py), on a copy of the data: a strip across the top says so.
+        # "dev": the page for trying a change (devmode.py), on a copy of the data. Any page but the live one has a
+        # strip across the top that says which it is (see strip); note: the dev page's words for it.
         self.role, self.note = role, note
         self._used_at = 0.0  # when the page was last marked used (mark_used)
         self._deploy_proc: subprocess.Popen | None = None  # the deploy the page started, and where its output begins
@@ -810,6 +817,29 @@ class App:
         except ApiError:
             pass
 
+    def strip(self, port: int) -> tuple[str, str] | None:
+        """(name, words) for the strip across a page that must not be taken for the live one. None for the live page:
+        prod's, or the page of a computer with no prod page set up, where it is the only one. None too when switched
+        off (banded)."""
+        if not self.banded or self.role == "prod":
+            return None
+        if self.role == "dev":
+            name, words = "DEV", self.note or "Dev copy: not your real data"
+        elif (self.path.parent / DEMO_MARK).exists():
+            name, words = "DEMO", "Made-up demo data"
+        elif self.copy:
+            name, words = "TEST COPY", "A temporary copy of your store: nothing you do here changes your data"
+        elif self._beside_prod:
+            name, words = "NOT LIVE", "Not your prod page (started without --prod): it reads and writes your real data"
+        else:
+            return None
+        return name, f"{words} · port {port}"
+
+    @cached_property
+    def _beside_prod(self) -> bool:
+        """A prod page is set up on this computer (`jobwatch deploy --install`)."""
+        return deploy.prod_dir().is_dir()
+
     # -- helpers
 
     def _cfg(self) -> config.Config:
@@ -847,7 +877,8 @@ class App:
                 # from a LinkedIn or Indeed alert or list, and found on the company's own board: its posting there
                 "company_posting": boardfirst.company_posting(j, e.record) or None,
                 # the LinkedIn or Indeed link it came in by, when `url` is the company's own posting
-                "alert_url": boardfirst.alert_link(e.record) or None}
+                "alert_url": boardfirst.alert_link(e.record) or None,
+                **origin.fields(j, e.record)}  # every source it was seen from, and when it was ingested
 
     def _pay(self, cfg, store, rows: list[tuple], most: int = 1000) -> dict[str, dict]:
         """{key: {"expected_pay": …}} for (job, result) pairs from what's kept, asking Levels.fyi for nothing here.
@@ -1902,7 +1933,7 @@ class App:
             store.wake_snoozed()
             open_now = store.in_progress()
             return [{"key": j.key, "title": j.title, "company": j.display_company, "url": j.url,
-                     "back_by": rec["follow_up"], "waiting_on": store.waiting_on(j, open_now)}
+                     "back_by": rec["follow_up"], "waiting_on": store.waiting_on(j, open_now), **origin.fields(j, rec)}
                     for j, rec in store.jobs(("snoozed",), include_closed=True)]
         return self._with_store(run)
 
@@ -1913,7 +1944,7 @@ class App:
 
         def run(cfg, store):
             return [{"key": j.key, "title": j.title, "company": j.display_company, "url": j.url, "pay": j.pay(),
-                     "closed_state": closed_state(rec),
+                     "closed_state": closed_state(rec), **origin.fields(j, rec),
                      **{k: rec.get(k) for k in ("status", "status_at", "note", "closed", "first_seen")}}
                     for j, rec in store.jobs((status,) if status else None, include_closed=True)]
         return self._with_store(run)
@@ -1939,11 +1970,13 @@ class App:
                     "reach_stages": reached.stages(), "layout": appstatus.layout(),
                     "today": date.today().isoformat(), "reminders": reminders.enabled(cfg),
                     "cold_days": cfg.quiet.cold, "sheets_base": self._sheets_base(store),
-                    "closed_notices": [{k: n[k] for k in ("key", "company", "title", "status", "day", "application",
-                                                          "action")} for n in notices],
+                    "closed_notices": [{**{k: n[k] for k in ("key", "company", "title", "status", "day", "application",
+                                                             "action")}, **origin.fields(*store.find(n["key"]))}
+                                       for n in notices],
                     "applications": comps.with_told([
                 {"key": j.key, "title": j.title, "posted_as": j.posted_as or None, "company": j.display_company,
                  "url": j.url, "pay": j.pay(), "alert_url": boardfirst.alert_link(rec) or None,
+                 **origin.fields(j, rec),
                  "fit": (fits.get(j.key) or {}).get("score"), "salary_max": j.salary_max or j.salary_min,  # the sorts
                  "fit_info": fits.get(j.key),  # the whole score: the card draws the same ring a job card does
                  "manual": j.source == MANUAL, "has_text": bool(j.description.strip()),
@@ -2249,7 +2282,7 @@ class App:
             return {"key": job.key, "title": job.title, "posted_as": job.posted_as or None,
                     "company": job.display_company, "url": job.url,
                     "link_note": job.link_note or None, "staffing": cfg.staffing(job),
-                    "agency": job.agency or None,
+                    "agency": job.agency or None, **origin.fields(job, rec),
                     "pay": job.pay(), "salary_max": job.salary_max, "pay_per": job.pay_per or None,
                     "told_pay": comps.told_pay(job.pay(), store.comp(job.key)),
                     "comp": store.comp(job.key),  # what a recruiter said about pay: the Pay details form's values
@@ -3163,20 +3196,21 @@ def accepts_gzip(header: str) -> bool:
     return False
 
 
-def page(token: str, role: str = "", note: str = "") -> bytes:
-    """The page, with its token and role. The dev page (role "dev") is dressed so it is never taken for the real one:
-    "jobwatch (dev)" in the tab, an amber icon, and a strip across the top with `note` (where its data is from, what's
-    off)."""
+def page(token: str, role: str = "", strip: tuple[str, str] | None = None) -> bytes:
+    """The page, with its token and role. With `strip` (name, words: see App.strip) it is dressed so it is never taken
+    for the live one: "jobwatch (dev)" in the tab, say, an amber icon, and a strip across the top with the name and
+    the words (where its data is from, its port)."""
     html = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
     html = html.replace("__JOBWATCH_TOKEN__", token).replace("__JOBWATCH_ROLE__", role)
-    if role == "dev":
-        html = (html.replace("<title>jobwatch</title>", "<title>jobwatch (dev)</title>", 1)
+    if strip:
+        name, words = strip
+        html = (html.replace("<title>jobwatch</title>", f"<title>jobwatch ({name.lower()})</title>", 1)
                 .replace('<link rel="icon" href="/icon.svg"', '<link rel="icon" href="/icon-dev.svg"', 1)
                 .replace('<link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">\n', "", 1)
                 .replace('name="theme-color" content="#5a5cf2"', 'name="theme-color" content="#e8590c"', 1)
                 .replace("<html lang=\"en\">", '<html lang="en" data-role="dev">', 1)
-                .replace("<body>\n", '<body>\n<div class="devstrip" role="note"><b>DEV</b><span>'
-                         f"{html_mod.escape(note or 'Dev copy: not your real data')}</span></div>\n", 1))
+                .replace("<body>\n", f'<body>\n<div class="devstrip" role="note"><b>{html_mod.escape(name)}</b><span>'
+                         f"{html_mod.escape(words)}</span></div>\n", 1))
     return html.encode()
 
 
@@ -3449,7 +3483,8 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "unexpected Host"})
             url = urlparse(self.path)
             if method == "GET" and url.path in ("/", "/index.html"):
-                return self._send(HTTPStatus.OK, page(token, app.role, app.note), "text/html; charset=utf-8")
+                return self._send(HTTPStatus.OK, page(token, app.role, app.strip(port_ref[0])),
+                                  "text/html; charset=utf-8")
             if method == "GET" and url.path.startswith("/calendar/") and url.path.endswith(".ics"):
                 # A calendar app can't send the token header: the secret in the address stands in for it.
                 feed = app.calendar_feed(url.path[len("/calendar/"):-len(".ics")])
@@ -3662,14 +3697,16 @@ class _Server(ThreadingHTTPServer):
 
 
 def serve(config_path: Path, port: int = 8765, open_browser: bool = True, token: str | None = None,
-          role: str = "", background: bool = True, note: str = "") -> ThreadingHTTPServer:
+          role: str = "", background: bool = True, note: str = "", band: bool = True) -> ThreadingHTTPServer:
     """Start the server (port 0 picks a free one), and the background work: fit scores, and checking the boards
     on the watchlist's schedule (see Refresher). Call serve_forever() on the result; its `app` is the App.
     role: "prod" or "dev" (see App). Without `background` (the dev page) there is none of that work: only the
-    store's indexes are built."""
+    store's indexes are built. band: False leaves off the strip a page that isn't the live one has (see App.strip),
+    for public screenshots and recordings only."""
     token = token or secrets.token_urlsafe(24)
     port_ref = [port]
     app = App(config_path, background=background, role=role, note=note)
+    app.banded = band
     server = _Server(("127.0.0.1", port), make_handler(app, token, port_ref))
     server.app = app
     port_ref[0] = app.port = server.server_address[1]

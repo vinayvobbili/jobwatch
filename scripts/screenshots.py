@@ -57,9 +57,10 @@ def canned_chat(text: str = CANNED):
 
 
 @contextmanager
-def serving(config: Path):
-    """`jobwatch ui` for this watchlist on a free port, without opening a browser: yields its URL."""
-    server = serve(config, port=0, open_browser=False)
+def serving(config: Path, band: bool = True):
+    """`jobwatch ui` for this watchlist on a free port, without opening a browser: yields its URL. band=False: no
+    strip saying it isn't the live page, for the public demo's screenshots and recordings."""
+    server = serve(config, port=0, open_browser=False, band=band)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}/"
@@ -230,7 +231,7 @@ def demo(config: Path, out: Path, reply: str = CANNED):
     out.mkdir(parents=True, exist_ok=True)
     config = config.expanduser().resolve()
     canned_chat(reply)
-    with serving(config) as url, sync_playwright() as p:
+    with serving(config, band=False) as url, sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport=DEMO_VIEW, color_scheme="light", device_scale_factor=2)
         errors = []

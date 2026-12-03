@@ -48,6 +48,7 @@ BASE = {
     "status_history": "id key status at",
     "interview_rounds": "id key kind state day time length who mode outcome note source created_at",
     "story_evidence": "key result checked_at",
+    "merged_keys": "old new at",
     "score_stale": "key marked_at reason",
     "score_kept": "family adopted kept_at",
     "score_decisions": "id at action reason resume scope jobs",

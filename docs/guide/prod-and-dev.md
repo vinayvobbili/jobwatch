@@ -38,7 +38,13 @@ Dev never touches your real data or accounts:
   lifts that for a test that needs it; the background work stays off.
 - Nothing shows a notification or touches Reminders from dev, or from any copy (see **Copies of the state file**
   below): the senders print what they would have shown behind `[not shown: this is dev mode]` and stop.
-- The page says so: "jobwatch (dev)" in the tab, an amber icon, and an amber strip across the top that stays in view.
+- The page says so: "jobwatch (dev)" in the tab, an amber icon, and an amber strip across the top that stays in view,
+  with its port.
+
+Every other page that isn't the live one is dressed the same way, under its own name: **TEST COPY** (`jobwatch ui
+--copy`, `jobwatch timing`), **DEMO** (a demo watchlist from `scripts/demo/seed.py`) and **NOT LIVE** (a plain
+`jobwatch ui`, without `--prod`, on a computer where prod is set up). Where there is no prod, a plain `jobwatch ui` is
+your only page and has no strip. `jobwatch ui --no-band` leaves it off, for public screenshots and recordings.
 
 Dev runs the tree's own `.venv` when it has one, else the Python `jobwatch` was installed with, with the tree first on
 its path. A tree with new dependencies needs a `.venv` of its own.

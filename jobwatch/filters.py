@@ -166,8 +166,12 @@ def _remote_ok(job: Job, country: str) -> bool:
     if remote_in_listed_countries(job.locations):
         return True
     # The posting's own remote flag (or a title that says it: "... (remote)"), with the location saying where.
-    return (bool(job.remote) or remote_title(job.listed_title)) and \
-        (anywhere or not job.locations or any(in_us(loc) for loc in job.locations))
+    return (bool(job.remote) or remote_title(job.listed_title)) and (anywhere or _in_the_us(job))
+
+
+def _in_the_us(job: Job) -> bool:
+    """A job placed in the US, by one of its places or the posting's own country; or one with no place given."""
+    return not job.locations or any(in_us(loc) for loc in job.locations) or in_us(job.country or "")
 
 
 def remote_states(job: Job) -> list[str]:
@@ -287,8 +291,7 @@ def _office_company(job: Job, f: Filters) -> str | None:
     unless remote_country is "any"): a recruiter may move a role to another office, rarely to another country."""
     if not (name := excluded_company(job, f.nearby_offices)):
         return None
-    here = f.remote_country.lower() == "any" or not job.locations or any(in_us(loc) for loc in job.locations)
-    return name if here else None
+    return name if f.remote_country.lower() == "any" or _in_the_us(job) else None
 
 
 def office_nearby(job: Job, f: Filters) -> str | None:
@@ -304,7 +307,7 @@ def remote_offered(job: Job, f: Filters) -> str | None:
     says to ask about it. None otherwise."""
     if not any(w.lower() == "remote" for w in f.locations) or not place_rejection(job, f):
         return None
-    here = f.remote_country.lower() == "any" or not job.locations or any(in_us(loc) for loc in job.locations)
+    here = f.remote_country.lower() == "any" or _in_the_us(job)
     return remote_offer(job.description) if here else None
 
 

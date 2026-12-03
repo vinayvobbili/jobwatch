@@ -59,6 +59,7 @@ let opened = [], rendered = 0;
 const openDetails = key => opened.push(key);
 const render = () => { rendered++; };
 const detailsButton = o => h("button", { class: "btn act-details" }, "Details");
+const originLine = () => null;  // where the job came from (test_origin_browser.py draws it)
 const pickSave = () => {};
 const compView = { editing: null, health: null, reveal: false, ranks: null, picked: null };
 const P = (known, score, input) => ({ known, score, input });

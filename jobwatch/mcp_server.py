@@ -33,6 +33,7 @@ from . import (
     lca,
     learn,
     levels,
+    origin,
     outreach,
     paysources,
     prep,
@@ -188,6 +189,11 @@ def _config() -> config.Config:
 def _open():
     cfg = _config()
     return cfg, Store(cfg.state, education=cfg.education, story_fit=cfg.story_fit, gap_rules=cfg.gap_rules)
+
+
+def _tracked(job, rec: dict) -> dict:
+    """A job's tracking record as the tools give it: its columns, with where it came from said (origin.fields)."""
+    return {**{k: v for k, v in rec.items() if k != "seen_from"}, **origin.fields(job, rec)}
 
 
 def _pay(result, job) -> dict:
@@ -396,7 +402,11 @@ def get_job(key: Key) -> dict:
     before jobwatch kept these have none), people the user knows there plus a LinkedIn search for a
     referral, skills it asks for that the resume doesn't show, what was
     sent with the application, and candidate_home: the company's page where the person signs in to see the
-    application's status (Workday only; each company has its own account). link_note, when set, says the board's
+    application's status (Workday only; each company has its own account). ingested is when jobwatch first
+    recorded the job (UTC, with the time; not the posting's own date), and sources every way it has been seen,
+    the first first: {kind (board, hn, vc, alert, list, link, pasted, hand or you), label ("Workday board",
+    "LinkedIn alert", "Indeed list", "Added by link", "Pasted"), at (null when no time was kept) and url}.
+    link_note, when set, says the board's
     hosted job pages are offline and where to apply instead (url is then the company's careers site, when the
     watchlist gives one). With no fit score, unscored_reason
     says why ({code, text}: no_text means it needs its posting, a link via mark_job(url=) or the text pasted;
@@ -436,7 +446,7 @@ def get_job(key: Key) -> dict:
                 "pay_sources": paysources.as_dict(paysources.gather(cfg, store, job, result, est)),
                 "pay_estimate": guess.to_dict() if (guess := estimate.for_job(cfg, store, job, filings=est,
                                                                               result=result)) else None,
-                "locations": job.places, "text": job.to_text(), **rec,
+                "locations": job.places, "text": job.to_text(), **_tracked(job, rec),
                 "duplicate_of": same.to_dict() if same else None,
                 "staffing_firm": staffing_firm(job, cfg.staffing_firms), "staffing": cfg.staffing(job),
                 "agency": job.agency or None, "fit": fit,
@@ -833,9 +843,10 @@ def list_applications(
                                                 "following up (not cold, not quiet for weeks).")] = False,
 ) -> list[dict]:
     """Every application (applied or a later stage) and where it stands, follow-ups due soonest first;
-    candidate_home is the company's page for checking its status, when it has one (Workday). Use it to see what
-    needs a follow-up (due: the day has come and it is not cold or quiet for weeks); for jobs not applied to yet
-    use list_queued_jobs, and for any status use list_jobs. no_contact is true for a cold application (still
+    sources and ingested say where each job came from and when (as get_job gives them); candidate_home is the
+    company's page for checking its status, when it has one (Workday). Use it to see what needs a follow-up (due: the
+    day has come and it is not cold or quiet for weeks); for jobs not applied to yet use list_queued_jobs, and for
+    any status use list_jobs. no_contact is true for a cold application (still
     applied, no recruiter call or round on record): it is never due, never under Your move, and gets no follow-up
     email or reminder (a LinkedIn note to a named recruiter is still fine: find_contact). place is where it
     sits on the Applications tab: top (open or closed), chip (open: in_progress, awaiting; closed: offer,
@@ -864,7 +875,7 @@ def list_applications(
         on_rounds = timeline.summaries(store, rows)
         places = appstatus.for_store(store, rows, found)
         return [{"key": j.key, "company": j.display_company, "title": j.title, "posted_as": j.posted_as or None,
-                 "url": j.url, "alert_url": alert_link(rec) or None, "pay": j.pay(),
+                 "url": j.url, "alert_url": alert_link(rec) or None, "pay": j.pay(), **origin.fields(j, rec),
                  "candidate_home": store.candidate_home(j), "due": report.follow_up_due(rec, found.get(j.key)),
                  "no_contact": quiet.uncontacted(rec), "quiet": found.get(j.key),
                  "group": report.group_of(rec, found.get(j.key)), "place": places[j.key],
@@ -1048,15 +1059,15 @@ def list_queued_jobs() -> list[dict]:
     warning, and duplicate_of, say when it's (maybe) the same opening as one already applied to, queued or skipped:
     read them before asking anyone for a referral. Use it to pick the next application; jobs get here through
     mark_job with status queued. url is the company's own posting when jobwatch knows it (apply there); alert_url is
-    the LinkedIn or Indeed page the job came in by, when url is the company's. For applications already sent use
-    list_applications."""
+    the LinkedIn or Indeed page the job came in by, when url is the company's. sources and ingested: as get_job
+    gives them. For applications already sent use list_applications."""
     cfg, store = _open()
     try:
         entries = queue(cfg, store, pay_budget=levels.QUEUE)
         picks = applynext.order(cfg, store, entries).picks
         return [{"key": e.job.key, "company": e.job.display_company, "title": e.job.title, "url": e.job.url,
                  "alert_url": alert_link(e.record) or None,  # url is the company's posting when known; this is LinkedIn
-                 "apply_next": p.to_dict(),
+                 "apply_next": p.to_dict(), **origin.fields(e.job, e.record),
                  "pay": e.job.pay(), "fit": e.fit, "contacts": e.contacts, "note": e.record.get("note"),
                  "queued_at": e.record.get("status_at"), "closed": e.record.get("closed"),
                  "closed_state": closed_state(e.record), "warnings": e.warnings, "staffing": e.staffing,
@@ -1085,12 +1096,13 @@ def check_postings() -> list[dict]:
 def list_jobs(
     status: Annotated[Status | None, Field(description="Only jobs with this status; omit for all.")] = None,
 ) -> list[dict]:
-    """Tracked jobs with their tracking fields, newest first, including closed postings. A plain list by status
+    """Tracked jobs with their tracking fields, newest first, including closed postings. sources is every way each
+    job was seen (as get_job gives it) and ingested when jobwatch first recorded it. A plain list by status
     (e.g. every skipped job); for ranked new jobs use get_digest, for the next to apply to list_queued_jobs, and
     for follow-ups list_applications."""
     _, store = _open()
     try:
-        return [{"key": j.key, "company": j.display_company, "title": j.title, "url": j.url, **rec}
+        return [{"key": j.key, "company": j.display_company, "title": j.title, "url": j.url, **_tracked(j, rec)}
                 for j, rec in store.jobs((status,) if status else None, include_closed=True)]
     finally:
         store.close()

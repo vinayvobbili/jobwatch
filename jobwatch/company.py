@@ -16,7 +16,7 @@ from collections import Counter
 from dataclasses import replace
 from urllib.parse import quote_plus, urlparse
 
-from . import appstatus, dupes, jobpass, quiet, report, rounds, sources, suggest
+from . import appstatus, dupes, jobpass, origin, quiet, report, rounds, sources, suggest
 from . import contacts as people
 from .boardfirst import alert_link
 from .config import Config, ConfigError
@@ -31,7 +31,7 @@ from .filters import (
     hidden_short,
     rejection,
 )
-from .localday import local_day
+from .localday import local_day, local_when
 from .models import Job
 from .package import Package
 from .store import CLOSED_HOW, ENDED, MANUAL, STAGES, STATUSES, Store, _letters, closed_state
@@ -174,7 +174,7 @@ def _job(store: Store, job: Job, rec: dict, index: dupes.Index, quiet_found: dic
             "alert_url": alert_link(rec) or None, "locations": job.places, "pay": job.pay(),
             "status": rec["status"], "closed": _day(rec.get("closed")), "closed_state": state,
             "closed_how": store.closed_how(job.key) if state == "closed" else None,
-            "first_seen": _day(rec.get("first_seen")),
+            "first_seen": _day(rec.get("first_seen")), **origin.fields(job, rec),
             "posted": job.posted.date().isoformat() if job.posted else None, "applied_at": rec.get("applied_at"),
             "status_at": _day(rec.get("status_at")), "next_step": rec.get("next_step"),
             "round": rec.get("round"), "length": rounds.length_of(rec), "follow_up": rec.get("follow_up"),
@@ -410,9 +410,7 @@ def _line(j: dict) -> list[str]:
         facts.append(f"applied {j['applied_at']}")
     elif j["posted"]:
         facts.append(f"posted {j['posted']}")
-    elif j["status"] in ("new", "shown") and j["first_seen"]:
-        facts.append(f"first seen {j['first_seen']}")
-    elif j["status_at"]:
+    elif j["status_at"] and j["status"] not in ("new", "shown"):
         facts.append(f"since {j['status_at']}")
     if j["closed"]:
         how = CLOSED_HOW.get(j.get("closed_how") or "")
@@ -425,6 +423,9 @@ def _line(j: dict) -> list[str]:
     if j.get("posted_as"):
         facts.insert(1, f"posted as {j['posted_as']}")
     out = [f"  {j['company'] + ': ' if j.get('company') else ''}{j['title']}", f"    {' · '.join(facts)}"]
+    if j.get("sources"):
+        when = local_when(j.get("ingested"))
+        out.append(f"    From: {', '.join(s['label'] for s in j['sources'])}" + (f" · ingested {when}" if when else ""))
     follow = (f"follow up {j['follow_up']}" + (" (after the round)" if j.get("follow") == report.AFTER_ROUND else "")
               if j["follow_up"] and j.get("follow") != report.HIDDEN else "")  # none before a scheduled round
     if step := " · ".join(x for x in (j["next_step"], follow) if x):

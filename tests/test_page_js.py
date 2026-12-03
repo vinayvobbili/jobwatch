@@ -78,11 +78,14 @@ console.log(JSON.stringify({
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_todays_quick_narrowing(tmp_path):
     jobs = {
-        "remote": {"where": ["remote"], "fit": {"score": 82}, "salary_max": 260000, "age_days": 2},
-        "city": {"where": ["onsite"], "fit": {"score": 65}, "salary_max": 180000, "age_days": 10},
-        # not scored, no pay listed, no posting date
+        "remote": {"where": ["remote"], "fit": {"score": 82}, "salary_max": 260000, "age_days": 2,
+                   "sources": [{"kind": "board"}]},
+        "city": {"where": ["onsite"], "fit": {"score": 65}, "salary_max": 180000, "age_days": 10,
+                 "sources": [{"kind": "alert"}]},
+        # not scored, no pay listed, no posting date, nothing kept about where it came from
         "both": {"where": ["remote", "onsite"], "fit": None, "salary_max": None, "age_days": None},
-        "nowhere": {"where": [], "fit": {"score": 50}, "salary_max": 300000, "age_days": 3},
+        "nowhere": {"where": [], "fit": {"score": 50}, "salary_max": 300000, "age_days": 3,
+                    "sources": [{"kind": "link"}, {"kind": "board"}]},
     }
     views = {
         "off": {"where": "any", "fit": 0, "pay": 0, "posted": 0},
@@ -93,9 +96,12 @@ def test_todays_quick_narrowing(tmp_path):
         "pay250": {"where": "any", "fit": 0, "pay": 250000, "posted": 0},
         "week": {"where": "any", "fit": 0, "pay": 0, "posted": 3},
         "all": {"where": "remote", "fit": 80, "pay": 250000, "posted": 3},
+        "boards": {"where": "any", "fit": 0, "pay": 0, "posted": 0, "source": "board"},
+        "yours": {"where": "any", "fit": 0, "pay": 0, "posted": 0, "source": "yours"},
     }
     js = tmp_path / "narrow.js"
     js.write_text(page_const("roleShown") + "\n" + page_const("payShown") + "\n" + page_function("payTop") + "\n"
+                  + page_const("SOURCE_KINDS") + "\n" + page_const("fromSource") + "\n"
                   + page_const("fitValue") + "\n" + page_function("quickNarrow") + f"""
 const jobs = {json.dumps(jobs)}, views = {json.dumps(views)};
 const out = {{}};
@@ -113,6 +119,8 @@ console.log(JSON.stringify(out));
         "pay250": ["remote", "both", "nowhere"],     # no listed pay still shows
         "week": ["remote", "both", "nowhere"],       # posted within 3 days; no date still shows
         "all": ["remote", "both"],
+        "boards": ["remote", "both", "nowhere"],     # any of its sources; none kept isn't hidden
+        "yours": ["both", "nowhere"],
     }
 
 
@@ -317,6 +325,7 @@ const h = (tag, attrs, ...kids) => ({ tag, attrs, kids: kids.flat(Infinity).filt
 const calls = [], fmtDay = d => "day " + d, stageWords = (c, to) => `${c} ${to}`, TONES = {};
 const api = async (path, body) => { calls.push([path, body]); return {}; };
 const toast = () => {}, openDetails = key => calls.push(["open", key]), render = () => {};
+const exactTime = t => t ? "at " + t.slice(0, 16) : "";
 let detailsDirty = false;
 const job = { key: "k1", company: "Initech", status: "screening", applied_at: "2026-10-28T20:00:00", closed: null,
               first_seen: "2026-10-29T01:00:00" };
@@ -334,7 +343,7 @@ sel.onchange().then(() => console.log(JSON.stringify({ options, value: job.statu
         "options": ["queued", "applied", "screening", "interviewing", "offer", "rejected", "withdrawn", "closed",
                     "skipped", "snoozed"],
         "value": "screening",
-        "tiles": [["Applied", "day 2026-10-28"], ["First seen", "day 2026-10-29"]],
+        "tiles": [["Applied", "day 2026-10-28"], ["Ingested", "at 2026-10-29T01:00"]],
         "calls": [["/api/track", {"key": "k1", "status": "rejected"}], ["open", "k1"]],
         "detailsDirty": True,
         "fresh": ["shown", "Not acted on"],  # a job not acted on yet shows as that, then every stage to pick
@@ -356,6 +365,7 @@ def test_company_counts_follow_the_other_filters(tmp_path):
              "search": {**base, "q": "data"}, "python": {**base, "kws": ["python"]}}
     js = tmp_path / "counts.js"
     js.write_text(page_const("roleShown") + "\n" + page_const("payShown") + "\n" + page_function("payTop") + "\n"
+                  + page_const("SOURCE_KINDS") + "\n" + page_const("fromSource") + "\n"
                   + page_const("fitValue") + "\n" + page_function("quickNarrow") + "\n"
                   + page_function("companyCounts") + f"""
 const jobs = {json.dumps(jobs)}, views = {json.dumps(views)};

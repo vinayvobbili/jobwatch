@@ -137,7 +137,7 @@ def demo_running(more: bool = False, empty: bool = False, extension: bool = Fals
         else:
             config = seed.seed(folder, more=more)
         canned_chat((SCRIPTS / "demo" / "chat-reply.md").read_text(encoding="utf-8"))
-        with serving(config) as url, sync_playwright() as p:
+        with serving(config, band=False) as url, sync_playwright() as p:  # public recordings: no DEMO strip
             if not extension:
                 browser = p.chromium.launch()
                 try:

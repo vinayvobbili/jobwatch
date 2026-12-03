@@ -23,7 +23,7 @@ import re
 import shlex
 from datetime import date
 
-from . import estimate, lca, paysources, payyear, timeline
+from . import estimate, lca, origin, paysources, payyear, timeline
 from .config import COMP_WEIGHTS, Config, Goals
 from .contacts import company_key
 from .filters import STAFFING_VIA, STAFFING_WHY, staffing_warning
@@ -574,6 +574,7 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
         rows.append({
             "key": job.key, "kind": "job", "company": job.display_company, "title": job.title, "url": job.url,
             "posted_as": job.posted_as or None,  # the posting's title, when yours is shown
+            **origin.fields(job, rec),
             "staffing": cfg.staffing(job),  # marked, via, guessed or None (filters.staffing_source)
             "agency": job.agency or None,  # the staffing firm a job whose client is named came through
             "status": rec["status"], "applied_at": rec["applied_at"], "next_step": rec["next_step"],
