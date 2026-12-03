@@ -52,6 +52,26 @@ def test_the_persons_own_input_marks_it(open_page, used, act):
     assert page.errors == []
 
 
+def test_a_move_the_browser_makes_at_the_corner_is_not_use(open_page, used):
+    """Chromium on Linux can send one as a page opens: trusted, at (0, 0), gone nowhere."""
+    page = open_page("prod")
+    asked = []
+    page.on("request", lambda r: asked.append(r.url) if r.url.endswith("/api/used") else None)
+    page.evaluate("addEventListener('pointermove', e => { window.sawMove = e.isTrusted })")
+    page.mouse.move(0, 0)  # where the mouse already is
+    page.wait_for_function("window.sawMove")
+    page.wait_for_timeout(200)
+    assert asked == [] and not used.exists()
+
+
+def test_the_note_of_use_finishes(open_page, used):
+    """Its answer is read to the end. Left unread, Chromium on Linux held the request open, and a page that had said
+    it while loading never went quiet."""
+    page = open_page("prod")
+    with page.expect_event("requestfinished", lambda r: r.url.endswith("/api/used")):
+        page.mouse.move(200, 300)
+
+
 def test_input_is_said_at_most_every_half_minute(open_page, used):
     page = open_page("prod")
     asked = []

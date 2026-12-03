@@ -14930,9 +14930,13 @@ const USED_SAY_MS = 30 * 1000;
 let usedSaid = -Infinity;
 function sayUsed(e) {
   if (!e.isTrusted || Date.now() - usedSaid < USED_SAY_MS) return;
+  // a browser may send a move of its own as a page opens, at the corner and having gone nowhere: nobody moved it
+  if (e.type === "pointermove" && !(e.clientX || e.clientY || e.movementX || e.movementY)) return;
   usedSaid = Date.now();
-  // not api(): this changes nothing a tab shows, and a page gone stale learns it from the calls that do
-  fetch("/api/used", { method: "POST", headers: { "X-Jobwatch-Token": TOKEN } }).catch(() => {});
+  // not api(): this changes nothing a tab shows, and a page gone stale learns it from the calls that do. The answer is
+  // read to its end: Chromium can hold open a request whose body nobody reads.
+  fetch("/api/used", { method: "POST", headers: { "X-Jobwatch-Token": TOKEN } })
+    .then((r) => r.arrayBuffer()).catch(() => {});
 }
 if (ROLE === "prod") for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"])
   addEventListener(type, sayUsed, { capture: true, passive: true });

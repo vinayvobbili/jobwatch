@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **a page nobody had touched could count as in use.** Some browsers send a pointer move of their own as a page
+  opens, at the corner; it no longer holds off the daily update. The note of your input now also finishes loading,
+  where it could stay open for as long as the page did.
 - Fixed: **on a busy computer, part of the page could fail to load**, such as the "updates ready" chip never showing.
   jobwatch let only 5 connections wait to be taken, and a page opens more than that at once, so some were reset. 128
   can wait now.

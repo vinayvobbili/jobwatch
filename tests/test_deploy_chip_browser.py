@@ -41,8 +41,15 @@ def open_page(browser, watchlist, web, popped, monkeypatch):
         page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         made.append((srv, page))
+        pending, log = {}, []  # a page that never goes quiet says what it was waiting on
+        page.on("request", lambda r: (pending.__setitem__(r, r.url), log.append(f"asked {r.url}")))
+        page.on("requestfinished", lambda r: (pending.pop(r, None), log.append(f"got {r.url}")))
+        page.on("requestfailed", lambda r: (pending.pop(r, None), log.append(f"failed {r.url} {r.failure}")))
         page.goto(f"http://127.0.0.1:{srv.server_address[1]}/#today")
-        page.wait_for_load_state("networkidle")
+        try:
+            page.wait_for_load_state("networkidle")
+        except sync_api.TimeoutError:
+            raise AssertionError(f"never idle; waiting on {list(pending.values())}; log {log[-40:]}") from None
         return page
     yield start
     for srv, page in made:
