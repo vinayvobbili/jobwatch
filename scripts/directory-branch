@@ -17,11 +17,19 @@ work=$(mktemp -d)
 trap 'git worktree remove --force "$work" >/dev/null 2>&1 || rm -rf "$work"' EXIT
 git worktree add --detach --quiet "$work" "$commit"
 
-# PyPI can take a few minutes to serve a release it has just accepted.
-for try in 1 2 3 4 5; do
-  (cd "$work/plugin" && uv lock --quiet) && break
-  [ "$try" = 5 ] && exit 1
-  sleep 60
+# PyPI can take a few minutes to serve a release it has just accepted: wait until its index shows the version,
+# DIRECTORY_WAIT seconds at most. --refresh, because uv keeps an index page for 10 minutes, so a first try made
+# too early would make every later one miss the release too.
+wait=${DIRECTORY_WAIT:-900}
+pause=${DIRECTORY_PAUSE:-30}
+deadline=$((SECONDS + wait))
+until (cd "$work/plugin" && uv lock --quiet --refresh); do
+  if (( SECONDS >= deadline )); then
+    echo "plugin/uv.lock still can't be locked after $wait seconds: does PyPI's index show the release?" >&2
+    exit 1
+  fi
+  echo "not locked yet; trying again in $pause seconds" >&2
+  sleep "$pause"
 done
 size=$(wc -c < "$work/plugin/uv.lock" | tr -d ' ')
 if (( size > LIMIT )); then
