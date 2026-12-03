@@ -4017,7 +4017,13 @@ function staleToken() {
 // The watchlist file as /api/settings last gave it. Every save of settings sends it back, so a save from a page
 // that read before the file changed is refused instead of writing its old values over the change.
 let settingsFile = null;
-async function api(path, body, raw, signal) {
+// How long a load waits for its answer before it stops and says so in place, with Retry (seconds): a request lost
+// (jobwatch restarted while it was on its way) or stuck must never count seconds forever. Tab reads take seconds; on
+// a busy Mac, a minute or two. (`let`, so a test can shorten them.)
+let tabReadTimeout = 180, partReadTimeout = 60, lookupTimeout = 120;
+const timeoutWords = s => s >= 120 ? `${Math.round(s / 60)} minutes` : `${s} second${s === 1 ? "" : "s"}`;
+// `timeout` (seconds): give up after it with a plain error (not an AbortError: the caller shows it with Retry).
+async function api(path, body, raw, signal, timeout) {
   const opts = { method: body === undefined && !raw ? "GET" : "POST", headers: { "X-Jobwatch-Token": TOKEN }, signal };
   const saving = path === "/api/settings" && body !== undefined && !raw;
   if (raw) { opts.body = raw; }
@@ -4025,8 +4031,17 @@ async function api(path, body, raw, signal) {
     opts.body = JSON.stringify(saving && settingsFile ? { ...body, file_version: settingsFile } : body);
     opts.headers["Content-Type"] = "application/json";
   }
-  const r = await fetch(path, opts);
-  const data = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  const limit = timeout ? AbortSignal.timeout(timeout * 1000) : null;
+  if (limit) opts.signal = signal ? AbortSignal.any([signal, limit]) : limit;
+  const late = () => !!limit?.aborted && !signal?.aborted;
+  let r, data;
+  try {
+    r = await fetch(path, opts);
+    data = await r.json().catch(e => { if (late()) throw e; return { error: `HTTP ${r.status}` }; });
+  } catch (e) {
+    if (late()) throw Object.assign(new Error(`jobwatch didn't answer in ${timeoutWords(timeout)}. It may be busy, or it restarted: try again.`), { code: "timeout" });
+    throw e;
+  }
   if (r.status === 403 && /wrong token/.test(data.error || "")) staleToken();
   if (r.ok && data.file_version) settingsFile = data.file_version;  // settings, and the saves that write the file too
   if (saving && r.status === 409) {  // the file changed since the page read it: read it again, then show why
@@ -4108,7 +4123,7 @@ function loadCtx() {
     // seconds in the header stop now, not when the last call lands.
     drawn: () => { if (load === loads && ctx.live()) endLoading(); },
     has: path => memo.has(path),
-    get: path => reaching(() => api(path, undefined, undefined, ctl.signal), ctl.signal),
+    get: path => reaching(() => api(path, undefined, undefined, ctl.signal, tabReadTimeout), ctl.signal),
     // The tab's loading panel (waitScreen: a progress bar, the seconds and a job-hunt tip, shown only if the load is slow).
     // Put its `node` on the page after the head. None when the tab's last answer for `path` is kept: it draws at once.
     // Leave it to the tab's own swr calls (which hold it up to its minimum time before they draw) and call `finish(ok)`
@@ -11293,6 +11308,10 @@ function boardWatch(company, { label = "Watch its board", title = "", ghost = fa
   // r: what the server added ({entry, added}); what: the kind of board, when known ("Workday board")
   const watched = async (r, what) => {
     try { settings = await api("/api/settings"); } catch { /* the next page read will */ }
+    if (r.already) {  // watched under another spelling of the name: nothing was added, so nothing to undo
+      fill(root, h("div", { class: "bw-note", role: "status" }, `Already watched, as ${r.watched_as}. Nothing was added.`));
+      return onWatched();
+    }
     fill(root, h("div", { class: "bw-note", role: "status" },
       `Watching ${company}${what ? `'s ${what}` : ""}. Press “Check for new jobs” to see its roles.`));
     toast(`Watching ${company}. Press “Check for new jobs” to see its roles.`, r.added === false ? null : async () => {
@@ -11344,7 +11363,7 @@ function boardWatch(company, { label = "Watch its board", title = "", ghost = fa
       go.disabled = true; say("", err);
       const stop = buttonBusy(go, "Looking…");
       try {
-        const hits = await api("/api/find", { company: url });
+        const hits = await api("/api/find", { company: url }, undefined, undefined, lookupTimeout);
         if (hits.length) return showHits(hits);
         say(`I couldn't find a job board at that link. Try the link to ${company}'s careers page, or to one of its job postings. Some companies use a system jobwatch can't read yet.`, err);
       } catch (e) { say(`I couldn't read that link: ${e.message}`, err); }
@@ -11371,10 +11390,14 @@ function boardWatch(company, { label = "Watch its board", title = "", ghost = fa
     stopButton = buttonBusy(button, entry ? "Adding…" : "Looking…");
     try {
       if (entry) await watched(await api("/api/boards/watch", { entry, name: company }));
-      else { const r = await api("/api/suggestions/add", { company }); await watched({ entry: r.added, added: true }); }
+      else {
+        const r = await api("/api/suggestions/add", { company }, undefined, undefined, lookupTimeout);
+        await watched({ ...r, entry: r.added, added: !r.already });
+      }
     } catch (e) {
       home();
       if (e.code === "board_not_found_by_name") askLink(e.message);
+      else if (e.code === "timeout") askLink(`Looking for ${company}'s board by its name took over ${timeoutWords(lookupTimeout)}, so I stopped waiting. Paste a link to its careers page or to one of its jobs instead.`);
       else say(e.message);
     }
   };
@@ -11392,7 +11415,7 @@ function companyFinder(has, add) {
   const find = async () => {
     button.disabled = true; out.replaceChildren(h("div", { class: "muted small" }, busyNote("Looking…")));
     try {
-      const hits = await api("/api/find", { company: input.value });
+      const hits = await api("/api/find", { company: input.value }, undefined, undefined, lookupTimeout);
       out.replaceChildren(...(hits.length ? hits.map(hit => h("div", { class: "list-item" },
         h("div", { style: "flex:1" },
           h("div", {}, h("b", {}, hit.name || hit.board), ` · ${hit.open_roles} open jobs · `, link(hit.careers, "careers page")),
@@ -14593,7 +14616,9 @@ const HIDDEN_KINDS = { company: "company", client: "client not named", title: "t
 const hiddenState = new Map();  // company key -> { open, search, jobs, matching, more, loaded, loading, error, seq, left }
 function hiddenOf(c) {
   let st = hiddenState.get(c.key);
-  if (!st) hiddenState.set(c.key, st = { open: false, search: "", jobs: [], matching: 0, more: 0, loaded: false, loading: false, error: "", seq: 0, left: c.left_out });
+  // view: the box and list drawn last for it (a redraw of the page, or a fresh copy of it, makes new ones): a load
+  // that lands paints that one, not the one it was asked from, which may be off the page by then
+  if (!st) hiddenState.set(c.key, st = { open: false, search: "", jobs: [], matching: 0, more: 0, loaded: false, loading: false, error: "", seq: 0, left: c.left_out, view: null });
   if (st.left !== c.left_out) Object.assign(st, { left: c.left_out, jobs: [], matching: 0, more: 0, loaded: false, error: "" });  // the roles changed: read them again
   return st;
 }
@@ -14627,18 +14652,22 @@ function hiddenControl(c) {
     paint();
     try {
       const r = await api(`/api/company/hidden?key=${encodeURIComponent(c.key)}&offset=${st.jobs.length}&limit=${HIDDEN_PAGE}&search=${encodeURIComponent(st.search)}`,
-        undefined, false, tabCtl?.signal);
+        undefined, false, tabCtl?.signal, partReadTimeout);
       if (seq !== st.seq) return;
       st.jobs.push(...r.jobs);
       Object.assign(st, { matching: r.matching, more: r.more, loaded: true });
       watchPay(st.jobs, "hidden");
     } catch (e) {
       if (seq !== st.seq) return;
-      if (isAbort(e)) { st.loading = false; st.loaded = false; return; }  // the tab was left: the next draw asks again
+      if (isAbort(e)) {  // the page was drawn again (or the tab left): the list drawn now asks again, if it's open
+        Object.assign(st, { loading: false, loaded: false });
+        if (st.view !== view && st.view?.section.isConnected) st.view.ask();
+        return;
+      }
       st.error = e.message;
     }
     st.loading = false;
-    paint();
+    st.view.paint();
   }
   function paint() {
     fill(side, panel("Hidden by your filters",
@@ -14667,8 +14696,10 @@ function hiddenControl(c) {
         `Show ${Math.min(HIDDEN_PAGE, st.more)} more`, h("span", { class: "muted" }, ` (${st.more.toLocaleString()} left)`))
       : null);
   }
+  const ask = () => { if (st.open && !st.loaded && !st.loading) load(false); else paint(); };
+  const view = st.view = { paint, ask, section };
   paint();
-  if (st.open && !st.loaded && !st.loading) load(false);
+  ask();
   return { side, section };
 }
 

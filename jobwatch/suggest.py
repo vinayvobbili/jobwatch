@@ -104,15 +104,22 @@ def company_id(name: str) -> str:
 
 class Watching:
     """The watchlist's boards by what a company can match: the board itself (source:board) and the company names
-    they go by, normalised once (linkedin.same_company's reading), so asking about a company is two set lookups
-    instead of comparing its name with every board's."""
+    they go by, normalised once (linkedin.same_company's reading, and dupes.name_key's: a "The" and the company's
+    initials beside its name aside, so "Initech Data Systems / IDS" is watched as "The Initech Data Systems"), so
+    asking about a company is a few set lookups instead of comparing its name with every board's."""
 
     def __init__(self, boards):
         self.entries = {b.entry for b in boards}
         self.names = {n for b in boards for n in (linkedin._bare(b.name or b.board), linkedin._bare(b.board)) if n}
+        self.keys = {k: b for b in reversed(boards) if b.name and (k := dupes.name_key(b.name))}
 
     def has(self, name: str, entry: str = "") -> bool:
-        return bool(entry and entry in self.entries) or linkedin._bare(name) in self.names
+        return (bool(entry and entry in self.entries) or linkedin._bare(name) in self.names
+                or dupes.name_key(name) in self.keys)
+
+    def board_for(self, name: str) -> Board | None:
+        """The watched board a company's name goes by, when one is named so (see has)."""
+        return self.keys.get(dupes.name_key(name))
 
 
 @lru_cache(maxsize=4)
@@ -270,11 +277,23 @@ class BoardNotFound(ValueError):
         self.company = company
 
 
+class AlreadyWatched(ValueError):
+    """A company's board is already on the watchlist, under another spelling of its name ("The Initech Data Systems"
+    for "Initech Data Systems / IDS"): nothing is looked up or added, so the watchlist never gets it twice."""
+
+    def __init__(self, company: str, board: Board):
+        super().__init__(f"{company}'s board is already watched, as {board.name}.")
+        self.company, self.entry, self.watched_as = company, board.entry, board.name
+
+
 def accept(cfg: Config, store: Store, which: str, page=None, create: bool = False) -> tuple[Config, Suggestion]:
     """Add a suggested company's board to the watchlist (as add_board does: the file is rewritten, the old one
     kept as .bak), looking for it first if nobody has. create: a company not recorded yet is recorded (as
     `suggest --add` does for watch_always), so its name is looked up too. Raises BoardNotFound when nothing is found
-    under the name. Returns the new watchlist and the suggestion."""
+    under the name, and AlreadyWatched when its board is watched under another spelling of the name. Returns the new
+    watchlist and the suggestion."""
+    if board := watching(cfg.boards).board_for(which):
+        raise AlreadyWatched(which.strip(), board)
     s = always_suggestion(store, which) if create else find(store, which)
     # A job of theirs linked to its posting since (a LinkedIn alert's job, found on the company's own board)
     if not s.entry and (linked := next((e for j in s.jobs for e in posted_on(j)), None)):

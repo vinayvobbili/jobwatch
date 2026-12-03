@@ -50,7 +50,7 @@ _SECOND_LEVEL = {"co", "com", "org", "net", "gov", "ac"}  # acme.co.uk: the name
 
 def query_key(text: str) -> str:
     """What a search matches on: a domain gives its name ("https://www.acme.com/careers" -> "acme"), any other
-    text is set aside like a company name (see dupes.company_key)."""
+    text is set aside like a company name, its initials written beside it aside (see dupes.name_key)."""
     text = text.strip()
     if " " not in text and _HOST.fullmatch(text):
         host = (urlparse(text if "//" in text else "//" + text).hostname or "").removeprefix("www.")
@@ -59,12 +59,12 @@ def query_key(text: str) -> str:
             labels.pop()
         if labels:
             return dupes.company_key(labels[-1])
-    return dupes.company_key(text)
+    return dupes.name_key(text)
 
 
 def on_a_board(store: Store, name: str) -> bool:
     """Whether a job of a company this name goes by was read from a board (not added by hand)."""
-    return any(source != MANUAL for source, _ in _groups(store).get(dupes.company_key(name), {}).get("boards", ()))
+    return any(source != MANUAL for source, _ in _groups(store).get(dupes.name_key(name), {}).get("boards", ()))
 
 
 def _rank(query: str, keys: set[str]) -> int | None:
@@ -79,8 +79,10 @@ def _rank(query: str, keys: set[str]) -> int | None:
 
 def _groups(store: Store) -> dict[str, dict]:
     """Every company the jobs name, by its key: name, the keys it goes by, its boards and its jobs counted by
-    status. Grouping the table takes most of a second, and the page's search box asks on every keystroke, so it is
-    kept until something is written (see jobpass.py)."""
+    status. A name with the company's initials beside it ("Initech Data Systems / IDS", from a job alert) is the same
+    company as the name alone or with a "The" ("The Initech Data Systems", its board's): dupes.name_key. Grouping the
+    table takes most of a second, and the page's search box asks on every keystroke, so it is kept until something is
+    written (see jobpass.py)."""
     return jobpass.remembered(store, "company-groups", (), lambda: _group_companies(store))
 
 
@@ -88,7 +90,7 @@ def _group_companies(store: Store) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for r in store.company_counts():
         probe = Job(source=r["source"], company=r["company"], id="", title="", url="", company_name=r["name"] or "")
-        key = dupes.company_key(probe.display_company)
+        key = dupes.name_key(probe.display_company)
         if not key:
             continue
         g = out.setdefault(key, {"names": Counter(), "keys": set(), "status": Counter(), "open": 0,
@@ -110,7 +112,7 @@ def search(store: Store, text: str, limit: int = 8) -> list[dict]:
     if len(query) < MIN_KEY:
         return []
     groups = _groups(store)
-    bare = _letters(text) if query == dupes.company_key(text) else query  # a domain's name is already bare
+    bare = _letters(text) if query == dupes.name_key(text) else query  # a domain's name is already bare
     found = _ranked(groups, lambda key, g: _rank(query, {key}), lambda key, g: _rank(query, g["keys"]))
     if len(bare) >= MIN_KEY:
         loose = _ranked(groups, lambda key, g: _rank(bare, {_letters(n) for n in g["names"]}), lambda key, g: None)
@@ -226,7 +228,7 @@ def _mine(store: Store, key: str) -> list[tuple[Job, dict]]:
     queued ones, the ones that ended, skipped ones, and last the roles not acted on (newest first within each).
     Only the boards the company's jobs are on are read (_groups knows them), not all 63,000 jobs."""
     mine = [(job, rec) for job, rec in store.board_rows(_groups(store).get(key, {}).get("boards", ()))
-            if dupes.company_key(job.display_company) == key]
+            if dupes.name_key(job.display_company) == key]
     mine.sort(key=lambda r: _order(r[1]))  # stable: newest first within each
     return mine
 

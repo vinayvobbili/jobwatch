@@ -96,6 +96,41 @@ def company_key(name: str) -> str:
     return "".join(company_words(name))
 
 
+_ALIAS = re.compile(r"^(.+?)\s*(?:/\s*([^/()]+)|\(([^()]+)\))$")  # a name, then another after "/" or in ()
+
+
+def _initials(short: str, name: str) -> bool:
+    """Whether `short`, written in capitals, is the initials of `name` (two words or more): of all its words, of
+    them without "the", "and" and "of", or with a "The" the name leaves out."""
+    if not re.fullmatch(r"[A-Z0-9&.]+", short):
+        return False
+    letters = re.sub(r"[^a-z0-9]", "", short.lower())
+    words = re.findall(r"[a-z0-9]+", name.lower())
+    if len(words) < 2 or len(letters) < 2:
+        return False
+    forms = (words, [w for w in words if w not in ("the", "and", "of")], company_words(name))
+    found = {"".join(w[0] for w in f) for f in forms}
+    return letters in found | {"t" + i for i in found}
+
+
+def without_alias(name: str) -> str:
+    """A company's name without its own initials written beside it ("Initech Data Systems / IDS", "IDS (Initech
+    Data Systems)"), as job alerts give some names. Any other name is returned as it is: "Globex / Initech" may be
+    two companies, and "Globex Data (EU)" isn't initials."""
+    if m := _ALIAS.match(name.strip()):
+        a, b = m.group(1).strip(), (m.group(2) or m.group(3)).strip()
+        for long_, short in ((a, b), (b, a)):
+            if _initials(short, long_):
+                return long_
+    return name
+
+
+def name_key(name: str) -> str:
+    """company_key, with the company's own initials written beside its name set aside: "Initech Data Systems / IDS"
+    and "The Initech Data Systems" are one company. What a company's page and its logo are kept under."""
+    return company_key(without_alias(name or ""))
+
+
 def company_extends(a: str, b: str) -> bool:
     """One name is the other with more words after it ("Initech United" and "Initech": a site's longer legal name),
     suffixes and case aside. Looser than company_key, for a caller that also has the job's title to go on."""

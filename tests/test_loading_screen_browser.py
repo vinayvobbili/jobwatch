@@ -42,6 +42,8 @@ def slow_today(browser, server, jobs):
         page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         page.clock.install()
+        # minutes of a held load run in a moment here: the page's own limit on a read (api's timeout) never ends one
+        page.add_init_script("AbortSignal.timeout = () => new AbortController().signal")
         if blocked:  # as in a private window: every read and write of the storage throws
             page.add_init_script("Storage.prototype.getItem = Storage.prototype.setItem = () => { throw Error('x') }")
         if seed is not None:

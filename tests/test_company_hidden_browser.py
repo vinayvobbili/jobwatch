@@ -196,6 +196,41 @@ def test_a_page_that_is_coming_shows_a_spinner_with_its_seconds_and_an_error_say
     shut(page)
 
 
+def test_a_page_drawn_again_while_the_roles_come_still_lists_them(initech, browser, server):
+    """The page is drawn again while the hidden roles are on their way (a refresh, a fresh copy of the company): the
+    list drawn now asks for them and fills in, not a placeholder counting seconds for good."""
+    page = open_company(browser, server)
+    held = Held(page, "/api/company/hidden")
+    box(page).locator(".hb-toggle").click()
+    held.seen(page)
+    held.routes.clear()  # the request asked from the page drawn first: dropped with it
+    page.evaluate("render()")
+    expect(page.locator("main h1")).to_have_text("Initech")
+    held.seen(page)  # the list drawn now asked again
+    held.release()
+    page.unroute_all()
+    expect(page.locator(CARDS)).to_have_count(25)
+    expect(page.locator(".hidden-foot .spin-clock")).to_have_count(0)
+    shut(page)
+
+
+def test_roles_that_never_come_stop_the_wait_with_an_error_and_try_again(initech, browser, server):
+    page = open_company(browser, server)
+    page.evaluate("partReadTimeout = 1")
+    held = Held(page, "/api/company/hidden")
+    box(page).locator(".hb-toggle").click()
+    held.seen(page)  # and never answered
+    error = page.locator(".hidden-foot .warns")
+    expect(error).to_contain_text("Couldn't load them: jobwatch didn't answer in 1 second. It may be busy, or it "
+                                  "restarted: try again.")
+    expect(page.locator(".hidden-foot .spin-clock")).to_have_count(0)
+    page.unroute_all()
+    page.evaluate("partReadTimeout = 60")
+    error.get_by_role("button", name="Try again").click()
+    expect(page.locator(CARDS)).to_have_count(25)
+    shut(page)
+
+
 def test_the_every_role_view_has_no_box(initech, browser, server):
     initech.write_text(initech.read_text() + "display:\n  company: all\n")
     page = open_company(browser, server)

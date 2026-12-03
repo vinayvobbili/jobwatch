@@ -379,6 +379,31 @@ def test_accept_looks_for_the_board_when_nobody_has(web, watchlist):
         suggest.accept(cfg, store, "Nobody")
 
 
+@pytest.mark.parametrize("name", ["Umbrella Garden / TUG", "Umbrella Garden", "the umbrella garden, inc."])
+def test_a_board_watched_under_another_spelling_of_the_name_is_watched(name):
+    boards = [config.Board("lever", "tug", "The Umbrella Garden")]
+    assert suggest.watched(boards, name)
+
+
+@pytest.mark.parametrize("name", ["Umbrella", "Globex / Umbrella Garden", "Umbrella Garden Supply"])
+def test_another_company_is_not_taken_for_a_watched_one(name):
+    assert not suggest.watched([config.Board("lever", "tug", "The Umbrella Garden")], name)
+
+
+def test_accept_adds_nothing_for_a_company_watched_under_another_spelling(web, watchlist):
+    """Its board is watched as "The Umbrella Garden": "Umbrella Garden / TUG" from an alert is not looked up again,
+    and nothing is added, so no second entry for the same company."""
+    cfg = config.add_board(watchlist, "lever:tug", "The Umbrella Garden")
+    store = Store(cfg.state)
+    added(cfg, store, "Umbrella Garden / TUG", "Platform Engineer")
+    before = watchlist.read_text()
+    with pytest.raises(suggest.AlreadyWatched, match="Umbrella Garden / TUG's board is already watched, as "
+                                                     "The Umbrella Garden") as e:
+        suggest.accept(cfg, store, "Umbrella Garden / TUG", create=True)
+    assert (e.value.entry, e.value.watched_as) == ("lever:tug", "The Umbrella Garden")
+    assert watchlist.read_text() == before
+
+
 def test_accept_takes_the_board_a_jobs_link_is_on_when_its_name_finds_none(web, watchlist):
     cfg = config.load(watchlist)
     store = Store(cfg.state)

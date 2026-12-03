@@ -65,6 +65,20 @@ def test_a_name_with_no_board_asks_for_a_link_in_place_not_in_a_toast(jobs, page
     expect(box.get_by_role("button", name="Watch its board")).to_be_visible()  # back where it was
 
 
+def test_a_board_watched_under_another_spelling_says_so_and_adds_nothing(jobs, page, watchlist, web):
+    """The button of a page drawn before the board was watched (its company's page now says it's watched, so the
+    button is put up on its own here: a redraw can't take it away mid-test)."""
+    config.add_board(watchlist, "lever:tug", "The Umbrella Garden")
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    page.evaluate("document.querySelector('main').prepend(boardWatch('Umbrella Garden / TUG'))")
+    box = page.locator("main > .board-watch")
+    before = watchlist.read_text()
+    box.get_by_role("button", name="Watch its board").click()
+    expect(box).to_contain_text("Already watched, as The Umbrella Garden. Nothing was added.")
+    assert watchlist.read_text() == before and toast_hidden(page)  # no Undo: nothing to take off
+
+
 def test_a_link_finds_the_board_with_titles_and_watch_adds_it_and_undo_removes_it(jobs, page, watchlist, web):
     box = ask_for_a_link(page, watchlist, web)
     box.get_by_label(re.compile("^Link to Wayne Enterprises")).fill(UMBRELLA_JOB)

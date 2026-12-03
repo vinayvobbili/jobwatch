@@ -41,6 +41,15 @@ def test_a_name_with_no_board_says_so_in_plain_words_with_a_code(server, web):
     assert "`" not in got["error"] and "jobwatch find" not in got["error"]  # no command line advice in the page
 
 
+def test_a_company_watched_under_another_spelling_adds_nothing_and_says_as_what(server, web, watchlist):
+    config.add_board(watchlist, "lever:tug", "The Umbrella Garden")
+    before = watchlist.read_text()
+    status, got = post(server, "/api/suggestions/add", {"company": "Umbrella Garden / TUG"})
+    assert status == 200 and got["already"] is True
+    assert (got["added"], got["watched_as"]) == ("lever:tug", "The Umbrella Garden")
+    assert watchlist.read_text() == before
+
+
 def test_other_errors_carry_no_code(server):
     status, got = post(server, "/api/suggestions/add", {"company": ""})
     assert status == 400 and "code" not in got and got["error"] == "Say which company."

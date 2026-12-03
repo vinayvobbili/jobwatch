@@ -1523,6 +1523,9 @@ class App:
                     cfg, s = suggest.accept(cfg, store, body.get("company") or "", create=True)
                 except suggest.BoardNotFound as e:
                     raise ApiError(str(e), code=e.code) from None
+                except suggest.AlreadyWatched as e:  # under another spelling: nothing added, nothing to undo
+                    return {"added": e.entry, "name": e.company, "already": True, "watched_as": e.watched_as,
+                            "companies": len(cfg.boards)}
             return {"added": s.entry, "name": s.name, "companies": len(cfg.boards)}
         return self._with_store(run)
 

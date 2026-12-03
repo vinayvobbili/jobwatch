@@ -33,38 +33,12 @@ SURE_NAME = 6                 # a name.com this long is taken as the company's w
 _LINK = re.compile(r"<link\b[^>]*>", re.I)
 _ATTR = re.compile(r"""([a-z-]+)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)""", re.I)
 _TOUCH = ("apple-touch-icon", "apple-touch-icon-precomposed")
-_ALIAS = re.compile(r"^(.+?)\s*(?:/\s*([^/()]+)|\(([^()]+)\))$")  # a name, then another after "/" or in ()
-
-
-def _initials(short: str, name: str) -> bool:
-    """Whether `short`, written in capitals, is the initials of `name` (two words or more): of all its words, of
-    them without "the", "and" and "of", or with a "The" the name leaves out."""
-    if not re.fullmatch(r"[A-Z0-9&.]+", short):
-        return False
-    letters = re.sub(r"[^a-z0-9]", "", short.lower())
-    words = re.findall(r"[a-z0-9]+", name.lower())
-    if len(words) < 2 or len(letters) < 2:
-        return False
-    forms = (words, [w for w in words if w not in ("the", "and", "of")], dupes.company_words(name))
-    found = {"".join(w[0] for w in f) for f in forms}
-    return letters in found | {"t" + i for i in found}
-
-
-def without_alias(name: str) -> str:
-    """A company's name without its own initials written beside it ("Initech Data Systems / IDS", "IDS (Initech
-    Data Systems)"), as job alerts give some names. Any other name is returned as it is: "Globex / Initech" may be
-    two companies, and "Globex Data (EU)" isn't initials."""
-    if m := _ALIAS.match(name.strip()):
-        a, b = m.group(1).strip(), (m.group(2) or m.group(3)).strip()
-        for long_, short in ((a, b), (b, a)):
-            if _initials(short, long_):
-                return long_
-    return name
+without_alias = dupes.without_alias  # "Initech Data Systems / IDS" -> "Initech Data Systems"
 
 
 def key(name: str) -> str:
     """What a company's logo is kept under: its name as dupes.py compares companies, its initials beside it aside."""
-    return dupes.company_key(without_alias(name or ""))
+    return dupes.name_key(name)
 
 
 def site_of(host: str) -> str:

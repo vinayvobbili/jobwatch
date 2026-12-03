@@ -10,6 +10,15 @@
   is done, and an interrupted or killed run keeps what it found. Each result says how long the words add, and `--gap`
   spaces the requests further apart for a board that still says "slow down". A check holds a board with search words to
   20 minutes the same way, keeping what it read and closing nothing it didn't reach.
+- Fixed: **a company's hidden roles could show placeholders counting seconds for good.** Pressed while the page was
+  drawn again (a refresh, a fresh copy of the company), the request went with the old page and the new list never
+  asked. The list drawn now asks again and fills in. Loads also stop waiting: a tab read after 3 minutes, the hidden
+  roles after 60 seconds and a board lookup after 2 minutes say so in place, with Retry (a lookup by name opens the
+  link box), instead of counting seconds while a request that was lost (jobwatch restarted) never answers.
+- Fixed: **a company named with its initials beside it is the same company's page.** "Initech Data Systems / IDS"
+  from a job alert and "The Initech Data Systems" on its watched board were two pages, the first "Not watched".
+  They are now one page, watched, and its Watch its board button never adds a second entry: a company whose board is
+  watched under another spelling of its name says "Already watched, as ..." and adds nothing (`suggest --add` too).
 - Fixed: **a company named with its initials gets its logo.** Some job alerts write a name as "Initech Data Systems /
   IDS" or "Initech Data Systems (IDS)". jobwatch looked for a logo under the name and initials run together, found
   none and showed initials, though it had the company's logo under its plain name. Initials written beside a name,

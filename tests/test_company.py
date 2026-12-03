@@ -195,6 +195,31 @@ def test_display_company_must_be_a_known_view(watchlist):
     assert config.load(watchlist).company_view == "all"
 
 
+def test_a_name_with_its_initials_beside_it_is_one_page_with_the_board_that_names_it_with_the(watchlist, store):
+    """A job alert writes "Umbrella Garden / TUG"; the watched board calls it "The Umbrella Garden": one company's
+    page, watched, with every role at it. Another name beside it ("Globex / Umbrella Garden") is two companies."""
+    cfg = config.add_board(watchlist, "lever:tug", "The Umbrella Garden")
+    store.sync("lever", "tug", [board_job("b1", "Staff Engineer", "The Umbrella Garden", board="tug"),
+                                board_job("b2", "Gardener", "The Umbrella Garden", board="tug")])
+    store.add("Umbrella Garden / TUG", "Data Engineer", status="applied", applied="2026-09-10")
+    store.add("Globex / Umbrella Garden", "Analyst", status="queued")
+    for asked in ("Umbrella Garden / TUG", "The Umbrella Garden", "umbrella garden"):
+        v = company.view(cfg, store, asked, every=True)
+        assert v["company"] == "The Umbrella Garden", asked
+        assert sorted(j["title"] for j in v["jobs"]) == ["Data Engineer", "Gardener", "Staff Engineer"], asked
+        assert v["watch"]["watched"] is True, asked
+    assert company.view(cfg, store, "Globex / Umbrella Garden")["company"] == "Globex / Umbrella Garden"
+    hidden = company.hidden_roles(cfg, store, company.view(cfg, store, "Umbrella Garden / TUG")["key"])
+    assert hidden is not None and hidden["company"] == "The Umbrella Garden"
+
+
+def test_a_name_with_its_initials_is_watched_when_its_board_is_under_the_name_alone(watchlist, store):
+    cfg = config.add_board(watchlist, "lever:tug", "The Umbrella Garden")
+    store.add("Umbrella Garden / TUG", "Data Engineer", status="queued")
+    v = company.view(cfg, store, "Umbrella Garden / TUG")
+    assert v["company"] == "Umbrella Garden / TUG" and v["watch"]["watched"] is True
+
+
 def test_an_unwatched_board_says_what_to_add(cfg, store):
     store.sync("greenhouse", "umbrella", [board_job("u1", "Analyst", "Umbrella", source="greenhouse",
                                                     board="umbrella")])

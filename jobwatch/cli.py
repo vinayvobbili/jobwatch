@@ -1745,6 +1745,9 @@ def cmd_suggest(args, cfg, store):
     for which in args.add or []:
         try:
             cfg, s = suggest.accept(cfg, store, which)
+        except suggest.AlreadyWatched as e:
+            print(f"{e} Nothing added.")
+            continue
         except suggest.BoardNotFound as e:
             raise ValueError(f"{e} Run `jobwatch find` with that link, then add what it finds.") from None
         except KeyError as e:
