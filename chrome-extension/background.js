@@ -106,14 +106,16 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => autoReader.onTabUpdate
 
 const AUTO_COMMANDS = ['pause', 'resume', 'off', 'on'];
 
-/** The popup, the options page and jobwatch's own page (through page-bridge.js) may look at the auto-read status and
- * press Pause, Resume, Off and On; a page may do it only if it is the paired jobwatch's. Nothing else changes it. */
+/** The popup, the options page and jobwatch's own page (through page-bridge.js) may look at the auto-read status, press
+ * Pause, Resume, Off and On, and bring the tab a stop kept open to the front ("Open the tab"); a page may do it only if
+ * it is the paired jobwatch's. Nothing else changes it. */
 async function autoReadControl(msg, sender) {
   if (sender.tab && !String(sender.url || '').startsWith(chrome.runtime.getURL(''))) { // the options page opens in a tab
     const settings = await getSettings();
     if (!JWRead.sameJobwatch(sender.origin || sender.url, settings.serverUrl)) throw new Expected('Only your own jobwatch page can do that.');
   }
   if (msg.type === 'autoReadStatus') return autoReader.status();
+  if (msg.type === 'autoReadOpenTab') return autoReader.openKept(msg.front === true);
   if (!AUTO_COMMANDS.includes(msg.command)) throw new Expected('Unknown command.');
   return autoReader.command(msg.command);
 }
@@ -122,10 +124,8 @@ async function handle(msg, tabId, sender) {
   switch (msg.type) {
     case 'ping': return { capabilities: CAPABILITIES };
     case 'autoReadStatus':
-    case 'autoReadCommand': return autoReadControl(msg, sender);
-    case 'autoReadOpenTab': // the panel's "Open the tab" brings a tab to the front: only the extension's own pages may ask
-      if (!String(sender.url || '').startsWith(chrome.runtime.getURL(''))) throw new Expected('Only the extension can do that.');
-      return autoReader.openKept(msg.front === true);
+    case 'autoReadCommand':
+    case 'autoReadOpenTab': return autoReadControl(msg, sender); // "Open the tab": the panel's, or jobwatch's own page's
     case 'open': return open(tabId);
     case 'status': return status();
     case 'test': return { ...(await api('/ext/ping', { settings: msg.settings })) };

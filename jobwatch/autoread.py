@@ -44,8 +44,8 @@ from .config import (
 from .filters import relevance
 from .localday import local_day
 from .models import Job
-from .store import IN_PROGRESS, MANUAL, Store, closed_state
-from .watch import Entry, _group, _matching, _ranker
+from .store import CONFIRM_AFTER, IN_PROGRESS, MANUAL, Store, closed_state
+from .watch import Entry, _group, _matching, _ranker, _seen_closed_before
 
 RETRY = timedelta(days=3)  # a job the extension tried to read, in vain, is not handed to it again before this
 RECHECK_EVERY = timedelta(hours=24)  # a posting is not looked at again (re-check or read) sooner than this
@@ -53,6 +53,7 @@ RECHECK_STRONG = 70        # a Today job with this fit or better is re-checked b
 QUEUE_MAX = 5              # the jobs handed over at once: the extension reads one, then asks again
 SITE_LABELS = {"linkedin": "linkedin.com", "indeed": "indeed.com"}
 OUTCOMES = ("no_text", "trouble", "cancelled")  # a read that gave no text, and why: all of them mark the job tried
+GONE = "gone"  # the job's page says its posting was removed or can't be found: an answer about the job (_gone)
 EVENTS = ("paused", "resumed", "off", "on")      # what the person or a sign of trouble did to the extension's reading
 _UNKNOWN = "recheck:"  # read_tried's key prefix for a re-check that could not tell: it never holds a read off
 RECHECK_LOG = "auto-read"  # the Activity entry's `by`: one entry a day, rewritten as re-checks come in
@@ -122,9 +123,10 @@ def recheck_candidates(cfg: Config, store: Store, now: datetime | None = None,
                        unread: set[str] = frozenset()) -> tuple[list[Job], list[Job]]:
     """The jobs to re-check for being closed: (yours, Today's). Yours: open applications first, then queued jobs, each
     the longest unlooked-at first. Today's (the jobs Today lists, past the filters, none a duplicate of a job acted
-    on): fit 70 and up first, best first, then the rest, newest first. `unread`: jobs about to be read, which a read
-    covers. Each is due (`_due`), and none is waiting for the check to look for it on its company's board
-    (boardfirst.held): a job found there is the board check's to close."""
+    on): fit 70 and up first, best first, then the rest, newest first, after the jobs Today left out for a closed mark
+    not yet confirmed (a page that said its posting was removed: a second look settles it, see _gone), the oldest mark
+    first. `unread`: jobs about to be read, which a read covers. Each is due (`_due`), and none is waiting for the check
+    to look for it on its company's board (boardfirst.held): a job found there is the board check's to close."""
     now = now or datetime.now(UTC)
     done, tried = store.posting_checked(), store.read_tried()
     unread = set(unread) | boardfirst.held(store, now)
@@ -134,6 +136,11 @@ def recheck_candidates(cfg: Config, store: Store, now: datetime | None = None,
                 if j.key not in unread and _due(j, r, done, tried, now)]
         return [j for j, _ in sorted(rows, key=lambda p: (done.get(p[0].key, ""), p[0].key))]
 
+    # Today's jobs marked closed once, on LinkedIn or Indeed (keys of jobs from an alert, a list or a link: MANUAL),
+    # whose mark is old enough for a second look to count; Today itself leaves them out
+    marked = store.checking_keys(("new", "shown"), (now - CONFIRM_AFTER).isoformat(timespec="microseconds"))
+    settle = [j for j, r in store.rows(k for k in marked if k.startswith(f"{MANUAL}:") and k not in unread).values()
+              if _due(j, r, done, tried, now)]
     today, _ = _matching(cfg, store, ("new", "shown"))
     due = [e for e in sorted(today, key=_ranker(cfg))
            if not e.duplicate and e.job.key not in unread and _due(e.job, e.record, done, tried, now)]
@@ -141,7 +148,7 @@ def recheck_candidates(cfg: Config, store: Store, now: datetime | None = None,
     kept = {e.job.key for e in strong}
     rest = sorted((e for e in due if e.job.key not in kept), key=lambda e: e.record.get("first_seen") or "",
                   reverse=True)
-    return [*mine(IN_PROGRESS), *mine(("queued",))], [e.job for e in [*strong, *rest]]
+    return [*mine(IN_PROGRESS), *mine(("queued",))], [*settle, *(e.job for e in [*strong, *rest])]
 
 
 def queue(cfg: Config, store: Store, left: dict[str, int] | None = None, limit: int = QUEUE_MAX,
@@ -225,9 +232,36 @@ def _report_recheck(store: Store, job: Job | None, body: dict, outcome: str, sit
     return {"ok": True}
 
 
+def _gone(store: Store, job: Job, said: str) -> dict:
+    """The job's own page says its posting is gone (LinkedIn's "...the job posting has been removed", Indeed's "We
+    can't find this page"), on a read or a re-check. The words hedge, so the first sighting marks the job as
+    may-have-closed (closed, not confirmed: it leaves Today and the read queue, and the re-checks look again), and a
+    later one, at least CONFIRM_AFTER after the mark, confirms it, as a board check confirms its marks. A page that
+    later shows the posting again clears the mark (_checked). Never trouble, and never a read that gave no text."""
+    rec = store.find(job.key)[1]
+    name = filltext.SITES.get(filltext.browser_site(job.url), "The site")
+    words = f' ("{said}")' if said else ""
+    what = f"{job.title} at {job.display_company}"
+    store.set_posting_checked(job.key)
+    state = closed_state(rec)
+    if state == "closed":
+        return {"ok": True, "closed": "confirmed"}
+    if state == "checking" and _seen_closed_before(rec["closed"]):
+        store.confirm_closed([job.key])
+        closed_notice.collect(store)
+        store.log("mail", f"{name} still has no page for {what}{words}: closed", jobs=[job.key])
+        return {"ok": True, "closed": "confirmed"}
+    if store.set_closed(job.key, True):
+        store.add_note(job.key, f"{name} says the posting was removed{words}: may have closed")
+        store.log("mail", f"{name} no longer has {what}{words}: may have closed, looked at again in a day",
+                  jobs=[job.key])
+    return {"ok": True, "closed": "checking"}
+
+
 def report(store: Store, body: dict) -> dict:
     """What the extension says happened, in the Activity tab (and for a read that gave no text, on the job, so it isn't
-    handed over again at once): {outcome: no_text|trouble|cancelled, key, site, reason} or
+    handed over again at once): {outcome: no_text|trouble|cancelled, key, site, reason},
+    {outcome: gone, key, site, gone_text} (the job's page says it was removed: see _gone; a read's or a re-check's) or
     {event: paused|resumed|off|on, reason}. A stop for the day is `paused` with the extension's own words, and is
     worth a look (notable)."""
     event, outcome = str(body.get("event") or ""), str(body.get("outcome") or "")
@@ -235,6 +269,8 @@ def report(store: Store, body: dict) -> dict:
     site = SITE_LABELS.get(str(body.get("site") or ""), "")
     key = str(body.get("key") or "")
     job = store.job(key) if key else None
+    if outcome == GONE:
+        return _gone(store, job, " ".join(str(body.get("gone_text") or "").split())[:200]) if job else {"ok": True}
     if body.get("checked") is True or body.get("kind") == "recheck":
         return _report_recheck(store, job, body, outcome, site, reason)
     if outcome:

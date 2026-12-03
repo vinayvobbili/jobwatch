@@ -68,6 +68,14 @@ Hiring Lab
 """
 
 SIGN_IN = "Sign in to see who you already know at Initech\n\nJoin now\n\nSign in\n"
+# A removed job's page as each site draws it: the site's menus, the words, a way back, and nothing about the job
+REMOVED_LINKEDIN = ("Skip to main content\nHome\nMy Network\nJobs\nMessaging\nNotifications\nMe\nFor Business\n"
+                    "Unable to load the page\nJob id provided may not be valid or the job posting has been removed.\n"
+                    "Go to Jobs\nAbout\nAccessibility\nPrivacy & Terms\n")
+NOT_FOUND_INDEED = ("Skip to main content\nHome\nCompany reviews\nFind salaries\nEmployers / Post Job\n"
+                    "We can’t find this page\n"
+                    "It looks like this page doesn't exist or isn’t available right now. Check the URL.\n"
+                    "Return home\nNeed more help? Contact us\n")
 CAPTCHA = "Just a moment...\n\nVerify you are human by completing the action below.\n"
 
 

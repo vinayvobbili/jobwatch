@@ -64,6 +64,46 @@ def test_today_shows_how_far_reading_has_got_and_when_the_next_read_is(browser, 
         page.close()
 
 
+# Draws the chip for each (done, planned, seconds to the next read) and gives back, for each, the chip's box, its buttons'
+# and the next thing in the row's left edge, and the line as read; the status goes straight to the page as the bridge sends it.
+STEADY = """async (cases) => {
+  const out = [];
+  for (const [done, planned, secs] of cases) {
+    const status = { state: 'waiting', done, planned, nextAt: Date.now() + secs * 1000 - 300, reason: '', buttons: ['pause', 'off'] };
+    window.postMessage({ type: 'jobwatch:auto-read-status', status }, location.origin);
+    await new Promise(r => setTimeout(r, 60));
+    const chip = document.getElementById('autoread'), box = chip.getBoundingClientRect();
+    let next = chip.nextElementSibling;
+    while (next && !next.getClientRects().length) next = next.nextElementSibling;
+    out.push({ line: chip.querySelector('[role=status]').innerText, left: box.left, width: box.width, height: box.height,
+      buttons: [...chip.querySelectorAll('button')].map(b => b.getBoundingClientRect().left),
+      next: next ? next.getBoundingClientRect().left : null });
+  }
+  return out;
+}"""
+
+
+def test_the_chip_and_what_sits_beside_it_hold_still_while_the_countdown_and_count_change(browser, server, alert_jobs):
+    page = open_today(browser, server, WAITING)
+    try:
+        sync_api.expect(page.locator("#autoread")).to_contain_text("next in")
+        cases = [[3, 12, 4], [9, 50, 9], [17, 50, 10], [17, 50, 59], [17, 50, 7], [17, 50, 120], [17, 50, 600], [10, 50, 1]]
+        drawn = page.evaluate(STEADY, cases)
+        lines = [d["line"] for d in drawn]
+        assert lines[:3] == ["Reading postings: 3 of 12 today · next in 4s", "Reading postings: 9 of 50 today · next in 9s",
+                             "Reading postings: 17 of 50 today · next in 10s"]  # the words read as ever
+        assert lines[5:7] == ["Reading postings: 17 of 50 today · next in 2m", "Reading postings: 17 of 50 today · next in 10m"]
+        first = drawn[0]
+        assert first["next"] is not None  # something sits to its right in the row
+        for d in drawn[1:]:
+            for k in ("left", "width", "height", "next"):
+                assert d[k] == pytest.approx(first[k], abs=0.5), (d["line"], k)
+            assert d["buttons"] == pytest.approx(first["buttons"], abs=0.5), d["line"]
+        assert page.errors == []
+    finally:
+        page.close()
+
+
 def test_pause_resume_and_off_go_to_the_extension_and_the_chip_follows_its_answer(browser, server, alert_jobs):
     page = open_today(browser, server, WAITING)
     try:
@@ -89,7 +129,8 @@ def test_a_stop_for_the_day_is_said_in_amber_with_why_and_the_way_back(browser, 
         chip = page.locator("#autoread")
         sync_api.expect(chip).to_contain_text("Auto-read paused: LinkedIn asked for a sign-in. Resumes tomorrow, or press Resume after you check LinkedIn.")
         assert chip.get_attribute("data-state") == "stopped"
-        assert [b.inner_text() for b in chip.locator("button").all()] == ["Resume", "Off"]
+        assert [b.inner_text() for b in chip.locator("button").all()] == ["Resume", "Off"]  # an older extension: no pages, no kept tab
+        assert not chip.locator(".ar-pages").is_visible()
     finally:
         page.close()
 
@@ -176,7 +217,67 @@ console.log(JSON.stringify([B.statusMessage({{ ok: true, paired: true, state: 'w
     assert r.returncode == 0, r.stderr
     status, none = json.loads(r.stdout)
     assert status == {"state": "waiting", "done": 7, "planned": 9, "nextAt": 5, "reads": 5, "rechecks": 2, "cap": 50,
-                      "reason": "", "buttons": ["pause"]} and none is None
+                      "reason": "", "buttons": ["pause"], "pages": [], "kept": None} and none is None
+
+
+@needs_node
+def test_the_bridge_passes_a_stops_pages_with_job_site_links_only_and_whether_its_tab_is_open(tmp_path):
+    js = tmp_path / "bridge.js"
+    js.write_text(f"""const B = require({json.dumps(str(EXT / 'page-bridge.js'))});
+const page = (url) => ({{ site: 'linkedin', url, title: 'Platform Engineer', company: 'Initech', reason: 'the page went somewhere else', tabId: 7 }});
+console.log(JSON.stringify(B.statusMessage({{ ok: true, paired: true, state: 'stopped', buttons: ['resume', 'off'],
+  pages: [page('https://www.linkedin.com/jobs/view/4000000001/'), page('javascript:alert(1)'), page('http://www.indeed.com/viewjob?jk=1'),
+    page('https://www.indeed.com.example/viewjob'), 'nonsense', null],
+  kept: {{ site: 'linkedin', name: 'LinkedIn', open: true, tabId: 7 }} }}).status));""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    status = json.loads(r.stdout)
+    assert [p["url"] for p in status["pages"]] == ["https://www.linkedin.com/jobs/view/4000000001/", "", "", ""]
+    assert status["pages"][0] == {"url": "https://www.linkedin.com/jobs/view/4000000001/", "title": "Platform Engineer",
+                                  "company": "Initech", "reason": "the page went somewhere else"}
+    assert status["kept"] == {"name": "LinkedIn", "open": True}
+
+
+STOPPED_PAGES = ('{ state: "stopped", done: 4, planned: 12, nextAt: 0, buttons: ["resume", "off"], '
+                 'reason: "Auto-read paused: 2 pages in a row had no posting text. Resumes tomorrow, or press Resume after you check LinkedIn.", '
+                 'pages: [{ url: "https://www.linkedin.com/jobs/view/4000000001/", title: "Platform Engineer", company: "Initech", '
+                 'reason: "the page didn\'t show a posting in time." }, { url: "https://www.linkedin.com/jobs/view/4000000002/", '
+                 'title: "Data Engineer", company: "Globex", reason: "the page went somewhere else" }], kept: { name: "LinkedIn", open: true } }')
+
+
+def test_a_stop_lists_the_pages_behind_it_and_open_the_tab_asks_the_extension(browser, server, alert_jobs):
+    page = open_today(browser, server, STOPPED_PAGES)
+    try:
+        chip = page.locator("#autoread")
+        sync_api.expect(chip).to_contain_text("2 pages in a row had no posting text")
+        links = chip.locator(".ar-pages a")
+        sync_api.expect(links).to_have_count(2)
+        assert [a.get_attribute("href") for a in links.all()] == ["https://www.linkedin.com/jobs/view/4000000001/",
+                                                                  "https://www.linkedin.com/jobs/view/4000000002/"]
+        assert links.first.get_attribute("target") == "_blank" and links.first.get_attribute("rel") == "noopener"
+        items = [li.inner_text() for li in chip.locator(".ar-pages li").all()]
+        assert items == ["↗Platform Engineer · Initech — the page didn't show a posting in time",
+                         "↗Data Engineer · Globex — the page went somewhere else"]
+        assert [b.inner_text() for b in chip.locator("button").all()] == ["Open the tab", "Resume", "Off"]
+        chip.locator("button", has_text="Open the tab").click()
+        page.wait_for_function("() => window.autoCommands.includes('open-tab')")
+        page.wait_for_timeout(1200)  # the chip is redrawn every second: the links stay the same elements
+        assert links.count() == 2 and page.errors == []
+    finally:
+        page.close()
+
+
+def test_no_open_the_tab_when_the_kept_tab_is_gone_and_no_list_when_reading(browser, server, alert_jobs):
+    page = open_today(browser, server, STOPPED_PAGES.replace("open: true", "open: false"))
+    try:
+        chip = page.locator("#autoread")
+        sync_api.expect(chip.locator(".ar-pages a")).to_have_count(2)  # the pages are still one click away
+        assert [b.inner_text() for b in chip.locator("button").all()] == ["Resume", "Off"]
+        chip.locator("button", has_text="Resume").click()
+        sync_api.expect(chip).to_contain_text("Reading postings: 4 of 12 today")
+        assert not chip.locator(".ar-pages").is_visible() and chip.locator(".ar-pages a").count() == 0
+    finally:
+        page.close()
 
 
 @needs_node

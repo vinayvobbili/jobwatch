@@ -136,8 +136,16 @@ pages in a row with no posting on them. The extension's badge shows "!", and the
 
 Auto-read paused: LinkedIn asked for a sign-in. Resumes tomorrow, or press Resume after you check LinkedIn.
 
-The tab that showed the trouble is left open so you can look at it. Sign in or solve the check yourself, then press
-**Resume** if you want it to go on today. It never signs in or solves a check for you.
+The tab that showed the trouble is left open behind your others so you can look at it: **Open the tab** on Today's
+notice (or in the side panel) brings it to the front. Under the notice, Today lists the pages that led to the stop, each
+a link to the job's page with why it had no posting ("the page didn't show a posting in time", "the page went
+somewhere else"). Sign in or solve the check yourself, then press **Resume** if you want it to go on today. It never
+signs in or solves a check for you.
+
+A page that says the posting is gone is not trouble: LinkedIn's "Job id provided may not be valid or the job posting
+has been removed." and Indeed's "We can't find this page" (or a 404) are the site's answer about that job. jobwatch
+marks the job as may have closed, which takes it off Today and the reading list, and reading goes on. A day later the
+page is re-checked: still gone, and the job counts as closed; the posting back, and the mark is cleared.
 
 ## Watching it and turning it off
 

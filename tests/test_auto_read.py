@@ -925,3 +925,78 @@ console.log(JSON.stringify({{ first: first.id, second: second.id, indeed: indeed
     assert sorted(got["kept"]) == ["indeed", "linkedin"]  # one for each site, the other's untouched
     assert got["kept"]["linkedin"]["tabId"] == got["second"] and got["kept"]["indeed"]["tabId"] == got["indeed"]
     assert got["removed"] == got["afterSecond"]["removed"]
+
+
+# --- a page that says its posting is gone, and the pages a stop lists ---------------------------------------------------
+
+REMOVED = "Job id provided may not be valid or the job posting has been removed."
+
+
+@needs_node
+def test_a_removed_posting_is_an_answer_it_never_counts_toward_the_stop_and_starts_the_count_again(tmp_path):
+    got = run_pure(tmp_path, """const L = A.limitsFrom();
+const cur = (n) => ({ site: 'linkedin', url: `https://www.linkedin.com/jobs/view/${4000000000 + n}/`, title: `Job ${n}`, company: 'Umbrella' });
+const go = (s, kind, n, reason = 'no text') => A.afterRead({ ...s, current: cur(n) }, { kind, site: 'linkedin', reason }, 0, L);
+const s0 = A.freshState('d');
+const gones = go(go(go(s0, 'gone', 1), 'gone', 2), 'gone', 3);
+const between = go(go(go(s0, 'no_text', 1), 'gone', 2), 'no_text', 3);
+console.log(JSON.stringify({ gones: [gones.noText, gones.pausedDay, gones.noTextPages], between: [between.noText, between.pausedDay, between.noTextPages.map((p) => p.title)] }));""")
+    assert got["gones"] == [0, "", []]
+    assert got["between"] == [1, "", ["Job 3"]]
+
+
+@needs_node
+def test_a_stop_keeps_the_pages_behind_it_with_why_and_resume_or_a_new_day_forgets_them(tmp_path):
+    got = run_pure(tmp_path, """const L = A.limitsFrom();
+const cur = (n) => ({ site: 'linkedin', url: `https://www.linkedin.com/jobs/view/${4000000000 + n}/`, title: `Job ${n}`, company: 'Umbrella' });
+const go = (s, outcome, n) => A.afterRead({ ...s, current: cur(n) }, { site: 'linkedin', ...outcome }, 0, L);
+const s0 = A.freshState('d');
+const two = go(go(s0, { kind: 'no_text', reason: "the page didn't show a posting in time" }, 1), { kind: 'no_text', reason: 'the page went somewhere else' }, 2);
+const wall = go(s0, { kind: 'trouble', trouble: { kind: 'signin', why: 'LinkedIn asked for a sign-in' } }, 4);
+const view = (s) => A.view(s, { limits: L, day: 'd' }).pages;
+console.log(JSON.stringify({ two: view(two), wall: view(wall), running: view(go(s0, { kind: 'no_text', reason: 'x' }, 1)),
+  resumed: A.command(two, 'resume', 1, L), tomorrow: A.rollDay(two, 'e'), before: A.view({ ...two, pausedPages: undefined }, { limits: L, day: 'd' }).pages }));""")
+    assert got["two"] == [
+        {"site": "linkedin", "url": "https://www.linkedin.com/jobs/view/4000000001/", "title": "Job 1", "company": "Umbrella", "reason": "the page didn't show a posting in time"},
+        {"site": "linkedin", "url": "https://www.linkedin.com/jobs/view/4000000002/", "title": "Job 2", "company": "Umbrella", "reason": "the page went somewhere else"},
+    ]
+    assert got["wall"] == [{"site": "linkedin", "url": "https://www.linkedin.com/jobs/view/4000000004/", "title": "Job 4", "company": "Umbrella", "reason": "LinkedIn asked for a sign-in"}]
+    assert got["running"] == []  # no stop: nothing listed
+    for s in (got["resumed"], got["tomorrow"]):
+        assert s["pausedPages"] == [] and s["noTextPages"] == [] and s["noText"] == 0 and s["pausedDay"] == ""
+    assert got["before"] == []  # a state saved by an older version has no pages: none, not an error
+
+
+@needs_node
+def test_the_worker_reports_a_removed_posting_closes_its_tab_and_reads_on(tmp_path):
+    got = worker_case(tmp_path, f"""jobwatch.jobs = [li(1), li(2), li(3)]; jobwatch.waiting = 3;
+await ready();
+for (let i = 0; i < 2; i++) {{ await A.tick(); await A.onFailed({{ error: 'the posting is gone.', wall: '', gone: {json.dumps(REMOVED)} }}, sender(lastTab())); at(181000); }}
+await A.tick();
+const s = state();
+console.log(JSON.stringify({{ removed, tabs: tabs.length, stopped: s.pausedDay === s.day, noText: s.noText, badge: badge[badge.length - 1], reports: reports(), kept: session.autoReadKept || null }}));""")
+    assert got["removed"] == [100, 101] and got["tabs"] == 3  # both closed, and the third page opened: no stop
+    assert got["stopped"] is False and got["noText"] == 0 and got["badge"] == "" and got["kept"] is None
+    assert got["reports"][0] == {"outcome": "gone", "key": "manual:umbrella:job-1", "site": "linkedin", "reason": "the posting is gone.", "gone_text": REMOVED}
+    assert [r.get("outcome") or r.get("event") for r in got["reports"]] == ["gone", "gone"]
+
+
+@needs_node
+def test_a_removed_posting_on_a_re_check_says_it_is_a_re_check(tmp_path):
+    got = worker_case(tmp_path, f"""jobwatch.jobs = [rc(1)]; jobwatch.waiting = 1;
+await ready(); await A.tick();
+await A.onFailed({{ error: 'gone.', wall: '', gone: {json.dumps(REMOVED)} }}, sender(lastTab()));
+console.log(JSON.stringify(reports()));""")
+    assert got == [{"outcome": "gone", "key": "manual:umbrella:job-1", "site": "linkedin", "reason": "gone.", "kind": "recheck", "gone_text": REMOVED}]
+
+
+@needs_node
+def test_the_status_of_a_stop_lists_its_pages_and_the_kept_tab(tmp_path):
+    got = worker_case(tmp_path, f"""{JOBS}
+{PAUSES['no_text']}
+console.log(JSON.stringify(await A.status()));""")
+    assert got["state"] == "stopped" and got["kept"] == {"site": "linkedin", "name": "LinkedIn", "open": True}
+    assert [(p["url"], p["title"], p["company"], p["reason"]) for p in got["pages"]] == [
+        ("https://www.linkedin.com/jobs/view/4000000001/", "Job 1", "Umbrella", "no posting text"),
+        ("https://www.linkedin.com/jobs/view/4000000002/", "Job 2", "Umbrella", "no posting text"),
+    ]  # the job's own address, without the reader's marker: opening it reads nothing

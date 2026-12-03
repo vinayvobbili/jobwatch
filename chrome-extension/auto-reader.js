@@ -9,8 +9,10 @@
  * used window, once, with the reader's marker in its address; nothing is clicked or scrolled and no link is followed.
  * The tab closes as soon as the text is copied. When a page needs a person (a sign-in, a security check, an account notice,
  * or two pages in a row with no posting text) the tab stays open behind the others, and its id is kept in session storage
- * ("autoReadKept", one tab for each site): the panel's "Open the tab" button brings it to the front, and Resume or the
- * next day closes it, but only while it is that tab and still on that site: a tab the person took elsewhere is theirs.
+ * ("autoReadKept", one tab for each site): the panel's and jobwatch's page's "Open the tab" button brings it to the front,
+ * and Resume or the next day closes it, but only while it is that tab and still on that site: a tab the person took
+ * elsewhere is theirs. The stop also lists the pages that led to it, with why each had no posting (JWAuto.view's
+ * `pages`), so a page closed earlier is one click away too.
  */
 import { ApiError, api, getSettings } from './lib.js';
 
@@ -218,6 +220,7 @@ async function end(s, outcome, { close }) {
   const base = { key: cur.key, site: cur.site, reason: outcome.reason || '', ...(cur.kind === 'recheck' ? { kind: 'recheck' } : {}) };
   if (outcome.kind === 'recheck') await report({ ...base, checked: true, closed: outcome.closed, closed_text: outcome.closed_text });
   if (outcome.kind === 'no_text' || outcome.kind === 'cancelled') await report({ outcome: outcome.kind, ...base });
+  if (outcome.kind === 'gone') await report({ outcome: 'gone', ...base, gone_text: outcome.gone });
   if (outcome.kind === 'trouble') await report({ outcome: 'trouble', ...base, reason: outcome.trouble.why });
   if (next.pausedDay === next.day && s.pausedDay !== s.day) await report({ event: 'paused', site: cur.site, reason: next.pausedReason });
 }
@@ -284,15 +287,19 @@ export function onRecheck(msg, sender) {
 }
 
 /** The page showed no posting: a sign of trouble (a sign-in or security page, HTTP 429/999/403, an account notice) stops
- * the day and leaves the tab open for the person; a page that is only empty counts toward two in a row. */
+ * the day and leaves the tab open for the person; a page that says its posting is gone (removed, not found: `gone`) is
+ * the site's answer about the job, sent to jobwatch, which marks it as may-have-closed; a page that is only empty counts
+ * toward two in a row. */
 export function onFailed(msg, sender) {
   return serial(async () => {
     const s = await load();
     const cur = s.current;
     if (!cur || cur.tabId !== sender.tab.id) return {};
     const trouble = JWAuto.troubleFromPage(cur.site, { status: msg.status, wall: msg.wall });
+    const reason = String(msg.error || 'the page had no posting text');
     if (trouble) await end(s, { kind: 'trouble', site: cur.site, trouble }, { close: false });
-    else await end(s, { kind: 'no_text', site: cur.site, reason: String(msg.error || 'the page had no posting text') }, { close: true });
+    else if (msg.gone) await end(s, { kind: 'gone', site: cur.site, reason, gone: String(msg.gone).slice(0, 200) }, { close: true });
+    else await end(s, { kind: 'no_text', site: cur.site, reason }, { close: true });
     return {};
   });
 }

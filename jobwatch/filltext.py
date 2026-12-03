@@ -84,6 +84,8 @@ def posting_from_page(site: str, page_text: str) -> PagePosting:
         if len(text) >= MIN_TEXT:
             said = closed_phrases.notice_in(page_text[:s.start()])  # the top card: everything above the description
             return PagePosting(site, text, bool(said), said)
+    if said := closed_phrases.gone(page_text):
+        raise PageError(f"{SITES[site]} no longer has the posting: its page says \"{said.rstrip('. ')}\"")
     for pattern, why in _WALL:
         if pattern.search(page_text[:3000]):
             raise PageError(f"{SITES[site]} didn't show the posting: {why}")

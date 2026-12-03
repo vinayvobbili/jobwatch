@@ -10,7 +10,8 @@
  *  - small: at most 25 reads a day for each site, and 50 a day for both together, whatever any setting says,
  *  - polite: nothing is read while the person is active on a LinkedIn or Indeed tab,
  *  - careful: the first sign of trouble (a sign-in or security page, HTTP 403/429/999, an account notice, two pages in a
- *    row with no posting) stops the reading for the rest of the day, until the person presses Resume.
+ *    row with no posting) stops the reading for the rest of the day, until the person presses Resume. A page that says
+ *    its posting was removed or can't be found is not one of those: it is the site's answer about that job.
  *
  * The state is a plain object kept in chrome.storage.local by auto-reader.js, which does the tabs, alarms and calls;
  * nothing here touches chrome.* or the clock, so tests/test_auto_read.py runs it all with node. A classic script, like
@@ -60,15 +61,18 @@
   /** What the state is before anything has been read. `mode` is the person's own switch: on, paused or off. */
   function freshState(day) {
     return {
-      day, linkedin: 0, indeed: 0, rechecks: 0, tried: [], noText: 0, mode: 'on', nextAt: 0, current: null,
-      pausedDay: '', pausedKind: '', pausedReason: '', pausedSite: '', queued: 0, serverOn: null, deferred: false, last: null,
+      day, linkedin: 0, indeed: 0, rechecks: 0, tried: [], noText: 0, noTextPages: [], mode: 'on', nextAt: 0, current: null,
+      pausedDay: '', pausedKind: '', pausedReason: '', pausedSite: '', pausedPages: [], queued: 0, serverOn: null, deferred: false, last: null,
     };
   }
+
+  // What the day's stop clears: the stop itself, and the pages that led to it
+  const NO_STOP = { pausedDay: '', pausedKind: '', pausedReason: '', pausedSite: '', pausedPages: [], noText: 0, noTextPages: [] };
 
   /** The state on `day`: a new day starts the counters again and clears the day's stop (it "resumes tomorrow"). */
   function rollDay(state, day) {
     if (state.day === day) return state;
-    return { ...state, day, linkedin: 0, indeed: 0, rechecks: 0, tried: [], noText: 0, pausedDay: '', pausedKind: '', pausedReason: '', pausedSite: '' };
+    return { ...state, day, linkedin: 0, indeed: 0, rechecks: 0, tried: [], ...NO_STOP };
   }
 
   /** The reads left today: { linkedin, indeed }, each under its own cap and both under the ceiling for the two together. */
@@ -142,8 +146,17 @@
     return `Auto-read paused: ${why}. Resumes tomorrow, or press Resume after you check ${SITES[site] || 'the site'}.`;
   }
 
-  function stopped(state, trouble, site) {
-    return { ...state, pausedDay: state.day, pausedKind: trouble.kind, pausedReason: stopText(trouble.why, site), pausedSite: SITES[site] ? site : '' };
+  /** The day's stop. `pages`: the pages that led to it, each { site, url, title, company, reason }, for the person to open. */
+  function stopped(state, trouble, site, pages = []) {
+    return { ...state, pausedDay: state.day, pausedKind: trouble.kind, pausedReason: stopText(trouble.why, site), pausedSite: SITES[site] ? site : '', pausedPages: pages };
+  }
+
+  /** The page being read, as the person would open it (the job's own address, without the reader's marker), with why it
+   * gave no posting; null when nothing was being read. */
+  function pageOf(current, reason) {
+    if (!current) return null;
+    const str = (v, n) => String(v || '').slice(0, n);
+    return { site: str(current.site, 20), url: str(current.url, 500), title: str(current.title, 200), company: str(current.company, 200), reason: str(reason, 300) };
   }
 
   const FRONT_PAGES = { linkedin: 'https://www.linkedin.com/', indeed: 'https://www.indeed.com/' };
@@ -165,18 +178,25 @@
   }
 
   /**
-   * The state after a read ended: { kind: 'read' | 'no_text' | 'trouble' | 'cancelled' | 'error', site, trouble? }.
-   * The next read waits a fresh random pause whatever happened. Trouble stops the day; so do two pages in a row with no
-   * posting text (a read, or a page that could not be reached, in between starts the count again).
+   * The state after a read ended: { kind: 'read' | 'recheck' | 'gone' | 'no_text' | 'trouble' | 'cancelled' | 'error',
+   * site, reason?, trouble? }. The next read waits a fresh random pause whatever happened. Trouble stops the day; so do
+   * two pages in a row with no posting text (a read, a re-check's answer or a page that says its posting is gone, in
+   * between, starts the count again: each is the site answering about the job). A page that says its posting is gone
+   * (removed, not found) is an answer, never a page with no text: jobwatch marks the job as may-have-closed. The stop
+   * keeps the pages that led to it (pausedPages), with why each had no posting, for the person to open.
    */
   function afterRead(state, outcome, now, limits, rand = Math.random) {
     let next = { ...state, current: null, nextAt: now + pauseMs(limits, rand), deferred: false };
-    if (outcome.kind === 'read' || outcome.kind === 'recheck') return { ...next, noText: 0 };
-    if (outcome.kind === 'trouble') return stopped(next, outcome.trouble, outcome.site);
+    if (outcome.kind === 'read' || outcome.kind === 'recheck' || outcome.kind === 'gone') return { ...next, noText: 0, noTextPages: [] };
+    if (outcome.kind === 'trouble') {
+      const page = pageOf(state.current, outcome.trouble.why);
+      return stopped(next, outcome.trouble, outcome.site, page ? [page] : []);
+    }
     if (outcome.kind === 'no_text') {
-      next = { ...next, noText: state.noText + 1 };
+      const page = pageOf(state.current, outcome.reason || 'the page had no posting text');
+      next = { ...next, noText: state.noText + 1, noTextPages: [...(state.noTextPages || []), ...(page ? [page] : [])].slice(-LIMITS.NO_TEXT_STOP) };
       if (next.noText >= LIMITS.NO_TEXT_STOP) {
-        return stopped(next, { kind: 'no_text', why: `${LIMITS.NO_TEXT_STOP} pages in a row had no posting text` }, outcome.site);
+        return stopped(next, { kind: 'no_text', why: `${LIMITS.NO_TEXT_STOP} pages in a row had no posting text` }, outcome.site, next.noTextPages);
       }
     }
     return next;
@@ -190,7 +210,8 @@
       ...state, [job.site]: state[job.site] + 1, rechecks: (state.rechecks || 0) + (recheck ? 1 : 0),
       tried: [...state.tried, job.key].slice(-TRIED_KEPT),
       queued: Math.max(0, (state.queued || 0) - 1), // this one is no longer waiting
-      current: { tabId, key: job.key, site: job.site, id: job.id || '', kind: recheck ? 'recheck' : 'read', startedAt: now },
+      current: { tabId, key: job.key, site: job.site, id: job.id || '', kind: recheck ? 'recheck' : 'read', startedAt: now,
+        url: String(job.url || ''), title: String(job.title || ''), company: String(job.company || '') }, // for the stop's list of pages
       // a provisional wait, in case this worker is stopped before the page answers
       nextAt: now + LIMITS.TAB_MS + pauseMs(limits, rand), deferred: false,
     };
@@ -227,14 +248,15 @@
     switch (name) {
       case 'pause': return { ...state, mode: 'paused' };
       case 'off': return { ...state, mode: 'off' };
-      case 'resume': return { ...again, mode: 'on', pausedDay: '', pausedKind: '', pausedReason: '', pausedSite: '', noText: 0 };
+      case 'resume': return { ...again, mode: 'on', ...NO_STOP };
       case 'on': return { ...again, mode: 'on' };
       default: throw new Error(`unknown command ${name}`);
     }
   }
 
-  /** What the popup and the jobwatch page show: { state, done, planned, nextAt, reason, buttons, reads, rechecks, cap }.
-   * state: disabled (jobwatch's setting is off), off, paused, stopped, capped, reading, deferred, empty or waiting. */
+  /** What the popup and the jobwatch page show: { state, done, planned, nextAt, reason, pages, buttons, reads, rechecks,
+   * cap }. state: disabled (jobwatch's setting is off), off, paused, stopped, capped, reading, deferred, empty or waiting.
+   * pages: for a stop, the pages that led to it (see stopped), else []. */
   function view(state, ctx) {
     const done = state.linkedin + state.indeed;
     const left = remaining(state, ctx.limits);
@@ -254,6 +276,7 @@
     const rechecks = Math.min(done, state.rechecks || 0);
     return {
       state: name, done, planned, nextAt: state.nextAt, reason: name === 'stopped' ? state.pausedReason : '', buttons,
+      pages: name === 'stopped' ? (state.pausedPages || []) : [],
       reads: done - rechecks, rechecks, cap: Math.min(LIMITS.TOTAL_MAX, 2 * ctx.limits.perDay),
     };
   }
@@ -281,7 +304,7 @@
 
   const api = {
     LIMITS, SITES, limitsFrom, localDay, freshState, rollDay, remaining, pauseMs, pick, onJobSite, troubleFromUrl,
-    troubleFromPage, stopText, FRONT_PAGES, siteOfHost, ownedTab, afterRead, opened, decide, command, view, countdown, statusLine,
+    troubleFromPage, stopText, pageOf, FRONT_PAGES, siteOfHost, ownedTab, afterRead, opened, decide, command, view, countdown, statusLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JWAuto = api;

@@ -264,6 +264,78 @@ def test_a_page_that_could_not_tell_is_never_taken_for_a_closed_one(watchlist, s
     assert entry["ok"] is False
 
 
+# --- a page that says its posting is gone (removed, not found) --------------------------------------------------------
+
+REMOVED = "Job id provided may not be valid or the job posting has been removed."
+
+
+def gone(state, key, kind=None, words=REMOVED):
+    return autoread.report(state, {"outcome": "gone", "key": key, "site": "linkedin", "reason": "the posting is gone",
+                                   "gone_text": words, **({"kind": kind} if kind else {})})
+
+
+def backdate_mark(state, key, hours):
+    stamp = (datetime.now(UTC) - timedelta(hours=hours)).isoformat(timespec="microseconds")
+    with state.db:
+        state.db.execute("UPDATE jobs SET closed=? WHERE key=?", (stamp, key))
+
+
+@pytest.mark.parametrize("kind", [None, "recheck"])
+def test_a_removed_posting_is_marked_may_have_closed_and_leaves_today_and_the_read_queue(watchlist, state, kind):
+    turn_on(watchlist)
+    key = add(state, "Platform Engineer")  # no text yet: a job to read
+    assert line(watchlist, state) == [(key, "read")]
+    assert gone(state, key, kind) == {"ok": True, "closed": "checking"}
+    rec = state.find(key)[1]
+    assert closed_state(rec) == "checking" and "says the posting was removed" in rec["note"] and REMOVED in rec["note"]
+    # an answer about the job, not a try in vain
+    assert key in state.posting_checked() and key not in state.read_tried()
+    assert line(watchlist, state) == [] and closed_notice.unseen(state) == []
+    entry = state.activity(kind="mail")[0]
+    assert entry["text"].startswith("LinkedIn no longer has Platform Engineer at Umbrella")
+    assert "may have closed" in entry["text"]
+    assert entry["ok"] is True and entry["notable"] is False and [j["key"] for j in entry["jobs"]] == [key]
+
+
+def test_a_mark_from_a_removed_posting_is_re_checked_once_it_is_old_enough_for_a_second_look(watchlist, state):
+    turn_on(watchlist)
+    key = add(state, "Platform Engineer")
+    gone(state, key)
+    assert rechecks(watchlist, state) == ([], [])  # looked at just now
+    later = datetime.now(UTC) + timedelta(days=1, hours=1)
+    assert rechecks(watchlist, state, now=later) == ([], [key])
+    assert line(watchlist, state, now=later) == [(key, "recheck")]
+
+
+def test_a_second_removed_page_a_while_later_confirms_it_and_a_queued_job_becomes_a_notice(watchlist, state):
+    turn_on(watchlist)
+    key = add(state, "Platform Engineer")
+    state.set_status([key], "queued")
+    gone(state, key)
+    assert gone(state, key, "recheck")["closed"] == "checking"  # moments later: not a second, separate look
+    backdate_mark(state, key, 7)
+    assert gone(state, key, "recheck") == {"ok": True, "closed": "confirmed"}
+    assert closed_state(state.find(key)[1]) == "closed"
+    assert [n["key"] for n in closed_notice.unseen(state)] == [key]
+    assert state.activity(kind="mail")[0]["text"].startswith("LinkedIn still has no page for Platform Engineer")
+    assert gone(state, key, "recheck") == {"ok": True, "closed": "confirmed"}  # closed for good: nothing more is said
+    assert len([e for e in state.activity(kind="mail") if "Platform Engineer" in e["text"]]) == 2
+
+
+def test_a_removed_posting_that_shows_again_on_a_re_check_is_open_again(watchlist, state):
+    turn_on(watchlist)
+    key = add(state, "Platform Engineer")
+    gone(state, key, words="We can’t find this page")
+    autoread.report(state, {"checked": True, "closed": False, "key": key, "site": "linkedin"})
+    rec = state.find(key)[1]
+    assert rec["closed"] is None and "reopened" in rec["note"]
+
+
+def test_a_removed_posting_of_a_job_jobwatch_does_not_have_is_ignored(watchlist, state):
+    assert gone(state, "manual:nobody:nothing") == {"ok": True}
+    assert state.activity(kind="mail") == []
+
+
 def test_a_re_check_of_a_job_jobwatch_does_not_have_is_ignored(watchlist, state):
     assert autoread.report(state, {"checked": True, "closed": True, "key": "manual:nobody:nothing"}) == {"ok": True}
     assert said(state) == []

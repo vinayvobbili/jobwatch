@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Fixed: **reading postings by itself stopped for the day on removed postings.** A LinkedIn job whose page says "Job id
+  provided may not be valid or the job posting has been removed." or an Indeed job that answers "We can't find this
+  page" counted as a page with no text, two of them stopped the day, and the same jobs came back every few days to
+  stop it again. Such a page is now the site's answer about that job: it is marked as may have closed (off Today and
+  the reading list), a re-check a day later confirms it, and reading goes on. Extension 0.13.6.
+- New: **the stop's notice on Today lists the pages behind it**, each a link to the job's page with why it had no
+  posting, and has **Open the tab**, which brings the tab the stop kept open to the front (before, only the side panel
+  had it, and Today showed only Resume and Off).
+- Fixed: **the "Reading postings: 17 of 50 today · next in 4s" chip made Today's row dance** as its seconds counted
+  down, digits being of different widths. Its numbers now sit in fixed-width slots of even-width figures, so the chip,
+  its buttons and what sits beside it hold still, from 9s to 10s and from minutes to seconds too. The seconds on busy
+  buttons and spinners and the loading panel's "24 / 99 seconds" hold their width the same way.
 - Fixed: **a page nobody had touched could count as in use.** Some browsers send a pointer move of their own as a page
   opens, at the corner; it no longer holds off the daily update. The note of your input now also finishes loading,
   where it could stay open for as long as the page did.

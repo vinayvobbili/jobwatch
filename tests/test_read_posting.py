@@ -12,7 +12,7 @@ import pytest
 
 from jobwatch import filltext
 
-from .test_filltext import INDEED_PAGE, LINKEDIN_PAGE, REAL_SHAPE, SIGN_IN
+from .test_filltext import INDEED_PAGE, LINKEDIN_PAGE, NOT_FOUND_INDEED, REAL_SHAPE, REMOVED_LINKEDIN, SIGN_IN
 
 SCRIPT = Path(__file__).resolve().parent.parent / "chrome-extension" / "read-posting.js"
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
@@ -465,3 +465,40 @@ def test_a_wall_on_a_re_check_is_reported_as_a_failure_not_an_answer(tmp_path):
 @needs_node
 def test_a_page_opened_any_other_way_is_not_re_checked(tmp_path):
     assert recheck_script_case(tmp_path, LINKEDIN_PAGE, hash_="") == []
+
+
+# --- a page that says its posting is gone (removed, not found): an answer about the job, never a wall ------------------
+
+
+@needs_node
+def test_a_removed_posting_is_gone_on_a_read_and_a_re_check_and_never_closed_or_a_wall(tmp_path):
+    got = run_js(tmp_path, f"""const page = (t) => ({{ body: {{ innerText: t }}, querySelector: () => null, querySelectorAll: () => [] }});
+console.log(JSON.stringify([R.readPage(page({json.dumps(REMOVED_LINKEDIN)}), {json.dumps(LI)}),
+  R.recheckPage(page({json.dumps(REMOVED_LINKEDIN)}), {json.dumps(RECHECK)}),
+  R.readPage(page({json.dumps(NOT_FOUND_INDEED)}), {json.dumps(IN)})]));""")
+    read, recheck, indeed = got
+    words = "Job id provided may not be valid or the job posting has been removed."
+    assert read == {"error": f'the posting is gone: the page says "{words[:-1]}"', "wall": "", "gone": words}
+    assert recheck == {"error": read["error"], "wall": "", "gone": words} and "closed" not in recheck
+    assert indeed["gone"] == "We can’t find this page" and indeed["wall"] == ""
+
+
+@needs_node
+def test_a_404_with_no_posting_is_gone_but_a_wall_or_a_page_still_drawing_is_not(tmp_path):
+    got = run_js(tmp_path, """const empty = { error: "the page has no posting text on it (is it the job's own page?)", wall: '' };
+const wall = { error: 'it asks to sign in', wall: 'signin' };
+console.log(JSON.stringify([R.goneOf(empty, 404), R.goneOf(empty, 410), R.goneOf(empty, 200), R.goneOf(empty, 0), R.goneOf(wall, 404),
+  R.goneOf({ text: 'a posting' }, 404), R.failure(empty, 404), R.failure(empty, 200), R.failure(wall, 0)]));""")
+    assert got[:6] == ["the site answered HTTP 404", "the site answered HTTP 410", "", "", "", ""]
+    assert got[6] == {"error": "the posting is gone: the site answered HTTP 404.", "status": 404, "wall": "", "gone": "the site answered HTTP 404"}
+    assert got[7] == {"error": "the page has no posting text on it (is it the job's own page?).", "status": 200, "wall": ""}
+    assert got[8] == {"error": "it asks to sign in.", "status": 0, "wall": "signin"}
+
+
+@needs_node
+@pytest.mark.parametrize("hash_", ["#jobwatch-read", "#jobwatch-recheck"])
+def test_the_page_script_reports_a_removed_posting_as_gone_once_and_leaves_the_tab(tmp_path, hash_):
+    [failed] = recheck_script_case(tmp_path, REMOVED_LINKEDIN, hash_=hash_)
+    assert failed["type"] == "readFailed" and failed["wall"] == ""
+    assert failed["gone"] == "Job id provided may not be valid or the job posting has been removed."
+    assert failed["error"].startswith("the posting is gone: the page says")

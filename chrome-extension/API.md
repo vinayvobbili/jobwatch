@@ -314,6 +314,13 @@ Either `{"outcome": "no_text" | "trouble" | "cancelled", "key": "…", "site": "
 read <title> at <company> from linkedin.com: <reason>") or `{"event": "paused" | "resumed" | "off" | "on", "reason":
 "…"}`; a `paused` with a reason is a stop for the day, logged as worth a look. → `{"ok": true}`; anything else `400`.
 
+A page that says its posting is gone (0.13.6: LinkedIn's "…the job posting has been removed.", Indeed's "We can't find
+this page" or a 404), on a read or a re-check: `{"outcome": "gone", "key": "…", "site": "linkedin", "reason": "…",
+"gone_text": "the page's words"}`. The first one marks the job closed but not confirmed ("may have closed": off Today and
+the read queue, re-checked a day later), a later one confirms it (a queued job or application becomes a
+closed-posting notice), and a re-check that finds the posting again clears it. → `{"ok": true, "closed": "checking" |
+"confirmed"}`. An older jobwatch answers `400`, which the extension ignores.
+
 A re-check's answer (0.13.4): `{"checked": true, "closed": true | false, "closed_text": "…", "key": "…", "site":
 "linkedin"}`. Closed marks the job closed the way Read posting does (confirmed: the site's own page said so; a queued job
 or application becomes a closed-posting notice) and open notes the look (not again for 24 hours; a mark seen once is

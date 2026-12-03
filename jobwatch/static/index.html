@@ -397,6 +397,11 @@ button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-
 .spin-note { color: var(--muted); }
 .spin-note:empty { display: none; }
 .spin-clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A counting line's numbers (steadyNumbers in the script): each run of digits in a slot the width of its hidden ghost
+   of zeros, so a countdown or a clock going 9 to 10 never pushes what sits beside it */
+.steady { font-variant-numeric: tabular-nums; }
+.steady-n { display: inline-block; min-width: calc(var(--n, 2) * (1ch + .08em)); text-align: right; }
+.steady-u { display: inline-block; min-width: .95em; }
 .spin-clock.slow { font-style: italic; }
 .busy-note .spin-clock { color: var(--muted); }
 .btn .spin-clock { opacity: .85; }
@@ -2578,6 +2583,13 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .autoread[data-state="reading"] .ar-dot, .autoread[data-state="waiting"] .ar-dot { animation: pulse 2.4s ease-in-out infinite; }
 .autoread .ar-buttons { display: inline-flex; gap: 4px; }
 .autoread .ar-buttons .btn { padding: 1px 10px; font-size: 12.5px; border-radius: 12px; }
+/* a stop's pages: a link to each job's page and why it had no posting, under the line */
+.autoread .ar-pages { flex-basis: 100%; margin: 0 0 4px 18px; padding: 0; list-style: none; display: grid; gap: 3px; font-weight: 400; font-size: 13px; }
+.autoread .ar-pages[hidden] { display: none; }
+.autoread .ar-pages a { color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--k) 55%, transparent); text-underline-offset: 2px; }
+.autoread .ar-pages a:hover { text-decoration-color: var(--k); }
+.autoread .ar-go { color: var(--k); margin-right: 4px; }
+.autoread .ar-why { color: var(--muted); }
 .autoread::after { content: ""; position: absolute; inset: 0 auto 0 -60%; width: 40%; pointer-events: none;
   background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transition: left .6s; }
 .autoread:hover::after { left: 120%; }
@@ -3372,6 +3384,20 @@ function setToggle(b, on) {
 // browser's last 5 runs of that kind (rememberUsual, by stop(true)). Past it by half (and 10s), the ticker says
 // "taking longer than usual" in the same calm voice; it is never an error.
 // SPINNER-CLOCK-START
+// A line that counts (a countdown, a clock, "17 of 50") holds its width while the numbers change, so nothing beside it
+// moves: each run of digits sits in a slot as wide as the widest it could be ("00" at least: 9s to 10s keeps its width),
+// drawn in tabular figures, right-aligned, and a unit right after it ("4s", "2m") in a slot as wide as "m", so a
+// countdown going from minutes to seconds keeps its width too (CSS .steady-n, .steady-u: inline blocks, so the text
+// reads the same as before: textContent, innerText and screen readers see only the words and digits).
+function steadyNumbers(el, text) {
+  text = String(text);
+  if (el.textContent === text) return;
+  el.replaceChildren(h("span", { class: "steady" }, ...text.split(/(\d+)/).flatMap((part, i) => {
+    if (i % 2) return [h("span", { class: "steady-n", style: `--n:${Math.max(2, part.length)}` }, part)];
+    const unit = i && /^[sm](?![a-z])/.exec(part);
+    return unit ? [h("span", { class: "steady-u" }, unit[0]), part.slice(1)] : [part];
+  })));
+}
 const CLOCKS = new Map();         // ticker element -> its state
 const CLOCK_STARTS = new Map();   // key -> { at, seen }: the same work redrawn (a card drawn again) keeps counting
 const CLOCK_TICK_MS = 500, CLOCK_GAP_MS = 4000, CLOCK_MIN_ESTIMATE = 5;
@@ -3419,7 +3445,7 @@ function paintClock(c, now) {
   const text = clockWords(s, c.expected, c.short), slow = clockSlow(s, c.expected);
   if (text !== c.text) {
     c.text = text;
-    c.el.textContent = text;
+    steadyNumbers(c.el, text);
     c.el.classList.toggle("slow", slow);
     c.el.classList.toggle("long", s >= 60);
     if (c.short && c.expected) c.el.title = slow ? "Taking longer than usual" : `Usually about ${elapsedWords(c.expected)}`;
@@ -4335,11 +4361,11 @@ function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAUL
     el.classList.toggle("indet", slow);
     if (slow) {
       bar.removeAttribute("aria-valuenow");
-      count.textContent = `Still working, ${s} s`;
+      steadyNumbers(count, `Still working, ${s} s`);
     } else {
       fillEl.style.width = `${Math.min(97, Math.max(s / expected * 100, total ? done / total * 90 : 0))}%`;
       bar.setAttribute("aria-valuenow", String(s));
-      count.textContent = `${s} / ${expected} seconds`;
+      steadyNumbers(count, `${s} / ${expected} seconds`);
     }
     if (Math.floor(s / WAIT_ROTATE_S) !== slot) {
       slot = Math.floor(s / WAIT_ROTATE_S);
@@ -8804,17 +8830,37 @@ const autoReadHearers = new Set();
 window.addEventListener("message", e => {
   if (e.source === window && e.data?.type === "jobwatch:auto-read-status") autoReadHearers.forEach(f => f(e.data.status));
 });
+// A stop for the day lists the pages that led to it, each a link to the job's page (opened in a new tab) with why it had no
+// posting; the tab the stop kept open (the last of them) has "Open the tab", which brings it to the front.
+function autoReadPages(st) {
+  return (st.state === "stopped" && Array.isArray(st.pages) ? st.pages : []).map(p => {
+    const name = [p.title, p.company].filter(Boolean).join(" · ") || p.url || "A page";
+    return h("li", {}, p.url ? h("a", { href: p.url, target: "_blank", rel: "noopener", title: "Open this job's page in a new tab" },
+      h("span", { class: "ar-go", "aria-hidden": "true" }, "↗"), name) : h("span", {}, name),
+      p.reason ? h("span", { class: "ar-why" }, ` — ${p.reason.replace(/\.+$/, "")}`) : null);
+  });
+}
 function autoReadChip() {
-  const line = h("span", { role: "status" }), buttons = h("span", { class: "ar-buttons" });
+  const line = h("span", { role: "status" }), buttons = h("span", { class: "ar-buttons" }), pages = h("ul", { class: "ar-pages", hidden: true });
   const el = h("div", { class: "autoread", id: "autoread", hidden: true, title: "The jobwatch extension reads LinkedIn and Indeed postings by itself, " +
-    "one at a time, a few a day. Settings > Browser extension has the limits." }, h("span", { class: "ar-dot" }), line, buttons);
-  let st = null;
+    "one at a time, a few a day. Settings > Browser extension has the limits." }, h("span", { class: "ar-dot" }), line, buttons, pages);
+  let st = null, shape = "";
   const draw = () => {
     el.hidden = !st || st.state === "disabled";  // jobwatch's own setting is off: nothing to show
     if (el.hidden) return;
     el.dataset.state = st.state;
-    line.textContent = autoReadLine(st);
-    buttons.replaceChildren(...st.buttons.map(cmd => h("button", { class: "btn", title: AUTO_READ_BUTTONS[cmd][1], onclick: () => ask(cmd) }, AUTO_READ_BUTTONS[cmd][0])));
+    // the countdown and the count change, the pill's width doesn't; a line without them (a stop's why) is plain words
+    if (["off", "paused", "disabled", "stopped"].includes(st.state)) line.textContent = autoReadLine(st);
+    else steadyNumbers(line, autoReadLine(st));
+    const open = st.state === "stopped" && st.kept?.open;
+    const now = JSON.stringify([st.buttons, open, st.state === "stopped" ? st.pages : []]);
+    if (now === shape) return;  // drawn every second for the countdown: the buttons and links change only with the status
+    shape = now;
+    buttons.replaceChildren(...(open ? [h("button", { class: "btn", id: "autoread-open-tab", title: `Bring the ${st.kept.name || "site"} tab that needs you to the front`,
+      onclick: () => ask("open-tab") }, "Open the tab")] : []),
+      ...st.buttons.map(cmd => h("button", { class: "btn", title: AUTO_READ_BUTTONS[cmd][1], onclick: () => ask(cmd) }, AUTO_READ_BUTTONS[cmd][0])));
+    pages.replaceChildren(...autoReadPages(st));
+    pages.hidden = !pages.children.length;
   };
   const ask = (command = "status") => window.postMessage({ type: "jobwatch:auto-read", command }, location.origin);
   const hear = s => { st = s; draw(); };

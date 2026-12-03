@@ -65,6 +65,41 @@
     [/\b(?:sign in|log in|join now|authwall)\b/i, 'it asks to sign in', 'signin'],
   ];
   const BLOCKED_STATUS = [403, 429, 999]; // an HTTP status that means the site is refusing the page
+  // What a site shows in place of a posting it no longer has (LinkedIn's "Job id provided may not be valid or the job
+  // posting has been removed.", Indeed's "We can't find this page"). The SAME list as jobwatch/closed_phrases.py's
+  // GONE_FRAGMENTS (tests/test_closed_phrases.py compares them). Not a wall: an answer about the job, which jobwatch marks
+  // as may-have-closed, and which never counts toward automatic reading's stop for the day.
+  const GONE_FRAGMENTS = [
+    'job id provided may not be valid or the job posting has been removed',
+    'we can[’\']t find this page',
+  ];
+  const GONE = new RegExp(GONE_FRAGMENTS.join('|'), 'i');
+  const GONE_HEAD = 3000;
+  const GONE_STATUS = [404, 410]; // Indeed answers a removed job's page with 404 (LinkedIn's says so with a 200)
+
+  /** The line of a page's text that says its posting is gone, as written (trimmed), else ''. */
+  function goneNotice(text) {
+    const head = String(text || '').slice(0, GONE_HEAD);
+    const m = GONE.exec(head);
+    if (!m) return '';
+    const end = head.indexOf('\n', m.index + m[0].length);
+    return head.slice(head.lastIndexOf('\n', m.index) + 1, end >= 0 ? end : head.length).trim();
+  }
+
+  /** What a page that showed no posting says about the job being gone: its own words, or for a page the site answered
+   * with 404 or 410 and nothing else to say, the status. '' when it says nothing of the kind (or it showed a wall). */
+  function goneOf(read, status) {
+    if (!read || !read.error || read.wall) return '';
+    return read.gone || (GONE_STATUS.includes(Number(status)) ? `the site answered HTTP ${Number(status)}` : '');
+  }
+
+  /** The fields of the readFailed message for a page that showed no posting: { error, status, wall, gone? }. A gone page
+   * says so (its own words, or the site's 404) and is never a wall. */
+  function failure(seen, status) {
+    const gone = goneOf(seen, status);
+    const error = gone && !seen.gone ? `the posting is gone: ${gone}` : seen.error;
+    return { error: `${error}.`, status, wall: (seen && seen.wall) || '', ...(gone ? { gone } : {}) };
+  }
 
   /** The HTTP status of the page this script runs in (Chrome's navigation timing), 0 when it is not known. */
   function statusOf(perf) {
@@ -157,6 +192,8 @@
         return { text, closed: !!closed_text, closed_text };
       }
     }
+    const gone = goneNotice(pageText);
+    if (gone) return { error: `the posting is gone: the page says "${gone.replace(/[.\s]+$/, '')}"`, wall: '', gone };
     for (const [pattern, why, wall] of WALLS) {
       if (pattern.test(pageText.slice(0, 3000))) return { error: `the page doesn't show the posting: ${why}`, wall };
     }
@@ -180,7 +217,7 @@
       const closed_text = closedNotice(page.replace(own, ''));
       read = { text: own, closed: !!closed_text, closed_text };
     }
-    if (read.error) return { error: read.error, wall: read.wall || '' };
+    if (read.error) return { error: read.error, wall: read.wall || '', ...(read.gone ? { gone: read.gone } : {}) };
     // the top card's own elements too: the banner can be in a line the page's text puts after the description's marker
     if (!read.closed && (read.closed_text = topCardNotice(doc))) read.closed = true;
     const title = textOf(doc.querySelector('h1')).split('\n')[0];
@@ -202,6 +239,7 @@
     const read = readPage(doc, url);
     if (!read.error) return { site: read.site, id: read.id, closed: read.closed, closed_text: read.closed_text };
     if (read.wall) return { error: read.error, wall: read.wall };
+    if (read.gone) return { error: read.error, wall: '', gone: read.gone }; // the job's page itself is gone: not a closed notice
     // no posting text, but a closed page may have none left (Indeed's expired notice): its top card, or a short page
     // that is only the notice, says so
     const site = siteOf(url);
@@ -211,7 +249,7 @@
     return { error: read.error, wall: '' };
   }
 
-  const api = { CLOSED_FRAGMENTS, closedNotice, closedNoticeIn, topCardNotice, siteOf, jobId, postingFromText, readPage, recheckPage, readUrl, recheckUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH, HASH_RECHECK };
+  const api = { CLOSED_FRAGMENTS, GONE_FRAGMENTS, GONE_STATUS, goneNotice, goneOf, failure, closedNotice, closedNoticeIn, topCardNotice, siteOf, jobId, postingFromText, readPage, recheckPage, readUrl, recheckUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH, HASH_RECHECK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JWRead = api;
 
@@ -234,6 +272,14 @@
     el.textContent = `jobwatch: ${text}`;
   }
 
+  /** A page that says its posting is gone is looked at once more, a moment later, before it is taken at its word (a page
+   * still drawing is never called gone): what it says then. Any other page is as it was. */
+  async function settleGone(seen, look, status) {
+    if (!goneOf(seen, status)) return seen;
+    await new Promise((r) => setTimeout(r, SETTLE_MS));
+    return look();
+  }
+
   async function run() {
     banner('reading this posting…', true);
     // The site refusing the page (HTTP 403, 429, 999): say so at once and read nothing, so automatic reading stops
@@ -250,10 +296,13 @@
       await new Promise((r) => setTimeout(r, POLL_MS)); // the page draws the description after it loads
       read = readPage(document, location.href);
     }
+    read = await settleGone(read, () => readPage(document, location.href), status);
     if (read.error) {
+      const gone = goneOf(read, status);
       // a tab jobwatch's page opened behind the person's (see page-bridge.js) tells that page, which says so
-      chrome.runtime.sendMessage({ type: 'readFailed', error: `${read.error}.`, status, wall: read.wall || '' }).catch(() => {});
-      return banner(`${read.error}. Sign in to the site in this tab if needed, then press Read posting again.`, false);
+      chrome.runtime.sendMessage({ type: 'readFailed', ...failure(read, status) }).catch(() => {});
+      return banner(gone ? `${failure(read, status).error} The job is likely closed: there is nothing to read here.`
+        : `${read.error}. Sign in to the site in this tab if needed, then press Read posting again.`, false);
     }
     // The page draws its top card after the description sometimes: an open-looking page is looked at once more, a moment
     // later, before it is called open (a closed notice that arrives late is as good as one that was there)
@@ -290,8 +339,9 @@
       await new Promise((r) => setTimeout(r, POLL_MS));
       seen = recheckPage(document, location.href);
     }
+    seen = await settleGone(seen, () => recheckPage(document, location.href), status);
     if (seen.error) {
-      chrome.runtime.sendMessage({ type: 'readFailed', error: `${seen.error}.`, status, wall: seen.wall || '' }).catch(() => {});
+      chrome.runtime.sendMessage({ type: 'readFailed', ...failure(seen, status) }).catch(() => {});
       return;
     }
     if (!seen.closed) { // an open-looking page is looked at once more, for a top card drawn late

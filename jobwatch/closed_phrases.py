@@ -51,6 +51,34 @@ SAMPLES = (
 )
 
 
+# What a site shows in place of a posting it no longer has: not a closed notice above the description, but a page with
+# nothing on it but these words (LinkedIn: "Job id provided may not be valid or the job posting has been removed.",
+# Indeed: "We can't find this page", with HTTP 404). The extension's reader has the same list (GONE_FRAGMENTS). The
+# words hedge ("may not be valid", "isn't available right now"), so one sighting marks the job as may-have-closed and a
+# second look settles it (autoread.report); either way it is an answer about the job, never a sign of trouble.
+GONE_FRAGMENTS = (
+    r"job id provided may not be valid or the job posting has been removed",
+    r"we can[’']t find this page",
+)
+GONE = re.compile("|".join(GONE_FRAGMENTS), re.I)
+GONE_SAMPLES = (
+    "Job id provided may not be valid or the job posting has been removed.",
+    "We can’t find this page",
+    "We can't find this page",
+)
+GONE_HEAD = 3000  # the gone words are looked for this far into a page's text: they are its first lines, never deeper
+
+
+def gone(text: str) -> str:
+    """The line of a page's text that says its posting is gone, as written (trimmed), else ''."""
+    head = (text or "")[:GONE_HEAD]
+    m = GONE.search(head)
+    if not m:
+        return ""
+    start, end = head.rfind("\n", 0, m.start()) + 1, head.find("\n", m.end())
+    return head[start:end if end >= 0 else len(head)].strip()
+
+
 def notice(text: str) -> str:
     """The first line of `text` that is a closed notice, as written (trimmed), else ''."""
     found = BANNER.search(text or "")

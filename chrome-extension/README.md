@@ -107,8 +107,10 @@ with no text, best first) and reads it the way Read posting does: one tab behind
 the copy, no scrolling or clicking. Limits (defaults; Settings can only tighten them, up to hard ceilings in `auto-read.js`
 and jobwatch's `config.py`): one job at a time, a random 2 to 3 minute pause (never under 60 s), 25 a day for each site and
 never more than 50 a day together, only while Chrome is open and you are not on a LinkedIn or Indeed tab. At the first sign of
-trouble (a sign-in or security page, HTTP 429, 999 or 403, an account notice, two pages in a row with no posting) it stops for
-the day, the badge shows "!", and the panel, jobwatch's Today and its Activity say why; **Resume** continues after you have
+trouble (a sign-in or security page, HTTP 429, 999 or 403, an account notice, two pages in a row with no posting; a page that
+says its posting was removed is not one: jobwatch marks that job as may have closed) it stops for the day, the badge shows "!",
+the panel, jobwatch's Today and its Activity say why, and Today lists the pages behind the stop with an "Open the tab" for the
+one it kept open; **Resume** continues after you have
 checked the site. The side panel and Today show "Reading postings: 3 of 12 today · next in 2m" with Pause, Resume and Off, and
 the options page has a checkbox that turns it off in this browser whatever jobwatch says. It needs the `alarms` permission (the
 pause between reads survives the service worker sleeping) and `idle` (not reading while you are active). Guide:

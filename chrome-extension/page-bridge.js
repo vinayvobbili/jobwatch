@@ -12,9 +12,9 @@
  *   page -> bridge   { type: 'jobwatch:read-posting', key, url }
  *   bridge -> page   { type: 'jobwatch:read-posting-done', key, ok, said?, closed?, has_text?, scoring?, reopened?,
  *                      not_scored?: { code, text, said }, error? }
- *   page -> bridge   { type: 'jobwatch:auto-read', command: 'status' | 'pause' | 'resume' | 'off' | 'on' }
+ *   page -> bridge   { type: 'jobwatch:auto-read', command: 'status' | 'pause' | 'resume' | 'off' | 'on' | 'open-tab' }
  *   bridge -> page   { type: 'jobwatch:auto-read-status', status: { state, done, planned, nextAt, reason, buttons,
- *                      reads, rechecks, cap } | null }
+ *                      reads, rechecks, cap, pages: [{ url, title, company, reason }], kept: { name, open } | null } | null }
  * (the last two: reading postings by itself, see auto-reader.js; the page shows its status and the buttons)
  * The bridge marks the page (<html data-jobwatch-bridge="1">) so the page knows, without waiting, whether to ask, and
  * then asks the service worker what it can do (a `ping`) and writes the answer to <html data-jobwatch-caps="...">, a
@@ -54,25 +54,38 @@
   // status back. Only these fields cross, whatever the service worker sent.
   const AUTO_REQUEST = 'jobwatch:auto-read';
   const AUTO_STATUS = 'jobwatch:auto-read-status';
-  const AUTO_COMMANDS = ['status', 'pause', 'resume', 'off', 'on'];
+  const AUTO_COMMANDS = ['status', 'pause', 'resume', 'off', 'on', 'open-tab'];
   const AUTO_BUTTONS = ['pause', 'resume', 'off', 'on'];
+
+  /** A LinkedIn or Indeed address (https only), else '': the only links a stop's list of pages may carry to the page. */
+  function jobLink(url) {
+    let u;
+    try { u = new URL(String(url || '')); } catch { return ''; }
+    return u.protocol === 'https:' && /(^|\.)(linkedin|indeed)\.com$/i.test(u.hostname) ? u.href : '';
+  }
 
   function statusMessage(answer) {
     const a = answer && answer.ok !== false && answer.paired ? answer : null;
     if (!a) return { type: AUTO_STATUS, status: null };
     const num = (n) => (Number.isFinite(Number(n)) ? Number(n) : 0);
+    const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+    const kept = a.kept && typeof a.kept === 'object' ? { name: str(a.kept.name, 40), open: a.kept.open === true } : null;
     return {
       type: AUTO_STATUS,
       status: {
         state: /^\w+$/.test(String(a.state)) ? String(a.state) : '', done: num(a.done), planned: num(a.planned), nextAt: num(a.nextAt),
         reads: num(a.reads), rechecks: num(a.rechecks), cap: num(a.cap),
-        reason: typeof a.reason === 'string' ? a.reason.slice(0, 300) : '',
+        reason: str(a.reason, 300),
         buttons: (Array.isArray(a.buttons) ? a.buttons : []).filter((b) => AUTO_BUTTONS.includes(b)),
+        // a stop's pages (each with why it had no posting) and the tab it kept open for the person, if any
+        pages: (Array.isArray(a.pages) ? a.pages : []).slice(0, 5).filter((p) => p && typeof p === 'object')
+          .map((p) => ({ url: jobLink(p.url), title: str(p.title, 200), company: str(p.company, 200), reason: str(p.reason, 300) })),
+        kept,
       },
     };
   }
 
-  const api = { REQUEST, DONE, doneMessage, capsText, AUTO_REQUEST, AUTO_STATUS, AUTO_COMMANDS, statusMessage };
+  const api = { REQUEST, DONE, doneMessage, capsText, AUTO_REQUEST, AUTO_STATUS, AUTO_COMMANDS, statusMessage, jobLink };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JWBridge = api;
 
@@ -101,7 +114,12 @@
     if (e.source !== window || !e.data || e.data.type !== AUTO_REQUEST || !AUTO_COMMANDS.includes(e.data.command)) return;
     let r = null;
     try {
-      r = await chrome.runtime.sendMessage(e.data.command === 'status' ? { type: 'autoReadStatus' } : { type: 'autoReadCommand', command: e.data.command });
+      if (e.data.command === 'open-tab') { // bring the kept tab forward, then answer with the status (it says whether the tab is still there)
+        await chrome.runtime.sendMessage({ type: 'autoReadOpenTab' });
+        r = await chrome.runtime.sendMessage({ type: 'autoReadStatus' });
+      } else {
+        r = await chrome.runtime.sendMessage(e.data.command === 'status' ? { type: 'autoReadStatus' } : { type: 'autoReadCommand', command: e.data.command });
+      }
     } catch { /* the extension went away: no status */ }
     window.postMessage(statusMessage(r), location.origin);
   });

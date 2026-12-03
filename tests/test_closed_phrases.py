@@ -12,6 +12,8 @@ import pytest
 
 from jobwatch import closed_phrases, filltext
 
+from .test_filltext import NOT_FOUND_INDEED, REMOVED_LINKEDIN
+
 SCRIPT = Path(__file__).resolve().parent.parent / "chrome-extension" / "read-posting.js"
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 LI = "https://www.linkedin.com/jobs/view/4000000001/#jobwatch-read"
@@ -52,6 +54,28 @@ def test_the_same_words_inside_a_sentence_are_a_notice_in_a_top_card_only(tmp_pa
     prose = "Applications closed in March are reopened each quarter, and the role is not accepting applications from agencies."
     assert closed_phrases.notice(prose) == ""
     assert node(tmp_path, f"console.log(JSON.stringify(R.closedNotice({json.dumps(prose)})));") == ""
+
+
+@needs_node
+def test_the_extension_repeats_the_servers_gone_list_word_for_word(tmp_path):
+    assert node(tmp_path, "console.log(JSON.stringify(R.GONE_FRAGMENTS));") == list(closed_phrases.GONE_FRAGMENTS)
+
+
+@needs_node
+def test_both_readers_find_the_line_that_says_a_posting_is_gone_and_nothing_in_a_posting(tmp_path):
+    pages = [f"Jobs\n\n{s}\n\nGo to Jobs" for s in closed_phrases.GONE_SAMPLES] + [
+        REMOVED_LINKEDIN, NOT_FOUND_INDEED, "About the job\n\n" + DESCRIPTION, "x" * 3100 + "\nWe can't find this page"]
+    got = node(tmp_path, f"console.log(JSON.stringify({json.dumps(pages)}.map((p) => R.goneNotice(p))));")
+    want = [*closed_phrases.GONE_SAMPLES, "Job id provided may not be valid or the job posting has been removed.",
+            "We can’t find this page", "", ""]  # the last: past the head of the page, so not the page's own message
+    assert got == [closed_phrases.gone(p) for p in pages] == want
+
+
+def test_the_text_reader_says_a_removed_posting_is_gone_not_that_it_wants_a_sign_in():
+    with pytest.raises(filltext.PageError, match='LinkedIn no longer has the posting: its page says "Job id provided may not be valid or the job posting has been removed"'):
+        filltext.posting_from_page("linkedin", REMOVED_LINKEDIN)
+    with pytest.raises(filltext.PageError, match="Indeed no longer has the posting: its page says \"We can’t find this page\""):
+        filltext.posting_from_page("indeed", NOT_FOUND_INDEED)
 
 
 def test_the_page_reader_and_the_text_reader_use_the_one_list():
