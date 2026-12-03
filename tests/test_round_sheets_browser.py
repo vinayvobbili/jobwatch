@@ -112,6 +112,23 @@ def test_a_round_with_no_sheet_says_so_and_never_starts_with_the_last_rounds(onl
     assert page.errors == []
 
 
+def test_the_round_pill_follows_the_company_line_and_never_breaks_in_two(only_the_panels, page):
+    page.evaluate("location.hash = '#interviews'")
+    meeting = page.locator(".card.interview")
+    pill = meeting.locator(".meta .badge.round")  # not beside the title
+    sync_api.expect(pill).to_have_text("VP / exec round")
+    meeting.locator(".title").evaluate("el => el.textContent = 'Lead Field Engineer, Platform Programs'")
+    one_line = pill.bounding_box()["height"]
+    for width in range(320, 640, 20):  # at several of these the title and a pill beside it don't fit one line
+        meeting.evaluate("(el, w) => el.style.width = w + 'px'", width)
+        box, title, card = (x.bounding_box() for x in (pill, meeting.locator(".title"), meeting))
+        assert box["height"] == pytest.approx(one_line, abs=1), width  # whole, on one line
+        assert box["y"] >= title["y"] + title["height"] - 1, width
+        assert box["x"] + box["width"] <= card["x"] + card["width"], width
+    assert page.locator(".badge").evaluate_all("all => all.every(b => getComputedStyle(b).whiteSpace === 'nowrap')")
+    assert page.errors == []
+
+
 def test_a_menu_of_all_the_sheets_stands_in_when_nothing_tells_them_apart(two_undated, page):
     open_details(page)
     nxt = page.locator("#dialog .rounds .rnode.upnext")

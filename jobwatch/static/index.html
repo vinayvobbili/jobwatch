@@ -678,7 +678,7 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .chip.gap { background: transparent; border: 1px dashed var(--muted); color: var(--muted); }
 .chip.gap.must { border-style: solid; border-color: var(--warn); color: var(--warn); }
 .badge { font-size: 11px; font-weight: 800; letter-spacing: .06em; border-radius: 6px; padding: 2px 7px;
-  text-transform: uppercase; }
+  text-transform: uppercase; white-space: nowrap; }  /* a pill never breaks inside itself: it moves down whole */
 .badge.new { color: #fff; background: var(--grad);
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); animation: pulse 2.4s ease-out infinite; }
 .badge.closed { background: var(--bad); color: #fff; }
@@ -712,8 +712,7 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .card.app.ping, .card.job.ping { animation: ping 1.4s ease-out 1; }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 60%, transparent); }
   100% { box-shadow: 0 0 0 14px transparent; } }
-.badge.round { background: var(--grad); color: #fff; text-transform: none; letter-spacing: 0; margin-left: 8px;
-  vertical-align: 2px; }
+.badge.round { background: var(--grad); color: #fff; text-transform: none; letter-spacing: 0; }
 .badge.dupe { background: var(--warn); color: #fff; text-transform: none; letter-spacing: 0; }
 /* the job's second link ("LinkedIn ↗"), the last thing in its meta line: plain muted text like the age, the accent only on
    hover and keyboard focus */
@@ -1457,7 +1456,8 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 .tailor .open { background: none; border: 0; padding: 0; font: inherit; font-weight: 650; color: var(--accent);
   cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
 .tailor .open:hover { text-decoration: underline; }
-.tailor .badge { background: var(--grad); color: #fff; text-transform: none; letter-spacing: 0; }
+.tailor .badge { background: var(--grad); color: #fff; text-transform: none; letter-spacing: 0;
+  white-space: normal; }  /* a whole sentence: it may wrap */
 .tailor .badge.warn { background: var(--warn); }
 .tailor .problems { flex-basis: 100%; color: var(--warn); white-space: pre-wrap; }
 .tailor .review { flex-basis: 100%; }
@@ -11271,9 +11271,10 @@ function interviewCard(iv, d, i = 0) {
       h("div", { class: "app-head" },
         h("div", {},
           h("span", { class: "title", style: "font-weight:700;font-size:17px" }, iv.title),
-          iv.round_label ? h("span", { class: "badge round", title: "The kind of round: set on the next step, else that of the round booked" }, iv.round_label) : null,
+          // the kind of round goes after the company line, never beside the title (it would push or crowd it)
           h("div", { class: "meta" }, h("b", {}, iv.company), h("span", { class: "sep" }, "·"), STAGE_NAMES[iv.status] || iv.status,
-            h("span", { class: "sep" }, "·"), cardPay(iv)),
+            h("span", { class: "sep" }, "·"), cardPay(iv),
+            iv.round_label ? h("span", { class: "badge round", title: "The kind of round: set on the next step, else that of the round booked" }, iv.round_label) : null),
           iv.posted_as ? h("div", { class: "posted-line" }, postedAs(iv)) : null,
           originLine(iv)),
         h("div", { class: "iv-when" + (live ? " now" : "") }, h("b", {}, meetingTime(iv)), h("span", {}, `${iv.label} · ${when}`))),

@@ -12,6 +12,8 @@
   which one is picked.
 - Fixed: **an interview card could show no kind of round** when the next step didn't carry one, though the round
   booked for that day did. The badge falls back to it.
+- Fixed: **a card's round pill could break into two pieces** beside a long title. It now sits after the company line,
+  and no pill breaks inside itself: it moves to the next line whole.
 - Fixed: **an application with no posted pay showed no pay at all.** The Interviews and Applications cards, the
   table and the Details dialog now show the posted pay, else what a recruiter told you, else an estimate marked
   **est.** (its tooltip says where it comes from; nothing is saved), else **pay not posted**.
