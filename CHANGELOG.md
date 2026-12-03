@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **a tab left open overnight stopped the 6:00 deploy.** `jobwatch deploy --if-idle` skipped with "you are in
+  the page" because anything the open page asked for counted as use, and it asks for notices every minute with nobody
+  there. Only your own mouse, keys, wheel or touch in the prod page count now.
 - Fixed: **a card's menu of prep sheets could spill past the card.** In a smaller window, or where the scrollbar takes
   room of its own (Linux, Windows), the Choose a sheet menu ran past the card's right edge. It now moves left to end
   inside the card.

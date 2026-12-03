@@ -258,14 +258,20 @@ def test_only_the_prod_page_offers_updates(role_server, monkeypatch):
     assert status == 409 and "only the prod page" in json.loads(body)["error"]
 
 
-def test_the_prod_page_marks_itself_used_and_others_do_not(role_server):
+def test_the_prod_page_is_used_only_when_it_says_the_person_is_there(role_server):
     port, srv = role_server("prod")
     used = deploy.used_file(config.load(srv.app.path).state)
-    request(port, "GET", "/api/settings", headers={"X-Jobwatch-Token": TOKEN})
+    token = {"X-Jobwatch-Token": TOKEN}
+    # what an open tab polls, and what scripts and agents read, is not use
+    for path in ("/api/settings", "/api/activity?notable=1&limit=50&since=0", "/api/scoring", "/api/checked"):
+        assert request(port, "GET", path, headers=token)[0] == 200
+    assert not used.exists()
+    assert request(port, "POST", "/api/used", body={})[0] == 403 and not used.exists()  # not without the page's token
+    assert request(port, "POST", "/api/used", body={}, headers=token)[0] == 200
     assert used.exists()
     used.unlink()
     other, _ = role_server("")
-    request(other, "GET", "/api/settings", headers={"X-Jobwatch-Token": TOKEN})
+    assert request(other, "POST", "/api/used", body={}, headers=token)[0] == 200
     assert not used.exists()
 
 

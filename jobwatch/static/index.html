@@ -14881,6 +14881,20 @@ document.getElementById("fetchBtn").onclick = async () => {
   btn.disabled = false; btn.classList.remove("spin"); btn.style.minWidth = "";
 };
 
+// -- prod: whether you are here. Only your own input (mouse, keys, wheel, touch) says the page is in use, so that the
+// daily `jobwatch deploy --if-idle` waits for tomorrow. What the page asks on its own (the notices every minute, the
+// polls) never does: a tab left open overnight is idle. Events a script makes up (not isTrusted) don't count either.
+const USED_SAY_MS = 30 * 1000;
+let usedSaid = -Infinity;
+function sayUsed(e) {
+  if (!e.isTrusted || Date.now() - usedSaid < USED_SAY_MS) return;
+  usedSaid = Date.now();
+  // not api(): this changes nothing a tab shows, and a page gone stale learns it from the calls that do
+  fetch("/api/used", { method: "POST", headers: { "X-Jobwatch-Token": TOKEN } }).catch(() => {});
+}
+if (ROLE === "prod") for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"])
+  addEventListener(type, sayUsed, { capture: true, passive: true });
+
 // -- prod: the updates waiting on origin/main (docs/guide/prod-and-dev.md). The prod page's header gets a calm chip,
 // "3 updates ready · Deploy now", opening a dialog of the changes with Deploy and Later; Deploy runs `jobwatch deploy`
 // (the safety gate first) and the page reloads when prod is back. Every other page (dev, or one not run as prod) shows

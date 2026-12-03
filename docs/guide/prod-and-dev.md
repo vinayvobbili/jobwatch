@@ -92,7 +92,9 @@ which skips the gate: those commits passed it when they were deployed.
 
 **Daily.** `io.github.jobwatch.deploy` runs `jobwatch deploy --if-idle` at 6:00. It skips (and says so in Activity:
 "Deploy skipped: you are in the page") when the page was used in the last 10 minutes (`--idle-minutes`): the prod page
-touches `page-used` beside the store while you use it.
+touches `page-used` beside the store while you use it. Use means your own mouse, keys, wheel or touch in the page. What
+an open tab asks on its own (notices, polls) and what scripts read from its API don't count, so a tab left open
+overnight doesn't hold the deploy back.
 
 **From the page.** When origin/main has changes prod hasn't, the prod page's header shows "3 updates ready · Deploy now".
 It opens the list of changes, with Deploy (the same deploy, gate first, with its seconds counting; the page reloads

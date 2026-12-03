@@ -13,7 +13,8 @@ detached at a commit, with its own virtualenv), and only `jobwatch deploy` moves
 - `--dry-run` lists what would deploy, `--status` how far prod is behind, `--rollback` goes back to the commit deployed
   before (the last KEPT deploys are kept in a small JSON file, history_path()).
 - `--if-idle` (the daily job at DEPLOY_HOUR) skips when the page was used in the last IDLE_MINUTES: the prod page
-  touches USED_FILE, next to the store, at most every USED_EVERY seconds while you use it.
+  touches USED_FILE, next to the store, at most every USED_EVERY seconds while you use it (your own input in the
+  page, POST /api/used: never what an open tab asks on its own).
 - `--install` sets prod up (the worktree, its virtualenv, the launchd jobs staged beside history_path()) without
   touching what runs; `--switch` then points the launchd jobs at prod, which restarts the page once.
 - Prod's virtualenv is not the main checkout's: it gets the extras the page uses (PROD_EXTRAS: the scoring add-on among

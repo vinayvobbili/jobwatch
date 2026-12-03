@@ -2740,6 +2740,12 @@ class App:
 
     # -- prod and dev (deploy.py, devmode.py)
 
+    def post_used(self, body) -> dict:
+        """The page saw the person's own input (mouse, keys, wheel, touch). No other call counts as use: an open tab
+        keeps asking for things with nobody there."""
+        self.mark_used()
+        return {}
+
     def mark_used(self):
         """The prod page is being used: touch deploy.USED_FILE beside the store (at most every USED_EVERY seconds),
         so the daily `jobwatch deploy --if-idle` never restarts it under you. Never fails a request."""
@@ -3076,6 +3082,7 @@ ROUTES = {
     ("POST", "/api/settings"): App.post_settings,
     ("GET", "/api/deploy"): App.get_deploy,
     ("POST", "/api/deploy"): App.post_deploy,
+    ("POST", "/api/used"): App.post_used,
     ("GET", "/api/ai"): App.get_ai,
     ("POST", "/api/ai/test"): App.post_ai_test,
     ("POST", "/api/ai/key"): App.post_ai_key,
@@ -3545,7 +3552,6 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             if not secrets.compare_digest(self.headers.get("X-Jobwatch-Token", ""), token):
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "missing or wrong token; reload the page"})
-            app.mark_used()
             try:
                 length = int(self.headers.get("Content-Length") or 0)
                 if length > MAX_UPLOAD:
