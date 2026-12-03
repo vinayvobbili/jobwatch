@@ -12,7 +12,7 @@ from datetime import date
 
 import pytest
 
-from jobwatch import briefvoice, config, drill, rehearse
+from jobwatch import briefvoice, chat, config, drill, rehearse
 from jobwatch.store import Store
 
 from .fake_audio import CLOUD, CONTEXT, LOCAL, PLAYER, speech, voice
@@ -281,7 +281,8 @@ def test_with_the_mascot_hidden_the_brief_still_reads(opened, no_kokoro, watchli
 
 @pytest.mark.parametrize("voices, name", [(CLOUD + LOCAL, "Samantha"), (CLOUD, None)])
 def test_the_mock_interview_reads_questions_only_with_a_voice_that_runs_here(opened, no_kokoro, watchlist,
-                                                                             voices, name):
+                                                                             monkeypatch, voices, name):
+    monkeypatch.setattr(chat, "check", lambda *a, **k: None)           # no model server is needed to read a question
     page = opened(voices)
     store = Store(config.load(watchlist).state)
     try:
