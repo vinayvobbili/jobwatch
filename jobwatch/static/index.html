@@ -14418,7 +14418,7 @@ function renderSettings() {
       words.setAttribute("aria-label", "Search words");
       words.oninput = () => { c.search_words = words.value.split(",").map(w => w.trim()).filter(Boolean); };
     }
-    setTimeout(() => name.focus());
+    queueMicrotask(() => name.focus());  // once the row is in the page; a timer's turn could come after another box's
     return h("div", { class: "company editing" }, h("div", { class: "who" },
       h("span", {}, `${c.source}:${c.board}`), name, careers, words,
       words ? h("span", { class: "words-hint" }, "Search words, separated by commas: this company's own search is " +

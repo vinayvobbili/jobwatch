@@ -52,3 +52,17 @@ def test_a_searched_boards_words_are_shown_edited_and_saved(page, watchlist):
     page.wait_for_load_state("networkidle")
     assert config.load(watchlist).boards[1].search_words == ()
     assert page.errors == []
+
+
+def test_the_editor_focuses_the_name_at_once_never_a_beat_later(page):
+    """A focus left to a timer could come after another box was picked, and the typing went into the name (CI lost
+    the new search words that way)."""
+    page.goto(page.url.split("#")[0] + "#settings/companies")
+    page.wait_for_load_state("networkidle")
+    initech = card(page, INITECH)
+    sync_api.expect(initech.locator(".also")).to_have_text("robotics")
+    assert initech.get_by_role("button", name="Edit").evaluate("""async edit => {
+        edit.click();
+        await null;  // microtasks only: no timer has had its turn
+        return document.activeElement === document.querySelector(".company.editing input");
+    }""")
