@@ -3692,6 +3692,9 @@ def make_handler(app: App, token: str, port_ref: list[int]):
 
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
+    # How many connections wait to be taken. A page opens several at once; socketserver's 5 overflowed on a busy
+    # machine, and a request that was reset (the "updates ready" check) never reached the page.
+    request_queue_size = 128
 
     def server_bind(self):
         # HTTPServer looks up the host's full DNS name here, which can take seconds; it isn't needed.

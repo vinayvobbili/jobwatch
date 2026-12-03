@@ -1,4 +1,6 @@
 import json
+import socket
+import threading
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -7,7 +9,7 @@ import yaml
 from jobwatch import config, watch
 from jobwatch.score import resume_id
 from jobwatch.store import Store
-from jobwatch.web import ApiError, App
+from jobwatch.web import ApiError, App, serve
 
 from .conftest import TOKEN, request
 
@@ -326,6 +328,30 @@ def test_an_unknown_source_can_be_removed_by_name(watchlist):
     assert len(config.add_board(watchlist, "workable:hooli").boards) == 4
     with pytest.raises(config.ConfigError, match="unknown source"):
         config.add_board(watchlist, "nosuch:acme")  # a new board still has to be one jobwatch can read
+
+
+def test_requests_that_arrive_while_the_server_is_busy_wait_their_turn(watchlist, web):
+    """A page opens several connections at once. While the server is behind taking them (a busy Mac) they wait:
+    socketserver's own line of 5 reset or stalled the rest, and the page lost whatever it had asked for."""
+    srv = serve(watchlist, port=0, open_browser=False, token=TOKEN, background=False)
+    host, port = srv.server_address[:2]
+    serving = threading.Thread(target=srv.serve_forever, daemon=True)
+    calls = []
+    try:
+        for _ in range(24):  # nothing is being accepted yet
+            calls.append(socket.create_connection((host, port), timeout=5))
+            calls[-1].sendall(f"GET / HTTP/1.0\r\nHost: {host}:{port}\r\n\r\n".encode())
+        serving.start()
+        for call in calls:
+            with call.makefile("rb") as answer:
+                assert answer.readline().split()[1] == b"200"
+                answer.read()
+    finally:
+        for call in calls:
+            call.close()
+        if serving.is_alive():
+            srv.shutdown()
+        srv.server_close()
 
 
 def test_links_without_a_url_are_plain_text(server):

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **on a busy computer, part of the page could fail to load**, such as the "updates ready" chip never showing.
+  jobwatch let only 5 connections wait to be taken, and a page opens more than that at once, so some were reset. 128
+  can wait now.
 - Fixed: **equity noted as "per year or grant not confirmed" was counted as a yearly figure** and added to the total a
   year, because "per year" was read on its own. Words that leave the period open ("per year or grant", "annual or
   total", "a year, not confirmed", "vesting not confirmed") now leave the equity or a dollar bonus "not valued", with
