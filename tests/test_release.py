@@ -96,6 +96,21 @@ def test_an_extension_submitted_ahead_of_its_release_is_left_at_that_version(rel
     assert "chrome-extension/manifest.json" in capsys.readouterr().out.split("->")[1]
 
 
+def test_an_extension_that_moved_on_its_own_does_not_stop_the_release(release, tmp_path, capsys):
+    """Store fixes give the extension versions of its own between releases: one past the release is left there, one
+    that is still behind it moves up to it."""
+    root = make_project(tmp_path, server=False)
+    (root / "chrome-extension").mkdir()
+    manifest = root / "chrome-extension" / "manifest.json"
+    manifest.write_text('{"manifest_version": 3, "name": "Acme", "version": "1.3.5"}')
+    assert release.main(["1.3.0", "--dry-run", "--root", str(root)]) == 0
+    out = capsys.readouterr().out
+    assert "chrome-extension/manifest.json already says 1.3.5" in out
+    assert "1.2.3 -> 1.3.0: pyproject.toml, acme_tool/__init__.py\n" in out
+    assert release.bump(manifest.read_text(), manifest, "1.3.0", "1.4.0", "acme-tool") == \
+        '{"manifest_version": 3, "name": "Acme", "version": "1.4.0"}'
+
+
 def test_status_shows_what_a_release_would_send(release, tmp_path, monkeypatch):
     root = make_project(tmp_path, server=False)
     replies = {("describe", "--tags", "--abbrev=0"): "v1.2.3", ("log", "-1", "--format=%cs", "v1.2.3"): "2026-01-02",
