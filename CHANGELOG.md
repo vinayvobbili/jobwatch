@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Changed: **Pip's speech bubble waits until you ask.** It rolls out of Pip when the pointer or the keyboard's focus is
+  on Pip, stays while you cross to its speaker, and rolls back a moment after you leave (Esc rolls it up at once). It
+  still comes out by itself, briefly, for news: a list just cleared, new jobs a check found, a save done or failed.
+  With reduced motion it simply shows and hides.
 - Fixed: **a follow-up reminder could be rewritten as another application's**, leaving two of one and none of the
   other, when a reminder was added or deleted while jobwatch was reading them. A read now holds only if the list stayed
   the same throughout, a reminder is changed only when its own notes still name the application, and the page, the

@@ -40,8 +40,8 @@ its own window with its own icon in the dock or taskbar, install it as an app: i
 icon at the end of the address bar (or ⋮ → Cast, save and share → Install page as app). From there:
 
 - **Today:** new matching jobs, with pay, how long ago they were posted, keywords, and who you know there.
-  At the top right **Pip**, the page's mascot, says in one line where things stand: still reading postings, new
-  jobs or picks waiting, nothing new, all caught up, or what failed. **Play brief**, under it, reads you the
+  At the top right, point at **Pip**, the page's mascot, for one line on where things stand: still reading postings,
+  new jobs or picks waiting, nothing new, all caught up, or what failed. **Play brief**, under it, reads you the
   **morning brief** (below).
   It leads with **today's picks**: the top 10 in the order you sort by (best fit, newest or top pay), since
   a few good applications a day beat a long list. **Show all** opens every match, and the search and
@@ -101,10 +101,13 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   mood and a small prop for each: excited or focused when interviews are coming and relaxed over a mug when none are,
   eager on the Queue, hopeful on Applications (cheering for an offer), a detective on a company's page, counting coins
   on Comps, waving on Referrals, studying on Skills, busy or dozing on Activity and tinkering on Settings. It looks
-  worried when something couldn't load. The one line in its speech bubble, to its left, comes from what that tab
-  already shows, so it asks for nothing more, changes when the page does, and moves nothing as the data arrives.
-  It stands still if your system asks for reduced motion. For a quieter page, **Settings → Today & display → Mascot
-  → Hide** (or `display: {mascot: false}` in the watchlist) takes it away everywhere.
+  worried when something couldn't load. It also has one line to say, in a speech bubble that stays rolled up until
+  you point at Pip (or Tab to it): the bubble rolls out to the left, stays while you move onto it, and rolls back a
+  moment after you leave, or at once on Esc. It comes out by itself, briefly, only for news: a list just cleared,
+  new jobs a check found, or a save done or failed. The line comes from what that tab already shows, so it asks for
+  nothing more, changes when the page does, and moves nothing as it comes and goes. With reduced motion, Pip stands
+  still and the bubble simply shows and hides. For a quieter page, **Settings → Today & display → Mascot → Hide** (or
+  `display: {mascot: false}` in the watchlist) takes it away everywhere.
 - **Click Pip** (or focus it and press Enter) for a trick with a cheerful line, and a soft chirp, coo or trill that
   goes with it. Quick clicks go from a giggle to dizzy to "back to work", and one new sound cuts the last, so they
   never pile up. The sounds are made in your browser as they play (no files, nothing fetched), and only ever on a

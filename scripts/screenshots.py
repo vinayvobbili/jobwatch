@@ -335,7 +335,10 @@ def headers(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",
                     open_tab(page, url, f"company/{company}" if tab == "company" else tab, settle=0)
                     page.wait_for_selector(f'{HEAD}[data-pip="{tab}"]:not([data-state="loading"])')
                     page.wait_for_load_state("networkidle")
-                    page.wait_for_timeout(700)
+                    # the bubble out, as the pointer on Pip has it, so its line is on the sheet
+                    page.evaluate("s => { const say = document.querySelector(s); if (say) say.dataset.open = ''; }",
+                                  f"{HEAD} .pip-say")
+                    page.wait_for_timeout(1100)
                     hide_folder(page, folder)
                     # the theme asked for, whatever the watchlist says
                     page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)

@@ -2359,11 +2359,12 @@ label.check.off { opacity: .55; cursor: not-allowed; }
 .wait-wrap .wait-screen, .wait-wrap.inline .wait-screen { margin-top: 68px; }
 @media (max-width: 480px) { .wait-screen button.pip-btn { right: 16px; } .wait-screen .mascot { width: 80px; }
   .wait-wrap .wait-screen, .wait-wrap.inline .wait-screen { margin-top: 58px; } }
-/* Pip at the top right of every tab's header (pipHead), one unit: its line in a speech bubble to its left, the header's
-   buttons (Today's Play brief) under the bubble, the "i" past it; the headline and subtitle are flush left, in line with
-   what is under them. Pip and the bubble are anchored to the right, the same spot and size on every tab, and the
-   bubble's room is a fixed width, so nothing moves as the data arrives (tests/test_pip_browser.py,
-   tests/test_pip_tabs_browser.py). A long headline wraps beside the unit, never under it. The page starts a little
+/* Pip at the top right of every tab's header (pipHead), one unit: its line in a speech bubble to its left (rolled up
+   until asked for: pipBubble), the header's buttons (Today's Play brief) under the bubble, the "i" past it; the headline
+   and subtitle are flush left, in line with what is under them. Pip and the bubble are anchored to the right, the same
+   spot and size on every tab, and the bubble's room is a fixed width, kept while it is rolled up, so nothing moves as it
+   comes and goes or as the data arrives (tests/test_pip_browser.py, tests/test_pip_tabs_browser.py,
+   tests/test_pip_bubble_browser.py). A long headline wraps beside the unit, never under it. The page starts a little
    higher with Pip there, so the content isn't pushed far down. */
 :root:not([data-mascot="off"]) main { padding-top: 18px; }
 :root:not([data-mascot="off"]) button.btn.tab-info { top: 18px; }
@@ -2382,10 +2383,11 @@ main > .pagehead.pip-head > .pip-spot { grid-area: pip; width: 80px; height: 85p
 .pip-acts .btn { padding-top: 5px; padding-bottom: 5px; }
 .pip-acts .jump { width: min(320px, 28vw); }
 .pip-acts .jump-list { left: auto; right: 0; }
-.pip-say { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 40px; padding: 0 7px 0 14px;
-  border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 55%), var(--panel-solid);
+.pip-say { --pip-gloss: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 55%);
+  position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 40px; padding: 0 7px 0 14px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--pip-gloss), var(--panel-solid);
   box-shadow: 0 1px 2px rgba(20, 26, 46, .06); }
-:root[data-theme="dark"] .pip-say { background: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 55%), var(--panel-solid); }
+:root[data-theme="dark"] .pip-say { --pip-gloss: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 55%); }
 /* the bubble's tail, pointing right at Pip */
 .pip-say::before { content: ""; position: absolute; right: -5px; top: calc(50% - 4px); width: 8px; height: 8px; transform: rotate(45deg);
   background: var(--panel-solid); border: solid var(--line); border-width: 1px 1px 0 0; }
@@ -2398,11 +2400,41 @@ button.pip-mute { flex: none; display: grid; place-items: center; width: 24px; h
 button.pip-mute:hover { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 button.pip-mute[aria-pressed="false"] { color: var(--muted); }
 button.pip-mute .ico { vertical-align: 0; }
+/* A header's bubble is rolled up at rest (pipBubble): not seen, taking no clicks and out of a screen reader's way.
+   data-open rolls it out of Pip, who stays in front of it. */
+.pip-head .pip-spot { position: relative; z-index: 1; }
+.pip-head .pip-say { visibility: hidden; opacity: 0; pointer-events: none; }
+.pip-head .pip-say[data-open] { visibility: visible; opacity: 1; pointer-events: auto;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: 0 6px 14px -9px color-mix(in srgb, var(--accent) 80%, rgba(0, 0, 0, .5)); }
+.pip-head .pip-say[data-open]::before { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+/* the way across to Pip is part of the bubble, so the pointer can travel from one to the other */
+.pip-head .pip-say::after { content: ""; position: absolute; left: 100%; top: -4px; bottom: -4px; width: 13px; }
+@media (prefers-reduced-motion: no-preference) {
+  /* rolled up against Pip's side; it unrolls leftward, round end first, with a little spring, the words and the speaker
+     following, and a sheen runs along it. (The clip reaches past the box for the tail, the shadow and the way across.) */
+  .pip-head .pip-say { clip-path: inset(-12px -14px -12px 100% round 30px); transform: translateX(14px) scale(.9);
+    transform-origin: right center; transition: clip-path .26s cubic-bezier(.55, 0, .8, .4), transform .26s ease-in,
+      opacity .18s ease-in .08s, visibility 0s linear .27s; }
+  .pip-head .pip-say[data-open] { clip-path: inset(-12px -14px -12px -14px round 30px); transform: none;
+    background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--accent) 24%, transparent) 50%, transparent 65%) 180% 0 / 45% 100% no-repeat,
+      var(--pip-gloss), var(--panel-solid);
+    animation: pip-sheen .8s ease-out .18s both;
+    transition: clip-path .42s cubic-bezier(.2, .8, .25, 1), transform .46s cubic-bezier(.2, 1.7, .35, 1), opacity .12s ease-out,
+      visibility 0s; }
+  .pip-head .pip-line { opacity: 0; translate: 14px 0; transition: opacity .14s ease-in, translate .2s ease-in; }
+  .pip-head button.pip-mute { opacity: 0; scale: .4; transition: opacity .14s ease-in, scale .2s ease-in, background .15s, border-color .15s; }
+  .pip-head .pip-say[data-open] .pip-line { opacity: 1; translate: 0 0;
+    transition: opacity .25s ease-out .1s, translate .36s cubic-bezier(.2, .8, .25, 1) .1s; }
+  .pip-head .pip-say[data-open] button.pip-mute { opacity: 1; scale: 1;
+    transition: opacity .2s ease-out .2s, scale .34s cubic-bezier(.3, 1.8, .5, 1) .2s, background .15s, border-color .15s; }
+}
+@keyframes pip-sheen { from { background-position: 180% 0, 0 0, 0 0; } to { background-position: -80% 0, 0 0, 0 0; } }
 .pip-head[data-state="error"] .pip-say, .pip-head[data-state="error"] .pip-say::before { border-color: color-mix(in srgb, var(--warn) 65%, var(--line)); }
 /* one Pip at a time to watch: while the loading panel, with its own, is up, the header's waits faint and still; it holds
    still over an empty state with a Pip of its own too */
-.pip-spot, .pip-say { transition: opacity .4s; }
-main:has(.wait-screen:not([hidden])) .pip-head[data-state="loading"] :is(.pip-spot, .pip-say) { opacity: .4; }
+.pip-spot { transition: opacity .4s; }
+main:has(.wait-screen:not([hidden])) .pip-head[data-state="loading"] .pip-spot { opacity: .4; }
 main:has(.wait-screen:not([hidden])) .pip-head[data-state="loading"] .pip-spot * { animation-play-state: paused; }
 main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
 @media (max-width: 640px) {
@@ -2502,7 +2534,7 @@ button.pip-btn:focus-visible { outline: 3px solid var(--accent-2); outline-offse
 /* a Pip that was waiting faint or still (under the loading panel, over an empty state) wakes up for its trick */
 button.pip-btn[data-trick], button.pip-btn[data-trick] * { animation-play-state: running !important; }
 main .pip-head .pip-spot:has(button.pip-btn[data-trick]) { opacity: 1 !important; }
-main .pip-head:has(button.pip-btn[data-trick]) .pip-say { opacity: 0 !important; pointer-events: none; }  /* one thing said at a time */
+main .pip-head:has(button.pip-btn[data-trick]) .pip-say { visibility: hidden !important; opacity: 0 !important; pointer-events: none; }  /* one thing said at a time */
 .pip-fx { position: fixed; inset: 0; z-index: 999; overflow: hidden; pointer-events: none; }
 .pip-pop { position: absolute; box-sizing: border-box; width: max-content; max-width: min(250px, calc(100% - 16px)); padding: 9px 15px 10px;
   border: 2px solid var(--accent); border-radius: 16px; background: var(--gloss-sheen-chip), var(--panel-solid); color: var(--text);
@@ -4583,31 +4615,78 @@ function browserPlayer(voice) {
 }
 addEventListener("pagehide", () => briefClose());  // a browser voice would go on talking over the next page
 
-// Every tab's header: Pip at the top right (any pagehead: the same spot and size on all of them), saying in one short
-// line, in a bubble to its left, what is true of the tab (pipLine), the header's buttons under the bubble. It is drawn at
-// the same size from the first state to the last, so nothing under it moves as the data arrives. `name` is the tab (a
-// key of PIP_TABS, or "today"), `state` what the line goes by to start with; el.pipSay(state) says it again. Returns the
-// header.
+// A header's bubble is rolled up at rest: not seen, not clickable and not read as text of the page (its words are the Pip
+// button's description). It rolls out of Pip while the pointer, or the keyboard's focus, is on Pip or on the bubble, and
+// back PIP_LINGER_MS after they leave. News (pipNews) brings it out by itself for PIP_STAY_MS. Esc rolls it up.
+const PIP_LINGER_MS = 350;
+let pipLineIds = 0;
+function pipBubble(spot, say) {
+  const parts = [spot, say];
+  let leaving = 0, telling = 0;  // timers: about to roll up; out by itself with news
+  // The keyboard brought the focus here. (Noted as it arrives: asked later, a mouse's focus counts too once a key such
+  // as Esc is pressed.)
+  let keyed = false;
+  const held = () => !!telling || keyed || parts.some(p => p.matches(":hover"));
+  const open = () => { clearTimeout(leaving); say.dataset.open = ""; };
+  const leave = () => {
+    clearTimeout(leaving);
+    leaving = setTimeout(() => { if (!held()) delete say.dataset.open; }, PIP_LINGER_MS);
+  };
+  const told = () => { clearTimeout(telling); telling = 0; };
+  for (const p of parts) {
+    p.addEventListener("pointerenter", open);
+    p.addEventListener("pointerleave", leave);
+    p.addEventListener("focusin", e => { keyed = e.target.matches(":focus-visible"); if (keyed) open(); });
+    p.addEventListener("focusout", () => { keyed = false; leave(); });
+  }
+  say.pipShut = () => { told(); keyed = false; clearTimeout(leaving); delete say.dataset.open; };
+  return {
+    news() { told(); open(); telling = setTimeout(() => { telling = 0; leave(); }, PIP_STAY_MS); },
+    routine() { if (telling) { told(); leave(); } },  // the news is out of date: it doesn't stay out for the next line
+  };
+}
+addEventListener("keydown", e => {
+  if (e.key === "Escape") for (const say of document.querySelectorAll(".pip-head .pip-say[data-open]")) say.pipShut();
+});
+// A line that answers something just done, so the bubble comes out by itself for it: a celebration, jobs a check just
+// found, a save that didn't go through. `now` is what pipLine was given.
+const pipNews = (said, now) => said.state === "done" || (said.state === "new" && !!now.arrived)
+  || (said.state === "error" && !!now.error);
+
+// Every tab's header: Pip at the top right (any pagehead: the same spot and size on all of them), with one short line,
+// in a bubble to its left, on what is true of the tab (pipLine, pipBubble), the header's buttons under the bubble. It is
+// drawn at the same size from the first state to the last, so nothing under it moves as the data arrives. `name` is the
+// tab (a key of PIP_TABS, or "today"), `state` what the line goes by to start with; el.pipSay(state) says it again.
+// Returns the header.
 const PIP_HEAD_BOX = "16 14 128 136";  // closer in than the empty states' drawing: Pip is bigger in the same room
 function pipHead(name, el, state) {
   const text = el.firstElementChild, acts = [...el.children].slice(1);
-  const spot = h("div", { class: "pip-spot" }), line = h("span", { class: "pip-line" });
+  const spot = h("div", { class: "pip-spot" }), line = h("span", { class: "pip-line", id: `pip-line-${++pipLineIds}` });
+  const say = h("div", { class: "pip-say" }, line, muteButton());
   text.classList.add("pip-text");
-  el.append(h("div", { class: "pip-top" }, h("div", { class: "pip-say" }, line, muteButton())), spot);
+  el.append(spot, h("div", { class: "pip-top" }, say));  // (Pip first: Tab goes from it to the speaker it brings out)
   if (acts.length) el.append(h("div", { class: "pip-acts" }, acts));
   el.classList.add("pip-head");
   el.dataset.pip = name;
   el.style.setProperty("--pip-clock", `-${Math.round(performance.now())}ms`);
+  const bubble = pipBubble(spot, say);
+  let last = null;  // the line last said with the tab's data in
   el.pipSay = now => {
     const s = pipLine(name, now);
     const bird = spot.firstElementChild;  // the button stays, with its focus and its trick; only the drawing changes
-    if (!bird) spot.append(pipButton(s.mood, 80, PIP_HEAD_BOX));
-    else if (bird.firstElementChild.dataset.mood !== s.mood) {
+    if (!bird) {
+      const b = pipButton(s.mood, 80, PIP_HEAD_BOX);
+      b.setAttribute("aria-describedby", line.id);
+      spot.append(b);
+    } else if (bird.firstElementChild.dataset.mood !== s.mood) {
       bird.firstElementChild.replaceWith(mascot(s.mood, 80, PIP_HEAD_BOX));
       pipDress(bird);
     }
     el.dataset.state = s.state;
     if (line.textContent !== s.line) line.textContent = s.line;
+    if (s.state === "loading" || now.pending) return;  // still coming: what follows is the page loading, not news
+    if (last !== null && s.line !== last) bubble[pipNews(s, now) ? "news" : "routine"]();
+    last = s.line;
   };
   el.pipSay(state || { phase: "loading" });
   return el;

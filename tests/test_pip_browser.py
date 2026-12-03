@@ -70,6 +70,13 @@ def box(page, selector):
     return page.locator(selector).first.bounding_box()
 
 
+def unroll(page):
+    """The header's bubble out, as the pointer on Pip has it (test_pip_bubble_browser.py), the pointer left alone."""
+    page.eval_on_selector(f"{HEAD} .pip-say", "say => { say.dataset.open = ''; }")
+    expect(page.locator(f"{HEAD} .pip-say")).to_be_visible()
+    page.wait_for_function(f"({RUNNING_ANIMATIONS_JS})() === 0")
+
+
 def mood(page, selector=PIP):
     return page.locator(selector).get_attribute("data-mood")
 
@@ -142,15 +149,13 @@ def test_pip_goes_with_the_panel_the_moment_the_cards_render(today):
 
 def test_the_headers_pip_waits_faint_and_still_while_the_panels_pip_is_up(today):
     page = slow(today, reduced_motion="no-preference")
-    spot, say = page.locator(f"{HEAD} .pip-spot"), page.locator(f"{HEAD} .pip-say")
-    for part in (spot, say):                                                  # one Pip at a time to watch
-        expect(part).to_have_css("opacity", "0.4")
+    spot = page.locator(f"{HEAD} .pip-spot")
+    expect(spot).to_have_css("opacity", "0.4")                                # one Pip at a time to watch
     assert animations(page, PIP, "animationPlayState") == ["paused"]
     assert page.eval_on_selector(f"{PEEK} .m-read", "e => getComputedStyle(e).animationPlayState") == "running"
     page.held.release()
     expect(page.locator(PANEL)).to_have_count(0, timeout=10000)
-    for part in (spot, say):
-        expect(part).to_have_css("opacity", "1")
+    expect(spot).to_have_css("opacity", "1")
 
 
 def test_a_dialogs_loading_panel_has_pip_too(today):
@@ -183,6 +188,7 @@ def test_pip_sits_at_the_top_right_and_nothing_moves_as_the_data_arrives(today, 
     page.wait_for_function(f"({RUNNING_ANIMATIONS_JS})() === 0")
     after = layout(page)
     assert all(abs(was - now) <= 3 for was, now in zip(before, after, strict=True)), (before, after)  # (3: Pip's bob)
+    unroll(page)
     head, pip, title, say = box(page, HEAD), box(page, PIP), box(page, f"{HEAD} h1"), box(page, SAY)
     assert pip["width"] >= 76                                        # clearly visible, not a tiny icon
     assert head["height"] <= 112, head                               # and the cards are not pushed down far
@@ -324,6 +330,7 @@ def test_the_longest_line_fits_its_bubble_at_every_width(today, width):
         page.eval_on_selector(SAY, "(e, line) => { e.textContent = line; }", line)
         assert fits(page, SAY), line
         assert abs(box(page, HEAD)["height"] - height) <= 1
+    unroll(page)
     head, bubble = box(page, HEAD), box(page, f"{HEAD} .pip-say")
     assert bubble["x"] >= head["x"] and bubble["x"] + bubble["width"] <= head["x"] + head["width"] <= width
 

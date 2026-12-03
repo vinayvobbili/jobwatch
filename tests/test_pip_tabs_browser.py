@@ -20,6 +20,7 @@ from jobwatch.store import Store
 
 from .test_browser import assert_no_object_text, browser, jobs, sync_api, watchlist  # noqa: F401
 from .test_loading_screen_browser import RUNNING_ANIMATIONS_JS, snap
+from .test_pip_browser import unroll
 from .test_progressive_browser import Held
 
 expect = sync_api.expect
@@ -136,6 +137,7 @@ def test_every_tab_has_pip_in_the_same_spot_at_the_same_size(opened, name, optio
         assert pip.get_attribute("role") == "img" and "Pip" in pip.get_attribute("aria-label")
         settle(page)
         seen[tab], moods[tab] = spots(page), pip.get_attribute("data-mood")
+        unroll(page)
         line = page.locator(SAY).inner_text().strip()
         assert 0 < len(line) <= 40, (tab, line)
         assert fits(page, SAY), (tab, line)
@@ -164,6 +166,7 @@ def test_a_long_headline_wraps_beside_the_corner_never_under_it(opened, width):
     bird = box(page, SPOT)
     page.eval_on_selector(f"{HEAD} h1", """h => { h.textContent =
       'Globex International Holdings and Consolidated Subsidiaries of North America, Incorporated'; }""")
+    unroll(page)
     title, say, acts = box(page, f"{HEAD} h1"), box(page, f"{HEAD} .pip-say"), box(page, f"{HEAD} .pip-acts")
     assert title["x"] + title["width"] <= min(say["x"], acts["x"]), (title, say, acts)
     assert box(page, SPOT) == bird                                                  # Pip hasn't budged
@@ -439,6 +442,7 @@ def test_settings_hides_the_mascot_and_remembers_it(opened, watchlist):
     page.locator("#set-tab-today").click()
     field.get_by_role("button", name="Show").click()
     expect(page.locator(PIP)).to_be_visible()
+    page.locator(PIP).hover()
     expect(page.locator(SAY)).to_be_visible()
     expect(page.locator("#set-display")).to_contain_text("Saved.")
     assert yaml.safe_load(watchlist.read_text())["display"]["mascot"] is True

@@ -118,6 +118,7 @@ def test_the_speaker_in_the_bubble_mutes_pip_and_it_is_remembered(opened):
     page = opened()
     mute = page.locator(MUTE)
     expect(mute).to_have_attribute("aria-pressed", "true")
+    page.locator(PIP).hover()                                                       # the bubble rolls out
     expect(mute).to_have_accessible_name("Pip's sounds")
     mute.click()
     expect(mute).to_have_attribute("aria-pressed", "false")
