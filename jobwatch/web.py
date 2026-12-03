@@ -1978,7 +1978,7 @@ class App:
                     "closed_notices": [{**{k: n[k] for k in ("key", "company", "title", "status", "day", "application",
                                                              "action")}, **origin.fields(*store.find(n["key"]))}
                                        for n in notices],
-                    "applications": comps.with_told([
+                    "applications": comps.with_card_pay(cfg, store, [
                 {"key": j.key, "title": j.title, "posted_as": j.posted_as or None, "company": j.display_company,
                  "url": j.url, "pay": j.pay(), "alert_url": boardfirst.alert_link(rec) or None,
                  **origin.fields(j, rec),
@@ -2003,7 +2003,7 @@ class App:
                  "resume_score": resumescore.compact(Package(store.packages, j.key).resume_score()),
                  **{k: rec.get(k) for k in ("status", "status_at", "applied_at", "next_step", "round", "follow_up",
                                             "note", "closed")}}
-                for j, rec in quiet.order(rows, found)], store.comps())}
+                for j, rec in quiet.order(rows, found)], {j.key: j for j, _ in rows})}
         return self._with_store(run)
 
     def post_closed_dismiss(self, body) -> dict:
@@ -2045,11 +2045,18 @@ class App:
     def get_interviews(self, q) -> dict:
         """The Interviews tab: the interviews and calls coming up (see interviews.py)."""
         def run(cfg, store):
-            folder = cfg.prep.sheets
+            folder, stored = cfg.prep.sheets, store.rounds_for()
+
+            def shown(i):  # with the kind and the prep sheet of that meeting's round, not the application's main one
+                tl = timeline.build(i.rec, stored.get(i.job.key, []), i.job.description)
+                return {**interviews.to_dict(i, folder, roundsheets.meeting_round(i, tl)),
+                        **roundsheets.for_interview(folder, i, tl)}
+
+            coming = interviews.upcoming(store.applications(), stored=stored)
             return {"today": date.today().isoformat(), "sheets_folder": str(folder) if folder else None,
                     "sheets_base": self._sheets_base(store),
-                    "interviews": comps.with_told([interviews.to_dict(i, folder) for i in interviews.upcoming(
-                        store.applications(), stored=store.rounds_for())], store.comps())}
+                    "interviews": comps.with_card_pay(cfg, store, [shown(i) for i in coming],
+                                                      {i.job.key: i.job for i in coming})}
         return self._with_store(run)
 
     @staticmethod
@@ -2294,6 +2301,7 @@ class App:
             known = load_contacts(cfg)
             resume = bool(cfg.resume and cfg.resume.is_file())
             fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id)) if resume else None
+            tl = timeline.for_job(store, job, rec)
             return {"key": job.key, "title": job.title, "posted_as": job.posted_as or None,
                     "company": job.display_company, "url": job.url,
                     "link_note": job.link_note or None, "staffing": cfg.staffing(job),
@@ -2315,11 +2323,11 @@ class App:
                         cfg, store, job, self.scorer.reasons(cfg, store) if rec.get("status") in IN_LINE else {}, rec),
                     "manual": job.source == MANUAL,
                     "duplicate_of": (same := dupes.check(store, job.key)) and same.to_dict(),
-                    **interviews.sheet_fields(cfg.prep.sheets, job, rec),
+                    **roundsheets.for_card(cfg.prep.sheets, job, rec, tl),
                     "sheets_base": self._sheets_base(store),
-                    "meeting": None if rec.get("status") in ENDED else interviews.meeting_dict(
-                        rec.get("next_step"), round_id=rec.get("round"), length=length_of(rec),
-                        stored=store.rounds_for([job.key]).get(job.key, [])),
+                    "meeting": None if rec.get("status") in ENDED else interviews.with_booked_round(
+                        interviews.meeting_dict(rec.get("next_step"), round_id=rec.get("round"), length=length_of(rec),
+                                                stored=store.rounds_for([job.key]).get(job.key, [])), tl["items"]),
                     **self._pay(cfg, store, [(job, None)]).get(job.key, {}),
                     "rounds": roundsheets.round_sheets(cfg.prep.sheets, job, rec, timeline.payload(store, job, rec)),
                     "follow": appstatus.follow_for(store, job, rec),

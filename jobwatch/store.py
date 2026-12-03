@@ -2281,6 +2281,30 @@ class Store:
                 job.retitle(self._own_titles([job.key]).get(job.key, ""))
             self.db.execute("UPDATE jobs SET data=?, slim=NULL WHERE key=?", (json.dumps(job.to_dict()), job.key))
 
+    def other_company_names(self) -> list[str]:
+        """The company names kept apart from the jobs: suggested boards, health notes, people added, profile links."""
+        return [r[0] for r in self.db.execute(
+            "SELECT name FROM unwatched UNION SELECT name FROM company_health UNION SELECT company FROM added_people "
+            "UNION SELECT company FROM profile_links")]
+
+    def rename_company(self, old: str, new: str):
+        """Give every job, suggested board, health note, person added and profile link kept under the company name
+        `old` the name `new`. Job keys stay. Where something is already kept under the new name, that stays and the
+        old one's is left as it is."""
+        self._titles.clear()
+        with self.db:
+            self._begin_write()
+            rows = self.db.execute("SELECT key, data FROM jobs WHERE json_extract(data, '$.company_name')=?",
+                                   (old,)).fetchall()
+            self.db.executemany("UPDATE jobs SET data=? WHERE key=?",
+                                [(json.dumps({**json.loads(r["data"]), "company_name": new}), r["key"]) for r in rows])
+            self.db.execute("UPDATE unwatched SET name=? WHERE name=?", (new, old))
+            self.db.execute("UPDATE added_people SET company=? WHERE company=?", (new, old))
+            self.db.execute("UPDATE OR IGNORE company_health SET company=?, name=? WHERE name=?",
+                            (company_key(new), new, old))
+            self.db.execute("UPDATE OR IGNORE profile_links SET company_key=?, company=? WHERE company=?",
+                            (company_key(new), new, old))
+
     # Checks for new jobs: when each ran and what it found, so the page can say when the boards were last checked
     # and the next check can be planned from it, whoever ran the last one (the page, `jobwatch fetch`, MCP).
 

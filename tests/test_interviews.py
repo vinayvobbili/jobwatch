@@ -1,7 +1,7 @@
 """The Interviews tab: which next steps are interviews coming up, the prep sheets linked to them, the page."""
 
 import os
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -197,11 +197,16 @@ def test_the_page_lists_interviews_with_their_sheets(watchlist, tmp_path, web):
     key = app.post_add({"company": "Acme", "title": "Staff Engineer", "status": "interviewing",
                         "next_step": f"Interview with Sam {date.today():%m/%d} 11:59 PM",
                         "follow_up": date.today().isoformat()})["key"]
+    [iv] = app.get_interviews({})["interviews"]
+    # three sheets and nothing says which is this call's: a choice, newest first, rather than a guess
+    assert (iv["sheet"], iv["sheet_menu"]) == (None, True)
+    assert [c["name"] for c in iv["sheet_choices"]] == ["acme-onsite.html", "acme-screen.html", "acme.htm"]
+    app.post_track({"key": key, "note": "Prep sheet: prep/acme-onsite.html"})
     d = app.get_interviews({})
     assert d["sheets_folder"] == str(tmp_path / "prep")
     [iv] = d["interviews"]
     assert (iv["key"], iv["day"], iv["scheduled"]) == (key, d["today"], True)
-    assert iv["sheets"] == ["acme-onsite.html"] and iv["sheet"] == "acme-onsite.html"  # the newest, one
+    assert iv["sheets"] == ["acme-onsite.html"] and iv["sheet"] == "acme-onsite.html"  # the one the note names, one
     assert iv["sheet_title"] == "acme onsite"  # no <title> in the page: its name as words
     def slow(*a):
         raise AssertionError("an application isn't in the scorer's line: its details don't work that out")
@@ -216,6 +221,50 @@ def test_the_page_lists_interviews_with_their_sheets(watchlist, tmp_path, web):
     assert app.prep_file("wrong", "acme-onsite.html") is None and app.prep_file(secret, "../jobwatch.yaml") is None
     Store(tmp_path / "state.db").set_status([key], "rejected")
     assert app.get_interviews({})["interviews"] == [] and app.get_job({"key": [key]})["meeting"] is None
+
+
+def test_the_badge_falls_back_to_the_kind_of_the_round_booked(watchlist, web):
+    app = App(watchlist)
+    day = date.today() + timedelta(days=4)
+    key = app.post_add({"company": "Initech", "title": "Field Engineer", "status": "interviewing",
+                        "next_step": f"Interview with Sam {day:%m/%d} 3:00 PM"})["key"]
+    [card] = app.get_interviews({})["interviews"]
+    assert (card["round"], card["round_label"]) == (None, None)
+    store = Store(config.load(watchlist).state)
+    store.add_round(key, kind="executive", day=day.isoformat(), time="15:00", who="Sam Ortiz")
+    store.close()
+    [card] = app.get_interviews({})["interviews"]
+    assert (card["round"], card["round_label"]) == (None, "VP / exec round")
+    assert app.get_job({"key": [key]})["meeting"]["round_label"] == "VP / exec round"
+    app.post_track({"key": key, "round": "hr"})
+    [card] = app.get_interviews({})["interviews"]
+    assert card["round_label"] == "HR round"  # the one set on the next step wins
+
+
+def test_a_card_with_no_posted_pay_gets_what_was_told_else_an_estimate_else_nothing(watchlist, web):
+    app = App(watchlist)
+    day = date.today() + timedelta(days=4)
+    key = app.post_add({"company": "Initech", "title": "Senior Platform Engineer", "status": "interviewing",
+                        "next_step": f"Interview with Sam {day:%m/%d} 3:00 PM"})["key"]
+
+    def pays():
+        [interview] = app.get_interviews({})["interviews"]
+        application = next(a for a in app.get_applications({})["applications"] if a["key"] == key)
+        assert [(c["pay"], c["told_pay"], c["est_pay"]) for c in (interview, application)] == [
+            (interview["pay"], interview["told_pay"], interview["est_pay"])] * 2  # both tabs say the same
+        return interview["told_pay"], interview["est_pay"]
+
+    assert pays() == ("", None)  # nothing to go on: the card says no pay is posted
+    other = app.post_add({"company": "Globex", "title": "Senior Platform Engineer", "status": "screening"})["key"]
+    store = Store(config.load(watchlist).state)
+    store.set_comp(other, base="130-150K")  # what another recruiter told for the same kind of work
+    told, guess = pays()
+    assert (told, guess["label"], guess["basis"]) == ("", "Est. $130K–$150K base", "similar")
+    assert "similar job" in guess["detail"] and app.get_job({"key": [key]})["est_pay"]["label"] == guess["label"]
+    assert store.comp(key) is None  # an estimate is shown, never saved
+    store.set_comp(key, base="140K")
+    store.close()
+    assert pays() == ("$140K", None)
 
 
 def test_page_has_an_interviews_tab(server):

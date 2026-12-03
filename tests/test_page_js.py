@@ -873,6 +873,28 @@ console.log(JSON.stringify([
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_a_cards_pay_is_posted_else_told_else_estimated_else_said_to_be_missing(tmp_path):
+    js = tmp_path / "cardpay.js"
+    js.write_text(page_function("isRate") + "\n" + page_function("payClass") + "\n" + page_function("toldPay") + "\n"
+                  + page_function("cardPay") + """
+const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity) });
+const est = { label: "Est. $130K–$150K base", detail: "Bases recruiters gave you for 1 similar job." };
+console.log(JSON.stringify([
+  cardPay({ key: "k", pay: "$150K–$196K", told_pay: "", est_pay: est }),
+  cardPay({ key: "k", pay: "", told_pay: "$180K", est_pay: est }),
+  cardPay({ key: "k", pay: "", told_pay: "", est_pay: est }),
+  cardPay({ key: "k", pay: "", told_pay: "", est_pay: null })]));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert [p["attrs"]["class"] for p in got] == ["pay", "pay told", "pay est", "pay none"]
+    said = [" ".join(k["kids"][0] if isinstance(k, dict) else k for k in p["kids"]) for p in got]
+    assert said == ["$150K–$196K", "told $180K", "est. $130K–$150K base", "pay not posted"]
+    assert got[2]["attrs"]["title"] == "Bases recruiters gave you for 1 similar job. An estimate, not a posted figure."
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_the_fit_scoring_cost_line_says_what_was_recorded_and_what_is_estimated(tmp_path):
     js = tmp_path / "usage.js"
     js.write_text(page_const("USD") + page_function("claudeCostText") + """

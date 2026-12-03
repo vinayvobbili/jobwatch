@@ -130,7 +130,8 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   name a profile link, save it once with `jobwatch rounds KEY --profile "Dana Lee=linkedin.com/in/dana-lee"`; that
   keeps the link only, see [An interviewer's profile link](tracking.md#an-interviewers-profile-link). Someone you
   could ask for a referral is [added as a contact](contacts.md) instead), **Prep**
-  (the sheet written for the next round, or a menu of them; see [Prep sheets](tracking.md#interviews)), **Previous round** (and how it went), **Follow up**, **Pay** (the full width of the card, one fact a line with only the
+  (the sheet written for the next round, a menu of those that could be its, or that it has none yet; see
+  [Which sheet a round opens](tracking.md#which-sheet-a-round-opens)), **Previous round** (and how it went), **Follow up**, **Pay** (the full width of the card, one fact a line with only the
   lines that have a figure: Published, Told, Asked, Offered, then by the year Base, Bonus, Equity, One-time sign-on and
   a bold Total a year, left out when only the base is known; never a 4-year total, see
   [Pay by the year](comps.md#pay-by-the-year); what you typed stays in Comps) and **Progress** (the round dots), each

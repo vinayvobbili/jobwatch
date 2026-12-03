@@ -660,6 +660,9 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 /* a base a recruiter told, shown where a job lists no pay: dashed and labelled, never the look of a posted range */
 .pay.told { color: var(--accent); border: 1px dashed var(--accent); border-radius: 999px; padding: 0 7px; cursor: help; }
 .pay.told b { font-weight: 600; opacity: .75; margin-right: 3px; }
+.pay.est { color: var(--accent); border: 1px dotted var(--accent); border-radius: 999px; padding: 0 7px; cursor: help; }
+.pay.est b { font-weight: 600; opacity: .75; margin-right: 3px; }
+.pay.none { color: var(--muted); font-weight: 600; cursor: help; }
 .psrc-posted.rate { background: color-mix(in srgb, var(--warn, #d97706) 14%, transparent); color: var(--warn, #b45309); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .actions { margin-top: 12px; }
@@ -1765,7 +1768,22 @@ input[type=url]:focus { outline: none; border-color: var(--accent); box-shadow: 
 .sheet-chip .start { flex: none; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
   padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .sheet-chip:hover .start { background: var(--grad); color: var(--accent-text); }
-@media (prefers-reduced-motion: reduce) { .sheet-chip { animation: none; transition: none; } }
+/* no sheet for the round yet (or several that could be it): a dashed card in the warning colour, never the Start here chip */
+.sheet-none { display: flex; gap: 12px; align-items: flex-start; flex: 1 1 100%; min-width: 0; padding: 10px 14px 10px 10px;
+  border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--warn) 65%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--warn) 11%, var(--panel-solid)), var(--panel-solid) 70%);
+  animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; }
+.sheet-none .badge-ico { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.sheet-none .txt { display: grid; gap: 3px; min-width: 0; }
+.sheet-none .txt b { font-size: 15px; line-height: 1.25; }
+.sheet-none .txt small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.sheet-none .acts { gap: 6px; margin-top: 4px; flex-wrap: wrap; align-items: center; }
+/* an open sheet menu rises above the cards and the dialog rows after it */
+.sheet-none:has(.sheet-pick.open), .sheets:has(.sheet-pick.open) { position: relative; z-index: 3; }
+@media (prefers-reduced-motion: reduce) { .sheet-chip, .sheet-none { animation: none; transition: none; } }
+.rnone { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 650; color: var(--warn-text); }
+.fl-none { display: block; font-weight: 650; color: var(--warn-text); }
 /* interview rounds: a vertical timeline, a connector line, done nodes filled, the next one pulsing, later ones dashed */
 .rounds { margin: 14px 0; }
 .rounds .rhead { flex-wrap: wrap; gap: 8px; }
@@ -5693,6 +5711,16 @@ function toldPay(j) {
   return !j.pay && j.told_pay ? h("span", { class: "pay told", "data-told": j.key || "",
     title: "From the recruiter, not a posted range" }, h("b", {}, "told"), j.told_pay) : null;
 }
+// The pay on an application's or an interview's card, the first there is: the posted range, the base a recruiter told,
+// an estimate (estimate.py: marked est., its basis on hover); with none it says no pay is posted, never leaves a hole.
+function cardPay(j) {
+  if (j.pay) return h("span", { class: payClass("pay", j.pay) }, j.pay);
+  if (j.told_pay) return toldPay(j);
+  const e = j.est_pay;
+  return e ? h("span", { class: "pay est", "data-est": j.key || "", title: `${e.detail} An estimate, not a posted figure.` },
+    h("b", {}, "est."), e.label.replace(/^Est\. /, ""))
+    : h("span", { class: "pay none", title: "The posting lists no pay, and nothing is kept to estimate it from" }, "pay not posted");
+}
 
 // A job's pay, one small chip per source in a fixed order (Posted, Levels, LCA, Recruiter, Glassdoor, Ask; see
 // paysources.py). A source with nothing is a dimmed chip and its reason shows on hover, so a blank is never a mystery.
@@ -6984,18 +7012,19 @@ function roundForm(rs, r, { label, submit, cancel }) {
   return form;
 }
 
-// The Prep sheet button of one round: the sheet written for that round (the server matched its date or interviewer; the
-// tooltip names it, so a wrong match shows before the click), or, when nothing tells the application's sheets apart,
-// a menu of all of them, newest first. A round with neither shows no button.
+// The Prep sheet button of one round: the sheet written for that round (the server matched its date, interviewer or
+// kind; the tooltip names it, so a wrong match shows before the click), or a menu of the sheets that could be its,
+// newest first. The next round (or one just held) with neither says it has none; any other shows nothing.
 function roundSheet(r, rs, base) {
   if (!base) return null;
   const href = name => base + encodeURIComponent(name);
   if (r.sheet) return h("a", { class: "btn small", href: href(r.sheet), target: "_blank", rel: "noopener",
     title: `Opens "${r.sheet_title || r.sheet}" in a new tab (${r.sheet_why})` }, icon("file", 12), "Prep sheet");
-  const choices = rs.sheet_choices || [];
-  if (!r.sheet_menu || !choices.length) return null;
-  return sheetMenu(choices, base, { cls: "btn small", label: "Prep sheet ▾", withIcon: true,
-    title: `${choices.length} prep sheets for this application and none is clearly for this round: pick one` });
+  const choices = r.sheet_choices || [];
+  if (r.sheet_menu && choices.length) return sheetMenu(choices, base, { cls: "btn small", label: "Prep sheet ▾", withIcon: true,
+    title: `${choices.length} prep sheets could be this round's and nothing tells them apart: pick one` });
+  if (!r.sheet_missing || !(r.state === "next" || r.state === "held") || !rs.sheet_choices?.length) return null;
+  return h("span", { class: "rnone", title: sheetHow(r.sheet_hint) }, icon("file", 12), "No prep sheet for this round yet");
 }
 // A small menu of prep sheets ({name, title, modified}, newest first), opened by a button: the round's Prep sheet button
 // and the card's Prep field share it. Esc closes the menu only (not a dialog under it), a click away or a pick closes it.
@@ -7267,21 +7296,30 @@ async function openDetails(key) {
     const j = await dialogLoad(dialog, "Opening the job", () => api("/api/job?key=" + encodeURIComponent(key)), { kind: "details" });
     dialog.classList.add("with-chat");
     const alt = altLink(j);
+    const sheetSlot = h("div", { style: "display:contents" }, sheetChip(j, j.sheets_base));
+    // a round added, moved or finished changes which sheet is the one to start with
+    const sheetAfter = async () => {
+      try {
+        const now = await api("/api/job?key=" + encodeURIComponent(j.key));
+        fill(sheetSlot, sheetChip(now, now.sheets_base));
+      } catch (e) { toast(e.message); }
+    };
     fill(dialog,
       h("div", {},
         h("div", { class: "row", style: "align-items:flex-start" }, h("h2", { style: "flex:1" }, j.title), fitBox(j.fit, j.key) || noFitBox(j),
           closeButton(closeDetails)),
         fallbackNote(j.fit, j.key),
         // the "·" before the link stays on the text's last line, so a wrapped link never starts a line with a dot
-        h("div", { class: "meta" }, [j.company, j.locations.join("; "), j.pay || (j.told_pay ? `${j.told_pay} told by the recruiter` : "")].filter(Boolean).join(" · ") + (alt ? " ·" : ""), alt),
+        h("div", { class: "meta" }, [j.company, j.locations.join("; "), j.pay || (j.told_pay ? `${j.told_pay} told by the recruiter`
+          : j.est_pay ? j.est_pay.label.replace(/^Est\. /, "est. ") : "pay not posted")].filter(Boolean).join(" · ") + (alt ? " ·" : ""), alt),
         j.posted_as ? h("div", { class: "meta" }, postedAs(j)) : null,
         h("div", { class: "staff-row" }, staffingBadge(j), staffingToggle(j, () => openDetails(j.key))),
         detailsFacts(j),
         j.meeting ? h("div", { class: "iv-banner" },
           h("b", {}, `${j.meeting.round_label || j.meeting.label} · ${fmtDay(j.meeting.day)} · ${meetingTime(j.meeting)} · ${relDay(j.meeting.day, todayIso())}`),
           j.next_step) : j.next_step || j.follow_up ? nextLine(j, todayIso()) : null,
-        sheetChip(j, j.sheets_base),
-        APPLIED.includes(j.status) || j.rounds?.items.length ? roundsSection(j) : null,
+        sheetSlot,
+        APPLIED.includes(j.status) || j.rounds?.items.length ? roundsSection(j, sheetAfter) : null,
         j.note ? [h("div", { class: "d-head" }, icon("calendar", 14), "History"),
           h("div", { class: "note-full", title: "The whole note, newest first" }, noteTimeline(j.note))] : null,
         linkNote(j),
@@ -10808,10 +10846,9 @@ function interviewCard(iv, d, i = 0) {
       h("div", { class: "app-head" },
         h("div", {},
           h("span", { class: "title", style: "font-weight:700;font-size:17px" }, iv.title),
-          iv.round_label ? h("span", { class: "badge round", title: "The interview round set on this application" }, iv.round_label) : null,
+          iv.round_label ? h("span", { class: "badge round", title: "The kind of round: set on the next step, else that of the round booked" }, iv.round_label) : null,
           h("div", { class: "meta" }, h("b", {}, iv.company), h("span", { class: "sep" }, "·"), STAGE_NAMES[iv.status] || iv.status,
-            iv.pay ? [h("span", { class: "sep" }, "·"), h("span", { class: payClass("pay", iv.pay) }, iv.pay)]
-              : toldPay(iv) ? [h("span", { class: "sep" }, "·"), toldPay(iv)] : null),
+            h("span", { class: "sep" }, "·"), cardPay(iv)),
           iv.posted_as ? h("div", { class: "posted-line" }, postedAs(iv)) : null,
           originLine(iv)),
         h("div", { class: "iv-when" + (live ? " now" : "") }, h("b", {}, meetingTime(iv)), h("span", {}, `${iv.label} · ${when}`))),
@@ -10820,19 +10857,48 @@ function interviewCard(iv, d, i = 0) {
   return card;
 }
 
-// The one prep sheet an interview links (its main sheet; the playlist, practice page and clips are reached from
-// inside it) opens in a new tab from the sheets folder the server shares at `base` (a secret address, sandboxed),
-// so the stylesheet and drill video next to it load too.
+// The one prep sheet to start with: the one written for the round ahead (the server matched it; the playlist, practice
+// page and clips are reached from inside it), opened in a new tab from the sheets folder the server shares at `base` (a
+// secret address, sandboxed), so the stylesheet and drill video next to it load too. With none for this round it says
+// so and how to make one, never offering another round's sheet as the start: those are in a small menu beside it.
 function sheetChip(item, base) {
-  if (!item.sheet || !base) return null;
-  const title = item.sheet_title || item.sheet.replace(/\.html?$/i, "");
+  const earlier = base ? earlierSheets(item.sheet_earlier, item.sheet_earlier_label, base, "btn ghost small") : null;
+  if (item.sheet && base) {
+    const title = item.sheet_title || item.sheet.replace(/\.html?$/i, "");
+    return h("div", { class: "row sheets" },
+      h("a", { class: "sheet-chip", href: base + encodeURIComponent(item.sheet), target: "_blank", rel: "noopener",
+        title: `Open ${item.sheet} in a new tab` + (item.sheet_why ? ` (${item.sheet_why})` : "") + ": the drill clips and the practice page are linked at its top",
+        onclick: e => e.stopPropagation() },
+        h("span", { class: "badge-ico" }, icon("file", 18)),
+        h("span", { class: "txt" }, h("b", {}, title), h("small", {}, "Prep sheet · read, watch the clips, practise")),
+        h("span", { class: "start" }, "Start here")),
+      earlier);
+  }
+  const several = Boolean(item.sheet_menu && item.sheet_choices?.length && base);
+  if (!several && !item.sheet_missing) return null;
+  const pick = several ? sheetMenu(item.sheet_choices, base, { cls: "btn primary small", label: "Choose a sheet ▾", withIcon: true,
+    title: "Sheets that could be this round's: nothing tells them apart" }) : null;
+  const build = !several && item.key ? h("button", { class: "btn primary small", type: "button",
+    title: "A sheet jobwatch builds on this computer: their asks next to your resume, gaps, what you sent, questions to expect",
+    onclick: e => { e.stopPropagation(); openPrepPage(item.key); } }, icon("sparkle", 12), "Build one from the posting") : null;
   return h("div", { class: "row sheets" },
-    h("a", { class: "sheet-chip", href: base + encodeURIComponent(item.sheet), target: "_blank", rel: "noopener",
-      title: `Open ${item.sheet} in a new tab: the drill clips and the practice page are linked at its top`,
-      onclick: e => e.stopPropagation() },
-      h("span", { class: "badge-ico" }, icon("file", 18)),
-      h("span", { class: "txt" }, h("b", {}, title), h("small", {}, "Prep sheet · read, watch the clips, practise")),
-      h("span", { class: "start" }, "Start here")));
+    h("div", { class: "sheet-none" },
+      h("span", { class: "badge-ico" }, icon(several ? "layers" : "file", 18)),
+      h("div", { class: "txt" },
+        h("b", {}, several ? `${item.sheet_choices.length} sheets could be this round's` : "No prep sheet for this round yet"),
+        h("small", {}, several ? "Put the round's date or the interviewer's name in one's title and it becomes Start here."
+          : sheetHow(item.sheet_hint)),
+        h("div", { class: "row acts" }, pick, build, earlier))));
+}
+// How to write the sheet a round is missing: the file name and title that link it.
+function sheetHow(hint) {
+  return hint ? `To use your own, save ${hint.file} in your prep sheets folder with the title “${hint.title}”.`
+    : "To use your own, set prep.sheets in the watchlist to the folder your sheets are in.";
+}
+// The sheets written for other rounds, behind a button of their own so none passes for the one to start with.
+function earlierSheets(list, label, base, cls) {
+  return list?.length ? sheetMenu(list, base, { cls, label: `${label || "Earlier sheets"} (${list.length}) ▾`,
+    title: "Sheets written for other rounds of this application" }) : null;
 }
 
 async function renderApplied() {
@@ -11066,7 +11132,7 @@ function appRow(a, d) {
   stage.onchange = () => changeStage(a, d, stage);
   const view = () => fill(tr,
     h("td", { class: "co" }, h("div", { class: "co-cell" }, monogram(a.company, true), h("b", {}, a.company))),
-    h("td", { class: "role" }, [a.url ? jobTitleLink(a, null) : a.title, " ", altLink(a)], postedAs(a), h("div", { class: "small" }, a.pay ? h("span",{ class: payClass("pay", a.pay) }, a.pay) : toldPay(a), " ", appFit(a)), originLine(a)),
+    h("td", { class: "role" }, [a.url ? jobTitleLink(a, null) : a.title, " ", altLink(a)], postedAs(a), h("div", { class: "small" }, cardPay(a), " ", appFit(a)), originLine(a)),
     h("td", {}, stage),
     h("td", { class: "nowrap" }, a.applied_at ? [fmtDay(a.applied_at, d.today), h("div", { class: "muted small" }, relDay(a.applied_at, d.today))] : ""),
     h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"), roundsChip(a.rounds),
@@ -11320,12 +11386,15 @@ function fieldGrid(a, d) {
   const c = a.card || {}, boxes = [];
   if (c.with?.length) boxes.push(fieldBox("with", "users", "With", h("div", { class: "fl-val fl-people" }, c.with.map(personLine))));
   if (c.prep) boxes.push(fieldBox("prep", "file", "Prep", h("div", { class: "fl-val" },
-    // the sheet written for the next round (the Next event's), or a menu of the sheets when nothing says which is its
+    // the sheet written for the next round (the Next event's), a menu of those that could be its, or that it has none yet
+    // (then the other rounds' sheets sit in a menu of their own, never as the field's link)
     c.prep.sheet && d.sheets_base ? h("a", { class: "fl-link", href: d.sheets_base + encodeURIComponent(c.prep.sheet), target: "_blank", rel: "noopener",
       title: `Opens "${c.prep.title || c.prep.sheet}" in a new tab` + (c.prep.why ? ` (${c.prep.why})` : "") + ": the drill clips and the practice page are linked at its top",
       onclick: e => e.stopPropagation() }, c.prep.title || c.prep.sheet.replace(/\.html?$/i, ""))
       : !c.prep.sheet && c.prep.choices?.length && d.sheets_base ? sheetMenu(c.prep.choices, d.sheets_base, { cls: "fl-link fl-menu", label: "Choose a sheet ▾",
-        title: `${c.prep.choices.length} prep sheets for this application and none is clearly for the next round: "${c.prep.choices.map(s => s.title).join('", "')}"` })
+        title: `${c.prep.choices.length} prep sheets could be the next round's and nothing tells them apart: "${c.prep.choices.map(s => s.title).join('", "')}"` })
+      : c.prep.missing ? [h("div", { class: "fl-none", title: sheetHow(c.prep.hint) }, "No prep sheet for this round yet"),
+        d.sheets_base ? earlierSheets(c.prep.earlier, c.prep.earlier_label, d.sheets_base, "fl-link fl-menu") : null]
       : null,
     c.prep.note ? h("div", { class: "fl-sub clamp2", title: c.prep.note }, c.prep.note) : null)));
   if (c.last) boxes.push(fieldBox("last", "check", "Previous round", h("div", { class: "fl-val" }, h("b", {}, c.last.what),
@@ -11385,7 +11454,7 @@ function appCard(a, d, i = 0) {
     a.closed_new ? h("button", { class: "badge closed-new", title: "The posting was taken down since you last looked. Click to clear this notice: the application stays tracked.",
       onclick: async () => { try { await api("/api/closed/dismiss", { key: a.key }); render(); } catch (e) { toast(e.message); } } },
       `closed ${closedOn}`) : null,
-    a.pay ? h("span", { class: payClass("pay", a.pay) }, a.pay) : toldPay(a),
+    cardPay(a),
     closedState(a) === "closed" ? `posting closed ${closedOn}` : closedState(a) === "checking" ? h("span", { class: "badge checking",
       title: "Found closed once. jobwatch looks again before calling it closed." }, "checking") : null].filter(Boolean);
   const view = () => { const [draftBtn, draftBox] = isEndedStatus(a.status) ? [null, null] : followupButton(a); fill(card,

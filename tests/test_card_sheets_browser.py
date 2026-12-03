@@ -1,7 +1,7 @@
 """The Prep field of an application card in a real browser: it opens the sheet written for the card's next round
 (not the application's main sheet, which may be the earlier round's), a small menu of the sheets when nothing tells
-them apart, and nothing when the only sheet is for another day. The field's tooltip names the sheet. Skipped where
-Playwright or its browser isn't installed."""
+them apart, and that there is none when the only sheet is for another day. The field's tooltip names the sheet.
+Skipped where Playwright or its browser isn't installed."""
 
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
 import re
@@ -124,9 +124,12 @@ def test_a_long_menu_hangs_past_the_cards_bottom_edge_and_stays_in_the_page(shee
     assert page.errors == []
 
 
-def test_a_sheet_dated_for_the_earlier_round_alone_shows_no_prep_field(sheets, page):
+def test_a_sheet_dated_for_the_earlier_round_alone_is_said_to_be_missing(sheets, page):
     open_applications(page)
     c = card(page, "Umbrella")
     expect(c.locator("[data-field=event]")).to_be_visible()  # it has a round ahead
-    expect(c.locator("[data-field=prep]")).to_have_count(0)  # but the only sheet is the earlier round's
+    field = c.locator("[data-field=prep]")
+    expect(field.locator(".fl-none")).to_have_text("No prep sheet for this round yet")
+    expect(field.get_by_role("link")).to_have_count(0)  # the earlier round's sheet is never the field's link
+    expect(field.get_by_role("button", name=re.compile(r"Earlier sheets \(1\)"))).to_be_visible()
     assert page.errors == []

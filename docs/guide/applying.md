@@ -154,6 +154,23 @@ jobwatch dupes --merge                     # a dry run: nothing is changed
 jobwatch dupes --merge --apply
 ```
 
+### A company name with a star rating on it
+
+A job site's card puts the company's rating after its name ("Initech 3.9"). Alerts and job lists drop it as they
+are read. A name kept with one from before, or a board watched under a name copied off such a card (so every job on
+it goes by it), is cleaned with:
+
+```
+jobwatch ratings                           # a dry run: each name, what it would become, and what goes by it
+jobwatch ratings --apply                   # rename them, in the watchlist and the stored jobs
+jobwatch ratings --apply --keep "Initech 3.9"   # leave this one as it is
+jobwatch ratings --also "Globex 4.0" --apply    # take the number off one it left alone
+```
+
+A number is taken for a rating when it has one decimal from 1.0 to 5.9. A name ending in ".0" ("Web 3.0"), or whose
+board's id spells the number too, is left alone and listed as such. Only names change: job keys, statuses, notes and
+everything else kept on a job stay, and a copy of the database is made first.
+
 ### When the client isn't named
 
 A staffing or list source such as Ladders posts a client's job under its own name ("For our client, we are seeking

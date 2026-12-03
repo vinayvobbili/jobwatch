@@ -58,7 +58,10 @@ def test_a_single_undated_sheet_is_the_next_rounds(folder):
 
 
 def test_no_sheets_means_nothing(folder):
-    assert card_sheet(folder, PANEL, VP) == {"sheet": None, "sheet_title": None, "sheet_why": "", "sheet_choices": []}
+    got = card_sheet(folder, PANEL, VP)
+    assert (got["sheet"], got["sheet_choices"], got["sheet_earlier"]) == (None, [], [])
+    tl = timeline.build(REC, stored(PANEL, VP), None, TODAY, NOW)
+    assert cardfields.build(REC, tl, "", TODAY, got)["prep"] is None  # no sheets at all: no Prep field to nag with
     assert card_sheet(None, PANEL, VP)["sheet"] is None
 
 
@@ -67,7 +70,10 @@ def test_a_sheet_dated_for_the_earlier_round_alone_is_never_shown_for_the_next(f
     got = card_sheet(folder, PANEL, VP)
     assert (got["sheet"], got["sheet_choices"]) == (None, [])  # not the wrong sheet, and not a menu of one
     tl = timeline.build(REC, stored(PANEL, VP), None, TODAY, NOW)
-    assert cardfields.build(REC, tl, "", TODAY, got)["prep"] is None
+    prep = cardfields.build(REC, tl, "", TODAY, got)["prep"]
+    assert (prep["sheet"], prep["missing"], prep["earlier_label"]) == (None, True, "Earlier sheets")
+    assert [c["name"] for c in prep["earlier"]] == ["initech-panel.html"]
+    assert prep["hint"]["file"] == "initech-sam.html"
 
 
 def test_two_sheets_of_the_same_day_are_told_apart_by_the_interviewer_else_a_menu(folder):

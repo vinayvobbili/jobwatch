@@ -8,9 +8,10 @@ sentence and a note.
           ("coordinating") apart, and a LinkedIn link: their profile when it is known (saved with `rounds --profile`,
           a connection, or someone added by hand with a --url), else a people search for the name and the company;
           text that is not a name stays as written, with no link
-  prep   the prep sheet written for the next round (roundsheets.for_card: by its date or interviewer; `choices`, a
-          menu of the sheets, when nothing tells them apart; the application's main sheet when no round is ahead), and
-          the next step's words when they are a prep instruction ("Prepare a walk-through")
+  prep   the prep sheet written for the next round (roundsheets.for_card: by its date, interviewer or kind;
+          `choices`, a menu, when several could be its; `missing` when the application has sheets and none is its, with
+          the others as `earlier`; the application's main sheet when no round is ahead), and the next step's words when
+          they are a prep instruction ("Prepare a walk-through")
   last    the previous round (the latest one that is done), with how it went in a few words
   follow  the follow-up day with its label (report.follow_kind: none before a scheduled round, "after the round"
           after one); the page draws the same words
@@ -192,11 +193,18 @@ def build(rec: dict, tl: dict, follow: str, today: date, sheet: dict | None = No
     follow_field = day and follow and follow != "hidden" and {
         "kind": follow, "day": day, "text": appstatus.follow_text(day, follow, today)}
     sheet = sheet or {}
+    # a round with no sheet of its own says so, where the application has sheets that could be taken for it
+    missing = bool(sheet.get("sheet_missing") and sheet.get("sheet_earlier"))
+    prep = None
+    if prep_line or ((sheet.get("sheet") or sheet.get("sheet_choices") or missing) and not ended):
+        prep = {"sheet": sheet.get("sheet"), "title": sheet.get("sheet_title"), "note": prep_line,
+                "why": sheet.get("sheet_why") or "", "choices": sheet.get("sheet_choices") or []}
+        if missing:
+            prep.update(missing=True, hint=sheet.get("sheet_hint"), earlier=sheet["sheet_earlier"],
+                        earlier_label=sheet.get("sheet_earlier_label") or "")
     out = {"event": event or None, "step": step,
            "with": who_list(nxt.get("who"), companies, known, links) if nxt else [],
-           "prep": ({"sheet": sheet.get("sheet"), "title": sheet.get("sheet_title"), "note": prep_line,
-                     "why": sheet.get("sheet_why") or "", "choices": sheet.get("sheet_choices") or []}
-                    if prep_line or ((sheet.get("sheet") or sheet.get("sheet_choices")) and not ended) else None),
+           "prep": prep,
            "last": last and {"what": last["label"], "day": last.get("day"),
                              "outcome": _cut(last.get("outcome") or last.get("note"))},
            "follow": follow_field or None, "pay": pay_lines(comp, posted)}

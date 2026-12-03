@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Fixed: **an interview's "Start here" prep sheet stayed on an earlier round's after the application moved up.** The
+  Interviews card and the Details dialog now pick the sheet written for the round ahead, as the round's own button
+  already did, and also match it by the kind of round its title or file name says. The sheets of other rounds (dated
+  for another day, another kind, an earlier interviewer, or untouched since an earlier round ended) are under
+  **Earlier sheets** and never the one to start with. A round with no sheet says **No prep sheet for this round yet**,
+  with the file name and title that would link one and a button to build one from the posting; on the Applications
+  card and in `jobwatch rounds KEY` too. Sheets you write yourself are still yours to write: a new stage only changes
+  which one is picked.
+- Fixed: **an interview card could show no kind of round** when the next step didn't carry one, though the round
+  booked for that day did. The badge falls back to it.
+- Fixed: **an application with no posted pay showed no pay at all.** The Interviews and Applications cards, the
+  table and the Details dialog now show the posted pay, else what a recruiter told you, else an estimate marked
+  **est.** (its tooltip says where it comes from; nothing is saved), else **pay not posted**.
+- New: **`jobwatch ratings`** takes a job site's star rating off company names kept with one ("Initech 3.9"), in the
+  watchlist's board names and the stored jobs. A dry run unless `--apply`; a copy of the database is made first; names
+  ending in a number of their own ("Web 3.0") are left alone. A company suggested from such a name is also watched
+  without it.
 - New: **Pip does tricks.** Click the page's mascot, anywhere it appears, for a hop, a spin, a flip, a wing flap, a
   wave, peekaboo, a dance, a shake that sheds a few feathers or a burst of confetti, never the same one twice running,
   with a short cheerful line in a speech bubble. Keep clicking and it giggles, gets dizzy and then goes back to work;

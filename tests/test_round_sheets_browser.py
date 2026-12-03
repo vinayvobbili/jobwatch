@@ -5,6 +5,7 @@ Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
 import os
 import re
+import time
 from datetime import date, timedelta
 
 import pytest
@@ -50,7 +51,18 @@ def two_dated(watchlist):
 def two_undated(watchlist):
     seed(watchlist, {"initech-older.html": "Initech prep, first pass",
                      "initech-newer.html": "Initech prep, second pass"})
-    os.utime(watchlist.parent / "prep" / "initech-older.html", (1_700_000_000,) * 2)
+    os.utime(watchlist.parent / "prep" / "initech-older.html", (time.time() - 60,) * 2)  # both since the panel
+
+
+@pytest.fixture
+def only_the_panels(watchlist):
+    """The VP round has no sheet: the only one is the panel's, which the note still names."""
+    past = date.today() - timedelta(days=2)
+    seed(watchlist, {"initech-panel.html": f"Initech Panel Interview, {past.month}/{past.day}"})
+    ahead = date.today() + timedelta(days=5)
+    store = Store(config.load(watchlist).state)
+    store.track(KEY, note="Prep sheet: prep/initech-panel.html", next_step=f"VP round with Sam {ahead:%m/%d} 3:00 PM")
+    store.close()
 
 
 def open_details(page):
@@ -72,6 +84,31 @@ def test_the_next_round_opens_the_sheet_written_for_it_and_says_which(two_dated,
     sheet_tab.close()
     done = page.locator("#dialog .rounds .rnode.done").get_by_role("link", name="Prep sheet")
     sync_api.expect(done).to_have_attribute("href", re.compile(r"/initech-panel\.html$"))  # its own date's
+    assert page.errors == []
+
+
+def test_a_round_with_no_sheet_says_so_and_never_starts_with_the_last_rounds(only_the_panels, page):
+    page.evaluate("location.hash = '#interviews'")
+    meeting = page.locator(".card.interview")
+    sync_api.expect(meeting.locator(".badge.round")).to_have_text("VP / exec round")  # the booked round's kind
+    sync_api.expect(meeting.locator(".meta .pay.none")).to_have_text("pay not posted")
+    card = page.locator(".sheet-none")
+    sync_api.expect(card).to_contain_text("No prep sheet for this round yet")
+    sync_api.expect(card).to_contain_text("initech-sam.html")  # how to make one
+    sync_api.expect(card.get_by_role("button", name="Build one from the posting")).to_be_visible()
+    sync_api.expect(page.locator(".sheet-chip")).to_have_count(0)  # nothing says Start here
+    earlier = card.get_by_role("button", name=re.compile(r"Earlier sheets \(1\)"))
+    earlier.click()
+    sync_api.expect(card.get_by_role("menuitem")).to_contain_text("Initech Panel Interview")
+    page.keyboard.press("Escape")
+    open_details(page)
+    sync_api.expect(page.locator("#dialog .sheet-none")).to_contain_text("No prep sheet for this round yet")
+    sync_api.expect(page.locator("#dialog .rounds .rnode.upnext .rnone")).to_have_text(
+        "No prep sheet for this round yet")
+    page.evaluate("closeDetails(); location.hash = '#applied'")
+    field = page.locator('.fld[data-field="prep"]')
+    sync_api.expect(field.locator(".fl-none")).to_have_text("No prep sheet for this round yet")
+    sync_api.expect(field.get_by_role("button", name=re.compile(r"Earlier sheets \(1\)"))).to_be_visible()
     assert page.errors == []
 
 

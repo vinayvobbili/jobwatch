@@ -78,9 +78,10 @@ class Suggestion:
 
     @property
     def board_name(self) -> str:
-        """The name to watch the board under: the company's, except Google's, whose roles keep their own employer
-        (Google, YouTube, DeepMind)."""
-        return "" if (self.entry or "").startswith("google:") else self.name
+        """The name to watch the board under: the company's, without a job site's star rating (a company noted before
+        record took it off can still carry one, and every job on the board would go by it), except Google's, whose
+        roles keep their own employer (Google, YouTube, DeepMind)."""
+        return "" if (self.entry or "").startswith("google:") else linkedin.unrated(self.name)
 
     @property
     def command(self) -> str:

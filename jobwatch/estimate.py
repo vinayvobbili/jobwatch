@@ -125,6 +125,23 @@ def render(job: Job, got: PayEstimate | None) -> str:
 READ = object()   # "read it here": a caller that already has the H-1B estimate (even none) or Levels' answer passes it
 
 
+def for_jobs(cfg, store: Store, jobs: list[Job], comps: dict[str, dict]) -> dict[str, dict]:
+    """{key: the estimate as a dict} of the jobs of a list that have one, the H-1B cache opened once for them all."""
+    if not jobs:
+        return {}
+    index = lca.Index.open(lca.cache_path(cfg))
+    try:
+        out = {}
+        for job in jobs:
+            filed = lca.for_job(index, job, cfg.filters_for(job).home_state, unposted_only=True)
+            if got := for_job(cfg, store, job, comps=comps, filings=filed):
+                out[job.key] = got.to_dict()
+        return out
+    finally:
+        if index:
+            index.close()
+
+
 def for_job(cfg, store: Store, job: Job, *, comps: dict[str, dict] | None = None, filings=READ,
             result=READ) -> PayEstimate | None:
     """estimate() from the store: the job's comp row and the similar jobs' bases. Pass `filings` (lca.Estimate or

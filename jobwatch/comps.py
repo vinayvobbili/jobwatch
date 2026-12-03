@@ -116,6 +116,19 @@ def with_told(rows: list[dict], kept: dict[str, dict]) -> list[dict]:
     return rows
 
 
+def with_card_pay(cfg, store: Store, rows: list[dict], jobs: dict) -> list[dict]:
+    """`rows` (application or interview cards, with a "key" and the posted "pay") with what a card shows when the
+    posting lists none: "told_pay" (with_told), else "est_pay" (estimate.py: a dict with its label and its basis), else
+    neither, and the card says no pay is posted. `jobs` are the rows' jobs by key. Nothing is saved."""
+    kept = store.comps()
+    with_told(rows, kept)
+    bare = [jobs[r["key"]] for r in rows if not r.get("pay") and not r["told_pay"]]
+    guesses = estimate.for_jobs(cfg, store, bare, kept)
+    for r in rows:
+        r["est_pay"] = guesses.get(r["key"])
+    return rows
+
+
 def _best(rows: list[dict], value) -> list[str]:
     """The keys with the highest value, when at least two have one and they aren't all the same."""
     have = {r["key"]: v for r in rows if (v := value(r)) is not None}

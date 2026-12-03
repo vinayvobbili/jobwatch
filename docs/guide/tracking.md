@@ -426,6 +426,11 @@ read ("onsite loop, recruiter to schedule") is listed as not scheduled yet while
 the application is past applied. Clicking a card opens everything about that application: the interview's time,
 the whole note, what you sent, the people you know there, the posting, and your prep sheets.
 
+A card's badge says the kind of round: the next step's, else that of the round booked for the day. Its pay is the
+posting's; without one, what a recruiter told you; without that, an estimate marked **est.** (hover it to see what it
+was estimated from; it is never saved); and with nothing to go on, **pay not posted**. The Applications cards and
+table and the Details dialog show pay the same way.
+
 Prep sheets you write yourself can be linked too. Put them in one folder and name each one for its company
 (`acme-onsite.html`, `acme-recruiter-screen.html`), then point the watchlist at the folder:
 
@@ -434,10 +439,9 @@ prep:
   sheets: prep    # next to the watchlist, or a full path
 ```
 
-Each interview shows one sheet, the main one, as a "Start here" chip titled with the sheet's own `<title>` (so
-name it for the interviewer or the round: "Acme: hiring manager call with Sam"). It is the sheet the application's
-note or next step names by file name (`Prep sheet: prep/acme-hm-sam.html`; the last labelled one wins, else the first
-named), else the company's newest sheet that doesn't name another posting's number. Companion pages are never the
+Each interview shows one sheet as a "Start here" chip titled with the sheet's own `<title>`: the sheet written for
+**that round** (see [Which sheet a round opens](#which-sheet-a-round-opens)), so name it for the round and the
+interviewer: "Acme: hiring manager call with Sam, 3/10". Companion pages are never the
 chip: a page says what it is in `<meta name="jobwatch-prep-role" content="...">`, with `module` (one drill clip's
 page), `playlist` and `rehearse` (the practice page `jobwatch rehearse` writes) kept off it, and a plain sheet
 carrying no marker. Link the playlist and the practice page from the sheet itself. A sheet opens in a new tab from that folder, so the stylesheet, images and
@@ -445,21 +449,34 @@ carrying no marker. Link the playlist and the practice page from the sheet itsel
 serves the folder at an address with a secret in it, like the calendar feed, only to this computer, and
 sandboxed: a sheet can't run scripts.
 
-With a sheet per round, each round's **Prep sheet** button (on the round in Details) opens the sheet written for that
-round, not the application's main one. The sheet is the one whose file name or `<title>` has the round's date (`12/7`,
-`Dec 7`, `December 7th`, `7 Dec` or `2026-12-07`; a year, when the title gives one, has to be the round's), or, when
-sheets tie or none has the date, the one that names who the round is with. Failing both, the next round gets the sheet
-your note names, else the only sheet that isn't dated for another day. A sheet dated for another day (the panel's
-`11/30` against a round on `12/7`) is never opened for this round on its own account. When several sheets are left and
-nothing tells them apart, the button becomes a small menu of all the application's sheets, title and modified day,
-newest first, so nothing is guessed. Hover the button to see which sheet it opens. A done round shows its own sheet
-the same way, or no button when none matches.
+### Which sheet a round opens
 
-The **Prep** field on an application's card on the Applications tab follows the same rule for the card's next round (the
-one its Next event block shows): the sheet written for that round, or the same small menu ("Choose a sheet") when
-nothing tells the sheets apart, so a card whose next round is the VP round never shows the earlier panel's sheet. When
-the only sheet is dated for another day the field shows no sheet. With no round ahead it shows the application's main
-sheet. Hover the field to see the sheet's title.
+jobwatch never writes your own sheets, so moving a round up (a new interview, a later stage) only changes which of the
+sheets in the folder is picked. The Interviews card's chip, the **Details** dialog, the **Prep** field on the
+Applications card and each round's **Prep sheet** button all pick the same way. A round's sheet is:
+
+1. the one whose file name or `<title>` has the round's date (`12/7`, `Dec 7`, `December 7th`, `7 Dec` or
+   `2026-12-07`; a year, when the title gives one, has to be the round's), or among several of that date, the one that
+   names who the round is with;
+2. with none dated for it, the one that names who the round is with (the names in the round's "with"; the roles in
+   parentheses and someone only coordinating don't count);
+3. else, for the round ahead: the one your next step names by file name, the one whose title or file name says the
+   round's kind ("system design", "hiring manager", "VP", "CoderPad"), the one your note names, or the only sheet left
+   that isn't another round's.
+
+A sheet is another round's, and never the chip, when it is dated for another day, when it says another kind of round,
+when it names the people of an earlier round and none of this one's, or when it hasn't been changed since an earlier
+round ended and nothing in it points at this one. (Naming it in the next step, `Prep sheet: prep/acme-hm.html`,
+overrides all of these but the date.) The other rounds' sheets sit in an **Earlier sheets** menu beside the chip.
+
+With no sheet for the round ahead, the card says **No prep sheet for this round yet**, with the file name and title
+that would link one and a **Build one from the posting** button (the built-in [prep sheet](interview-prep.md)). When
+several sheets could be the round's and nothing tells them apart, it offers a **Choose a sheet** menu instead, so
+nothing is guessed. Hover the chip to see why that sheet was picked. A done round shows its own sheet when its date or
+interviewer matches, and a later one when it is also the only sheet of its kind. `jobwatch rounds KEY` says which
+sheet each round ahead gets. With no round ahead, **Details** and the card show the application's main sheet: the one
+its note or next step names (`Prep sheet: prep/acme-hm-sam.html`; the last labelled one wins, else the first named),
+else the company's newest that doesn't name another posting's number.
 
 ## Interview rounds
 

@@ -77,6 +77,7 @@ from . import (
     prune,
     questions,
     quiet,
+    ratings,
     reached,
     recompute,
     referrals,
@@ -89,6 +90,7 @@ from . import (
     resolve,
     resumescore,
     rolekinds,
+    roundsheets,
     scan,
     scorecontext,
     scoredrift,
@@ -1476,6 +1478,13 @@ def cmd_hidden(args, cfg, store):
         print(f"  ...and {h['more']} more (--limit)")
 
 
+def cmd_ratings(args, cfg, store):
+    """`jobwatch ratings`: company names ending in a job site's star rating, listed; taken off with --apply."""
+    found = ratings.plan(cfg, store, tuple(args.also), tuple(args.keep))
+    copy = ratings.apply(cfg, store, found) if args.apply else None
+    print(ratings.text(found, args.apply, copy))
+
+
 def cmd_pay_check(args, cfg, store):
     """Stored jobs whose posted pay is under the plausibility floor (a typo like "$195" for $195,000: the page said
     "$0K–$415K"): read-only. The next fetch of the job's board replaces what is kept."""
@@ -2129,6 +2138,11 @@ def cmd_rounds(args, cfg, store):
             print(f"  note: no round of this application names {p['name']}, so check the spelling against --with")
     posted = f", posted as {job.posted_as}" if job.posted_as else ""
     print(timeline.text(f"{company}: {job.title}  ({rec['status']}{posted})", tl))
+    if cfg.prep.sheets:  # which of the sheets you wrote each round ahead opens
+        job, rec = store.find(job.key)
+        picked = roundsheets.round_sheets(cfg.prep.sheets, job, rec, {"items": [dict(r) for r in tl["items"]]})
+        for line in roundsheets.lines(picked):
+            print(line)
 
 
 def cmd_notify_closed(args, cfg, store):
@@ -4391,6 +4405,16 @@ def build_parser() -> argparse.ArgumentParser:
                        "shown as $0K): the next fetch corrects them. Read-only")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_pay_check, read_only=True)
+
+    p = sub.add_parser("ratings", help="company names that still carry a job site's star rating (\"Initech 3.9\"), in "
+                       "board names and tracked jobs: listed, and taken off with --apply, after a copy of the "
+                       "database. A name ending in .0, or whose board's id spells the number, is left. Read-only "
+                       "without --apply")
+    p.add_argument("--apply", action="store_true", help="rename them: copy the database first")
+    p.add_argument("--keep", action="append", default=[], metavar="NAME", help="leave this name as it is (repeatable)")
+    p.add_argument("--also", action="append", default=[], metavar="NAME", help="take the number off a name that "
+                   "would be left (repeatable)")
+    p.set_defaults(func=cmd_ratings, read_only=True)
 
     p = sub.add_parser("logos", help="look up the company logos the page shows (from each company's own site), "
                        "for the companies named or every one with an open job")

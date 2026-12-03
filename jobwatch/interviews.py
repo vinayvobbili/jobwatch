@@ -5,11 +5,13 @@ A next step is read the way the calendar feed reads it (ics.meetings): a date an
 one card for each meeting it names (a step with two calls is on the tab twice). One
 that names a meeting but no time it can read ("panel interview, the recruiter to schedule") is listed as not scheduled
 yet while its follow-up day is today or ahead, so it isn't lost, once the application is past applied (before
-that, "wait for a recruiter screen" is a hope, not an interview). A card links one prep sheet, the main one: the
-.html files in the watchlist's prep.sheets folder whose name starts with the company's ("acme-onsite.html" for Acme)
-are the candidates, and the one it links is the sheet its note or next step names ("Prep sheet: prep/acme-onsite.html":
-the last labelled one, else the first named), else the newest that doesn't name another posting's number. Only a
-page whose role is "sheet" can be it. A page says its role in `<meta name="jobwatch-prep-role">`: "module" (one
+that, "wait for a recruiter screen" is a hope, not an interview). A card's prep sheet is the one written for its round
+(roundsheets.for_interview), among the application's sheets: the .html files in the watchlist's prep.sheets folder
+whose name starts with the company's ("acme-onsite.html" for Acme) and the ones its note or next step names. An
+application with no round ahead has a main sheet instead (sheet_fields): the one its note or next step names ("Prep
+sheet: prep/acme-onsite.html": the last labelled one, else the first named), else the newest that doesn't name another
+posting's number. Only a page whose role is "sheet" can be either. A page says its role in
+`<meta name="jobwatch-prep-role">`: "module" (one
 drill clip's page), "playlist" (the clips in order) or "rehearse" (the practice page `jobwatch rehearse` writes); a
 page without the marker is a sheet, except a rehearse page by its title or name, a playlist by its name and a
 "companion" page (`<meta name="prep-sheet" content="companion">`). Playlist and practice pages are reached from the
@@ -218,17 +220,30 @@ def new_tab_links(sheet: bytes) -> bytes:
     return _WEB_LINK.sub('<a target="_blank" rel="noopener"', sheet.decode("utf-8", "replace")).encode()
 
 
-def to_dict(i: Interview, folder: Path | None) -> dict:
+def to_dict(i: Interview, folder: Path | None, booked: dict | None = None) -> dict:
+    """A meeting as the Interviews tab takes it. `booked` is the round kept for it (roundsheets.meeting_round): with no
+    round set on the next step, the badge (and an unscheduled card's label) say that round's kind."""
     j, rec, m = i.job, i.rec, i.meeting
+    kind_id = rec.get("round") if rounds.label(rec.get("round")) else (booked or {}).get("kind")
     return {"key": j.key, "title": j.title, "posted_as": j.posted_as or None, "company": j.display_company,
             "url": j.url, "pay": j.pay(), **origin.fields(j, rec),
             "alert_url": alert_link(rec) or None, "day": i.day.isoformat(), "scheduled": m is not None,
             "start": m.start.isoformat() if m else None, "end": m.end.isoformat() if m else None,
-            "zoned": bool(m and m.zoned), "label": m.label if m else rounds.kind(rec.get("round")) or "Interview",
-            "round": rec.get("round") or None, "round_label": rounds.label(rec.get("round")),
+            "zoned": bool(m and m.zoned), "label": m.label if m else rounds.kind(kind_id) or "Interview",
+            "round": rec.get("round") or None, "round_label": rounds.label(kind_id),
             "length": rounds.length_of(rec),
             **sheet_fields(folder, j, rec),
             **{k: rec.get(k) for k in ("status", "next_step", "follow_up", "note")}}
+
+
+def with_booked_round(meeting: dict | None, items: list[dict]) -> dict | None:
+    """A details view's meeting (meeting_dict) with, when the next step set no round, the kind of the round booked
+    that day (`items`: the application's timeline) as its round_label."""
+    if meeting and not meeting["round_label"]:
+        booked = next((r["kind"] for r in items
+                       if r.get("day") == meeting["day"] and r.get("state") != "done" and r.get("kind")), None)
+        meeting["round_label"] = rounds.label(booked)
+    return meeting
 
 
 def meeting_dict(next_step: str | None, today: date | None = None, round_id: str | None = None,
