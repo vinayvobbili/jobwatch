@@ -240,7 +240,7 @@ def due_epoch(day: str) -> int:
 
 
 # A next step that is a wait, not something to do: it starts with one of these words ("None; let it go" included),
-# or says one of the phrases anywhere. "none" mid-sentence doesn't count ("follow up through Pooja if none").
+# or says one of the phrases anywhere. "none" mid-sentence doesn't count ("follow up through Casey if none").
 WAITING = re.compile(r"^\W*(wait|waiting|waits|await|awaiting|awaits|passive|no action|none)\b|"
                      r"\b(hear back|hearing back|no action|passive)\b", re.IGNORECASE)
 
