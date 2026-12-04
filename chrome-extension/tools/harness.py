@@ -104,9 +104,12 @@ def demo_site() -> Iterator[tuple[int, int]]:
                     return str(DEMO_DIR / name)
             return super().translate_path(path)
 
+    class Server(ThreadingHTTPServer):
+        request_queue_size = 64  # a browser opens many connections at once; 5 waiting is reset on a busy machine
+
     handler = functools.partial(Handler, directory=str(DEMO_DIR))
-    plain = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    secure = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    plain = Server(("127.0.0.1", 0), handler)
+    secure = Server(("127.0.0.1", 0), handler)
     with tempfile.TemporaryDirectory() as tmp:
         cert, key = Path(tmp) / "cert.pem", Path(tmp) / "key.pem"
         try:
@@ -117,7 +120,9 @@ def demo_site() -> Iterator[tuple[int, int]]:
             raise BrowserUnavailable(f"openssl is needed for the Ashby demo: {exc}") from exc
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(cert, key)
-        secure.socket = context.wrap_socket(secure.socket, server_side=True)
+        # each connection shakes hands on its own thread: on the accepting one, a connection the browser opened ahead
+        # and left silent would hold up every other
+        secure.socket = context.wrap_socket(secure.socket, server_side=True, do_handshake_on_connect=False)
         for server in (plain, secure):
             threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
