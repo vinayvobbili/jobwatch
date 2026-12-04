@@ -438,16 +438,20 @@ jobwatch cover c1 --check letter.md                       # ... or a letter you 
 - Each draft is kept as a version (`v1`, `v2`...) under `covers/` beside jobwatch's history, and printed with the
   sentences that changed since the last one. On the page the last two versions show side by side, changed
   sentences marked.
-- The model is told to use only your resume and stories. The code flags, beside the letter and without editing it,
-  a number that isn't in them or the posting, a detail a story says not to say, a stock opener ("I am writing to
-  apply"), an exclamation mark, a word about pay, a letter that never names the company, and one far from the usual
-  150 to 400 words.
-- Every claim sentence is then traced to the resume and story lines behind it. The code flags one that doesn't
-  trace, says more than its line ("deployed" or "in production" where the line says "designed"), names a team the
-  line doesn't, puts a number on the wrong work, or joins two separate lines into one piece of work. Then the local
-  model checks each sentence against its lines and calls it ok, overstated, merged or unsupported. Each flag quotes
-  the sentence and the closest line of your resume, stays with the version, and shows on the **Prepare** chip as
-  claims to check. `--no-verify` skips the model's pass. The letter and your resume go only to the local model.
+- The model is told to use only your resume and stories, and its draft is cleaned before it's kept. The code cuts a
+  sentence that gives you the job you're applying for or says you work at the company, one with a number that isn't in
+  your resume, stories or the posting, a detail a story says not to say, a stock opener ("I am writing to apply"),
+  your salary, a blank left to fill, or a list of skills the posting doesn't ask for. It collapses doubled words and
+  signs the letter with the name at the top of your resume (else the watchlist's `applicant` section).
+- Every claim sentence is then traced to the resume and story lines behind it. One fails when it doesn't trace, says
+  more than its line ("deployed" or "in production" where the line says "designed"), names a team the line doesn't,
+  puts a number on the wrong work, or joins two separate lines into one piece of work, or when the local model calls
+  it overstated, merged, unsupported or garbled. The local model writes a failing sentence again from its line; if that
+  fails too, it's cut. A draft that lost too much is drafted again. What was cut or reworded, and why, is listed
+  beside the letter and kept with the version. A short letter can be the result: add to it yourself.
+- `--check` traces a saved or hand-edited letter the same way and changes nothing; its flags quote the closest line of
+  your resume. `--no-verify` skips the model's pass and its rewrites. The letter and your resume go only to the local
+  model.
 - Nothing is sent or submitted. When you've edited the one you'll use, keep it with the application:
   `jobwatch attach c1 --message letter.md`.
 

@@ -7,13 +7,14 @@ model) so a second try with another tone or emphasis can be compared with the fi
 terminal or side by side on the page. The versions are drafts, not what you sent: `jobwatch attach KEY --message
 covers/<job>/v2.md` keeps the one you used with the application, and nothing here sends or submits anything.
 
-The model is told to use only the resume and stories, and the code checks what it can: a number that isn't in the
-resume, a story or the posting, a detail a story says not to say, a stock opener, an exclamation mark, a word about
-pay, and a letter that doesn't name the company or runs far from the usual length. Then every claim sentence is
-traced to the resume and story lines behind it (claims.py: the code's checks, then a pass by the local model), so a
-"designed" that became "deployed", another team's app, or two pieces of work joined into one is flagged. The flags
-show beside the letter and are kept with its version; nothing is edited out of it. `jobwatch cover KEY --check
-[FILE]` runs the same checks on a saved version or on a letter you edited by hand.
+The model is told to use only the resume and stories, and what it writes is cleaned before it's kept. The code
+(coverfix.py) cuts a sentence that gives you the job you're applying for, invents a number or says what a story says
+not to, collapses doubled words and signs the letter. Then every claim sentence is traced to the resume and story
+lines behind it (claims.py: the code's checks, then a pass by the local model), so a "designed" that became
+"deployed", another team's app, or two pieces of work joined into one is caught: the local model writes the sentence
+again from its line, and it is cut if it still fails. A draft that lost too much is drafted again. What was cut or
+reworded is listed beside the letter and kept with its version. `jobwatch cover KEY --check [FILE]` runs the checks
+on a saved version or on a letter you edited by hand, and changes nothing.
 
 A letter and the resume behind it go only to the shared local model, whatever reply.backend says.
 """
@@ -29,10 +30,10 @@ from datetime import date
 from itertools import zip_longest
 from pathlib import Path
 
-from . import chat, claims, stories, writer
+from . import chat, claims, coverfix, stories, writer
 from .autofill import resume_for
 from .config import Config
-from .drafts import _fence, _numbers
+from .drafts import _clip, _fence, _numbers
 from .followup import _PAY
 from .package import _safe
 from .reply import _OPENER
@@ -51,6 +52,8 @@ MAX_TOKENS = 700
 MAX_POSTING = 12000
 MAX_EMPHASIS = 300
 WORDS = (150, 400)   # outside this a letter is flagged as too short or too long
+ATTEMPTS = 3         # drafts tried when the cuts leave too little
+ENOUGH = 3           # claim sentences a letter that lost some should still have
 
 RULES = """Rules (fixed; follow every one):
 - Write as the applicant, in the first person, as plain text: a greeting ("Hello," or "Dear <team> team,"), two to \
@@ -63,6 +66,8 @@ gives them.
 - One piece of work per sentence. Never give a number, result, team or status from one line to the work of another \
 line, and never present two separate lines as one system.
 - Tie two or three of the posting's asks to the applicant's closest real experience, by name, once each.
+- The applicant is applying: never say they are, or work as, the posting's title, or that they work at the company.
+- No bare lists of skills or tools ("I am proficient in..."): every sentence about their work answers an ask.
 - Name the company and the role once. Don't retell the whole resume.
 - Never add the applicant's pronouns anywhere. No flattery, no exclamation marks, and no stock lines: "I am writing \
 to apply", "I am excited to apply", "hope this finds you well".
@@ -90,9 +95,9 @@ Output the letter only, with nothing before or after.
 ## The applicant's stories
 {stories}"""
 ASK = "Write the cover letter."
+UNCHECKED = ("The local model's claim check gave no answer: only the code's checks ran. Read each claim against your "
+             "resume before you use the letter.")
 
-_STOCK = re.compile(r"\bi am (?:writing to (?:apply|express)|(?:very |really )?excited to apply)|"
-                    r"\bto whom it may concern\b", re.I)
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -147,7 +152,7 @@ def versions(store: Store, key: str) -> list[dict]:
 
 
 def save(store: Store, key: str, letter: str, tone: str, emphasis: str, model: str, warnings: list[str] | None = None,
-         traced: list[dict] | None = None) -> dict:
+         traced: list[dict] | None = None, cut: list[dict] | None = None, reworded: list[dict] | None = None) -> dict:
     """Keep the letter as the next version (v1, v2...), with what its checks found, and return it as versions()
     lists it."""
     where = folder(store, key)
@@ -155,7 +160,8 @@ def save(store: Store, key: str, letter: str, tone: str, emphasis: str, model: s
     n = max((v["version"] for v in versions(store, key)), default=0) + 1
     (where / f"v{n}.json").write_text(json.dumps({"tone": tone, "emphasis": emphasis, "model": model,
                                                   "drafted": date.today().isoformat(), "digest": _digest(letter),
-                                                  "warnings": warnings or [], "claims": traced or []},
+                                                  "warnings": warnings or [], "claims": traced or [],
+                                                  "dropped": cut or [], "reworded": reworded or []},
                                                  indent=1, ensure_ascii=False), encoding="utf-8")
     (where / f"v{n}.md").write_text(letter.strip() + "\n", encoding="utf-8")
     return versions(store, key)[-1]
@@ -229,8 +235,7 @@ def _traced(cfg: Config, letter: str, resume: str, bank: list[stories.Story], ve
     got = claims.check(cfg, letter, resume, bank, use_model=verify)
     notes = got["warnings"]
     if verify and got["claims"] and not got["verified"]:
-        notes.append("The local model's claim check gave no answer: only the code's checks ran. Read each claim "
-                     "against your resume before you use the letter.")
+        notes.append(UNCHECKED)
     return {"claims": got["claims"], "flags": sum(map(claims.flagged, got["claims"])), "verified": got["verified"],
             "claim_warnings": notes}
 
@@ -256,18 +261,109 @@ def check_letter(cfg: Config, store: Store, key: str, letter: str | None = None,
         return out
     out["warnings"] = review(letter, job.display_company, "\n".join([resume, posting.to_text(),
                                                                      *(s.text() for s in bank)]), bank)
+    if any(coverfix.self_claim(s, job.display_company, job.title, resume)[0] != s
+           for p in coverfix.parse(letter)[1] for s in p):
+        out["warnings"].append("It says you already hold the job or work at the company: cut that.")
     out.update(_traced(cfg, letter, resume, bank, verify))
     out["warnings"] += out.pop("claim_warnings")
     return out
+
+
+def _repeats(sentence: str, others: list[str]) -> bool:
+    words = claims.tokens(sentence)
+    return any(len(words & (w := claims.tokens(o))) > 0.6 * len(words | w) for o in others)
+
+
+def _settle(cfg: Config, text: str, company: str, title: str, resume: str, posting: str, evidence: str,
+            bank: list[stories.Story], verify: bool) -> dict:
+    """A model's draft made fit to keep: the code's cuts (coverfix), then every claim sentence checked, each failure
+    written again from its resume line and checked once more, and cut if it fails again. {letter (signed), claims,
+    verified, dropped [{sentence, why}], reworded [{was, now, why}], signed (a name was found)}."""
+    name = coverfix.signer(cfg, resume)
+    greeting, paras, off = coverfix.parse(text, name)
+    dropped: list[dict] = []
+    reworded: list[dict] = []
+
+    def guarded(sentence: str):
+        return coverfix.guard(sentence, company, title, resume, evidence, posting, bank)
+
+    def apply(changes: dict) -> None:
+        nonlocal paras
+        paras, leaned = coverfix.edit(paras, changes)
+        dropped.extend({"sentence": s, "why": "it leaned on a sentence that was cut"} for s in leaned)
+
+    changes = {}
+    for i, para in enumerate(paras):
+        for j, sentence in enumerate(para):
+            new, why = guarded(sentence)
+            if new is None:
+                dropped.append({"sentence": sentence, "why": why})
+            elif why:
+                reworded.append({"was": sentence, "now": new, "why": why})
+            if new != sentence:
+                changes[i, j] = new
+    apply(changes)
+    verdicts: dict[str, dict] = {}
+    passed: set[str] = set()   # a sentence that passed once isn't failed by the model changing its mind
+    verified = False
+    for last in (False, True):
+        got = claims.check(cfg, coverfix.body(greeting, paras), resume, bank, use_model=verify)
+        verified = got["verified"]
+        fresh = [c for c in got["claims"] if c["sentence"] not in passed]
+        verdicts.update({c["sentence"]: c["model"] for c in fresh if c["model"]})
+        bad = {c["sentence"]: c for c in fresh if claims.flagged(c)}
+        passed |= {c["sentence"] for c in fresh if c["sentence"] not in bad}
+        if not bad:
+            break
+        fixes = dict(zip(bad, claims.rewrite(cfg, list(bad.values())), strict=True)) if verify and not last else {}
+        have = [s for p in paras for s in p if s not in bad]
+        changes = {}
+        for i, para in enumerate(paras):
+            for j, sentence in enumerate(para):
+                if sentence not in bad:
+                    continue
+                new = guarded(fixes[sentence])[0] if fixes.get(sentence) else None
+                if new and (new == sentence or len(claims.split(new)) > 1 or _repeats(new, have)):
+                    new = None
+                why = claims.reasons(bad[sentence])
+                if new:
+                    have.append(new)
+                    reworded.append({"was": sentence, "now": new, "why": why})
+                else:                     # one written again that still fails is reported as what the draft said
+                    was = next((r for r in reworded if r["now"] == sentence), None)
+                    if was:
+                        reworded.remove(was)
+                    dropped.append({"sentence": was["was"], "why": was["why"]} if was else
+                                   {"sentence": sentence, "why": why})
+                changes[i, j] = new
+        apply(changes)
+    repeats = coverfix.repeated_skills(paras)
+    dropped.extend({"sentence": paras[i][j], "why": "it only lists skills another sentence shows"} for i, j in repeats)
+    apply(dict.fromkeys(repeats))
+    paras = coverfix.named(paras, company, title)
+    body = coverfix.body(greeting, paras)
+    traced = claims.check(cfg, body, resume, bank, use_model=False)["claims"]
+    for c in traced:
+        c["model"] = verdicts.get(c["sentence"])
+    return {"letter": coverfix.sign(body, off, name), "claims": traced, "verified": verified, "dropped": dropped,
+            "reworded": reworded, "signed": bool(name), "sentences": sum(map(len, paras))}
+
+
+def _changed(got: dict) -> list[str]:
+    """What was cut from a draft or written again, as the lines shown beside it."""
+    out = [f"Left out “{_clip(d['sentence'], 160)}”: {d['why']}" for d in got["dropped"]]
+    out += [f"Reworded “{_clip(r['was'], 160)}” as “{_clip(r['now'], 160)}”: {r['why']}" for r in got["reworded"]]
+    return [x if x.endswith(".") else x + "." for x in out]
 
 
 def draft(cfg: Config, store: Store, key: str, tone: str = DEFAULT_TONE, emphasis: str = "",
           prefer: list[str] | None = None, keep: bool = True, verify: bool = True) -> dict:
     """The letter for a job: {key, company, title, tone, emphasis, letter, warnings, model, local, drafted, version,
     path, changes (a unified diff against the previous version, "" with none), claims, flags, verified (see
-    _traced)}. keep=False writes nothing to disk. `letter` is "" when nothing was drafted (no model), with the why in
-    warnings. prefer: story ids to lead with. verify=False skips the local model's claim pass (the code's checks
-    still run). ValueError for a tone not in TONES or a job with no posting text."""
+    _traced), dropped and reworded (see _settle)}. keep=False writes nothing to disk. `letter` is "" when nothing was
+    drafted (no model, or nothing the model wrote held up), with the why in warnings. prefer: story ids to lead with.
+    verify=False skips the local model's claim pass and rewrites (the code's checks still cut). ValueError for a tone
+    not in TONES or a job with no posting text."""
     if tone not in TONES:
         raise ValueError(f"tone must be one of {', '.join(TONES)}")
     job, _ = store.find(key)
@@ -283,7 +379,7 @@ def draft(cfg: Config, store: Store, key: str, tone: str = DEFAULT_TONE, emphasi
     resume = resume_text(resume_for(cfg, store, job))
     out = {"key": job.key, "company": job.display_company, "title": job.title, "tone": tone, "emphasis": emphasis,
            "letter": "", "warnings": [], "model": None, "local": True, "drafted": False, "version": None,
-           "path": "", "changes": "", "claims": [], "flags": 0, "verified": False}
+           "path": "", "changes": "", "claims": [], "flags": 0, "verified": False, "dropped": [], "reworded": []}
     if not resume.strip():
         out["warnings"].append("No resume text was found: the letter has nothing of yours to stand on. Tailor or set "
                                "one first.")
@@ -291,27 +387,53 @@ def draft(cfg: Config, store: Store, key: str, tone: str = DEFAULT_TONE, emphasi
     prompt = PROMPT.format(rules=RULES, tone=TONES[tone], emphasis=_emphasis(emphasis),
                            posting=_fence("posting", posting.to_text()[:MAX_POSTING]), resume=_fence("resume", resume),
                            stories=_fence("stories", "\n\n".join(s.text() for s in bank)) if bank else "None yet.")
-    try:
-        text, where = writer.complete(cfg, prompt, ASK, MAX_TOKENS, local=True)
-    except chat.ChatUnavailable as e:
-        out["warnings"].append(f"No draft: {str(e).rstrip('.')}.")
+    evidence = "\n".join([resume, posting.to_text(), emphasis, *(s.text() for s in bank)])
+    best = None
+    ask = ASK
+    for _ in range(ATTEMPTS):
+        try:
+            text, where = writer.complete(cfg, prompt, ask, MAX_TOKENS, local=True)
+        except chat.ChatUnavailable as e:
+            failed = f"No draft: {str(e).rstrip('.')}."
+        except Exception as e:  # the model failed: the person writes the letter
+            failed = f"No draft: {type(e).__name__}: {str(e).rstrip('.')}."
+        else:
+            out["model"], out["local"] = where["model"], where["local"]
+            failed = "" if text.strip() else "No draft: the model gave no letter. Try again."
+        if failed:
+            if best:
+                break
+            out["warnings"].append(failed)
+            return out
+        got = _settle(cfg, text.strip(), job.display_company, job.title, resume, posting.to_text(), evidence, bank,
+                      verify)
+        rank = (min(len(got["claims"]), ENOUGH + 2), len(got["letter"].split()))
+        if best is None or rank > best[0]:
+            best = (rank, got)
+        if not got["dropped"] or (len(got["claims"]) >= ENOUGH and len(got["letter"].split()) >= WORDS[0]):
+            break
+        ask = (f"{ASK} An earlier draft had these sentences cut as untrue, unsupported or garbled, so don't write "
+               "them again:\n" + _fence("cut", "\n".join(d["sentence"] for d in got["dropped"][:8])))
+    got = best[1]
+    out.update(dropped=got["dropped"], reworded=got["reworded"])
+    if not got["sentences"] or (got["dropped"] and not got["claims"]):
+        out["warnings"] += ["No draft: nothing the model wrote about your work held up against your resume. Try "
+                            "again, or write it yourself.", *_changed(got)]
         return out
-    except Exception as e:  # the model failed: the person writes the letter
-        out["warnings"].append(f"No draft: {type(e).__name__}: {str(e).rstrip('.')}.")
-        return out
-    out["model"], out["local"] = where["model"], where["local"]
-    letter = text.strip()
-    if not letter:
-        out["warnings"].append("No draft: the model gave no letter. Try again.")
-        return out
-    out.update(letter=letter, drafted=True)
-    out["warnings"] += review(letter, job.display_company, "\n".join([resume, posting.to_text(), emphasis,
-                                                                      *(s.text() for s in bank)]), bank)
-    out.update(_traced(cfg, letter, resume, bank, verify))
-    out["warnings"] += out.pop("claim_warnings")
+    letter = got["letter"]
+    out.update(letter=letter, drafted=True, claims=got["claims"], flags=sum(map(claims.flagged, got["claims"])),
+               verified=got["verified"])
+    out["warnings"] += _changed(got) + review(letter, job.display_company, evidence, bank)
+    if not got["signed"]:
+        out["warnings"].append("No name was found in your resume or the applicant section: add yours under the "
+                               "sign-off.")
+    out["warnings"] += claims.warnings(got["claims"])
+    if verify and got["claims"] and not got["verified"]:
+        out["warnings"].append(UNCHECKED)
     if keep:
         before = versions(store, job.key)
-        saved = save(store, job.key, letter, tone, emphasis, where["model"], out["warnings"], out["claims"])
+        saved = save(store, job.key, letter, tone, emphasis, out["model"], out["warnings"], out["claims"],
+                     out["dropped"], out["reworded"])
         out.update(version=saved["version"], path=saved["path"])
         if before:
             out["changes"] = unified(before[-1]["letter"], letter, f"v{before[-1]['version']}",
@@ -322,7 +444,7 @@ def draft(cfg: Config, store: Store, key: str, tone: str = DEFAULT_TONE, emphasi
 def review(letter: str, company: str, evidence: str, bank: list[stories.Story]) -> list[str]:
     """What to check in a letter, as sentences: flagged, never changed."""
     flags = []
-    if _STOCK.search(letter) or _OPENER.search(letter):
+    if coverfix.STOCK.search(letter) or _OPENER.search(letter):
         flags.append("It uses a stock line (\"I am writing to apply\", \"excited to apply\", \"hope this finds you "
                      "well\"): cut it.")
     if extra := sorted(_numbers(letter) - _numbers(evidence)):

@@ -5,6 +5,10 @@
 - Fixed: **Score resume failed with "shortlist-ai not found" when jobwatch ran as a service** (the page under launchd
   or systemd), though jobwatch had the scoring add-on: resume-kit is now told to use jobwatch's own `shortlist` unless
   `RESUME_KIT_SHORTLIST` names one. With none anywhere, the error says what to install.
+- Fixed: **a drafted cover letter could claim the job you were applying for, end without your name, or keep sentences
+  that failed the claim check** under a warning. Such sentences are now written again from your resume line or cut
+  (listed with the reason), doubled words are collapsed, the letter is signed, and a warning no longer quotes an
+  unrelated resume line.
 - New: **tailoring ends with a keyword pass you can act on** (`jobwatch tailor`, **Prepare**, `tailor_resume`, and the
   ATS badge). It shows **x of y real keywords** in the resume's text, with the figure before your last change and the
   must-haves, and sorts each missing keyword: one a fact of yours shows (in the same or other words) is added with one

@@ -118,11 +118,13 @@ def setup(tmp_path, monkeypatch):
     store = Store(cfg.state)
     job = store.add("Initech", "Staff Engineer", status="queued",
                     description="Initech wants agent systems and fraud tooling.")
-    seen = {"verdicts": "[]", "letter": ""}
+    seen = {"verdicts": "[]", "letter": "", "rewrites": "[]"}
 
     def fake(backend, system, messages, model="", max_tokens=0):
         if messages[-1]["content"].startswith("You check a cover letter"):
             yield seen["verdicts"]
+        elif messages[-1]["content"].startswith("You repair sentences"):
+            yield seen["rewrites"]
         else:
             yield seen["letter"]
 
@@ -137,33 +139,55 @@ WRONG = ("Hello Initech team,\n\nI deployed a fraud-review agent system in which
          + "Plain words fill the length. " * 30 + "\n\nI would like to talk about the role at Initech.")
 
 
-def test_a_draft_keeps_its_claim_flags_with_its_version_for_the_card(setup):
+def test_a_failing_sentence_is_written_again_from_its_line_or_cut(setup):
     cfg, store, job, seen = setup
     seen["letter"] = WRONG
-    seen["verdicts"] = json.dumps([{"n": 1, "verdict": "overstated", "why": "The line says designed."},
-                                   {"n": 2, "verdict": "overstated", "why": "The app is the vendor risk team's."}])
+    seen["verdicts"] = json.dumps([{"n": 1, "verdict": "ok", "why": ""}])
+    seen["rewrites"] = json.dumps([
+        {"n": 1, "sentence": "I designed a fraud-review agent system in which one local model plays five reviewer "
+                             "roles."},
+        {"n": 2, "sentence": "I deployed an app for the fraud operations team."}])      # still wrong: cut
     got = cover.draft(cfg, store, job.key)
-    assert got["verified"] and got["flags"] == 2
-    assert sum("Check “" in w for w in got["warnings"]) == 2
+    assert "I designed a fraud-review agent system" in got["letter"]
+    assert "deployed" not in got["letter"] and "supplier onboarding" not in got["letter"]
+    assert got["verified"] and got["flags"] == 0 and len(got["claims"]) == 1
+    assert len(got["reworded"]) == 1 and len(got["dropped"]) == 1
+    assert any(w.startswith("Reworded “I deployed a fraud-review") for w in got["warnings"])
+    assert any(w.startswith("Left out “I also built an app") for w in got["warnings"])
     saved = cover.versions(store, job.key)[-1]
-    assert saved["flags"] == 2 and saved["warnings"] == got["warnings"] and saved["claims"][0]["facts"]
-    assert cover.latest(store, job.key)["flags"] == 2
-    assert "2 claims to check" in cover.render_versions(cover.versions(store, job.key))
+    assert saved["letter"].strip() == got["letter"] and saved["warnings"] == got["warnings"]
+    assert saved["letter"].rstrip().endswith("Sincerely,\nJordan Rivera") and saved["flags"] == 0
+
+
+def test_a_sentence_only_the_model_fails_is_cut_too(setup):
+    cfg, store, job, seen = setup
+    seen["letter"] = ("Hello Initech team,\n\nI lead the data platform for fraud operations and set its architecture. "
+                      "I built an app for the vendor risk team that handles their supplier onboarding.")
+    seen["verdicts"] = json.dumps([{"n": 2, "verdict": "garbled", "why": "It does not read."}])
+    got = cover.draft(cfg, store, job.key, keep=False)
+    assert "supplier onboarding" not in got["letter"] and "data platform" in got["letter"]
+    assert "calls it garbled" in got["dropped"][0]["why"]
 
 
 def test_an_unanswered_model_check_says_only_the_code_checked(setup):
     cfg, store, job, seen = setup
-    seen["letter"], seen["verdicts"] = WRONG, "sorry"
+    seen["letter"] = ("Hello Initech team,\n\nI designed a fraud-review agent system in which one local model plays "
+                      "five reviewer roles.")
+    seen["verdicts"] = "sorry"
     got = cover.draft(cfg, store, job.key, keep=False)
     assert not got["verified"] and "only the code's checks ran" in got["warnings"][-1]
     assert "only the code's checks ran" not in " ".join(cover.draft(cfg, store, job.key, keep=False,
                                                                     verify=False)["warnings"])
 
 
+def test_a_claim_that_traces_to_nothing_quotes_no_resume_line(tmp_path):
+    got = claims.check(None, "Hello,\n\nI have a record of owning supplier outcomes.", RESUME, BANK)
+    assert "doesn't trace" in got["warnings"][0] and "Your resume says" not in got["warnings"][0]
+
+
 def test_the_command_checks_a_saved_version_or_a_file_and_saves_nothing(setup, tmp_path, capsys):
-    cfg, store, job, seen = setup
-    seen["letter"] = WRONG
-    cover.draft(cfg, store, job.key, verify=False)
+    cfg, store, job, _ = setup
+    cover.keep_edit(store, job.key, WRONG)
     base = ["-c", str(cfg.path), "cover", job.key]
     cli.main([*base, "--check", "--no-verify"])
     out = capsys.readouterr().out

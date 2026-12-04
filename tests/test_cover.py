@@ -6,7 +6,7 @@ import json
 import pytest
 import yaml
 
-from jobwatch import chat, cli, config, cover
+from jobwatch import chat, cli, config, cover, coverfix
 from jobwatch.store import Store
 from jobwatch.web import ApiError, App
 
@@ -144,11 +144,90 @@ def test_no_save_writes_nothing(cfg, store, job, model):
     ("Hello team,\n\nI like platform work. " + "Words fill it. " * 40, "never names Initech"),
     ("Hello Initech team,\n\nShort.", "runs 4 words"),
 ])
-def test_the_code_flags_what_the_model_got_wrong_and_leaves_the_text_alone(cfg, store, job, model, letter, flag):
-    model["said"] = letter
-    got = cover.draft(cfg, store, job.key)
-    assert got["drafted"] and any(flag in w for w in got["warnings"]), got["warnings"]
+def test_a_letter_of_your_own_is_flagged_and_left_alone(cfg, store, job, model, letter, flag):
+    got = cover.check_letter(cfg, store, job.key, letter, verify=False)
+    assert any(flag in w for w in got["warnings"]), got["warnings"]
     assert got["letter"] == letter.strip()
+
+
+SMALL_MODEL = """Hello,
+
+I cut deploy time from 40 minutes to 9 by by caching builds.
+
+I am a Platform Engineer at Initech.
+
+I led 75 engineers there. That doubled our output. I also ran 40 clusters on AWS with Terraform at Globex.
+
+I am proficient in Fortran and COBOL.
+
+Sincerely,
+[Your Name]"""
+
+
+def test_a_draft_loses_what_no_applicant_would_send_and_is_signed(cfg, store, job, model):
+    model["said"] = SMALL_MODEL
+    got = cover.draft(cfg, store, job.key)
+    assert got["letter"] == (
+        "Hello,\n\nI cut deploy time from 40 minutes to 9 by caching builds."
+        "\n\nI also ran 40 clusters on AWS with Terraform at Globex.\n\nI would welcome a conversation about the "
+        "Platform Engineer role at Initech.\n\nSincerely,\nJordan Rivera")
+    assert [d["why"].split(" (")[0] for d in got["dropped"]] == [
+        "it says you already hold the job or work at Initech",
+        "a number that isn't in your resume, stories or the posting", "it lists skills the posting doesn't ask for",
+        "it leaned on a sentence that was cut"]
+    assert any(w.startswith("Left out “I am a Platform Engineer at Initech.”") for w in got["warnings"])
+    assert model["calls"] == cover.ATTEMPTS and "<cut>\nI am a Platform Engineer" in model["prompt"]
+    saved = json.loads(open(got["path"].replace(".md", ".json")).read())
+    assert len(saved["dropped"]) == 4
+
+
+def test_saying_you_are_applying_stays_and_a_skill_list_shown_elsewhere_goes(cfg, store, job, model):
+    model["said"] = ("Hello,\n\nI am applying for the Platform Engineer role at Initech.\n\nI am proficient in "
+                     "Terraform. I ran 40 clusters on AWS with Terraform at Globex.")
+    got = cover.draft(cfg, store, job.key, keep=False)
+    assert "I am applying for the Platform Engineer role" in got["letter"] and "proficient" not in got["letter"]
+    assert [d["why"] for d in got["dropped"]] == ["it only lists skills another sentence shows"]
+
+
+def test_a_draft_with_nothing_that_holds_up_is_not_kept(cfg, store, job, model):
+    model["said"] = "Hello,\n\nI am a Platform Engineer at Initech.\n\nSincerely,"
+    got = cover.draft(cfg, store, job.key)
+    assert not got["drafted"] and got["letter"] == "" and "nothing the model wrote" in got["warnings"][0]
+    assert cover.versions(store, job.key) == []
+
+
+@pytest.mark.parametrize("sentence, kept", [
+    ("I am a Staff Platform Engineer at Initech.", None),
+    ("I’m currently working as a Platform Engineer at Initech.", None),
+    ("I’m currently working as a Platform Engineer.", "same"),        # the resume gives that title
+    ("I currently work at Initech.", None),
+    ("In my current role at Initech I run the clusters.", None),
+    ("As a Platform Engineer at Initech, I ran 40 clusters.", "I ran 40 clusters."),
+    ("At Initech, I ran 40 clusters.", "I ran 40 clusters."),
+    ("At Initech, I would run the clusters.", "At Initech, I would run the clusters."),
+    ("I am applying for the Platform Engineer role at Initech.", "same"),
+    ("I am a strong candidate for the engineer opening at Initech.", "same"),
+    ("I am drawn to the logistics work at Initech.", "same"),
+    ("As a Platform Engineer at Globex, I ran 40 clusters.", "same"),
+])
+def test_only_a_claim_to_hold_the_job_applied_for_is_cut(sentence, kept):
+    got = coverfix.self_claim(sentence, "Initech, Inc.", "Platform Engineer (Remote)", RESUME)[0]
+    assert got == (sentence if kept == "same" else kept)
+
+
+@pytest.mark.parametrize("resume, name", [
+    ("JORDAN RIVERA\nPlatform Engineer", "Jordan Rivera"),
+    ("Jordan A. Rivera | jordan@example.com\n", "Jordan A. Rivera"),
+    ("Professional Summary\nPlatform work.", ""),
+])
+def test_the_signature_is_the_name_the_resume_opens_with(cfg, resume, name):
+    assert coverfix.signer(cfg, resume) == name
+
+
+def test_the_models_own_sign_off_and_name_are_not_doubled(cfg, store, job, model):
+    model["said"] = LETTER + "\n\nBest regards,\nJordan Rivera\njordan@example.com"
+    got = cover.draft(cfg, store, job.key)
+    assert got["letter"].endswith("length.\n\nBest regards,\nJordan Rivera") and got["letter"].count("Jordan") == 1
 
 
 def test_a_company_named_with_a_pay_word_is_not_pay():
@@ -196,7 +275,7 @@ def test_two_versions_compare_the_last_two_or_the_ones_named(cfg, store, job, mo
         model["said"] = said
         cover.draft(cfg, store, job.key)
     last = cover.compare(store, job.key)
-    assert (last["a"], last["b"]) == (2, 3) and last["rows"][-1]["tag"] in ("changed", "added")
+    assert (last["a"], last["b"]) == (2, 3) and any(r["tag"] in ("changed", "added") for r in last["rows"])
     assert (cover.compare(store, job.key, 1, 3)["a"]) == 1
     with pytest.raises(ValueError, match=r"no version 9 saved \(have v1, v2, v3\)"):
         cover.compare(store, job.key, 1, 9)
