@@ -272,8 +272,9 @@ def test_a_new_draft_never_replaces_an_edited_letter(page, steps, watchlist):
         store.close()
     assert [v["version"] for v in kept] == [1, 2, 3]
     assert kept[0]["letter"].startswith("Hello Initech team,") and "My own words." in kept[1]["letter"]
-    assert kept[1]["model"] == cover.EDITED and kept[2]["letter"].strip() == LETTER.strip()
-    assert step_panel(dialog, "cover").locator("textarea").input_value().strip() == LETTER.strip()  # shown in place
+    assert kept[1]["model"] == cover.EDITED and kept[2]["letter"].startswith(LETTER.strip())  # then signed
+    shown = step_panel(dialog, "cover").locator("textarea").input_value()
+    assert shown.strip() == kept[2]["letter"].strip()  # shown in place
     assert page.errors == []
 
 
