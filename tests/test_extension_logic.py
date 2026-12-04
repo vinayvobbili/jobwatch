@@ -178,6 +178,51 @@ console.log(JSON.stringify(rows.map(r => [r.id, r.source, r.value, r.checked])))
         ["10", "none", "", False],
         ["11", "details", "180000", False],                     # pay: offered, never ticked for you
     ]
+    # the panel's groups: sure answers are ready, the rest wait to be checked, need you, or are left as they are
+    tiers = run_js(tmp_path, f"""
+const rows = JW.buildPlan({json.dumps(fields)}, {json.dumps(details)}, {json.dumps(answers)}, {{ resume: 'resume.pdf' }});
+console.log(JSON.stringify(rows.map(r => [r.tier, r.why || '', !!r.resumeField])));""")
+    assert [t[0] for t in tiers] == ["ready", "left", "check", "check", "ready", "ready", "need", "ready", "need", "need", "check"]
+    assert tiers[2][1] == "A guess from the field's name: check it's the right box."
+    assert tiers[3][1].startswith('From your answer to "Why do you want to work at Globex?"') and "alike" in tiers[3][1]
+    assert tiers[10][1] == "Pay: check the number before it goes in."
+    assert [t[2] for t in tiers][7:9] == [True, False]  # the resume upload, not the cover letter's
+
+
+@needs_node
+def test_fill_takes_sure_answers_and_the_ones_chosen_never_a_skipped_held_or_filled_one(tmp_path):
+    got = run_js(tmp_path, """
+const base = { kind: 'text', value: 'x', checked: false, source: 'past' };
+const cases = [
+  { ...base, checked: true }, { ...base }, { ...base, accepted: true }, { ...base, checked: true, skipped: true },
+  { ...base, checked: true, value: '  ' }, { ...base, checked: true, result: { ok: true } }, { ...base, checked: true, result: { ok: false } },
+  { kind: 'file', source: 'resume', value: 'r.pdf', checked: true, hold: true }, { kind: 'file', source: 'none', value: 'x', accepted: true },
+];
+console.log(JSON.stringify(cases.map(JW.willFill)));""")
+    assert got == [True, False, True, False, False, False, True, False, False]
+
+
+@needs_node
+def test_the_resume_row_says_what_goes_in_and_the_score_says_plainly_when_it_is_not_ready(tmp_path):
+    got = run_js(tmp_path, """
+const r = (o) => JW.resumeLabel(o.r, o.using, o.why);
+const kept = { name: 'Jordan_Rivera_Resume_Initech.pdf', tailored: true, auto_draft: false, general: 'resume.pdf' };
+const now = Date.parse('2026-12-04T10:00:00Z');
+console.log(JSON.stringify([
+  r({ r: kept }), r({ r: { ...kept, auto_draft: true } }), r({ r: kept, using: 'general' }),
+  r({ r: { name: 'resume.pdf', tailored: false }, why: "resume-kit isn't set up" }), r({ r: null }),
+  JW.scoreLine({ score: { score: 74, met: 5, total: 7 } }, now),
+  JW.scoreLine({ running: true, since: '2026-12-04T09:57:55Z' }, now), JW.scoreLine({ running: true, since: null }, now),
+  JW.scoreLine({ error: 'There is no resume kept for this job to score: tailor one first.' }, now), JW.scoreLine(null, now),
+]));""")
+    assert [x["tag"] for x in got[:5]] == ["tailored", "auto", "general", "general", "none"]
+    assert got[1]["text"].startswith("Auto draft:") and "headline and summary are still your general ones" in got[1]["text"]
+    assert got[3]["text"] == "Your general resume, not tailored for this job: resume-kit isn't set up"
+    assert got[5] == "Resume score 74/100, must-haves 5 of 7"
+    assert got[6] == "Resume score not ready yet: scoring for 2m 05s (often 10 minutes or more)"
+    assert got[7] == "Resume score not ready yet: scoring (often 10 minutes or more)"
+    assert got[8] == "No resume score: There is no resume kept for this job to score: tailor one first."
+    assert got[9] == ""
 
 
 HISTORY = [

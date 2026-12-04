@@ -5,7 +5,7 @@
     python chrome-extension/tools/demo_video.py --voice "Ava (Premium)"
 
 Runs the demo stack (see harness.py): the fake jobwatch with its made-up details (Jordan Rivera, Initech) and the
-demo Greenhouse form. It drives the real side panel the way a person would: Fill this application, Fill selected,
+demo Greenhouse form. It drives the real side panel the way a person would: Fill this application, Fill,
 then Save this posting. Each step is captured frame by frame, with the form and the panel side by side under a
 caption, and encoded as a clip. slidecast then narrates the clips (holding a clip's last frame while the voice
 finishes), adds the end card and fades, and writes one 1280x800 MP4 for YouTube and the store listing.
@@ -344,7 +344,7 @@ class Recorder:
         return max(0, self.budget - self.steps[-1].frames - round(end_hold * FPS))
 
     def measure_fill(self) -> None:
-        """How long Fill selected really took (in the panel, from the click to its last row filled), how many fields it
+        """How long Fill really took (in the panel, from the click to its last row filled), how many fields it
         filled, and how many of them are essays: the numbers the opening flash quotes. Measured, never assumed."""
         got = self.panel.evaluate("() => window.__fill")
         essays = self.form.evaluate(
@@ -472,7 +472,7 @@ MEASURE_FILL_JS = """() => {
   const f = window.__fill = { t0: null, t1: null, n: 0 };
   document.getElementById('fill').addEventListener('click', () => {
     f.t0 = performance.now();
-    f.n = document.querySelectorAll('.row input[type=checkbox]:checked').length;
+    f.n = [...document.querySelectorAll('.row .will')].filter((w) => w.textContent === 'Will fill').length;
   }, true);
   new MutationObserver(() => {
     const done = document.querySelectorAll('.row .meta.good').length;
@@ -535,18 +535,19 @@ def show_resume(rec: Recorder, stack) -> None:
 
 def draft_from_resume(rec: Recorder) -> None:
     """"Draft with jobwatch" on a question no earlier answer matches: the product has the chat's model write it from
-    the resume (autofill.draft, POST /ext/draft); the panel badges the row "Draft" and holds it unticked, so tick it
-    and fill again to see it land in the form."""
+    the resume (autofill.draft, POST /ext/draft); the panel badges the row "Draft" and holds it under Check these, so
+    press Use and fill again to see it land in the form."""
     rec.step("draft", "Drafted from your resume",
              "Drafted from your resume, with your real numbers. You read it and edit it before it is filled.",
              NARRATION["draft"])
     row = rec.panel.locator(".row", has_text="Kubernetes")
+    rec.panel.evaluate("() => document.querySelectorAll('details.tier').forEach((d) => { d.open = true; })")  # Need you
     rec.glide(round(18 * SLOWER), *rec.essay_at("Kubernetes"))
     rec.hold(1.0)
     rec.click(row.get_by_text("Draft with jobwatch"))
     rec.until(lambda: row.locator("textarea").input_value() != "", timeout=30)
     rec.hold(2.5)  # the drafted answer sits in the panel, to be read
-    rec.click(row.locator("input[type=checkbox]"))
+    rec.click(row.locator("button.use"))
     rec.click(rec.panel.locator("#fill"))
     rec.until(lambda: rec.form.locator("#question_11").input_value() != "", timeout=30)
     rec.glide(round(18 * SLOWER), rec.essay_at("Kubernetes")[0])
@@ -563,7 +564,7 @@ NARRATION = {
              "Its side panel opens next to the application."),
     "scan": ("Press Fill this application. "
              "It lists every field, and where each answer comes from."),
-    "fill": ("Press Fill selected. Your details and your earlier answers go in, even the long essays. "
+    "fill": ("Press Fill. Your details and your earlier answers go in, even the long essays. "
              "Check everything, and edit anything you like."),
     "resume": "Some questions have no earlier answer. But your resume does.",
     "draft": "jobwatch drafts one from it, using your real numbers, for you to edit.",
@@ -689,7 +690,7 @@ def walkthrough(rec: Recorder, stack, url: str, ui_url: str) -> None:
     rec.hold(n * 12 / 100 / FPS)
     rec.glide(rec.left(), rec.extent(rec.form), rec.extent(rec.panel))  # on down to the end, no rush back up
 
-    rec.step("fill", "Fill selected",
+    rec.step("fill", "Fill",
              "Real events, so the board sees them. It never clicks Submit: that is yours to press.",
              NARRATION["fill"])
     rec.panel.evaluate(MEASURE_FILL_JS)

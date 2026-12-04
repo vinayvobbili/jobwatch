@@ -11,6 +11,7 @@ import mimetypes
 import re
 import secrets
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -164,6 +165,20 @@ def _file(path: Path | None) -> dict | None:
     return {"name": path.name, "type": mimetypes.guess_type(path.name)[0] or "application/octet-stream"}
 
 
+def _resume(cfg: Config, store: Store, job: Job | None) -> dict | None:
+    """The resume to attach (see `resume_for`) as the extension shows it: `tailored` when it's the job's own, then
+    `auto_draft` when that one's headline and summary are still a draft's (tailor.auto_draft), and `general`, the
+    watchlist's resume to swap in instead."""
+    resume = _file(resume_for(cfg, store, job))
+    if not resume:
+        return None
+    kept = store.package(job.key).resume() if job else None
+    general = cfg.resume if cfg.resume and cfg.resume.is_file() else None
+    return {**resume, "tailored": bool(kept),
+            "auto_draft": bool(kept and store.package(job.key).file(kept.name).get("auto_draft")),
+            "general": general.name if kept and general else None}
+
+
 def _job(job: Job, rec: dict, how: str = "") -> dict:
     return {"key": job.key, "title": job.title, "company": job.display_company, "status": rec.get("status"),
             "url": job.url, "matched_by": how}
@@ -177,10 +192,7 @@ def context(cfg: Config, store: Store, url: str, company: str = "", title: str =
     job = found[0] if found else None
     past = [{"question": a["question"], "answer": a["answer"], "company": a["company"], "title": a["title"],
              "applied_at": a["applied"]} for a in answers.find(store, full=True) if a["answer"]]
-    resume = _file(resume_for(cfg, store, job))
-    if resume:  # tailored: kept with this job's application, not the watchlist's default
-        resume["tailored"] = bool(job and store.package(job.key).resume())
-    return {"job": _job(*matched) if matched else None, "applicant": applicant(cfg), "resume": resume,
+    return {"job": _job(*matched) if matched else None, "applicant": applicant(cfg), "resume": _resume(cfg, store, job),
             "answers": past, "can_tailor": bool(job) and tailor.ready(cfg.resume_kit),
             "work_history": load_work_history(degrees.profile_file(cfg.path))}
 
@@ -201,8 +213,7 @@ def tailored(cfg: Config, store: Store, url: str, company: str = "", title: str 
     doesn't track the job; tailor.TailorError when resume-kit isn't set up or fails."""
     job, _, how = _tracked(store, url, company, title)
     made = tailor.tailor(cfg, store, job.key)
-    resume = _file(resume_for(cfg, store, job))
-    return {**made, "matched_by": how, "resume": {**resume, "tailored": True} if resume else None}
+    return {**made, "matched_by": how, "resume": _resume(cfg, store, job)}
 
 
 def ats_check(cfg: Config, store: Store, url: str, company: str = "", title: str = "") -> dict:
@@ -239,13 +250,60 @@ def cover_letter(cfg: Config, store: Store, url: str, company: str = "", title: 
     return {**got, "matched_by": how}
 
 
-def resume_file(cfg: Config, store: Store, url: str, company: str = "", title: str = "") -> tuple[bytes, str, str]:
-    """(bytes, content type, file name) of the resume context named. KeyError when there's none."""
+def resume_file(cfg: Config, store: Store, url: str, company: str = "", title: str = "",
+                general: bool = False) -> tuple[bytes, str, str]:
+    """(bytes, content type, file name) of the resume context named (`general`: the watchlist's, even when the job
+    has its own). KeyError when there's none."""
     found = job_for(store, url, company, title)
-    path = resume_for(cfg, store, found[0] if found else None)
+    path = resume_for(cfg, store, None if general or not found else found[0])
     if not path:
         raise KeyError("no resume: add one in Settings > Resume")
     return path.read_bytes(), _file(path)["type"], path.name
+
+
+def _when(stamp: str) -> datetime | None:
+    try:
+        got = datetime.fromisoformat(stamp)
+    except (TypeError, ValueError):
+        return None
+    return got if got.tzinfo else got.astimezone()
+
+
+def resume_score(cfg: Config, store: Store, url: str, company: str = "", title: str = "", start: bool = False) -> dict:
+    """The resume score (resumescore.py) of the resume kept for the job at this page: what POST /ext/resume-score
+    answers. {score (resumescore.compact, only when made after that resume was), running, since (when the running
+    one started), error, file}. `start` starts one in the background when there's neither (it can take 10 minutes
+    or more). KeyError when jobwatch doesn't track the job."""
+    from . import resumescore  # it imports tailor; kept out of the module's own imports like ats and cover
+    job, _, how = _tracked(store, url, company, title)
+    pkg = store.package(job.key)
+    kept = pkg.resume()
+    out = {"score": None, "running": False, "since": None, "error": "", "file": kept.name if kept else None,
+           "matched_by": how}
+    if not kept:
+        out["error"] = "There is no resume kept for this job to score: tailor one first."
+        return out
+    added = _when(pkg.file(kept.name).get("added", ""))
+    record = pkg.resume_score()
+    made = _when(str((record or {}).get("scored_at") or ""))
+    if made and (not added or made >= added):
+        out["score"] = resumescore.compact(record)
+    pid_file, log = pkg.dir / resumescore.PID_FILE, pkg.dir / resumescore.LOG_FILE
+    if resumescore.running(pkg):
+        since = datetime.fromtimestamp(pid_file.stat().st_mtime).astimezone() if pid_file.is_file() else None
+        return {**out, "running": True, "since": since.isoformat(timespec="seconds") if since else None}
+    if out["score"]:
+        return out
+    if start:
+        try:
+            resumescore.start_background(cfg, store, job.key)
+        except resumescore.ResumeScoreError as e:
+            return {**out, "error": str(e)}
+        return {**out, "running": True, "since": datetime.now().astimezone().isoformat(timespec="seconds")}
+    if log.is_file() and (not added or datetime.fromtimestamp(log.stat().st_mtime).astimezone() >= added):
+        said = [line.strip() for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()]
+        out["error"] = f"The last score didn't finish: {said[-1][:300]}" if said else ""
+    return out
 
 
 def _others(others) -> list[str]:

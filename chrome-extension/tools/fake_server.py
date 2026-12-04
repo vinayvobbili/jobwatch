@@ -19,6 +19,8 @@ except ImportError:
     JOBWATCH_VERSION = "0.7.0"
 TOKEN = "test-token"
 RESUME = b"%PDF-1.4\n% a made-up resume for Jordan Rivera\n%%EOF\n"
+TAILORED = "Jordan_Rivera_Resume_Initech_Platform_Engineer.pdf"  # the job's own, once /ext/tailor built it
+RESUME_TAILORED = b"%PDF-1.4\n% a made-up resume for Jordan Rivera, tailored to Initech\n%%EOF\n"
 
 APPLICANT = {
     "first_name": "Jordan", "last_name": "Rivera", "preferred_name": "Jo", "email": "jordan@example.com",
@@ -112,6 +114,12 @@ class State:
         self.covers: list[dict] = []  # /ext/cover: what the extension sent
         self.tailors: list[dict] = []  # /ext/tailor: what the extension sent
         self.tailored = False  # after /ext/tailor: the resume is the job's own, and the ATS check says so
+        self.auto_draft = True  # the job's own resume is an auto draft (a person tailored it: False)
+        self.can_tailor = False  # /ext/context's can_tailor: resume-kit is set up, so the panel builds one
+        self.tailor_delay = 0.0  # /ext/tailor: seconds to take before answering, to see the spinner and its seconds
+        self.tailor_error = ""  # /ext/tailor: answer with this error (HTTP 400) instead of a resume
+        self.score_calls: list[dict] = []  # /ext/resume-score: what the extension sent
+        self.score_answers: list[dict] = []  # /ext/resume-score: answers in turn, the last one repeated
         self.ats_answer: dict = {}  # /ext/ats: fields to change in the canned answer (score, checks, ...)
         self.cover_answer: dict = {}  # /ext/cover: fields to change in the canned answer (local, warnings, ...)
         self.cover_delay = 0.0  # /ext/cover: seconds to take before answering, to see the panel's working view
@@ -128,13 +136,21 @@ class State:
         self.know_every_page = False  # live_check.py: every page is a known job, with a resume
         # /ext/ping's features (web.EXT_FEATURES); an older jobwatch has none
         self.features = ["posting", "reply", "import-list", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
-                         "list-mygreenhouse"]
+                         "list-mygreenhouse", "resume-score"]
         self.added_applications: list[dict] = []  # /ext/add-applications: the rows the panel sent back
         self.replies: list[dict] = []  # /ext/reply: what the extension sent from a conversation
         self.reply_answer: dict = {}  # /ext/reply: fields to change in the canned answer (local, warnings, ...)
         self.reply_delay = 0.0  # /ext/reply: seconds to take before answering, to see the panel's working view
         self.reply_status = 200  # /ext/reply: an error status, to see how the panel words it
         self.draft_answer = ""  # store_assets.py: a draft that reads like one; else it names the question
+
+    def resume(self) -> dict:
+        """/ext/context's resume: the general one until the job has its own (tailored, maybe an auto draft)."""
+        if not self.tailored:
+            return {"name": "resume.pdf", "type": "application/pdf", "tailored": False, "auto_draft": False,
+                    "general": None}
+        return {"name": TAILORED, "type": "application/pdf", "tailored": True, "auto_draft": self.auto_draft,
+                "general": "resume.pdf"}
 
 
 def _handler(state: State):
@@ -177,10 +193,13 @@ def _handler(state: State):
                 job = {"key": "ashby:initech/4f1c", "title": "Platform Engineer", "company": "Initech",
                        "status": "queued", "url": page, "matched_by": "link"} if known else None
                 self._json(200, {"job": job, "applicant": APPLICANT, "answers": ANSWERS, "work_history": WORK_HISTORY,
-                                 "resume": {"name": "resume.pdf", "type": "application/pdf",
-                                            "tailored": state.tailored} if known else None})
+                                 "resume": state.resume() if known else None,
+                                 "can_tailor": bool(job) and state.can_tailor})
             elif url.path == "/ext/resume" and known:
-                self._send(200, RESUME, "application/pdf", {"Content-Disposition": 'attachment; filename="resume.pdf"'})
+                general = parse_qs(url.query).get("general", [""])[0] == "1" or not state.tailored
+                name = "resume.pdf" if general else TAILORED
+                self._send(200, RESUME if general else RESUME_TAILORED, "application/pdf",
+                           {"Content-Disposition": f'attachment; filename="{name}"'})
             else:
                 self._json(404, {"error": "not found"})
 
@@ -208,14 +227,17 @@ def _handler(state: State):
                     return self._json(404, {"error": NOT_TRACKED})
                 if self.path == "/ext/tailor":
                     state.tailors.append(body)
+                    if state.tailor_delay:
+                        time.sleep(state.tailor_delay)
+                    if state.tailor_error:
+                        return self._json(400, {"error": state.tailor_error})
                     state.tailored = True
                     return self._json(200, {"version": "initech-platform-engineer", "new": True, "pages": 2, "ok": True,
-                                            "problems": [], "pdf": "Jordan_Rivera_Initech.pdf", "matched_by": "link",
-                                            "resume": {"name": "Jordan_Rivera_Initech.pdf", "type": "application/pdf",
-                                                       "tailored": True}})
+                                            "auto_draft": state.auto_draft, "problems": [], "pdf": TAILORED,
+                                            "matched_by": "link", "resume": state.resume()})
                 if self.path == "/ext/ats":
                     state.ats_calls.append(body)
-                    file = "Jordan_Rivera_Initech.pdf" if state.tailored else "resume.pdf"
+                    file = TAILORED if state.tailored else "resume.pdf"
                     return self._json(200, {**ATS, "tailored": state.tailored, "file": file, **state.ats_answer})
                 state.covers.append(body)
                 if state.cover_delay:
@@ -226,6 +248,16 @@ def _handler(state: State):
                                  "letter": COVER, "warnings": [], "model": "fake-local-model", "local": True,
                                  "drafted": True, "version": len(state.covers), "path": "", "changes": "",
                                  "matched_by": "link", **state.cover_answer})
+            elif self.path == "/ext/resume-score":
+                if "resume-score" not in state.features:
+                    return self._json(404, {"error": "not found"})
+                if not (state.know_every_page or "initech" in str(body.get("url"))):
+                    return self._json(404, {"error": NOT_TRACKED})
+                state.score_calls.append(body)
+                n = len(state.score_calls) - 1
+                answer = state.score_answers[min(n, len(state.score_answers) - 1)] if state.score_answers else {}
+                self._json(200, {"score": None, "running": False, "since": None, "error": "", "file": TAILORED,
+                                 "matched_by": "link", **answer})
             elif self.path == "/ext/reply":
                 state.replies.append(body)
                 if state.reply_delay:

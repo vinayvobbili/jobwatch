@@ -409,6 +409,12 @@
    * `opts.resume` is the resume's file name when jobwatch has one.
    */
   function buildPlan(fields, details, answers, opts) {
+    const items = planRows(fields, details, answers, opts);
+    for (const it of items) it.tier = tierOf(it);
+    return items;
+  }
+
+  function planRows(fields, details, answers, opts) {
     const history = (opts && opts.workHistory) || [];
     const roles = entryRoles(fields, history);
     return fields.map((f) => {
@@ -416,7 +422,8 @@
         filled: !!f.filled, current: f.current || '', key: null, source: 'none', value: '', checked: false, matched: null,
         parts: f.parts || null, note: '', entry: null };
       if (f.kind === 'file') {
-        if (isResume(f) && opts && opts.resume) Object.assign(item, { source: 'resume', value: opts.resume, checked: !f.filled });
+        item.resumeField = isResume(f);
+        if (item.resumeField && opts && opts.resume) Object.assign(item, { source: 'resume', value: opts.resume, checked: !f.filled });
         return item;
       }
       // A field of a Work Experience entry is that job's, never your home's or an earlier form's answer.
@@ -454,8 +461,61 @@
       }
       item.checked = !f.filled && !ASK_FIRST.has(key) &&
         ((item.source === 'details' && sure) || (item.source === 'past' && item.matched.score >= HIGH));
+      if (!item.checked && item.value && !f.filled) item.why = whyCheck(item, key, sure);
       return item;
     });
+  }
+
+  /** Why an answer is offered but not filled until accepted, in words for the row. */
+  function whyCheck(item, key, sure) {
+    if (ASK_FIRST.has(key)) return 'Pay: check the number before it goes in.';
+    if (item.source === 'past') return `From your answer to "${item.matched.question}", ${Math.round(item.matched.score * 100)}% alike: check it fits this job.`;
+    if (item.source === 'details' && !sure) return "A guess from the field's name: check it's the right box.";
+    return 'Check it before it goes in.';
+  }
+
+  /**
+   * Where a row goes in the review panel, decided once when the plan is built:
+   * 'ready'  a sure answer: Fill fills it (any row can be skipped);
+   * 'check'  an answer that may not fit (a weaker past answer, a guess, the pay): filled only once accepted;
+   * 'need'   no answer: yours to type (typing includes it) or, for a file, to attach yourself;
+   * 'left'   the page has a value already, or the field is left as it is (To, at the job you have now).
+   */
+  function tierOf(item) {
+    if (item.filled || item.leave) return 'left';
+    if (item.checked) return 'ready';
+    return item.value ? 'check' : 'need';
+  }
+
+  /**
+   * What the resume row says of the file it attaches: { tag, text }. `resume` is jobwatch's (/ext/context), `using`
+   * 'general' when the person swapped in the general one, `why` what kept it from being tailored.
+   * tag: 'tailored' (prepared for this job), 'auto' (an auto draft), 'general', 'none'.
+   */
+  function resumeLabel(resume, using, why) {
+    if (!resume || !resume.name) return { tag: 'none', text: 'No resume in jobwatch: attach one yourself, or add one in jobwatch Settings > Resume.' };
+    if (using === 'general' || !resume.tailored) return { tag: 'general', text: `Your general resume, not tailored for this job${why ? `: ${why}` : '.'}` };
+    if (resume.auto_draft) return { tag: 'auto', text: 'Auto draft: your facts picked and ordered for this posting, but the headline and summary are still your general ones. Open it and check it before you submit.' };
+    return { tag: 'tailored', text: 'Tailored for this job.' };
+  }
+
+  /** The resume score's line (POST /ext/resume-score): the score once it's in, else plainly not ready, with how long it has run. */
+  function scoreLine(s, nowMs) {
+    if (!s) return '';
+    if (s.score) return `Resume score ${s.score.score}/100, must-haves ${s.score.met} of ${s.score.total}`;
+    if (s.running) {
+      const since = s.since ? Date.parse(s.since) : NaN;
+      return `Resume score not ready yet: scoring${Number.isNaN(since) ? '' : ` for ${elapsedLabel((nowMs - since) / 1000)}`} (often 10 minutes or more)`;
+    }
+    return s.error ? `No resume score: ${s.error}` : 'No resume score yet.';
+  }
+
+  /** Whether Fill fills the row now: it has a value, isn't skipped, held (a resume still being built) or filled already,
+   *  and is sure or accepted (typed in, or Use pressed). */
+  function willFill(item) {
+    if (item.skipped || item.hold || (item.result && item.result.ok) || !String(item.value == null ? '' : item.value).trim()) return false;
+    if (item.kind === 'file' && item.source !== 'resume') return false;
+    return !!(item.checked || item.accepted);
   }
 
   // --- a finished submission -------------------------------------------------------------
@@ -755,7 +815,7 @@
     return bounds;
   }
 
-  const JW = { datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

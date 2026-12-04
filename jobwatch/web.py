@@ -198,7 +198,7 @@ UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", "
 # What the extension may offer beyond filling forms, named in /ext/ping: an extension paired with an older jobwatch
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
 EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
-                "list-mygreenhouse")
+                "list-mygreenhouse", "resume-score")
 
 
 class ApiError(Exception):
@@ -1192,8 +1192,15 @@ class App:
     def ext_context(self, url: str, company: str = "", title: str = "") -> dict:
         return self._with_store(lambda cfg, store: autofill.context(cfg, store, url, company, title))
 
-    def ext_resume(self, url: str, company: str = "", title: str = "") -> tuple[bytes, str, str]:
-        return self._with_store(lambda cfg, store: autofill.resume_file(cfg, store, url, company, title))
+    def ext_resume(self, url: str, company: str = "", title: str = "", general: bool = False) -> tuple[bytes, str, str]:
+        return self._with_store(lambda cfg, store: autofill.resume_file(cfg, store, url, company, title, general))
+
+    def ext_resume_score(self, body) -> dict:
+        """The resume score of the job on the extension's page, started in the background when asked (see
+        autofill.resume_score)."""
+        return self._with_store(lambda cfg, store: autofill.resume_score(
+            cfg, store, str(body.get("url") or ""), str(body.get("company") or ""), str(body.get("title") or ""),
+            start=body.get("start") is True))
 
     def ext_draft(self, body) -> dict:
         return self._with_store(lambda cfg, store: autofill.draft(
@@ -3752,12 +3759,14 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 elif method == "GET" and url.path == "/ext/context":
                     data = app.ext_context(page, company, title)
                 elif method == "GET" and url.path == "/ext/resume":
-                    return self._send(HTTPStatus.OK, *app.ext_resume(page, company, title))
+                    return self._send(HTTPStatus.OK, *app.ext_resume(page, company, title,
+                                                                     (query.get("general") or [""])[0] == "1"))
                 elif method == "GET" and url.path == "/ext/read-queue":
                     data = app.ext_read_queue(query)
                 elif method == "POST" and url.path in ("/ext/draft", "/ext/submitted", "/ext/answers", "/ext/posting",
                                                        "/ext/tailor", "/ext/import-list", "/ext/reply", "/ext/ats",
-                                                       "/ext/cover", "/ext/read-report", "/ext/add-applications"):
+                                                       "/ext/cover", "/ext/read-report", "/ext/add-applications",
+                                                       "/ext/resume-score"):
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):
                         raise ApiError("send a JSON object")
@@ -3767,7 +3776,8 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                             "/ext/import-list": app.ext_import_list, "/ext/reply": app.ext_reply,
                             "/ext/ats": app.ext_ats, "/ext/cover": app.ext_cover,
                             "/ext/read-report": app.ext_read_report,
-                            "/ext/add-applications": app.ext_add_applications}[url.path](body)
+                            "/ext/add-applications": app.ext_add_applications,
+                            "/ext/resume-score": app.ext_resume_score}[url.path](body)
                 else:
                     raise ApiError("not found", HTTPStatus.NOT_FOUND)
                 if call:

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Changed: **the browser extension's review needs no ticking**: one **Fill N** button fills every sure answer. Matches
+  to check (a past answer that reads only somewhat alike, a guess from a field's name, pay) say why and wait in their
+  own group until you press **Use**; fields with nothing to fill are grouped, collapsed, under "Need you", and typing an
+  answer there includes it. Any row has **Skip** with Undo, and fields already filled on the page are grouped apart,
+  untouched (extension 0.14.0).
+- New: **the extension's resume card attaches the job's tailored resume, or builds one**: a hand-tailored one is
+  always used first; with none it tailors one through resume-kit, with a spinner and the seconds, labeled **Auto
+  draft** (it keeps the general headline and summary). It shows the file with Open, Swap and Remove, the ATS keyword
+  score, and the resume score, which starts in the background and fills in when ready. A build that fails says why,
+  and the general resume is used only labeled as such. New `POST /ext/resume-score`; `/ext/context` sends the resume's
+  `auto_draft` and `general`, and `/ext/resume` takes `general=1`. A package's tailored file keeps an `auto_draft` mark
+  until resume-kit's version has its own headline or summary (resume-kit's `list --json` `own_summary`).
 - New: **an ATS badge beside the resume score** ("ATS 47%") wherever a check is kept: job cards, the company page,
   applications and Details. It takes the score's colours, says "older" once the posting or the resume has changed, and
   opens the missing words with Check again. It replaces the percentage chip on a queued card.

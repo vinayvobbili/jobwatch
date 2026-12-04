@@ -92,7 +92,9 @@ What jobwatch knows for the application on that page.
 - `job` is `null` when the page isn't for a job jobwatch can tell (then `/ext/submitted` adds it). Otherwise it carries
   `matched_by` (see above).
 - `resume` is the one saved with this job's application package if there is one (`tailored: true`), else the
-  watchlist's `resume:`; `null` when there's neither.
+  watchlist's `resume:`; `null` when there's neither. A tailored one also says `auto_draft`: true when it was built
+  from a resume-kit draft whose headline and summary are still its parent version's (less targeted than one a person
+  tailored), and `general`: the watchlist resume's file name, to swap in instead (`null` when there's none).
 - `can_tailor` is true when jobwatch knows the job and resume-kit is set up: `/ext/tailor` can make one.
 - `answers` are the form answers kept from earlier applications, newest first, each in full.
 - `work_history` is the profile's roles (profile.yaml's `roles:`, beside the watchlist or in resume-kit's content
@@ -105,15 +107,31 @@ What jobwatch knows for the application on that page.
 ### `GET /ext/resume?url=<the page's address>&company=&title=`
 
 The resume file `context` named, as bytes, with its `Content-Type` and a `Content-Disposition` filename.
-404 when there's none.
+`&general=1` gives the watchlist's resume even when the job has its own. 404 when there's none.
 
 ### `POST /ext/tailor`
 
 `{"url": "<the page's address>", "company": "", "title": ""}` (`company` and `title` optional): tailors a resume to that page's job with resume-kit (a minute or two) and
 keeps it with the job's application, so `/ext/resume` gives that one from now on. Answers what jobwatch's own
-Tailor resume does (`version`, `new`, `pages`, `ok`: resume-kit's checks passed, `problems`), plus `resume`:
-`{"name", "type", "tailored": true}`. 404 when jobwatch doesn't track the job; 400 when resume-kit isn't set
-up or fails.
+Tailor resume does (`version`, `new`, `auto_draft`, `pages`, `ok`: resume-kit's checks passed, `problems`), plus
+`resume`, as in `context`. 404 when jobwatch doesn't track the job; 400 when resume-kit isn't set up or fails.
+
+### `POST /ext/resume-score`
+
+`{"url": "<the page's address>", "company": "", "title": "", "start": true}`: the resume score (what resume-kit's
+screener says of the job's kept resume against its posting, as on the job's card) of that page's job:
+
+```json
+{"score": {"score": 74, "met": 5, "total": 7, "date": "2026-11-30", "version": "initech-platform-engineer",
+           "by": "local"},
+ "running": false, "since": null, "error": "", "file": "Jordan_Rivera_Resume_Initech.pdf"}
+```
+
+`score` is `null` until one was made after the kept resume was (an older score is of another build). `start: true`
+starts one in the background when there's neither a score nor one running (it can take 10 minutes or more); then
+`running` is true and `since` says when it started. `error` says why there's no score: no kept resume, resume-kit
+couldn't start one, or the last one didn't finish. 404 when jobwatch doesn't track the job. Only called when
+`/ext/ping`'s `features` has `resume-score`.
 
 ### `POST /ext/draft`
 

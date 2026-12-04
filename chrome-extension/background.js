@@ -151,6 +151,9 @@ async function handle(msg, tabId, sender) {
     case 'importPassive': return importPassive();
     case 'addApplications': return addApplications(msg.applications);
     case 'tailor': return tailor(tabId);
+    case 'resumeFile': return resumeFile(tabId, msg.general === true);
+    case 'resumeScore': return resumeScore(tabId, msg.start);
+    case 'clearFile': return clearFile(tabId, msg.id);
     case 'ats': return ats(tabId);
     case 'cover': return cover(tabId, msg.tone, msg.emphasis);
     case 'fillCover': return fillCover(tabId, msg.text, msg.replace);
@@ -254,9 +257,34 @@ async function analyze(tabId) {
     items, info,
     job: ctx.job ? { title: ctx.job.title, company: ctx.job.company } : null,
     answers: (ctx.answers || []).length,
-    resume: resume ? { name: resume.name, tailored: !!resume.tailored } : null,
+    resume: resume ? { name: resume.name, tailored: !!resume.tailored, auto_draft: !!resume.auto_draft, general: resume.general || null } : null,
     canTailor: !!ctx.can_tailor,
   };
+}
+
+/** The resume to open and review before submitting: the job's own, or (`general`) the watchlist's. */
+async function resumeFile(tabId, general) {
+  return { file: await fetchResume(await tabUrl(tabId), tabId, general) };
+}
+
+/**
+ * The resume score of this page's job (POST /ext/resume-score): `start` begins one in the background when there's
+ * none (10 minutes or more). The panel asks again now and then and shows how long it has run.
+ */
+async function resumeScore(tabId, start) {
+  const settings = await pairedSettings();
+  try {
+    return await api('/ext/resume-score', { method: 'POST', body: { ...(await where(tabId)), start: start === true }, settings });
+  } catch (e) {
+    throw oldJobwatch(e, 'the resume score');
+  }
+}
+
+/** Take the file out of an upload field the extension attached it to (the page's own remove button may still be needed). */
+async function clearFile(tabId, id) {
+  const [frame, field] = String(id).split(':');
+  const [r] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [+frame] }, func: (l) => globalThis.JWPage.fill(l), args: [[{ id: field, kind: 'file', clear: true }]] });
+  return { result: (r && r.result && r.result[0]) || { ok: false, error: 'The page changed; scan again' } };
 }
 
 /** Tailor a resume to this page's job with resume-kit (in jobwatch), and attach that one from now on. */
@@ -272,13 +300,14 @@ async function tailor(tabId) {
 async function fill(tabId, items) {
   const url = await tabUrl(tabId);
   const byFrame = new Map();
-  let resume = null;
+  const resumes = {}; // the job's own and the general one, each fetched once
   for (const it of items) {
     const [frame, id] = it.id.split(':');
     const out = { id, kind: it.kind, value: it.value };
     if (it.source === 'resume') {
-      if (!resume) resume = await fetchResume(url, tabId);
-      out.resume = resume;
+      const which = it.which === 'general' ? 'general' : 'kept';
+      if (!resumes[which]) resumes[which] = await fetchResume(url, tabId, which === 'general');
+      out.resume = resumes[which];
     }
     if (!byFrame.has(+frame)) byFrame.set(+frame, []);
     byFrame.get(+frame).push(out);
@@ -291,12 +320,14 @@ async function fill(tabId, items) {
   return { results: done };
 }
 
-async function fetchResume(url, tabId) {
+async function fetchResume(url, tabId, general) {
   const ctx = (await chrome.storage.session.get(ctxKey(tabId)))[ctxKey(tabId)] || {};
   const { company = '', title = '' } = ctx.info || {};
-  const got = await api(`/ext/resume?${new URLSearchParams({ url, company, title })}`, { raw: true });
-  const name = (ctx.resume && ctx.resume.name) || 'resume.pdf';
-  return { name, type: (ctx.resume && ctx.resume.type) || got.type, b64: toBase64(got.bytes) };
+  const got = await api(`/ext/resume?${new URLSearchParams({ url, company, title, ...(general ? { general: '1' } : {}) })}`, { raw: true });
+  const kept = ctx.resume || {};
+  const named = /filename="?([^";]+)"?/i.exec(got.disposition || '');
+  const name = (general ? kept.general : kept.name) || (named && named[1]) || 'resume.pdf';
+  return { name, type: (!general && kept.type) || got.type, b64: toBase64(got.bytes) };
 }
 
 async function draft(tabId, question, words, others) {

@@ -274,3 +274,9 @@ def test_the_endpoints_take_the_pages_company_and_title_and_want_the_token(serve
     status, data = request(server, "POST", "/ext/ats", {"url": GLOBEX_SITE}, headers=ok)
     assert status == 404 and "doesn't track this job" in json.loads(data)["error"]
     assert request(server, "POST", "/ext/cover", {"url": "", "tone": "rude"}, headers=ok)[0] == 404
+    # the resume score: no kept resume to score yet says so; the general resume is the watchlist's
+    assert request(server, "POST", "/ext/resume-score", body)[0] == 403
+    status, data = request(server, "POST", "/ext/resume-score", body, headers=ok)
+    assert status == 200 and "no resume kept" in json.loads(data)["error"] and json.loads(data)["running"] is False
+    status, data = request(server, "GET", f"/ext/resume?url={quote(GLOBEX_SITE, safe='')}&general=1", headers=ok)
+    assert status == 200 and data.startswith(b"Jordan Rivera")

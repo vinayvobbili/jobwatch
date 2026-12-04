@@ -7,8 +7,8 @@ under the board's address, and Chromium with the extension loaded. It captures w
 images the store asks for:
 
     screenshot-1-review.png    1280x800   the review rows after "Fill this application", form on the left
-    screenshot-2-filled.png    1280x800   the form after "Fill selected"
-    screenshot-3-draft.png     1280x800   a drafted answer, waiting to be ticked
+    screenshot-2-filled.png    1280x800   the form after "Fill"
+    screenshot-3-draft.png     1280x800   a drafted answer, waiting for Use
     screenshot-4-pairing.png   1280x800   the options page, where the extension is paired
     screenshot-5-list-import.png 1280x800  a LinkedIn list of jobs, with the import button and passive mode
     screenshot-6-imported.png  1280x800   what the import did: coverage per site
@@ -177,22 +177,22 @@ def _capture(pw, out_dir: Path, headless: bool) -> list:
         scroll_to(panel, ".row", "Website")
         scroll_to(form, "label", "Website")
         written.append(compose(
-            ctx, "Review every field before anything is filled",
+            ctx, "Sure answers ready, shaky ones set apart",
             "Your details and answers from earlier applications, each marked with where it came from.",
             [shot(form, "form-1.png"), shot(panel, "panel-1.png")], out_dir / "screenshot-1-review.png"))
 
-        # 2. after Fill selected: the form is filled, nothing is submitted
+        # 2. after Fill: the form is filled, nothing is submitted
         panel.evaluate("document.body.style.zoom = 1")
         panel.locator("#fill").click()
         panel.wait_for_selector("#toast", timeout=20000)
         form.evaluate("window.scrollTo(0, 0)")
-        scroll_to(panel, ".row", "Resume/CV")
+        scroll_to(panel, ".rcard", "Resume/CV")
         written.append(compose(
-            ctx, "Fill selected writes the ticked rows into the form",
+            ctx, "One press fills every sure answer",
             "Real events, so Greenhouse, Lever and Ashby see them. It never clicks Submit: that is yours to press.",
             [shot(form, "form-2.png"), shot(panel, "panel-2.png")], out_dir / "screenshot-2-filled.png"))
 
-        # 3. a free-text question drafted for this job (made-up text that reads like a real draft), unticked
+        # 3. a free-text question drafted for this job (made-up text that reads like a real draft), waiting for Use
         stack.server.draft_answer = (
             "Initech's platform team owns the paved road every product team ships on, and that is the work I like "
             "most. At Globex I moved 40 services onto one deploy pipeline and cut release time from a day to an "
@@ -204,7 +204,7 @@ def _capture(pw, out_dir: Path, headless: bool) -> list:
         scroll_to(panel, ".row", "Why do you want")
         written.append(compose(
             ctx, "Drafts the questions you have not answered before",
-            "Written by your own jobwatch from your resume and the posting. Never filled until you tick it.",
+            "Written by your own jobwatch from your resume and the posting. Never filled until you press Use.",
             [shot(form, "form-3.png"), shot(panel, "panel-3.png")], out_dir / "screenshot-3-draft.png"))
 
         # 4. the options page: paired with the local jobwatch

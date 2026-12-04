@@ -113,16 +113,30 @@ def _version_for(job: Job, kept: Path | None, versions: list[dict]) -> tuple[str
     return name, name not in {v["name"] for v in versions}
 
 
+def auto_draft(new: bool, version: dict, before: dict) -> bool:
+    """Whether a build is an auto draft: its headline and summary are still the parent version's, so it reads less
+    like this job than one a person tailored. resume-kit says so (`own_summary`, in a newer one); an older one
+    doesn't, so a fresh draft is one, and a rebuild stays what the build it replaces was."""
+    if new:
+        return True
+    if "own_summary" in version:
+        return not version["own_summary"]
+    return bool(before.get("auto_draft"))
+
+
 def tailor(cfg: Config, store: Store, key: str) -> dict:
     """Draft (the first time) or rebuild a resume version for the job, and keep its PDF as the job's resume.
 
-    An existing version is never redrafted: you may have edited it. Returns {key, version, title, new, pdf (the
-    name kept in the package), pages, ok, problems}; ok is resume-kit's verdict (page target and fact checks),
-    and problems what it said otherwise. A PDF that missed the page target is still kept, flagged: review it."""
+    An existing version is never redrafted: you may have edited it. Returns {key, version, title, new, auto_draft
+    (see `auto_draft`), pdf (the name kept in the package), pages, ok, problems}; ok is resume-kit's verdict (page
+    target and fact checks), and problems what it said otherwise. A PDF that missed the page target is still kept,
+    flagged: review it."""
     argv = command(cfg.resume_kit)
     job, rec = store.find(key)
-    name, new = _version_for(job, store.package(job.key).resume(), _versions(argv))
+    versions = _versions(argv)
+    name, new = _version_for(job, store.package(job.key).resume(), versions)
     title = f"{job.display_company}: {job.title}"[:TITLE_MAX]
+    mine = next((v for v in versions if v["name"] == name), {})
     if new:
         done = _run([*argv, "draft", name, "-", "--title", title], DRAFT_TIMEOUT, stdin=job.to_text())
         if done.returncode:
@@ -134,14 +148,15 @@ def tailor(cfg: Config, store: Store, key: str) -> dict:
             raise _fail("build", done)
         pdf = pdfs[0]
         pkg = store.package(job.key)
+        auto = auto_draft(new, mine, pkg.file(pdf.name))
         # A rebuild replaces the earlier build (moved aside, see Package.remove) so the name stays put; once
         # applied, the copy that was sent stays and the new one is kept beside it.
         if rec.get("status") not in STAGES and pdf.name in {f["name"] for f in pkg.data()["files"]}:
             pkg.remove(pdf.name)
-        kept = pkg.attach(pdf.name, pdf.read_bytes(), "resume")
+        kept = pkg.attach(pdf.name, pdf.read_bytes(), "resume", auto_draft=auto)
     pages = re.search(r"(\d+) page\(s\)", done.stdout)
     notes = [line.strip() for line in done.stdout.splitlines()[1:] if line.strip()] + \
         ([done.stderr.strip()] if done.stderr.strip() else [])
-    return {"key": job.key, "version": name, "title": title, "new": new, "pdf": kept,
+    return {"key": job.key, "version": name, "title": title, "new": new, "auto_draft": auto, "pdf": kept,
             "pages": int(pages.group(1)) if pages else None, "ok": done.returncode == 0,
             "problems": [_trim(n, 300) for n in notes]}

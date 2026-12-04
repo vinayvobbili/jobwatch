@@ -41,6 +41,7 @@
     for (const [k, v] of Object.entries(props || {})) {
       if (k === 'class') el.className = v;
       else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (/^(data|aria)-/.test(k)) el.setAttribute(k, v); // not properties: el['data-row'] would set nothing the page can find
       else if (v !== false && v != null) el[k] = v;
     }
     for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
@@ -271,7 +272,7 @@
   const KICKER = { form: 'scan', thread: 'reply', list: 'import-list', posting: 'posting', bubble: 'reply', idle: 'idle' };
   const WHY = {
     bubble: '',
-    form: 'Fields that already have a value start unticked. You review every field before anything is filled.',
+    form: 'Sure answers fill with one press; ones to check wait for you. Nothing is submitted.',
     thread: 'jobwatch reads the open conversation and drafts a reply. It never presses Send.',
     list: 'Every page of the list is scrolled and read; jobwatch tracks the jobs it did not have.',
     posting: '',
@@ -522,48 +523,245 @@
     return i < 0 ? null : item.options[i];
   };
 
-  function row(item, i) {
+  // The review: one Fill button fills every sure answer. Answers that may not fit wait for Use (or an edit), fields with
+  // no answer sit folded under "Need you" (typing in one includes it), and any row can be skipped and brought back.
+  const TIERS = {
+    ready: ['Ready to fill', 'Filled when you press Fill.'],
+    check: ['Check these', 'Not filled unless you press Use or edit the answer.'],
+    need: ['Need you', 'No answer in jobwatch. Type one and it is filled with the rest.'],
+    left: ['Left as they are', 'The page has these already, or they stay empty. Nothing here is changed unless you press Use ours.'],
+  };
+
+  function resultLine(item) {
+    if (!item.result) return null;
+    return h('div', { class: `meta ${item.result.ok ? 'good' : 'bad'}`, textContent: item.result.ok ? `Filled${item.result.picked ? `: ${item.result.picked}` : ''}` : item.result.error });
+  }
+
+  /** Put a row back in place after a press, so the list keeps its scroll and nothing else moves. */
+  function redraw(item) {
+    const old = document.querySelector(`[data-row="${CSS.escape(item.id)}"]`);
+    if (old) old.replaceWith(row(item));
+    count();
+  }
+
+  function row(item, i = 0) {
+    const t = item.tier;
     const long = item.kind === 'textarea' || item.value.length > 70;
-    const edit = h(long ? 'textarea' : 'input', { class: 'val', value: item.value, rows: 3, disabled: item.kind === 'file',
-      placeholder: item.kind === 'file' ? '' : item.kind === 'date' ? 'MM/YYYY' : 'Type an answer' });
+    const edit = h(long ? 'textarea' : 'input', { class: 'val', value: item.value, rows: 3, disabled: !!item.skipped,
+      placeholder: item.kind === 'date' ? 'MM/YYYY' : 'Type an answer', 'aria-label': item.question || 'Answer' });
     const meta = h('div', { class: 'meta' });
+    const will = h('span', { class: 'will' });
     const refresh = () => {
       const p = pick(item);
       meta.className = `meta${p === null ? ' bad' : ''}`;
       meta.textContent = p === null ? 'No option on the page reads like this.'
         : p ? `Will pick: ${p}` : item.kind === 'combobox' && item.value ? `Will pick the option that reads "${item.value}"` : '';
-      if (item.result) {
-        meta.className = `meta ${item.result.ok ? 'good' : 'bad'}`;
-        meta.textContent = item.result.ok ? `Filled${item.result.picked ? `: ${item.result.picked}` : ''}` : item.result.error;
-      }
+      will.textContent = item.skipped ? 'Skipped' : JW.willFill(item) ? 'Will fill' : '';
     };
     edit.addEventListener('input', () => {
       item.value = edit.value;
       item.result = null;
+      if (t !== 'ready') item.accepted = !!edit.value.trim(); // typing an answer is choosing it
       refresh();
       count();
     });
-    const box = h('input', { type: 'checkbox', checked: item.checked, onchange: () => { item.checked = box.checked; count(); } });
     refresh();
+    const actions = [];
+    if (item.skipped) {
+      actions.push(h('button', { class: 'link', textContent: 'Undo', title: 'Fill this one again', onclick: () => { item.skipped = false; redraw(item); } }));
+    } else {
+      if ((t === 'check' || t === 'left') && item.value) {
+        actions.push(h('button', { class: `small use${item.accepted ? ' on' : ''}`, textContent: item.accepted ? 'Using it · Undo' : t === 'left' ? 'Use ours' : 'Use',
+          title: item.accepted ? "Don't fill this one" : 'Fill this answer with the rest', onclick: () => { item.accepted = !item.accepted; redraw(item); } }));
+      }
+      if (!item.key && (item.kind === 'text' || item.kind === 'textarea') && t !== 'ready') {
+        actions.push(h('button', { class: 'small', textContent: item.source === 'draft' ? 'Draft again' : 'Draft with jobwatch', onclick: (e) => draft(item, e.currentTarget) }));
+      }
+      if (t !== 'left' && item.kind !== 'file') actions.push(h('button', { class: 'link skip', textContent: 'Skip', title: "Don't fill this one", onclick: () => { item.skipped = true; redraw(item); } }));
+    }
     const m = item.matched;
-    return h('div', { class: 'row', style: `animation-delay:${Math.min(i, 12) * 25}ms` },
-      h('div', { class: 'top' }, box, h('div', { class: 'q', textContent: item.question || '(no label)' })),
+    return h('div', { class: `row t-${t}${item.skipped ? ' skipped' : ''}`, 'data-row': item.id, style: `animation-delay:${Math.min(i, 12) * 25}ms` },
+      h('div', { class: 'top' }, h('div', { class: 'q', textContent: (item.question || '(no label)') + (item.required ? ' *' : '') }), will),
       h('span', { class: `badge ${item.source}`, textContent: SOURCE[item.source] }),
-      item.filled ? h('div', { class: 'meta', textContent: `Already filled on the page${item.current ? `: ${item.current.slice(0, 60)}` : ''}` }) : null,
-      item.kind === 'file' && item.source !== 'resume' ? null : edit,
-      item.kind === 'file' ? h('div', { class: 'meta', textContent: item.source === 'resume' ? `Attaches ${item.value} from jobwatch${state.resume && state.resume.tailored ? ', tailored for this job' : ', your default resume'}` : 'Attach this one yourself' }) : null,
-      item.source === 'resume' && state.canTailor && !(state.resume && state.resume.tailored)
-        ? h('button', { class: 'small', textContent: 'Tailor a resume for this job', onclick: (e) => tailorResume(item, e.currentTarget) }) : null,
+      item.filled ? h('div', { class: 'meta', textContent: `On the page now${item.current ? `: ${item.current.slice(0, 60)}` : ''}` }) : null,
+      item.kind === 'file' ? h('div', { class: 'meta', textContent: 'Attach this file yourself.' }) : edit,
       item.entry ? h('div', { class: 'meta', textContent: `Work experience ${item.entry}${item.note ? `: ${item.note}` : ', from your profile'}` }) : null,
-      m ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}, ${Math.round(m.score * 100)}% alike. Check it fits this job.` }) : null,
+      item.why ? h('div', { class: 'meta why', textContent: item.why }) : null,
+      m && !item.why ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}.` }) : null,
       meta,
-      !item.key && (item.kind === 'text' || item.kind === 'textarea') ? h('button', { class: 'small', textContent: item.source === 'draft' ? 'Draft again' : 'Draft with jobwatch', onclick: (e) => draft(item, e.currentTarget) }) : null);
+      resultLine(item),
+      actions.length ? h('div', { class: 'acts' }, actions) : null);
+  }
+
+  // --- the resume: the job's own (a tailored one is always preferred), built now when there's none --------------------
+
+  const resumeItem = () => state && state.items.find((it) => it.resumeField);
+
+  /** The resume card: which file goes in, how sure it is, its ATS keywords and resume score, and Open, swap and remove. */
+  function resumeCard() {
+    const item = resumeItem();
+    const res = state.res || {};
+    const r = state.resume;
+    const label = JW.resumeLabel(r, item.which, res.why);
+    const building = res.build === 'running';
+    const tag = building ? ['building', 'Building...'] : { tailored: ['tailored', 'Tailored'], auto: ['auto', 'Auto draft'], general: ['general', 'General'], none: ['none', 'None'] }[label.tag];
+    const fileName = item.value;
+    const acts = [];
+    if (fileName && !building) acts.push(h('button', { id: 'resume-open', class: 'small', textContent: 'Open', title: `Open ${fileName} to read it before you submit`, onclick: (e) => openResume(e.currentTarget) }));
+    if (r && r.tailored && r.general && !building) {
+      acts.push(item.which === 'general'
+        ? h('button', { id: 'resume-swap', class: 'small', textContent: `Use the ${r.auto_draft ? 'auto draft' : 'tailored one'}`, onclick: () => swapResume('kept') })
+        : h('button', { id: 'resume-swap', class: 'small', textContent: 'Use general resume', onclick: () => swapResume('general') }));
+    }
+    if (state.canTailor && !(r && r.tailored) && !building) acts.push(h('button', { id: 'resume-build', class: 'small', textContent: 'Tailor one now', onclick: () => buildResume() }));
+    if (item.value && !building && item.filled && !(item.result && item.result.ok)) {
+      acts.push(h('button', { id: 'resume-use', class: `small use${item.accepted ? ' on' : ''}`, textContent: item.accepted ? 'Attaching ours · Undo' : 'Attach ours instead',
+        onclick: () => { item.accepted = !item.accepted; drawResume(); count(); } }));
+    } else if (item.value && !building) {
+      acts.push(item.result && item.result.ok
+        ? h('button', { id: 'resume-remove', class: 'link', textContent: 'Remove from the form', onclick: (e) => removeResume(e.currentTarget) })
+        : item.skipped
+          ? h('button', { id: 'resume-undo', class: 'link', textContent: 'Undo', onclick: () => { item.skipped = false; drawResume(); count(); } })
+          : h('button', { id: 'resume-skip', class: 'link', textContent: "Don't attach", onclick: () => { item.skipped = true; drawResume(); count(); } }));
+    }
+    const ats = res.ats;
+    const atsMissing = ats && !ats.error && (ats.missing || []).slice(0, 6).map((m) => m.term);
+    const scored = res.score;
+    return h('div', { id: 'resume-card', class: `rcard ${tag[0]}` },
+      h('div', { class: 'top' }, h('div', { class: 'q', textContent: item.question || 'Resume' }),
+        h('span', { id: 'resume-tag', class: `tag ${tag[0]}`, textContent: tag[1] })),
+      building ? h('div', { id: 'resume-building', class: 'meta working' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }),
+        h('span', { textContent: 'Building a resume for this job from your confirmed facts ' }),
+        h('span', { class: 'elapsed', 'data-since': String(res.started || Date.now()), textContent: JW.elapsedLabel((Date.now() - (res.started || Date.now())) / 1000) })) : null,
+      building ? h('div', { class: 'meta', textContent: 'resume-kit drafts it, checks every fact, then builds the PDF: a minute or two. Fill the rest meanwhile; Fill attaches it once it is ready.' }) : null,
+      res.build === 'failed' ? h('div', { id: 'resume-failed', class: 'meta bad', textContent: `Couldn't build a tailored resume: ${res.error}` }) : null,
+      !building && fileName ? h('div', { id: 'resume-file', class: 'file', textContent: fileName }) : null,
+      !building ? h('div', { id: 'resume-label', class: `meta${label.tag === 'tailored' ? '' : ' warnline'}`, textContent: label.text }) : null,
+      res.flag ? h('div', { class: 'meta warnline', textContent: `resume-kit flagged it: ${res.flag}` }) : null,
+      ats && item.which !== 'general' && !building ? h('div', { id: 'resume-ats', class: `meta${ats.error ? ' bad' : ''}`, textContent: ats.error ? `ATS check: ${ats.error}`
+        : ats.score == null ? 'ATS check: the posting names no keywords.' : `ATS ${ats.score}%: ${ats.found.length} of ${ats.found.length + ats.missing.length} keywords found${atsMissing.length ? `. Missing: ${atsMissing.join(', ')}` : ''}` }) : null,
+      scored && item.which !== 'general' && !building ? h('div', { id: 'resume-score', class: `meta${scored.score ? ' good' : scored.running ? ' working' : ' warnline'}`, 'data-score': '1' },
+        scored.running ? h('span', { class: 'spinner', 'aria-hidden': 'true' }) : null, h('span', { class: 'sline', textContent: JW.scoreLine(scored, Date.now()) })) : null,
+      item.filled ? h('div', { class: 'meta', textContent: `The form has ${item.current || 'a file'} attached already: left as it is unless you attach ours.` }) : null,
+      item.skipped ? h('div', { class: 'meta', textContent: 'Not attached: skipped.' }) : null,
+      resultLine(item),
+      acts.length ? h('div', { class: 'acts' }, acts) : null);
+  }
+
+  function drawResume() {
+    const old = $('resume-card');
+    if (old && resumeItem()) old.replaceWith(resumeCard());
+  }
+
+  /** After a scan: a tailored resume kept for the job is used (a hand-prepared one is never rebuilt); with none, one is
+   * built now when jobwatch tracks the job and resume-kit is set up; else the general resume goes in, labeled so. */
+  function settleResume() {
+    const item = resumeItem();
+    if (!item) return;
+    const r = state.resume;
+    state.res = { build: null };
+    item.which = 'kept';
+    if (r && r.tailored) return resumeChecks();
+    if (state.canTailor) return buildResume();
+    state.res.why = !state.job ? "jobwatch doesn't track this job, so nothing was tailored (save the posting to jobwatch first)" : "resume-kit isn't set up, so nothing was tailored";
+    drawResume();
+  }
+
+  async function buildResume() {
+    const item = resumeItem();
+    const mine = state;
+    Object.assign(mine.res, { build: 'running', started: Date.now(), error: '', flag: '', ats: null, score: null });
+    item.hold = true; // not attached while it builds
+    drawResume();
+    count();
+    const r = await send({ type: 'tailor', tabId });
+    if (state !== mine) return; // the page changed meanwhile
+    item.hold = false;
+    if (r.ok && r.resume) {
+      state.resume = r.resume;
+      Object.assign(item, { source: 'resume', value: r.resume.name, which: 'kept', checked: !item.filled, result: null });
+      Object.assign(state.res, { build: 'done', flag: r.checked ? '' : ((r.problems || [])[0] || "its checks didn't pass: review it in jobwatch") });
+      drawResume();
+      count();
+      return resumeChecks();
+    }
+    Object.assign(state.res, { build: 'failed', error: r.error || 'resume-kit gave no file' });
+    if (state.resume) { // the general resume, said plainly
+      Object.assign(item, { which: 'general', checked: !item.filled });
+      state.res.why = 'building a tailored one failed (see above)';
+    }
+    drawResume();
+    count();
+  }
+
+  /** The ATS keyword check (instant) and the resume score (started in the background; it can take 10 minutes or more). */
+  async function resumeChecks() {
+    const mine = state;
+    drawResume();
+    if (features.includes('ats')) {
+      send({ type: 'ats', tabId }).then((a) => { if (state === mine) { state.res.ats = a.ok ? a : { error: a.error }; drawResume(); } });
+    }
+    if (features.includes('resume-score')) followScore(mine, true);
+  }
+
+  async function followScore(mine, start) {
+    const s = await send({ type: 'resumeScore', tabId, start });
+    if (state !== mine) return;
+    state.res.score = s.ok ? s : { error: s.error };
+    drawResume();
+    if (s.ok && s.running) setTimeout(() => { if (state === mine) followScore(mine, false); }, 15000);
+  }
+
+  async function openResume(btn) {
+    const item = resumeItem();
+    const done = busyButton(btn, 'Opening...');
+    const r = await send({ type: 'resumeFile', tabId, general: item.which === 'general' || !(state.resume && state.resume.tailored) });
+    done('Open');
+    if (!r.ok) return toast(r.error, false);
+    const bytes = Uint8Array.from(atob(r.file.b64), (c) => c.charCodeAt(0));
+    window.open(URL.createObjectURL(new Blob([bytes], { type: r.file.type || 'application/pdf' })), '_blank');
+  }
+
+  function swapResume(which) {
+    const item = resumeItem();
+    const r = state.resume;
+    Object.assign(item, { which, value: which === 'general' ? r.general : r.name, result: null, skipped: false });
+    drawResume();
+    count();
+    if (item.filled || (item.result && item.result.ok)) toast('Press Fill to attach this one in its place.', true);
+  }
+
+  async function removeResume(btn) {
+    const item = resumeItem();
+    const done = busyButton(btn, 'Removing...');
+    const r = await send({ type: 'clearFile', tabId, id: item.id });
+    done('Remove from the form');
+    if (!r.ok || !r.result.ok) return toast((r.result && r.result.error) || r.error, false);
+    Object.assign(item, { result: null, skipped: true });
+    drawResume();
+    count();
+    toast('Taken out of the field. If the page still shows the file, use its own remove button.', true);
   }
 
   function count() {
-    const n = state.items.filter((it) => it.checked && it.value).length;
-    $('count').textContent = `${n} of ${state.items.length} ticked`;
-    $('fill').disabled = !n || busy;
+    const items = state.items;
+    const n = items.filter(JW.willFill).length;
+    const check = items.filter((it) => it.tier === 'check' && !it.accepted && !it.skipped).length;
+    const need = items.filter((it) => it.tier === 'need' && !it.accepted && !it.skipped).length;
+    $('count').textContent = [`${n} to fill`, check ? `${check} to check` : '', need ? `${need} need you` : ''].filter(Boolean).join(' · ');
+    const go = $('fill');
+    if (!go.classList.contains('busy')) go.textContent = n ? `Fill ${n}` : 'Fill';
+    go.disabled = !n || busy;
+  }
+
+  function group(tier, list, open) {
+    if (!list.length) return null;
+    const [title, why] = TIERS[tier];
+    const head = [h('span', { textContent: title }), h('span', { class: 'n', textContent: String(list.length) })];
+    const body = [h('div', { class: 'gwhy', textContent: why }), h('div', { class: 'rows' }, list.map(row))];
+    return open
+      ? h('section', { id: `g-${tier}`, class: `tier t-${tier}` }, h('h3', {}, head), body)
+      : h('details', { id: `g-${tier}`, class: `tier t-${tier}` }, h('summary', {}, head), body);
   }
 
   function render() {
@@ -571,17 +769,31 @@
     const where = job ? `${job.title} at ${job.company}` : info.title ? `${info.title}${info.company ? ` at ${info.company}` : ''}` : 'this application';
     $('where').textContent = where;
     $('where').title = where;
+    const kept = document.querySelector('#view .scroll');
+    const top = kept ? kept.scrollTop : 0;
+    const card = resumeItem();
+    const rest = items.filter((it) => it !== card);
+    const of = (tier) => rest.filter((it) => it.tier === tier);
     const past = items.filter((it) => it.source === 'past').length;
     view(
       h('div', { class: 'scroll' },
-        h('div', { class: 'note', textContent: 'Fill the basics with Simplify or Chrome autofill, then jobwatch fills the rest. Fields that already have a value start unticked.' }),
-        h('div', { class: 'note', textContent: past ? `${past} question${past === 1 ? '' : 's'} matched an answer from an earlier application.` : 'No earlier answers matched here.' }),
-        h('div', { class: 'rows' }, items.map(row))),
+        h('div', { class: 'note', textContent: `Fill puts in every sure answer at once.${past ? ` ${past} came from earlier applications.` : ''} jobwatch never presses Submit or Save and Continue: you do.` }),
+        card ? h('div', { class: 'rows' }, resumeCard()) : null,
+        group('ready', of('ready'), true), group('check', of('check'), true), group('need', of('need'), false), group('left', of('left'), false)),
       h('footer', {}, h('span', { id: 'count', class: 'count' }),
         h('button', { id: 'rescan', class: 'ghost', textContent: 'Rescan', onclick: scan }),
-        h('button', { id: 'fill', class: 'go', textContent: 'Fill selected', onclick: fill })));
+        h('button', { id: 'fill', class: 'go', textContent: 'Fill', onclick: fill })));
+    const scroll = document.querySelector('#view .scroll');
+    if (scroll) scroll.scrollTop = top;
     count();
   }
+
+  // The live seconds of anything still running in the review (the resume being built, its score): one ticker for all.
+  setInterval(() => {
+    for (const el of document.querySelectorAll('[data-since]')) el.textContent = JW.elapsedLabel((Date.now() - Number(el.dataset.since)) / 1000);
+    const line = document.querySelector('[data-score] .sline');
+    if (line && state && state.res && state.res.score && state.res.score.running) line.textContent = JW.scoreLine(state.res.score, Date.now());
+  }, 1000);
 
   // --- actions -------------------------------------------------------------------------------------
 
@@ -601,7 +813,9 @@
     if (scanId !== tabId) return; // the person moved on while it was reading; idle() already said so
     if (!r.ok) return failed(r.error);
     state = r;
+    state.res = { build: null };
     render();
+    settleResume();
   }
 
   async function draftReply(followup) {
@@ -747,38 +961,24 @@
       return;
     }
     if (!state) return;
-    Object.assign(item, { value: r.answer, source: 'draft', matched: null, checked: false, result: null });
+    // a draft is never filled unseen: it waits under Check these for Use or an edit
+    Object.assign(item, { value: r.answer, source: 'draft', matched: null, checked: false, accepted: false, result: null, skipped: false,
+      tier: 'check', why: 'A draft by jobwatch: read it and edit it, then press Use.' });
     render();
-    toast('Drafted. Read it, edit it, then tick it to fill.', true);
-  }
-
-  async function tailorResume(item, btn) {
-    const done = busyButton(btn, 'Tailoring... (a minute or two)');
-    const r = await send({ type: 'tailor', tabId });
-    done('Tailor a resume for this job');
-    if (!r.ok) {
-      toast(r.error, false);
-      return;
-    }
-    if (!state) return;
-    state.resume = r.resume;
-    Object.assign(item, { value: r.resume.name, result: null });
-    render();
-    // resume-kit's verdict: a version that missed its page target or a fact check is kept, but flagged
-    toast(!r.checked ? `Tailored, but check it in jobwatch first: ${r.problems[0] || "resume-kit's checks didn't pass"}`
-      : `Tailored ${r.resume.name}${r.pages ? ` (${r.pages} pages)` : ''}. Review it in jobwatch before you submit.`, r.checked);
+    toast('Drafted. Read it, then press Use to fill it.', true);
   }
 
   async function fill() {
-    const chosen = state.items.filter((it) => it.checked && it.value);
+    const chosen = state.items.filter(JW.willFill);
     const go = $('fill');
     busy = true;
     const done = busyButton(go, 'Filling...');
-    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source }) => ({ id, kind, value, source })) });
+    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which }) => ({ id, kind, value, source, which })) });
     busy = false;
-    done('Fill selected', !r.ok); // enabled again only if nothing was filled
+    done('Fill');
     if (!state) return;
     if (!r.ok) {
+      count();
       toast(r.error, false);
       return;
     }
@@ -786,7 +986,8 @@
     for (const it of chosen) it.result = byId.get(it.id) || null;
     const ok = r.results.filter((x) => x.ok).length;
     render();
-    toast(`Filled ${ok} of ${chosen.length}. Review the form, then submit it yourself.`, ok === chosen.length);
+    const waiting = resumeItem() && state.res && state.res.build === 'running' ? ' The resume is still being built: press Fill again when it is ready.' : '';
+    toast(`Filled ${ok} of ${chosen.length}. Review the form, then submit it yourself.${waiting}`, ok === chosen.length);
   }
 
   // --- following the tab ---------------------------------------------------------------------------

@@ -26,6 +26,7 @@ class FakeKit:
         self.build_code, self.build_err, self.pdf_name = build_code, build_err, pdf_name
         self.build_out = build_out
         self.pdf = b"%PDF-1 built"
+        self.worded: set[str] | None = set()  # versions with their own headline or summary; None: an older kit
 
     def __call__(self, argv, input=None, capture_output=None, text=None, timeout=None, **kw):
         assert kw.get("shell") is not True and isinstance(argv, list) and timeout
@@ -35,7 +36,9 @@ class FakeKit:
         if verb == "list":
             assert argv[2:] == ["--json"]
             return done(out=json.dumps([{"name": v, "title": "A title", "output": self.output(v), "posting": "",
-                                         "applied": ""} for v in self.versions]))
+                                         "applied": "",
+                                         **({} if self.worded is None else {"own_summary": v in self.worded})}
+                                        for v in self.versions]))
         if verb == "draft":
             self.versions.append(argv[2])
             return done(out=f"Drafted {argv[2]}")
@@ -96,7 +99,8 @@ def test_the_extension_tailors_the_resume_for_the_job_on_its_page(ctx, kit, monk
     before = autofill.context(cfg, store, form)
     assert before["can_tailor"] is True and before["resume"] is None  # this watchlist has no default resume
     got = autofill.tailored(cfg, store, form)
-    assert got["resume"] == {"name": "Jordan_Rivera_Resume_X.pdf", "type": "application/pdf", "tailored": True}
+    assert got["resume"] == {"name": "Jordan_Rivera_Resume_X.pdf", "type": "application/pdf", "tailored": True,
+                             "auto_draft": True, "general": None}
     assert autofill.context(cfg, store, form)["resume"]["tailored"] is True
     assert autofill.resume_file(cfg, store, form)[2] == "Jordan_Rivera_Resume_X.pdf"
     with pytest.raises(KeyError, match="doesn't track this job"):
@@ -241,6 +245,37 @@ def test_the_extension_attaches_the_tailored_resume_over_the_default(ctx, kit, t
     assert resume_for(cfg, store, job).name == "Jordan_Rivera_Resume_X.pdf"
     other, _ = store.find("aaaa-1111")
     assert resume_for(cfg, store, other) == default  # another job still gets the general one
+
+
+def test_a_fresh_draft_is_an_auto_draft_until_its_version_has_its_own_summary(ctx, kit, tmp_path):
+    """A draft keeps its parent's headline and summary: the extension labels it an auto draft. Once the version has
+    its own (a person tailored it), its rebuild isn't one; the general resume stays one click away."""
+    from jobwatch import autofill
+    cfg, store = ctx
+    cfg.resume = tmp_path / "general.pdf"
+    cfg.resume.write_bytes(b"%PDF general")
+    form = "https://jobs.ashbyhq.com/initech/c1/application"
+    assert tailor.tailor(cfg, store, "c1")["auto_draft"] is True
+    got = autofill.context(cfg, store, form)["resume"]
+    assert (got["tailored"], got["auto_draft"], got["general"]) == (True, True, "general.pdf")
+    assert autofill.resume_file(cfg, store, form, general=True)[2] == "general.pdf"
+    assert autofill.resume_file(cfg, store, form)[2] == "Jordan_Rivera_Resume_X.pdf"
+    tailor.tailor(cfg, store, "c1")  # rebuilt, still the draft's words
+    assert autofill.context(cfg, store, form)["resume"]["auto_draft"] is True
+    kit.worded = {"initech-staff-data-engineer"}
+    kit.pdf = b"%PDF-1 tailored by hand"
+    assert tailor.tailor(cfg, store, "c1")["auto_draft"] is False
+    assert autofill.context(cfg, store, form)["resume"]["auto_draft"] is False
+
+
+def test_an_older_resume_kit_keeps_a_rebuilt_auto_draft_one(ctx, kit):
+    cfg, store = ctx
+    kit.worded = None  # it doesn't say whether a version has its own summary
+    assert tailor.tailor(cfg, store, "c1")["auto_draft"] is True
+    kit.pdf = b"%PDF-1 rebuilt"
+    assert tailor.tailor(cfg, store, "c1")["auto_draft"] is True
+    store.package("c1").attach("Jordan_Rivera_Resume_Mine.pdf", b"%PDF by hand", "resume")
+    assert tailor.auto_draft(False, {}, store.package("c1").file("Jordan_Rivera_Resume_Mine.pdf")) is False
 
 
 def test_the_endpoint_and_the_queue_card(watchlist, web, kit):

@@ -583,6 +583,13 @@
     const els = reg.els;
     const value = String(item.value == null ? '' : item.value);
     try {
+      if (item.kind === 'file' && item.clear) {
+        els[0].value = '';
+        els[0].files = new DataTransfer().files;
+        els[0].dispatchEvent(new Event('input', { bubbles: true }));
+        els[0].dispatchEvent(new Event('change', { bubbles: true }));
+        return { id: item.id, ok: true, picked: 'Removed' };
+      }
       if (item.kind === 'file') {
         if (!item.resume) return { id: item.id, ok: false, error: 'No file to attach' };
         const bytes = Uint8Array.from(atob(item.resume.b64), (c) => c.charCodeAt(0));

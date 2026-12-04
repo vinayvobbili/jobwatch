@@ -62,7 +62,10 @@ def ext(stack):
     stack.server.drafts.clear()
     for calls in (stack.server.contexts, stack.server.ats_calls, stack.server.covers, stack.server.tailors):
         calls.clear()
-    stack.server.tailored = False
+    stack.server.tailored, stack.server.auto_draft, stack.server.can_tailor = False, True, False
+    stack.server.tailor_delay, stack.server.tailor_error = 0.0, ""
+    stack.server.score_calls.clear()
+    stack.server.score_answers = []
     stack.server.ats_answer, stack.server.cover_answer, stack.server.cover_delay = {}, {}, 0.0
     stack.server.draft_delay, stack.server.draft_error = 0.0, ""
     yield page
@@ -90,11 +93,13 @@ def start_panel(stack, panels, url: str):
     panel = harness.side_panel(stack, url)
     panels.append(panel)
     panel.click("#scan")
-    panel.wait_for_selector(".row", timeout=20000)
+    panel.wait_for_selector(".row", state="attached", timeout=20000)  # every row may sit in a collapsed group
     return panel
 
 
 def row(panel, text: str):
+    """A review row, its folded group (Need you, Left as they are) opened first so its buttons can be pressed."""
+    panel.evaluate("() => document.querySelectorAll('details.tier').forEach((d) => { d.open = true; })")
     return panel.locator(".row").filter(has_text=text).first
 
 
@@ -103,7 +108,18 @@ def badge(panel, text: str) -> str:
 
 
 def ticked(panel, text: str) -> bool:
-    return row(panel, text).locator("input[type=checkbox]").is_checked()
+    """Whether Fill fills the row: a sure answer, or one the person chose (Use, or typed in)."""
+    return row(panel, text).locator(".will").inner_text() == "Will fill"
+
+
+def tier(panel, text: str) -> str:
+    """The group a row is in: ready, check, need or left."""
+    return row(panel, text).evaluate("(el) => [...el.classList].find((c) => c.startsWith('t-')).slice(2)")
+
+
+def use(panel, text: str):
+    """Press Use on a row that waits to be checked."""
+    row(panel, text).locator("button.use").click()
 
 
 def fill_selected(panel):
@@ -122,21 +138,31 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     page.fill("#phone", "+1 555 0199")  # another tool (Chrome autofill, Simplify) got there first
     panel = start_panel(stack, panels, url)
 
-    # the first line says how this works with the other tools
-    assert "Fill the basics with Simplify or Chrome autofill, then jobwatch fills the rest" in panel.inner_text("body")
+    # the first line says what Fill does, and that the person submits
+    assert "Fill puts in every sure answer at once" in panel.inner_text("body")
+    assert "never presses Submit or Save and Continue" in panel.inner_text("body")
+    # no checkboxes: sure answers are ready, shaky ones wait under Check these, the rest is folded away
+    assert panel.locator(".row input[type=checkbox]").count() == 0
+    assert panel.locator("#g-need").evaluate("(d) => d.tagName === 'DETAILS' && !d.open")
 
-    assert badge(panel, "First Name") == "Your details" and ticked(panel, "First Name")
+    assert badge(panel, "First Name") == "Your details" and ticked(panel, "First Name") and tier(panel, "First Name") == "ready"
     assert ticked(panel, "Will you now or in the future require")
-    assert "Already filled" in row(panel, "Phone").inner_text() and not ticked(panel, "Phone")
-    # a past answer to a similar question is offered, with the question it came from, and not ticked
+    assert "On the page now" in row(panel, "Phone").inner_text() and not ticked(panel, "Phone") and tier(panel, "Phone") == "left"
+    # a past answer to a similar question is offered, with the question it came from and why to check it, and not filled
     why = row(panel, "Why do you want to work at Initech")
     assert why.locator(".badge").inner_text() == "Past answer" and not ticked(panel, "Why do you want to work at Initech")
-    assert 'From your answer to "Why do you want to work at Globex?"' in why.inner_text()
-    assert "Globex, SRE, 2026-09-14" in why.inner_text()
+    assert tier(panel, "Why do you want to work at Initech") == "check"
+    assert 'From your answer to "Why do you want to work at Globex?"' in why.inner_text() and "alike" in why.inner_text()
     assert badge(panel, "How did you hear") == "Not found" and not ticked(panel, "How did you hear")
-    assert badge(panel, "Resume/CV") == "Resume" and ticked(panel, "Resume/CV")
+    assert tier(panel, "How did you hear") == "need"
+    # the resume: the general one, said plainly (this jobwatch can't tailor), with Open
+    card = panel.locator("#resume-card")
+    assert panel.locator("#resume-tag").inner_text() == "General" and "resume.pdf" in card.inner_text()
+    assert "Your general resume, not tailored for this job: resume-kit isn't set up" in card.inner_text()
+    assert panel.locator("#resume-open").is_visible()
     assert not ticked(panel, "Preferred pronouns")
     assert badge(panel, "name you'd prefer") == "Your details" and ticked(panel, "name you'd prefer")
+    assert panel.locator("#fill").inner_text().startswith("Fill ")
     # react-select's hidden required input is not a second question
     assert panel.locator(".row").filter(has_text="legally authorized").count() == 1
     assert panel.locator(".row").filter(has_text="require visa sponsorship").count() == 1
@@ -152,7 +178,7 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     assert page.input_value("#question_1").startswith("https://www.linkedin.com/")
     assert page.input_value("#question_4") == "2 weeks" and page.input_value("#question_7") == "Jo"
     assert page.input_value("#phone") == "+1 555 0199"  # left alone
-    assert page.input_value("#question_5") == ""  # unticked: untouched
+    assert page.input_value("#question_5") == ""  # waits to be checked: untouched
     assert page.input_value("#question_6") == "" and page.input_value("#question_3") == ""
     # react-select style dropdowns
     assert page.locator("#auth").locator("xpath=ancestor::div[contains(@class,'select__control')]//div[contains(@class,'single-value')]").inner_text() == "Yes"
@@ -168,18 +194,29 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     assert page.evaluate("document.querySelector('#resume').files[0].size") > 10
     assert page.evaluate("window.__submits") == 0 and stack.server.submitted == []
 
-    # a draft for a question with no answer: never ticked on its own
+    # a draft for a question with no answer: never filled on its own, it waits under Check these
     r = row(panel, "How did you hear")
     r.get_by_text("Draft with jobwatch").click()
     panel.wait_for_selector(".badge.draft")
     assert badge(panel, "How did you hear") == "Draft" and not ticked(panel, "How did you hear")
+    assert tier(panel, "How did you hear") == "check"
     assert stack.server.drafts[0]["question"] == "How did you hear about this job?"
     assert stack.server.drafts[0]["url"] == url
 
-    # the person ticks the past answer, edits nothing, and fills it too
-    row(panel, "Why do you want to work at Initech").locator("input[type=checkbox]").check()
+    # a row can be skipped and brought back
+    use(panel, "Why do you want to work at Initech")
+    assert ticked(panel, "Why do you want to work at Initech")
+    row(panel, "Why do you want to work at Initech").get_by_text("Skip").click()
+    assert row(panel, "Why do you want to work at Initech").locator(".will").inner_text() == "Skipped"
+    row(panel, "Why do you want to work at Initech").get_by_text("Undo").click()
+    # the person uses the past answer, edits nothing, and fills it too; what was filled isn't filled twice
+    assert ticked(panel, "Why do you want to work at Initech") and panel.locator("#fill").inner_text() == "Fill 1"
     fill_selected(panel)
     assert page.input_value("#question_5") == "I like small teams that own what they run."
+    assert panel.locator("#fill").is_disabled()
+    # typing an answer where jobwatch had none includes it, with no box to tick
+    row(panel, "Preferred pronouns").locator(".val").fill("they/them")
+    assert ticked(panel, "Preferred pronouns") and panel.locator("#fill").inner_text() == "Fill 1"
 
     # submitting with a required field empty shows errors and records nothing
     page.fill("#question_4", "")
@@ -244,9 +281,10 @@ def test_lever_fills_and_records_after_the_thank_you_page(stack, ext, panels):
     # a label's hidden helper text (a "no results" note, an EEO definition) is not part of the question
     assert row(panel, "Current location").locator(".q").inner_text().strip() == "Current location"
     assert "Will pick: Decline to self-identify" in row(panel, "Race").inner_text()
-    # pay is offered but never ticked for you: the person ticks it on purpose
+    # pay is offered but never filled for you: the person uses it on purpose
     assert badge(panel, "salary expectations") == "Your details" and not ticked(panel, "salary expectations")
-    row(panel, "salary expectations").locator("input[type=checkbox]").check()
+    assert tier(panel, "salary expectations") == "check" and "Pay" in row(panel, "salary expectations").inner_text()
+    use(panel, "salary expectations")
     fill_selected(panel)
     assert page.input_value("input[name=name]") == "Jordan Rivera"
     assert page.input_value("input[name=email]") == "jordan@example.com"
@@ -299,18 +337,18 @@ def test_a_generic_form_a_job_jobwatch_does_not_know(stack, ext, panels):
     url = f"http://127.0.0.1:{stack.site_port}/generic.html"
     page = open_form(stack, ext, url)
     panel = start_panel(stack, panels, url)
-    assert "Already filled" in row(panel, "Your city").inner_text()
+    assert "On the page now" in row(panel, "Your city").inner_text()
     assert badge(panel, "Describe a time") == "Past answer" and ticked(panel, "Describe a time")
     fill_selected(panel)
     assert page.input_value("#fn") == "Jordan" and page.input_value("input[name=ln]") == "Rivera"  # label for, wrapping label
     assert page.input_value("input[name=mail]") == "jordan@example.com"  # aria-label
     assert page.input_value("input[name=ph]") == "+1 555 0100"  # aria-labelledby
-    assert page.input_value("input[name=li]") == ""  # a guess from the placeholder alone: offered, not ticked
+    assert page.input_value("input[name=li]") == ""  # a guess from the placeholder alone: offered, not filled
     assert badge(panel, "LinkedIn profile URL") == "Your details" and not ticked(panel, "LinkedIn profile URL")
     assert page.input_value("input[name=c1]") == "Austin"  # already had a value
     assert page.input_value("#country") == "United States of America" and page.input_value("#st") == "Colorado"
     assert page.is_checked("input[name=sp][value='0']") and page.is_checked("input[name=rl][value='1']")  # fieldset legends
-    assert page.input_value("#np") == "2 weeks" and page.input_value("#sal") == ""  # pay: offered, not ticked
+    assert page.input_value("#np") == "2 weeks" and page.input_value("#sal") == ""  # pay: offered, not filled
     assert page.input_value("#exp").startswith("A bad deploy took checkout down")
     assert not page.is_checked("input[name=consent]") and not page.is_checked("input[name=area][value=a]")
     assert page.evaluate("window.__submits") == 0 and stack.server.submitted == []
@@ -326,7 +364,7 @@ def test_workday_work_experience_gets_each_jobs_own_dates_and_place(stack, ext, 
     url = stack.url("initech.wd5.myworkdayjobs.com", WORKDAY)
     page = open_form(stack, ext, url)
     panel = start_panel(stack, panels, url)
-    questions = [q.strip() for q in panel.locator(".row .q").all_inner_texts()]
+    questions = [q.strip() for q in panel.locator(".row .q").all_text_contents()]  # collapsed groups too
     assert "Month" not in questions and "Year" not in questions
     assert questions.count("From") == 2 and questions.count("To") == 2
     assert "04/2023-Present" not in panel.inner_text("body")
@@ -345,6 +383,81 @@ def test_workday_work_experience_gets_each_jobs_own_dates_and_place(stack, ext, 
     assert state(page)["resume"] == "resume.pdf"  # the Resume/CV section's upload
     assert page.evaluate("document.querySelector('#cert-file').files.length") == 0  # never a resume in another upload
     assert page.evaluate("window.__submits") == 0
+    page.close()
+
+
+TAILORED = "Jordan_Rivera_Resume_Initech_Platform_Engineer.pdf"  # fake_server's tailored resume
+
+
+def test_a_job_with_no_resume_of_its_own_gets_one_built_labeled_auto_draft_with_its_ats_and_score(stack, ext, panels):
+    """No tailored resume yet: one is built at once (spinner and seconds), labeled an auto draft, with its ATS keywords
+    and its resume score (plainly not ready yet while it runs), one click to open, and easy to swap or remove."""
+    from datetime import UTC, datetime, timedelta
+    stack.server.can_tailor, stack.server.tailor_delay = True, 2.0
+    since = (datetime.now(UTC) - timedelta(seconds=65)).isoformat()
+    stack.server.score_answers = [{"running": True, "since": since}]
+    url = stack.url("job-boards.greenhouse.io", "/initech/jobs/4001")
+    page = open_form(stack, ext, url)
+    panel = start_panel(stack, panels, url)
+    panel.wait_for_selector("#resume-building .spinner")
+    assert panel.locator("#resume-tag").inner_text() == "Building..."
+    panel.wait_for_function("() => document.querySelector('#resume-building .elapsed').textContent !== '0s'")
+    assert not panel.locator("#resume-open").count()  # nothing to open yet, and Fill leaves it out meanwhile
+    panel.wait_for_function("() => document.getElementById('resume-tag').textContent === 'Auto draft'", timeout=20000)
+    card = panel.locator("#resume-card")
+    assert TAILORED in card.inner_text() and "headline and summary are still your general ones" in card.inner_text()
+    assert len(stack.server.tailors) == 1
+    panel.wait_for_selector("#resume-ats")
+    assert panel.locator("#resume-ats").inner_text().startswith("ATS 50%")
+    panel.wait_for_selector("#resume-score")
+    assert "Resume score not ready yet: scoring for 1m" in panel.locator("#resume-score").inner_text()
+    assert stack.server.score_calls[0]["start"] is True and stack.server.score_calls[0]["url"] == url
+    # one click opens the file to review before submitting
+    with stack.context.expect_page() as opened:
+        panel.locator("#resume-open").click()
+    opened.value.close()
+
+    fill_selected(panel)
+    assert state(page)["resume"] == TAILORED and page.evaluate("window.__submits") == 0
+    # swap in the general resume, and Fill puts it in place of the draft
+    panel.locator("#resume-swap").click()
+    assert panel.locator("#resume-tag").inner_text() == "General" and "resume.pdf" in card.inner_text()
+    assert panel.locator("#fill").inner_text() == "Fill 1"
+    fill_selected(panel)
+    assert state(page)["resume"] == "resume.pdf"
+    # and take it out of the form altogether
+    panel.locator("#resume-remove").click()
+    harness.wait_until(lambda: page.evaluate("document.querySelector('#resume').files.length") == 0, 10, "the file to be removed")
+    assert "Not attached" in card.inner_text()
+    page.close()
+
+
+def test_a_hand_tailored_resume_is_always_preferred_and_its_finished_score_shown(stack, ext, panels):
+    stack.server.tailored, stack.server.auto_draft, stack.server.can_tailor = True, False, True
+    stack.server.score_answers = [{"score": {"score": 74, "met": 5, "total": 7, "date": "2026-12-01", "version": "initech-platform-engineer", "by": "local"}}]
+    url = stack.url("job-boards.greenhouse.io", "/initech/jobs/4001")
+    page = open_form(stack, ext, url)
+    panel = start_panel(stack, panels, url)
+    panel.wait_for_selector("#resume-score")
+    assert panel.locator("#resume-tag").inner_text() == "Tailored" and stack.server.tailors == []  # never rebuilt
+    assert panel.locator("#resume-score").inner_text() == "Resume score 74/100, must-haves 5 of 7"
+    fill_selected(panel)
+    assert state(page)["resume"] == TAILORED
+    page.close()
+
+
+def test_a_resume_that_could_not_be_built_says_so_and_the_general_one_is_labeled(stack, ext, panels):
+    stack.server.can_tailor, stack.server.tailor_error = True, "resume-kit build failed: a fact check didn't pass"
+    url = stack.url("job-boards.greenhouse.io", "/initech/jobs/4001")
+    page = open_form(stack, ext, url)
+    panel = start_panel(stack, panels, url)
+    panel.wait_for_selector("#resume-failed")
+    assert "Couldn't build a tailored resume: resume-kit build failed: a fact check didn't pass" in panel.locator("#resume-failed").inner_text()
+    assert panel.locator("#resume-tag").inner_text() == "General"
+    assert "Your general resume, not tailored for this job: building a tailored one failed" in panel.locator("#resume-card").inner_text()
+    assert not panel.locator("#resume-score").count()  # a score is of the job's own resume only
+    fill_selected(panel)
+    assert state(page)["resume"] == "resume.pdf"
     page.close()
 
 
@@ -684,7 +797,7 @@ def test_ats_check_shows_what_a_screener_would_miss_and_tailors_on_request(stack
         # the general resume was read, so a tailored one is offered; pressing it tailors, then checks that one
         panel.click("#ats-tailor")
         panel.wait_for_function("() => document.getElementById('ats-file')?.textContent.includes('tailored for this job')", timeout=20000)
-        assert stack.server.tailors[-1]["company"] == "Initech" and "Jordan_Rivera_Initech.pdf" in panel.inner_text("#ats-file")
+        assert stack.server.tailors[-1]["company"] == "Initech" and TAILORED in panel.inner_text("#ats-file")
         assert panel.locator("#ats-tailor").count() == 0
         panel.click("#ats-again")
         panel.wait_for_selector("#ats-score", timeout=20000)
@@ -882,7 +995,7 @@ def test_the_panel_follows_the_active_tab(stack, ext, panels):
     page.bring_to_front()  # the form's tab becomes the active one; the panel follows without being told
     panel.click("#scan")  # it scans the tab it followed to, not a tab it was told about
     panel.wait_for_selector(".row", timeout=20000)
-    assert "Already filled" in row(panel, "Your city").inner_text()
+    assert "On the page now" in row(panel, "Your city").inner_text()
     page.close()
 
 
@@ -1323,6 +1436,6 @@ def test_the_draft_button_shows_a_spinner_and_the_seconds_and_is_restored_after_
         panel.wait_for_function("() => /Drafting\\.\\.\\.\\s*[1-9]\\d*s/.test(document.querySelector('.row button.busy').textContent)", timeout=10000)
         panel.wait_for_selector(".badge.draft")
         assert panel.locator(".row .spinner").count() == 0 and panel.locator(".row button.busy").count() == 0
-        assert row(panel, "Current company").locator("button.small").inner_text() == "Draft again"
+        assert row(panel, "Current company").locator("button.small:not(.use)").inner_text() == "Draft again"
     finally:
         page.close()

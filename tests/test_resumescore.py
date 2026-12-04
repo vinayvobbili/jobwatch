@@ -302,6 +302,37 @@ def test_background_starts_a_detached_run_that_records_itself(ctx, kit, monkeypa
     assert (store.package("c1").dir / resumescore.LOG_FILE).is_file()
 
 
+def test_the_extension_starts_a_score_follows_it_and_shows_only_one_of_this_build(ctx, kit, monkeypatch):
+    """The side panel asks for the score of the resume it attaches: none kept says so, `start` runs one in the
+    background, a running one says since when, a score older than the build isn't shown, a new one is."""
+    from jobwatch import autofill
+    cfg, store = ctx
+    form = "https://jobs.ashbyhq.com/initech/c1/application"
+    assert "no resume kept" in autofill.resume_score(cfg, store, form)["error"]
+    pkg = store.package("c1")
+    pkg.attach("Jordan_Rivera_Resume_X.pdf", b"%PDF-1 built", "resume", auto_draft=True)
+    pkg.keep_resume_score(resumescore.from_json(SCORED))  # made 2026-11-30, before this build
+    idle = autofill.resume_score(cfg, store, form)
+    assert (idle["score"], idle["running"], idle["error"]) == (None, False, "")
+    assert idle["file"] == "Jordan_Rivera_Resume_X.pdf"
+
+    class Proc:
+        pid = 4242
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: Proc())
+    started = autofill.resume_score(cfg, store, form, start=True)
+    assert started["running"] is True and started["since"]
+    (pkg.dir / resumescore.PID_FILE).write_text(str(os.getpid()))  # this test's own process stands for the running one
+    assert autofill.resume_score(cfg, store, form, start=True)["running"] is True  # never two at once
+    (pkg.dir / resumescore.PID_FILE).unlink()
+    (pkg.dir / resumescore.LOG_FILE).write_text("resume-kit: the scorer ran out of memory\n")
+    assert "didn't finish: resume-kit: the scorer ran out of memory" in autofill.resume_score(cfg, store, form)["error"]
+    pkg.keep_resume_score({**resumescore.from_json(SCORED), "scored_at": datetime.now().astimezone().isoformat()})
+    done = autofill.resume_score(cfg, store, form)
+    assert done["score"]["score"] == 81 and done["running"] is False and done["error"] == ""
+    with pytest.raises(KeyError, match="doesn't track this job"):
+        autofill.resume_score(cfg, store, "https://careers.umbrella.example/jobs/42/apply")
+
+
 # -- showing it
 
 def test_the_pages_api_carries_the_score_on_cards_applications_and_details(watchlist, web):

@@ -101,6 +101,10 @@ class Package:
         files = [f for f in self.data()["files"] if f["kind"] == "resume"]
         return self.dir / files[0]["name"] if files else None
 
+    def file(self, name: str) -> dict:
+        """What the manifest says of one file (kind, added, auto_draft), {} for one it doesn't have."""
+        return dict(self._manifest()["files"].get(name) or {})
+
     # -- writing
 
     def _save(self, m: dict):
@@ -117,8 +121,10 @@ class Package:
             self.dir.mkdir(parents=True, exist_ok=True)
             path.write_text(f"<!-- saved {date.today().isoformat()} -->\n{job.to_text()}", encoding="utf-8")
 
-    def attach(self, name: str, data: bytes, kind: str | None = None) -> str:
-        """Add a copy of a file; returns the name it's kept under. The same file twice is kept once."""
+    def attach(self, name: str, data: bytes, kind: str | None = None, auto_draft: bool = False) -> str:
+        """Add a copy of a file; returns the name it's kept under. The same file twice is kept once. `auto_draft`
+        marks a resume built from a draft nobody tailored yet (see tailor.py): its headline and summary aren't this
+        job's."""
         if not data:
             raise ValueError("the file is empty")
         if len(data) > MAX_FILE:
@@ -139,7 +145,8 @@ class Package:
         (self.dir / final).write_bytes(data)
         m["files"][final] = {"kind": kind or kind_of(name), "sha256": digest,
                              # local time: "added 2025-03-02" is the day it was for the person
-                             "added": datetime.now().astimezone().isoformat(timespec="microseconds")}
+                             "added": datetime.now().astimezone().isoformat(timespec="microseconds"),
+                             **({"auto_draft": True} if auto_draft else {})}
         self._save(m)
         return final
 

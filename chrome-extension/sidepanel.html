@@ -75,6 +75,50 @@
       #cover-emphasis { width: calc(100% - 100px); display: inline-block; vertical-align: top; }
       .small { margin-top: 6px; padding: 3px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--text); font-size: 12px; }
       .small:hover { border-color: var(--accent); }
+
+      /* the review, by how sure each answer is: ready (filled by Fill), check (waits for Use), need you, left as is */
+      .tier { margin: 12px 0 0; --k: var(--accent); }
+      .tier.t-check { --k: var(--warn); } .tier.t-need { --k: var(--g-msg); } .tier.t-left { --k: var(--muted); }
+      .tier > h3, .tier > summary {
+        display: flex; align-items: center; gap: 8px; margin: 0 14px; padding: 6px 2px; font-size: 10.5px; font-weight: 800;
+        letter-spacing: .08em; text-transform: uppercase; color: var(--k); list-style: none; cursor: default;
+      }
+      .tier > summary { cursor: pointer; border-radius: 8px; }
+      .tier > summary::-webkit-details-marker { display: none; }
+      .tier > summary::before { content: "\25B8"; font-size: 12px; transition: transform .15s; }
+      .tier[open] > summary::before { transform: rotate(90deg); }
+      .tier > summary:hover { background: var(--soft); }
+      .tier .n { min-width: 20px; padding: 1px 7px; border-radius: 99px; text-align: center; font-size: 10.5px; color: #fff; background: var(--k); letter-spacing: 0; }
+      .gwhy { margin: 0 16px; font-size: 11.5px; color: var(--muted); }
+      .tier .rows { padding-top: 6px; }
+      .row.t-ready { border-left: 3px solid var(--accent); }
+      .row.t-check { border-left: 3px solid var(--warn); }
+      .row.t-need { border-left: 3px solid var(--g-msg); }
+      .row.t-left { border-left: 3px solid var(--line); }
+      .row.skipped { opacity: .55; }
+      .row.skipped .val { text-decoration: line-through; }
+      .badge { margin-left: 0; }
+      .will { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; color: var(--good); }
+      .row.skipped .will { color: var(--muted); }
+      .meta.why, .meta.warnline { color: var(--warn); }
+      .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; }
+      .acts .small { margin-top: 6px; }
+      .link { margin-top: 6px; padding: 2px 2px; border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+      .link:hover { color: var(--accent); }
+      .small.use { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+      .small.use.on { color: #fff; background: var(--good); border-color: var(--good); }
+
+      /* the resume card: which file goes in and how sure it is */
+      .rcard {
+        --k: var(--accent); position: relative; overflow: hidden; padding: 11px 12px; border-radius: 14px; background: var(--panel);
+        border: 1px solid var(--line); border-left: 4px solid var(--k); animation: rise .3s both;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 24px -18px rgba(70, 60, 190, .5);
+      }
+      .rcard.auto, .rcard.general { --k: var(--warn); } .rcard.none { --k: var(--bad); } .rcard.building { --k: var(--g-msg); }
+      .rcard .file { margin-top: 6px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+      .tag { flex: none; padding: 2px 9px; border-radius: 99px; font-size: 10.5px; font-weight: 800; color: #fff; background: var(--k); }
+      .meta.working { display: flex; align-items: center; gap: 7px; color: var(--text); }
+      .meta.working .spinner { width: 13px; height: 13px; }
       footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--panel); }
       footer .count { flex: 1; min-width: 80px; color: var(--muted); font-size: 12px; }
       .go:disabled { opacity: .5; transform: none; }

@@ -9,16 +9,17 @@ The extension does what those tools don't, because it works with your jobwatch:
   matched (and the company and date), and puts the answer in a box you can edit. Notice period, why this kind of
   role, a time you handled an incident: write it once.
 - **It drafts the new ones.** A question nothing matches gets a **Draft with jobwatch** button. The draft comes from
-  your resume, your stories and the posting, and it is never filled until you tick it.
-- **It attaches the job's resume.** The one saved with that job's application package, or your default.
+  your resume, your stories and the posting, and it is never filled until you press **Use**.
+- **It attaches the job's resume.** The one tailored for that job, built for you (labeled **Auto draft**) when there
+  is none, with its ATS keyword score and resume score shown before you apply.
 - **It records the application when you submit.** After you press Submit and the page shows it went through,
   jobwatch marks the job applied and keeps the answers you gave, ready for the next form.
 
-It fills only what is still empty. A field Simplify, Chrome or a password manager already filled starts unticked and
-marked "already filled". The basics (name, email, phone, links, work authorization, the voluntary
+It fills only what is still empty. A field Simplify, Chrome or a password manager already filled is left alone, in the
+collapsed "Left as they are" group. The basics (name, email, phone, links, work authorization, the voluntary
 self-identification questions) come from the applicant details in jobwatch's Settings, as a fallback for what is left.
 
-It never clicks Submit, Next or any button that sends the form. You review the side panel, press **Fill selected**, read
+It never clicks Submit, Next or any button that sends the form. You review the side panel, press **Fill**, read
 the form, and submit it yourself.
 
 ## Set it up
@@ -48,17 +49,32 @@ icon also shows a check mark). Each field of the form is a row:
 
 | Badge | Meaning |
 |---|---|
-| Your details | From the applicant details in jobwatch. Ticked when the match is certain, except salary, which you tick yourself. |
-| Past answer | From an earlier application. Ticked only when the old question reads almost the same; otherwise it is offered, not ticked. |
-| Draft | Written by jobwatch on your request. Never ticked for you. |
+| Your details | From the applicant details in jobwatch. Sure when the match is certain, except salary, which you check. |
+| Past answer | From an earlier application. Sure only when the old question reads almost the same. |
+| Draft | Written by jobwatch on your request. Always waits for you to check it. |
 | Resume | The file jobwatch has for this job. |
 | Not found | Nothing to fill. Type an answer, or press Draft. |
 
-For a dropdown or a group of radio buttons the row shows the option it will pick. Edit any value, tick the rows you
-want, press **Fill selected**.
+The rows come in groups, so the usual path needs no ticking:
+
+- **Ready to fill**: the sure answers. **Fill N** fills them all.
+- **Check these**: a shaky match (a past answer that reads only somewhat alike, a guess from the field's name, pay)
+  says why, and is filled only after you press **Use** (Undo takes it back).
+- **Need you** (collapsed): nothing to fill. Type an answer and it is included.
+- **Left as they are** (collapsed): already filled on the page; **Use ours** replaces one.
+
+Any row has **Skip**, with Undo. For a dropdown or a group of radio buttons the row shows the option it will pick.
+
+The **Resume/CV** card attaches the resume jobwatch tailored for this job, always preferring one you prepared. With
+none, it builds one with resume-kit (a spinner shows the seconds) and labels it **Auto draft**: it keeps your general
+headline and summary, so it is less targeted. The card shows the file (**Open** to read it before you submit, **Swap**,
+**Remove**), its ATS keyword score, and its resume score, which runs in the background (it can take 10 minutes or more)
+and fills in when ready. If the build fails the card says why, and your general resume is attached only under a
+**General** label.
 
 Works on Greenhouse (job-boards.greenhouse.io, boards.greenhouse.io and the form embedded in a company's own page),
-Lever and Ashby, and tries its best on other single-page forms. Workday is not supported yet.
+Lever, Ashby and Workday (step by step: scan each step, fill it, then press Save and Continue yourself), and tries its
+best on other single-page forms.
 
 ## Job lists
 

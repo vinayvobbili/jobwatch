@@ -5,9 +5,10 @@
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; the listing shows 0.12.0, updated 2026-11-18)
 
-**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.13.8**
-(`dist/jobwatch-extension-0.13.8.zip`: 0.13.7 plus "What's new (0.13.8)", Workday's split dates and work experience entries;
-no new permission, host or content script). 0.13.7
+**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.14.0**
+(`dist/jobwatch-extension-0.14.0.zip`: 0.13.8 plus "What's new (0.14.0)", the review without checkboxes and the Resume/CV
+card; no new permission, host or content script; regenerate screenshots 1 to 3 first). 0.13.8 was 0.13.7 plus Workday's
+split dates and work experience entries. 0.13.7
 (`dist/jobwatch-extension-0.13.7.zip`, built by `python chrome-extension/tools/package.py`; it carries 0.13.2's reading postings
 by itself, with the new `alarms` and `idle` permissions, 0.13.3's fix to how a closed posting is read, 0.13.4's re-checking of
 LinkedIn and Indeed jobs for a closed posting, and 0.13.5's MyGreenhouse lists and Applications page, read through activeTab like
@@ -16,7 +17,7 @@ spinner with the seconds on the panel's busy buttons, 0.13.6's removed postings 
 can't be found is an answer, not a stop for the day) and the stop's list of pages with why each had no posting, on jobwatch's
 page too, and 0.13.7's quiet end for the scripts a reload or update leaves on open pages and the pay an Indeed page shows only
 in its header: no new permission, no new host, no new content script). **Not submitted: the developer approves that.** Its
-paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.13.8" below (with "What's new (0.13.8)"), and
+paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.14.0" below (with "What's new (0.14.0)"), and
 the developer's manual-test checklists in "Manual test checklist for 0.13.7", "Manual test checklist for 0.13.6", "Manual test
 checklist for 0.13.5" (MyGreenhouse) and "Manual test checklist for 0.13.4".
 
@@ -51,8 +52,9 @@ It needs the jobwatch app: install it (https://github.com/vinayvobbili/jobwatch)
 
 How it works
 • Click the jobwatch icon on an application page, then Fill this application.
-• Each field is a row with a badge: Your details (name, email, phone, links, work authorization), Past answer (an answer you gave on an earlier application, with the question and company it came from), Draft (written by jobwatch for a question nothing matched, never filled until you tick it) or Resume (the file jobwatch keeps for that job).
-• Edit any value, tick the rows you want, press Fill selected.
+• Each field is a row with a badge: Your details (name, email, phone, links, work authorization), Past answer (an answer you gave on an earlier application, with the question and company it came from), Draft (written by jobwatch for a question nothing matched, never filled until you press Use) or Resume (the file jobwatch keeps for that job).
+• Sure answers are ready to fill; matches to check say why and wait for you to press Use; fields with no answer are grouped apart, and typing one includes it. Skip any row, with Undo. Press Fill.
+• The Resume/CV card attaches the resume tailored for that job, or has your jobwatch build one (labeled Auto draft), and shows its keyword score and resume score before you apply. Open it to read it, swap it or remove it.
 • Read the form and submit it yourself. The extension never clicks Submit, Next or any button that sends the form.
 • When you press the form's own Submit, jobwatch keeps the answers as they stood (your edits included) in that job's application package, and the panel says so. That alone never marks the job applied: only a confirmation page does. Your answers are kept for the next form and for interview prep.
 • On a LinkedIn job, press Open the company's posting and the extension presses LinkedIn's Apply button for you, so the company's own page opens. jobwatch reads the posting there. On a company page it can't read, press Save this posting to jobwatch.
@@ -110,12 +112,14 @@ YouTube promo: https://youtu.be/cILjM1IF4ZQ
 Absolute paths: `/Users/vinayvobbili/PycharmProjects/jobwatch/dist/store/` (the files above). Regenerated
 2026-11-17 from 0.12.0 (they show the redesigned panel and "paired 0.12.0"). The store takes at most five: upload
 1, 2, 3, 5 and 6, and drop 4 (pairing). All data in the images is made up (the demo server's Jordan Rivera and Initech).
+**0.14.0 changes the review panel (groups instead of checkboxes, the Resume/CV card): regenerate screenshots 1 to 3 before
+submitting it.**
 
 ### Screenshot Notes
 
 1. The review: each field with its source badge, before anything is written.
-2. The same form after Fill selected.
-3. A drafted answer, unticked until the user ticks it.
+2. The same form after Fill.
+3. A drafted answer, waiting under Check these until the user presses Use.
 4. The pairing step on the options page (server address and token).
 5. (0.10.0) A LinkedIn list of made-up jobs (Initech, Globex, Umbrella), with Read the jobs on this list, the pages
    setting, the passive-mode checkbox and "Read the 8 jobs seen while browsing".
@@ -132,7 +136,13 @@ card with Pages to read, Note jobs while I browse and the seen-while-browsing ba
 were regenerated for 0.12.0. All data is made up (Jordan Rivera, Initech,
 Dana Whitfield).
 
-## Paste blocks for 0.13.8
+## Paste blocks for 0.14.0
+
+0.14.0 changes no permission block: it is 0.13.8 plus the review without checkboxes and the Resume/CV card ("What's new
+(0.14.0)"). The resume it attaches, builds and scores comes from and stays with the user's own jobwatch (new local
+endpoint `POST /ext/resume-score`), so no data type, permission, host permission or content script changes. The listing's
+"How it works" gains two lines (above), and the Fill selected wording in the sidePanel justification reads "the Fill
+button".
 
 0.13.8 changes no dashboard block: it is 0.13.7 plus Workday's split dates and work experience entries ("What's new
 (0.13.8)"), filled from what the user's own jobwatch already sends, with no new permission, host permission or content script.
@@ -158,7 +168,8 @@ One block per dashboard field (Privacy practices tab; the Package tab has no Wha
 `passive.js`, `read-posting.js`, `page-bridge.js`, `auto-read.js`, `auto-reader.js`, `job-lists.js`, `reply.js`, `background.js`
 and `sidepanel.js` on 2026-12-01 (`read-posting.js`, `auto-read.js`, `auto-reader.js`, `page-bridge.js` and `background.js` again
 for 0.13.6, and with `passive.js`, `page.js` and `job-lists.js` for 0.13.7, on 2026-12-03; `page.js`, `logic.js` and
-`background.js` for 0.13.8, on 2026-12-04). What is submitted is exactly `dist/jobwatch-extension-0.13.8.zip`
+`background.js` for 0.13.8, and with `sidepanel.js` for 0.14.0, on 2026-12-04). What is submitted is exactly
+`dist/jobwatch-extension-0.14.0.zip`
 (`python chrome-extension/tools/package.py`). **Order of submissions:** 0.13.0 is in review; 0.13.1 waits on it (its own notes are
 not in this file); 0.13.2 and 0.13.3 were prepared but never submitted and 0.13.4 replaces them (0.13.4 is 0.13.2 plus the
 closed-posting fix and the re-check below, **no new permission, host permission or content script**); 0.13.4 is built on top of
@@ -209,6 +220,10 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 ### Justification: idle
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
+
+### What's new (0.14.0)
+
+New: the review needs no ticking. Sure answers are ready, and one Fill button fills them all. A match to check (an earlier answer that reads only somewhat alike, a guess from a field's name, or pay) says why and waits until you press Use. Fields with no answer sit in a collapsed "Need you" group; type one and it is included. Fields already filled on the page are left alone. Any row can be skipped, with Undo. The Resume/CV card attaches the resume tailored for that job, always preferring one you prepared; with none, your jobwatch builds one, with a spinner and the seconds, labeled Auto draft because it keeps your general headline and summary. It shows the file's name with Open (read it before you submit), Swap and Remove, its keyword score, and its resume score, which runs in the background and fills in when ready. If a build fails, the card says why, and your general resume is attached only under a General label. The extension still never presses Submit or Save and Continue. No new permission or site access.
 
 ### What's new (0.13.8)
 
@@ -274,7 +289,7 @@ Keeps the jobwatch address and pairing token the user enters on the options page
 
 ### Justification: sidePanel
 
-Shows the review (each field, where its value came from, and the Fill selected button) and the list-import results in Chrome's side panel beside the page, so nothing covers the page. One panel per tab.
+Shows the review (each field, where its value came from, and the Fill button) and the list-import results in Chrome's side panel beside the page, so nothing covers the page. One panel per tab.
 
 ### Justification: tabs
 
@@ -442,7 +457,7 @@ Each entry matches what the code does (checked against `background.js`, `sidepan
 | `activeTab` | permissions | Reads the application form's questions, and fills the ticked fields, only on the tab where the user clicked the extension's icon. Also the only access to a Ladders list (0.13.0): Read the jobs on this list reads it on that tab, after the button is pressed. |
 | `scripting` | permissions | Injects the script that finds the form's fields and writes the ticked values into that tab, only after the user clicks the icon and presses Fill this application. Also injects the list reader into a LinkedIn, Indeed or Ladders tab when the user presses Read the jobs on this list, the one function that fills an empty cover letter box when the user presses Fill the cover letter box, the script that presses LinkedIn's Apply button when the user presses Open the company's posting, and (Draft reply) the script that reads the one open LinkedIn conversation when the user presses Draft reply, and types the draft into its message box when the user presses Put in the message box. It clicks nothing there and never presses Send. |
 | `storage` | permissions | Saves the jobwatch address and pairing token the user enters on the options page, the list-import page count and the passive-mode checkbox, the job cards passive mode noted until the user imports them, and (in session memory) an answer the user just submitted until jobwatch has recorded it. |
-| `sidePanel` | permissions | Shows the review (each field, where its value came from, and the Fill selected button) in Chrome's side panel beside the form, so it never covers the page. |
+| `sidePanel` | permissions | Shows the review (each field, where its value came from, and the Fill button) in Chrome's side panel beside the form, so it never covers the page. |
 | `alarms` | permissions | (0.13.2) Times the pause between two automatic reads of a job posting and a once-a-minute check that the feature is on, so they survive Chrome stopping the service worker. Reads nothing; used only when the user turned on Read postings automatically (off by default). |
 | `idle` | permissions | (0.13.2) Tells whether the user is at the computer, so automatic reading waits while the user is active on a LinkedIn or Indeed tab. Reads nothing but "active, idle or locked", keeps nothing; used only when Read postings automatically is on. |
 | `tabs` | permissions | Reads the address (and title) of tabs: the active tab, to choose the side panel's button and to know which site the user is on; the one new tab that LinkedIn's Apply button opens (within two minutes), whose address is given to the user's local jobwatch; and a form's tab after a scan, to notice that the page now looks like a submission confirmation so jobwatch can record the application. For a list import (LinkedIn, Indeed or Ladders) it also moves the user's own list tab to its next page; for Read posting it opens the job in a background tab for the user's own jobwatch and closes it (when automatic reading stops for a sign-in or security check it leaves that tab open, brings it to the front only when the user presses "Open the tab", and closes it on Resume only if it is still on LinkedIn or Indeed), and for a window with no side panel it opens the panel in a popup window. |

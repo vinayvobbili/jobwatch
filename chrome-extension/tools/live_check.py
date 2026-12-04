@@ -5,9 +5,10 @@
 
 Opens each link in Chromium with the extension loaded and paired to the fake jobwatch (made-up details and
 answers, see fake_server.py), scans the form as "Fill this application" does, and prints one line per field:
-the question, what kind of control it is, where the value would come from, the value, and whether it starts
-ticked. It never fills a field and never presses a button, so nothing reaches the employer. Use it when a board
-changes its markup, or before adding a system to page.js's ADAPTERS. Needs Playwright with Chromium.
+the question, what kind of control it is, where the value would come from, the value, and whether it is a sure
+answer (x: Fill fills it as it stands; the rest wait to be checked or need the person). It never fills a field
+and never presses a button, so nothing reaches the employer. Use it when a board changes its markup, or before
+adding a system to page.js's ADAPTERS. Needs Playwright with Chromium.
 """
 
 from __future__ import annotations
