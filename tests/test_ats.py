@@ -7,7 +7,7 @@ from datetime import date
 
 import pytest
 
-from jobwatch import ats, atsterms, cli, config, hardreqs
+from jobwatch import ats, atsterms, boilerplate, cli, config, hardreqs
 from jobwatch.store import Store
 from jobwatch.web import ApiError, App
 
@@ -84,6 +84,27 @@ Requirements:
 - Experience as a Senior Solutions Architect or in Applied Research
 - Hands on with Python, Rust and AWS SageMaker, and Lambda functions behind Amazon DynamoDB
 """
+
+
+NOTICES = """Requirements:
+- Experience with OneTrust, GDPR and running a privacy notice and consent service for personal data
+- Depth in observability and Terraform
+Please read our Privacy Notice found HERE to learn how we process your personal data.
+As part of Initech's interview process, we ask all candidates to be on camera.
+It is our policy under the Americans with Disabilities Act (ADA) to give reasonable accommodation to any applicant.
+
+EARN TRUST THROUGH DELIVERY
+
+Applicant Privacy Notice
+Our DPO at Globex answers questions about your file.
+"""
+
+
+def test_notices_to_applicants_give_no_keywords_but_a_privacy_requirement_stays():
+    kws = by_term(ats.keywords("Privacy Engineer", "Initech", NOTICES))
+    assert {k for k, v in kws.items() if v["kind"] == "must"} == {"OneTrust", "GDPR", "Observability", "Terraform"}
+    assert set(kws) == {"OneTrust", "GDPR", "Observability", "Terraform"}
+    assert "privacy notice and consent service" in boilerplate.strip(NOTICES)
 
 
 def test_headings_lead_ins_and_job_titles_are_not_tools():

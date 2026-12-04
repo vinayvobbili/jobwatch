@@ -389,7 +389,8 @@ jobwatch ats c1 --format json
 
 `jobwatch tailor`, **Prepare** and the `tailor_resume` tool end with this pass, and the badge opens it. It shows
 **x of y real keywords** in the resume's text (with the figure before your last change), the must-haves among them, and
-sorts each missing keyword into one of four, from your own files, with no model:
+sorts each missing keyword into one of four, from your own files, with no model. A posting's notices to every applicant
+(privacy, equal opportunity, accommodation, pay ranges, how interviews go, scam warnings) give no keywords.
 
 - **Your facts show it.** A fact in your resume-kit profile says it, in the same words (one the version left out) or in
   other words ("built semantic search over FAISS" shows RAG; the pairs are in `jobwatch/data/related.yaml`). The pass

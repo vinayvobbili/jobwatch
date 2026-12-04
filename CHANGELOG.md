@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **the keyword pass listed words from a posting's notices to applicants** (a link word in capitals, "Privacy
+  Notice") as keywords and must-haves. Privacy, equal-opportunity, accommodation, pay-range, interview-process and
+  scam-warning text and headings shouted in capitals now give none; a requirement about privacy still counts. Check a
+  job again to refresh a saved result.
 - Fixed: **the resume score listed "based in the United States" as missing**: the screener blinds the resume's own
   location, and only the fit score was told where you are based and may work. The resume score now sends those same
   lines (town and state, remote within the US, US work authorization; never your address, status or citizenship). Needs

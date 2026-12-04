@@ -23,7 +23,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import atsterms, hardreqs, prep, prepare, tailor
+from . import atsterms, boilerplate, hardreqs, prep, prepare, tailor
 from .autofill import resume_for
 from .config import Config
 from .learn import catalog
@@ -42,7 +42,11 @@ _SKIP = set("""us usa uk eu eeo eoe hr it ok pto and the for our you we are not 
 cto cfo vp ii iii iv inc llc ltd co etc faq url usd rn monday tuesday wednesday thursday friday saturday sunday
 january february march april may june july august september october november december phd bs ms ba mba
 product design research engineering sales marketing finance legal operations partners leadership recruiting people
-talent group groups lab labs team teams org""".split())  # the last two lines: degrees, and departments one works with
+talent group groups lab labs team teams org
+here click link apply visit view read see learn more must only please note""".split())
+# (above: degrees, departments one works with, and a link's or a warning's word written in capitals)
+# A heading shouted in capitals ("EARN CUSTOMER TRUST"): three words or more and no list's punctuation.
+_SHOUTED = re.compile(r"^[^a-z,;/()\n]*$")
 # A degree and the fields it may be in ("PhD in Computer Science, Statistics, or a related field"): any one field
 # answers it and the degree's level is the requirement, which hardreqs.py shows apart. None of it is a keyword.
 _DEGREE_CLAUSE = re.compile(
@@ -153,6 +157,8 @@ def _extra_terms(text: str, known: str, skip: set[str], plain: int) -> dict[str,
     capitalized word in mid-sentence (Python, Rust) counts after `plain` mentions, and never from a heading, a
     lead-in or a job title."""
     found: dict[str, int] = {}
+    text = "\n".join(ln for ln in text.splitlines()
+                     if not (_SHOUTED.match(ln) and len(re.findall(r"[A-Z]{2,}", ln)) >= 3))
     prose = _prose(text)
 
     def taken(term: str) -> bool:
@@ -243,8 +249,9 @@ def _alternatives(rows: list[dict], text: str) -> list[dict]:
 def keywords(title: str, company: str, description: str) -> list[dict]:
     """The posting's keywords, requirements first: [{term, kind (must | nice | mentioned), count, pattern}], at most
     MOST. `pattern` is the regex the resume is checked with (the catalog's, so aliases count). A degree and its
-    fields are left out: they are a requirement a form screens on (hardreqs.py), not words to match."""
-    description = _DEGREE_CLAUSE.sub(" ", description)
+    fields are left out: they are a requirement a form screens on (hardreqs.py), not words to match; so are the
+    notices written to every applicant (boilerplate.py)."""
+    description = _DEGREE_CLAUSE.sub(" ", boilerplate.strip(description))
     asks = prep.asks(description, most=80)
     must = "\n".join(line for line, kind in asks if kind in ("need", "do"))
     nice = "\n".join(line for line, kind in asks if kind == "nice")
