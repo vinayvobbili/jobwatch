@@ -43,6 +43,12 @@ def test_seed_keeps_made_up_jobs_in_its_own_folder(out):
         store.close()
 
 
+def test_seed_fresh_is_a_first_run_with_nothing_watched(tmp_path):
+    cfg = config.load(load("seed").seed(tmp_path / "fresh", fresh=True))
+    assert not cfg.boards and cfg.state.resolve().is_relative_to((tmp_path / "fresh").resolve())
+    assert not cfg.state.exists()
+
+
 def test_today_opens_on_the_fit_and_pay_chips(out):
     cfg = config.load(out / "demo" / "jobwatch.yaml")
     assert (cfg.today_fit, cfg.today_pay) == (80, 175000)

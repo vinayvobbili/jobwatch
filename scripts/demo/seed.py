@@ -3,6 +3,7 @@ Hooli), made-up jobs and a made-up resume, for the README's demo video.
 
     python scripts/demo/seed.py -o scripts/demo/out/demo
     python scripts/demo/seed.py -o scripts/demo/out/demo-more --more    # + the tutorials' records
+    python scripts/demo/seed.py -o scripts/demo/out/fresh --fresh       # a first run: nothing watched yet
 
 Everything lives in that folder (watchlist, resume, state, cache). Nothing reads or writes your own watchlist or
 ~/.local/share/jobwatch, and nothing reaches the network: the jobs are written straight into the state file.
@@ -56,6 +57,17 @@ display:
   theme: light
   today_defaults: {fit: 80, pay: 175000}   # Today opens on the Fit 80+ and Top pay $175K+ chips
 fetch_every: off   # the page checks no board by itself: nothing here reaches the web
+state: state/state.db
+cache: cache
+"""
+
+FRESH = """\
+# jobwatch DEMO watchlist: a first run, with nothing watched yet.
+companies: []
+scoring:
+  backend: local
+  auto: false
+fetch_every: off
 state: state/state.db
 cache: cache
 """
@@ -418,9 +430,10 @@ def settle_dates(store: Store):
         store.db.execute("UPDATE fetches SET at=?", (three_hours_ago.isoformat(),))
 
 
-def seed(out: Path, more: bool = False, rejected: bool = False) -> Path:
+def seed(out: Path, more: bool = False, rejected: bool = False, fresh: bool = False) -> Path:
     """Write the demo into `out`, replacing an earlier demo there; returns its watchlist. more: the tutorials'
-    extra records on top (see extras). rejected: applications rejected with no interview (see rejections)."""
+    extra records on top (see extras). rejected: applications rejected with no interview (see rejections).
+    fresh: a first run instead, with no company, job or resume yet, so the page opens on its welcome."""
     out = out.expanduser().resolve()
     if out.exists() and any(out.iterdir()):
         if not (out / MARK).is_file():
@@ -428,6 +441,9 @@ def seed(out: Path, more: bool = False, rejected: bool = False) -> Path:
         shutil.rmtree(out)
     (out / "state").mkdir(parents=True)
     (out / MARK).write_text("Made by scripts/demo/seed.py: seeding again replaces this folder.\n")
+    if fresh:
+        (out / "jobwatch.yaml").write_text(FRESH)
+        return out / "jobwatch.yaml"
     (out / "jobwatch.yaml").write_text(WATCHLIST)
     (out / "resume.txt").write_text(RESUME)
     store = Store(out / "state" / "state.db")
@@ -456,8 +472,11 @@ def main():
     ap.add_argument("--more", action="store_true", help="add the tutorials' records: comps, contacts, interviews...")
     ap.add_argument("--rejected", action="store_true",
                     help="add applications rejected with no interview, some with scores")
+    ap.add_argument("--fresh", action="store_true", help="a first run: nothing watched yet, to see the welcome")
     args = ap.parse_args()
-    print(f"Demo watchlist: {seed(args.out, args.more, args.rejected)}")
+    if args.fresh and (args.more or args.rejected):
+        ap.error("--fresh is a first run: it takes no --more or --rejected")
+    print(f"Demo watchlist: {seed(args.out, args.more, args.rejected, args.fresh)}")
 
 
 if __name__ == "__main__":

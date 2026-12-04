@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: **a livelier first run**. The welcome opens with a "Let's start" button, a three-panel cartoon of how jobwatch
+  works (Pip picks companies, sorts the matches, cheers as you press Submit) and a row showing which of the four steps
+  you're on; each step's Save and Skip stay in sight while you fill it in. The column is centred and follows the page
+  width setting, and nothing moves when your computer asks for less motion. `scripts/demo/seed.py --fresh` makes a
+  first run to look at.
 - Fixed: **a "may you work" question worded around sponsorship was read as the sponsorship question** ("Will you be
   able to work in the US with no sponsorship required?", "free of any sponsorship requirement", "Select No if you
   will require sponsorship"), so the extension could fill No (no sponsorship needed) where No says "I can't work

@@ -7,6 +7,7 @@ chips (`display.today_defaults`).
 ```
 python scripts/demo/seed.py -o scripts/demo/out/demo           # the plain demo
 python scripts/demo/seed.py -o scripts/demo/out/demo-more --more   # + comps, contacts, interviews, a package
+python scripts/demo/seed.py -o scripts/demo/out/fresh --fresh      # a first run: nothing watched, the welcome screen
 ```
 
 Nothing reads or writes your own watchlist, and nothing reaches the network. `seed.py` only ever replaces a folder it

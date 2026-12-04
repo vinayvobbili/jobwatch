@@ -403,6 +403,17 @@ def test_the_welcome_card_has_pip_waving(opened):
     snap(page, "pip-tabs-welcome")
 
 
+def test_the_first_runs_next_action_goes_to_the_first_question_and_the_steps_follow(opened):
+    page = opened()
+    page.evaluate("remember('onboarded', ''); onboarding.step = 0; renderWelcome()")
+    page.get_by_role("button", name="Let's start").click()
+    expect(page.locator(".ob-form textarea").first).to_be_focused()
+    page.get_by_role("button", name="Skip for now").click()
+    expect(page.locator(".ob-track [aria-current=step]")).to_have_text("Jobs you want")
+    expect(page.get_by_role("button", name="Let's start")).to_have_count(0)
+    assert page.errors == []
+
+
 # -- Show or hide ----------------------------------------------------------------------------------------------------
 
 def seen_pips(page):

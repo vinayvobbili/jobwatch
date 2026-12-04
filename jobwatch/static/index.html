@@ -2446,7 +2446,7 @@ textarea { min-height: 70px; resize: vertical; }
   padding: 1px 8px; border-radius: 999px; color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
 .ai-chain .step.main .pause-tag { color: #fff; background: rgba(0, 0, 0, .2); }
 label.check.off { opacity: .55; cursor: not-allowed; }
-.onboard > .card { max-width: 760px; margin-bottom: 16px; }
+.onboard > .card { margin-bottom: 16px; }
 .onboard details { margin: 12px 0; }
 .onboard summary { cursor: pointer; font-weight: 600; }
 .welcome { padding: 32px; border: 0; color: #fff; background: var(--grad); }
@@ -2641,6 +2641,140 @@ main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
   .pip-hello { width: 112px; height: 112px; }
   .pip-hello .mascot { width: 88px; height: auto; }
 }
+/* THE FIRST RUN (renderOnboarding): a centred column that widens with the page-width setting, clear of the "i" button on
+   both sides. Under the welcome card: how it works as a three-panel comic (HOW_SCENES, first step only), where you are in
+   the four steps, and the step's card, whose Save and Skip stay in sight at the window's foot while it is scrolled. All
+   art is drawn here, in the theme's colours; it moves only when motion is welcome. */
+.onboard { --ob-w: 1040px; width: min(var(--ob-w), 100% - 96px); margin: 0 auto; }
+:root[data-width="wide"] .onboard { --ob-w: 1360px; }
+:root[data-width="full"] .onboard { --ob-w: 100%; }
+.onboard > .welcome { margin-top: 0; }
+.welcome.with-pip.has-sky { grid-template-columns: auto minmax(0, 1fr) clamp(200px, 22vw, 300px); }
+.welcome-sky { display: block; width: 100%; height: auto; overflow: visible; }
+.welcome-sky .sk-card { fill: #fff; fill-opacity: .94; filter: drop-shadow(0 8px 10px rgba(30, 20, 90, .28)); }
+.welcome-sky .sk-line { fill: none; stroke: #c3c6f2; stroke-width: 6; stroke-linecap: round; }
+.welcome-sky .sk-title { stroke: #5b5ee0; }
+.welcome-sky .sk-gold { fill: #ffd36b; } .welcome-sky .sk-mint { fill: #43d9a3; } .welcome-sky .sk-pink { fill: #ff9ccb; }
+.welcome-sky .sk-tick { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.welcome-sky .sk-plane { fill: #fff; stroke: #d6d8ff; stroke-width: 1.5; stroke-linejoin: round; }
+.welcome-sky .sk-trail { fill: none; stroke: #fff; stroke-opacity: .7; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 2 8; }
+.welcome .ob-go { gap: 14px; margin-top: 6px; }
+.welcome .ob-go .btn { padding: 11px 20px; font-size: 15px; }
+.welcome .ob-go span { font-size: 13.5px; font-weight: 600; }
+:root[data-mascot="off"] .welcome-sky { display: none; }
+.how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin: 0 0 18px; padding: 0;
+  list-style: none; }
+.how-card { --ac: var(--accent); position: relative; display: flex; flex-direction: column; border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--ac) 38%, var(--line)); background: var(--panel-solid); box-shadow: var(--shadow);
+  animation: rise .5s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i) * 110ms);
+  transition: translate .2s cubic-bezier(.2, .7, .2, 1), box-shadow .2s; }
+.how-card:hover { translate: 0 -3px; box-shadow: var(--shadow-hover); }
+.how-scene { padding: 10px 8px 0; border-radius: var(--radius) var(--radius) 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16), transparent 30%),
+    linear-gradient(180deg, color-mix(in srgb, var(--ac) 17%, var(--panel-solid)), color-mix(in srgb, var(--ac) 5%, var(--panel-solid))); }
+:root[data-theme="dark"] .how-scene { background: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 30%),
+    linear-gradient(180deg, color-mix(in srgb, var(--ac) 22%, var(--panel-solid)), color-mix(in srgb, var(--ac) 7%, var(--panel-solid))); }
+.how-stage { position: relative; width: min(100%, 340px); aspect-ratio: 300 / 130; margin: 0 auto; }
+.how-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.how-pip { position: absolute; right: 1%; bottom: 6%; width: 34%; }
+.how-pip .pip-btn, .how-pip .mascot { width: 100%; height: auto; }
+.how-text { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: center; padding: 12px 16px 16px; }
+.how-n { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: var(--panel-solid);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .34), transparent 55%), var(--ac);
+  box-shadow: 0 6px 12px -7px var(--ac); }
+.how-text h3 { margin: 0; font-size: 15.5px; line-height: 1.25; }
+.how-text p { grid-column: 1 / -1; margin: 8px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+/* the arrow to the next panel, in the gap */
+.how-card:not(:last-child)::after { content: "›"; position: absolute; z-index: 1; right: -22px; top: 50px; width: 22px;
+  text-align: center; font-size: 28px; font-weight: 800; line-height: 1; color: var(--ac); }
+.how-art .hw-blob { fill: color-mix(in srgb, var(--ac) 16%, transparent); }
+.how-art .hw-ground { fill: none; stroke: color-mix(in srgb, var(--ac) 45%, var(--line)); stroke-width: 2.5; stroke-linecap: round; }
+.how-art .hw-paper { fill: var(--panel-solid); stroke: color-mix(in srgb, var(--ac) 55%, var(--line)); stroke-width: 1.5; stroke-linejoin: round; }
+.how-art .hw-wall { fill: color-mix(in srgb, var(--ac) 62%, var(--panel-solid)); }
+.how-art .hw-wall2 { fill: color-mix(in srgb, var(--accent-2) 52%, var(--panel-solid)); }
+.how-art .hw-win { fill: color-mix(in srgb, var(--panel-solid) 72%, transparent); }
+.how-art .hw-lit { fill: #ffd36b; }
+.how-art .hw-door { fill: color-mix(in srgb, var(--ac) 45%, #1b1f3a); }
+.how-art .hw-pole { fill: none; stroke: color-mix(in srgb, var(--text) 55%, transparent); stroke-width: 2; stroke-linecap: round; }
+.how-art .hw-flag { fill: var(--accent-2); }
+.how-art .hw-ping, .how-art .hw-trail { fill: none; stroke: var(--ac); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 3 6; }
+.how-art .hw-line { fill: none; stroke: color-mix(in srgb, var(--ac) 30%, var(--line)); stroke-width: 4.5; stroke-linecap: round; }
+.how-art .hw-strong { stroke: var(--ac); }
+.how-art .hw-dot { fill: var(--accent); } .how-art .hw-dot2 { fill: var(--accent-2); }
+.how-art .hw-ok { fill: var(--good); }
+.how-art .hw-tick { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.how-art .hw-spark { fill: var(--accent-2); }
+.how-art .hw-btn { fill: var(--ac); }
+.how-art .hw-gloss { fill: #fff; opacity: .3; }
+.how-art .hw-label { fill: var(--panel-solid); font: 800 15px system-ui, sans-serif; text-anchor: middle; }
+.how-art .hw-ring { fill: none; stroke: var(--ac); stroke-width: 2; opacity: .45; }
+.how-art .hw-cursor { fill: #fff; stroke: #1b1f3a; stroke-width: 2.2; stroke-linejoin: round; }
+.ob-track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 4px 0 14px; padding: 0; list-style: none; }
+.ob-track li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0;
+  color: var(--muted); font-size: 12.5px; font-weight: 700; text-align: center; }
+.ob-track li:not(:first-child)::before { content: ""; position: absolute; top: 18px; right: calc(50% + 26px); width: calc(100% - 52px);
+  height: 4px; border-radius: 4px; background: var(--line); }
+.ob-track li:is(.done, .on):not(:first-child)::before { background: var(--grad); }
+.ob-track .dot { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line);
+  background: var(--panel-solid); }
+.ob-track li.on { color: var(--text); }
+.ob-track li.on .dot { border: 0; color: #fff; background: linear-gradient(180deg, rgba(255, 255, 255, .34), transparent 55%), var(--grad);
+  box-shadow: 0 0 0 5px var(--accent-soft), 0 8px 16px -9px var(--accent); }
+.ob-track li.done .dot { border-color: var(--good); color: var(--good); background: color-mix(in srgb, var(--good) 13%, var(--panel-solid)); }
+.onboard > .card.ob-form { overflow: visible; scroll-margin-top: 120px; }
+.ob-form > .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }  /* the column is wide: two to a row */
+.ob-form > .actions { margin: 16px -8px 0 -10px; padding: 10px 10px 10px 12px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); background: var(--panel-solid); }
+/* once the step is being filled in (not before: it would lie over the first question); it stays from then on, so the
+   button pressed never moves from under the pointer */
+.ob-form.working > .actions { position: sticky; bottom: 10px; z-index: 2;
+  box-shadow: 0 -8px 24px -18px color-mix(in srgb, var(--accent) 80%, rgba(0, 0, 0, .6)); }
+.ob-form.working :is(input, textarea, select) { scroll-margin-bottom: 90px; }
+@media (max-width: 1000px) {
+  .welcome.with-pip.has-sky { grid-template-columns: auto minmax(0, 1fr); }
+  .welcome-sky { display: none; }
+}
+@media (max-width: 760px) {
+  .onboard { width: 100%; }
+  .how { grid-template-columns: minmax(0, 1fr); }
+  .how-card::after { display: none; }
+  .ob-form > .fields { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-sky .sk-float { animation: sky-float 5.5s ease-in-out infinite; }
+  .welcome-sky .sk-float:nth-of-type(2n) { animation-delay: -2.4s; }
+  .welcome-sky .sk-fly { animation: sky-fly 7s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .welcome-sky .sk-spark { animation: mascot-twinkle 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .welcome-sky .sk-spark:nth-of-type(2n) { animation-delay: -1.1s; }
+  .welcome-sky .sk-trail { animation: march 1.6s linear infinite; }
+  .how-art :is(.hw-ping, .hw-trail) { animation: march 1.4s linear infinite; }
+  .how-art .hw-lit { animation: hw-light 3.2s ease-in-out infinite; }
+  .how-art .hw-lit:nth-of-type(3n) { animation-delay: -1.1s; } .how-art .hw-lit:nth-of-type(3n+1) { animation-delay: -2.2s; }
+  .how-art .hw-cloud { animation: hw-drift 11s ease-in-out infinite alternate; }
+  .how-art .hw-flag { animation: hw-wave 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: left center; }
+  .how-art .hw-float { animation: sky-float 4.2s ease-in-out infinite; }
+  .how-art .hw-float.late { animation-delay: -1.6s; }
+  .how-art .hw-float.later { animation-delay: -3s; }
+  .how-art .hw-spark { animation: mascot-twinkle 1.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .how-art .hw-spark:nth-of-type(2n) { animation-delay: -.9s; }
+  .how-art .hw-tap { animation: hw-tap 2.6s ease-in-out infinite; }
+  .how-art .hw-ring { animation: hw-ripple 2.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  .how-art .hw-pop { animation: hw-pop 2.6s cubic-bezier(.3, 1.6, .5, 1) infinite; transform-box: fill-box; transform-origin: center; }
+  .how-card:not(:last-child)::after { animation: hw-nudge 1.8s ease-in-out infinite; }
+  .ob-track li.on .dot { animation: ob-here 2.4s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .how-card { animation: none; transition: none; } .how-card:hover { translate: none; } }
+@keyframes march { to { stroke-dashoffset: -36; } }
+@keyframes sky-float { 50% { transform: translateY(-6px); } }
+@keyframes sky-fly { 50% { transform: translate(8px, -7px) rotate(3deg); } }
+@keyframes hw-light { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes hw-drift { to { transform: translateX(26px); } }
+@keyframes hw-wave { 50% { transform: scaleX(.86) skewY(-4deg); } }
+@keyframes hw-tap { 0%, 28%, 100% { transform: translate(7px, 9px); } 40%, 52% { transform: translate(0, 0); } }
+@keyframes hw-ripple { 0%, 40% { transform: scale(1); opacity: 0; } 45% { opacity: .6; } 90% { transform: scale(1.22, 1.5); opacity: 0; } }
+@keyframes hw-pop { 0%, 40% { transform: scale(.55); opacity: .35; } 55%, 92% { transform: scale(1); opacity: 1; } }
+@keyframes hw-nudge { 50% { translate: 3px 0; } }
+@keyframes ob-here { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--accent) 5%, transparent), 0 8px 16px -9px var(--accent); } }
 /* each pose's props, in the theme's colours */
 .mascot .m-feet { fill: none; stroke: var(--warn); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
 .mascot .m-brow { fill: none; stroke: #1b1f3a; stroke-width: 3.2; stroke-linecap: round; }
@@ -4963,8 +5097,10 @@ const PIP_TABS = {
     : s.saved ? ["cheering", "Saved. Nice tuning!", "done"]
     : ["tinkering", !s.companies ? "Add a few companies and I'll look."
       : `Watching ${s.companies === 1 ? "1 company" : `${s.companies} companies`}. Tune away!`] },
-  // the welcome card: empty (set up before, no companies now), step (of the first-run questions, from 0)
-  welcome: { mood: "waving", loading: "Hi, I'm Pip! Let's set things up.", what: "the welcome", says: s => ["waving",
+  // the welcome card: empty (set up before, no companies now), step (of the first-run questions, from 0), with a pose
+  // for each of those
+  welcome: { mood: "waving", loading: "Hi, I'm Pip! Let's set things up.", what: "the welcome", says: s => [
+    ["waving", "detective", "hopeful", "tinkering"][s.step || 0] || "waving",
     s.empty ? "Hi! Point me at a few companies." : s.step ? "You're doing great. Keep going!" : "Hi, I'm Pip! Let's set things up."] },
 };
 // What Pip says on a tab, given what the tab knows: {mood, state, line}. state: "loading", "error" (a worried Pip), else
@@ -4979,8 +5115,9 @@ function pipLine(name, s) {
 }
 // The welcome card: Pip waving beside what it says (a title, a text and what follows).
 function welcomeCard(state, ...kids) {
-  return h("div", { class: "card welcome with-pip" }, h("div", { class: "pip-hello" }, pipButton("waving", 108, PIP_HEAD_BOX)),
-    h("div", {}, h("div", { class: "pip-top" }, h("div", { class: "pip-say" }, h("span", { class: "pip-line" }, pipLine("welcome", state).line), muteButton())), kids));
+  const said = pipLine("welcome", state);
+  return h("div", { class: "card welcome with-pip" }, h("div", { class: "pip-hello" }, pipButton(said.mood, 108, PIP_HEAD_BOX)),
+    h("div", {}, h("div", { class: "pip-top" }, h("div", { class: "pip-say" }, h("span", { class: "pip-line" }, said.line), muteButton())), kids));
 }
 // What Pip says on Today, from what the page already knows, the most pressing thing first: {mood, state, line}.
 // state: phase ("loading", "failed", else drawn), had (jobs the list came with), total (jobs still on Today), shown (the
@@ -11095,20 +11232,99 @@ function renderWelcome() {
 
 function renderOnboarding() {
   const steps = [onboardAbout, onboardJobs, onboardCompanies, onboardRest], n = onboarding.step, last = steps.length - 1;
-  const move = to => { onboarding.step = Math.max(0, Math.min(last, to)); renderOnboarding(); };
+  const move = to => { onboarding.step = Math.max(0, Math.min(last, to)); renderOnboarding(); scrollTo({ top: 0 }); };
   const finish = async () => {
     remember("onboarded", "1");
     try { settings = await api("/api/settings"); } catch { /* the tabs read it again */ }
     go("today");
   };
   const ctx = { step: n, last: n === last, back: () => move(n - 1), next: () => n === last ? finish() : move(n + 1) };
-  put(h("div", { class: "onboard" },
-    welcomeCard({ step: n },
-      h("h2", {}, n === 0 ? "Welcome to jobwatch" : ONBOARD_STEPS[n]),
-      h("p", {}, n === 0 ? "jobwatch checks the careers pages of companies you choose and shows you the new jobs that match " +
-        "what you're looking for. It runs on your computer, and it never applies for you. A few questions first; " +
-        "every one can wait." : `Step ${n + 1} of ${steps.length}. Everything is saved as you go, and you can change it later in Settings.`)),
-    steps[n](ctx)));
+  const form = classed(steps[n](ctx), "ob-form");
+  form.addEventListener("focusin", () => form.classList.add("working"), { once: true });
+  const start = () => {
+    form.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" });
+    form.querySelector("textarea, input, select")?.focus({ preventScroll: true });
+  };
+  const welcome = welcomeCard({ step: n },
+    h("h2", {}, n === 0 ? "Welcome to jobwatch" : ONBOARD_STEPS[n]),
+    h("p", {}, n === 0 ? "jobwatch checks the careers pages of companies you choose and shows you the new jobs that match " +
+      "what you're looking for. It runs on your computer, and it never applies for you. A few questions first; " +
+      "every one can wait." : `Step ${n + 1} of ${steps.length}. Everything is saved as you go, and you can change it later in Settings.`),
+    n ? null : h("div", { class: "row ob-go" },
+      h("button", { class: "btn primary", type: "button", onclick: start }, "Let's start", icon("arrow", 15)),
+      h("span", {}, `${steps.length} short steps. Skip any of them.`)));
+  if (!n) { welcome.classList.add("has-sky"); welcome.append(drawn(WELCOME_SKY)); }
+  put(h("div", { class: "onboard" }, welcome, n ? null : howItWorks(), onboardTrack(n), form));
+}
+
+// Where you are in the first run's steps: done ones ticked, this one lit. It shows the way and moves nothing (Back and
+// Skip under the step do that, knowing what's typed).
+const ONBOARD_ICONS = ["users", "target", "building", "sparkle"];
+function onboardTrack(n) {
+  return h("ol", { class: "ob-track", "aria-label": "Setup steps" }, ONBOARD_STEPS.map((name, i) =>
+    h("li", { class: i < n ? "done" : i === n ? "on" : null, "aria-current": i === n ? "step" : null },
+      h("span", { class: "dot" }, icon(i < n ? "check" : ONBOARD_ICONS[i], 18)), h("span", {}, name))));
+}
+
+// The first run's pictures, drawn here (original art). drawn() turns one into an element.
+function drawn(svg) {
+  const t = document.createElement("template");
+  t.innerHTML = svg;
+  return t.content.firstElementChild;
+}
+const HW_SPARK = (x, y, r) => `<path class="hw-spark" d="M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r}Z"/>`;
+// job cards drifting about and a paper plane, beside the welcome's words (on its gradient, in both themes)
+const WELCOME_SKY = `<svg class="welcome-sky" viewBox="0 0 260 180" aria-hidden="true">
+  <path class="sk-trail" d="M18 150 C70 176 118 128 96 98 C80 74 120 44 190 38"/>
+  <g class="sk-float"><g transform="rotate(-8 82 56)"><rect class="sk-card" x="20" y="30" width="124" height="52" rx="11"/>
+    <circle class="sk-pink" cx="42" cy="56" r="11"/><path class="sk-line sk-title" d="M62 49 H122"/><path class="sk-line" d="M62 64 H104"/></g></g>
+  <g class="sk-float"><g transform="rotate(7 176 122)"><rect class="sk-card" x="112" y="96" width="132" height="54" rx="11"/>
+    <circle class="sk-gold" cx="135" cy="123" r="11"/><path class="sk-line sk-title" d="M155 116 H206"/><path class="sk-line" d="M155 131 H194"/>
+    <circle class="sk-mint" cx="238" cy="99" r="14"/><path class="sk-tick" d="M231 99 L236 104 L245 94"/></g></g>
+  <g class="sk-fly"><path class="sk-plane" d="M190 40 L246 8 L222 58 L213 44 Z"/><path class="sk-plane" d="M213 44 L246 8"/></g>
+  <path class="sk-spark sk-gold" d="M172 66 Q172 76 182 76 Q172 76 172 86 Q172 76 162 76 Q172 76 172 66Z"/>
+  <path class="sk-spark sk-mint" d="M44 108 Q44 115 51 115 Q44 115 44 122 Q44 115 37 115 Q44 115 44 108Z"/>
+  <path class="sk-spark sk-pink" d="M154 10 Q154 16 160 16 Q154 16 154 22 Q154 16 148 16 Q154 16 154 10Z"/></svg>`;
+// How it works, a panel each: Pip's pose, the panel's colour and icon, a title, a line and the scene behind Pip
+const HOW_SCENES = [
+  { mood: "detective", color: "var(--accent)", icon: "building", title: "Pick your companies",
+    text: "Name the companies you'd love to join. jobwatch reads their careers pages for you.", art: `
+    <g class="hw-cloud"><path class="hw-paper" d="M22 34 q3 -10 14 -8 q6 -11 18 -4 q13 -1 13 9 q0 8 -11 8 H30 q-9 0 -8 -5Z"/></g>
+    <path class="hw-wall2" d="M24 119 V72 q0 -6 6 -6 h30 q6 0 6 6 V119Z"/><path class="hw-wall" d="M66 119 V46 q0 -6 6 -6 h44 q6 0 6 6 V119Z"/>
+    <path class="hw-wall2" d="M122 119 V80 q0 -6 6 -6 h34 q6 0 6 6 V119Z"/>
+    ${[[32, 76, 1], [48, 76], [32, 92], [48, 92, 1], [76, 50], [92, 50, 1], [106, 50], [76, 66, 1], [92, 66], [106, 66, 1], [76, 82], [92, 82],
+      [106, 82, 1], [131, 84], [149, 84, 1], [131, 100, 1], [149, 100]].map(([x, y, lit]) =>
+      `<rect class="${lit ? "hw-lit" : "hw-win"}" x="${x}" y="${y}" width="9" height="10" rx="2"/>`).join("")}
+    <path class="hw-door" d="M86 119 V104 q0 -7 8 -7 t8 7 V119Z"/>
+    <path class="hw-pole" d="M94 40 V16"/><path class="hw-flag" d="M95 17 q9 -4 16 0 t15 0 v11 q-8 4 -15 0 t-16 0Z"/>
+    <path class="hw-ping" d="M196 54 q-13 15 0 32"/><path class="hw-ping" d="M184 44 q-24 26 0 54"/>` },
+  { mood: "ready", color: "var(--good)", icon: "sparkle", title: "See what matches",
+    text: "New roles that fit your titles, places and pay turn up on Today, best first.", art: `
+    <path class="hw-trail" d="M40 6 V22 M112 4 V16 M160 12 V40"/>
+    <g class="hw-float"><g transform="rotate(-9 78 40)"><rect class="hw-paper" x="30" y="24" width="96" height="34" rx="8"/>
+      <circle class="hw-dot" cx="46" cy="41" r="8"/><path class="hw-line" d="M62 36 H110"/><path class="hw-line" d="M62 47 H94"/></g></g>
+    <g class="hw-float late"><g transform="rotate(7 116 74)"><rect class="hw-paper" x="70" y="58" width="100" height="34" rx="8"/>
+      <circle class="hw-dot2" cx="86" cy="75" r="8"/><path class="hw-line" d="M102 70 H152"/><path class="hw-line" d="M102 81 H134"/></g></g>
+    <g class="hw-float later"><rect class="hw-paper" x="24" y="85" width="118" height="30" rx="8"/><path class="hw-line hw-strong" d="M36 95 H96"/>
+      <path class="hw-line" d="M36 106 H78"/><circle class="hw-ok" cx="124" cy="100" r="10"/><path class="hw-tick" d="M119 100 L123 104 L130 96"/></g>
+    ${HW_SPARK(184, 28, 8)}${HW_SPARK(20, 68, 6)}${HW_SPARK(150, 46, 5)}` },
+  { mood: "cheering", color: "var(--warn)", icon: "badge", title: "You press Submit",
+    text: "Queue the good ones and apply on each company's site. jobwatch never applies for you.", art: `
+    <rect class="hw-ring" x="30" y="56" width="132" height="40" rx="20"/>
+    <rect class="hw-btn" x="30" y="56" width="132" height="40" rx="20"/><rect class="hw-gloss" x="40" y="60" width="112" height="12" rx="6"/>
+    <text class="hw-label" x="88" y="82">Submit</text>
+    <g class="hw-tap"><path class="hw-cursor" d="M132 80 V111 L140 104 L146 117 L155 113 L149 101 L160 100Z"/></g>
+    <g class="hw-pop"><circle class="hw-ok" cx="156" cy="30" r="14"/><path class="hw-tick" d="M149 30 L154 35 L163 25"/></g>
+    ${HW_SPARK(38, 30, 8)}${HW_SPARK(98, 22, 5)}${HW_SPARK(16, 88, 5)}` },
+];
+function howItWorks() {
+  return h("ol", { class: "how", "aria-label": "How jobwatch works" }, HOW_SCENES.map((s, i) =>
+    h("li", { class: "how-card", style: `--ac:${s.color}; --i:${i}` },
+      h("div", { class: "how-scene" }, h("div", { class: "how-stage" },
+        drawn(`<svg class="how-art" viewBox="0 0 300 130" aria-hidden="true"><circle class="hw-blob" cx="100" cy="66" r="60"/>
+          <circle class="hw-blob" cx="238" cy="74" r="48"/>${s.art}<path class="hw-ground" d="M14 120 H286"/></svg>`),
+        h("div", { class: "how-pip" }, pipButton(s.mood, 102)))),
+      h("div", { class: "how-text" }, h("span", { class: "how-n" }, icon(s.icon, 18)), h("h3", {}, `${i + 1}. ${s.title}`), h("p", {}, s.text)))));
 }
 
 // Back, Save and continue, and Skip for now under a step. save() writes what the step asked; a failure shows

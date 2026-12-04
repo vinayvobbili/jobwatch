@@ -41,6 +41,7 @@ from jobwatch import chat
 from jobwatch.web import serve
 
 SIZES = {"ultrawide": (2560, 1440), "wide": (1920, 1080), "laptop": (1600, 1000), "desktop": (1280, 900),
+         "narrow": (860, 900),  # a desktop window dragged narrow
          "phone": (390, 844)}
 TABS = ("today", "interviews", "queue", "applied", "comps", "skills", "settings")
 DEMO_VIEW = {"width": 1280, "height": 760}  # the demo's slides show it 1200 px wide, cropped from the top
