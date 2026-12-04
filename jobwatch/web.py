@@ -2646,12 +2646,13 @@ class App:
     def get_prepare(self, q) -> dict:
         """What is prepared for a job now, for the Prepare dialog: {key, company, title, can_tailor, tailor_setup,
         resume (its file, or None), resume_review (auto_draft and the wording of that file, see prepare.state), ats
-        and cover (prepare.state), tones, score (resumescore.state)}. Files only: no model, no resume-kit run."""
+        and cover (prepare.state), tones, score (resumescore.state), job (what its Apply button goes by now, named as
+        on a card)}. Files only: no model, no resume-kit run."""
         key = (q.get("key") or [""])[0]
 
         def run(cfg, store):
             try:
-                job, _ = store.find(key)
+                job, rec = store.find(key)
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
             name = self._resume_name(store, job)
@@ -2662,7 +2663,9 @@ class App:
                     "resume_review": {k: saved["resume"][k] for k in ("auto_draft", "wording")} if name else None,
                     "ats": saved.get("ats"),
                     "cover": saved.get("cover"), "tones": list(cover.TONES),
-                    "score": resumescore.state(store.package(job.key))}
+                    "score": resumescore.state(store.package(job.key)),
+                    "job": {"url": job.url, "apply_url": sources.apply_url(job.url), "status": rec.get("status"),
+                            "closed": rec.get("closed"), "closed_state": closed_state(rec)}}
         return self._with_store(run)
 
     def post_resume_score(self, body) -> dict:

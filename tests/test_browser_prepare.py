@@ -521,6 +521,45 @@ def test_a_resume_whose_headline_was_not_written_for_the_job_waits_for_your_appr
     assert page.errors == []
 
 
+def test_apply_is_the_dialogs_next_step_only_once_the_package_is_ready(page, queued, monkeypatch):
+    """The card's own Apply in the dialog: quiet, with why, while the resume is held; the next step once approved. It
+    opens the form in a new tab, leaves the dialog and the job as they were, and goes once the job is applied."""
+    from jobwatch import fitwording
+
+    from .test_tailor import NewerKit
+    monkeypatch.setattr(tailor.subprocess, "run", NewerKit())
+    monkeypatch.setattr(fitwording, "chain", lambda cfg: ["local"])
+    monkeypatch.setattr(fitwording, "_ask", lambda cfg, store, entry, prompt, ask: ("not json", entry))
+    page.context.route(lambda url: not url.startswith("http://127.0.0.1"),  # the application page: never fetched
+                       lambda route: route.fulfill(body="the form"))
+    card = page.locator(CARD)
+    href = card.get_by_role("link", name="Apply").get_attribute("href")
+    dialog = prepare_dialog(page)
+    step = dialog.get_by_role("group", name="Next step")
+    sync_api.expect(step).to_contain_text("No tailored resume yet")
+    action(dialog, "tailor").get_by_role("button", name="Build resume").click()
+    finished(card)
+    sync_api.expect(step).to_contain_text("isn't ready")
+    assert step.get_attribute("data-ready") == "no"
+    assert step.get_by_role("link", name="Apply anyway").get_attribute("href") == href
+    step_panel(dialog, "tailor").get_by_role("button", name="They fit this job").click()
+    sync_api.expect(dialog.locator('.prep-next[data-ready="yes"]')).to_be_visible()
+    assert "primary" not in dialog.locator('[data-run="all"]').get_attribute("class")
+    posts = []
+    page.on("request", lambda r: r.method == "POST" and posts.append(r.url))
+    with page.context.expect_page() as opened:
+        step.get_by_role("link", name="Apply (opens").click()
+    assert opened.value.url == href
+    opened.value.close()
+    assert dialog.is_visible() and posts == []  # nothing submitted, nothing marked
+    assert request(queued, "POST", "/api/mark", {"keys": [KEY], "status": "applied"},
+                   headers={"X-Jobwatch-Token": TOKEN})[0] == 200
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")  # back from the form's tab
+    sync_api.expect(step).to_contain_text("Marked applied")
+    assert step.get_by_role("link").count() == 0
+    assert page.errors == []
+
+
 def test_a_letter_with_no_resume_built_still_says_prepare(page, watchlist):
     seed(watchlist, resume=False, check=False)  # a letter and nothing else
     card = reload_card(page)

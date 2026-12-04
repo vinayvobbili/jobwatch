@@ -1566,6 +1566,17 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 .prep-all .btn { display: inline-flex; align-items: center; gap: 7px; }
 .prep-all span { flex: 1; min-width: 220px; }
 .prep-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* the next step, at the dialog's foot while the rest scrolls: Apply, quiet ("later") until the package is ready */
+.prep-next { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 16px; margin: 16px -24px -24px;
+  padding: 14px 24px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--panel-solid) 95%, transparent); }
+.prep-next[data-ready="yes"] { border-top-color: color-mix(in srgb, #0c9468 55%, var(--line));
+  background: linear-gradient(120deg, color-mix(in srgb, #14b8a6 16%, transparent), transparent 60%), var(--panel-solid); }
+.prep-next .pn-say { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.45; }
+.prep-next .btn.act { flex: none; display: inline-flex; align-items: center; gap: 7px; }
+.prep-next[data-ready="yes"] .btn.act { padding: 10px 28px; font-size: 15.5px; font-weight: 700; }
+:root .prep-dialog .prep-next .btn.act.act-apply.later { color: var(--text); background: var(--panel-solid);
+  border-color: color-mix(in srgb, #0c9468 55%, var(--line)); box-shadow: none; }
+.prep-dialog { scroll-padding-bottom: 90px; }
 @media (max-width: 900px) { .prep-acts { grid-template-columns: minmax(0, 1fr); } }
 .prep-act { --pc: var(--muted); display: flex; gap: 14px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line);
   background: linear-gradient(180deg, color-mix(in srgb, var(--ph) 8%, var(--panel-solid)), var(--panel-solid) 60%);
@@ -7895,8 +7906,11 @@ function openPrepare(ctl) {
   const box = h("div", { class: "dialog story-dialog prep-dialog", role: "dialog", "aria-modal": "true",
     "aria-label": ctl.word(), tabindex: "-1" });
   const body = h("div", { class: "sd-body" });
+  // back from the application's tab: it may be marked applied by now
+  const onReturn = () => { if (!document.hidden && state) refresh(); };
   const close = (refocus = true) => {
     gone = true; clearTimeout(timer); ctl.watch = null;
+    document.removeEventListener("visibilitychange", onReturn);
     if (ctl.panels.cover.dirty()) PREP_EDITS.set(key, ctl.panels.cover); else PREP_EDITS.delete(key);
     shade.remove(); document.removeEventListener("keydown", keys, true);
     if (refocus) (back?.isConnected ? back : document.querySelector(`[data-prep="${CSS.escape(key)}"]`))?.focus();
@@ -7996,6 +8010,34 @@ function openPrepare(ctl) {
         [tone, emphasis, runButton("cover", c ? "Draft a new version" : "Draft letter", "Draft with the tone and emphasis chosen",
           () => ({ tone: tone.value, emphasis: emphasis.value }))])];
   };
+  // The next step: the card's own Apply (applyButton: the application form in a new tab, the dialog and what's typed in
+  // it left open). The filled, primary button once the package is ready; before that a quiet "Apply anyway" (a card
+  // still offers Apply then) beside why. Gone, with the reason, where it can't work. `ready`: it is the next step.
+  const applyNext = () => {
+    const s = state, now = { ...job, ...s.job };
+    const done = APPLIED.includes(now.status) ? "Marked applied: nothing left to open."
+      : now.status === "skipped" ? "You skipped this job. Queue it again to apply." : "";
+    const b = done ? null : applyButton(now);
+    const waits = ctl.busy ? `Still preparing the ${PREP_WORDS[ctl.busy.step]}. Wait for it, or apply with what's saved so far.`
+      : s.resume && s.resume_review?.auto_draft ? "The resume isn't ready: its headline and summary weren't written for this " +
+        "job. Approve or edit them above. Apply anyway, and the extension won't attach it unless you tell it to."
+      : !s.resume && s.can_tailor ? "No tailored resume yet. Build it above first." : "";
+    const why = done || (!b ? (closedState(now) === "closed" ? "The posting is closed: there's nothing to apply to."
+      : "This job has no link to apply at.") : waits || `Ready: ${s.resume || "your general resume"}. ` +
+      "The form opens in a new tab; you review it and submit it there." + (scoring() ? " No need to wait for the score." : ""));
+    const ready = !!b && !waits;
+    if (b) {
+      b.dataset.open = "apply";  // a redraw gives it the focus back
+      if (!ready) {
+        b.classList.add("later");
+        b.querySelector(".label").textContent = "Apply anyway";
+        b.setAttribute("aria-label", "Apply anyway (opens the application form in a new tab)");
+      }
+    }
+    return { ready, el: h("div", { class: "prep-next", "data-ready": ready ? "yes" : "no", role: "group", "aria-label": "Next step" },
+      h("div", { class: "pn-say" }, h("b", {}, ready ? "Next: apply" : b ? "Not ready to apply yet" : "Apply"),
+        h("span", { class: "small" }, why)), b) };
+  };
   const draw = () => {
     head.setLabel(ctl.word()); box.setAttribute("aria-label", ctl.word());
     const on = box.contains(document.activeElement) ? document.activeElement : null;
@@ -8003,17 +8045,18 @@ function openPrepare(ctl) {
     const again = on?.dataset.run ? `[data-run="${on.dataset.run}"]` : on?.dataset.open ? `[data-open="${on.dataset.open}"]` : "";
     if (!state) fill(body, error ? h("p", { class: "error" }, error) : loadingNote("Reading what's prepared…"));
     else {
-      const ids = missing(), words = ids.map(id => PREP_WORDS[id]);
+      const ids = missing(), words = ids.map(id => PREP_WORDS[id]), next = applyNext();
       fill(body,
         h("p", { class: "muted small" }, "Nothing starts until you press a button here, and nothing is sent or submitted."),
         error ? h("p", { class: "error" }, error) : null,
         h("div", { class: "prep-all" },
-          h("button", { class: "btn primary", type: "button", "data-run": "all", disabled: !!ctl.busy || !ids.length,
+          h("button", { class: next.ready ? "btn" : "btn primary", type: "button", "data-run": "all", disabled: !!ctl.busy || !ids.length,
             onclick: () => ctl.run(missing(), { tone: tone.value, emphasis: emphasis.value }) },
             icon("sparkle", 15), "Do what's missing"),
           h("span", { class: "small" }, ids.length ? `Runs, in order: ${words.join(", ")}. Only what has no result or an ` +
             "outdated one; a letter you have is left alone." : "Everything is prepared. Redo one with its own button below.")),
-        h("div", { class: "prep-acts" }, rows()));
+        h("div", { class: "prep-acts" }, rows()),
+        next.el);
     }
     // a button that went away or can't be pressed now leaves the focus in the dialog
     const target = again && box.querySelector(`${again}:not(:disabled)`);
@@ -8067,6 +8110,7 @@ function openPrepare(ctl) {
   box.append(head, body);
   shade.append(box);
   document.addEventListener("keydown", keys, true);
+  document.addEventListener("visibilitychange", onReturn);
   document.body.append(shade);
   box.focus();
   draw();

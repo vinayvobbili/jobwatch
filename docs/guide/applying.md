@@ -282,6 +282,11 @@ how long it takes and what it would replace, and holding its result:
 - **Do what's missing** runs, in that order, whatever has no result or an outdated one, starting the score last. It
   never drafts a letter when you have one.
 
+At the dialog's foot is the next step, the card's own **Apply**: it opens the application form in a new tab and leaves
+the dialog open (nothing is submitted or marked). While a step is running, with no tailored resume built yet, or while
+the resume's headline and summary wait for you, it reads **Apply anyway**, unfilled, beside why. It isn't offered once
+the job is applied, or for a closed posting or a job with no link.
+
 Work shows its seconds, and carries on if you close the dialog (Esc, the backdrop or Close). A step that can't run
 (resume-kit isn't set up, no local model) says why in its row, and the steps after it still run. On the card, a dot on
 the button says how things stand without opening it: a tick (ready), a number (results that need a decision) or an

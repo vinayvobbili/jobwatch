@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New: **Apply in the Prepare (Review) dialog**, the next step once the package is ready: the card's own button, opening
+  the application form in a new tab with the dialog left open. Until then it reads "Apply anyway" and says why.
 - New: **`jobwatch legal-answers`** checks the work authorization, sponsorship and visa answers kept with your sent
   applications against your applicant settings, read the way the extension reads them: the wrong ones, the ones to
   read yourself (an inverted or two-part question, an answer that isn't a plain yes or no), and how many applications

@@ -5,7 +5,8 @@ a headless browser. Prints how tall each card's foot came out.
     python scripts/demo/queue_foot.py -o /tmp/queue-foot --shots /tmp/queue-foot/shots
 
 Made-up companies and people only. Initech has everything kept (and an application there to wait on, so Snooze shows),
-Globex a check made before its posting changed, Umbrella nothing yet; Hooli is an application with both scores. Needs
+Globex a check made before its posting changed, Umbrella nothing yet, Acme a resume held for its headline and
+summary (its Prepare dialog can't call it ready to apply); Hooli is an application with both scores. Needs
 Playwright (`pip install -e ".[browser]"`).
 """
 
@@ -80,7 +81,12 @@ def build(out: Path) -> Path:
         keep(key, 82)
         store.replace_text(key, POSTING + "- Scala\n")
         queued("Umbrella", "Infrastructure Engineer", 68)
-        job = store.add("Hooli", "Field Engineer", status="applied", description=POSTING)
+        key = queued("Acme", "Reliability Engineer", 71)  # a resume held: its headline and summary wait for you
+        package = store.package(key)
+        name = package.attach("Jordan_Rivera_Resume_Acme.txt", b"Jordan Rivera\nPython\n", "resume", auto_draft=True)
+        package.mark(name, wording={"ready": False, "source": "general", "headline": "Platform Engineer",
+                                    "summary": "Builds data pipelines.", "why": "Not written for this job."})
+        job =store.add("Hooli", "Field Engineer", status="applied", description=POSTING)
         keep(job.key, 63)
     finally:
         store.close()
@@ -112,7 +118,7 @@ def shoot(watchlist: Path, shots: Path) -> list[Path]:
                     "[...document.querySelectorAll('.card.job')].map(c => "
                     "[c.offsetWidth, c.querySelector('.jc-foot').offsetHeight])"))
                 if width != "full":  # the Prepare dialog on the job with everything kept, and on the one with nothing
-                    for company in ("Initech", "Umbrella"):
+                    for company in ("Initech", "Umbrella", "Acme"):
                         page.locator(".card.job", has_text=company).locator(".prepare-go").click()
                         page.locator(".prep-act").nth(3).wait_for()
                         page.wait_for_timeout(600)
