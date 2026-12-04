@@ -58,9 +58,14 @@ def job(store):
 
 @pytest.fixture
 def model(monkeypatch):
-    seen = {"said": LETTER, "calls": 0}
+    seen = {"said": LETTER, "calls": 0, "checks": [],
+            "verdicts": json.dumps([{"n": n, "verdict": "ok", "why": ""} for n in range(1, 15)])}
 
     def fake(backend, system, messages, model="", max_tokens=0):
+        if messages[-1]["content"].startswith("You check a cover letter"):  # claims.verify, after the draft
+            seen["checks"].append({"backend": backend, "prompt": messages[-1]["content"]})
+            yield seen["verdicts"]
+            return
         seen.update(backend=backend, sent_system=system, messages=messages, calls=seen["calls"] + 1,
                     prompt="\n".join([system, *(m["content"] for m in messages)]))
         yield seen["said"]

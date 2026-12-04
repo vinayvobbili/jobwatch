@@ -385,6 +385,8 @@ jobwatch cover c1                                         # a direct letter
 jobwatch cover c1 --tone warm --emphasis "my incident-response work" --story alert-dedupe
 jobwatch cover c1 --versions                              # the drafts so far
 jobwatch cover c1 --compare                               # the last two, side by side (or --compare 1 3)
+jobwatch cover c1 --check                                 # trace the newest version's claims to your resume
+jobwatch cover c1 --check letter.md                       # ... or a letter you edited
 ```
 
 - Tones are `direct` (the default), `warm`, `formal` and `concise`. `--emphasis` is your own note on the angle: it
@@ -396,6 +398,12 @@ jobwatch cover c1 --compare                               # the last two, side b
   a number that isn't in them or the posting, a detail a story says not to say, a stock opener ("I am writing to
   apply"), an exclamation mark, a word about pay, a letter that never names the company, and one far from the usual
   150 to 400 words.
+- Every claim sentence is then traced to the resume and story lines behind it. The code flags one that doesn't
+  trace, says more than its line ("deployed" or "in production" where the line says "designed"), names a team the
+  line doesn't, puts a number on the wrong work, or joins two separate lines into one piece of work. Then the local
+  model checks each sentence against its lines and calls it ok, overstated, merged or unsupported. Each flag quotes
+  the sentence and the closest line of your resume, stays with the version, and shows on the **Prepare** chip as
+  claims to check. `--no-verify` skips the model's pass. The letter and your resume go only to the local model.
 - Nothing is sent or submitted. When you've edited the one you'll use, keep it with the application:
   `jobwatch attach c1 --message letter.md`.
 

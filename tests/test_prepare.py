@@ -82,7 +82,8 @@ def test_the_newest_letter_version_and_the_kept_resume_come_with_the_queue(ctx):
     saved = card(path, job.key)["prepare"]
     assert saved["resume"] == {"state": "ok", "label": "Resume", "name": "Jordan_Rivera_Resume_Initech.pdf"}
     day = saved["cover"].pop("at")
-    assert saved["cover"] == {"version": 2, "tone": "warm", "words": len(LETTER.split()) + 5, "edited": False}
+    assert saved["cover"] == {"version": 2, "tone": "warm", "words": len(LETTER.split()) + 5, "edited": False,
+                              "flags": 0}
     assert day[:2] == "20"  # the day it was drafted
     assert "ats" not in saved
 

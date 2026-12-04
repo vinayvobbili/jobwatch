@@ -87,6 +87,9 @@ def steps(monkeypatch):
     monkeypatch.setattr(cover, "resume_text", lambda path: RESUME)  # the fake kit's PDF has no text to read
 
     def reply(backend, system, messages, model="", max_tokens=0):
+        if messages[-1]["content"].startswith("You check a cover letter"):  # the claim check after a draft
+            yield '[{"n": 1, "verdict": "ok", "why": ""}]'
+            return
         events.append("cover draft")
         yield LETTER
         yield {"output_tokens": 9}
@@ -225,6 +228,9 @@ def test_a_running_step_shows_its_seconds_and_carries_on_with_the_dialog_shut(pa
     go = threading.Event()
 
     def slow(backend, system, messages, model="", max_tokens=0):
+        if messages[-1]["content"].startswith("You check a cover letter"):  # the claim check after a draft
+            yield '[{"n": 1, "verdict": "ok", "why": ""}]'
+            return
         go.wait(30)
         steps.append("cover draft")
         yield LETTER

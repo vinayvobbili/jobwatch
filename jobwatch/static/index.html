@@ -7405,7 +7405,8 @@ function coverPanel(job) {
   const emphasis = h("input", { type: "text", placeholder: "Lean on… (optional, e.g. my incident-response work)",
     "aria-label": "Emphasis", maxlength: 300 });
   const draw = (state, busy) => {
-    const v = (state.versions || []).at(-1), warn = state.warnings || [];
+    // A fresh draft's warnings, else what the checks found when the shown version was drafted (kept with it).
+    const v = (state.versions || []).at(-1), warn = state.warnings || (v && v.warnings) || [];
     out.dataset.tone = state.error || warn.length ? "warn" : "ok";
     const body = h("textarea", { rows: 12, "aria-label": "Cover letter" }); body.value = v ? v.letter : "";
     box = v ? body : null; shown = body.value;
@@ -7465,9 +7466,10 @@ function coverPanel(job) {
     const c = job.prepare && job.prepare.cover;
     if (!c) return null;
     out.hidden = false; unread = true;
-    out.dataset.tone = "ok";
+    out.dataset.tone = c.flags ? "warn" : "ok";
     fill(out, h("span", { class: "small muted" }, busyNote("Loading the letter…")));
-    return ["ok", `Cover letter v${c.version}`, `${c.tone || "letter"}, ${c.words} words, drafted ${c.at}`];
+    return [out.dataset.tone, `Cover letter v${c.version}`, `${c.tone || "letter"}, ${c.words} words, drafted ${c.at}`
+      + (c.flags ? `; ${c.flags} claim${c.flags === 1 ? "" : "s"} to check against your resume` : "")];
   };
   const opened = async () => {
     if (!unread) return;

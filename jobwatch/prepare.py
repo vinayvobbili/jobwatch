@@ -67,7 +67,8 @@ def saved_ats(cfg: Config, store: Store, job: Job) -> dict | None:
 
 def state(cfg: Config, store: Store, job: Job, resume_name: str | None) -> dict:
     """The saved Prepare results of a job, one key per step that has one (none when nothing is saved):
-    resume {state, label, name}, ats (see saved_ats), cover {version, tone, words, at, edited}."""
+    resume {state, label, name}, ats (see saved_ats), cover {version, tone, words, at, edited, flags (claim sentences
+    that don't trace to the resume, see claims.py)}."""
     out: dict = {}
     if resume_name:
         out["resume"] = {"state": "ok", "label": "Resume", "name": resume_name}
@@ -75,5 +76,5 @@ def state(cfg: Config, store: Store, job: Job, resume_name: str | None) -> dict:
         out["ats"] = ats
     if letter := cover.latest(store, job.key):
         out["cover"] = {"version": letter["version"], "tone": letter["tone"], "words": letter["words"],
-                        "at": letter["drafted"], "edited": letter["edited"]}
+                        "at": letter["drafted"], "edited": letter["edited"], "flags": letter["flags"]}
     return out

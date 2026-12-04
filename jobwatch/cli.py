@@ -2732,8 +2732,16 @@ def cmd_cover(args, cfg, store):
         print(json.dumps(got, indent=2, ensure_ascii=False) if args.format == "json"
               else cover.render_side_by_side(got))
         return
+    if args.check is not None:
+        try:
+            text = Path(args.check).expanduser().read_text(encoding="utf-8") if args.check else None
+            got = cover.check_letter(cfg, store, args.key, text, verify=not args.no_verify)
+        except (OSError, ValueError) as e:
+            raise SystemExit(str(e)) from None
+        print(json.dumps(got, indent=2, ensure_ascii=False) if args.format == "json" else cover.render_check(got))
+        return
     got = cover.draft(cfg, store, args.key, tone=args.tone, emphasis=args.emphasis or "", prefer=args.story,
-                      keep=not args.no_save)
+                      keep=not args.no_save, verify=not args.no_verify)
     print(json.dumps(got, indent=2, ensure_ascii=False) if args.format == "json" else cover.render(got))
 
 
@@ -4102,8 +4110,10 @@ def build_parser() -> argparse.ArgumentParser:
                        "model, so none of it leaves this computer. Each draft is kept as a version (v1, v2...) "
                        "under covers/ beside jobwatch's history and printed with what changed since the last one; "
                        "`--compare` shows two side by side. Warnings list what to check (a number that isn't in "
-                       "your resume, a stock opener, a detail a story says not to say). It never sends anything: "
-                       "`jobwatch attach KEY --message FILE` keeps the one you used.")
+                       "your resume, a stock opener, a detail a story says not to say, and each claim sentence that "
+                       "doesn't trace to a resume or story line: a stronger word, another team, two pieces of work "
+                       "joined into one). `--check` runs those checks on a saved letter or a file. It never sends "
+                       "anything: `jobwatch attach KEY --message FILE` keeps the one you used.")
     p.add_argument("key")
     p.add_argument("--tone", choices=list(cover.TONES), default=cover.DEFAULT_TONE,
                    help=f"the letter's register (default {cover.DEFAULT_TONE})")
@@ -4113,6 +4123,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--versions", action="store_true", help="list the saved versions instead of drafting")
     p.add_argument("--compare", nargs="*", type=int, metavar="N", help="two saved versions side by side (none: the "
                    "last two) instead of drafting")
+    p.add_argument("--check", nargs="?", const="", metavar="FILE", help="check the claims of the newest saved "
+                   "version, or of FILE (a letter you edited or sent), against your resume and stories instead of "
+                   "drafting; saves nothing")
+    p.add_argument("--no-verify", action="store_true", help="skip the local model's claim pass (the code's checks "
+                   "still run)")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_cover)
 

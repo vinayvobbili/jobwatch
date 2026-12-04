@@ -193,6 +193,9 @@ def model(monkeypatch):
     seen = {"said": "Hello Globex team,\n\nI ran Kubernetes and Terraform platforms. " + "Plain words fill it. " * 30}
 
     def fake(backend, system, messages, model="", max_tokens=0):
+        if messages[-1]["content"].startswith("You check a cover letter"):  # the claim check after a draft
+            yield '[{"n": 1, "verdict": "ok", "why": ""}]'
+            return
         seen.update(backend=backend, prompt="\n".join([system, *(m["content"] for m in messages)]))
         yield seen["said"]
         yield {"output_tokens": 9}

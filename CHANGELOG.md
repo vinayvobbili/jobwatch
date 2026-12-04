@@ -20,6 +20,15 @@
   ("the Billing & Ledger team", "Initech Security Group") is no longer read as a tool, capitalized words side by side
   are one name, and tools a posting offers as examples ("such as A, B, or C") are one keyword that any of them
   answers. Kept results keep their old figures until the check is run again.
+- New: **every claim in a drafted cover letter is traced to your resume and stories** before you use it. The code
+  matches each claim sentence to the lines behind it and flags one that doesn't trace, says more than its line
+  (deployed, in production, led, rolled out...), names a team the line doesn't, puts a number on the wrong work, or
+  joins two separate lines into one piece of work; then the local model checks each sentence against its lines (always
+  the local model, whatever `reply.backend` says). Each flag names the sentence and the closest resume line, and is
+  kept with the letter's version, so the Prepare chip shows the claims to check after a reload. `jobwatch cover KEY
+  --check [FILE]` checks a saved version or a letter you edited; `--no-verify` skips the model pass. The drafting
+  prompt now says to keep each claim as strong as its line, one piece of work per sentence, and cover letters are
+  drafted by the local model only.
 - Fixed: **a resume build that spilled past its page target stayed with the job** after a good rebuild, beside the good
   PDF, and a later spilled rebuild became the resume the extension attaches. A good build now moves the spilled copy
   aside, and a spilled one never goes ahead of a good one.

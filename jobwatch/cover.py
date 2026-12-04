@@ -9,8 +9,13 @@ covers/<job>/v2.md` keeps the one you used with the application, and nothing her
 
 The model is told to use only the resume and stories, and the code checks what it can: a number that isn't in the
 resume, a story or the posting, a detail a story says not to say, a stock opener, an exclamation mark, a word about
-pay, and a letter that doesn't name the company or runs far from the usual length. These are flagged beside the
-letter, never edited out of it.
+pay, and a letter that doesn't name the company or runs far from the usual length. Then every claim sentence is
+traced to the resume and story lines behind it (claims.py: the code's checks, then a pass by the local model), so a
+"designed" that became "deployed", another team's app, or two pieces of work joined into one is flagged. The flags
+show beside the letter and are kept with its version; nothing is edited out of it. `jobwatch cover KEY --check
+[FILE]` runs the same checks on a saved version or on a letter you edited by hand.
+
+A letter and the resume behind it go only to the shared local model, whatever reply.backend says.
 """
 
 from __future__ import annotations
@@ -24,7 +29,7 @@ from datetime import date
 from itertools import zip_longest
 from pathlib import Path
 
-from . import chat, stories, writer
+from . import chat, claims, stories, writer
 from .autofill import resume_for
 from .config import Config
 from .drafts import _fence, _numbers
@@ -52,6 +57,11 @@ RULES = """Rules (fixed; follow every one):
 four short paragraphs, and a one-line close. No signature, name or contact block, no heading, no list.
 - Say only what the resume and stories below show. Never invent an employer, a title, a date, a number, a result or \
 a skill. A claim needs a line in the resume or a story behind it.
+- Keep each claim as strong as its line and no stronger: "designed" or "built" never becomes "deployed", "in \
+production", "rolled out", "adopted" or "led" unless that line says so. Keep its team, owner and audience as the line \
+gives them.
+- One piece of work per sentence. Never give a number, result, team or status from one line to the work of another \
+line, and never present two separate lines as one system.
 - Tie two or three of the posting's asks to the applicant's closest real experience, by name, once each.
 - Name the company and the role once. Don't retell the whole resume.
 - Never add the applicant's pronouns anywhere. No flattery, no exclamation marks, and no stock lines: "I am writing \
@@ -102,8 +112,8 @@ def _digest(letter: str) -> str:
 
 def latest(store: Store, job_key: str) -> dict | None:
     """The newest saved version without reading the others: {version, tone, drafted (day), words, edited (its file was
-    changed since jobwatch wrote it, or the version is your own edit)}, or None. For a page that only needs to say a
-    letter exists (see prepare.py)."""
+    changed since jobwatch wrote it, or the version is your own edit), flags (claim sentences to check)}, or None. For
+    a page that only needs to say a letter exists (see prepare.py)."""
     found = [(int(p.stem[1:]), p) for p in folder_of(store, job_key).glob("v*.md") if p.stem[1:].isdigit()]
     if not found:
         return None
@@ -115,11 +125,13 @@ def latest(store: Store, job_key: str) -> dict | None:
     letter = path.read_text(encoding="utf-8")
     changed = bool(meta.get("digest")) and meta["digest"] != _digest(letter)
     return {"version": n, "tone": meta.get("tone", ""), "drafted": meta.get("drafted", ""),
-            "words": len(letter.split()), "edited": changed or meta.get("model") == EDITED}
+            "words": len(letter.split()), "edited": changed or meta.get("model") == EDITED,
+            "flags": sum(map(claims.flagged, meta.get("claims", [])))}
 
 
 def versions(store: Store, key: str) -> list[dict]:
-    """The saved versions, oldest first: {version, tone, emphasis, drafted (day), model, words, letter, path}."""
+    """The saved versions, oldest first: {version, tone, emphasis, drafted (day), model, words, letter, path,
+    warnings and claims (what the checks found when it was drafted; see claims.check), flags (claims to check)}."""
     out = []
     for path in sorted(folder(store, key).glob("v*.md"), key=lambda p: int(p.stem[1:])):
         try:
@@ -129,18 +141,22 @@ def versions(store: Store, key: str) -> list[dict]:
         letter = path.read_text(encoding="utf-8")
         out.append({"version": int(path.stem[1:]), "tone": meta.get("tone", ""), "emphasis": meta.get("emphasis", ""),
                     "drafted": meta.get("drafted", ""), "model": meta.get("model", ""), "words": len(letter.split()),
-                    "letter": letter, "path": str(path)})
+                    "letter": letter, "path": str(path), "warnings": meta.get("warnings", []),
+                    "claims": meta.get("claims", []), "flags": sum(map(claims.flagged, meta.get("claims", [])))})
     return out
 
 
-def save(store: Store, key: str, letter: str, tone: str, emphasis: str, model: str) -> dict:
-    """Keep the letter as the next version (v1, v2...) and return it as versions() lists it."""
+def save(store: Store, key: str, letter: str, tone: str, emphasis: str, model: str, warnings: list[str] | None = None,
+         traced: list[dict] | None = None) -> dict:
+    """Keep the letter as the next version (v1, v2...), with what its checks found, and return it as versions()
+    lists it."""
     where = folder(store, key)
     where.mkdir(parents=True, exist_ok=True)
     n = max((v["version"] for v in versions(store, key)), default=0) + 1
     (where / f"v{n}.json").write_text(json.dumps({"tone": tone, "emphasis": emphasis, "model": model,
-                                                  "drafted": date.today().isoformat(), "digest": _digest(letter)},
-                                                 indent=1), encoding="utf-8")
+                                                  "drafted": date.today().isoformat(), "digest": _digest(letter),
+                                                  "warnings": warnings or [], "claims": traced or []},
+                                                 indent=1, ensure_ascii=False), encoding="utf-8")
     (where / f"v{n}.md").write_text(letter.strip() + "\n", encoding="utf-8")
     return versions(store, key)[-1]
 
@@ -207,12 +223,51 @@ def _emphasis(text: str) -> str:
             "facts):\n" + _fence("emphasis", text))
 
 
+def _traced(cfg: Config, letter: str, resume: str, bank: list[stories.Story], verify: bool) -> dict:
+    """{claims, flags, verified, claim_warnings}: claims.check on a letter, with a line when the local model's pass
+    didn't run, so a letter checked by the code alone never looks fully checked."""
+    got = claims.check(cfg, letter, resume, bank, use_model=verify)
+    notes = got["warnings"]
+    if verify and got["claims"] and not got["verified"]:
+        notes.append("The local model's claim check gave no answer: only the code's checks ran. Read each claim "
+                     "against your resume before you use the letter.")
+    return {"claims": got["claims"], "flags": sum(map(claims.flagged, got["claims"])), "verified": got["verified"],
+            "claim_warnings": notes}
+
+
+def check_letter(cfg: Config, store: Store, key: str, letter: str | None = None, verify: bool = True) -> dict:
+    """The same checks a draft gets, on a letter already written: the newest saved version, or `letter` (one you
+    edited or sent). {key, company, title, version (the saved one checked, None for given text), letter, warnings,
+    claims, flags, verified}. Nothing is saved. ValueError when there's no letter to check."""
+    job, _ = store.find(key)
+    posting = store.linked(job) or job
+    version = None
+    if letter is None:
+        if not (saved := versions(store, job.key)):
+            raise ValueError(f"{job.display_company}: {job.title} has no saved letter: draft one or give a file")
+        letter, version = saved[-1]["letter"], saved[-1]["version"]
+    bank = stories.load(cfg.stories)
+    resume = resume_text(resume_for(cfg, store, job))
+    out = {"key": job.key, "company": job.display_company, "title": job.title, "version": version,
+           "letter": letter.strip(), "warnings": []}
+    if not resume.strip():
+        out.update(warnings=["No resume text was found: there is nothing to check the letter against."], claims=[],
+                   flags=0, verified=False)
+        return out
+    out["warnings"] = review(letter, job.display_company, "\n".join([resume, posting.to_text(),
+                                                                     *(s.text() for s in bank)]), bank)
+    out.update(_traced(cfg, letter, resume, bank, verify))
+    out["warnings"] += out.pop("claim_warnings")
+    return out
+
+
 def draft(cfg: Config, store: Store, key: str, tone: str = DEFAULT_TONE, emphasis: str = "",
-          prefer: list[str] | None = None, keep: bool = True) -> dict:
+          prefer: list[str] | None = None, keep: bool = True, verify: bool = True) -> dict:
     """The letter for a job: {key, company, title, tone, emphasis, letter, warnings, model, local, drafted, version,
-    path, changes (a unified diff against the previous version, "" with none)}. keep=False writes nothing to disk.
-    `letter` is "" when nothing was drafted (no model), with the why in warnings. prefer: story ids to lead with.
-    ValueError for a tone not in TONES or a job with no posting text."""
+    path, changes (a unified diff against the previous version, "" with none), claims, flags, verified (see
+    _traced)}. keep=False writes nothing to disk. `letter` is "" when nothing was drafted (no model), with the why in
+    warnings. prefer: story ids to lead with. verify=False skips the local model's claim pass (the code's checks
+    still run). ValueError for a tone not in TONES or a job with no posting text."""
     if tone not in TONES:
         raise ValueError(f"tone must be one of {', '.join(TONES)}")
     job, _ = store.find(key)
@@ -228,7 +283,7 @@ def draft(cfg: Config, store: Store, key: str, tone: str = DEFAULT_TONE, emphasi
     resume = resume_text(resume_for(cfg, store, job))
     out = {"key": job.key, "company": job.display_company, "title": job.title, "tone": tone, "emphasis": emphasis,
            "letter": "", "warnings": [], "model": None, "local": True, "drafted": False, "version": None,
-           "path": "", "changes": ""}
+           "path": "", "changes": "", "claims": [], "flags": 0, "verified": False}
     if not resume.strip():
         out["warnings"].append("No resume text was found: the letter has nothing of yours to stand on. Tailor or set "
                                "one first.")
@@ -237,7 +292,7 @@ def draft(cfg: Config, store: Store, key: str, tone: str = DEFAULT_TONE, emphasi
                            posting=_fence("posting", posting.to_text()[:MAX_POSTING]), resume=_fence("resume", resume),
                            stories=_fence("stories", "\n\n".join(s.text() for s in bank)) if bank else "None yet.")
     try:
-        text, where = writer.complete(cfg, prompt, ASK, MAX_TOKENS)
+        text, where = writer.complete(cfg, prompt, ASK, MAX_TOKENS, local=True)
     except chat.ChatUnavailable as e:
         out["warnings"].append(f"No draft: {str(e).rstrip('.')}.")
         return out
@@ -252,9 +307,11 @@ def draft(cfg: Config, store: Store, key: str, tone: str = DEFAULT_TONE, emphasi
     out.update(letter=letter, drafted=True)
     out["warnings"] += review(letter, job.display_company, "\n".join([resume, posting.to_text(), emphasis,
                                                                       *(s.text() for s in bank)]), bank)
+    out.update(_traced(cfg, letter, resume, bank, verify))
+    out["warnings"] += out.pop("claim_warnings")
     if keep:
         before = versions(store, job.key)
-        saved = save(store, job.key, letter, tone, emphasis, where["model"])
+        saved = save(store, job.key, letter, tone, emphasis, where["model"], out["warnings"], out["claims"])
         out.update(version=saved["version"], path=saved["path"])
         if before:
             out["changes"] = unified(before[-1]["letter"], letter, f"v{before[-1]['version']}",
@@ -304,12 +361,24 @@ def render(got: dict) -> str:
     return "\n\n".join(parts)
 
 
+def render_check(got: dict) -> str:
+    """A letter's check as `jobwatch cover --check` prints it: how many claims trace, then what to look at."""
+    what = f"v{got['version']}" if got["version"] else "the letter given"
+    n, bad = len(got["claims"]), got["flags"]
+    head = (f"{got['company']}: {got['title']}  ({what}): {n} claim sentence{'s' * (n != 1)}, "
+            f"{bad} to check" + ("" if got["verified"] else ", code checks only"))
+    return "\n\n".join([head, *(f"Warning: {w}" for w in got["warnings"])] if got["warnings"] else
+                       [head, "Every claim traces to a line of your resume or stories."])
+
+
 def render_versions(vs: list[dict]) -> str:
     """The saved versions, one per line."""
     if not vs:
         return "No letters drafted for this job yet."
     return "\n".join(f"v{v['version']}  {v['drafted']}  {v['tone'] or '?'}  {v['words']} words"
-                     + (f"  leaning on: {v['emphasis']}" if v["emphasis"] else "") for v in vs)
+                     + (f"  leaning on: {v['emphasis']}" if v["emphasis"] else "")
+                     + (f"  {v['flags']} claim{'s' * (v['flags'] != 1)} to check" if v.get("flags") else "")
+                     for v in vs)
 
 
 def render_side_by_side(cmp: dict, width: int = 38) -> str:
