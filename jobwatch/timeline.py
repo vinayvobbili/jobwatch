@@ -6,20 +6,22 @@ that says no more), day, time, length, who, mode, outcome, note, and where it ca
   next_step  written when `mark --next` / `--round` sets or moves the next step: the step's meeting is kept as a
              scheduled round, and when the step is replaced a round whose time has passed becomes done
   you        added or edited by hand (the Details dialog, `jobwatch rounds`, the MCP tool)
-  inferred   proposed from the dated History lines by `jobwatch rounds --backfill`, written only on --apply
-A round the person deleted, or an offer they put away, is remembered by day and kind (store.declined_rounds), so
-the same line doesn't offer it again.
+  inferred   proposed from the dated History lines when the person asked (`jobwatch rounds --backfill`, the
+             Details dialog's From notes), written only on --apply or their press
+A round the person deleted is remembered by day and kind (store.declined_rounds), so its line doesn't propose it
+again. Nothing offers past rounds unasked.
 
 `build` joins the stored rounds with the meeting the application's next step names right now (so an application
 that was never synced shows its next round too) and says which round is next. `infer` reads the dated History
-lines for rounds that were held; it only proposes, nothing here writes."""
+lines for rounds that were held; it only proposes, nothing here writes. `weighed` checks the proposals against the
+other applications at the same company, so one meeting is never counted twice."""
 
 from __future__ import annotations
 
 import re
 from datetime import date, datetime, timedelta
 
-from . import ics, rounds
+from . import dupes, ics, rounds
 from .store import ENDED, OVER, STAGES
 
 STATES = ("scheduled", "done")
@@ -398,18 +400,20 @@ def infer(rec: dict, today: date | None = None) -> list[dict]:
     sentence only lists rounds had with their days (_recap). The day is the one inside the sentence ("the 11/13
     call"), else the line's own; a future day is never a held round. `who` is the people after "with"; the sentence
     itself is kept (shortened) as the note."""
-    return [p for p, _, _ in _read(rec, today)]
+    return [p for p, *_ in _read(rec, today)]
 
 
-def _read(rec: dict, today: date | None = None) -> list[tuple[dict, set[str], bool]]:
-    """infer's proposals, each with what says it may be a round already had: the days its sentences name, and
-    whether they only point back at one."""
+def _read(rec: dict, today: date | None = None) -> list[tuple[dict, set[str], bool, int]]:
+    """infer's proposals, each with what says it may be a round already had (the days its sentences name, and
+    whether they only point back at one) and how many days after the round its first line was written."""
     today = today or date.today()
     found: list[dict] = []
     named: list[set[str]] = []
     back: list[bool] = []
+    late: list[int] = []
 
-    def add(kind: str, on: date, who: str, mode: str, outcome: str, note: str, days: set[str], points_back: bool):
+    def add(kind: str, on: date, who: str, mode: str, outcome: str, note: str, days: set[str], points_back: bool,
+            after: int):
         at = next((i for i, r in enumerate(found) if r["day"] == on.isoformat() and _compatible(r["kind"], kind)),
                   None)
         if at is not None:
@@ -417,12 +421,14 @@ def _read(rec: dict, today: date | None = None) -> list[tuple[dict, set[str], bo
             same["kind"], same["who"] = same["kind"] or kind, same["who"] or who
             named[at] |= days
             back[at] = back[at] and points_back
+            late[at] = min(late[at], after)
             return
         found.append({"kind": kind, "state": "done", "day": on.isoformat(), "time": "", "length": None,
                       "who": who, "mode": mode, "outcome": outcome, "note": note[:MAX_NOTE].rstrip(),
                       "source": "inferred"})
         named.append(days)
         back.append(points_back)
+        late.append(after)
 
     for day_text, text in _entries(rec.get("note")):
         lead = _LEAD_DAY.match(text)
@@ -433,7 +439,8 @@ def _read(rec: dict, today: date | None = None) -> list[tuple[dict, set[str], bo
             if listed := _recap(sentence, logged):
                 for kind, on, words in listed:
                     if on <= today:
-                        add(kind, on, who_from_text(words), mode_from_text(words), "", words, {on.isoformat()}, False)
+                        add(kind, on, who_from_text(words), mode_from_text(words), "", words, {on.isoformat()}, False,
+                            (logged - on).days)
                 continue
             kind = kind_from_text(sentence)
             if _SETTING_UP.search(sentence) or not _says_held(sentence, kind):
@@ -452,8 +459,8 @@ def _read(rec: dict, today: date | None = None) -> list[tuple[dict, set[str], bo
                 sentence) else "Went well" if _WELL.search(sentence) else ""
             add(kind, on, who_from_text(sentence), mode_from_text(sentence), outcome, plain,
                 {d.isoformat() for d in inside},
-                _only_points_back(sentence, kind) or _reported(" ".join(sentences[:n]), sentence))
-    return sorted(zip(found, named, back, strict=True), key=lambda x: x[0]["day"])
+                _only_points_back(sentence, kind) or _reported(" ".join(sentences[:n]), sentence), (logged - on).days)
+    return sorted(zip(found, named, back, late, strict=True), key=lambda x: x[0]["day"])
 
 
 def _already_had(proposal: dict, named: set[str], points_back: bool, had: list[dict]) -> bool:
@@ -473,14 +480,119 @@ def new_proposals(rec: dict, stored: list[dict], today: date | None = None,
                   declined: list[dict] | tuple = ()) -> list[dict]:
     """infer's proposals the application doesn't have yet: no round of a compatible kind (the same, or none either
     side) stored, named by its next step or proposed from an earlier line, on that day or on an earlier one the line
-    refers back to. `declined` are the rounds the person said no to (store.declined_rounds: one they deleted, an
-    offer they put away), which count the same way."""
+    refers back to. `declined` are the rounds the person deleted (store.declined_rounds), which count the same way.
+    This looks at the one application only: `weighed` also looks at the others at its company."""
+    return [p for p, _ in _new(rec, stored, today, declined)]
+
+
+def _new(rec: dict, stored: list[dict], today: date | None, declined: list[dict] | tuple) -> list[tuple[dict, int]]:
+    """new_proposals, each with how many days after the round its first line was written."""
     had = [*stored, *live_meetings(rec, today), *declined]
-    out: list[dict] = []
-    for proposal, named, points_back in _read(rec, today):
-        if not _already_had(proposal, named, points_back, [*had, *out]):
-            out.append(proposal)
+    out: list[tuple[dict, int]] = []
+    for proposal, named, points_back, late in _read(rec, today):
+        if not _already_had(proposal, named, points_back, [*had, *(p for p, _ in out)]):
+            out.append((proposal, late))
     return out
+
+
+# -- one call, one round: what is already counted on another application at the same company
+
+ONCE = ("recruiter_screen", "hiring_manager", "offer_call")  # kinds a process seldom has twice
+
+
+def _people(who: str | None) -> list[list[str]]:
+    return [words for name in (who or "").split(",") if (words := name.lower().split())]
+
+
+def _same_person(a: list[str], b: list[str]) -> bool:
+    """Whether two names can be one person's: the same first name, and the same last one when both give it."""
+    return a[0] == b[0] and (len(a) == 1 or len(b) == 1 or a[-1] == b[-1])
+
+
+def match(a: dict, b: dict) -> str:
+    """Whether two rounds recorded on two applications are one meeting. "same": one day, kinds that agree (equal, or
+    either of no known kind) and a person in both (a first name counts for the full name). "maybe": one day, and
+    either a person in both under two kinds, or kinds that agree where one of them names nobody. "" otherwise."""
+    if not a.get("day") or a.get("day") != b.get("day"):
+        return ""
+    ours, theirs = _people(a.get("who")), _people(b.get("who"))
+    shared = any(_same_person(x, y) for x in ours for y in theirs)
+    kinds = _compatible(a.get("kind") or "", b.get("kind") or "")
+    if shared:
+        return "same" if kinds else "maybe"
+    return "maybe" if kinds and not (ours and theirs) else ""
+
+
+def _by_company(rows: list[tuple]) -> list[list[tuple]]:
+    groups: dict[str, list[tuple]] = {}
+    for job, rec in rows:
+        groups.setdefault(dupes.name_key(job.display_company) or job.key, []).append((job, rec))
+    return list(groups.values())
+
+
+def _elsewhere(group: list[tuple], key: str, every: dict[str, list[dict]]) -> list[tuple]:
+    """(job, record, round) for each stored round of the other applications of one company."""
+    return [(job, rec, r) for job, rec in group if job.key != key for r in every.get(job.key, [])]
+
+
+def counted_elsewhere(store, rows: list[tuple], proposals_by_key: dict[str, list[dict]]) -> dict[str, list[dict]]:
+    """`proposals_by_key` without the ones that are already a round of another application at the same company."""
+    every_row = store.applications()
+    every = store.rounds_for([j.key for j, _ in every_row])
+    others = {job.key: _elsewhere(group, job.key, every) for group in _by_company(every_row) for job, _ in group}
+    return {job.key: [p for p in proposals_by_key.get(job.key, [])
+                      if not any(match(p, r) == "same" for _, _, r in others.get(job.key, []))] for job, _ in rows}
+
+
+def _other(job, rec: dict) -> str:
+    return f"your other {job.display_company} application, {job.title} ({rec['status']})"
+
+
+def _doubt(proposal: dict, job, rec: dict, mine: list[dict], others: list[tuple], group: list[tuple]) -> str:
+    """Why a proposal may be a round that is counted already, in words; "" when nothing says so."""
+    if there := next(((j, r, x) for j, r, x in others if match(proposal, x)), None):
+        j, r, x = there
+        return f"May already be recorded: {label(x['kind'])} that day on {_other(j, r)}"
+    kind = proposal["kind"]
+    if had := next((r for r in mine if kind in ONCE and r["kind"] == kind and r["state"] == "done"), None):
+        who = f" with {had['who']}" if had.get("who") else ""
+        return f"This application already has a done round of this kind: {label(kind)}, {short_day(had['day'])}{who}"
+    applied = rec.get("applied_at")
+    if applied and proposal["day"] < applied and len(group) > 1:
+        return (f"Dated before you applied for this role ({short_day(applied)}), and you have another application at "
+                f"{job.display_company}")
+    return ""
+
+
+def weighed(store, today: date | None = None) -> list[tuple]:
+    """(job, record, proposed rounds) for every application, in store.applications() order, each weighed against the
+    others at its company. A round already recorded on one of them (`match` "same") is left out: one call is never
+    counted twice. One that only may be counted already carries `unsure`, the reason: it is shown unticked and
+    written only when asked for. Of two applications whose notes give one call that neither records yet, the one
+    that wrote it down soonest keeps it sure. Rounds the person deleted stay out."""
+    rows = store.applications()
+    keys = [j.key for j, _ in rows]
+    every, declined = store.rounds_for(keys), store.declined_rounds(keys, "deleted")
+    out: dict[str, list[dict]] = {}
+    for group in _by_company(rows):
+        pending = []
+        for job, rec in group:
+            mine, others = every.get(job.key, []), _elsewhere(group, job.key, every)
+            out[job.key] = []
+            for proposal, late in _new(rec, mine, today, declined.get(job.key, [])):
+                if any(match(proposal, r) == "same" for _, _, r in others):
+                    continue
+                if doubt := _doubt(proposal, job, rec, mine, others, group):
+                    proposal["unsure"] = doubt
+                out[job.key].append(proposal)
+                pending.append((bool(doubt), late, len(pending), job, rec, proposal))
+        offered: list[tuple] = []
+        for *_, job, rec, proposal in sorted(pending, key=lambda x: x[:3]):
+            if "unsure" not in proposal:
+                if twin := next(((j, r) for j, r, p in offered if j.key != job.key and match(proposal, p)), None):
+                    proposal["unsure"] = f"May be the same as the round your notes give on {_other(*twin)}: add it once"
+            offered.append((job, rec, proposal))
+    return [(job, rec, out[job.key]) for job, rec in rows]
 
 
 # -- with the store
@@ -528,27 +640,17 @@ def summaries(store, rows: list[tuple], tls: dict[str, dict] | None = None) -> d
     return out
 
 
-def found_counts(store, rows: list[tuple]) -> dict:
-    """How many rounds the notes could add, and to how many of these applications: for the Applications page's
-    one dismissible line. `proposals` says which they are (key, day, kind), so "Not now" puts away just those."""
-    keys = [j.key for j, _ in rows]
-    every, declined = store.rounds_for(keys), store.declined_rounds(keys)
-    found = [{"key": j.key, "day": p["day"], "kind": p["kind"]} for j, rec in rows
-             for p in new_proposals(rec, every.get(j.key, []), declined=declined.get(j.key, []))]
-    return {"rounds": len(found), "applications": len({f["key"] for f in found}), "proposals": found}
-
-
 def payload(store, job, rec: dict) -> dict:
     """The Details dialog's rounds: the timeline (`next` is the number of the next round), what each kind is, and
-    the rounds the History lines could add (`proposed`: offered, never written without a click)."""
+    whether there are notes to look in for rounds (`from_notes`). Nothing is read from them until the person asks:
+    a round that was never recorded is not offered on its own."""
     store.sync_rounds(job.key)  # the next step's meeting has a row of its own, so it can be edited
     stored = store.rounds_for([job.key]).get(job.key, [])
     tl = build(rec, stored, job.description)
     return {**tl, "next": tl["next"]["number"] if tl["next"] else None,
             "kinds": [{"id": k, "label": v[0], "help": KIND_HELP[k]} for k, v in rounds.ROUNDS.items()]
             + [{"id": "", "label": "Other interview or call", "help": KIND_HELP[""]}],
-            "proposed": [] if rec.get("status") not in STAGES else new_proposals(
-                rec, stored, declined=store.declined_rounds([job.key]).get(job.key, []))}
+            "from_notes": rec.get("status") in STAGES and bool(rec.get("note"))}
 
 
 def change(store, key: str, action: str, round_id: int | None = None, **fields) -> dict:
@@ -596,16 +698,12 @@ def flag_next(store, key: str, final: bool) -> int:
     return nxt["id"]
 
 
-def proposals(store, only: list[str] | None = None, today: date | None = None,
-              offered: bool = False) -> list[tuple[str, dict, list[dict]]]:
-    """The backfill: (key, record, proposed rounds) for each application, or just those named (`only`). A round the
-    person deleted is never proposed again. With `offered` (the page's offer) the ones put away with "Not now" are
-    left out too; asked for outright (`jobwatch rounds --backfill`) they are still listed."""
+def proposals(store, only: list[str] | None = None,
+              today: date | None = None) -> list[tuple[str, dict, list[dict]]]:
+    """The backfill, run only when asked for (`jobwatch rounds --backfill`, the Details dialog's From notes):
+    (key, record, proposed rounds) for each application, or just those named (`only`), as `weighed` gives them."""
     keys = {store.find(k)[0].key for k in only} if only else None
-    rows = [(j, r) for j, r in store.applications() if keys is None or j.key in keys]
-    every = store.rounds_for([j.key for j, _ in rows])
-    declined = store.declined_rounds([j.key for j, _ in rows], None if offered else "deleted")
-    return [(j.key, r, new_proposals(r, every.get(j.key, []), today, declined.get(j.key, []))) for j, r in rows]
+    return [(j.key, r, props) for j, r, props in weighed(store, today) if keys is None or j.key in keys]
 
 
 def unsupported(store, only: list[str] | None = None, today: date | None = None,
@@ -625,7 +723,7 @@ def unsupported(store, only: list[str] | None = None, today: date | None = None,
             out.append((job.key, rec, written))
             continue
         own, kept = [r for r in stored if r.get("source") != "inferred"], []
-        for proposal, named, points_back in _read(rec, today):
+        for proposal, named, points_back, _ in _read(rec, today):
             if not _already_had(proposal, named, points_back, [*own, *kept]):
                 kept.append(proposal)
         gone = [r for r in written if not any(p["day"] == r.get("day") and _compatible(p["kind"], r["kind"])
@@ -649,26 +747,49 @@ def unsupported_text(found: list[tuple[str, dict, list[dict]]], listed: bool = F
                       "`jobwatch rounds KEY --delete ID` takes a false one out."])
 
 
-def dismiss(store, offers: list[dict]) -> int:
-    """Put offered rounds away ("Not now"), each by its job's key, day and kind as it was offered: the page doesn't
-    offer them again. A line of the notes that says something else (another day, another kind) is offered as usual.
-    Returns how many; ValueError when one isn't a proposal, with nothing kept."""
-    if not (isinstance(offers, list) and offers and all(
-            isinstance(o, dict) and all(isinstance(o.get(k), str) for k in ("key", "day", "kind")) for o in offers)):
-        raise ValueError("send the proposals to put away: each one's key, day and kind")
-    clean = [(store.find(o["key"])[0].key, date.fromisoformat(o["day"]).isoformat(), rounds.check(o["kind"]))
-             for o in offers]
-    store.decline_rounds(clean, "dismissed")
-    return len(clean)
+def recorded_twice(store, only: list[str] | None = None) -> list[tuple[str, tuple, tuple]]:
+    """Done rounds that look counted twice, on two applications at one company, where at least one was written from
+    notes: (how sure: "same" or "maybe", (job, record, round), the same for the other). Reads only."""
+    keys = {store.find(k)[0].key for k in only} if only else None
+    rows = store.applications()
+    every = store.rounds_for([j.key for j, _ in rows])
+    out = []
+    for group in _by_company(rows):
+        done = [(j, r, x) for j, r in group for x in every.get(j.key, []) if x["state"] == "done"]
+        for n, a in enumerate(done):
+            for b in done[n + 1:]:
+                if a[0].key == b[0].key or "inferred" not in (a[2]["source"], b[2]["source"]):
+                    continue
+                if (how := match(a[2], b[2])) and (keys is None or keys & {a[0].key, b[0].key}):
+                    out.append((how, a, b))
+    return sorted(out, key=lambda x: (x[1][2]["day"], x[1][0].key, x[2][0].key))
 
 
-def apply(store, found: list[tuple[str, dict, list[dict]]]) -> int:
-    """Write the proposals (source inferred). Returns how many rounds."""
+def twice_text(found: list[tuple[str, tuple, tuple]]) -> str:
+    """`jobwatch rounds --recheck`: the rounds that look counted twice, "" when none do."""
+    if not found:
+        return ""
+    out = ["Counted twice? Rounds on two applications at one company:"]
+    for how, a, b in found:
+        out.append(f"{a[0].display_company}, {short_day(a[2]['day'])}: "
+                   f"{'the same meeting' if how == 'same' else 'possibly the same meeting'}")
+        for job, rec, r in (a, b):
+            out += [f"{job.key}  ({rec['status']})", round_line(r)]
+    n = len(found)
+    out.append(f"{n} pair{'s' * (n != 1)}. Nothing is changed: `jobwatch rounds KEY --delete ID` takes one out.")
+    return "\n".join(out)
+
+
+def apply(store, found: list[tuple[str, dict, list[dict]]], unsure: bool = False) -> int:
+    """Write the proposals (source inferred): the ones that may be counted already (`unsure`) only when `unsure`
+    says to. Returns how many rounds."""
     n = 0
     for key, _, props in found:
         for p in props:
-            store.add_round(key, source="inferred", **{k: v for k, v in p.items() if k != "source"})
-            n += 1
+            if unsure or not p.get("unsure"):
+                store.add_round(key, source="inferred",
+                                **{k: v for k, v in p.items() if k not in ("source", "unsure")})
+                n += 1
     return n
 
 
@@ -698,13 +819,20 @@ def text(title: str, tl: dict) -> str:
     return "\n".join([title, *(round_line(r) for r in tl["items"]), later])
 
 
-def backfill_text(found: list[tuple[str, dict, list[dict]]], applied: bool) -> str:
-    """The backfill's proposals, for each application (key, rec, proposals): what would be written, or was."""
+def backfill_text(found: list[tuple[str, dict, list[dict]]], applied: bool, unsure: bool = False) -> str:
+    """The backfill's proposals, for each application (key, rec, proposals): what would be written, or was (`unsure`:
+    the ones that may be counted already were written too)."""
     out = []
     for key, rec, props in found:
         if props:
-            out += [f"{key}  ({rec['status']})", *(round_line({**p, "id": None}) for p in props)]
-    n, total = sum(bool(p) for _, _, p in found), sum(len(p) for _, _, p in found)
+            out.append(f"{key}  ({rec['status']})")
+            for p in props:
+                out.append(round_line({**p, "id": None}))
+                if why := p.get("unsure"):
+                    fate = "written anyway" if applied and unsure else "not written without --unsure"
+                    out.append(f"           {fate}: {why}")
+    counted = [[p for p in props if unsure or not applied or not p.get("unsure")] for _, _, props in found]
+    n, total = sum(map(bool, counted)), sum(map(len, counted))
     head = f"{total} round(s) in {n} of {len(found)} application(s) " + ("written." if applied else
            "proposed. Nothing is written: look them over, then `jobwatch rounds --backfill --apply --only KEY...`.")
     return "\n".join([*out, head])

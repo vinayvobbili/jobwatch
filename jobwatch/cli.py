@@ -2124,13 +2124,15 @@ def cmd_rounds(args, cfg, store):
                 raise ValueError("--recheck only reads: leave --backfill and --apply out")
             found = timeline.unsupported(store, args.only, listed=args.all_written)
             print(timeline.unsupported_text(found, args.all_written))
+            if twice := timeline.twice_text(timeline.recorded_twice(store, args.only)):
+                print(twice)
             return
         if args.apply and not args.only:
             raise ValueError("--apply writes only for the keys named: --apply --only KEY...")
         found = timeline.proposals(store, args.only)
         if args.apply and not args.dry_run:
-            timeline.apply(store, found)
-        print(timeline.backfill_text(found, args.apply and not args.dry_run))
+            timeline.apply(store, found, args.unsure)
+        print(timeline.backfill_text(found, args.apply and not args.dry_run, args.unsure))
         return
     if len(args.keys) != 1:
         raise ValueError("give the one application: jobwatch rounds KEY")
@@ -3811,13 +3813,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_notes)
 
     p = sub.add_parser("rounds", help="an application's interview rounds: the done ones, the next one and what isn't "
-                       "scheduled yet; add, edit, finish or delete one; --backfill proposes done rounds from the "
-                       "History lines in your notes",
+                       "scheduled yet; add, edit, finish or delete one; --backfill, when you ask, proposes done rounds "
+                       "from the History lines in your notes",
                        description="Rounds are written when `mark --next` (with --round) sets or moves the next step: "
                        "once its time has passed and the step is replaced, the round is done. Add one that "
                        "happened or is booked with --add. --backfill reads the dated History lines of every "
                        "application for rounds that were held and only proposes them (a dry run); --apply "
-                       "--only KEY... writes the ones for those applications, marked as inferred.")
+                       "--only KEY... writes the ones for those applications, marked as inferred. A round already "
+                       "recorded on another application at the same company isn't proposed; one that only may be "
+                       "counted already says why, and is written only with --unsure.")
     kinds = [*ROUNDS, "other"]
     p.add_argument("keys", nargs="*", metavar="KEY",
                    help="the application: key, posting id, or company when it names one")
@@ -3845,13 +3849,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--backfill", action="store_true", help="propose done rounds from the dated History lines of "
                    "every application (or those in --only): a dry run unless --apply")
     p.add_argument("--recheck", action="store_true", help="list the rounds written from your notes that the notes no "
-                   "longer read as saying (read-only)")
+                   "longer read as saying, and the ones that look counted on two applications at one company "
+                   "(read-only)")
     p.add_argument("--all", dest="all_written", action="store_true", help="with --recheck: every round written from "
                    "your notes, to look through")
     p.add_argument("--only", nargs="+", metavar="KEY", help="with --backfill or --recheck: just these applications")
     p.add_argument("--apply", action="store_true", help="with --backfill and --only: write the proposals")
     p.add_argument("--dry-run", action="store_true", help="with --backfill: write nothing (the default without "
                    "--apply)")
+    p.add_argument("--unsure", action="store_true", help="with --backfill --apply: also write the rounds that may be "
+                   "counted already")
     p.set_defaults(func=cmd_rounds)
 
     p = sub.add_parser("notify-closed", help="one macOS popup summing up the postings of your applications and queued "

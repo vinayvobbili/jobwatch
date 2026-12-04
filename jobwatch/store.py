@@ -1923,9 +1923,9 @@ class Store:
             self.decline_rounds([(key, old["day"], old["kind"])], "deleted")
 
     def decline_rounds(self, items: list[tuple[str, str, str]], why: str):
-        """Remember rounds the person said no to, each (job key, day, kind), so they aren't proposed from the notes
-        again: `why` is "deleted" (they removed the round) or "dismissed" (they put the offer away). Deleted stays
-        deleted."""
+        """Remember rounds the person said no to, each (job key, day, kind): `why` is "deleted" (they removed the
+        round, so its line doesn't propose it again; it stays deleted). "dismissed" rows are what an earlier version
+        kept when an unasked offer was put away; nothing reads them now."""
         with self.db:
             self.db.executemany(
                 "INSERT INTO round_declined (key, day, kind, why, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT "

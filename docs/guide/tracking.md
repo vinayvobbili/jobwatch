@@ -602,26 +602,29 @@ contact](contacts.md#people-who-arent-on-linkedin) instead, and their `--url` li
 
 ### Rounds from your notes
 
-If you already kept notes, jobwatch can propose the rounds they describe. It reads the dated History lines for a round
+A round you schedule is kept as your next step changes. For rounds that were never recorded, jobwatch can read your
+notes **when you ask**: it never offers them on its own. It reads the dated History lines for a round
 that was held ("2026-11-12: Recruiter screen with Dana Lee done, went well") and skips lines about setting one up. A line
 that records a message (a thank-you, a follow-up, an email or text, "sent to the panel") is not a round, and neither is
 one that points back at a round you already have ("spoke with Dana after the panel"), or passes on how it went ("Dana
 wrote that the design interview went well" adds no second one). A line that says you did or handed in a CodeSignal,
 HackerRank, coding assessment or assignment, take-home or online assessment is proposed as a **coding assignment**; one
 that only names it, or says it was sent, is due, is awaited or is being put off, is not. A sentence that only lists
-rounds with their days ("Intro call with Dana 11/02, HM round 11/09") gives each. It only proposes: the Applications
-tab shows a dismissible "Found N rounds in your notes" line, **Review** lists them, and nothing is written until you
-press **Add**. Each added round is tagged "inferred from your notes" until you edit it.
+rounds with their days ("Intro call with Dana 11/02, HM round 11/09") gives each. It only proposes: **From notes** in
+an application's Details dialog lists what its notes add, and nothing is written until you press **Add**. Each added
+round is tagged "inferred from your notes" until you edit it. A round you delete is never proposed again.
 
-**Not now** (on the line or in the list, and Close or Esc there) puts those offers away for good, as does leaving an
-application unticked when you add the others. A round you delete is never proposed again. Only a line that says
-something new, another day or another kind of round, brings an offer back. From a terminal (`--backfill` still lists
-the ones you put away):
+One meeting is not counted twice. A round already recorded on another application at the same company (same day, the
+same person, a first name counting for the full one) is not proposed. One that only may be counted already starts
+unticked and says why: another application at the company has a round that day or gives the same call in its notes,
+this application already has a done recruiter screen, hiring manager or offer call, or the day is before you applied
+and you have another application there. From a terminal:
 
 ```
 jobwatch rounds --backfill                          # what it would add, for every application; writes nothing
 jobwatch rounds --backfill --apply --only KEY...    # write them for these applications only
-jobwatch rounds --recheck                           # rounds written from notes that no longer read as saying so
+jobwatch rounds --backfill --apply --unsure --only KEY...  # ... also the ones that may be counted already
+jobwatch rounds --recheck                           # rounds from notes no longer said, or counted twice
 jobwatch rounds --recheck --all                     # every round written from notes, to look through; both only read
 ```
 

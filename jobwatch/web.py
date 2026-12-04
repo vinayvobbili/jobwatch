@@ -2019,7 +2019,7 @@ class App:
             fits = store.scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id)) \
                 if cfg.resume and cfg.resume.is_file() else {}  # the card's fit chip and the fit sort
             places = appstatus.for_store(store, rows, found, date.today().isoformat(), interviewed)
-            return {"rounds_found": timeline.found_counts(store, rows), "stages": STAGES,
+            return {"stages": STAGES,
                     "reach_stages": reached.stages(), "layout": appstatus.layout(),
                     "today": date.today().isoformat(), "reminders": reminders.enabled(cfg),
                     "cold_days": cfg.quiet.cold, "sheets_base": self._sheets_base(store),
@@ -2280,31 +2280,35 @@ class App:
         return self._with_store(run)
 
     def get_rounds_found(self, q) -> dict:
-        """The done rounds the History lines of the applications could add, by application (see
-        timeline.proposals): offered, never written until post_rounds_found says which."""
+        """The done rounds one application's History lines could add, asked for from its Details dialog (see
+        timeline.proposals): nothing is written until post_rounds_found says which."""
+        key = (q.get("key") or [""])[0]
+
         def run(cfg, store):
-            return {"applications": [
-                {"key": key, "title": store.find(key)[0].title, "company": store.find(key)[0].display_company,
-                 "status": rec["status"], "rounds": [{**p, "label": timeline.label(p["kind"])} for p in props]}
-                for key, rec, props in timeline.proposals(store, offered=True) if props]}
+            try:
+                [(_, _, props)] = timeline.proposals(store, [key])
+            except (ValueError, KeyError) as e:
+                raise ApiError(str(e.args[0])) from None
+            return {"rounds": [{**p, "label": timeline.label(p["kind"])} for p in props]}
         return self._with_store(run)
 
     def post_rounds_found(self, body) -> dict:
-        """Write the proposed rounds for the applications in `keys` (source inferred), after the person ticked them."""
-        keys = body.get("keys")
-        if not (isinstance(keys, list) and keys and all(isinstance(k, str) for k in keys)):
-            raise ApiError("send the keys of the applications to add rounds to")
-        return self._with_store(lambda cfg, store: {
-            "added": timeline.apply(store, timeline.proposals(store, keys, offered=True))})
+        """Write the proposals the person ticked (source inferred): `rounds`, each by its day and kind, of the
+        application `key`."""
+        key, picked = body.get("key"), body.get("rounds")
+        if not (isinstance(key, str) and isinstance(picked, list) and picked and all(
+                isinstance(p, dict) and isinstance(p.get("day"), str) and isinstance(p.get("kind"), str)
+                for p in picked)):
+            raise ApiError("send the application's key and the rounds to add, each by day and kind")
+        wanted = {(p["day"], p["kind"]) for p in picked}
 
-    def post_rounds_dismiss(self, body) -> dict:
-        """"Not now" on the offer: the `proposals` shown (each by key, day and kind) aren't offered again (see
-        timeline.dismiss)."""
         def run(cfg, store):
             try:
-                return {"dismissed": timeline.dismiss(store, body.get("proposals"))}
+                found = timeline.proposals(store, [key])
             except (ValueError, KeyError) as e:
                 raise ApiError(str(e.args[0])) from None
+            chosen = [(k, rec, [p for p in props if (p["day"], p["kind"]) in wanted]) for k, rec, props in found]
+            return {"added": timeline.apply(store, chosen, unsure=True)}  # each one was ticked
         return self._with_store(run)
 
     def post_remind(self, body) -> dict:
@@ -3222,7 +3226,6 @@ ROUTES = {
     ("POST", "/api/rounds"): App.post_rounds,
     ("GET", "/api/rounds/found"): App.get_rounds_found,
     ("POST", "/api/rounds/found"): App.post_rounds_found,
-    ("POST", "/api/rounds/found/dismiss"): App.post_rounds_dismiss,
     ("POST", "/api/snooze"): App.post_snooze,
     ("POST", "/api/remind"): App.post_remind,
     ("POST", "/api/score"): App.post_score,

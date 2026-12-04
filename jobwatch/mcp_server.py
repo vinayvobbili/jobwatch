@@ -1282,11 +1282,11 @@ def get_rounds(key: Key) -> dict:
     """An application's interview rounds as a timeline: items in order, each with id, number, state (done; held:
     its time passed and no outcome is recorded yet; next; scheduled: a later one), kind and label, day, time,
     length (minutes), who (the people met), mode (Teams, Zoom, Phone, Onsite), outcome, note and source (next_step:
-    from its next step; you: added by hand; inferred: proposed from the notes and written only on request). Also
+    from its next step; you: added by hand; inferred: read from the notes when the person asked). Also
     done and held counts, number (which round the next one is), next (its number), typical (how many rounds the
-    posting says there are, a hint, not confirmed), chip (the one-line summary) and proposed (done rounds the
-    dated notes suggest, not yet written: offer them, don't add them unasked). Later rounds that aren't scheduled
-    are never listed. A round is written automatically when mark_job sets a next step with a round; use set_round
+    posting says there are, a hint, not confirmed) and chip (the one-line summary). Later rounds that aren't scheduled
+    are never listed, and past rounds that were never recorded are not suggested: don't offer to add them
+    unasked. A round is written automatically when mark_job sets a next step with a round; use set_round
     to add one that happened, correct one, record how one went, or delete one."""
     _, store = _open()
     try:

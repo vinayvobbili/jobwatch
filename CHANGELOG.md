@@ -6,7 +6,6 @@
   booked a pulsing ring, one whose time passed with no outcome an amber diamond, one not scheduled a grey dashed
   circle, and the final round's flag takes the same colour. The line beside them says it in words ("2 done · next:
   round 3, final"), each dot is named on hover and for screen readers, and the Details timeline uses the same colours.
-
 - Fixed: **some careers sites failed with CERTIFICATE_VERIFY_FAILED while they opened fine in a browser.** Some
   Pythons (the ones uv installs, on macOS) check against a certificate file that lacks newer roots. HTTPS and IMAP are
   now verified against the operating system's own trust store (new dependency: truststore); verification stays on and
@@ -14,6 +13,14 @@
 - New: **SAP SuccessFactors careers sites can be watched** as `sitemap:` boards: their job links (the title first, a
   long id last) and their pages' microdata are read, and a page saying the posting is gone counts as closed. When a
   lookup by name finds nothing, `jobs.<name>.com` and `careers.<name>.com` are tried for such a site.
+- Changed: **past rounds are no longer offered on their own.** The "Found N rounds in your notes" line on
+  Applications and in the Details dialog is gone, and the MCP `get_rounds` tool no longer returns `proposed`. Ask when
+  you want them: **From notes** in an application's Details dialog, or `jobwatch rounds --backfill`. A scheduled round
+  is still kept, and is done once its time has passed and the step is replaced.
+- Fixed: **rounds read from notes could count one call twice.** A round already recorded on another application at the
+  same company is no longer proposed; one that only may be counted already starts unticked, says why, and is written
+  from the command line only with `--unsure`. `jobwatch rounds --recheck` also lists rounds that look counted on two
+  applications. The dialog's singular and plural wording is fixed.
 - New: **`jobwatch place --alert-tags` corrects the jobs a LinkedIn alert's search tagged remote** while they name a
   city: a dry run until `--apply`, which sets hybrid or on-site where the job's own words say so and otherwise only
   drops the tag.

@@ -109,8 +109,8 @@ exactly what was sent.
   to the role, and leave sending to the user. It never invents a person.
 - `get_company`: everything tracked at one company, closed postings too.
 - `get_rounds`: an application's interview rounds as a timeline (done, next, and that later rounds aren't scheduled
-  yet; `proposed` lists rounds its notes suggest: offer them, never add them unasked). `set_round` adds, edits, marks
-  done or deletes one, only from what the user told you: never invent a round, a person or an outcome.
+  yet). Don't offer to add past rounds from the notes unasked. `set_round` adds, edits, marks done or deletes one,
+  only from what the user told you: never invent a round, a person or an outcome.
 - `get_comps`: the live opportunities (or any jobs and companies you name) side by side, with a rule-based
   suggestion (value only: the interview stage never changes it); explain its reasons and say what is missing. Its
   `timing` says when two live processes decide more than 14 days apart: pass it on. `set_comp` takes the user's own

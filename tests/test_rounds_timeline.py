@@ -182,6 +182,12 @@ def test_replacing_a_step_whose_time_passed_makes_the_round_done(store):
     assert [(r[1], r[2]) for r in rows(store)] == [("done", "hiring_manager")]
 
 
+def test_a_rejection_keeps_the_round_whose_time_passed(store):
+    store.track(KEY, next_step=f"Panel {at(-1)}", round="panel")
+    store.set_status([KEY], "rejected")
+    assert [(r[1], r[2]) for r in rows(store)] == [("scheduled", "panel")]  # kept, shown as held, not marked done
+
+
 def test_an_application_with_a_step_from_before_gets_its_round_when_the_step_changes(store):
     store.db.execute("UPDATE jobs SET next_step=?, round='panel' WHERE key=?", (f"Panel {at(-1)}", KEY))
     assert rows(store) == []  # nothing recorded yet: the timeline reads the step itself
@@ -568,38 +574,14 @@ def test_a_round_you_deleted_is_not_proposed_again(store):
     [r] = store.rounds_for([KEY])[KEY]
     timeline.change(store, KEY, "delete", r["id"])
     assert timeline.proposals(store, [KEY])[0][2] == []  # the line is still in the note
-    assert timeline.payload(store, *store.find(KEY))["proposed"] == []
-    assert timeline.found_counts(store, store.applications())["rounds"] == 0
-    store.add_note(KEY, "2026-11-12: Technical interview done.")  # another day, another round: offered
+    store.add_note(KEY, "2026-11-12: Technical interview done.")  # another day, another round: proposed
     assert [p["kind"] for p in timeline.proposals(store, [KEY])[0][2]] == ["technical"]
 
 
-def test_offers_put_away_stay_away_until_the_notes_say_something_new(store):
+def test_an_offer_put_away_in_an_earlier_version_is_still_listed_when_asked_for(store):
     store.add_note(KEY, f"2026-11-10: {SCREEN}")
-    found = timeline.found_counts(store, store.applications())
-    assert (found["rounds"], found["applications"]) == (1, 1)
-    assert timeline.dismiss(store, found["proposals"]) == 1
-    assert timeline.found_counts(store, store.applications()) == {"rounds": 0, "applications": 0, "proposals": []}
-    assert timeline.payload(store, *store.find(KEY))["proposed"] == []
-    assert timeline.proposals(store, [KEY], offered=True)[0][2] == []
-    assert len(timeline.proposals(store, [KEY])[0][2]) == 1  # asked for by name (`rounds --backfill`), still there
-    store.add_note(KEY, "2026-11-12: Technical interview done.")
-    assert [p["day"] for p in timeline.found_counts(store, store.applications())["proposals"]] == ["2026-11-12"]
-
-
-def test_putting_an_offer_away_does_not_undo_that_the_round_was_deleted(store):
-    store.add_note(KEY, f"2026-11-10: {SCREEN}")
-    timeline.apply(store, timeline.proposals(store, [KEY]))
-    timeline.change(store, KEY, "delete", store.rounds_for([KEY])[KEY][0]["id"])
-    timeline.dismiss(store, [{"key": KEY, "day": "2026-11-10", "kind": "recruiter_screen"}])
-    assert timeline.proposals(store, [KEY])[0][2] == []
-
-
-@pytest.mark.parametrize("bad", [None, [], "x", [{}], [{"key": KEY}], [{"key": KEY, "day": "soon", "kind": ""}],
-                                 [{"key": KEY, "day": "2026-11-10", "kind": "lunch"}]])
-def test_putting_offers_away_needs_each_ones_job_day_and_kind(store, bad):
-    with pytest.raises(ValueError):
-        timeline.dismiss(store, bad)
+    store.decline_rounds([(KEY, "2026-11-10", "recruiter_screen")], "dismissed")
+    assert len(timeline.proposals(store, [KEY])[0][2]) == 1
 
 
 def test_the_backfill_proposes_and_applies_only_for_the_keys_named(store, watchlist, capsys):
@@ -807,23 +789,25 @@ def test_the_details_rounds_and_the_lists_chip(watchlist, server):
     assert [k["id"] for k in r["kinds"]][:3] == ["recruiter_screen", "coding_assessment", "hiring_manager"]
     assert r["kinds"][-1]["id"] == ""
     assert all(k["help"] for k in r["kinds"])
-    assert [p["kind"] for p in r["proposed"]] == ["recruiter_screen"]
+    assert "proposed" not in r and r["from_notes"] is True  # nothing is offered until asked for
     [row] = [a for a in app.get_applications({})["applications"] if a["key"] == key]
     assert row["rounds"]["chip"].startswith("Round 1 of ? · next: Panel / onsite loop") and row["rounds"]["dots"] == [
         "next"]
 
 
-def test_the_page_adds_and_changes_rounds_and_offers_the_backfill(watchlist, server):
+def test_the_page_adds_and_changes_rounds_and_backfills_when_asked(watchlist, server):
     app = App(watchlist)
     key = app.post_add({"company": "Initech", "title": "Field Engineer", "status": "applied",
                         "note": "2026-11-12: Recruiter screen with Pat Kim done."})["key"]
     assert app.get_job({"key": [key]})["rounds"]["items"] == []  # a new application starts with none
-    assert [a["key"] for a in app.get_rounds_found({})["applications"]] == [key]
+    assert "rounds_found" not in app.get_applications({})  # no line on Applications offers them
+    [found] = app.get_rounds_found({"key": [key]})["rounds"]
+    assert (found["day"], found["label"]) == ("2026-11-12", "Recruiter screen")
     got = app.post_rounds({"key": key, "action": "add", "fields": {"kind": "other", "day": "2026-11-12",
                                                                      "who": "Pat Kim"}})
     [item] = got["items"]
     assert (item["label"], item["state"], item["who"]) == ("Interview", "done", "Pat Kim")
-    assert got["proposed"] == []  # it is there now
+    assert app.get_rounds_found({"key": [key]}) == {"rounds": []}  # it is there now
     got = app.post_rounds({"key": key, "action": "edit", "id": item["id"], "fields": {"kind": "technical"}})
     assert got["items"][0]["label"] == "Tech interview"
     with pytest.raises(ApiError, match="needs the round's id"):
@@ -831,25 +815,15 @@ def test_the_page_adds_and_changes_rounds_and_offers_the_backfill(watchlist, ser
     with pytest.raises(ApiError, match="no round"):
         app.post_rounds({"key": key, "action": "delete", "id": 99})
     assert app.post_rounds({"key": key, "action": "delete", "id": item["id"]})["items"] == []
-    assert app.post_rounds_found({"keys": [key]}) == {"added": 1}
+    pick = {"key": key, "rounds": [{"day": "2026-11-12", "kind": "recruiter_screen"}]}
+    assert app.post_rounds_found(pick) == {"added": 1}
     assert app.get_job({"key": [key]})["rounds"]["items"][0]["inferred"] is True
-    with pytest.raises(ApiError, match="send the keys"):
-        app.post_rounds_found({})
-
-
-def test_the_page_puts_an_offer_away(watchlist, server):
-    app = App(watchlist)
-    key = app.post_add({"company": "Initech", "title": "Field Engineer", "status": "applied",
-                        "note": "2026-11-12: Recruiter screen with Pat Kim done."})["key"]
-    offered = app.get_applications({})["rounds_found"]["proposals"]
-    assert offered == [{"key": key, "day": "2026-11-12", "kind": "recruiter_screen"}]
-    assert app.post_rounds_dismiss({"proposals": offered}) == {"dismissed": 1}
-    assert app.get_applications({})["rounds_found"]["rounds"] == 0
-    assert app.get_rounds_found({}) == {"applications": []}
-    assert app.get_job({"key": [key]})["rounds"]["proposed"] == []
-    assert app.post_rounds_found({"keys": [key]}) == {"added": 0}  # what was put away is never written by a click
-    with pytest.raises(ApiError, match="proposals"):
-        app.post_rounds_dismiss({})
+    assert app.post_rounds_found(pick) == {"added": 0}  # a second press writes nothing
+    for bad in ({}, {"key": key}, {"key": key, "rounds": []}, {"key": key, "rounds": ["x"]}):
+        with pytest.raises(ApiError, match="send the application's key"):
+            app.post_rounds_found(bad)
+    with pytest.raises(ApiError):
+        app.get_rounds_found({"key": ["nothing-by-this-name"]})
 
 
 def test_the_company_view_carries_each_jobs_summary(watchlist, server):
