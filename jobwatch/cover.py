@@ -253,7 +253,8 @@ def review(letter: str, company: str, evidence: str, bank: list[stories.Story]) 
         flags.append(f"It says what a story marks as not confirmed ({', '.join(said)}): take it out.")
     if "!" in letter:
         flags.append("It has an exclamation mark: cut it.")
-    if _PAY.search(letter):
+    unnamed = re.sub(re.escape(company), "", letter, flags=re.I) if company else letter  # "Initech Equity" isn't pay
+    if _PAY.search(unnamed):
         flags.append("It mentions pay, an offer or a rate: take it out.")
     if company and company.split()[0].lower() not in letter.lower():
         flags.append(f"It never names {company}.")

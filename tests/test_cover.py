@@ -146,6 +146,12 @@ def test_the_code_flags_what_the_model_got_wrong_and_leaves_the_text_alone(cfg, 
     assert got["letter"] == letter.strip()
 
 
+def test_a_company_named_with_a_pay_word_is_not_pay():
+    letter = "Hello,\n\nI like the platform work at Globex Equity Partners. " + "Words fill it. " * 40
+    assert not any("mentions pay" in w for w in cover.review(letter, "Globex Equity Partners", letter, []))
+    assert any("mentions pay" in w for w in cover.review(letter + "And equity.", "Globex Equity Partners", letter, []))
+
+
 def test_a_clean_letter_has_no_warnings(cfg, store, job, model):
     assert cover.draft(cfg, store, job.key)["warnings"] == []
 
