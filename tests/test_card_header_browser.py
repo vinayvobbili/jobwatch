@@ -118,16 +118,14 @@ def today(browser, server, jobs, watchlist):
     page.close()
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("width", WIDTHS)
-def test_no_chip_runs_under_the_ring_or_is_cut_and_the_ring_is_right_most(today, scheme, width, tmp_path):
-    today.emulate_media(color_scheme=scheme)
+def test_no_chip_runs_under_the_ring_or_is_cut_and_the_ring_is_right_most(today, width, tmp_path):
     today.set_viewport_size({"width": width, "height": 1000})
     today.wait_for_timeout(700)  # the cards' rise-in
     for name in today.variants:
         card = today.locator(f'[data-variant="{name}"]')
         got = card.evaluate(MEASURE)
-        where = f"{name} at {width} in {scheme}"
+        where = f"{name} at {width}"
         assert got["over"] == [], f"{where}: under the ring: {got['over']}"
         assert got["right"] == [], f"{where}: right of the ring's left edge: {got['right']}"
         assert got["clipped"] == [], f"{where}: text cut: {got['clipped']}"
@@ -137,7 +135,7 @@ def test_no_chip_runs_under_the_ring_or_is_cut_and_the_ring_is_right_most(today,
                 assert got["ring"][0] <= got["disc"][0] and got["disc"][2] <= got["ring"][2] + 0.5
         assert got["pageScroll"] <= 0, f"{where}: the card runs past the window"
     for name in ("every chip", "local model"):  # for a look by eye: pytest --basetemp=<dir> keeps them
-        shot = tmp_path / f"{name.replace(' ', '-')}-{scheme}-{width}.png"
+        shot = tmp_path / f"{name.replace(' ', '-')}-{width}.png"
         today.locator(f'[data-variant="{name}"]').screenshot(path=str(shot))
     assert today.errors == []
 

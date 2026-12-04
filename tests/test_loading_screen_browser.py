@@ -417,40 +417,26 @@ def test_the_panel_reads_in_both_themes(slow_today, scheme, dark):
     assert (sum(text) / 3 > 150) == dark                                # light text on dark, dark on light
 
 
-@pytest.mark.parametrize("accent", ["indigo", "amber", "green", "rose", "blue"])
-@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720))])
-def test_a_picture_of_the_panel_in_each_accent(slow_today, accent, view, scheme, size):
-    """JOBWATCH_SHOTS=<folder> saves loading-<view>-<accent>.png: the same panel with a tip of each accent."""
-    page = slow_today(color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
+@pytest.mark.skipif(not os.environ.get("JOBWATCH_SHOTS"), reason="only saves pictures: set JOBWATCH_SHOTS=<folder>")
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_pictures_of_the_panel(slow_today, scheme):
+    """JOBWATCH_SHOTS=<folder> saves the panel with a tip of each accent (loading-<scheme>-<accent>.png), with a usage
+    tip naming a page control (usage-<control>-<scheme>.png) and with each kind's label (label-<kind>-<scheme>.png)."""
+    page = slow_today(color_scheme=scheme, viewport={"width": 1280, "height": 720})
     page.clock.run_for(2000)
-    page.evaluate(f"""() => {{ const l = document.querySelector('main .wait-line'); l.dataset.accent = '{accent}';
-      l.replaceChildren(...waitTip(WAIT_LINES.filter(t => t.accent === '{accent}')[1])); }}""")
-    assert page.locator(f"{PANEL} .wait-line").get_attribute("data-accent") == accent
-    snap(page, f"loading-{view}-{accent}")
-
-
-@pytest.mark.parametrize("control", ["Score again", "Add note", "Mark rejected"])
-@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720))])
-def test_a_picture_of_the_panel_with_a_usage_tip(slow_today, view, scheme, size, control):
-    """JOBWATCH_SHOTS=<folder> saves usage-<control>-<view>.png: the panel with a tip naming a page control."""
-    page = slow_today(color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
-    page.clock.run_for(2000)
-    page.evaluate("""control => {
-      const l = document.querySelector('main .wait-line'), t = WAIT_LINES.find(t => t.control === control);
-      l.dataset.accent = t.accent; l.dataset.kind = t.kind; l.replaceChildren(...waitTip(t)); }""", control)
-    expect(page.locator(f"{PANEL} .wait-line strong")).to_have_text(control)
-    snap(page, f"usage-{control.lower().replace(' ', '-')}-{view}")
-
-
-@pytest.mark.parametrize("kind", ["hunt", "usage"])
-@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 720)), ("dark", "dark", (1280, 720))])
-def test_a_picture_of_the_panel_with_each_kinds_label(slow_today, kind, view, scheme, size):
-    """JOBWATCH_SHOTS=<folder> saves label-<kind>-<view>.png: the panel with the kind's label (Job hunt tip ...)."""
-    page = slow_today(color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
-    page.clock.run_for(2000)
-    page.evaluate(LABEL_SHOWN_JS, kind)
-    expect(page.locator(f"{PANEL} .wait-line .wait-kind")).to_have_text(LABELS[kind])
-    snap(page, f"label-{kind}-{view}")
+    for accent in ("indigo", "amber", "green", "rose", "blue"):
+        page.evaluate(f"""() => {{ const l = document.querySelector('main .wait-line'); l.dataset.accent = '{accent}';
+          l.replaceChildren(...waitTip(WAIT_LINES.filter(t => t.accent === '{accent}')[1])); }}""")
+        snap(page, f"loading-{scheme}-{accent}")
+    for control in ("Score again", "Add note", "Mark rejected"):
+        page.evaluate("""control => {
+          const l = document.querySelector('main .wait-line'), t = WAIT_LINES.find(t => t.control === control);
+          l.dataset.accent = t.accent; l.dataset.kind = t.kind; l.replaceChildren(...waitTip(t)); }""", control)
+        expect(page.locator(f"{PANEL} .wait-line strong")).to_have_text(control)
+        snap(page, f"usage-{control.lower().replace(' ', '-')}-{scheme}")
+    for kind in ("hunt", "usage"):
+        page.evaluate(LABEL_SHOWN_JS, kind)
+        snap(page, f"label-{kind}-{scheme}")
 
 
 def test_reduced_motion_keeps_the_panel_still(slow_today):

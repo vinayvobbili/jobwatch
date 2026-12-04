@@ -66,10 +66,9 @@ def open_at(page, width_setting, width, height, theme):
     page.wait_for_selector(".seg-ctl", state="attached")
 
 
-@pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("setting, width, height", SIZES)
-def test_every_control_on_today_fits_its_box(jobs, page, setting, width, height, theme):
-    open_at(page, setting, width, height, theme)
+def test_every_control_on_today_fits_its_box(jobs, page, setting, width, height):
+    open_at(page, setting, width, height, "light")
     found = audit(page)
     assert found["count"] >= 7, found  # Where, Fit score, No score yet, Top pay, No pay clue, Posted within, the sort
     assert found["problems"] == [], (setting, width, height, found["problems"])

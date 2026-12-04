@@ -18,7 +18,7 @@ from jobwatch.store import Store
 from .fake_audio import CLOUD, CONTEXT, LOCAL, PLAYER, speech, voice
 from .test_browser import assert_no_object_text, browser, jobs, sync_api, watchlist  # noqa: F401
 from .test_loading_screen_browser import snap
-from .test_pip_tricks_browser import HEAD, LOOK, PIP, THEMES
+from .test_pip_tricks_browser import HEAD, LOOK, PIP
 from .test_progressive_browser import Held
 
 expect = sync_api.expect
@@ -101,9 +101,8 @@ def test_nothing_is_read_until_play_is_pressed(opened, no_kokoro):
     silent(page)
 
 
-@pytest.mark.parametrize("name, look", THEMES)
-def test_a_voice_on_this_computer_reads_it_with_the_sentence_lit(opened, no_kokoro, name, look):
-    page = opened(**look)
+def test_a_voice_on_this_computer_reads_it_with_the_sentence_lit(opened, no_kokoro):
+    page = opened()
     page.locator(PLAY).click()
     state(page, "playing")
     lines = page.locator(LINES).all_inner_texts()
@@ -114,7 +113,7 @@ def test_a_voice_on_this_computer_reads_it_with_the_sentence_lit(opened, no_koko
     page.evaluate("__now.onend()")
     expect(page.locator(LIT)).to_have_text(lines[1])
     assert page.evaluate(SAID) == [[lines[0], "Samantha", True], [lines[1], "Samantha", True]]
-    snap(page, f"brief-playing-{name}")
+    snap(page, "brief-playing")
     page.locator(f"{BOX} .brief-pause").click()
     state(page, "paused")
     expect(page.locator(LIT)).to_have_text(lines[1])
@@ -159,9 +158,8 @@ def test_only_a_voice_that_says_it_runs_here_counts(opened, no_kokoro):
     assert page.evaluate(pick, [voice("Daniel", "en-GB"), voice("Ava (Premium)")]) == "Ava (Premium)"
 
 
-@pytest.mark.parametrize("name, look", THEMES)
-def test_kokoro_reads_it_where_it_is_and_the_wait_counts_seconds(opened, kokoro, name, look):
-    page = opened(hold="/api/brief/audio", **look)
+def test_kokoro_reads_it_where_it_is_and_the_wait_counts_seconds(opened, kokoro):
+    page = opened(hold="/api/brief/audio")
     page.locator(PLAY).click()
     state(page, "preparing")
     page.held.seen(page)
@@ -169,7 +167,7 @@ def test_kokoro_reads_it_where_it_is_and_the_wait_counts_seconds(opened, kokoro,
     expect(wait).to_contain_text("Making the voice on this computer")
     expect(wait).to_contain_text(re.compile(r"\d"))
     assert page.locator(LINES).count() >= 4                             # the words are there while the voice is made
-    snap(page, f"brief-preparing-{name}")
+    snap(page, "brief-preparing")
     page.held.release()
     state(page, "playing")
     expect(wait).to_be_hidden()

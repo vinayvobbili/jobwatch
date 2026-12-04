@@ -9,7 +9,7 @@ import pytest
 from .fake_audio import CONTEXT
 from .test_browser import assert_no_object_text, browser, jobs, sync_api, watchlist  # noqa: F401
 from .test_loading_screen_browser import snap
-from .test_pip_tricks_browser import HEAD, LOOK, PIP, THEMES, burst, play
+from .test_pip_tricks_browser import HEAD, LOOK, PIP, burst, play
 
 expect = sync_api.expect
 MUTE = f"{HEAD} button.pip-mute"
@@ -153,9 +153,8 @@ def test_the_speaker_in_the_bubble_mutes_pip_and_it_is_remembered(opened):
     assert tones(page) > 0
 
 
-@pytest.mark.parametrize("name, look", THEMES)
-def test_settings_mute_it_beside_the_mascot_setting(opened, name, look):
-    page = opened("settings", **look)
+def test_settings_mute_it_beside_the_mascot_setting(opened):
+    page = opened("settings")
     page.locator("#set-tab-today").click()
     field = page.locator("#set-display .sounds-ctl")
     expect(field).to_be_visible()
@@ -171,7 +170,7 @@ def test_settings_mute_it_beside_the_mascot_setting(opened, name, look):
     press_speaker(page)                                                              # the bubble's speaker says it too
     expect(field.locator("button.on")).to_have_text("On")
     field.scroll_into_view_if_needed()
-    snap(page, f"pip-sounds-settings-{name}")
+    snap(page, "pip-sounds-settings")
 
 
 @pytest.mark.parametrize("lasts", ["1.5s", "1.7s"])  # without the wait, both fail the way CI did

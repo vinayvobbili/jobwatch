@@ -82,10 +82,8 @@ def test_a_card_names_each_source_and_when_it_was_ingested_under_the_company(tod
     assert board.locator(".origin .src").all_inner_texts() == ["Greenhouse board"]
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("width", [1280, 1000])
-def test_the_source_line_stays_inside_its_card(today, scheme, width):
-    today.emulate_media(color_scheme=scheme)
+def test_the_source_line_stays_inside_its_card(today, width):
     today.set_viewport_size({"width": width, "height": 900})
     today.wait_for_timeout(700)
     mine = card(today, today.alerted)

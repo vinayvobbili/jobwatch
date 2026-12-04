@@ -126,7 +126,7 @@ def with_status(watchlist, status, keys=(ACME,)):
 
 # -- every tab -------------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("name, options", [*THEMES, ("wide", {"viewport": {"width": 1920, "height": 1000}})])
+@pytest.mark.parametrize("name, options", [THEMES[0], ("wide", {"viewport": {"width": 1920, "height": 1000}})])
 def test_every_tab_has_pip_in_the_same_spot_at_the_same_size(opened, name, options):
     page = opened(**options)
     seen, moods, bubbles = {}, {}, {}
@@ -274,12 +274,11 @@ def test_a_tab_that_cannot_load_has_a_worried_pip(opened, tab):
     assert fits(page, SAY)
 
 
-@pytest.mark.parametrize("name, options", THEMES)
 @pytest.mark.parametrize("tab", CALLS)
-def test_nothing_moves_as_the_data_arrives(opened, watchlist, tab, name, options):
+def test_nothing_moves_as_the_data_arrives(opened, watchlist, tab):
     if tab == "queue":  # (the usual queue, with something in it: its order's note stays under the headline)
         with_status(watchlist, "queued")
-    page = opened("company/Acme" if tab == "company" else tab, hold=CALLS[tab], **options)
+    page = opened("company/Acme" if tab == "company" else tab, hold=CALLS[tab])
     expect(page.locator(HEAD)).to_have_attribute("data-state", "loading")
     settle(page)
     before, height = spots(page), box(page, HEAD)["height"]

@@ -446,8 +446,7 @@ def open_company(page, name):
     reload(page)
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_a_company_page_folds_skipped_and_closed_jobs_into_one_closed_group(jobs, page, watchlist, scheme):
+def test_a_company_page_folds_skipped_and_closed_jobs_into_one_closed_group(jobs, page, watchlist):
     """Skipped jobs and closed postings leave the live cards for one dimmed "Closed (N)" group: collapsed by default,
     a click opens it, and whether it's open is remembered by the browser. The tiles above still count them."""
     store = Store(config.load(watchlist).state)
@@ -457,8 +456,7 @@ def test_a_company_page_folds_skipped_and_closed_jobs_into_one_closed_group(jobs
     store.confirm_closed(["lever:globex:aaaa-1111"])
     store.set_status(["lever:globex:bbbb-2222"], "skipped")
     store.close()
-    page.emulate_media(color_scheme=scheme)
-    group, head = page.locator(".closed-group"), page.locator(".closed-head")
+    group, head =page.locator(".closed-group"), page.locator(".closed-head")
     live, skipped = page.locator('[id="job-greenhouse:acme:101"]'), page.locator('[id="job-greenhouse:acme:102"]')
 
     open_company(page, "Acme")  # one live card above, one skipped job folded away
@@ -488,11 +486,9 @@ def test_a_company_page_folds_skipped_and_closed_jobs_into_one_closed_group(jobs
     assert page.errors == []
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_the_job_details_close_button_has_an_x_and_the_word_and_esc_closes_the_dialog_too(jobs, page, scheme):
+def test_the_job_details_close_button_has_an_x_and_the_word_and_esc_closes_the_dialog_too(jobs, page):
     """The Close button of the job details is the one shared look (.btn-close): an X and the word, a tooltip that names
-    Esc, a ring when it has the keyboard's focus; the button and Esc both close the dialog, in either theme."""
-    page.emulate_media(color_scheme=scheme)
+    Esc, a ring when it has the keyboard's focus; the button and Esc both close the dialog."""
     chip(page, "Posted within", "14d").click()
     overlay, close = page.locator("#overlay"), page.locator("#dialog .btn-close")
     for how in ("click", "Escape"):

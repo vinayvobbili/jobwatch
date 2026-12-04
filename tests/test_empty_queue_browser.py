@@ -44,9 +44,8 @@ def no_sideways_scroll(page):
     assert box["x"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"]
 
 
-@pytest.mark.parametrize("name, options", THEMES)
-def test_the_empty_queue_shows_pip_a_headline_one_line_and_the_one_button(browser, server, jobs, name, options):
-    page = open_queue(browser, server, **options)
+def test_the_empty_queue_shows_pip_a_headline_one_line_and_the_one_button(browser, server, jobs):
+    page = open_queue(browser, server)
     card = page.locator(EMPTY)
     expect(card).to_have_count(1)
     mascot = card.locator('svg.mascot[data-mood="waiting"]')
@@ -63,7 +62,7 @@ def test_the_empty_queue_shows_pip_a_headline_one_line_and_the_one_button(browse
     ys = [card.locator(s).bounding_box()["y"] for s in ("svg.mascot", "h2", "p", "button.btn.primary")]
     assert ys == sorted(ys)
     no_sideways_scroll(page)
-    snap(page, f"empty-queue-{name}")
+    snap(page, "empty-queue")
     # the button does what it says
     button.click()
     expect(page.locator("#tabs button[data-tab=today].on")).to_have_count(1)

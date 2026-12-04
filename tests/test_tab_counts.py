@@ -94,24 +94,24 @@ def worst_contrast(page, selector):
 
 @pytest.mark.parametrize("scheme, forced", [("light", None), ("dark", None), ("light", "dark"), ("dark", "light")],
                          ids=["system-light", "system-dark", "forced-dark", "forced-light"])
-@pytest.mark.parametrize("state", ["at rest", "open tab", "hovered"])
-def test_every_tab_count_reads_at_4_5_to_1(browser, server, counted, scheme, forced, state):
+def test_every_tab_count_reads_at_4_5_to_1(browser, server, counted, scheme, forced):
     page = open_page(browser, server, scheme, forced)
     try:
-        if (shots := os.environ.get("TAB_COUNT_SHOTS")) and state == "at rest":  # TAB_COUNT_SHOTS=dir pytest -k rest
+        if shots := os.environ.get("TAB_COUNT_SHOTS"):  # TAB_COUNT_SHOTS=dir pytest -k reads_at
             page.locator("header").screenshot(path=f"{shots}/tabs-{scheme}-{forced or 'system'}.png")
-        for tab, selector in PILLS.items():
-            button = page.locator(f'nav [data-tab="{tab}"]')
-            if state == "open tab":
-                button.click()
-                page.wait_for_load_state("networkidle")
-                sync_api.expect(button).to_have_class("on")
-            elif state == "hovered":
-                button.hover()
-            ratio, seen = worst_contrast(page, selector)
-            report = f"{tab} count, {scheme}/{forced or 'system'} theme, {state}: {ratio:.2f}:1 ({seen})"
-            print(report)  # pytest -rP lists them
-            assert ratio >= 4.5, report
+        for state in ("at rest", "hovered", "open tab"):  # (in this order: a click leaves the pointer on its tab)
+            for tab, selector in PILLS.items():
+                button = page.locator(f'nav [data-tab="{tab}"]')
+                if state == "open tab":
+                    button.click()
+                    page.wait_for_load_state("networkidle")
+                    sync_api.expect(button).to_have_class("on")
+                elif state == "hovered":
+                    button.hover()
+                ratio, seen = worst_contrast(page, selector)
+                report = f"{tab} count, {scheme}/{forced or 'system'} theme, {state}: {ratio:.2f}:1 ({seen})"
+                print(report)  # pytest -rP lists them
+                assert ratio >= 4.5, report
     finally:
         page.close()
 

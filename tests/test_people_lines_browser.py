@@ -10,8 +10,6 @@ All people, companies and jobs are made up. Skipped where Playwright or its brow
 
 import itertools
 
-import pytest
-
 from jobwatch import config, referrals
 from jobwatch.store import Store
 
@@ -72,9 +70,7 @@ def names(rows):
     return [r.locator(".pname").inner_text() for r in rows.all()]
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_details_lists_each_person_on_their_own_line_in_order_with_name_role_note_and_dont_use(page, watchlist, scheme):
-    page.emulate_media(color_scheme=scheme)
+def test_details_lists_each_person_on_their_own_line_in_order_with_name_role_note_and_dont_use(page, watchlist):
     open_queue(page, watchlist)
     know = open_details(page)
     expect(know.locator(".know-head")).to_have_text("You know 3 people here")
@@ -97,7 +93,7 @@ def test_details_lists_each_person_on_their_own_line_in_order_with_name_role_not
     head, list_, more = box(know.locator(".know-head")), box(know.locator(".plist")), box(know.locator(".know-more a"))
     assert head["y"] + head["height"] <= list_["y"] + 1 and list_["y"] + list_["height"] <= more["y"] + 1
     expect(know.locator(".know-more a")).to_have_text("more on LinkedIn ↗")
-    snap(page, f"people-details-{scheme}")
+    snap(page, "people-details")
     assert page.errors == []
 
 
@@ -164,9 +160,7 @@ def test_the_keyboard_goes_from_one_dont_use_to_the_next_then_the_search_and_a_r
     assert page.errors == []
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_a_card_shows_three_people_on_lines_of_their_own_then_plus_n_more_that_opens_details(page, watchlist, scheme):
-    page.emulate_media(color_scheme=scheme)
+def test_a_card_shows_three_people_on_lines_of_their_own_then_plus_n_more_that_opens_details(page, watchlist):
     open_queue(page, watchlist, connections=CONNECTIONS, notes={"Ana Li": ("", LONG), "Cy Diaz": ("use", "Great on referrals")})
     c = card(page, "Initech")
     rows = c.locator("[data-row=people] .person")
@@ -179,7 +173,7 @@ def test_a_card_shows_three_people_on_lines_of_their_own_then_plus_n_more_that_o
     more = c.locator("[data-row=people] .pmore-open")
     expect(more).to_have_text("+2 more")
     c.scroll_into_view_if_needed()
-    snap(page, f"people-card-{scheme}")
+    snap(page, "people-card")
     more.click()
     expect(page.locator("#dialog .know .person")).to_have_count(5)
     expect(page.locator("#dialog .know .know-head")).to_have_text("You know 5 people here")
@@ -210,9 +204,7 @@ def test_a_card_with_one_or_two_people_has_no_more_link_and_keeps_its_height_sen
     assert page.errors == []
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_the_company_tab_lists_the_people_in_the_same_rows(page, watchlist, scheme):
-    page.emulate_media(color_scheme=scheme)
+def test_the_company_tab_lists_the_people_in_the_same_rows(page, watchlist):
     open_queue(page, watchlist, connections=CONNECTIONS, notes={"Cy Diaz": ("use", "Great on referrals")})
     page.goto(page.url.split("#")[0] + "#company/Initech")
     page.reload()
@@ -222,7 +214,7 @@ def test_the_company_tab_lists_the_people_in_the_same_rows(page, watchlist, sche
     expect(rows).to_have_count(5)
     assert names(rows) == ["Cy Diaz", "Ana Li", "Bo Chen", "Di Evans", "Ed Fox"]
     expect(panel.locator(".pmore-open")).to_have_count(0)
-    snap(page, f"people-company-{scheme}")
+    snap(page, "people-company")
     rows.nth(1).locator("button.dont").click()
     expect(rows).to_have_count(4)
     assert page.errors == []

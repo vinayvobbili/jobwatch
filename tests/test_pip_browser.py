@@ -106,15 +106,14 @@ def slow(today, **options):
     return page
 
 
-@pytest.mark.parametrize("name, options", THEMES)
-def test_pip_peeks_over_the_loading_panel_without_covering_anything_in_it(today, name, options):
-    page = slow(today, **options)
+def test_pip_peeks_over_the_loading_panel_without_covering_anything_in_it(today):
+    page = slow(today)
     pip = page.locator(PEEK)
     expect(pip).to_have_count(1)
     expect(pip).to_be_visible()
     assert pip.get_attribute("data-mood") == "peeking"
     assert pip.get_attribute("role") == "img" and "Pip" in pip.get_attribute("aria-label")
-    snap(page, f"pip-loading-{name}")
+    snap(page, "pip-loading")
     mascot, panel, title = box(page, PEEK), box(page, PANEL), box(page, f"{PANEL} .wait-title")
     header = box(page, "header")
     assert mascot["width"] >= 70                                              # seen at a glance, not an icon
@@ -174,7 +173,7 @@ def layout(page):
             title["height"], bar["y"] - head["y"]]
 
 
-@pytest.mark.parametrize("name, options", [*THEMES, ("wide", {"viewport": {"width": 1920, "height": 1000}})])
+@pytest.mark.parametrize("name, options", [THEMES[0], ("wide", {"viewport": {"width": 1920, "height": 1000}})])
 def test_pip_sits_at_the_top_right_and_nothing_moves_as_the_data_arrives(today, name, options):
     page = today(hold=True, **options)
     expect(page.locator(PIP)).to_have_count(1)

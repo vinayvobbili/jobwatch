@@ -5,6 +5,7 @@ more than two weeks apart. The data is made up. With JOBWATCH_SHOTS=<folder> the
 comps-odds-{light,dark}.png for looking at it. Skipped where Playwright or its browser isn't installed."""
 
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
+import os
 from contextlib import contextmanager
 from datetime import date, timedelta
 
@@ -167,6 +168,7 @@ def test_two_decisions_more_than_two_weeks_apart_get_one_notice_naming_both_ends
     sync_api.expect(page.locator(".timing-note")).to_have_count(0)
 
 
+@pytest.mark.skipif(not os.environ.get("JOBWATCH_SHOTS"), reason="only saves pictures: set JOBWATCH_SHOTS=<folder>")
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_the_tab_in_light_and_dark(decisions, page, watchlist, scheme):
     store = Store(config.load(watchlist).state)

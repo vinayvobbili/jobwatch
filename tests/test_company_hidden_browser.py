@@ -100,10 +100,9 @@ def test_a_box_counts_the_hidden_roles_by_filter_and_lists_none_until_asked(init
     shut(page)
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_show_them_lists_a_page_best_fit_first_with_why_and_hide_them_again_folds_it(initech, browser, server, scheme):
+def test_show_them_lists_a_page_best_fit_first_with_why_and_hide_them_again_folds_it(initech, browser, server):
     before = initech.read_text()
-    page = open_company(browser, server, scheme)
+    page = open_company(browser, server)
     toggle = box(page).locator(".hb-toggle")
     expect(toggle).to_have_text("Show them here")
     toggle.click()
@@ -122,7 +121,7 @@ def test_show_them_lists_a_page_best_fit_first_with_why_and_hide_them_again_fold
         "title", "Hidden from Today by your title filter: the title matches none of your titles")
     expect(page.locator(".card.job.filtered-out")).to_have_count(25)
     expect(page.locator(".card.job")).to_have_count(27)  # the two your filters pass are still above
-    snap(page, f"company-hidden-open-{scheme}")
+    snap(page, "company-hidden-open")
     more = page.locator(".hidden-more")
     expect(more).to_have_text("Show 8 more (8 left)")
     more.click()
@@ -231,12 +230,11 @@ def test_roles_that_never_come_stop_the_wait_with_an_error_and_try_again(initech
     shut(page)
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_a_skipped_role_and_an_unscored_one_elsewhere_never_say_queue_it(initech, browser, server, scheme):
+def test_a_skipped_role_and_an_unscored_one_elsewhere_never_say_queue_it(initech, browser, server):
     """A whole-board read's on-site admin role, skipped from the page, sat in "Closed (1)" under "Queue it, but it's a
     stretch: on-site in ...", with Queue and Apply under it. Skipped is decided: Queue stays as the way back, no
     bottom line, no Apply. A hidden unscored role on-site elsewhere says to skip it."""
-    page = open_company(browser, server, scheme)
+    page = open_company(browser, server)
     page.locator(".closed-head", has_text="Closed (1)").click()
     card = page.locator(".closed-cards .card.job")
     expect(card).to_have_count(1)
@@ -247,7 +245,7 @@ def test_a_skipped_role_and_an_unscored_one_elsewhere_never_say_queue_it(initech
     omaha = page.locator(CARDS, has_text="Network Engineer II")
     expect(omaha.locator(".verdict")).to_contain_text("Skip it: on-site in Omaha, NE")
     expect(page.locator(".card.job .verdict", has_text="Queue it")).to_have_count(0)
-    snap(page, f"company-skipped-no-advice-{scheme}")
+    snap(page, "company-skipped-no-advice")
     shut(page)
 
 

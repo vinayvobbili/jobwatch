@@ -134,9 +134,7 @@ def test_the_people_are_a_line_each_linked_to_their_linkedin(cards, page):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_pay_spans_the_card_one_fact_a_line_by_the_year(cards, page, scheme):
-    page.evaluate(f"document.documentElement.dataset.theme = {scheme!r}")
+def test_pay_spans_the_card_one_fact_a_line_by_the_year(cards, page):
     open_applications(page)
     c = card(page, "Initech")
     pay = c.locator("[data-field=pay]")

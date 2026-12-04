@@ -171,9 +171,7 @@ def test_the_summary_strip_comes_back_with_the_setting_and_stays_remembered(jobs
     assert page.errors == []
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_the_dialog_fits_the_window_in_light_and_dark(jobs, page, scheme):
-    page.emulate_media(color_scheme=scheme)
+def test_the_dialog_fits_the_window(jobs, page):
     page.set_viewport_size({"width": 1500, "height": 900})
     slim(page).get_by_role("button", name="Filters, 5 in force").click()
     box = dialog(page).bounding_box()

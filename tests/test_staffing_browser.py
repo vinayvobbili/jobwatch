@@ -110,8 +110,7 @@ def test_a_guessed_firm_says_so_in_its_tooltip_and_an_ordinary_company_has_no_ta
     shut(page)
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_a_job_whose_client_is_named_says_via_the_firm_not_staffing_firm(jobs, browser, server, watchlist, scheme):
+def test_a_job_whose_client_is_named_says_via_the_firm_not_staffing_firm(jobs, browser, server, watchlist):
     from jobwatch.store import Store
 
     store = Store(config.load(watchlist).state)
@@ -121,29 +120,27 @@ def test_a_job_whose_client_is_named_says_via_the_firm_not_staffing_firm(jobs, b
         store.update(job)
     finally:
         store.close()
-    page = open_page(browser, server, color_scheme=scheme)
+    page = open_page(browser, server)
     expect(tag(page, ACME_101)).to_have_text("via Initech Staffing")
     expect(tag(page, ACME_101)).to_have_attribute("title", STAFFING_WHY["via"])
     expect(card(page, ACME_101).locator(".warns")).to_contain_text("via Initech Staffing: ask full-time vs contract")
     assert "ask the client's name" not in card(page, ACME_101).inner_text()
     assert "Staffing firm" not in card(page, ACME_101).inner_text()
-    snap(page, f"staffing-via-card-{scheme}")
+    snap(page, "staffing-via-card")
     card(page, ACME_101).locator(".btn.act-details").click()
     expect(page.locator("#dialog .badge.staffing")).to_have_text("via Initech Staffing")
     expect(page.locator("#dialog .staff-toggle")).to_have_count(0)  # the client is no staffing firm to mark
     shut(page)
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_the_toggle_in_the_details_marks_at_once_with_an_undo_and_the_card_follows(jobs, browser, server, watchlist,
-                                                                                  scheme):
-    page = open_page(browser, server, "company/Globex", color_scheme=scheme)
+def test_the_toggle_in_the_details_marks_at_once_with_an_undo_and_the_card_follows(jobs, browser, server, watchlist):
+    page = open_page(browser, server, "company/Globex")
     expect(card(page, GLOBEX_ML)).to_be_visible()
     expect(tag(page, GLOBEX_ML)).to_have_count(0)
     toggle = open_details(page, GLOBEX_ML)
     expect(toggle).to_have_attribute("aria-pressed", "false")
     expect(toggle).to_have_text("Mark as a staffing firm")
-    snap(page, f"staffing-details-before-{scheme}")
+    snap(page, "staffing-details-before")
     toggle.click()
     # the company as the card shows it
     expect(page.locator("#toastText")).to_have_text("Marked globex as a staffing firm")
@@ -152,7 +149,7 @@ def test_the_toggle_in_the_details_marks_at_once_with_an_undo_and_the_card_follo
     expect(page.locator("#dialog .badge.staffing")).to_have_attribute("title", STAFFING_WHY["marked"])
     assert config.load(watchlist).staffing_firms == ["globex"]  # saved already, not on close
     assert "# my watchlist" in watchlist.read_text()
-    snap(page, f"staffing-details-marked-{scheme}")
+    snap(page, "staffing-details-marked")
     page.keyboard.press("Escape")
     expect(tag(page, GLOBEX_ML)).to_have_text("Staffing firm")  # the page behind drew again on close
     toggle = open_details(page, GLOBEX_ML)
@@ -195,8 +192,7 @@ def test_the_toggle_is_a_real_button_with_a_name_and_the_keyboard_works(jobs, br
     shut(page)
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_comps_shows_the_tag_on_a_marked_firms_job_and_not_on_the_other(browser, server, watchlist, scheme):
+def test_comps_shows_the_tag_on_a_marked_firms_job_and_not_on_the_other(browser, server, watchlist):
     from jobwatch.store import Store
 
     mark(watchlist, "Acme Tech Group")
@@ -207,9 +203,9 @@ def test_comps_shows_the_tag_on_a_marked_firms_job_and_not_on_the_other(browser,
             store.add(name, title, status=status, applied="2026-10-01", location="Remote")
     finally:
         store.close()
-    page = open_page(browser, server, "comps", color_scheme=scheme)
+    page = open_page(browser, server, "comps")
     expect(page.locator(".badge.staffing").first).to_be_visible()
     assert page.locator(".badge.staffing").evaluate_all("els => els.every(e => e.textContent === 'Staffing firm')")
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    snap(page, f"staffing-comps-{scheme}")
+    snap(page, "staffing-comps")
     shut(page)

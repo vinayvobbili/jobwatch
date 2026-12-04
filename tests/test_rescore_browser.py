@@ -77,11 +77,10 @@ def _prepare(watchlist):
         store.close()
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_score_again_waits_with_the_model_named_then_says_why_it_failed_and_details_says_who_stood_in(
-        browser, model, server, jobs, watchlist, scheme):
+        browser, model, server, jobs, watchlist):
     _prepare(watchlist)
-    page = browser.new_page(color_scheme=scheme, viewport={"width": 1280, "height": 900})
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.goto(f"http://127.0.0.1:{server}/#today")
@@ -95,7 +94,7 @@ def test_score_again_waits_with_the_model_named_then_says_why_it_failed_and_deta
     expect(sonnet).to_have_count(1)
     expect(sonnet).to_be_disabled()
     expect(sonnet.locator(".paused-why")).to_contain_text("out of quota")
-    name = scheme
+    name = "light"
     snap(page, f"rescore-{name}-1-paused")
 
     api = dialog.locator(".rescore-pick", has_text="· Claude API")

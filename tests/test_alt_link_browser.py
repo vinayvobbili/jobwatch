@@ -174,9 +174,7 @@ def test_the_title_still_opens_the_posting_and_does_not_overlap_the_link(drawn):
         assert title.get_attribute("href") == BOARD + "3"
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_it_never_overflows_and_costs_a_wide_card_no_height(drawn, scheme):
-    drawn.emulate_media(color_scheme=scheme)
+def test_it_never_overflows_and_costs_a_wide_card_no_height(drawn):
     drawn.set_viewport_size({"width": 1280, "height": 1000})
     drawn.wait_for_timeout(700)
     for kind in KINDS:
@@ -190,7 +188,7 @@ def test_it_never_overflows_and_costs_a_wide_card_no_height(drawn, scheme):
                 inMeta: !l || (l.bottom <= m.bottom + .5 && l.top >= m.top - .5),
                 metaFits: meta.scrollWidth <= meta.clientWidth + 1, page: Math.max(0, c.right - innerWidth),
                 h: c.height, rowsH: l ? Math.round(l.height) : 0 }; }""")
-            where = f"{kind} {name} in {scheme}"
+            where = f"{kind} {name}"
             assert got["inCard"] and got["inMeta"] and got["metaFits"] and got["page"] <= 0, (where, got)
     # a wide card is no taller for the link than the same card without it
     for kind in ("today", "queue"):
@@ -202,9 +200,9 @@ def test_it_never_overflows_and_costs_a_wide_card_no_height(drawn, scheme):
     for shot, variant in (("today-search", "today search"), ("queue-wide", "queue wide"), ("app", "app linkedin")):
         drawn.locator(f'[data-variant="{variant}"]').evaluate(
             "c => { c.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90); }")
-        snap(drawn, f"altlink-{shot}-{scheme}")
+        snap(drawn, f"altlink-{shot}")
     drawn.locator('[data-variant="row search"]').evaluate("c => { c.scrollIntoView({ block: 'center' }); }")
-    snap(drawn, f"altlink-row-{scheme}")
+    snap(drawn, "altlink-row")
 
 
 def test_the_details_header_has_the_link_in_its_meta_line(drawn):

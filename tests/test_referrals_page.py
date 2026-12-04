@@ -1339,9 +1339,7 @@ def found_gone_once(watchlist, *titles):
     store.close()
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_a_card_leaves_out_postings_that_may_have_closed_and_a_muted_line_opens_them(page, watchlist, scheme):
-    page.emulate_media(color_scheme=scheme)
+def test_a_card_leaves_out_postings_that_may_have_closed_and_a_muted_line_opens_them(page, watchlist):
     page.set_viewport_size({"width": 1280, "height": 900})
     open_referrals(page, watchlist, wait_for_cards=False)
     found_gone_once(watchlist, "Platform Engineer", "Data Engineer", "Cloud Engineer")  # the applied one stays a good fit
@@ -1363,14 +1361,14 @@ def test_a_card_leaves_out_postings_that_may_have_closed_and_a_muted_line_opens_
     assert tone["size"] <= 13 and tone["line"]["right"] <= tone["card"]["right"]  # small, and inside the card
     assert tone["wide"] <= tone["view"]  # no sideways scroll
     line.scroll_into_view_if_needed()
-    snap(page, f"maybe-closed-card-{scheme}")
+    snap(page, "maybe-closed-card")
     line.click()
     dialog = page.locator(".ref-dialog")
     sync_api.expect(dialog).to_be_visible()
     sync_api.expect(dialog.locator(".ref-tab.on")).to_have_text("May have closed (2)")
     sync_api.expect(dialog.locator(".badge.checking")).to_have_count(2)
     assert "Data Engineer" in dialog.inner_text() and "Platform Engineer" in dialog.inner_text()
-    snap(page, f"maybe-closed-dialog-{scheme}")
+    snap(page, "maybe-closed-dialog")
     page.keyboard.press("Escape")
     sync_api.expect(dialog).to_be_hidden()
     assert page.errors == []

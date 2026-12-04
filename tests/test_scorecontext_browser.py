@@ -32,9 +32,8 @@ def choice(page, label):
     return page.locator(".context-pick .seg-ctl button", has_text=label)
 
 
-@pytest.mark.parametrize("theme", ["light", "dark"])
-def test_the_preview_shows_exactly_what_is_sent_in_a_reading_dialog(ai, theme):
-    ai.evaluate("t => applyDisplay({ theme: t, width: 'wide' })", theme)
+def test_the_preview_shows_exactly_what_is_sent_in_a_reading_dialog(ai):
+    ai.evaluate("applyDisplay({ width: 'wide' })")
     sync_api.expect(choice(ai, "Resume only")).to_have_class("on")
     ai.locator("[data-context-preview]").click()
     dialog = ai.locator(".context-dialog")

@@ -20,7 +20,7 @@ from .test_progressive_browser import Held, queue_two
 
 expect = sync_api.expect
 TODAY_PANEL = "main .wait-screen"
-VIEWS = [("light", "light", (1280, 800)), ("dark", "dark", (1280, 800))]
+VIEWS = [("light", "light", (1280, 800))]  # (one theme: what these check is the layout, not the colours)
 
 
 LAYOUT = """() => ({

@@ -142,10 +142,8 @@ def test_the_sort_is_remembered_and_the_page_has_no_script_error(apps, page):
     assert not page.errors
 
 
-@pytest.mark.parametrize("scheme", ["dark", "light"])
-def test_looks_right_in_both_themes(apps, page, scheme):
-    page.emulate_media(color_scheme=scheme)
+def test_nothing_reaches_past_the_right_edge(apps, page):
     open_applications(page)
-    snap(page, f"applications-fit-{scheme}")
+    snap(page, "applications-fit")
     assert not sticking_out(page), "these reach past the right edge of the screen"
     expect(page.locator(".card.app .fitbox").first).to_be_visible()

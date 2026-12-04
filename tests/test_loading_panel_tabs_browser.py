@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from .test_browser import assert_no_object_text, browser, jobs, sync_api, watchlist  # noqa: F401
-from .test_loading_screen_browser import LABELS, TIP_TEXTS, rgb, snap
+from .test_loading_screen_browser import LABELS, TIP_TEXTS, snap
 from .test_progressive_browser import Held
 
 expect = sync_api.expect
@@ -254,23 +254,20 @@ def test_every_loading_panel_is_made_by_the_one_function():
 
 
 @pytest.mark.parametrize("tab", ["queue", "applied", "comps"])
-@pytest.mark.parametrize("view, scheme, size", [("light", "light", (1280, 760)), ("dark", "dark", (1280, 760))])
-def test_the_panel_reads_in_each_theme(slow, tab, view, scheme, size):
-    """JOBWATCH_SHOTS=<folder> saves the-<tab>-<view>.png: the tab's panel as a person sees it."""
-    hold = TABS[tab][0]
-    page = slow(hold=hold, color_scheme=scheme, viewport={"width": size[0], "height": size[1]})
+def test_the_panel_is_all_in_view(slow, tab):
+    """JOBWATCH_SHOTS=<folder> saves the-<tab>.png: the tab's panel as a person sees it. (The panel is Today's, whose
+    colours in each theme test_loading_screen_browser checks.)"""
+    size = (1280, 760)
+    page = slow(hold=TABS[tab][0], viewport={"width": size[0], "height": size[1]})
     page.go(tab)
     page.held.seen(page)
     page.clock.run_for(2000)
     expect(page.locator(PANEL)).to_be_visible()
-    snap(page, f"{tab}-{view}")
+    snap(page, tab)
     box = page.locator(PANEL).bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= size[0], box
     assert box["y"] + box["height"] <= size[1], box                     # all of it in view
     assert page.evaluate("document.documentElement.scrollWidth") <= size[0]
-    ground, text = rgb(page, PANEL, "backgroundColor"), rgb(page, f"{PANEL} .wait-count", "color")
-    assert (sum(ground) / 3 < 100) == (scheme == "dark")
-    assert (sum(text) / 3 > 150) == (scheme == "dark")
 
 
 def test_reduced_motion_keeps_a_tabs_panel_still(slow):

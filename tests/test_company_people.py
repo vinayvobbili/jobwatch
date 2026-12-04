@@ -3,8 +3,6 @@
 People row (it repeated the same names on every card), but each keeps "Who to contact", which is per job, next to
 Details. Other tabs' cards keep their People row. All people, companies and jobs are made up."""
 
-import pytest
-
 from .test_browser import browser, page, sync_api, watchlist  # noqa: F401 (fixtures)
 from .test_referrals_page import INITECH, open_referrals
 
@@ -15,9 +13,7 @@ def open_company(page, name):
     page.wait_for_load_state("networkidle")
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_the_company_tab_lists_the_people_once_and_its_job_cards_have_no_people_row(page, watchlist, scheme):
-    page.emulate_media(color_scheme=scheme)
+def test_the_company_tab_lists_the_people_once_and_its_job_cards_have_no_people_row(page, watchlist):
     open_referrals(page, watchlist)
     open_company(page, "Initech")
     cards = page.locator(".card.job")

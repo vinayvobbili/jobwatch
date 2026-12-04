@@ -149,13 +149,11 @@ def test_a_click_on_a_chip_link_stays_out_of_the_card_and_nothing_goes_out_when_
     assert quiet.errors == []
 
 
-@pytest.mark.parametrize("theme", ["light", "dark"])
-def test_a_linked_chip_underlines_on_hover_in_both_themes(estimated, quiet, theme, tmp_path):
+def test_a_linked_chip_underlines_on_hover(estimated, quiet, tmp_path):
     """The chip keeps its look and shows it is a link on hover; set JOBWATCH_SHOTS=<folder> to also save a picture of
-    the chips in each theme there."""
+    the chips there."""
     import os
     show(quiet)
-    quiet.evaluate("t => document.documentElement.dataset.theme = t", theme)
     chips = acme_card(quiet).locator(".psrcs")
     link, plain = chips.locator("a.psrc[data-src=levels]"), chips.locator(".psrc-recruiter")
     assert link.evaluate("e => getComputedStyle(e).textDecorationLine") == "none"
@@ -166,7 +164,7 @@ def test_a_linked_chip_underlines_on_hover_in_both_themes(estimated, quiet, them
     if shots := os.environ.get("JOBWATCH_SHOTS"):
         os.makedirs(shots, exist_ok=True)
         quiet.locator(".card.job", has=quiet.locator("b.co", has_text="Acme")).first.screenshot(
-            path=os.path.join(shots, f"pay-links-{theme}.png"))
+            path=os.path.join(shots, "pay-links.png"))
 
 
 def test_a_job_added_by_hand_has_a_plain_posted_chip_with_no_link(watchlist, quiet):

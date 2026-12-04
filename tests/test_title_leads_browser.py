@@ -81,17 +81,15 @@ def cards(today):
     return today
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("width,setting", WIDTHS)
-def test_the_title_starts_at_the_same_spot_and_no_chip_comes_before_it(cards, scheme, width, setting, tmp_path):
-    cards.emulate_media(color_scheme=scheme)
+def test_the_title_starts_at_the_same_spot_and_no_chip_comes_before_it(cards, width, setting, tmp_path):
     cards.evaluate("s => document.documentElement.dataset.width = s", setting)
     cards.set_viewport_size({"width": width, "height": 6000})  # tall: no card is scrolled under the sticky top bar
     cards.wait_for_timeout(700)  # the cards' rise-in
     got = {name: cards.locator(f'[data-variant="{name}"]').evaluate(MEASURE) for name in cards.variants}
     assert len(got) == 11
     for name, m in got.items():
-        where = f"{name} at {width} in {scheme}"
+        where = f"{name} at {width}"
         assert m["before"] == [], f"{where}: a chip comes before the title in the DOM: {m['before']}"
         assert m["left"] == [], f"{where}: a chip sits left of the title on its line: {m['left']}"
         assert m["coBelow"], f"{where}: the company name is not under the title"
@@ -101,7 +99,7 @@ def test_the_title_starts_at_the_same_spot_and_no_chip_comes_before_it(cards, sc
     jobs_ = [m["top"] for n, m in got.items() if not n.startswith(("application", "interview"))]
     assert len(set(jobs_)) == 1, jobs_
     for name in ("every chip", "already queued", "staffing firm", "company page: stage"):
-        shot = tmp_path / f"{name.replace(' ', '-').replace(':', '')}-{scheme}-{width}.png"
+        shot = tmp_path / f"{name.replace(' ', '-').replace(':', '')}-{width}.png"
         cards.locator(f'[data-variant="{name}"]').screenshot(path=str(shot))
     assert cards.errors == []
 

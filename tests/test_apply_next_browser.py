@@ -32,7 +32,6 @@ HOOLI = "manual:hooli:platform-engineer"  # no posting date, not scored
 UMBRELLA = "manual:umbrella:field-engineer"  # its note says it is out of the queue
 ORDER = [GLOBEX_ML, INITECH, HOOLI, ACME, GLOBEX_OLD]
 NOTE = "Ordered by Apply next. Open (i) for the rules."
-THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"})]
 
 
 @pytest.fixture
@@ -103,10 +102,9 @@ def cards_of(page):
     return page.locator(".cards .card.job")
 
 
-@pytest.mark.parametrize("name, options", THEMES)
 def test_no_block_above_the_cards_the_first_card_is_number_one_and_the_note_sits_under_the_title(
-        browser, server, queue, name, options):
-    page = open_queue(browser, server, **options)
+        browser, server, queue):
+    page = open_queue(browser, server)
     # the block that repeated the first five cards is gone, with every part of it
     for gone in (".an-block-host", ".an-list", ".an-row", ".an-lead", ".an-more", "[data-apply-next-row]"):
         expect(page.locator(gone)).to_have_count(0)
@@ -132,14 +130,13 @@ def test_no_block_above_the_cards_the_first_card_is_number_one_and_the_note_sits
     assert sub["x"] >= 0 and sub["x"] + sub["width"] <= page.viewport_size["width"]
     # the tab's "i" is still in the header
     expect(page.locator("#tabInfoBtn")).to_be_visible()
-    snap(page, f"queue-no-block-{name}")
+    snap(page, "queue-no-block")
     shut(page)
 
 
-@pytest.mark.parametrize("name, options", THEMES)
 def test_the_note_has_a_real_button_that_opens_the_rules_from_the_keyboard_and_gives_focus_back(
-        browser, server, queue, name, options):
-    page = open_queue(browser, server, **options)
+        browser, server, queue):
+    page = open_queue(browser, server)
     button = page.locator("main .pagehead .an-note button")
     expect(button).to_have_count(1)
     expect(button).to_have_text("(i)")
@@ -157,7 +154,7 @@ def test_the_note_has_a_real_button_that_opens_the_rules_from_the_keyboard_and_g
     expect(dialog).to_be_visible()
     assert dialog.get_attribute("data-info") == "queue"
     expect(dialog.locator('[data-how="queue"] .ti-steps > li')).to_have_count(9)
-    snap(page, f"queue-note-rules-{name}")
+    snap(page, "queue-note-rules")
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
     expect(button).to_be_focused()
@@ -170,10 +167,8 @@ def test_the_note_has_a_real_button_that_opens_the_rules_from_the_keyboard_and_g
     shut(page)
 
 
-@pytest.mark.parametrize("name, options", THEMES)
-def test_the_cards_follow_the_order_and_what_is_held_back_or_not_now_is_still_said(browser, server, queue, name,
-                                                                                    options):
-    page = open_queue(browser, server, **options)
+def test_the_cards_follow_the_order_and_what_is_held_back_or_not_now_is_still_said(browser, server, queue):
+    page = open_queue(browser, server)
     cards = cards_of(page)
     assert [c.get_attribute("id")[4:] for c in cards.all()] == [*ORDER, UMBRELLA]
     assert [c.locator(".an-rank").inner_text() for c in cards.all()] == ["1", "2", "3", "4", "5", "–"]
@@ -195,16 +190,14 @@ def test_the_cards_follow_the_order_and_what_is_held_back_or_not_now_is_still_sa
     order = page.evaluate("[...document.querySelectorAll('.cards > *')].map(e => e.className.split(' ')[0])")
     assert order == ["card"] * 5 + ["an-sep", "card"]
     said[ACME].scroll_into_view_if_needed()
-    snap(page, f"queue-held-back-{name}")
+    snap(page, "queue-held-back")
     page.locator(".an-sep").scroll_into_view_if_needed()
-    snap(page, f"queue-not-now-{name}")
+    snap(page, "queue-not-now")
     shut(page)
 
 
-@pytest.mark.parametrize("name, options", THEMES)
-def test_a_card_says_the_postings_age_once_in_its_meta_line_not_again_in_its_reason(browser, server, queue, name,
-                                                                                    options):
-    page = open_queue(browser, server, **options)
+def test_a_card_says_the_postings_age_once_in_its_meta_line_not_again_in_its_reason(browser, server, queue):
+    page = open_queue(browser, server)
     cards = cards_of(page)
     age = re.compile(r"\b\d+ days? ago\b|\bposted (today|yesterday)\b|\b\d+d ago\b|\btoday\b", re.I)
     said = {c.get_attribute("id")[4:]: c for c in cards.all()}
@@ -223,13 +216,12 @@ def test_a_card_says_the_postings_age_once_in_its_meta_line_not_again_in_its_rea
             assert len(age.findall(card.inner_text())) == 1, (key, card.inner_text())  # the meta line's, once
     said[GLOBEX_ML].scroll_into_view_if_needed()
     page.evaluate("window.scrollBy(0, -80)")
-    snap(page, f"apply-next-card-age-{name}")
+    snap(page, "apply-next-card-age")
     shut(page)
 
 
-@pytest.mark.parametrize("name, options", THEMES)
-def test_a_card_says_the_fit_once_on_its_ring_not_again_in_its_reason(browser, server, queue, name, options):
-    page = open_queue(browser, server, **options)
+def test_a_card_says_the_fit_once_on_its_ring_not_again_in_its_reason(browser, server, queue):
+    page = open_queue(browser, server)
     said = {c.get_attribute("id")[4:]: c for c in cards_of(page).all()}
     for key, number in ((GLOBEX_ML, "90"), (INITECH, "86"), (ACME, "70"), (GLOBEX_OLD, "80")):
         expect(said[key].locator(".ring span").first).to_have_text(number)
@@ -238,7 +230,7 @@ def test_a_card_says_the_fit_once_on_its_ring_not_again_in_its_reason(browser, s
     expect(said[HOOLI].locator(".an-why")).to_contain_text("not scored yet")
     said[GLOBEX_ML].scroll_into_view_if_needed()
     page.evaluate("window.scrollBy(0, -80)")
-    snap(page, f"apply-next-card-fit-{name}")
+    snap(page, "apply-next-card-fit")
     shut(page)
 
 
@@ -254,13 +246,12 @@ def rescore(watchlist, key, **result):
         store.close()
 
 
-@pytest.mark.parametrize("name, options", THEMES)
 def test_a_card_says_its_must_have_gaps_once_in_its_must_haves_line_not_again_in_its_reason(
-        browser, server, queue, watchlist, name, options):
+        browser, server, queue, watchlist):
     rescore(watchlist, GLOBEX_ML, must_haves_met=8, must_haves_total=10)
     rescore(watchlist, INITECH, score=86, must_haves_met=8, must_haves_total=10,
             gap_tiers=[{"gap": "Terraform", "tier": "hard"}, {"gap": "Go", "tier": "hard"}])
-    page = open_queue(browser, server, **options)
+    page = open_queue(browser, server)
     said = {c.get_attribute("id")[4:]: c for c in cards_of(page).all()}
     expect(said[GLOBEX_ML].locator(".fitstats small").first).to_have_text("must-haves 8/10")
     expect(said[GLOBEX_ML].locator(".an-why")).to_have_text("You know 3 people there; pay range reaches your floor")
@@ -275,7 +266,7 @@ def test_a_card_says_its_must_have_gaps_once_in_its_must_haves_line_not_again_in
     expect(said[HOOLI].locator(".an-why")).to_contain_text("not scored yet")
     said[GLOBEX_ML].scroll_into_view_if_needed()
     page.evaluate("window.scrollBy(0, -80)")
-    snap(page, f"apply-next-card-gaps-{name}")
+    snap(page, "apply-next-card-gaps")
     shut(page)
 
 
@@ -342,11 +333,9 @@ def test_when_a_job_leaves_the_queue_the_numbers_close_the_gap(browser, server, 
     shut(page)
 
 
-@pytest.mark.parametrize("name, options", THEMES)
-def test_the_about_dialog_explains_the_order_in_the_apps_own_words_and_numbers(browser, server, queue, watchlist,
-                                                                               name, options):
+def test_the_about_dialog_explains_the_order_in_the_apps_own_words_and_numbers(browser, server, queue, watchlist):
     said = applynext.rules(config.load(watchlist))
-    page = open_queue(browser, server, **options)
+    page = open_queue(browser, server)
     page.locator("#tabInfoBtn").click()
     how = page.locator('.tabinfo-dialog [data-how="queue"]')
     expect(how).to_be_visible()
@@ -366,7 +355,7 @@ def test_the_about_dialog_explains_the_order_in_the_apps_own_words_and_numbers(b
     box = how.bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"]
     how.scroll_into_view_if_needed()
-    snap(page, f"apply-next-about-{name}")
+    snap(page, "apply-next-about")
     page.keyboard.press("Escape")
     expect(page.locator(".tabinfo-dialog")).to_have_count(0)
     shut(page)

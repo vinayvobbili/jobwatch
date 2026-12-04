@@ -254,17 +254,16 @@ SHEET_JS = """() => {
 }"""
 
 
-@pytest.mark.parametrize("name, options", THEMES)
-def test_every_act_dresses_every_pose(opened, name, options):
-    page = opened(viewport={"width": 900, "height": 640}, reduced_motion="no-preference", **options)
+def test_every_act_dresses_every_pose(opened):
+    page = opened(viewport={"width": 900, "height": 640}, reduced_motion="no-preference")
     assert page.evaluate(DRESS_ALL_JS) == []
     assert page.evaluate(SHEET_JS) == page.evaluate("Object.keys(PIP_ACTS).length")
-    snap(page, f"pip-tricks-sheet-{name}")
+    snap(page, "pip-tricks-sheet")
 
 
 # -- it lies over the page -------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("name, options", [*THEMES, ("wide", {"viewport": {"width": 1920, "height": 1000}}),
+@pytest.mark.parametrize("name, options", [THEMES[0], ("wide", {"viewport": {"width": 1920, "height": 1000}}),
                                            ("narrow", {"viewport": {"width": 900, "height": 700}})])
 def test_nothing_moves_and_the_bubble_covers_no_control(opened, name, options):
     page = opened(**{**LOOK, **options}, reduced_motion="no-preference")
@@ -289,7 +288,7 @@ BITS_JS = """() => [...document.querySelectorAll('.pip-fx .pip-bit')].map(b => (
   y: parseFloat(b.style.top), dx: parseFloat(b.style.getPropertyValue('--dx')) }))"""
 
 
-@pytest.mark.parametrize("name, options", [*THEMES, ("full", {"viewport": {"width": 2560, "height": 1200}})])
+@pytest.mark.parametrize("name, options", [THEMES[0], ("full", {"viewport": {"width": 2560, "height": 1200}})])
 def test_a_headers_pip_at_the_top_right_opens_leftward_and_downward(opened, name, options):
     page = opened(**{**LOOK, **options}, reduced_motion="no-preference")
     if name == "full":
@@ -314,15 +313,14 @@ def test_a_headers_pip_at_the_top_right_opens_leftward_and_downward(opened, name
     snap(page, f"pip-trick-corner-{name}")
 
 
-@pytest.mark.parametrize("name, options", THEMES)
-def test_the_empty_queues_tricks_are_not_cut_off_and_move_nothing(opened, name, options):
-    page = opened("queue", **LOOK, **options, reduced_motion="no-preference")
+def test_the_empty_queues_tricks_are_not_cut_off_and_move_nothing(opened):
+    page = opened("queue", **LOOK, reduced_motion="no-preference")
     empty = "main .empty.lively button.pip-btn"
     settle(page)
     before = page.evaluate(LAYOUT_JS)
     play(page, "party", empty)
     page.wait_for_timeout(500)
-    snap(page, f"pip-trick-queue-{name}")
+    snap(page, "pip-trick-queue")
     assert page.evaluate(LAYOUT_JS) == before
     got = page.evaluate(BUBBLE_JS)
     assert got["inside"] and got["over"] == [], got

@@ -116,7 +116,7 @@ def test_the_bubble_is_rolled_up_at_rest_and_takes_no_clicks(opened, tab):
     expect(page.locator(PIP)).to_have_accessible_description(line)
 
 
-@pytest.mark.parametrize("name, options", [*THEMES, ("wide", {"viewport": {"width": 1920, "height": 1000}}),
+@pytest.mark.parametrize("name, options", [THEMES[0], ("wide", {"viewport": {"width": 1920, "height": 1000}}),
                                            ("full", {"viewport": {"width": 2560, "height": 1200}})])
 def test_the_pointer_on_pip_rolls_it_out_and_nothing_moves(opened, name, options):
     page = opened(**options, reduced_motion="no-preference")
