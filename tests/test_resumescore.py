@@ -82,7 +82,9 @@ class ScoreKit:
 def kit(monkeypatch):
     fake = ScoreKit()
     monkeypatch.setattr(subprocess, "run", fake)
-    monkeypatch.setattr(tailor.shutil, "which", lambda name: "/bin/" + Path(name).name)
+    # No scorer of jobwatch's own (`path=`) and none set by this machine's shell, so a run here is a run in CI.
+    monkeypatch.setattr(tailor.shutil, "which", lambda name, path=None: None if path else "/bin/" + Path(name).name)
+    monkeypatch.delenv(resumescore.SCORER_ENV, raising=False)
     return fake
 
 
