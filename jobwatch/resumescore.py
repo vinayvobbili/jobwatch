@@ -19,10 +19,12 @@ import re
 import shutil
 import subprocess
 import sys
+import sysconfig
 from datetime import datetime
 from pathlib import Path
 
 from . import tailor
+from .ai import INSTALL_SCORE
 from .config import Config
 from .models import Job
 from .package import Package
@@ -36,6 +38,10 @@ MAX_TEXT = 1500
 PID_FILE = ".resume-score.pid"
 LOG_FILE = ".resume-score.log"
 _MARKS = {"✅": "met", "🟡": "partial", "❌": "not_met"}
+SCORER_ENV = "RESUME_KIT_SHORTLIST"  # where resume-kit looks for shortlist-ai's `shortlist`, before PATH
+_NO_SCORER = "shortlist-ai not found"  # resume-kit's words when it found neither
+NO_SCORER = (f"Scoring needs the shortlist-ai add-on, and it isn't installed. Run {INSTALL_SCORE} where jobwatch is "
+             "installed, then score again.")
 
 
 class ResumeScoreError(ValueError):
@@ -242,6 +248,18 @@ def state(pkg: Package) -> dict:
     return out
 
 
+def _kit_env() -> dict[str, str]:
+    """The environment `resume score` runs in: when RESUME_KIT_SHORTLIST is unset and jobwatch's own environment has
+    the scoring add-on, it names that `shortlist`. A service (launchd, systemd) has neither the variable nor the
+    environment's scripts on PATH, which is all resume-kit would look at."""
+    env = dict(os.environ)
+    if not env.get(SCORER_ENV):
+        own = os.pathsep.join([str(Path(sys.executable).parent), sysconfig.get_path("scripts")])
+        if exe := shutil.which("shortlist", path=own):
+            env[SCORER_ENV] = exe
+    return env
+
+
 def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "") -> dict:
     """Score the job's built resume against its posting with resume-kit (minutes), niced so the rest of the Mac stays
     quick, keep the result and say so in the Activity tab. Never two at once for one job. A failure is logged and
@@ -258,13 +276,15 @@ def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "
         if shutil.which("nice"):
             cmd = ["nice", "-n", "19", *cmd]
         try:
-            done = subprocess.run(cmd, capture_output=True, text=True, timeout=RUN_TIMEOUT)
+            done = subprocess.run(cmd, capture_output=True, text=True, timeout=RUN_TIMEOUT, env=_kit_env())
         except subprocess.TimeoutExpired:
             raise ResumeScoreError(
                 f"`resume score {name}` took over {RUN_TIMEOUT // 60} minutes and was stopped") from None
         except OSError as e:
             raise ResumeScoreError(f"could not run resume-kit: {e}") from None
         why = (done.stderr or done.stdout or f"exit {done.returncode}").strip()[-600:]
+        if done.returncode and _NO_SCORER in why:
+            raise ResumeScoreError(NO_SCORER)
         try:
             made = from_json(json.loads(done.stdout), name)
         except ResumeScoreError as e:

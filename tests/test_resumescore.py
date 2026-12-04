@@ -269,6 +269,38 @@ def test_a_failed_score_is_raised_and_logged_for_the_activity_tab(ctx, kit):
     assert not (store.package("c1").dir / resumescore.PID_FILE).exists()  # a failure doesn't leave it marked as running
 
 
+def test_resume_kit_is_told_where_jobwatchs_own_scorer_is(ctx, kit, monkeypatch, tmp_path):
+    """The page runs as a service: no RESUME_KIT_SHORTLIST, and jobwatch's scripts folder isn't on PATH."""
+    cfg, store = ctx
+    own = tmp_path / ("shortlist.exe" if os.name == "nt" else "shortlist")
+    own.write_text("")
+    own.chmod(0o755)
+    monkeypatch.setattr(resumescore.sys, "executable", str(tmp_path / "python"))
+    monkeypatch.setattr(resumescore.sysconfig, "get_path", lambda name: str(tmp_path))
+    monkeypatch.setattr(tailor.shutil, "which", lambda name, path=None: str(own) if path and own.exists() else
+                        None if path else "/bin/" + Path(name).name)
+    monkeypatch.delenv(resumescore.SCORER_ENV, raising=False)
+    envs = []
+
+    def run(argv, **kw):
+        if "score" in argv:
+            envs.append(kw["env"])
+        return kit(argv, **kw)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    resumescore.run(cfg, store, "c1")
+    assert Path(envs[-1][resumescore.SCORER_ENV]) == own
+    monkeypatch.setenv(resumescore.SCORER_ENV, "/opt/other/shortlist")  # an explicit setting wins
+    resumescore.run(cfg, store, "c1")
+    assert envs[-1][resumescore.SCORER_ENV] == "/opt/other/shortlist"
+    monkeypatch.delenv(resumescore.SCORER_ENV)
+    own.unlink()  # no scorer anywhere: resume-kit's failure comes out in plain words, on one line
+    kit.out, kit.code, kit.err = "", 1, "agy: shortlist-ai not found: pip install it\nlocal: shortlist-ai not found"
+    with pytest.raises(resumescore.ResumeScoreError, match="shortlist-ai add-on, and it isn't installed"):
+        resumescore.run(cfg, store, "c1")
+    assert resumescore.SCORER_ENV not in envs[-1]
+
+
 def test_a_second_score_of_the_same_job_is_refused_while_one_runs(ctx, kit):
     cfg, store = ctx
     pkg = store.package("c1")
