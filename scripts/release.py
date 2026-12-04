@@ -4,6 +4,7 @@
     scripts/release.py 0.2.3 -m "what's in it"      # commits "<name> 0.2.3 — what's in it", tags v0.2.3
     scripts/release.py 0.2.3 --dry-run              # shows the bump and stops
     scripts/release.py 1.4.0 --root ../other-pkg    # releases another project with this copy
+    scripts/release.py 0.2.3 --pinned --root ../wt   # releases the checked-out commit though main has moved on
 
 The tag triggers the Release workflow (PyPI). The version is bumped in pyproject.toml, the package's
 ``__version__`` and, when there is one, server.json (the MCP Registry entry), whose own workflow runs after
@@ -14,6 +15,9 @@ A first release can give the version the files already declare: when its tag doe
 it is, tagged without a bump commit.
 
 It refuses to run off main, with uncommitted changes, behind origin, or when the tag already exists.
+With ``--pinned`` the release is cut from the checked-out commit (the last one CI passed, say, while others keep
+pushing): it must be in origin/main's history, on any branch or none. The tag is pushed from there and then merged
+into main, so main carries the new version and has the tag in its history.
 Standard library only, so the same file works in any of these packages.
 """
 
@@ -157,16 +161,37 @@ def tagged(root: Path, tag: str) -> bool:
         return True
 
 
-def preflight(root: Path, tag: str) -> None:
-    if git(root, "branch", "--show-current") != "main":
+def preflight(root: Path, tag: str, pinned: bool = False) -> None:
+    if not pinned and git(root, "branch", "--show-current") != "main":
         raise SystemExit("release: switch to main first")
     if git(root, "status", "--porcelain"):
         raise SystemExit("release: commit or stash your changes first")
     git(root, "fetch", "--quiet", "origin", "main", "--tags")
-    if git(root, "rev-list", "HEAD..origin/main"):
+    if pinned:
+        if git(root, "rev-list", "origin/main..HEAD"):
+            raise SystemExit("release: --pinned releases a commit that is already on origin/main; this one isn't")
+    elif git(root, "rev-list", "HEAD..origin/main"):
         raise SystemExit("release: main is behind origin; pull first")
     if git(root, "tag", "--list", tag):
         raise SystemExit(f"release: {tag} already exists")
+
+
+def merge_back(root: Path, tag: str, tries: int = 3) -> None:
+    """Merge a pinned release's tag into origin/main and push it, starting over when another push got in first.
+    A merge, not a rebase: the tagged commit itself has to be in main's history."""
+    start = git(root, "branch", "--show-current") or git(root, "rev-parse", "HEAD")
+    try:
+        for attempt in range(1, tries + 1):
+            git(root, "fetch", "--quiet", "origin", "main")
+            git(root, "switch", "--quiet", "--detach", "origin/main")
+            git(root, "merge", "--quiet", "--no-ff", "-m", f"Merge release {tag} into main", tag)
+            if not subprocess.run(["git", "push", "--quiet", "origin", "HEAD:main"], cwd=root, check=False).returncode:
+                print(f"Merged {tag} into main.")
+                return
+            print(f"release: the push of the merge was refused (try {attempt} of {tries})", file=sys.stderr)
+    finally:
+        subprocess.run(["git", "checkout", "--quiet", start], cwd=root, check=False)
+    raise SystemExit(f"release: {tag} is pushed, but main doesn't have it yet; merge it into main and push")
 
 
 def run_checks(root: Path) -> None:
@@ -262,6 +287,8 @@ def main(argv=None) -> int:
     ap.add_argument("-m", "--summary", default="", help="what's in it, for the commit message")
     ap.add_argument("--body", default="", help="extra commit message paragraph(s), e.g. trailers")
     ap.add_argument("--dry-run", action="store_true", help="show the bump, change nothing")
+    ap.add_argument("--pinned", action="store_true",
+                    help="release the checked-out commit of origin/main's history, then merge the tag into main")
     ap.add_argument("--no-wait", action="store_true", help="push and exit without polling PyPI")
     ap.add_argument("--root", type=Path, default=None,
                     help="the project to release (default: the one this script is in)")
@@ -293,7 +320,7 @@ def main(argv=None) -> int:
     if args.dry_run:
         return 0
 
-    preflight(root, tag)
+    preflight(root, tag, args.pinned)
     before = {f: f.read_text() for f in bumped}
     for f, text in bumped.items():
         f.write_text(text)
@@ -308,8 +335,11 @@ def main(argv=None) -> int:
     if bumped:
         git(root, "commit", "--quiet", "-am", message)
     git(root, "tag", "-a", tag, "-m", f"{name} {args.version}")
-    subprocess.run(["git", "push", "--quiet", "origin", "main", tag], cwd=root, check=True)
+    refs = [tag] if args.pinned else ["main", tag]
+    subprocess.run(["git", "push", "--quiet", "origin", *refs], cwd=root, check=True)
     print(f"Pushed {tag}.")
+    if args.pinned:
+        merge_back(root, tag)
     if args.no_wait:
         return 0
 

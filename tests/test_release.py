@@ -1,7 +1,9 @@
-"""scripts/release.py: the version bump and the publish check. Nothing here runs git or reaches the network."""
+"""scripts/release.py: the version bump, the pinned release and the publish check. Nothing here reaches the
+network (the pinned release runs git against a repository in a temporary folder)."""
 
 import importlib.util
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -185,7 +187,7 @@ def test_a_never_tagged_version_goes_out_as_declared_without_a_bump(release, tmp
     before = {p: p.read_text() for p in root.rglob("*") if p.is_file()}
     calls = []
     monkeypatch.setattr(release, "tagged", lambda root, tag: False)
-    monkeypatch.setattr(release, "preflight", lambda root, tag: None)
+    monkeypatch.setattr(release, "preflight", lambda *a: None)
     monkeypatch.setattr(release, "run_checks", lambda root: None)
     monkeypatch.setattr(release, "git", lambda root, *args: calls.append(args[0]) or "")
     monkeypatch.setattr(release.subprocess, "run", lambda *a, **k: calls.append("push"))
@@ -211,7 +213,7 @@ def test_root_releases_another_project(release, tmp_path, capsys):
 def test_failed_checks_undo_the_bump(release, tmp_path, monkeypatch):
     root = make_project(tmp_path, server=False)
     before = {p: p.read_text() for p in root.rglob("*") if p.is_file()}
-    monkeypatch.setattr(release, "preflight", lambda root, tag: None)
+    monkeypatch.setattr(release, "preflight", lambda *a: None)
 
     def failing(root):
         raise release.subprocess.CalledProcessError(1, ["pytest"])
@@ -221,6 +223,39 @@ def test_failed_checks_undo_the_bump(release, tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="bump was undone"):
         release.main(["1.3.0", "--root", str(root)])
     assert {p: p.read_text() for p in root.rglob("*") if p.is_file()} == before
+
+
+def test_a_pinned_release_tags_an_older_commit_and_merges_it_into_main(release, tmp_path, monkeypatch):
+    """Others push while a release is cut: it goes out from the pinned commit, without what came after, and main
+    still ends up with both."""
+    origin, root = tmp_path / "origin.git", tmp_path / "work"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(root)], check=True, capture_output=True)
+    for key, value in (("user.name", "Pat"), ("user.email", "pat@example.com"), ("core.hooksPath", "/dev/null"),
+                       ("commit.gpgsign", "false"), ("tag.gpgsign", "false")):
+        release.git(root, "config", key, value)
+    release.git(root, "switch", "-q", "-c", "main")
+    make_project(root, server=False)
+    release.git(root, "add", ".")
+    release.git(root, "commit", "-qm", "first")
+    pinned = release.git(root, "rev-parse", "HEAD")
+    (root / "later.txt").write_text("someone else's work\n")
+    release.git(root, "add", "later.txt")
+    release.git(root, "commit", "-qm", "later")
+    release.git(root, "push", "-q", "origin", "main")
+    release.git(root, "switch", "-q", "-c", "release", pinned)
+    monkeypatch.setattr(release, "run_checks", lambda root: None)
+
+    with pytest.raises(SystemExit, match="switch to main"):
+        release.main(["1.3.0", "--root", str(root), "--no-wait"])
+    assert release.main(["1.3.0", "--pinned", "--root", str(root), "--no-wait"]) == 0
+
+    assert release.git(origin, "rev-parse", "v1.3.0^{commit}~1") == pinned
+    assert "later.txt" not in release.git(origin, "ls-tree", "--name-only", "v1.3.0")
+    assert "later.txt" in release.git(origin, "ls-tree", "--name-only", "main")
+    assert 'version = "1.3.0"' in release.git(origin, "show", "main:pyproject.toml")
+    release.git(origin, "merge-base", "--is-ancestor", "v1.3.0", "main")
+    assert release.git(root, "branch", "--show-current") == "release"
 
 
 def test_checks_use_the_projects_own_virtualenv(release, tmp_path, monkeypatch):
