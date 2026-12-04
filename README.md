@@ -166,4 +166,5 @@ only count of who uses it. If it landed you an interview, a [$1 coffee](https://
 [Glama](https://glama.ai/mcp/servers/vinayvobbili/jobwatch) ·
 [mcpservers.org](https://mcpservers.org/servers/vinayvobbili/jobwatch) ·
 [AI Agents Listing](https://aiagentslisting.com/mcp/jobwatch) ·
-[Agensi](https://www.agensi.io/skills/jobwatch)</sub>
+[Agensi](https://www.agensi.io/skills/jobwatch) ·
+[Serverdex](https://serverdex.io/server/io-github-vinayvobbili-jobwatch)</sub>
