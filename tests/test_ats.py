@@ -106,6 +106,35 @@ def test_a_cloud_product_is_one_term_that_the_resume_can_name_without_the_vendor
     assert not {posting_says.split()[0], posting_says.split()[-1]} & (set(kws) - {"AWS"})
 
 
+NAMED = """Requirements:
+- Join the Initech Sentinel Group and partner with the Billing & Ledger team on Python services
+- Daily work in Widget Forge, and reviews with the Quarry organization
+- Fluent in coding tools such as Zorb Studio, Quillon, or Fenwick for delivery
+"""
+
+
+def test_a_team_name_is_no_tool_and_a_two_word_product_is_one():
+    terms = set(by_term(ats.keywords("Platform Lead", "Initech", NAMED)))
+    assert terms == {"Python", "Widget Forge", "Zorb Studio / Quillon / Fenwick"}
+
+
+@pytest.mark.parametrize("resume_says, found", [("Shipped with Quillon", True), ("Built in zorb studio", True),
+                                                ("Wrote a studio guide", False)])
+def test_any_one_of_the_examples_a_posting_offers_answers_all(resume_says, found):
+    kws = by_term(ats.keywords("Platform Lead", "Initech", NAMED))
+    assert bool(kws["Zorb Studio / Quillon / Fenwick"]["pattern"].search(resume_says)) is found
+
+
+def test_a_tool_also_asked_for_by_itself_stays_its_own_keyword():
+    kws = by_term(ats.keywords("Platform Lead", "Initech", NAMED + "- Deep production history with Quillon\n"))
+    assert "Quillon" in kws and "Zorb Studio / Fenwick" in kws
+
+
+def test_a_list_of_things_all_wanted_is_not_made_one():
+    text = "Requirements:\n- Fluent in tools including Quillon, Fenwick, and Zorblat\n"
+    assert {"Quillon", "Fenwick", "Zorblat"} <= set(by_term(ats.keywords("Platform Lead", "Initech", text)))
+
+
 def test_the_catalog_matches_an_alias_in_the_resume(ctx):
     cfg, store, key, _ = ctx
     r = ats.check(cfg, store, key)

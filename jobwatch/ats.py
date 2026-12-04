@@ -44,7 +44,14 @@ january february march april may june july august september october november dec
 _ACRONYM = re.compile(r"\b[A-Z][A-Z0-9]{1,5}\b")
 _TOOLISH = re.compile(r"(?<![\w.])(?:[A-Za-z][A-Za-z0-9]*(?:\+\+|#)|\.NET|[A-Za-z][A-Za-z0-9]*\.(?:js|JS|NET))(?![\w])")
 _CAMEL = re.compile(r"\b[A-Z][a-z]+[A-Z][A-Za-z0-9]*\b")
-_CAPITALIZED = re.compile(r"(?<=[a-z,;(] )[A-Z][a-z]{3,}\b")
+# Capitalized words in mid-sentence; neighbours are one name ("Widget Forge"), not a keyword each.
+_CAPITALIZED = re.compile(r"(?<=[a-z,;(] )[A-Z][a-z]{3,}(?: [A-Z][a-z]{2,})*\b")
+# A team's or department's name ("the Billing & Platform team", "Initech Security Group") names no tool.
+_TEAM = re.compile(r"\b(?!(?:The|Our|Your|This|An?) )(?:[A-Z][a-z]+(?: & | ))*[A-Z][a-z]+ "
+                   r"(?:[Tt]eam|[Gg]roup|[Oo]rganization|[Dd]epartment|[Dd]ivision|[Oo]rg)s?\b")
+# "tools such as A, B, or C": any one of them answers it.
+_EXAMPLES = re.compile(r"(?:\bsuch as|\blike|\be\.g\.,?|\bfor example,?)\s+([^.;:()\n]*?,?\s+or\s+[^,.;:()\n]+)", re.I)
+_ALTERNATIVE = re.compile(r"\s*,\s*(?:or\s+)?|\s+or\s+")
 # A cloud product is one name, with or without its vendor ("Amazon Bedrock", "Vertex AI", "Azure OpenAI").
 _VENDOR = r"(?:Amazon|AWS|Google Cloud|Google|Microsoft|Azure)"
 _PRODUCT_NAMES = r"(?:Vertex(?: AI)?|Bedrock|SageMaker|Lambda|Redshift|Kinesis|AI (?:Foundry|Studio))"
@@ -99,7 +106,7 @@ def _title_case(phrase: str) -> bool:
 
 
 def _prose(text: str) -> str:
-    """The text without its Title Case headings, lead-ins ("Drive Business Impact: ...") and job titles."""
+    """The text without its Title Case headings, lead-ins ("Drive Business Impact: ..."), job titles and team names."""
     out = []
     for raw in text.splitlines():
         line = prep._BULLET.sub("", raw).strip()
@@ -107,7 +114,7 @@ def _prose(text: str) -> str:
             continue
         if (m := _LEAD_IN.match(line)) and _title_case(m.group(1)):
             line = line[m.end():]
-        out.append(_JOB_TITLE.sub(" . ", line))
+        out.append(_TEAM.sub(" . ", _JOB_TITLE.sub(" . ", line)))
     return "\n".join(out)
 
 
@@ -137,16 +144,61 @@ def _extra_terms(text: str, known: str, skip: set[str], plain: int) -> dict[str,
     lead-in or a job title."""
     found: dict[str, int] = {}
     prose = _prose(text)
+
+    def taken(term: str) -> bool:
+        low = term.lower()
+        return low in _SKIP or low in prep._STOP or low in skip or bool(_pattern(term).search(known))
+
     for rx, floor in ((_TOOLISH, 1), (_CAMEL, 1), (_ACRONYM, 1), (_CAPITALIZED, plain)):
         counts: dict[str, int] = {}
         for m in rx.finditer(prose if rx is _CAPITALIZED else text):
-            counts[m.group(0)] = counts.get(m.group(0), 0) + 1
+            names = [m.group(0)]
+            if rx is _CAPITALIZED:  # a word that counts for nothing splits the run it is in
+                names, run = [], []
+                for word in [*m.group(0).split(), ""]:
+                    if word and not taken(word) and word.lower() not in _LEVELS:
+                        run.append(word)
+                    elif run:
+                        names.append(" ".join(run))
+                        run = []
+            for name in names:
+                counts[name] = counts.get(name, 0) + 1
         for term, n in counts.items():
-            low = term.lower()
-            if n >= floor and low not in _SKIP and low not in prep._STOP and low not in skip \
-                    and not (rx is _CAPITALIZED and low in _LEVELS) and not _pattern(term).search(known):
+            if n >= floor and not taken(term):
                 found[term] = max(found.get(term, 0), n)
     return found
+
+
+class _AnyOf:
+    """A pattern that any one of several answers."""
+
+    def __init__(self, patterns: list):
+        self.patterns = patterns
+
+    def search(self, text: str):
+        return next((m for p in self.patterns if (m := p.search(text))), None)
+
+
+def _alternatives(rows: list[dict], text: str) -> list[dict]:
+    """`rows` with the keywords a posting offers as examples to choose from ("such as A, B, or C") made one, "A / B /
+    C", found when any of them is. One the posting also names outside such a list stays a keyword of its own."""
+    lists = [[a for a in _ALTERNATIVE.split(m.group(1).strip()) if a] for m in _EXAMPLES.finditer(text)]
+    listed = [a for names in lists for a in names]
+    for names in lists:
+        group = []
+        for i, name in enumerate(names):
+            last = i == len(names) - 1  # the sentence may run on after the last one ("or Fenwick for delivery")
+            row = next((r for r in rows if "any" not in r and (m := r["pattern"].match(name))
+                        and (last or m.end() == len(name))), None)
+            if row and row not in group and row["count"] <= sum(bool(row["pattern"].search(a)) for a in listed):
+                group.append(row)
+        if len(group) < 2:
+            continue
+        best = min(group, key=lambda r: ("must", "nice", "mentioned").index(r["kind"]))
+        one = {"term": " / ".join(r["term"] for r in group), "kind": best["kind"],
+               "count": max(r["count"] for r in group), "pattern": _AnyOf([r["pattern"] for r in group]), "any": True}
+        rows = [*(r for r in rows if r not in group), one]
+    return rows
 
 
 def keywords(title: str, company: str, description: str) -> list[dict]:
@@ -172,6 +224,7 @@ def keywords(title: str, company: str, description: str) -> list[dict]:
     for term, n, rx in extras:
         kind = "must" if rx.search(must) else "nice" if rx.search(nice) else "mentioned"
         out.append({"term": term, "kind": kind, "count": n, "pattern": rx})
+    out = _alternatives(out, source or description)
     rank = {"must": 0, "nice": 1, "mentioned": 2}
     out.sort(key=lambda k: (rank[k["kind"]], -k["count"], k["term"].lower()))
     return out[:MOST]

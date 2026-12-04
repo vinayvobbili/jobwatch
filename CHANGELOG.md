@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **the ATS check listed team names and halves of product names as keywords**. A team's or department's name
+  ("the Billing & Ledger team", "Initech Security Group") is no longer read as a tool, capitalized words side by side
+  are one name, and tools a posting offers as examples ("such as A, B, or C") are one keyword that any of them
+  answers. Kept results keep their old figures until the check is run again.
 - Fixed: **a resume build that spilled past its page target stayed with the job** after a good rebuild, beside the good
   PDF, and a later spilled rebuild became the resume the extension attaches. A good build now moves the spilled copy
   aside, and a spilled one never goes ahead of a good one.
