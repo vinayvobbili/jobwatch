@@ -2049,6 +2049,7 @@ class App:
                                                         for k in ("stage", "rounds", "evidence")},
                  "package": Package(store.packages, j.key).summary(),
                  "resume_score": resumescore.compact(Package(store.packages, j.key).resume_score()),
+                 "ats": prepare.saved_ats(cfg, store, j),
                  **{k: rec.get(k) for k in ("status", "status_at", "applied_at", "next_step", "round", "follow_up",
                                             "note", "closed")}}
                 for j, rec in quiet.order(rows, found)], {j.key: j for j, _ in rows})}
@@ -2392,6 +2393,7 @@ class App:
                     "find_referral": contacts.linkedin_search(job.display_company),
                     "candidate_home": store.candidate_home(job),
                     "package": Package(store.packages, job.key).data(),
+                    "ats": prepare.saved_ats(cfg, store, job),
                     "skills": learn.job_gaps(cfg, store, job),
                     "fit": {**fit, "soft_gaps": extra} if fit and (extra := soft_gaps(fit)) else fit,
                     "can_score": resume and scorable(job) and bool(job.description.strip()),

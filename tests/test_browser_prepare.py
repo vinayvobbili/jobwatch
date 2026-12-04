@@ -7,6 +7,7 @@ leaves the test. Skipped where Playwright or its browser isn't installed (`pip i
 import pytest
 
 from jobwatch import ats, chat, config, cover, tailor
+from jobwatch.score import resume_id
 from jobwatch.store import Store
 
 from .conftest import TOKEN, request
@@ -121,7 +122,29 @@ def shown(card, step: str):
 
 
 def chips(page) -> list[tuple[str, str]]:
-    return [(c.get_attribute("data-state"), c.inner_text()) for c in page.locator(f"{CARD} .prep-chip").all()]
+    """Every step's chip, shown or not (a check with a percentage hands its place to the badge): state and words."""
+    return [(c.get_attribute("data-state"), c.text_content()) for c in page.locator(f"{CARD} .prep-chip").all()]
+
+
+def visible_chips(page) -> list[str]:
+    return [c.inner_text() for c in page.locator(f"{CARD} .prep-chip:visible").all()]
+
+
+def ats_badge(card):
+    return card.locator("button.rscore.ats")
+
+
+def ats_dialog(page, card):
+    """The kept ATS check, opened by the card's badge."""
+    ats_badge(card).click()
+    dialog = page.get_by_role("dialog", name="ATS keyword check")
+    sync_api.expect(dialog).to_be_visible()
+    return dialog
+
+
+def close_dialog(page, dialog):
+    page.keyboard.press("Escape")
+    sync_api.expect(dialog).to_have_count(0)
 
 
 def test_the_card_has_one_prepare_button_in_place_of_the_three(page):
@@ -146,12 +169,18 @@ def test_prepare_runs_resume_then_ats_check_then_cover_letter_and_keeps_them(pag
     assert steps == ["resume draft", "resume build", "ats read Jordan_Rivera_Resume_X.pdf", "cover draft"]
     states = chips(page)
     assert [s for s, _ in states] == ["ok", "ok", "ok"], states
-    assert states[0][1] == "Resume drafted" and states[1][1].startswith("ATS ") and states[2][1] == "Cover letter v1"
+    assert states[0][1] == "Resume drafted" and states[1][1] == "ATS check" and states[2][1] == "Cover letter v1"
+    # the check's percentage has one place, the badge beside the scores: no chip repeats it
+    assert visible_chips(page) == ["Resume drafted", "Cover letter v1"]
+    score = ats_badge(card).inner_text()
+    assert score.startswith("ATS ") and score.endswith("%") and card.inner_text().count(score) == 1
     # each result is on the card: the resume to open, the ATS score, the letter to copy
     assert all(step_panel(card, s).is_hidden() for s in ("tailor", "ats", "cover"))  # folded until a chip is pressed
     assert "Jordan_Rivera_Resume_X.pdf" in shown(card, "tailor").inner_text()
-    assert shown(card, "ats").locator(".badge").inner_text().startswith("ATS ")
-    assert "not tailored" not in step_panel(card, "ats").inner_text()  # it read the tailored one
+    dialog = ats_dialog(page, card)
+    assert dialog.locator(".badge").inner_text().startswith(score + " ")
+    assert "not tailored" not in dialog.inner_text()  # it read the tailored one
+    close_dialog(page, dialog)
     assert shown(card, "cover").locator("textarea").input_value().startswith("Hello Initech team,")
     assert card.get_by_role("button", name="Prepare again").is_enabled()
     # and kept with the job, where the old buttons kept them
@@ -166,8 +195,8 @@ def test_prepare_runs_resume_then_ats_check_then_cover_letter_and_keeps_them(pag
     page.reload()
     page.locator(CARD).wait_for(timeout=15000)
     page.wait_for_load_state("networkidle")
-    assert [c.inner_text() for c in page.locator(f"{CARD} .prep-chip:visible").all()] == [
-        "Resume", states[1][1], "Cover letter v1"]
+    sync_api.expect(ats_badge(page.locator(CARD))).to_have_text(score)
+    assert visible_chips(page) == ["Resume", "Cover letter v1"]
     assert "Jordan_Rivera_Resume_X.pdf" in shown(page.locator(CARD), "tailor").inner_text()
     page.locator(CARD).get_by_role("button", name="Prepare again", exact=True).click()
     sync_api.expect(page.locator(CARD).get_by_role("button", name="Prepare again")).to_be_visible(timeout=60000)
@@ -192,7 +221,9 @@ def test_a_step_that_cannot_run_says_why_and_the_steps_after_it_still_run(page, 
     assert [s for s, _ in states] == ["skip", "ok", "warn"], states
     assert states[0][1] == "Resume: set up resume-kit" and states[2][1] == "Cover letter: no draft"
     assert "Tailoring needs resume-kit" in shown(card, "tailor").inner_text()
-    assert "general resume" in shown(card, "ats").inner_text()
+    dialog = ats_dialog(page, card)
+    assert "general resume" in dialog.inner_text()
+    close_dialog(page, dialog)
     assert "local model isn't running" in shown(card, "cover").inner_text()
     assert step_panel(card, "cover").locator("textarea").count() == 0
     assert steps == ["ats read resume.txt"]  # nothing was built or drafted
@@ -301,13 +332,13 @@ def test_a_card_with_prepare_results_does_not_stretch_its_neighbours(crowd):
     # (c) each chip opens its panel; one at a time; aria-expanded follows
     chip = lambda s: card.locator(f'button.prep-chip[data-step="{s}"]')  # noqa: E731
     assert [chip(s).get_attribute("aria-expanded") for s in ("tailor", "ats", "cover")] == ["false"] * 3
-    chip("ats").click()
-    assert chip("ats").get_attribute("aria-expanded") == "true"
-    sync_api.expect(step_panel(card, "ats")).to_be_visible()
-    assert chip("ats").get_attribute("aria-controls") == step_panel(card, "ats").get_attribute("id")
+    chip("tailor").click()
+    assert chip("tailor").get_attribute("aria-expanded") == "true"
+    sync_api.expect(step_panel(card, "tailor")).to_be_visible()
+    assert chip("tailor").get_attribute("aria-controls") == step_panel(card, "tailor").get_attribute("id")
     chip("cover").click()
     assert [chip(s).get_attribute("aria-expanded") for s in ("tailor", "ats", "cover")] == ["false", "false", "true"]
-    sync_api.expect(step_panel(card, "ats")).to_be_hidden()
+    sync_api.expect(step_panel(card, "tailor")).to_be_hidden()
     sync_api.expect(step_panel(card, "cover")).to_be_visible()
     cover = step_panel(card, "cover")
     assert cover.bounding_box()["height"] <= 322  # its own scroll, never the card's growth
@@ -323,11 +354,11 @@ def test_a_card_with_prepare_results_does_not_stretch_its_neighbours(crowd):
     assert chip("cover").get_attribute("aria-expanded") == "false"
     sync_api.expect(cover).to_be_hidden()
     # keyboard: Tab to a chip, Enter or Space opens it
-    chip("ats").focus()
+    chip("tailor").focus()
     page.keyboard.press("Enter")
-    assert chip("ats").get_attribute("aria-expanded") == "true"
+    assert chip("tailor").get_attribute("aria-expanded") == "true"
     page.keyboard.press("Space")
-    assert chip("ats").get_attribute("aria-expanded") == "false"
+    assert chip("tailor").get_attribute("aria-expanded") == "false"
     assert page.errors == []
 
 
@@ -400,12 +431,15 @@ def test_a_reload_restores_the_chips_and_panels_from_what_is_saved_without_runni
     assert card.get_by_role("button", name="Prepare", exact=True).count() == 0
     states = chips(page)
     assert [s for s, _ in states] == ["ok", "ok", "ok"] and states[0][1] == "Resume", states
-    assert states[1][1].startswith("ATS ") and "older" not in states[1][1] and states[2][1] == "Cover letter v2"
-    assert card.locator('button.prep-chip[data-step="ats"]').get_attribute("data-older") is None
-    # each chip opens its saved result; the letter is the newest version, editable, with Draft another to write more
+    assert states[1][1] == "ATS check" and states[2][1] == "Cover letter v2"
+    score = ats_badge(card).inner_text()
+    assert score.startswith("ATS ") and "older" not in score and visible_chips(page) == ["Resume", "Cover letter v2"]
+    # each chip, and the ATS badge, opens its saved result; the letter is the newest version, editable, with Draft
+    # another to write more
     assert "Jordan_Rivera_Resume_X.pdf" in shown(card, "tailor").inner_text()
-    ats_panel = shown(card, "ats")
-    assert ats_panel.locator(".badge").inner_text().startswith("ATS ") and "Checked" not in ats_panel.inner_text()
+    dialog = ats_dialog(page, card)
+    assert dialog.locator(".badge").inner_text().startswith(score + " ") and "Checked" not in dialog.inner_text()
+    close_dialog(page, dialog)
     letter = shown(card, "cover")
     assert letter.locator("textarea").input_value().startswith("Dear Initech team,")  # v2
     letter.locator("textarea").fill("My edit.")
@@ -445,13 +479,92 @@ def test_a_check_made_before_the_posting_changed_is_marked_older_not_hidden(page
     finally:
         store.close()
     card = reload_card(page)
-    chip = card.locator('button.prep-chip[data-step="ats"]')
-    # (the chip's state comes with the queue's second call, after the card is drawn from the first)
-    sync_api.expect(chip).to_have_attribute("data-older", "", timeout=15000)
-    assert chip.inner_text().endswith("· older")
-    assert "changed since" in chip.get_attribute("title")
-    assert "press Prepare again" in shown(card, "ats").inner_text()  # still opens: the old result and why it's old
-    assert shown(card, "ats").locator(".badge").inner_text().startswith("ATS ")
+    badge = ats_badge(card)
+    # (the kept results come with the queue's second call, after the card is drawn from the first)
+    sync_api.expect(badge.locator("small")).to_have_text("older", timeout=15000)
+    assert "older" in badge.get_attribute("class") and "has changed since" in badge.get_attribute("title")
+    dialog = ats_dialog(page, card)
+    assert "changed since: check it again" in dialog.inner_text()  # still opens: the old result and why it's old
+    assert dialog.locator(".badge").inner_text().startswith("ATS ")
+    # checking again there brings the badge up to date, and focus goes back to it when the dialog closes
+    dialog.get_by_role("button", name="Check again").click()
+    sync_api.expect(badge.locator("small")).to_have_count(0)
+    sync_api.expect(dialog.get_by_role("button", name="Check again")).to_be_enabled()
+    assert "changed since" not in dialog.inner_text()
+    close_dialog(page, dialog)
+    assert badge.evaluate("b => b === document.activeElement")
+    page.evaluate("drawQueue()")  # a redraw of the cards keeps the new check
+    sync_api.expect(ats_badge(page.locator(CARD)).locator("small")).to_have_count(0)
+    assert page.errors == []
+
+
+def test_the_ats_badge_says_what_it_is_and_none_shows_without_a_check(page, queued, watchlist):
+    assert page.locator("button.rscore.ats").count() == 0
+    seed(watchlist, letters=0)
+    card = reload_card(page)
+    badge = ats_badge(card)
+    sync_api.expect(badge).to_be_visible(timeout=15000)
+    tip = badge.get_attribute("title")
+    assert "keyword check" in tip and "resume score" in tip and "Click for the missing words" in tip
+    assert {"hi", "mid", "lo"} & set(badge.get_attribute("class").split())
+    assert page.locator("button.rscore.ats").count() == 1  # only the job with a kept check
+    # beside the scores, never before the title or in its line
+    title, at = card.locator(".jc-title").bounding_box(), badge.bounding_box()
+    assert at["y"] >= title["y"] + title["height"] - 1
+    dialog = ats_dialog(page, card)
+    assert "Missing from its text" in dialog.inner_text() or "of" in dialog.locator(".badge").inner_text()
+    dialog.get_by_role("button", name="Close").click()
+    sync_api.expect(dialog).to_have_count(0)
+    # the same badge in the job's details and on the company page
+    card.get_by_role("button", name="Details", exact=True).click()
+    details = page.locator("#dialog .ats-sec button.rscore.ats")
+    sync_api.expect(details).to_be_visible(timeout=15000)
+    assert page.locator("#dialog button.rscore.ats").count() == 1
+    details.click()
+    sync_api.expect(page.get_by_role("dialog", name="ATS keyword check")).to_be_visible()
+    page.keyboard.press("Escape")  # closes the check only: the details stay
+    sync_api.expect(page.get_by_role("dialog", name="ATS keyword check")).to_have_count(0)
+    assert details.is_visible()
+    sync_api.expect(ats_badge(company_card(page, queued))).to_be_visible(timeout=15000)
+    # an application keeps showing it, on its card
+    assert request(queued, "POST", "/api/mark", {"keys": [KEY], "status": "applied"},
+                   headers={"X-Jobwatch-Token": TOKEN})[0] == 200
+    page.goto(f"http://127.0.0.1:{queued}/#applied")
+    applied = page.locator(".card.app button.rscore.ats:visible, table.apps button.rscore.ats:visible")
+    sync_api.expect(applied).to_have_count(1, timeout=15000)
+    applied.click()
+    sync_api.expect(page.get_by_role("dialog", name="ATS keyword check")).to_be_visible()
+    assert page.errors == []
+
+
+@pytest.mark.parametrize(("width", "setting"), [(1280, "standard"), (1999, "wide"), (1999, "full")])
+def test_the_queued_cards_foot_is_compact(crowd, watchlist, width, setting):
+    cfg = config.load(watchlist)
+    store = Store(cfg.state)
+    try:
+        for key in (KEY, *OTHERS):  # scored cards: the foot holds only the card's actions and documents
+            store.save_score(key, resume_id(cfg.resume), {"score": 80, "must_haves_met": 2, "must_haves_total": 3,
+                                                          "gaps": [], "summary": "Good.", "flags": []})
+    finally:
+        store.close()
+    page = crowd(width)
+    page.evaluate("s => document.documentElement.dataset.width = s", setting)
+    prepare(page)
+    page.wait_for_load_state("networkidle")
+    for card in page.locator(".card.job").all():
+        foot = card.locator(".jc-foot")
+        height = foot.bounding_box()["height"]
+        assert height <= 12 + 2 * 38, (width, setting, height, foot.inner_html())  # two rows at most
+    card = page.locator(CARD)
+    # secondary actions are icons that keep their names; the prepared documents sit together, Prepare again beside them
+    for name in ("Remove from queue", "Details", "Prepare again"):
+        button = card.get_by_role("button", name=name, exact=True)
+        assert button.bounding_box()["width"] <= 44, name
+        assert button.get_attribute("title").startswith(name.split(" ")[0])
+    assert card.locator(".prep-docs .prepare-go").count() == 1
+    side = card.locator(".f-side").bounding_box()
+    foot = card.locator(".jc-foot").bounding_box()
+    assert abs((side["x"] + side["width"]) - (foot["x"] + foot["width"])) <= 2  # right-aligned
     assert page.errors == []
 
 

@@ -273,8 +273,13 @@ results say which step is running and how each ended; a step that can't run (res
 model) says why in its own panel, and the steps after it still run. Press **Prepare again** to redo all three
 (each press drafts a new cover letter version; the resume is rebuilt, not redrafted). The same three are in the
 Chrome extension's side panel, on the job's own application page (see [Filling application forms](#filling-application-forms)).
-Each step is also a command, described below. A reload keeps the chips: they come back from what's saved (the kept resume,
-the last ATS check, the newest letter), and an ATS chip marked *older* was checked before the posting or resume changed.
+Each step is also a command, described below. A reload keeps the results: they come back from what's saved (the kept
+resume, the last ATS check, the newest letter). Once there is something prepared, **Prepare again** is the small icon
+beside the chips. The ATS check's percentage is not a chip but a badge beside the resume score (see
+[the ATS badge](#checking-a-resume-for-ats-keywords)).
+
+The card's foot keeps to one or two rows: **Apply** and **I applied** first, the prepared documents as one group,
+and **Snooze**, **Remove from queue** and **Details** as icons at the right (hover one for its name).
 
 ## Tailoring a resume to a job
 
@@ -351,6 +356,10 @@ jobwatch ats c1 --format json
 - It also says what would make a parser drop something: a scanned PDF with no text, no email or phone in the text,
   no Experience, Education or Skills heading, symbols that came out as boxes, none of the title's words.
 - A missing keyword is a prompt to look, not an order: add it only where it's true of you, in resume-kit.
+- A check run on the page or by `jobwatch ats` is kept, and shows as a badge, **ATS 47%**, beside the resume score: on
+  job cards, the company page, applications and in **Details**. Press it for the missing words and **Check again**
+  (Esc closes). It says *older* once the posting or the resume has changed since. No check, no badge. It is a count of
+  keywords in the resume's text; the resume score is a screener's judgement of what the resume shows.
 
 ## Drafting a cover letter
 

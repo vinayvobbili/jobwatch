@@ -475,7 +475,14 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
 .rscore.hi { --c: var(--good); } .rscore.mid { --c: var(--warn); } .rscore.lo { --c: var(--bad); }
 .rscore:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 4px 10px -6px var(--c); }
 .rscore small { color: var(--muted); font-weight: 500; font-size: 11px; }
-.col-sent .rscore, .app-foot .acts .rscore { margin-left: 6px; }
+/* the resume score and the ATS check side by side (docBadges); dashed once the check is older than what it read */
+.docscores { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.docscores:empty { display: none; }
+.rscore.ats.older { border-style: dashed; }
+.col-sent .docscores { flex-direction: column; align-items: flex-start; margin-left: 6px; vertical-align: middle; }
+.app-foot .acts .docscores { margin-left: 6px; }
+.fitbox.noscore .docscores { flex-direction: column; justify-content: center; margin-top: 4px; }
+.ats-sec .docscores { margin: 4px 0; }
 /* the resume score section of a job's details */
 .rs-top { display: flex; align-items: center; gap: 14px; margin: 6px 0 4px; }
 .rs-top .ring { flex: none; }
@@ -1504,10 +1511,20 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 .who .who-count.over { color: var(--bad); font-weight: 700; }
 .who .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
 .who .problems { flex-basis: 100%; color: var(--warn); white-space: pre-wrap; margin-top: 6px; }
-/* Prepare: chips that say how far the three steps got, above the panels each step fills */
-.prepare { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; }
+/* A queued job's foot (preparedFoot): the actions that move it on, the prepared documents as one group, the rest as icons
+   at the right. One row where the card is wide, two on a card of the usual width; a step's result opens under it. */
+.jc-foot .f-main, .jc-foot .f-side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.jc-foot .f-side { margin-left: auto; justify-content: flex-end; }
+.prep-docs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.btn.act.icon-only { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 34px; min-height: 32px; padding: 6px 9px; }
+.btn.act.icon-only:not(.busy) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; }
+/* Prepare: chips that say how far the three steps got, and the panels each step fills */
+.prepare { order: 1; flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; }
 .prepare[hidden] { display: none; }
-.prep-steps { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.prep-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.prep-steps:not(:has(> :not([hidden]))) { display: none; }
 .prep-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 12px; border-radius: 999px;
   font: inherit; font-size: 12.5px; font-weight: 650; color: var(--muted); border: 1px solid var(--line); background: var(--chip);
   cursor: pointer; max-width: 100%; transition: background .2s, color .2s, border-color .2s, transform .15s, box-shadow .2s; }
@@ -2850,9 +2867,10 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .grid-cards > .empty { grid-column: 1 / -1; }
 /* activity: what jobwatch did in the background, newest first, a day at a time */
 .acts-day { margin: 18px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-.act { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; background: var(--panel);
+/* (div.act: the action buttons are `.btn.act` too, and must not take a row's margin or its icon colour) */
+div.act { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; background: var(--panel);
   border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 6px; }
-.act .ico { flex: none; margin-top: 2px; color: var(--accent); }
+div.act .ico { flex: none; margin-top: 2px; color: var(--accent); }
 .act.fail { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
 .act.fail .ico, .act.fail .what { color: var(--bad); }
 .act.notable { box-shadow: inset 3px 0 0 var(--good); }
@@ -5616,7 +5634,7 @@ function countNote(fit) {
     fit.soft_traits ? `Not counted, a trait a resume can't show: ${fit.soft_traits.join("; ")} (the fit score was made with it)` : null];
   return notes.filter(Boolean).join(". ") || null;
 }
-function fitBox(fit, key, stay = 0, worth = null, resume = null) {
+function fitBox(fit, key, stay = 0, worth = null, docs = null) {
   if (!fit) return null;
   // A posting that lists no must-haves (every requirement it names is a nice-to-have) scores on those alone: a 100 there is
   // not "every required skill met", so the card says so in words instead of "must-haves 0/0" and "Excellent fit".
@@ -5644,8 +5662,74 @@ function fitBox(fit, key, stay = 0, worth = null, resume = null) {
         // in words when the posting lists none: a bare 0/0 reads as a failure, or as nothing to check
         none ? "no must-haves found" : `must-haves ${fit.must_haves_met}/${fit.must_haves_total}`),
       worthLine(worth),
-      key ? resumeBadge(resume, key) : null,
+      docs,
       storyMust(fit)));
+}
+
+// The badges of what is kept for a job: its resume score and its last ATS check, side by side. A job card keeps the
+// place even while it is empty (:empty hides it), so a check run on the page puts its badge there at once (setAts;
+// `keep` puts the new check on the record the card is drawn from, so a redraw shows it too).
+function docBadges(rs, ats, key, compact = false, keep = null) {
+  const box = h("span", { class: "docscores" + (compact ? " compact" : ""), "data-docs": key });
+  const draw = now => fill(box, resumeBadge(rs, key, compact), atsBadge(now, key));
+  box.setAts = now => { keep?.(now); draw(now); };
+  draw(ats);
+  return box;
+}
+const jobDocs = job => docBadges(job.resume_score, job.prepare?.ats, job.key, false,
+  now => { job.prepare = { ...job.prepare, ats: now }; });
+const appDocs = a => docBadges(a.resume_score, a.ats, a.key, true, now => { a.ats = now; });
+// A new ATS result goes to every place on the page that shows this job's badges.
+function showAts(key, now) {
+  document.querySelectorAll(`.docscores[data-docs="${CSS.escape(key)}"]`).forEach(el => el.setAts(now));
+}
+// The last ATS check kept for a job (prepare.saved_ats): "ATS 47%" in the scores' bands, "older" once the posting or the
+// resume has changed since. Nothing without a check or for a posting that names no keywords. It opens the missing words.
+function atsBadge(ats, key) {
+  if (!ats || ats.score == null) return null;
+  const total = ats.found.length + ats.missing.length, day = String(ats.at || "").slice(0, 10);
+  return h("button", { class: `rscore ats ${fitClass(ats.score)}` + (ats.older ? " older" : ""), type: "button", "data-atsb": key,
+    title: `ATS keyword check: ${ats.score}%, with ${ats.found.length} of the posting's ${total} keywords in the resume's text ` +
+      `(must-haves count double)${day ? `, checked ${fmtDay(day)}` : ""}. It only looks for the words, the way an applicant ` +
+      "tracking system's parser does; the resume score is a screener's judgement of what the resume shows." +
+      (ats.older ? " Older: the posting or the resume has changed since." : "") + " Click for the missing words.",
+    onclick: e => { e.stopPropagation(); openAts(key, ats); } },
+    icon("search", 12), `ATS ${ats.score}%`, ats.older ? h("small", {}, "older") : null);
+}
+// The kept check in a large dialog: the missing words, what would trip a parser, and Check again. Esc closes it.
+function openAts(key, ats) {
+  const back = document.activeElement;
+  const shade = h("div", { class: "overlay story-shade ats-shade", style: "display:flex",
+    onclick: e => { if (e.target === shade) close(); } });
+  const box = h("div", { class: "dialog story-dialog ats-dialog", role: "dialog", "aria-modal": "true",
+    "aria-label": "ATS keyword check", tabindex: "-1" });
+  const close = () => {
+    shade.remove(); document.removeEventListener("keydown", keys, true);
+    // back to the badge it was opened from (drawn again if the check was)
+    (back?.isConnected ? back : document.querySelector(`[data-atsb="${CSS.escape(key)}"]`))?.focus();
+  };
+  const keys = e => { if (e.key === "Escape") { e.stopImmediatePropagation(); close(); } else if (e.key === "Tab") trapTab(box, e); };
+  document.addEventListener("keydown", keys, true);
+  const panel = atsPanel({ key, prepare: { ats } });
+  panel.restore();
+  const again = h("button", { class: "btn", type: "button", title: "Read the job's resume again and check it against the posting. " +
+    "On this computer; nothing is changed." }, icon("refresh", 13), "Check again");
+  again.onclick = async () => {
+    const stop = buttonBusy(again, "Checking…", { usual: "ats" });
+    again.disabled = true;
+    const [state] = await panel.run();
+    stop(state !== "err");
+    again.disabled = false;
+    fill(again, icon("refresh", 13), "Check again");
+  };
+  box.append(h("div", { class: "sd-head" }, icon("search", 18), h("h2", {}, "ATS keyword check"), closeButton(close)),
+    h("div", { class: "sd-body" },
+      h("p", { class: "muted small" }, "Which of the posting's keywords the resume's text shows, read the way an applicant tracking " +
+        "system's parser reads it. A missing word is a prompt to look, not an order."),
+      panel.el, h("div", { class: "row", style: "margin-top:14px" }, again)));
+  shade.append(box);
+  document.body.append(shade);
+  box.focus();
 }
 
 // A job's resume score (resumescore.py: a screener's read of the resume built for the job, kept with it): a small badge,
@@ -5682,6 +5766,13 @@ function resumeScoreSection(j) {
     unmet.length ? [h("h5", {}, "Requirements not fully met"),
       h("ul", {}, unmet.map(u => h("li", {}, h("span", { class: `rs-v ${u.verdict}` }, VERDICT[u.verdict] || u.verdict),
         u.id.replace(/_/g, " "), u.kind === "must_have" ? h("span", { class: "muted small" }, " · must-have") : null)))] : null);
+}
+
+// The kept ATS check in a job's details: its badge under a heading of its own. Nothing without one.
+function atsSection(j) {
+  if (!j.ats || j.ats.score == null) return null;
+  return h("div", { class: "rs-sec ats-sec" }, h("div", { class: "d-head" }, icon("search", 14), "ATS check"),
+    docBadges(null, j.ats, j.key));
 }
 
 // Rescore: a small button on the ring opens a dialog of the models the score can be made again with (the scoring
@@ -5955,7 +6046,8 @@ function listenForEvents() {
     held.forEach(stayRedraw);
     redrawUnscored(rest.filter(k => !scoredInPlace(k, d.fit)));
     for (const k of rest)
-      document.querySelectorAll(`[data-fit="${CSS.escape(k)}"]`).forEach(el => el.replaceWith(fitBox(d.fit, k)));
+      document.querySelectorAll(`[data-fit="${CSS.escape(k)}"]`).forEach(el =>
+        el.replaceWith(fitBox(d.fit, k, 0, null, el.querySelector(".docscores"))));
     toast(`New score: ${Math.round(d.fit.score)} by ${scorerLabel(d.fit.scored_by || "")}` + (d.note ? `. ${d.note}` : ""),
       null, d.note ? "" : "win");
     if (d.note) for (const k of keys) cardNote(k, d.note);
@@ -6090,14 +6182,15 @@ function giveUpScoring(job, box, s) {
   box.replaceWith(h("div", { class: "fitbox noscore stalled", role: "status", title: text }, again, h("small", {}, "no answer")));
   toast(`${job.company}: ${text}`);
 }
-function noFitBox(job, corner = null) {
+function noFitBox(job, corner = null, docs = null) {  // `docs`: a job card's badges (jobDocs), under the score's place
   // Being scored right now (Read posting just read it, or the background scorer has it): a ring spinner where the
   // score goes, with the seconds inside it (the spinner clock) and no small print: "Scoring…" is its tooltip and
   // name, and "taking longer than usual" appears beneath only when it is. The score (or a failure) redraws the card.
   if (scoringNow(job)) {
     const clock = h("span", {}), note = h("small", { class: "spin-note" });
     const box = h("div", { class: "fitbox noscore scoring-now", role: "status", title: SCORING_WORD, "aria-label": SCORING_WORD },
-      h("div", { class: "score-spin-wrap" }, h("div", { class: "score-spin", "aria-hidden": "true" }), clock), note);
+      h("div", { class: "score-spin-wrap" }, h("div", { class: "score-spin", "aria-hidden": "true" }), clock), note,
+      docs);
     // Never spin for minutes: past three times the usual (at least 90s) with no event, the ring gives up in plain words
     // and offers Score again (the server may have lost the job, or an extension may have dropped its answer)
     const ceiling = Math.max(SCORING_CEILING_MIN, 3 * (usualSeconds("score") || 0));
@@ -6106,10 +6199,11 @@ function noFitBox(job, corner = null) {
     return box;
   }
   const why = job.unscored?.code === "no_text" ? "no posting text" : "not scored yet";
+  // a job with no fit can still have an ATS check kept: its badge goes under the dash, in the score's column
   if (corner) return h("div", { class: "fitbox noscore", title: job.unscored?.text || "Not scored yet" },
-    corner, h("small", {}, why));
+    corner, h("small", {}, why), docs);
   return h("div", { class: "fitbox", title: job.unscored?.text || "Not scored yet" },
-    h("div", { class: "ring", style: "--p:0" }, h("span", {}, "–")), h("small", {}, why));
+    h("div", { class: "ring", style: "--p:0" }, h("span", {}, "–")), h("small", {}, why), docs);
 }
 
 // A fit with no gaps of its own (a posting with only a "what an ideal candidate has" list has no must-haves) lists
@@ -6698,6 +6792,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
       job.note && job.status !== "queued" ? h("div", { class: "note clamp", title: job.note }, job.note) : null],
   };
   const stay = stayingCut(job.key);  // kept on Today after a score under the fit filter, until the next refresh
+  const docs = jobDocs(job);
   return h("div", { class: `card job fit-${job.fit ? fitClass(job.fit.score) : "none"}${fadeLate ? " late-in" : ""}`, id: "job-" + job.key,
     "data-stay": stay ? "1" : null, style: `--i:${Math.min(i, 12)}` },
     monogram(job.company, true),
@@ -6711,7 +6806,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
     late && job.fit ? lateSkel("verdict") : late ? null : verdictLine(job),
     above ? h("div", { class: "jc-note" }, above) : null,
     h("div", { class: "row jc-foot" }, corner ? actions.flat(Infinity).filter(a => a !== scorer) : actions),
-    fitBox(job.fit, job.key, stay, job.worth, job.resume_score) || noFitBox(job, corner));
+    fitBox(job.fit, job.key, stay, job.worth, docs) || noFitBox(job, corner, docs));
 }
 
 // The same opening (or maybe) as a job already applied to, queued or skipped: flagged, never hidden. The pill is in the
@@ -6876,6 +6971,21 @@ const ACT = { queue: ["bookmark", "Queue"], apply: ["external", "Apply"], skip: 
   score: ["gauge", "Score"], prepare: ["sparkle", "Prepare"], applied: ["check", "I applied"], snooze: ["pause", "Snooze"],
   remove: ["minus", "Remove", "Remove from queue"] };
 const actLabel = (kind, label = ACT[kind][1]) => [icon(ACT[kind][0], 14), h("span", { class: "label" }, label)];
+// An action as its icon alone (its look kept): the words stay as its name, and lead its tooltip.
+function iconOnly(b) {
+  if (!b?.classList?.contains("act")) return b;
+  const name = b.getAttribute("aria-label") || b.querySelector(".label")?.textContent || "";
+  b.classList.add("icon-only");
+  b.setAttribute("aria-label", name);
+  if (!b.title.startsWith(name)) b.title = b.title ? `${name}. ${b.title}` : name;
+  return b;
+}
+// The foot of a queued job's card, one row where the card has the room: the actions that move it on (Apply, I applied),
+// what is prepared for it as one group (prepareButton's chips and button), and the rest as icons at the right.
+// `prep` is prepareButton's [documents, results]; the results open under the row.
+function preparedFoot(main, prep, side) {
+  return [h("div", { class: "f-main" }, main), prep[0], h("div", { class: "f-side" }, side.filter(Boolean).map(iconOnly)), prep[1]];
+}
 function actButton(kind, attrs = {}, label = ACT[kind][1]) {
   const { class: more, ...rest } = attrs;
   const name = ACT[kind][2] && label === ACT[kind][1] ? { title: ACT[kind][2], "aria-label": ACT[kind][2] } : {};
@@ -7214,7 +7324,7 @@ function atsPanel(job) {
     out.dataset.tone = r.error || (r.checks && (r.checks.length || r.score < 70)) ? "warn" : "ok";
     fill(out,
       r.older ? h("div", { class: "small muted" }, `Checked ${String(r.at || "").slice(0, 10)}. The posting or the resume has ` +
-        "changed since: press Prepare again to check it again.") : null,
+        "changed since: check it again.") : null,
       r.error ? h("span", { class: "problems" }, r.error) : [
         h("span", { class: "badge" + (out.dataset.tone === "warn" ? " warn" : "") },
           r.score == null ? "no keywords" : `ATS ${r.score}% · ${r.found.length} of ${r.found.length + r.missing.length}`),
@@ -7227,8 +7337,10 @@ function atsPanel(job) {
   const run = async () => {
     try {
       const r = await api("/api/ats?key=" + encodeURIComponent(job.key));
+      job.prepare = { ...job.prepare, ats: { ...r, at: new Date().toISOString(), older: false } };
+      showAts(job.key, job.prepare.ats);
       draw(r);
-      return [out.dataset.tone, r.score == null ? "ATS: no keywords" : `ATS ${r.score}%`, r.checks.join(" ")];
+      return [out.dataset.tone, r.score == null ? "ATS: no keywords" : "ATS check", r.checks.join(" ")];
     } catch (e) { draw({ error: e.message }); return ["err", "ATS check failed", e.message]; }
   };
   // The last check saved with the job (job.prepare.ats), drawn again after a reload: no check is run. [state, text,
@@ -7238,7 +7350,7 @@ function atsPanel(job) {
     if (!r) return null;
     draw(r);
     const day = String(r.at || "").slice(0, 10);
-    return [out.dataset.tone, (r.score == null ? "ATS: no keywords" : `ATS ${r.score}%`) + (r.older ? " · older" : ""),
+    return [out.dataset.tone, r.score == null ? "ATS: no keywords" : "ATS check",
       r.older ? `Checked ${day}; the posting or the resume has changed since.` : `Checked ${day}.`, !!r.older];
   };
   return { el: out, run, restore };
@@ -7315,10 +7427,12 @@ function coverPanel(job) {
 }
 
 // "Prepare": the three steps above, one after the other, for one job. Each step's result stays with the card but
-// folded away: the card shows only a row of chips that say which step is running and how each ended, and each chip is
+// folded away: the card shows only a group of chips that say which step is running and how each ended, and each chip is
 // a toggle that opens its result in a panel under the row (one at a time, scrolling inside itself, so a long error
 // or a whole cover letter never stretches the card). A step that can't run (resume-kit isn't set up, no model, no
-// posting text) says why in its own panel, and the steps after it still run. Returns [button, panel].
+// posting text) says why in its own panel, and the steps after it still run. Once an ATS check has a percentage, its
+// one place is the badge beside the resume score (atsBadge), and the ATS chip steps aside. Returns [documents,
+// results]: the chips with their button, for the card's foot (preparedFoot), and the panels that open under it.
 // The same job object gets the same button and panel back when its card is drawn again (a re-sort, a score arriving),
 // so an open panel, and a letter being edited in it, survive the redraw.
 const prepared = new WeakMap();
@@ -7343,7 +7457,7 @@ function prepareButton(job) {
   const status = h("span", { class: "sr-only", role: "status", "aria-live": "polite" });
   const saved = job.prepare || {};  // what Prepare saved with the job: chips after a reload (the resume is job.resume)
   const anySaved = !!(job.resume || saved.resume || saved.ats || saved.cover);
-  const out = h("div", { class: "prepare", hidden: !(anySaved || job.tailor_help) }, chips, status, steps.map(([, , p]) => p.el));
+  const out = h("div", { class: "prepare", hidden: true }, steps.map(([, , p]) => p.el));
   const chipOf = id => chips.querySelector(`[data-step="${id}"]`);
   let open = null;
   // A chip with nothing behind it yet (its panel is hidden) can't open; the others toggle.
@@ -7351,28 +7465,41 @@ function prepareButton(job) {
     for (const [id, , p] of steps) {
       const c = chipOf(id), shown = open === id && !p.el.hidden;
       c.disabled = p.el.hidden;
-      c.hidden = c.disabled && c.dataset.state === "wait";  // a step that hasn't run has nothing to show or fold
+      // a step that hasn't run has nothing to show or fold; a check with a percentage is shown by its badge instead
+      c.hidden = (c.disabled && c.dataset.state === "wait")
+        || (id === "ats" && ["ok", "warn"].includes(c.dataset.state) && job.prepare?.ats?.score != null);
       c.setAttribute("aria-expanded", String(shown));
       p.el.classList.toggle("open", shown);
       const d = firstSentence(details[id] || (id === "tailor" ? job.tailor_help : ""));
       c.title = (d ? `${d}\n` : "") + (c.disabled ? "Nothing to show yet." : shown ? "Click to fold it away." : "Click to open it.");
     }
+    out.hidden = !steps.some(([, , p]) => p.el.classList.contains("open"));  // no empty line under the foot
   };
   const toggle = id => {
     open = open === id ? null : id; sync();
     const panel = steps.find(([sid]) => sid === id)[2];
     if (open === id && panel.opened) panel.opened();
   };
-  const b = actButton("prepare", { class: "prepare-go", title: "Tailor a resume for this job, check it against the " +
-    "posting's keywords (ATS), and draft a cover letter, in that order. All three are kept with the job; you review them " +
-    "before you apply. Local model; nothing is sent." }, anySaved ? "Prepare again" : "Prepare");
+  const what = "Tailor a resume for this job, check it against the posting's keywords (ATS), and draft a cover letter, " +
+    "in that order. All three are kept with the job; you review them before you apply. Local model; nothing is sent.";
+  const b = actButton("prepare", { class: "prepare-go", title: what });
+  // Once there is something prepared, running it all again is the small icon beside the documents.
+  const again = () => {
+    b.replaceChildren(...actLabel("prepare", "Prepare again"));
+    b.removeAttribute("aria-label");
+    b.title = what;
+    iconOnly(b);
+  };
+  if (anySaved) again();
+  const docs = h("div", { class: "prep-docs" }, chips, b, status);
   const chip = (id, state, text, detail = "", older = false) => {
     const c = chipOf(id);
     c.dataset.state = state; c.textContent = text; details[id] = detail;
     c.toggleAttribute("data-older", older);
   };
   b.onclick = async () => {
-    b.disabled = true; b.classList.add("spin"); out.hidden = false; open = null;
+    b.disabled = true; b.classList.add("spin"); open = null;
+    b.classList.remove("icon-only"); b.removeAttribute("aria-label");  // while it runs, it says which step and how long
     for (const [id, name] of steps) chip(id, "wait", name);
     sync();
     const done = [];
@@ -7389,7 +7516,7 @@ function prepareButton(job) {
     }
     stop(steps.every(([id]) => chipOf(id).dataset.state === "ok"));  // a failed step's time isn't a usual one
     b.classList.remove("spin"); b.disabled = false;
-    b.replaceChildren(icon("sparkle", 14), "Prepare again");
+    again();
     status.textContent = `Prepared: ${done.join(", ")}.`;
     toast(`✨ Prepared ${job.company}: ${done.join(", ")}. Review them, then apply.`,
       null, steps.every(([id]) => chipOf(id).dataset.state === "ok") ? "win" : "");
@@ -7401,8 +7528,8 @@ function prepareButton(job) {
     if (r) chip(id, ...r);
   }
   sync();
-  prepared.set(job, [b, out]);
-  return [b, out];
+  prepared.set(job, [docs, out]);
+  return [docs, out];
 }
 
 // Two letter versions side by side, a row per sentence: changed ones are marked, added and removed ones too.
@@ -7991,6 +8118,7 @@ async function openDetails(key) {
         storyNote(j.fit),
         whyScore(j.fit),
         resumeScoreSection(j),
+        atsSection(j),
         peopleList(j, { full: true, head: true }),
         h("div", { class: "row actions" }, j.url ? jobTitleLink(j, null, "Open the posting ↗") : h("span", { class: "small muted no-url" }, "This posting has no link of its own."), detailsScore(j),
           j.candidate_home ? h("span", { title: "This company's own Workday account: sign in to see where your application stands" },
@@ -11258,9 +11386,9 @@ function snoozedPanel() {
 // dialog), then Undo for 8 seconds (status, dated note and notice all come back).
 function skipClosedButton(job) {
   const box = h("span", { class: "cs-confirm" });
-  const ask = () => fill(box, actButton("skip", { title: "The posting is closed: skip this job.",
+  const ask = () => fill(box, iconOnly(actButton("skip", { title: "The posting is closed: skip this job.",
     onclick: () => fill(box, h("span", { class: "small" }, "Skip this job? You can change the status back."),
-      h("button", { class: "btn primary", onclick: go }, "Yes"), h("button", { class: "btn ghost", onclick: ask }, "Cancel")) }));
+      h("button", { class: "btn primary", onclick: go }, "Yes"), h("button", { class: "btn ghost", onclick: ask }, "Cancel")) })));
   const go = async () => {
     const done = pending(document.getElementById("job-" + job.key), box.querySelector(".btn.primary"), "Skipping…");
     try {
@@ -11278,14 +11406,15 @@ function queueCard(job, i) {
   const note = h("input", { type: "text", placeholder: "Note (optional): referred by…, applied with…" });
   note.value = job.note || "";
   return jobCard(job, [
-    applyButton(job),
+    ...preparedFoot([applyButton(job),
+      actButton("applied", { onclick: () => mark(job, "applied", note.value || null,
+        `Marked applied: ${job.title}`, "queued") })],
     prepareButton(job),
-    actButton("applied", { onclick: () => mark(job, "applied", note.value || null,
-      `Marked applied: ${job.title}`, "queued") }),
-    snoozeButton(job, (status, label) => mark(job, status, null, label, "queued")),
-    closedState(job) === "closed" ? skipClosedButton(job) : null,
-    actButton("remove", { onclick: () => mark(job, "shown", null, `Removed from the queue: ${job.title}`, "queued") }),
-    detailsButton(job), scoreButton(job, job.can_score, j => queueCard({ apply_next: job.apply_next, ...j }, 0)),
+    [snoozeButton(job, (status, label) => mark(job, status, null, label, "queued")),
+      closedState(job) === "closed" ? skipClosedButton(job) : null,
+      actButton("remove", { onclick: () => mark(job, "shown", null, `Removed from the queue: ${job.title}`, "queued") }),
+      detailsButton(job)]),
+    scoreButton(job, job.can_score, j => queueCard({ apply_next: job.apply_next, ...j }, 0)),
   ], i, note);
 }
 
@@ -11813,7 +11942,7 @@ function appRow(a, d) {
     h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"),
       roundsChip(a.rounds, { open: () => openDetails(a.key), hint: "Click for the details and timeline" }),
       a.quiet ? h("div", { class: "muted small" }, `quiet ${a.quiet.days} days`) : null),
-    h("td", { class: "col-sent" }, sentChip(a), resumeBadge(a.resume_score, a.key, true)),
+    h("td", { class: "col-sent" }, sentChip(a), appDocs(a)),
     h("td", { class: "acts nowrap" }, d.reminders && !isOverStatus(a.status) ? bellButton(a) : null,
       h("button", { class: "btn ghost", onclick: edit, title: "Edit next step, follow-up and notes" }, icon("pencil", 13)),
       detailsButton(a)));
@@ -12196,7 +12325,7 @@ function appCard(a, d, i = 0) {
       a.quiet ? quietBar(a, d) : null,
       h("div", { class: "app-foot" },
         h("span", { class: "when" }, a.applied_at ? `Applied ${fmtDay(a.applied_at, d.today)} · ${relDay(a.applied_at, d.today)}` : ""),
-        h("div", { class: "acts" }, notesButton(a, d), sentChip(a), resumeBadge(a.resume_score, a.key, true), d.reminders && !isOverStatus(a.status) ? bellButton(a) : null, draftBtn,
+        h("div", { class: "acts" }, notesButton(a, d), sentChip(a), appDocs(a), d.reminders && !isOverStatus(a.status) ? bellButton(a) : null, draftBtn,
           // an application whose posting text was never read (or is gone) can read it from its link, as Today's cards do
           a.url && a.has_text === false ? postingControls(a, () => render()) : null,
           h("button", { class: "btn ghost", onclick: edit }, icon("pencil", 13), "Edit"),
@@ -15781,9 +15910,8 @@ function companyCard(j, i, c) {
   const details = () => [detailsButton(j), whoButton];
   const actions = APPLIED.includes(j.status) ? [details(), posting(),
       j.has_package ? h("span", { class: "sent-chip", title: "What you sent is saved with this job" }, icon("clip", 13), "package saved") : null]
-    : j.status === "queued" ? [applyButton(j), prepareButton(j),
-      actButton("applied", { onclick: () => act("applied") }),
-      snoozeButton(j, act), skipIt(), details(), score()]
+    : j.status === "queued" ? [preparedFoot([applyButton(j), actButton("applied", { onclick: () => act("applied") })],
+      prepareButton(j), [snoozeButton(j, act), skipIt(), detailsButton(j), whoButton]), score()]
     : j.status === "snoozed" ? [queueIt("Queue now"), applyButton(j), skipIt(), details(), score()]
     // skipped: Queue is the way back, no Apply beside it; a closed posting: nothing to apply to
     : j.status === "skipped" ? [queueIt(), details(), score()]

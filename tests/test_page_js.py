@@ -1422,7 +1422,7 @@ console.log(JSON.stringify(out));
 def test_the_job_card_puts_the_corner_score_button_in_the_score_slot_and_drops_the_bottom_one():
     page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
     card = page_function("jobCard")
-    assert "a.corner" in card and "noFitBox(job, corner)" in card
+    assert "a.corner" in card and "noFitBox(job, corner, docs)" in card
     assert "filter(a => a !== scorer)" in card  # the bottom Score button isn't drawn beside its twin
     assert ".score-corner" in page
 

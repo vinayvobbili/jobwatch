@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New: **an ATS badge beside the resume score** ("ATS 47%") wherever a check is kept: job cards, the company page,
+  applications and Details. It takes the score's colours, says "older" once the posting or the resume has changed, and
+  opens the missing words with Check again. It replaces the percentage chip on a queued card.
+- Changed: **a queued card's foot is compact**: Apply and I applied, then the prepared documents as one group with
+  Prepare again as an icon beside them, then Snooze, Remove and Details as icons at the right.
+- Fixed: action buttons took the Activity list's styles: their icons were one accent colour (Apply's was hard to see)
+  and they sat higher than their neighbours.
 - Changed: **the Claude directory's copy of the plugin shows no command that downloads and runs a package**, which the
   directory refuses: its README and the skill say to install jobwatch first (`uv tool install jobwatch` or
   `pipx install jobwatch`), then add the installed `jobwatch-mcp`.
