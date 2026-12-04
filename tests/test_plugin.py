@@ -1,6 +1,7 @@
 """The Claude plugin (plugin/) and the Claude Desktop extension (desktop/): both run the release they pin, and the
 plugin folder passes what the Claude directory checks before a human looks (README, license, file kinds)."""
 
+import importlib.util
 import json
 import re
 import shutil
@@ -52,13 +53,17 @@ def test_the_plugin_folder_has_what_the_directory_requires():
     assert not (PLUGIN / "bin").exists()  # a top-level bin/ stops claude.ai and Cowork installing it
 
 
-def test_the_skills_only_plugin_has_only_what_the_directory_takes_from_anyone(tmp_path):
-    """The Claude directory takes a local MCP server, and files other than Markdown, text, JSON, YAML and images,
-    only from Verified organizations: its copy is the skill, license, icon and manifest, with no server."""
-    import importlib.util
+def _skill_plugin():
     spec = importlib.util.spec_from_file_location("skill_plugin", ROOT / "scripts" / "skill_plugin.py")
     skill_plugin = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(skill_plugin)
+    return skill_plugin
+
+
+def test_the_skills_only_plugin_has_only_what_the_directory_takes_from_anyone(tmp_path):
+    """The Claude directory takes a local MCP server, and files other than Markdown, text, JSON, YAML and images,
+    only from Verified organizations: its copy is the skill, license, icon and manifest, with no server."""
+    skill_plugin = _skill_plugin()
     full_plugin = shutil.copytree(PLUGIN, tmp_path / "plugin-full")
     (full_plugin / "uv.lock").write_text("version = 1\n")  # on the directory branch it's there too
     out = skill_plugin.build(full_plugin, ROOT / "plugin-skill" / "README.md", tmp_path / "plugin")
@@ -75,6 +80,37 @@ def test_the_skills_only_plugin_has_only_what_the_directory_takes_from_anyone(tm
     assert {"an MCP server", "pyproject.toml (file type)", "uv.lock (file type)"} <= set(skill_plugin.refused(
         full_plugin))
     assert "skill_plugin.py" in (ROOT / "scripts" / "directory-branch").read_text()
+
+
+def test_the_directory_plugin_has_no_command_that_runs_a_package(tmp_path):
+    """The directory refused v0.13 for a command that downloads and runs a package: its plugin/ (built from the
+    shared skill and plugin-skill/README.md) says to install jobwatch first, then add the installed server."""
+    skill_plugin = _skill_plugin()
+    full_plugin = shutil.copytree(PLUGIN, tmp_path / "plugin-full")
+    out = skill_plugin.build(full_plugin, ROOT / "plugin-skill" / "README.md", tmp_path / "plugin")
+    folders = [out] + ([ROOT / "plugin"] if PLUGIN.name == "plugin-full" else [])  # the directory branch's own copy
+    for folder in folders:
+        assert skill_plugin.refused(folder) == []
+        for doc in (folder / "README.md", folder / "skills" / "jobwatch" / "SKILL.md"):
+            text = doc.read_text()
+            assert "uv tool install jobwatch" in text and "pipx install jobwatch" in text
+            assert re.search(r"^claude mcp add jobwatch .* -- jobwatch-mcp$", text, re.M)
+    scripts = (ROOT / "pyproject.toml").read_text().split("[project.scripts]\n", 1)[1].split("\n[", 1)[0]
+    assert re.search(r"^jobwatch-mcp = ", scripts, re.M)  # installing jobwatch provides the command added
+
+
+@pytest.mark.parametrize("command", [
+    "uvx --from jobwatch jobwatch-mcp", "Check with `uvx --version`.", "npx some-package@1.2.3", "bunx some-package",
+    "pnpm dlx some-package", "yarn dlx some-package", "npm exec some-package", "pipx run jobwatch",
+    "uv tool run jobwatch", "uv run jobwatch-mcp", "pipx\nrun jobwatch"])
+@pytest.mark.parametrize("file", ["README.md", "skills/jobwatch/SKILL.md", ".claude-plugin/plugin.json"])
+def test_a_package_launcher_anywhere_in_the_directory_plugin_fails_it(tmp_path, command, file):
+    skill_plugin = _skill_plugin()
+    full_plugin = shutil.copytree(PLUGIN, tmp_path / "plugin-full")
+    out = skill_plugin.build(full_plugin, ROOT / "plugin-skill" / "README.md", tmp_path / "plugin")
+    with (out / file).open("a", encoding="utf-8") as f:
+        f.write(f"\n{command}\n")
+    assert [bad for bad in skill_plugin.refused(out) if bad.startswith(f"{file} (runs a package: ")]
 
 
 def test_the_directory_branch_moves_only_with_a_release():

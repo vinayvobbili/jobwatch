@@ -18,28 +18,24 @@ chat whose plugins run in the cloud has this skill but not the tools, because jo
 person's computer: say so, and suggest the Code tab, or the jobwatch desktop extension (a `.mcpb` file on
 github.com/vinayvobbili/jobwatch/releases) in a Claude Desktop with Settings → Extensions.
 
-In Claude Code or Cowork with no `jobwatch` tools, the usual reason is that uv isn't installed: the plugin
-starts the server with `uvx`. Check with `uvx --version`. If it's missing, say that jobwatch needs uv, a
-small tool from astral.sh, and offer to install it: `curl -LsSf https://astral.sh/uv/install.sh | sh` on a
-Mac or Linux (or `brew install uv`), `powershell -ExecutionPolicy ByPass -c "irm
-https://astral.sh/uv/install.ps1 | iex"` on Windows. Run it only once the person says yes; then they restart
-Claude so the plugin starts the server. With the skill alone (no server in the plugin), offer to add the server
-once uv is there, and run it once the person says yes, then they restart Claude:
+In Claude Code or Cowork with no `jobwatch` tools, check which plugin they have. The marketplace plugin has the
+server built in, and the usual reason is that uv, which it needs, isn't installed: check with `uv --version`.
+With the skill alone, jobwatch is installed first and its server added once. Either way, say what is missing,
+and install it only once the person says yes.
+
+uv is a small tool from astral.sh: send the person to https://docs.astral.sh/uv/getting-started/installation/
+(or `brew install uv` on a Mac). For the marketplace plugin that is all: they restart Claude and it starts the
+server. For the skill alone, install jobwatch, which puts the `jobwatch` and `jobwatch-mcp` commands on their
+computer, then add the server and have them restart Claude:
 
 ```
-claude mcp add jobwatch -s user -e JOBWATCH_CONFIG=~/.config/jobwatch/config.yaml -- uvx --from jobwatch jobwatch-mcp
+uv tool install jobwatch          # or: pipx install jobwatch
+claude mcp add jobwatch -s user -e JOBWATCH_CONFIG=~/.config/jobwatch/config.yaml -- jobwatch-mcp
 ```
 
-If the `jobwatch` tools still aren't available, set it up by hand:
-
-```
-pipx install 'jobwatch[mcp]'      # or: pip install 'jobwatch[mcp]'
-jobwatch init                     # writes an example watchlist, jobwatch.yaml
-claude mcp add jobwatch -s user -e JOBWATCH_CONFIG=~/jobwatch.yaml -- jobwatch-mcp
-```
-
-Other agents take the same command (`jobwatch-mcp`) with `JOBWATCH_CONFIG` pointing at the watchlist. Without
-installing first: `uvx --with 'mcp>=2.2' jobwatch mcp`.
+If `jobwatch-mcp` isn't found, `uv tool update-shell` (or `pipx ensurepath`) adds its folder to the PATH; then
+they open a new terminal. Other agents take the same command (`jobwatch-mcp`) with `JOBWATCH_CONFIG` pointing at
+the watchlist.
 
 A new user has no watchlist yet: ask which companies they'd like to watch and what roles and places they're
 after, then `find_board` and `add_board` for each company, which creates the file.

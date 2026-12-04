@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: **the Claude directory's copy of the plugin shows no command that downloads and runs a package**, which the
+  directory refuses: its README and the skill say to install jobwatch first (`uv tool install jobwatch` or
+  `pipx install jobwatch`), then add the installed `jobwatch-mcp`.
 - Fixed: **the ATS check no longer counts ordinary words as missing tools**: Title Case headings, bullet lead-ins
   ("Drive Business Impact: ...") and job titles or levels are left out, and a cloud product such as "Amazon Bedrock" or
   "Vertex AI" is one keyword, found with or without the vendor's name. Run the check again to refresh a kept result.

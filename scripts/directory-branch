@@ -8,8 +8,13 @@
 #
 #   scripts/directory-branch            # the commit checked out (HEAD)
 #   scripts/directory-branch v0.7.0     # a release tag
+#   scripts/directory-branch --no-push [COMMIT]    # only prepare it, on the local branch directory-next,
+#                                                  # and print the command that pushes it
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+push=1
+if [[ "${1:-}" == --no-push ]]; then push=0; shift; fi
 
 LIMIT=262144  # the directory reads no file over 256 KiB
 commit=$(git rev-parse "${1:-HEAD}^{commit}")
@@ -46,5 +51,15 @@ python3 scripts/skill_plugin.py "$work/plugin-full" "$work/plugin-skill/README.m
 git -C "$work" add plugin
 
 git -C "$work" commit --quiet -m "The Claude directory's skills-only plugin (plugin/) and the full plugin, its server locked (plugin-full/)"
-git -C "$work" push --quiet --force origin HEAD:refs/heads/directory
-echo "directory -> $(git -C "$work" rev-parse --short HEAD) ($(git rev-parse --short "$commit"): plugin/ skills only, plugin-full/ + uv.lock, $size bytes)"
+built=$(git -C "$work" rev-parse HEAD)
+about="($(git rev-parse --short "$commit"): plugin/ skills only, plugin-full/ + uv.lock, $size bytes)"
+if (( push )); then
+  git -C "$work" push --quiet --force origin HEAD:refs/heads/directory
+  echo "directory -> $(git rev-parse --short "$built") $about"
+else
+  git branch --quiet --force directory-next "$built"
+  # The lease: the push is refused if the branch on origin has moved since it was last fetched
+  seen=$(git rev-parse --quiet --verify refs/remotes/origin/directory || true)
+  echo "prepared $built on directory-next $about; not pushed. To push it:"
+  echo "git -C $(pwd) push --force-with-lease=refs/heads/directory:$seen origin $built:refs/heads/directory"
+fi

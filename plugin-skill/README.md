@@ -24,14 +24,22 @@ The first time, Claude asks which companies to watch and creates your watchlist.
 
 ## Add the tools
 
-First install [uv](https://docs.astral.sh/uv/getting-started/installation/), once: on a Mac or Linux, in
-Terminal, `curl -LsSf https://astral.sh/uv/install.sh | sh` (or `brew install uv`); on Windows, in PowerShell,
-`powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`. Then, in Claude Code (or
-the Claude app's Code tab), add jobwatch's server and restart Claude:
+First install jobwatch, once, with [uv](https://docs.astral.sh/uv/getting-started/installation/) or
+[pipx](https://pipx.pypa.io/):
 
 ```
-claude mcp add jobwatch -s user -e JOBWATCH_CONFIG=~/.config/jobwatch/config.yaml -- uvx --from jobwatch jobwatch-mcp
+uv tool install jobwatch          # or: pipx install jobwatch
 ```
+
+Then, in Claude Code (or the Claude app's Code tab), add the installed server, `jobwatch-mcp`, and restart
+Claude:
+
+```
+claude mcp add jobwatch -s user -e JOBWATCH_CONFIG=~/.config/jobwatch/config.yaml -- jobwatch-mcp
+```
+
+If `jobwatch-mcp` isn't found, `uv tool update-shell` (or `pipx ensurepath`) adds its folder to your PATH; then
+open a new terminal. `uv tool upgrade jobwatch` (or `pipx upgrade jobwatch`) gets a newer release.
 
 Or install the plugin with the server built in instead of this one: `/plugin marketplace add vinayvobbili/jobwatch`,
 then `/plugin install jobwatch@jobwatch`. Claude Desktop versions with Settings → Extensions can install the
@@ -49,7 +57,7 @@ What it fetches over the network:
 
 - The public job-board pages and APIs of the companies on your watchlist, and Hacker News through
   `hn.algolia.com`. These requests carry no personal data, only the company's board name.
-- PyPI, once, when `uvx` installs jobwatch.
+- PyPI, when you install or upgrade jobwatch.
 - Only if you turn them on in the watchlist: pay data from Levels.fyi, and fit scores, which send a posting and
   your resume to the model you choose there (an on-device model on Apple Silicon by default; Claude through
   your own API key, or Google's agy command-line tool).
