@@ -320,15 +320,15 @@ def test_the_child_process_speaks_each_sentence_in_the_drill_videos_way(tmp_path
     built = {}
 
     class Voice:
-        def __init__(self, voice, phonetic):
-            built.update(voice=voice, phonetic=phonetic)
+        def __init__(self, voice, speed, phonetic):
+            built.update(voice=voice, speed=speed, phonetic=phonetic)
 
         def synthesize(self, text, path):
             Path(path).write_text(text)
     monkeypatch.setitem(sys.modules, "slidecast", types.SimpleNamespace(MLXKokoroTTS=Voice))
     monkeypatch.setattr(sys, "stdin", types.SimpleNamespace(read=lambda: json.dumps(["One.", "Two."])))
     briefvoice.main([str(tmp_path)])
-    assert built == {"voice": briefvoice.VOICE, "phonetic": drill.SAY}
+    assert built == {"voice": briefvoice.VOICE, "speed": 1.0, "phonetic": drill.SAY}
     assert [(tmp_path / f"{i}.wav").read_text() for i in range(2)] == ["One.", "Two."]
 
 

@@ -24,6 +24,7 @@ from pathlib import Path
 from .drill import SAY, kokoro_env
 
 VOICE = "af_heart"
+SPEED = 1.0                        # the brief keeps Kokoro's own pace, whatever slidecast's default for videos is
 LABEL = "Kokoro, on this computer"
 TIMEOUT = 150                      # seconds for the whole brief, a first download included
 FOLDER_PREFIX = ".brief-voice-"
@@ -69,7 +70,7 @@ def main(argv: list[str] | None = None) -> None:
     texts = json.load(sys.stdin)
     from slidecast import MLXKokoroTTS
 
-    voice = MLXKokoroTTS(voice=VOICE, phonetic=SAY)
+    voice = MLXKokoroTTS(voice=VOICE, speed=SPEED, phonetic=SAY)
     for i, text in enumerate(texts):
         voice.synthesize(text, out / f"{i}.wav")
 
