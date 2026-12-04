@@ -151,6 +151,9 @@ def test_settings_mute_it_beside_the_mascot_setting(opened, name, look):
     page.locator(PIP).click()
     assert tones(page) == 0
     page.keyboard.press("Escape")
+    page.evaluate("window.scrollTo(0, 0)")                       # out from under the sticky header, which takes clicks
+    page.mouse.move(0, 400)
+    page.locator(PIP).hover()                                                        # the bubble rolls out again
     page.locator(MUTE).click()                                                       # the bubble's speaker says it too
     expect(field.locator("button.on")).to_have_text("On")
     field.scroll_into_view_if_needed()
