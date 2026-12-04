@@ -161,6 +161,23 @@ def test_a_build_that_misses_its_target_is_kept_but_flagged(ctx, kit):
     assert store.package("c1").resume()  # still there to review
 
 
+def test_a_spilled_build_never_outlives_or_replaces_a_good_one(ctx, kit):
+    cfg, store = ctx
+    kit.versions = ["initech-staff-data-engineer"]
+    kit.outputs = {"initech-staff-data-engineer": "Jordan_Rivera_Resume_X.spill"}  # resume-kit's spill name
+    kit.build_code, kit.build_out = 1, "initech: 3 page(s)\n  spills onto page 3:\n"
+    assert tailor.tailor(cfg, store, "c1")["pdf"] == "Jordan_Rivera_Resume_X.spill.pdf"  # all there is: review it
+    kit.outputs, kit.build_code, kit.build_out = {}, 0, None
+    tailor.tailor(cfg, store, "c1")
+    pkg = store.package("c1")
+    assert [f["name"] for f in pkg.data()["files"]] == ["Jordan_Rivera_Resume_X.pdf"]
+    kit.outputs = {"initech-staff-data-engineer": "Jordan_Rivera_Resume_X.spill"}
+    kit.build_code, kit.build_out, kit.pdf = 1, "initech: 3 page(s)\n  spills onto page 3:\n", b"%PDF-1 long"
+    r = tailor.tailor(cfg, store, "c1")
+    assert r["ok"] is False and r["pdf"] == "Jordan_Rivera_Resume_X.pdf"
+    assert [f["name"] for f in pkg.data()["files"]] == ["Jordan_Rivera_Resume_X.pdf"]
+
+
 def test_a_failed_fact_check_builds_nothing_and_says_why(ctx, kit):
     cfg, store = ctx
     kit.versions = ["initech-staff-data-engineer"]

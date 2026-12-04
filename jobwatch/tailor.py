@@ -148,12 +148,21 @@ def tailor(cfg: Config, store: Store, key: str) -> dict:
             raise _fail("build", done)
         pdf = pdfs[0]
         pkg = store.package(job.key)
-        auto = auto_draft(new, mine, pkg.file(pdf.name))
-        # A rebuild replaces the earlier build (moved aside, see Package.remove) so the name stays put; once
-        # applied, the copy that was sent stays and the new one is kept beside it.
-        if rec.get("status") not in STAGES and pdf.name in {f["name"] for f in pkg.data()["files"]}:
-            pkg.remove(pdf.name)
-        kept = pkg.attach(pdf.name, pdf.read_bytes(), "resume", auto_draft=auto)
+        files = {f["name"] for f in pkg.data()["files"]}
+        spill = pdf.name.endswith(".spill.pdf")  # resume-kit's name for a build past its page target
+        good = pdf.name.removesuffix(".spill.pdf") + ".pdf"
+        keep_good = spill and good in files  # never put a spilled build ahead of a good one
+        auto = auto_draft(new, mine, pkg.file(good if keep_good else pdf.name))
+        if keep_good:
+            kept = good
+        else:
+            # A rebuild replaces the earlier build (moved aside, see Package.remove) so the name stays put, and a
+            # good one clears a spilled one left behind; once applied, what was sent stays, the new one beside it.
+            if rec.get("status") not in STAGES:
+                stale = {pdf.name} if spill else {pdf.name, f"{pdf.stem}.spill.pdf"}
+                for old in sorted(stale & files):
+                    pkg.remove(old)
+            kept = pkg.attach(pdf.name, pdf.read_bytes(), "resume", auto_draft=auto)
     pages = re.search(r"(\d+) page\(s\)", done.stdout)
     notes = [line.strip() for line in done.stdout.splitlines()[1:] if line.strip()] + \
         ([done.stderr.strip()] if done.stderr.strip() else [])

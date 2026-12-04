@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **a resume build that spilled past its page target stayed with the job** after a good rebuild, beside the good
+  PDF, and a later spilled rebuild became the resume the extension attaches. A good build now moves the spilled copy
+  aside, and a spilled one never goes ahead of a good one.
 - Changed: **the browser extension's review needs no ticking**: one **Fill N** button fills every sure answer. Matches
   to check (a past answer that reads only somewhat alike, a guess from a field's name, pay) say why and wait in their
   own group until you press **Use**; fields with nothing to fill are grouped, collapsed, under "Need you", and typing an
