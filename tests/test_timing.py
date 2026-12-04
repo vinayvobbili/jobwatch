@@ -213,9 +213,13 @@ def test_the_next_copy_clears_what_a_process_killed_outright_left(tmp_path, monk
 def test_cold_profile_is_of_the_first_call_on_a_fresh_app(watchlist, web, tmp_path, capsys):
     App(watchlist).post_fetch({})
     copied = timing.copy_store(config.load(watchlist).state, tmp_path / "copy.db")
-    assert "get_digest" in timing.profile_cold(watchlist, copied, "/api/digest?part=list")
-    cli.main(["-c", str(watchlist), "timing", "--cold", "--copy", "--profile", "/api/digest?part=list"])
-    assert "where the first /api/digest?part=list spends" in capsys.readouterr().err
+    assert "function calls" in timing.profile_cold(watchlist, copied, "/api/digest?part=list")
+    # Which functions it names is checked in a process of its own: from Python 3.12 cProfile records every thread, so
+    # one an earlier test left working can push the call off the list.
+    alone = subprocess.run([sys.executable, "-m", "jobwatch.cli", "-c", str(watchlist), "timing", "--cold", "--copy",
+                            "--profile", "/api/digest?part=list"], capture_output=True, text=True, check=True,
+                           timeout=120).stderr
+    assert "where the first /api/digest?part=list spends" in alone and "get_digest" in alone
     cli.main(["-c", str(watchlist), "timing", "--cold", "--copy", "--profile", "/api/digest?part=list",
               "--after-write"])
     assert "where the call after a write to /api/digest?part=list spends" in capsys.readouterr().err
