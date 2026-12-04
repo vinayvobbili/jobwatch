@@ -7,17 +7,18 @@ and the tint all count. Skipped where Playwright or its browser isn't installed.
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
 import base64
 import os
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
 from jobwatch import config
 from jobwatch.store import Store
 
+from .conftest import TODAY
 from .test_browser import browser, sync_api, watchlist  # noqa: F401 (fixtures)
 from .test_close_chip import contrast
 
-TODAY = date.today()
+pytestmark = pytest.mark.usefixtures("held_day")  # the follow-ups and today's call are dated from TODAY
 PILLS = {"interviews": "#ivcount .count", "queue": "#qcount .count", "applied": "#duecount .count"}
 
 PAINTED_PIXELS = """async (png) => {
@@ -55,6 +56,7 @@ def counted(watchlist, web):
 def open_page(browser, server, scheme, forced=None):
     page = browser.new_page(color_scheme=scheme, device_scale_factor=2)
     page.emulate_media(reduced_motion="reduce")
+    page.clock.set_fixed_time(datetime.now().astimezone())  # the browser's clock, held to the test's (held_day)
     page.goto(f"http://127.0.0.1:{server}/#today")
     page.wait_for_load_state("networkidle")
     if forced:

@@ -2,18 +2,18 @@
 gets what the per-tab passes it replaced gave."""
 
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import pytest
 import yaml
 
 from jobwatch import config, jobpass, referrals, watch
 from jobwatch.filters import KINDS, reject_reason, rejection, relevance
-from jobwatch.localday import local_day
 from jobwatch.models import Job
 from jobwatch.store import Store
 
-NOW = datetime.now(UTC)
+from .conftest import NOW, TODAY
+
 FIT = {"score": 40, "must_haves_met": 1, "must_haves_total": 3, "gaps": [], "summary": ""}
 
 
@@ -176,6 +176,7 @@ def test_referrals_use_the_same_people_and_jobs_as_before(setup):
                                                             "greenhouse:globex:14"}
 
 
+@pytest.mark.usefixtures("held_day")  # "seen" is the day the job was stored: TODAY
 def test_referrals_carry_each_jobs_fit_place_pay_and_day_once_by_key(setup):
     """The page shows a person's best few jobs by fit: it needs each listed job's score, place, pay and day, sent
     once per job (not once per person) with filters.min_fit, and the jobs a person lists stay as they were."""
@@ -193,7 +194,7 @@ def test_referrals_carry_each_jobs_fit_place_pay_and_day_once_by_key(setup):
     assert {j["key"] for p in got["people"] for j in p["jobs"]} == set(got["details"])
     nine, eight = got["details"]["greenhouse:globex:9"], got["details"]["greenhouse:globex:8"]
     assert nine["fit"] == 77 and nine["place"] == "Remote" and nine["pay"] == ""
-    assert nine["seen"] == local_day(NOW.isoformat())  # the day on this computer: after 7 PM Eastern UTC is tomorrow
+    assert nine["seen"] == TODAY.isoformat()  # the day on this computer: after 7 PM Eastern UTC is tomorrow
     assert eight["fit"] is None and eight["place"] == "Remote; Paris +1" and eight["pay"].startswith("$150K")
     assert not nine["off"] and not eight["off"] and got["details"]["greenhouse:globex:20"]["off"]
     assert set(got["people"][0]["jobs"][0]) == {"key", "title", "company", "status"}

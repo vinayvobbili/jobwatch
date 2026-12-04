@@ -37,8 +37,9 @@ local = ["shortlist-ai>=0.2.0"]
 mcp = []
 video = ["slidecast[mlx]>=0.4"]
 lca = ["openpyxl>=3.1"]
-dev = ["pytest>=8", "pytest-xdist>=3.5", "ruff>=0.14", "openpyxl>=3.1", "playwright>=1.49"]
-# dev: xdist runs the suite in parallel (scripts/check, CI); playwright is the page's browser tests
+dev = ["pytest>=8", "pytest-xdist>=3.5", "ruff>=0.14", "openpyxl>=3.1", "playwright>=1.49", "time-machine>=2.14"]
+# dev: xdist runs the suite in parallel (scripts/check, CI); playwright is the page's browser tests; time-machine
+# holds the clock for tests that name days (tests/conftest.py: held_day)
 browser = ["playwright>=1.49"]
 
 [project.scripts]

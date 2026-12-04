@@ -8,7 +8,7 @@ import os
 import shlex
 import subprocess
 import threading
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 import pytest
 
@@ -51,6 +51,7 @@ def pytest_collection_modifyitems(items):
 
 
 NOW = datetime.now(UTC)
+TODAY = NOW.astimezone().date()  # the day the tests were collected: a file that names days at import uses held_day too
 TOKEN = "test-token"
 # The saved alert emails (fixtures/alerts) were sent 10/5-10/23: their jobs' ages are counted from then
 ALERT_WEEK = datetime(2026, 10, 24, 12, tzinfo=UTC)
@@ -58,6 +59,18 @@ ALERT_WEEK = datetime(2026, 10, 24, 12, tzinfo=UTC)
 
 def iso(days_ago: int) -> str:
     return (NOW - timedelta(days=days_ago)).isoformat()
+
+
+@pytest.fixture
+def held_day():
+    """The clock for tests whose data names days before they run ("today", "3 days ago" as TODAY): each starts at noon
+    of TODAY, so a run that crosses midnight between collecting the tests and running them still sees that day. The
+    clock moves on from there. A page in a browser has its own clock: hold it too (page.clock.set_fixed_time).
+    `scripts/cross_midnight.py <test files>` runs tests as such a run does."""
+    import time_machine  # the dev extra; imported here so only these tests need it
+
+    with time_machine.travel(datetime.combine(TODAY, time(12)).astimezone(), tick=True):
+        yield
 
 
 @pytest.fixture

@@ -2,7 +2,7 @@
 fetching the whole queue, the applications and the interviews after every click."""
 
 import json
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
@@ -11,9 +11,9 @@ from jobwatch import config, watch
 from jobwatch.store import Store
 from jobwatch.web import App
 
-from .conftest import TOKEN, request
+from .conftest import TODAY, TOKEN, request
 
-TODAY = date.today()
+pytestmark = pytest.mark.usefixtures("held_day")  # the rows below are dated from TODAY
 DAY = timedelta(days=1)
 
 
