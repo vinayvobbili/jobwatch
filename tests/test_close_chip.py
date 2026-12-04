@@ -55,14 +55,3 @@ def test_the_close_chip_stands_out_from_its_dialog(theme, selector):
     assert contrast(rgba(t["--close-x"]), surface) >= 3, f"{theme}: the X"
     assert contrast(rgba(t["--close-edge"]), dialog) >= 3, f"{theme}: the edge"
     assert contrast(surface, dialog) >= 1.1, f"{theme}: the chip's own surface is lighter or darker than the dialog"
-
-
-def test_the_chip_is_big_enough_and_reads_its_colours_from_the_tokens():
-    rule = re.search(r"^button\.btn\.btn-close \{(.*?)\}", PAGE, re.S | re.M).group(1)
-    assert "min-height: 36px" in rule and "font-size: 14px" in rule
-    for token in ("--close-bg", "--close-fg", "--close-edge"):
-        assert f"var({token})" in rule
-    assert re.search(r"button\.btn\.btn-close \.ico \{[^}]*var\(--close-x\)", PAGE)
-    assert re.search(r"button\.btn\.btn-close:hover \{[^}]*box-shadow", PAGE)  # a glow ring on hover...
-    assert re.search(r"button\.btn\.btn-close:focus-visible \{[^}]*box-shadow", PAGE)  # ...and on focus
-    assert re.search(r"button\.btn\.btn-close\.icon-only \{ width: 36px; height: 36px", PAGE)

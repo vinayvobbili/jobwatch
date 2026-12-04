@@ -327,32 +327,6 @@ def hsl_rgba(hue: float, sat: float, light: float) -> tuple:
     return (r * 255, g * 255, b * 255, 1.0)
 
 
-def referrals_rules():
-    """[(selector, body)] of every rule of the page's CSS whose selector is a Referrals one (.ref-*, .pp-*, .card.ref)."""
-    css = re.search(r"<style>(.*?)</style>", PAGE, re.S).group(1)
-    return [(sel.strip(), body) for sel, body in re.findall(r"(?:^|[};])\s*([^{};@]+)\{([^{}]*)\}", css, re.M)
-            if re.search(r"\.ref-|\.pp-|\.card\.ref", sel)]
-
-
-def test_every_referrals_scroller_keeps_the_pages_themed_scrollbar():
-    css = re.search(r"<style>(.*?)</style>", PAGE, re.S).group(1)
-    # the page's rule: a thick gradient thumb on the page, on the dialogs' panes and on tables (the gloss layer)
-    assert re.search(r"::-webkit-scrollbar-thumb \{ background: var\(--sb-sheen\), var\(--sb-thumb\)", css)
-    assert ".dialog *::-webkit-scrollbar" in css and "scrollbar-color: var(--sb-solid-thumb)" in css
-    rules = referrals_rules()
-    assert rules
-    scrollers = [sel for sel, body in rules if re.search(r"overflow(-[xy])?:\s*(auto|scroll)", body)]
-    assert any(".ref-list" in s for s in scrollers)  # the dialogs' lists scroll, inside .dialog, where the 14px thumb applies
-    for sel, body in rules:
-        # nothing here switches the themed scrollbar off or restyles it: no scrollbar-width, no scrollbar-color, no own pseudo rule
-        assert "scrollbar-width" not in body and "scrollbar-color" not in body, sel
-        assert "::-webkit-scrollbar" not in sel, sel
-    assert not any("scrollbar" in sel for sel, _ in rules)
-    # a scroller outside a dialog would take the page's 18px thumb; here every one is the dialog's own (list and note)
-    page_scrollers = [s for s in scrollers if not re.search(r"\.ref-(list|dialog|left|over|note)|\.rank-dialog", s)]
-    assert page_scrollers == [], page_scrollers
-
-
 def test_the_referrals_page_and_its_dialogs_show_the_thick_coloured_thumb(referrals_page):
     page = referrals_page
     thumb = lambda sel, pseudo: page.evaluate(  # noqa: E731

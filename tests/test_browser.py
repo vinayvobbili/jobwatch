@@ -401,6 +401,7 @@ def test_scoring_shows_a_spinner_that_clears_on_a_score_or_a_failure(jobs, page,
     reload(page)
     chip(page, "Posted within", "14d").click()
     corner = card.locator(".score-corner")
+    sync_api.expect(card.locator(".act-score")).to_have_count(1)  # the corner's: no bottom Score button beside its twin
     corner.click()
     sync_api.expect(corner).to_be_disabled()
     sync_api.expect(corner.locator(".busy-spin")).to_have_count(1)

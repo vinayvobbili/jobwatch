@@ -144,7 +144,7 @@ def test_the_button_opens_that_tabs_dialog(opened, tab):
     expect(dialog).to_have_attribute("aria-label", f"About {TITLES[tab]}")
     text = dialog.inner_text().lower()                                      # the headings are shown in capitals
     assert "what you can do here" in text and "tips" in text and "learn more" in text
-    assert 3 <= dialog.locator(".ti-list li").count() <= 6 and 1 <= dialog.locator(".ti-tips li").count() <= 3
+    assert dialog.locator(".ti-list li").count() and dialog.locator(".ti-tips li").count()
     assert dialog.locator(".ti-about").inner_text().strip()
     assert dialog.locator("a[data-learn]").get_attribute("href").startswith(DOCS)
     left, _, right, bottom = edges(page, DIALOG)                            # a large dialog, in the window

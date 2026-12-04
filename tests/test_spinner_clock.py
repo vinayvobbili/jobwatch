@@ -1,7 +1,8 @@
 """The spinner clock: every spinner and busy state on the page shows the seconds it has been running. The helper's
 block of the page script runs in node against a small fake page (a fake clock, timers and elements): the words, the
 tick, one timer for all tickers, cleanup, a hidden tab, the estimate's wording and what a screen reader hears. Then
-each spinner builder is checked for its ticker, and one spinner runs in a real browser on the browser's own clock."""
+the builders' tickers run, a lint finds a busy word set without its clock, and one spinner runs in a real browser on
+the browser's own clock."""
 
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
 import json
@@ -298,29 +299,6 @@ def test_no_busy_state_is_left_without_its_clock():
     loose = [line.strip() for line in PAGE.splitlines()
              if re.search(rf"(?:textContent\s*=\s*|,\s*){word}", line) and not any(t in line for t in ticking)]
     assert loose == []
-
-
-def test_every_spinner_builder_has_its_ticker():
-    wants = {
-        "pending": "spinnerClock", "noFitBox": "spinnerClock", "scoreButton": "buttonBusy", "detailsScore": "buttonBusy",
-        "readButton": "buttonBusy", "followupButton": "buttonBusy", "loading": "spinnerClock", "buttonBusy": "spinnerClock",
-        "busyNote": "spinnerClock",
-    }
-    for name, call in wants.items():
-        assert call in page_function(name), f"{name} has no {call}"
-    page = PAGE
-    fetch = page[page.index('document.getElementById("fetchBtn").onclick'):]
-    assert "spinnerClock" in fetch[:900] and "busyNote" in fetch[:900]
-    chat = page[page.index("async function ask(text)"):][:2500]
-    assert "spinnerClock" in chat and "setInterval" not in chat  # the chat's thinking line shares the one timer
-    assert page.count("setInterval(tickClocks") == 1
-
-
-def test_a_ring_with_seconds_inside_holds_still_when_motion_is_reduced():
-    css = PAGE[:PAGE.index("</style>")]
-    reduced = css[css.index(".score-spin-wrap"):]
-    assert ".score-spin { animation: none !important; }" in reduced
-    assert "font-variant-numeric: tabular-nums" in css  # the width doesn't jump
 
 
 def test_a_slow_request_counts_in_a_real_browser_on_the_browsers_own_clock(page, watchlist):

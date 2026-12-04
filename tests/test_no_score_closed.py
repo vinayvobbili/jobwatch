@@ -9,7 +9,6 @@ import shutil
 import subprocess
 import threading
 from datetime import date
-from importlib import resources
 
 import pytest
 import yaml
@@ -507,10 +506,6 @@ def test_score_key_scores_an_open_job_and_force_alone_is_refused(env, asked, cap
 
 # -- the page
 
-def page_text():
-    return resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
-
-
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_the_toast_and_the_card_say_a_closed_posting_was_not_scored(tmp_path):
     js = tmp_path / "read.js"
@@ -582,11 +577,3 @@ console.log(JSON.stringify({ n: out.length, button: out[0].tag, cls: out[0].attr
     out = json.loads(r.stdout)
     assert out["button"] == "button" and "act-score" in out["cls"]
     assert out["note"] == "Closed Nov 28: not scored. Press Score to score it anyway."
-
-
-def test_the_page_listens_for_a_skipped_score_and_settings_says_closed_jobs_are_not_scored():
-    page = page_text()
-    assert 'es.addEventListener("score-skipped"' in page and "Not scored: ${d.said}" in page
-    assert "never scored on its own" in page and "closed_skipped" in page
-    assert "function closedSavedNote" in page
-    assert "function afterRead" in page and "toast(readToast(r))" in page

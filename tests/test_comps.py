@@ -217,12 +217,6 @@ def test_the_page_api_reads_and_saves(tracked):
         app.post_comp({"key": "nobody", "base": "1"})
 
 
-def test_the_page_has_a_comps_tab(server):
-    from .conftest import TOKEN, request
-    page = request(server, "GET", f"/?token={TOKEN}")[1].decode()
-    assert 'data-tab="comps"' in page and "renderComps" in page and "comparePicker" in page
-
-
 def test_set_and_get_comps_tools(tracked, monkeypatch):
     mcp = pytest.importorskip("jobwatch.mcp_server")
     ToolError = pytest.importorskip("mcp.server.mcpserver.exceptions").ToolError

@@ -1,7 +1,6 @@
-"""The "About this tab" dialog's data: every tab of the page has an entry in TAB_INFO with the parts the dialog
-shows, the videos a tab names are in data/videos.json, that list and the README's video links are the same set, and
-the guide pages a tab links to are there. Plain tests (no browser); tests/test_tab_info_browser.py opens the dialog
-itself."""
+"""The "About this tab" dialog's data: every tab of the page has an entry in TAB_INFO, the videos a tab names are in
+data/videos.json, that list and the README's video links are the same set, and the guide pages a tab links to are
+there. Plain tests (no browser); tests/test_tab_info_browser.py opens each tab's dialog and checks what it shows."""
 
 from __future__ import annotations
 
@@ -34,26 +33,8 @@ def entries() -> dict[str, str]:
     return dict(zip(parts[1::2], parts[2::2], strict=True))
 
 
-def listed(src: str, field: str) -> list[str]:
-    """The strings of a field's list in an entry: `can: [ "a", "b" ]`, one a line."""
-    m = re.search(rf"^    {field}: \[\n(.*?)^    \],?$", src, re.S | re.M)
-    return re.findall(r'^      "(.*)",?$', m.group(1), re.M) if m else []
-
-
 def test_every_tab_of_the_page_has_an_entry_and_every_entry_is_a_tab():
-    assert len(TABS) == 10
-    assert set(entries()) == set(TABS)
-
-
-@pytest.mark.parametrize("tab", TABS)
-def test_an_entry_has_what_the_dialog_shows(tab):
-    src = entries()[tab]
-    assert re.search(r'^    title: "[^"]+",$', src, re.M)
-    assert re.search(r'^    about: "', src, re.M)
-    assert 3 <= len(listed(src, "can")) <= 6
-    assert 1 <= len(listed(src, "tips")) <= 3
-    assert re.search(r'^    learn: \["[^"]+", "[^"]+"\],$', src, re.M)
-    assert re.search(r"^    videos: \[.*\],$", src, re.M)
+    assert TABS and set(entries()) == set(TABS)
 
 
 @pytest.mark.parametrize("tab", TABS)

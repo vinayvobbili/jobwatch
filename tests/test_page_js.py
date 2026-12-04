@@ -482,13 +482,6 @@ console.log(JSON.stringify({
                            "skills": ["Python", "on-call"], "avoid": ["Bind", "the old provider"]}
 
 
-def test_an_applications_note_is_not_on_the_card():
-    """A note that grows a dated entry at every step would push the card's buttons off screen: the card shows none of
-    it, only a Notes button (with the count) that opens it as a dated timeline in a large dialog."""
-    card = page_function("appCard")
-    assert 'class: "note"' not in card and "notesButton(a, d)" in card
-
-
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_a_note_reads_as_its_dated_lines_newest_first(tmp_path):
     """The same split as prep.note_entries, for Details and the prep dialog."""
@@ -1417,20 +1410,6 @@ console.log(JSON.stringify(out));
     assert out["shut"] == ["closed-group", "false", ["Closed (2)"], 1]  # collapsed: only the heading
     assert out["open"] == ["closed-group open", "true", ["skipped-open", "queued-closed"], "1", 1]
     assert out["shutAgain"] == ["", 2, "closed-group"]
-
-
-def test_the_job_card_puts_the_corner_score_button_in_the_score_slot_and_drops_the_bottom_one():
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
-    card = page_function("jobCard")
-    assert "a.corner" in card and "noFitBox(job, corner, docs)" in card
-    assert "filter(a => a !== scorer)" in card  # the bottom Score button isn't drawn beside its twin
-    assert ".score-corner" in page
-
-
-def test_home_page_carries_the_hero_headline_and_mono_captions():
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
-    assert 'heroHead("Today"' in page and "h1 .grad-text" in page
-    assert ".stat:not(.lead)" in page and ".mono-cap" in page and "fitChip" not in page
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
