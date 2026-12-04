@@ -301,6 +301,12 @@ def test_the_resume_score_runs_in_the_background_and_shows_when_it_lands(page, s
     sync_api.expect(row.locator(".pa-pill")).to_contain_text("Resume 81/100", timeout=15000)
     sync_api.expect(card.locator("button.rscore:not(.ats)")).to_contain_text("Resume 81")  # the card behind, too
     assert row.get_by_role("button", name="Score again").is_enabled()
+    for pdf in folder.glob("*.pdf"):  # a score of a resume-kit version that isn't kept here is no earlier build
+        pdf.unlink()
+    close_dialog(page, dialog)
+    row = action(prepare_dialog(page), "score")
+    assert "resume-kit version v" in row.inner_text() and "earlier build" not in row.inner_text()
+    assert row.get_by_role("button", name="Score again").is_enabled()
     assert steps.count("score start") == 1
     assert page.errors == []
 

@@ -7714,11 +7714,14 @@ function openPrepare(ctl) {
       row("score", "gauge", "Resume score",
         "A screener's judgement of the built resume against the posting: a score and the must-haves it doesn't see.",
         sc ? ["ok", `Resume ${sc.score}/100 · ${sc.met} of ${sc.total} must-haves${sc.date ? ` · scored ${fmtDay(sc.date)}` : ""}`]
-          : old ? ["old", `Resume ${old.score}/100 of an earlier build`]
+          // with no resume kept here, a score is of a resume-kit version: nothing newer makes it an earlier build
+          : old ? r ? ["old", `Resume ${old.score}/100 of an earlier build`]
+            : ["ok", `Resume ${old.score}/100${old.date ? ` · scored ${fmtDay(old.date)}` : ""}` +
+              `${old.version ? ` · resume-kit version ${old.version}` : ""}`]
           : s.score.error ? ["bad", s.score.error] : ["none", r ? "Not scored" : "Build the resume first"],
         [sc || old ? "A new score replaces the kept one." : "Replaces nothing.", "You can close this: it records itself."],
         [h("button", { class: "btn primary", type: "button", "data-run": "score",
-          disabled: !!ctl.busy || !r || scoring(), title: r ? "Start it in the background" : "Build the resume first",
+          disabled: !!ctl.busy || (!r && !old) || scoring(), title: r || old ? "Start it in the background" : "Build the resume first",
           onclick: () => ctl.run(["score"]) }, sc || old ? "Score again" : "Score resume"),
           sc || old ? openButton("score", "What it says is missing", "Open the job's details",
             () => { close(false); openDetails(key); }) : null]),
