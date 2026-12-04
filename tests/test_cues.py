@@ -197,7 +197,14 @@ def test_a_realistic_sheet_prints_on_one_page_at_the_largest_type(chromium, brow
     assert cues.report(got, page, pdf).startswith("One page at 18 pt, one column.")
 
 
-def test_a_large_sheet_steps_the_type_down_and_still_prints_on_one_page(chromium, browser, tmp_path):
+def few_steps(monkeypatch):
+    """Only the largest and the smallest step: each step is a cold Chrome print, and the walk between them is the same
+    loop, so two prints show the stepping down that ten would."""
+    monkeypatch.setattr(cues, "STEPS", (cues.STEPS[0], cues.STEPS[-1]))
+
+
+def test_a_large_sheet_steps_the_type_down_and_still_prints_on_one_page(chromium, browser, tmp_path, monkeypatch):
+    few_steps(monkeypatch)
     ranked = large(30)
     got, page, pdf = cues.write(sheet(ranked), BANK, tmp_path / "big.html", browser)
     assert got.fits and (got.size, got.columns) != cues.STEPS[0]
@@ -207,7 +214,8 @@ def test_a_large_sheet_steps_the_type_down_and_still_prints_on_one_page(chromium
     assert cues.pdf_pages(pdf) == 1
 
 
-def test_a_sheet_that_cannot_fit_at_the_floor_is_reported_not_split(chromium, browser, tmp_path):
+def test_a_sheet_that_cannot_fit_at_the_floor_is_reported_not_split(chromium, browser, tmp_path, monkeypatch):
+    few_steps(monkeypatch)
     got, page, pdf = cues.write(sheet(large(150)), BANK, tmp_path / "huge.html", browser)
     assert not got.fits and got.pages > 1 and (got.size, got.columns) == cues.STEPS[-1]
     assert page.read_text().count('<li>') == 150  # written whole, for a look
@@ -273,6 +281,7 @@ def test_prep_cues_writes_the_page_and_the_pdf_and_calls_no_model(setup, capsys)
 
 def test_prep_cues_exits_non_zero_when_it_cannot_fit(setup, monkeypatch, capsys):
     path, key, tmp = setup
+    few_steps(monkeypatch)
     monkeypatch.setattr(prep, "SCREEN_QUESTIONS", [f"Tell me about the {TOPICS[i % 10]} case number {i} you owned "
                                                    "and what you would change about how it ended." for i in range(150)])
     with pytest.raises(SystemExit) as e:

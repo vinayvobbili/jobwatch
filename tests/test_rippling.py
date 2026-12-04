@@ -97,8 +97,11 @@ def test_a_dropped_connection_counts_as_unreachable(monkeypatch):
         raise http.client.RemoteDisconnected("Remote end closed connection without response")
 
     monkeypatch.setattr(sources.urllib.request, "urlopen", hang_up)
+    waits = []  # each hang-up is retried after a few seconds' wait: count the waits, don't sleep them
+    monkeypatch.setattr(sources, "_pause", lambda seconds: waits.append(seconds) or True)
     with pytest.raises(sources.SourceError):
         sources.boards_on_page("https://careers.initech.example/jobs")
+    assert len(waits) == sources.TRANSIENT_RETRIES  # a dropped connection is a hiccup: tried again before giving up
     with pytest.raises(sources.SourceError):  # a link that can't be read says so, as before
         sources.probe("https://careers.globex.example/jobs")
     assert sources.probe("Initech") == []  # a name: every guess and its careers page fail, so no board
