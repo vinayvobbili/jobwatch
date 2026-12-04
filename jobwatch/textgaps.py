@@ -8,8 +8,8 @@ Three gaps, each found from what jobwatch already has (no network, no model):
           commuting distance of any of our offices", "join our team in our Boulder or Tempe offices". Never changed:
           the card's advice says to confirm first, and the person decides.
   alert   a LinkedIn alert named the job, it is tagged remote and names a city, and neither its places, its title nor
-          its text says remote: only the alert's search did. Never changed: `jobwatch place KEY --onsite` for one
-          the posting shows is on-site.
+          its text says remote: only the alert's search did. Never changed here: `jobwatch place --alert-tags` corrects
+          them (setplace.py), `jobwatch place KEY --onsite` one of them.
 
 A pay an Indeed page shows only in its header was never in the text (the extension's reader keeps it from its next
 version on): no scan finds it. Reading the posting again with the extension fills it in, or `jobwatch repay KEY --text
@@ -104,5 +104,5 @@ def text(g: Gaps, apply: bool = False, most: int = SHOWN) -> str:
     out.append(f"Tagged remote on a LinkedIn alert's word alone, a city named: {len(g.alert)}")
     out += listed(g.alert)
     if g.alert:
-        out.append("  Check the posting: `jobwatch place KEY --onsite` for one that is on-site.")
+        out.append("  To correct them: `jobwatch place --alert-tags` lists what it would set, `--apply` does it.")
     return "\n".join(out)

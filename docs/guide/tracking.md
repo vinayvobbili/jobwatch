@@ -121,6 +121,9 @@ jobwatch place KEY --onsite                    # keep the places, take the remot
 What you set holds: no later alert, page or merge puts the old place back, nor does a part of jobwatch still running
 an older version (an MCP server left open). A dated note says what the place was.
 `jobwatch text-gaps` lists the jobs tagged remote on a LinkedIn alert's word alone while naming a city.
+`jobwatch place --alert-tags` says what it would do with each, and `--apply` does it: hybrid or on-site is set where the
+job's own places, title or posting text say so; where nothing does, the Remote tag is dropped and nothing else is
+claimed; a job with no posting text and no such word is left as it is.
 
 ### Changing a job's title
 

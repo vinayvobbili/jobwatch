@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: **`jobwatch place --alert-tags` corrects the jobs a LinkedIn alert's search tagged remote** while they name a
+  city: a dry run until `--apply`, which sets hybrid or on-site where the job's own words say so and otherwise only
+  drops the tag.
 - Fixed: **a place corrected with `jobwatch place` could come back wrong**: a process still running an older jobwatch,
   or a copy of the job read before the correction, wrote the remote tag back. What you set by hand is now held in the
   state file itself, against every later write. `jobwatch text-gaps` also lists a job a LinkedIn alert tagged after it

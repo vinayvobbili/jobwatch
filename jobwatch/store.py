@@ -1690,6 +1690,16 @@ class Store:
         with self.db:
             self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
 
+    def drop_remote(self, key: str):
+        """Take off a remote tag nothing supports, from a job added by hand or from an alert, claiming nothing in its
+        place (unlike set_place's on-site, nothing is held: a later card that itself says remote may tag it)."""
+        job, _ = self.find(key)
+        if job.source != MANUAL:
+            raise ValueError(f"{job.display_company}: {job.title} comes from its board, which sets its place")
+        job.remote = None
+        with self.db:
+            self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
+
     def set_place(self, key: str, locations: list[str] | None, remote: bool | None = None):
         """Set where an application added by hand, or a job from an alert or a list, is: its places, and whether it
         is remote (None: as it was, for either). What is given here holds from then on, whatever writes the job

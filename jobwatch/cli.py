@@ -884,7 +884,14 @@ def cmd_relink(args, cfg, store):
 
 def cmd_place(args, cfg, store):
     """`place KEY [PLACE...] --onsite|--remote`: set where a job added by hand or from an alert really is (setplace.py).
-    A note says what it was."""
+    A note says what it was. --alert-tags [--apply]: correct every job tagged remote on a LinkedIn alert's word."""
+    if args.alert_tags:
+        if args.key or args.remote is not None:
+            raise ValueError("--alert-tags takes no job, --onsite or --remote: it goes through every such job")
+        print(setplace.fix_alert_tags(store, args.apply))
+        return
+    if not args.key or args.apply:
+        raise ValueError("give a job's key (--apply goes with --alert-tags)")
     print(setplace.set_place(store, args.key, args.places, args.remote, args.reason))
 
 
@@ -3399,8 +3406,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("place", help="say where a job added by hand or from an alert really is, when what the alert "
                        "said is wrong (an on-site job tagged remote by a search for \"remote\")")
-    p.add_argument("key", help="the job's key, posting id or company")
+    p.add_argument("key", nargs="?", help="the job's key, posting id or company")
     p.add_argument("places", nargs="*", metavar="PLACE", help='the places, replacing the job\'s ("Boulder, CO")')
+    p.add_argument("--alert-tags", action="store_true",
+                   help="every job tagged remote on a LinkedIn alert's word while naming a city: set hybrid or on-site "
+                        "where its own place, title or text says so, else drop the tag (a dry run without --apply)")
+    p.add_argument("--apply", action="store_true", help="with --alert-tags: make the changes")
     where = p.add_mutually_exclusive_group()
     where.add_argument("--onsite", dest="remote", action="store_false", default=None,
                        help="not remote: take the tag off, and a later alert never puts it back")
