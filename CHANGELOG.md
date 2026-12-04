@@ -17,7 +17,14 @@
   source, and for rejections the day it was marked and the days it took. A missing number is a dash that says why,
   with a button where it can be worked out (nothing is scored by itself); a line above the table gives the medians,
   how many lack each, and checks the keywords of all that can have them, on your computer. `jobwatch applications
-  --coverage` prints the same counts.- Fixed: **the browser extension did not see yes/no questions drawn around radio buttons hidden from screen readers**
+  --coverage` prints the same counts.
+- New: **`jobwatch rejections`** compares the applications rejected without reaching a person with the ones that
+  reached one: keyword coverage, fit and resume scores, posting age, days (or hours, from your mail) to the rejection,
+  and, kind by kind, the applicant tracking system, referral, board, level, domain, pay, place, cover letter, headline,
+  taken-down postings and requirement questions answered No. Counts what's missing, flags small groups and counts the
+  tests that would pass by chance. `--csv` and `--html` write a row per application and a page of charts.
+  `jobwatch resume-score` takes several jobs, and `--missing` leaves out the ones already scored.
+- Fixed: **the browser extension did not see yes/no questions drawn around radio buttons hidden from screen readers**
   (Workable forms), so it neither filled, listed nor recorded them. A sponsorship question that never says
   "sponsorship" ("Will you require work authorization...") is read as one, not as "may you work", whose answer is the
   opposite. **A work authorization or sponsorship question is now answered only on a plain wording**: one asked another

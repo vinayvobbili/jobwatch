@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-width="wide">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rejections: what the unseen ones have in common</title>
+<style>
+:root { --bg:#f6f7fb; --panel:#ffffff; --text:#1d2233; --muted:#5d6479; --line:#e3e6ef;
+  --unseen:#f0576a; --reached:#12b3a0; --open:#6c7ae0; --accent:#7c4dff; --accent2:#00b8d9; --glow1:#e9e3ff; --glow2:#d9f6fb; }
+@media (prefers-color-scheme: dark) { html[data-theme="system"] { --bg:#0f1220; --panel:#171b2e; --text:#e8ebf5;
+  --muted:#9aa2bd; --line:#2a3050; --glow1:#24194a; --glow2:#0c3040; } }
+html[data-theme="dark"] { --bg:#0f1220; --panel:#171b2e; --text:#e8ebf5; --muted:#9aa2bd; --line:#2a3050;
+  --glow1:#24194a; --glow2:#0c3040; }
+* { box-sizing:border-box; }
+html { scrollbar-color: var(--accent) var(--line); scrollbar-width: auto; }
+::-webkit-scrollbar { width:18px; height:18px; } ::-webkit-scrollbar-track { background: color-mix(in srgb, var(--accent) 8%, var(--bg)); }
+::-webkit-scrollbar-thumb { border-radius:10px; border:4px solid transparent; background-clip:padding-box;
+  background-image: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,0) 40%), linear-gradient(180deg, var(--accent), var(--accent2)); }
+::-webkit-scrollbar-thumb:hover { filter: brightness(1.15); }
+body { margin:0; font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color:var(--text); background:
+  radial-gradient(900px 500px at 10% -10%, var(--glow1), transparent 70%), radial-gradient(800px 500px at 100% 0%, var(--glow2), transparent 70%), var(--bg); }
+main { margin:0 auto; padding:28px 24px 60px; max-width:1100px; }
+html[data-width="wide"] main { max-width:1500px; } html[data-width="full"] main { max-width:none; }
+header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+h1 { margin:0; font-size:26px; background:linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip:text; color:transparent; }
+h2 { margin:0 0 4px; font-size:17px; } .sub { color:var(--muted); margin:2px 0 0; }
+.controls { display:flex; gap:8px; } .controls select { padding:6px 10px; border-radius:10px; border:1px solid var(--line);
+  background:var(--panel); color:var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:14px; margin:22px 0; }
+.tile { position:relative; overflow:hidden; border-radius:16px; padding:14px 16px; color:#fff; box-shadow:0 6px 18px rgba(30,30,80,.15);
+  animation: rise .5s ease both; transition: transform .2s; }
+.tile:hover { transform: translateY(-3px); }
+.tile::before { content:""; position:absolute; inset:0 0 55% 0; background:linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0)); }
+.tile .n { font-size:28px; font-weight:700; font-variant-numeric: tabular-nums; } .tile .l { font-size:13px; opacity:.95; }
+.t1 { background:linear-gradient(135deg,#7c4dff,#5b7cfa); } .t2 { background:linear-gradient(135deg,#f0576a,#ff8a5c); }
+.t3 { background:linear-gradient(135deg,#12b3a0,#3fd0c9); } .t4 { background:linear-gradient(135deg,#6c7ae0,#9a8cff); }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(460px, 1fr)); gap:16px; }
+.card { background:var(--panel); border:1px solid var(--line); border-top:3px solid var(--accent); border-radius:16px; padding:16px 18px;
+  box-shadow:0 4px 14px rgba(30,30,80,.06); animation: rise .5s ease both; }
+.card.wide { grid-column: 1 / -1; }
+.legend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin:6px 0 2px; }
+.legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+svg text { fill: var(--muted); font-size:12px; } svg .med { stroke: var(--text); stroke-width:2.5; }
+.dot { opacity:.8; transition: r .15s; } .dot:hover { opacity:1; }
+.note { color:var(--muted); font-size:13px; margin-top:6px; }
+.bars .row { display:grid; grid-template-columns: 240px 1fr 120px; gap:10px; align-items:center; margin:5px 0; font-size:13.5px; }
+.bars .track { height:14px; border-radius:8px; background: color-mix(in srgb, var(--line) 70%, transparent); overflow:hidden; }
+.bars .fill { height:100%; border-radius:8px; background:linear-gradient(90deg, var(--reached), #6fe3d6);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45); }
+.bars .k { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .bars .v { color:var(--muted); font-variant-numeric: tabular-nums; }
+.bars .base { height:14px; border-left:2px dashed var(--unseen); }
+#tip { position:fixed; pointer-events:none; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px;
+  padding:6px 10px; font-size:12.5px; box-shadow:0 6px 16px rgba(0,0,0,.18); opacity:0; transition:opacity .1s; max-width:340px; }
+@keyframes rise { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { .tile, .card { animation:none; } .tile:hover { transform:none; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>🔎 Rejected unseen vs reached a person</h1><p class="sub" id="asof"></p></div>
+  <div class="controls">
+    <select id="theme" title="Theme"><option value="system">🖥 System</option><option value="light">☀️ Light</option><option value="dark">🌙 Dark</option></select>
+    <select id="width" title="Width"><option value="standard">↔ Standard</option><option value="wide">⇔ Wide</option><option value="full">⬌ Full</option></select>
+  </div>
+</header>
+<section class="tiles" id="tiles"></section>
+<div class="legend"><span><i style="background:var(--unseen)"></i>Rejected unseen</span><span><i style="background:var(--reached)"></i>Reached a person</span><span><i style="background:var(--open)"></i>Still open</span><span>▮ median</span></div>
+<section class="grid" id="strips"></section>
+<section class="grid" style="margin-top:16px">
+  <div class="card wide"><h2>⏱ Days from applying to the rejection, rejected unseen</h2><div id="days"></div>
+    <p class="note" id="daysnote"></p></div>
+  <div class="card wide"><h2>🎯 Share that reached a person, by kind</h2>
+    <p class="sub">Of the applications decided either way (reached a person, or rejected unseen); kinds with at least 5 decided. The dashed line is the overall share.</p>
+    <div class="bars" id="bars"></div><p class="note" id="barsnote"></p></div>
+</section>
+</main>
+<div id="tip"></div>
+<script>
+const DATA = /*DATA*/null;
+const root = document.documentElement;
+for (const [id, attr] of [["theme", "data-theme"], ["width", "data-width"]]) {
+  const el = document.getElementById(id), key = "rejections-" + id;
+  try { const saved = localStorage.getItem(key); if (saved) { el.value = saved; root.setAttribute(attr, saved); } else el.value = root.getAttribute(attr); } catch (e) {}
+  el.onchange = () => { root.setAttribute(attr, el.value); try { localStorage.setItem(key, el.value); } catch (e) {} };
+}
+const S = DATA.summary, tip = document.getElementById("tip");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+document.getElementById("asof").textContent = `${S.applications} applications as of ${DATA.today}`;
+const decided = S.reached + S.groups.rejected_unseen;
+const tiles = [["t1", "📨", S.applications, "applications"], ["t2", "🚫", S.groups.rejected_unseen, "rejected, no screen or interview"],
+  ["t3", "🤝", S.reached, "reached a person"], ["t4", "📊", decided ? Math.round(100 * S.reached / decided) + "%" : "-", "reached, of those decided"]];
+document.getElementById("tiles").innerHTML = tiles.map(([c, i, n, l], k) =>
+  `<div class="tile ${c}" style="animation-delay:${k * 60}ms"><div class="n">${i} ${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join("");
+const COLORS = {rejected_unseen: "var(--unseen)", reached_a_person: "var(--reached)", open: "var(--open)"};
+const LABELS = {rejected_unseen: "Rejected unseen", reached_a_person: "Reached a person", open: "Still open"};
+function strip(m) {
+  const W = 640, rowH = 44, pad = 120, top = 18, groups = Object.keys(LABELS);
+  const pts = DATA.points[m.key], all = groups.flatMap(g => pts[g].map(p => p.v));
+  const lo = m.min ?? Math.min(0, ...all), hi = m.max ?? Math.max(1, ...all), x = v => pad + (W - pad - 16) * (v - lo) / ((hi - lo) || 1);
+  let out = `<svg viewBox="0 0 ${W} ${top + rowH * groups.length + 22}" width="100%" role="img" aria-label="${esc(m.title)}">`;
+  groups.forEach((g, i) => {
+    const y = top + rowH * i + rowH / 2, s = S.numbers[m.key][g], miss = S.missing[m.key][g];
+    out += `<text x="0" y="${y + 4}">${LABELS[g]} (${s.n || 0})</text><line x1="${pad}" x2="${W - 16}" y1="${y}" y2="${y}" stroke="var(--line)"/>`;
+    pts[g].forEach((p, j) => { const jit = ((j * 37) % 17 - 8);
+      out += `<circle class="dot" cx="${x(p.v)}" cy="${y + jit}" r="4.5" fill="${COLORS[g]}" data-t="${esc(p.label + ": " + p.v + m.unit)}"/>`; });
+    if (s.n) out += `<line class="med" x1="${x(s.median)}" x2="${x(s.median)}" y1="${y - 14}" y2="${y + 14}"><title>median ${s.median}</title></line>`;
+  });
+  const yb = top + rowH * groups.length + 14;
+  for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; out += `<text x="${x(v) - 8}" y="${yb}">${Math.round(v)}${m.unit}</text>`; }
+  const p = S.p[m.key], lack = groups.map(g => `${LABELS[g].toLowerCase()} ${S.missing[m.key][g]}`).join(", ");
+  return `<div class="card"><h2>${m.icon} ${esc(m.title)}</h2>${out}</svg><p class="note">Without a number: ${esc(lack)}. `
+    + `Reached vs unseen, chance of a gap this large with no real difference: ${p == null ? "too few to say" : p}.</p></div>`;
+}
+document.getElementById("strips").innerHTML = DATA.measures.map(strip).join("");
+const t = S.timing.unseen, max = Math.max(1, ...Object.values(t.buckets));
+document.getElementById("days").innerHTML = `<div class="bars">` + Object.entries(t.buckets).map(([b, n]) =>
+  `<div class="row"><span class="k">${esc(b)}</span><div class="track"><div class="fill" style="width:${100 * n / max}%;background:linear-gradient(90deg,var(--unseen),#ff9e80)"></div></div><span class="v">${n}</span></div>`).join("") + `</div>`;
+document.getElementById("daysnote").textContent = `${t.n} timed: ${t.from_mail} by the rejection mail, the rest by the day it was marked. `
+  + (t.hours_known ? `Of ${t.hours_known} with both mails' times, ${t.within_1h} came within an hour and ${t.within_24h} within a day. ` : "")
+  + (t.clock_known ? `${t.off_hours} of ${t.clock_known} rejection mails were sent before 7:00 or after 20:00.` : "");
+const base = decided ? 100 * S.reached / decided : 0, rows = [];
+for (const [field, title] of DATA.kinds) for (const [v, r] of Object.entries(S.by[field] || {}))
+  if (r.reached + r.unseen >= 5) rows.push({label: `${title}: ${v}`, ...r});
+rows.sort((a, b) => b.rate - a.rate);
+document.getElementById("bars").innerHTML = rows.map(r => `<div class="row"><span class="k" title="${esc(r.label)}">${esc(r.label)}</span>`
+  + `<div class="track" style="position:relative"><div class="fill" style="width:${r.rate}%"></div><div class="base" style="position:absolute;top:0;left:${base}%"></div></div>`
+  + `<span class="v">${r.rate}% of ${r.reached + r.unseen}${r.p != null && r.p < 0.05 ? " ★" : ""}</span></div>`).join("");
+document.getElementById("barsnote").textContent = "★ Fisher's exact test against all the rest under 0.05. Many kinds are compared at once, so expect about one in twenty to get a star by chance.";
+document.addEventListener("mouseover", e => { const d = e.target.dataset && e.target.dataset.t; if (!d) return;
+  tip.textContent = d; tip.style.opacity = 1; });
+document.addEventListener("mousemove", e => { tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 14 + "px"; });
+document.addEventListener("mouseout", e => { if (e.target.dataset && e.target.dataset.t) tip.style.opacity = 0; });
+</script>
+</body>
+</html>

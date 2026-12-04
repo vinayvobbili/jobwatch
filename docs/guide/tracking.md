@@ -251,6 +251,33 @@ which also clears its next step and follow-up day:
 jobwatch mark rejected KEY --add-note "Portal shows it closed" --next none --follow-up none
 ```
 
+## What the rejections have in common
+
+Were the applications turned down without a word from a person screened out by the software? Compare them with the
+ones that reached a person:
+
+```
+jobwatch rejections                          # groups, numbers and kinds, as text
+jobwatch rejections --csv apps.csv           # one row per application, for a spreadsheet
+jobwatch rejections --html apps.html         # the same as a page with charts
+jobwatch rejections --facts mail-times.yaml  # applied and rejected times read from your mail
+jobwatch rejections --scorer agy:MODEL       # compare only resume scores one model gave
+jobwatch rejections --unscored               # applications with a built resume and no resume score
+```
+
+Each application lands in one group: rejected unseen (no screen or interview recorded), rejected after reaching a
+person, talking, waiting, or other. For the rejected unseen, the ones that reached a person and the open ones, it gives
+the median and spread of the keyword coverage of the resume that was sent, the fit score, the resume score and the
+posting's age when you applied, with a permutation test of rejected unseen against reached, and how many lack each
+number and why. Then, for each kind (applicant tracking system, referral or cold, board, staffing firm, level, domain,
+pay posted against your target, remote or office, cover letter, whose headline the resume carried, posting taken down,
+a requirement question answered No), how many of those decided reached a person, with Fisher's exact test against the
+rest and a count of how many such tests would pass by chance. Small groups are flagged, not tested.
+
+It reads only what jobwatch keeps and changes nothing. `--skip KEY` leaves an application's package folder unopened.
+Score the missing resumes first with `jobwatch resume-score --missing --backend agy:MODEL $(jobwatch rejections
+--unscored)`; `--missing` never replaces a score already there.
+
 ## Follow-up and thank-you drafts
 
 When the follow-up day comes, or after an interview, jobwatch drafts the email from a few things it already keeps for

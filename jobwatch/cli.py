@@ -87,6 +87,7 @@ from . import (
     recompute,
     referrals,
     rehearse,
+    rejections,
     relink,
     reminders,
     remove,
@@ -2075,6 +2076,30 @@ def cmd_portals(args, cfg, store):
         _write(portals.markdown(view), None)
 
 
+def cmd_rejections(args, cfg, store):
+    """Every application by how it ended, to see what the ones rejected unseen have in common. Reads only."""
+    try:
+        facts = rejections.load_facts(args.facts)
+    except (OSError, ValueError, yaml.YAMLError) as e:
+        sys.exit(f"jobwatch rejections: {e}")
+    view = rejections.build(cfg, store, facts, years=args.years, skip=tuple(args.skip),
+                            versions=None if args.no_versions else rejections.versions_of(cfg),
+                            check_ats=not args.no_ats, scorer=args.scorer or "")
+    if args.unscored:
+        print("\n".join(rejections.unscored(view["applications"])))
+        return
+    if args.csv:
+        args.csv.expanduser().write_text(rejections.to_csv(view["applications"]), encoding="utf-8")
+        print(f"Wrote {args.csv}", file=sys.stderr)
+    if args.html:
+        args.html.expanduser().write_text(rejections.html(view), encoding="utf-8")
+        print(f"Wrote {args.html}", file=sys.stderr)
+    if args.format == "json":
+        print(json.dumps(view, indent=2, ensure_ascii=False, default=str))
+    else:
+        _write(rejections.render(view, everything=args.all), args.out)
+
+
 def cmd_backup(args, cfg, store):
     dest = args.dest.expanduser() if args.dest else backup.default_dest()
     also = [path.expanduser().resolve() for path in args.also] or backup.installed_also(dest)
@@ -2697,7 +2722,32 @@ def cmd_tailor(args, cfg, store):
 
 def cmd_resume_score(args, cfg, store):
     """`resume-score KEY`: score the job's built resume against its posting (minutes), or --record one made already
-    (the JSON of `resume score --json`, or the text of `resume score --brief`; "-" reads standard input)."""
+    (the JSON of `resume score --json`, or the text of `resume score --brief`; "-" reads standard input). Several
+    keys are scored one after another, each in the foreground; one that fails is said and the rest go on."""
+    keys = args.keys
+    if args.missing:
+        keys = [k for k in keys if not store.package(k).resume_score()]
+        if skipped := len(args.keys) - len(keys):
+            print(f"Left out {skipped} job(s) that already have a resume score")
+    if len(args.keys) > 1:
+        if args.record or args.background or args.version:
+            raise ValueError("--record, --background and --version are for one job at a time")
+        failed = 0
+        for i, key in enumerate(keys, 1):
+            try:
+                made = resumescore.run(cfg, store, key, "", args.backend or "")
+            except (resumescore.ResumeScoreError, KeyError, ValueError) as e:
+                failed += 1
+                print(f"[{i}/{len(keys)}] {key}: not scored: {e}", flush=True)
+                continue
+            print(f"[{i}/{len(keys)}] {key}: {made['score']:.0f}/100, must-haves {made['must_haves_met']}/"
+                  f"{made['must_haves_total']}, by {made['scored_by'] or 'unknown'}", flush=True)
+        if failed:
+            raise SystemExit(f"{failed} of {len(keys)} not scored")
+        return
+    if not keys:
+        return
+    args.key = keys[0]
     if args.record:
         if args.background or args.backend:
             raise ValueError("--record keeps a score that was made: not with --background or --backend")
@@ -3860,6 +3910,43 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--format", choices=["md", "json"], default="md")
     p.set_defaults(func=cmd_portals, read_only=True)
 
+    p = sub.add_parser("rejections", help="every application by how it ended (rejected with no screen or interview, "
+                       "rejected after one, in process, still open): days to the rejection, applicant system, "
+                       "referral or not, where found, level, kind of work, posted pay against your target, remote, "
+                       "the posting's age, cover letter, the ATS keyword check of the resume kept with it and the "
+                       "stored fit and resume scores, with what the rejected-unseen ones have in common. Reads only "
+                       "what jobwatch keeps: no network, no model, changes nothing",
+                       description="To test a hunch such as \"most of my rejections were an ATS filter\". The summary "
+                       "compares the applications rejected with no screen or interview against the ones that "
+                       "reached a person, measure by measure: how many have it, its median and spread, and of each "
+                       "kind (system, channel, level...) how many reached a person. The day rejected is the day it "
+                       "was marked unless --facts gives the mail's. A package's form answers are never opened.")
+    p.add_argument("--all", action="store_true", help="list every application, not only the rejected ones")
+    p.add_argument("--csv", type=Path, metavar="FILE", help="also write one row per application to this CSV file")
+    p.add_argument("--html", type=Path, metavar="FILE",
+                   help="also write a page of charts (each measure by group, days to a rejection, each kind's share "
+                        "that reached a person) to this file, to open in a browser")
+    p.add_argument("--facts", type=Path, metavar="FILE",
+                   help="YAML of what the mails say, by job key: applied and rejected (a day or a time), channel "
+                        "(referral, recruiter or cold)")
+    p.add_argument("--years", type=int, help="your years of experience, to flag postings that ask more (default: "
+                                             "pay.years in the watchlist)")
+    p.add_argument("--skip", action="append", default=[], metavar="KEY",
+                   help="an application whose package folder is left closed (no resume, letter or score read); "
+                        "repeat for more")
+    p.add_argument("--no-ats", action="store_true", help="leave out the keyword check (quicker)")
+    p.add_argument("--scorer", metavar="NAME", help="compare only the resume scores this scorer made (as the "
+                                                    "summary's \"by scorer\" line names it), not a mix of models")
+    p.add_argument("--unscored", action="store_true",
+                   help="only print the keys of the applications rejected unseen or that reached a person whose "
+                        "built resume has no resume score yet, one a line: give them to `jobwatch resume-score "
+                        "--missing` to compare like with like")
+    p.add_argument("--no-versions", action="store_true",
+                   help="don't ask resume-kit whose headline and summary each resume carried")
+    p.add_argument("--format", choices=["md", "json"], default="md")
+    p.add_argument("-o", "--out", type=Path)
+    p.set_defaults(func=cmd_rejections, read_only=True)
+
     p = sub.add_parser("backup", help="a dated copy of the database, what you sent with each application and the "
                                       "watchlist, in a synced drive's folder (Google Drive, Dropbox, OneDrive)")
     p.add_argument("--dest", type=Path, help="the folder (default: <drive>/Backups/jobwatch/<this computer>)")
@@ -4103,8 +4190,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("resume-score", help="score a job's built resume against its posting the way a screener would "
                                             "(resume-kit and shortlist-ai: ten minutes or more) and keep the result "
-                                            "with the job, or --record one made already")
-    p.add_argument("key")
+                                            "with the job, or --record one made already; several jobs are scored one "
+                                            "after another")
+    p.add_argument("keys", nargs="+", metavar="key")
+    p.add_argument("--missing", action="store_true",
+                   help="leave out the jobs that already have a resume score, so none is replaced")
     p.add_argument("--version", help="the resume-kit version to score (default: the one built for this job)")
     p.add_argument("--backend", help="scorers for resume-kit to try in order, e.g. agy,local (default: its own chain)")
     p.add_argument("--background", action="store_true",

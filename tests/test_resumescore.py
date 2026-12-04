@@ -242,6 +242,23 @@ def test_run_scores_the_jobs_version_niced_keeps_the_result_and_logs_it(ctx, kit
     assert not (store.package("c1").dir / resumescore.PID_FILE).exists()
 
 
+def test_several_jobs_are_scored_in_turn_and_missing_keeps_the_scores_there_are(watchlist, ctx, kit, capsys):
+    _cfg, store = ctx
+    store.package("c1").attach("Jordan_Rivera_Resume_X.pdf", b"%PDF-1 built", "resume")
+    with pytest.raises(SystemExit, match="1 of 2 not scored"):
+        cli.main(["-c", str(watchlist), "resume-score", "c1", "no-such-job", "--backend", "agy:model-a"])
+    out = capsys.readouterr().out
+    assert "[1/2] c1: 81/100, must-haves 9/11, by agy:model-a" in out and "[2/2] no-such-job: not scored" in out
+    assert ["resume", "score", "initech-staff-data-engineer", "--json", "--backend", "agy:model-a"] in \
+        [a[3:] for a in kit.calls if "score" in a]
+    kit.calls.clear()
+    cli.main(["-c", str(watchlist), "resume-score", "c1", "--missing"])
+    assert "Left out 1 job(s) that already have a resume score" in capsys.readouterr().out
+    assert not [a for a in kit.calls if "score" in a]
+    with pytest.raises(SystemExit, match="one job at a time"):
+        cli.main(["-c", str(watchlist), "resume-score", "c1", "c2", "--version", "initech-data"])
+
+
 def test_run_passes_the_version_and_the_backend_it_was_given(ctx, kit):
     cfg, store = ctx
     kit.versions = ["initech-data"]
