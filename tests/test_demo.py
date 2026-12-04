@@ -109,6 +109,28 @@ def test_card_people_pay_demo_has_linked_people_and_the_pay_by_the_year(tmp_path
     assert [x["key"] for x in umbrella["pay"]] == ["published", "told"]  # "top of the band, flexible" has no figure
 
 
+def test_card_progress_demo_has_every_dot_state_and_keeps_to_its_own_folder(tmp_path):
+    demo = load("card_progress")
+    cfg = config.load(demo.build(tmp_path / "cards"))
+    demo.build(tmp_path / "cards")  # again: replaced, not doubled
+    store = Store(cfg.state)
+    try:
+        rows = list(store.applications())
+        assert len(rows) == 6
+        tls = timeline.timelines(store, rows)
+        states = {r["state"] for tl in tls.values() for r in tl["items"]}
+        assert states == {"done", "held", "next", "scheduled"}
+        assert any(r["state"] == "next" and not r["day"] for tl in tls.values() for r in tl["items"])
+    finally:
+        store.close()
+    mine = tmp_path / "mine"
+    mine.mkdir()
+    (mine / "state.db").write_text("someone's history")
+    with pytest.raises(SystemExit, match="nothing changed"):
+        demo.build(mine)
+    assert (mine / "state.db").read_text() == "someone's history"
+
+
 def test_seeding_again_only_replaces_a_demo_folder(tmp_path):
     seed = load("seed").seed
     seed(tmp_path / "demo")

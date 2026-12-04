@@ -73,7 +73,7 @@ def test_a_new_application_starts_with_an_empty_state_and_the_first_round_is_add
     assert page.errors == []
     page.keyboard.press("Escape")  # the list behind is redrawn: its card's Progress chip, what is next in its tip
     chip = page.locator("#main [data-field=progress] .rchip")  # not just .rchip: the closed dialog keeps its own
-    sync_api.expect(chip).to_have_text("Round 1 of ?")
+    sync_api.expect(chip).to_have_text("none done yet · next: round 1")
     sync_api.expect(chip).to_have_attribute("title", re.compile("next: Panel / onsite loop"))
 
 
@@ -208,7 +208,7 @@ def test_the_company_page_shows_the_chip_and_opens_the_timeline(page, watchlist)
     page.reload()
     page.wait_for_load_state("networkidle")
     line = page.locator(".rline")
-    sync_api.expect(line.locator(".rchip")).to_contain_text("Round 1 of ? · next: Panel / onsite loop")
+    sync_api.expect(line.locator(".rchip")).to_contain_text("none done yet · next: round 1 (Panel / onsite loop")
     line.get_by_role("button", name="Timeline").click()
     sync_api.expect(line.locator(".rnode.upnext")).to_have_count(1)
     sync_api.expect(line.locator(".rnode.later")).to_contain_text("not scheduled yet")

@@ -1791,25 +1791,30 @@ input[type=url]:focus { outline: none; border-color: var(--accent); box-shadow: 
 .rtl { list-style: none; margin: 10px 0 0; padding: 0; }
 .rnode { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding-bottom: 14px;
   animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--n, 0) * 60ms); }
+/* --st is where the round stands, in the colours of the lists' dots; --rc is its kind's colour, kept for its name */
+.rnode { --st: var(--accent); }
+.rnode.done { --st: var(--good); }
+.rnode.held { --st: var(--warn); }
+.rnode.unbooked, .rnode.later { --st: var(--muted); }
 .rnode::before { content: ""; position: absolute; left: 16px; top: 34px; bottom: -2px; width: 2px; border-radius: 2px;
-  background: linear-gradient(var(--rc), color-mix(in srgb, var(--rc) 20%, var(--line))); }
+  background: linear-gradient(var(--st), color-mix(in srgb, var(--st) 20%, var(--line))); }
 .rnode:last-child { padding-bottom: 0; }
 .rnode:last-child::before { display: none; }
-.rnode:has(+ .rnode.later)::before { background: repeating-linear-gradient(var(--rc) 0 4px, transparent 4px 8px); }
+.rnode:has(+ .rnode.later)::before { background: repeating-linear-gradient(var(--st) 0 4px, transparent 4px 8px); }
 .rdot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; position: relative; z-index: 1;
-  border: 2px solid var(--rc); color: var(--rc); background: var(--panel-solid); }
-.rnode.done .rdot { color: #fff; background: var(--rc); box-shadow: 0 6px 14px -6px var(--rc); }
-.rnode.upnext .rdot { background: color-mix(in srgb, var(--rc) 16%, var(--panel-solid)); animation: rpulse 2.2s ease-out infinite; }
-.rnode.held .rdot { border-color: var(--warn); color: var(--warn); }
-.rnode.scheduled .rdot, .rnode.later .rdot { border-style: dashed; }
+  border: 2px solid var(--st); color: var(--st); background: var(--panel-solid); }
+.rnode.done .rdot { color: var(--panel-solid); background: var(--st); box-shadow: 0 6px 14px -6px var(--st); }
+.rnode.upnext .rdot { border-width: 4px; background: color-mix(in srgb, var(--st) 14%, var(--panel-solid)); animation: rpulse 2.2s ease-out infinite; }
+.rnode.held .rdot { color: var(--panel-solid); background: var(--st); border-radius: 10px; }
+.rnode.unbooked .rdot, .rnode.later .rdot { border-width: 2px; border-style: dashed; animation: none; }
 .rnode.later { opacity: .85; }
 .rnode.later .rdot { background: transparent; }
-@keyframes rpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--rc) 55%, transparent); }
+@keyframes rpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--st) 55%, transparent); }
   70%, 100% { box-shadow: 0 0 0 12px transparent; } }
 .rbody { min-width: 0; padding-top: 3px; display: grid; gap: 3px; align-content: start; }
-.rnode.upnext .rbody { padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--rc) 55%, transparent); border-radius: 12px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--rc) 14%, var(--panel-solid)), var(--panel));
-  box-shadow: 0 10px 26px -18px var(--rc); }
+.rnode.upnext .rbody { padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--st) 55%, transparent); border-radius: 12px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--st) 14%, var(--panel-solid)), var(--panel));
+  box-shadow: 0 10px 26px -18px var(--st); }
 .rnode.held .rbody { padding: 8px 12px; border: 1px dashed var(--warn); border-radius: 12px;
   background: color-mix(in srgb, var(--warn) 9%, var(--panel-solid)); }
 .rtop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
@@ -1817,10 +1822,9 @@ input[type=url]:focus { outline: none; border-color: var(--accent); box-shadow: 
 .rkind { display: inline-flex; align-items: center; gap: 5px; color: var(--rc); font-size: 15px; }
 .rnode.later .rkind { color: var(--muted); font-weight: 650; }
 .rstate { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 1px 8px; border-radius: 999px;
-  color: var(--rc); background: color-mix(in srgb, var(--rc) 14%, transparent); }
-.rnode.held .rstate { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+  color: var(--st); background: color-mix(in srgb, var(--st) 14%, transparent); }
 .rtag { font-size: 11px; font-weight: 650; color: var(--muted); padding: 1px 8px; border-radius: 999px; border: 1px dashed var(--line); }
-.rtag.final { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); background: var(--accent-soft); border: 0; }
+.rtag.final { display: inline-flex; align-items: center; gap: 4px; color: var(--st); background: color-mix(in srgb, var(--st) 14%, transparent); border: 0; }
 .rtag.final svg { fill: currentColor; }
 .rwhen { font-variant-numeric: tabular-nums; font-weight: 650; }
 .rnode.done .rwhen { font-weight: 550; color: var(--muted); }
@@ -1844,20 +1848,33 @@ input[type=url]:focus { outline: none; border-color: var(--accent); box-shadow: 
 .sheet-menu a b { font-size: 13.5px; }
 .sheet-menu a small { color: var(--muted); font-size: 12px; }
 .btn.small { padding: 3px 10px; font-size: 12.5px; }
-.rchip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin-top: 4px; padding: 2px 11px 2px 9px;
-  border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--accent); background: var(--accent-soft); }
+.rchip { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; margin-top: 4px; padding: 4px 13px 4px 9px;
+  border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--text); border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--panel-solid), var(--chip)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+:root[data-theme="dark"] .rchip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
 .rchip.none { color: var(--muted); background: var(--chip); }
-.rdots { display: inline-flex; gap: 4px; align-items: center; }
-.rd { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.rd.upnext { box-shadow: 0 0 0 3px var(--accent-soft); animation: rdpulse 1.8s ease-in-out infinite; }
-.rd.held { background: var(--warn); }
-.rd.scheduled { background: transparent; border: 1.5px solid var(--accent); }
-.rd.later { background: transparent; border: 1.5px dashed var(--muted); }
-.rd.flag { width: 12px; height: 12px; background: transparent; border: 0; box-shadow: none; animation: none; display: inline-grid; place-items: center; color: var(--accent); }
-.rd.flag svg { fill: currentColor; }
-.rd.flag.held { color: var(--warn); }
-.rd.flag.scheduled { color: var(--muted); }
-@keyframes rdpulse { 50% { box-shadow: 0 0 0 5px transparent; } }
+/* a round's dot says where it stands by colour and by shape: done a green disc with a check, the next one a bold accent
+   ring that pulses, one whose time passed with no outcome an amber diamond with a "?", a later booked one a thin accent
+   ring, one not scheduled yet a grey dashed circle. The final round's dot holds a flag and keeps its state's look. */
+.rdots { display: inline-flex; flex: none; gap: 5px; align-items: center; }
+.rd { --st: var(--accent); box-sizing: border-box; width: 15px; height: 15px; border-radius: 50%; display: inline-grid;
+  place-items: center; border: 1.5px solid var(--st); color: var(--st); font-style: normal; }
+.rd svg { stroke-width: 3.5; }
+.rd.done { --st: var(--good); background: var(--st); color: var(--panel-solid); }
+.rd.upnext { width: 17px; height: 17px; border-width: 3.5px; background: var(--panel-solid);
+  animation: rdpulse 1.8s ease-out infinite; box-shadow: 0 0 0 2px var(--accent-soft); }
+.rd.held { --st: var(--warn); width: 13px; height: 13px; margin: 0 2px; border-radius: 3px; background: var(--st);
+  color: var(--panel-solid); transform: rotate(45deg); }
+.rd.held svg { transform: rotate(-45deg); }
+.rd.scheduled { width: 12px; height: 12px; }
+.rd.unbooked, .rd.later { --st: var(--muted); border-style: dashed; background: transparent; }
+.rd.flag svg { fill: currentColor; stroke-width: 2.5; }
+.rd.flag.upnext { width: 20px; height: 20px; border-width: 2.5px; }
+.rd.flag.upnext svg { width: 9px; height: 9px; }
+.rd.flag.scheduled { width: 16px; height: 16px; }
+.rd.flag.scheduled svg, .rd.flag.unbooked svg { width: 8px; height: 8px; }
+@keyframes rdpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); }
+  75%, 100% { box-shadow: 0 0 0 7px transparent; } }
 .rempty { display: flex; gap: 12px; align-items: center; margin-top: 8px; padding: 14px 16px; border: 1px dashed var(--line);
   border-radius: 14px; background: linear-gradient(135deg, var(--accent-soft), transparent 70%); color: var(--accent); }
 .rempty .muted { font-size: 13.5px; }
@@ -1961,6 +1978,7 @@ select.stage option { color: var(--text); background: var(--panel-solid); }
 .ev-final { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px;
   color: var(--accent); background: var(--accent-soft); }
 .ev-final svg { fill: currentColor; }
+.ev-final.unbooked { color: var(--muted); background: var(--chip); }
 .ev-when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .ev-day { font-size: 18px; font-weight: 750; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .ev-rel { font-size: 12.5px; font-weight: 700; padding: 2px 10px; border-radius: 999px; color: var(--accent); background: var(--accent-soft); white-space: nowrap; }
@@ -3844,6 +3862,7 @@ const ICONS = {
   filter: "M22 3H2l8 9.46V19l4 2v-8.54z",
   pencil: "M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z",
   check: "M20 6 9 17l-5-5",
+  question: "M9.1 8.5a3 3 0 0 1 5.8 1c0 2-2.9 2.6-2.9 4.5M12 19h.01",
   arrow: "M5 12h14M13 5l7 7-7 7",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   inbox: "M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
@@ -7480,26 +7499,67 @@ function roundWhen(r, today, rel = true) {
 }
 const roundClass = state => state === "next" ? "upnext" : state;  // .next is the Applications row's next-step line
 const roundWord = r => r.state === "done" ? "Done" : r.state === "held" ? "Held" : r.state === "next" ? "Next" : "Later";
-// The strip of dots: one for each round by its state, then the dashed one for what isn't scheduled (none once it is over).
-// When the last round is flagged final (`finalAt` = its dot) the total is known: that dot is a flag and no dashed "?" dot follows.
-function roundDots(states, over = false, finalAt = -1) {
-  return h("span", { class: "rdots", "aria-hidden": "true" },
-    states.map((s, i) => i === finalAt ? h("i", { class: "rd flag " + roundClass(s), "data-final": "1" }, icon("flag", 12)) : h("i", { class: "rd " + roundClass(s) })),
-    over || finalAt >= 0 ? null : h("i", { class: "rd later" }));
+// The rounds of a summary (the lists' `rounds`) or of a timeline (the Details dialog's), one entry for each dot.
+function roundMarks(rs) {
+  return rs.marks || rs.items || (rs.dots || []).map((state, i) => ({ state, number: i + 1 }));
 }
-// The dots of a rounds summary (the lists' `rounds`, or the Details dialog's timeline), the final round's dot a flag.
+// How a round's dot looks, by where it stands: done, held (its time passed, no outcome recorded), upnext (the next one
+// booked), scheduled (booked for later) or unbooked (no day yet). Each has a colour and a shape of its own.
+const dotClass = m => (m.state === "next" || m.state === "scheduled") && "day" in m && !m.day ? "unbooked" : roundClass(m.state);
+const DOT_WORDS = { done: "done", held: "time passed, no outcome recorded", upnext: "next", scheduled: "booked, later", unbooked: "not scheduled yet" };
+const DOT_GLYPH = { done: "check", held: "question" };
+// A dot's name, said on hover and by a screen reader: "Round 2: Panel · Mon Nov 30 12 PM · next".
+function dotName(m, i, final) {
+  const when = m.day ? [roundDayName(m.day, todayIso()), hhmm12(m.time)].filter(Boolean).join(" ") : "";
+  return [`Round ${m.number || i + 1}` + (m.label ? `: ${m.label}` : ""), final ? "final round" : "", when, DOT_WORDS[dotClass(m)]]
+    .filter(Boolean).join(" · ");
+}
+// The strip of dots: one for each round by its state, then the dashed one for what isn't scheduled (none once it is over).
+// When the last round is flagged final (`finalAt` = its dot) the total is known: that dot is a flag, in its round's
+// state colour, and no dashed "?" dot follows.
+function roundDots(marks, over = false, finalAt = -1) {
+  const dot = (cls, name, attrs, ...kids) => h("i", { class: "rd " + cls, role: "listitem", title: name, "aria-label": name, ...attrs }, ...kids);
+  return h("span", { class: "rdots", role: "list", "aria-label": "Interview rounds" },
+    marks.map((m, i) => {
+      const cls = dotClass(m), final = i === finalAt;
+      return dot((final ? "flag " : "") + cls, dotName(m, i, final), final ? { "data-final": "1" } : {},
+        final ? icon("flag", 10) : DOT_GLYPH[cls] ? icon(DOT_GLYPH[cls], 10) : null);
+    }),
+    over || finalAt >= 0 ? null : dot("later", "Later rounds: not scheduled yet", {}));
+}
+// The dots of a rounds summary or timeline, the final round's dot a flag.
 function roundsDots(rs) {
-  const states = rs.dots || (rs.items || []).map(i => i.state);
-  const at = !rs.total ? -1 : rs.final_dot ?? (rs.items || []).findIndex(i => i.final);
-  return roundDots(states, rs.over, at);
+  const marks = roundMarks(rs);
+  const at = !rs.total ? -1 : rs.final_dot ?? marks.findIndex(i => i.final);
+  return roundDots(marks, rs.over, at);
+}
+// The rounds in words: "2 done · next: round 3, final". `when` adds the next round's kind and day, for the places that
+// don't show them beside it. An application that is over keeps the server's words ("2 rounds done").
+function roundsWords(rs, { when = false } = {}) {
+  if (rs.over) return rs.chip;
+  const marks = roundMarks(rs), count = state => marks.filter(m => m.state === state);
+  const done = count("done").length, held = count("held"), at = marks.findIndex(m => m.state === "next"), next = marks[at];
+  if (!next && rs.total && done === rs.total) return done === 1 ? "the only round is done" : `all ${done} done`;
+  const parts = [done ? `${done} done` : "none done yet"];
+  if (held.length) parts.push((held.length === 1 ? `round ${held[0].number || marks.indexOf(held[0]) + 1}` : `${held.length} rounds`) + " passed: how did it go?");
+  if (next) {
+    const n = next.number || at + 1, final = rs.total && at === (rs.final_dot ?? marks.findIndex(i => i.final));
+    const of = final ? ", final" : rs.total ? ` of ${rs.total}` : rs.typical ? ` of ~${rs.typical}` : "";
+    if (dotClass(next) === "unbooked") parts.push(`round ${n}${of} not scheduled yet`);
+    else {
+      const detail = when ? [next.label, next.day && roundDayName(next.day, todayIso()), hhmm12(next.time)].filter(Boolean).join(" ") : "";
+      parts.push(`next: round ${n}${of}` + (detail ? ` (${detail})` : ""));
+    }
+  } else if (!held.length) parts.push("none scheduled");
+  return parts.join(" · ");
 }
 function roundsTip(rs) {
   return `Interview rounds: ${rs.chip}.` + (rs.over ? "" : rs.total ? ` The last round is flagged final: ${rs.total} in all.` : " Later rounds aren't scheduled yet.");
 }
-// The one-line summary on the lists: "Round 3 of ? · next: Panel Mon Nov 30" and the dots. Null with no rounds.
-function roundsChip(rs) {
+// The one-line summary on the lists: the dots and the rounds in words. Null with no rounds.
+function roundsChip(rs, opts = { when: true }) {
   if (!rs || !rs.chip) return null;
-  return h("span", { class: "rchip", title: roundsTip(rs) }, roundsDots(rs), h("span", {}, rs.chip));
+  return h("span", { class: "rchip", title: roundsTip(rs) }, roundsDots(rs), h("span", { class: "rwords" }, roundsWords(rs, opts)));
 }
 
 // A dialog on top of the Details dialog (or the page): the app's dialog stack. One Esc closes the top one only.
@@ -7617,9 +7677,10 @@ function roundNode(r, rs, ctx) {
     r.mode ? h("span", { class: "rmode" }, r.mode) : null,
     r.length && !r.time ? h("span", { class: "rmode" }, `${r.length} min`) : null].filter(Boolean);
   const sheet = roundSheet(r, rs, j.sheets_base);
-  const li = h("li", { class: `rnode ${roundClass(r.state)}`, style: `--rc:${color};--n:${Math.min(r.number, 10)}`,
+  const looks = dotClass(r) === "unbooked" ? " unbooked" : "";
+  const li = h("li", { class: `rnode ${roundClass(r.state)}${looks}`, style: `--rc:${color};--n:${Math.min(r.number, 10)}`,
     "aria-current": r.state === "next" ? "step" : null, "data-round": r.id ?? "", "data-state": r.state },
-    h("span", { class: "rdot", title: `${roundWord(r)}: ${r.label}` }, r.state === "done" ? icon("check", 15) : icon(ic, 14)),
+    h("span", { class: "rdot", title: dotName(r, r.number - 1, r.final) }, icon(DOT_GLYPH[dotClass(r)] || ic, r.state === "done" ? 15 : 14)),
     h("div", { class: "rbody" },
       h("div", { class: "rtop" }, h("span", { class: "rnum" }, `Round ${r.number}`),
         h("b", { class: "rkind", title: (rs.kinds.find(k => k.id === r.kind) || {}).help || "" }, icon(ic, 13), r.label),
@@ -7807,7 +7868,7 @@ function roundsSection(j, onChange = () => {}) {
       onceButton({ class: "btn ghost small", title: "Don't offer these again" }, "Not now",
         async () => { await putRoundsAway(offersIn(found)); await reread(); })) : null;
     fill(box, h("div", { class: "d-head rhead" }, icon("users", 14), "Interview rounds",
-      n && rs.chip ? h("span", { class: "rchip", title: roundsTip(rs) }, roundsDots(rs), h("span", {}, rs.chip)) : null,
+      n ? roundsChip(rs) : null,
       h("span", { style: "flex:1" }), addBtn), offer, form, n ? roundsList(rs, ctx) : roundsEmpty());
     if (form) form.focusFirst();
   };
@@ -7828,7 +7889,7 @@ function roundsLine(j) {
     try {
       const full = await api("/api/job?key=" + encodeURIComponent(j.key));
       body.replaceChildren(roundsSection(full, rs => {
-        j.rounds = rs.items.length ? { chip: rs.chip, dots: rs.items.map(i => i.state), over: rs.over } : null; drawChip(); }));
+        j.rounds = rs.items.length ? rs : null; drawChip(); }));
     } catch (e) { toast(e.message); open = false; label(); }
   };
   drawChip(); label();
@@ -11909,7 +11970,7 @@ function eventBlock(a, d) {
   return h("div", { class: "ev" + (close ? " close" : ""), "data-field": "event" }, h("span", { class: "ev-ico" }, icon("calendar", 20)),
     h("div", { class: "ev-main" }, h("div", { class: "ev-label" }, "Next event"),
       h("div", { class: "ev-what" }, h("b", {}, ev.what),
-        ev.final ? h("span", { class: "ev-final", "data-final": "1", title: "Flagged as the last round of the process" }, icon("flag", 12), "Final round") : null,
+        ev.final ? h("span", { class: "ev-final" + (ev.day ? "" : " unbooked"), "data-final": "1", title: "Flagged as the last round of the process" }, icon("flag", 12), "Final round") : null,
         ev.how ? h("span", { class: "ev-how", title: `Held by ${ev.how.toLowerCase()}` }, icon(howIcon(ev.how), 13), ev.how) : null),
       h("div", { class: "ev-when" },
         ev.day ? h("span", { class: "ev-day" }, `${weekdayOf(ev.day)} ${fmtDay(ev.day, d.today)}` + (ev.time ? ` · ${timeRange(ev.time, ev.length)}` : ""))
@@ -11968,8 +12029,8 @@ function fieldGrid(a, d) {
   if (c.pay?.length) boxes.push(fieldBox("pay", "dollar", "Pay", payLines(c.pay)));
   if (a.rounds?.chip) boxes.push(h("div", { class: "fld wide", "data-field": "progress" }, h("span", { class: "fl-ico" }, icon("layers", 14)),
     h("div", { class: "fl-body" }, h("div", { class: "fl-label" }, "Progress"),
-      // the dots and "Round 2 of 4": what is next is the Next event block's
-      h("span", { class: "rchip", title: roundsTip(a.rounds) }, roundsDots(a.rounds), h("span", {}, a.rounds.chip.split(" · next")[0])))));
+      // the dots and "2 done · next: round 3": what and when it is are the Next event block's
+      roundsChip(a.rounds, { when: false }))));
   return boxes.length ? h("div", { class: "cfields" }, boxes) : null;
 }
 // Notes: hidden on the card. The button (with the number of dated entries) opens a large dialog with the note as a dated timeline,

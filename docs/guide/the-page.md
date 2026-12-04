@@ -156,8 +156,9 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   a bold Total a year, left out when only the base is known; never a 4-year total, see
   [Pay by the year](comps.md#pay-by-the-year); what you typed stays in Comps) and **Progress** (the round dots), each
   left out when there is nothing to say. The fit is the same ring as on a job card (click it to score again; an empty
-  ring when the application has no score), and a round you flagged as the last one reads "Round 3 of 3 · final" with
-  a flag for its dot and a **Final round** badge in Next event. The notes are not on the card. **Notes** at the foot, with the number of
+  ring when the application has no score), and a round you flagged as the last one reads "2 done · next: round 3,
+  final" with a flag for its dot (in that round's colour, see [the dots](tracking.md#the-round-dots)) and a
+  **Final round** badge in Next event. The notes are not on the card. **Notes** at the foot, with the number of
   dated entries, opens them in a large dialog as a dated timeline, newest first: the arrows step to the next
   application with notes ("3 of 12"), Esc closes it and focus goes back to the button. A **follow-up day** always
   has its words ("Follow up Dec 3 · tomorrow"). One that falls after the next scheduled round says "Follow up Dec 14

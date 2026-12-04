@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from .test_page_js import page_function
+from .test_page_js import page_const, page_function
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 
@@ -24,13 +24,16 @@ const text = n => typeof n === "string" ? n : [n.attrs?.class || "", ...(n.kids 
 
 
 def run_js(tmp_path, body):
-    fns = "".join(page_function(n) for n in ("hhmm12", "roundTimes", "roundDayName", "roundWhen", "roundDots",
-                                              "roundsDots", "roundsTip", "roundsChip", "roundSheet", "sheetMenu",
-                                              "roundNode", "roundsList", "roundsEmpty"))
+    fns = "".join(page_function(n) for n in ("hhmm12", "roundTimes", "roundDayName", "roundWhen", "roundMarks",
+                                              "dotName", "roundDots", "roundsDots", "roundsWords", "roundsTip",
+                                              "roundsChip", "roundSheet", "sheetMenu", "roundNode", "roundsList",
+                                              "roundsEmpty"))
     consts = "const ROUND_LOOK = {panel: ['users', '#5a5cf2'], '': ['chat', '#64748b']};" \
              "const roundLook = k => ROUND_LOOK[k] || ROUND_LOOK[''];" \
              "const roundClass = s => s === 'next' ? 'upnext' : s;" \
-             "const roundWord = r => ({done: 'Done', held: 'Held', next: 'Next'}[r.state] || 'Later');"
+             "const roundWord = r => ({done: 'Done', held: 'Held', next: 'Next'}[r.state] || 'Later');" \
+             "const todayIso = () => '2026-11-27';" + "".join(
+                 page_const(n) for n in ("dotClass", "DOT_WORDS", "DOT_GLYPH"))
     js = tmp_path / "rounds.js"
     js.write_text(PRELUDE + consts + fns + body, encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
@@ -53,7 +56,7 @@ def test_the_chip_and_the_dots(tmp_path):
     got = run_js(tmp_path, """
 const chip = roundsChip({ chip: "Round 3 of ? · next: Panel Mon Nov 30", dots: ["done", "done", "next"] });
 console.log(JSON.stringify({ none: roundsChip(null), blank: roundsChip({ chip: null }), title: chip.attrs.title,
-  dots: chip.kids[0].kids.map(k => k.attrs.class), words: text(chip).includes("Round 3 of ?") }));
+  dots: chip.kids[0].kids.map(k => k.attrs.class), words: text(chip).includes("2 done · next: round 3") }));
 """)
     assert got["none"] is None and got["blank"] is None and got["words"] is True
     assert got["dots"] == ["rd done", "rd done", "rd upnext", "rd later"]  # the dashed one is always last
@@ -72,12 +75,77 @@ const dialog = roundsChip({ chip: "Round 2 of 2 · final", total: 2,
                             items: [{ state: "done" }, { state: "next", final: true }] });
 const dots = c => c.kids[0].kids.map(k => k.attrs.class + (k.attrs["data-final"] ? " FLAG" : ""));
 console.log(JSON.stringify({ final: dots(final), conflict: dots(conflict), dialog: dots(dialog),
-  title: final.attrs.title, words: text(final).includes("Round 3 of 3 · final") }));
+  title: final.attrs.title, words: text(final).includes("2 done · next: round 3, final") }));
 """)
     assert got["final"] == ["rd done", "rd done", "rd flag upnext FLAG"]  # no trailing "?" dot
     assert got["conflict"] == ["rd done", "rd upnext", "rd scheduled", "rd later"]
     assert got["dialog"] == ["rd done", "rd flag upnext FLAG"]
     assert "flagged final: 3 in all" in got["title"] and "aren't scheduled" not in got["title"] and got["words"] is True
+
+
+def test_the_words_say_what_is_done_and_what_comes_next(tmp_path):
+    got = run_js(tmp_path, """
+const m = (number, state, day = "2026-11-30", label = "Panel", time = "") => ({ number, state, day, label, time });
+const words = (marks, more = {}, opts = {}) => roundsWords({ chip: "server words", marks, ...more }, opts);
+console.log(JSON.stringify([
+  words([m(1, "done"), m(2, "done"), m(3, "next")], { total: 3, final_dot: 2 }),
+  words([m(1, "next"), m(2, "scheduled")]),
+  words([m(1, "done"), m(2, "next")], { total: 3 }),
+  words([m(1, "done"), m(2, "next")], { typical: 4 }),
+  words([m(1, "done"), m(2, "next", "2026-11-30", "Panel", "12:00")], {}, { when: true }),
+  words([m(1, "done"), m(2, "next", null)]),
+  words([m(1, "done"), m(2, "done")]),
+  words([m(1, "done"), m(2, "done")], { total: 2, final_dot: 1 }),
+  words([m(1, "done")], { total: 1, final_dot: 0 }),
+  words([m(1, "held")]),
+  words([m(1, "done"), m(2, "held"), m(3, "held")]),
+  words([m(1, "done")], { over: true }),
+]));
+""")
+    assert got == [
+        "2 done · next: round 3, final",
+        "none done yet · next: round 1",
+        "1 done · next: round 2 of 3",
+        "1 done · next: round 2 of ~4",
+        "1 done · next: round 2 (Panel Mon Nov 30 12 PM)",
+        "1 done · round 2 not scheduled yet",
+        "2 done · none scheduled",
+        "all 2 done",
+        "the only round is done",
+        "none done yet · round 1 passed: how did it go?",
+        "1 done · 2 rounds passed: how did it go?",
+        "server words",
+    ]
+
+
+def test_every_dot_is_named_and_looks_like_its_state(tmp_path):
+    got = run_js(tmp_path, """
+const marks = [{ number: 1, state: "done", day: "2026-11-18", label: "Panel", time: "" },
+  { number: 2, state: "held", day: "2026-11-20", label: "Panel", time: "" },
+  { number: 3, state: "next", day: "2026-11-30", label: "Panel", time: "12:00" },
+  { number: 4, state: "scheduled", day: "2026-12-07", label: "Panel", time: "" },
+  { number: 5, state: "scheduled", day: null, label: "Panel", time: "" }];
+const strip = roundDots(marks);
+const flag = roundDots([marks[0], marks[4]], false, 1).kids[1];
+const label = k => k.attrs["aria-label"];
+console.log(JSON.stringify({ role: strip.attrs.role, classes: strip.kids.map(k => k.attrs.class),
+  names: strip.kids.map(label), titled: strip.kids.every(k => k.attrs.title === label(k)),
+  glyphs: strip.kids.map(k => k.kids[0]?.name || null),
+  flag: [flag.attrs.class, flag.attrs.title, flag.kids[0].name] }));
+""")
+    assert got["role"] == "list" and got["titled"]
+    assert got["classes"] == ["rd done", "rd held", "rd upnext", "rd scheduled", "rd unbooked", "rd later"]
+    assert got["glyphs"] == ["check", "question", None, None, None, None]  # shape as well as colour
+    assert got["names"] == [
+        "Round 1: Panel · Wed Nov 18 · done",
+        "Round 2: Panel · Fri Nov 20 · time passed, no outcome recorded",
+        "Round 3: Panel · Mon Nov 30 12 PM · next",
+        "Round 4: Panel · Mon Dec 7 · booked, later",
+        "Round 5: Panel · not scheduled yet",
+        "Later rounds: not scheduled yet",
+    ]
+    # a final round that has no day is not drawn as done or booked
+    assert got["flag"] == ["rd flag unbooked", "Round 5: Panel · final round · not scheduled yet", "flag"]
 
 
 def test_the_timeline_marks_the_final_round_and_drops_the_later_node(tmp_path):

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Changed: **the interview-round dots say where each round stands**: done is a green disc with a check, the next one
+  booked a pulsing ring, one whose time passed with no outcome an amber diamond, one not scheduled a grey dashed
+  circle, and the final round's flag takes the same colour. The line beside them says it in words ("2 done · next:
+  round 3, final"), each dot is named on hover and for screen readers, and the Details timeline uses the same colours.
+
 - New: **`jobwatch place --alert-tags` corrects the jobs a LinkedIn alert's search tagged remote** while they name a
   city: a dry run until `--apply`, which sets hybrid or on-site where the job's own words say so and otherwise only
   drops the tag.

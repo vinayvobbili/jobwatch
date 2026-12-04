@@ -499,6 +499,11 @@ def timelines(store, rows: list[tuple]) -> dict[str, dict]:
     return {job.key: for_job(store, job, rec, every.get(job.key, [])) for job, rec in rows}
 
 
+def _mark(r: dict) -> dict:
+    """What one dot of the lists' strip is: its round's number, state, kind, day and time."""
+    return {k: r.get(k) for k in ("number", "state", "label", "day", "time")}
+
+
 def summaries(store, rows: list[tuple], tls: dict[str, dict] | None = None) -> dict[str, dict]:
     """The lists' view of each application's timeline, by key: the chip, the counts, the next round and the dots
     (the states of its rounds in order), for applications that have rounds. `tls` is timelines() when the caller
@@ -513,6 +518,8 @@ def summaries(store, rows: list[tuple], tls: dict[str, dict] | None = None) -> d
             out[job.key] = {"chip": tl["chip"], "done": tl["done"], "held": tl["held"], "number": tl["number"],
                             "typical": tl["typical"], "over": tl["over"], "total": tl["total"],
                             "dots": [r["state"] for r in shown],
+                            # what each dot is, for its name on hover and for screen readers
+                            "marks": [_mark(r) for r in shown],
                             # which dot is the final round (the page draws it as a flag), when the total is known
                             "final_dot": next((i for i, r in enumerate(shown) if r.get("final")), None)
                             if tl["total"] else None,

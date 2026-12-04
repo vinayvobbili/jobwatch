@@ -184,18 +184,39 @@ def test_a_flagged_final_round_is_known_in_the_chip_the_dots_and_the_event(cards
     open_applications(page)
     final = card(page, "Soylent")
     chip = final.locator("[data-field=progress] .rchip")
-    expect(chip).to_have_text("Round 3 of 3 · final")  # the total is known: never "of ?"
+    expect(chip).to_have_text("2 done · next: round 3, final")  # the total is known: no round after it
     expect(chip.locator(".rd")).to_have_count(3)  # no trailing dashed dot
     expect(chip.locator(".rd.later")).to_have_count(0)
     expect(chip.locator(".rd.flag[data-final] svg")).to_have_count(1)
     assert chip.locator(".rd").last.get_attribute("class").startswith("rd flag")  # the flag is the last dot
     expect(final.locator("[data-field=event] .ev-final")).to_have_text("Final round")
-    # the same card without the flag: "of ?", the dashed dot, no badge
+    # the same card without the flag: the dashed dot, no badge
     plain = card(page, "Initech").locator("[data-field=progress] .rchip")
-    expect(plain).to_have_text("Round 2 of ?")
+    expect(plain).to_have_text("1 done · next: round 2")
     expect(plain.locator(".rd.later")).to_have_count(1)
     expect(plain.locator(".rd.flag")).to_have_count(0)
     expect(card(page, "Initech").locator(".ev-final")).to_have_count(0)
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_done_next_and_not_scheduled_dots_look_different(cards, page, scheme):
+    page.evaluate(f"document.documentElement.dataset.theme = {scheme!r}")
+    open_applications(page)
+    chip = card(page, "Initech").locator("[data-field=progress] .rchip")
+    look = "el => { const s = getComputedStyle(el); return [s.backgroundColor, s.borderTopColor, s.borderTopStyle]; }"
+    done, upnext, later = (chip.locator(f".rd.{c}").evaluate(look) for c in ("done", "upnext", "later"))
+    assert done[1] != upnext[1] and later[1] not in (done[1], upnext[1])  # three colours
+    assert done[0] == done[1] and later[2] == "dashed"  # done is filled, not scheduled is a dashed outline
+    expect(chip.locator(".rd.done svg")).to_have_count(1)  # the check
+    expect(chip.locator(".rd.done")).to_have_attribute("aria-label", re.compile(r"^Round 1: .+ · done$"))
+    expect(chip.locator(".rd.upnext")).to_have_attribute("title", re.compile(r"^Round 2: Panel.+ · next$"))
+    flag = card(page, "Soylent").locator("[data-field=progress] .rd.flag")
+    assert flag.evaluate(look)[1] == upnext[1]  # the final round not held yet wears the next round's colour, not done's
+    pulse = "el => getComputedStyle(el).animationName"
+    assert chip.locator(".rd.upnext").evaluate(pulse) == "rdpulse"
+    page.emulate_media(reduced_motion="reduce")
+    assert chip.locator(".rd.upnext").evaluate(pulse) == "none"
     assert page.errors == []
 
 
