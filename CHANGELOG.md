@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New: **agy can write follow-up, thank-you and contact-note drafts when Claude can't** (`reply: {followup_agy:
+  true}`, off unless set). The order is Claude, then agy, then the local model. agy is given exactly the allowlist
+  text Claude is given, runs in an empty folder with every tool denied for that call, and a failure or timeout falls
+  through to the local model. `scripts/agy_isolation.py` checks the lock-down with a made-up code word.
+- New: **Settings > AI & fit scores > Which model writes what**: each kind of writing with its models in order, what
+  leaves your computer for the drafts, and what the ledger says an ending API credit has spent against its caps.
+- Fixed: **Claude was asked for an email when drafting a contact note.** It now gets the contact note's own ask.
 - Changed: **follow-up, thank-you and contact-note drafts stay on an API credit that ends.** When fit scores run on a
   dated Claude entry (`claude:<model> until YYYY-MM-DD`), Claude writes these drafts only while that credit is open
   and under its caps, and what they cost goes in its ledger (`jobwatch credit`); after that the local model writes

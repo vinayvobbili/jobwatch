@@ -2946,6 +2946,42 @@ label.check input { flex: none; width: auto; margin: 0; }
 .set-head .t { min-width: 0; flex: 1; }
 .set-head h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .set-sub { margin: 1px 0 0; font-size: 13px; color: var(--muted); line-height: 1.35; }
+/* Settings' "Which model writes what": a row per task with its writers as a chain of chips, and the API credit. */
+.wr-group { margin: 16px 0 8px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.wr-rows { display: flex; flex-wrap: wrap; gap: 10px; }
+.wr-row { --wc: var(--accent); flex: 1 1 360px; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 11px 13px; border-radius: 13px;
+  background: var(--panel-solid); border: 1px solid var(--line); border-left: 4px solid var(--wc); box-shadow: var(--shadow);
+  transition: transform .15s, box-shadow .15s; }
+.wr-row:hover { transform: translateY(-1px); box-shadow: var(--shadow-hover); }
+.wr-row.g-drafts { --wc: var(--accent-2); } .wr-row.g-chat { --wc: var(--s-queued); } .wr-row.g-private { --wc: var(--good); }
+.wr-task, .wr-credit-head { display: flex; align-items: center; gap: 9px; }
+.wr-ico { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--wc, var(--accent));
+  background: color-mix(in srgb, var(--wc, var(--accent)) 14%, transparent); }
+.wr-chain, .wr-sends { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wr-then { color: var(--muted); font-weight: 800; }
+.wr-step, .wr-tag, .wr-field, .wr-ends { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px; }
+.wr-step { font-size: 12.5px; border: 1px solid color-mix(in srgb, var(--sc) 40%, transparent); color: var(--text);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sc) 8%, var(--panel-solid)), color-mix(in srgb, var(--sc) 18%, var(--panel-solid))); }
+.wr-step .ico { color: var(--sc); }
+.wr-step em { font-style: normal; font-size: 11px; color: var(--muted); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-step.k-claude { --sc: var(--warn); } .wr-step.k-agy { --sc: var(--accent); } .wr-step.k-local { --sc: var(--good); }
+.wr-step.k-template { --sc: var(--muted); }
+.wr-step.off { border-style: dashed; background: transparent; } .wr-step.off b { text-decoration: line-through; color: var(--muted); }
+.wr-tag { font-size: 11.5px; font-weight: 700; }
+.wr-tag.away { color: var(--warn-text); background: color-mix(in srgb, var(--warn) 15%, transparent); }
+.wr-tag.here { color: var(--good); background: color-mix(in srgb, var(--good) 13%, transparent); }
+.wr-field { font-size: 11.5px; background: var(--chip); color: var(--chip-text); }
+.wr-meter .row { flex-wrap: nowrap; gap: 10px; }
+.wr-credit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin-bottom: 8px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); background: color-mix(in srgb, var(--warn) 8%, var(--panel-solid)); }
+.wr-credit-head, .wr-credit .wr-why { grid-column: 1 / -1; margin: 0; }
+.wr-credit-head { --wc: var(--warn); flex-wrap: wrap; }
+.wr-ends { font-size: 12px; background: var(--panel-solid); border: 1px solid var(--line); }
+.wr-money { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wr-bar { height: 9px; margin-top: 4px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--muted) 22%, transparent); }
+.wr-bar i { display: block; height: 100%; border-radius: inherit; background: var(--grad); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.wr-why { color: var(--warn-text); }
+@media (prefers-reduced-motion: reduce) { .wr-row { transition: none; } .wr-row:hover { transform: none; } }
 .settings-grid > .card::after { content: ""; position: absolute; right: -40px; top: -40px; width: 130px; height: 130px;
   border-radius: 50%; background: var(--accent-soft); filter: blur(30px); opacity: .7; pointer-events: none; }
 .settings-grid > .card > * { position: relative; z-index: 1; }
@@ -7314,14 +7350,15 @@ function coverCompare(c) {
 }
 
 // "Draft follow-up" on an application: the email to send a week after applying, or (for a stage with a call
-// behind it) a thank-you, written by Claude from a few allowed fields of the tracker, or by the local model when Claude
-// can't answer (see followup.py). A draft to edit and copy:
+// behind it) a thank-you, written by Claude (or agy) from a few allowed fields of the tracker, or by the local model
+// when neither can answer (see followup.py). A draft to edit and copy:
 // nothing is sent or saved. Returns [button, panel].
 function followupButton(a) {
   const out = h("div", { class: "tailor followup", hidden: true });
   const b = h("button", { class: "btn ghost", title: "Draft a follow-up or thank-you email from what's tracked " +
-    "(written by Claude from the company, title, stage, day applied, a first name and safe note lines; pay, " +
-    "employer, visa, health and contact lines stay on this computer; no email is sent)" }, icon("pencil", 13), "Draft follow-up");
+    "(written by Claude, or agy if you turned it on, from the company, title, stage, day applied, a first name and " +
+    "safe note lines; pay, employer, visa, health and contact lines stay on this computer; Settings → AI & fit " +
+    "scores shows the order; no email is sent)" }, icon("pencil", 13), "Draft follow-up");
   const kind = h("select", { "aria-label": "Kind of email" },
     h("option", { value: "followup" }, "Follow-up"), h("option", { value: "thanks" }, "Thank-you"));
   kind.value = ["screening", "interviewing"].includes(a.status) ? "thanks" : "followup";
@@ -11243,7 +11280,7 @@ function remember(key, value) {
 const SET_GROUPS = [
   { id: "search", label: "Your search", cards: ["goals", "companies", "filters", "keywords"] },
   { id: "today", label: "Today & display", cards: ["today", "display"] },
-  { id: "ai", label: "AI & fit scores", cards: ["resume", "stale", "providers", "prompts", "chat"] },
+  { id: "ai", label: "AI & fit scores", cards: ["writers", "resume", "stale", "providers", "prompts", "chat"] },
   { id: "people", label: "People & pay", cards: ["people", "pay"] },
   { id: "alerts", label: "Alerts & skills", cards: ["alerts", "incoming", "suggestions", "skills"] },
   { id: "apply", label: "Applying", cards: ["applicant", "tailor", "extension", "autoread"] },
@@ -12229,6 +12266,7 @@ function merged(base, values) {
 // A Settings card, with an id for the bar's links to it
 // Each card has an icon, a hue shift for its tile, and a one-line subtitle (used when the card gives no hint).
 const SET_LOOK = {
+  writers: ["layers", 100, "Which model writes what"],
   goals: ["sparkle", 0, "What you want next"], companies: ["cloud", -30, "The job boards jobwatch checks"],
   filters: ["check", 25, "A job must pass these to show"], keywords: ["pencil", 50, "Words that rank a job higher"],
   today: ["calendar", -50, "How much Today shows and your pace"], resume: ["file", 15, "Your resume and fit scores"],
@@ -12250,6 +12288,60 @@ function setHead(id, title, hint, extra) {
 }
 function setCard(id, title, hint, ...kids) {
   return h("div", { class: "card", id: "set-" + id }, setHead(id, title, hint), kids);
+}
+
+// Which model writes what (GET /api/writers, writers.py), read-only: each task's writers in the order tried, what
+// leaves this computer when one off it writes, and the API credit's spend against its caps.
+const WRITER_GROUPS = [["scores", "Scores"], ["drafts", "Drafts from a short allowlist"], ["chat", "These follow the chat setting"],
+  ["private", "Letters, replies and checks"]];
+const WRITER_ICONS = { claude: "cloud", agy: "sparkle", local: "lock", template: "note" };
+function writerChain(steps) {
+  return h("div", { class: "wr-chain" }, steps.map((s, i) => [i ? h("span", { class: "wr-then", "aria-hidden": "true" }, "›") : null,
+    h("span", { class: `wr-step k-${WRITER_ICONS[s.kind] ? s.kind : "claude"}` + (s.off ? " off" : ""),
+      title: [s.model, s.note, s.off ? "Skipped now: " + s.off : ""].filter(Boolean).join("\n") || null },
+      icon(WRITER_ICONS[s.kind] || "cloud", 13), h("b", {}, s.label),
+      s.model ? h("em", {}, writerModel(s.model)) : null,
+      s.off ? h("em", {}, "· skipped now") : s.note && s.note.startsWith("on the credit") ? h("em", {}, "· " + s.note.replace("on the credit, ", "")) : null)]));
+}
+// A model's name as its chip shows it: without a repository's folder or the vendor's prefix (the tooltip has it whole).
+function writerModel(id) {
+  return id.split("/").pop().replace(/^(claude|gemini-\d+)-/, "");
+}
+function writerRow(t) {
+  return h("div", { class: `wr-row g-${t.group}`, "data-writer": t.id },
+    h("div", { class: "wr-task", title: "Set by " + t.setting }, h("span", { class: "wr-ico" }, icon(t.icon, 15)), h("b", {}, t.name)),
+    writerChain(t.steps),
+    t.sends.length ? h("div", { class: "wr-sends" }, h("span", { class: "wr-tag away" }, icon("cloud", 12), "May leave this computer"),
+      t.sends.map(f => h("span", { class: "wr-field" }, f)))
+    : h("div", { class: "wr-sends" }, h("span", { class: "wr-tag here" }, icon("lock", 12), "Stays on this computer")));
+}
+function writerMeter(label, spent, cap) {
+  const share = cap > 0 ? Math.min(100, 100 * spent / cap) : 100;
+  return h("div", { class: "wr-meter" }, h("div", { class: "row between" }, h("span", { class: "small muted" }, label),
+    h("span", { class: "wr-money" }, `$${spent.toFixed(2)} of $${cap.toFixed(2)}`)),
+    h("div", { class: "wr-bar", role: "meter", "aria-label": label, "aria-valuemin": 0, "aria-valuemax": cap, "aria-valuenow": spent },
+      h("i", { style: `width:${share}%` })));
+}
+function writerCredit(c) {
+  return h("div", { class: "wr-credit", "data-writer-credit": "1" },
+    h("div", { class: "wr-credit-head" }, h("span", { class: "wr-ico" }, icon("dollar", 15)), h("b", {}, "Claude API credit"),
+      h("span", { class: "wr-ends" }, icon("calendar", 12), c.days_left ? `ends ${c.ends} · ${plural(c.days_left, "day")} left` : `ended ${c.ends}`)),
+    writerMeter("Spent in all (jobwatch's ledger)", c.spent_total, c.total_cap),
+    writerMeter("Spent today (Eastern)", c.spent_today, c.daily_cap),
+    c.skipped ? h("p", { class: "small wr-why" }, "Skipped now: " + c.skipped) : null);
+}
+function writersCard() {
+  const body = h("div", {}, h("p", { class: "small muted lead" }, busyNote("Loading…")));
+  const el = setCard("writers", "Which model writes what", "In the order tried, and what leaves this computer", body);
+  el.classList.add("full");
+  api("/api/writers").then(w => fill(body,
+    w.credit.map(writerCredit),
+    WRITER_GROUPS.map(([id, label]) => [h("h4", { class: "wr-group" }, label),
+      h("div", { class: "wr-rows" }, w.tasks.filter(t => t.group === id).map(writerRow))]),
+    h("p", { class: "small muted" }, "Read-only: these come from your watchlist. Point at a task to see the setting that decides it. ",
+      "A writer further down is tried only when the ones before it can't.")),
+    e => fill(body, h("p", { class: "small error" }, e.message)));
+  return el;
 }
 
 function uploadField(kind, accept, current, help) {
@@ -15244,6 +15336,7 @@ function renderSettings() {
           "every younger one. 0: no cutoff."),
         field("Applications a day", daily, "Today and the queue count them; 0 turns this off."),
         field("At most", most, "Past this, a note says the rest can wait. Nothing is ever blocked."))),
+    writersCard(),
     setCard("resume", "Your resume and fit scores", "optional",
       uploadField("resume", ".pdf,.docx,.txt,.md", s.resume, "Fit scores compare a posting's requirements with your resume. " +
         "They need the scoring add-on: pip install 'jobwatch[score]'."),

@@ -194,9 +194,11 @@ jobwatch contact KEY --no-draft            # only the people and the searches
 ```
 
 Like follow-up emails, the note is written by Claude from an allowlist only (the company, the job title, the stage
-and day applied, the person's first name and what they are to the job: no resume, posting or notes), or, with
-`reply: {followup: local}` or when Claude can't answer, by the local model, which also reads your resume's confirmed
-lines and the start of the posting. With no model at all a fixed template stands in. Warnings under the draft list
+and day applied, the person's first name, what they are to the job and the closing ask that fits them: no resume,
+posting or notes). With [`reply: {followup_agy: true}`](tracking.md#follow-up-and-thank-you-drafts), agy writes it
+from that same text when Claude can't. With `reply: {followup: local}`, or when neither answers, the local model
+writes it, and it also reads your resume's confirmed lines and the start of the posting. With no model at all a fixed
+template stands in. Warnings under the draft list
 what to check: a figure your resume and the posting don't hold, a stock opener, an exclamation mark, a word about
 pay, a missing greeting. The MCP tool is `find_contact`.
 

@@ -315,6 +315,10 @@ def no_real_claude_for_followups(monkeypatch):
     def unavailable(cfg):
         raise chat.ChatUnavailable("no Anthropic API key in tests")
     monkeypatch.setattr(followup, "_claude_client", unavailable)
+    # Nor the real agy: a test that turns reply.followup_agy on fakes the process (tests/test_agy_drafts.py).
+    from jobwatch import agytext
+
+    monkeypatch.setattr(agytext, "find_agy", lambda: None)
 
 
 @pytest.fixture

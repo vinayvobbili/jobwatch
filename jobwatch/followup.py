@@ -2,18 +2,20 @@
 application, the `draft_followup` tool): the note to send a week after applying, or after an interview, written
 from what jobwatch already keeps for the job.
 
-A draft only: nothing is sent or saved. It is written by Claude from an allowlist of fields, and api_context() is
-the one place the request is built, from named fields only: the company, the job title, the stage and round, the
-day applied and the days since, the first name of the person to greet (found in the next step or note, or
+A draft only: nothing is sent or saved. It is written by Claude (or agy) from an allowlist of fields, and
+api_context() is the one place the request is built, from named fields only: the company, the job title, the stage
+and round, the day applied and the days since, the first name of the person to greet (found in the next step or note, or
 `--interviewer`) and the note's dated lines that pass a deny-filter. A line about pay, the employer (any name in
 the watchlist's `employer:` or `reply.deny`) or leaving it,
 immigration or health, or holding an email, phone number, link or ID number never leaves this computer, and neither
 do the resume, the form answers, the cover letter, the stories or the next step. With no key or no answer from
-Claude the local model (writer.py) writes it from the very same request; `reply.followup: local` keeps it there.
-The API key is read from the environment or the macOS keychain, as the chat's is, and never printed or logged.
+Claude, agy writes it when `reply.followup_agy` turns that on, from the very same request and with no tool or file
+in its reach (agytext.py); else, and when agy can't either, the local model (writer.py) does. `reply.followup:
+local` keeps it there. The API key is read from the environment or the macOS keychain, as the chat's is, and never
+printed or logged.
 When fit scores run on an API credit that ends (a dated Claude entry in scoring.fallback, see credit.py), Claude
 writes only while that credit's window is open and under its caps, and what it spends goes in the credit's ledger,
-so a draft never bills past the credit; after that the local model writes it.
+so a draft never bills past the credit; after that the next writer takes it.
 The model is told to use only those fields, and the code checks what it can: a figure or an exclamation mark, a
 stock opener, a word about pay, and a thank-you for an application with no interview on record are flagged beside
 the draft, never edited out of it.
@@ -25,11 +27,11 @@ import os
 import re
 from datetime import date
 
-from . import chat, credit, prep, rounds, writer
+from . import agytext, chat, credit, prep, rounds, watch, writer
 from .ai import KEYCHAIN
-from .config import Config
+from .config import Config, fallback_entry
 from .drafts import _clip, _fence
-from .reply import _OPENER, _figures
+from .reply import _OPENER, _THINK, _figures
 from .score import load_api_key
 from .store import ENDED, Store
 
@@ -39,10 +41,14 @@ MAX_LINES = 6         # note lines sent
 MAX_TOKENS = 500
 MAX_NAMES = 4
 KINDS = ("followup", "thanks")
+# What api_context puts in a request that leaves this computer, in plain words (Settings shows it: writers.py).
+SENT = ("company", "job title", "stage and round", "day applied and days since", "the person's first name",
+        "dated note lines without pay, employer, immigration, health or contact details", "today's date")
 CLAUDE_MODEL = "claude-haiku-5-5"  # short, plain emails: the small fast model is plenty
 # Claude Haiku 5.5 takes no temperature other than its default (a 400): `effort: low` keeps the draft short and plain.
 EFFORT = "low"
 CLAUDE_TIMEOUT = 60  # seconds
+AGY_MODEL = "claude-sonnet-5-5-medium"  # agy's, when the watchlist names none (see agy_model)
 
 RULES = """Rules (fixed; follow every one):
 - Write as the user, in the first person: plain, short, professional, three to five sentences. Greet the person by \
@@ -242,8 +248,9 @@ def credit_entry(cfg: Config) -> str:
     return next((e for e in cfg.score_fallback if credit.is_dated(e)), "")
 
 
-def _claude_text(cfg: Config, prompt: str, store: Store | None = None) -> tuple[str, dict]:
-    """(the draft's text, where it ran) from Claude: `prompt` is api_context's, the one user message just asks.
+def _claude_text(cfg: Config, prompt: str, store: Store | None = None, ask: str = ASK) -> tuple[str, dict]:
+    """(the draft's text, where it ran) from Claude: `prompt` is api_context's, the one user message (`ask`) just
+    asks.
     With a store and a dated Claude entry, the credit must be open (chat.ChatUnavailable says why not, before any
     call) and the call's tokens go in its ledger."""
     entry = credit_entry(cfg) if store is not None else ""
@@ -251,7 +258,7 @@ def _claude_text(cfg: Config, prompt: str, store: Store | None = None) -> tuple[
         raise chat.ChatUnavailable(f"Claude writes on the API credit only, and {why}")
     msg = _claude_client(cfg).messages.create(
         model=CLAUDE_MODEL, max_tokens=MAX_TOKENS + chat.THINKING_ROOM, system=prompt,
-        messages=[{"role": "user", "content": ASK}], output_config={"effort": EFFORT})
+        messages=[{"role": "user", "content": ask}], output_config={"effort": EFFORT})
     if entry and (usage := getattr(msg, "usage", None)):
         credit.record(store, {"model": CLAUDE_MODEL, "input_tokens": usage.input_tokens or 0,
                               "output_tokens": usage.output_tokens or 0,
@@ -261,18 +268,54 @@ def _claude_text(cfg: Config, prompt: str, store: Store | None = None) -> tuple[
     return text.strip(), chat.where("claude", CLAUDE_MODEL)
 
 
-def write(cfg: Config, prompt: str, warnings: list[str], store: Store | None = None) -> tuple[str, dict]:
-    """(the text, where it ran) from Claude, or, with `reply.followup: local` or when Claude can't answer (no key,
-    no package, an error, its API credit closed: see _claude_text), from the local model with the same prompt; the
-    why goes in `warnings`. chat.ChatUnavailable when neither can run."""
-    problem = ""
-    if cfg.reply.followup == "claude":
+def agy_model(cfg: Config) -> str:
+    """The model agy writes drafts with: reply.followup_agy_model, else the one the fit scores use on agy
+    (scoring.model, scoring.agy_model or the first agy entry of scoring.fallback), else AGY_MODEL."""
+    scoring = (cfg.score_model if cfg.backend == "agy" else "", cfg.agy_model,
+               *(fallback_entry(e)[1] for e in cfg.score_fallback if fallback_entry(e)[0] == "agy"))
+    return cfg.reply.followup_agy_model or next((m for m in scoring if m), AGY_MODEL)
+
+
+def _agy_text(cfg: Config, prompt: str, ask: str, store: Store | None = None) -> tuple[str, dict]:
+    """(the draft's text, where it ran) from agy, given what Claude is given (`prompt`, api_context's allowlist, and
+    `ask`) and nothing else, with no tool or file in its reach (agytext.py). A step of agy's that is paused (out of
+    quota, held by hand) is not called."""
+    model = agy_model(cfg)
+    if store is not None and (pause := watch.step_pause(store.scorers_down(), watch.scorer_id("agy", model))):
+        raise agytext.AgyFailed(f"agy is paused until {watch.pause_end(pause['until'])}: {pause['reason']}")
+    text = agytext.complete(f"{prompt}\n\n{ask}", model)
+    return _THINK.sub("", text).strip(), {"backend": "agy", "model": model, "label": "agy", "local": False}
+
+
+def _why(e: Exception) -> str:
+    return f"{type(e).__name__}: {_scrub(str(e)).rstrip('.')[:200]}"
+
+
+def cloud(cfg: Config, prompt: str, ask: str, store: Store | None = None) -> tuple[tuple[str, dict] | None, str]:
+    """((the text, where it ran) or None, the warning to show) from the writers off this computer, in order, each
+    given the allowlist prompt and no more: Claude (reply.followup: claude; with an API credit that ends, only while
+    it is open: see _claude_text), then agy when reply.followup_agy turns it on. None: the local model writes it,
+    and the warning ("" with reply.followup: local) says why."""
+    if cfg.reply.followup != "claude":
+        return None, ""
+    try:
+        return _claude_text(cfg, prompt, store, ask), ""
+    except Exception as e:  # no key, no network, a refusal, the credit closed
+        problem = f"Claude couldn't write it ({_why(e)})"
+    if cfg.reply.followup_agy:
         try:
-            return _claude_text(cfg, prompt, store)
-        except Exception as e:  # no key, no network, a refusal: the local model writes it from the same lines
-            problem = (f"Claude couldn't write it ({type(e).__name__}: {_scrub(str(e)).rstrip('.')[:200]}): "
-                       "the local model did.")
-    got = writer.complete(cfg, prompt, ASK, MAX_TOKENS, local=True)
+            return _agy_text(cfg, prompt, ask, store), f"{problem}: agy did."
+        except Exception as e:  # not installed, a timeout, its quota
+            problem += f", nor could agy ({_why(e)})"
+    return None, f"{problem}: the local model did."
+
+
+def write(cfg: Config, prompt: str, warnings: list[str], store: Store | None = None) -> tuple[str, dict]:
+    """(the text, where it ran) from Claude, then agy (see cloud), or, with `reply.followup: local` or when neither
+    can answer, from the local model with the same prompt; the why goes in `warnings`. chat.ChatUnavailable when
+    none can run."""
+    got, problem = cloud(cfg, prompt, ASK, store)
+    got = got or writer.complete(cfg, prompt, ASK, MAX_TOKENS, local=True)
     if problem:
         warnings.append(problem)
     return got

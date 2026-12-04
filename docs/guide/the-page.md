@@ -192,8 +192,10 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
 - **Settings:** the whole watchlist, one card per part, with a bar that jumps to each card and keeps Save in
   reach: the companies you watch (with each one's name and careers link) and how often to check them; filters
   (titles, places, departments, pay, age, minimum fit score, and warnings to flag in a posting); keywords;
-  how many picks Today shows and your daily pace; your resume, where fit scores run, their model and the
-  [prompt that scores fit](fit-scores.md#the-fit-score-prompt); your LinkedIn connections; the [chat](chat.md)'s model,
+  how many picks Today shows and your daily pace; **Which model writes what** (read only: for each kind of writing,
+  fit and resume scores, drafts, chat, prep and the rest, the models in the order they are tried, what leaves your
+  computer for the drafts, and what the ledger says an ending API credit has spent against its caps); your resume,
+  where fit scores run, their model and the [prompt that scores fit](fit-scores.md#the-fit-score-prompt); your LinkedIn connections; the [chat](chat.md)'s model,
   reply length and instructions; [expected pay](watchlist.md); [job-alert emails](applying.md#job-alert-emails) from
   a mailbox; [Companies to watch](applying.md#companies-to-watch) and [Skills to build](skills.md); and the
   page's theme (system, light or dark), width (standard, wide or full, for a big monitor), **Mascot** (Show or

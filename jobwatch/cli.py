@@ -4016,8 +4016,9 @@ def build_parser() -> argparse.ArgumentParser:
                        description="Claude writes the email from an allowlist of what jobwatch keeps for the job: the "
                        "company, title, stage and round, the day applied, a first name and the note's dated lines "
                        "that say nothing about pay, your employer, immigration, health or contact details. Those "
-                       "lines, the resume, form answers and cover letter never leave this computer. With no API key "
-                       "(or reply.followup: local in the watchlist) the local model writes it from the same lines. "
+                       "lines, the resume, form answers and cover letter are never sent. With reply.followup_agy: true "
+                       "agy writes it from the same text when Claude can't. With no API key (or reply.followup: local "
+                       "in the watchlist) the local model writes it from the same lines. "
                        "It prints the draft and sends and saves nothing; warnings list what to check (a figure the "
                        "tracker doesn't hold, a stock opener, no interviewer's name).")
     p.add_argument("key")
@@ -4036,9 +4037,10 @@ def build_parser() -> argparse.ArgumentParser:
                        "then drafts a LinkedIn connection note (300 characters or less) and an email to the first "
                        "one, or to --pick N or --to NAME, ending with a short ask (a referral to this role, for "
                        "someone you know there). Claude writes it from an allowlist (company, title, stage, day "
-                       "applied, the first name and what the person is to the job); with reply.followup: local, or "
-                       "no key, the local model writes it with your resume's confirmed lines, else a fixed "
-                       "template. Sends and saves nothing; warnings list what to check.")
+                       "applied, the first name, what the person is to the job and the ask), and with "
+                       "reply.followup_agy: true agy does from the same text when Claude can't; with reply.followup: "
+                       "local, or when neither answers, the local model writes it with your resume's confirmed lines, "
+                       "else a fixed template. Sends and saves nothing; warnings list what to check.")
     p.add_argument("key")
     p.add_argument("--pick", type=int, metavar="N", help="write to the Nth person listed (default: the first)")
     p.add_argument("--to", metavar="NAME", help="write to this person: one listed, or one you found yourself")

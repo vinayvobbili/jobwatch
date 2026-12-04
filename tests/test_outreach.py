@@ -227,7 +227,7 @@ def test_what_goes_to_claude_is_the_allowlist_and_nothing_else(cfg, store, job, 
     cfg = config.load(path)
     sent = {}
 
-    def claude(cfg, prompt, store=None):
+    def claude(cfg, prompt, store=None, ask=""):
         sent["prompt"] = prompt
         return SAID, {"backend": "claude", "model": "claude-haiku", "label": "Claude", "local": False}
 

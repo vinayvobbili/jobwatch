@@ -117,6 +117,7 @@ from . import (
     timeline,
     uilog,
     videos,
+    writers,
 )
 from .config import ConfigError
 from .filters import KINDS
@@ -1051,6 +1052,11 @@ class App:
             localmodel.configured_model(scoring, st["local"]["default_model"]))
         st["local"]["recommend"]["running"] = localmodel.running_model(chat.local_url())  # what the server serves now
         return {**st, **self.pauses()}
+
+    def get_writers(self, q) -> dict:
+        """Settings' view of which model writes what (writers.overview): from the watchlist, the chain's pauses and
+        the credit's ledger at each call. No key is read."""
+        return self._with_store(writers.overview)
 
     def pauses(self) -> dict:
         """Settings' view of the scoring chain's pauses: `paused`, the steps paused now (out of credit or quota, by
@@ -3150,6 +3156,7 @@ ROUTES = {
     ("POST", "/api/deploy"): App.post_deploy,
     ("POST", "/api/used"): App.post_used,
     ("GET", "/api/ai"): App.get_ai,
+    ("GET", "/api/writers"): App.get_writers,
     ("POST", "/api/ai/test"): App.post_ai_test,
     ("POST", "/api/ai/key"): App.post_ai_key,
     ("GET", "/api/ai/providers"): App.get_providers,

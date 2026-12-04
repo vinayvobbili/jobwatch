@@ -13,11 +13,12 @@ People come only from places that need no scraping and no login, and none is eve
 
 The note is a draft only: a LinkedIn connection note of at most 300 characters and a short email, written for the
 person and the role, ending with one short ask (a referral to this role, when it's someone you know there). Nothing
-is sent or saved. Where it's written follows `reply.followup`, as the follow-up email's does: Claude gets only the
-company, the job title, the stage and day applied, the person's first name and what kind of person they are (no
-resume, no posting, no notes); the local model, or with no model a fixed template, writes it with your resume's
-confirmed lines as well. The code then flags a figure the evidence doesn't hold, a stock opener, an exclamation
-mark, a word about pay and a note over the limit; it never edits the text.
+is sent or saved. Where it's written follows `reply.followup` and `reply.followup_agy`, as the follow-up email's
+does: Claude, and agy when turned on, get only the company, the job title, the stage and day applied, the person's
+first name and what kind of person they are (no resume, no posting, no notes); the local model, or with no model a
+fixed template, writes it with your resume's confirmed lines as well. The code then flags a figure the evidence
+doesn't hold, a stock opener, an exclamation mark, a word about pay and a note over the limit; it never edits the
+text.
 """
 
 from __future__ import annotations
@@ -45,6 +46,10 @@ MAX_TOKENS = 700
 MAX_POSTING = 1500      # characters of the posting the local model reads
 MAX_RESUME = 3500
 KINDS = ("manager", "recruiter", "interviewer", "lead", "contact", "connection")
+# What api_context and its prompt put in a request that leaves this computer, in plain words (Settings: writers.py).
+SENT = ("company", "job title", "stage (or not applied yet)", "day applied", "the person's first name",
+        "what they are to the job (hiring manager, recruiter, someone you know there...)",
+        "the closing ask that fits them (a referral, for someone you know)", "today's date")
 LABELS = {"manager": "hiring manager", "recruiter": "recruiter", "interviewer": "interviewer",
           "lead": "team lead", "contact": "contact", "connection": "someone you know there"}
 # The most useful people first when none is chosen: the posting's own hiring manager, its recruiter, a connection
@@ -393,17 +398,11 @@ def _fact(cfg: Config, store: Store, key: str) -> str:
 
 def _write(cfg: Config, claude: str, local: str, warnings: list[str], store: Store | None = None
            ) -> tuple[str, dict]:
-    """(the text, where it ran): Claude when reply.followup says so (with the allowlist prompt `claude`), else, or when
-    Claude can't answer (its API credit closed too: see followup._claude_text), the local model (with the fuller
-    `local` prompt). chat.ChatUnavailable when neither can run."""
-    problem = ""
-    if cfg.reply.followup == "claude":
-        try:
-            return followup._claude_text(cfg, claude, store)
-        except Exception as e:
-            problem = (f"Claude couldn't write it ({type(e).__name__}: "
-                       f"{followup._scrub(str(e)).rstrip('.')[:200]}): the local model did.")
-    got = writer.complete(cfg, local, ASK, MAX_TOKENS, local=True)
+    """(the text, where it ran): Claude, then agy, as reply.followup and reply.followup_agy say (followup.cloud),
+    each with the allowlist prompt `claude` only; else, or when neither can answer, the local model (with the fuller
+    `local` prompt, which never leaves this computer). chat.ChatUnavailable when none can run."""
+    got, problem = followup.cloud(cfg, claude, ASK, store)
+    got = got or writer.complete(cfg, local, ASK, MAX_TOKENS, local=True)
     if problem:
         warnings.append(problem)
     return got

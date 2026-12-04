@@ -259,10 +259,23 @@ It prints the draft and sends and saves nothing: you read it and send it yoursel
 it from that allowlist only, with the API key from your environment or macOS keychain as the chat uses it. A note
 line about pay or compensation, your employer or leaving it, immigration, health, or one holding an email address,
 phone number, link or ID number is left out whole, and so are the next step, the resume, the form answers, the cover
-letter and your stories: none of it leaves this computer. With no key, or when the call fails, the local model writes
-the draft from the very same lines, and the card and the command say which one wrote it ("Written by Claude" or
-"Written by local model"). A line naming your current employer (`employer:` in the watchlist) or a word of
+letter and your stories: none of it is sent. With no key, or when the call fails, the local model writes the draft
+from the very same lines, and the card and the command say which one wrote it ("Written by Claude", "Written by agy"
+or "Written by local model"). A line naming your current employer (`employer:` in the watchlist) or a word of
 `reply: {deny: [...]}` stays home too. To keep drafts on this computer always, set `reply: {followup: local}`.
+
+While fit scores run on [an API credit that ends](fit-scores.md), Claude
+writes these drafts only while that credit is open and under its caps, and their cost goes in its ledger.
+
+**agy as a second writer (off unless you ask).** With `reply: {followup_agy: true}`, when Claude can't write a draft
+(no key, the credit over or at a cap, a call that fails) Google's Antigravity CLI (`agy`) writes it before the local
+model does. It is given exactly the text Claude is given, the same allowlist and nothing more, and contact notes work
+the same way. Each call runs in an empty folder, with its sandbox on and every tool denied for that call (commands,
+reading and writing files, the web, MCP), without changing your agy settings; `python scripts/agy_isolation.py` checks
+this on your machine with a made-up code word. A failure or a 90-second timeout leaves the draft to the local model.
+`reply: {followup_agy_model: ...}` names its model; left out, it is agy's scoring model, else
+`claude-sonnet-5-5-medium`. What agy keeps or trains on is up to your Antigravity account's own settings, so read
+those before turning it on. **Settings > AI & fit scores > Which model writes what** shows the order in force.
 Under the draft, warnings list what to check: a figure the tracker doesn't hold, a stock opener ("hope this finds you
 well"), an exclamation mark, a word about pay, a greeting without the named person, or a thank-you for an
 application with no interview on record. A job that isn't applied to yet, or has ended, has no one to write to.

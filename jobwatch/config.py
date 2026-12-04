@@ -373,10 +373,15 @@ class Reply:
     written by the chat's backend and model instead (claude: the thread goes to Anthropic).
     `followup` is who writes the follow-up and thank-you drafts (see followup.py): claude (default) from a short
     allowlist of fields, with the local model as the fallback; local keeps them on this computer. `deny` is more
-    words (your employer's name, a project) that a note line must not hold to be sent."""
+    words (your employer's name, a project) that a note line must not hold to be sent.
+    `followup_agy: true` lets agy (Google's Antigravity CLI) write those drafts, and the contact notes, when Claude
+    can't, from the same allowlist, before the local model; off unless asked for. `followup_agy_model` names its
+    model (unset: the one the fit scores use on agy, see followup.agy_model)."""
     backend: str = "local"
     followup: str = "claude"
     deny: tuple[str, ...] = ()
+    followup_agy: bool = False
+    followup_agy_model: str = ""
 
 
 FOLLOWUP_WRITERS = ("claude", "local")
@@ -396,7 +401,15 @@ def _reply(raw, path: Path) -> Reply:
     deny = raw.get("deny") or []
     if not (isinstance(deny, list) and all(isinstance(w, str) and w.strip() for w in deny)):
         raise ConfigError(f"{path}: reply.deny is a list of words, such as [Initech], got {deny!r}")
-    return Reply(backend=chosen, followup=writer, deny=tuple(w.strip() for w in deny))
+    agy = raw.get("followup_agy", False)
+    if not isinstance(agy, bool):
+        raise ConfigError(f"{path}: reply.followup_agy is true (agy writes the drafts when Claude can't, from the "
+                          f"same allowlist) or false, got {agy!r}")
+    model = str(raw.get("followup_agy_model") or "").strip()
+    if model and not re.fullmatch(r"[A-Za-z0-9][\w.-]*", model):  # it goes on agy's command line: never a flag
+        raise ConfigError(f"{path}: reply.followup_agy_model is a model `agy models` lists, got {model!r}")
+    return Reply(backend=chosen, followup=writer, deny=tuple(w.strip() for w in deny), followup_agy=agy,
+                 followup_agy_model=model)
 
 
 @dataclass(frozen=True)
@@ -1985,6 +1998,9 @@ scoring:
 #   # followup: claude   # who writes follow-up and thank-you drafts: claude (a few allowlisted fields only: company,
 #   #                    # title, stage, day applied, a first name, dated note lines without pay, employer, visa,
 #   #                    # health or contact details) or local (never leaves this computer)
+#   # followup_agy: true # when Claude can't write one (or a contact note), agy (Google's Antigravity CLI) does,
+#   #                    # from the same few fields and with no tool or file in reach, before the local model
+#   # followup_agy_model: claude-sonnet-5-5-medium  # unset: the model the fit scores use on agy
 #   # deny: [Initech]    # more words (your employer's name, say): a note line holding one is never sent
 
 # Where a spoken answer is turned into text (the voice mock interview, the rehearsal page's mic): an OpenAI-style
