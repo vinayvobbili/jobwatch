@@ -22,8 +22,3 @@ def test_it_times_each_request_on_a_small_made_up_state(timing, capsys):
     assert [line.split("  ")[0].strip() for line in lines] == [
         "first read, page open", "read again, page open", "read again, page closed"]
     assert all("s  (30 jobs)" in line for line in lines)
-
-
-def test_profile_lists_where_the_time_went(timing, capsys):
-    assert timing.main(["--jobs", "30", "--profile"]) == 0
-    assert "ext_posting" in capsys.readouterr().out

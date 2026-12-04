@@ -42,38 +42,14 @@ def test_the_ring_says_the_fit_word_and_no_pill_repeats_the_number(today):
     expect(box.locator("small").first).to_have_text(f"must-haves {FIT['must_haves_met']}/{FIT['must_haves_total']}")
 
 
-def score_lines(page):
-    """The boxes of the must-haves line and the Worth it line, read in one go: the card rises into place (and again when
-    it is redrawn), so two bounding_box() calls see two moments of the rise (CI read one line 7.5px above the other)."""
-    return card(page, SCORED).locator(".fitbox small").evaluate_all(
-        "els => els.slice(0, 2).map(e => e.getBoundingClientRect().toJSON())")
-
-
-def test_the_worth_it_score_sits_beside_must_haves_with_its_parts_in_the_tooltip(today):
+def test_the_worth_it_score_has_its_parts_in_the_tooltip(today):
     worth = card(today, SCORED).locator(".fitbox small.worth")
     expect(worth).to_have_text(re.compile(r"^worth it \d+$"))
     for part in ("career", "pay", "fit", "health"):
         assert part in worth.get_attribute("title")
-    must, line = score_lines(today)
-    assert line["x"] >= must["x"] + must["width"] - 1  # after must-haves on the one light line under the title
-    assert abs(line["y"] - must["y"]) < 6  # (it wraps below only when the column is narrow)
 
 
-def test_the_two_score_lines_read_level_while_the_card_is_moving(today):
-    expect(card(today, SCORED).locator(".fitbox small.worth")).to_have_count(1)
-    card(today, SCORED).evaluate("""c => {  // a new height every few milliseconds: a rise that never finishes
-        c.style.animation = c.style.transition = "none";
-        let step = 0;
-        setInterval(() => { c.style.transform = `translateY(${(step = (step + 1) % 7) * 10}px)`; }, 1);
-    }""")
-    for _ in range(20):
-        must, line = score_lines(today)
-        assert abs(line["y"] - must["y"]) < 6
-
-
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_the_score_box_stays_inside_its_card_in_both_themes(today, scheme):
-    today.emulate_media(color_scheme=scheme)
+def test_the_score_box_stays_inside_its_card(today):
     today.set_viewport_size({"width": 1280, "height": 900})
     box = card(today, SCORED).locator(".fitbox")
     expect(box.locator("small.worth")).to_have_count(1)

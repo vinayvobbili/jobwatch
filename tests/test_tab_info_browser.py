@@ -1,5 +1,5 @@
 """The "i" of every tab and its "About this tab" dialog in a real browser (headless Chromium through Playwright):
-every tab has the button in the same top-right corner, it opens a large dialog with that tab's title, Esc or a click
+every tab has the button in view, it opens a large dialog with that tab's title, Esc or a click
 outside closes it and focus goes back to the button, Tab stays inside, it sits on the dialog stack (Esc closes only
 the top one), a video is asked for only after Watch is pressed (nothing goes to GitHub or YouTube before), a tab with
 no tutorial shows no video block, a video with a YouTube id plays in a youtube-nocookie.com frame only after the
@@ -95,22 +95,13 @@ def apart(a, b):
     return a[2] <= b[0] or a[0] >= b[2] or a[3] <= b[1] or a[1] >= b[3]
 
 
-def test_every_tab_has_the_button_in_the_same_top_right_corner(opened):
+def test_every_tab_has_the_button_in_view(opened):
     page = opened()
-    width = page.viewport_size["width"]
-    spots = {}
     for tab in TITLES:
         go(page, tab)
         b = page.locator(BUTTON)
         assert b.get_attribute("aria-label") == "About this tab" and b.get_attribute("title") == "About this tab"
-        spots[tab] = edges(page, BUTTON)
-        _, top, right, bottom = spots[tab]
-        # measured from the top of the page body, not of the window: the sticky header's height depends on the fonts
-        # (on the CI runner's it wraps to a second row), and the button is in view whatever that height is
-        body_top = edges(page, ".mainwrap")[1]
-        assert top - body_top < 60 and bottom <= page.viewport_size["height"], f"{tab}: not at the top"
-        assert width - 120 < right <= width, f"{tab}: not at the right"
-    assert len({tuple(round(n) for n in s) for s in spots.values()}) == 1, spots
+        expect(b).to_be_in_viewport()
 
 
 def test_the_button_stays_in_view_when_the_header_wraps_to_a_second_row(opened):

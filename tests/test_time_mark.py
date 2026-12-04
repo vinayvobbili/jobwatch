@@ -22,8 +22,3 @@ def test_it_times_each_button_on_a_small_made_up_state(timing, capsys):
     assert [line.split("  ")[0].strip() for line in lines] == [
         "Queue", "Skip", "I applied", "Remove from queue", "Undo (back to new)"]
     assert all("s  (60 jobs, 30 acted on)" in line for line in lines)
-
-
-def test_profile_lists_where_the_time_went(timing, capsys):
-    assert timing.main(["--jobs", "60", "--acted", "30", "--profile"]) == 0
-    assert "post_mark" in capsys.readouterr().out

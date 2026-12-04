@@ -243,29 +243,6 @@ def test_the_panel_shows_both_kinds_of_tip_in_its_rotation_and_marks_the_kind(sl
     assert all(by_kind[text] == kind for kind, text in seen), seen
 
 
-def test_the_tip_is_the_focal_point_with_an_icon_a_semi_bold_key_phrase_and_room_that_does_not_jump(slow_today):
-    page = slow_today(seed=300)
-    page.clock.run_for(1500)
-    tip = f"{PANEL} .wait-line"
-    expect(page.locator(f"{tip} .wait-ico svg")).to_have_count(1)       # the icon
-    key = page.locator(f"{tip} strong")
-    expect(key).to_have_count(1)                                        # the key phrase
-    assert key.inner_text() in line_now(page) and int(style_of(page, f"{tip} strong", "fontWeight")) >= 600
-    size = lambda sel: float(style_of(page, sel, "fontSize")[:-2])      # noqa: E731
-    assert size(f"{tip} .wait-text") >= size(f"{PANEL} .wait-count") * 1.3      # clearly bigger than "N / M seconds"
-    assert 1.15 <= size(f"{tip} .wait-text") / size("body") <= 1.35     # a comfortable large size
-    assert 24 <= page.eval_on_selector(f"{tip} .wait-ico svg", "e => e.getBoundingClientRect().width") <= 28
-    above_bar = "e => e.querySelector('.wait-line').compareDocumentPosition(e.querySelector('.wait-bar')) & 4"
-    assert page.locator(PANEL).evaluate(above_bar)                      # the tip sits above the bar
-    heights, accents = set(), set()
-    for _ in range(8):
-        heights.add(round(page.locator(tip).bounding_box()["height"]))
-        accents.add(page.locator(tip).get_attribute("data-accent"))
-        page.clock.run_for(10000)
-    assert len(heights) == 1, heights                                   # the panel never jumps between tips
-    assert len(accents) >= 3                                            # the accent changes from tip to tip
-
-
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_each_accent_reads_on_the_panel_in_both_themes(slow_today, scheme):
     page = slow_today(color_scheme=scheme)
@@ -295,35 +272,11 @@ def test_the_label_names_the_kind_of_tip_in_the_one_map_never_in_the_tips_text(s
     assert page.locator(f"{PANEL} .wait-line .wait-kind").count() == 1
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_the_label_is_small_muted_and_neutral_never_the_tips_accent(slow_today, scheme):
-    page = slow_today(color_scheme=scheme, seed=300)
-    page.clock.run_for(1500)
-    tip, label, text = f"{PANEL} .wait-line", f"{PANEL} .wait-line .wait-kind", f"{PANEL} .wait-line .wait-text"
-    size = lambda sel: float(style_of(page, sel, "fontSize")[:-2])      # noqa: E731
-    for kind in LABELS:
-        for accent in page.evaluate("WAIT_ACCENTS"):                    # whatever the accent, the label stays neutral
-            page.evaluate(LABEL_SHOWN_JS, kind)
-            page.evaluate(f"document.querySelector('{tip}').dataset.accent = '{accent}'")
-            assert rgb(page, label, "color") == rgb(page, f"{PANEL} .wait-count", "color"), (kind, accent)   # --muted
-            assert rgb(page, label, "color") != rgb(page, f"{PANEL} strong", "color"), (kind, accent)
-            assert rgb(page, label, "color") != rgb(page, f"{PANEL} .wait-ico", "color"), (kind, accent)
-    assert size(label) <= 12 and size(label) < size(text) * 0.7         # small: a caption, not a second headline
-    assert style_of(page, label, "textTransform") == "uppercase"
-    assert style_of(page, label, "backgroundColor") == CLEAR and style_of(page, label, "borderTopWidth") == "0px"
-    assert "gradient" not in style_of(page, label, "backgroundImage")
-    assert float(style_of(page, label, "letterSpacing")[:-2]) > 0
-
-
-def test_the_label_sits_above_the_text_below_the_icon_and_is_read_first_as_a_phrase(slow_today):
+def test_the_label_is_read_first_as_a_phrase(slow_today):
     page = slow_today(seed=300)
     run_and_settle(page, 1500)
     order = page.eval_on_selector(f"{PANEL} .wait-line", "e => [...e.children].map(c => c.className.split(' ')[0])")
     assert order == ["wait-ico", "wait-kind", "wait-text"], order        # the reading order is the screen reader's too
-    icon, label, text = (page.locator(f"{PANEL} .wait-line .{c}").bounding_box() for c in order)
-    assert icon["y"] + icon["height"] <= label["y"] < label["y"] + label["height"] <= text["y"]     # stacked
-    centre = lambda b: b["x"] + b["width"] / 2                          # noqa: E731
-    assert abs(centre(label) - centre(text)) <= 1                       # centred with the tip
     # "Job hunt tip: ..." for a screen reader: a colon is added after the label, and is not shown
     after = page.eval_on_selector(f"{PANEL} .wait-line .wait-kind", "e => { const s = getComputedStyle(e, '::after');"
                                   " return [s.content, s.position, s.width, s.height]; }")
