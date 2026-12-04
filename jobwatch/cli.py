@@ -62,6 +62,7 @@ from . import (
     joblist,
     lca,
     learn,
+    legalanswers,
     levels,
     logos,
     mock,
@@ -1403,6 +1404,13 @@ def cmd_applicant(args):
     if blank:
         print(f"\nThe extension leaves a form's questions about {' and '.join(blank)} blank until you set it "
               "(`jobwatch ui`, Settings).")
+
+
+def cmd_legal_answers(args, cfg, store):
+    """Work authorization and sponsorship answers on sent applications, checked against your applicant settings."""
+    found = legalanswers.audit(store, cfg.applicant, tuple(args.skip or ()))
+    print(json.dumps(found, indent=2, ensure_ascii=False) if args.format == "json"
+          else legalanswers.text(found, every=args.all, since=args.since or ""))
 
 
 def cmd_package(args, cfg, store):
@@ -4522,6 +4530,17 @@ def build_parser() -> argparse.ArgumentParser:
                        "the work authorization and sponsorship answers among them: set or not set, never a value")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_applicant, needs_config=False)
+
+    p = sub.add_parser("legal-answers", help="the work authorization, sponsorship and visa answers kept with your "
+                       "sent applications, checked against your applicant settings: wrong ones, ones to read yourself, "
+                       "and applications with none recorded. Shows no other answer. Read-only")
+    p.add_argument("--skip", action="append", metavar="KEY", help="never open a job whose key contains this "
+                   "(repeat for several); it is listed as not checked")
+    p.add_argument("--all", action="store_true", help="list the answers that agree too, to read their wording")
+    p.add_argument("--since", metavar="YYYY-MM-DD", help="name the applications with none kept that were applied on "
+                   "or after this day (the extension first filled these questions on 2026-10-31)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_legal_answers, read_only=True)
 
     p = sub.add_parser("draft-reply", help="draft a reply to a recruiter's message thread you saved as text (what "
                        "the extension's Draft reply does), with the local model and what's tracked at their company. "

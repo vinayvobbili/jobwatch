@@ -509,6 +509,9 @@ applicant:
 A salary question is offered with that number but never ticked for you: tick it when you want the form to say it.
 Work authorization and sponsorship questions are answered only when their wording is plain; any other is left blank
 and listed in the panel. `jobwatch applicant` shows which of these details are set, never their values.
+`jobwatch legal-answers` checks the work authorization, sponsorship and visa answers kept with applications you have
+sent against these settings (an extension before 0.14.2 could answer some of them backwards): the wrong ones, the ones
+it can't judge, and the applications with none kept. It shows no other answer and changes nothing.
 
 When your submit goes through, jobwatch records the application with every answered question (not the voluntary
 ones), the resume and cover letter that were on the form, a dated note, and the day applied on the resume-kit version

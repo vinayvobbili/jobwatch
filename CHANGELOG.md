@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: **`jobwatch legal-answers`** checks the work authorization, sponsorship and visa answers kept with your sent
+  applications against your applicant settings, read the way the extension reads them: the wrong ones, the ones to
+  read yourself (an inverted or two-part question, an answer that isn't a plain yes or no), and how many applications
+  have none kept. An extension before 0.14.2 could answer "Will you require work authorization?" as "may you work".
+  Read-only, and no other answer is shown; `--skip` leaves a job unopened.
 - Fixed: **the browser extension did not see yes/no questions drawn around radio buttons hidden from screen readers**
   (Workable forms), so it neither filled, listed nor recorded them. A sponsorship question that never says
   "sponsorship" ("Will you require work authorization...") is read as one, not as "may you work", whose answer is the

@@ -1,0 +1,184 @@
+"""Work authorization and sponsorship answers on applications already sent, checked against your applicant settings
+(`jobwatch legal-answers`). Read-only: nothing is written, and only these legal questions and their answers are shown.
+
+An extension before 0.14.2 could read "do you require work authorization?" as "may you work?" and answer it Yes, and
+read some "without sponsorship" wordings backwards. This finds any such answer kept with an application.
+
+read_legal is the extension's readLegal (chrome-extension/logic.js), word for word, so the two read a question the
+same way: tests/test_legal_answers.py runs both over the extension's own table of wordings.
+"""
+
+from __future__ import annotations
+
+import re
+
+from .config import Applicant
+from .package import Package
+from .store import STAGES, Store
+
+MARK = "Recorded by the browser extension"  # sent.MARK: the note line of an application the extension recorded
+
+
+def normalize(text) -> str:
+    """logic.js normalize: lower case, apostrophes dropped, anything else not a letter or digit a single space."""
+    return re.sub(r"[^a-z0-9]+", " ", re.sub(r"[’']", "", str(text or "").lower())).strip()
+
+
+# --- logic.js readLegal, regex for regex ----------------------------------------------------------------------------
+
+LEGAL_TOPIC = re.compile("|".join([
+    r"\bsponsorship\b", r"\bvisas?\b", r"\bimmigration\b",
+    r"\b(?:requir\w*|need\w*)\b(?: \w+){0,6} sponsor\w*", r"\bsponsor (?:you|your)\b",
+    r"\b(?:work|employment) (?:authori[sz]ation|permit|eligibility)\b", r"\bauthori[sz]ation to work\b",
+    r"\bpermit to work\b",
+    r"\bauthori[sz]ed\b.*\bwork\b", r"\b(?:legally|lawfully)\b.*\bwork\b", r"\beligib\w+ to (?:\w+ly )?work\b",
+    r"\bright to work\b",
+]))
+LEGAL_ABOUT = re.compile(r"\b(?:experiences?|experienced|familiar\w*|knowledge|years|describe|tell us|a time)\b")
+LEGAL_PLAINLY = re.compile(r"\b(?:sponsorship|authori[sz]\w*|eligib\w*)\b")
+LEGAL_INVERTED = re.compile("|".join([
+    r"\bwithout\b",
+    r"\b(?:not|never|no longer|wont|dont|doesnt|cannot|cant|isnt|arent|neither|nor)(?: \w+){0,3} "
+    r"(?:requir\w*|need\w*|authori[sz]ed|eligible|permitted|entitled|allowed|able)\b",
+    r"\b(?:are|re) you (?:unable|unauthori[sz]ed|ineligible)\b",
+    r"\bno (?:need|requirement)\b", r"\b(?:requir\w*|need\w*) no\b",
+]))
+LEGAL_OTHER = re.compile(r"\b(?:clearance|tuition|education|certification|relocation|ever|previously|in the past|"
+                         r"have you (?:been|had|required|needed))\b")
+ASKS_ALLOWED = re.compile(
+    r"\b(?:are|re) (?:you|u)(?: \w+){0,4} (?:authori[sz]ed|eligible|entitled|permitted|able|allowed)\b"
+    r"|\b(?:do|will|would) you(?: \w+){0,3} have(?: \w+){0,4} (?:right|authori[sz]ation|permit|eligibility)\b"
+    r"|\bi am(?: \w+){0,3} (?:authori[sz]ed|eligible)\b|\bcan you(?: \w+){0,4} work\b")
+ASKS_SPONSOR = re.compile(
+    r"\b(?:requir\w*|need\w*|seek\w*|request\w*)\b(?: \w+){0,12} (?:sponsor\w*|visas?|immigration)\b"
+    r"|\b(?:sponsor\w*|visas?)\b(?: \w+){0,5} (?:requir\w*|need\w*)\b")
+SPONSOR_LABEL = re.compile(r"^(?:(?:immigration|employment|work) )?(?:visa )?sponsorship"
+                           r"(?: (?:required|needed|requirement))?(?: now or in the future)?$")
+ASKS_NEEDS_PERMIT = re.compile(
+    r"\b(?:you|i)(?: \w+){0,6} (?:require|requires|need|needs)(?: (?:any|a|an|new|additional|further|some|kind|type|"
+    r"form|sort|of|assistance|help|support|with|in|obtaining))* (?:(?:work|employment) authori[sz]ation|"
+    r"authori[sz]ation to work)\b(?! (?:document\w*|verification|proof|form))")
+OTHER_NEED = re.compile(
+    r"\b(?:require|requires|requiring|need|needs|needing)\b(?: \w+){0,6} (?:authori[sz]ation|permit)\b")
+ASKS_PERMITTED = re.compile(
+    r"\b(?:legally|lawfully)\b.*\bwork\b|\bauthori[sz]ed\b.*\bwork\b|\beligib\w+ to (?:\w+ly )?work\b"
+    r"|\bwork (?:authori[sz]ation|eligibility)\b|\bauthori[sz]ation to work\b|\bright to work\b")
+WANTS_DETAIL = re.compile(r"^(?:what|which|describe|explain|please (?:describe|explain|specify|list|select|state))\b"
+                          r"|\b(?:status|type|basis|expir\w*)\b")
+SPONSOR_WORD = re.compile(r"\bsponsor\w*|\bvisas?\b|\bimmigration\b")
+
+
+def read_legal(question) -> str | None:
+    """None: no question about the right to work. 'work_authorized': a yes means you may work. 'needs_sponsorship': a
+    yes means you need the employer's help, now or later. '': one of these that can't be read safely (inverted, two
+    questions in one, about something else, or wording not known)."""
+    t = normalize(question)
+    if not LEGAL_TOPIC.search(t) or (LEGAL_ABOUT.search(t) and not LEGAL_PLAINLY.search(t)):
+        return None
+    if LEGAL_INVERTED.search(t) or LEGAL_OTHER.search(t):
+        return ""
+    allowed = bool(ASKS_ALLOWED.search(t))
+    if SPONSOR_WORD.search(t):
+        return "needs_sponsorship" if not allowed and (ASKS_SPONSOR.search(t) or SPONSOR_LABEL.search(t)) else ""
+    if ASKS_NEEDS_PERMIT.search(t):
+        return "" if allowed else "needs_sponsorship"
+    if OTHER_NEED.search(t) or WANTS_DETAIL.search(t):
+        return ""
+    return "work_authorized" if ASKS_PERMITTED.search(t) else ""
+
+
+# Visa status asked another way: citizenship or permanent residence (logic.js LEGAL_STANDING, its immigration part)
+STATUS = re.compile(r"\b(?:citizen\w*|permanent resident\w*|green card)\b")
+
+# --- the audit ----------------------------------------------------------------------------------------------------
+
+SETTING = {"work_authorized": "authorized to work", "needs_sponsorship": "needs sponsorship"}
+
+
+def yes_no(text) -> str:
+    """'yes' or 'no' when an answer or setting plainly starts with one, else ''."""
+    m = re.match(r"(yes|no)\b", normalize(text))
+    return m.group(1) if m else ""
+
+
+def judge(question: str, answer: str, applicant: Applicant) -> dict | None:
+    """One saved answer: None when its question isn't about the right to work, sponsorship or visa status, else
+    {question, answer, reads (what a yes means, '' unknown), verdict: agree, wrong or unjudged, why}."""
+    reads = read_legal(question)
+    if reads is None:
+        if not STATUS.search(normalize(question)):
+            return None
+        return {"question": question, "answer": answer, "reads": "", "verdict": "unjudged",
+                "why": "asks citizenship or residence, which the settings don't hold"}
+    out = {"question": question, "answer": answer, "reads": reads}
+    if not reads:
+        return {**out, "verdict": "unjudged", "why": "inverted, two-part or unfamiliar wording"}
+    expected = yes_no(getattr(applicant, reads))
+    if not expected:
+        return {**out, "verdict": "unjudged", "why": f'the "{SETTING[reads]}" setting is not a plain yes or no'}
+    given = yes_no(answer)
+    if not given:
+        return {**out, "verdict": "unjudged", "why": "the answer is not a plain yes or no"}
+    if given == expected:
+        return {**out, "verdict": "agree", "why": ""}
+    return {**out, "verdict": "wrong", "why": f'your settings say {SETTING[reads]}: {expected}'}
+
+
+def audit(store: Store, applicant: Applicant, skip: tuple[str, ...] = ()) -> dict:
+    """Every application sent (applied or further, closed ones too): its legal answers judged against `applicant`.
+    A job whose key contains any of `skip` is never opened. {checked, apps: [{key, company, title, applied, extension,
+    answers: [judge()]}], no_answers: [...], none_legal: [...], skipped: [...]}, the last three without answers
+    (applied: the day, extension: the browser extension recorded it)."""
+    apps, no_answers, none_legal, skipped = [], [], [], []
+    for job, rec in store.iter_jobs(statuses=STAGES, include_closed=True):
+        who = {"key": job.key, "company": job.display_company, "title": job.title,
+               "applied": (rec.get("applied_at") or "")[:10], "extension": MARK in (rec.get("note") or "")}
+        if any(s and s in job.key for s in skip):
+            skipped.append(who)
+            continue
+        saved = Package(store.packages, job.key).data()["answers"]  # a password saved by an old version is masked
+        if not saved:
+            no_answers.append(who)
+            continue
+        found = [j for a in saved if (j := judge(a.get("question") or "", a.get("answer") or "", applicant))]
+        (apps if found else none_legal).append({**who, "answers": found} if found else who)
+    return {"checked": len(apps) + len(no_answers) + len(none_legal), "apps": apps, "no_answers": no_answers,
+            "none_legal": none_legal, "skipped": skipped}
+
+
+def _name(a: dict) -> str:
+    return f"{a['company']}, {a['title']}  [{a['key']}]"
+
+
+def text(result: dict, every: bool = False, since: str = "") -> str:
+    """`jobwatch legal-answers`: wrong answers, the ones it can't judge, then the applications with none. `every`:
+    the answers that agree are listed too, to read each question's wording yourself. `since` (YYYY-MM-DD): those with
+    none applied on or after that day are named, to check another way (the confirmation email, say)."""
+    rows = [(a, j) for a in result["apps"] for j in a["answers"]]
+    out = [f"Work authorization and sponsorship answers on {result['checked']} sent applications."]
+    shown = [("wrong", "Wrong for your settings"), ("unjudged", "Not judged: read these yourself")]
+    for verdict, heading in shown + [("agree", "Agree with your settings")] * every:
+        mine = [(a, j) for a, j in rows if j["verdict"] == verdict]
+        out += ["", f"{heading} ({len(mine)}):"]
+        last = None
+        for a, j in mine:
+            if a is not last:
+                out.append(f"  {_name(a)}")
+                last = a
+            out.append(f'    "{j["question"]}"  answered "{j["answer"]}"' + (f'  ({j["why"]})' if j["why"] else ""))
+    agree = [(a, j) for a, j in rows if j["verdict"] == "agree"]
+    out += ["", f"Agree with your settings: {len(agree)} answers on {len({a['key'] for a, _ in agree})} applications."]
+    none = result["no_answers"] + result["none_legal"]
+    out += ["", f"No such answer recorded: {len(none)} applications ({len(result['no_answers'])} with no saved "
+            f"answers, {len(result['none_legal'])} whose saved answers ask none of these)."]
+    ext = [a for a in none if a["extension"]]
+    if ext:
+        out.append("  Recorded by the browser extension:")
+        out += [f"    {_name(a)}" for a in ext]
+    if since:
+        late = sorted((a for a in none if a["applied"] >= since), key=lambda a: a["applied"])
+        out.append(f"  Applied on or after {since} ({len(late)}):")
+        out += [f"    {a['applied']}  {_name(a)}" for a in late]
+    if result["skipped"]:
+        out += ["", "Not checked (skipped, never opened):"] + [f"  {_name(a)}" for a in result["skipped"]]
+    return "\n".join(out)
