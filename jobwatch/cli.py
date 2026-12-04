@@ -2014,7 +2014,8 @@ def cmd_applications_reached(args, cfg, store):
         shown.append(entry)
     if args.coverage:  # which of the three numbers the Applications table shows they have, as counts
         keys = {e["key"] for e in shown}
-        print("\n".join(appscores.coverage(cfg, store, [r for r in rows if r[0].key in keys])))
+        picked = [r for r in rows if r[0].key in keys]
+        print("\n".join(appscores.coverage(cfg, store, picked, tuple(args.skip or ()))))
         return
     if args.by_stage:  # how many are at each furthest stage, the page's second row of pills
         for s in reached.stages():
@@ -3825,6 +3826,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="with --status or --reached: cut each line to N characters, ending in … (default: 0, no "
                    "cutting)")
     p.add_argument("--count", action="store_true", help="with --status or --reached: only how many")
+    p.add_argument("--skip", action="append", metavar="KEY", help="with --coverage: never open a job whose key "
+                   "contains this (repeat for several)")
     p.add_argument("--by-stage", action="store_true",
                    help="with --status, --reached or --stage: how many are at each furthest stage, not the lines")
     p.add_argument("--coverage", action="store_true", help="counts only, no names: how many have a fit score, a "

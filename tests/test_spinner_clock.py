@@ -265,7 +265,8 @@ console.log(JSON.stringify({
   clocks: CLOCKS.size,
 }));
 stop(); note.stop();
-""", extra=page_const("SCORING_WORD") + "\n" + page_const("SCORING_CEILING_MIN") + "\n" + page_const("scoringNow") + "\n" + page_function("noFitBox") + "\n")
+""", extra=page_const("SCORING_WORD") + "\n" + page_const("SCORING_CEILING_MIN") + "\n" + page_const("scoringNow") + "\n" + page_function("scoringRing") + "\n"
+        + page_function("noFitBox") + "\n")
     assert out["note"] == ["Saving… 4s", "off"]
     assert out["loading"] == "Loading… 4s"
     assert out["button"] == "Scoring… 4s"

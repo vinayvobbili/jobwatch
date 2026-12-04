@@ -395,7 +395,9 @@ button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-
 .score-spin-wrap .spin-clock.long { font-size: 10px; }
 .score-spin-wrap .spin-clock.slow { color: var(--muted); }
 .spin-note { color: var(--muted); }
+.fitbox .spin-note { white-space: normal; line-height: 1.25; }
 .spin-note:empty { display: none; }
+.card.job > .fitbox .score-spin-wrap { width: 48px; height: 48px; margin: 0; }  /* the score ring's own size */
 .spin-clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* A counting line's numbers (steadyNumbers in the script): each run of digits in a slot the width of its hidden ghost
    of zeros, so a countdown or a clock going 9 to 10 never pushes what sits beside it */
@@ -6305,21 +6307,39 @@ function giveUpScoring(job, box, s) {
   box.replaceWith(h("div", { class: "fitbox noscore stalled", role: "status", title: text }, again, h("small", {}, "no answer")));
   toast(`${job.company}: ${text}`);
 }
+// A score being worked out, in the score's place: a ring spinner with the seconds inside it (the spinner clock) and no
+// small print: "Scoring…" is its tooltip and name, and "taking longer than usual" appears beneath only when it is.
+// `tick(box, seconds)` watches the wait. Returns the box and the clock's stop(ok).
+function scoringRing(key, docs = null, tick = null) {
+  const clock = h("span", {}), note = h("small", { class: "spin-note" });
+  const box = h("div", { class: "fitbox noscore scoring-now", role: "status", title: SCORING_WORD, "aria-label": SCORING_WORD },
+    h("div", { class: "score-spin-wrap" }, h("div", { class: "score-spin", "aria-hidden": "true" }), clock), note, docs);
+  const stop = spinnerClock(clock, { short: true, key, usual: "score", say: "Scoring", owner: box, slowNote: note,
+    onTick: tick && (s => tick(box, s)) });
+  return { box, stop };
+}
+// A card whose Score was pressed: the ring takes the score's place (`slot`, the box holding the button), as tall as it
+// was so nothing moves. Returns stop(ok); without ok the button comes back.
+function ringInPlace(slot, key) {
+  const docs = slot.querySelector(".docscores"), height = slot.offsetHeight;
+  const { box, stop } = scoringRing(key, docs);
+  box.style.minHeight = height + "px";
+  slot.replaceWith(box);
+  return ok => {
+    stop(ok);
+    if (ok) return;  // the card is drawn again with its score
+    if (docs) slot.append(docs);
+    box.replaceWith(slot);
+  };
+}
 function noFitBox(job, corner = null, docs = null) {  // `docs`: a job card's badges (jobDocs), under the score's place
-  // Being scored right now (Read posting just read it, or the background scorer has it): a ring spinner where the
-  // score goes, with the seconds inside it (the spinner clock) and no small print: "Scoring…" is its tooltip and
-  // name, and "taking longer than usual" appears beneath only when it is. The score (or a failure) redraws the card.
+  // Being scored right now (Read posting just read it, or the background scorer has it): the ring (scoringRing). The
+  // score (or a failure) redraws the card.
   if (scoringNow(job)) {
-    const clock = h("span", {}), note = h("small", { class: "spin-note" });
-    const box = h("div", { class: "fitbox noscore scoring-now", role: "status", title: SCORING_WORD, "aria-label": SCORING_WORD },
-      h("div", { class: "score-spin-wrap" }, h("div", { class: "score-spin", "aria-hidden": "true" }), clock), note,
-      docs);
     // Never spin for minutes: past three times the usual (at least 90s) with no event, the ring gives up in plain words
     // and offers Score again (the server may have lost the job, or an extension may have dropped its answer)
     const ceiling = Math.max(SCORING_CEILING_MIN, 3 * (usualSeconds("score") || 0));
-    spinnerClock(clock, { short: true, key: "scoring:" + job.key, usual: "score", say: "Scoring", owner: box, slowNote: note,
-      onTick: s => { if (s > ceiling) giveUpScoring(job, box, s); } });
-    return box;
+    return scoringRing("scoring:" + job.key, docs, (box, s) => { if (s > ceiling) giveUpScoring(job, box, s); }).box;
   }
   const why = job.unscored?.code === "no_text" ? "no posting text" : "not scored yet";
   // a job with no fit can still have an ATS check kept: its badge goes under the dash, in the score's column
@@ -7347,7 +7367,8 @@ function scoreButton(job, canScore, card = j => todayCard(j, canScore, 0)) {
     }), linkedinButton(job), unscoredNote(job)];
   if (!canScore || NO_SCORE_BUTTON.includes(job.unscored?.code)) return unscoredNote(job);
   // Two buttons, one handler and one label: the bottom row's "Score" and the card's corner one (jobCard puts that one
-  // where the empty score slot was and drops the bottom one). Either press sets both to "Scoring…".
+  // where the empty score slot was and drops the bottom one). A press on a card turns the score's place into the
+  // scoring ring; with no card around it the button itself says "Scoring…".
   const title = "Compare this posting with your resume (can take a while)";
   // A closed posting is not scored on its own: Score is a small secondary "Score anyway" (it forces the one call)
   const anyway = ["closed", "checking"].includes(job.unscored?.code), word = anyway ? "Score anyway" : undefined;
@@ -7355,18 +7376,21 @@ function scoreButton(job, canScore, card = j => todayCard(j, canScore, 0)) {
   const b = actButton("score", { title, ...(anyway ? { class: "small secondary" } : {}) }, word);
   const corner = actButton("score", { class: "score-corner" + (anyway ? " small secondary" : ""), title }, word);
   const run = async () => {
-    // both buttons tick together (one key), and a score that comes back teaches the estimate for the next one
-    const stops = [b, corner].map(x => { x.disabled = true; return buttonBusy(x, SCORING_WORD, { key: "score-button:" + job.key, usual: "score" }); });
+    // one clock for the run, so a score that comes back teaches the estimate for the next one once
+    b.disabled = corner.disabled = true;
+    const key = "score-button:" + job.key;
+    const stop = corner.isConnected ? ringInPlace(corner.parentElement, key)
+      : buttonBusy(b, SCORING_WORD, { key, usual: "score", short: true });
     try {
       job.fit = await api("/api/score", { key: job.key });
-      stops.forEach((stop, i) => stop(i === 0));  // one run, counted once
+      stop(true);
       Object.assign(job, (await fetchAdvice([job.key]))[job.key] || {});  // the card is drawn again from `job`
       stayHold(job.key, job.fit);  // on Today, a score under the fit filter keeps the card (drawn with its chip)
       redraw(job);
     } catch (e) {
-      stops.forEach(stop => stop());
-      for (const x of [b, corner]) x.disabled = false;
-      b.replaceChildren(...idle()); corner.replaceChildren(...idle()); toast(e.message);
+      stop();
+      b.disabled = corner.disabled = false;
+      b.replaceChildren(...idle()); toast(e.message);
     }
   };
   b.onclick = corner.onclick = run;

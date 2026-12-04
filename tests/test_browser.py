@@ -2,6 +2,7 @@
 a script error, and pressing Save in Settings writes the watchlist back as it was. Skipped where Playwright or its
 browser isn't installed (`pip install -e ".[browser]"` then `playwright install chromium`)."""
 
+import os
 import re
 
 import pytest
@@ -388,9 +389,9 @@ def test_a_stale_score_shows_with_a_badge_and_the_resume_decision_is_made_on_the
 
 
 def test_scoring_shows_a_spinner_that_clears_on_a_score_or_a_failure(jobs, page, watchlist):
-    """Pressing Score turns the card's corner button into a disabled spinner until the server answers; a failure puts
-    the button back with the error, a score replaces it with the ring. A job being scored (the background scorer's, or a
-    posting just read) shows a ring spinner in the score's place with no small print."""
+    """Pressing Score turns the card's score place into the ring spinner until the server answers, moving nothing; a
+    failure puts the button back with the error, a score replaces it with the ring. A job being scored (the background
+    scorer's, or a posting just read) shows the same ring spinner with no small print."""
     key = "greenhouse:acme:101"
     card = page.locator(f'[id="job-{key}"]')
     cv = watchlist.parent / "cv.md"
@@ -402,19 +403,35 @@ def test_scoring_shows_a_spinner_that_clears_on_a_score_or_a_failure(jobs, page,
     chip(page, "Posted within", "14d").click()
     corner = card.locator(".score-corner")
     sync_api.expect(card.locator(".act-score")).to_have_count(1)  # the corner's: no bottom Score button beside its twin
+    sync_api.expect(corner).to_be_visible()
+    page.wait_for_timeout(800)  # the card's own rise
+    place = """c => { const t = c.querySelector(".jc-title").getBoundingClientRect(),
+      r = c.querySelector(".jc-rows").getBoundingClientRect(), o = c.getBoundingClientRect();
+      return [t.top - o.top, t.width, r.top - o.top].map(Math.round); }"""
+    before = card.evaluate(place)
     corner.click()
-    sync_api.expect(corner).to_be_disabled()
-    sync_api.expect(corner.locator(".busy-spin")).to_have_count(1)
-    sync_api.expect(corner).to_have_text(re.compile(r"^Scoring… \d+s$"))  # the word and the seconds
-    sync_api.expect(corner).to_have_attribute("title", re.compile("Compare this posting"))
+    ring = card.locator(".fitbox.scoring-now")
+    sync_api.expect(ring).to_have_attribute("title", "Scoring…")
+    sync_api.expect(ring.locator(".score-spin-wrap .spin-clock")).to_have_text(re.compile(r"^\d+s$"))
+    sync_api.expect(corner).to_have_count(0)
+    assert ring.inner_text().strip().endswith("s") and "Scoring" not in ring.inner_text()
+    # in the score's own column: the title keeps its place and its room, and the rows under them stay put
+    assert card.evaluate(place) == before
+    box, outer, title = ring.bounding_box(), card.bounding_box(), card.locator(".jc-title").bounding_box()
+    assert box["x"] >= title["x"] + title["width"] and box["x"] + box["width"] <= outer["x"] + outer["width"]
+    if shots := os.environ.get("JOBWATCH_SHOTS"):  # a look at the pressed card, in both themes
+        for scheme in ("dark", "light"):
+            page.emulate_media(color_scheme=scheme)
+            card.screenshot(path=os.path.join(shots, f"score-ring-{scheme}.png"))
     held.pop().fulfill(status=502, json={"error": "agy is out of quota"})  # a failure: the button is back
     sync_api.expect(corner).to_be_enabled()
-    sync_api.expect(corner.locator(".busy-spin")).to_have_count(0)
+    sync_api.expect(corner).to_have_text("Score")
+    sync_api.expect(ring).to_have_count(0)
     sync_api.expect(page.locator(".toast", has_text="agy is out of quota")).to_be_visible()
     assert page.errors == [f"502 {page.url.split('#')[0]}api/score"]  # the failure we sent, nothing else
     page.errors.clear()
     corner.click()
-    sync_api.expect(corner.locator(".busy-spin")).to_have_count(1)
+    sync_api.expect(ring).to_have_count(1)
     held.pop().fulfill(json={"score": 71.0, "must_haves_met": 3, "must_haves_total": 4, "gaps": [], "summary": "ok"})
     sync_api.expect(card.locator(".ring span").first).to_have_text("71")  # the score is drawn; the spinner is gone
     sync_api.expect(card.locator(".busy-spin, .score-spin")).to_have_count(0)

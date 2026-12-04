@@ -78,9 +78,12 @@ def keyword_figure(ats: dict | None) -> tuple[int, int] | None:
     return (ats.get("found_n", len(ats["found"])), total) if total else None
 
 
-def coverage(cfg: Config, store: Store, rows: list[tuple]) -> list[str]:
+def coverage(cfg: Config, store: Store, rows: list[tuple], skip: tuple[str, ...] = ()) -> list[str]:
     """Counts only, no names: how many of these applications ((job, record) pairs) have each number, the median of
-    the ones that do, and how many of the rest could be worked out now. With the days to rejection, when recorded."""
+    the ones that do, and how many of the rest could be worked out now. With the days to rejection, when recorded.
+    A job whose key contains any of `skip` (in any case) is never opened, only counted as left out."""
+    found = len(rows)
+    rows = [r for r in rows if not any(s and s.lower() in r[0].key.lower() for s in skip)]
     fits = store.scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id)) \
         if cfg.resume and cfg.resume.is_file() else {}
     values: dict[str, list[float]] = {"fit": [], "resume": [], "ats": []}
@@ -103,7 +106,8 @@ def coverage(cfg: Config, store: Store, rows: list[tuple]) -> list[str]:
             gone = (date.fromisoformat(ended) - date.fromisoformat(applied[:10])).days
             if gone >= 0:
                 days.append(gone)
-    out = [f"{len(rows)} applications"]
+    skipped = found - len(rows)
+    out = [f"{len(rows)} applications" + (f" ({skipped} more skipped, never opened)" if skipped else "")]
     for name, label, unit in (("fit", "Fit score", ""), ("resume", "Resume score", ""), ("ats", "Keyword pass", "%")):
         had, gone = values[name], lacking[name]
         line = f"{label}: {len(had)} have one"

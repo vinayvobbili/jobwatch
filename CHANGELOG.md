@@ -7,6 +7,8 @@
   read yourself (an inverted or two-part question, an answer that isn't a plain yes or no), and how many applications
   have none kept. An extension before 0.14.2 could answer "Will you require work authorization?" as "may you work".
   Read-only, and no other answer is shown; `--skip` leaves a job unopened.
+- Fixed: **pressing Score on a card covered the job's title** with a wide "Scoring…" button. The score's place now
+  shows the same ring, with the seconds inside, as a job being scored; nothing else moves.
 - Fixed: **Applications drew cards with Table selected** when a stage under Rejected was picked by how far it got
   (such as "Rejected without an interview"). Every view now takes both.
 - New: **the Applications table has the fit score, resume score and keyword pass as sortable columns**, with the

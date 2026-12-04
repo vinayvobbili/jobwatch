@@ -1093,8 +1093,8 @@ console.log(JSON.stringify([92, 84, 60, 20].map(s => [fitClass(s), fitWord(s)]))
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_an_unscored_card_has_a_score_button_in_its_corner_that_runs_the_same_scoring(tmp_path):
     """The Score button sits in the score slot (not a dash) and shares the bottom Score button's handler and label: one
-    press disables both and shows Scoring…, a failure toasts the server's message and lets either retry, a score
-    redraws the card."""
+    press disables both and, with no card on screen, the bottom one says Scoring… (a card shows the ring instead:
+    test_browser.py), a failure toasts the server's message and lets either retry, a score redraws the card."""
     js = tmp_path / "corner.js"
     js.write_text(page_const("NO_SCORE_BUTTON") + page_const("SCORING_WORD") + page_const("scoringNow")
                   + page_function("unscoredNote") + page_function("scoreButton") + page_function("fetchAdvice")
@@ -1143,7 +1143,7 @@ const out = { cornerLabel: corner.text, cornerCls: corner.cls, cornerIcon: corne
     assert out["bottomLabel"] == "Score" and out["same"]
     assert out["boxCls"] == "fitbox noscore" and out["boxHolds"] and out["boxNote"] == "not scored yet"
     assert out["plainDash"] == "–"  # the details dialog has no card to score from: it keeps the dash
-    assert out["during"] == [True, True, "Scoring… ", "Scoring… "]  # the seconds follow, in their own span
+    assert out["during"] == [True, True, "Score", "Scoring… "]  # the seconds follow, in their own span
     assert out["failed"] == [False, False, "Score", "Score", ["agy is out of quota"], 0]
     assert out["retried"] == [[["/api/score", "k1"], ["/api/score", "k1"], ["/api/advice", "k1"]], 71, ["k1"],
                               {"call": "skip"}]
@@ -1308,7 +1308,7 @@ def test_a_job_being_scored_shows_a_spinner_in_the_ring_spot_and_no_small_print(
     score goes: "Scoring…" is only its tooltip and name, no visible note; any other state is as it was."""
     js = tmp_path / "scoringnow.js"
     js.write_text(page_const("SCORING_WORD") + page_const("scoringNow") + page_const("SCORING_CEILING_MIN")
-                  + page_function("unscoredNote") + page_function("noFitBox") + """
+                  + page_function("unscoredNote") + page_function("scoringRing") + page_function("noFitBox") + """
 const h = (tag, attrs, ...kids) =>
   ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false) });
 const usualSeconds = () => null;
