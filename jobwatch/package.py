@@ -111,7 +111,7 @@ class Package:
         return next((n for n, f in self._manifest()["files"].items() if f.get("sha256") == digest), None)
 
     def file(self, name: str) -> dict:
-        """What the manifest says of one file (kind, added, auto_draft), {} for one it doesn't have."""
+        """What the manifest says of one file (kind, added, auto_draft, wording), {} for one it doesn't have."""
         return dict(self._manifest()["files"].get(name) or {})
 
     # -- writing
@@ -157,6 +157,19 @@ class Package:
                              **({"auto_draft": True} if auto_draft else {})}
         self._save(m)
         return final
+
+    def mark(self, name: str, **fields):
+        """Set what the manifest says of a file it has (auto_draft, wording: see tailor.py); None takes a field off."""
+        m = self._manifest()
+        if name not in m["files"]:
+            raise KeyError(f"no file {name!r} in the package for {self.key}")
+        entry = m["files"][name]
+        for k, v in fields.items():
+            if v is None:
+                entry.pop(k, None)
+            else:
+                entry[k] = v
+        self._save(m)
 
     def remove(self, name: str):
         """Take a file out of the package. It's moved to packages/<job>/.removed/, not deleted."""

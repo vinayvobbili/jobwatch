@@ -80,7 +80,8 @@ def test_the_newest_letter_version_and_the_kept_resume_come_with_the_queue(ctx):
     cover.save(store, job.key, LETTER, "direct", "", "m")
     cover.save(store, job.key, LETTER + "Plain words fill it out.\n", "warm", "", "m")
     saved = card(path, job.key)["prepare"]
-    assert saved["resume"] == {"state": "ok", "label": "Resume", "name": "Jordan_Rivera_Resume_Initech.pdf"}
+    assert saved["resume"] == {"state": "ok", "label": "Resume", "name": "Jordan_Rivera_Resume_Initech.pdf",
+                               "auto_draft": False, "wording": None}
     day = saved["cover"].pop("at")
     assert saved["cover"] == {"version": 2, "tone": "warm", "words": len(LETTER.split()) + 5, "edited": False,
                               "flags": 0}

@@ -1469,6 +1469,24 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 .tailor .badge.warn { background: var(--warn); }
 .tailor .problems { flex-basis: 100%; color: var(--warn); white-space: pre-wrap; }
 .tailor .review { flex-basis: 100%; }
+/* the resume's headline and summary, whose they are, and (until they fit) approve or edit */
+.wording { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid color-mix(in srgb, var(--wc, var(--good)) 45%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--wc, var(--good)) 9%, var(--panel-solid)), var(--panel-solid) 75%);
+  color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
+.wording[data-ready="no"] { --wc: var(--warn); }
+.wording .wd-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wording .wd-tag { padding: 1px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--wc, var(--good));
+  border: 1px solid color-mix(in srgb, var(--wc, var(--good)) 40%, var(--line));
+  background: color-mix(in srgb, var(--wc, var(--good)) 12%, transparent); }
+.wording .wd-why { color: var(--muted); font-size: 13px; }
+.wording .wd-head { font-weight: 700; font-size: 14px; }
+.wording .wd-sum { font-size: 13.5px; line-height: 1.5; max-height: 9.5em; overflow-y: auto; }
+.wording .wd-tried { color: var(--muted); font-size: 12.5px; }
+.wording .wd-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.wording input, .wording textarea { width: 100%; font: inherit; }
+.wording textarea { min-height: 150px; line-height: 1.5; }
+.wording .wd-err { color: var(--bad); font-size: 13px; white-space: pre-wrap; }
 .followup, .cover { display: block; margin-top: 8px; }
 .cover textarea { width: 100%; margin-bottom: 6px; }
 .cover .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
@@ -1561,6 +1579,7 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 .prep-act[data-act="tailor"] { --ph: #6366f1; } .prep-act[data-act="ats"] { --ph: #0d9488; }
 .prep-act[data-act="score"] { --ph: #d97706; } .prep-act[data-act="cover"] { --ph: #db2777; }
 .prep-act[data-tone="ok"] { --pc: var(--good); } .prep-act[data-tone="old"], .prep-act[data-tone="low"] { --pc: var(--warn); }
+.prep-act[data-tone="review"] { --pc: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
 .prep-act[data-tone="bad"] { --pc: var(--bad); } .prep-act[data-tone="run"] { --pc: var(--accent); border-color: var(--accent); }
 .prep-act .pa-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff;
   background: linear-gradient(160deg, color-mix(in srgb, var(--ph) 75%, #fff), var(--ph)); }
@@ -7371,30 +7390,95 @@ function tailorResultLine(r) {
   const pages = r.pages == null ? "" : `${r.pages} page${r.pages === 1 ? "" : "s"}`;
   return [r.new ? "new" : "rebuilt", pages, r.ok ? "ok" : "needs a look"].filter(Boolean).join(" · ");
 }
+// The resume's headline and summary (tailor.py's `wording`): whose they are, and, until they were written for this job or
+// you approved them, the resume isn't ready: "They fit" approves them as they are, "Edit" puts your own words in (only a
+// fact guardrail refuses them) and builds the resume again. `done(r)`: what the server answered, to redraw with.
+const WORDING_TAG = { model: "Written for this job", person: "Yours", general: "Your general resume's", inherited: "Another job's" };
+function wordingBox(job, w, done) {
+  const ready = !!w.ready, box = h("div", { class: "wording", "data-ready": ready ? "yes" : "no", role: "group",
+    "aria-label": "Headline and summary" });
+  const err = h("div", { class: "wd-err", role: "alert" });
+  const send = async (btn, body, word) => {
+    box.querySelectorAll("button, input, textarea").forEach(b => { b.disabled = true; });
+    const stop = buttonBusy(btn, word);
+    try { const r = await api("/api/tailor/wording", { key: job.key, ...body }); stop(true); done(r); }
+    catch (e) {
+      stop(false); btn.textContent = body.approve ? "They fit this job" : "Save and rebuild";
+      box.querySelectorAll("button, input, textarea").forEach(b => { b.disabled = false; });
+      err.textContent = e.message;
+    }
+  };
+  const edit = () => {
+    const head = h("input", { type: "text", value: w.headline || "", maxlength: 200, "aria-label": "Headline" });
+    const sum = h("textarea", { "aria-label": "Summary", maxlength: 1500 }, w.summary || "");
+    const save = h("button", { class: "btn primary", type: "button" }, "Save and rebuild");
+    save.onclick = () => send(save, { headline: head.value, summary: sum.value }, "Rebuilding…");
+    const cancel = h("button", { class: "btn ghost", type: "button", onclick: () => fill(box, ...view()) }, "Cancel");
+    fill(box, h("div", { class: "wd-top" }, h("b", {}, "Your headline and summary"),
+      h("span", { class: "wd-why" }, "Your own words: a fact guardrail is the only thing that refuses them.")),
+      head, sum, h("div", { class: "wd-acts" }, save, cancel), err);
+    head.focus();
+  };
+  const view = () => {
+    const approve = h("button", { class: "btn primary", type: "button", title: "You read them and they fit this job: the " +
+      "resume becomes ready to send (nothing is rebuilt)" }, icon("check", 13), "They fit this job");
+    approve.onclick = () => send(approve, { approve: true }, "Saving…");
+    const tried = (w.tried || []).length;
+    return [h("div", { class: "wd-top" }, h("b", {}, "Headline and summary"),
+        h("span", { class: "wd-tag" }, ready ? (w.reviewed ? "Approved by you" : WORDING_TAG[w.source] || "Ready")
+          : `Not ready · ${WORDING_TAG[w.source] || "not written for this job"}`)),
+      h("div", { class: "wd-why" }, w.why || ""),
+      h("div", { class: "wd-head" }, w.headline || ""), h("div", { class: "wd-sum" }, w.summary || ""),
+      tried ? h("div", { class: "wd-tried" }, `The model's ${tried} tr${tried === 1 ? "y" : "ies"} didn't hold up against ` +
+        `your facts (${firstSentence(w.tried[0])}), so these stay until you approve or edit them.`) : null,
+      h("div", { class: "wd-acts" }, ready ? null : approve,
+        h("button", { class: "btn", type: "button", onclick: edit }, icon("pencil", 13), "Edit")), err];
+  };
+  fill(box, ...view());
+  return box;
+}
 function tailorPanel(job) {
   const out = h("div", { class: "tailor", "data-step": "tailor" });
+  const panel = { el: out, changed: () => {} };
+  // after an approval or an edit: the card's saved state, the panel, then the dialog and the button
+  const settle = r => {
+    const words = r.wording ? Object.fromEntries(Object.entries(r.wording).filter(([k]) => k !== "tried")) : null;
+    job.prepare = { ...job.prepare, resume: { ...(job.prepare?.resume || {}), name: r.pdf || job.resume,
+      state: r.auto_draft ? "review" : "ok", auto_draft: !!r.auto_draft, wording: words } };
+    if (r.pdf) job.resume = r.pdf;
+    draw("version" in r && "ok" in r ? r : null);
+    panel.changed();
+  };
   const draw = r => {
-    out.hidden = !(r || job.tailor_help);  // the row itself names the kept resume and opens it
-    out.dataset.tone = r ? (r.ok ? "ok" : "warn") : job.tailor_help ? "warn" : "";
+    const words = r?.wording || job.prepare?.resume?.wording;
+    out.hidden = !(r || job.tailor_help || words);  // the row itself names the kept resume and opens it
+    const notReady = words ? !words.ready : !!r?.auto_draft;
+    out.dataset.tone = r ? (r.ok && !notReady ? "ok" : "warn") : job.tailor_help || notReady ? "warn" : "ok";
     fill(out,
       job.tailor_help ? h("span", { class: "problems" }, job.tailor_help) : null,
       r ? h("span", { class: "badge" + (r.ok ? "" : " warn") }, tailorResultLine(r)) : null,
       r ? h("span", { class: "small" }, `version ${r.version}`) : null,
       r && r.problems.length ? h("div", { class: "problems" }, r.problems.join("\n")) : null,
-      r ? h("div", { class: "review small" }, "Review this PDF before you apply: the page picks your confirmed facts " +
-        "by what the posting asks for, but the headline and summary are the ones your version already had.") : null);
+      r?.fitted?.added?.length ? h("div", { class: "review small" }, `Filled the page with ${r.fitted.added.length} more of ` +
+        "your confirmed facts, the ones closest to this posting.") : null,
+      words ? wordingBox(job, words, settle)
+        : r ? h("div", { class: "review small" }, "Review this PDF before you apply: the page picks your confirmed facts " +
+          "by what the posting asks for, but the headline and summary are the ones your version already had.") : null);
   };
-  const run = async () => {
+  panel.run = async () => {
     if (!job.can_tailor) { job.tailor_help = job.tailor_setup; draw(); return ["skip", "Resume: set up resume-kit", job.tailor_help]; }
     try {
       const r = await api("/api/tailor", { key: job.key });
       job.resume = r.pdf; job.tailor_help = null;
-      draw(r);
-      return [r.ok ? "ok" : "warn", `Resume ${r.new ? "drafted" : "rebuilt"}`, r.problems.join(" ")];
+      settle(r);
+      const review = r.auto_draft ? `Not ready to send: ${r.wording?.why || "its headline and summary weren't written for this job."}` : "";
+      return [r.ok && !r.auto_draft ? "ok" : "warn", `Resume ${r.new ? "drafted" : "rebuilt"}`,
+        [review, ...r.problems].filter(Boolean).join(" ")];
     } catch (e) { job.tailor_help = e.message; draw(); return ["err", "Resume failed", e.message]; }
   };
+  panel.restore = () => draw();
   draw();
-  return { el: out, run };
+  return panel;
 }
 
 // The ATS step: the keyword pass of this job's resume (ats.py, atsterms.py, hardreqs.py), read from the PDF's text the
@@ -7651,8 +7735,10 @@ function prepState(job, ran) {
       (r?.state === "skip" ? asks : bad).push(`${r?.text || `${PREP_WORDS[id]} failed`}: ${firstSentence(failed[id])}`);
     } else if (id === "tailor") {
       const name = job.resume || saved.resume?.name;
-      if (r?.state === "warn") asks.push(`Resume needs a look: ${firstSentence(r.detail)}`);
-      else if (name) fine.push(`Resume: ${name}`);
+      if (saved.resume?.auto_draft) asks.push("Resume not ready: approve or edit its headline and summary in Review");
+      else if (r?.state === "warn" && !/^Not ready to send/.test(r.detail || "")) {
+        asks.push(`Resume needs a look: ${firstSentence(r.detail)}`);
+      } else if (name) fine.push(`Resume: ${name}`);
     } else if (id === "ats" && saved.ats) {
       const a = saved.ats, f = a.score == null ? null : atsFigures(a);
       const why = [a.older ? "the posting or the resume changed since" : "", f?.todo ? `${f.todo} missing to decide on` : "",
@@ -7698,6 +7784,8 @@ function prepareButton(job) {
         "Nothing starts until you press a button there."].join("\n");
     } };
   b.mark = ctl.mark;
+  // an approved or edited headline and summary: the button and the open dialog say so at once
+  ctl.panels.tailor.changed = () => { ctl.mark(); if (!ctl.busy) ctl.watch?.(); };
   const failed = () => PREP_FAILED.get(job.key) || PREP_FAILED.set(job.key, {}).get(job.key);
   // Runs the steps asked for, in the order given; each says how it ended in the dialog and on the button's dot. The
   // resume score (`score`) is only started here: it runs by itself and records its result.
@@ -7820,11 +7908,12 @@ function openPrepare(ctl) {
   };
   const rows = () => {
     const s = state, r = s.resume, a = s.ats, c = s.cover, sc = s.score.score, old = s.score.older_score;
-    const af = a && a.score != null ? atsFigures(a) : null;
+    const af = a && a.score != null ? atsFigures(a) : null, held = r && s.resume_review?.auto_draft;
     return [
       row("tailor", "file", "Tailored resume",
         "resume-kit picks and orders your confirmed facts by what this posting asks for, and builds the PDF.",
-        r ? ["ok", `Built: ${r}`] : s.can_tailor ? ["none", "Not built: your general resume is used"] : ["off", "resume-kit isn't set up"],
+        held ? ["review", `Built: ${r} · not ready: approve or edit its headline and summary below`]
+          : r ? ["ok", `Built: ${r}`] : s.can_tailor ? ["none", "Not built: your general resume is used"] : ["off", "resume-kit isn't set up"],
         [!s.can_tailor ? "Tailoring needs resume-kit: set it up, then give its command in Settings > Applying (the button's tip " +
           "says how)." : r ?`Rebuilding replaces ${r} with a fresh build (the earlier PDF is moved aside, ` +
           "not deleted). Your edits to the version in resume-kit are kept; the ATS check and score then read older."
@@ -7917,6 +8006,12 @@ function openPrepare(ctl) {
       else delete ctl.ran.score;
       if (!ctl.busy) {
         job.resume = state.resume || job.resume;
+        const rv = state.resume_review;  // approved or edited elsewhere (the card behind, another tab): the panel follows
+        if (state.resume && rv && JSON.stringify(rv.wording) !== JSON.stringify(job.prepare?.resume?.wording)) {
+          job.prepare = { ...job.prepare, resume: { ...(job.prepare?.resume || {}), name: state.resume,
+            state: rv.auto_draft ? "review" : "ok", auto_draft: !!rv.auto_draft, wording: rv.wording } };
+          ctl.panels.tailor.restore();
+        }
         const letter = ctl.panels.cover;
         if (state.cover && letter.el.hidden) letter.restore();  // made elsewhere since the card was drawn
         letter.opened();

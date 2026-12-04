@@ -1,0 +1,118 @@
+"""A headline and summary written for the posting, from confirmed facts only: what Prepare's resume step asks for when
+the version resume-kit drafted still carries wording that wasn't written for this job (a general resume's, or
+another job's, see resume-kit's `resume wording`).
+
+The model is one of the writers your resume scores already send your resume to (resume-kit's chain: agy with
+nothing in its reach, see agytext.py, then the local model); a Claude entry is not used here, so nothing goes
+anywhere a resume score wouldn't send it. It reads the posting, the drafted resume's own text and the titles you have
+held or already use, and answers with JSON. resume-kit then holds what it wrote to your facts (`resume wording --set
+--by`): every claim traced to a fact, a headline that leads with a title you held or use, no rank no fact shows, no
+guardrail broken. What fails goes back once with the reasons; when nothing passes, the general wording stays and the
+Prepare dialog asks you to approve or edit it.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+
+from . import agytext, chat, writer
+from .config import Config, fallback_entry
+from .store import Store
+
+MAX_POSTING = 6000
+TRIES = 3          # model answers in all, across the writers
+BUDGET = 150       # seconds: a writer isn't started past this
+AGY_TIMEOUT = 75
+MAX_TOKENS = 900
+DEFAULT_CHAIN = ("agy", "local")  # resume-kit's own when its chain is unset
+
+PROMPT = """You write the headline and summary at the top of a resume, for one job posting.
+
+Use ONLY facts in the RESUME below. Never add a number, tool, employer, title, rank or claim the resume doesn't show,
+never inflate one, and don't copy the posting's wording unless the resume shows the same thing.
+
+The headline is "TITLE  •  three to five focus areas", and TITLE must be exactly one of these titles:
+{titles}
+Pick the one closest to the posting; the focus areas are what the resume shows that this posting asks for.
+
+The summary is one paragraph of 4 to 7 sentences, under 900 characters, first person without "I" at the start, that
+leads with the experience this posting asks for most, then the rest, from the resume's own lines and numbers.
+
+POSTING:
+<<<
+{posting}
+>>>
+
+RESUME:
+<<<
+{resume}
+>>>"""
+
+ASK = 'Answer with JSON only: {"headline": "...", "summary": "..."}'
+
+
+def chain(cfg: Config) -> list[str]:
+    """The writers to try, as `backend[:model]` entries: resume-kit's scoring chain without its Claude entries."""
+    from .writers import _content_dir, resume_chain  # writers reads tailor, which reads this
+    entries = resume_chain(_content_dir(), os.environ.get("RESUME_KIT_BACKEND", "")) or list(DEFAULT_CHAIN)
+    return [e for e in entries if fallback_entry(e)[0] in ("agy", "local")]
+
+
+def _parse(text: str) -> dict | None:
+    m = re.search(r"\{.*\}", text or "", re.S)
+    try:
+        got = json.loads(m.group(0)) if m else None
+    except ValueError:
+        return None
+    if isinstance(got, dict) and str(got.get("headline") or "").strip() and str(got.get("summary") or "").strip():
+        return {"headline": str(got["headline"]).strip(), "summary": str(got["summary"]).strip()}
+    return None
+
+
+def _ask(cfg: Config, store: Store | None, entry: str, prompt: str, ask: str) -> tuple[str, str]:
+    """(the model's text, who wrote it: "agy:<model>" or "local")."""
+    backend, model = fallback_entry(entry)
+    if backend == "agy":
+        from .followup import agy_model
+        from .watch import pause_end, scorer_id, step_pause
+        model = model or agy_model(cfg)
+        if store is not None and (pause := step_pause(store.scorers_down(), scorer_id("agy", model))):
+            raise agytext.AgyFailed(f"agy is paused until {pause_end(pause['until'])}: {pause['reason']}")
+        return agytext.complete(f"{prompt}\n\n{ask}", model, timeout=AGY_TIMEOUT), f"agy:{model}"
+    text, where = writer.complete(cfg, prompt, ask, MAX_TOKENS, local=True)
+    return text, "local" + (f":{where['model']}" if where.get("model") else "")
+
+
+def write(cfg: Config, store: Store | None, posting: str, resume: str, titles: list[str], check) -> dict:
+    """Have a writer draft {headline, summary} and `check` it (resume-kit's `wording --set --by`: returns its state,
+    or raises ValueError with what failed). {by, state} when one passed, else {by: "", tried: [why each failed]}."""
+    prompt = PROMPT.format(titles="\n".join(f"- {t}" for t in titles) or "- (none: use the resume's latest title)",
+                           posting=posting.strip()[:MAX_POSTING], resume=resume.strip())
+    tried: list[str] = []
+    start, left = time.monotonic(), TRIES
+    for entry in chain(cfg):
+        ask = ASK
+        while left and time.monotonic() - start < BUDGET:
+            left -= 1
+            try:
+                text, by = _ask(cfg, store, entry, prompt, ask)
+            except (agytext.AgyFailed, chat.ChatUnavailable) as e:
+                tried.append(f"{entry}: {e}")
+                break  # this writer can't answer now: the next one
+            except Exception as e:  # the model or its server failed
+                tried.append(f"{entry}: {type(e).__name__}: {str(e)[:160]}")
+                break
+            got = _parse(text)
+            if not got:
+                tried.append(f"{by}: no headline and summary in its answer")
+                continue
+            try:
+                return {"by": by, "state": check(got["headline"], got["summary"], by)}
+            except ValueError as e:
+                why = str(e).strip()
+                tried.append(f"{by}: {why[:400]}")
+                ask = f"{ASK}\n\nYour last answer failed these checks against the resume; fix every one:\n{why[:1500]}"
+    return {"by": "", "tried": tried}

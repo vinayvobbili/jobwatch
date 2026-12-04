@@ -1356,7 +1356,10 @@ def tailor_resume(key: Key) -> dict:
     clearance, work authorization, location), each meets, short or check; each keywords.missing has a sort:
     supported (a fact shows it: show the person the evidence and plan.after, and add it with set_keyword only if
     they agree), ask (nothing in their facts shows it: ask whether it is true of them), gap or ignored. Never call
-    the figure a pass: no ATS has a keyword cutoff. Needs resume-kit; the person reviews the PDF before applying."""
+    the figure a pass: no ATS has a keyword cutoff. `wording` is the headline and summary and whose they are: with
+    auto_draft true they weren't written for this job (wording.why says whose), so show them to the person, who
+    approves or edits them in jobwatch's Prepare dialog before the resume is sent. Needs resume-kit; the person
+    reviews the PDF before applying."""
     cfg, store = _open()
     try:
         return ats.tailor_and_check(cfg, store, key)

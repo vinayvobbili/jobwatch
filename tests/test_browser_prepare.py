@@ -493,6 +493,34 @@ def test_a_reload_restores_the_button_and_dialog_from_what_is_saved_without_runn
     assert page.errors == []
 
 
+def test_a_resume_whose_headline_was_not_written_for_the_job_waits_for_your_approval(page, monkeypatch):
+    """The bug that reached an application: a drafted resume kept another resume's headline and summary and went out as
+    ready. With no model's wording passing, the dialog shows them, says whose they are, and holds the resume until you
+    approve (or edit) them."""
+    from jobwatch import fitwording
+
+    from .test_tailor import NewerKit
+    kit = NewerKit()
+    monkeypatch.setattr(tailor.subprocess, "run", kit)
+    monkeypatch.setattr(fitwording, "chain", lambda cfg: ["local"])
+    monkeypatch.setattr(fitwording, "_ask", lambda cfg, store, entry, prompt, ask: ("not json", entry))
+    card = page.locator(CARD)
+    dialog = prepare_dialog(page)
+    action(dialog, "tailor").get_by_role("button", name="Build resume").click()
+    finished(card)
+    words = step_panel(dialog, "tailor").locator(".wording")
+    sync_api.expect(words).to_have_attribute("data-ready", "no")
+    assert "Data Engineer" in words.locator(".wd-head").inner_text() and "Base resume" in words.inner_text()
+    sync_api.expect(action(dialog, "tailor").locator(".pa-pill")).to_contain_text("not ready")
+    assert dot(card) == "warn"
+    words.get_by_role("button", name="They fit this job").click()
+    sync_api.expect(step_panel(dialog, "tailor").locator('.wording[data-ready="yes"]')).to_be_visible()
+    sync_api.expect(action(dialog, "tailor").locator(".pa-pill")).not_to_contain_text("not ready")
+    assert any(a[1] == "wording" and "--reviewed" in a for a, _ in kit.calls)  # resume-kit recorded the approval
+    assert "not ready" not in card.locator(".prepare-go").get_attribute("title").lower()
+    assert page.errors == []
+
+
 def test_a_letter_with_no_resume_built_still_says_prepare(page, watchlist):
     seed(watchlist, resume=False, check=False)  # a letter and nothing else
     card = reload_card(page)

@@ -61,6 +61,8 @@ class FakeKit:
         if verb == "draft":
             self.versions.append(argv[2])
             return done(out=f"Drafted {argv[2]}")
+        if verb == "wording":  # a resume-kit from before `resume wording`
+            return done(2, err="resume: error: argument command: invalid choice: 'wording'")
         if verb == "build":
             if self.build_code and self.build_out is None:
                 return done(1, err=self.build_err)
@@ -98,7 +100,7 @@ def ctx(watchlist, web):
 def test_a_new_job_is_drafted_from_its_posting_built_and_kept_as_its_resume(ctx, kit):
     cfg, store = ctx
     r = tailor.tailor(cfg, store, "c1")
-    assert [v for v in kit.verbs()] == ["list", "draft", "build"]
+    assert [v for v in kit.verbs()] == ["list", "draft", "wording", "build"]  # no version yet: it asks if it can
     draft_argv, posting = kit.calls[1]
     assert draft_argv[:4] == ["resume", "draft", "initech-staff-data-engineer", "-"]
     assert draft_argv[draft_argv.index("--title") + 1] == "Initech: Staff Data Engineer"
@@ -119,7 +121,8 @@ def test_the_extension_tailors_the_resume_for_the_job_on_its_page(ctx, kit, monk
     assert before["can_tailor"] is True and before["resume"] is None  # this watchlist has no default resume
     got = autofill.tailored(cfg, store, form)
     assert got["resume"] == {"name": "Jordan_Rivera_Resume_X.pdf", "type": "application/pdf", "tailored": True,
-                             "auto_draft": True, "general": None}
+                             "auto_draft": True, "general": None, "review": got["resume"]["review"]}
+    assert got["resume"]["review"].startswith("Not ready: its headline and summary weren't written for this job")
     assert autofill.context(cfg, store, form)["resume"]["tailored"] is True
     assert autofill.resume_file(cfg, store, form)[2] == "Jordan_Rivera_Resume_X.pdf"
     with pytest.raises(KeyError, match="doesn't track this job"):
@@ -302,6 +305,92 @@ def test_a_fresh_draft_is_an_auto_draft_until_its_version_has_its_own_summary(ct
     kit.pdf = b"%PDF-1 tailored by hand"
     assert tailor.tailor(cfg, store, "c1")["auto_draft"] is False
     assert autofill.context(cfg, store, form)["resume"]["auto_draft"] is False
+
+
+class NewerKit(FakeKit):
+    """A resume-kit with `resume wording` and `resume fit-page`: a draft starts with the general resume's wording;
+    a model's wording passes unless its headline leads with a title the person never held ("Staff ...")."""
+
+    def __init__(self):
+        super().__init__()
+        self.words: dict[str, dict] = {}
+        self.short_once = False  # the first build ends in blank space
+
+    def state(self, v):
+        return self.words.setdefault(v, {"version": v, "headline": "Data Engineer  •  Pipelines", "summary": "General.",
+                                         "source": "general", "from": "base", "from_title": "Base resume", "by": "",
+                                         "reviewed": "", "ready": False, "applied": "",
+                                         "why": "Your general resume's (Base resume), not written for this posting."})
+
+    def __call__(self, argv, input=None, **kw):
+        done = lambda code=0, out="", err="": subprocess.CompletedProcess(argv, code, out, err)  # noqa: E731
+        verb = argv[1] if Path(argv[0]).name != "pdftotext" else ""
+        if verb == "list":
+            self.calls.append((argv, input))
+            return done(out=json.dumps([{"name": v, "title": "A title", "output": self.output(v), "posting": "",
+                                         "applied": "", "own_summary": self.state(v)["ready"],
+                                         "wording": self.state(v)} for v in self.versions]))
+        if verb in ("wording", "show", "fit-page"):
+            self.calls.append((argv, input))
+            v = argv[2]
+            if verb == "show":
+                return done(out="Jordan Rivera\nData Engineer\n")
+            if verb == "fit-page":
+                return done(out=json.dumps({"added": ["etl_bullet"], "removed": [], "full": True, "changed": True,
+                                            "note": "fits its page target, last page full"}))
+            if "--reviewed" in argv:
+                self.state(v).update(reviewed="2026-12-04", ready=True, why="You read them and said they fit.")
+            elif "--set" in argv:
+                got = json.loads(input)
+                by = argv[argv.index("--by") + 1] if "--by" in argv else ""
+                if by and got["headline"].startswith("Staff"):
+                    return done(1, err="error: the headline leads with 'Staff', which is no title you held")
+                self.state(v).update(got, source="model" if by else "person", by=by, ready=True)
+            return done(out=json.dumps({**self.state(v), **({"titles": ["Data Engineer"]} if "--titles" in argv
+                                                            else {})}))
+        if verb == "build" and self.short_once:
+            self.short_once = False
+            self.build_out = f"{argv[2]}: 2 page(s) -> x\n  page 2 is 70% full; add content so it doesn't end\n"
+            got = super().__call__(argv, input, **kw)
+            self.build_out = None
+            return got
+        return super().__call__(argv, input, **kw)
+
+
+@pytest.fixture
+def newer(monkeypatch):
+    fake = NewerKit()
+    monkeypatch.setattr(tailor.subprocess, "run", fake)
+    monkeypatch.setattr(tailor.shutil, "which", lambda name: "/bin/" + Path(name).name)
+    return fake
+
+
+def test_prepare_writes_a_headline_for_the_posting_or_holds_the_resume_for_review(ctx, newer, monkeypatch):
+    """The bug that reached an application: a drafted resume carried a headline written for another role, and the
+    extension attached it as ready. A model now writes them from the facts (checked by resume-kit); when nothing it
+    writes passes, the resume is held as not ready, says whose wording it is, and one approval makes it ready."""
+    from jobwatch import autofill, fitwording
+    cfg, store = ctx
+    newer.versions = ["base"]
+    newer.short_once = True
+    answers = iter(['{"headline": "Staff Data Engineer", "summary": "Invented."}'] * 5)
+    monkeypatch.setattr(fitwording, "chain", lambda cfg: ["agy:m", "local"])
+    monkeypatch.setattr(fitwording, "_ask", lambda cfg, store, entry, prompt, ask: (next(answers), entry))
+    r = tailor.tailor(cfg, store, "c1")
+    assert r["auto_draft"] is True and r["wording"]["source"] == "general" and len(r["wording"]["tried"]) == 3
+    assert newer.verbs()[-3:] == ["build", "fit-page", "build"] and r["fitted"]["full"]  # filled, built again
+    assert r["problems"] == []
+    form = "https://jobs.ashbyhq.com/initech/c1/application"
+    got = autofill.context(cfg, store, form)["resume"]
+    assert got["auto_draft"] is True and "Base resume" in got["review"] and "Data Engineer • Pipelines" in got["review"]
+    prep = App(cfg.path).get_prepare({"key": ["c1"]})["resume_review"]
+    assert prep["auto_draft"] is True and prep["wording"]["from_title"] == "Base resume"
+    assert tailor.review(cfg, store, "c1")["auto_draft"] is False
+    assert autofill.context(cfg, store, form)["resume"]["auto_draft"] is False
+    # a new job: the model's first answer passes resume-kit's checks, so the resume is ready as built
+    answers = iter(['{"headline": "Data Engineer  •  Streaming", "summary": "Built Python pipelines."}'])
+    r = tailor.tailor(cfg, store, "aaaa-1111")
+    assert r["auto_draft"] is False and r["wording"]["source"] == "model" and r["wording"]["by"] == "agy:m"
 
 
 def test_an_older_resume_kit_keeps_a_rebuilt_auto_draft_one(ctx, kit):

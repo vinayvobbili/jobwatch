@@ -76,11 +76,15 @@ def saved_ats(cfg: Config, store: Store, job: Job, raw: bool = False) -> dict | 
 
 def state(cfg: Config, store: Store, job: Job, resume_name: str | None) -> dict:
     """The saved Prepare results of a job, one key per step that has one (none when nothing is saved):
-    resume {state, label, name}, ats (see saved_ats), cover {version, tone, words, at, edited, flags (claim sentences
-    that don't trace to the resume, see claims.py)}."""
+    resume {state, label, name, auto_draft, wording}, ats (see saved_ats), cover {version, tone, words, at, edited,
+    flags (claim sentences that don't trace to the resume, see claims.py)}. The resume's state is "review" while it is
+    an auto draft: its headline and summary weren't written for this job and nobody approved them (tailor.py)."""
     out: dict = {}
     if resume_name:
-        out["resume"] = {"state": "ok", "label": "Resume", "name": resume_name}
+        kept = store.package(job.key).file(resume_name)
+        auto = bool(kept.get("auto_draft"))
+        out["resume"] = {"state": "review" if auto else "ok", "label": "Resume", "name": resume_name,
+                         "auto_draft": auto, "wording": kept.get("wording")}
     if ats := saved_ats(cfg, store, job):
         out["ats"] = ats
     if letter := cover.latest(store, job.key):

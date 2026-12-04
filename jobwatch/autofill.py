@@ -187,16 +187,21 @@ def _file(path: Path | None) -> dict | None:
 
 def _resume(cfg: Config, store: Store, job: Job | None) -> dict | None:
     """The resume to attach (see `resume_for`) as the extension shows it: `tailored` when it's the job's own, then
-    `auto_draft` when that one's headline and summary are still a draft's (tailor.auto_draft), and `general`, the
-    watchlist's resume to swap in instead."""
+    `auto_draft` when that one's headline and summary weren't written for this job and nobody approved them
+    (tailor.auto_draft), with `review`: what to tell the person (whose they are, and the headline), and `general`,
+    the watchlist's resume to swap in instead."""
     resume = _file(resume_for(cfg, store, job))
     if not resume:
         return None
     kept = store.package(job.key).resume() if job else None
+    entry = store.package(job.key).file(kept.name) if kept else {}
     general = cfg.resume if cfg.resume and cfg.resume.is_file() else None
-    return {**resume, "tailored": bool(kept),
-            "auto_draft": bool(kept and store.package(job.key).file(kept.name).get("auto_draft")),
-            "general": general.name if kept and general else None}
+    words = entry.get("wording") or {}
+    review = " ".join(f"Not ready: its headline and summary weren't written for this job. {words.get('why') or ''} "
+                      f"Headline: {words.get('headline') or '(open the PDF)'}. Approve or edit them in jobwatch's "
+                      "Prepare dialog first.".split()) if entry.get("auto_draft") else ""
+    return {**resume, "tailored": bool(kept), "auto_draft": bool(entry.get("auto_draft")),
+            "general": general.name if kept and general else None, **({"review": review} if review else {})}
 
 
 def _job(job: Job, rec: dict, how: str = "") -> dict:

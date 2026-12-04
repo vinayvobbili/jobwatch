@@ -2625,10 +2625,25 @@ class App:
                 raise ApiError(str(e)) from None
         return self._with_store(run)
 
+    def post_tailor_wording(self, body) -> dict:
+        """The headline and summary of the job's tailored resume: `approve` (they fit as they are: tailor.review) or
+        your own `headline` and `summary` (tailor.edit, which builds the resume again)."""
+        def run(cfg, store):
+            key = body.get("key") or ""
+            try:
+                if body.get("approve"):
+                    return tailor.review(cfg, store, key)
+                return tailor.edit(cfg, store, key, str(body.get("headline") or ""), str(body.get("summary") or ""))
+            except KeyError as e:
+                raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
+            except tailor.TailorError as e:
+                raise ApiError(str(e)) from None
+        return self._with_store(run)
+
     def get_prepare(self, q) -> dict:
         """What is prepared for a job now, for the Prepare dialog: {key, company, title, can_tailor, tailor_setup,
-        resume (its file, or None), ats and cover (prepare.state), tones, score (resumescore.state)}. Files only: no
-        model, no resume-kit run."""
+        resume (its file, or None), resume_review (auto_draft and the wording of that file, see prepare.state), ats
+        and cover (prepare.state), tones, score (resumescore.state)}. Files only: no model, no resume-kit run."""
         key = (q.get("key") or [""])[0]
 
         def run(cfg, store):
@@ -2640,7 +2655,9 @@ class App:
             saved = prepare.state(cfg, store, job, name)
             can = tailor.ready(cfg.resume_kit)
             return {"key": job.key, "company": job.display_company, "title": job.title, "can_tailor": can,
-                    "tailor_setup": None if can else tailor.SETUP, "resume": name, "ats": saved.get("ats"),
+                    "tailor_setup": None if can else tailor.SETUP, "resume": name,
+                    "resume_review": {k: saved["resume"][k] for k in ("auto_draft", "wording")} if name else None,
+                    "ats": saved.get("ats"),
                     "cover": saved.get("cover"), "tones": list(cover.TONES),
                     "score": resumescore.state(store.package(job.key))}
         return self._with_store(run)
@@ -3352,6 +3369,7 @@ ROUTES = {
     ("POST", "/api/stories/add"): App.post_story,
     ("GET", "/api/story"): App.get_story,
     ("POST", "/api/tailor"): App.post_tailor,
+    ("POST", "/api/tailor/wording"): App.post_tailor_wording,
     ("GET", "/api/ats"): App.get_ats,
     ("POST", "/api/ats/term"): App.post_ats_term,
     ("GET", "/api/prepare"): App.get_prepare,

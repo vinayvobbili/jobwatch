@@ -4,8 +4,10 @@ checks the page target and the fact guardrails. jobwatch builds nothing itself: 
 with the job's application (see package.py) and the browser extension attaches it (autofill.resume_for).
 
 Setting: `resume_kit` in the watchlist is the command (default `resume` on PATH). resume-kit finds your facts
-itself (RESUME_KIT_CONTENT, else ~/.config/resume-kit/content). The headline and summary a draft starts with are
-its parent version's: edit the version in resume-kit to tailor them, then Rebuild.
+itself (RESUME_KIT_CONTENT, else ~/.config/resume-kit/content). A draft's headline and summary start as a general
+resume's; a model writes them for the posting from your facts (fitwording.py, checked by resume-kit), and where none
+passes, the Prepare dialog shows them, says whose they are, and asks you to approve or edit them (`review`, `edit`)
+before the resume counts as ready. A last page that ends in blank space is filled with your most relevant facts.
 """
 
 from __future__ import annotations
@@ -115,9 +117,12 @@ def _version_for(job: Job, kept: Path | None, versions: list[dict]) -> tuple[str
 
 
 def auto_draft(new: bool, version: dict, before: dict) -> bool:
-    """Whether a build is an auto draft: its headline and summary are still the parent version's, so it reads less
-    like this job than one a person tailored. resume-kit says so (`own_summary`, in a newer one); an older one
-    doesn't, so a fresh draft is one, and a rebuild stays what the build it replaces was."""
+    """Whether a build is an auto draft: its headline and summary weren't written for this job (a general resume's, or
+    another job's), so it isn't ready to send until you approve or edit them. resume-kit says so (`wording.ready`, or
+    `own_summary` in an older one); an even older one doesn't, so a fresh draft is one, and a rebuild stays what the
+    build it replaces was."""
+    if isinstance(version.get("wording"), dict):
+        return not version["wording"].get("ready")
     if new:
         return True
     if "own_summary" in version:
@@ -125,28 +130,107 @@ def auto_draft(new: bool, version: dict, before: dict) -> bool:
     return bool(before.get("auto_draft"))
 
 
-def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = None) -> dict:
+# What the Prepare dialog and the extension show of a resume's headline and summary (resume-kit's `resume wording`).
+WORDING_KEYS = ("headline", "summary", "source", "from", "from_title", "by", "reviewed", "ready", "why")
+
+
+def _wording(argv: list[str], name: str, titles: bool = False) -> dict:
+    done = _run([*argv, "wording", name, "--json", *(["--titles"] if titles else [])], DRAFT_TIMEOUT)
+    if done.returncode:
+        raise _fail("wording", done)
+    try:
+        return json.loads(done.stdout)
+    except ValueError:
+        raise TailorError("resume-kit's wording answer wasn't JSON: update it") from None
+
+
+def _set_wording(argv: list[str], name: str, headline: str, summary: str, by: str = "") -> dict:
+    """resume-kit checks the headline and summary against your facts and writes them: its new state, or ValueError
+    with what failed."""
+    done = _run([*argv, "wording", name, "--set", "-", "--json", *(["--by", by] if by else [])], DRAFT_TIMEOUT,
+                stdin=json.dumps({"headline": headline, "summary": summary}))
+    if done.returncode:
+        raise ValueError(_trim((done.stderr or done.stdout).removeprefix("error: "), 1500))
+    try:
+        return json.loads(done.stdout)
+    except ValueError:
+        raise TailorError("resume-kit's wording answer wasn't JSON: update it") from None
+
+
+def _fit_wording(cfg: Config, store: Store, argv: list[str], name: str, job: Job, state: dict) -> dict:
+    """Have a model write the version's headline and summary for this posting (fitwording.py). Returns the state
+    resume-kit gives back, with `tried` (why each attempt failed) when none passed."""
+    from . import fitwording
+    shown = _run([*argv, "show", name], DRAFT_TIMEOUT)
+    if shown.returncode:
+        raise _fail("show", shown)
+    posting = (store.linked(job) or job).to_text()
+    got = fitwording.write(cfg, store, posting, shown.stdout, state.get("titles") or [],
+                           lambda h, s, by: _set_wording(argv, name, h, s, by))
+    return got["state"] if got["by"] else {**state, "tried": got["tried"]}
+
+
+def _build(argv: list[str], name: str, out: str) -> subprocess.CompletedProcess:
+    # the dev page builds on a copy: it never replaces the PDF a version copies to another tool's folder
+    quiet = ["--no-copy"] if os.environ.get(PROD_STATE_ENV) else []
+    return _run([*argv, "build", name, "--out", out, *quiet], BUILD_TIMEOUT)
+
+
+SHORT = re.compile(r"% full; add content|room to add content|spills onto page")
+
+
+def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = None, write: bool = True) -> dict:
     """Draft (the first time) or rebuild a resume version for the job, and keep its PDF as the job's resume.
 
     An existing version is never redrafted: you may have edited it. Returns {key, version, title, new, auto_draft
-    (see `auto_draft`), pdf (the name kept in the package), pages, ok, problems}; ok is resume-kit's verdict (page
-    target and fact checks), and problems what it said otherwise. A PDF that missed the page target is still kept,
-    flagged: review it. `versions`: resume-kit's list, when the caller just read it (listing a large content folder
-    takes seconds)."""
+    (see `auto_draft`), pdf (the name kept in the package), pages, ok, problems, wording, fitted}; ok is resume-kit's
+    verdict (page target and fact checks), and problems what it said otherwise. A PDF that missed the page target is
+    still kept, flagged: review it. `versions`: resume-kit's list, when the caller just read it (listing a large content
+    folder takes seconds).
+
+    With a resume-kit that has `resume wording` (newer ones), a version not yet applied with whose headline and summary
+    weren't written for this job gets them written by a model from your facts (`write`, see fitwording.py); where
+    none passes resume-kit's checks, `wording.ready` stays false and the resume is kept as an auto draft for you to
+    approve or edit (`review`, `edit`). A build whose last page ends in blank space, or spills, is fitted with
+    confirmed facts (`resume fit-page`) and built again; `fitted` says what changed."""
     argv = command(cfg.resume_kit)
     job, rec = store.find(key)
     versions = _versions(argv) if versions is None else versions
     name, new = _version_for(job, store.package(job.key).resume(), versions)
     title = f"{job.display_company}: {job.title}"[:TITLE_MAX]
     mine = next((v for v in versions if v["name"] == name), {})
+    newer = any("wording" in v for v in versions)  # this resume-kit says whose headline and summary a version has
+    sent = rec.get("status") in STAGES
     if new:
         done = _run([*argv, "draft", name, "-", "--title", title], DRAFT_TIMEOUT, stdin=job.to_text())
         if done.returncode:
             raise _fail("draft", done)
+    words: dict = {}
+    if newer or not versions:  # with no version yet to say, asking is how to tell
+        try:
+            words = _wording(argv, name, titles=True)
+        except TailorError:
+            if newer:
+                raise
+        newer = bool(words)
+    if newer:
+        if write and not sent and not words.get("applied") and words.get("source") in ("general", "inherited") \
+                and not words.get("ready"):
+            words = _fit_wording(cfg, store, argv, name, job, words)
+        mine = {**mine, "wording": words}
+    fitted: dict = {}
     with tempfile.TemporaryDirectory(prefix="jobwatch-resume-") as out:
-        # the dev page builds on a copy: it never replaces the PDF a version copies to another tool's folder
-        quiet = ["--no-copy"] if os.environ.get(PROD_STATE_ENV) else []
-        done = _run([*argv, "build", name, "--out", out, *quiet], BUILD_TIMEOUT)
+        done = _build(argv, name, out)
+        if newer and not sent and not words.get("applied") and SHORT.search(done.stdout + done.stderr):
+            fit = _run([*argv, "fit-page", name, "--json"], BUILD_TIMEOUT)
+            try:
+                fitted = json.loads(fit.stdout) if fit.stdout.strip() else {}
+            except ValueError:
+                fitted = {}
+            if fitted.get("changed"):
+                for old in Path(out).iterdir():
+                    old.unlink()
+                done = _build(argv, name, out)
         pdfs = sorted(Path(out).glob("*.pdf"))
         if not pdfs:  # a failed fact check or missing renderer builds nothing
             raise _fail("build", done)
@@ -167,12 +251,61 @@ def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = No
                 for old in sorted(stale & files):
                     pkg.remove(old)
             kept = pkg.attach(pdf.name, pdf.read_bytes(), "resume", auto_draft=auto)
+        shown = {k: words[k] for k in WORDING_KEYS if k in words} | ({"version": name} if words else {})
+        # the same bytes again (a review, a rebuild that changed nothing) keep their entry: say what they are now
+        pkg.mark(kept, auto_draft=auto or None, wording=shown or None)
     pages = re.search(r"(\d+) page\(s\)", done.stdout)
     notes = [line.strip() for line in done.stdout.splitlines()[1:] if line.strip()] + \
         ([done.stderr.strip()] if done.stderr.strip() else [])
+    if fitted.get("note") and not fitted.get("full"):  # resume-kit's own "add content" line says less than this
+        notes = [n for n in notes if not SHORT.search(n)] + [f"Fitting the page with your facts: {fitted['note']}"]
     return {"key": job.key, "version": name, "title": title, "new": new, "auto_draft": auto, "pdf": kept,
             "pages": int(pages.group(1)) if pages else None, "ok": done.returncode == 0,
-            "problems": [_trim(n, 300) for n in notes]}
+            "problems": [_trim(n, 300) for n in notes],
+            "wording": {**shown, **({"tried": words["tried"]} if words.get("tried") else {})} if words else None,
+            "fitted": {k: fitted[k] for k in ("added", "removed", "full", "note") if k in fitted} or None}
+
+
+def _job_version(cfg: Config, store: Store, key: str) -> tuple[list[str], Job, dict, str]:
+    """(argv, job, record, version name) of a job whose resume was tailored; TailorError when it has none yet."""
+    argv = command(cfg.resume_kit)
+    job, rec = store.find(key)
+    name, new = _version_for(job, store.package(job.key).resume(), _versions(argv))
+    if new:
+        raise TailorError(f"{job.display_company}: {job.title} has no tailored resume yet: build it first")
+    if rec.get("status") in STAGES:
+        raise TailorError("this job was applied to: the resume sent stays as it was")
+    return argv, job, rec, name
+
+
+def review(cfg: Config, store: Store, key: str) -> dict:
+    """You read the headline and summary of the job's resume and they fit: resume-kit records it, and the kept resume
+    is no longer an auto draft (the PDF doesn't change). {key, version, pdf, auto_draft: False, wording}."""
+    argv, job, _, name = _job_version(cfg, store, key)
+    done = _run([*argv, "wording", name, "--reviewed", "--json"], DRAFT_TIMEOUT)
+    if done.returncode:
+        raise _fail("wording", done)
+    words = json.loads(done.stdout)
+    pkg = store.package(job.key)
+    kept = pkg.resume()
+    shown = {k: words[k] for k in WORDING_KEYS if k in words} | {"version": name}
+    if kept:
+        pkg.mark(kept.name, auto_draft=None if words.get("ready") else True, wording=shown)
+    return {"key": job.key, "version": name, "pdf": kept.name if kept else None,
+            "auto_draft": not words.get("ready"), "wording": shown}
+
+
+def edit(cfg: Config, store: Store, key: str, headline: str, summary: str) -> dict:
+    """Your own headline and summary for the job's resume: resume-kit refuses only what a fact guardrail forbids
+    (TailorError says what), writes them, and the resume is built again (what tailor() returns)."""
+    argv, *_rest, name = _job_version(cfg, store, key)
+    if not str(headline).strip() or not str(summary).strip():
+        raise TailorError("both a headline and a summary are needed")
+    try:
+        _set_wording(argv, name, str(headline), str(summary))
+    except ValueError as e:
+        raise TailorError(str(e)) from None
+    return tailor(cfg, store, key)
 
 
 TOO_OLD = "this resume-kit can't add a keyword to a version: update it (it needs `resume add-term`)"
@@ -219,12 +352,12 @@ def add_term(cfg: Config, store: Store, key: str, term: str, near: str = "", sai
     except (ValueError, IndexError, KeyError):
         line = {}
     try:
-        r = tailor(cfg, store, key, versions)
+        r = tailor(cfg, store, key, versions, write=False)  # a keyword's rebuild doesn't ask a model again
     except TailorError as e:
         r = {"ok": False, "problems": [str(e)]}
     if not r["ok"]:  # too long, or a fact check: back to the resume it was
         _run([*argv, "add-term", name, term, "--remove"], DRAFT_TIMEOUT)
-        tailor(cfg, store, key, versions)
+        tailor(cfg, store, key, versions, write=False)
         why = "; ".join(r["problems"][:2]) or "the build failed"
         raise TailorError(f"{term} was taken off again: with it the resume missed its page target or a fact check "
                           f"({why}). Make room in the version (drop a bullet or a skills line), then add it again.")
@@ -242,4 +375,4 @@ def remove_term(cfg: Config, store: Store, key: str, term: str) -> dict:
     done = _run([*argv, "add-term", name, term, "--remove"], DRAFT_TIMEOUT)
     if done.returncode:
         raise TailorError(TOO_OLD if "invalid choice" in done.stderr else _trim(done.stderr or done.stdout))
-    return tailor(cfg, store, key, versions)
+    return tailor(cfg, store, key, versions, write=False)

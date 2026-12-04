@@ -20,6 +20,15 @@
   Notice") as keywords and must-haves. Privacy, equal-opportunity, accommodation, pay-range, interview-process and
   scam-warning text and headings shouted in capitals now give none; a requirement about privacy still counts. Check a
   job again to refresh a saved result.
+- Fixed: **a tailored resume could go out with a headline and summary written for another role**: a drafted version
+  kept whatever the version it extends had. With a resume-kit that has `resume wording`, Prepare now has a model write
+  them for the posting from your confirmed facts (the resume scores' writers, without Claude; resume-kit refuses a title
+  you never held, a claim outside your facts or a guardrail hit, and the model tries again). Where none passes, the
+  resume is held as not ready: the Prepare dialog shows the headline and summary, whose they are and why, with **They
+  fit this job** and **Edit** (your words, checked only by the guardrails, then rebuilt), and the extension's resume row
+  says so and isn't ticked until you tick it. Settings > Writers lists the new task.
+- Fixed: **"page 2 is 76% full; add content…" was a dead end**: a build whose last page ends in blank space (or
+  spills) is now filled with the confirmed facts closest to the posting (`resume fit-page`) and built again.
 - Fixed: **the resume score listed "based in the United States" as missing**: the screener blinds the resume's own
   location, and only the fit score was told where you are based and may work. The resume score now sends those same
   lines (town and state, remote within the US, US work authorization; never your address, status or citizenship). Needs

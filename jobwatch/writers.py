@@ -120,6 +120,17 @@ def _resume(cfg: Config, now: datetime | None) -> dict:
                  setting)
 
 
+def _headline(cfg: Config, now: datetime | None) -> dict:
+    """A tailored resume's headline and summary: the resume scores' writers without Claude (fitwording.py), then your
+    general resume's wording for you to approve or edit."""
+    scores = _resume(cfg, now)
+    steps = [s for s in scores["steps"] if s["kind"] in ("agy", "local", "template")]
+    if tailor.ready(cfg.resume_kit):
+        steps.append(_step("template", "Your general resume's", "", "you approve or edit it in Prepare"))
+    return _task("headline", "scores", "Tailored resume headline and summary", "file", steps,
+                 ["the drafted resume", "the posting's text"], scores["setting"])
+
+
 def _draft_steps(cfg: Config, store: Store, now: datetime | None) -> list[dict]:
     """Follow-ups', thank-yous' and contact notes' writers (followup.cloud's order)."""
     steps = []
@@ -179,5 +190,6 @@ def overview(cfg: Config, store: Store, now: datetime | None = None) -> dict:
     for c in money:
         c["ends"] = _day(date.fromisoformat(c["until"]))
         c["days_left"] = max((date.fromisoformat(c["until"]) - credit.today_eastern(now)).days, 0)
-    tasks = [_fit(cfg, store, now), _resume(cfg, now), *_drafts(cfg, store, now), *_chatty(cfg), *_letters(cfg)]
+    tasks = [_fit(cfg, store, now), _resume(cfg, now), _headline(cfg, now), *_drafts(cfg, store, now), *_chatty(cfg),
+             *_letters(cfg)]
     return {"tasks": tasks, "credit": money}
