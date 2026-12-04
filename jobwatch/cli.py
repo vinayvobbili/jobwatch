@@ -148,6 +148,7 @@ from .store import (
     day_start,
 )
 from .text import sane_pay
+from .tls import use_system_trust
 from .watch import (
     CHECKED,
     HELD,
@@ -4553,6 +4554,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None):
+    use_system_trust()
     try:
         try:
             return _run(argv)

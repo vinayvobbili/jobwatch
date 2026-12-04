@@ -44,7 +44,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
-from urllib.parse import parse_qs, quote, urlencode, urljoin, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlparse
 
 from . import __version__
 from .models import Job
@@ -2063,6 +2063,7 @@ SITEMAP_WORKERS = 2  # postings are web pages: read a couple at a time
 SITEMAP_READS = 8  # sitemap files read for one site: an index of sitemaps names one per language or section
 SITEMAP_SAMPLE = 2  # job pages looked at to tell that a site's sitemap is a board
 _SITEMAP_ID = re.compile(r"((?:[a-z]{1,5}[-_]?)?\d+)(?=[-_]|$)", re.I)
+_SITEMAP_LONG_ID = re.compile(r"\d{6,}")
 _SITEMAP_LOCALE = re.compile(r"[a-z]{2}(?:[-_][a-z]{2})?", re.I)
 _SITEMAP_CLOSED = re.compile(r"<title>[^<]*\b(?:(?:now|been|has|is) closed|no longer (?:available|open|accepting)"
                              r"|expired)", re.I)
@@ -2083,14 +2084,26 @@ def _sitemap_company(board: str) -> str:
     return (_SITEMAP_SUFFIX.sub("", labels[0]) or labels[0]).replace("-", " ").title()
 
 
+def _slug_title(slug: str) -> str:
+    """A link's slug as words: capitalized when it is written all in small letters, else as written ("QA", "CO")."""
+    slug = unquote(slug)
+    plain = slug == slug.lower()
+    return " ".join(w.capitalize() if plain else w for w in re.split(r"[-_\s]+", slug) if w)
+
+
 def _sitemap_job(url: str) -> tuple[str, str] | None:
     """(id, title) from a link to one job: a path with a `job` or `jobs` segment, then an id (r-1234, 1234, JR0012)
-    and, after it, the title as a slug ("senior-engineer"); None for a link to anything else."""
+    and, after it, the title as a slug ("senior-engineer"); or the slug first and a long numeric id last, as SAP
+    SuccessFactors writes it (/job/Boulder-Senior-Engineer-CO-80301/123456789/). None for a link to anything else."""
     parts = [p for p in urlparse(url if "//" in url else f"https://{url}").path.split("/") if p]
     for i, part in enumerate(parts[:-1]):
-        if part.lower() in ("job", "jobs") and (m := _SITEMAP_ID.match(parts[i + 1])):
+        if part.lower() not in ("job", "jobs"):
+            continue
+        if len(parts) == i + 3 and _SITEMAP_LONG_ID.fullmatch(parts[i + 2]) and not _SITEMAP_ID.fullmatch(parts[i + 1]):
+            return parts[i + 2], _slug_title(parts[i + 1])
+        if m := _SITEMAP_ID.match(parts[i + 1]):
             slug = parts[i + 1][m.end():].strip("-_") or (parts[i + 2] if len(parts) > i + 2 else "")
-            return m.group(1).upper(), " ".join(w.capitalize() for w in re.split(r"[-_]+", slug) if w)
+            return m.group(1).upper(), _slug_title(slug)
     return None
 
 
@@ -2191,13 +2204,82 @@ def _as_list(value) -> list:
     return value if isinstance(value, list) else [] if value is None else [value]
 
 
+# Countries a page's microdata names by two letters, several of which are also US states ("IN", "DE", "CA")
+_ISO_COUNTRIES = {
+    "AE": "United Arab Emirates", "AR": "Argentina", "AT": "Austria", "AU": "Australia", "BE": "Belgium",
+    "BG": "Bulgaria", "BR": "Brazil", "CA": "Canada", "CH": "Switzerland", "CL": "Chile", "CN": "China",
+    "CO": "Colombia", "CZ": "Czechia", "DE": "Germany", "DK": "Denmark", "EE": "Estonia", "EG": "Egypt",
+    "ES": "Spain", "FI": "Finland", "FR": "France", "GB": "United Kingdom", "GR": "Greece", "HK": "Hong Kong",
+    "HR": "Croatia", "HU": "Hungary", "ID": "Indonesia", "IE": "Ireland", "IL": "Israel", "IN": "India",
+    "IT": "Italy", "JP": "Japan", "KE": "Kenya", "KR": "South Korea", "LT": "Lithuania", "LU": "Luxembourg",
+    "LV": "Latvia", "MA": "Morocco", "MX": "Mexico", "MY": "Malaysia", "NG": "Nigeria", "NL": "Netherlands",
+    "NO": "Norway", "NZ": "New Zealand", "PE": "Peru", "PH": "Philippines", "PK": "Pakistan", "PL": "Poland",
+    "PT": "Portugal", "RO": "Romania", "RS": "Serbia", "SA": "Saudi Arabia", "SE": "Sweden", "SG": "Singapore",
+    "SI": "Slovenia", "SK": "Slovakia", "TH": "Thailand", "TR": "Turkey", "TW": "Taiwan", "UA": "Ukraine",
+    "VN": "Vietnam", "ZA": "South Africa"}
+_MICRODATA_TYPE = re.compile(r"""itemtype=["']https?://schema\.org/JobPosting["']""", re.I)
+_MICRODATA_ADDRESS = re.compile(r"""itemtype=["']https?://schema\.org/PostalAddress["'][^>]*>(.*?)</span>""",
+                                re.I | re.S)
+_MICRODATA_DATE = "%a %b %d %H:%M:%S %Z %Y"  # SuccessFactors: "Mon Mar 02 00:00:00 UTC 2026"
+_SF_CLOSED = re.compile(r"this job posting is no longer available", re.I)
+
+
+def _itemprop(page: str, prop: str) -> str:
+    """What a microdata property says: a <meta>'s content, or the inside of the <span> carrying it ("" if neither)."""
+    if m := re.search(rf"""<meta\s+itemprop=["']{prop}["']\s+content=["']([^"'>]*)["']""", page, re.I):
+        return html.unescape(m.group(1)).strip()
+    m = re.search(rf"""<span\b[^>]*\bitemprop=["']{prop}["'][^>]*>""", page, re.I)
+    return _inner_div(page, m.end(), _SPAN).strip() if m else ""
+
+
+def _one_line_address(line: str) -> tuple[str, str, str]:
+    """(city, region, country) from an address written as one line, "Boulder, CO, US, 80301" or "Lyon, FR, 69001";
+    empty when the line doesn't end in a two-letter country (a street alone names no place)."""
+    parts = [p.strip() for p in line.split(",") if p.strip()]
+    while parts and any(c.isdigit() for c in parts[-1]):  # the postal code
+        parts.pop()
+    if len(parts) < 2 or not (parts[-1] == "US" or parts[-1] in _ISO_COUNTRIES):
+        return "", "", ""
+    country = parts.pop()
+    return parts[0], parts[1] if len(parts) > 1 else "", country
+
+
+def _microdata_posting(page: str) -> dict | None:
+    """A schema.org JobPosting written as microdata (itemprop attributes, as SAP SuccessFactors career sites write
+    it) rather than JSON-LD, in the shape job_posting_data gives; None when the page has none."""
+    if not _MICRODATA_TYPE.search(page):
+        return None
+    places = []
+    for block in _MICRODATA_ADDRESS.findall(page):
+        city, region, country = (_itemprop(block, p) for p in ("addressLocality", "addressRegion", "addressCountry"))
+        if not city:
+            city, region, country = _one_line_address(_itemprop(block, "streetAddress"))
+        if country.upper() in _ISO_COUNTRIES:  # the region goes: "SC" or "PR" would read as a US state
+            region, country = "", _ISO_COUNTRIES[country.upper()]
+        places.append({"address": {"addressLocality": city, "addressRegion": region, "addressCountry": country}})
+    posted = _itemprop(page, "datePosted")
+    try:
+        posted = datetime.strptime(posted, _MICRODATA_DATE).replace(tzinfo=UTC).isoformat()
+    except ValueError:
+        pass
+    return {"title": html_to_text(_itemprop(page, "title")), "description": _itemprop(page, "description"),
+            "datePosted": posted, "jobLocation": places,
+            "hiringOrganization": {"name": _itemprop(page, "hiringOrganization")
+                                   if re.search(r"""<meta\s+itemprop=["']hiringOrganization""", page, re.I) else ""}}
+
+
+def _posting_markup(page: str) -> dict | None:
+    """A job page's schema.org JobPosting, written as JSON-LD or as microdata."""
+    return job_posting_data(page) or _microdata_posting(page)
+
+
 def _sitemap_read(j: Job, get) -> Job:
-    """Fill a job from its page. Raises NotFound when the job has closed (HTTP 404, or a page titled "Sorry, this
-    job posting is now closed"), SourceError when the page has no posting markup."""
+    """Fill a job from its page. Raises NotFound when the job has closed (HTTP 404, or a page that says so),
+    SourceError when the page has no posting markup."""
     page = get(j.url) or ""
-    data = job_posting_data(page)
+    data = _posting_markup(page)
     if not data:
-        if _SITEMAP_CLOSED.search(page):
+        if _SITEMAP_CLOSED.search(page) or ("jobDisplayShell" in page and _SF_CLOSED.search(page)):
             raise NotFound(f"that posting ({j.id}) has closed")
         raise SourceError(f"{j.url}: couldn't read that posting's page (no JobPosting markup found on it)")
     j.title = _ld_text(data.get("title")) or j.title
@@ -2364,7 +2446,7 @@ def _sitemap_peek(host: str, get) -> list[Job]:
     jobs = fetch_sitemap(host, get, wanted=_never, cap=PROBE_CAP)
     for j in jobs[:SITEMAP_SAMPLE]:
         try:
-            if job_posting_data(get(j.url) or ""):
+            if _posting_markup(get(j.url) or ""):
                 return jobs
         except SourceError:
             continue  # a closed job, or one that can't be read now: the next one says
@@ -3755,8 +3837,25 @@ def probe(company: str, get=None, page=None, limited: set[str] | None = None,
     hits, linked = _careers_boards(company, read, guess)
     if hits or "workable" in linked:
         return hits
+    if hits := _careers_sitemap(company, read):
+        return hits
     jobs = guess("workable", names[0])
     return [("workable", names[0], jobs)] if jobs and not another_companys(company, "workable", jobs) else []
+
+
+def _careers_sitemap(company: str, read) -> list[tuple[str, str, list[Job]]]:
+    """The careers site on a host of its own named for the company (jobs.initech.com, careers.initech.com), as a
+    sitemap board: the first whose sitemap links job pages carrying posting markup. Two hosts at most."""
+    name = company.strip().lower()
+    domain = name if _DOMAIN.fullmatch(name) else f"{''.join(re.findall(r'[a-z0-9]+', name))}.com"
+    for label in ("jobs", "careers"):
+        host = f"{label}.{domain}"
+        try:
+            if jobs := _sitemap_peek(host, read):
+                return [("sitemap", host, jobs)]
+        except SourceError:
+            continue
+    return []
 
 
 def _careers_boards(company: str, read, guess) -> tuple[list[tuple[str, str, list[Job]]], set[str]]:

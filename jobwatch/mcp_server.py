@@ -56,6 +56,7 @@ from .company import mark_staffing as mark_company_staffing
 from .filters import staffing_firm
 from .score import resume_id
 from .store import Store, closed_state
+from .tls import use_system_trust
 from .watch import build_digest, fetch_all, load_contacts, queue, save_job, set_link, unscored_reason, watched_name
 
 server = MCPServer(
@@ -1553,6 +1554,7 @@ def list_skill_gaps(
 
 
 def main() -> None:
+    use_system_trust()
     server.run()
 
 

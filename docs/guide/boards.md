@@ -10,7 +10,10 @@ Amazon's careers site (amazon.jobs, with AWS) answers its own search in JSON, an
 (company career sites on Avature) list every posting in a sitemap for search engines, iCIMS careers sites
 (careers-<company>.icims.com) list theirs in plain pages, and Jobvite careers sites (jobs.jobvite.com/<company>)
 list every open role on one page; and a careers site on its own domain that links every posting in its sitemap,
-with schema.org JobPosting markup on each job page, is a `sitemap:` board. Hundreds of startups post once a month
+with schema.org JobPosting markup (JSON-LD, or microdata as SAP SuccessFactors sites write it) on each job page,
+is a `sitemap:` board; a lookup by name tries `jobs.<name>.com` and `careers.<name>.com` for one when nothing else
+turns up. HTTPS is verified against your operating system's trust store, as your browser does, and `SSL_CERT_FILE`
+adds certificates of your own. Hundreds of startups post once a month
 in Hacker News' "Ask HN: Who is hiring?" thread, which HN's search API serves whole.
 jobwatch reads those feeds for the companies on your watchlist:
 
