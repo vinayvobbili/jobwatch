@@ -339,6 +339,10 @@ jobwatch resume-score c1 --record score.json   # keep one that was made already 
 - It scores the version that built the job's resume (the one **Prepare** or `jobwatch tailor` made), against the
   posting that version was drafted from. `--version` picks another; a job with no version yet is pointed to
   `jobwatch tailor`.
+- The screener blinds the resume's own location, so beside the resume it is told only where you are based and may
+  work, as [the fit scorer is](fit-scores.md#what-the-fit-score-sees): your town and state, that remote work within the
+  US is fine, and your US work authorization, from your profile and answers file. Never your address, status or
+  citizenship. (It needs a resume-kit with `resume score --context`.)
 - The result is kept in the job's package folder (`packages/<job>/resume-score.json`) and logged in the Activity tab
   (under **Scored**), a failure too, in plain words. A second score of the same job is refused while one is running.
   The run is niced, so the rest of the Mac stays quick.

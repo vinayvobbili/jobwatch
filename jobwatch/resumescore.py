@@ -23,7 +23,7 @@ import sysconfig
 from datetime import datetime
 from pathlib import Path
 
-from . import tailor
+from . import scorecontext, tailor
 from .ai import INSTALL_SCORE
 from .config import Config
 from .models import Job
@@ -37,6 +37,8 @@ MAX_UNMET = 60
 MAX_TEXT = 1500
 PID_FILE = ".resume-score.pid"
 LOG_FILE = ".resume-score.log"
+CONTEXT_FILE = ".resume-score.context"  # what the scorer is told beside the resume, while a score runs
+NOT_TOLD = "Scored without where you're based and may work: update resume-kit and shortlist-ai, then score again."
 _MARKS = {"✅": "met", "🟡": "partial", "❌": "not_met"}
 SCORER_ENV = "RESUME_KIT_SHORTLIST"  # where resume-kit looks for shortlist-ai's `shortlist`, before PATH
 _NO_SCORER = "shortlist-ai not found"  # resume-kit's words when it found neither
@@ -260,6 +262,21 @@ def _kit_env() -> dict[str, str]:
     return env
 
 
+def _score(cmd: list[str], told: Path | None) -> tuple[subprocess.CompletedProcess, bool]:
+    """(what `resume score` did, whether the scorer went untold): with `told`, its file goes along as --context; a
+    resume-kit or shortlist-ai from before that option refuses it at once, and the score is run without."""
+    def go(extra: list[str]):
+        return subprocess.run([*cmd, *extra], capture_output=True, text=True, timeout=RUN_TIMEOUT, env=_kit_env())
+
+    if not told:
+        return go([]), False
+    done = go(["--context", str(told)])
+    said = f"{done.stderr}\n{done.stdout}"
+    if done.returncode and "unrecognized arguments" in said and "--context" in said:
+        return go([]), True
+    return done, False
+
+
 def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "") -> dict:
     """Score the job's built resume against its posting with resume-kit (minutes), niced so the rest of the Mac stays
     quick, keep the result and say so in the Activity tab. Never two at once for one job. A failure is logged and
@@ -275,8 +292,14 @@ def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "
         cmd = [*argv, "score", name, "--json", *(["--backend", backend] if backend else [])]
         if shutil.which("nice"):
             cmd = ["nice", "-n", "19", *cmd]
+        # The screener blinds the resume's own location, and a resume says nothing about work authorization: the same
+        # few lines the fit score sends (scorecontext.whereabouts) go beside it, so neither reads as an unmet must-have
+        told = None
+        if about := scorecontext.whereabouts(cfg):
+            told = (pkg.dir / CONTEXT_FILE).resolve()
+            told.write_text(about + "\n", encoding="utf-8")
         try:
-            done = subprocess.run(cmd, capture_output=True, text=True, timeout=RUN_TIMEOUT, env=_kit_env())
+            done, untold = _score(cmd, told)
         except subprocess.TimeoutExpired:
             raise ResumeScoreError(
                 f"`resume score {name}` took over {RUN_TIMEOUT // 60} minutes and was stopped") from None
@@ -291,12 +314,15 @@ def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "
             raise ResumeScoreError(f"`resume score {name}` gave no score: {e}. {why}") from None
         except ValueError:
             raise ResumeScoreError(f"`resume score {name}` printed no JSON: {why}") from None
+        if untold:
+            made["flags"] = [NOT_TOLD, *made["flags"]]
     except ResumeScoreError as e:
         store.log("score", f"Couldn't score the resume for {what}", ok=False, detail=[str(e)], notable=True,
                   by="resume-score", jobs=[job.key])
         raise
     finally:
         (pkg.dir / PID_FILE).unlink(missing_ok=True)
+        (pkg.dir / CONTEXT_FILE).unlink(missing_ok=True)
     keep(store, job.key, made)
     store.log("score", f"Resume score for {what}: {made['score']:.0f}/100, must-haves "
                        f"{made['must_haves_met']}/{made['must_haves_total']}", by="resume-score", jobs=[job.key],

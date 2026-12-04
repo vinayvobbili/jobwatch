@@ -446,9 +446,9 @@ def build(cfg, mode: str | None = None) -> Context:
     elif mode != RESUME:
         ctx.notes.append("no profile.yaml next to the watchlist or in resume-kit's content folder: no facts sent")
     ctx.candidate = candidatefacts.lines(profile, candidatefacts.load(candidatefacts.answers_file(cfg.path)))
-    text = [CANDIDATE_HEADING, *(f"- {x}" for x in ctx.candidate)] if ctx.candidate else []
+    text = _candidate_section(ctx.candidate)
     if mode == RESUME:
-        ctx.text = _scrub("\n".join(text), str(profile.get("name") or "") if isinstance(profile, dict) else "")
+        ctx.text = _as_sent(text, profile)
         return ctx
     ctx.guardrails = ctx.profile.parent / "guardrails.yaml" if ctx.profile else None
     rules = guardrails(ctx.guardrails)
@@ -476,8 +476,26 @@ def build(cfg, mode: str | None = None) -> Context:
         sent = [s.line for s in ctx.stories if s.line]
         if sent:
             text += ([""] if text else []) + [STORIES_HEADING, *sent]
-    ctx.text = _scrub("\n".join(text), str(profile.get("name") or "") if isinstance(profile, dict) else "")
+    ctx.text = _as_sent(text, profile)
     return ctx
+
+
+def _candidate_section(lines: list[str]) -> list[str]:
+    return [CANDIDATE_HEADING, *(f"- {x}" for x in lines)] if lines else []
+
+
+def _as_sent(text: list[str], profile) -> str:
+    return _scrub("\n".join(text), str(profile.get("name") or "") if isinstance(profile, dict) else "")
+
+
+def whereabouts(cfg) -> str:
+    """Where you are based and may work, as the section every scorer gets, and nothing else about you: what the resume
+    score is told beside the built resume (resumescore.py). "" when your files don't say."""
+    from . import candidatefacts, degrees
+
+    profile = candidatefacts.load(degrees.profile_file(cfg.path))
+    lines = candidatefacts.lines(profile, candidatefacts.load(candidatefacts.answers_file(cfg.path)))
+    return _as_sent(_candidate_section(lines), profile)
 
 
 _BUILT: dict[tuple, Context] = {}

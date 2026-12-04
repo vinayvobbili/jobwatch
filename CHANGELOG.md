@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **the resume score listed "based in the United States" as missing**: the screener blinds the resume's own
+  location, and only the fit score was told where you are based and may work. The resume score now sends those same
+  lines (town and state, remote within the US, US work authorization; never your address, status or citizenship). Needs
+  a resume-kit with `resume score --context`; with an older one it scores without and says so.
 - Changed: **the Prepare dialog is headed by its job**: logo, position title, company, location, pay, the fit ring and
   a link to the posting, staying in view while the dialog scrolls. The keyword pass opened from it has the same head.
 - Changed: **a queued job's card has one button for its documents**, reading **Prepare**, or **Review** once a resume

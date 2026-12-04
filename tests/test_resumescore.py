@@ -301,6 +301,39 @@ def test_resume_kit_is_told_where_jobwatchs_own_scorer_is(ctx, kit, monkeypatch,
     assert resumescore.SCORER_ENV not in envs[-1]
 
 
+def test_the_scorer_is_told_where_you_are_based_and_may_work_and_nothing_more(ctx, kit, monkeypatch):
+    """The screener blinds the resume's own location, so "based in the United States" came back as unmet."""
+    cfg, store = ctx
+    (cfg.path.parent / "profile.yaml").write_text("name: Jordan Rivera\ncontact:\n  - jordan@example.com\n"
+                                                  "  - Boulder, CO\nsummary: Pipelines.\n")
+    (cfg.path.parent / "answers.yaml").write_text("work_authorization:\n  authorized_us: true\n"
+                                                  "  sponsorship_now_or_future: false\n  status: made-up status\n")
+    told = []
+
+    def run(argv, **kw):
+        if "--context" in argv:
+            told.append(Path(argv[argv.index("--context") + 1]).read_text())
+        return kit(argv, **kw)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    made = resumescore.run(cfg, store, "c1", backend="local")
+    assert "Based in the United States (Boulder, CO; the state of Colorado)" in told[0]
+    assert "Open to remote work within the United States" in told[0]
+    assert "Authorized to work in the United States; needs no visa sponsorship" in told[0]
+    assert not any(x in told[0] for x in ("jordan@", "Rivera", "made-up status", "Pipelines"))
+    assert resumescore.NOT_TOLD not in made["flags"]
+    assert not (store.package("c1").dir / resumescore.CONTEXT_FILE).exists()
+
+    def older(argv, **kw):  # a resume-kit from before --context
+        if "--context" in argv:
+            return subprocess.CompletedProcess(argv, 2, "", "resume: error: unrecognized arguments: --context x")
+        return kit(argv, **kw)
+
+    monkeypatch.setattr(subprocess, "run", older)
+    made = resumescore.run(cfg, store, "c1")
+    assert made["score"] == 81.4 and made["flags"][0] == resumescore.NOT_TOLD
+
+
 def test_a_second_score_of_the_same_job_is_refused_while_one_runs(ctx, kit):
     cfg, store = ctx
     pkg = store.package("c1")
