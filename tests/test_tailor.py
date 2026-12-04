@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from jobwatch import cli, config, tailor
+from jobwatch import ats, cli, config, tailor
 from jobwatch.autofill import resume_for
 from jobwatch.models import Job
 from jobwatch.store import Store
@@ -27,12 +27,31 @@ class FakeKit:
         self.build_out = build_out
         self.pdf = b"%PDF-1 built"
         self.worded: set[str] | None = set()  # versions with their own headline or summary; None: an older kit
+        self.text = "Jordan Rivera\nExperience\nData Engineer, Globex\n- Built Python pipelines\n"  # pdftotext reads
+        self.terms: list[str] = []  # keywords added to the version (add-term), printed on its skills line
+        self.too_long_with: set[str] = set()  # keywords that make the build miss its page target
 
     def __call__(self, argv, input=None, capture_output=None, text=None, timeout=None, **kw):
         assert kw.get("shell") is not True and isinstance(argv, list) and timeout
+        done = lambda code=0, out="", err="": subprocess.CompletedProcess(argv, code, out, err)  # noqa: E731
+        if Path(argv[0]).name == "pdftotext":  # the keyword pass reads the built PDF
+            return done(out=self.text + ("Skills\n" + ", ".join(self.terms) + "\n" if self.terms else ""))
         self.calls.append((argv, input))
         verb = argv[1]
-        done = lambda code=0, out="", err="": subprocess.CompletedProcess(argv, code, out, err)  # noqa: E731
+        if verb == "plan-terms":
+            return done(out=json.dumps([{"term": a["term"], "line": "skills_data", "before": "Python, SQL",
+                                         "after": f"Python, SQL, {a['term']}"} for a in json.loads(input)]))
+        if verb == "add-term":
+            term = argv[3]
+            if "--remove" in argv:
+                self.terms.remove(term)
+                return done(out=f"Took {term} off")
+            self.terms.append(term)
+            return done(out=json.dumps([{"term": term, "line": "skills_data", "before": "Python, SQL",
+                                         "after": f"Python, SQL, {term}"}]))
+        if verb == "build" and self.too_long_with & set(self.terms):
+            (Path(argv[argv.index("--out") + 1]) / f"{self.output(argv[2])}.spill.pdf").write_bytes(b"%PDF-1 long")
+            return done(1, f"{argv[2]}: 3 page(s)\n  spills onto page 3:\n", "")
         if verb == "list":
             assert argv[2:] == ["--json"]
             return done(out=json.dumps([{"name": v, "title": "A title", "output": self.output(v), "posting": "",
@@ -47,7 +66,7 @@ class FakeKit:
                 return done(1, err=self.build_err)
             out = Path(argv[argv.index("--out") + 1])
             pdf = out / f"{self.output(argv[2])}.pdf"
-            pdf.write_bytes(self.pdf)
+            pdf.write_bytes(self.pdf + ", ".join(self.terms).encode())
             summary = self.build_out or f"{argv[2]}: 2 page(s) -> {pdf}\n"
             return done(self.build_code, summary, self.build_err)
         raise AssertionError(argv)
@@ -351,3 +370,28 @@ def test_command_line_and_mcp(watchlist, web, kit, capsys, monkeypatch):
         mcp.tailor_resume("c1")
     with pytest.raises(SystemExit, match="resume-kit"):
         cli.main(["-c", str(watchlist), "tailor", "c1"])
+
+
+def test_tailoring_ends_with_a_keyword_pass_whose_supported_keyword_one_click_adds(ctx, kit, watchlist):
+    """A fact shows RAG in other words: adding it confirms it from that fact, puts it on the version and rebuilds;
+    a keyword that makes the resume miss its page target is taken off again."""
+    cfg, store = ctx
+    (watchlist.parent / "profile.yaml").write_text(
+        "roles:\n  - title: Data Engineer\n    org: Globex\n    bullets:\n"
+        "      b_search: Built semantic search over FAISS for support tickets\n")
+    first = ats.tailor_and_check(cfg, store, "c1")["keywords"]
+    rag = next(m for m in first["missing"] if m["term"] == "RAG and vector search")
+    assert rag["sort"] == "supported" and rag["evidence"][0]["id"] == "b_search"
+    assert rag["evidence"][0]["how"] == "other words" and rag["plan"]["after"].endswith(rag["add"])
+    assert next(m for m in first["missing"] if m["term"] == "AI agents")["sort"] == "ask"
+    got = ats.act(cfg, store, "c1", "add", "RAG and vector search")
+    add = next(argv for argv, _ in kit.calls if argv[1] == "add-term")
+    assert add[3] == rag["add"] and add[add.index("--backed-by") + 1] == "b_search"
+    assert kit.terms == [rag["add"]] and "RAG and vector search" in {f["term"] for f in got["found"]}
+    assert got["before"]["found"] == first["found_n"] and got["found_n"] == first["found_n"] + 1
+    with pytest.raises(ValueError, match="confirm it in your own words"):
+        ats.act(cfg, store, "c1", "add", "AI agents")  # nothing shows it: only the person's words can
+    kit.too_long_with = {"AI agents"}
+    with pytest.raises(tailor.TailorError, match="taken off again"):
+        ats.act(cfg, store, "c1", "confirm", "AI agents", said="Built triage agents with tool calling at Globex")
+    assert kit.terms == [rag["add"]]

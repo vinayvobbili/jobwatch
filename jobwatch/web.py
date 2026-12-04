@@ -2681,6 +2681,19 @@ class App:
                 raise ApiError(str(e)) from None
         return self._with_store(run)
 
+    def post_ats_term(self, body) -> dict:
+        """What the person chose for one missing keyword (add, confirm with their own words, remove, ignore, gap,
+        undo; see ats.act), then the check again. Adding rebuilds the resume: seconds."""
+        def run(cfg, store):
+            try:
+                return ats.act(cfg, store, str(body.get("key") or ""), str(body.get("action") or ""),
+                               str(body.get("term") or ""), said=str(body.get("said") or ""))
+            except KeyError as e:
+                raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
+            except ValueError as e:
+                raise ApiError(str(e)) from None
+        return self._with_store(run)
+
     def get_cover(self, q) -> dict:
         """A job's saved cover letter versions (see cover.py), and the tones to pick from."""
         key = (q.get("key") or [""])[0]
@@ -3338,6 +3351,7 @@ ROUTES = {
     ("GET", "/api/story"): App.get_story,
     ("POST", "/api/tailor"): App.post_tailor,
     ("GET", "/api/ats"): App.get_ats,
+    ("POST", "/api/ats/term"): App.post_ats_term,
     ("GET", "/api/prepare"): App.get_prepare,
     ("POST", "/api/resume-score"): App.post_resume_score,
     ("POST", "/api/cover/keep"): App.post_cover_keep,

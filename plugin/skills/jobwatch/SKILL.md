@@ -66,7 +66,9 @@ after, then `find_board` and `add_board` for each company, which creates the fil
    never left out, so ask the client's name before applying. `set_company_staffing` marks a company a staffing
    firm, or takes the mark off, only when the user says so. `get_job` gives a
    posting's full text for tailoring a resume. With resume-kit installed, `tailor_resume` builds a resume for
-   one job and keeps it with the application (the browser extension attaches it); the user reviews the PDF
+   one job and keeps it with the application (the browser extension attaches it), and ends with a keyword pass:
+   for each missing keyword ask the user, then `set_keyword` (add only one their facts show or they confirm in
+   their own words; never invent one, and never call the figure a pass); the user reviews the PDF
    before applying.
 5. **Record what happened.** After the user submits, `mark_job` with `applied`, and
    `save_application_package` with the resume and answers they sent. Later stages are `screening`,

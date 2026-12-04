@@ -1590,6 +1590,36 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 .ats-miss { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 9px; border-radius: 999px; font-size: 12.5px;
   font-weight: 600; color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); }
+/* The keyword pass in its dialog: the figure, the hard requirements, then one row per missing keyword to decide on. */
+.tailor.ats-full { display: block; border: 0; padding: 0; background: none; }
+.ats-groups { display: flex; flex-direction: column; gap: 14px; }
+.ats-fig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 14.5px; }
+.ats-num { font-size: 26px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ats-num b { font-size: 34px; font-weight: 800; background: var(--grad); -webkit-background-clip: text; background-clip: text;
+  color: transparent; }
+.ats-must { padding: 1px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--good);
+  background: color-mix(in srgb, var(--good) 12%, transparent); }
+.ats-must.short { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.ats-group h5 { margin: 0 0 6px; font-size: 13px; letter-spacing: .02em; }
+.ats-hrow { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; font-size: 13.5px; }
+.ats-pill { flex: none; min-width: 46px; text-align: center; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: .05em; line-height: 18px; color: var(--pc);
+  background: color-mix(in srgb, var(--pc) 13%, transparent); }
+.ats-pill.good { --pc: var(--good); } .ats-pill.bad { --pc: var(--bad); } .ats-pill.warn { --pc: var(--warn); }
+.ats-row { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px;
+  background: var(--panel-solid); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+.ats-term { display: flex; align-items: baseline; gap: 8px; }
+.ats-ev { padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--good) 45%, var(--line)); line-height: 1.45; }
+.ats-how { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 750;
+  color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); cursor: help; }
+.ats-plan { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+.ats-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ats-acts input { flex: 1 1 320px; min-width: 220px; margin: 0; }
+.ats-err:empty { display: none; }
+.ats-quiet .ats-chip { display: inline-flex; align-items: baseline; gap: 4px; margin: 0 12px 4px 0; font-size: 13px; }
+.ats-undo { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--accent); cursor: pointer; }
+.ats-undo:hover { text-decoration: underline; }
 .gaps { font-size: 13.5px; color: var(--muted); margin: 2px 0 4px; }
 .gaps b { color: var(--text); font-weight: 600; }
 /* A fit's gaps, one per bullet in the Gaps row's rose (--rc; the same rose in Details and Comps); a long list on a card
@@ -5720,18 +5750,21 @@ function showAts(key, now) {
 function showResumeScore(key, now) {
   document.querySelectorAll(`.docscores[data-docs="${CSS.escape(key)}"]`).forEach(el => el.setScore(now));
 }
-// The last ATS check kept for a job (prepare.saved_ats): "ATS 47%" in the scores' bands, "older" once the posting or the
-// resume has changed since. Nothing without a check or for a posting that names no keywords. It opens the missing words.
+// The last ATS check kept for a job (prepare.saved_ats): "Keywords 7/12" (x of y real keywords; its color from the score,
+// must-haves counting double), "older" once the posting or the resume has changed since. Nothing without a check or for
+// a posting that names no keywords. It opens the keyword pass. Never a percentage to pass: no ATS has one.
 function atsBadge(ats, key) {
   if (!ats || ats.score == null) return null;
-  const total = ats.found.length + ats.missing.length, day = String(ats.at || "").slice(0, 10);
+  const f = atsFigures(ats), day = String(ats.at || "").slice(0, 10);
   return h("button", { class: `rscore ats ${fitClass(ats.score)}` + (ats.older ? " older" : ""), type: "button", "data-atsb": key,
-    title: `ATS keyword check: ${ats.score}%, with ${ats.found.length} of the posting's ${total} keywords in the resume's text ` +
-      `(must-haves count double)${day ? `, checked ${fmtDay(day)}` : ""}. It only looks for the words, the way an applicant ` +
-      "tracking system's parser does; the resume score is a screener's judgement of what the resume shows." +
-      (ats.older ? " Older: the posting or the resume has changed since." : "") + " Click for the missing words.",
+    title: `Keyword pass: ${f.found} of the posting's ${f.total} real keywords in the resume's text` +
+      (f.must[1] ? `, must-haves ${f.must[0]} of ${f.must[1]}` : "") + (day ? `, checked ${fmtDay(day)}` : "") +
+      (f.todo ? `; ${f.todo} missing to decide on` : "") + (f.short ? `; ${f.short} hard requirement(s) you fall short of` : "") +
+      ". It looks for the words the way an applicant tracking system's parser does; recruiters search by them, and there's " +
+      "no score to pass. The resume score is a screener's judgement of what the resume shows." +
+      (ats.older ? " Older: the posting or the resume has changed since." : "") + " Click for the keyword pass.",
     onclick: e => { e.stopPropagation(); openAts(key, ats); } },
-    icon("search", 12), `ATS ${ats.score}%`, ats.older ? h("small", {}, "older") : null);
+    icon("search", 12), `Keywords ${f.found}/${f.total}`, ats.older ? h("small", {}, "older") : null);
 }
 // The kept check in a large dialog: the missing words, what would trip a parser, and Check again. Esc closes it.
 function openAts(key, ats) {
@@ -5739,7 +5772,7 @@ function openAts(key, ats) {
   const shade = h("div", { class: "overlay story-shade ats-shade", style: "display:flex",
     onclick: e => { if (e.target === shade) close(); } });
   const box = h("div", { class: "dialog story-dialog ats-dialog", role: "dialog", "aria-modal": "true",
-    "aria-label": "ATS keyword check", tabindex: "-1" });
+    "aria-label": "Keyword pass", tabindex: "-1" });
   const close = () => {
     shade.remove(); document.removeEventListener("keydown", keys, true);
     // back to the badge it was opened from (drawn again if the check was)
@@ -5747,7 +5780,7 @@ function openAts(key, ats) {
   };
   const keys = e => { if (e.key === "Escape") { e.stopImmediatePropagation(); close(); } else if (e.key === "Tab") trapTab(box, e); };
   document.addEventListener("keydown", keys, true);
-  const panel = atsPanel({ key, prepare: { ats } });
+  const panel = atsPanel({ key, prepare: { ats } }, true);
   panel.restore();
   const again = h("button", { class: "btn", type: "button", title: "Read the job's resume again and check it against the posting. " +
     "On this computer; nothing is changed." }, icon("refresh", 13), "Check again");
@@ -5759,10 +5792,10 @@ function openAts(key, ats) {
     again.disabled = false;
     fill(again, icon("refresh", 13), "Check again");
   };
-  box.append(h("div", { class: "sd-head" }, icon("search", 18), h("h2", {}, "ATS keyword check"), closeButton(close)),
+  box.append(h("div", { class: "sd-head" }, icon("search", 18), h("h2", {}, "Keyword pass"), closeButton(close)),
     h("div", { class: "sd-body" },
-      h("p", { class: "muted small" }, "Which of the posting's keywords the resume's text shows, read the way an applicant tracking " +
-        "system's parser reads it. A missing word is a prompt to look, not an order."),
+      h("p", { class: "muted small" }, "Which of the posting's real keywords the resume's text shows, read the way an applicant " +
+        "tracking system's parser reads it, and what to do about each missing one."),
       panel.el, h("div", { class: "row", style: "margin-top:14px" }, again)));
   shade.append(box);
   document.body.append(shade);
@@ -7352,30 +7385,146 @@ function tailorPanel(job) {
   return { el: out, run };
 }
 
-// The ATS step: which of the posting's keywords this job's resume doesn't show, read from the PDF's text the way a
-// parser reads it (see ats.py), and what would trip the parser. Local; nothing is changed.
-function atsPanel(job) {
-  const out = h("div", { class: "tailor ats", hidden: true, "data-step": "ats" });
+// The ATS step: the keyword pass of this job's resume (ats.py, atsterms.py, hardreqs.py), read from the PDF's text the
+// way a parser reads it. "x of y real keywords" (and where it started), the hard requirements a form screens on, and
+// each missing keyword by what to do about it: one your facts show is added with a click (resume-kit puts it on a
+// skills line and rebuilds, within the page target); one nothing shows asks whether it's true of you, and only your
+// own words add it; or it's a real gap, or no real requirement (ignored, and remembered). Never a pass or a fail:
+// there's no keyword score to pass. `full` (the dialog) shows all of it; the Prepare step a summary and a button.
+const ATS_HARD = { meets: ["ok", "good"], short: ["short", "bad"], check: ["check", "warn"] };
+const ATS_KIND = { must: "asked for", nice: "nice to have", mentioned: "mentioned" };
+// {found, total, must: [found, total], todo: missing keywords to decide on, short: hard requirements you fall short of}
+function atsFigures(r) {
+  const real = [...(r.found || []), ...(r.missing || [])], musts = real.filter(m => m.kind === "must");
+  return { found: r.found_n ?? (r.found || []).length, total: r.total ?? real.length,
+    must: [musts.filter(m => (r.found || []).includes(m)).length, musts.length],
+    todo: (r.missing || []).filter(m => m.sort === "supported" || m.sort === "ask" || !m.sort).length,
+    short: (r.hard || []).filter(x => x.status === "short").length };
+}
+function atsPanel(job, full = false) {
+  const out = h("div", { class: "tailor ats" + (full ? " ats-full" : ""), hidden: true, "data-step": "ats" });
+  const keep = r => {
+    job.prepare = { ...job.prepare, ats: { ...r, at: new Date().toISOString(), older: false } };
+    showAts(job.key, job.prepare.ats);
+  };
+  // one choice about one keyword, then the check again; an error stays on the keyword's row until the next try
+  const choose = async (btn, row, action, term, said = "", word = "Saving…") => {
+    const label = [...btn.childNodes], err = row.querySelector(".ats-err");
+    out.querySelectorAll("button, input").forEach(b => { b.disabled = true; });
+    const stop = buttonBusy(btn, word, action === "add" || action === "confirm" ? { usual: "ats-add" } : {});
+    try {
+      const r = await api("/api/ats/term", { key: job.key, action, term, said });
+      stop(true); keep(r); draw(r);
+      const back = { add: "remove", confirm: "remove", ignore: "undo", gap: "undo" }[action];
+      const said_ = { add: `Added ${r.did.term}: the resume was rebuilt`, confirm: `Added ${term} in your words: the resume was rebuilt`,
+        ignore: `${term} no longer counts at this job`, gap: `${term} is marked a real gap`,
+        remove: `Took ${term} off the resume`, undo: `${term} counts again` }[action];
+      toast(said_, back ? async () => {
+        try { const again = await api("/api/ats/term", { key: job.key, action: back, term: r.did.term || term }); keep(again); draw(again); }
+        catch (e) { toast(e.message, null, "bad"); }
+      } : null, "", "Undo", 8000);
+    } catch (e) {
+      stop(false); fill(btn, ...label);
+      out.querySelectorAll("button, input").forEach(b => { b.disabled = false; });
+      if (err) err.textContent = e.message;
+    }
+  };
+  const figure = r => {
+    const f = atsFigures(r), was = r.before || (r.first && (r.first.found !== f.found || r.first.total !== f.total) ? r.first : null);
+    return h("div", { class: "ats-fig" },
+      h("span", { class: "ats-num" }, h("b", {}, f.found), ` of ${f.total}`),
+      h("span", {}, "real keywords in the resume's text",
+        was ? h("span", { class: "muted" }, ` · ${r.before ? "before" : "first check"}: ${was.found} of ${was.total}`) : null),
+      f.must[1] ? h("span", { class: "ats-must" + (f.must[0] < f.must[1] ? " short" : ""),
+        title: "Keywords the posting's requirement lines ask for" }, `must-haves ${f.must[0]} of ${f.must[1]}`) : null);
+  };
+  const hard = r => (r.hard || []).length ? h("div", { class: "ats-group ats-hard" },
+    h("h5", {}, "Hard requirements a form can screen on", h("span", { class: "muted small" }, " · answer these truthfully on the form")),
+    r.hard.map(x => h("div", { class: "ats-hrow" }, h("span", { class: `ats-pill ${ATS_HARD[x.status][1]}` }, ATS_HARD[x.status][0]),
+      h("span", {}, h("b", {}, x.what), `: asks ${x.asks}`, h("span", { class: "muted" }, ` · you: ${x.you}`))))) : null;
+  const evidence = m => (m.evidence || []).map(e => h("div", { class: "ats-ev small" },
+    h("span", { class: "ats-how", title: { "same words": "The fact says it in these words; the version left it out",
+      "other words": "The fact shows it in other words: narrower work that implies it", confirmed: "You confirmed it before" }[e.how] || "" }, e.how),
+    e.where ? h("b", {}, e.where + ": ") : null, e.text));
+  const supported = m => {
+    const row = h("div", { class: "ats-row" });
+    const add = h("button", { class: "btn primary", type: "button", title: `Put ${m.add} on the version's skills line and rebuild the PDF ` +
+      "(resume-kit; it stays within the page target or comes off again)" }, icon("plus", 13), `Add ${m.add}`);
+    add.onclick = () => choose(add, row, "add", m.term, "", "Adding…");
+    fill(row, h("div", { class: "ats-term" }, h("span", { class: "ats-miss" }, m.term), h("span", { class: "muted small" }, ATS_KIND[m.kind])),
+      evidence(m),
+      m.plan ? h("div", { class: "ats-plan small" }, h("span", { class: "muted" }, "would print: "), m.plan.after) : null,
+      h("div", { class: "ats-acts" }, add, ignoreBtn(row, m)), h("div", { class: "ats-err problems" }));
+    return row;
+  };
+  const ignoreBtn = (row, m) => {
+    const b = h("button", { class: "btn ghost", type: "button", title: "It's no real requirement of this posting (a team's name, a word " +
+      "the counter got wrong): stop counting it here, and remember it" }, "Not a requirement");
+    b.onclick = () => choose(b, row, "ignore", m.term);
+    return b;
+  };
+  const ask = m => {
+    const row = h("div", { class: "ats-row" });
+    const words = h("input", { type: "text", maxlength: 300, "aria-label": `Where and how ${m.term} is true of you`,
+      placeholder: "If it's true of you: where and how, in your own words" });
+    const yes = h("button", { class: "btn", type: "button", title: "Your words become the fact that backs it, and it goes on the " +
+      "version's skills line; nothing is added without them" }, "Add with my words");
+    yes.onclick = () => {
+      if (words.value.trim().split(/\s+/).length < 3) { row.querySelector(".ats-err").textContent = "Say where and how, in a few words."; return words.focus(); }
+      choose(yes, row, "confirm", m.add || m.term, words.value.trim(), "Adding…");
+    };
+    words.onkeydown = e => { if (e.key === "Enter") yes.click(); };
+    const no = h("button", { class: "btn ghost", type: "button", title: "Not true of you: a real gap, kept apart (for every job)" }, "Not true of me");
+    no.onclick = () => choose(no, row, "gap", m.term);
+    fill(row, h("div", { class: "ats-term" }, h("span", { class: "ats-miss" }, m.term),
+      h("span", { class: "muted small" }, `${ATS_KIND[m.kind]} · ${m.count}× in the posting`)),
+      h("div", { class: "ats-acts" }, words, yes, no, ignoreBtn(row, m)), h("div", { class: "ats-err problems" }));
+    return row;
+  };
+  const undoList = (title, rows) => rows.length ? h("div", { class: "ats-group ats-quiet" }, h("h5", {}, title),
+    rows.map(m => {
+      const row = h("span", { class: "ats-chip" }), b = h("button", { class: "ats-undo", type: "button", title: "Count it again" }, "undo");
+      b.onclick = () => choose(b, row, "undo", m.term);
+      fill(row, m.term, " ", b, h("span", { class: "ats-err problems" }));
+      return row;
+    })) : null;
   const draw = r => {
     out.hidden = false;
-    out.dataset.tone = r.error || (r.checks && (r.checks.length || r.score < 70)) ? "warn" : "ok";
-    fill(out,
-      r.older ? h("div", { class: "small muted" }, `Checked ${String(r.at || "").slice(0, 10)}. The posting or the resume has ` +
-        "changed since: check it again.") : null,
-      r.error ? h("span", { class: "problems" }, r.error) : [
-        h("span", { class: "badge" + (out.dataset.tone === "warn" ? " warn" : "") },
-          r.score == null ? "no keywords" : `ATS ${r.score}% · ${r.found.length} of ${r.found.length + r.missing.length}`),
-        h("span", { class: "small" }, `${r.file}${r.tailored ? "" : " (general resume, not tailored)"}`),
-        r.missing.length ? h("div", { class: "review small" }, "Missing from its text: ",
-          r.missing.map(m => h("span", { class: "ats-miss", title: `${m.count}× in the posting` }, m.term + (m.kind === "must" ? " *" : ""))),
-          h("span", { class: "muted" }, " (* asked for). Add one only where it's true of you.")) : null,
-        r.checks.length ? h("div", { class: "problems" }, r.checks.join("\n")) : null]);
+    const f = r.error ? null : atsFigures(r);
+    out.dataset.tone = r.error || r.checks?.length || f.todo || f.short ? "warn" : "ok";
+    if (r.error) return fill(out, h("span", { class: "problems" }, r.error));
+    const by = s => (r.missing || []).filter(m => (m.sort || "ask") === s);
+    const stale = r.older ? h("div", { class: "small muted" }, `Checked ${String(r.at || "").slice(0, 10)}. The posting or the resume has ` +
+      "changed since: check it again.") : null;
+    const file = h("span", { class: "small" }, `${r.file}${r.tailored ? "" : " (general resume, not tailored)"}`);
+    const parser = r.checks.length ? h("div", { class: "problems" }, r.checks.join("\n")) : null;
+    if (r.score == null) return fill(out, stale, h("span", { class: "badge" }, "no keywords"), file, parser);
+    if (!full) {
+      const counts = [[by("supported").length, "your facts show"], [by("ask").length, "to ask you"],
+        [f.short, "hard requirement" + (f.short === 1 ? "" : "s") + " short"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
+      return fill(out, stale, h("span", { class: "badge" + (out.dataset.tone === "warn" ? " warn" : "") }, `${f.found} of ${f.total} keywords`),
+        file, counts.length ? h("span", { class: "small" }, counts.join(" · ")) : null,
+        h("button", { class: "open", type: "button", onclick: () => openAts(job.key, job.prepare?.ats || r) },
+          f.todo ? "Go through the missing keywords ↗" : "Open the keyword pass ↗"), parser);
+    }
+    const sup = by("supported"), asks = by("ask");
+    fill(out, stale, h("div", { class: "ats-groups" }, figure(r), file, hard(r),
+      sup.length ? h("div", { class: "ats-group" }, h("h5", {}, "Missing, but your facts show it"), sup.map(supported)) : null,
+      asks.length ? h("div", { class: "ats-group" }, h("h5", {}, "Missing, and nothing in your facts shows it: is it true of you?"),
+        asks.map(ask)) : null,
+      !sup.length && !asks.length && (r.missing || []).length === by("gap").length ?
+        h("p", { class: "small" }, "Nothing left to decide: every keyword is in the resume, a real gap or ignored.") : null,
+      undoList("Real gaps (not true of you)", by("gap")), undoList("Not counted (no real requirement)", r.ignored || []),
+      r.found.length ? h("div", { class: "ats-group ats-quiet" }, h("h5", {}, "In the resume"),
+        h("div", { class: "small" }, r.found.map(x => x.term).join(", "))) : null,
+      parser,
+      h("p", { class: "muted small" }, "Application systems screen people out on the form's questions (the hard requirements); " +
+        "keywords decide where a recruiter's search ranks you. There's no keyword score to pass. Add a keyword only where it's true of you.")));
   };
   const run = async () => {
     try {
       const r = await api("/api/ats?key=" + encodeURIComponent(job.key));
-      job.prepare = { ...job.prepare, ats: { ...r, at: new Date().toISOString(), older: false } };
-      showAts(job.key, job.prepare.ats);
+      keep(r);
       draw(r);
       return [out.dataset.tone, r.score == null ? "ATS: no keywords" : "ATS check", r.checks.join(" ")];
     } catch (e) { draw({ error: e.message }); return ["err", "ATS check failed", e.message]; }
@@ -7485,7 +7634,7 @@ function coverPanel(job) {
 // each chip is a toggle that opens its result in a panel under the row (one at a time, scrolling inside itself, so a
 // long error or a whole cover letter never stretches the card). A step that can't run (resume-kit isn't set up, no
 // model, no posting text) says why in its own panel, and the steps after it still run. Once an ATS check has a
-// percentage, its one place is the badge beside the resume score (atsBadge), and the ATS chip steps aside. Returns
+// figure, its one place is the badge beside the resume score (atsBadge), and the ATS chip steps aside. Returns
 // [documents, results]: the chips with their button, for the card's foot (preparedFoot), and the panels under it.
 // The same job object gets the same button and panel back when its card is drawn again (a re-sort, a score arriving),
 // so an open panel, and a letter being edited in it, survive the redraw; so does a job whose work is still running.
@@ -7530,7 +7679,7 @@ function prepareButton(job) {
     for (const [id, , p] of steps) {
       const c = chipOf(id), shown = open === id && !p.el.hidden;
       c.disabled = p.el.hidden;
-      // a step that hasn't run has nothing to show or fold; a check with a percentage is shown by its badge instead
+      // a step that hasn't run has nothing to show or fold; a check with a figure is shown by its badge instead
       c.hidden = (c.disabled && c.dataset.state === "wait")
         || (id === "ats" && ["ok", "warn"].includes(c.dataset.state) && job.prepare?.ats?.score != null);
       c.setAttribute("aria-expanded", String(shown));
@@ -7694,7 +7843,7 @@ function openPrepare(ctl) {
   };
   const rows = () => {
     const s = state, r = s.resume, a = s.ats, c = s.cover, sc = s.score.score, old = s.score.older_score;
-    const total = a && a.score != null ? a.found.length + a.missing.length : 0;
+    const af = a && a.score != null ? atsFigures(a) : null;
     return [
       row("tailor", "file", "Tailored resume",
         "resume-kit picks and orders your confirmed facts by what this posting asks for, and builds the PDF.",
@@ -7709,10 +7858,12 @@ function openPrepare(ctl) {
         "Which of the posting's keywords the resume's text shows, the way an applicant tracking system reads it.",
         !a ? ["none", "Not checked"] : a.score == null ? ["ok", "The posting names no keywords"]
           : [a.older ? "old" : fitClass(a.score) === "lo" ? "low" : "ok",
-            `ATS ${a.score}% · ${a.found.length} of ${total} · ${a.older ? "older: the posting or resume changed" : `checked ${day(a.at)}`}`],
+            `${af.found} of ${af.total} real keywords` + (af.todo ? ` · ${af.todo} to decide on` : "") +
+            ` · ${a.older ? "older: the posting or resume changed" : `checked ${day(a.at)}`}`],
         [a ? "A new check replaces this result." : "Replaces nothing.", r ? "" : "With no tailored resume it reads your general one."],
         [runButton("ats", a ? "Check again" : "Check keywords", "Read the resume and check it; nothing is changed"),
-          a && a.score != null ? openButton("ats", "Missing words", "The words found missing", () => openAts(key, a)) : null]),
+          af ? openButton("ats", "Keyword pass", "The missing keywords, and what to do about each: add one your facts show, " +
+            "confirm one in your words, or mark it a gap or no requirement", () => openAts(key, a)) : null]),
       row("score", "gauge", "Resume score",
         "A screener's judgement of the built resume against the posting: a score and the must-haves it doesn't see.",
         sc ? ["ok", `Resume ${sc.score}/100 · ${sc.met} of ${sc.total} must-haves${sc.date ? ` · scored ${fmtDay(sc.date)}` : ""}`]

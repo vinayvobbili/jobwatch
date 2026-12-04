@@ -17,7 +17,9 @@
   `list_queued_jobs` and `list_applications` also give its `sources`, every way it was seen with when, and
   `ingested`, when jobwatch first recorded it), `get_company`,
   `tailor_resume` (with [resume-kit](https://github.com/vinayvobbili/resume-kit): a resume built for one job and
-  kept as its resume), `rate_contact`, `add_contact` and `remove_contact` (someone you know who isn't a LinkedIn
+  kept as its resume, ending with its keyword pass), `set_keyword` (what the person decided about one missing
+  keyword: add one their facts show, confirm one in their own words, take one off, ignore one, mark a real gap, or
+  undo), `rate_contact`, `add_contact` and `remove_contact` (someone you know who isn't a LinkedIn
   connection, added by hand), `read_profile` (the roles on a LinkedIn experience page whose text you pasted: who the
   interviewer is; it never fetches linkedin.com)
 - **What was sent:** `save_application_package`, `get_application_package`, `find_past_answers`,

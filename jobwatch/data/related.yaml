@@ -1,0 +1,41 @@
+# A keyword that a fact can show in other words: "fine-tuned a reranker" is machine learning, "EKS" is Kubernetes.
+# Keyed by the skills catalog's id (learning.yaml) or, for a keyword the catalog doesn't know, by the keyword in
+# lowercase. Each pattern is narrower work that implies the keyword (case-insensitive). The ATS check (atsterms.py)
+# offers such a fact as evidence; the person still decides whether the keyword is true of them.
+ml: ['fine-?tun\w*', 'reranker', '\bclassifier', 'trained (?:a |the |our )?(?:\w+ )?models?', 'model training',
+     'PyTorch', 'TensorFlow', 'scikit-learn', '\bXGBoost\b', '\bembeddings?\b', 'recommendation (?:model|system)',
+     'anomaly detection model', 'neural net', 'deep learning', '\bNLP\b', 'computer vision', 'feature engineering']
+llm: ['\bGPT', '\bClaude\b', '\bLlama\b', '\bGemini\b', 'prompt (?:engineering|design)', 'fine-?tun\w* (?:an? )?\w*\s?model',
+      'language model', '\bRAG\b', 'retrieval[- ]augmented', 'transformer']
+agents: ['LangChain', 'LangGraph', 'tool[- ]calling', 'function calling', 'autonomous (?:triage|workflow)', '\bMCP\b']
+rag: ['vector (?:database|index|store)', 'semantic search', 'reranker', 'FAISS', 'pgvector', 'Pinecone', 'Chroma']
+mlops: ['model (?:registry|monitoring|serving|deployment)', 'MLflow', 'Kubeflow', 'SageMaker', 'Vertex AI',
+        'evaluation (?:harness|pipeline)', 'feature store']
+pytorch: ['\btorch\b']
+nlp: ['text classification', 'named entity', 'tokeniz', 'language model', 'transformer', 'sentiment']
+distributed: ['Kafka', 'Spark', '\bgRPC\b', 'microservices', 'sharding', 'consensus', 'horizontally scal\w+',
+              'multi-region', 'event[- ]driven']
+kubernetes: ['\bHelm\b', '\bpods?\b', 'service mesh', '\bIstio\b']
+docker: ['Kubernetes', '\bK8s\b', '\bECS\b', 'Fargate', '\bpodman\b']
+cicd: ['Jenkins', 'GitHub Actions', 'CircleCI', 'Argo ?CD', 'build pipelines?', 'deploy(?:ment)? pipelines?', 'release pipelines?']
+terraform: ['CloudFormation', 'Pulumi', '\bCDK\b', 'Ansible']
+observability: ['Datadog', 'New Relic', '\bSLOs?\b', 'tracing', 'dashboards?', 'alerting']
+sql: ['MySQL', 'Postgres', 'BigQuery', 'Redshift', 'SQLite', 'queries']
+kafka: ['Kinesis', 'Pub/?Sub', 'event stream', 'streaming pipeline']
+linux: ['\bbash\b', 'shell scripting', '\bUbuntu\b', '\bRHEL\b', 'systemd', '\bUnix\b']
+aws: ['\bEC2\b', '\bS3\b', '\bLambda\b', '\bIAM\b', 'CloudTrail', 'GuardDuty', '\bEKS\b', 'SageMaker', 'Bedrock']
+gcp: ['BigQuery', '\bGKE\b', 'Vertex AI', 'Cloud Run']
+azure: ['Entra', '\bAKS\b', 'Azure AD', 'Sentinel']
+cloud_security: ['\bIAM\b', 'GuardDuty', 'Security Hub', '\bSCPs?\b', 'CloudTrail', 'Wiz\b', 'Prisma Cloud']
+incident_response: ['incident', 'postmortem', 'on-call', 'triage', 'forensic']
+threat_modeling: ['STRIDE', 'attack (?:tree|surface)', 'abuse case']
+appsec: ['\bSAST\b', '\bDAST\b', 'secure code', 'dependency scanning', 'secret scanning', 'OWASP']
+project_management: ['roadmap', 'milestones', 'stakeholders', 'delivered .* on time', 'program']
+python: ['Django', 'Flask', 'FastAPI', 'pandas', 'NumPy', 'PyTorch', 'scikit-learn', '\bpytest\b']
+java: ['Spring Boot', '\bJVM\b', 'Kotlin']
+typescript: ['\bReact\b', 'Node\.js', 'Next\.js', 'Angular']
+automation: ['automated', 'automat\w+', 'scripts?\b', 'pipelines?']
+security: ['\bSOC\b', 'SIEM', 'detection', 'vulnerabilit', 'threat', 'incident response']
+cloud: ['\bAWS\b', '\bGCP\b', 'Azure', 'Google Cloud']
+apis: ['\bREST\b', '\bAPIs?\b', 'GraphQL', '\bgRPC\b', 'webhooks?']
+api: ['\bREST\b', '\bAPIs?\b', 'GraphQL', '\bgRPC\b', 'webhooks?']

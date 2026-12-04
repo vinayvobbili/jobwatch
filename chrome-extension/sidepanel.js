@@ -394,19 +394,21 @@
   function atsShown(r) {
     resultState = { kind: 'ats', ...r };
     $('where').textContent = `${r.title} at ${r.company}`;
-    const total = r.found.length + r.missing.length;
+    const total = r.total ?? r.found.length + r.missing.length;
     const good = r.score != null && r.score >= 70 && !r.checks.length;
+    const decide = (r.missing || []).filter((m) => m.sort === 'supported' || m.sort === 'ask').length;
     const kws = (list) => h('div', { class: 'kws' }, list.map((m) => h('span', { class: `kw${m.kind === 'must' ? ' must' : ''}`, title: `${m.count}x in the posting`, textContent: m.term + (m.kind === 'must' ? ' *' : '') })));
     view(
       h('div', { class: 'scroll' },
         h('div', { class: 'rows' },
-          h('div', { id: 'ats-score', class: `pill${good ? '' : ' cloud'}`, textContent: r.score == null ? 'The posting names no keywords to check.' : `ATS ${r.score}%: ${r.found.length} of ${total} keywords found` }),
+          h('div', { id: 'ats-score', class: `pill${good ? '' : ' cloud'}`, textContent: r.score == null ? 'The posting names no keywords to check.' : `${r.found_n ?? r.found.length} of ${total} real keywords in the resume` }),
           jobNote(r),
           h('div', { class: 'row' }, h('div', { class: 'q', textContent: 'Resume checked' }),
             h('div', { id: 'ats-file', class: 'meta', textContent: `${r.file}${r.tailored ? ', tailored for this job' : ", your general resume (not tailored for this job)"}` }),
             !r.tailored && r.can_tailor ? h('button', { id: 'ats-tailor', class: 'small', textContent: 'Tailor a resume for this job, then check it', onclick: tailorThenCheck }) : null),
           r.missing.length ? h('div', { class: 'row' }, h('div', { class: 'q', textContent: "What a screener would miss" }), kws(r.missing),
-            h('div', { class: 'meta', textContent: "* is asked for in the posting. Add a keyword only where it is true of you." })) : null,
+            h('div', { class: 'meta', textContent: "* is asked for in the posting. Add a keyword only where it is true of you." +
+              (decide ? ` ${decide} to decide on: open the job's Keyword pass in jobwatch to add the ones your facts show.` : '') })) : null,
           r.found.length ? h('div', { class: 'row' }, h('div', { class: 'q', textContent: 'Found in the resume' }), kws(r.found)) : null,
           r.checks.length ? h('div', { class: 'row' }, h('div', { class: 'q', textContent: 'How a parser reads it' }),
             h('ul', { class: 'checks' }, r.checks.map((c) => h('li', { textContent: c })))) : null,
@@ -639,7 +641,7 @@
       !building ? h('div', { id: 'resume-label', class: `meta${label.tag === 'tailored' ? '' : ' warnline'}`, textContent: label.text }) : null,
       res.flag ? h('div', { class: 'meta warnline', textContent: `resume-kit flagged it: ${res.flag}` }) : null,
       ats && item.which !== 'general' && !building ? h('div', { id: 'resume-ats', class: `meta${ats.error ? ' bad' : ''}`, textContent: ats.error ? `ATS check: ${ats.error}`
-        : ats.score == null ? 'ATS check: the posting names no keywords.' : `ATS ${ats.score}%: ${ats.found.length} of ${ats.found.length + ats.missing.length} keywords found${atsMissing.length ? `. Missing: ${atsMissing.join(', ')}` : ''}` }) : null,
+        : ats.score == null ? 'ATS check: the posting names no keywords.' : `Keywords: ${ats.found_n ?? ats.found.length} of ${ats.total ?? ats.found.length + ats.missing.length} in the resume${atsMissing.length ? `. Missing: ${atsMissing.join(', ')}` : ''}` }) : null,
       scored && item.which !== 'general' && !building ? h('div', { id: 'resume-score', class: `meta${scored.score ? ' good' : scored.running ? ' working' : ' warnline'}`, 'data-score': '1' },
         scored.running ? h('span', { class: 'spinner', 'aria-hidden': 'true' }) : null, h('span', { class: 'sline', textContent: JW.scoreLine(scored, Date.now()) })) : null,
       item.filled ? h('div', { class: 'meta', textContent: `The form has ${item.current || 'a file'} attached already: left as it is unless you attach ours.` }) : null,

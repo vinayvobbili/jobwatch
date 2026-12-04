@@ -34,6 +34,7 @@ from . import (
     applynext,
     appstatus,
     ats,
+    atsterms,
     backup,
     boardfirst,
     boardmerge,
@@ -108,7 +109,6 @@ from . import (
     storyfind,
     storyfit,
     suggest,
-    tailor,
     textgaps,
     timeline,
     variants,
@@ -2655,12 +2655,14 @@ def cmd_queue(args, cfg, store):
 
 
 def cmd_tailor(args, cfg, store):
-    r = tailor.tailor(cfg, store, args.key)
+    r = ats.tailor_and_check(cfg, store, args.key)
     print(f"{'Drafted' if r['new'] else 'Rebuilt'} {r['version']}: {r['pages']} page(s), "
           f"{'ok' if r['ok'] else 'NOT ok'}; kept {r['pdf']} with {r['key']}")
     for line in r["problems"]:
         print(f"  {line}")
-    print("Review the PDF before you apply.")
+    if kw := r.get("keywords"):  # the keyword pass of what was built: what to do before applying
+        print("", kw["error"] if "error" in kw else ats.render(kw), sep="\n")
+    print("\nReview the PDF before you apply.")
     if not r["ok"]:
         raise SystemExit(1)
 
@@ -2688,8 +2690,32 @@ def cmd_resume_score(args, cfg, store):
 
 
 def cmd_ats(args, cfg, store):
-    """Which of the posting's keywords the job's resume lacks, as a parser reads its text."""
-    r = ats.check(cfg, store, args.key, args.resume)
+    """Which of the posting's keywords the job's resume lacks, as a parser reads its text, and what to do about each
+    (--add, --confirm with --said, --remove, --ignore, --gap, --undo)."""
+    if args.ignored:
+        rows = atsterms.ignored_list(store)
+        if args.format == "json":
+            print(json.dumps(rows, indent=2, ensure_ascii=False))
+            return
+        for r in rows:
+            learned = "; no keyword anywhere now" if r["learned"] else ""
+            print(f"{r['term']}: ignored at {len(r['jobs'])} job(s){learned}")
+        if not rows:
+            print("No keyword has been ignored yet.")
+        return
+    if not args.key:
+        raise ValueError("name a job: jobwatch ats KEY")
+    chosen = [(a, t) for a in ats.ACTIONS if (t := getattr(args, a))]
+    if len(chosen) > 1:
+        raise ValueError("one of --add, --confirm, --remove, --ignore, --gap or --undo at a time")
+    if args.said and not (chosen and chosen[0][0] == "confirm"):
+        raise ValueError("--said goes with --confirm TERM")
+    if chosen:
+        if args.resume:
+            raise ValueError("--resume checks another file: it can't change the job's resume")
+        r = ats.act(cfg, store, args.key, chosen[0][0], chosen[0][1], said=args.said or "")
+    else:
+        r = ats.check(cfg, store, args.key, args.resume)
     print(json.dumps(r, indent=2, ensure_ascii=False) if args.format == "json" else ats.render(r))
 
 
@@ -4059,10 +4085,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_resume_score)
 
     p = sub.add_parser("ats", help="which of a job's posting keywords its resume lacks, read the way an applicant "
-                                   "tracking system's parser reads the built PDF's text (nothing leaves this computer)")
-    p.add_argument("key")
+                                   "tracking system's parser reads the built PDF's text (nothing leaves this "
+                                   "computer), the hard requirements a form screens on, and what to do about each "
+                                   "missing one")
+    p.add_argument("key", nargs="?")
     p.add_argument("--resume", type=Path, metavar="FILE", help="check this file instead of the resume kept with the "
                    "job (else your general resume)")
+    p.add_argument("--add", metavar="TERM", help="a missing keyword your facts show: add it to the job's resume "
+                   "version (a skills line) and rebuild, within the page target")
+    p.add_argument("--confirm", metavar="TERM", help="a missing keyword nothing in your facts shows, which is true of "
+                   "you: give --said, your own words for where and how, then it is added as --add does")
+    p.add_argument("--said", metavar="TEXT", help="with --confirm: where and how the keyword is true of you")
+    p.add_argument("--remove", metavar="TERM", help="take an added keyword off the version again and rebuild")
+    p.add_argument("--ignore", metavar="TERM", help="no real requirement of this posting: stop counting it here "
+                   "(one ignored at two jobs stops counting anywhere)")
+    p.add_argument("--gap", metavar="TERM", help="not true of you: kept as a real gap, for every job")
+    p.add_argument("--undo", metavar="TERM", help="forget an --ignore or --gap")
+    p.add_argument("--ignored", action="store_true", help="list every ignored keyword and where: what the counter "
+                   "got wrong")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_ats)
 

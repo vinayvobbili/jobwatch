@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- New: **tailoring ends with a keyword pass you can act on** (`jobwatch tailor`, **Prepare**, `tailor_resume`, and the
+  ATS badge). It shows **x of y real keywords** in the resume's text, with the figure before your last change and the
+  must-haves, and sorts each missing keyword: one a fact of yours shows (in the same or other words) is added with one
+  click, confirmed from that fact and put on a skills line of the job's resume-kit version, then rebuilt within the
+  page target; one nothing shows asks whether it's true of you, and only your own words add it; **Not true of me**
+  keeps a real gap; **Not a requirement** stops a word counting (at two jobs, everywhere; `jobwatch ats --ignored`
+  lists them). The posting's hard requirements (years, degree level, clearance, citizenship, sponsorship, on site) are
+  shown apart, against your profile and answers. No model and no setup beyond resume-kit; adding needs a resume-kit
+  with `resume add-term`. New: `jobwatch ats KEY --add/--confirm --said/--gap/--ignore/--undo/--remove`, the
+  `set_keyword` MCP tool and `POST /api/ats/term`. The badge reads **Keywords 7/12**, never a percentage to pass.
+- Changed: **the dev page (`jobwatch dev`) tailors on a copy of resume-kit's files**: with the watchlist in resume-kit's
+  content folder, its versions and confirmed keywords are copied into the snapshot and resume-kit is pointed at the
+  copy, so Prepare and the keyword pass work on dev offline (never `resume score`) without changing the real ones.
+- Fixed: **a requirements heading such as "How to be successful in this role"** was read as responsibilities, so its
+  years and keywords didn't count as asked for. **"Node.js" was also counted as "Node"**, a second keyword.
+- Fixed: **the ATS check counted a lab's or department's name, a degree's list of fields and lone fragments** ("Reasoning
+  Lab", "Product", "Computer") as keywords, and counted "JAX or PyTorch" as two. They're no longer keywords, and an
+  any-of list counts once.
 - Security: **fit scores now need shortlist-ai 0.3.1 or later** (the `score` and `local` extras). Its agy backend
   denies every tool on each call, so text in a posting or resume can't make agy use them. Its scoring changed too, so
   scores can differ from earlier ones: `pip install -U "jobwatch[score]"` (or the `uv tool` equivalent) brings it in.

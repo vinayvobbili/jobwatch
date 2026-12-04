@@ -146,6 +146,26 @@ def test_offline_refuses_connections_off_this_computer_and_programs_that_reach_a
     assert not devmode._loopback(("192.0.2.10", 443)) and devmode._loopback(("jobwatch-dev.localhost", 8888))
 
 
+def test_dev_tailors_on_a_copy_of_resume_kits_files_and_never_scores(real, tmp_path, monkeypatch):
+    (real.watch / "variants").mkdir()
+    (real.watch / "variants" / "initech.yaml").write_text("extends: base\n")
+    (real.watch / "terms.yaml").write_text("terms: {}\n")
+    snap = devmode.snapshot(real.config, tmp_path / "dev", say=lambda s: None)
+    monkeypatch.setenv("RESUME_KIT_CONTENT", str(real.watch))  # restored after the test
+    assert devmode.kit_content(snap) and os.environ["RESUME_KIT_CONTENT"] == str(snap.config.parent)
+    assert (snap.config.parent / "variants" / "initech.yaml").exists() and (snap.config.parent / "terms.yaml").exists()
+    undo = devmode.offline(kit=True)
+    try:
+        for argv in (["/kit/resume", "score", "initech"], ["resume", "--content", str(real.watch), "list"],
+                     ["resume", "build", "initech", f"--content={real.watch}"]):
+            with pytest.raises(devmode.Blocked):
+                subprocess.run(argv, capture_output=True)
+        with pytest.raises(FileNotFoundError):  # past the guard: only the OS stops it (there's no such program)
+            subprocess.run([str(tmp_path / "nowhere" / "resume"), "add-term", "initech", "Kafka"], capture_output=True)
+    finally:
+        undo()
+
+
 @pytest.fixture
 def role_server(watchlist, web, popped):
     """serve() with a role: (port, server)."""

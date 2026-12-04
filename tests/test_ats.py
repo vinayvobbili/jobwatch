@@ -3,10 +3,11 @@
 
 import json
 import subprocess
+from datetime import date
 
 import pytest
 
-from jobwatch import ats, cli, config
+from jobwatch import ats, atsterms, cli, config, hardreqs
 from jobwatch.store import Store
 from jobwatch.web import ApiError, App
 
@@ -66,8 +67,9 @@ def test_keywords_come_from_the_requirements_with_aliases_and_tools():
     kws = by_term(ats.keywords("Senior Platform Engineer", "Initech", POSTING))
     assert kws["Kubernetes"]["kind"] == "must" and kws["AWS"]["kind"] == "must" and kws["Terraform"]["kind"] == "must"
     assert kws["Kafka and streaming"]["kind"] == "nice"
-    assert kws["SQL"]["kind"] == "must" and kws["C++"]["kind"] == "must"  # PostgreSQL is the catalog's SQL
-    assert kws["Python"]["kind"] == "must" and kws["Rust"]["kind"] == "must"  # tools the catalog doesn't know
+    assert kws["SQL"]["kind"] == "must"  # PostgreSQL is the catalog's SQL
+    assert kws["Python"]["kind"] == "must"  # a tool the catalog doesn't know
+    assert kws["C++ / Rust"]["kind"] == "must"  # "C++ or Rust": either answers it
     # the company, the title and the days of the week aren't tools; the benefits aren't asked for
     assert not {"Initech", "Globex", "Monday", "Dental", "Platform"} & set(kws)
 
@@ -135,11 +137,36 @@ def test_a_list_of_things_all_wanted_is_not_made_one():
     assert {"Quillon", "Fenwick", "Zorblat"} <= set(by_term(ats.keywords("Platform Lead", "Initech", text)))
 
 
+LAB = """About the team
+The Initech Reasoning Lab builds planning systems. You will partner with Product and Design every week.
+
+Responsibilities:
+- Train and evaluate large language models with PyTorch
+- Work with the Research Group on evaluation suites
+
+Minimum qualifications:
+- PhD in Computer Science, Machine Learning, Statistics, Neuroscience, or a related field
+- 5+ years of experience writing Python
+- Experience with JAX or Quillon in production
+"""
+
+
+def test_a_lab_departments_and_a_degrees_fields_are_no_keywords_and_an_or_list_counts_once():
+    terms = set(by_term(ats.keywords("Research Scientist", "Initech", LAB)))
+    assert terms == {"LLMs and generative AI", "PyTorch", "Python", "JAX / Quillon"}
+
+
+def test_a_dotted_name_is_one_keyword_not_two():
+    text = "Requirements:\n- Experience with web frameworks (React, Node.js), and strong SQL skills\n"
+    terms = set(by_term(ats.keywords("Platform Lead", "Initech", text)))
+    assert "Node.js" in terms and "Node" not in terms
+
+
 def test_the_catalog_matches_an_alias_in_the_resume(ctx):
     cfg, store, key, _ = ctx
     r = ats.check(cfg, store, key)
     assert "Kubernetes" not in by_term(r["missing"])  # the resume says K8s and Kubernetes
-    assert {"Kafka and streaming", "C++", "Rust"} <= set(by_term(r["missing"]))
+    assert {"Kafka and streaming", "C++ / Rust"} <= set(by_term(r["missing"]))
     assert {"Python", "Terraform", "AWS", "SQL"} <= set(by_term(r["found"]))  # "Postgres" is the catalog's SQL
     assert 0 < r["score"] < 100 and r["file"] == "resume.txt" and r["tailored"] is False
     assert r["read_with"] == "text" and r["checks"] == []
@@ -214,12 +241,70 @@ def test_no_posting_text_or_no_resume_is_an_error_that_says_so(ctx, tmp_path):
     assert ats.check(cfg, store, key, resume=other)["file"] == "other.txt"
 
 
+PROFILE = """location: Boulder, CO
+roles:
+  - title: Platform Engineer
+    org: Globex, Boulder, CO
+    dates: Jan 2015 – Present
+    bullets:
+      b_events: Moved billing events onto a Kinesis event stream for the ledger
+education:
+  - degree: BS
+    field: Computer Science
+"""
+
+
+def test_each_missing_keyword_is_sorted_and_what_you_choose_is_remembered(ctx):
+    cfg, store, key, path = ctx
+    (path.parent / "profile.yaml").write_text(PROFILE)
+    r = ats.check(cfg, store, key)
+    missing = by_term(r["missing"])
+    kafka = missing["Kafka and streaming"]
+    assert kafka["sort"] == "supported" and kafka["evidence"][0]["id"] == "b_events"
+    assert kafka["evidence"][0]["words"] == "Kinesis" and kafka["evidence"][0]["where"] == "Platform Engineer, Globex"
+    assert missing["C++ / Rust"]["sort"] == "ask" and missing["C++ / Rust"]["evidence"] == []
+    assert {"what": "Years of experience", "asks": "6+ years", "status": "meets"}.items() <= r["hard"][0].items()
+    total = r["total"]
+    r = ats.act(cfg, store, key, "gap", "C++ / Rust")
+    assert by_term(r["missing"])["C++ / Rust"]["sort"] == "gap"
+    r = ats.act(cfg, store, key, "ignore", "CI/CD")
+    assert "CI/CD" in by_term(r["ignored"]) and "CI/CD" not in by_term(r["missing"]) and r["total"] == total - 1
+    r = ats.act(cfg, store, key, "undo", "CI/CD")
+    assert r["did"]["forgot"] is True and r["total"] == total
+    # a word the catalog doesn't know, ignored at LEARNED jobs, stops counting at every job
+    others = [store.add("Initech", f"Platform Engineer {n}", status="queued", description=POSTING) for n in (2, 3)]
+    for job in (key, others[0].key):
+        ats.act(cfg, store, job, "ignore", "Python")
+    assert "Python" in by_term(ats.check(cfg, store, others[1].key)["ignored"])
+    assert atsterms.ignored_list(store)[0] == {"term": "Python", "jobs": sorted([key, others[0].key]), "learned": True}
+
+
+def test_hard_requirements_are_read_from_requirement_lines_and_checked_against_your_files(tmp_path):
+    (tmp_path / "profile.yaml").write_text(PROFILE)
+    posting = ("Requirements:\n- 12+ years of experience building distributed systems\n"
+               "- Master's degree in Computer Science or equivalent experience\n"
+               "- Active Secret clearance\n\nNice to have:\n- 15+ years of experience in Go\n\n"
+               "We are unable to sponsor visas. You must be located within commuting distance of our office.\n")
+    ask = hardreqs.asked(posting, ["Austin, TX"])
+    assert (ask["years"], ask["degree"], ask["or_equivalent"]) == (12, 2, True)  # not the nice-to-have's 15
+    rows = {r["what"]: r for r in hardreqs.rows(ask, tmp_path / "profile.yaml",
+                                                {"work_authorization": {"authorized_us": True,
+                                                                        "sponsorship_now_or_future": False}},
+                                                today=date(2026, 6, 1))}
+    assert {w: r["status"] for w, r in rows.items()} == {
+        "Years of experience": "short", "Degree": "check", "Security clearance": "check",
+        "Work authorization": "meets", "Location": "check"}
+    assert rows["Years of experience"]["you"] == "about 11 years of work history"
+    assert hardreqs.asked("How to be successful in this role:\n- 5+ years of software engineering experience\n")[
+        "years"] == 5  # a requirements heading that says "in this role" is still one
+
+
 def test_the_command_prints_the_check_and_json(ctx, capsys):
     _, _, key, path = ctx
     cli.main(["-c", str(path), "ats", key])
     out = capsys.readouterr().out
     assert out.startswith("Initech: Senior Platform Engineer\nResume: resume.txt (your general resume, not tailored")
-    assert "Missing from the resume's text:" in out and "  Kafka and streaming  (nice to have, " in out
+    assert "nothing in your facts shows it" in out and "  Kafka and streaming  (nice to have, " in out
     assert "How a parser reads it: nothing to fix." in out and "Add a keyword only where it's true of you" in out
     cli.main(["-c", str(path), "ats", key, "--format", "json"])
     got = json.loads(capsys.readouterr().out)

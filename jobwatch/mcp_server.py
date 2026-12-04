@@ -21,6 +21,7 @@ from . import (
     answers,
     applynext,
     appstatus,
+    ats,
     company,
     comps,
     config,
@@ -88,7 +89,8 @@ server = MCPServer(
         "add_application (a link or pasted text), import_job_alerts (alert emails), import_job_list (a job list page "
         "open in the browser).\n"
         "- Apply: check_postings, list_queued_jobs (ask people the person knows there for a referral first), "
-        "find_contact, tailor_resume (needs resume-kit), find_past_answers for form questions; after they submit, "
+        "find_contact, tailor_resume (needs resume-kit; then set_keyword for each missing keyword the person decides "
+        "on), find_past_answers for form questions; after they submit, "
         "mark_job and save_application_package.\n"
         "- After applying: read_status_emails, list_applications, get_rounds and set_round, get_interview_prep (then "
         "save_story for its story_gaps), draft_followup, set_comp, set_company_health and get_comps.\n"
@@ -1348,13 +1350,44 @@ def set_round(
 def tailor_resume(key: Key) -> dict:
     """Tailor a resume to one job with resume-kit and keep the PDF as that job's resume, which the browser
     extension attaches. The first call drafts a version from the posting; later calls rebuild it without
-    overwriting edits. Takes seconds. Returns version, pdf, pages, ok, problems and new. Needs resume-kit; the
-    person reviews the PDF before applying."""
+    overwriting edits. Takes seconds. Returns version, pdf, pages, ok, problems and new, and `keywords`: the keyword
+    pass of the built PDF, on this computer. keywords.found_n of keywords.total real keywords are in its text
+    (before/first: earlier figures); keywords.hard lists what an application form screens on (degree level, years,
+    clearance, work authorization, location), each meets, short or check; each keywords.missing has a sort:
+    supported (a fact shows it: show the person the evidence and plan.after, and add it with set_keyword only if
+    they agree), ask (nothing in their facts shows it: ask whether it is true of them), gap or ignored. Never call
+    the figure a pass: no ATS has a keyword cutoff. Needs resume-kit; the person reviews the PDF before applying."""
     cfg, store = _open()
     try:
-        return tailor.tailor(cfg, store, key)
+        return ats.tailor_and_check(cfg, store, key)
     except tailor.TailorError as e:
         raise ToolError(str(e)) from None
+    finally:
+        store.close()
+
+
+@server.tool(annotations=_hints())
+def set_keyword(key: Key,
+                term: Annotated[str, Field(description=(
+                    "The missing keyword as tailor_resume's keywords.missing names it (term), or the name it adds "
+                    "(add)."))],
+                action: Annotated[Literal["add", "confirm", "remove", "ignore", "gap", "undo"], Field(description=(
+                    "add: a supported keyword, after the person agreed the evidence shows it; it goes on a skills "
+                    "line of the job's resume version and the resume is rebuilt within its page target. confirm: "
+                    "nothing in their facts shows it, and the person says it is true (needs said). remove: take an "
+                    "added one off again. ignore: no real requirement of this posting. gap: not true of them. undo: "
+                    "forget an ignore or gap."))],
+                said: Annotated[str, Field(description=(
+                    "With confirm only: where and how the keyword is true of the person, in their own words as they "
+                    "gave them. Never write or reword this yourself."))] = "") -> dict:
+    """Act on one missing keyword of a job's resume, as the person chose, then check again. Returns the keyword
+    pass tailor_resume returns, with `did`. Only the person decides: never add or confirm a keyword they didn't
+    agree to, and never invent `said`. Needs resume-kit for add, confirm and remove."""
+    cfg, store = _open()
+    try:
+        return ats.act(cfg, store, key, action, term, said=said)
+    except (ValueError, KeyError) as e:
+        raise ToolError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
     finally:
         store.close()
 

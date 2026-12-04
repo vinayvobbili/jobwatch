@@ -146,10 +146,16 @@ def ats_badge(card):
     return card.locator("button.rscore.ats")
 
 
+def ats_figure(badge: str) -> str:
+    """The badge's "Keywords 3/5" as the "3 of 5" the keyword pass and the Prepare dialog write."""
+    found, total = badge.removeprefix("Keywords ").split("/")
+    return f"{found} of {total}"
+
+
 def ats_dialog(page, card):
-    """The kept ATS check, opened by the card's badge."""
+    """The kept keyword pass, opened by the card's badge."""
     ats_badge(card).click()
-    dialog = page.get_by_role("dialog", name="ATS keyword check")
+    dialog = page.get_by_role("dialog", name="Keyword pass")
     sync_api.expect(dialog).to_be_visible()
     return dialog
 
@@ -326,15 +332,15 @@ def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_sco
     states = chips(page)
     assert [s for s, _ in states] == ["ok", "ok", "ok"], states
     assert states[0][1] == "Resume drafted" and states[1][1] == "ATS check" and states[2][1] == "Cover letter v1"
-    # the check's percentage has one place, the badge beside the scores: no chip repeats it
+    # the check's figure has one place, the badge beside the scores: no chip repeats it
     assert visible_chips(page) == ["Resume drafted", "Cover letter v1"]
     score = ats_badge(card).inner_text()
-    assert score.startswith("ATS ") and score.endswith("%") and card.inner_text().count(score) == 1
+    assert score.startswith("Keywords ") and "/" in score and card.inner_text().count(score) == 1
     # each result is on the card: the resume to open, the ATS score, the letter to copy
     assert all(step_panel(card, s).is_hidden() for s in ("tailor", "ats", "cover"))  # folded until a chip is pressed
     assert "Jordan_Rivera_Resume_X.pdf" in shown(card, "tailor").inner_text()
     dialog = ats_dialog(page, card)
-    assert dialog.locator(".badge").inner_text().startswith(score + " ")
+    assert dialog.locator(".ats-num").inner_text() == ats_figure(score)
     assert "not tailored" not in dialog.inner_text()  # it read the tailored one
     close_dialog(page, dialog)
     assert shown(card, "cover").locator("textarea").input_value().startswith("Hello Initech team,")
@@ -356,7 +362,7 @@ def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_sco
     dialog = prepare_dialog(page)
     assert "Built: Jordan_Rivera_Resume_X.pdf" in action(dialog, "tailor").inner_text()
     assert "Rebuilding replaces" in action(dialog, "tailor").inner_text()
-    assert score in action(dialog, "ats").locator(".pa-pill").inner_text()
+    assert f"{ats_figure(score)} real keywords" in action(dialog, "ats").locator(".pa-pill").inner_text()
     assert "v1 · direct" in action(dialog, "cover").inner_text()
     assert dialog.locator(".prep-all span").inner_text().endswith("resume score. Only what has no result or an "
                                                                  "outdated one; a letter you have is left alone.")
@@ -367,9 +373,9 @@ def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_sco
         sync_api.expect(dialog.get_by_role("button", name=name, exact=True)).to_be_enabled()
     assert steps[len(ran):] == ["resume build", "ats read Jordan_Rivera_Resume_X.pdf", "cover draft"]  # not redrafted
     assert chips(page)[2][1] == "Cover letter v2"
-    # the other ways on from the dialog: the missing words over it (Esc closes that one only), the letter on the card
-    action(dialog, "ats").get_by_role("button", name="Missing words").click()
-    over = page.get_by_role("dialog", name="ATS keyword check")
+    # the other ways on from the dialog: the keyword pass over it (Esc closes that one only), the letter on the card
+    action(dialog, "ats").get_by_role("button", name="Keyword pass").click()
+    over = page.get_by_role("dialog", name="Keyword pass")
     close_dialog(page, over)
     assert dialog.is_visible()
     action(dialog, "cover").get_by_role("button", name="Open the letter").click()
@@ -613,12 +619,13 @@ def test_a_reload_restores_the_chips_and_panels_from_what_is_saved_without_runni
     assert [s for s, _ in states] == ["ok", "ok", "ok"] and states[0][1] == "Resume", states
     assert states[1][1] == "ATS check" and states[2][1] == "Cover letter v2"
     score = ats_badge(card).inner_text()
-    assert score.startswith("ATS ") and "older" not in score and visible_chips(page) == ["Resume", "Cover letter v2"]
+    assert score.startswith("Keywords ") and "older" not in score
+    assert visible_chips(page) == ["Resume", "Cover letter v2"]
     # each chip, and the ATS badge, opens its saved result; the letter is the newest version, editable, with Draft
     # another to write more
     assert "Jordan_Rivera_Resume_X.pdf" in shown(card, "tailor").inner_text()
     dialog = ats_dialog(page, card)
-    assert dialog.locator(".badge").inner_text().startswith(score + " ") and "Checked" not in dialog.inner_text()
+    assert dialog.locator(".ats-num").inner_text() == ats_figure(score) and "Checked" not in dialog.inner_text()
     close_dialog(page, dialog)
     letter = shown(card, "cover")
     assert letter.locator("textarea").input_value().startswith("Dear Initech team,")  # v2
@@ -665,7 +672,7 @@ def test_a_check_made_before_the_posting_changed_is_marked_older_not_hidden(page
     assert "older" in badge.get_attribute("class") and "has changed since" in badge.get_attribute("title")
     dialog = ats_dialog(page, card)
     assert "changed since: check it again" in dialog.inner_text()  # still opens: the old result and why it's old
-    assert dialog.locator(".badge").inner_text().startswith("ATS ")
+    assert " of " in dialog.locator(".ats-num").inner_text()
     # checking again there brings the badge up to date, and focus goes back to it when the dialog closes
     dialog.get_by_role("button", name="Check again").click()
     sync_api.expect(badge.locator("small")).to_have_count(0)
@@ -685,14 +692,14 @@ def test_the_ats_badge_says_what_it_is_and_none_shows_without_a_check(page, queu
     badge = ats_badge(card)
     sync_api.expect(badge).to_be_visible(timeout=15000)
     tip = badge.get_attribute("title")
-    assert "keyword check" in tip and "resume score" in tip and "Click for the missing words" in tip
+    assert "real keywords" in tip and "resume score" in tip and "Click for the keyword pass" in tip
     assert {"hi", "mid", "lo"} & set(badge.get_attribute("class").split())
     assert page.locator("button.rscore.ats").count() == 1  # only the job with a kept check
     # beside the scores, never before the title or in its line
     title, at = card.locator(".jc-title").bounding_box(), badge.bounding_box()
     assert at["y"] >= title["y"] + title["height"] - 1
     dialog = ats_dialog(page, card)
-    assert "Missing from its text" in dialog.inner_text() or "of" in dialog.locator(".badge").inner_text()
+    assert " of " in dialog.locator(".ats-num").inner_text()
     dialog.get_by_role("button", name="Close").click()
     sync_api.expect(dialog).to_have_count(0)
     # the same badge in the job's details and on the company page
@@ -701,9 +708,9 @@ def test_the_ats_badge_says_what_it_is_and_none_shows_without_a_check(page, queu
     sync_api.expect(details).to_be_visible(timeout=15000)
     assert page.locator("#dialog button.rscore.ats").count() == 1
     details.click()
-    sync_api.expect(page.get_by_role("dialog", name="ATS keyword check")).to_be_visible()
+    sync_api.expect(page.get_by_role("dialog", name="Keyword pass")).to_be_visible()
     page.keyboard.press("Escape")  # closes the check only: the details stay
-    sync_api.expect(page.get_by_role("dialog", name="ATS keyword check")).to_have_count(0)
+    sync_api.expect(page.get_by_role("dialog", name="Keyword pass")).to_have_count(0)
     assert details.is_visible()
     sync_api.expect(ats_badge(company_card(page, queued))).to_be_visible(timeout=15000)
     # an application keeps showing it, on its card
@@ -713,7 +720,7 @@ def test_the_ats_badge_says_what_it_is_and_none_shows_without_a_check(page, queu
     applied = page.locator(".card.app button.rscore.ats:visible, table.apps button.rscore.ats:visible")
     sync_api.expect(applied).to_have_count(1, timeout=15000)
     applied.click()
-    sync_api.expect(page.get_by_role("dialog", name="ATS keyword check")).to_be_visible()
+    sync_api.expect(page.get_by_role("dialog", name="Keyword pass")).to_be_visible()
     assert page.errors == []
 
 

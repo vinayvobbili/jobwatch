@@ -402,7 +402,7 @@ def test_a_job_with_no_resume_of_its_own_gets_one_built_labeled_auto_draft_with_
     assert TAILORED in card.inner_text() and "headline and summary are still your general ones" in card.inner_text()
     assert len(stack.server.tailors) == 1
     panel.wait_for_selector("#resume-ats")
-    assert panel.locator("#resume-ats").inner_text().startswith("ATS 50%")
+    assert panel.locator("#resume-ats").inner_text().startswith("Keywords: 2 of 4")
     panel.wait_for_selector("#resume-score")
     assert "Resume score not ready yet: scoring for 1m" in panel.locator("#resume-score").inner_text()
     assert stack.server.score_calls[0]["start"] is True and stack.server.score_calls[0]["url"] == url
@@ -781,7 +781,7 @@ def test_ats_check_shows_what_a_screener_would_miss_and_tailors_on_request(stack
         panel.wait_for_selector("#ats-score", timeout=20000)
         sent = stack.server.ats_calls[-1]
         assert sent == {"url": url, "company": "Initech", "title": "Platform Engineer"}
-        assert panel.inner_text("#ats-score") == "ATS 50%: 2 of 4 keywords found"
+        assert panel.inner_text("#ats-score") == "2 of 4 real keywords in the resume"
         assert "pill cloud" in panel.get_attribute("#ats-score", "class")  # under 70: a warning colour
         assert row(panel, "What a screener would miss").locator(".kw").all_inner_texts() == ["Terraform *", "Kafka"]
         assert row(panel, "Found in the resume").locator(".kw").all_inner_texts() == ["Python *", "Kubernetes *"]

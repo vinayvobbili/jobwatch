@@ -16,6 +16,9 @@ What keeps it apart from the real data:
   look-ups. And offline(): every connection off this computer is refused (loopback, like the local model, is
   allowed), and so are the programs that reach accounts or the screen (osascript drives Reminders and notifications,
   `security` reads the keychain, agy and claude spend quota). `--online` lifts that for a test that needs it.
+- resume-kit: when the watchlist is kept in its content folder, its versions and confirmed keywords are copied too and
+  RESUME_KIT_CONTENT points at the copy, so Prepare and the keyword pass can draft, build and add keywords on dev
+  without changing the real ones; offline, only its local commands run (KIT_COMMANDS: never `score`).
 - Nothing is shown from it either, even where osascript is allowed (`--online`): every notification and Reminders
   write checks copymark.reason(), which says "this is dev mode" while store.PROD_STATE_ENV is set, and prints what
   it would have shown. The dev store is itself a marked copy (timing.copy_store), as is every copy jobwatch makes.
@@ -51,6 +54,12 @@ SHEET_FILE_MAX = 5 * 1024 * 1024    # prep sheets are copied without their video
 # Programs dev may start: local ones that reach no account (git for the page's version, the PDF reader, sysctl and
 # defaults for the Mac's memory and theme, ffmpeg for drill videos) and this Python itself.
 ALLOWED_PROGRAMS = frozenset({"git", "sysctl", "defaults", "pdftotext", "ffmpeg", "ffprobe", "uname", "sw_vers"})
+# resume-kit's own files beside a watchlist kept in its content folder: copied too, and RESUME_KIT_CONTENT points
+# resume-kit at the copy, so tailoring on dev (a draft, a build, a confirmed keyword) never changes the real ones
+KIT_FILES = ("variants", "postings", "terms.yaml")
+# the resume-kit commands dev may then start: local ones that read and write only that copy. Never `score` (it
+# spends a scoring model's quota) or one given its own --content.
+KIT_COMMANDS = frozenset({"list", "show", "draft", "build", "check", "terms", "plan-terms", "add-term"})
 
 
 class DevError(RuntimeError):
@@ -124,6 +133,8 @@ def _sidecars(cfg, base: Path) -> list[Path]:
     # the profile's guardrails too: scoring.context never sends a fact they forbid (see scorecontext.py)
     named = [cfg.stories, cfg.connections, cfg.resume, getattr(cfg.prep, "sheets", None), base / "profile.yaml",
              base / "guardrails.yaml"]
+    if (base / "profile.yaml").is_file():  # resume-kit's content folder: its versions and confirmed keywords
+        named += [base / name for name in KIT_FILES]
     if cfg.connections:
         named.append(Path(cfg.connections).parent / TIES_FILE)
     return [Path(p) for p in named if p and Path(p).exists() and _inside(Path(p), base)]
@@ -204,9 +215,9 @@ def _loopback(address) -> bool:
         return False
 
 
-def offline(allowed: frozenset[str] = ALLOWED_PROGRAMS) -> Callable[[], None]:
+def offline(allowed: frozenset[str] = ALLOWED_PROGRAMS, kit: bool = False) -> Callable[[], None]:
     """Refuse every connection off this computer and every program outside `allowed`, process-wide; undo with the
-    function returned."""
+    function returned. `kit`: resume-kit's content is the snapshot's copy, so its KIT_COMMANDS may run too."""
     real_connect, real_connect_ex, real_popen = socket.socket.connect, socket.socket.connect_ex, subprocess.Popen
 
     def check(sock, address):
@@ -224,12 +235,15 @@ def offline(allowed: frozenset[str] = ALLOWED_PROGRAMS) -> Callable[[], None]:
 
     class Guarded(real_popen):
         def __init__(self, args, *a, **kw):
-            if isinstance(args, (str, bytes)):  # a shell line: its first word
-                first = (os.fsdecode(args).split() or [""])[0]
+            if isinstance(args, (str, bytes)):  # a shell line: its words
+                argv = os.fsdecode(args).split()
             else:
-                argv = [args] if isinstance(args, os.PathLike) else list(args)
-                first = os.fsdecode(argv[0]) if argv else ""
-            if first != sys.executable and os.path.basename(first) not in allowed:
+                argv = [os.fsdecode(a) if isinstance(a, (str, bytes, os.PathLike)) else str(a)
+                        for a in ([args] if isinstance(args, os.PathLike) else list(args))]
+            first = argv[0] if argv else ""
+            safe_kit = kit and os.path.basename(first) == "resume" and len(argv) > 1 and argv[1] in KIT_COMMANDS \
+                and not any(a == "--content" or a.startswith("--content=") for a in argv)
+            if first != sys.executable and os.path.basename(first) not in allowed and not safe_kit:
                 raise Blocked(f"jobwatch dev is offline: it doesn't start {os.path.basename(first)} "
                               "(`jobwatch dev --online` does)")
             super().__init__(args, *a, **kw)
@@ -239,6 +253,15 @@ def offline(allowed: frozenset[str] = ALLOWED_PROGRAMS) -> Callable[[], None]:
     def undo():
         socket.socket.connect, socket.socket.connect_ex, subprocess.Popen = real_connect, real_connect_ex, real_popen
     return undo
+
+
+def kit_content(snap: Snapshot) -> bool:
+    """Point resume-kit (and the profile jobwatch reads) at the snapshot's copy of its content folder, when the
+    watchlist was kept in one; whether it was. Without a copy, resume-kit isn't started offline (its real folder)."""
+    if not (snap.config.parent / "profile.yaml").is_file():
+        return False
+    os.environ["RESUME_KIT_CONTENT"] = str(snap.config.parent)
+    return True
 
 
 def note(snap: Snapshot, online: bool) -> str:
@@ -263,8 +286,9 @@ def serve_dev(port: int = DEV_PORT, online: bool = False, where: Path | None = N
         else:
             os.environ[PROD_STATE_ENV] = before
         raise
+    kit = kit_content(snap)
     if not online:
-        offline()
+        offline(kit=kit)
     server = serve(snap.config, port=port, open_browser=False, role="dev", background=False, note=note(snap, online))
     try:
         server.serve_forever()

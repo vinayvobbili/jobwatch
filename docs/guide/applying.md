@@ -272,7 +272,8 @@ Pressing it starts nothing: it opens a dialog of what can be made for the job, e
 it stands, how long it takes and what it would replace:
 
 - **Tailored resume**: build it, or rebuild it (the earlier PDF is moved aside; the resume-kit version isn't redrafted).
-- **ATS check**: the posting's keywords the resume's text doesn't show, with the percentage.
+- **ATS check**: how many of the posting's real keywords the resume's text shows ("5 of 7"), and
+  [the keyword pass](#the-keyword-pass-what-to-do-about-each-missing-keyword) for the missing ones.
 - **Resume score**: a screener's read of the built resume; it runs in the background for ten minutes or more.
 - **Cover letter**: draft one in a tone you pick. A new draft is added as a new version, never over an earlier one,
   and a letter you edited on the page is kept as a version of its own first.
@@ -283,10 +284,11 @@ Work shows its seconds, and carries on if you close the dialog (Esc, the backdro
 each step ended and open its result; a step that can't run (resume-kit isn't set up, no local model) says why, and the
 steps after it still run. A reload keeps the results: they come back from what's saved (the kept resume, the last ATS
 check, the resume score, the newest letter). Why a step failed is remembered until the page is reloaded. Once there is
-something prepared, **Prepare again** is a small icon beside the chips. The ATS check's percentage is not a chip but a
-badge beside the resume score (see [the ATS badge](#checking-a-resume-for-ats-keywords)). Each step is also a command,
-described below, and the resume, ATS check and cover letter are in the Chrome extension's side panel too, on the job's
-own application page (see [Filling application forms](#filling-application-forms)).
+something prepared, **Prepare again** is a small icon beside the chips. The ATS check's figure is not a chip but a
+badge beside the resume score (see [the ATS badge](#checking-a-resume-for-ats-keywords)), and its result's **Go through
+the missing keywords** opens [the keyword pass](#the-keyword-pass-what-to-do-about-each-missing-keyword). Each step is
+also a command, described below, and the resume, ATS check and cover letter are in the Chrome extension's side panel
+too, on the job's own application page (see [Filling application forms](#filling-application-forms)).
 
 The card's foot keeps to one or two rows: **Apply** and **I applied** first, the prepared documents as one group,
 and **Snooze**, **Remove from queue** and **Details** as icons at the right (hover one for its name).
@@ -307,6 +309,9 @@ shows `Resume: <file>.pdf`). The command line has
   them in resume-kit with facts you've confirmed, then press **Rebuild resume**.
 - Review the PDF (the link on the card) before you apply. If resume-kit says the page target or a fact check
   failed, the card shows what it said.
+- Tailoring ends with [the keyword pass](#the-keyword-pass-what-to-do-about-each-missing-keyword): the posting's
+  keywords the resume still doesn't show, and for each whether your facts support it (one click adds it), only you can
+  say, it's a real gap, or it's no real requirement.
 - Rendering takes a few seconds and needs node and LibreOffice, as resume-kit does. Set it up from its README.
   jobwatch finds its `resume` command on your PATH; if it lives elsewhere, set `resume_kit` in the watchlist
   (**Settings > Applying > Tailor resumes**) to the command's full path:
@@ -358,21 +363,60 @@ jobwatch ats c1 --format json
 ```
 
 - The keywords are the skills the posting names (the catalog behind `jobwatch skills`, so "K8s" and "Kubernetes"
-  are one) and the tools and acronyms its requirement lines name. Ones under the requirements are must-haves and
-  count double in the percentage.
+  are one) and the tools and acronyms its requirement lines name. Ones under the requirements are must-haves (they
+  count double in the `score` the JSON gives and the badge's color).
 - Title Case headings, a bullet's lead-in ("Drive Business Impact: ..."), job titles and team names ("the Billing &
   Ledger team") aren't read as tools. Capitalized words side by side are one name. A cloud product ("Amazon Bedrock",
   "Vertex AI") is one keyword, found in the resume with or without the vendor's name.
-- Tools a posting offers as examples ("such as A, B, or C") are one keyword, **A / B / C**, found when the resume
-  names any of them. One the posting also asks for by itself stays its own keyword.
+- Tools a posting offers as examples ("such as A, B, or C") or as alternatives ("JAX or PyTorch") are one keyword,
+  **A / B / C**, found when the resume names any of them. One the posting also asks for by itself stays its own keyword.
+- A lab's, team's or department's name ("the Reasoning Lab", "partner with Product and Design") and a degree's list of
+  fields ("Computer Science, Statistics, or a related field") are not keywords.
 - A PDF is read with `pdftotext` (poppler: `brew install poppler`), else with shortlist-ai.
 - It also says what would make a parser drop something: a scanned PDF with no text, no email or phone in the text,
   no Experience, Education or Skills heading, symbols that came out as boxes, none of the title's words.
-- A missing keyword is a prompt to look, not an order: add it only where it's true of you, in resume-kit.
-- A check run on the page or by `jobwatch ats` is kept, and shows as a badge, **ATS 47%**, beside the resume score: on
-  job cards, the company page, applications and in **Details**. Press it for the missing words and **Check again**
-  (Esc closes). It says *older* once the posting or the resume has changed since. No check, no badge. It is a count of
-  keywords in the resume's text; the resume score is a screener's judgement of what the resume shows.
+- A check run on the page or by `jobwatch ats` is kept, and shows as a badge, **Keywords 7/12**, beside the resume score:
+  on job cards, the company page, applications and in **Details**. Press it for the keyword pass below and **Check
+  again** (Esc closes). It says *older* once the posting or the resume has changed since. No check, no badge.
+
+### The keyword pass: what to do about each missing keyword
+
+`jobwatch tailor`, **Prepare** and the `tailor_resume` tool end with this pass, and the badge opens it. It shows
+**x of y real keywords** in the resume's text (with the figure before your last change), the must-haves among them, and
+sorts each missing keyword into one of four, from your own files, with no model:
+
+- **Your facts show it.** A fact in your resume-kit profile says it, in the same words (one the version left out) or in
+  other words ("built semantic search over FAISS" shows RAG; the pairs are in `jobwatch/data/related.yaml`). The pass
+  shows the fact and the skills line as it would print. **Add** confirms the keyword from that fact (resume-kit's
+  `terms.yaml`), puts it on the version's skills line and rebuilds the PDF. If the resume would then miss its page
+  target or a fact check, the keyword comes off again and the pass says so. Undo takes it off.
+- **Nothing in your facts shows it.** Only you can say whether it's true of you. If it is, write where and how in your
+  own words ("Ran Kafka consumers for the billing pipeline at Globex"): your words become the fact that backs it, then
+  it is added the same way. jobwatch never adds a keyword nobody confirmed, and resume-kit's fact check refuses one.
+- **Not true of me**: a real gap, remembered for every job and listed apart.
+- **Not a requirement**: the counter got it wrong (a team's name, a heading). It stops counting at this job, and a word
+  the skills catalog doesn't know stops counting everywhere once you've ignored it at two jobs.
+  `jobwatch ats --ignored` lists them, to improve the counter.
+
+```
+jobwatch ats c1 --add "RAG and vector search"                          # one your facts show
+jobwatch ats c1 --confirm Kafka --said "Ran Kafka consumers for billing at Globex"
+jobwatch ats c1 --gap "C++"          # not true of you
+jobwatch ats c1 --ignore "Quarry"    # no real requirement
+jobwatch ats c1 --undo "Quarry"      # count it again (or forget a gap)
+jobwatch ats c1 --remove Kafka       # take an added keyword off the version (it stays confirmed)
+```
+
+Above the keywords, the pass lists the posting's **hard requirements**: years of experience and degree level from its
+requirement lines, a clearance, citizenship, sponsorship and being on site. Each is checked against your profile's
+work history and education and your answers file (ok, short, or check when your files don't say). These aren't words
+to add: they are what an application form asks.
+
+Why "x of y" and not a pass mark: no applicant tracking system publishes a keyword score that rejects a resume.
+Greenhouse's and Ashby's auto-reject rules act on the answers to an application's questions, Workday and iCIMS screen
+on the questions an employer sets, and Lever describes keyword matching as one input to a recruiter's search, not a
+cutoff. Keywords decide whether a recruiter's search finds you and how a reader skims you; the hard requirements decide
+whether a form screens you out. So the pass never calls a resume passing.
 
 ## Drafting a cover letter
 

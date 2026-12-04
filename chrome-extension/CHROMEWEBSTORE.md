@@ -225,6 +225,10 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
 
+### What's new (next version, not yet versioned)
+
+Changed: ATS check and the Resume/CV card show the keyword figure as "7 of 12 real keywords in the resume" instead of a percentage, since no applicant tracking system has a keyword score to pass, and they count only the posting's real keywords (an any-of list once; a lab's or team's name, or a word you told jobwatch is no requirement, not at all). When some missing keywords are ones your facts show, or ones only you can confirm, the panel says how many and points to the job's Keyword pass in jobwatch to decide on them. No new permission or site access, and nothing new is sent: the figures come from your own jobwatch's answer to the same ATS check.
+
 ### What's new (0.14.1)
 
 Security fix: password, passcode and one-time-code fields, security answers, social security and national ID numbers, and payment card numbers are never read from a form, stored, offered back or filled. An earlier version could save a password typed into an application form with that form's other answers, in your own jobwatch on your computer: update jobwatch too, then run "jobwatch secret-answers" to find any. No new permission or site access.

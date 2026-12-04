@@ -161,8 +161,11 @@ job's card. A local keyword check with no model; nothing is sent anywhere and no
  "checks": [], "matched_by": "link", "can_tailor": true}
 ```
 
-`score` is 0 to 100 (must-have terms count double), `null` when the posting names no keywords. `missing` is what a
-screener would miss; `checks` are formatting problems a parser would trip on. `can_tailor` is true when resume-kit is
+`score` is 0 to 100 (must-have terms count double), `null` when the posting names no keywords. Newer jobwatch versions
+also send `found_n` and `total` (x of y real keywords: what the panel shows, with words the person ignored left out), each
+missing row's `sort` (`supported`: a fact shows it; `ask`: only the person can say; `gap`) with its `evidence` and `add`,
+`ignored`, and `hard` (the posting's hard requirements: `[{what, asks, you, status}]`); the panel falls back to `found` and
+`missing` without them. `missing` is what a screener would miss; `checks` are formatting problems a parser would trip on. `can_tailor` is true when resume-kit is
 set up (`/ext/tailor`). `404` when jobwatch doesn't track the job (see above); `400 {"error": "…"}`, in words for the
 panel, when the job has no posting text (press **Save this posting to jobwatch**) or there is no resume or no way to
 read it. Only shown when `/ext/ping`'s `features` has `ats`.

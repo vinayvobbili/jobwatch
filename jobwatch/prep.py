@@ -30,7 +30,8 @@ from .watch import load_contacts
 
 # Section headings in a posting, by what follows them.
 _NEED = re.compile(r"qualif|requir|must|you have|you bring|you'll bring|looking for|about you|what we need|"
-                   r"skills|experience|who you are|ideal candidate|basic|minimum", re.I)
+                   r"skills|experience|who you are|ideal candidate|basic|minimum|be successful|to succeed|"
+                   r"what it takes", re.I)
 _NICE = re.compile(r"prefer|nice to have|bonus|plus|desired|stand out", re.I)
 _DO = re.compile(r"you will|you'll|responsib|what you.?ll do|the role|day to day|in this role|duties|impact", re.I)
 _SKIP = re.compile(r"benefit|perks|pay|salary|compensation|equal opportunity|about us|who we are|eeo|accommodat|"

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shlex
 import shutil
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from .config import Config
 from .models import Job
-from .store import STAGES, Store
+from .store import PROD_STATE_ENV, STAGES, Store
 
 # The PDF's name starts with your name and "Resume" (21 characters or so), and some application sites refuse a
 # file name over 55: the version's name leaves room for both.
@@ -124,16 +125,17 @@ def auto_draft(new: bool, version: dict, before: dict) -> bool:
     return bool(before.get("auto_draft"))
 
 
-def tailor(cfg: Config, store: Store, key: str) -> dict:
+def tailor(cfg: Config, store: Store, key: str, versions: list[dict] | None = None) -> dict:
     """Draft (the first time) or rebuild a resume version for the job, and keep its PDF as the job's resume.
 
     An existing version is never redrafted: you may have edited it. Returns {key, version, title, new, auto_draft
     (see `auto_draft`), pdf (the name kept in the package), pages, ok, problems}; ok is resume-kit's verdict (page
     target and fact checks), and problems what it said otherwise. A PDF that missed the page target is still kept,
-    flagged: review it."""
+    flagged: review it. `versions`: resume-kit's list, when the caller just read it (listing a large content folder
+    takes seconds)."""
     argv = command(cfg.resume_kit)
     job, rec = store.find(key)
-    versions = _versions(argv)
+    versions = _versions(argv) if versions is None else versions
     name, new = _version_for(job, store.package(job.key).resume(), versions)
     title = f"{job.display_company}: {job.title}"[:TITLE_MAX]
     mine = next((v for v in versions if v["name"] == name), {})
@@ -142,7 +144,9 @@ def tailor(cfg: Config, store: Store, key: str) -> dict:
         if done.returncode:
             raise _fail("draft", done)
     with tempfile.TemporaryDirectory(prefix="jobwatch-resume-") as out:
-        done = _run([*argv, "build", name, "--out", out], BUILD_TIMEOUT)
+        # the dev page builds on a copy: it never replaces the PDF a version copies to another tool's folder
+        quiet = ["--no-copy"] if os.environ.get(PROD_STATE_ENV) else []
+        done = _run([*argv, "build", name, "--out", out, *quiet], BUILD_TIMEOUT)
         pdfs = sorted(Path(out).glob("*.pdf"))
         if not pdfs:  # a failed fact check or missing renderer builds nothing
             raise _fail("build", done)
@@ -169,3 +173,73 @@ def tailor(cfg: Config, store: Store, key: str) -> dict:
     return {"key": job.key, "version": name, "title": title, "new": new, "auto_draft": auto, "pdf": kept,
             "pages": int(pages.group(1)) if pages else None, "ok": done.returncode == 0,
             "problems": [_trim(n, 300) for n in notes]}
+
+
+TOO_OLD = "this resume-kit can't add a keyword to a version: update it (it needs `resume add-term`)"
+
+
+def plan_terms(cfg: Config, store: Store, job: Job, asks: list[dict]) -> dict[str, dict]:
+    """How each keyword would print on the job's version, changing nothing: {term: {line, before, after}} from
+    resume-kit's plan-terms (asks: [{term, near}]). {} while the job has no version yet."""
+    argv = command(cfg.resume_kit)
+    name, new = _version_for(job, store.package(job.key).resume(), _versions(argv))
+    if new:
+        return {}
+    done = _run([*argv, "plan-terms", name], DRAFT_TIMEOUT, stdin=json.dumps(asks))
+    if done.returncode:
+        raise TailorError(TOO_OLD if "invalid choice" in done.stderr else _trim(done.stderr or done.stdout))
+    try:
+        return {p["term"]: p for p in json.loads(done.stdout) if isinstance(p, dict) and p.get("term")}
+    except ValueError:
+        raise TailorError("resume-kit's plan-terms answer wasn't JSON: update it") from None
+
+
+def add_term(cfg: Config, store: Store, key: str, term: str, near: str = "", said: str = "",
+             backed_by: tuple[str, ...] = ()) -> dict:
+    """Put a keyword on the job's version and rebuild its resume (drafting the version first if it has none).
+
+    The keyword must be true of the person: resume-kit refuses one nobody confirmed, and confirms it here only with
+    what the person chose, the facts that show it (backed_by) or their own words (said). A rebuild that misses the
+    page target or a fact check takes the keyword off again and rebuilds, and says so (TailorError). Returns what
+    tailor() does, with term and line ({line, before, after})."""
+    argv = command(cfg.resume_kit)
+    job, _ = store.find(key)
+    versions: list[dict] | None = _versions(argv)
+    name, new = _version_for(job, store.package(job.key).resume(), versions)
+    if new:
+        tailor(cfg, store, key, versions)
+        versions = None  # the draft added one
+    args = [*argv, "add-term", name, term, "--json", *(["--near", near] if near else []),
+            *(["--said", said] if said else []), *(x for i in backed_by for x in ("--backed-by", i))]
+    done = _run(args, DRAFT_TIMEOUT)
+    if done.returncode:
+        raise TailorError(TOO_OLD if "invalid choice" in done.stderr else _trim(done.stderr or done.stdout))
+    try:
+        line = json.loads(done.stdout)[0]
+    except (ValueError, IndexError, KeyError):
+        line = {}
+    try:
+        r = tailor(cfg, store, key, versions)
+    except TailorError as e:
+        r = {"ok": False, "problems": [str(e)]}
+    if not r["ok"]:  # too long, or a fact check: back to the resume it was
+        _run([*argv, "add-term", name, term, "--remove"], DRAFT_TIMEOUT)
+        tailor(cfg, store, key, versions)
+        why = "; ".join(r["problems"][:2]) or "the build failed"
+        raise TailorError(f"{term} was taken off again: with it the resume missed its page target or a fact check "
+                          f"({why}). Make room in the version (drop a bullet or a skills line), then add it again.")
+    return {**r, "term": term, "line": {k: line.get(k) for k in ("line", "before", "after")}}
+
+
+def remove_term(cfg: Config, store: Store, key: str, term: str) -> dict:
+    """Take a keyword off the job's version (it stays confirmed) and rebuild: what tailor() returns."""
+    argv = command(cfg.resume_kit)
+    job, _ = store.find(key)
+    versions = _versions(argv)
+    name, new = _version_for(job, store.package(job.key).resume(), versions)
+    if new:
+        raise TailorError(f"{job.display_company}: {job.title} has no resume version to take {term} off")
+    done = _run([*argv, "add-term", name, term, "--remove"], DRAFT_TIMEOUT)
+    if done.returncode:
+        raise TailorError(TOO_OLD if "invalid choice" in done.stderr else _trim(done.stderr or done.stdout))
+    return tailor(cfg, store, key, versions)
