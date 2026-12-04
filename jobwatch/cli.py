@@ -98,6 +98,7 @@ from . import (
     scorestate,
     scorestats,
     searchwords,
+    secretanswers,
     setplace,
     softtraits,
     sources,
@@ -1372,9 +1373,22 @@ def _answers(path: Path) -> list[dict]:
 def cmd_attach(args, cfg, store):
     pkg = store.package(args.key)
     _attach(pkg, args.files, args.kind)
-    pkg.write(answers=_answers(args.answers) if args.answers else None,
-              note=args.message.expanduser().read_text(encoding="utf-8") if args.message else None)
+    dropped = pkg.write(answers=_answers(args.answers) if args.answers else None,
+                        note=args.message.expanduser().read_text(encoding="utf-8") if args.message else None)
+    if dropped:
+        print(f"Not kept (jobwatch never saves a password or private number): {'; '.join(dropped)}\n")
     cmd_package(args, cfg, store)
+
+
+def cmd_secret_answers(args, cfg, store):
+    """Application packages holding a password or private number an earlier version saved: listed, or deleted."""
+    if args.labels:
+        if args.remove or not args.key:
+            raise ValueError("--labels shows one job's field labels: give its key, without --remove")
+        return print(secretanswers.labels(store, args.key))
+    found = (secretanswers.remove if args.remove else secretanswers.stored)(store, args.key or "")
+    print(json.dumps(found, indent=2, ensure_ascii=False) if args.format == "json"
+          else secretanswers.text(found, removed=args.remove))
 
 
 def cmd_package(args, cfg, store):
@@ -4423,6 +4437,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("query", nargs="*", help="words of the question, e.g. notice period")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_answers, read_only=True)
+
+    p = sub.add_parser("secret-answers", help="which application packages hold a password, passcode, social security "
+                       "or card number saved by an earlier version: job and field label, never the value. Read-only "
+                       "unless --remove")
+    p.add_argument("key", nargs="?", help="only this job")
+    p.add_argument("--remove", action="store_true", help="delete those saved fields (other answers, files and notes "
+                   "stay; backups made earlier still hold them)")
+    p.add_argument("--labels", action="store_true", help="every field label of one job's package, never a value: to "
+                   "find one saved under a label this command doesn't know")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_secret_answers, read_only=True)  # packages are files: the database is never written
 
     p = sub.add_parser("draft-reply", help="draft a reply to a recruiter's message thread you saved as text (what "
                        "the extension's Draft reply does), with the local model and what's tracked at their company. "

@@ -96,7 +96,8 @@ What jobwatch knows for the application on that page.
   from a resume-kit draft whose headline and summary are still its parent version's (less targeted than one a person
   tailored), and `general`: the watchlist resume's file name, to swap in instead (`null` when there's none).
 - `can_tailor` is true when jobwatch knows the job and resume-kit is set up: `/ext/tailor` can make one.
-- `answers` are the form answers kept from earlier applications, newest first, each in full.
+- `answers` are the form answers kept from earlier applications, newest first, each in full. A password, passcode,
+  social security or card number is never among them, and `/ext/answers` and `/ext/submitted` keep none that is sent.
 - `work_history` is the profile's roles (profile.yaml's `roles:`, beside the watchlist or in resume-kit's content
   folder), newest first, for a form's Work Experience entries: `[{"title": "Platform Engineer", "company": "Initech",
   "location": "Boulder, CO", "start": {"month": "04", "year": "2022"}, "end": null, "current": true}]`. `location` is

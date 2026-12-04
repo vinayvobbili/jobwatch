@@ -14,6 +14,7 @@ import shutil
 from datetime import date, datetime
 from pathlib import Path
 
+from . import secretfields
 from .models import Job
 
 MANIFEST = "package.json"   # {"answers": [{"question", "answer"}], "note": "...", "files": {name: {...}},
@@ -65,7 +66,7 @@ class Package:
         files.sort(key=lambda f: datetime.fromisoformat(f["added"]), reverse=True)
         posting = self.dir / POSTING
         saved = posting.read_text(encoding="utf-8").split("\n", 1)[0] if posting.is_file() else ""
-        return {"files": files, "answers": m["answers"], "note": m["note"], "folder": str(self.dir),
+        return {"files": files, "answers": secretfields.mask(m["answers"]), "note": m["note"], "folder": str(self.dir),
                 "resume_score": self.resume_score(),
                 "posting_saved": saved.removeprefix("<!-- saved ").removesuffix(" -->") if saved else None}
 
@@ -160,19 +161,35 @@ class Package:
         m["files"].pop(name, None)
         self._save(m)
 
-    def write(self, answers: list[dict] | None = None, note: str | None = None):
-        """Replace the form answers ([{question, answer}]) and/or the note (a cover letter or message you sent).
-        None leaves one as it is."""
+    def secret_labels(self) -> list[str]:
+        """The labels of saved answers that are a password or a private number (see secretfields.py)."""
+        return secretfields.split(self._manifest()["answers"])[1]
+
+    def remove_secrets(self) -> int:
+        """Delete those answers (gone, not moved to .removed/); how many there were."""
         m = self._manifest()
+        m["answers"], dropped = secretfields.split(m["answers"])
+        if dropped:
+            self._save(m)
+        return len(dropped)
+
+    def write(self, answers: list[dict] | None = None, note: str | None = None) -> list[str]:
+        """Replace the form answers ([{question, answer}]) and/or the note (a cover letter or message you sent).
+        None leaves one as it is. A password or private number is never kept (see secretfields.py): returns the
+        labels of those left out."""
+        m = self._manifest()
+        dropped = []
         if answers is not None:
             if not isinstance(answers, list) or not all(isinstance(a, dict) for a in answers):
                 raise ValueError("answers are a list of {question, answer}")
+            answers, dropped = secretfields.split(answers)
             pairs = [(str(a.get("question") or "").strip()[:2000], str(a.get("answer") or "").strip()[:MAX_TEXT])
                      for a in answers]
             m["answers"] = [{"question": q, "answer": a} for q, a in pairs if q or a]
         if note is not None:
             m["note"] = str(note).strip()[:MAX_TEXT]
         self._save(m)
+        return dropped
 
     def keep_resume_score(self, score: dict):
         """Keep the resume score (replacing an earlier one): a made one has a score and the time it was made."""

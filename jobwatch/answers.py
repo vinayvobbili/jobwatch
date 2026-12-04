@@ -26,7 +26,7 @@ def find(store: Store, query: str = "", full: bool = False) -> list[dict]:
     """The form answers whose question contains every word of the query (any case), newest application first:
     key, company, title, applied (its day), question, answer. Without a query, each distinct question once, with
     the start of its latest answer (a query for it gives the whole one; full: the whole one at once) and asked (how
-    many applications had it)."""
+    many applications had it). A password or private number an earlier version saved shows as secretfields.MASK."""
     words = query.lower().split()
     rows = [(job, rec) for job, rec in store.iter_jobs(include_closed=True)
             if (Package(store.packages, job.key).dir / MANIFEST).is_file()]

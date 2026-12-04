@@ -131,6 +131,45 @@
     return { key: null, sure: false };
   }
 
+  // --- fields never read -----------------------------------------------------------------
+
+  // Passwords, passcodes and one-time codes, security answers, social security and national ID numbers, and payment
+  // card numbers: never read, stored or offered. jobwatch/secretfields.py holds the same rules for what it is sent
+  // (tests/test_secret_fields.py holds the two to the same answers).
+  const SECRET_TERMS = new RegExp([
+    '\\bpass ?words?\\b(?! ?less)', '\\bpasswd\\b', '\\bpwd\\b', '\\bpass ?codes?\\b', '\\bpass ?phrases?\\b',
+    '\\botp\\b', '\\bone time (?:pass ?code|password|code|pin)\\b',
+    '\\b(?:verification|authentication|authenticator|security|confirmation|login|sign in|sms|2fa|mfa) code\\b',
+    '\\b\\d digit code\\b',
+    '\\b(?:security|secret) (?:questions?|answers?)\\b',
+    '^(?:(?:your|enter|create|confirm|security|new) )*pin(?: number)?$', '\\b(?:security|your) pin\\b',
+    '\\bsocial security\\b', '\\bssn\\b', '\\bsocial insurance\\b', '\\bnational insurance\\b',
+    '\\bnational (?:id|identity|identification) (?:number|no)\\b',
+    '\\btax(?:payer)? (?:id|identification) (?:number|no)\\b', '\\bitin\\b', '\\baadhaar\\b',
+    '\\b(?:credit|debit|payment) card (?:number|no|details|info\\w*)\\b', '\\bcard number\\b',
+    '\\bcvv2?\\b', '\\bcvc2?\\b', '\\bcard (?:security|verification)\\b', '\\bcard expir\\w*',
+  ].join('|'));
+  // words that make a label a question about passwords and the like (a security role asks many), not a field for one
+  const SECRET_ABOUT = /\b(?:experiences?|experienced|describe|explain|tell us|how|why|familiar\w*|knowledge|manag\w*|implement\w*|design\w*|built|build|years|comfortable|proficien\w*|worked|projects?)\b/;
+  // a label that opens by asking for one, however long its list of rules runs
+  const SECRET_ASKS = /^(?:(?:new|current|old|confirm|verify|create|choose|set|enter|re ?enter|retype|type|repeat|your|a|an|the|account) )*(?:pass ?word|pass ?code|ssn|social security number|security code|verification code)\b/;
+  // in a field's name or id, where the label says nothing
+  const SECRET_HINT = /\b(?:pass ?word\d*|passwd|pwd|pass ?code|ssn|social security|otp|one time code|cvv2?|cvc2?|card ?number|cc ?number)\b/;
+  const SECRET_AUTOCOMPLETE = new Set(['current-password', 'new-password', 'one-time-code']);
+  const SECRET_WORDS = 15; // a field asking for one has a short label; a longer one is a question about them
+
+  /** Whether a field ({question, type, autocomplete, hint}) holds a value never read, kept or offered. */
+  function isSecretField(f) {
+    if (!f) return false;
+    if (String(f.type || '').toLowerCase() === 'password') return true;
+    if (String(f.autocomplete || '').toLowerCase().split(/\s+/).some((t) => SECRET_AUTOCOMPLETE.has(t) || t.startsWith('cc-'))) return true;
+    const text = normalize(f.question);
+    if (SECRET_ABOUT.test(text)) return false;
+    const short = text.split(' ').filter(Boolean).length <= SECRET_WORDS;
+    if (SECRET_TERMS.test(text) && (short || SECRET_ASKS.test(text))) return true;
+    return short && SECRET_HINT.test(normalize(String(f.hint || '').replace(/([a-z])([A-Z])/g, '$1 $2')));
+  }
+
   // --- values ----------------------------------------------------------------------------
 
   /** What to put in the form for an applicant field, or '' when the details don't say. */
@@ -357,11 +396,12 @@
    * that can't go in the field. */
   function matchPastAnswer(question, answers, shape) {
     const q = normalize(question);
-    if (!q || GENERIC.test(q)) return null;
+    if (!q || GENERIC.test(q) || isSecretField({ question })) return null;
     const oneWord = tokens(question).size <= 1;
     let best = null;
     for (const a of answers || []) {
-      if (!a || !a.question || !String(a.answer || '').trim()) continue;
+      // an older jobwatch may still send a password it saved: never offered
+      if (!a || !a.question || !String(a.answer || '').trim() || isSecretField({ question: a.question })) continue;
       if (oneWord && normalize(a.question) !== q) continue;
       if (shape && !fitsShape(shape, String(a.answer).trim())) continue;
       const score = similarity(question, a.question);
@@ -815,7 +855,7 @@
     return bounds;
   }
 
-  const JW = { tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { isSecretField, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

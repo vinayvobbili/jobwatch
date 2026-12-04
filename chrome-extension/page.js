@@ -340,7 +340,17 @@
     el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
   }
 
-  /** Every fillable field on the page, with what it says now. Sync, so a submit handler can use it. */
+  /** A password, one-time code, social security or card field (JW.isSecretField), told without looking at its value:
+   * it is left out of every scan, so nothing of it is read, kept or filled. A box with no label of its own (one of the
+   * three of a social security number) goes by the heading over it. */
+  function secretControl(el, type) {
+    const label = type === 'radio' || type === 'checkbox' ? groupQuestion(el) : questionOf(el) || el.getAttribute('placeholder') || '';
+    if (JW.isSecretField({ question: label, type, autocomplete: el.getAttribute('autocomplete'), hint: hintOf(el) })) return true;
+    if (label && !JW.GENERIC.test(JW.normalize(label))) return false;
+    return JW.isSecretField({ question: sectionsOf(el)[0] || '' });
+  }
+
+  /** Every fillable field on the page (but the secret ones), with what it says now. Sync, so a submit handler can use it. */
   function gather() {
     registry.clear();
     counter = 0;
@@ -361,6 +371,7 @@
       if (type !== 'file' && !visible(el)) continue;
       if (tag === 'INPUT' && el.readOnly && !combo) continue;
       if (!combo && type !== 'file' && comboStandIn(el)) continue;
+      if (type !== 'file' && secretControl(el, type)) continue;
       const base = { type, autocomplete: el.getAttribute('autocomplete') || '', hint: hintOf(el), required: el.required || el.getAttribute('aria-required') === 'true',
         sections: sectionsOf(el) };
 

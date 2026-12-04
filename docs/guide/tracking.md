@@ -761,3 +761,11 @@ jobwatch answers                     # each distinct question once, with its lat
 ```
 
 The MCP tool is `find_past_answers`.
+
+A password, passcode, one-time code, security answer, social security number or card number is never saved, and one an
+earlier version saved is shown as hidden. To find and delete those (backups made earlier still hold them):
+
+```
+jobwatch secret-answers              # jobs and field labels, never a value
+jobwatch secret-answers --remove     # delete those fields; add a job's key for that job only
+```

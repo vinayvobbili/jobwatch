@@ -1249,15 +1249,16 @@ def save_application_package(
     """Keep what was sent with an application, as copies: files (local paths to the resume PDF, cover letter...
     exactly as uploaded), answers (the form's questions and the answers given, [{question, answer}]; replaces
     any saved before) and note (a cover letter or message pasted into the form). Call it once the person has
-    submitted, with what they actually sent; get_application_package reads it back."""
+    submitted, with what they actually sent; get_application_package reads it back. Never send a password,
+    passcode, social security or card number: such a field is not kept (not_kept names the ones left out)."""
     _, store = _open()
     try:
         pkg = store.package(key)
         for f in files or []:
             path = Path(f).expanduser()
             pkg.attach(path.name, path.read_bytes())
-        pkg.write(answers=answers, note=note)
-        return pkg.data()
+        dropped = pkg.write(answers=answers, note=note)
+        return {**pkg.data(), **({"not_kept": dropped} if dropped else {})}
     finally:
         store.close()
 

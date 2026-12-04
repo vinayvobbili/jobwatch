@@ -5,6 +5,12 @@
 - Security: **fit scores now need shortlist-ai 0.3.1 or later** (the `score` and `local` extras). Its agy backend
   denies every tool on each call, so text in a posting or resume can't make agy use them. Its scoring changed too, so
   scores can differ from earlier ones: `pip install -U "jobwatch[score]"` (or the `uv tool` equivalent) brings it in.
+- **Security fix: a password typed into an application form (a Workday account's, say) was saved in plain text with the
+  form's answers**, and shown wherever they were. Password, passcode, one-time-code, security-answer, social security and
+  card number fields are now never read by the extension (told by input type, autocomplete or label) or saved from
+  anywhere else. One saved before is shown as hidden and never offered back. `jobwatch secret-answers` lists the jobs and
+  field labels that hold one; `--remove` deletes them. Backups made earlier still hold them: change such a password
+  (extension 0.14.1).
 - Changed: **Prepare no longer starts work when pressed**. The button carries a small circled i and opens a dialog:
   tailored resume, ATS check, resume score and cover letter, each with what it does, where it stands (or why it
   failed), how long it takes and what it would replace, plus **Do what's missing**. Work starts only from a button

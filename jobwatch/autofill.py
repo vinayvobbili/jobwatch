@@ -15,7 +15,20 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import alerts, answers, chat, closed_phrases, degrees, dupes, filltext, linkedin, sources, stories, tailor
+from . import (
+    alerts,
+    answers,
+    chat,
+    closed_phrases,
+    degrees,
+    dupes,
+    filltext,
+    linkedin,
+    secretfields,
+    sources,
+    stories,
+    tailor,
+)
 from .config import Config
 from .models import Job
 from .resume import resume_text
@@ -191,7 +204,8 @@ def context(cfg: Config, store: Store, url: str, company: str = "", title: str =
     found = matched[:2] if matched else None
     job = found[0] if found else None
     past = [{"question": a["question"], "answer": a["answer"], "company": a["company"], "title": a["title"],
-             "applied_at": a["applied"]} for a in answers.find(store, full=True) if a["answer"]]
+             "applied_at": a["applied"]} for a in answers.find(store, full=True)
+            if a["answer"] and not secretfields.is_secret_answer(a)]  # never offered back, masked or not
     return {"job": _job(*matched) if matched else None, "applicant": applicant(cfg), "resume": _resume(cfg, store, job),
             "answers": past, "can_tailor": bool(job) and tailor.ready(cfg.resume_kit),
             "work_history": load_work_history(degrees.profile_file(cfg.path))}
@@ -285,7 +299,7 @@ def resume_score(cfg: Config, store: Store, url: str, company: str = "", title: 
 def _others(others) -> list[str]:
     """The form's other answers, as sent ([{question, answer}]): kept to a sane size, empty ones dropped."""
     kept = []
-    for o in others if isinstance(others, list) else []:
+    for o in secretfields.split(others)[0] if isinstance(others, list) else []:
         if isinstance(o, dict) and (a := str(o.get("answer") or "").strip()):
             kept.append(f"Q: {' '.join(str(o.get('question') or '').split())[:300]}\nA: {a[:3000]}")
     return kept[:12]
@@ -300,6 +314,8 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
     question = " ".join(str(question or "").split())
     if not question:
         raise ValueError("send the question to answer")
+    if secretfields.is_secret(question):
+        raise ValueError("jobwatch never drafts a password or private number: type it yourself")
     words = words if isinstance(words, int) and not isinstance(words, bool) and 20 <= words <= 600 else WORDS
     c = cfg.chat
     try:
@@ -350,8 +366,8 @@ def submitted(cfg: Config, store: Store, body: dict) -> dict:
         added = True
     pkg = store.package(job.key)
     sent = body.get("answers")
-    if isinstance(sent, list) and sent:
-        pkg.write(answers=sent)
+    if isinstance(sent, list) and (kept := secretfields.split(sent)[0]):  # nothing left to keep wipes nothing
+        pkg.write(answers=kept)
     name = str(body.get("resume") or "")
     if name and (path := resume_for(cfg, store, job)) and path.name == name and pkg.resume() != path:
         pkg.attach(path.name, path.read_bytes(), "resume")
@@ -374,8 +390,10 @@ def keep_answers(store: Store, body: dict) -> dict:
     if not found:
         return {"saved": False, "why": "jobwatch doesn't know this job: save the posting first"}
     job, rec = found
-    store.package(job.key).write(answers=sent)
-    return {"saved": True, "key": job.key, "status": rec["status"], "count": len(sent)}
+    if not (kept := secretfields.split(sent)[0]):
+        return {"saved": False, "why": "the form had only a password or private number, which jobwatch never keeps"}
+    store.package(job.key).write(answers=kept)
+    return {"saved": True, "key": job.key, "status": rec["status"], "count": len(kept)}
 
 
 MAX_TEXT = 60_000  # a posting's text, as much as the extension may send
