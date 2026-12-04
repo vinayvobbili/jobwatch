@@ -327,7 +327,7 @@ def _handler(state: State):
                                  "answers": len(body.get("answers", [])),
                                  "resume": {"name": resume, "how": "sent" if resume else "none"},
                                  "letter": "cover-letter-sent.txt" if body.get("cover_text") else "",
-                                 "next_step": "Status check", "follow_up": "2026-03-09", "version": "", "warnings": []})
+                                 "version": "", "warnings": []})
             else:
                 self._json(404, {"error": "not found"})
 

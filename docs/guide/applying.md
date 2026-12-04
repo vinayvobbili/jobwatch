@@ -511,8 +511,8 @@ Work authorization and sponsorship questions are answered only when their wordin
 and listed in the panel. `jobwatch applicant` shows which of these details are set, never their values.
 
 When your submit goes through, jobwatch records the application with every answered question (not the voluntary
-ones), the resume and cover letter that were on the form, a "Status check" follow-up a week out (unless it has one),
-and the day applied on the resume-kit version that built the resume.
+ones), the resume and cover letter that were on the form, a dated note, and the day applied on the resume-kit version
+that built the resume. It sets no follow-up day: nobody has answered yet.
 
 ## Companies with an office near you
 

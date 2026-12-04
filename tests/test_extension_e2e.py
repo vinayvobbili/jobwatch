@@ -277,7 +277,7 @@ def test_drawn_yes_no_boxes_are_answered_recorded_and_an_inverted_one_is_left(st
     assert sent["resume"] == "resume.pdf" and sent["cover_text"] == "Dear Initech team, hello."
     panel.wait_for_selector("#recorded:not([hidden])")
     said = panel.inner_text("#recorded")
-    assert "Recorded in jobwatch as applied." in said and "resume.pdf" in said and "2026-03-09" in said
+    assert "Recorded in jobwatch as applied." in said and "resume.pdf" in said and "Cover letter kept." in said
     page.close()
 
 

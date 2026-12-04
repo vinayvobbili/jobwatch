@@ -12,9 +12,9 @@
 - Changed: **an application the extension records keeps what was sent**: every answered question (LinkedIn address,
   contact details and pay figure included; never the voluntary self-identification ones), across a form's steps; the
   resume that was on the form, which stops being marked an auto draft, or the name of one jobwatch has no copy of; a
-  cover letter attached or pasted; a "Status check" next step and follow-up a week out, with a dated note, where the
-  application has none; and the day applied on the resume-kit version that built the resume (needs a resume-kit with
-  `resume applied`). The panel says what was recorded. New: `jobwatch applicant` shows which of your details are set,
+  cover letter attached or pasted; a dated note; and the day applied on the resume-kit version that built the resume
+  (needs a resume-kit with `resume applied`). No next step or follow-up day is set: nobody has answered a cold
+  application. The panel says what was recorded. New: `jobwatch applicant` shows which of your details are set,
   never their values.
 - Fixed: **the keyword pass listed words from a posting's notices to applicants** (a link word in capitals, "Privacy
   Notice") as keywords and must-haves. Privacy, equal-opportunity, accommodation, pay-range, interview-process and

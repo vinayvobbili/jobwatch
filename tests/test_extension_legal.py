@@ -106,7 +106,7 @@ console.log(JSON.stringify([f('Gender', 'select', 'Decline to answer'), f('Pleas
 def test_the_lines_that_say_what_was_recorded(tmp_path):
     got = run_js(tmp_path, """
 console.log(JSON.stringify(JW.recordedLines({ status: 'applied', answers: 7, resume: { name: 'jordan.pdf', how: 'different' },
-  letter: 'cover-letter-sent.txt', next_step: 'Status check', follow_up: '2026-03-09', version: 'initech', warnings: [] }, ['Start date'])));""")
+  letter: 'cover-letter-sent.txt', version: 'initech', warnings: [] }, ['Start date'])));""")
     assert got == ["Recorded in jobwatch as applied.", "7 answers kept.",
                    "Resume: jordan.pdf, attached on the form instead of the one jobwatch had.", "Cover letter kept.",
-                   "Status check: 2026-03-09.", "resume-kit: initech marked applied.", "Required and still empty on the form: Start date"]
+                   "resume-kit: initech marked applied.", "Required and still empty on the form: Start date"]

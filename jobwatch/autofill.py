@@ -362,7 +362,7 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
 
 def submitted(cfg: Config, store: Store, body: dict) -> dict:
     """What POST /ext/submitted does: the job marked applied (one further along keeps its stage), the form's
-    answers kept in its package, and with them what else it carried and the follow-up (see sent.record). A page
+    answers kept in its package, and with them what else it carried and a dated note (see sent.record). A page
     jobwatch doesn't know is added from its link, with the company and title the page showed when the link can't be
     read."""
     url = str(body.get("url") or "").strip()

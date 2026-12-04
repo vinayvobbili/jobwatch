@@ -1,9 +1,9 @@
-"""What a submitted application keeps besides its answers (jobwatch/sent.py): the files on the form, a follow-up,
+"""What a submitted application keeps besides its answers (jobwatch/sent.py): the files on the form, a dated note,
 and the day applied on the resume-kit version that built the resume."""
 
 import base64
 import sys
-from datetime import date, timedelta
+from datetime import date
 
 import pytest
 import yaml
@@ -14,7 +14,6 @@ from jobwatch.store import PROD_STATE_ENV
 from .test_autofill import FORM, _store, app  # noqa: F401  (the fixture)
 
 KEY = "ashby:initech:c1"
-IN_A_WEEK = (date.today() + timedelta(days=7)).isoformat()
 
 # resume-kit as jobwatch uses it here: one version, whose build is jordan_initech.pdf; `applied` is written down.
 KIT = """import json, sys
@@ -58,25 +57,31 @@ def kit(app, tmp_path, monkeypatch):  # noqa: F811
     return script
 
 
-def test_a_recorded_application_gets_a_follow_up_once(app):  # noqa: F811
+def _plans(app):  # noqa: F811
+    return _on_the_job(app, lambda s, pkg, rec: (rec["next_step"] or "", rec["follow_up"] or ""))
+
+
+def test_a_cold_application_is_noted_once_and_given_no_follow_up(app):  # noqa: F811
     got = app.ext_submitted({"url": FORM, "files": [], "answers": [{"question": "Pay expected", "answer": "196000"}]})
-    assert (got["next_step"], got["follow_up"], got["answers"]) == ("Status check", IN_A_WEEK, 1)
+    assert (got["status"], got["answers"]) == ("applied", 1)
     assert got["resume"] == {"name": "", "how": "none"}
     app.ext_submitted({"url": FORM, "files": []})
+    assert _plans(app) == ("", "")  # nobody has answered: no date that could become a reminder
     note, answers = _on_the_job(app, lambda s, pkg, rec: (rec["note"], pkg.data()["answers"]))
     assert note.count("Recorded by the browser extension") == 1
     assert answers == [{"question": "Pay expected", "answer": "196000"}]  # the pay figure stays with them
 
 
 def test_nothing_of_yours_is_replaced(app):  # noqa: F811
-    app.post_track({"key": "c1", "note": "Dana referred me.", "next_step": "Send the portfolio"})
-    got = app.ext_submitted({"url": FORM, "files": []})
-    assert got["next_step"] == "Send the portfolio" and got["follow_up"] == IN_A_WEEK
+    app.post_track({"key": "c1", "note": "Dana referred me.", "next_step": "Send the portfolio",
+                    "follow_up": "2099-03-09"})
+    app.ext_submitted({"url": FORM, "files": []})
+    assert _plans(app) == ("Send the portfolio", "2099-03-09")
     assert _on_the_job(app, lambda s, pkg, rec: rec["note"]).startswith("Dana referred me. ")
-    app.post_track({"key": "c1", "status": "interviewing", "next_step": "", "follow_up": ""})
+    app.post_track({"key": "c1", "status": "interviewing"})
     before = _on_the_job(app, lambda s, pkg, rec: rec["note"])
     got = app.ext_submitted({"url": FORM, "files": []})
-    assert (got["status"], got["next_step"], got["follow_up"]) == ("interviewing", "", "")
+    assert got["status"] == "interviewing" and _plans(app) == ("Send the portfolio", "2099-03-09")
     assert _on_the_job(app, lambda s, pkg, rec: rec["note"]) == before
 
 

@@ -1,6 +1,7 @@
 """What a submitted application carried, kept with it (POST /ext/submitted, see autofill.submitted): the resume and
-cover letter that were on the form, a follow-up a week out, and the day applied on the resume-kit version that built
-the resume. Nothing a person wrote is replaced: a later stage, a next step, a follow-up day and notes stay.
+cover letter that were on the form, a dated note, and the day applied on the resume-kit version that built the resume.
+Nothing a person wrote is replaced, and no next step or follow-up day is set: nobody has answered a cold application,
+so there is nothing to follow up yet.
 """
 
 from __future__ import annotations
@@ -20,9 +21,7 @@ from .models import Job
 from .package import MAX_FILE, MAX_TEXT, Package
 from .store import PROD_STATE_ENV, Store
 
-NEXT_STEP = "Status check"
-FOLLOW_UP = "+7"                             # days after it is recorded
-MARK = "Recorded by the browser extension"   # opens the note's line, so it is written once
+MARK ="Recorded by the browser extension"   # opens the note's line, so it is written once
 LETTER = "cover-letter-sent.txt"             # a letter typed or pasted into the form
 KIT_TIMEOUT = 30
 TOO_OLD = "This resume-kit can't record the day applied: update it (it needs `resume applied`)."
@@ -131,22 +130,18 @@ def mark_version(cfg: Config, job: Job, resume: Path) -> tuple[str, str]:
         return "", f"resume-kit couldn't mark the version applied: {type(e).__name__}."
 
 
-def _follow_up(store: Store, key: str, said: str) -> tuple[str, str]:
-    """(next step, follow-up day) of the application, after giving one just applied for the ones it lacks, with a
-    note saying what was recorded. One further along, or recorded before, is left alone."""
+def _note(store: Store, key: str, said: str) -> None:
+    """A dated note saying what was recorded, on an application just applied for. One further along, or recorded
+    before, is left alone."""
     _, rec = store.find(key)
     if rec["status"] == "applied" and MARK not in (rec.get("note") or ""):
-        store.track(key, next_step=None if rec.get("next_step") else NEXT_STEP,
-                    follow_up=None if rec.get("follow_up") else FOLLOW_UP)
         store.add_note(key, f"{MARK}: {said}.")
-        _, rec = store.find(key)
-    return rec.get("next_step") or "", rec.get("follow_up") or ""
 
 
 def record(cfg: Config, store: Store, job: Job, body: dict) -> dict:
     """Keep what the submitted form carried (`body`: /ext/submitted's, whose answers are already in the package) and
-    say what was recorded: {answers (how many are kept), resume (see _resume), letter, next_step, follow_up, version
-    (resume-kit's, marked applied), warnings}."""
+    say what was recorded: {answers (how many are kept), resume (see _resume), letter, version (resume-kit's, marked
+    applied), warnings}."""
     pkg = store.package(job.key)
     files = _files(body)
     resume, kept = _resume(cfg, pkg, files, body)
@@ -158,6 +153,6 @@ def record(cfg: Config, store: Store, job: Job, body: dict) -> dict:
         said.append(f"resume {resume['name']}" + (" (jobwatch has no copy)" if resume["how"] == "unknown" else ""))
     if letter:
         said.append("cover letter")
-    next_step, follow_up = _follow_up(store, job.key, ", ".join(said))
-    return {"answers": answers, "resume": resume, "letter": letter, "next_step": next_step, "follow_up": follow_up,
-            "version": version, "warnings": [w for w in (warning, problem) if w]}
+    _note(store, job.key, ", ".join(said))
+    return {"answers": answers, "resume": resume, "letter": letter, "version": version,
+            "warnings": [w for w in (warning, problem) if w]}

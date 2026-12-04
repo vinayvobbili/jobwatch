@@ -254,7 +254,7 @@ file over 5 MB, or one the browser couldn't hold: then only its name is known); 
 ```json
 {"key": "ashby:initech/4f1c…", "status": "applied", "added": false, "answers": 7,
  "resume": {"name": "resume.pdf", "how": "sent"}, "letter": "cover-letter-sent.txt",
- "next_step": "Status check", "follow_up": "2026-03-09", "version": "initech", "warnings": []}
+ "version": "initech", "warnings": []}
 ```
 
 The job is marked applied (an application already further along keeps its stage). A page jobwatch doesn't know yet
@@ -267,8 +267,8 @@ its package:
   now), `unknown` (only its name came and jobwatch has no copy of it) or `none`; `resume` is `null` for an older
   extension naming a file jobwatch doesn't have;
 - a cover letter attached or pasted is kept (`letter`: its file's name, or `""`);
-- an application just applied for gets the next step "Status check" and a follow-up day a week out, each only if it
-  has none, and one dated note saying what was recorded. One further along keeps what it has;
+- an application just applied for gets one dated note saying what was recorded. No next step or follow-up day is
+  set, and one it has stays: nobody has answered yet, so there is nothing to follow up;
 - if a resume-kit version built the resume (not your general one), today is recorded as the day applied on it, with
   `resume applied` (`version`: its name, or `""`).
 

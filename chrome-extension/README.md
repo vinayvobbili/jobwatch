@@ -14,9 +14,9 @@ The extension does what those tools don't, because it works with your jobwatch:
   is none, with its ATS keyword score and resume score shown before you apply.
 - **It records the application when you submit.** After you press Submit and the page shows it went through,
   jobwatch marks the job applied and keeps what you sent: every answered question (not the voluntary
-  self-identification ones), ready for the next form, the resume and cover letter that were on the form, a status check
-  a week out (unless the application has its own next step or follow-up) and, when a resume-kit version built the
-  resume, the day applied on it. The panel says what was recorded.
+  self-identification ones), ready for the next form, the resume and cover letter that were on the form, a dated note
+  and, when a resume-kit version built the resume, the day applied on it. It sets no follow-up day: nobody has answered
+  yet. The panel says what was recorded.
 
 It fills only what is still empty. A field Simplify, Chrome or a password manager already filled is left alone, in the
 collapsed "Left as they are" group. The basics (name, email, phone, links, work authorization, the voluntary

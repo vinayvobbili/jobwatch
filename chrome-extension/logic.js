@@ -557,7 +557,6 @@
     else if (file && file.name) out.push(`Resume: ${file.name}${file.how === 'different' ? ', attached on the form instead of the one jobwatch had' : ''}.`);
     else if (file) out.push('No resume seen on the form.');
     if (r && r.letter) out.push('Cover letter kept.');
-    if (r && r.follow_up) out.push(`${r.next_step || 'Follow up'}: ${r.follow_up}.`);
     if (r && r.version) out.push(`resume-kit: ${r.version} marked applied.`);
     for (const w of (r && r.warnings) || []) out.push(w);
     if (missing && missing.length) out.push(`Required and still empty on the form: ${missing.join('; ')}`);
