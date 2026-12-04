@@ -1987,6 +1987,30 @@ class Store:
         self.track(job.key, follow_up=until)
         return until
 
+    def follow_up_done(self, key: str) -> dict:
+        """The follow-up is done: a dated line in the note says which one, and the follow-up day is cleared (the next
+        one, if any, is for the person to pick). Returns {"follow_up": the day it was, "line": the line added}, which
+        is what follow_up_undo takes back."""
+        job, rec = self.find(key, prefer_open=True)
+        if not (due := rec.get("follow_up")):
+            raise ValueError(f"{job.key} has no follow-up day")
+        was = date.fromisoformat(due)  # said in words: an ISO day in the line would read as a second dated entry
+        line = f"{date.today().isoformat()}: Followed up (it was due {was:%b} {was.day})."
+        self.add_note(job.key, line)
+        self.track(job.key, follow_up="")
+        return {"follow_up": due, "line": line}
+
+    def follow_up_undo(self, key: str, line: str, follow_up: str):
+        """Take back follow_up_done: its line comes out of the note and the follow-up day is the one it was (whatever
+        was picked since)."""
+        job, rec = self.find(key, prefer_open=True)
+        note = rec.get("note") or ""
+        if not line or line not in note:
+            raise ValueError("the note has changed since: nothing to undo")
+        before, _, after = note.rpartition(line)
+        left = f"{before.rstrip()} {after.lstrip()}" if before.strip() and after.strip() else (before + after).strip()
+        self.track(job.key, note=left, follow_up=follow_up)
+
     def add(self, company: str, title: str, url: str = "", status: str = "applied", applied: str | None = None,
             location: str = "", note: str | None = None, next_step: str | None = None,
             follow_up: str | None = None, description: str = "", came: str = "") -> Job:

@@ -2345,6 +2345,32 @@ class App:
             return {"follow_up": until}
         return self._with_store(run)
 
+    def post_followup_done(self, body) -> dict:
+        """A follow-up is done: dated in the note, and its day cleared. Answers what /api/followup/undo needs."""
+        def run(cfg, store):
+            try:
+                done = store.follow_up_done(body.get("key") or "")
+            except ValueError as e:
+                raise ApiError(str(e)) from None
+            reminders.refresh(cfg, store, [body.get("key") or ""])
+            return done
+        return self._with_store(run)
+
+    def post_followup_undo(self, body) -> dict:
+        """Take a done follow-up back: `line` and `follow_up` as /api/followup/done answered them."""
+        line, was = body.get("line"), body.get("follow_up")
+        if not isinstance(line, str) or not isinstance(was, str) or not was:
+            raise ApiError("undo needs the line and the follow-up day that /api/followup/done answered")
+
+        def run(cfg, store):
+            try:
+                store.follow_up_undo(body.get("key") or "", line, was)
+            except ValueError as e:
+                raise ApiError(str(e)) from None
+            reminders.refresh(cfg, store, [body.get("key") or ""])
+            return {"follow_up": was}
+        return self._with_store(run)
+
     def get_job(self, q) -> dict:
         key = (q.get("key") or [""])[0]
 
@@ -3227,6 +3253,8 @@ ROUTES = {
     ("GET", "/api/rounds/found"): App.get_rounds_found,
     ("POST", "/api/rounds/found"): App.post_rounds_found,
     ("POST", "/api/snooze"): App.post_snooze,
+    ("POST", "/api/followup/done"): App.post_followup_done,
+    ("POST", "/api/followup/undo"): App.post_followup_undo,
     ("POST", "/api/remind"): App.post_remind,
     ("POST", "/api/score"): App.post_score,
     ("GET", "/api/rescore"): App.get_rescore,

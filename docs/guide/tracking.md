@@ -197,6 +197,11 @@ jobwatch snooze c1 --days 7     # push the follow-up out, keeping the stage; not
 jobwatch apps --due             # the fresh follow-ups, then "2 more past their follow-up day, cold or quiet for 45+ days"
 ```
 
+On an application's card, a follow-up that is due has a **Done** button beside it: it adds a dated line to the note
+("Followed up") and asks, in the same spot, when to check in next: **In a week**, **Pick a date…** or **None**.
+**Undo** (there, and in the message at the bottom) takes it all back. Following up counts as news, so the days it has
+been quiet start again.
+
 An application that is over (rejected or withdrawn) has nothing to follow up, so marking it so, by any route
 (`jobwatch mark`, the Applications page, the MCP tools, a status email), clears its next step, follow-up day, the round
 and length that went with the step, its reminder and the rounds still ahead (a round dated in the past stays, shown as

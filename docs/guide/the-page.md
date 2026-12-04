@@ -67,7 +67,8 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   [Companies to watch](applying.md#companies-to-watch)).
   Under the company, every job card (here and on the Queue, Interviews, Applications, a company's page and Comps)
   says **where the job came from**, each with its icon: the company's own board by system ("Greenhouse board",
-  "Workday board"), "LinkedIn alert", "Indeed list", "Hacker News", "VC portfolio board", "Added by link", "Pasted".
+  "Workday board"), "LinkedIn alert" (from a job-alert email), "Indeed list" (read from a list page open in your
+  browser), "Hacker News", "VC portfolio board", "Added by link", "Pasted"; each one's tooltip says what it means.
   A job seen more than one way names two and counts the rest. Beside them, **Ingested** says when jobwatch first
   recorded the job, which is not when it was posted; hover either for the exact day and time on your computer.
   **Details** lists every way it was seen, with when ("time not kept" where an older record didn't keep it), and

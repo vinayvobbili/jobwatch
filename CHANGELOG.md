@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New: **a due follow-up has a Done button on its application card**: it dates a "Followed up" line in the note and
+  asks right there when to check in next (in a week, a date you pick, or none), with Undo.
+- Changed: **a source badge's tooltip says first what it means**: "LinkedIn alert: from a job-alert email", "LinkedIn
+  list: read from a list page open in your browser", and so on.
 - Changed: **the interview-round dots say where each round stands**: done is a green disc with a check, the next one
   booked a pulsing ring, one whose time passed with no outcome an amber diamond, one not scheduled a grey dashed
   circle, and the final round's flag takes the same colour. The pill shows only the dots: hover it or reach it with

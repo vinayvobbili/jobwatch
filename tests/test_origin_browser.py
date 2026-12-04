@@ -67,6 +67,9 @@ def test_a_card_names_each_source_and_when_it_was_ingested_under_the_company(tod
     assert line.locator(".src svg").count() == 2
     tip = line.locator(".src").first.get_attribute("title")
     assert "Where jobwatch saw this job" in tip and "LinkedIn alert: " in tip and "Lever board: " in tip
+    # each chip says first what its own kind of source is, in plain words
+    assert tip.startswith("LinkedIn alert: from a job-alert email.")
+    assert line.locator(".src").nth(1).get_attribute("title").startswith("Lever board: read from the job board itself.")
     got = line.locator(".ingested")
     assert got.inner_text() == "Ingested just now"
     exact = got.get_attribute("title")

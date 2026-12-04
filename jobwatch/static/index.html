@@ -2013,6 +2013,13 @@ select.stage option { color: var(--text); background: var(--panel-solid); }
 .fl-body { min-width: 0; flex: 1; }
 .fl-val { font-size: 14px; overflow-wrap: anywhere; }
 .fl-val.late { color: var(--bad); font-weight: 650; } .fl-val.now { color: var(--warn); font-weight: 650; }
+.follow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.btn.follow-done { display: inline-flex; align-items: center; gap: 5px; color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, transparent);
+  background: color-mix(in srgb, var(--good) 12%, transparent); font-weight: 700; }
+.btn.follow-done:hover { background: color-mix(in srgb, var(--good) 22%, transparent); }
+.follow-noted { display: flex; align-items: center; gap: 6px; color: var(--good); font-weight: 650; }
+.follow-next { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.follow-next input[type="date"] { width: auto; padding: 3px 8px; font-size: 13px; }
 .fl-sub { font-size: 12.5px; color: var(--muted); }
 .fl-link { color: var(--accent); font-weight: 650; text-decoration: none; } .fl-link:hover { text-decoration: underline; }
 .fld .rchip { margin-top: 0; }
@@ -5463,13 +5470,19 @@ const SOURCE_LOOK = { board: ["building", "--tip-green"], alert: ["bell", "--tip
   pasted: ["clip", "--tip-teal"], hand: ["pencil", "--tip-teal"], you: ["pencil", "--tip-teal"] };
 const SOURCES_NAMED = 2;
 const sourcesSaid = list => list.map(s => `${s.label}: ${exactTime(s.at) || "time not kept"}`).join("\n");
+// What each kind of source means, in plain words: first in its chip's tooltip ("alert" and "list" look alike).
+const SOURCE_MEANS = { board: "read from the job board itself", alert: "from a job-alert email",
+  list: "read from a list page open in your browser", hn: "from a post in Hacker News' monthly \"Who is hiring?\" thread",
+  vc: "from a venture fund's board of the companies it backs", link: "you added it by its link",
+  pasted: "you pasted the posting in", hand: "you typed it in", you: "you added it" };
+const sourceMeans = s => `${s.label}: ${SOURCE_MEANS[s.kind] || SOURCE_MEANS.you}.`;
 function sourceChips(job) {
   const all = job?.sources || [];
   if (!all.length) return [];
   const tip = `Where jobwatch saw this job:\n${sourcesSaid(all)}`;
   return [all.slice(0, SOURCES_NAMED).map(s => {
     const [ico, color] = SOURCE_LOOK[s.kind] || SOURCE_LOOK.you;
-    return h("span", { class: "src", "data-kind": s.kind, style: `--sc:var(${color})`, title: tip },
+    return h("span", { class: "src", "data-kind": s.kind, style: `--sc:var(${color})`, title: `${sourceMeans(s)}\n\n${tip}` },
       icon(ico, 12), h("span", { class: "src-name" }, s.label));
   }), all.length > SOURCES_NAMED ? h("span", { class: "src-more", title: tip }, `+${all.length - SOURCES_NAMED}`) : null]
     .flat().filter(Boolean);
@@ -12045,7 +12058,51 @@ function payLines(lines) {
 // One labelled field: a tinted icon chip, a small label over the value. The pay spans the card's whole width.
 const fieldBox = (id, ico, label, ...value) => h("div", { class: "fld" + (id === "pay" ? " wide" : ""), "data-field": id },
   h("span", { class: "fl-ico" }, icon(ico, 14)), h("div", { class: "fl-body" }, h("div", { class: "fl-label" }, label), ...value));
-function fieldGrid(a, d) {
+// A follow-up that is due, finished in a click: a dated line in the notes, then, in the field itself, when to check in
+// next (in a week, a day you pick, or not at all). Undo (there and in the toast) takes the whole thing back.
+function followDone(a) {
+  const button = onceButton({ class: "btn small follow-done", title: "Done: notes that you followed up today, then asks when to check in again" },
+    [icon("check", 12), "Done"], async () => {
+      const done = await api("/api/followup/done", { key: a.key });
+      const undo = async () => {
+        try { await api("/api/followup/undo", { key: a.key, ...done }); render(); } catch (e) { toast(e.message); }
+      };
+      const next = async (follow_up, words) => {
+        await api("/api/track", { key: a.key, follow_up });
+        toast(`${a.company}: ${words}.`, undo, "win", "Undo", 8000);
+        render();
+      };
+      const body = button.closest(".fl-body");
+      body.parentElement.classList.add("wide");  // the question and its answers get the card's whole width
+      const choose =() => fill(body, h("div", { class: "fl-label" }, "Follow up"),
+        h("div", { class: "fl-val follow-noted", role: "status" }, icon("check", 13), "Done, noted today. Next one?"),
+        h("div", { class: "follow-next" },
+          onceButton({ class: "btn small primary" }, "In a week", () => next("+7", "next follow-up in a week")),
+          h("button", { class: "btn small", type: "button", onclick: pick }, "Pick a date…"),
+          h("button", { class: "btn small ghost", type: "button", title: "No next follow-up",
+            onclick: () => { toast(`${a.company}: follow-up done, none next.`, undo, "win", "Undo", 8000); render(); } }, "None"),
+          onceButton({ class: "btn small ghost", title: "Not done after all: put the follow-up back" }, "Undo", undo)));
+      const pick = () => {
+        const when = h("input", { type: "date", "aria-label": "Next follow-up day" }), pad = n => String(n).padStart(2, "0");
+        const iso = x => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
+        when.min = iso(new Date()); when.value = iso(new Date(Date.now() + 7 * 86400000));
+        const set = onceButton({ class: "btn small primary" }, "Set", async () => {
+          if (!when.value) return toast("Pick a day first.");
+          await next(when.value, `next follow-up ${fmtDay(when.value, todayIso())}`);
+        });
+        when.onkeydown = e => { if (e.key === "Enter") set.click(); if (e.key === "Escape") choose(); };
+        fill(body.querySelector(".follow-next"), when, set, h("button", { class: "btn small ghost", type: "button", onclick: choose }, "Back"));
+        when.focus();
+      };
+      choose();
+      body.querySelector(".follow-next button").focus({ preventScroll: true });
+      toast(`${a.company}: follow-up done, noted today.`, undo, "win", "Undo", 8000);
+      refreshQueueCount();
+    });
+  return button;
+}
+// `finish`: a due follow-up gets its Done button (the cards; the notes dialog only shows it).
+function fieldGrid(a, d, { finish = false } = {}) {
   const c = a.card || {}, boxes = [];
   if (c.with?.length) boxes.push(fieldBox("with", "users", "With", h("div", { class: "fl-val fl-people" }, c.with.map(personLine))));
   if (c.prep) boxes.push(fieldBox("prep", "file", "Prep", h("div", { class: "fl-val" },
@@ -12064,8 +12121,10 @@ function fieldGrid(a, d) {
     c.last.day ? ` · ${fmtDay(c.last.day, d.today)}` : "", c.last.outcome ? h("div", { class: "fl-sub clamp2", title: c.last.outcome }, c.last.outcome) : null)));
   if (c.follow) {
     const n = dayDiff(c.follow.day, d.today), late = n < 0 && !parked(a) ? " late" : n === 0 && !parked(a) ? " now" : "";
-    boxes.push(fieldBox("follow", "clock", "Follow up", h("div", { class: "fl-val" + late, title: `${followWords(a, d.today)}. ${followTip(a)}` },
-      followWhen({ ...a, follow_up: c.follow.day, place: { follow: c.follow.kind } }, d.today))));
+    boxes.push(fieldBox("follow", "clock", "Follow up", h("div", { class: "follow-row" },
+      h("div", { class: "fl-val" + late, title: `${followWords(a, d.today)}. ${followTip(a)}` },
+        followWhen({ ...a, follow_up: c.follow.day, place: { follow: c.follow.kind } }, d.today)),
+      finish && n <= 0 ? followDone(a) : null)));
   }
   if (c.pay?.length) boxes.push(fieldBox("pay", "dollar", "Pay", payLines(c.pay)));
   if (a.rounds?.chip) boxes.push(h("div", { class: "fld wide", "data-field": "progress" }, h("span", { class: "fl-ico" }, icon("layers", 14)),
@@ -12133,7 +12192,7 @@ function appCard(a, d, i = 0) {
         stage,
         // the same fit ring a job card has (fitBox: tooltip, stale mark, score again), or its empty ring when not scored
         fitBox(a.fit_info, a.key) || noFitBox(a)),
-      moveLine(a), eventBlock(a, d), fieldGrid(a, d), showsReach() ? reachedBlock(a, d) : null,
+      moveLine(a), eventBlock(a, d), fieldGrid(a, d, { finish: true }), showsReach() ? reachedBlock(a, d) : null,
       a.quiet ? quietBar(a, d) : null,
       h("div", { class: "app-foot" },
         h("span", { class: "when" }, a.applied_at ? `Applied ${fmtDay(a.applied_at, d.today)} · ${relDay(a.applied_at, d.today)}` : ""),
