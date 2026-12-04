@@ -106,7 +106,7 @@ def test_a_cold_one_has_no_reminder_or_calendar_day_but_a_called_one_has(watchli
 
 def test_an_explicit_draft_for_a_cold_one_still_works(watchlist, apps, monkeypatch):
     from jobwatch import config, followup
-    monkeypatch.setattr(followup, "write", lambda cfg, prompt, warnings: (
+    monkeypatch.setattr(followup, "write", lambda cfg, prompt, warnings, store=None: (
         "SUBJECT:\nFollowing up\nBODY:\nHello, where does my application stand?", {"model": "m", "local": True,
                                                                                       "label": "m"}))
     cfg = config.load(watchlist)
