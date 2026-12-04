@@ -441,6 +441,41 @@ def test_the_real_client_needs_a_key_and_says_so_without_one(cfg, monkeypatch):
         REAL_CLIENT(cfg)
 
 
+def _credit(tmp_path, monkeypatch, until: str):
+    """A watchlist whose fit scores run on an API credit that ends on `until`, and a fake client that reports usage."""
+    path = tmp_path / "credit.yaml"
+    path.write_text(yaml.safe_dump({"companies": [], "state": "credit.db", "scoring": {
+        "backend": "agy", "fallback": [f"claude:claude-sonnet-5-5 until {until}"]}}))
+    fake = FakeClaude()
+    usage = SimpleNamespace(input_tokens=2000, output_tokens=400, cache_creation_input_tokens=0,
+                            cache_read_input_tokens=0)
+    fake.create = lambda **kw: (fake.calls.append(kw), SimpleNamespace(
+        content=[SimpleNamespace(type="text", text=fake.said)], usage=usage))[1]
+    monkeypatch.setattr(followup, "_claude_client", lambda c: fake)
+    return config.load(path), fake
+
+
+def test_on_an_open_credit_claude_writes_and_its_tokens_go_in_the_ledger(tmp_path, store, job, monkeypatch):
+    cfg, fake = _credit(tmp_path, monkeypatch, "2099-01-01")
+    got = followup.draft(cfg, store, job.key, today=TODAY)
+    assert got["written_by"] == "Claude" and len(fake.calls) == 1
+    [row] = store.credit_ledger()
+    assert (row["model"], row["input_tokens"], row["output_tokens"]) == ("claude-haiku-5-5", 2000, 400)
+    assert row["usd"] == pytest.approx((2000 * 0.10 + 400 * 0.50) / 1e6)
+
+
+@pytest.mark.parametrize("until, spent, why", [("2020-01-01", 0.0, "credit window ended"),
+                                               ("2099-01-01", 500.0, "total cap")])
+def test_an_ended_or_spent_credit_leaves_the_draft_to_the_local_model(tmp_path, store, job, model, monkeypatch,
+                                                                      until, spent, why):
+    cfg, fake = _credit(tmp_path, monkeypatch, until)
+    if spent:
+        store.add_credit_spend(date(2026, 3, 1), "claude-sonnet-5-5", 1, 0, 0, 0, 0, spent)
+    got = followup.draft(cfg, store, job.key, today=TODAY)
+    assert got["written_by"] == "local model" and fake.calls == []  # Claude never asked: the paid balance is safe
+    assert any(why in w for w in got["warnings"])
+
+
 def test_the_followup_writer_setting_is_checked(tmp_path):
     path = tmp_path / "w.yaml"
     path.write_text(yaml.safe_dump({"companies": [], "reply": {"followup": "gemini"}}))

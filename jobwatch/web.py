@@ -2712,10 +2712,14 @@ class App:
         return self._with_store(run)
 
     def _choices(self, cfg, store) -> list[dict]:
-        """ai.choices, each with `paused`: why it can't score now though it is set up (unavailable_now), or ""."""
+        """ai.choices, each with `paused`: why it can't score now though it is set up (unavailable_now), or "". The
+        chain in the order a job meets it (watch.chain_steps): a dated Claude entry first until its day comes."""
         st = ai.status(cfg.api_keychain, cfg.api_key_command, cfg.score_providers)
         defaults = {b: scorestats.default_model(b) for b in cfg.backends}
-        chain = [(cfg.backend, cfg.score_model),
+        today = credit.today_eastern()
+        first = [e for e in cfg.score_fallback if credit.is_dated(e) and config.entry_until(e) > today]
+        chain = [*((config.fallback_entry(e)[0], fallback_model(cfg, e)) for e in first),
+                 (cfg.backend, cfg.score_model),
                  *((config.fallback_entry(e)[0], fallback_model(cfg, e)) for e in cfg.score_fallback)]
         out = ai.choices(chain, {b: s["ready"] for b, s in st.items()}, defaults)
         for c in out:

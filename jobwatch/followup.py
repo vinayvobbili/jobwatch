@@ -11,6 +11,9 @@ immigration or health, or holding an email, phone number, link or ID number neve
 do the resume, the form answers, the cover letter, the stories or the next step. With no key or no answer from
 Claude the local model (writer.py) writes it from the very same request; `reply.followup: local` keeps it there.
 The API key is read from the environment or the macOS keychain, as the chat's is, and never printed or logged.
+When fit scores run on an API credit that ends (a dated Claude entry in scoring.fallback, see credit.py), Claude
+writes only while that credit's window is open and under its caps, and what it spends goes in the credit's ledger,
+so a draft never bills past the credit; after that the local model writes it.
 The model is told to use only those fields, and the code checks what it can: a figure or an exclamation mark, a
 stock opener, a word about pay, and a thank-you for an application with no interview on record are flagged beside
 the draft, never edited out of it.
@@ -22,7 +25,7 @@ import os
 import re
 from datetime import date
 
-from . import chat, prep, rounds, writer
+from . import chat, credit, prep, rounds, writer
 from .ai import KEYCHAIN
 from .config import Config
 from .drafts import _clip, _fence
@@ -234,23 +237,38 @@ def _claude_client(cfg: Config):
     return anthropic.Anthropic(max_retries=1, timeout=CLAUDE_TIMEOUT)
 
 
-def _claude_text(cfg: Config, prompt: str) -> tuple[str, dict]:
-    """(the draft's text, where it ran) from Claude: `prompt` is api_context's, the one user message just asks."""
+def credit_entry(cfg: Config) -> str:
+    """The dated Claude entry of scoring.fallback (an API credit that ends, see credit.py), or "" when there is none."""
+    return next((e for e in cfg.score_fallback if credit.is_dated(e)), "")
+
+
+def _claude_text(cfg: Config, prompt: str, store: Store | None = None) -> tuple[str, dict]:
+    """(the draft's text, where it ran) from Claude: `prompt` is api_context's, the one user message just asks.
+    With a store and a dated Claude entry, the credit must be open (chat.ChatUnavailable says why not, before any
+    call) and the call's tokens go in its ledger."""
+    entry = credit_entry(cfg) if store is not None else ""
+    if entry and (why := credit.skip_reason(cfg, store, entry)):
+        raise chat.ChatUnavailable(f"Claude writes on the API credit only, and {why}")
     msg = _claude_client(cfg).messages.create(
         model=CLAUDE_MODEL, max_tokens=MAX_TOKENS + chat.THINKING_ROOM, system=prompt,
         messages=[{"role": "user", "content": ASK}], output_config={"effort": EFFORT})
+    if entry and (usage := getattr(msg, "usage", None)):
+        credit.record(store, {"model": CLAUDE_MODEL, "input_tokens": usage.input_tokens or 0,
+                              "output_tokens": usage.output_tokens or 0,
+                              "cache_write_tokens": getattr(usage, "cache_creation_input_tokens", 0) or 0,
+                              "cache_read_tokens": getattr(usage, "cache_read_input_tokens", 0) or 0})
     text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
     return text.strip(), chat.where("claude", CLAUDE_MODEL)
 
 
-def write(cfg: Config, prompt: str, warnings: list[str]) -> tuple[str, dict]:
+def write(cfg: Config, prompt: str, warnings: list[str], store: Store | None = None) -> tuple[str, dict]:
     """(the text, where it ran) from Claude, or, with `reply.followup: local` or when Claude can't answer (no key,
-    no package, an error), from the local model with the same prompt; the why goes in `warnings`. chat.ChatUnavailable
-    when neither can run."""
+    no package, an error, its API credit closed: see _claude_text), from the local model with the same prompt; the
+    why goes in `warnings`. chat.ChatUnavailable when neither can run."""
     problem = ""
     if cfg.reply.followup == "claude":
         try:
-            return _claude_text(cfg, prompt)
+            return _claude_text(cfg, prompt, store)
         except Exception as e:  # no key, no network, a refusal: the local model writes it from the same lines
             problem = (f"Claude couldn't write it ({type(e).__name__}: {_scrub(str(e)).rstrip('.')[:200]}): "
                        "the local model did.")
@@ -297,7 +315,7 @@ def draft(cfg: Config, store: Store, key: str, thanks: bool = False, interviewer
         return out
     prompt = api_context(job, rec, first_name(names), thanks, today, (*cfg.employer, *cfg.reply.deny))
     try:
-        text, where = write(cfg, prompt, out["warnings"])
+        text, where = write(cfg, prompt, out["warnings"], store)
     except chat.ChatUnavailable as e:
         out["warnings"].append(f"No draft: {str(e).rstrip('.')}.")
         return out

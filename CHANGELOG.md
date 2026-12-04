@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Changed: **follow-up, thank-you and contact-note drafts stay on an API credit that ends.** When fit scores run on a
+  dated Claude entry (`claude:<model> until YYYY-MM-DD`), Claude writes these drafts only while that credit is open
+  and under its caps, and what they cost goes in its ledger (`jobwatch credit`); after that the local model writes
+  them, so a draft never bills past the credit. Without a dated entry nothing changes.
+- Fixed: **Score again offered scoring.backend first while a dated Claude entry scored first.** The dialog now lists
+  the chain in the order a job meets it, so the credit's model is the one picked until its day comes.
+
 - Fixed: **a board that only shared a company's slug was suggested as theirs.** A lookup by name now leaves out a
   Workable or Recruitee board whose roles all name another company as the owner. Recruitee boards found by name before
   are forgotten once and looked for again.

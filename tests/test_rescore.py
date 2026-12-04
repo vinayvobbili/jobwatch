@@ -68,6 +68,18 @@ def test_the_choices_are_the_scoring_chain_first_then_the_other_models(app):
     assert (d["scored_by"], d["running"]) == ("", False)
 
 
+@pytest.mark.parametrize("until, first", [("2099-01-01", ("claude", "claude-sonnet-5-5", "main")),
+                                          ("2020-01-01", ("agy", "claude-sonnet-5-5-medium", "main"))])
+def test_a_dated_claude_entry_is_offered_first_until_its_day_comes(app, watchlist, until, first):
+    raw = yaml.safe_load(watchlist.read_text())
+    chain = {**raw["scoring"], "fallback": [f"claude:claude-sonnet-5-5 until {until}", "agy:gemini-3.8-flash-medium"]}
+    watchlist.write_text(yaml.safe_dump({**raw, "scoring": chain}))
+    choices = app.get_rescore({"key": [KEY]})["choices"]
+    assert (choices[0]["backend"], choices[0]["model"], choices[0]["role"]) == first
+    claude = next(c for c in choices if c["backend"] == "claude")
+    assert bool(claude["paused"]) is (until < "2026")  # an ended credit is listed, never picked
+
+
 def test_the_local_model_stays_on_the_list_when_the_chain_leaves_it_out(app, watchlist):
     raw = yaml.safe_load(watchlist.read_text())
     chain = {**raw["scoring"], "fallback": ["agy:gemini-3.8-flash-medium"]}

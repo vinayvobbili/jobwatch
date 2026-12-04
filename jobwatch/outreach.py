@@ -391,13 +391,15 @@ def _fact(cfg: Config, store: Store, key: str) -> str:
     return ""
 
 
-def _write(cfg: Config, claude: str, local: str, warnings: list[str]) -> tuple[str, dict]:
+def _write(cfg: Config, claude: str, local: str, warnings: list[str], store: Store | None = None
+           ) -> tuple[str, dict]:
     """(the text, where it ran): Claude when reply.followup says so (with the allowlist prompt `claude`), else, or when
-    Claude can't answer, the local model (with the fuller `local` prompt). chat.ChatUnavailable when neither can run."""
+    Claude can't answer (its API credit closed too: see followup._claude_text), the local model (with the fuller
+    `local` prompt). chat.ChatUnavailable when neither can run."""
     problem = ""
     if cfg.reply.followup == "claude":
         try:
-            return followup._claude_text(cfg, claude)
+            return followup._claude_text(cfg, claude, store)
         except Exception as e:
             problem = (f"Claude couldn't write it ({type(e).__name__}: "
                        f"{followup._scrub(str(e)).rstrip('.')[:200]}): the local model did.")
@@ -452,7 +454,7 @@ def draft(cfg: Config, store: Store, key: str, to: str = "", role: str = "", ind
     local = _prompt(local_context(job, rec, person, resume, posting, today), person, today)
     note = subject = body = ""
     try:
-        text, where = _write(cfg, claude, local, out["warnings"])
+        text, where = _write(cfg, claude, local, out["warnings"], store)
         note, subject, body = parse(text)
         out["model"], out["local"] = where["model"], where["local"]
         out["written_by"] = "local model" if where["local"] else where["label"]
