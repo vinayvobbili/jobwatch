@@ -1848,11 +1848,27 @@ input[type=url]:focus { outline: none; border-color: var(--accent); box-shadow: 
 .sheet-menu a b { font-size: 13.5px; }
 .sheet-menu a small { color: var(--muted); font-size: 12px; }
 .btn.small { padding: 3px 10px; font-size: 12.5px; }
-.rchip { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; margin-top: 4px; padding: 4px 13px 4px 9px;
-  border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--text); border: 1px solid var(--line);
+.rchip { display: inline-flex; align-items: center; justify-self: start; gap: 8px; max-width: 100%; min-height: 31px; margin-top: 4px;
+  padding: 5px 11px; border-radius: 999px; font-family: inherit; font-size: 12.5px; font-weight: 650; color: var(--text); border: 1px solid var(--line);
   background: linear-gradient(180deg, var(--panel-solid), var(--chip)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
 :root[data-theme="dark"] .rchip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
 .rchip.none { color: var(--muted); background: var(--chip); }
+.rchip .rdots { zoom: 1.12; gap: 6px; }  /* the dots are all it shows: a size up, so their shapes read */
+/* a pill that opens something looks it: a chevron, and it lifts into the accent under the pointer */
+.rchip.go { cursor: pointer; padding-right: 8px; border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+.rchip.go > svg { color: var(--accent); stroke-width: 2.5; }
+.rchip.go:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 8px 18px -10px var(--accent); }
+.rchip[data-bubble]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bubble { position: fixed; z-index: 1100; max-width: min(380px, calc(100vw - 16px)); box-sizing: border-box; display: grid; gap: 3px;
+  padding: 8px 12px; border-radius: 11px; font-size: 12.5px; line-height: 1.4; pointer-events: none; color: var(--bg);
+  background: var(--text); box-shadow: 0 16px 32px -14px rgba(0, 0, 0, .5); animation: bubble-in .14s ease-out; }
+.bubble::after { content: ""; position: absolute; left: var(--tail); bottom: -4px; width: 9px; height: 9px; background: var(--text);
+  transform: translateX(-50%) rotate(45deg); }
+.bubble.below::after { bottom: auto; top: -4px; }
+.bubble-more, .bubble-hint { opacity: .82; }
+@keyframes bubble-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bubble { animation: none; } .rchip.go { transition: none; } .rchip.go:hover { transform: none; } }
 /* a round's dot says where it stands by colour and by shape: done a green disc with a check, the next one a bold accent
    ring that pulses, one whose time passed with no outcome an amber diamond with a "?", a later booked one a thin accent
    ring, one not scheduled yet a grey dashed circle. The final round's dot holds a flag and keeps its state's look. */
@@ -7518,7 +7534,7 @@ function dotName(m, i, final) {
 // When the last round is flagged final (`finalAt` = its dot) the total is known: that dot is a flag, in its round's
 // state colour, and no dashed "?" dot follows.
 function roundDots(marks, over = false, finalAt = -1) {
-  const dot = (cls, name, attrs, ...kids) => h("i", { class: "rd " + cls, role: "listitem", title: name, "aria-label": name, ...attrs }, ...kids);
+  const dot = (cls, name, attrs, ...kids) => h("i", { class: "rd " + cls, role: "listitem", "data-more": name, "aria-label": name, ...attrs }, ...kids);
   return h("span", { class: "rdots", role: "list", "aria-label": "Interview rounds" },
     marks.map((m, i) => {
       const cls = dotClass(m), final = i === finalAt;
@@ -7553,14 +7569,62 @@ function roundsWords(rs, { when = false } = {}) {
   } else if (!held.length) parts.push("none scheduled");
   return parts.join(" · ");
 }
-function roundsTip(rs) {
-  return `Interview rounds: ${rs.chip}.` + (rs.over ? "" : rs.total ? ` The last round is flagged final: ${rs.total} in all.` : " Later rounds aren't scheduled yet.");
-}
-// The one-line summary on the lists: the dots and the rounds in words. Null with no rounds.
-function roundsChip(rs, opts = { when: true }) {
+// The compact pill on the lists: only the dots. The rounds in words are its name and its bubble (on hover or the
+// keyboard's focus), with the line of the dot the pointer is on under them. With `open` it is a button, `hint` saying
+// what a click does. Null with no rounds.
+function roundsChip(rs, { when = true, open = null, hint = "" } = {}) {
   if (!rs || !rs.chip) return null;
-  return h("span", { class: "rchip", title: roundsTip(rs) }, roundsDots(rs), h("span", { class: "rwords" }, roundsWords(rs, opts)));
+  const words = roundsWords(rs, { when }), marks = roundMarks(rs);
+  const final = !rs.total ? -1 : rs.final_dot ?? marks.findIndex(m => m.final);
+  const attrs = { class: "rchip" + (open ? " go" : ""), "data-bubble": words, "data-hint": hint,
+    "aria-label": `Interview rounds: ${words}`, "aria-description": marks.map((m, i) => dotName(m, i, i === final)).join("; ") };
+  return open ? h("button", { ...attrs, type: "button", onclick: open }, roundsDots(rs), icon("chevron", 12))
+    : h("span", { ...attrs, role: "group", tabindex: "0" }, roundsDots(rs));
 }
+// One bubble for the page, for whatever carries data-bubble: its words, and under them the line of the part the
+// pointer is on (data-more) or what a click does (data-hint). A native title shows neither for the keyboard nor both.
+let bubbleEl = null, bubbleAt = null;
+function bubbleHide() { bubbleEl?.remove(); bubbleEl = bubbleAt = null; }
+function bubblePlace() {
+  const r = bubbleAt.getBoundingClientRect();
+  bubbleEl.style.left = bubbleEl.style.top = "0px";  // measured clear of the edges, so it takes its natural width
+  const b = bubbleEl.getBoundingClientRect(), mid = r.left + r.width / 2;
+  const x = Math.max(8, Math.min(mid - b.width / 2, document.documentElement.clientWidth - b.width - 8));
+  const below = r.top - b.height - 10 < 8;
+  bubbleEl.classList.toggle("below", below);
+  bubbleEl.style.left = `${x}px`;
+  bubbleEl.style.top = `${below ? r.bottom + 10 : r.top - b.height - 10}px`;
+  bubbleEl.style.setProperty("--tail", `${mid - x}px`);
+}
+function bubbleShow(at, more = "") {
+  if (bubbleAt !== at || !bubbleEl?.isConnected) {
+    bubbleHide();
+    bubbleAt = at;
+    bubbleEl = h("div", { class: "bubble", role: "tooltip" });
+    document.body.append(bubbleEl);
+  }
+  const under = more || at.dataset.hint;
+  fill(bubbleEl, h("b", {}, at.dataset.bubble), under ? h("span", { class: more ? "bubble-more" : "bubble-hint" }, under) : null);
+  bubblePlace();
+}
+document.addEventListener("pointerover", e => {
+  const at = e.target.closest?.("[data-bubble]");
+  if (!at) return bubbleHide();
+  const part = e.target.closest("[data-more]");
+  if (!part && bubbleAt === at && e.target.closest(".rdots")) return;  // between two dots: nothing flickers
+  bubbleShow(at, part?.dataset.more);
+});
+document.addEventListener("pointerout", e => { if (!e.relatedTarget) bubbleHide(); });  // the pointer left the window
+document.addEventListener("focusin", e => {
+  if (e.target.matches?.("[data-bubble]:focus-visible")) bubbleShow(e.target);
+});
+document.addEventListener("focusout", bubbleHide);
+document.addEventListener("click", bubbleHide, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape") bubbleHide(); }, true);
+// the page moved under it: it follows what still has the focus (Tab scrolls to what it reaches) or the pointer, else goes
+addEventListener("scroll", () => {
+  if (bubbleAt) bubbleAt === document.activeElement || bubbleAt.matches(":hover") ? bubblePlace() : bubbleHide();
+}, true);
 
 // A dialog on top of the Details dialog (or the page): the app's dialog stack. One Esc closes the top one only.
 const roundShades = [];
@@ -7854,7 +7918,8 @@ function roundsSection(j, onChange = () => {}) {
 function roundsLine(j) {
   if (!j.rounds && !APPLIED.includes(j.status)) return null;
   const chipBox = h("span", {}), body = h("div", { class: "rbox" });
-  const drawChip = () => fill(chipBox, roundsChip(j.rounds) || h("span", { class: "rchip none" }, "No rounds yet"));
+  const drawChip = () => fill(chipBox, roundsChip(j.rounds, { open: () => btn.click(), hint: "Click to show or hide the timeline" })
+    || h("span", { class: "rchip none" }, "No rounds yet"));
   let open = false;
   const btn = h("button", { class: "btn ghost small rtoggle", type: "button", "aria-expanded": "false" });
   const label = () => btn.replaceChildren(icon("chevron", 12), open ? "Hide timeline" : j.rounds ? "Timeline" : "Add a round");
@@ -11732,7 +11797,8 @@ function appRow(a, d) {
     h("td", { class: "role" }, [a.url ? jobTitleLink(a, null) : a.title, " ", altLink(a)], postedAs(a), h("div", { class: "small" }, cardPay(a), " ", appFit(a)), originLine(a)),
     h("td", {}, stage),
     h("td", { class: "nowrap" }, a.applied_at ? [fmtDay(a.applied_at, d.today), h("div", { class: "muted small" }, relDay(a.applied_at, d.today))] : ""),
-    h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"), roundsChip(a.rounds),
+    h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"),
+      roundsChip(a.rounds, { open: () => openDetails(a.key), hint: "Click for the details and timeline" }),
       a.quiet ? h("div", { class: "muted small" }, `quiet ${a.quiet.days} days`) : null),
     h("td", { class: "col-sent" }, sentChip(a), resumeBadge(a.resume_score, a.key, true)),
     h("td", { class: "acts nowrap" }, d.reminders && !isOverStatus(a.status) ? bellButton(a) : null,
@@ -12004,8 +12070,8 @@ function fieldGrid(a, d) {
   if (c.pay?.length) boxes.push(fieldBox("pay", "dollar", "Pay", payLines(c.pay)));
   if (a.rounds?.chip) boxes.push(h("div", { class: "fld wide", "data-field": "progress" }, h("span", { class: "fl-ico" }, icon("layers", 14)),
     h("div", { class: "fl-body" }, h("div", { class: "fl-label" }, "Progress"),
-      // the dots and "2 done · next: round 3": what and when it is are the Next event block's
-      roundsChip(a.rounds, { when: false }))));
+      // the bubble says "2 done · next: round 3": what and when it is are the Next event block's
+      roundsChip(a.rounds, { when: false, open: () => openDetails(a.key), hint: "Click for the details and timeline" }))));
   return boxes.length ? h("div", { class: "cfields" }, boxes) : null;
 }
 // Notes: hidden on the card. The button (with the number of dated entries) opens a large dialog with the note as a dated timeline,

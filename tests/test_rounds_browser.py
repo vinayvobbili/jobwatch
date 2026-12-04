@@ -73,8 +73,9 @@ def test_a_new_application_starts_with_an_empty_state_and_the_first_round_is_add
     assert page.errors == []
     page.keyboard.press("Escape")  # the list behind is redrawn: its card's Progress chip, what is next in its tip
     chip = page.locator("#main [data-field=progress] .rchip")  # not just .rchip: the closed dialog keeps its own
-    sync_api.expect(chip).to_have_text("none done yet · next: round 1")
-    sync_api.expect(chip).to_have_attribute("title", re.compile("next: Panel / onsite loop"))
+    sync_api.expect(chip).to_have_text("")  # only the dots show: the words are its name and its bubble
+    sync_api.expect(chip).to_have_attribute("aria-label", "Interview rounds: none done yet · next: round 1")
+    sync_api.expect(chip).to_have_attribute("aria-description", re.compile("^Round 1: Panel / onsite loop .+ · next"))
 
 
 def test_escape_closes_the_cancel_the_form_then_the_round_dialog_then_the_details_one_at_a_time(page, watchlist):
@@ -202,7 +203,13 @@ def test_the_company_page_shows_the_chip_and_opens_the_timeline(page, watchlist)
     page.reload()
     page.wait_for_load_state("networkidle")
     line = page.locator(".rline")
-    sync_api.expect(line.locator(".rchip")).to_contain_text("none done yet · next: round 1 (Panel / onsite loop")
+    pill = line.locator(".rchip.go")  # the line's own: the timeline's heading has a pill too once it is open
+    words = re.compile(r"none done yet · next: round 1 \(Panel / onsite loop")
+    sync_api.expect(pill).to_have_attribute("data-bubble", words)
+    pill.click()  # the pill itself opens the timeline, as the button beside it does
+    sync_api.expect(line.locator(".rnode.upnext")).to_have_count(1)
+    pill.click()
+    sync_api.expect(line.locator(".rnode")).to_have_count(0)
     line.get_by_role("button", name="Timeline").click()
     sync_api.expect(line.locator(".rnode.upnext")).to_have_count(1)
     sync_api.expect(line.locator(".rnode.later")).to_contain_text("not scheduled yet")

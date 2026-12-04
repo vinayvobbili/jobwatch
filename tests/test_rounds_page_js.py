@@ -25,9 +25,8 @@ const text = n => typeof n === "string" ? n : [n.attrs?.class || "", ...(n.kids 
 
 def run_js(tmp_path, body):
     fns = "".join(page_function(n) for n in ("hhmm12", "roundTimes", "roundDayName", "roundWhen", "roundMarks",
-                                              "dotName", "roundDots", "roundsDots", "roundsWords", "roundsTip",
-                                              "roundsChip", "roundSheet", "sheetMenu", "roundNode", "roundsList",
-                                              "roundsEmpty"))
+                                              "dotName", "roundDots", "roundsDots", "roundsWords", "roundsChip",
+                                              "roundSheet", "sheetMenu", "roundNode", "roundsList", "roundsEmpty"))
     consts = "const ROUND_LOOK = {panel: ['users', '#5a5cf2'], '': ['chat', '#64748b']};" \
              "const roundLook = k => ROUND_LOOK[k] || ROUND_LOOK[''];" \
              "const roundClass = s => s === 'next' ? 'upnext' : s;" \
@@ -55,12 +54,20 @@ console.log(JSON.stringify([hhmm12("00:00"), hhmm12("12:00"), hhmm12("14:30"), h
 def test_the_chip_and_the_dots(tmp_path):
     got = run_js(tmp_path, """
 const chip = roundsChip({ chip: "Round 3 of ? · next: Panel Mon Nov 30", dots: ["done", "done", "next"] });
-console.log(JSON.stringify({ none: roundsChip(null), blank: roundsChip({ chip: null }), title: chip.attrs.title,
-  dots: chip.kids[0].kids.map(k => k.attrs.class), words: text(chip).includes("2 done · next: round 3") }));
+const button = roundsChip({ chip: "x", dots: ["done"] }, { open: () => 1, hint: "Click for more" });
+console.log(JSON.stringify({ none: roundsChip(null), blank: roundsChip({ chip: null }),
+  dots: chip.kids[0].kids.map(k => k.attrs.class), only: chip.kids.length, words: chip.attrs["data-bubble"],
+  name: chip.attrs["aria-label"], title: chip.attrs.title || null, focus: [chip.tag, chip.attrs.tabindex],
+  described: chip.attrs["aria-description"], button: [button.tag, button.attrs.type, button.attrs["data-hint"],
+    typeof button.attrs.onclick] }));
 """)
-    assert got["none"] is None and got["blank"] is None and got["words"] is True
+    assert got["none"] is None and got["blank"] is None
     assert got["dots"] == ["rd done", "rd done", "rd upnext", "rd later"]  # the dashed one is always last
-    assert "aren't scheduled yet" in got["title"]
+    # only the dots show; the words are the pill's name and bubble, never a native title beside the bubble
+    assert got["only"] == 1 and got["words"] == "2 done · next: round 3" and got["title"] is None
+    assert got["name"] == "Interview rounds: 2 done · next: round 3" and got["focus"] == ["span", "0"]
+    assert got["described"] == "Round 1 · done; Round 2 · done; Round 3 · next"
+    assert got["button"] == ["button", "button", "Click for more", "function"]
 
 
 def test_a_flagged_final_round_is_a_flag_dot_and_nothing_follows_it(tmp_path):
@@ -75,12 +82,13 @@ const dialog = roundsChip({ chip: "Round 2 of 2 · final", total: 2,
                             items: [{ state: "done" }, { state: "next", final: true }] });
 const dots = c => c.kids[0].kids.map(k => k.attrs.class + (k.attrs["data-final"] ? " FLAG" : ""));
 console.log(JSON.stringify({ final: dots(final), conflict: dots(conflict), dialog: dots(dialog),
-  title: final.attrs.title, words: text(final).includes("2 done · next: round 3, final") }));
+  named: final.attrs["aria-description"], words: final.attrs["data-bubble"] }));
 """)
     assert got["final"] == ["rd done", "rd done", "rd flag upnext FLAG"]  # no trailing "?" dot
     assert got["conflict"] == ["rd done", "rd upnext", "rd scheduled", "rd later"]
     assert got["dialog"] == ["rd done", "rd flag upnext FLAG"]
-    assert "flagged final: 3 in all" in got["title"] and "aren't scheduled" not in got["title"] and got["words"] is True
+    assert got["named"] == "Round 1 · done; Round 2 · done; Round 3 · final round · next"
+    assert got["words"] == "2 done · next: round 3, final"
 
 
 def test_the_words_say_what_is_done_and_what_comes_next(tmp_path):
@@ -129,11 +137,11 @@ const strip = roundDots(marks);
 const flag = roundDots([marks[0], marks[4]], false, 1).kids[1];
 const label = k => k.attrs["aria-label"];
 console.log(JSON.stringify({ role: strip.attrs.role, classes: strip.kids.map(k => k.attrs.class),
-  names: strip.kids.map(label), titled: strip.kids.every(k => k.attrs.title === label(k)),
+  names: strip.kids.map(label), hovered: strip.kids.every(k => k.attrs["data-more"] === label(k) && !k.attrs.title),
   glyphs: strip.kids.map(k => k.kids[0]?.name || null),
-  flag: [flag.attrs.class, flag.attrs.title, flag.kids[0].name] }));
+  flag: [flag.attrs.class, flag.attrs["data-more"], flag.kids[0].name] }));
 """)
-    assert got["role"] == "list" and got["titled"]
+    assert got["role"] == "list" and got["hovered"]
     assert got["classes"] == ["rd done", "rd held", "rd upnext", "rd scheduled", "rd unbooked", "rd later"]
     assert got["glyphs"] == ["check", "question", None, None, None, None]  # shape as well as colour
     assert got["names"] == [

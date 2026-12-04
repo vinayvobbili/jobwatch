@@ -3,6 +3,7 @@ application: no next-step line, follow-up chip or bell, and its rounds chip says
 scheduled" and no dashed later-round dot. A live one, and one closed by the company, keep them all. Headless
 Chromium through Playwright; the jobs are made up. Skipped where Playwright or its browser isn't installed."""
 # ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
+import re
 
 from .test_browser import browser, page, sync_api, watchlist  # noqa: F401 (fixtures)
 
@@ -38,7 +39,7 @@ def test_an_ended_card_has_no_next_step_follow_up_bell_or_none_scheduled(page):
     sync_api.expect(live.locator("[data-field=step]")).to_have_count(1)  # the live card keeps them
     sync_api.expect(live.locator("[data-field=follow]")).to_have_count(1)
     sync_api.expect(live.locator(".bell-wrap")).to_have_count(1)
-    sync_api.expect(live.locator(".rchip")).to_contain_text("none scheduled")
+    sync_api.expect(live.locator(".rchip")).to_have_attribute("data-bubble", re.compile("none scheduled"))
     sync_api.expect(live.locator(".rd.later")).to_have_count(1)
     shut = host.locator('[data-status="closed"]')  # closed by company is not over: its next step still shows
     sync_api.expect(shut.locator("[data-field=step]")).to_have_count(1)
@@ -47,7 +48,7 @@ def test_an_ended_card_has_no_next_step_follow_up_bell_or_none_scheduled(page):
         sync_api.expect(card.locator("[data-field=step]")).to_have_count(0)
         sync_api.expect(card.locator("[data-field=follow]")).to_have_count(0)
         sync_api.expect(card.locator(".bell-wrap")).to_have_count(0)
-        sync_api.expect(card.locator(".rchip")).to_have_text("1 round done")
+        sync_api.expect(card.locator(".rchip")).to_have_attribute("data-bubble", "1 round done")
         sync_api.expect(card.locator(".rd.later")).to_have_count(0)
         assert "none scheduled" not in card.inner_text() and "Wait for the recruiter" not in card.inner_text()
     assert page.errors == []

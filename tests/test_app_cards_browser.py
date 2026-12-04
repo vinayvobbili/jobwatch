@@ -184,7 +184,7 @@ def test_a_flagged_final_round_is_known_in_the_chip_the_dots_and_the_event(cards
     open_applications(page)
     final = card(page, "Soylent")
     chip = final.locator("[data-field=progress] .rchip")
-    expect(chip).to_have_text("2 done · next: round 3, final")  # the total is known: no round after it
+    expect(chip).to_have_attribute("data-bubble", "2 done · next: round 3, final")  # the total is known: none after it
     expect(chip.locator(".rd")).to_have_count(3)  # no trailing dashed dot
     expect(chip.locator(".rd.later")).to_have_count(0)
     expect(chip.locator(".rd.flag[data-final] svg")).to_have_count(1)
@@ -192,7 +192,7 @@ def test_a_flagged_final_round_is_known_in_the_chip_the_dots_and_the_event(cards
     expect(final.locator("[data-field=event] .ev-final")).to_have_text("Final round")
     # the same card without the flag: the dashed dot, no badge
     plain = card(page, "Initech").locator("[data-field=progress] .rchip")
-    expect(plain).to_have_text("1 done · next: round 2")
+    expect(plain).to_have_attribute("data-bubble", "1 done · next: round 2")
     expect(plain.locator(".rd.later")).to_have_count(1)
     expect(plain.locator(".rd.flag")).to_have_count(0)
     expect(card(page, "Initech").locator(".ev-final")).to_have_count(0)
@@ -210,13 +210,48 @@ def test_done_next_and_not_scheduled_dots_look_different(cards, page, scheme):
     assert done[0] == done[1] and later[2] == "dashed"  # done is filled, not scheduled is a dashed outline
     expect(chip.locator(".rd.done svg")).to_have_count(1)  # the check
     expect(chip.locator(".rd.done")).to_have_attribute("aria-label", re.compile(r"^Round 1: .+ · done$"))
-    expect(chip.locator(".rd.upnext")).to_have_attribute("title", re.compile(r"^Round 2: Panel.+ · next$"))
+    expect(chip.locator(".rd.upnext")).to_have_attribute("data-more", re.compile(r"^Round 2: Panel.+ · next$"))
     flag = card(page, "Soylent").locator("[data-field=progress] .rd.flag")
     assert flag.evaluate(look)[1] == upnext[1]  # the final round not held yet wears the next round's colour, not done's
     pulse = "el => getComputedStyle(el).animationName"
     assert chip.locator(".rd.upnext").evaluate(pulse) == "rdpulse"
     page.emulate_media(reduced_motion="reduce")
     assert chip.locator(".rd.upnext").evaluate(pulse) == "none"
+    assert page.errors == []
+
+
+def test_the_progress_pill_shows_dots_and_says_the_words_in_one_bubble(cards, page):
+    open_applications(page)
+    initech = card(page, "Initech")
+    chip = initech.locator("[data-field=progress] .rchip")
+    words = "1 done · next: round 2"
+    expect(chip).to_have_text("")  # no words in the pill
+    expect(chip).to_have_attribute("aria-label", f"Interview rounds: {words}")
+    expect(initech.get_by_role("button", name=f"Interview rounds: {words}")).to_have_count(1)
+    assert chip.evaluate("e => getComputedStyle(e).cursor") == "pointer"
+    assert chip.locator("[title]").count() == 0 and chip.get_attribute("title") is None  # no native tooltip beside it
+    bubble = page.locator(".bubble")
+    chip.hover(position={"x": 4, "y": 15})  # the pill's edge: the sentence and what a click does
+    expect(bubble).to_have_text(f"{words}Click for the details and timeline")
+    chip.locator(".rd.done").hover()  # a dot: the same bubble, its own line under the sentence
+    expect(bubble).to_have_count(1)
+    expect(bubble.locator("b")).to_have_text(words)
+    expect(bubble.locator(".bubble-more")).to_have_text(re.compile(r"^Round 1: .+ · done$"))
+    page.mouse.move(2, 2)
+    expect(bubble).to_have_count(0)
+    initech.locator(".notes-btn").focus()  # the keyboard: Tab or Shift+Tab onto the pill shows it
+    for _ in range(40):
+        page.keyboard.press("Shift+Tab")
+        if chip.evaluate("e => e === document.activeElement"):
+            break
+    expect(bubble.locator("b")).to_have_text(words)
+    box, pill = bubble.bounding_box(), chip.bounding_box()
+    assert box["x"] >= 0 and (box["y"] + box["height"] <= pill["y"] or box["y"] >= pill["y"] + pill["height"])
+    page.keyboard.press("Escape")
+    expect(bubble).to_have_count(0)
+    page.keyboard.press("Enter")  # and the pill is a button: it opens the details
+    expect(page.locator("#dialog .rounds")).to_be_visible()
+    expect(bubble).to_have_count(0)
     assert page.errors == []
 
 

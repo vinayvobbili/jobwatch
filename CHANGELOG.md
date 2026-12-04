@@ -4,8 +4,9 @@
 
 - Changed: **the interview-round dots say where each round stands**: done is a green disc with a check, the next one
   booked a pulsing ring, one whose time passed with no outcome an amber diamond, one not scheduled a grey dashed
-  circle, and the final round's flag takes the same colour. The line beside them says it in words ("2 done · next:
-  round 3, final"), each dot is named on hover and for screen readers, and the Details timeline uses the same colours.
+  circle, and the final round's flag takes the same colour. The pill shows only the dots: hover it or reach it with
+  Tab for the rounds in words ("2 done · next: round 3, final"), hover a dot for that round, and click it for the
+  details. Screen readers hear both, and the Details timeline uses the same colours.
 - Fixed: **some careers sites failed with CERTIFICATE_VERIFY_FAILED while they opened fine in a browser.** Some
   Pythons (the ones uv installs, on macOS) check against a certificate file that lacks newer roots. HTTPS and IMAP are
   now verified against the operating system's own trust store (new dependency: truststore); verification stays on and

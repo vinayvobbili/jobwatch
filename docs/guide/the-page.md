@@ -154,10 +154,11 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   [Which sheet a round opens](tracking.md#which-sheet-a-round-opens)), **Previous round** (and how it went), **Follow up**, **Pay** (the full width of the card, one fact a line with only the
   lines that have a figure: Published, Told, Asked, Offered, then by the year Base, Bonus, Equity, One-time sign-on and
   a bold Total a year, left out when only the base is known; never a 4-year total, see
-  [Pay by the year](comps.md#pay-by-the-year); what you typed stays in Comps) and **Progress** (the round dots), each
+  [Pay by the year](comps.md#pay-by-the-year); what you typed stays in Comps) and **Progress** (the round dots, their
+  words on hover or keyboard focus; a click opens the details), each
   left out when there is nothing to say. The fit is the same ring as on a job card (click it to score again; an empty
-  ring when the application has no score), and a round you flagged as the last one reads "2 done · next: round 3,
-  final" with a flag for its dot (in that round's colour, see [the dots](tracking.md#the-round-dots)) and a
+  ring when the application has no score), and a round you flagged as the last one has in Progress "2 done · next:
+  round 3, final" with a flag for its dot (in that round's colour, see [the dots](tracking.md#the-round-dots)) and a
   **Final round** badge in Next event. The notes are not on the card. **Notes** at the foot, with the number of
   dated entries, opens them in a large dialog as a dated timeline, newest first: the arrows step to the next
   application with notes ("3 of 12"), Esc closes it and focus goes back to the button. A **follow-up day** always

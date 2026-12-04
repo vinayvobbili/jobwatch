@@ -86,6 +86,15 @@ def shoot(watchlist: Path, shots: Path) -> list[Path]:
                 page.wait_for_timeout(800)
                 made.append(shots / f"cards-{theme}-{width}.png")
                 page.screenshot(path=made[-1], full_page=True)
+                # a pill's bubble, with the pointer on one of its dots
+                globex = page.locator(".card.app", has_text="Globex")
+                globex.locator(".rchip .rd.held").hover()
+                page.wait_for_timeout(300)
+                box = globex.bounding_box()
+                made.append(shots / f"bubble-{theme}-{width}.png")
+                page.screenshot(path=made[-1], clip={"x": max(box["x"] - 60, 0), "y": max(box["y"] - 20, 0),
+                                                     "width": box["width"] + 120, "height": box["height"] + 40})
+                page.mouse.move(2, 2)
                 # the same states on the Details dialog's timeline (Globex has one of each)
                 page.locator(".card.app", has_text="Globex").get_by_role("button", name="Details").click()
                 page.locator("#dialog .rounds .rtl").wait_for()

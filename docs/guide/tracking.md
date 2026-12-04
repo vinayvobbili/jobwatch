@@ -542,9 +542,11 @@ The timeline reads from the top, oldest first:
 
 #### The round dots
 
-On the Applications and Company tabs each application gets a strip of dots, one for each round, and the rounds in
-words, such as `2 done · next: round 3` (the table, the Company tab and the Details dialog add the next round's kind
-and day). Each dot differs in colour and in shape, and says its round, kind, date and state when you hover it:
+On the Applications and Company tabs each application gets a pill of dots, one for each round. Rest the pointer on
+it, or reach it with Tab, and a bubble says the rounds in words, such as `2 done · next: round 3` (the table, the
+Company tab and the Details dialog add the next round's kind and day); on a dot, the bubble also gives that round's
+kind, date and state. A screen reader hears the same. Click the pill to open the application's details (on the Company
+tab, its timeline). Each dot differs in colour and in shape:
 
 - **done**: a solid green disc with a check
 - **next, booked**: a bold ring that pulses (it stays still under "reduce motion")
@@ -556,7 +558,7 @@ and day). Each dot differs in colour and in shape, and says its round, kind, dat
 
 When you are told a round is the last one, flag it: `jobwatch rounds KEY --edit 3 --final` (or `--add panel --final`,
 `mark KEY --next ... --round panel --final` for the round the next step makes, or `final` on the `set_round` tool).
-The number of rounds is then known, so the line reads `2 done · next: round 3, final`, the last dot holds a flag (in
+The number of rounds is then known, so the pill's bubble reads `2 done · next: round 3, final`, the last dot holds a flag (in
 its round's colour: it turns green only once held) and no dashed "later" dot follows, the card's Next event shows a **Final round** badge and the timeline drops its "Later rounds"
 node. `--no-final` takes the flag off. A flag never comes from the words of a note or a next step. If a round comes
 after the one flagged final, jobwatch can't tell how many there are and says `of ?` again.
