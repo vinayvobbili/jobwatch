@@ -317,6 +317,37 @@ def test_a_generic_form_a_job_jobwatch_does_not_know(stack, ext, panels):
     page.close()
 
 
+WORKDAY = "/en-US/Careers/job/Boulder-CO/Platform-Engineer_R1001/apply/applyManually"
+
+
+def test_workday_work_experience_gets_each_jobs_own_dates_and_place(stack, ext, panels):
+    """A split Month / Year date is one field named From or To, filled key by key from that role's own months; an
+    earlier form's "Years" answer never goes in a Year box, and Location is that job's place, not home."""
+    url = stack.url("initech.wd5.myworkdayjobs.com", WORKDAY)
+    page = open_form(stack, ext, url)
+    panel = start_panel(stack, panels, url)
+    questions = [q.strip() for q in panel.locator(".row .q").all_inner_texts()]
+    assert "Month" not in questions and "Year" not in questions
+    assert questions.count("From") == 2 and questions.count("To") == 2
+    assert "04/2023-Present" not in panel.inner_text("body")
+    fill_selected(panel)
+    d = state(page)["dates"]
+    assert (d["workExperience-1--startDate-dateSectionMonth-input"], d["workExperience-1--startDate-dateSectionYear-input"]) == ("04", "2022")
+    assert not d.get("workExperience-1--startDate-dateSectionYear-input:invalid")
+    assert "workExperience-1--endDate-dateSectionYear-input" not in d  # works there now: no To date
+    assert state(page)["current1"] is True and page.is_hidden("[data-to='1']")
+    assert page.input_value("#workExperience-1--jobTitle") == "Platform Engineer"
+    assert page.input_value("#workExperience-1--companyName") == "Hooli"
+    assert page.input_value("#workExperience-1--location") == "Golden, CO"  # the job's own place, not Boulder (home)
+    assert (d["wx2-from-m"], d["wx2-from-y"], d["wx2-to-m"], d["wx2-to-y"]) == ("01", "2018", "03", "2022")
+    assert page.input_value("#wx2-company") == "Globex" and page.input_value("#wx2-location") == "Fort Collins, CO"
+    assert not page.is_checked("#wx2-current")
+    assert state(page)["resume"] == "resume.pdf"  # the Resume/CV section's upload
+    assert page.evaluate("document.querySelector('#cert-file').files.length") == 0  # never a resume in another upload
+    assert page.evaluate("window.__submits") == 0
+    page.close()
+
+
 def test_a_question_in_its_own_box_above_the_field_is_read(stack, ext, panels):
     """Rippling-style custom questions: the question is a paragraph in a sibling box a few levels above the field."""
     url = f"http://127.0.0.1:{stack.site_port}/nested.html"

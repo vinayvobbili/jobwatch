@@ -180,6 +180,102 @@ console.log(JSON.stringify(rows.map(r => [r.id, r.source, r.value, r.checked])))
     ]
 
 
+HISTORY = [
+    {"title": "Platform Engineer", "company": "Initech", "location": "Boulder, CO",
+     "start": {"month": "04", "year": "2022"}, "end": None, "current": True},
+    {"title": "SRE", "company": "Globex", "location": "Fort Collins, CO",
+     "start": {"month": "01", "year": "2018"}, "end": {"month": "03", "year": "2022"}, "current": False},
+    {"title": "Analyst", "company": "Umbrella", "location": "",
+     "start": {"month": "", "year": "2012"}, "end": {"month": "", "year": "2017"}, "current": False},
+]
+
+
+def _work(n, question, kind="text", **more):
+    return {"id": f"{n}-{question}", "kind": kind, "question": question, "hint": "", "type": "text", "autocomplete": "",
+            "sections": [f"Work Experience {n}", "My Experience"], **more}
+
+
+@needs_node
+def test_a_split_date_is_one_field_filled_from_that_jobs_own_dates(tmp_path):
+    """A Workday "From" (MM / YYYY) in Work Experience 1 is the role's start month, never an earlier form's "Years"
+    answer; the entry's Location is that job's own place, not home."""
+    fields = [
+        _work(1, "Job Title"), _work(1, "Company"), _work(1, "Location"),
+        _work(1, "I currently work here", kind="checkbox", type="checkbox"),
+        _work(1, "From", kind="date", parts=["month", "year"]), _work(1, "To", kind="date", parts=["month", "year"]),
+        _work(1, "Role Description", kind="textarea"),
+        _work(2, "Job Title"), _work(2, "From", kind="date", parts=["month", "year"]),
+        _work(2, "To", kind="date", parts=["month", "year"]),
+        _work(2, "I currently work here", kind="checkbox", type="checkbox"),
+        _work(3, "From", kind="date", parts=["month", "year"]), _work(3, "Location"),
+    ]
+    details = {"city": "Denver", "state": "CO"}
+    answers = [{"question": "Years", "answer": "04/2023-Present", "company": "Globex"},
+               {"question": "Location", "answer": "Lakewood, CO"}]
+    rows = run_js(tmp_path, f"""
+const rows = JW.buildPlan({json.dumps(fields)}, {json.dumps(details)}, {json.dumps(answers)}, {{ workHistory: {json.dumps(HISTORY)} }});
+console.log(JSON.stringify(rows.map(r => [r.id, r.source, r.value, r.checked])));""")
+    assert rows == [
+        ["1-Job Title", "work", "Platform Engineer", True],
+        ["1-Company", "work", "Initech", True],
+        ["1-Location", "work", "Boulder, CO", True],             # that job's place, not home and not a past answer
+        ["1-I currently work here", "work", "Yes", True],
+        ["1-From", "work", "04/2022", True],
+        ["1-To", "none", "", False],                              # works there now: no end date
+        ["1-Role Description", "none", "", False],
+        ["2-Job Title", "work", "SRE", True],
+        ["2-From", "work", "01/2018", True],
+        ["2-To", "work", "03/2022", True],
+        ["2-I currently work here", "work", "No", False],         # already unticked: nothing to do
+        ["3-From", "none", "", False],                            # the profile has only the year: no month made up
+        ["3-Location", "none", "", False],
+    ]
+
+
+@needs_node
+def test_an_entry_the_site_already_filled_is_matched_to_its_own_role(tmp_path):
+    fields = [_work(1, "Company", filled=True, current="Globex"), _work(1, "From", kind="date", parts=["month", "year"]),
+              _work(2, "Company", filled=True, current="Hooli"), _work(2, "From", kind="date", parts=["month", "year"])]
+    rows = run_js(tmp_path, f"""
+const rows = JW.buildPlan({json.dumps(fields)}, {{}}, [], {{ workHistory: {json.dumps(HISTORY)} }});
+console.log(JSON.stringify(rows.map(r => [r.value, r.checked])));""")
+    assert rows == [["Globex", False], ["01/2018", True], ["", False], ["", False]]  # Hooli isn't in the profile
+
+
+@needs_node
+def test_a_sub_label_never_takes_a_past_answer_and_an_answer_must_fit_the_field(tmp_path):
+    answers = [{"question": "Years", "answer": "04/2023-Present"}, {"question": "Year", "answer": "2019"},
+               {"question": "Years of experience with Python", "answer": "7"},
+               {"question": "How many years of Python experience do you have?", "answer": "about seven"}]
+    got = run_js(tmp_path, f"""
+const a = {json.dumps(answers)};
+const m = (q, shape) => {{ const x = JW.matchPastAnswer(q, a, shape); return x ? x.answer : null; }};
+console.log(JSON.stringify([m('Year'), m('Month'), m('From'), m('Years'), m('Year', 'year'),
+  m('Years of experience with Python', 'number'), m('How many years of Python experience do you have', 'number'),
+  JW.datePart('Month', ''), JW.datePart('', 'workExperience 1  startDate dateSectionYear input'), JW.datePart('Year of birth', ''),
+  JW.shapeOf({{kind: 'text', question: 'Year', hint: ''}}), JW.fitsShape('year', '04/2023-Present'), JW.fitsShape('year', '2023'),
+  JW.fitsShape('month', '04'), JW.fitsShape('month', '13'), JW.fitsShape('date', '04/2023'), JW.fitsShape('date', '04/2023-Present'),
+  JW.parseDate('Apr 2023'), JW.parseDate('2023-04'), JW.parseDate('4/2023')]));""")
+    # a number box skips "about seven" for the closest answer that is a number
+    assert got[:7] == [None, None, None, "04/2023-Present", None, "7", "7"]
+    assert got[7:11] == ["month", "year", None, "year"]
+    assert got[11:17] == [False, True, True, False, True, False]
+    assert got[17] == got[18] == got[19] == {"month": "04", "year": "2023", "day": ""}
+
+
+@needs_node
+def test_a_resume_upload_is_told_by_its_label_or_section_and_nothing_else_gets_one(tmp_path):
+    fields = [
+        {"kind": "file", "question": "Upload a file", "hint": "file upload input ref", "sections": ["Resume/CV", "My Experience"]},
+        {"kind": "file", "question": "Resume/CV", "hint": ""},
+        {"kind": "file", "question": "Cover letter", "hint": "", "sections": ["Resume/CV"]},
+        {"kind": "file", "question": "Transcript", "hint": "resume section"},
+        {"kind": "file", "question": "Upload a file", "hint": "", "sections": ["Certifications"]},
+    ]
+    got = run_js(tmp_path, f"console.log(JSON.stringify({json.dumps(fields)}.map(JW.isResume)));")
+    assert got == [True, True, False, False, False]
+
+
 @needs_node
 def test_a_finished_submission_reads_as_one(tmp_path):
     got = run_js(tmp_path, """

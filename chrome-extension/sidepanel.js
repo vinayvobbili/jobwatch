@@ -19,7 +19,7 @@
   // This panel's tab: the one it was opened for (background.js pins each tab's panel with ?tab=), else the active one.
   const myTab = async () => (tabId ? chrome.tabs.get(tabId) : (await chrome.tabs.query({ active: true, currentWindow: true }))[0]);
 
-  const SOURCE = { details: 'Your details', past: 'Past answer', draft: 'Draft', resume: 'Resume', none: 'Not found' };
+  const SOURCE = { details: 'Your details', work: 'Your profile', past: 'Past answer', draft: 'Draft', resume: 'Resume', none: 'Not found' };
   const pinned = Number(new URLSearchParams(location.search).get('tab')) || null;
   let tabId = pinned;
   let ready = false; // jobwatch is paired and answering
@@ -525,7 +525,7 @@
   function row(item, i) {
     const long = item.kind === 'textarea' || item.value.length > 70;
     const edit = h(long ? 'textarea' : 'input', { class: 'val', value: item.value, rows: 3, disabled: item.kind === 'file',
-      placeholder: item.kind === 'file' ? '' : 'Type an answer' });
+      placeholder: item.kind === 'file' ? '' : item.kind === 'date' ? 'MM/YYYY' : 'Type an answer' });
     const meta = h('div', { class: 'meta' });
     const refresh = () => {
       const p = pick(item);
@@ -554,6 +554,7 @@
       item.kind === 'file' ? h('div', { class: 'meta', textContent: item.source === 'resume' ? `Attaches ${item.value} from jobwatch${state.resume && state.resume.tailored ? ', tailored for this job' : ', your default resume'}` : 'Attach this one yourself' }) : null,
       item.source === 'resume' && state.canTailor && !(state.resume && state.resume.tailored)
         ? h('button', { class: 'small', textContent: 'Tailor a resume for this job', onclick: (e) => tailorResume(item, e.currentTarget) }) : null,
+      item.entry ? h('div', { class: 'meta', textContent: `Work experience ${item.entry}${item.note ? `: ${item.note}` : ', from your profile'}` }) : null,
       m ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}, ${Math.round(m.score * 100)}% alike. Check it fits this job.` }) : null,
       meta,
       !item.key && (item.kind === 'text' || item.kind === 'textarea') ? h('button', { class: 'small', textContent: item.source === 'draft' ? 'Draft again' : 'Draft with jobwatch', onclick: (e) => draft(item, e.currentTarget) }) : null);

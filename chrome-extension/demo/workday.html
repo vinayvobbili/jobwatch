@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Platform Engineer | Initech Careers</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 680px; margin: 24px auto; padding: 0 16px; }
+  [role="group"] { border: 1px solid #ccd; border-radius: 8px; padding: 8px 16px; margin: 16px 0; }
+  .field { margin: 10px 0; } .field > label { display: block; font-weight: 600; }
+  .dateInputWrapper { display: inline-flex; gap: 4px; align-items: center; border: 1px solid #99a; padding: 2px 6px; }
+  .dateInputWrapper input { width: 3.5em; border: 0; }
+  .err { color: #b00; } .drop-zone { border: 2px dashed #99a; padding: 12px; }
+</style>
+</head>
+<body>
+<!-- Workday's "My Experience" step, as its markup reads: each Work Experience entry is a group named by its heading,
+     and From / To are split Month / Year boxes that take key presses and refuse a pasted value. -->
+<div data-automation-id="applyFlowPage">
+<h2>My Experience</h2>
+<form action="#" novalidate>
+  <div role="group" aria-labelledby="Work-Experience-1-panel">
+    <h4 id="Work-Experience-1-panel">Work Experience 1</h4>
+    <div class="field" data-automation-id="formField-jobTitle"><label for="workExperience-1--jobTitle">Job Title*</label><input type="text" id="workExperience-1--jobTitle" required></div>
+    <div class="field" data-automation-id="formField-companyName"><label for="workExperience-1--companyName">Company*</label><input type="text" id="workExperience-1--companyName" required></div>
+    <div class="field" data-automation-id="formField-location"><label for="workExperience-1--location">Location</label><input type="text" id="workExperience-1--location"></div>
+    <div class="field" data-automation-id="formField-currentlyWorkHere"><input type="checkbox" id="workExperience-1--currentlyWorkHere"><label for="workExperience-1--currentlyWorkHere">I currently work here</label></div>
+    <div class="field" data-automation-id="formField-startDate"><label>From*</label>
+      <div class="dateInputWrapper" data-automation-id="dateInputWrapper">
+        <input type="text" role="spinbutton" aria-label="Month" placeholder="MM" id="workExperience-1--startDate-dateSectionMonth-input"> /
+        <input type="text" role="spinbutton" aria-label="Year" placeholder="YYYY" id="workExperience-1--startDate-dateSectionYear-input">
+      </div></div>
+    <div class="field" data-automation-id="formField-endDate" data-to="1"><label>To*</label>
+      <div class="dateInputWrapper" data-automation-id="dateInputWrapper">
+        <input type="text" role="spinbutton" aria-label="Month" placeholder="MM" id="workExperience-1--endDate-dateSectionMonth-input"> /
+        <input type="text" role="spinbutton" aria-label="Year" placeholder="YYYY" id="workExperience-1--endDate-dateSectionYear-input">
+      </div></div>
+    <div class="field" data-automation-id="formField-roleDescription"><label for="workExperience-1--roleDescription">Role Description</label><textarea id="workExperience-1--roleDescription" rows="3"></textarea></div>
+  </div>
+  <div role="group" aria-labelledby="Work-Experience-2-panel">
+    <h4 id="Work-Experience-2-panel">Work Experience 2</h4>
+    <div class="field"><label for="wx2-title">Job Title*</label><input type="text" id="wx2-title"></div>
+    <div class="field"><label for="wx2-company">Company*</label><input type="text" id="wx2-company"></div>
+    <div class="field"><label for="wx2-location">Location</label><input type="text" id="wx2-location"></div>
+    <div class="field"><input type="checkbox" id="wx2-current"><label for="wx2-current">I currently work here</label></div>
+    <div class="field"><label>From*</label>
+      <div class="dateInputWrapper"><input type="text" role="spinbutton" aria-label="Month" id="wx2-from-m"> / <input type="text" role="spinbutton" aria-label="Year" id="wx2-from-y"></div></div>
+    <div class="field" data-to="2"><label>To*</label>
+      <div class="dateInputWrapper"><input type="text" role="spinbutton" aria-label="Month" id="wx2-to-m"> / <input type="text" role="spinbutton" aria-label="Year" id="wx2-to-y"></div></div>
+  </div>
+  <div role="group" aria-labelledby="resume-heading">
+    <h3 id="resume-heading">Resume/CV</h3>
+    <div class="drop-zone"><span>Upload a file (5MB max)</span> <input type="file" data-automation-id="file-upload-input-ref" id="resume-file"> <span class="file-name"></span></div>
+  </div>
+  <div role="group" aria-labelledby="cert-heading">
+    <h3 id="cert-heading">Certifications</h3>
+    <div class="field"><span>Upload a file</span> <input type="file" id="cert-file"></div>
+  </div>
+  <button type="button" data-automation-id="bottom-navigation-next-button">Save and Continue</button>
+</form>
+</div>
+<div class="confirmation" hidden>Thank you for applying!</div>
+<script src="/fixture.js"></script>
+<script>
+// Workday's date boxes: a digit key builds the value (the key's default is taken), anything typed or pasted without a
+// key press is refused, and a year that isn't four digits shows "Invalid Date".
+window.__state.dates = {};
+document.querySelectorAll('input[role="spinbutton"]').forEach((box) => {
+  const year = box.getAttribute('aria-label') === 'Year';
+  let kept = '';
+  box.addEventListener('keydown', (e) => {
+    if (!/^\d$/.test(e.key)) return;
+    e.preventDefault();
+    kept = (kept + e.key).slice(year ? -4 : -2);
+    box.value = kept;
+    box.setAttribute('aria-valuenow', kept);
+    window.__state.dates[box.id] = kept;
+  });
+  box.addEventListener('focus', () => { kept = ''; });
+  box.addEventListener('input', () => { box.value = kept; }); // not from a key press: put back
+  box.addEventListener('blur', () => {
+    const bad = kept && (year ? !/^(19|20)\d\d$/.test(kept) : !(Number(kept) >= 1 && Number(kept) <= 12));
+    window.__state.dates[box.id + ':invalid'] = bad;
+  });
+});
+// "I currently work here" takes the To date away
+document.querySelectorAll('input[type="checkbox"][id$="urrentlyWorkHere"], #wx2-current').forEach((c) => {
+  c.addEventListener('change', () => {
+    const n = c.id.startsWith('wx2') ? '2' : '1';
+    document.querySelector(`[data-to="${n}"]`).hidden = c.checked;
+    window.__state['current' + n] = c.checked;
+  });
+});
+</script>
+</body>
+</html>

@@ -196,6 +196,80 @@
     return nearby(first);
   }
 
+  // --- the headings a field sits under, and split dates ----------------------------------------------
+
+  const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', '[role="heading"]'];
+  const HEADING_SEL = HEADINGS.flatMap((s) => [`:scope > ${s}`, `:scope > * > ${s}`]).join(', ');
+
+  /** The heading a box names itself by (aria-labelledby, a group's aria-label, a fieldset's legend, a heading of its own
+   * before `el`), else ''. */
+  function boxHeading(box, el) {
+    if (box.getAttribute('aria-labelledby')) {
+      const t = byIds(box.getAttribute('aria-labelledby'));
+      if (t) return t;
+    }
+    if (/^(group|region|radiogroup|form)$/.test(box.getAttribute('role') || '') && box.getAttribute('aria-label')) return clean(box.getAttribute('aria-label'));
+    if (box.tagName === 'FIELDSET') {
+      const legend = box.querySelector(':scope > legend');
+      if (legend && textOf(legend)) return textOf(legend);
+    }
+    for (const hd of box.querySelectorAll(HEADING_SEL)) {
+      if (hd.contains(el) || hd.querySelector('input, select, textarea')) continue;
+      if (!(hd.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+      const t = textOf(hd);
+      if (t) return t;
+    }
+    return '';
+  }
+
+  /** The headings of the sections around a field, nearest first ("From", "Work Experience 1", "My Experience"), so a
+   * question is read with the entry it belongs to. */
+  function sectionsOf(el) {
+    const out = [];
+    for (let box = el.parentElement; box && box !== document.body && out.length < 6; box = box.parentElement) {
+      const t = boxHeading(box, el);
+      if (t && t.length < 120 && !out.includes(t)) out.push(t);
+    }
+    return out;
+  }
+
+  /** The boxes of one split date (Month / Day / Year) that `el` is part of, in page order, with the box that holds them
+   * all: { box, els, parts }. Null when `el` is a lone box. */
+  function dateGroup(el, partOf) {
+    let box = el.parentElement;
+    for (let i = 0; box && i < 5; i++, box = box.parentElement) {
+      const inputs = [...box.querySelectorAll('input, select, textarea')].filter((n) => n.type !== 'hidden' && (n.type === 'file' || visible(n)));
+      const parts = inputs.map(partOf);
+      if (parts.some((p, j) => !p && inputs[j] !== el)) return null; // another field came first: el is alone
+      if (inputs.length >= 2) return { box, els: inputs, parts };
+    }
+    return null;
+  }
+
+  /** What a split date is called: its group's own label, else the label just before it ("From"), else what its id says. */
+  function dateLabel(box, els) {
+    const own = boxHeading(box, els[0]);
+    if (own && !JW.datePart(own)) return own;
+    for (const el of els) { // a <label for> on one of its boxes that is not "Month"
+      const q = questionOf(el);
+      if (q && !JW.datePart(q) && (!JW.GENERIC.test(JW.normalize(q)) || /^(from|to|start date|end date)$/i.test(q))) return q;
+    }
+    let level = box;
+    for (let i = 0; level && i < 4; i++) {
+      const up = level.parentElement;
+      if (!up) break;
+      const others = [...up.querySelectorAll('input, select, textarea')].filter((n) => n.type !== 'hidden' && !els.includes(n) && visible(n));
+      if (others.length) break; // that level holds another field: its labels may be the other field's
+      const labels = [...up.querySelectorAll('label, legend, [class*="label" i], h1, h2, h3, h4, h5, h6')]
+        .filter((l) => !l.querySelector('input, select, textarea') && !l.contains(box) && (l.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING));
+      const t = labels.length ? labelText(labels[labels.length - 1]) : '';
+      if (t && !JW.datePart(t)) return t;
+      level = up;
+    }
+    const hint = els.map(hintOf).join(' ');
+    return /startdate/i.test(hint) ? 'From' : /enddate/i.test(hint) ? 'To' : 'Date';
+  }
+
   function optionLabel(input) {
     const own = [...(input.labels || [])].map(labelText).find(Boolean);
     if (own) return own;
@@ -287,7 +361,24 @@
       if (type !== 'file' && !visible(el)) continue;
       if (tag === 'INPUT' && el.readOnly && !combo) continue;
       if (!combo && type !== 'file' && comboStandIn(el)) continue;
-      const base = { type, autocomplete: el.getAttribute('autocomplete') || '', hint: hintOf(el), required: el.required || el.getAttribute('aria-required') === 'true' };
+      const base = { type, autocomplete: el.getAttribute('autocomplete') || '', hint: hintOf(el), required: el.required || el.getAttribute('aria-required') === 'true',
+        sections: sectionsOf(el) };
+
+      // A split date (Workday's From: MM / YYYY) is one field, named by its group, never a "Month" and a "Year".
+      const partOf = (n) => ((n.tagName === 'INPUT' && !['radio', 'checkbox', 'file'].includes((n.type || '').toLowerCase())) || n.tagName === 'SELECT'
+        ? JW.datePart(n.getAttribute('aria-label') || [...(n.labels || [])].map(labelText).join(' ') || n.getAttribute('placeholder') || '', hintOf(n)) : null);
+      if (partOf(el)) {
+        const group = dateGroup(el, partOf);
+        if (group) {
+          group.els.forEach((n) => seen.add(n));
+          const values = group.els.map((n) => (n.tagName === 'SELECT' ? (n.selectedOptions[0] && n.selectedOptions[0].value ? clean(n.selectedOptions[0].textContent) : '') : n.value.trim()));
+          add({ ...base, kind: 'date', question: dateLabel(group.box, group.els), options: [], parts: group.parts,
+            hint: group.els.map(hintOf).join(' '), required: group.els.some((n) => n.required || n.getAttribute('aria-required') === 'true'),
+            filled: values.every((v) => v && /\d|[a-z]{3}/i.test(v) && !/^(mm|dd|yyyy|yy)$/i.test(v)), current: values.join('/'),
+            sections: sectionsOf(group.box) }, { els: group.els, parts: group.parts });
+          continue;
+        }
+      }
 
       if (type === 'radio' || type === 'checkbox') {
         const same = el.name ? [...document.querySelectorAll(`input[type="${type}"]`)].filter((n) => n.name === el.name && visible(n)) : [el];
@@ -390,6 +481,54 @@
     }
   }
 
+  /** Type `text` into a box key by key, the way a person does: a date box that builds its own value from key presses
+   * (Workday's, which takes the press and refuses a pasted value) gets each digit, and a plain box gets them as input. */
+  function typeKeys(el, text) {
+    el.focus();
+    if (typeof el.select === 'function') el.select();
+    setNative(el, '');
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+    for (const ch of String(text)) {
+      const init = { key: ch, code: /\d/.test(ch) ? `Digit${ch}` : '', bubbles: true, cancelable: true };
+      const down = el.dispatchEvent(new KeyboardEvent('keydown', init));
+      el.dispatchEvent(new KeyboardEvent('keypress', init));
+      if (down) { // the page didn't take the key itself
+        setNative(el, el.value + ch);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: ch }));
+      }
+      el.dispatchEvent(new KeyboardEvent('keyup', init));
+    }
+    if (el.value !== String(text) && !el.getAttribute('aria-valuenow')) {
+      const props = reactProps(el); // React put the old value back: hand it the change directly
+      setNative(el, String(text));
+      if (props && props.onChange) props.onChange({ target: el, currentTarget: el, preventDefault() {} });
+    }
+  }
+
+  /** A split date's boxes, each given its part of `value` ("04/2023"): { ok, picked } or { ok: false, error }. */
+  async function fillDate(reg, value) {
+    const d = JW.parseDate(value);
+    if (!d) return { ok: false, error: 'Not a date: use MM/YYYY' };
+    const want = reg.parts.map((p) => d[p]);
+    if (want.some((w) => !w)) return { ok: false, error: `Needs the ${reg.parts.filter((p, i) => !want[i]).join(' and ')} too` };
+    reg.els.forEach((el, i) => {
+      if (el.tagName === 'SELECT') {
+        const opts = [...el.options].map((o) => clean(o.textContent));
+        let j = opts.findIndex((o, k) => Number(el.options[k].value) === Number(want[i]) || Number(o) === Number(want[i]));
+        if (j < 0 && reg.parts[i] === 'month') j = opts.findIndex((o) => o.slice(0, 3).toLowerCase() === ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][Number(want[i]) - 1]);
+        if (j >= 0) { setNative(el, el.options[j].value); el.dispatchEvent(new Event('input', { bubbles: true })); settle(el); }
+        return;
+      }
+      typeKeys(el, want[i]);
+      settle(el);
+    });
+    await wait(60);
+    const shown = reg.els.map((el) => (el.tagName === 'SELECT' ? el.value : el.getAttribute('aria-valuetext') || el.value || el.getAttribute('aria-valuenow') || ''));
+    const missed = reg.parts.filter((p, i) => !String(shown[i]).replace(/\D/g, '') && !/[a-z]{3}/i.test(shown[i]));
+    if (missed.length) return { ok: false, error: `The page didn't take the ${missed.join(' and ')}` };
+    return { ok: true, picked: want.join('/') };
+  }
+
   const press = (el) => {
     if (el.tagName === 'BUTTON' && el.type === 'submit') throw new Error('refusing to click a submit button');
     ['mousedown', 'mouseup'].forEach((t) => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })));
@@ -468,9 +607,11 @@
         else if (!el.checked) el.click();
         return { id: item.id, ok: true, picked: item.kind === 'buttons' ? textOf(el) : optionLabel(el) };
       }
+      if (item.kind === 'date') return { id: item.id, ...(await fillDate(reg, value)) };
       if (item.kind === 'checkbox') {
-        if (/^(yes|true|checked)/i.test(value) && !els[0].checked) els[0].click();
-        return { id: item.id, ok: true };
+        const want = /^(yes|true|checked)/i.test(value);
+        if (want !== els[0].checked && (want || /^(no|false)/i.test(value))) els[0].click();
+        return { id: item.id, ok: true, picked: want ? 'Ticked' : 'Not ticked' };
       }
       if (item.kind === 'combobox') return { id: item.id, ...(await fillCombo(els[0], value)) };
       typeInto(els[0], els[0].tagName === 'INPUT' ? JW.oneLine(value) : value);
@@ -547,7 +688,8 @@
   function collect() {
     const pairs = [];
     for (const f of gather()) {
-      if (!f.current || f.kind === 'file' || f.kind === 'checkbox' || !f.question) continue;
+      if (!f.current || f.kind === 'file' || f.kind === 'checkbox' || f.kind === 'date' || !f.question) continue;
+      if (JW.workEntry(f.sections, f.hint) && JW.workKey(f.question, f.hint)) continue; // a job of yours: the profile has it
       const k = JW.classifyField(f).key;
       if (k && JW.IDENTITY.has(k)) continue;
       pairs.push({ question: f.question, answer: f.current.trim() });

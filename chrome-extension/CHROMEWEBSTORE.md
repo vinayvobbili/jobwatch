@@ -1,11 +1,13 @@
 # Chrome Web Store Listing: jobwatch: Application Filler
 
-> Last Updated: 2026-12-03
+> Last Updated: 2026-12-04
 
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; the listing shows 0.12.0, updated 2026-11-18)
 
-**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.13.7**
+**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.13.8**
+(`dist/jobwatch-extension-0.13.8.zip`: 0.13.7 plus "What's new (0.13.8)", Workday's split dates and work experience entries;
+no new permission, host or content script). 0.13.7
 (`dist/jobwatch-extension-0.13.7.zip`, built by `python chrome-extension/tools/package.py`; it carries 0.13.2's reading postings
 by itself, with the new `alarms` and `idle` permissions, 0.13.3's fix to how a closed posting is read, 0.13.4's re-checking of
 LinkedIn and Indeed jobs for a closed posting, and 0.13.5's MyGreenhouse lists and Applications page, read through activeTab like
@@ -14,7 +16,7 @@ spinner with the seconds on the panel's busy buttons, 0.13.6's removed postings 
 can't be found is an answer, not a stop for the day) and the stop's list of pages with why each had no posting, on jobwatch's
 page too, and 0.13.7's quiet end for the scripts a reload or update leaves on open pages and the pay an Indeed page shows only
 in its header: no new permission, no new host, no new content script). **Not submitted: the developer approves that.** Its
-paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.13.7" below (with "What's new (0.13.7)"), and
+paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.13.8" below (with "What's new (0.13.8)"), and
 the developer's manual-test checklists in "Manual test checklist for 0.13.7", "Manual test checklist for 0.13.6", "Manual test
 checklist for 0.13.5" (MyGreenhouse) and "Manual test checklist for 0.13.4".
 
@@ -130,9 +132,12 @@ card with Pages to read, Note jobs while I browse and the seen-while-browsing ba
 were regenerated for 0.12.0. All data is made up (Jordan Rivera, Initech,
 Dana Whitfield).
 
-## Paste blocks for 0.13.7
+## Paste blocks for 0.13.8
 
-0.13.7 changes no dashboard block: it is 0.13.6 plus a fix for the scripts a reload or update leaves on open pages and an
+0.13.8 changes no dashboard block: it is 0.13.7 plus Workday's split dates and work experience entries ("What's new
+(0.13.8)"), filled from what the user's own jobwatch already sends, with no new permission, host permission or content script.
+
+0.13.7 changes no dashboard block either: it is 0.13.6 plus a fix for the scripts a reload or update leaves on open pages and an
 Indeed posting's header pay ("What's new (0.13.7)"), with no new permission, host permission or content script, so the blocks
 below stand as they are for it.
 
@@ -152,7 +157,8 @@ button** in the panel (`POST /ext/add-applications` on the user's own jobwatch; 
 One block per dashboard field (Privacy practices tab; the Package tab has no What's new field). Checked against `manifest.json`,
 `passive.js`, `read-posting.js`, `page-bridge.js`, `auto-read.js`, `auto-reader.js`, `job-lists.js`, `reply.js`, `background.js`
 and `sidepanel.js` on 2026-12-01 (`read-posting.js`, `auto-read.js`, `auto-reader.js`, `page-bridge.js` and `background.js` again
-for 0.13.6, and with `passive.js`, `page.js` and `job-lists.js` for 0.13.7, on 2026-12-03). What is submitted is exactly `dist/jobwatch-extension-0.13.7.zip`
+for 0.13.6, and with `passive.js`, `page.js` and `job-lists.js` for 0.13.7, on 2026-12-03; `page.js`, `logic.js` and
+`background.js` for 0.13.8, on 2026-12-04). What is submitted is exactly `dist/jobwatch-extension-0.13.8.zip`
 (`python chrome-extension/tools/package.py`). **Order of submissions:** 0.13.0 is in review; 0.13.1 waits on it (its own notes are
 not in this file); 0.13.2 and 0.13.3 were prepared but never submitted and 0.13.4 replaces them (0.13.4 is 0.13.2 plus the
 closed-posting fix and the re-check below, **no new permission, host permission or content script**); 0.13.4 is built on top of
@@ -203,6 +209,12 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 ### Justification: idle
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
+
+### What's new (0.13.8)
+
+No dashboard field (see 0.13.0's note); for the GitHub release notes:
+
+Fixed: on Workday's My Experience step, a split From / To date (Month and Year boxes) was listed as separate "Month" and "Year" fields, and a "Year" box could be offered an unrelated earlier answer such as "04/2023-Present", which the form rejected as an invalid date. A split date is now one field named From or To, filled box by box from that job's own start and end month in your jobwatch profile, and left empty when you work there now ("I currently work here" is ticked for you). Each work experience entry's job title, company and location come from that job in your profile, never from your home address or an earlier form. A box named only Month, Year, Day or From never takes an earlier answer, and an earlier answer is offered only when it has the field's shape (a year box only ever gets a year). A resume is attached only to an upload that its label or section calls a resume or CV. No new permission or site access.
 
 ### What's new (0.13.7)
 

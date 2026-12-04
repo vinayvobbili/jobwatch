@@ -8,6 +8,13 @@
 - Fixed: **the ATS check no longer counts ordinary words as missing tools**: Title Case headings, bullet lead-ins
   ("Drive Business Impact: ...") and job titles or levels are left out, and a cloud product such as "Amazon Bedrock" or
   "Vertex AI" is one keyword, found with or without the vendor's name. Run the check again to refresh a kept result.
+- Fixed: **the browser extension put a past answer like "04/2023-Present" into a Workday date's Year box**, which the
+  form rejected as an invalid date. A split From / To date (Month and Year boxes) is now one field, filled key by key
+  from that job's own start and end month; each Work Experience entry's title, company and location come from that job
+  in your profile (profile.yaml's `roles:`), never from your home or an earlier form, and "I currently work here" is
+  ticked from the role's dates. A box named only Month, Year, Day or From never takes a past answer, and a past answer
+  is offered only when it has the field's shape. A resume goes only into an upload its label or section calls a resume
+  or CV. `/ext/context` sends `work_history` (extension 0.13.8).
 - New: **a due follow-up has a Done button on its application card**: it dates a "Followed up" line in the note and
   asks right there when to check in next (in a week, a date you pick, or none), with Undo.
 - Changed: **a source badge's tooltip says first what it means**: "LinkedIn alert: from a job-alert email", "LinkedIn

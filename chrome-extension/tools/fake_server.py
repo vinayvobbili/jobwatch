@@ -52,6 +52,16 @@ ANSWERS = [
      "company": "Umbrella", "title": "Platform Engineer", "applied_at": "2026-08-02"},
     {"question": "How much notice do you need before starting?", "answer": "Two weeks.",
      "company": "Globex", "title": "SRE", "applied_at": "2026-09-14"},
+    # a one-word question from another form: never the answer to a date's "Year" box (demo/workday.html)
+    {"question": "Years", "answer": "04/2023-Present", "company": "Globex", "title": "SRE", "applied_at": "2026-09-14"},
+]
+
+# The profile's roles as /ext/context sends them (jobwatch/workhistory.py), newest first
+WORK_HISTORY = [
+    {"title": "Platform Engineer", "company": "Hooli", "location": "Golden, CO",
+     "start": {"month": "04", "year": "2022"}, "end": None, "current": True},
+    {"title": "Site Reliability Engineer", "company": "Globex", "location": "Fort Collins, CO",
+     "start": {"month": "01", "year": "2018"}, "end": {"month": "03", "year": "2022"}, "current": False},
 ]
 
 
@@ -166,7 +176,7 @@ def _handler(state: State):
                 state.contexts.append({k: v[0] for k, v in parse_qs(url.query).items()})
                 job = {"key": "ashby:initech/4f1c", "title": "Platform Engineer", "company": "Initech",
                        "status": "queued", "url": page, "matched_by": "link"} if known else None
-                self._json(200, {"job": job, "applicant": APPLICANT, "answers": ANSWERS,
+                self._json(200, {"job": job, "applicant": APPLICANT, "answers": ANSWERS, "work_history": WORK_HISTORY,
                                  "resume": {"name": "resume.pdf", "type": "application/pdf",
                                             "tailored": state.tailored} if known else None})
             elif url.path == "/ext/resume" and known:

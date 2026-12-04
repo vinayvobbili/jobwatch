@@ -95,6 +95,12 @@ What jobwatch knows for the application on that page.
   watchlist's `resume:`; `null` when there's neither.
 - `can_tailor` is true when jobwatch knows the job and resume-kit is set up: `/ext/tailor` can make one.
 - `answers` are the form answers kept from earlier applications, newest first, each in full.
+- `work_history` is the profile's roles (profile.yaml's `roles:`, beside the watchlist or in resume-kit's content
+  folder), newest first, for a form's Work Experience entries: `[{"title": "Platform Engineer", "company": "Initech",
+  "location": "Boulder, CO", "start": {"month": "04", "year": "2022"}, "end": null, "current": true}]`. `location` is
+  that job's own place (the role's `location:`, else the place after the company in `org:`, else `""`); a month the
+  profile doesn't give is `""`. `[]` when there is no profile. A form's split Month / Year date is filled from these,
+  never from `answers`.
 
 ### `GET /ext/resume?url=<the page's address>&company=&title=`
 

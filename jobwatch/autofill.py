@@ -14,12 +14,13 @@ from dataclasses import asdict
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import alerts, answers, chat, closed_phrases, dupes, filltext, linkedin, sources, stories, tailor
+from . import alerts, answers, chat, closed_phrases, degrees, dupes, filltext, linkedin, sources, stories, tailor
 from .config import Config
 from .models import Job
 from .resume import resume_text
 from .store import MANUAL, STAGES, Store
 from .watch import closed_why, save_job
+from .workhistory import load as load_work_history
 
 TOKEN_FILE = "extension-token"
 # The last parts of an application form's address after the posting's own (Lever's /apply, Ashby's /application):
@@ -180,7 +181,8 @@ def context(cfg: Config, store: Store, url: str, company: str = "", title: str =
     if resume:  # tailored: kept with this job's application, not the watchlist's default
         resume["tailored"] = bool(job and store.package(job.key).resume())
     return {"job": _job(*matched) if matched else None, "applicant": applicant(cfg), "resume": resume,
-            "answers": past, "can_tailor": bool(job) and tailor.ready(cfg.resume_kit)}
+            "answers": past, "can_tailor": bool(job) and tailor.ready(cfg.resume_kit),
+            "work_history": load_work_history(degrees.profile_file(cfg.path))}
 
 
 NOT_TRACKED = "jobwatch doesn't track this job yet: save the posting to jobwatch first"

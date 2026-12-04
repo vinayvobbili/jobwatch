@@ -200,13 +200,170 @@
     return best;
   }
 
+  // --- dates, and what shape an answer must have ----------------------------------------------
+
+  // One box of a split date (Workday's From: [MM] / [YYYY]), by its own label or, failing that, its name or id.
+  const PART_WORDS = { month: /^(month|mm|mon)$/, year: /^(year|yyyy|yy)$/, day: /^(day|dd)$/ };
+
+  /** 'month', 'year' or 'day' for one box of a split date, else null. */
+  function datePart(question, hint) {
+    const q = normalize(question);
+    for (const [part, re] of Object.entries(PART_WORDS)) if (re.test(q)) return part;
+    const m = String(hint || '').match(/datesection(month|day|year)/i);
+    return m ? m[1].toLowerCase() : null;
+  }
+
+  // A sub-label that names a part of something, never a question of its own: no earlier answer is ever matched to it.
+  const GENERIC = /^(month|year|day|date|mm|yyyy|yy|dd|from|to|start|end|start date|end date|from date|to date|select|select one|other|please specify|specify|n a|none|title|name|number|value|answer|details|description)$/;
+
+  const MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const pad2 = (n) => String(n).padStart(2, '0');
+
+  /** { month: '04', year: '2023', day: '' } from "04/2023", "4/2023", "Apr 2023", "2023-04", "04/15/2023" or "2023-04-15";
+   * null when the text is not one month (a range like "04/2023-Present" is not). */
+  function parseDate(text) {
+    const t = String(text == null ? '' : text).trim();
+    const year = (y) => (/^(19|20)\d\d$/.test(y) ? y : null);
+    const month = (m) => (Number(m) >= 1 && Number(m) <= 12 ? pad2(Number(m)) : null);
+    let m = t.match(/^(\d{1,2})\s*[/.-]\s*(\d{4})$/);
+    if (m && month(m[1]) && year(m[2])) return { month: month(m[1]), year: m[2], day: '' };
+    m = t.match(/^(\d{4})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?$/);
+    if (m && year(m[1]) && month(m[2]) && (!m[3] || (Number(m[3]) >= 1 && Number(m[3]) <= 31))) return { month: month(m[2]), year: m[1], day: m[3] ? pad2(Number(m[3])) : '' };
+    m = t.match(/^(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{4})$/);
+    if (m && month(m[1]) && year(m[3]) && Number(m[2]) >= 1 && Number(m[2]) <= 31) return { month: month(m[1]), year: m[3], day: pad2(Number(m[2])) };
+    m = t.match(/^([A-Za-z]{3,9})\.?,?\s+(\d{4})$/);
+    if (m && MONTH_NAMES.includes(m[1].slice(0, 3).toLowerCase()) && year(m[2])) return { month: pad2(MONTH_NAMES.indexOf(m[1].slice(0, 3).toLowerCase()) + 1), year: m[2], day: '' };
+    return null;
+  }
+
+  /** What shape a field's answer must have: 'date' (a split date), 'month', 'year', 'day' (one box of one), 'number',
+   * 'email', 'tel', 'url', 'isodate' (a date input), 'yearmonth' (a month input), or '' for any text. */
+  function shapeOf(f) {
+    if (f.kind === 'date') return 'date';
+    const part = datePart(f.question, f.hint);
+    if (part) return part;
+    return { number: 'number', email: 'email', tel: 'tel', url: 'url', date: 'isodate', month: 'yearmonth' }[f.type] || '';
+  }
+
+  /** Whether `value` can go in a field of this shape: a date part only ever gets a valid date part. */
+  function fitsShape(shape, value) {
+    const v = String(value == null ? '' : value).trim();
+    if (!shape) return true;
+    if (!v) return false;
+    switch (shape) {
+      case 'date': return !!parseDate(v);
+      case 'month': return /^(0?[1-9]|1[0-2])$/.test(v) || (MONTH_NAMES.includes(v.slice(0, 3).toLowerCase()) && /^[a-z]{3,9}\.?$/i.test(v));
+      case 'year': return /^(19|20)\d\d$/.test(v);
+      case 'day': return /^(0?[1-9]|[12]\d|3[01])$/.test(v);
+      case 'number': return /^-?\d[\d,]*(\.\d+)?$/.test(v);
+      case 'email': return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+      case 'tel': return /^[+\d][\d\s().-]{5,}$/.test(v) && v.replace(/\D/g, '').length >= 7;
+      case 'url': return /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(v);
+      case 'isodate': return /^\d{4}-\d{2}-\d{2}$/.test(v);
+      case 'yearmonth': return /^\d{4}-\d{2}$/.test(v);
+      default: return true;
+    }
+  }
+
+  // --- work experience entries -----------------------------------------------------------------
+
+  /** The work experience entry a field sits in, from the headings around it (nearest first): { n } (1 for "Work
+   * Experience 1" or an entry with no number), else null. */
+  function workEntry(sections, hint) {
+    const id = String(hint || '').match(/\bwork\s*experience\s*(\d+)\b/i); // Workday's ids: workExperience-2--jobTitle
+    if (id) return { n: Number(id[1]) };
+    for (const s of sections || []) {
+      const t = normalize(s);
+      if (/\b(work|employment|professional|job) (experience|history)\b|^(experience|employment|employer|previous employer|position)( \d+)?$/.test(t)) {
+        const n = t.match(/(\d+)$/);
+        return { n: n ? Number(n[1]) : 1 };
+      }
+    }
+    return null;
+  }
+
+  /** Which part of a work experience entry a question asks for: 'title', 'company', 'location', 'current', 'start',
+   * 'end', 'description', else null. `hint` (the field's name or id) settles a date's end when its label doesn't. */
+  function workKey(question, hint) {
+    const q = normalize(question);
+    if (/\b(currently work|currently employed|current (job|role|position|employer)|i work here|still work|present (job|employer))\b/.test(q)) return 'current';
+    if (/\b(description|responsibilit\w*|duties|summary|achievements?)\b/.test(q)) return 'description';
+    if (/^(from|start|start date|date from|from date|started|starting|start month)\b/.test(q)) return 'start';
+    if (/^(to|end|end date|date to|to date|until|ended|ending|end month)\b/.test(q)) return 'end';
+    if (/\b(job title|title|position|role|designation)\b/.test(q)) return 'title';
+    if (/\b(company|employer|organi[sz]ation|business name)\b/.test(q)) return 'company';
+    if (/\b(location|city|where)\b/.test(q)) return 'location';
+    const h = String(hint || '');
+    if (/startdate/i.test(h)) return 'start';
+    if (/enddate/i.test(h)) return 'end';
+    if (/currentlyworkhere/i.test(h)) return 'current';
+    if (/jobtitle/i.test(h)) return 'title';
+    if (/companyname/i.test(h)) return 'company';
+    if (/roledescription/i.test(h)) return 'description';
+    if (/\blocation\b/i.test(h)) return 'location';
+    return null;
+  }
+
+  /** A month as the field takes it: "04/2023" for a split or text date, "2023-04" for a month input; '' when the
+   * profile doesn't give the month (a role dated by years only), so nothing is made up. */
+  function monthValue(point, f) {
+    if (!point || !point.year || !point.month) return '';
+    return f.type === 'month' ? `${point.year}-${point.month}` : `${point.month}/${point.year}`;
+  }
+
+  /**
+   * Which role in the work history each entry on the form is: the one whose company (and title) the page already shows
+   * there (a resume the site read itself), else the entry's number in the profile's order. `null` for an entry whose
+   * page values name a job the profile doesn't have: nothing of another job is filled in beside them.
+   */
+  function entryRoles(fields, history) {
+    const out = new Map();
+    const shown = new Map(); // entry n -> { title, company } the page already has
+    for (const f of fields) {
+      const e = workEntry(f.sections, f.hint);
+      if (!e) continue;
+      if (!shown.has(e.n)) shown.set(e.n, { title: '', company: '' });
+      const k = workKey(f.question, f.hint);
+      if ((k === 'title' || k === 'company') && f.filled && f.current) shown.get(e.n)[k] = f.current;
+    }
+    for (const [n, s] of shown) {
+      if (!s.company && !s.title) { out.set(n, history[n - 1] || null); continue; }
+      const found = history.find((r) => (!s.company || sameCompany(r.company, s.company)) && (!s.title || similarity(r.title, s.title) >= 0.5));
+      out.set(n, found || null);
+    }
+    return out;
+  }
+
+  /** {value, note} for a field in a work experience entry, from that entry's role. */
+  function workValue(key, role, f) {
+    if (key === 'title') return { value: role.title || '' };
+    if (key === 'company') return { value: role.company || '' };
+    if (key === 'location') return { value: role.location || '', note: role.location ? '' : 'Your profile gives no place for this job.' };
+    if (key === 'current') return { value: role.current ? 'Yes' : 'No' };
+    if (key === 'start' || key === 'end') {
+      if (key === 'end' && role.current) return { value: '', leave: true, note: 'You work here now, so it has no end date.' };
+      const point = key === 'start' ? role.start : role.end;
+      const value = f.kind === 'date' && (f.parts || []).includes('day') ? '' : monthValue(point, f);
+      const note = value ? '' : point && point.year ? `Your profile gives only the year (${point.year}) for this job.` : 'Your profile has no date for this job.';
+      return { value, note };
+    }
+    return { value: '' };
+  }
+
   // --- past answers ----------------------------------------------------------------------
 
-  /** The earlier answer whose question reads most like `question`, or null. */
-  function matchPastAnswer(question, answers) {
+  /** The earlier answer whose question reads most like `question`, or null. A sub-label (Month, Year, From) is never
+   * matched, and a one-word question only to the same word: "Year" is not "Years". `shape` (shapeOf) drops an answer
+   * that can't go in the field. */
+  function matchPastAnswer(question, answers, shape) {
+    const q = normalize(question);
+    if (!q || GENERIC.test(q)) return null;
+    const oneWord = tokens(question).size <= 1;
     let best = null;
     for (const a of answers || []) {
       if (!a || !a.question || !String(a.answer || '').trim()) continue;
+      if (oneWord && normalize(a.question) !== q) continue;
+      if (shape && !fitsShape(shape, String(a.answer).trim())) continue;
       const score = similarity(question, a.question);
       if (score >= SHOW_MIN && (!best || score > best.score)) best = { ...a, score };
     }
@@ -218,9 +375,16 @@
   const CHOICE = new Set(['select', 'radio', 'checkboxes', 'combobox', 'buttons']);
   const isChoice = (f) => CHOICE.has(f.kind) && f.options && f.options.length;
 
+  // An upload that is for something else, whatever section it sits in.
+  const NOT_RESUME = /\b(cover|transcript|portfolio|writing sample|work sample|certificat\w*|licen[cs]e|photo|picture|headshot|id|passport|visa|reference|letter|diploma|degree)\b/;
+
+  /** Whether a file field is for the resume: its label, name or section heading says resume or CV, and its own label
+   * names nothing else (a cover letter, a transcript, a portfolio). */
   function isResume(f) {
+    if (f.kind !== 'file') return false;
     const q = normalize(f.question);
-    return f.kind === 'file' && /\b(resume|cv|curriculum)\b/.test(q + ' ' + normalize(f.hint)) && !/\bcover\b/.test(q);
+    const near = [q, normalize(f.hint), ...(f.sections || []).slice(0, 3).map(normalize)].join(' ');
+    return /\b(resume|resumes|cv|curriculum vitae|curriculum)\b/.test(near) && !NOT_RESUME.test(q);
   }
 
   const COVER = /\bcover (letter|note)\b|\bletter of (interest|motivation)\b|\bmotivation letter\b/;
@@ -245,19 +409,43 @@
    * `opts.resume` is the resume's file name when jobwatch has one.
    */
   function buildPlan(fields, details, answers, opts) {
+    const history = (opts && opts.workHistory) || [];
+    const roles = entryRoles(fields, history);
     return fields.map((f) => {
       const item = { id: f.id, kind: f.kind, question: f.question, options: f.options || [], required: !!f.required,
-        filled: !!f.filled, current: f.current || '', key: null, source: 'none', value: '', checked: false, matched: null };
+        filled: !!f.filled, current: f.current || '', key: null, source: 'none', value: '', checked: false, matched: null,
+        parts: f.parts || null, note: '', entry: null };
       if (f.kind === 'file') {
         if (isResume(f) && opts && opts.resume) Object.assign(item, { source: 'resume', value: opts.resume, checked: !f.filled });
         return item;
       }
+      // A field of a Work Experience entry is that job's, never your home's or an earlier form's answer.
+      const entry = workEntry(f.sections, f.hint);
+      const wk = entry ? workKey(f.question, f.hint) : null;
+      if (entry && wk) {
+        item.entry = entry.n;
+        item.key = `work.${wk}`;
+        const role = roles.get(entry.n);
+        if (!role) {
+          item.note = history.length ? `Work experience ${entry.n} names a job that isn't in your profile.` : 'Add your roles to your profile (profile.yaml) to fill work experience.';
+          return item;
+        }
+        const got = workValue(wk, role, f);
+        item.note = got.note || '';
+        item.leave = !!got.leave;
+        if (got.value && fitsShape(shapeOf(f), got.value) && !(isChoice(f) && optionIndex(got.value, f.options) < 0)) {
+          Object.assign(item, { source: 'work', value: got.value });
+        }
+        item.checked = !f.filled && item.source === 'work' && !(f.kind === 'checkbox' && got.value === 'No' && !f.current);
+        return item;
+      }
+      if (f.kind === 'date') return item; // a date outside a work entry: yours to give
       const { key, sure } = classifyField(f);
       const value = key ? valueFor(key, details) : '';
       if (value && !(isChoice(f) && optionIndex(value, f.options) < 0)) {
         Object.assign(item, { key, source: 'details', value });
       } else if (f.kind !== 'checkbox' && !(key && EEO.has(key))) {
-        const m = matchPastAnswer(f.question, answers);
+        const m = matchPastAnswer(f.question, answers, shapeOf(f));
         if (m && !(isChoice(f) && optionIndex(String(m.answer), f.options) < 0)) {
           Object.assign(item, { source: 'past', value: String(m.answer).trim(),
             matched: { question: m.question, company: m.company || '', title: m.title || '',
@@ -567,7 +755,7 @@
     return bounds;
   }
 
-  const JW = { panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
