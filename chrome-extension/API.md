@@ -229,7 +229,9 @@ from the service worker, so a page that navigates away loses nothing.
 
 → `{"saved": true, "key": "ashby:initech/4f1c…", "status": "queued", "count": 1}`. The answers, as they stood
 (the person's own edits included), replace the answers in the job's package; pressing Submit again (after a
-validation error, say) updates the same package. The job's status is **not** changed: only a confirmation page
+validation error, say) updates the same package. Once the application was sent (applied or further), answers sent
+for it (here or to `/ext/submitted`) only update the questions they ask: the rest stay as the application went. The
+job's status is **not** changed: only a confirmation page
 (`/ext/submitted`) records an application. A page jobwatch doesn't know gets `{"saved": false, "why": "…"}`.
 
 ### `POST /ext/submitted`

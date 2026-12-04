@@ -368,10 +368,11 @@ def submitted(cfg: Config, store: Store, body: dict) -> dict:
     url = str(body.get("url") or "").strip()
     if not url:
         raise ValueError("send the page's address (url)")
-    found, added = job_for(store, url), False
+    found, added, was_sent = job_for(store, url), False, False
     if found:
         job, rec = found
-        if rec["status"] not in STAGES:
+        was_sent = rec["status"] in STAGES
+        if not was_sent:
             store.set_status([job.key], "applied")
     else:
         job, _ = save_job(store, url, str(body.get("company") or ""), str(body.get("title") or ""),
@@ -380,7 +381,7 @@ def submitted(cfg: Config, store: Store, body: dict) -> dict:
     pkg = store.package(job.key)
     answered = body.get("answers")
     if isinstance(answered, list) and (kept := secretfields.split(answered)[0]):  # nothing left to keep wipes nothing
-        pkg.write(answers=kept)
+        _keep(pkg, kept, was_sent)
     carried = sent.record(cfg, store, job, body)
     _, rec = store.find(job.key)
     return {"key": job.key, "status": rec["status"], "added": added, **carried}
@@ -390,7 +391,8 @@ def keep_answers(store: Store, body: dict) -> dict:
     """What POST /ext/answers does: the form's answers, as they stood when the person pressed Submit, kept in the
     job's package. It never changes the job's status: only a confirmation page or email says an application went
     through (see `submitted`). Pressing Submit again (after a validation error, say) replaces the answers in the
-    same package. A page jobwatch doesn't know is not saved (`saved` false), since there is no job to keep them for."""
+    same package; once the application was sent, a later page only updates the questions it asks (see `_keep`). A
+    page jobwatch doesn't know is not saved (`saved` false), since there is no job to keep them for."""
     url = str(body.get("url") or "").strip()
     if not url:
         raise ValueError("send the page's address (url)")
@@ -403,8 +405,22 @@ def keep_answers(store: Store, body: dict) -> dict:
     job, rec = found
     if not (kept := secretfields.split(sent)[0]):
         return {"saved": False, "why": "the form had only a password or private number, which jobwatch never keeps"}
-    store.package(job.key).write(answers=kept)
+    _keep(store.package(job.key), kept, rec["status"] in STAGES)
     return {"saved": True, "key": job.key, "status": rec["status"], "count": len(kept)}
+
+
+def _keep(pkg, answers: list[dict], sent: bool):
+    """Keep a form's answers in the package. Before the application is sent they replace what is there (the extension
+    gathers a form's steps itself); once it was sent, a later page (a sign-in on the same site, a status page) changes
+    only the questions it asks, so the answers the application went with are never lost."""
+    if sent:
+        now = {_asked(a) for a in answers}
+        answers = [a for a in pkg.data()["answers"] if _asked(a) not in now] + answers
+    pkg.write(answers=answers)
+
+
+def _asked(answer: dict) -> str:
+    return " ".join(str(answer.get("question") or "").lower().split())
 
 
 MAX_TEXT = 60_000  # a posting's text, as much as the extension may send

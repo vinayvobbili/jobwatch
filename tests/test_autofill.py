@@ -139,6 +139,22 @@ def test_answers_are_kept_without_marking_the_job_applied(app):
         store.close()
 
 
+def test_a_sent_applications_answers_are_never_replaced_by_a_later_page(app):
+    """The bug: with the panel open, a sign-in on the job's site (Email, then a submit button) sent [Email] for the job,
+    and its package's answers, as the application sent them, were replaced by that one line."""
+    why = {"question": "Why Initech?", "answer": "The platform work."}
+    email = {"question": "Email", "answer": "jordan@example.com"}
+    app.ext_submitted({"url": FORM, "answers": [why, {"question": "Notice period", "answer": "2 weeks"}]})
+    app.ext_answers({"url": FORM, "answers": [email, {"question": "Notice period", "answer": "3 weeks"}]})
+    app.ext_submitted({"url": FORM, "answers": [email]})
+    store = _store(app)
+    try:
+        kept = store.package("ashby:initech:c1").data()["answers"]
+    finally:
+        store.close()
+    assert kept == [why, {"question": "Notice period", "answer": "3 weeks"}, email]
+
+
 def test_answers_for_a_page_jobwatch_doesnt_know_are_not_saved(app):
     got = app.ext_answers({"url": "https://careers.umbrella.example/jobs/42",
                            "answers": [{"question": "q", "answer": "a"}]})

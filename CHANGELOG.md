@@ -14,6 +14,9 @@
   you're on; each step's Save and Skip stay in sight while you fill it in. The column is centred and follows the page
   width setting, and nothing moves when your computer asks for less motion. `scripts/demo/seed.py --fresh` makes a
   first run to look at.
+- Fixed: **a sent application's kept answers could be replaced by one line** when the extension's panel was open on
+  the job's site later: a sign-in (Email, then its button) or a Next sent that page's answers, which replaced every
+  answer the application went with. Once an application is sent, a later page only updates the questions it asks.
 - Fixed: **a "may you work" question worded around sponsorship was read as the sponsorship question** ("Will you be
   able to work in the US with no sponsorship required?", "free of any sponsorship requirement", "Select No if you
   will require sponsorship"), so the extension could fill No (no sponsorship needed) where No says "I can't work
