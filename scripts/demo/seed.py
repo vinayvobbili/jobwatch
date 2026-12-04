@@ -17,7 +17,7 @@ import shutil
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from jobwatch import DEMO_MARK, logos, stories, storyfit, timeline
+from jobwatch import DEMO_MARK, config, logos, prepare, stories, storyfit, timeline
 from jobwatch.contacts import TIES_FILE
 from jobwatch.models import Job
 from jobwatch.score import resume_id
@@ -363,6 +363,45 @@ def extras(out: Path, store: Store):
                      "rule so old articles don't win. It answered 40% of tickets without a person.")
 
 
+# Rejections with no interview, for the Applications table: (company, title, applied days ago, days until rejected,
+# fit, resume score, keywords found and in all, has posting text). None: that number was never worked out.
+REJECTIONS = (
+    ("Initech", "Platform Engineer", 30, 2, 88, 41, (2, 5), True),
+    ("Globex", "Data Engineer", 28, 12, 74, 74, (4, 5), True),
+    ("Umbrella", "Backend Engineer", 25, 1, 91, 56, None, True),
+    ("Hooli", "ML Engineer", 21, 9, 66, 66, None, True),
+    ("Vandelay", "API Engineer", 18, 6, None, None, None, True),
+    ("Soylent", "Tools Engineer", 12, 3, None, None, None, False),
+)
+REJECTED_POSTING = "Requirements: Python, Kubernetes, Terraform, SQL and AWS."
+
+
+def rejections(cfg, store: Store):
+    """Add REJECTIONS to a watchlist's store (cfg: its loaded config, with a resume set)."""
+    today = date.today()
+    for company, title, applied, took, fit, resume, words, has_text in REJECTIONS:
+        job = store.add(company, title, status="applied", applied=(today - timedelta(days=applied)).isoformat(),
+                        description=REJECTED_POSTING if has_text else "")
+        store.set_status([job.key], "rejected")
+        when = datetime.now().astimezone().replace(hour=12) - timedelta(days=applied - took)
+        with store.db:  # a status is stamped as it is set: these were set on earlier days
+            store.db.execute("UPDATE jobs SET status_at=? WHERE key=?", (when.astimezone(UTC).isoformat(), job.key))
+        if fit:
+            store.save_score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id),
+                             {"score": fit, "must_haves_met": 3, "must_haves_total": 4, "gaps": [], "summary": "",
+                              "flags": []})
+        if resume:
+            store.package(job.key).keep_resume_score(
+                {"score": resume, "must_haves_met": 2, "must_haves_total": 4, "gaps": [], "unmet": [], "flags": [],
+                 "summary": "", "version": "demo", "scored_by": "local", "scored_at": today.isoformat()})
+        if words:
+            found, total = words
+            terms = [{"term": f"skill {n}", "kind": "must", "count": 1} for n in range(total)]
+            prepare.save_ats(store, job, job, {"file": cfg.resume.name, "tailored": False, "checks": [],
+                                               "score": round(100 * found / total), "found_n": found, "total": total,
+                                               "found": terms[:found], "missing": terms[found:]}, cfg.resume)
+
+
 def settle_dates(store: Store):
     """Dates a person would see: a job applied to was first seen the day before at the latest (local days, so no
     UTC day ahead of today), and the boards were last checked three hours ago, with nothing failed."""
@@ -379,9 +418,9 @@ def settle_dates(store: Store):
         store.db.execute("UPDATE fetches SET at=?", (three_hours_ago.isoformat(),))
 
 
-def seed(out: Path, more: bool = False) -> Path:
+def seed(out: Path, more: bool = False, rejected: bool = False) -> Path:
     """Write the demo into `out`, replacing an earlier demo there; returns its watchlist. more: the tutorials'
-    extra records on top (see extras)."""
+    extra records on top (see extras). rejected: applications rejected with no interview (see rejections)."""
     out = out.expanduser().resolve()
     if out.exists() and any(out.iterdir()):
         if not (out / MARK).is_file():
@@ -404,6 +443,8 @@ def seed(out: Path, more: bool = False) -> Path:
         store.track(key, next_step=next_step, follow_up=follow)
     if more:
         extras(out, store)
+    if rejected:
+        rejections(config.load(out / "jobwatch.yaml"), store)
     settle_dates(store)
     store.close()
     return out / "jobwatch.yaml"
@@ -413,8 +454,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-o", "--out", type=Path, default=OUT, help=f"the demo's folder (default: {OUT})")
     ap.add_argument("--more", action="store_true", help="add the tutorials' records: comps, contacts, interviews...")
+    ap.add_argument("--rejected", action="store_true",
+                    help="add applications rejected with no interview, some with scores")
     args = ap.parse_args()
-    print(f"Demo watchlist: {seed(args.out, args.more)}")
+    print(f"Demo watchlist: {seed(args.out, args.more, args.rejected)}")
 
 
 if __name__ == "__main__":

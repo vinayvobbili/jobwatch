@@ -32,6 +32,7 @@ from . import (
     alerts_job,
     answers,
     applynext,
+    appscores,
     appstatus,
     ats,
     atsterms,
@@ -2011,6 +2012,10 @@ def cmd_applications_reached(args, cfg, store):
         if (args.reached and entry["stage"] == reached.NONE) or (args.stage and entry["stage"] != args.stage):
             continue
         shown.append(entry)
+    if args.coverage:  # which of the three numbers the Applications table shows they have, as counts
+        keys = {e["key"] for e in shown}
+        print("\n".join(appscores.coverage(cfg, store, [r for r in rows if r[0].key in keys])))
+        return
     if args.by_stage:  # how many are at each furthest stage, the page's second row of pills
         for s in reached.stages():
             if n := sum(e["stage"] == s["id"] for e in shown):
@@ -2033,10 +2038,10 @@ def cmd_applications(args, cfg, store):
         rows = store.applications()
         _write(report.cold_markdown(rows, quiet_applications(cfg, store, rows)), args.out)
         return
-    if args.status or args.reached or args.stage or args.count or args.by_stage:
+    if args.status or args.reached or args.stage or args.count or args.by_stage or args.coverage:
         if args.due or args.out:
-            raise ValueError("--status, --reached, --stage, --count and --by-stage list applications one to a line: "
-                             "not with --due or -o")
+            raise ValueError("--status, --reached, --stage, --count, --by-stage and --coverage list applications one "
+                             "to a line or count them: not with --due or -o")
         return cmd_applications_reached(args, cfg, store)
     rows = store.applications()
     found = quiet_applications(cfg, store, rows)
@@ -3822,6 +3827,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--count", action="store_true", help="with --status or --reached: only how many")
     p.add_argument("--by-stage", action="store_true",
                    help="with --status, --reached or --stage: how many are at each furthest stage, not the lines")
+    p.add_argument("--coverage", action="store_true", help="counts only, no names: how many have a fit score, a "
+                   "resume score and a keyword pass, the medians, how many lack each, and days to rejection (narrow it "
+                   "with --status and --stage)")
     p.add_argument("-o", "--out", type=Path)
     p.set_defaults(func=cmd_applications, read_only=True)
 

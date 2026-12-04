@@ -1,5 +1,5 @@
 """The Applications tab shows each application's fit score as the job cards' ring (an empty ring when there is none) on
-a card, and as a "Fit 82" or "no score" chip in the Table, and sorts the list by fit score or by the top of the posted
+a card, and as a column of its own in the Table, and sorts the list by fit score or by the top of the posted
 pay, with "Current order" (the default) leaving it as it was. Cold applications (applied, no round on record) sit
 under Waiting and show the same chips and take the same sorts. Headless Chromium through Playwright; the jobs are
 made up. With JOBWATCH_SHOTS=<folder> the tab is saved as applications-fit-dark.png. Skipped where Playwright or its
@@ -94,13 +94,13 @@ def test_cold_ones_wait_and_a_called_one_is_what_needs_you_and_all_show_the_chip
     expect(page.locator(".card.app", has_text="Soylent").locator(".fitbox span[role=img]")).to_have_text("55")
 
 
-def test_the_table_shows_the_chips_too(apps, page):
+def test_the_table_shows_the_fit_too(apps, page):
     open_applications(page)
     page.get_by_role("button", name="Table", exact=True).click()
     expect(page.locator("table.apps tbody tr")).to_have_count(5)
     row = page.locator("table.apps tbody tr", has_text="Umbrella")
-    expect(row.locator(".app-fit")).to_have_text("Fit 91")
-    expect(page.locator("table.apps tbody tr", has_text="Hooli").locator(".app-fit")).to_have_text("no score")
+    expect(row.locator("td.num .tn").first).to_have_text("91")
+    expect(page.locator("table.apps tbody tr", has_text="Hooli").locator("td.num .tn.none").first).to_have_text("–")
 
 
 def test_sorting_by_fit_puts_the_best_first_and_the_unscored_last(apps, page):

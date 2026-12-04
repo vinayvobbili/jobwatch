@@ -135,7 +135,7 @@ def test_an_application_card_and_the_table_row_say_it_too(browser, server, alert
         chips = page.locator(f'.card.app[data-key="{alerted}"] .origin .src')
         sync_api.expect(chips.first).to_be_visible(timeout=10000)
         got = page.evaluate("""async () => { const d = await api("/api/applications");
-          return appRow(d.applications[0], d).querySelector("td.role .origin").innerText; }""")
+          return appRow(d.applications[0], d).querySelector("td.src-cell .origin").innerText; }""")
         assert "LinkedIn alert" in got and "Ingested" in got
         assert_no_object_text(page)
         assert page.errors == []

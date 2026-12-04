@@ -7,7 +7,13 @@
   read yourself (an inverted or two-part question, an answer that isn't a plain yes or no), and how many applications
   have none kept. An extension before 0.14.2 could answer "Will you require work authorization?" as "may you work".
   Read-only, and no other answer is shown; `--skip` leaves a job unopened.
-- Fixed: **the browser extension did not see yes/no questions drawn around radio buttons hidden from screen readers**
+- Fixed: **Applications drew cards with Table selected** when a stage under Rejected was picked by how far it got
+  (such as "Rejected without an interview"). Every view now takes both.
+- New: **the Applications table has the fit score, resume score and keyword pass as sortable columns**, with the
+  source, and for rejections the day it was marked and the days it took. A missing number is a dash that says why,
+  with a button where it can be worked out (nothing is scored by itself); a line above the table gives the medians,
+  how many lack each, and checks the keywords of all that can have them, on your computer. `jobwatch applications
+  --coverage` prints the same counts.- Fixed: **the browser extension did not see yes/no questions drawn around radio buttons hidden from screen readers**
   (Workable forms), so it neither filled, listed nor recorded them. A sponsorship question that never says
   "sponsorship" ("Will you require work authorization...") is read as one, not as "may you work", whose answer is the
   opposite. **A work authorization or sponsorship question is now answered only on a plain wording**: one asked another

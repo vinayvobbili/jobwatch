@@ -479,7 +479,6 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
 .docscores { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .docscores:empty { display: none; }
 .rscore.ats.older { border-style: dashed; }
-.col-sent .docscores { flex-direction: column; align-items: flex-start; margin-left: 6px; vertical-align: middle; }
 .app-foot .acts .docscores { margin-left: 6px; }
 .fitbox.noscore .docscores { flex-direction: column; justify-content: center; margin-top: 4px; }
 .ats-sec .docscores { margin: 4px 0; }
@@ -1079,13 +1078,6 @@ a.ref-logo { cursor: pointer; } a.ref-logo:hover { transform: scale(1.06); box-s
 .fitpill { flex: none; min-width: 36px; text-align: center; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; border-radius: 999px;
   padding: 1px 8px; color: var(--c1); background: color-mix(in srgb, var(--c1) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c1) 38%, transparent); }
 .fitpill.none { --c1: var(--muted); border-style: dashed; font-weight: 600; }
-/* An application's fit score beside its pay: coloured like the ring on a Today card (hi, mid, lo), dashed when none */
-.app-fit { display: inline-flex; align-items: center; flex: none; font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums;
-  border-radius: 999px; padding: 1px 9px; color: var(--c1); white-space: nowrap; cursor: help;
-  background: color-mix(in srgb, var(--c1) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c1) 38%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28); }
-.app-fit.hi { --c1: var(--good); } .app-fit.mid { --c1: var(--warn); } .app-fit.lo { --c1: var(--bad); }
-.app-fit.none { --c1: var(--muted); border-style: dashed; font-weight: 600; }
 .apps-order { width: auto; max-width: 100%; }
 .ref-job .stagebadge { flex: none; padding: 0 8px; font-size: 11.5px; }
 .empty.ref-first { max-width: 720px; margin: 28px auto; padding: 28px 30px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
@@ -2197,9 +2189,36 @@ table.apps .next { font-size: 13.5px; }
 table.apps .nowrap { white-space: nowrap; }
 table.apps .acts .btn { padding: 4px 8px; }
 table.apps .sent-chip { white-space: nowrap; }
-@container (max-width: 1150px) { table.apps .col-sent { display: none; } table.apps .acts .label { display: none; }
-  table.apps .role { min-width: 160px; } table.apps .next-cell { min-width: 160px; } }
+@container (max-width: 1560px) { table.apps .col-sent { display: none; } table.apps .acts .label { display: none; }
+  table.apps .role { min-width: 160px; } table.apps .next-cell { min-width: 150px; } }
 table.apps td.editing { padding: 14px 18px; }
+/* the head row sticks under the nav; only a table wider than its box scrolls inside it (stickAppsHead) */
+.table-wrap.apps-wrap:not(.hscroll) { overflow: visible; }
+.table-wrap.apps-wrap.hscroll { overflow: auto; max-height: calc(100vh - var(--head, 64px) - 20px); }
+.apps-wrap:not(.hscroll) table.apps th { top: var(--under-nav, var(--head, 64px)); z-index: 3; }
+.apps-wrap table.apps th:first-child { border-top-left-radius: var(--radius); }
+.apps-wrap table.apps th:last-child { border-top-right-radius: var(--radius); }
+table.apps.all-ended tr.ended { opacity: 1; }  /* a list of ended ones only: nothing to set them apart from */
+/* the numbers: fit, resume score, keywords and days. Flat, coloured by band; a missing one is a dash that says why */
+table.apps th.num, table.apps td.num { text-align: right; padding-left: 8px; padding-right: 10px; white-space: nowrap; }
+table.apps .tn { font: inherit; font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; background: none; border: 0; padding: 0; color: var(--c, var(--text)); }
+table.apps .tn.hi { --c: var(--good); } table.apps .tn.mid { --c: var(--warn); } table.apps .tn.lo { --c: var(--bad); }
+table.apps button.tn { cursor: pointer; } table.apps button.tn:hover { text-decoration: underline; }
+table.apps .tn small { font-weight: 500; font-size: 11px; color: var(--muted); }
+table.apps .tn.none { --c: var(--muted); cursor: help; }
+table.apps .tn-do { margin-right: 8px; font-size: 12px; padding: 1px 8px; }
+table.apps .tn-err { max-width: 220px; white-space: normal; margin-left: auto; }
+table.apps .tn-run { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; min-width: 64px; justify-content: flex-end; }
+table.apps .tcell.docscores { display: inline-block; }
+table.apps .src-cell .origin { margin: 0; }
+/* a narrower table keeps the numbers in view: tighter cells, and the ingest time stays in the source chip's tooltip */
+@container (max-width: 1400px) { table.apps th, table.apps td { padding-left: 7px; padding-right: 7px; }
+  table.apps .src-cell .ingested { display: none; } table.apps select.stage { min-width: 112px; width: 112px; } }
+.app-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin: 0 0 10px; padding: 9px 14px; font-size: 13.5px;
+  border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 12px; background: var(--panel); font-variant-numeric: tabular-nums; }
+.app-sum b { font-weight: 800; }
+.app-sum .as-check, .app-sum .as-run { margin-left: auto; }
+.app-sum .as-run { display: inline-flex; align-items: center; gap: 8px; }
 
 /* overlay, toast, forms */
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text);
@@ -11979,13 +11998,6 @@ const appView = { ...startView(), status: "", q: "", view: remembered("apps.view
 const APP_ORDERS = [["", "Current order"], ["fit", "Fit score"], ["pay", "Posted pay"]];
 const orderValue = { fit: a => a.fit == null ? -1 : a.fit, pay: a => a.salary_max || -1 };
 const byOrder = apps => orderValue[appView.order] ? [...apps].sort((x, y) => orderValue[appView.order](y) - orderValue[appView.order](x)) : apps;
-// The fit score as a small chip, beside the pay on a card and under it in the table: "Fit 82", or "no score".
-function appFit(a) {
-  const s = a.fit == null ? null : Math.round(a.fit);
-  return h("span", { class: "app-fit " + (s == null ? "none" : fitClass(s)),
-    title: s == null ? "No fit score yet" : `Fit score ${s} out of 100` }, s == null ? "no score" : `Fit ${s}`);
-}
-
 // How far an ended application got: a round kind (the furthest held), "other" (a round of no kind), "unknown" (evidence
 // of an interview but no round held) or "none" (nothing recorded). The server's `reached`, see reached.py.
 const reachedStage = a => a.reached ? a.reached.stage : "none";
@@ -12307,10 +12319,10 @@ function drawApplied(d) {
     const apps = byOrder(all.filter(a => appMatch(a, appView) &&
       (!q || `${a.company} ${a.title} ${a.posted_as || ""} ${a.note || ""} ${a.next_step || ""}`.toLowerCase().includes(q))));
     orderSel.value = appView.order;
-    // With a furthest stage picked under Rejected the list is flat cards, the latest ending first, each with what says it
-    // got that far.
+    // With a furthest stage picked under Rejected the list is flat, the latest ending first, and each says what got it
+    // that far. Cards or the table, as picked: every view takes both.
     const interviewed = appView.chip === "rejected" && !!appView.sub;
-    const table = appView.view === "table" && !interviewed;
+    const table = appView.view === "table";
     const moving = appView.top === "move";
     // Open (or All) with nothing narrower picked is the overview: Your move first, then what is in progress and recent,
     // with Gone quiet and Closed folded away below. Anything narrower lists its own chips, unfolded, each application
@@ -12319,8 +12331,8 @@ function drawApplied(d) {
     const leaf = id => apps.filter(a => leafOf(a) === id);
     const moves = apps.filter(a => a.place.move).sort(byMove), rest = id => leaf(id).filter(a => !a.place.move);
     const verdict = rest("in_progress/verdict"), recent = rest("awaiting/recent");
-    const ordered = interviewed ? [...apps].sort((x, y) => (y.status_at || "").localeCompare(x.status_at || ""))
-      : table ? (appView.order ? apps : sortApps(apps, d))
+    const ordered = table ? (appView.order ? apps : sortApps(apps, d, tableSort(interviewed)))
+      : interviewed ? [...apps].sort((x, y) => (y.status_at || "").localeCompare(x.status_at || ""))
       : moving ? moves : overview ? [...moves, ...verdict, ...recent] : LEAVES.flatMap(([id]) => leaf(id));
     const pg = paged(ordered, appView, JSON.stringify([appView.top, appView.chip, appView.sub, appView.status, q, appView.view, appView.sort, appView.dir, appView.order]), draw);
     const page = pg.items;
@@ -12352,13 +12364,13 @@ function drawApplied(d) {
     fill(body, all.length ? null : emptyState("No applications yet. Mark a queued job “I applied”, or add one you " +
         "applied to somewhere else. The first one is the hardest."),
       all.length && !apps.length ? emptyState("No applications match.", appView.q.trim() ? elsewhere(appView.q) : null) : null,
-      !apps.length ? null : interviewed ? [
-          appView.sub === "none" ? h("p", { class: "small muted reached-note" }, "Nothing is recorded for these: no interview " +
-            "status, round or note. If one did interview, open Details and add its round in the timeline, and it moves to its stage.")
-          : appView.sub === "unknown" ? h("p", { class: "small muted reached-note" }, "These show an interview stage (a status, or a " +
-            "round never marked done) but no round held, so how far they got isn't known. Add the rounds in the timeline.") : null,
-          h("div", { class: "grid-cards" }, page.map(a => appCard(a, d, i++)))]
-        : table ? appTable(page, d, draw)
+      !apps.length || !interviewed ? null
+        : appView.sub === "none" ? h("p", { class: "small muted reached-note" }, "Nothing is recorded for these: no interview " +
+          "status, round or note. If one did interview, open Details and add its round in the timeline, and it moves to its stage.")
+        : appView.sub === "unknown" ? h("p", { class: "small muted reached-note" }, "These show an interview stage (a status, or a " +
+          "round never marked done) but no round held, so how far they got isn't known. Add the rounds in the timeline.") : null,
+      !apps.length ? null : table ? [appSummary(apps, d, draw), appTable(page, d, draw, appColumns(apps), tableSort(interviewed))]
+        : interviewed ? h("div", { class: "grid-cards" }, page.map(a => appCard(a, d, i++)))
         : moving ? group("Your move", inPage(moves), "hot", moves.length)
         : overview ? [group("Your move", inPage(moves), "hot", moves.length),
           group("Awaiting their verdict", inPage(verdict), "live", verdict.length),
@@ -12368,6 +12380,7 @@ function drawApplied(d) {
           fold("closed", "Closed", closed, "rejected, withdrawn by you and position closed")]
         : LEAVES.map(([id, title, cls]) => group(title, inPage(leaf(id)), cls, leaf(id).length)));
     fill(pager, pg.nav);
+    requestAnimationFrame(stickAppsHead);
   };
 
   put(
@@ -12401,52 +12414,241 @@ function drawApplied(d) {
   draw();
 }
 
-// Every application as one row: sort by a column's header, change a stage in place, open the details.
+// Every application as one row: sort by a column's header, change a stage in place, open the details. The fit score, the
+// resume score and the keyword pass are columns of their own, so a pattern shows in a sort; a rejection's day and the
+// days it took are two more, there when a listed application was rejected.
 const APP_COLUMNS = [
-  ["company", "Company"], ["title", "Role"], ["status", "Stage"], ["applied_at", "Applied"],
+  ["company", "Company"], ["title", "Role"], ["status", "Stage"],
+  ["fit", "Fit", "num", "How well you match the posting, 0 to 100"],
+  ["resume", "Resume", "num", "The resume score: a screener's read of the resume built for the job, 0 to 100"],
+  ["keywords", "Keywords", "num", "The ATS check's keyword pass: how many of the posting's real keywords the resume's text shows"],
+  ["source", "Source", "", "Where jobwatch saw the job"], ["applied_at", "Applied"],
+  ["rejected_at", "Rejected", "", "The day it was marked Rejected in jobwatch: the email may have come earlier"],
+  ["days", "Days", "num", "Days from applying to the day it was marked Rejected"],
   ["next", "Next step"], [null, "Sent", "col-sent"], [null, ""]];
+// The columns for the applications listed: the rejection's two when one was rejected, and no Next step in a list where
+// every one is over with no step or round to show.
+function appColumns(listed) {
+  const rejected = listed.some(a => a.status === "rejected");
+  const next = !listed.every(a => isOverStatus(a.status) && !a.next_step && !a.rounds);
+  return APP_COLUMNS.filter(([k]) => (rejected || k !== "rejected_at" && k !== "days") && (next || k !== "next"));
+}
+// A column picked for the first time starts with what is looked for first: the best score, the latest rejection.
+const DOWN_FIRST = ["fit", "resume", "keywords", "rejected_at"];
+// The column the table is ordered by. With a furthest stage under Rejected and no column picked: the latest ending first.
+const tableSort = ended => ended && appView.sort === "next" ? { sort: "rejected_at", dir: -1 }
+  : { sort: appView.sort, dir: appView.dir };
 
-// The table's order: the column picked (appView.sort), either way (appView.dir).
-function sortApps(apps, d) {
+const rejectedDay = a => a.status === "rejected" ? localDay(a.status_at) : "";
+function daysToReject(a) {
+  const on = rejectedDay(a), n = on && a.applied_at ? dayDiff(on, a.applied_at.slice(0, 10)) : -1;
+  return n >= 0 ? n : null;
+}
+// The share of the posting's keywords found, 0 to 1; null with no check or a posting that names none.
+function keywordShare(a) {
+  const f = a.ats && a.ats.score != null ? atsFigures(a.ats) : null;
+  return f && f.total ? f.found / f.total : null;
+}
+// What a column sorts by for one application; null (no number) goes last whichever way the column is sorted.
+const APP_VALUES = { fit: a => a.fit ?? null, resume: a => a.resume_score?.score ?? null, keywords: keywordShare,
+  source: a => a.sources?.[0]?.label.toLowerCase() || null, rejected_at: a => a.status === "rejected" && a.status_at || null,
+  days: daysToReject };
+
+// The table's order: the column picked, either way (see tableSort).
+function sortApps(apps, d, by = { sort: appView.sort, dir: appView.dir }) {
   const byNext = a => [a.place.move ? 0 : isEndedStatus(a.status) ? 2 : 1, (followOf(a) !== "hidden" && a.follow_up) || "9999", a.applied_at ? -Date.parse(a.applied_at) : 0];
+  const value = APP_VALUES[by.sort];
   const key = {
     company: a => [a.company.toLowerCase()], title: a => [a.title.toLowerCase()],
-    status: a => [d.stages.indexOf(a.status)], applied_at: a => [a.applied_at || ""], next: byNext }[appView.sort];
+    status: a => [d.stages.indexOf(a.status)], applied_at: a => [a.applied_at || ""], next: byNext }[by.sort]
+    || (a => [value(a)]);
   const cmp = (x, y) => { for (let n = 0; n < x.length; n++) if (x[n] !== y[n]) return x[n] < y[n] ? -1 : 1; return 0; };
-  return [...apps].sort((a, b) => cmp(key(a), key(b)) * appView.dir);
+  const none = a => value && value(a) == null ? 1 : 0;
+  return [...apps].sort((a, b) => none(a) - none(b) || (none(a) ? 0 : cmp(key(a), key(b)) * by.dir));
 }
 
-function appTable(rows, d, redraw) {
-  const head = h("tr", {}, APP_COLUMNS.map(([k, label, cls]) => k
-    ? h("th", { "aria-sort": appView.sort === k ? (appView.dir > 0 ? "ascending" : "descending") : null },
-      h("button", { class: "sort" + (appView.sort === k ? " on" : ""), onclick: () => {
-        appView.dir = appView.sort === k ? -appView.dir : 1; appView.sort = k; appView.order = ""; remember("apps.order", ""); redraw(); } },
-        label, h("span", { class: "arrow" }, appView.sort === k ? (appView.dir > 0 ? "↑" : "↓") : "")))
+function appTable(rows, d, redraw, cols, by) {
+  const head = h("tr", {}, cols.map(([k, label, cls, tip]) => k
+    ? h("th", { class: cls, title: tip, "aria-sort": by.sort === k ? (by.dir > 0 ? "ascending" : "descending") : null },
+      h("button", { class: "sort" + (by.sort === k ? " on" : ""), onclick: () => {
+        appView.dir = by.sort === k ? -by.dir : DOWN_FIRST.includes(k) ? -1 : 1; appView.sort = k; appView.order = "";
+        remember("apps.order", ""); redraw(); } },
+        label, h("span", { class: "arrow" }, by.sort === k ? (by.dir > 0 ? "↑" : "↓") : "")))
     : h("th", { class: cls }, label)));
-  return h("div", { class: "table-wrap" }, h("table", { class: "apps" },
-    h("thead", {}, head), h("tbody", {}, rows.map(a => appRow(a, d)))));
+  return h("div", { class: "table-wrap apps-wrap" },
+    h("table", { class: "apps" + (rows.every(a => isEndedStatus(a.status)) ? " all-ended" : "") },
+      h("thead", {}, head), h("tbody", {}, rows.map(a => appRow(a, d, cols, redraw)))));
+}
+// The head row stays under the nav while the page scrolls; a table wider than its box scrolls inside it instead (as the
+// Comps table does).
+function stickAppsHead() {
+  const wrap = document.querySelector(".apps-wrap");
+  if (!wrap) return;
+  // where the nav ends on screen: lower than its height where a strip sits over it (a demo, the dev page)
+  wrap.style.setProperty("--under-nav", Math.round(document.querySelector("header").getBoundingClientRect().bottom) + "px");
+  wrap.classList.toggle("hscroll", wrap.querySelector("table").offsetWidth > wrap.clientWidth + 1);
+}
+addEventListener("resize", () => requestAnimationFrame(stickAppsHead));
+
+// The keyword pass of one application, worked out on this computer (no model) and kept with the job.
+async function checkKeywords(a) {
+  const r = await api("/api/ats?key=" + encodeURIComponent(a.key));
+  a.ats = { ...r, at: new Date().toISOString(), older: false };
+  if (r.score == null) a.gaps = { ...a.gaps, ats: { why: "The posting names no keywords." } };
+  showAts(a.key, a.ats);
+}
+// A number the table doesn't have: a dash that says why, and the button for what can work it out (never run by itself).
+function noNumber(gap, label, tip, run) {
+  const why = gap?.why || "Not recorded.";
+  const dash = h("span", { class: "tn none", title: why, "aria-label": why }, "–");
+  if (gap?.offer && run) {
+    const b = h("button", { class: "btn ghost small tn-do", type: "button", title: tip }, label);
+    const err = h("div", { class: "small error tn-err", role: "alert" });
+    b.onclick = async () => {
+      const was = [...b.childNodes];
+      b.disabled = true; fill(err);
+      const stop = buttonBusy(b, "");
+      try { await run(); stop(true); }
+      catch (e) { stop(false); fill(err, e.message); }
+      b.disabled = false; fill(b, was);
+    };
+    return [b, dash, err];  // the dash stays in line with the numbers above and below
+  }
+  return [dash];
+}
+// One of an application's three numbers as a table cell. The resume and keyword cells take a new result as the badges do
+// (showAts, showResumeScore find them by data-docs).
+function scoreCell(kind, a, d, redraw) {
+  const box = h("span", { class: "tcell" + (kind === "fit" ? "" : " docscores"), "data-docs": kind === "fit" ? null : a.key });
+  const fit = () => {
+    if (a.fit == null) return noNumber(a.gaps?.fit, "Score", "Opens Score again, where you pick the model. Nothing is scored until you press the button there.",
+      () => openRescore(a.key));
+    const s = Math.round(a.fit);
+    return h("span", { class: "tn " + fitClass(s), title: `Fit score ${s} out of 100` + (a.fit_info?.stale ? " (stale: made with an earlier resume or scorer)" : "") }, String(s));
+  };
+  const resume = () => {
+    const rs = a.resume_score, gap = a.gaps?.resume;
+    if (rs) return h("button", { class: "tn " + fitClass(rs.score), type: "button", "data-rscore": a.key,
+      title: `Resume score ${rs.score}/100: ${rs.met} of ${rs.total} must-haves seen` + (rs.date ? `, scored ${fmtDay(rs.date)}` : "") +
+        (rs.by ? ` by ${scorerName(rs.by)}` : "") + ". Click for the details.", onclick: () => openDetails(a.key) }, String(rs.score));
+    if (gap?.running) {
+      const clock = h("span", {});
+      spinnerClock(clock, { short: true, key: "rscore:" + a.key, say: "Scoring", since: Date.parse(gap.since || "") || Date.now() });
+      return h("span", { class: "tn-run", title: gap.why }, h("span", { class: "busy-spin", "aria-hidden": "true" }), clock);
+    }
+    return noNumber(gap, "Score", "Start resume-kit's score of the resume kept with this job, in the background: ten minutes or more, " +
+      "with the scorer resume-kit uses, which may be a paid one.", async () => {
+      await api("/api/resume-score", { key: a.key });
+      a.gaps = { ...a.gaps, resume: { why: "Being scored now: it records itself when done. Reload to see it.", running: true, since: new Date().toISOString() } };
+      redraw();
+    });
+  };
+  const keywords = () => {
+    if (keywordShare(a) == null) return noNumber(a.gaps?.ats, "Check", "Check the resume's text for the posting's keywords: on this computer, no model, nothing paid.",
+      async () => { await checkKeywords(a); redraw(); });
+    const f = atsFigures(a.ats), day = String(a.ats.at || "").slice(0, 10);
+    return h("button", { class: "tn " + fitClass(a.ats.score), type: "button", "data-atsb": a.key,
+      title: `Keyword pass: ${f.found} of the posting's ${f.total} real keywords in the resume's text` + (f.must[1] ? `, must-haves ${f.must[0]} of ${f.must[1]}` : "") +
+        (day ? `, checked ${fmtDay(day)}` : "") + (a.ats.tailored === false ? ". It read your general resume: none is kept for this job" : "") +
+        (a.ats.older ? ". Older: the posting or the resume has changed since" : "") + ". Click for the keyword pass.",
+      onclick: () => { seenJob(a); openAts(a.key, a.ats); } },
+      `${f.found} of ${f.total}`, a.ats.older ? h("small", {}, " older") : null);
+  };
+  const draw = () => fill(box, { fit, resume, keywords }[kind]());
+  box.setAts = now => { if (kind === "keywords") { a.ats = now; draw(); } };
+  box.setScore = now => { if (kind === "resume") { a.resume_score = now; draw(); } };
+  draw();
+  return box;
 }
 
-function appRow(a, d) {
-  const tr = h("tr", { class: (isEndedStatus(a.status) ? "ended" : "") + (freshDue(a) ? " due" : ""), style: `--sc:var(--s-${a.status})` });
+// The line above the table: how many are listed, the median of each number and how many lack it, and the keyword pass
+// for all that can have one (on this computer, one after another, with a Stop).
+const KEYWORD_RUN = { on: false, done: 0, total: 0, failed: 0, error: "", stop: false, since: 0, redraw: null, say: null };
+function median(list) {
+  const s = [...list].sort((x, y) => x - y), n = s.length;
+  return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null;
+}
+async function runKeywordChecks(list) {
+  Object.assign(KEYWORD_RUN, { on: true, done: 0, total: list.length, failed: 0, error: "", stop: false, since: Date.now() });
+  KEYWORD_RUN.redraw();
+  for (const a of list) {
+    if (KEYWORD_RUN.stop) break;
+    try { await checkKeywords(a); }
+    catch (e) { KEYWORD_RUN.failed++; KEYWORD_RUN.error ||= `${a.company}: ${e.message}`; a.gaps = { ...a.gaps, ats: { why: e.message, offer: "check" } }; }
+    KEYWORD_RUN.done++;
+    KEYWORD_RUN.say?.();
+  }
+  KEYWORD_RUN.on = false;
+  KEYWORD_RUN.redraw();
+}
+function appSummary(list, d, redraw) {
+  KEYWORD_RUN.redraw = redraw;  // the list now on the page: a run going on reports there
+  const part = (name, values, unit, lack) => {
+    const have = values.filter(v => v != null), mid = median(have);
+    return h("span", { class: "as-part" }, `Median ${name} `, h("b", {}, mid == null ? "–" : `${Math.round(mid)}${unit}`),
+      lack && have.length < values.length ? h("span", { class: "muted" }, ` · ${values.length - have.length} lack it`) : null);
+  };
+  const rejected = list.filter(a => a.status === "rejected"), days = rejected.map(daysToReject);
+  const can = list.filter(a => a.gaps?.ats?.offer === "check" && keywordShare(a) == null);
+  let run = null;
+  if (KEYWORD_RUN.on) {
+    const words = h("span", {}), clock = h("span", {});
+    KEYWORD_RUN.say = () => fill(words, `Checking keywords: ${KEYWORD_RUN.done} of ${KEYWORD_RUN.total} done`);
+    KEYWORD_RUN.say();
+    spinnerClock(clock, { short: true, key: "keyword-run", say: "Checking keywords", since: KEYWORD_RUN.since });
+    run = h("span", { class: "as-run", role: "status" }, h("span", { class: "busy-spin", "aria-hidden": "true" }), words, clock,
+      h("button", { class: "btn ghost small", type: "button", onclick: e => { KEYWORD_RUN.stop = true; e.currentTarget.disabled = true; } }, "Stop"));
+  } else if (can.length) {
+    run = h("button", { class: "btn small as-check", type: "button", onclick: () => runKeywordChecks(can),
+      title: "Reads each resume's text for its posting's keywords, one after another: on this computer, no model, nothing paid. " +
+        "Where no resume is kept for a job, your general one is read, and the cell says so." },
+      icon("search", 13), `Check keywords for ${can.length}`);
+  }
+  return h("div", { class: "app-sum" },
+    h("span", { class: "as-part" }, h("b", {}, String(list.length)), list.length === 1 ? " application" : " applications"),
+    part("fit", list.map(a => a.fit ?? null), "", true),
+    part("resume score", list.map(a => a.resume_score?.score ?? null), "", true),
+    part("keywords found", list.map(a => { const s = keywordShare(a); return s == null ? null : 100 * s; }), "%", true),
+    rejected.length ? part("days to rejection", days, "", false) : null,
+    run,
+    !KEYWORD_RUN.on && KEYWORD_RUN.failed ? h("span", { class: "small error", role: "alert" },
+      `${KEYWORD_RUN.failed} couldn't be checked. ${KEYWORD_RUN.error}`) : null);
+}
+
+function appRow(a, d, cols = appColumns([a]), redraw = render) {
+  const tr = h("tr", { id: "job-" + a.key, class: (isEndedStatus(a.status) ? "ended" : "") + (freshDue(a) ? " due" : ""), style: `--sc:var(--s-${a.status})` });
   const stage = stageSelect(a.status, d.stages);
   stage.className = "stage";
   stage.onchange = () => changeStage(a, d, stage);
-  const view = () => fill(tr,
-    h("td", { class: "co" }, h("div", { class: "co-cell" }, monogram(a.company, true), h("b", {}, a.company))),
-    h("td", { class: "role" }, [a.url ? jobTitleLink(a, null) : a.title, " ", altLink(a)], postedAs(a), h("div", { class: "small" }, cardPay(a), " ", appFit(a)), originLine(a)),
-    h("td", {}, stage),
-    h("td", { class: "nowrap" }, a.applied_at ? [fmtDay(a.applied_at, d.today), h("div", { class: "muted small" }, relDay(a.applied_at, d.today))] : ""),
-    h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"),
+  const reach = showsReach() && a.reached ? (d.reach_stages || []).find(s => s.id === a.reached.stage) : null;
+  const dash = why => h("span", { class: "tn none", title: why, "aria-label": why }, "–");
+  const cells = {
+    company: () => h("td", { class: "co" }, h("div", { class: "co-cell" }, monogram(a.company, true), h("b", {}, a.company))),
+    title: () => h("td", { class: "role" }, [a.url ? jobTitleLink(a, null) : a.title, " ", altLink(a)], postedAs(a), h("div", { class: "small" }, cardPay(a))),
+    status: () => h("td", {}, stage, reach ? h("div", { class: "muted small", title: a.reached.evidence.join("\n") }, `Furthest: ${reach.label}`) : null),
+    fit: () => h("td", { class: "num" }, scoreCell("fit", a, d, redraw)),
+    resume: () => h("td", { class: "num" }, scoreCell("resume", a, d, redraw)),
+    keywords: () => h("td", { class: "num" }, scoreCell("keywords", a, d, redraw)),
+    source: () => h("td", { class: "src-cell" }, originLine(a) || dash("Where it came from isn't recorded.")),
+    applied_at: () => h("td", { class: "nowrap" }, a.applied_at ? [fmtDay(a.applied_at, d.today), h("div", { class: "muted small" }, relDay(a.applied_at, d.today))]
+      : dash("No application day is recorded.")),
+    rejected_at: () => h("td", { class: "nowrap" }, rejectedDay(a) ? fmtDay(rejectedDay(a), d.today)
+      : dash(a.status === "rejected" ? "No day is recorded for the rejection." : "Not rejected.")),
+    days: () => h("td", { class: "num" }, daysToReject(a) != null ? h("span", { class: "tn plain", title: "Days from applying to the day it was marked Rejected" }, String(daysToReject(a)))
+      : dash(a.status !== "rejected" ? "Not rejected." : !a.applied_at ? "No application day is recorded."
+        : !rejectedDay(a) ? "No day is recorded for the rejection." : "The rejection is dated before the application.")),
+    next: () => h("td", { class: "next-cell" }, nextLine(a, d.today) || h("span", { class: "muted" }, "—"),
       roundsChip(a.rounds, { open: () => openDetails(a.key), hint: "Click for the details and timeline" }),
       a.quiet ? h("div", { class: "muted small" }, `quiet ${a.quiet.days} days`) : null),
-    h("td", { class: "col-sent" }, sentChip(a), appDocs(a)),
-    h("td", { class: "acts nowrap" }, d.reminders && !isOverStatus(a.status) ? bellButton(a) : null,
+    Sent: () => h("td", { class: "col-sent" }, sentChip(a)),
+    "": () => h("td", { class: "acts nowrap" }, d.reminders && !isOverStatus(a.status) ? bellButton(a) : null,
       h("button", { class: "btn ghost", onclick: edit, title: "Edit next step, follow-up and notes" }, icon("pencil", 13)),
-      detailsButton(a)));
+      detailsButton(a)),
+  };
+  const view = () => fill(tr, cols.map(([k, label]) => cells[k ?? label]()));
   const edit = () => {
     const f = trackFields(a);
-    fill(tr, h("td", { colspan: APP_COLUMNS.length, class: "editing" },
+    fill(tr, h("td", { colspan: cols.length, class: "editing" },
       h("h3", {}, `${a.company}: ${a.title}`), f.el,
       h("div", { class: "row actions" },
         h("button", { class: "btn primary", onclick: async () => {

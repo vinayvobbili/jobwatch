@@ -49,6 +49,7 @@ from . import (
     advice,
     ai,
     applynext,
+    appscores,
     appstatus,
     ats,
     autofill,
@@ -2035,6 +2036,10 @@ class App:
                                        for n in notices],
                     "applications": comps.with_card_pay(cfg, store, [
                 {"key": j.key, "title": j.title, "posted_as": j.posted_as or None, "company": j.display_company,
+                 # the Applications table: why a number it shows is missing, and what could work it out
+                 "gaps": appscores.missing(cfg, store, j, fits.get(j.key),
+                                           resumescore.compact(Package(store.packages, j.key).resume_score()),
+                                           prepare.saved_ats(cfg, store, j)),
                  "url": j.url, "pay": j.pay(), "alert_url": boardfirst.alert_link(rec) or None,
                  **origin.fields(j, rec),
                  "fit": (fits.get(j.key) or {}).get("score"), "salary_max": j.salary_max or j.salary_min,  # the sorts
