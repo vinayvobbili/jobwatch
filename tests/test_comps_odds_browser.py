@@ -125,6 +125,11 @@ def test_the_chance_of_an_offer_is_your_own_pick_saved_at_once_and_cleared_by_a_
         level(page, "Initech", "Low").click()  # the same level again clears it
     sync_api.expect(level(page, "Initech", "Low")).to_have_attribute("aria-pressed", "false")
     assert likelihood(watchlist) is None
+    page.route("**/api/comp", lambda route: route.fulfill(status=500, json={"error": "offline"}))
+    level(page, "Initech", "Medium").click()  # a save that fails puts the pick back and says why
+    sync_api.expect(page.locator("#toast")).to_contain_text("offline")
+    sync_api.expect(level(page, "Initech", "Medium")).to_have_attribute("aria-pressed", "false")
+    assert likelihood(watchlist) is None
     # marked as yours, apart from the worked-out dates
     assert page.locator(".srcnote.mine").first.inner_text() == "Your estimate"
 

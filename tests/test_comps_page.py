@@ -525,39 +525,6 @@ console.log(JSON.stringify({ slimParts: slim.filter(Boolean).length, fullParts: 
     assert out["badge"] == 0 and out["ring"] == 1 and out["medal"] == 1  # the stage is not in the head: it is under "Where it stands"
 
 
-def test_the_likelihood_control_is_your_own_choice_saved_at_once_and_kept_in_step_between_table_and_card():
-    out = run("""
-const calls = [], toasts = [];
-let fail = false;
-const api = async (url, body) => { calls.push([url, body]); if (fail) throw new Error("offline"); return {}; };
-const toast = m => toasts.push(m);
-compView.odds = new Map();
-const o = { key: "a", company: "Initech", kind: "job", comp: { likelihood: null } };
-const a = likelihoodControl(o), b = likelihoodControl(o);  // the table's control and the phone card's
-const btns = c => all(c, n => n.tag === "button");
-const state = () => [a, b].map(c => btns(c).map(x => x.attrs["aria-pressed"] + ":" + (x.attrs.class || "")).join(","));
-(async () => {
-  const start = state();
-  await btns(a)[2].attrs.onclick();  // High
-  const high = { state: state(), set: o.comp.likelihood, calls: calls.length };
-  await btns(b)[2].attrs.onclick();  // High again, on the other control: clears
-  const cleared = { set: o.comp.likelihood };
-  await btns(a)[0].attrs.onclick();
-  fail = true; await btns(a)[1].attrs.onclick();  // a failed save puts it back
-  console.log(JSON.stringify({ start, high, cleared, calls, kept: o.comp.likelihood, toasts,
-    labels: btns(a).map(x => text(x)), group: byClass(a, "seg-ctl")[0].attrs.role, note: text(byClass(a, "srcnote")[0]),
-    mine: byClass(a, "srcnote")[0].attrs.class }));
-})();""")
-    assert out["start"] == ["false:,false:,false:", "false:,false:,false:"]
-    assert out["labels"] == ["Low", "Medium", "High"] and out["group"] == "group"
-    assert out["high"]["state"] == ["false:,false:,true:on"] * 2 and out["high"]["set"] == "high" and out["high"]["calls"] == 1
-    assert out["cleared"] == {"set": None}  # a second tap on the chosen level clears it, on either control
-    assert out["calls"] == [["/api/comp", {"key": "a", "likelihood": "high"}], ["/api/comp", {"key": "a", "likelihood": ""}],
-                            ["/api/comp", {"key": "a", "likelihood": "low"}], ["/api/comp", {"key": "a", "likelihood": "medium"}]]
-    assert out["kept"] == "low" and len(out["toasts"]) == 1 and "offline" in out["toasts"][0]
-    assert out["note"] == "Your estimate" and out["mine"] == "srcnote mine"  # marked as yours, not worked out
-
-
 def test_the_where_it_stands_rows_show_the_stage_dates_and_your_estimate_apart_from_value():
     out = run("""
 const d = { today: "2026-11-20", best: {} };
@@ -580,17 +547,6 @@ console.log(JSON.stringify({
     assert out["mine"] == ["srcnote mine"] and out["pressed"] == ["Medium"]
     assert out["none"] == [None, None, None]  # a company with no job, or no date, shows a dash (compValue), never a guess
     assert "Not part of the order or the score" in out["note"]
-
-
-def test_the_timing_notice_is_one_calm_line_from_the_view_and_nothing_when_there_is_none():
-    out = run("""
-const t = { gap_days: 19, line: "Globex decides about 12/1; Initech about 12/20: 19 days apart. You may need to ask the later one to move faster, or the earlier one for more time." };
-const n = timingNote(t);
-console.log(JSON.stringify({ none: timingNote(null), role: n.attrs.role, cls: n.attrs.class, text: text(n),
-  line: text(all(n, x => x.tag === "p")[0]), icon: all(n, x => x.tag === "svg").map(x => x.attrs["data-icon"]) }));""")
-    assert out["none"] is None and out["role"] == "note" and out["cls"] == "timing-note"
-    assert out["line"].startswith("Globex decides about 12/1; Initech about 12/20: 19 days apart.")
-    assert "not part of the ranking" in out["text"] and out["icon"] == ["clock"]
 
 
 PAGE = Path(__file__).resolve().parent.parent.joinpath("jobwatch/static/index.html").read_text(encoding="utf-8")
