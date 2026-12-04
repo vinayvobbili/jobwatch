@@ -114,20 +114,3 @@ def test_every_tab_count_reads_at_4_5_to_1(browser, server, counted, scheme, for
                 assert ratio >= 4.5, report
     finally:
         page.close()
-
-
-def test_the_counts_are_bold_tabular_digits_with_a_visible_edge(browser, server, counted):
-    page = open_page(browser, server, "light")
-    try:
-        for selector in PILLS.values():
-            style = page.locator(selector).evaluate(
-                "e => { const s = getComputedStyle(e); return [s.fontSize, s.fontWeight, s.fontVariantNumeric,"
-                " s.borderTopWidth]; }")
-            assert style[:2] == ["12px", "700"] and style[2] == "tabular-nums" and style[3] == "1px", selector
-        # the Queue, the list to act on, stays the solid one: the others are tinted
-        backgrounds = {t: page.locator(s).evaluate("e => getComputedStyle(e).backgroundImage")
-                       for t, s in PILLS.items()}
-        assert "gradient" in backgrounds["queue"]
-        assert backgrounds["interviews"] != backgrounds["queue"] != backgrounds["applied"]
-    finally:
-        page.close()

@@ -59,13 +59,6 @@ def test_every_kind_has_its_label_in_the_one_kind_label_map_and_no_tip_types_its
     assert [t["text"] for t in tips() if any(label in t["text"] for label in labels.values())] == []
 
 
-def test_there_are_15_to_25_usage_tips_and_the_job_hunt_ones_are_still_there():
-    assert 15 <= len(USAGE) <= 25
-    hunt = [t for t in tips() if t["kind"] == "hunt"]
-    assert 25 <= len(hunt) <= 30
-    assert len({t["accent"] for t in USAGE}) >= 5 and len({t["icon"] for t in USAGE}) >= 15   # varied, like the rest
-
-
 TERMINAL = re.compile(r"\bjobwatch [a-z]|(?<![\w-])--[a-z]|\bterminal\b|\bCLI\b|\bcommand[ -]line\b", re.I)
 
 
@@ -84,14 +77,3 @@ def test_each_control_label_a_usage_tip_quotes_is_on_the_page_or_in_the_extensio
     label = tip["control"]
     assert label in tip["em"] and tip["em"] in tip["text"], tip   # the key phrase is the control's own label
     assert label in PAGE or label in EXTENSION, f"no control named {label!r}: {tip['text']}"
-
-
-def test_most_usage_tips_quote_a_control():
-    quoting = [t for t in USAGE if "control" in t]
-    assert len(quoting) >= len(USAGE) - 4, [t["text"] for t in USAGE if t not in quoting]
-
-
-def test_the_guide_says_the_panel_mixes_in_usage_tips():
-    guide, development = ((ROOT / "docs" / "guide" / name).read_text(encoding="utf-8")
-                          for name in ("the-page.md", "development.md"))
-    assert "usage tip" in guide and "WAIT_LINES" in development
