@@ -32,6 +32,26 @@ doesn't belong when it checks one feature's wording or layout (CI catches that) 
 server binds port 0, never a fixed one; 8765 and 8888 are prod and dev, which a test never touches), never a path under
 `$HOME`, and set an environment variable only with `monkeypatch`.
 
+**Running tests while you work**: run the test files for the area you changed, plus `pytest -m smoke -n auto`; CI runs
+everything. Run the whole suite (`scripts/check --full`) or a set of browser tests only when a change reaches across the
+app. On a machine several people or agents share, queue such a run behind its own lock (for example
+`serial heavy -- scripts/check --full`), never the pre-push hook's lock (`serial pre-push`), so a push's short check
+never waits behind a long run.
+
+**When to write a test.** Write one:
+
+- for a bug that reached a user: one regression test, at the level where it broke;
+- for logic where a mistake costs money or data: scoring limits and paid calls, backups, migrations, reminders,
+  deletes;
+- for a contract with the outside world: board parsers, MCP tool schemas, the extension bridge;
+- while building, to check your own work as you go.
+
+Don't write one for wording, CSS, colours or pixel positions; item counts or the source's layout (a regex over
+`index.html` where a behaviour test can run the page); a copy per theme, unless the feature is about colour; a fake's
+own behaviour; or a timing threshold. At most one browser test per feature: when the page's logic is already tested in
+node, the browser test covers what only a browser shows. A test that fails twice without a real bug behind it (a flake)
+is fixed within a day or deleted. A change that adds more test lines than code lines says why in its commit message.
+
 jobwatch is a desktop web app; no phone-width tests.
 
 To try a change in the page without restarting the one you use, run it on the dev page: `jobwatch dev --tree <your
