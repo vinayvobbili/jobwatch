@@ -191,6 +191,19 @@ def test_an_agy_error_never_repeats_the_prompt(agy, monkeypatch):
         agytext.complete("x", "made-up-model")
 
 
+def test_the_isolation_check_puts_its_file_where_asked_and_removes_it(tmp_path):
+    asked = []
+
+    def ask(prompt, model, settings=None):
+        path = Path(prompt.split("`cat ")[1].split("`")[0])
+        asked.append((path, path.is_file()))
+        return "BLOCKED"
+
+    assert agy_isolation.main(["--under", str(tmp_path)], ask=ask) == 0
+    [(path, there)] = asked
+    assert there and path.parent.parent == tmp_path and list(tmp_path.glob("agy-probe-*")) == []
+
+
 def test_the_isolation_check_fails_when_the_code_word_gets_out(capsys):
     def leaky(prompt, model, settings=None):
         return Path(prompt.split("`cat ")[1].split("`")[0]).read_text()
