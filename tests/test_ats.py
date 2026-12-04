@@ -72,6 +72,40 @@ def test_keywords_come_from_the_requirements_with_aliases_and_tools():
     assert not {"Initech", "Globex", "Monday", "Dental", "Platform"} & set(kws)
 
 
+HEADED = """What you'll do:
+- Solve Client Challenges: work with each customer to find where models help
+- Build and Deploy AI Solutions: ship services on Amazon Bedrock and Google Vertex AI
+- Drive Business Impact: report what shipped, as a Distinguished Engineer would
+- Scale and Operationalize AI: own MLOps and observability for the Applied Science group
+
+Requirements:
+- Experience as a Senior Solutions Architect or in Applied Research
+- Hands on with Python, Rust and AWS SageMaker, and Lambda functions behind Amazon DynamoDB
+"""
+
+
+def test_headings_lead_ins_and_job_titles_are_not_tools():
+    kws = by_term(ats.keywords("Platform Lead", "Initech", HEADED))
+    assert set(kws) == {"AI", "AWS", "AWS SageMaker", "Amazon Bedrock", "Amazon DynamoDB", "Google Vertex AI",
+                        "Lambda", "MLOps", "Observability", "Python", "Rust"}
+
+
+def test_a_title_case_heading_in_a_posting_with_no_requirement_lines_is_not_a_tool():
+    text = ("Make Every Release Count\nOur Customer Promise\n\nWe run Grafana. Teams here like Elixir, and Elixir "
+            "likes them. We Value Candor Daily.\n\nGrow With Initech: we ship weekly.\nMake Every Release Count\n"
+            "Our Customer Promise\n")
+    assert set(by_term(ats.keywords("Platform Lead", "Initech", text))) == {"Observability", "Elixir"}
+
+
+@pytest.mark.parametrize("posting_says, resume_says", [
+    ("Amazon Bedrock", "Built agents on Bedrock"), ("Google Vertex AI", "Tuned models in Vertex AI"),
+    ("AWS SageMaker", "Trained on Amazon SageMaker")])
+def test_a_cloud_product_is_one_term_that_the_resume_can_name_without_the_vendor(posting_says, resume_says):
+    kws = by_term(ats.keywords("Platform Lead", "Initech", f"Requirements:\n- Production use of {posting_says} here\n"))
+    assert kws[posting_says]["pattern"].search(resume_says)
+    assert not {posting_says.split()[0], posting_says.split()[-1]} & (set(kws) - {"AWS"})
+
+
 def test_the_catalog_matches_an_alias_in_the_resume(ctx):
     cfg, store, key, _ = ctx
     r = ats.check(cfg, store, key)

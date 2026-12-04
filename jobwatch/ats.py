@@ -45,6 +45,19 @@ _ACRONYM = re.compile(r"\b[A-Z][A-Z0-9]{1,5}\b")
 _TOOLISH = re.compile(r"(?<![\w.])(?:[A-Za-z][A-Za-z0-9]*(?:\+\+|#)|\.NET|[A-Za-z][A-Za-z0-9]*\.(?:js|JS|NET))(?![\w])")
 _CAMEL = re.compile(r"\b[A-Z][a-z]+[A-Z][A-Za-z0-9]*\b")
 _CAPITALIZED = re.compile(r"(?<=[a-z,;(] )[A-Z][a-z]{3,}\b")
+# A cloud product is one name, with or without its vendor ("Amazon Bedrock", "Vertex AI", "Azure OpenAI").
+_VENDOR = r"(?:Amazon|AWS|Google Cloud|Google|Microsoft|Azure)"
+_PRODUCT_NAMES = r"(?:Vertex(?: AI)?|Bedrock|SageMaker|Lambda|Redshift|Kinesis|AI (?:Foundry|Studio))"
+_PRODUCT = re.compile(rf"(?<![\w-])(?:(?P<vendor>{_VENDOR})\s+(?P<after>{_PRODUCT_NAMES}|[A-Z][a-z]+[A-Z][A-Za-z0-9]*)"
+                      rf"|(?P<bare>{_PRODUCT_NAMES}))(?![\w+#])")
+# Title Case that is a heading, a bullet's lead-in or a job title: its plain capitalized words aren't tools.
+_MINOR = {"and", "or", "of", "the", "to", "for", "in", "a", "an", "on", "at"}
+_LEAD_IN = re.compile(r"^([^:\n–—]{3,80}?)(?::|\s[–—]\s)")
+_TITLE_NOUNS = r"(?:Engineer|Architect|Scientist|Manager|Director|Developer|Analyst|Consultant|Specialist|Fellow)s?"
+_JOB_TITLE = re.compile(r"\b(?:Applied|Distinguished|Principal|Senior|Staff|Associate|Junior)(?: [A-Z][A-Za-z]*)+"
+                        rf"|\b(?:[A-Z][A-Za-z]*[ /-]){{1,5}}{_TITLE_NOUNS}\b")
+_LEVELS = set("""applied distinguished principal senior staff associate junior engineer architect scientist manager
+director developer analyst consultant specialist fellow amazon google microsoft""".split())
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _PHONE = re.compile(r"(?<!\d)(?:\+?\d{1,2}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)")
 _HEADINGS = (
@@ -79,18 +92,59 @@ def _pattern(term: str) -> re.Pattern:
     return re.compile(rf"(?<![\w+#.]){re.escape(term)}(?![\w+#])", re.I)
 
 
+def _title_case(phrase: str) -> bool:
+    """Two to eight words, each capitalized but for the little ones: how a heading or a lead-in is written."""
+    words = re.findall(r"[A-Za-z][\w'’.+#-]*", phrase)
+    return 2 <= len(words) <= 8 and all(w[0].isupper() or w in _MINOR for w in words)
+
+
+def _prose(text: str) -> str:
+    """The text without its Title Case headings, lead-ins ("Drive Business Impact: ...") and job titles."""
+    out = []
+    for raw in text.splitlines():
+        line = prep._BULLET.sub("", raw).strip()
+        if not re.search(r"[.,;]$", line) and _title_case(line):
+            continue
+        if (m := _LEAD_IN.match(line)) and _title_case(m.group(1)):
+            line = line[m.end():]
+        out.append(_JOB_TITLE.sub(" . ", line))
+    return "\n".join(out)
+
+
+def _products(text: str, skip: set[str]) -> tuple[list[tuple[str, int, re.Pattern]], str]:
+    """([(name, mentions, pattern)] for the cloud products in `text`, the text without them). The name carries the
+    vendor when the posting ever gives it; the pattern finds the product with any vendor or none."""
+    seen: dict[str, list] = {}  # product -> [name, mentions]
+    for m in _PRODUCT.finditer(text):
+        product = m.group("after") or m.group("bare")
+        product = "Vertex AI" if product == "Vertex" else product
+        if product.lower() in skip:
+            continue
+        row = seen.setdefault(product, [product, 0])
+        row[1] += 1
+        if m.group("vendor") and row[0] == product:
+            row[0] = f"{m.group('vendor')} {product}"
+    found = []
+    for product, (name, n) in seen.items():
+        body = r"Vertex(?:\s+AI)?" if product == "Vertex AI" else re.escape(product)
+        found.append((name, n, re.compile(rf"(?<![\w+#.])(?:{_VENDOR}\s+)?{body}(?![\w+#])", re.I)))
+    return found, _PRODUCT.sub(" . ", text)
+
+
 def _extra_terms(text: str, known: str, skip: set[str], plain: int) -> dict[str, int]:
     """{term: mentions} for the tools and acronyms in `text` that the skills catalog doesn't already cover. A
-    capitalized word in mid-sentence (Python, Rust) counts after `plain` mentions."""
+    capitalized word in mid-sentence (Python, Rust) counts after `plain` mentions, and never from a heading, a
+    lead-in or a job title."""
     found: dict[str, int] = {}
+    prose = _prose(text)
     for rx, floor in ((_TOOLISH, 1), (_CAMEL, 1), (_ACRONYM, 1), (_CAPITALIZED, plain)):
         counts: dict[str, int] = {}
-        for m in rx.finditer(text):
+        for m in rx.finditer(prose if rx is _CAPITALIZED else text):
             counts[m.group(0)] = counts.get(m.group(0), 0) + 1
         for term, n in counts.items():
             low = term.lower()
             if n >= floor and low not in _SKIP and low not in prep._STOP and low not in skip \
-                    and not _pattern(term).search(known):
+                    and not (rx is _CAPITALIZED and low in _LEVELS) and not _pattern(term).search(known):
                 found[term] = max(found.get(term, 0), n)
     return found
 
@@ -112,9 +166,12 @@ def keywords(title: str, company: str, description: str) -> list[dict]:
     # Tools and acronyms come from the requirement lines when the posting has any, else from all of it.
     # In the whole posting a capitalized word needs two mentions to count (one is as likely a place or a name).
     source = "\n".join(line for line, _ in asks)
-    for term, n in _extra_terms(source or description, covered, skip, 1 if source else 2).items():
-        kind = "must" if _pattern(term).search(must) else "nice" if _pattern(term).search(nice) else "mentioned"
-        out.append({"term": term, "kind": kind, "count": n, "pattern": _pattern(term)})
+    extras, rest = _products(source or description, skip)
+    extras += [(term, n, _pattern(term))
+               for term, n in _extra_terms(rest, covered, skip, 1 if source else 2).items()]
+    for term, n, rx in extras:
+        kind = "must" if rx.search(must) else "nice" if rx.search(nice) else "mentioned"
+        out.append({"term": term, "kind": kind, "count": n, "pattern": rx})
     rank = {"must": 0, "nice": 1, "mentioned": 2}
     out.sort(key=lambda k: (rank[k["kind"]], -k["count"], k["term"].lower()))
     return out[:MOST]

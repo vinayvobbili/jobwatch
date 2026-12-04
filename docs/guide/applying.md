@@ -345,6 +345,8 @@ jobwatch ats c1 --format json
 - The keywords are the skills the posting names (the catalog behind `jobwatch skills`, so "K8s" and "Kubernetes"
   are one) and the tools and acronyms its requirement lines name. Ones under the requirements are must-haves and
   count double in the percentage.
+- Title Case headings, a bullet's lead-in ("Drive Business Impact: ...") and job titles aren't read as tools. A cloud
+  product ("Amazon Bedrock", "Vertex AI") is one keyword, found in the resume with or without the vendor's name.
 - A PDF is read with `pdftotext` (poppler: `brew install poppler`), else with shortlist-ai.
 - It also says what would make a parser drop something: a scanned PDF with no text, no email or phone in the text,
   no Experience, Education or Skills heading, symbols that came out as boxes, none of the title's words.
