@@ -88,8 +88,10 @@ def test_the_link_is_in_the_meta_line_after_the_age_and_not_before_the_title(dra
         assert card.locator(".jc-title a.altlink, .app-head > div > a.altlink").count() == 0, kind
         assert card.locator("a.altlink").count() == 1, kind
         # nothing between the title and the meta line carries the link, and it sits under the title
-        title = card.locator("a.title").bounding_box()
-        assert link.bounding_box()["y"] > title["y"] + title["height"] - 1, kind
+        # (both boxes read in one go: a card still rising into place moves between two separate reads)
+        below = card.evaluate("c => c.querySelector('.meta a.altlink').getBoundingClientRect().top"
+                              " - c.querySelector('a.title').getBoundingClientRect().bottom")
+        assert below > -1, (kind, below)
     # Indeed says Indeed
     assert alt(drawn, "today", "indeed").inner_text() == "Indeed ↗"
     assert alt(drawn, "today", "indeed").get_attribute("title") == "Also posted on Indeed"
