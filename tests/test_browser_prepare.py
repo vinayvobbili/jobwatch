@@ -1,12 +1,16 @@
-"""The Queue card's one Prepare button in a real browser (headless Chromium through Playwright): it runs the resume,
-the ATS check and the cover letter in that order, keeps each result with the job, and says why a step that can't run
-didn't. Resume-kit, the PDF reader and the model are faked in this process (the page's server runs in it); nothing
+"""The Queue card's one Prepare button in a real browser (headless Chromium through Playwright): it starts nothing and
+opens a dialog of actions (resume, ATS check, resume score, cover letter, and "Do what's missing"), each saying where
+it stands; the steps run from there, keep each result with the job, and say why one that can't run didn't. Resume-kit,
+the PDF reader, the model and the background score are faked in this process (the page's server runs in it); nothing
 leaves the test. Skipped where Playwright or its browser isn't installed (`pip install -e ".[browser]"` then
 `playwright install chromium`)."""
 
+import os
+import threading
+
 import pytest
 
-from jobwatch import ats, chat, config, cover, tailor
+from jobwatch import ats, chat, config, cover, resumescore, tailor
 from jobwatch.score import resume_id
 from jobwatch.store import Store
 
@@ -88,6 +92,11 @@ def steps(monkeypatch):
         yield {"output_tokens": 9}
     monkeypatch.setattr(chat, "check", lambda *a: None)
     monkeypatch.setattr(chat, "reply", reply)
+
+    def score(cfg, store, key, version="", backend=""):  # never a real process
+        events.append("score start")
+        return "initech-staff-data-engineer", 4242
+    monkeypatch.setattr(resumescore, "start_background", score)
     return events
 
 
@@ -147,6 +156,31 @@ def close_dialog(page, dialog):
     sync_api.expect(dialog).to_have_count(0)
 
 
+def prepare_dialog(page, card=None):
+    """The Prepare dialog, opened by the card's button, once it has read where the job stands."""
+    (card or page.locator(CARD)).locator(".prepare-go").click()
+    dialog = page.get_by_role("dialog", name="Prepare", exact=True)
+    sync_api.expect(dialog.locator(".prep-act")).to_have_count(4)
+    return dialog
+
+
+def action(dialog, step: str):
+    return dialog.locator(f'.prep-act[data-act="{step}"]')
+
+
+def finished(card):
+    sync_api.expect(card.locator(".prepare-go:not([aria-busy])")).to_have_count(1, timeout=60000)
+
+
+def prepare(page, card=None):
+    """Open the dialog, run what's missing, and shut it again."""
+    card = card or page.locator(CARD)
+    dialog = prepare_dialog(page, card)
+    dialog.get_by_role("button", name="Do what's missing").click()
+    finished(card)
+    close_dialog(page, dialog)
+
+
 def test_the_card_has_one_prepare_button_in_place_of_the_three(page):
     card = page.locator(CARD)
     assert card.get_by_role("button", name="Prepare", exact=True).count() == 1
@@ -159,14 +193,124 @@ def test_the_card_has_one_prepare_button_in_place_of_the_three(page):
     assert page.errors == []
 
 
-def test_prepare_runs_resume_then_ats_check_then_cover_letter_and_keeps_them(page, queued, steps, watchlist):
+def test_the_prepare_button_opens_a_dialog_of_actions_and_starts_nothing(page, steps):
+    requests = []
+    page.on("request", lambda r: requests.append(f"{r.method} {r.url.split('/', 3)[3]}"))
     card = page.locator(CARD)
     button = card.get_by_role("button", name="Prepare", exact=True)
-    assert "Local model; nothing is sent" in button.get_attribute("title")
-    button.click()
-    sync_api.expect(card.get_by_role("button", name="Prepare again")).to_be_visible(timeout=60000)
-    # the order: the resume is built before the ATS check reads it, and the letter is written last
-    assert steps == ["resume draft", "resume build", "ats read Jordan_Rivera_Resume_X.pdf", "cover draft"]
+    assert "Nothing starts until you press a button" in button.get_attribute("title")
+    assert button.locator(".prep-i svg").is_visible() and button.get_attribute("aria-haspopup") == "dialog"
+    dialog = prepare_dialog(page)
+    assert dialog.locator(".prep-act h3").all_inner_texts() == ["Tailored resume", "ATS check", "Resume score",
+                                                                "Cover letter"]
+    said = {s: action(dialog, s).inner_text() for s in ("tailor", "ats", "score", "cover")}
+    assert "Not built" in said["tailor"] and "Takes a few seconds" in said["tailor"]
+    assert "Not checked" in said["ats"] and "Replaces nothing" in said["ats"]
+    assert "Build the resume first" in said["score"] and "10 minutes or more" in said["score"]
+    assert "No draft" in said["cover"] and "Nothing is sent" in said["cover"]
+    assert action(dialog, "score").get_by_role("button", name="Score resume").is_disabled()
+    assert "resume, ATS check, cover letter, resume score" in dialog.locator(".prep-all").inner_text()
+    # Esc, then the backdrop, shut it; focus goes back to the button each time
+    close_dialog(page, dialog)
+    assert button.evaluate("b => b === document.activeElement")
+    dialog = prepare_dialog(page)
+    page.mouse.click(5, 5)
+    sync_api.expect(dialog).to_have_count(0)
+    assert button.evaluate("b => b === document.activeElement")
+    assert steps == [] and [r for r in requests if r.startswith("POST ")] == []
+    assert page.errors == []
+
+
+def test_a_running_step_shows_its_seconds_and_carries_on_with_the_dialog_shut(page, steps, monkeypatch):
+    go = threading.Event()
+
+    def slow(backend, system, messages, model="", max_tokens=0):
+        go.wait(30)
+        steps.append("cover draft")
+        yield LETTER
+        yield {"output_tokens": 9}
+    monkeypatch.setattr(chat, "reply", slow)
+    card = page.locator(CARD)
+    try:
+        dialog = prepare_dialog(page)
+        action(dialog, "cover").get_by_role("button", name="Draft letter").click()
+        clock = action(dialog, "cover").locator(".busy-note .spin-clock")
+        sync_api.expect(clock).to_contain_text("s")
+        assert dialog.get_by_role("button", name="Do what's missing").is_disabled()
+        assert action(dialog, "ats").get_by_role("button", name="Check keywords").is_disabled()
+        close_dialog(page, dialog)
+        sync_api.expect(card.locator(".prepare-go")).to_contain_text("Preparing: cover letter")
+        dialog = prepare_dialog(page)  # pressing it again shows the work, and starts nothing more
+        sync_api.expect(action(dialog, "cover").locator(".busy-note .spin-clock")).to_contain_text("s")
+    finally:
+        go.set()
+    finished(card)
+    sync_api.expect(action(dialog, "cover").locator(".pa-pill")).to_contain_text("v1")
+    assert steps == ["cover draft"]  # only what was asked for
+    assert page.errors == []
+
+
+def test_a_new_draft_never_replaces_an_edited_letter(page, steps, watchlist):
+    seed(watchlist, resume=False, check=False)
+    card = reload_card(page)
+    letter = shown(card, "cover")
+    letter.locator("textarea").fill("Hello Initech team,\n\nMy own words.")
+    dialog = prepare_dialog(page)
+    said = action(dialog, "cover").inner_text()
+    assert "v1" in said and "stays saved" in said and "unsaved edit" in said
+    assert "cover letter" not in dialog.locator(".prep-all span").inner_text()  # "missing" never drafts over one
+    action(dialog, "cover").get_by_role("button", name="Draft a new version").click()
+    finished(card)
+    sync_api.expect(action(dialog, "cover").locator(".pa-pill")).to_contain_text("v3")
+    store = Store(config.load(watchlist).state)
+    try:
+        kept = cover.versions(store, KEY)
+    finally:
+        store.close()
+    assert [v["version"] for v in kept] == [1, 2, 3]
+    assert kept[0]["letter"].startswith("Hello Initech team,") and "My own words." in kept[1]["letter"]
+    assert kept[1]["model"] == cover.EDITED and kept[2]["letter"].strip() == LETTER.strip()
+    assert step_panel(card, "cover").locator("textarea").input_value().strip() == LETTER.strip()
+    assert page.errors == []
+
+
+def test_the_resume_score_runs_in_the_background_and_shows_when_it_lands(page, steps, monkeypatch, watchlist):
+    seed(watchlist, check=False, letters=0)
+    store = Store(config.load(watchlist).state)
+    folder = store.package(KEY).dir
+    store.close()
+
+    def start(cfg, store, key, version="", backend=""):
+        steps.append("score start")
+        (folder / resumescore.PID_FILE).write_text(str(os.getpid()))  # this process stands for the running score
+        return "initech-staff-data-engineer", os.getpid()
+    monkeypatch.setattr(resumescore, "start_background", start)
+    card = reload_card(page)
+    dialog = prepare_dialog(page)
+    action(dialog, "score").get_by_role("button", name="Score resume").click()
+    row = action(dialog, "score")
+    sync_api.expect(row.locator(".busy-note")).to_contain_text("Running in the background")
+    assert row.get_by_role("button", name="Score resume").is_disabled()
+    store = Store(config.load(watchlist).state)
+    try:
+        resumescore.keep(store, KEY, resumescore.from_json(
+            {"matches": [{"score": 81, "must_haves_met": 9, "must_haves_total": 11}]}, "v"))
+    finally:
+        store.close()
+    (folder / resumescore.PID_FILE).unlink()
+    sync_api.expect(row.locator(".pa-pill")).to_contain_text("Resume 81/100", timeout=15000)
+    sync_api.expect(card.locator("button.rscore:not(.ats)")).to_contain_text("Resume 81")  # the card behind, too
+    assert row.get_by_role("button", name="Score again").is_enabled()
+    assert steps.count("score start") == 1
+    assert page.errors == []
+
+
+def test_do_whats_missing_runs_resume_ats_check_cover_letter_then_starts_the_score(page, queued, steps, watchlist):
+    card = page.locator(CARD)
+    prepare(page)
+    # the order: the resume is built before the ATS check reads it, then the letter; the score is started last
+    assert steps == ["resume draft", "resume build", "ats read Jordan_Rivera_Resume_X.pdf", "cover draft",
+                     "score start"]
     states = chips(page)
     assert [s for s, _ in states] == ["ok", "ok", "ok"], states
     assert states[0][1] == "Resume drafted" and states[1][1] == "ATS check" and states[2][1] == "Cover letter v1"
@@ -191,17 +335,35 @@ def test_prepare_runs_resume_then_ats_check_then_cover_letter_and_keeps_them(pag
     finally:
         store.close()
     assert page.errors == []
-    # a reload shows what is saved (all three here); a second press rebuilds the resume, checks it and writes version 2
-    page.reload()
-    page.locator(CARD).wait_for(timeout=15000)
-    page.wait_for_load_state("networkidle")
-    sync_api.expect(ats_badge(page.locator(CARD))).to_have_text(score)
+    # a reload shows what is saved; the dialog says so, and each thing is redone only by its own button
+    card = reload_card(page)
+    sync_api.expect(ats_badge(card)).to_have_text(score)
     assert visible_chips(page) == ["Resume", "Cover letter v1"]
-    assert "Jordan_Rivera_Resume_X.pdf" in shown(page.locator(CARD), "tailor").inner_text()
-    page.locator(CARD).get_by_role("button", name="Prepare again", exact=True).click()
-    sync_api.expect(page.locator(CARD).get_by_role("button", name="Prepare again")).to_be_visible(timeout=60000)
-    assert chips(page)[2][1] == "Cover letter v2" and steps.count("cover draft") == 2
-    assert "resume draft" == steps[0] and steps.count("resume draft") == 1  # rebuilt, not redrafted
+    assert "Jordan_Rivera_Resume_X.pdf" in shown(card, "tailor").inner_text()
+    ran = list(steps)
+    dialog = prepare_dialog(page)
+    assert "Built: Jordan_Rivera_Resume_X.pdf" in action(dialog, "tailor").inner_text()
+    assert "Rebuilding replaces" in action(dialog, "tailor").inner_text()
+    assert score in action(dialog, "ats").locator(".pa-pill").inner_text()
+    assert "v1 · direct" in action(dialog, "cover").inner_text()
+    assert dialog.locator(".prep-all span").inner_text().endswith("resume score. Only what has no result or an "
+                                                                 "outdated one; a letter you have is left alone.")
+    assert steps == ran
+    for name in ("Rebuild resume", "Check again", "Draft a new version"):
+        dialog.get_by_role("button", name=name, exact=True).click()
+        finished(card)
+        sync_api.expect(dialog.get_by_role("button", name=name, exact=True)).to_be_enabled()
+    assert steps[len(ran):] == ["resume build", "ats read Jordan_Rivera_Resume_X.pdf", "cover draft"]  # not redrafted
+    assert chips(page)[2][1] == "Cover letter v2"
+    # the other ways on from the dialog: the missing words over it (Esc closes that one only), the letter on the card
+    action(dialog, "ats").get_by_role("button", name="Missing words").click()
+    over = page.get_by_role("dialog", name="ATS keyword check")
+    close_dialog(page, over)
+    assert dialog.is_visible()
+    action(dialog, "cover").get_by_role("button", name="Open the letter").click()
+    sync_api.expect(dialog).to_have_count(0)
+    sync_api.expect(step_panel(card, "cover").locator("textarea")).to_be_visible()
+    assert page.errors == []
 
 
 def test_a_step_that_cannot_run_says_why_and_the_steps_after_it_still_run(page, queued, steps, monkeypatch, watchlist):
@@ -214,13 +376,21 @@ def test_a_step_that_cannot_run_says_why_and_the_steps_after_it_still_run(page, 
     page.locator(CARD).wait_for(timeout=15000)
     page.wait_for_load_state("networkidle")
     card = page.locator(CARD)
-    card.get_by_role("button", name="Prepare", exact=True).click()
-    sync_api.expect(card.get_by_role("button", name="Prepare again")).to_be_visible(timeout=60000)
+    dialog = prepare_dialog(page)
+    assert "Tailoring needs resume-kit" in action(dialog, "tailor").inner_text()
+    assert action(dialog, "tailor").get_by_role("button", name="Build resume").is_enabled()
+    close_dialog(page, dialog)
+    prepare(page)
     states = chips(page)
-    # no resume-kit: the resume step is skipped, and the general resume is what the ATS check reads; no model: a warning
-    assert [s for s, _ in states] == ["skip", "ok", "warn"], states
-    assert states[0][1] == "Resume: set up resume-kit" and states[2][1] == "Cover letter: no draft"
-    assert "Tailoring needs resume-kit" in shown(card, "tailor").inner_text()
+    # no resume-kit: no resume is built, and the general resume is what the ATS check reads; no model: a warning
+    assert [s for s, _ in states] == ["wait", "ok", "warn"], states
+    assert states[2][1] == "Cover letter: no draft"
+    dialog = prepare_dialog(page)
+    action(dialog, "tailor").get_by_role("button", name="Build resume").click()  # asked for all the same: it says why
+    finished(card)
+    sync_api.expect(action(dialog, "tailor").locator(".pa-why")).to_contain_text("Tailoring needs resume-kit")
+    close_dialog(page, dialog)
+    assert chips(page)[0] == ("skip", "Resume: set up resume-kit")
     dialog = ats_dialog(page, card)
     assert "general resume" in dialog.inner_text()
     close_dialog(page, dialog)
@@ -236,8 +406,9 @@ def test_a_step_that_fails_is_marked_and_the_next_one_still_runs(page, queued, s
         raise ValueError("Can't read the PDF's text. Install poppler (`brew install poppler`) and press Prepare again.")
     monkeypatch.setattr(ats, "read_file", broken)
     card = page.locator(CARD)
-    card.get_by_role("button", name="Prepare", exact=True).click()
-    sync_api.expect(card.get_by_role("button", name="Prepare again")).to_be_visible(timeout=60000)
+    prepare(page)
+    assert "brew install poppler" in action(prepare_dialog(page), "ats").locator(".pa-why").inner_text()
+    page.keyboard.press("Escape")
     states = chips(page)
     assert [s for s, _ in states] == ["ok", "err", "ok"], states
     assert states[1][1] == "ATS check failed"
@@ -258,11 +429,14 @@ def company_card(page, port):
     return card
 
 
-def test_the_company_page_card_has_the_same_one_button(page, queued):
+def test_the_company_page_card_has_the_same_one_button_and_dialog(page, queued, steps):
     card = company_card(page, queued)
     assert card.get_by_role("button", name="Prepare", exact=True).count() == 1
     for gone in ("Tailor resume", "ATS check", "Cover letter"):
         assert card.get_by_role("button", name=gone, exact=True).count() == 0, gone
+    assert card.locator(".prepare-go .prep-i").count() == 1
+    close_dialog(page, prepare_dialog(page, card))
+    assert steps == []
     assert page.errors == []
 
 
@@ -307,12 +481,6 @@ def heights(page) -> dict[str, int]:
             return now
         seen = now
     return seen
-
-
-def prepare(page):
-    card = page.locator(CARD)
-    card.get_by_role("button", name="Prepare", exact=True).click()
-    sync_api.expect(card.get_by_role("button", name="Prepare again")).to_be_visible(timeout=60000)
 
 
 def test_a_card_with_prepare_results_does_not_stretch_its_neighbours(crowd):

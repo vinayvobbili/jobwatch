@@ -211,6 +211,37 @@ def running(pkg: Package) -> int | None:
     return pid if _alive(pid) else None
 
 
+def _when(stamp: str) -> datetime | None:
+    try:
+        got = datetime.fromisoformat(stamp)
+    except (TypeError, ValueError):
+        return None
+    return got if got.tzinfo else got.astimezone()
+
+
+def state(pkg: Package) -> dict:
+    """Where the score of the job's kept resume stands, from files alone: {score (compact, only when made after that
+    resume was), older_score (compact, one made before it), running, since (when the running one started), error (why
+    the last one since that resume didn't finish), file (the resume's name, None without one)}."""
+    kept = pkg.resume()
+    out = {"score": None, "older_score": None, "running": False, "since": None, "error": "",
+           "file": kept.name if kept else None}
+    added = _when(pkg.file(kept.name).get("added", "")) if kept else None
+    record = pkg.resume_score()
+    made = _when(str((record or {}).get("scored_at") or ""))
+    if made:
+        out["score" if kept and (not added or made >= added) else "older_score"] = compact(record)
+    pid_file, log = pkg.dir / PID_FILE, pkg.dir / LOG_FILE
+    if running(pkg):
+        since = datetime.fromtimestamp(pid_file.stat().st_mtime).astimezone() if pid_file.is_file() else None
+        return {**out, "running": True, "since": since.isoformat(timespec="seconds") if since else None}
+    if kept and not out["score"] and log.is_file() \
+            and (not added or datetime.fromtimestamp(log.stat().st_mtime).astimezone() >= added):
+        said = [line.strip() for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()]
+        out["error"] = f"The last score didn't finish: {said[-1][:300]}" if said else ""
+    return out
+
+
 def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "") -> dict:
     """Score the job's built resume against its posting with resume-kit (minutes), niced so the rest of the Mac stays
     quick, keep the result and say so in the Activity tab. Never two at once for one job. A failure is logged and

@@ -16,6 +16,7 @@ letter, never edited out of it.
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import re
 import textwrap
@@ -40,6 +41,7 @@ TONES = {
     "concise": "As short as it can be while still saying why you fit: about 150 words, three short paragraphs.",
 }
 DEFAULT_TONE = "direct"
+EDITED = "your edit"  # the "model" of a version you changed on the page and kept (keep_edit)
 MAX_TOKENS = 700
 MAX_POSTING = 12000
 MAX_EMPHASIS = 300
@@ -94,9 +96,14 @@ def folder(store: Store, key: str) -> Path:
     return folder_of(store, store.find(key)[0].key)
 
 
+def _digest(letter: str) -> str:
+    return hashlib.sha256(letter.strip().encode("utf-8")).hexdigest()[:16]
+
+
 def latest(store: Store, job_key: str) -> dict | None:
-    """The newest saved version without reading the others: {version, tone, drafted (day), words}, or None. For a
-    page that only needs to say a letter exists (see prepare.py)."""
+    """The newest saved version without reading the others: {version, tone, drafted (day), words, edited (its file was
+    changed since jobwatch wrote it, or the version is your own edit)}, or None. For a page that only needs to say a
+    letter exists (see prepare.py)."""
     found = [(int(p.stem[1:]), p) for p in folder_of(store, job_key).glob("v*.md") if p.stem[1:].isdigit()]
     if not found:
         return None
@@ -105,8 +112,10 @@ def latest(store: Store, job_key: str) -> dict | None:
         meta = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         meta = {}
-    words = len(path.read_text(encoding="utf-8").split())
-    return {"version": n, "tone": meta.get("tone", ""), "drafted": meta.get("drafted", ""), "words": words}
+    letter = path.read_text(encoding="utf-8")
+    changed = bool(meta.get("digest")) and meta["digest"] != _digest(letter)
+    return {"version": n, "tone": meta.get("tone", ""), "drafted": meta.get("drafted", ""),
+            "words": len(letter.split()), "edited": changed or meta.get("model") == EDITED}
 
 
 def versions(store: Store, key: str) -> list[dict]:
@@ -130,9 +139,22 @@ def save(store: Store, key: str, letter: str, tone: str, emphasis: str, model: s
     where.mkdir(parents=True, exist_ok=True)
     n = max((v["version"] for v in versions(store, key)), default=0) + 1
     (where / f"v{n}.json").write_text(json.dumps({"tone": tone, "emphasis": emphasis, "model": model,
-                                                  "drafted": date.today().isoformat()}, indent=1), encoding="utf-8")
+                                                  "drafted": date.today().isoformat(), "digest": _digest(letter)},
+                                                 indent=1), encoding="utf-8")
     (where / f"v{n}.md").write_text(letter.strip() + "\n", encoding="utf-8")
     return versions(store, key)[-1]
+
+
+def keep_edit(store: Store, key: str, letter: str) -> dict:
+    """Keep your own edit of the newest letter as the next version, so a new draft never takes its place unsaved.
+    The newest version again when nothing changed. ValueError for an empty letter."""
+    if not letter.strip():
+        raise ValueError("the letter is empty: there is nothing to keep")
+    have = versions(store, key)
+    if have and have[-1]["letter"].strip() == letter.strip():
+        return have[-1]
+    last = have[-1] if have else {}
+    return save(store, key, letter, last.get("tone") or DEFAULT_TONE, last.get("emphasis", ""), EDITED)
 
 
 def _lines(text: str) -> list[str]:

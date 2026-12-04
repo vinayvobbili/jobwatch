@@ -2623,6 +2623,51 @@ class App:
                 raise ApiError(str(e)) from None
         return self._with_store(run)
 
+    def get_prepare(self, q) -> dict:
+        """What is prepared for a job now, for the Prepare dialog: {key, company, title, can_tailor, tailor_setup,
+        resume (its file, or None), ats and cover (prepare.state), tones, score (resumescore.state)}. Files only: no
+        model, no resume-kit run."""
+        key = (q.get("key") or [""])[0]
+
+        def run(cfg, store):
+            try:
+                job, _ = store.find(key)
+            except KeyError as e:
+                raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
+            name = self._resume_name(store, job)
+            saved = prepare.state(cfg, store, job, name)
+            can = tailor.ready(cfg.resume_kit)
+            return {"key": job.key, "company": job.display_company, "title": job.title, "can_tailor": can,
+                    "tailor_setup": None if can else tailor.SETUP, "resume": name, "ats": saved.get("ats"),
+                    "cover": saved.get("cover"), "tones": list(cover.TONES),
+                    "score": resumescore.state(store.package(job.key))}
+        return self._with_store(run)
+
+    def post_resume_score(self, body) -> dict:
+        """Start the resume score of a job's built resume in the background (ten minutes or more; it records itself and
+        says in the Activity tab how it went). {started, version}."""
+        def run(cfg, store):
+            try:
+                name, _ = resumescore.start_background(cfg, store, body.get("key") or "")
+            except KeyError as e:
+                raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
+            except (resumescore.ResumeScoreError, tailor.TailorError) as e:
+                raise ApiError(str(e)) from None
+            return {"started": True, "version": name}
+        return self._with_store(run)
+
+    def post_cover_keep(self, body) -> dict:
+        """Keep an edit of the newest letter as the next version (cover.keep_edit). Nothing is sent."""
+        def run(cfg, store):
+            try:
+                kept = cover.keep_edit(store, body.get("key") or "", str(body.get("letter") or ""))
+            except KeyError as e:
+                raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
+            except ValueError as e:
+                raise ApiError(str(e)) from None
+            return {"version": kept["version"]}
+        return self._with_store(run)
+
     def get_ats(self, q) -> dict:
         """The ATS check of the job's resume (see ats.py): missing keywords and what a parser would trip on."""
         key = (q.get("key") or [""])[0]
@@ -3293,6 +3338,9 @@ ROUTES = {
     ("GET", "/api/story"): App.get_story,
     ("POST", "/api/tailor"): App.post_tailor,
     ("GET", "/api/ats"): App.get_ats,
+    ("GET", "/api/prepare"): App.get_prepare,
+    ("POST", "/api/resume-score"): App.post_resume_score,
+    ("POST", "/api/cover/keep"): App.post_cover_keep,
     ("GET", "/api/cover"): App.get_cover,
     ("GET", "/api/cover/compare"): App.get_cover_compare,
     ("POST", "/api/cover"): App.post_cover,

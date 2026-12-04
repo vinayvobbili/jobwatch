@@ -5,6 +5,11 @@
 - Security: **fit scores now need shortlist-ai 0.3.1 or later** (the `score` and `local` extras). Its agy backend
   denies every tool on each call, so text in a posting or resume can't make agy use them. Its scoring changed too, so
   scores can differ from earlier ones: `pip install -U "jobwatch[score]"` (or the `uv tool` equivalent) brings it in.
+- Changed: **Prepare no longer starts work when pressed**. The button carries a small circled i and opens a dialog:
+  tailored resume, ATS check, resume score and cover letter, each with what it does, where it stands (or why it
+  failed), how long it takes and what it would replace, plus **Do what's missing**. Work starts only from a button
+  there, shows its seconds and carries on with the dialog shut. A cover letter edited on the page is kept as its own
+  version before a new draft; a draft never overwrites an earlier one. The resume score can now be started on the page.
 - Fixed: **the ATS check listed team names and halves of product names as keywords**. A team's or department's name
   ("the Billing & Ledger team", "Initech Security Group") is no longer read as a tool, capitalized words side by side
   are one name, and tools a posting offers as examples ("such as A, B, or C") are one keyword that any of them

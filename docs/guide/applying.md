@@ -267,16 +267,26 @@ A recruiting firm's figure is the posting's own, not a promise for every role it
 
 ## Preparing a job: resume, ATS check, cover letter
 
-A queued job's card has one **Prepare** button. It runs three steps in order and keeps each result with the job:
-a tailored resume, the ATS check of that resume against the posting, and a cover letter draft. Chips above the
-results say which step is running and how each ended; a step that can't run (resume-kit isn't set up, no local
-model) says why in its own panel, and the steps after it still run. Press **Prepare again** to redo all three
-(each press drafts a new cover letter version; the resume is rebuilt, not redrafted). The same three are in the
-Chrome extension's side panel, on the job's own application page (see [Filling application forms](#filling-application-forms)).
-Each step is also a command, described below. A reload keeps the results: they come back from what's saved (the kept
-resume, the last ATS check, the newest letter). Once there is something prepared, **Prepare again** is the small icon
-beside the chips. The ATS check's percentage is not a chip but a badge beside the resume score (see
-[the ATS badge](#checking-a-resume-for-ats-keywords)).
+A queued job's card (and its card on the company page) has one **Prepare** button, marked with a small circled i.
+Pressing it starts nothing: it opens a dialog of what can be made for the job, each with a line on what it does, where
+it stands, how long it takes and what it would replace:
+
+- **Tailored resume**: build it, or rebuild it (the earlier PDF is moved aside; the resume-kit version isn't redrafted).
+- **ATS check**: the posting's keywords the resume's text doesn't show, with the percentage.
+- **Resume score**: a screener's read of the built resume; it runs in the background for ten minutes or more.
+- **Cover letter**: draft one in a tone you pick. A new draft is added as a new version, never over an earlier one,
+  and a letter you edited on the page is kept as a version of its own first.
+- **Do what's missing** runs, in that order, whatever has no result or an outdated one, starting the score last. It
+  never drafts a letter when you have one.
+
+Work shows its seconds, and carries on if you close the dialog (Esc, the backdrop or Close). Chips on the card say how
+each step ended and open its result; a step that can't run (resume-kit isn't set up, no local model) says why, and the
+steps after it still run. A reload keeps the results: they come back from what's saved (the kept resume, the last ATS
+check, the resume score, the newest letter). Why a step failed is remembered until the page is reloaded. Once there is
+something prepared, **Prepare again** is a small icon beside the chips. The ATS check's percentage is not a chip but a
+badge beside the resume score (see [the ATS badge](#checking-a-resume-for-ats-keywords)). Each step is also a command,
+described below, and the resume, ATS check and cover letter are in the Chrome extension's side panel too, on the job's
+own application page (see [Filling application forms](#filling-application-forms)).
 
 The card's foot keeps to one or two rows: **Apply** and **I applied** first, the prepared documents as one group,
 and **Snooze**, **Remove from queue** and **Details** as icons at the right (hover one for its name).
@@ -284,7 +294,7 @@ and **Snooze**, **Remove from queue** and **Details** as icons at the right (hov
 ## Tailoring a resume to a job
 
 With [resume-kit](https://github.com/vinayvobbili/resume-kit) set up (an optional add-on, the way shortlist-ai is
-for fit scores), **Prepare** (the first step) sends the posting to `resume draft`,
+for fit scores), **Build resume** under **Prepare** sends the posting to `resume draft`,
 which picks and orders your confirmed facts by what the posting asks for, then runs `resume build` and keeps the
 PDF with the job's application. **Apply** and the extension attach it in place of your general resume (the card
 shows `Resume: <file>.pdf`). The command line has
@@ -294,7 +304,7 @@ shows `Resume: <file>.pdf`). The command line has
   first press drafts it; later presses rebuild it without redrafting, so edits you made to the version in
   resume-kit are kept.
 - A draft's headline and summary are the ones of the version it extends. jobwatch writes nothing for you: tailor
-  them in resume-kit with facts you've confirmed, then press **Prepare again**.
+  them in resume-kit with facts you've confirmed, then press **Rebuild resume**.
 - Review the PDF (the link on the card) before you apply. If resume-kit says the page target or a fact check
   failed, the card shows what it said.
 - Rendering takes a few seconds and needs node and LibreOffice, as resume-kit does. Set it up from its README.
@@ -337,7 +347,7 @@ jobwatch resume-score c1 --record score.json   # keep one that was made already 
 
 ## Checking a resume for ATS keywords
 
-Before you apply, `jobwatch ats <job>` (or the second step of **Prepare**, or **ATS check** in the extension) shows which of the
+Before you apply, `jobwatch ats <job>` (or **ATS check** under **Prepare**, or in the extension) shows which of the
 posting's keywords the job's resume doesn't show, read the way an applicant tracking system's parser reads it: from
 the text of the built PDF, not from its source. It runs on your computer and uses no model.
 
@@ -366,7 +376,7 @@ jobwatch ats c1 --format json
 
 ## Drafting a cover letter
 
-`jobwatch cover <job>` (or the last step of **Prepare**, or **Cover letter** in the extension) drafts a letter from the posting, your
+`jobwatch cover <job>` (or **Cover letter** under **Prepare**, or in the extension) drafts a letter from the posting, your
 resume and your [stories](interview-prep.md), with the local model, so none of it leaves this computer. Pick a tone
 and say what to lean on:
 
@@ -412,8 +422,8 @@ The extension's [README](https://github.com/vinayvobbili/jobwatch/blob/main/chro
 the rest of what it does: reading the job lists you have open, and **Draft reply** for a recruiter's LinkedIn message.
 
 On the page, **Apply** on a job's card opens its application form in a new tab (with the extension, click its icon
-there; it marks the job applied when you submit), and **Prepare** builds the resume to attach, checks it and drafts
-the cover letter, as above. In the extension's side panel, **ATS check** and **Cover letter** do the same for the job
+there; it marks the job applied when you submit), and **Prepare** offers the resume to attach, its check and score and
+a cover letter, as above. In the extension's side panel, **ATS check** and **Cover letter** do the same for the job
 on the page you have open: the cover letter can be copied or put in the form's cover letter box (the extension never
 presses Submit). jobwatch finds the job from the page's address; for a company's own careers page it also uses the
 company and title the page shows, when exactly one open job in jobwatch fits.

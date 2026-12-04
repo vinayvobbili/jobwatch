@@ -111,6 +111,14 @@ def shoot(watchlist: Path, shots: Path) -> list[Path]:
                 print(theme, width, "card width and foot height:", page.evaluate(
                     "[...document.querySelectorAll('.card.job')].map(c => "
                     "[c.offsetWidth, c.querySelector('.jc-foot').offsetHeight])"))
+                if width != "full":  # the Prepare dialog on the job with everything kept, and on the one with nothing
+                    for company in ("Initech", "Umbrella"):
+                        page.locator(".card.job", has_text=company).locator(".prepare-go").click()
+                        page.locator(".prep-act").nth(3).wait_for()
+                        page.wait_for_timeout(600)
+                        made.append(shots / f"prepare-{company.lower()}-{theme}-{width}.png")
+                        page.screenshot(path=made[-1])
+                        page.keyboard.press("Escape")
                 if width == "wide":
                     page.locator("button.rscore.ats").first.click()
                     dialog = page.get_by_role("dialog", name="ATS keyword check")
