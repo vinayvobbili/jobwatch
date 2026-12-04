@@ -29,9 +29,9 @@ Repository = "https://github.com/vinayvobbili/jobwatch"
 Issues = "https://github.com/vinayvobbili/jobwatch/issues"
 
 [project.optional-dependencies]
-score = ["shortlist-ai>=0.2.0"]
+score = ["shortlist-ai>=0.3.1"]
 # the local model is a separate server now (LOCAL_LLM_URL), so no mlx-lm here; fit scores still need shortlist-ai
-local = ["shortlist-ai>=0.2.0"]
+local = ["shortlist-ai>=0.3.1"]
 # the MCP server comes with jobwatch now; the extra stays, empty, so `jobwatch[mcp]` installs keep working and the
 # docs' commands work on releases before and after the change
 mcp = []
