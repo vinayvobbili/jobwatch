@@ -377,6 +377,35 @@ CREATE TABLE IF NOT EXISTS story_evidence (
     result TEXT NOT NULL,
     checked_at TEXT NOT NULL
 );
+-- A job's place as you set it by hand (`jobwatch place`): its places as JSON and its remote flag, NULL where you
+-- didn't say. The triggers put them back after any write of the job, so they hold against a copy read before the
+-- correction and against a process still running an older jobwatch, which knows nothing of this table.
+CREATE TABLE IF NOT EXISTS place_by_hand (
+    key TEXT PRIMARY KEY,
+    locations TEXT,
+    remote INTEGER,
+    set_at TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS place_by_hand_locations AFTER UPDATE OF data ON jobs
+WHEN EXISTS (SELECT 1 FROM place_by_hand p WHERE p.key = NEW.key AND p.locations IS NOT NULL
+             AND json_extract(NEW.data, '$.locations') IS NOT json(p.locations))
+BEGIN
+    UPDATE jobs SET data = json_set(data, '$.locations',
+                                    json((SELECT locations FROM place_by_hand WHERE key = NEW.key)))
+    WHERE key = NEW.key;
+END;
+CREATE TRIGGER IF NOT EXISTS place_by_hand_remote AFTER UPDATE OF data ON jobs
+WHEN EXISTS (SELECT 1 FROM place_by_hand p WHERE p.key = NEW.key AND p.remote IS NOT NULL
+             AND json_extract(NEW.data, '$.remote') IS NOT p.remote)
+BEGIN
+    UPDATE jobs SET data = json_set(data, '$.remote', json((SELECT CASE remote WHEN 1 THEN 'true' ELSE 'false' END
+                                                          FROM place_by_hand WHERE key = NEW.key)))
+    WHERE key = NEW.key;
+END;
+CREATE TRIGGER IF NOT EXISTS place_by_hand_gone AFTER DELETE ON jobs
+BEGIN
+    DELETE FROM place_by_hand WHERE key = OLD.key;
+END;
 """
 FETCHES_KEPT = 200  # the checks for new jobs remembered (when, and what they found)
 ACTIVITY_KEPT = 1000  # the things done in the background remembered, of each kind (see Store.log)
@@ -1270,6 +1299,9 @@ class Store:
                 duplicate_of=next((r["duplicate_of"] for r in (br, ar) if r["duplicate_of"] not in (None, old, new)),
                                   None))
             self.db.execute(f"UPDATE jobs SET {', '.join(f'{k}=?' for k in kept)} WHERE key=?", (*kept.values(), new))
+            if br["source"] == MANUAL:  # a place set by hand goes along; a board's job takes its board's
+                self.db.execute("UPDATE OR IGNORE place_by_hand SET key=? WHERE key=?", (new, old))
+                self.db.execute("UPDATE jobs SET data=data WHERE key=?", (new,))  # its triggers apply it
             self._move_records(old, new)
             self.db.execute("DELETE FROM jobs WHERE key=?", (old,))
 
@@ -1658,16 +1690,24 @@ class Store:
         with self.db:
             self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
 
-    def set_place(self, key: str, locations: list[str], remote: bool | None = None):
+    def set_place(self, key: str, locations: list[str] | None, remote: bool | None = None):
         """Set where an application added by hand, or a job from an alert or a list, is: its places, and whether it
-        is remote (None: as it was; False: said not to be, which no later alert overrides). See setplace.py."""
+        is remote (None: as it was, for either). What is given here holds from then on, whatever writes the job
+        later: it is kept in place_by_hand, whose triggers put it back. See setplace.py."""
         job, _ = self.find(key)
         if job.source != MANUAL:
             raise ValueError(f"{job.display_company}: {job.title} comes from its board, which sets its place")
-        job.locations = list(locations)
+        if locations is not None:
+            job.locations = list(locations)
         if remote is not None:
             job.remote = remote
         with self.db:
+            self._begin_write()
+            self.db.execute(
+                "INSERT INTO place_by_hand (key, locations, remote, set_at) VALUES (?, ?, ?, ?) ON CONFLICT(key) "
+                "DO UPDATE SET locations=coalesce(excluded.locations, locations), "
+                "remote=coalesce(excluded.remote, remote), set_at=excluded.set_at",
+                (job.key, None if locations is None else json.dumps(job.locations), remote, _now()))
             self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
 
     def replace_text(self, key: str, text: str):

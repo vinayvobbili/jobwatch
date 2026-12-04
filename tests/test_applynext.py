@@ -136,10 +136,10 @@ def test_a_job_whose_only_reason_was_the_fit_has_no_card_reasons_left(setup):
     assert pick.card_reasons == []
 
 
-def test_the_cards_reasons_keep_a_date_the_meta_line_cannot_show(setup):
+def test_the_cards_reasons_leave_an_unknown_date_to_the_meta_line_too(setup):
     pick = go(setup, entry(job(1, days=None), fit=80)).ranked[0]
-    assert [r.text for r in pick.card_reasons] == [r.text for r in pick.reasons if not (r.fit or r.musthaves)]
-    assert pick.card_reasons[0].text == "posting date unknown"
+    assert pick.reasons[0].text == "posting date unknown"  # CLI, MCP keep it
+    assert [r.text for r in pick.card_reasons] == ["pay above your floor"]  # the card's meta line says "date unknown"
 
 
 def test_a_posting_over_60_days_old_sinks_below_the_rest_and_says_to_check_it_is_still_open(setup):

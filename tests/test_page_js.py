@@ -102,7 +102,8 @@ def test_todays_quick_narrowing(tmp_path):
     js = tmp_path / "narrow.js"
     js.write_text(page_const("roleShown") + "\n" + page_const("payShown") + "\n" + page_function("payTop") + "\n"
                   + page_const("SOURCE_KINDS") + "\n" + page_const("fromSource") + "\n"
-                  + page_const("fitValue") + "\n" + page_function("quickNarrow") + f"""
+                  + page_const("fitValue") + "\n" + page_function("leastAge") + "\n"
+                  + page_function("quickNarrow") + f"""
 const jobs = {json.dumps(jobs)}, views = {json.dumps(views)};
 const out = {{}};
 for (const [v, view] of Object.entries(views)) out[v] = Object.keys(jobs).filter(k => quickNarrow(jobs[k], view));
@@ -117,7 +118,7 @@ console.log(JSON.stringify(out));
         "fit70": ["remote", "both"],                 # not scored yet still shows ...
         "fit70hide": ["remote"],                     # ... unless "No score yet" is Hide
         "pay250": ["remote", "both", "nowhere"],     # no listed pay still shows
-        "week": ["remote", "both", "nowhere"],       # posted within 3 days; no date still shows
+        "week": ["remote", "both", "nowhere"],       # posted within 3 days; no date and no ingest time shows
         "all": ["remote", "both"],
         "boards": ["remote", "both", "nowhere"],     # any of its sources; none kept isn't hidden
         "yours": ["both", "nowhere"],

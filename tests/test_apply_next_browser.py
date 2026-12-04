@@ -183,8 +183,9 @@ def test_the_cards_follow_the_order_and_what_is_held_back_or_not_now_is_still_sa
         "Pay above your floor; 1 application already in flight at Acme; a weaker role there, so it ranks lower")
     expect(said[GLOBEX_OLD].locator(".an-why")).to_have_text(
         "You know 3 people there; location needs an exception; pay under your floor; check it is still open")
-    # an undated, unscored posting says so
-    expect(said[HOOLI].locator(".an-why")).to_have_text("Posting date unknown; pay not posted; not scored yet")
+    # an undated, unscored posting says so: the date in its meta line, the rest in its reason
+    expect(said[HOOLI].locator(".posted.undated")).to_have_text("date unknown")
+    expect(said[HOOLI].locator(".an-why")).to_have_text("Pay not posted; not scored yet")
     # not now: its own heading, with the reason on the card
     expect(page.locator(".an-sep h3")).to_have_text("Not now")
     expect(page.locator(".an-sep p")).to_have_text("Left out of the order, each with its reason.")
@@ -211,12 +212,13 @@ def test_a_card_says_the_postings_age_once_in_its_meta_line_not_again_in_its_rea
     expect(said[GLOBEX_ML].locator(".an-why")).to_have_text("You know 3 people there; pay range reaches your floor")
     expect(said[INITECH].locator(".an-why")).to_have_text("You know 1 person there; pay above your floor")
     expect(said[GLOBEX_OLD].locator(".posted")).to_have_text("90d ago")
-    # a posting with no date has no age in its meta line, so its reason keeps saying so
-    expect(said[HOOLI].locator(".posted")).to_have_count(0)
+    # a posting with no date says that in its meta line, and its reason doesn't say it again
+    expect(said[HOOLI].locator(".posted")).to_have_text("date unknown")
+    assert "date unknown" not in said[HOOLI].locator(".an-why").inner_text().lower()
     for key, card in said.items():
         why = card.locator(".an-why").inner_text()
         assert not why.startswith(("; ", " ")) and why[:1].isupper(), (key, why)
-        if card.locator(".posted").count():
+        if card.locator(".posted:not(.undated)").count():
             assert not age.search(why), (key, why)
             assert len(age.findall(card.inner_text())) == 1, (key, card.inner_text())  # the meta line's, once
     said[GLOBEX_ML].scroll_into_view_if_needed()

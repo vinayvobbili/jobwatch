@@ -487,7 +487,7 @@ def cmd_score(args, cfg, store):
             return
     else:
         todo = unscored(cfg, store)
-    todo = todo[:args.limit] if args.limit else todo
+    todo = todo[:args.limit] if args.limit is not None else todo
     if not todo:
         print("Every job on Today has a fit score.")
         return
@@ -1238,7 +1238,7 @@ def cmd_show(args, cfg, store):
     fit = (store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id))
            if scorable(job) and cfg.resume and cfg.resume.is_file() else None)
     # Why a job that came in isn't on Today: the first filter it fails.
-    if hidden := rejection(job, cfg.filters_for(job), fit):
+    if hidden := rejection(job, cfg.filters_for(job), fit, first_seen=rec.get("first_seen")):
         print(hidden_line(*hidden))
     if not scorable(job):
         print(f"{MANY_ROLES[1]}.")
@@ -3161,8 +3161,22 @@ def _tracking(p: argparse.ArgumentParser):
                    "none clears it")
 
 
+def _at_least(lowest: int):
+    """An argparse type for how many jobs to score or list: a whole number, `lowest` or more. A 0 where it would
+    read as "no limit", or a negative number cutting from the end of a list, is refused before anything is spent."""
+    def number(text: str) -> int:
+        try:
+            n = int(text)
+        except ValueError:
+            n = None
+        if n is None or n < lowest:
+            raise argparse.ArgumentTypeError(f"a whole number, {lowest} or more, not {text!r}")
+        return n
+    return number
+
+
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="jobwatch", description="Run jobwatch alone to open the app in your browser. "
+    ap = argparse.ArgumentParser(prog="jobwatch",description="Run jobwatch alone to open the app in your browser. "
                                  "Watch company job boards (Greenhouse, Lever, "
                                  "Ashby, Workable, Workday, Eightfold, Jibe, Rippling, Google Careers, Amazon, "
                                  "Oracle Recruiting Cloud, SmartRecruiters, Avature, iCIMS, Jobvite, Comeet, Gem, "
@@ -3230,12 +3244,12 @@ def build_parser() -> argparse.ArgumentParser:
     for name, func, help_ in (("digest", cmd_digest, "ranked list of new matching jobs"),
                               ("run", cmd_run, "fetch, then digest (for a daily schedule)")):
         p = sub.add_parser(name, help=help_)
-        p.add_argument("--score", type=int, default=None, metavar="N",
-                       help="score the N most relevant unscored jobs with shortlist-ai (default: config)")
+        p.add_argument("--score", type=_at_least(0), default=None, metavar="N",
+                       help="score the N most relevant unscored jobs with shortlist-ai (0: none; default: config)")
         p.add_argument("--all", action="store_true", help="every matching job: past the top display.today, and "
                        "those already shown in an earlier digest")
         p.add_argument("--peek", action="store_true", help="don't mark the listed jobs as shown")
-        p.add_argument("--limit", type=int, default=None, metavar="N",
+        p.add_argument("--limit", type=_at_least(1), default=None, metavar="N",
                        help="list the top N (default: display.today in the watchlist, 10 unless set)")
         p.add_argument("--company", default="", metavar="NAME",
                        help="only this company's jobs (its name or board), best first: to pick among its roles")
@@ -3259,8 +3273,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true",
                    help="with KEY: score it even though its posting is closed or being checked, or it has a score "
                    "already; one call, your choice")
-    p.add_argument("--limit", type=int, default=None, metavar="N", help="stop after N jobs")
-    p.add_argument("--context", choices=config.SCORE_CONTEXTS, default=None,
+    p.add_argument("--limit", type=_at_least(1), default=None, metavar="N", help="stop after N jobs")
+    p.add_argument("--context",choices=config.SCORE_CONTEXTS, default=None,
                    help="what the scorer reads about you this time (default: scoring.context in the watchlist): "
                    "resume, resume_facts or resume_facts_stories; see `jobwatch scores --show-context`")
     p.add_argument("--dry-run", action="store_true",
@@ -3276,7 +3290,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--rescore", type=float, nargs="?", const=0, default=None, metavar="MIN",
                    help="score again, best first, Today's and queued jobs whose score another model made (the other "
                    "backend, a fallback, or before scores said who made them), scoring at least MIN; no daily limit")
-    p.add_argument("--compare", type=int, default=0, metavar="N",
+    p.add_argument("--compare", type=_at_least(1), default=0, metavar="N",
                    help="score N already-scored jobs again (lowest to highest score) with --backend/--model and "
                    "show the old and new scores side by side; nothing is saved")
     p.add_argument("--stored-by", default=None, metavar="BACKEND",

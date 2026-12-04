@@ -47,13 +47,14 @@ class Pass(NamedTuple):
         return [v for v in self.verdicts if v.status in statuses]
 
 
-def _rejection(job: Job, f: Filters, fits: dict[str, dict]) -> tuple[str, str] | None:
+def _rejection(job: Job, f: Filters, fits: dict[str, dict], first_seen: str) -> tuple[str, str] | None:
     """filters.rejection with the job's stored fit score, read only when it can matter: min_fit is the last rule, so
     a job turned away by another is judged without it, and reading a score (its gaps, tiers and story fit worked
     out) costs about a millisecond a job, most of the table's time when only a few hundred jobs get that far."""
-    r = rejection(job, f, None)
+    r = rejection(job, f, None, first_seen=first_seen)
     if r is None and f.min_fit:
-        r = rejection(job, f, getattr(fits, "for_min_fit", fits.get)(job.key))   # Scores: just what min_fit reads
+        fit = getattr(fits, "for_min_fit", fits.get)(job.key)   # Scores: just what min_fit reads
+        r = rejection(job, f, fit, first_seen=first_seen)
     return r
 
 
@@ -62,11 +63,11 @@ def judge_rows(cfg: Config, fits: dict[str, dict], rows: Iterable[tuple[Job, dic
     out = []
     for job, rec in rows:
         f = cfg.filters_for(job)
-        r = _rejection(job, f, fits)
+        r = _rejection(job, f, fits, rec["first_seen"])
         name = alone = None
         if r and r[0] == "company":
             name = excluded_company(job, f.exclude_companies)
-            alone = not _rejection(job, replace(f, exclude_companies=[]), fits)
+            alone = not _rejection(job, replace(f, exclude_companies=[]), fits, rec["first_seen"])
         out.append(Verdict(job.key, rec["status"], job.source, rec["first_seen"], job.age_days(),
                            r[0] if r else None, r[1] if r else None, name, bool(alone)))
     return out

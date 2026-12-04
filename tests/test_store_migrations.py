@@ -49,6 +49,7 @@ BASE = {
     "interview_rounds": "id key kind state day time length who mode outcome note source created_at",
     "round_declined": "key day kind why at",
     "story_evidence": "key result checked_at",
+    "place_by_hand": "key locations remote set_at",
     "merged_keys": "old new at",
     "score_stale": "key marked_at reason",
     "score_kept": "family adopted kept_at",

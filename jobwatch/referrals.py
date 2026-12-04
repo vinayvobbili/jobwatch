@@ -32,7 +32,8 @@ def _marked_closed(cfg: Config, store: Store, known) -> dict[str, tuple]:
         title, cfg.filters_for(Job(source=source, company=company, id="", title=title, url="")))
     return {job.key: (job, rec)
             for job, rec in store.board_rows(boards, ("new", "shown"), closed_only=True, title_ok=passes)
-            if closed_state(rec) != "closed" and not reject_reason(job, cfg.filters_for(job))}
+            if closed_state(rec) != "closed"
+            and not reject_reason(job, cfg.filters_for(job), first_seen=rec.get("first_seen"))}
 
 
 def view(cfg: Config, store: Store) -> dict:

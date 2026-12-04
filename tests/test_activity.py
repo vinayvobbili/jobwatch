@@ -175,7 +175,7 @@ def test_a_strong_fit_is_news_only_once_and_only_for_a_job_you_would_see(tmp_pat
     watch.score_entries(cfg, store, [first], progress=lambda m: None)
     assert not store.activity()[0]["notable"]  # 85: it was strong already
     with monkeypatch.context() as m:
-        m.setattr(watch, "rejection", lambda job, f, fit=None: ("place", "location"))
+        m.setattr(watch, "rejection", lambda job, f, fit=None, **kw: ("place", "location"))
         watch.score_entries(cfg, store, [other], progress=lambda m: None)
     assert not store.activity()[0]["notable"]  # 90, but Today doesn't show it
     store.save_score(other.job.key, watch.resume_id(cfg.resume, cfg.prompts), {"score": 10})

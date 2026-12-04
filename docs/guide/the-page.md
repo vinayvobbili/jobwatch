@@ -48,7 +48,9 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   company filter always look through all of them. Today opens on **Posted within 7d**, so a posting older than
   a week stays out of the picks until you widen it (14d or Any; the header says how many it hides, and an empty
   Today offers the widening); a choice you make there is kept in this browser, **Clear filters** goes back to 7d,
-  and `display.today_defaults.posted` in the watchlist changes the default. **Best fit** also marks a posting
+  and `display.today_defaults.posted` in the watchlist changes the default. A posting with no date says **date
+  unknown** on its card; it can't be newer than the day jobwatch first saw it, so that day is what Posted within
+  goes by: a recent one shows, one first seen before the window doesn't. **Best fit** also marks a posting
   down for its age: its fit score and badge don't change, but its place in the order does. Nothing is marked
   down for the first 7 days, then 0.5 points a day come off, so a 30-day-old posting needs about 11 points
   more fit than a fresh one to rank above it, and a posting over 120 days old lists below every younger one;

@@ -2,8 +2,9 @@
 it is wrong (an on-site job tagged remote by a search for "remote").
 
 Only a job added by hand or from an alert or a list: a board's job takes its place from the board at every fetch. The
-places given replace the job's; --onsite takes the remote tag and any "(Remote)" off, and a later alert never puts it
-back. The key, status, notes, text and score stay; a note says what the place was."""
+places given replace the job's; --onsite takes the remote tag and any "(Remote)" off. What you set holds: no later
+alert, page or merge puts the old place back, nor does a process still running an older jobwatch (Store.set_place).
+The key, status, notes, text and score stay; a note says what the place was."""
 
 from __future__ import annotations
 
@@ -29,7 +30,7 @@ def set_place(store: Store, key: str, places: list[str] | tuple[str, ...] = (), 
     now = split_locations(*places) if places else list(job.locations)
     if remote is False:
         now = [q for p in now if (q := _TAG.sub("", p).strip()) and q.lower() != "remote"]
-    store.set_place(job.key, now, remote)
+    store.set_place(job.key, now if places or now != job.locations else None, remote)
     job, _ = store.find(job.key)
     said = _said(job.places, job.remote)
     if said == was:

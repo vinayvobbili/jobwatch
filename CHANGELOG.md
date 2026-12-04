@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Fixed: **a place corrected with `jobwatch place` could come back wrong**: a process still running an older jobwatch,
+  or a copy of the job read before the correction, wrote the remote tag back. What you set by hand is now held in the
+  state file itself, against every later write. `jobwatch text-gaps` also lists a job a LinkedIn alert tagged after it
+  first came in another way.
+- Fixed: **Posted within let every job with no posting date through, under any window.** Such a job can't be newer than
+  the day jobwatch first saw it, so that day now counts, for Today's chip, the morning brief and
+  `filters.max_age_days`; its card says **date unknown** beside the place (a queued card's reason line no longer
+  repeats it).
+- Fixed: **`jobwatch score --limit 0` scored everything due**, paid calls included, and so did `score --compare 0`.
+  Both are now refused before anything is scored or changed, as is a negative number there or in `digest --score`
+  (where it scored all but that many). `digest --limit 0`, which listed every job and marked them all shown, is
+  refused too.
+
 - New: **agy can write follow-up, thank-you and contact-note drafts when Claude can't** (`reply: {followup_agy:
   true}`, off unless set). The order is Claude, then agy, then the local model. agy is given exactly the allowlist
   text Claude is given, runs in an empty folder with every tool denied for that call, and a failure or timeout falls

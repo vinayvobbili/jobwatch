@@ -1407,11 +1407,12 @@ def _matching(cfg: Config, store: Store, statuses: tuple[str, ...],
         fit = fits.get(job.key)
         f = cfg.filters_for(job)
         judged = None if redo_passes and fit and (fit.get("fallback") or marked(fit)) else fit
-        reason, same = reject_reason(job, f, judged), None
+        seen = record.get("first_seen")
+        reason, same = reject_reason(job, f, judged, first_seen=seen), None
         # A req applied to that ended and is now posted again (see dupes.Match.back) may keep its first posted
         # date: its age doesn't count against it.
         if reason and reason.startswith("posted") and (same := index.match(job, record)) and same.back:
-            reason = reject_reason(job, replace(f, max_age_days=None), judged)
+            reason = reject_reason(job, replace(f, max_age_days=None), judged, first_seen=seen)
         if reason:
             kind = reason.split()[0]  # title, department, location, pay, posted, fit
             rejected[kind] = rejected.get(kind, 0) + 1
@@ -1955,7 +1956,8 @@ def news(cfg: Config, e: Entry, fit: dict, before: dict | None) -> bool:
     haven't queued, applied to or skipped, strong for the first time. A re-score of a job that was already strong
     (the fallback's score done again by the backend, say) isn't news, and nor is a job your filters hide."""
     return (fit.get("score", 0) >= STRONG_FIT and (before or {}).get("score", 0) < STRONG_FIT
-            and e.record.get("status", "new") in ("new", "shown") and not rejection(e.job, cfg.filters_for(e.job), fit))
+            and e.record.get("status", "new") in ("new", "shown")
+            and not rejection(e.job, cfg.filters_for(e.job), fit, first_seen=e.record.get("first_seen")))
 
 
 def asked_line(asked: str) -> str:

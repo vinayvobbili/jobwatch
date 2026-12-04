@@ -116,6 +116,15 @@ class Job:
         now = now or datetime.now(UTC)
         return max(0, (now - self.posted).days)
 
+    def least_age_days(self, first_seen: str | None, now: datetime | None = None) -> int | None:
+        """The youngest the posting can be, in days: its age, or for one with no posting date the days since
+        jobwatch first saw it (`first_seen`, the record's): it can't have been posted after that. None when
+        neither is known. What "posted within" goes by; it is not a posting date, and is never shown as one."""
+        if self.posted or not first_seen:
+            return self.age_days(now)
+        now = now or datetime.now(UTC)
+        return max(0, (now - datetime.fromisoformat(first_seen)).days)
+
     def to_text(self) -> str:
         """The posting as one document: what a scorer (or a person tailoring a resume) reads."""
         head = [f"# {self.title}", f"Company: {self.display_company}"]

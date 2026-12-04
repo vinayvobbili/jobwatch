@@ -203,7 +203,7 @@ def _freshness(entry: Entry, now: datetime) -> tuple[int, Reason | None, int | N
     seen = _stamp(entry.record.get("first_seen"))
     tracked = max(0, (now - seen).days) if seen else 0
     band = UNKNOWN_BAND if tracked <= BANDS[3] else len(BANDS) - 1
-    return band, Reason("fresh", "posting date unknown"), None
+    return band, Reason("fresh", "posting date unknown", age=True), None  # the card's meta line says "date unknown"
 
 
 def _pay(entry: Entry, floor: int) -> tuple[int, Reason | None]:

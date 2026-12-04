@@ -118,7 +118,8 @@ jobwatch place KEY "Boulder, CO" "Tempe, AZ" --onsite --reason "from the posting
 jobwatch place KEY --onsite                    # keep the places, take the remote tag off
 ```
 
-A job set `--onsite` is never tagged remote again by a later alert, and a dated note says what the place was.
+What you set holds: no later alert, page or merge puts the old place back, nor does a part of jobwatch still running
+an older version (an MCP server left open). A dated note says what the place was.
 `jobwatch text-gaps` lists the jobs tagged remote on a LinkedIn alert's word alone while naming a city.
 
 ### Changing a job's title

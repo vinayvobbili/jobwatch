@@ -410,9 +410,12 @@ def kept_open(job: Job) -> bool:
     return bool(src) and not src.many_companies
 
 
-def rejection(job: Job, f: Filters, fit: dict | None = None, client: bool = True) -> tuple[str, str] | None:
+def rejection(job: Job, f: Filters, fit: dict | None = None, client: bool = True,
+              first_seen: str | None = None) -> tuple[str, str] | None:
     """(which filter, why) for a job that fails the filters, or None if it passes. client=False leaves out the
-    "client not named" rule (suggest.py counts an agency's rows to say why its board isn't watched).
+    "client not named" rule (suggest.py counts an agency's rows to say why its board isn't watched). first_seen:
+    when jobwatch first recorded the job, for max_age_days on a posting with no date (Job.least_age_days); a job
+    just read, not recorded yet, has none.
     The filter is one of KINDS:
     ("company", "company 'Initech'"), ("title", "title"), ("excluded", "title matches 'manager'"),
     ("excluded", "text matches 'red team'"), ("place", "location"), ("place", "remote only in CA, NV"),
@@ -437,9 +440,10 @@ def rejection(job: Job, f: Filters, fit: dict | None = None, client: bool = True
             return "pay", "pay not listed"
     elif f.min_salary and (job.salary_max or job.salary_min) < f.min_salary:
         return "pay", f"pay {job.pay()}"
-    if f.max_age_days is not None and not kept_open(job) and (age := job.age_days()) is not None \
+    if f.max_age_days is not None and not kept_open(job) and (age := job.least_age_days(first_seen)) is not None \
             and age > f.max_age_days:
-        return "age", f"posted {age} days ago"
+        return "age", f"posted {age} days ago" if job.posted else \
+            f"posted at least {age} days ago (no posting date: first seen then)"
     # story_score: the fit with your stories, there only when display.story_fit counts them (storyfit.annotate)
     if f.min_fit and fit and fit.get("score") is not None and fit.get("story_score", fit["score"]) < f.min_fit:
         return "fit", f"fit {fit['score']:.0f}/100" + (f" ({fit['story_score']:.0f} with your stories)"
@@ -461,9 +465,10 @@ def hidden_short(kind: str, why: str) -> str:
     return kind if why in _PLAIN_WHY else why
 
 
-def reject_reason(job: Job, f: Filters, fit: dict | None = None, client: bool = True) -> str | None:
-    """Why the job fails the filters, or None if it passes. client=False leaves out the "client not named" rule."""
-    r = rejection(job, f, fit, client)
+def reject_reason(job: Job, f: Filters, fit: dict | None = None, client: bool = True,
+                  first_seen: str | None = None) -> str | None:
+    """Why the job fails the filters, or None if it passes. client and first_seen: see rejection."""
+    r = rejection(job, f, fit, client, first_seen)
     return r[1] if r else None
 
 

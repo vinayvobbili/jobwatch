@@ -517,6 +517,7 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
 .src-name { overflow: hidden; text-overflow: ellipsis; }
 .src-more { font-weight: 650; cursor: help; }
 .ingested { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: help; }
+.posted.undated { white-space: nowrap; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
 .seen-from .val { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .cs-row .origin, .snoozed-row .origin { margin: 0; }
 /* the title always leads its line and starts at the same spot on every card; the chips (new, closed, Already queued,
@@ -5379,6 +5380,22 @@ function age(days) {
   if (days === null || days === undefined) return "";
   return days === 0 ? "posted today" : `posted ${days}d ago`;
 }
+// The youngest a posting can be, in days: its age, or for one with no posting date the whole days since jobwatch
+// first saw it (`ingested`): it can't have been posted after that. Posted within goes by this (Job.least_age_days).
+function leastAge(job) {
+  if (job.age_days != null) return job.age_days;
+  const at = Date.parse(job.ingested);
+  return Number.isNaN(at) ? null : Math.max(0, Math.floor((Date.now() - at) / 86400000));
+}
+// A card's "date unknown", for a posting that gives no date (age_days null; a list that sends no age says nothing).
+function undated(job) {
+  if (job.age_days !== null) return null;
+  const days = leastAge(job);
+  return h("span", { class: "posted undated", title: "Posting date unknown: the posting gives none." +
+    (days === null ? "" : ` jobwatch first saw it ${exactTime(job.ingested)}` +
+      (days ? `, so it is at least ${days} day${days === 1 ? "" : "s"} old` : "") + ", and Posted within goes by that.") },
+    "date unknown");
+}
 
 // "just now", "12 min ago", "2 h ago", "3 days ago", from an ISO time.
 function ago(iso) {
@@ -6609,7 +6626,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   const meta = [h("b", { class: "co", title: `See everything at ${job.company}`, role: "link", tabindex: 0,
     onclick: () => openCompany(job.company),
     onkeydown: e => { if (e.key === "Enter") openCompany(job.company); } }, job.company), placeItem(job.locations),
-    age(job.age_days) ? h("span", { class: "posted", title: age(job.age_days) }, age(job.age_days).replace(/^posted /, "")) : null,
+    age(job.age_days) ? h("span", { class: "posted", title: age(job.age_days) }, age(job.age_days).replace(/^posted /, "")) : undated(job),
     postedAs(job), altLink(job)]
     .filter(Boolean);
   // The title always leads its line, at the same spot on every card (muscle memory): the chips (the company page's stage,
@@ -9839,10 +9856,11 @@ const fromSource = (j, value) => !value || value === "any" || !j.sources?.length
   j.sources.some(s => SOURCE_KINDS.find(k => k[0] === value)?.[2].includes(s.kind));
 function quickNarrow(j, v) {
   const where = j.where || [];  // a server from before `where` sends none
+  const old = v.posted ? leastAge(j) : null;  // no posting date: it counts from the day jobwatch first saw it
   return roleShown(j, v) && fromSource(j, v.source) && (v.where === "any" || !where.length || where.includes(v.where)) &&
     (!v.fit || (j.fit ? fitValue(j.fit) >= v.fit : v.noScore !== "hide")) &&  // not scored yet: shows unless set to Hide
     payShown(j, v) &&
-    (!v.posted || j.age_days == null || j.age_days <= v.posted);  // no posting date: still shows
+    (old === null || old <= v.posted);
 }
 // Jobs per company among the ones the other filters (search, keywords, quick narrowing) let through: a company's
 // count is what picking it shows. `into` is refilled in place, since the Companies list keeps reading it.
@@ -10044,7 +10062,8 @@ function drawTodayPage(d, state) {
     h("div", { class: "hint", style: "margin-top:8px",
       title: "Jobs no source has any pay figure for: hidden while a pay chip is on (Hide, the default), or shown after the ones with a figure (Show)" }, "No pay clue"),
     segmented([["show", "Show"], ["hide", "Hide"]], v.noClue, k => { v.noClue = k; remember("today.noclue", k); drawToday(); }),
-    h("div", { class: "hint", style: "margin-top:8px", title: "Jobs with no posting date still show" }, "Posted within"),
+    h("div", { class: "hint", style: "margin-top:8px",
+      title: "A job with no posting date counts from the day jobwatch first saw it (it can't be newer than that): it shows only while that is within the window" }, "Posted within"),
     segmented(POSTED.some(([n]) => n === v.posted) ? POSTED
       : [...POSTED, [v.posted, `${v.posted}d`]].sort((a, b) => a[0] - b[0]), v.posted, k => setPosted(k, false)),
     sourceFilter());

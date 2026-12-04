@@ -7,7 +7,7 @@ Three gaps, each found from what jobwatch already has (no network, no model):
   place   the job is tagged remote, and its text ties it to the company's offices (filters.remote_tied): "within
           commuting distance of any of our offices", "join our team in our Boulder or Tempe offices". Never changed:
           the card's advice says to confirm first, and the person decides.
-  alert   the job came from a LinkedIn alert, is tagged remote and names a city, and neither its places, its title nor
+  alert   a LinkedIn alert named the job, it is tagged remote and names a city, and neither its places, its title nor
           its text says remote: only the alert's search did. Never changed: `jobwatch place KEY --onsite` for one
           the posting shows is on-site.
 
@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from . import origin
 from .filters import rejection, remote_tied
 from .models import Job
 from .store import MANUAL, Store
@@ -62,7 +63,7 @@ def scan(cfg, store: Store, statuses: tuple[str, ...] = STATUSES, every: bool = 
         if not job.description.strip():
             continue
         f = cfg.filters_for(job)
-        if not every and rec["status"] != "queued" and rejection(job, f):
+        if not every and rec["status"] != "queued" and rejection(job, f, first_seen=rec.get("first_seen")):
             continue
         out.looked += 1
         if job.salary_min is None and (pay := parse_pay(job.description)):
@@ -77,9 +78,10 @@ def scan(cfg, store: Store, statuses: tuple[str, ...] = STATUSES, every: bool = 
 
 
 def only_an_alert_says_remote(job: Job, rec: dict) -> bool:
-    """A job tracked from a LinkedIn alert, tagged remote and naming a city, with nothing of its own saying remote:
-    the alert's search is all there is for the tag."""
-    return bool(job.source == MANUAL and job.remote and rec.get("via") == "linkedin-alert" and cities(job.locations)
+    """A job a LinkedIn alert named (first, or after it came another way), tagged remote and naming a city, with
+    nothing of its own saying remote: the alert's search is all there is for the tag."""
+    return bool(job.source == MANUAL and job.remote and cities(job.locations)
+                and any(e["via"] == "linkedin-alert" for e in origin.sightings(job, rec))
                 and not any(is_remote(p) for p in job.locations) and not remote_title(job.listed_title)
                 and not _TEXT_REMOTE.search(job.description))
 

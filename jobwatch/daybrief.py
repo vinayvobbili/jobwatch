@@ -147,7 +147,8 @@ def facts(cfg: Config, store: Store, now: datetime | None = None) -> Facts:
         # what Today opens on: no copy of a job acted on, nothing under the Fit chip or too old for Posted within
         if e.duplicate or cfg.age_decay.aged_out(age) or (cfg.today_fit and (fit is None or fit < cfg.today_fit)):
             continue
-        if cfg.today_posted and age is not None and age > cfg.today_posted:
+        least = j.least_age_days(e.record["first_seen"])  # no posting date: no newer than the day first seen
+        if cfg.today_posted and least is not None and least > cfg.today_posted:
             older = cfg.today_posted
             continue
         match = Match(j.title, j.display_company, fit)

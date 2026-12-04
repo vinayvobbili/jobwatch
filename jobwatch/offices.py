@@ -90,7 +90,8 @@ def remote_offers(cfg: Config, store: Store) -> list[tuple]:
     out = []
     for job, rec in store.iter_jobs():
         f = cfg.filters_for(job)
-        if (offer := remote_offered(job, f)) and not office_nearby(job, f) and rejection(job, f) is None:
+        if (offer := remote_offered(job, f)) and not office_nearby(job, f) \
+                and rejection(job, f, first_seen=rec.get("first_seen")) is None:
             out.append((job, rec, offer))
     return out
 
