@@ -43,6 +43,21 @@ def tones(page) -> int:
     return page.evaluate("__audio.tones.length")
 
 
+ROLLED_OUT_JS = """s => {
+  const say = document.querySelector(s).closest(".pip-say");
+  return say.hasAttribute("data-open") && say.getAnimations({ subtree: true }).every(a => a.playState !== "running");
+}"""
+
+
+def press_speaker(page):
+    """Hover Pip and press the speaker once the bubble has rolled out. Clicked while it still moves, Playwright retries
+    with other scroll positions, one of which puts the speaker under the sticky header: the pointer leaves Pip, the
+    bubble shuts and the click never lands."""
+    page.locator(PIP).hover()
+    page.wait_for_function(ROLLED_OUT_JS, arg=MUTE)
+    page.locator(MUTE).click()
+
+
 def test_nothing_makes_a_sound_until_pip_is_clicked(opened):
     page = opened()
     page.locator(f"{HEAD} h1").click()
@@ -120,7 +135,7 @@ def test_the_speaker_in_the_bubble_mutes_pip_and_it_is_remembered(opened):
     expect(mute).to_have_attribute("aria-pressed", "true")
     page.locator(PIP).hover()                                                       # the bubble rolls out
     expect(mute).to_have_accessible_name("Pip's sounds")
-    mute.click()
+    press_speaker(page)
     expect(mute).to_have_attribute("aria-pressed", "false")
     expect(mute).to_have_attribute("title", "Pip is muted: click for sounds")
     page.locator(PIP).click()
@@ -153,11 +168,21 @@ def test_settings_mute_it_beside_the_mascot_setting(opened, name, look):
     page.keyboard.press("Escape")
     page.evaluate("window.scrollTo(0, 0)")                       # out from under the sticky header, which takes clicks
     page.mouse.move(0, 400)
-    page.locator(PIP).hover()                                                        # the bubble rolls out again
-    page.locator(MUTE).click()                                                       # the bubble's speaker says it too
+    press_speaker(page)                                                              # the bubble's speaker says it too
     expect(field.locator("button.on")).to_have_text("On")
     field.scroll_into_view_if_needed()
     snap(page, f"pip-sounds-settings-{name}")
+
+
+@pytest.mark.parametrize("lasts", ["1.5s", "1.7s"])  # without the wait, both fail the way CI did
+def test_the_speaker_is_pressed_only_once_a_slow_bubble_has_rolled_out(opened, lasts):
+    """A busy runner draws the roll-out over many frames; here it is made slow on purpose."""
+    page = opened("settings")
+    page.locator("#set-tab-today").click()
+    page.add_style_tag(content=f".pip-head .pip-say[data-open] {{ transition: transform {lasts} linear, visibility 0s"
+                               " !important; }")
+    press_speaker(page)
+    expect(page.locator(MUTE)).to_have_attribute("aria-pressed", "false")
 
 
 def test_a_hidden_mascot_makes_no_sound(opened):
