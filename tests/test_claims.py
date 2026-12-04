@@ -45,6 +45,13 @@ def test_only_claims_are_traced_not_the_greeting_the_close_or_what_comes_next():
     assert claims.sentences(letter) == ["I designed a fraud-review agent system at Globex."]
 
 
+def test_a_look_ahead_that_also_claims_what_was_done_is_traced():
+    """The bug: "excited" (or would, will, eager) took a sentence out of the check, and with it the claim it made."""
+    sentence = "I'm excited to bring the fraud-review agent system I deployed in production to Initech."
+    assert claims.sentences(f"Hello Initech team,\n\n{sentence}\n\nSincerely,") == [sentence]
+    assert any("deployed, in production" in f for f in flags_of(sentence))
+
+
 def test_a_claim_as_strong_as_its_line_has_no_flags():
     assert flags_of("I designed a fraud-review agent system in which one local model plays five reviewer roles.") == []
     assert flags_of("I lead the data platform for fraud operations and set its architecture.") == []
@@ -66,6 +73,12 @@ def test_a_number_from_one_line_put_on_another_lines_work_is_flagged():
     got = flags_of("My fraud-review agent system, in which one local model plays five reviewer roles, was "
                    "backtested on 9,000+ labeled cases.")
     assert any("puts 9000 on work" in f or "joins separate lines" in f for f in got), got
+
+
+def test_a_number_no_line_carries_is_flagged_on_your_own_work():
+    """The bug: a number only the posting gives ("12 years") passed as yours when the rest of the sentence traced."""
+    got = flags_of("I bring 12 years of designing fraud-review agent systems where one local model plays five roles.")
+    assert any("12, which no line" in f for f in got), got
 
 
 def test_a_claim_with_nothing_behind_it_is_flagged():

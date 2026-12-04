@@ -789,7 +789,8 @@ jobwatch answers                     # each distinct question once, with its lat
 
 The MCP tool is `find_past_answers`.
 
-A password, passcode, one-time code, security answer, social security number or card number is never saved, and one an
+A password, passcode, one-time code, security answer, social security, passport or driver's license number, bank
+account or routing number, or card number is never saved, and one an
 earlier version saved is shown as hidden. To find and delete those (backups made earlier still hold them):
 
 ```

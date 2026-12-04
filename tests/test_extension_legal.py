@@ -37,6 +37,17 @@ WORDINGS = {
     "Have you ever required visa sponsorship?": LEFT,
     "Are you currently on a visa?": LEFT,
     "Do you require tuition sponsorship?": LEFT,
+    # "may you work" asked as "will you be able to", around a need for sponsorship: read as the sponsorship question,
+    # a "No" (no sponsorship needed) answered "I won't be able to work"
+    "Will you be able to work in the US with no sponsorship required?": LEFT,
+    "Would you be able to work in Freedonia free of any sponsorship requirement?": LEFT,
+    "Do you have the ability to work here with no visa sponsorship needed?": LEFT,
+    "Is sponsorship not required for you to work in the US?": LEFT,
+    "Select No if you will require visa sponsorship now or in the future": LEFT,
+    "Answer Yes only if you do not need sponsorship": LEFT,
+    "Will you require visa sponsorship now or in the future? Please answer yes or no.": NEEDS,
+    "Will you be able to provide proof of eligibility to work in the US?": MAY,
+    "Will you now or in the future require sponsorship for employment visa status (e.g. H-1B)?": NEEDS,
     # no legal question at all
     "How many years of experience do you have with Visa's card network?": OTHER,
     "Which sponsor of a project did you report to?": OTHER,

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Fixed: **a "may you work" question worded around sponsorship was read as the sponsorship question** ("Will you be
+  able to work in the US with no sponsorship required?", "free of any sponsorship requirement", "Select No if you
+  will require sponsorship"), so the extension could fill No (no sponsorship needed) where No says "I can't work
+  here", and `jobwatch legal-answers` called that answer right. These wordings are now left for you to answer.
+- Fixed: **passport, driver's license, bank account and routing number fields were read and kept** with an
+  application, and offered back to the next form's same question. They are now treated like password and social
+  security fields: never read, kept or offered, masked where an earlier version kept one, and listed and removed by
+  `jobwatch secret-answers`.
+- Fixed: **the cover letter claim check let two kinds of claim through**: a sentence that also looks ahead ("I'm
+  excited to bring the platform I deployed in production") was skipped as a look ahead, and a number no line of your
+  resume or stories carries (the posting's "12 years") passed on your own work when the rest of the sentence traced.
+  Both are now flagged, and a draft writes them again from your resume or cuts them.
 - New: **Apply in the Prepare (Review) dialog**, the next step once the package is ready: the card's own button, opening
   the application form in a new tab with the dialog left open. Until then it reads "Apply anyway" and says why.
 - New: **`jobwatch legal-answers`** checks the work authorization, sponsorship and visa answers kept with your sent

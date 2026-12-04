@@ -27,6 +27,8 @@ CASES = [
         "Security question", "Secret answer", "PIN", "Social Security Number", "Last 4 digits of your SSN",
         "What is your social security number?", "National Insurance number", "Social Insurance Number",
         "Tax ID number", "Credit card number", "Card number", "CVV", "Card expiry",
+        # national ID and bank numbers too: read, kept and offered back to the next form before
+        "Passport number", "Driver's License Number", "Bank account number", "Routing number", "IBAN",
         "Password: at least eight characters with one capital letter, one number and one symbol, and none of your last five passwords",
     )],
     *[({"question": q}, False) for q in (
@@ -34,6 +36,7 @@ CASES = [
         "How would you design a one-time password service?", "Passwordless authentication tools used",
         "Do you hold a security clearance?", "Pin code", "Notice period", "Postal code", "Zip code", "Email",
         "Why do you want to work here?", "Employee referral code", "Credit hours completed",
+        "Do you have a valid driver's license?", "Do you hold a valid passport?",
         "Tell us about a time you found a leaked password in a repository and what you did next for the team that owned it",
     )],
     ({"question": "Anything", "type": "password"}, True),

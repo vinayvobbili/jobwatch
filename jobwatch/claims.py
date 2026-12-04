@@ -40,6 +40,10 @@ _FIRST_PERSON = re.compile(r"\b(?:I|I'm|I’m|I've|I’ve|I'd|I’d|my|me|we|our
 # A sentence about what comes next, not about what was done: not a claim to trace (unless it carries a number).
 _INTENT = re.compile(r"\b(?:would|will|could|look forward|ready to|eager|excited|hope|like to|love to|glad to|"
                      r"happy to|thank|interested in|drawn to|appeals to|want to|am applying)\b", re.I)
+# ...but one that also says what was done in a strong word ("I'm excited to bring the platform I deployed in
+# production") still makes that claim, and is traced.
+_DONE = re.compile(r"\b(?:deployed|shipped|rolled out|adopted|launched|led|architected|owned|managed|headed|"
+                   r"spearheaded|scaled|in production|at scale|(?:enterprise|company|org)[- ]wide)\b", re.I)
 _CLOSING = re.compile(r"^(?:sincerely|best|regards|kind regards|best regards|thank you|thanks|cheers|warmly)\b[,.]?",
                       re.I)
 _TEAM = re.compile(r"\b(?:for|with|by|to|across|from)\s+(?:the|our|their|its|a|an|your)\s+((?:[\w&/()-]+\s+){1,4}?)"
@@ -138,7 +142,7 @@ def _claims(letter: str) -> list[tuple[str, str]]:
         for s in (x.strip() for x in _SENTENCE.split(para)):
             if s and not _CLOSING.match(s) and len(tokens(s)) >= 3:
                 numbered = bool(_numbers(s))
-                if (_FIRST_PERSON.search(s) or numbered) and (numbered or not _INTENT.search(s)):
+                if (_FIRST_PERSON.search(s) or numbered) and (numbered or not _INTENT.search(s) or _DONE.search(s)):
                     out.append((s, before))
             before = s
     return out
@@ -195,6 +199,10 @@ def trace(sentence: str, index: Index) -> dict:
     if moved := sorted(n for n in _numbers(sentence) if n not in near and any(n in _numbers(x) for x in index.lines)):
         flags.append(f"It puts {', '.join(moved)} on work whose line doesn't carry it: the number belongs to another "
                      "line.")
+    # One no line carries at all (the posting's "12 years", say) is never yours to claim.
+    if _FIRST_PERSON.search(sentence) and not _INTENT.search(sentence) and (unbacked := sorted(
+            n for n in _numbers(sentence) if n not in near and n not in moved)):
+        flags.append(f"It gives {', '.join(unbacked)}, which no line of your resume or stories carries.")
     # A merge: a good part of what the sentence draws on comes from a second line, not the one it's mostly about.
     drawn = words & index.weight.keys()
     total = sum(index.weight[w] for w in drawn)

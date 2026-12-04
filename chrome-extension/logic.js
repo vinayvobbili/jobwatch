@@ -117,17 +117,20 @@
   // a question about experience that only happens to say "visa" ("years with Visa's network") is no legal one
   const LEGAL_ABOUT = /\b(?:experiences?|experienced|familiar\w*|knowledge|years|describe|tell us|a time)\b/;
   const LEGAL_PLAINLY = /\b(?:sponsorship|authori[sz]\w*|eligib\w*)\b/;
-  // turned around: "without", or a "not" on what you need or may do
+  // turned around: "without", "with no sponsorship", "free of", or a "not" on what you need or may do; or an
+  // instruction that says which choice means what ("select No if you will require sponsorship")
   const LEGAL_INVERTED = new RegExp([
     '\\bwithout\\b',
     '\\b(?:not|never|no longer|wont|dont|doesnt|cannot|cant|isnt|arent|neither|nor)(?: \\w+){0,3} (?:requir\\w*|need\\w*|authori[sz]ed|eligible|permitted|entitled|allowed|able)\\b',
     '\\b(?:are|re) you (?:unable|unauthori[sz]ed|ineligible)\\b',
     '\\bno (?:need|requirement)\\b', '\\b(?:requir\\w*|need\\w*) no\\b',
+    '\\bno(?: \\w+){0,2} (?:sponsor\\w*|visas?)\\b', '\\bfree (?:of|from)\\b',
+    '\\b(?:select|answer|choose|pick|mark|check|click|tick|respond)(?: \\w+){0,2} (?:yes|no) (?:\\w+ )?(?:if|when|unless)\\b',
   ].join('|'));
   // another kind of sponsorship, or the past: neither asks about needing this employer's help, now or later
   const LEGAL_OTHER = /\b(?:clearance|tuition|education|certification|relocation|ever|previously|in the past|have you (?:been|had|required|needed))\b/;
   // asks whether you may work ...
-  const ASKS_ALLOWED = /\b(?:are|re) (?:you|u)(?: \w+){0,4} (?:authori[sz]ed|eligible|entitled|permitted|able|allowed)\b|\b(?:do|will|would) you(?: \w+){0,3} have(?: \w+){0,4} (?:right|authori[sz]ation|permit|eligibility)\b|\bi am(?: \w+){0,3} (?:authori[sz]ed|eligible)\b|\bcan you(?: \w+){0,4} work\b/;
+  const ASKS_ALLOWED = /\b(?:are|re) (?:you|u)(?: \w+){0,4} (?:authori[sz]ed|eligible|entitled|permitted|able|allowed)\b|\b(?:will|would) you(?: \w+){0,2} be (?:able|authori[sz]ed|eligible|entitled|permitted|allowed)\b|\b(?:do|will|would) you(?: \w+){0,3} have(?: \w+){0,4} (?:right|authori[sz]ation|permit|eligibility|ability)\b|\bability to work\b|\bi am(?: \w+){0,3} (?:authori[sz]ed|eligible)\b|\bcan you(?: \w+){0,4} work\b/;
   // ... or whether you will need to be sponsored
   const ASKS_SPONSOR = /\b(?:requir\w*|need\w*|seek\w*|request\w*)\b(?: \w+){0,12} (?:sponsor\w*|visas?|immigration)\b|\b(?:sponsor\w*|visas?)\b(?: \w+){0,5} (?:requir\w*|need\w*)\b/;
   const SPONSOR_LABEL = /^(?:(?:immigration|employment|work) )?(?:visa )?sponsorship(?: (?:required|needed|requirement))?(?: now or in the future)?$/;
@@ -198,8 +201,8 @@
 
   // --- fields never read -----------------------------------------------------------------
 
-  // Passwords, passcodes and one-time codes, security answers, social security and national ID numbers, and payment
-  // card numbers: never read, stored or offered. jobwatch/secretfields.py holds the same rules for what it is sent
+  // Passwords, passcodes and one-time codes, security answers, social security, national ID, passport and driver's
+  // license numbers, and bank account and payment card numbers: never read, stored or offered. jobwatch/secretfields.py holds the same rules for what it is sent
   // (tests/test_secret_fields.py holds the two to the same answers).
   const SECRET_TERMS = new RegExp([
     '\\bpass ?words?\\b(?! ?less)', '\\bpasswd\\b', '\\bpwd\\b', '\\bpass ?codes?\\b', '\\bpass ?phrases?\\b',
@@ -211,6 +214,8 @@
     '\\bsocial security\\b', '\\bssn\\b', '\\bsocial insurance\\b', '\\bnational insurance\\b',
     '\\bnational (?:id|identity|identification) (?:number|no)\\b',
     '\\btax(?:payer)? (?:id|identification) (?:number|no)\\b', '\\bitin\\b', '\\baadhaar\\b',
+    '\\bpassport (?:number|no)\\b', '\\bdrivers? licen[cs]e (?:number|no)\\b',
+    '\\b(?:bank|checking|savings) account (?:number|no)\\b', '\\brouting (?:number|no)\\b', '\\biban\\b',
     '\\b(?:credit|debit|payment) card (?:number|no|details|info\\w*)\\b', '\\bcard number\\b',
     '\\bcvv2?\\b', '\\bcvc2?\\b', '\\bcard (?:security|verification)\\b', '\\bcard expir\\w*',
   ].join('|'));

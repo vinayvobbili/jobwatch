@@ -101,8 +101,8 @@ address, links, work authorization, and the voluntary self-identification answer
 earlier applications, and the job's resume file. It writes the ones you tick into the form you are looking at, and
 nothing else; the form's own site receives them only when you press its Submit button.
 
-**What it never reads:** password, passcode and one-time-code fields, security answers, social security and national ID
-numbers, and payment card numbers, told by the field's type, autocomplete or label. Their values are not read, sent,
+**What it never reads:** password, passcode and one-time-code fields, security answers, social security, national ID,
+passport and driver's license numbers, and bank account and payment card numbers, told by the field's type, autocomplete or label. Their values are not read, sent,
 stored or filled.
 
 **Where what it reads goes:** only to your own jobwatch, which runs on your computer (`http://127.0.0.1`, or

@@ -42,13 +42,17 @@ LEGAL_INVERTED = re.compile("|".join([
     r"(?:requir\w*|need\w*|authori[sz]ed|eligible|permitted|entitled|allowed|able)\b",
     r"\b(?:are|re) you (?:unable|unauthori[sz]ed|ineligible)\b",
     r"\bno (?:need|requirement)\b", r"\b(?:requir\w*|need\w*) no\b",
+    r"\bno(?: \w+){0,2} (?:sponsor\w*|visas?)\b", r"\bfree (?:of|from)\b",
+    r"\b(?:select|answer|choose|pick|mark|check|click|tick|respond)(?: \w+){0,2} (?:yes|no) "
+    r"(?:\w+ )?(?:if|when|unless)\b",
 ]))
 LEGAL_OTHER = re.compile(r"\b(?:clearance|tuition|education|certification|relocation|ever|previously|in the past|"
                          r"have you (?:been|had|required|needed))\b")
 ASKS_ALLOWED = re.compile(
     r"\b(?:are|re) (?:you|u)(?: \w+){0,4} (?:authori[sz]ed|eligible|entitled|permitted|able|allowed)\b"
-    r"|\b(?:do|will|would) you(?: \w+){0,3} have(?: \w+){0,4} (?:right|authori[sz]ation|permit|eligibility)\b"
-    r"|\bi am(?: \w+){0,3} (?:authori[sz]ed|eligible)\b|\bcan you(?: \w+){0,4} work\b")
+    r"|\b(?:will|would) you(?: \w+){0,2} be (?:able|authori[sz]ed|eligible|entitled|permitted|allowed)\b"
+    r"|\b(?:do|will|would) you(?: \w+){0,3} have(?: \w+){0,4} (?:right|authori[sz]ation|permit|eligibility|ability)\b"
+    r"|\bability to work\b|\bi am(?: \w+){0,3} (?:authori[sz]ed|eligible)\b|\bcan you(?: \w+){0,4} work\b")
 ASKS_SPONSOR = re.compile(
     r"\b(?:requir\w*|need\w*|seek\w*|request\w*)\b(?: \w+){0,12} (?:sponsor\w*|visas?|immigration)\b"
     r"|\b(?:sponsor\w*|visas?)\b(?: \w+){0,5} (?:requir\w*|need\w*)\b")
