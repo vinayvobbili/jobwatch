@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Changed: **the Prepare dialog is headed by its job**: logo, position title, company, location, pay, the fit ring and
+  a link to the posting, staying in view while the dialog scrolls. The keyword pass opened from it has the same head.
+- Changed: **a queued job's card has one button for its documents**, reading **Prepare**, or **Review** once a resume
+  is built, with a dot for ready, needs a decision or failed (the tooltip says what). The resume and cover letter chips
+  and what they held (open the PDF, rebuild, read, edit, copy and redraft the letter, the last check) are in the
+  dialog's rows.
 - Fixed: **Score resume failed with "shortlist-ai not found" when jobwatch ran as a service** (the page under launchd
   or systemd), though jobwatch had the scoring add-on: resume-kit is now told to use jobwatch's own `shortlist` unless
   `RESUME_KIT_SHORTLIST` names one. With none anywhere, the error says what to install.

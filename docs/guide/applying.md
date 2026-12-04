@@ -267,31 +267,33 @@ A recruiting firm's figure is the posting's own, not a promise for every role it
 
 ## Preparing a job: resume, ATS check, cover letter
 
-A queued job's card (and its card on the company page) has one **Prepare** button, marked with a small circled i.
-Pressing it starts nothing: it opens a dialog of what can be made for the job, each with a line on what it does, where
-it stands, how long it takes and what it would replace:
+A queued job's card (and its card on the company page) has one button for this: **Prepare**, or **Review** once the
+job has a tailored resume. Pressing it starts nothing: it opens a dialog headed by the job (title, company, location,
+pay, fit and a link to the posting) with a row for each thing that can be made, saying what it does, where it stands,
+how long it takes and what it would replace, and holding its result:
 
-- **Tailored resume**: build it, or rebuild it (the earlier PDF is moved aside; the resume-kit version isn't redrafted).
+- **Tailored resume**: build it, open the PDF, or rebuild it (the earlier PDF is moved aside; the resume-kit version
+  isn't redrafted).
 - **ATS check**: how many of the posting's real keywords the resume's text shows ("5 of 7"), and
   [the keyword pass](#the-keyword-pass-what-to-do-about-each-missing-keyword) for the missing ones.
 - **Resume score**: a screener's read of the built resume; it runs in the background for ten minutes or more.
-- **Cover letter**: draft one in a tone you pick. A new draft is added as a new version, never over an earlier one,
-  and a letter you edited on the page is kept as a version of its own first.
+- **Cover letter**: draft one in a tone you pick, then edit and copy it in the same row. A new draft is added as a new
+  version, never over an earlier one, and a letter you edited on the page is kept as a version of its own first.
 - **Do what's missing** runs, in that order, whatever has no result or an outdated one, starting the score last. It
   never drafts a letter when you have one.
 
-Work shows its seconds, and carries on if you close the dialog (Esc, the backdrop or Close). Chips on the card say how
-each step ended and open its result; a step that can't run (resume-kit isn't set up, no local model) says why, and the
-steps after it still run. A reload keeps the results: they come back from what's saved (the kept resume, the last ATS
-check, the resume score, the newest letter). Why a step failed is remembered until the page is reloaded. Once there is
-something prepared, **Prepare again** is a small icon beside the chips. The ATS check's figure is not a chip but a
-badge beside the resume score (see [the ATS badge](#checking-a-resume-for-ats-keywords)), and its result's **Go through
-the missing keywords** opens [the keyword pass](#the-keyword-pass-what-to-do-about-each-missing-keyword). Each step is
-also a command, described below, and the resume, ATS check and cover letter are in the Chrome extension's side panel
-too, on the job's own application page (see [Filling application forms](#filling-application-forms)).
+Work shows its seconds, and carries on if you close the dialog (Esc, the backdrop or Close). A step that can't run
+(resume-kit isn't set up, no local model) says why in its row, and the steps after it still run. On the card, a dot on
+the button says how things stand without opening it: a tick (ready), a number (results that need a decision) or an
+exclamation mark (something failed); its tooltip says what. A reload keeps the results: they come back from what's
+saved (the kept resume, the last ATS check, the resume score, the newest letter). Why a step failed is remembered until
+the page is reloaded. The ATS check's figure also shows as a badge beside the resume score (see
+[the ATS badge](#checking-a-resume-for-ats-keywords)). Each step is also a command, described below, and the resume,
+ATS check and cover letter are in the Chrome extension's side panel too, on the job's own application page (see
+[Filling application forms](#filling-application-forms)).
 
-The card's foot keeps to one or two rows: **Apply** and **I applied** first, the prepared documents as one group,
-and **Snooze**, **Remove from queue** and **Details** as icons at the right (hover one for its name).
+The card's foot keeps **Apply**, **I applied** and **Prepare** (or **Review**) first, and **Snooze**, **Remove from
+queue** and **Details** as icons at the right (hover one for its name).
 
 ## Tailoring a resume to a job
 
@@ -451,7 +453,7 @@ jobwatch cover c1 --check letter.md                       # ... or a letter you 
   beside the letter and kept with the version. A short letter can be the result: add to it yourself.
 - `--check` traces a saved or hand-edited letter the same way and changes nothing; its flags quote the closest line of
   your resume. `--no-verify` skips the model's pass and its rewrites. The letter and your resume go only to the local
-  model.
+  model. Claims left to check count on the card's **Prepare** (or **Review**) button.
 - Nothing is sent or submitted. When you've edited the one you'll use, keep it with the application:
   `jobwatch attach c1 --message letter.md`.
 

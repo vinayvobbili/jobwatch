@@ -121,7 +121,7 @@ def shoot(watchlist: Path, shots: Path) -> list[Path]:
                         page.keyboard.press("Escape")
                 if width == "wide":
                     page.locator("button.rscore.ats").first.click()
-                    dialog = page.get_by_role("dialog", name="ATS keyword check")
+                    dialog = page.get_by_role("dialog", name="Keyword pass")
                     dialog.wait_for()
                     page.wait_for_timeout(600)
                     made.append(shots / f"dialog-{theme}.png")

@@ -1471,9 +1471,6 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 .tailor .review { flex-basis: 100%; }
 .followup, .cover { display: block; margin-top: 8px; }
 .cover textarea { width: 100%; margin-bottom: 6px; }
-.cover .fu-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
-.cover .fu-head select { width: auto; }
-.cover .fu-head input[type="text"] { flex: 1 1 220px; min-width: 0; }
 .cover .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .cover-compare { margin-top: 10px; }
 .cc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; font-size: 13px; margin-top: 4px; }
@@ -1511,56 +1508,46 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 .who .who-count.over { color: var(--bad); font-weight: 700; }
 .who .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
 .who .problems { flex-basis: 100%; color: var(--warn); white-space: pre-wrap; margin-top: 6px; }
-/* A queued job's foot (preparedFoot): the actions that move it on, the prepared documents as one group, the rest as icons
-   at the right. One row where the card is wide, two on a card of the usual width; a step's result opens under it. */
+/* A queued job's foot (preparedFoot): the actions that move it on (Apply, I applied, Prepare or Review), the rest as
+   icons at the right. One row where the card is wide, two on a card of the usual width. */
 .jc-foot .f-main, .jc-foot .f-side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .jc-foot .f-side { margin-left: auto; justify-content: flex-end; }
-.prep-docs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .btn.act.icon-only { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   min-width: 34px; min-height: 32px; padding: 6px 9px; }
 .btn.act.icon-only:not(.busy) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
   white-space: nowrap; }
-/* Prepare: chips that say how far the three steps got, and the panels each step fills */
-.prepare { order: 1; flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; }
-.prepare[hidden] { display: none; }
-.prep-steps { display: flex; flex-wrap: wrap; gap: 6px; }
-.prep-steps:not(:has(> :not([hidden]))) { display: none; }
-.prep-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 12px; border-radius: 999px;
-  font: inherit; font-size: 12.5px; font-weight: 650; color: var(--muted); border: 1px solid var(--line); background: var(--chip);
-  cursor: pointer; max-width: 100%; transition: background .2s, color .2s, border-color .2s, transform .15s, box-shadow .2s; }
-.prep-chip[hidden] { display: none; }
-.prep-chip::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 1px 0 0; border: solid currentColor;
-  border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .75; transition: transform .2s, margin .2s; }
-.prep-chip[aria-expanded="true"]::after { transform: rotate(-135deg); margin-top: 3px; }
-.prep-chip:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06);
-  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
-.prep-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.prep-chip[aria-expanded="true"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
-.prep-chip[data-older] { border-style: dashed; }
-.prep-chip:disabled { cursor: default; opacity: .6; }
-.prep-chip:disabled::after { display: none; }
-/* a step's result opens under the chips, one at a time, and scrolls inside itself so the card stays about its size */
-.prepare .tailor { display: none; }
-.prepare .tailor.open:not([hidden]) { display: flex; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
-.prepare .tailor .problems, .prepare .tailor .small { overflow-wrap: anywhere; }
-.prepare .tailor.cover.open:not([hidden]) { display: block; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0);
   white-space: nowrap; border: 0; }
-.prep-chip[data-state="run"] { color: var(--accent); border-color: var(--accent);
-  background: var(--accent-soft); animation: pulse 1.2s ease-in-out infinite; }
-.prep-chip[data-state="ok"] { color: #fff; border-color: transparent; background: var(--grad); }
-.prep-chip[data-state="warn"] { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, var(--line));
-  background: color-mix(in srgb, var(--warn) 12%, transparent); }
-.prep-chip[data-state="err"] { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, var(--line));
-  background: color-mix(in srgb, var(--bad) 10%, transparent); }
-.prep-chip[data-state="skip"] { color: var(--muted); border-style: dashed; }
-/* Prepare opens a dialog and starts nothing: a small circled i on it says so (its look is act-prepare's) */
+/* Prepare (Review, once a resume is built) opens a dialog and starts nothing: a small circled i says so until there is
+   something to report, then a dot: ready, how many need a decision, or failed. Its tooltip says which. */
 .prepare-go .prep-i { display: inline-flex; margin-left: 5px; opacity: .85; }
-/* on the icon alone it sits in the corner, so the button stays as small as its neighbours */
-.prepare-go.icon-only { min-width: 40px; padding-right: 13px; }
-.prepare-go.icon-only .prep-i { position: absolute; top: 2px; right: 2px; margin: 0; opacity: 1; }
-.prepare-go.icon-only .prep-i .ico { width: 11px; height: 11px; }
-.prepare-go.busy .prep-i { display: none; }
+.prepare-go.busy .prep-i, .prepare-go.busy .prep-dot { display: none; }
+.prep-dot { --dc: var(--good); display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 6px;
+  padding: 0 4px; box-sizing: border-box; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1; color: #fff;
+  font-variant-numeric: tabular-nums; background: linear-gradient(180deg, color-mix(in srgb, var(--dc) 72%, #fff), var(--dc));
+  box-shadow: 0 0 0 2px var(--panel-solid), inset 0 1px 0 rgba(255, 255, 255, .45); }
+.prep-dot[data-state="warn"] { --dc: var(--warn); } .prep-dot[data-state="bad"] { --dc: var(--bad); }
+:root[data-theme="dark"] .prep-dot { color: #10121a; }
+/* The dialog's heading is the job: logo, title, company under it, then pay and the fit ring; it stays while the rest scrolls */
+.story-dialog .sd-head.job-head { z-index: 5; gap: 14px; align-items: center;
+  background: linear-gradient(120deg, var(--accent-soft), transparent 55%), color-mix(in srgb, var(--panel-solid) 94%, transparent);
+  box-shadow: 0 10px 22px -20px color-mix(in srgb, var(--accent) 90%, transparent); }
+.job-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--grad); }
+.job-head .jh-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.story-dialog .job-head h2 { flex: none; margin: 0; font-size: 23px; line-height: 1.25; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.job-head .jh-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; color: var(--muted); }
+.job-head .jh-meta b { color: var(--text); }
+.job-head .jh-meta a { color: var(--accent); font-weight: 650; text-decoration: none; }
+.job-head .jh-meta a:hover { text-decoration: underline; }
+.job-head .jh-label { flex: none; padding: 2px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: .08em;
+  text-transform: uppercase; color: #fff; background: var(--gloss-sheen-chip), var(--grad); }
+.job-head .jh-fit { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 11px; color: var(--muted); }
+.job-head .jh-fit .ring { width: 52px; height: 52px; }
+.job-head .jh-fit .ring span { width: 40px; height: 40px; font-size: 15px; }
+/* a step's own result, inside its row of the dialog; a letter takes the full width to be read and edited */
+.prep-act .tailor { flex: none; animation: none; overflow-wrap: anywhere; }
+.prep-act:has(textarea) { grid-column: 1 / -1; }
+.prep-act .cover textarea { min-height: 240px; line-height: 1.55; }
 .prep-all { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; margin: 0 0 14px;
   border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
   background: linear-gradient(135deg, var(--accent-soft), transparent 80%); }
@@ -3480,7 +3467,7 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
   nav button.on { background-image: var(--gloss-sheen-chip);
     box-shadow: var(--gloss-edge-panel), 0 1px 3px rgba(20, 26, 46, .14), 0 4px 12px -6px var(--accent); }
   /* chips, pills and small badges */
-  .chip:not(.gap), .hchip, .fitchip, .section .n, .prep-chip, .reached .sp, .seg-ctl button.on { background-image: var(--gloss-sheen-chip);
+  .chip:not(.gap), .hchip, .fitchip, .section .n, .reached .sp, .seg-ctl button.on { background-image: var(--gloss-sheen-chip);
     box-shadow: var(--gloss-edge-panel); }
   .fitchip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
   .badge.new, .badge.round, .badge.snooze, .section.live .n, .stat.lead {
@@ -5739,12 +5726,38 @@ function docBadges(rs, ats, key, compact = false, keep = null) {
   draw();
   return box;
 }
-const jobDocs = job => docBadges(job.resume_score, job.prepare?.ats, job.key, false,
+const jobDocs = job => docBadges(seenJob(job).resume_score, job.prepare?.ats, job.key, false,
   now => { job.prepare = { ...job.prepare, ats: now }; });
-const appDocs = a => docBadges(a.resume_score, a.ats, a.key, true, now => { a.ats = now; });
-// A new ATS result goes to every place on the page that shows this job's badges.
+const appDocs = a => docBadges(seenJob(a).resume_score, a.ats, a.key, true, now => { a.ats = now; });
+// A new ATS result goes to every place on the page that shows this job's badges, and to its Prepare button's dot.
 function showAts(key, now) {
   document.querySelectorAll(`.docscores[data-docs="${CSS.escape(key)}"]`).forEach(el => el.setAts(now));
+  document.querySelectorAll(`.prepare-go[data-prep="${CSS.escape(key)}"]`).forEach(el => el.mark?.());
+}
+// The record each job's badges were last drawn from, by key: what a dialog opened by key alone heads itself with.
+const JOB_HEADS = new Map();
+function seenJob(job) {
+  if (job?.key && job.title) JOB_HEADS.set(job.key, job);
+  return job;
+}
+// A dialog about one job is headed by that job, laid out like its card: logo, title at top left, company under it, then
+// place, pay and the posting's link; at the right the dialog's own name as a small label, the fit ring and Close.
+function jobHead(job, label, close) {
+  const fit = job.fit_info || (typeof job.fit === "object" ? job.fit : null), s = fit?.score == null ? null : Math.round(fit.score);
+  const tag = h("span", { class: "jh-label" }, label);
+  const el = h("div", { class: "sd-head job-head" },
+    monogram(job.company),
+    h("div", { class: "jh-id" },
+      h("h2", {}, job.title),
+      h("div", { class: "jh-meta" }, h("b", {}, job.company), placeItem(job.locations || []),
+        job.pay || job.told_pay || job.est_pay ? cardPay(job) : null,
+        job.url ? link(job.url, "Posting ↗") : null)),
+    tag,
+    s == null ? null : h("div", { class: "jh-fit" }, h("div", { class: `ring ${fitClass(s)}`, style: `--p:${s}` },
+      h("span", { role: "img", "aria-label": `Fit ${s} out of 100` }, s)), "fit"),
+    closeButton(close));
+  el.setLabel = word => { tag.textContent = word; };
+  return el;
 }
 // A resume score that has just come in goes to the same places.
 function showResumeScore(key, now) {
@@ -5792,7 +5805,9 @@ function openAts(key, ats) {
     again.disabled = false;
     fill(again, icon("refresh", 13), "Check again");
   };
-  box.append(h("div", { class: "sd-head" }, icon("search", 18), h("h2", {}, "Keyword pass"), closeButton(close)),
+  const job = JOB_HEADS.get(key);
+  box.append(job ? jobHead(job, "Keyword pass", close)
+    : h("div", { class: "sd-head" }, icon("search", 18), h("h2", {}, "Keyword pass"), closeButton(close)),
     h("div", { class: "sd-body" },
       h("p", { class: "muted small" }, "Which of the posting's real keywords the resume's text shows, read the way an applicant " +
         "tracking system's parser reads it, and what to do about each missing one."),
@@ -5842,7 +5857,7 @@ function resumeScoreSection(j) {
 function atsSection(j) {
   if (!j.ats || j.ats.score == null) return null;
   return h("div", { class: "rs-sec ats-sec" }, h("div", { class: "d-head" }, icon("search", 14), "ATS check"),
-    docBadges(null, j.ats, j.key));
+    docBadges(null, j.ats, seenJob(j).key));
 }
 
 // Rescore: a small button on the ring opens a dialog of the models the score can be made again with (the scoring
@@ -7050,11 +7065,10 @@ function iconOnly(b) {
   if (!b.title.startsWith(name)) b.title = b.title ? `${name}. ${b.title}` : name;
   return b;
 }
-// The foot of a queued job's card, one row where the card has the room: the actions that move it on (Apply, I applied),
-// what is prepared for it as one group (prepareButton's chips and button), and the rest as icons at the right.
-// `prep` is prepareButton's [documents, results]; the results open under the row.
-function preparedFoot(main, prep, side) {
-  return [h("div", { class: "f-main" }, main), prep[0], h("div", { class: "f-side" }, side.filter(Boolean).map(iconOnly)), prep[1]];
+// The foot of a queued job's card, one row where the card has the room: the actions that move it on (Apply, I applied,
+// and prepareButton's Prepare or Review), and the rest as icons at the right.
+function preparedFoot(main, side) {
+  return [h("div", { class: "f-main" }, main), h("div", { class: "f-side" }, side.filter(Boolean).map(iconOnly))];
 }
 function actButton(kind, attrs = {}, label = ACT[kind][1]) {
   const { class: more, ...rest } = attrs;
@@ -7347,8 +7361,8 @@ function applyButton(job, then) {
 
 // The steps "Prepare" offers on a queued job, each keeping its result with the job: a tailored resume, the ATS
 // check of that resume against the posting, and a cover letter draft. Each step is a panel that draws its own
-// result ({ el, run }: run() does the step and answers [state, text], the state being ok, warn, err or skip), and a
-// strip of chips above them says how far it got. Nothing is sent or submitted: you review all three, then apply.
+// result ({ el, run }: run() does the step and answers [state, text, detail], the state being ok, warn, err or skip),
+// shown in that step's row of the Prepare dialog. Nothing is sent or submitted: you review all three, then apply.
 //
 // The resume step: resume-kit drafts a version from the posting and builds its PDF (seconds), kept as this job's
 // resume, which the extension attaches. Updates in place, and says to review the PDF before applying. When
@@ -7360,12 +7374,10 @@ function tailorResultLine(r) {
 function tailorPanel(job) {
   const out = h("div", { class: "tailor", "data-step": "tailor" });
   const draw = r => {
-    out.hidden = !(job.resume || r || job.tailor_help);
+    out.hidden = !(r || job.tailor_help);  // the row itself names the kept resume and opens it
     out.dataset.tone = r ? (r.ok ? "ok" : "warn") : job.tailor_help ? "warn" : "";
     fill(out,
       job.tailor_help ? h("span", { class: "problems" }, job.tailor_help) : null,
-      job.resume ? [h("span", {}, "Resume: "), h("button", { class: "open", title: `Open ${job.resume} to review it`,
-        onclick: () => openStored(job.key, job.resume) }, icon("file", 14), job.resume, " ↗")] : null,
       r ? h("span", { class: "badge" + (r.ok ? "" : " warn") }, tailorResultLine(r)) : null,
       r ? h("span", { class: "small" }, `version ${r.version}`) : null,
       r && r.problems.length ? h("div", { class: "problems" }, r.problems.join("\n")) : null,
@@ -7390,7 +7402,7 @@ function tailorPanel(job) {
 // each missing keyword by what to do about it: one your facts show is added with a click (resume-kit puts it on a
 // skills line and rebuilds, within the page target); one nothing shows asks whether it's true of you, and only your
 // own words add it; or it's a real gap, or no real requirement (ignored, and remembered). Never a pass or a fail:
-// there's no keyword score to pass. `full` (the dialog) shows all of it; the Prepare step a summary and a button.
+// there's no keyword score to pass. `full` (the keyword pass dialog) shows all of it; the Prepare step what was read.
 const ATS_HARD = { meets: ["ok", "good"], short: ["short", "bad"], check: ["check", "warn"] };
 const ATS_KIND = { must: "asked for", nice: "nice to have", mentioned: "mentioned" };
 // {found, total, must: [found, total], todo: missing keywords to decide on, short: hard requirements you fall short of}
@@ -7405,6 +7417,7 @@ function atsPanel(job, full = false) {
   const out = h("div", { class: "tailor ats" + (full ? " ats-full" : ""), hidden: true, "data-step": "ats" });
   const keep = r => {
     job.prepare = { ...job.prepare, ats: { ...r, at: new Date().toISOString(), older: false } };
+    delete PREP_FAILED.get(job.key)?.ats;  // a check that went through settles an earlier failure
     showAts(job.key, job.prepare.ats);
   };
   // one choice about one keyword, then the check again; an error stays on the keyword's row until the next try
@@ -7502,10 +7515,7 @@ function atsPanel(job, full = false) {
     if (!full) {
       const counts = [[by("supported").length, "your facts show"], [by("ask").length, "to ask you"],
         [f.short, "hard requirement" + (f.short === 1 ? "" : "s") + " short"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
-      return fill(out, stale, h("span", { class: "badge" + (out.dataset.tone === "warn" ? " warn" : "") }, `${f.found} of ${f.total} keywords`),
-        file, counts.length ? h("span", { class: "small" }, counts.join(" · ")) : null,
-        h("button", { class: "open", type: "button", onclick: () => openAts(job.key, job.prepare?.ats || r) },
-          f.todo ? "Go through the missing keywords ↗" : "Open the keyword pass ↗"), parser);
+      return fill(out, stale, file, counts.length ? h("span", { class: "small" }, counts.join(" · ")) : null, parser);
     }
     const sup = by("supported"), asks = by("ask");
     fill(out, stale, h("div", { class: "ats-groups" }, figure(r), file, hard(r),
@@ -7529,61 +7539,45 @@ function atsPanel(job, full = false) {
       return [out.dataset.tone, r.score == null ? "ATS: no keywords" : "ATS check", r.checks.join(" ")];
     } catch (e) { draw({ error: e.message }); return ["err", "ATS check failed", e.message]; }
   };
-  // The last check saved with the job (job.prepare.ats), drawn again after a reload: no check is run. [state, text,
-  // detail, older] for its chip, or null when none is saved. `older`: the posting or the resume changed after it.
-  const restore = () => {
-    const r = job.prepare && job.prepare.ats;
-    if (!r) return null;
-    draw(r);
-    const day = String(r.at || "").slice(0, 10);
-    return [out.dataset.tone, r.score == null ? "ATS: no keywords" : "ATS check",
-      r.older ? `Checked ${day}; the posting or the resume has changed since.` : `Checked ${day}.`, !!r.older];
-  };
+  // The last check saved with the job (job.prepare.ats), drawn again after a reload: no check is run.
+  const restore = () => { const r = job.prepare && job.prepare.ats; if (r) draw(r); };
   return { el: out, run, restore };
 }
 
-// The cover letter step: a draft in a tone you pick, leaning on what you say, from the posting, resume and
-// stories by the local model (see cover.py). Each draft is kept as a version; with two or more, the last two show
-// side by side. A draft to edit and copy: nothing is sent. "Draft another" in the panel writes a new version; a letter
-// you edited here is kept as a version of its own first, so a new draft never takes its place unsaved.
+// The cover letter step: a draft in a tone you pick, leaning on what you say (both chosen in the dialog's row), from
+// the posting, resume and stories by the local model (see cover.py). Each draft is kept as a version; with two or more,
+// the last two show side by side. A draft to edit and copy: nothing is sent. A letter you edited here is kept as a
+// version of its own first, so a new draft never takes its place unsaved.
 function coverPanel(job) {
   let box = null, shown = "";  // the letter's textarea and the text drawn into it
   const dirty = () => !!box && !!box.value.trim() && box.value.trim() !== shown.trim();
   const out = h("div", { class: "tailor cover", hidden: true, "data-step": "cover" });
-  const tone = h("select", { "aria-label": "Tone" });
-  const emphasis = h("input", { type: "text", placeholder: "Lean on… (optional, e.g. my incident-response work)",
-    "aria-label": "Emphasis", maxlength: 300 });
-  const draw = (state, busy) => {
+  const draw = state => {
     // A fresh draft's warnings, else what the checks found when the shown version was drafted (kept with it).
     const v = (state.versions || []).at(-1), warn = state.warnings || (v && v.warnings) || [];
+    out.hidden = !(v || state.error || warn.length);
     out.dataset.tone = state.error || warn.length ? "warn" : "ok";
     const body = h("textarea", { rows: 12, "aria-label": "Cover letter" }); body.value = v ? v.letter : "";
     box = v ? body : null; shown = body.value;
     fill(out,
-      h("div", { class: "fu-head" }, tone, emphasis,
-        h("button", { class: "btn primary", disabled: busy, onclick: () => draft() }, v ? "Draft another" : "Draft"),
-        v ? h("span", { class: "small muted" }, `v${v.version} · ${v.tone} · ${v.words} words`) : null),
+      v ? h("div", { class: "small muted" }, `v${v.version} · ${v.tone} · ${v.words} words`) : null,
       state.error ? h("div", { class: "problems" }, state.error) : null,
       v ? [body, h("div", { class: "row" },
-        h("button", { class: "btn", onclick: async () => {
+        h("button", { class: "btn", type: "button", onclick: async () => {
           try { await navigator.clipboard.writeText(body.value); toast("Copied the letter"); } catch { body.select(); }
         } }, "Copy"),
-        h("span", { class: "small muted" }, "A draft: edit it and send it yourself. Draft another after editing and " +
+        h("span", { class: "small muted" }, "A draft: edit it and send it yourself. Draft a new version after editing and " +
           "your edit is kept as a version of its own first.")) ] : null,
       warn.length ? h("div", { class: "problems" }, warn.join("\n")) : null,
       state.compare ? coverCompare(state.compare) : null);
   };
   const load = async (extra = {}) => {
     const s = await api("/api/cover?key=" + encodeURIComponent(job.key));
-    if (!tone.options.length) {
-      for (const t of s.tones) tone.append(h("option", { value: t }, t[0].toUpperCase() + t.slice(1)));
-      tone.value = "direct";
-    }
     const compare = s.versions.length > 1 ? await api("/api/cover/compare?key=" + encodeURIComponent(job.key)) : null;
     draw({ ...s, compare, ...extra });
   };
   async function draft(opts = {}) {
-    const [t, e] = [opts.tone || tone.value || "direct", opts.emphasis ?? emphasis.value];
+    const [t, e] = [opts.tone || "direct", opts.emphasis || ""];
     if (dirty()) {
       try {
         const kept = await api("/api/cover/keep", { key: job.key, letter: box.value });
@@ -7593,8 +7587,8 @@ function coverPanel(job) {
         return ["err", "Cover letter failed", `Your edit couldn't be kept, so no new draft was made: ${err.message}`];
       }
     }
-    out.hidden = false; unread = false;
-    draw({ versions: [], warnings: [] }, true);
+    unread = false;
+    draw({ versions: [], warnings: [] });
     let result;
     try {
       const r = await api("/api/cover", { key: job.key, tone: t, emphasis: e });
@@ -7605,43 +7599,34 @@ function coverPanel(job) {
       try { await load({ error: err.message }); } catch { draw({ versions: [], error: err.message }); }
       result = ["err", "Cover letter failed", err.message];
     }
-    tone.value = t; emphasis.value = e;
     return result;
   }
-  // Versions saved with the job (job.prepare.cover) show after a reload: the chip is there at once, and the letters
-  // are read from disk (GET, no model) the first time its panel opens.
+  // Versions saved with the job (job.prepare.cover) are read from disk (GET, no model) when the dialog first shows them.
   let unread = false;
-  const restore = () => {
-    const c = job.prepare && job.prepare.cover;
-    if (!c) return null;
-    out.hidden = false; unread = true;
-    out.dataset.tone = c.flags ? "warn" : "ok";
-    fill(out, h("span", { class: "small muted" }, busyNote("Loading the letter…")));
-    return [out.dataset.tone, `Cover letter v${c.version}`, `${c.tone || "letter"}, ${c.words} words, drafted ${c.at}`
-      + (c.flags ? `; ${c.flags} claim${c.flags === 1 ? "" : "s"} to check against your resume` : "")];
-  };
+  const restore = () => { if (job.prepare?.cover) unread = true; };
   const opened = async () => {
     if (!unread) return;
     unread = false;
+    out.hidden = false;
+    fill(out, h("span", { class: "small muted" }, busyNote("Loading the letter…")));
     try { await load(); } catch (e) { draw({ versions: [], error: e.message }); }
   };
   return { el: out, run: draft, restore, opened, dirty };
 }
 
-// "Prepare": what can be made for one job before applying. Its button starts nothing: it opens a dialog (openPrepare)
-// that lists each action with where it stands, and work starts only from a button there. Each step's result stays with
-// the card but folded away: the card shows only a group of chips that say which step is running and how each ended, and
-// each chip is a toggle that opens its result in a panel under the row (one at a time, scrolling inside itself, so a
-// long error or a whole cover letter never stretches the card). A step that can't run (resume-kit isn't set up, no
-// model, no posting text) says why in its own panel, and the steps after it still run. Once an ATS check has a
-// figure, its one place is the badge beside the resume score (atsBadge), and the ATS chip steps aside. Returns
-// [documents, results]: the chips with their button, for the card's foot (preparedFoot), and the panels under it.
-// The same job object gets the same button and panel back when its card is drawn again (a re-sort, a score arriving),
-// so an open panel, and a letter being edited in it, survive the redraw; so does a job whose work is still running.
+// "Prepare" ("Review" once the job has a resume built): what can be made for one job before applying. The card has the
+// button alone; it starts nothing and opens a dialog (openPrepare) that lists each action with where it stands, holds
+// each step's result (the resume, the keyword check, the cover letter to edit), and is the only place work starts. A
+// step that can't run (resume-kit isn't set up, no model, no posting text) says why in its own row, and the steps after
+// it still run. What a list of cards must not hide, the button carries as a dot (prepState): ready, how many results
+// need a decision, or failed. The same job object gets the same button back when its card is drawn again (a re-sort, a
+// score arriving); so does a job whose work is still running, and a letter being edited is never lost to a redraw.
 const prepared = new WeakMap();
-const PREP_RUNNING = new Map();  // job key -> that job's [documents, results], while a step of it runs
+const PREP_RUNNING = new Map();  // job key -> that job's button, while a step of it runs
+const PREP_EDITS = new Map();    // job key -> its cover letter panel, kept while it holds an unsaved edit
 const PREP_FAILED = new Map();   // job key -> {step: why it failed}, since the page loaded (only successes are saved)
 const PREP_WORDS = { tailor: "resume", ats: "ATS check", cover: "cover letter", score: "resume score" };
+const PREP_NO_RESUME = "The resume failed.";  // why a resume score asked for alongside a failed build wasn't started
 // How long a step takes: this browser's last runs of it, else what to expect the first time.
 const PREP_USUAL = { tailor: "a few seconds", ats: "a few seconds", cover: "a minute or two (the local model)",
   score: "10 minutes or more, in the background" };
@@ -7654,105 +7639,95 @@ const firstSentence = t => {
   const one = m ? m[0] : s;
   return one.length > 140 ? one.slice(0, 137).trimEnd() + "…" : one;
 };
+// What the button says about the job without opening anything: {tone: "ok" | "warn" | "bad" | "", asks: how many
+// results need a decision, lines: one per result, the ones to act on first}. From what is saved with the job and how
+// the runs since the page loaded ended (`ran`: step -> {state, text, detail}).
+function prepState(job, ran) {
+  const failed = PREP_FAILED.get(job.key) || {}, saved = job.prepare || {}, bad = [], asks = [], fine = [];
+  const claims = n => `${n} claim${n === 1 ? "" : "s"} to check against your resume`;
+  for (const id of ["tailor", "ats", "cover", "score"]) {
+    const r = ran[id];
+    if (failed[id]) {
+      (r?.state === "skip" ? asks : bad).push(`${r?.text || `${PREP_WORDS[id]} failed`}: ${firstSentence(failed[id])}`);
+    } else if (id === "tailor") {
+      const name = job.resume || saved.resume?.name;
+      if (r?.state === "warn") asks.push(`Resume needs a look: ${firstSentence(r.detail)}`);
+      else if (name) fine.push(`Resume: ${name}`);
+    } else if (id === "ats" && saved.ats) {
+      const a = saved.ats, f = a.score == null ? null : atsFigures(a);
+      const why = [a.older ? "the posting or the resume changed since" : "", f?.todo ? `${f.todo} missing to decide on` : "",
+        f?.short ? `${f.short} hard requirement${f.short === 1 ? "" : "s"} short` : "", a.checks?.length ? "the file needs a look" : ""]
+        .filter(Boolean).join(", ");
+      (why ? asks : fine).push(`ATS check: ${why || "nothing to decide"}`);
+    } else if (id === "cover") {
+      const c = saved.cover;
+      if (r?.state === "warn") asks.push(`${r.text}: ${firstSentence(r.detail)}`);
+      else if (r?.state === "ok") fine.push(r.text);
+      else if (c) (c.flags ? asks : fine).push(`Cover letter v${c.version}${c.flags ? `: ${claims(c.flags)}` : ""}`);
+    } else if (id === "score" && r?.state === "err") bad.push(`Resume score failed: ${firstSentence(r.detail)}`);
+  }
+  return { tone: bad.length ? "bad" : asks.length ? "warn" : fine.length ? "ok" : "", asks: asks.length,
+    lines: [...bad, ...asks, ...fine] };
+}
 function prepareButton(job) {
   if (prepared.has(job)) return prepared.get(job);
   if (PREP_RUNNING.has(job.key)) { const made = PREP_RUNNING.get(job.key); prepared.set(job, made); return made; }
+  const edited = PREP_EDITS.get(job.key);
   const steps = [["tailor", "Resume", tailorPanel(job)], ["ats", "ATS check", atsPanel(job)],
-    ["cover", "Cover letter", coverPanel(job)]];
-  const uid = Math.random().toString(36).slice(2, 8), details = {};
-  const chips = h("div", { class: "prep-steps", role: "group", "aria-label": "Prepare results" },
-    steps.map(([id, name, p]) => {
-      p.el.id = `prep-${uid}-${id}`;
-      p.el.setAttribute("role", "region");
-      p.el.setAttribute("aria-label", `${name} result`);
-      return h("button", { type: "button", class: "prep-chip", "data-step": id, "data-state": "wait",
-        "aria-expanded": "false", "aria-controls": p.el.id, onclick: () => toggle(id) }, name);
-    }));
+    ["cover", "Cover letter", edited?.dirty() ? edited : coverPanel(job)]];
+  for (const [, name, p] of steps) {
+    p.el.setAttribute("role", "region");
+    p.el.setAttribute("aria-label", `${name} result`);
+  }
+  const b = actButton("prepare", { class: "prepare-go", type: "button", "data-prep": job.key, "aria-haspopup": "dialog" });
   const status = h("span", { class: "sr-only", role: "status", "aria-live": "polite" });
-  const saved = job.prepare || {};  // what Prepare saved with the job: chips after a reload (the resume is job.resume)
-  const anySaved = !!(job.resume || saved.resume || saved.ats || saved.cover);
-  const out = h("div", { class: "prepare", hidden: true }, steps.map(([, , p]) => p.el));
-  const chipOf = id => chips.querySelector(`[data-step="${id}"]`);
-  let open = null;
-  // A chip with nothing behind it yet (its panel is hidden) can't open; the others toggle.
-  const sync = () => {
-    for (const [id, , p] of steps) {
-      const c = chipOf(id), shown = open === id && !p.el.hidden;
-      c.disabled = p.el.hidden;
-      // a step that hasn't run has nothing to show or fold; a check with a figure is shown by its badge instead
-      c.hidden = (c.disabled && c.dataset.state === "wait")
-        || (id === "ats" && ["ok", "warn"].includes(c.dataset.state) && job.prepare?.ats?.score != null);
-      c.setAttribute("aria-expanded", String(shown));
-      p.el.classList.toggle("open", shown);
-      const d = firstSentence(details[id] || (id === "tailor" ? job.tailor_help : ""));
-      c.title = (d ? `${d}\n` : "") + (c.disabled ? "Nothing to show yet." : shown ? "Click to fold it away." : "Click to open it.");
-    }
-    out.hidden = !steps.some(([, , p]) => p.el.classList.contains("open"));  // no empty line under the foot
-  };
-  const toggle = id => {
-    open = open === id ? null : id; sync();
-    const panel = steps.find(([sid]) => sid === id)[2];
-    if (open === id && panel.opened) panel.opened();
-  };
-  const what = "Lists what can be prepared for this job: a tailored resume, the ATS keyword check, the resume score and " +
-    "a cover letter, each with where it stands. Nothing starts until you press a button there.";
-  const b = actButton("prepare", { class: "prepare-go", type: "button", title: what, "data-prep": job.key,
-    "aria-haspopup": "dialog" });
-  const info = () => h("span", { class: "prep-i", "aria-hidden": "true" }, icon("info", 12));
-  b.append(info());
-  // Once there is something prepared, the button is the small icon beside the documents.
-  const again = () => {
-    b.replaceChildren(...actLabel("prepare", "Prepare again"), info());
-    b.removeAttribute("aria-label");
-    b.title = what;
-    iconOnly(b);
-  };
-  if (anySaved) again();
-  const docs = h("div", { class: "prep-docs" }, chips, b, status);
-  const chip = (id, state, text, detail = "", older = false) => {
-    const c = chipOf(id);
-    c.dataset.state = state; c.textContent = text; details[id] = detail;
-    c.toggleAttribute("data-older", older);
-  };
-  const failed = () => PREP_FAILED.get(job.key) || PREP_FAILED.set(job.key, {}).get(job.key);
+  const box = h("span", { class: "prep-go-box" }, b, status);
   // What the dialog needs: the steps' panels, what is running, and how to start it. `watch` is the open dialog's redraw.
-  const ctl = { job, button: b, busy: null, watch: null, panels: Object.fromEntries(steps.map(([id, , p]) => [id, p])),
-    openResult: id => {
-      const r = ctl.panels[id].el.hidden && ctl.panels[id].restore();  // made elsewhere since the card was drawn
-      if (r) { chip(id, ...r); sync(); }
-      if (open !== id) toggle(id);
-      chipOf(id).scrollIntoView({ block: "nearest" });
+  const ctl = { job, button: b, busy: null, watch: null, ran: {},
+    panels: Object.fromEntries(steps.map(([id, , p]) => [id, p])),
+    word: () => job.resume || job.prepare?.resume ? "Review" : "Prepare",
+    mark: () => {
+      if (ctl.busy) return;
+      const word = ctl.word(), { tone, asks, lines } = prepState(job, ctl.ran);
+      b.replaceChildren(...actLabel("prepare", word), tone
+        ? h("span", { class: "prep-dot", "data-state": tone, "aria-hidden": "true" }, tone === "ok" ? "✓" : tone === "bad" ? "!" : asks)
+        : h("span", { class: "prep-i", "aria-hidden": "true" }, icon("info", 12)));
+      b.dataset.tone = tone;
+      b.title = [...lines, (word === "Review" ? "Opens what is prepared for this job: " : "Lists what can be prepared for this job: ") +
+        "the tailored resume, the ATS keyword check, the resume score and the cover letter, each with where it stands. " +
+        "Nothing starts until you press a button there."].join("\n");
     } };
-  // Runs the steps asked for, in the order given; each says how it ended on its chip and in the dialog. The resume
-  // score (`score`) is only started here: it runs by itself and records its result.
+  b.mark = ctl.mark;
+  const failed = () => PREP_FAILED.get(job.key) || PREP_FAILED.set(job.key, {}).get(job.key);
+  // Runs the steps asked for, in the order given; each says how it ended in the dialog and on the button's dot. The
+  // resume score (`score`) is only started here: it runs by itself and records its result.
   ctl.run = async (ids, opts = {}) => {
     if (ctl.busy || !ids.length) return;
     ctl.busy = { ids, step: ids[0], since: Date.now() };
     PREP_RUNNING.set(job.key, prepared.get(job));
-    b.classList.add("spin"); b.setAttribute("aria-busy", "true"); open = null;
-    b.classList.remove("icon-only"); b.removeAttribute("aria-label");  // while it runs, it says which step and how long
+    b.classList.add("spin"); b.setAttribute("aria-busy", "true");  // while it runs, it says which step and how long
     b.title = "Working. Press to watch.";
-    for (const [id, name] of steps) if (ids.includes(id)) chip(id, "wait", name);
-    sync();
     const done = [], ended = [];
     const tick = h("span", {});  // one clock for the whole run, moved to each step's label
     const stop = spinnerClock(tick, { say: "Preparing", owner: b, usual: ids.length > 2 ? "prepare" : null });
     for (const id of ids) {
       ctl.busy = { ids, step: id, since: Date.now() };
       const panel = ctl.panels[id], name = steps.find(([sid]) => sid === id)?.[1] || "Resume score";
-      if (panel) { chip(id, "run", `${name}…`); sync(); }
+      delete failed()[id];
       b.replaceChildren(icon("refresh", 14), `Preparing: ${PREP_WORDS[id]}… `, tick);
       ctl.watch?.();
       let state, text, detail;
       try {
         if (panel) [state, text, detail] = await panel.run(opts);
-        else if (ended.includes("tailor:err")) [state, text, detail] = ["skip", "Resume score not started", "The resume failed."];
+        else if (ended.includes("tailor:err")) [state, text, detail] = ["skip", "Resume score not started", PREP_NO_RESUME];
         else { await api("/api/resume-score", { key: job.key }); [state, text] = ["ok", "Resume score started"]; ctl.scoreStarted = Date.now(); }
       } catch (e) { [state, text, detail] = ["err", `${name} failed`, e.message]; }
-      if (panel) { chip(id, state, text, detail); sync(); }
+      ctl.ran[id] = { state, text, detail };
       if (state === "err" || state === "skip") failed()[id] = detail || text;
       else {
         delete failed()[id];
+        // a resume that builds now: the score held back for want of one is no longer a failure
+        if (id === "tailor" && failed().score === PREP_NO_RESUME) { delete failed().score; delete ctl.ran.score; }
         if (panel) rememberUsual(`prep-${id}`, Math.round((Date.now() - ctl.busy.since) / 1000));
       }
       ended.push(`${id}:${state}`);
@@ -7763,40 +7738,39 @@ function prepareButton(job) {
     ctl.busy = null;
     PREP_RUNNING.delete(job.key);
     b.classList.remove("spin"); b.removeAttribute("aria-busy");
-    again();
+    ctl.mark();
     status.textContent = `Prepared: ${done.join(", ")}.`;
     toast(`✨ Prepared ${job.company}: ${done.join(", ")}. Review before you apply.`, null, clean ? "win" : "");
     ctl.watch?.();
   };
   b.onclick = () => openPrepare(ctl);
-  // Saved results come back as chips, each opening the same panel a live run fills; none of this runs a step.
-  if (job.resume || saved.resume) chip("tailor", "ok", "Resume", job.resume || saved.resume.name);
-  for (const [id, , panel] of steps) {
-    const r = panel.restore && panel.restore();
-    if (r) chip(id, ...r);
-  }
-  sync();
-  prepared.set(job, [docs, out]);
-  return [docs, out];
+  // Saved results are drawn into the same panels a live run fills; none of this runs a step or reads a letter.
+  for (const [, , panel] of steps) panel.restore?.();
+  ctl.mark();
+  prepared.set(job, box);
+  return box;
 }
 
-// The Prepare dialog: one row per action (resume, ATS check, resume score, cover letter) with what it does, where it
-// stands, how long it takes and what it would replace, and "Do what's missing" for all that has no result or an
-// outdated one (never a new letter over one you have). Esc, the backdrop and Close shut it; work already started goes
-// on, and the card's chips say how it ends. `ctl` is prepareButton's: the job's panels, what is running, and run().
+// The Prepare dialog (Review, once the resume is built), headed by its job (jobHead): one row per action (resume, ATS
+// check, resume score, cover letter) with what it does, where it stands, how long it takes, what it would replace and
+// that step's own result, and "Do what's missing" for all that has no result or an outdated one (never a new letter
+// over one you have). Esc, the backdrop and Close shut it; work already started goes on, and the card's button says how
+// it ends. `ctl` is prepareButton's: the job's panels, what is running, and run().
 function openPrepare(ctl) {
   const { job } = ctl, key = job.key, back = document.activeElement;
   let state = null, error = "", timer = 0, gone = false, scoreWasRunning = false;
   const shade = h("div", { class: "overlay story-shade prep-shade", style: "display:flex",
     onclick: e => { if (e.target === shade) close(); } });
   const box = h("div", { class: "dialog story-dialog prep-dialog", role: "dialog", "aria-modal": "true",
-    "aria-label": "Prepare", tabindex: "-1" });
+    "aria-label": ctl.word(), tabindex: "-1" });
   const body = h("div", { class: "sd-body" });
   const close = (refocus = true) => {
     gone = true; clearTimeout(timer); ctl.watch = null;
+    if (ctl.panels.cover.dirty()) PREP_EDITS.set(key, ctl.panels.cover); else PREP_EDITS.delete(key);
     shade.remove(); document.removeEventListener("keydown", keys, true);
     if (refocus) (back?.isConnected ? back : document.querySelector(`[data-prep="${CSS.escape(key)}"]`))?.focus();
   };
+  const head = jobHead(job, ctl.word(), () => close());
   const keys = e => {
     if (document.querySelector(".ats-shade")) return;  // the dialog opened over this one answers first
     if (e.key === "Escape") { e.stopImmediatePropagation(); close(); } else if (e.key === "Tab") trapTab(box, e);
@@ -7829,7 +7803,9 @@ function openPrepare(ctl) {
   const openButton = (id, label, title, onclick) =>
     h("button", { class: "btn", type: "button", "data-open": id, title, onclick }, label);
   const row = (id, ico, name, what, [tone_, now], notes, controls) => {
-    const working = busyOn(id), why = !working && (PREP_FAILED.get(key) || {})[id];
+    const working = busyOn(id), why = !working && (PREP_FAILED.get(key) || {})[id], panel = ctl.panels[id]?.el;
+    // a failure is said once, by the row; a panel with nothing but that same failure stays out
+    const result = panel && (!why || panel.querySelector("textarea")) ? panel : null;
     return h("section", { class: "prep-act", "data-act": id, "data-tone": working ? "run" : why ? "bad" : tone_, "aria-label": name },
       h("div", { class: "pa-ico", "aria-hidden": "true" }, icon(ico, 20)),
       h("div", { class: "pa-main" },
@@ -7839,7 +7815,8 @@ function openPrepare(ctl) {
           : Date.parse(state.score.since || "") || ctl.scoreStarted) : h("span", { class: "pa-pill" }, now)),
         why ? h("p", { class: "pa-why" }, `Failed: ${why}`) : null,
         h("p", { class: "pa-notes muted small" }, notes.filter(Boolean).join(" "), " ", prepTakes(id)),
-        h("div", { class: "row pa-controls" }, controls)));
+        h("div", { class: "row pa-controls" }, controls),
+        result));
   };
   const rows = () => {
     const s = state, r = s.resume, a = s.ats, c = s.cover, sc = s.score.score, old = s.score.older_score;
@@ -7885,19 +7862,18 @@ function openPrepare(ctl) {
           `${c.edited ? ", with your edits," : ""} stays saved as it is.`,
           ctl.panels.cover.dirty() ? "Your unsaved edit in the open letter is kept as a version first." : ""],
         [tone, emphasis, runButton("cover", c ? "Draft a new version" : "Draft letter", "Draft with the tone and emphasis chosen",
-          () => ({ tone: tone.value, emphasis: emphasis.value })),
-          c ? openButton("cover", "Open the letter", "Show it under the job's card",
-            () => { close(false); ctl.openResult("cover"); }) : null])];
+          () => ({ tone: tone.value, emphasis: emphasis.value }))])];
   };
   const draw = () => {
+    head.setLabel(ctl.word()); box.setAttribute("aria-label", ctl.word());
     const on = box.contains(document.activeElement) ? document.activeElement : null;
+    const typed = on?.closest(".prep-act .tailor") ? [on, on.scrollTop] : null;  // moved to its new row: focus goes with it
     const again = on?.dataset.run ? `[data-run="${on.dataset.run}"]` : on?.dataset.open ? `[data-open="${on.dataset.open}"]` : "";
     if (!state) fill(body, error ? h("p", { class: "error" }, error) : loadingNote("Reading what's prepared…"));
     else {
       const ids = missing(), words = ids.map(id => PREP_WORDS[id]);
       fill(body,
-        h("p", { class: "muted small" }, `${state.title} at ${state.company}. Nothing starts until you press a button here, ` +
-          "and nothing is sent or submitted."),
+        h("p", { class: "muted small" }, "Nothing starts until you press a button here, and nothing is sent or submitted."),
         error ? h("p", { class: "error" }, error) : null,
         h("div", { class: "prep-all" },
           h("button", { class: "btn primary", type: "button", "data-run": "all", disabled: !!ctl.busy || !ids.length,
@@ -7909,7 +7885,8 @@ function openPrepare(ctl) {
     }
     // a button that went away or can't be pressed now leaves the focus in the dialog
     const target = again && box.querySelector(`${again}:not(:disabled)`);
-    if (target) target.focus();
+    if (typed?.[0].isConnected) { typed[0].focus({ preventScroll: true }); typed[0].scrollTop = typed[1]; }
+    else if (target) target.focus();
     else if (on && !on.isConnected) box.focus();
   };
   // What is saved, read again: after each step, and every few seconds while a score runs by itself.
@@ -7936,11 +7913,20 @@ function openPrepare(ctl) {
       if (state.score.error) ctl.scoreStarted = 0;
       scoreWasRunning = scoring();
       if (scoreWasRunning) timer = setTimeout(refresh, 3000);
+      if (state.score.error && !scoreWasRunning) ctl.ran.score = { state: "err", detail: state.score.error };
+      else delete ctl.ran.score;
+      if (!ctl.busy) {
+        job.resume = state.resume || job.resume;
+        const letter = ctl.panels.cover;
+        if (state.cover && letter.el.hidden) letter.restore();  // made elsewhere since the card was drawn
+        letter.opened();
+      }
+      ctl.mark();
     }
     draw();
   };
   ctl.watch = () => { draw(); refresh(); };
-  box.append(h("div", { class: "sd-head" }, icon("sparkle", 18), h("h2", {}, "Prepare"), closeButton(() => close())), body);
+  box.append(head, body);
   shade.append(box);
   document.addEventListener("keydown", keys, true);
   document.body.append(shade);
@@ -11825,8 +11811,8 @@ function queueCard(job, i) {
   return jobCard(job, [
     ...preparedFoot([applyButton(job),
       actButton("applied", { onclick: () => mark(job, "applied", note.value || null,
-        `Marked applied: ${job.title}`, "queued") })],
-    prepareButton(job),
+        `Marked applied: ${job.title}`, "queued") }),
+      prepareButton(job)],
     [snoozeButton(job, (status, label) => mark(job, status, null, label, "queued")),
       closedState(job) === "closed" ? skipClosedButton(job) : null,
       actButton("remove", { onclick: () => mark(job, "shown", null, `Removed from the queue: ${job.title}`, "queued") }),
@@ -16327,8 +16313,8 @@ function companyCard(j, i, c) {
   const details = () => [detailsButton(j), whoButton];
   const actions = APPLIED.includes(j.status) ? [details(), posting(),
       j.has_package ? h("span", { class: "sent-chip", title: "What you sent is saved with this job" }, icon("clip", 13), "package saved") : null]
-    : j.status === "queued" ? [preparedFoot([applyButton(j), actButton("applied", { onclick: () => act("applied") })],
-      prepareButton(j), [snoozeButton(j, act), skipIt(), detailsButton(j), whoButton]), score()]
+    : j.status === "queued" ? [preparedFoot([applyButton(j), actButton("applied", { onclick: () => act("applied") }),
+      prepareButton(j)], [snoozeButton(j, act), skipIt(), detailsButton(j), whoButton]), score()]
     : j.status === "snoozed" ? [queueIt("Queue now"), applyButton(j), skipIt(), details(), score()]
     // skipped: Queue is the way back, no Apply beside it; a closed posting: nothing to apply to
     : j.status === "skipped" ? [queueIt(), details(), score()]
