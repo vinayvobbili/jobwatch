@@ -33,7 +33,7 @@ One flat object, as the watchlist's `applicant:` section keeps it. Every field i
 | `city`, `state`, `country` | `Boulder`, `CO`, `United States` | |
 | `postal_code` | `80301` | |
 | `linkedin`, `github`, `website` | full links | |
-| `work_authorized` | `yes` / `no` | Legally allowed to work in the job's country. |
+| `work_authorized` | `yes` / `no` | Legally allowed to work in `country` (the job's when that isn't set); never used for another country's question. |
 | `needs_sponsorship` | `yes` / `no` | Now or in the future. |
 | `relocate` | `yes` / `no` | |
 | `notice_period` | `2 weeks` | |
@@ -90,7 +90,9 @@ What jobwatch knows for the application on that page.
 ```
 
 - `job` is `null` when the page isn't for a job jobwatch can tell (then `/ext/submitted` adds it). Otherwise it carries
-  `matched_by` (see above).
+  `matched_by` (see above) and `country`: the one country its places name ("canada", "united states"), "" when they
+  name none, a region or more than one. The panel answers a work authorization or sponsorship question from the
+  settings only for the person's own `country` (or, with none set, the job's), never another's.
 - `resume` is the one saved with this job's application package if there is one (`tailored: true`), else the
   watchlist's `resume:`; `null` when there's neither. A tailored one also says `auto_draft`: true when its headline
   and summary weren't written for this job (another resume's, and nobody approved them), with `review`: what to tell

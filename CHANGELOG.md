@@ -14,6 +14,11 @@
   you're on; each step's Save and Skip stay in sight while you fill it in. The column is centred and follows the page
   width setting, and nothing moves when your computer asks for less motion. `scripts/demo/seed.py --fresh` makes a
   first run to look at.
+- Fixed: **the extension answered another country's right to work from your settings**: "Are you authorized to work
+  in Canada?" got your own country's Yes, and an earlier answer to it was offered too. Your settings now answer only
+  for your own country (applicant `country`), or with none set for the job's: a question naming another country, or
+  asking about "this country" for a job placed in another one, is left blank with a note saying why. `jobwatch
+  legal-answers` lists such answers to check instead of agreeing with them, and `/ext/context` gives the job's country.
 - Fixed: **a sent application's kept answers could be replaced by one line** when the extension's panel was open on
   the job's site later: a sign-in (Email, then its button) or a Next sent that page's answers, which replaced every
   answer the application went with. Once an application is sent, a later page only updates the questions it asks.

@@ -16,7 +16,7 @@
     ['email', 'Email', 'text'], ['phone', 'Phone', 'text'],
     ['city', 'City', 'text'], ['state', 'State', 'text'], ['country', 'Country', 'text'], ['postal_code', 'Postal code', 'text'],
     ['linkedin', 'LinkedIn', 'text'], ['github', 'GitHub', 'text'], ['website', 'Website', 'text'],
-    ['work_authorized', 'Legally allowed to work in the job\'s country', 'yesno'],
+    ['work_authorized', 'Legally allowed to work in your country', 'yesno'],
     ['needs_sponsorship', 'Needs visa sponsorship, now or later', 'yesno'],
     ['relocate', 'Willing to relocate', 'yesno'],
     ['notice_period', 'Notice period', 'text'], ['salary', 'Salary expectation', 'text'],
@@ -160,6 +160,53 @@
   // Other questions about your legal standing: an earlier answer fits them only word for word.
   const LEGAL_STANDING = /\b(?:citizen\w*|permanent resident\w*|green card|clearance|felony|convict\w*|non ?compete|restrictive covenant)\b/;
   const isLegal = (question) => readLegal(question) !== null || LEGAL_STANDING.test(normalize(question));
+
+  // --- which country's right to work -----------------------------------------------------------------------------
+  // The settings say whether you may work in one country: your own (Settings > Country), or, when that isn't set, the
+  // job's. Each line: a country (or region), then the other ways a question names it. A region is never one country.
+  // legalanswers.py COUNTRIES is this table word for word (tests/test_legal_answers.py runs both).
+  const COUNTRIES = [
+    'united states|united states of america|usa|u s a|u s|the us|a us|america|new mexico|new england',
+    'united kingdom|uk|u k|great britain|britain|england|scotland|wales|northern ireland',
+    'canada', 'mexico', 'brazil', 'argentina', 'chile', 'colombia', 'peru', 'costa rica', 'ireland', 'germany', 'france',
+    'spain', 'portugal', 'italy', 'netherlands|holland', 'belgium', 'luxembourg', 'switzerland', 'austria', 'poland',
+    'czech republic|czechia', 'sweden', 'norway', 'denmark', 'finland', 'iceland', 'estonia', 'latvia', 'lithuania',
+    'romania', 'bulgaria', 'hungary', 'greece', 'croatia', 'serbia', 'ukraine', 'russia', 'turkey|turkiye', 'israel',
+    'united arab emirates|uae', 'saudi arabia', 'qatar', 'egypt', 'south africa', 'nigeria', 'kenya', 'ghana', 'morocco',
+    'india', 'pakistan', 'bangladesh', 'sri lanka', 'nepal', 'china', 'hong kong', 'taiwan', 'japan', 'south korea|korea',
+    'singapore', 'malaysia', 'indonesia', 'philippines', 'vietnam', 'thailand', 'australia|new south wales', 'new zealand',
+    'european union|eu|eea|europe|emea', 'asia pacific|apac|asia', 'latin america|latam', 'north america',
+    'south america', 'central america', 'the americas|americas', 'africa', 'middle east'];
+  const REGIONS = new Set(['european union', 'asia pacific', 'latin america', 'north america', 'south america',
+    'central america', 'the americas', 'africa', 'middle east']);
+  const COUNTRY_FORMS = {};
+  for (const line of COUNTRIES) for (const form of line.split('|')) COUNTRY_FORMS[form] = line.split('|')[0];
+  const COUNTRY_RE = new RegExp(`\\b(?:${Object.keys(COUNTRY_FORMS).sort((a, b) => b.length - a.length).join('|')})\\b`, 'g');
+  const COUNTRY_CODES = { us: 'united states', gb: 'united kingdom' };  // a setting may hold the code
+
+  /** The countries and regions a text names, each once, by its first name in COUNTRIES. */
+  const countriesIn = (text) => [...new Set((normalize(text).match(COUNTRY_RE) || []).map((m) => COUNTRY_FORMS[m]))];
+  /** A country setting as the name countriesIn gives it ("USA" -> "united states"), '' when not set. */
+  const countryOf = (text) => { const n = normalize(text); return COUNTRY_FORMS[n] || COUNTRY_CODES[n] || n; };
+  const countryNames = (cs) => cs.map((c) => c.replace(/\b[a-z]/g, (x) => x.toUpperCase())).join(' and ');
+
+  /** Why your settings can't answer a work authorization or sponsorship question, in words for its row, or '' when
+   * they can. `own`: the country in your settings; `jobCountry`: the job's, when jobwatch knows it. A question naming a
+   * country is answered only for your own, or, with no country set, for the job's; one naming none ("this country")
+   * asks about the job's, so not for a job in another country than yours. */
+  function legalElsewhere(question, own, jobCountry) {
+    const mine = countryOf(own);
+    const job = countryOf(jobCountry);
+    const named = countriesIn(question);
+    if (named.length) {
+      if (!mine) {
+        return job && named.every((c) => c === job) ? '' : `it asks about ${countryNames(named)}, and jobwatch doesn't know your own country (set Country in jobwatch Settings)`;
+      }
+      const other = named.filter((c) => c !== mine);
+      return other.length ? `it asks about ${countryNames(other)}, and your settings answer only for ${countryNames([mine])}` : '';
+    }
+    return mine && job && job !== mine ? `this job is in ${countryNames([job])}, and your settings answer only for ${countryNames([mine])}` : '';
+  }
 
   function classify(text) {
     const t = normalize(text);
@@ -586,7 +633,8 @@
    * match, the resume, or a past answer whose question reads almost the same (HIGH), on a field the page
    * hasn't already filled. Weaker past answers, drafts and guesses start unticked.
    * `opts.resume` is the resume's file name when jobwatch has one; `opts.resumeHeld` when it isn't ready to send (an
-   * auto draft: its headline and summary weren't written for this job), so it starts unticked.
+   * auto draft: its headline and summary weren't written for this job), so it starts unticked. `opts.jobCountry` is
+   * the job's country when jobwatch knows it (see legalElsewhere).
    */
   function buildPlan(fields, details, answers, opts) {
     const items = planRows(fields, details, answers, opts);
@@ -629,10 +677,12 @@
       if (f.kind === 'date') return item; // a date outside a work entry: yours to give
       item.legal = isLegal(f.question);
       const { key, sure } = classifyField(f);
-      const value = key ? valueFor(key, details) : '';
+      // a right to work in another country than the settings' is the person's to answer: no setting, no earlier answer
+      const away = readLegal(f.question) !== null ? legalElsewhere(f.question, details && details.country, opts && opts.jobCountry) : '';
+      const value = key && !away ? valueFor(key, details) : '';
       if (value && !(isChoice(f) && optionIndex(value, f.options) < 0)) {
         Object.assign(item, { key, source: 'details', value });
-      } else if (f.kind !== 'checkbox' && !(key && EEO.has(key))) {
+      } else if (!away && f.kind !== 'checkbox' && !(key && EEO.has(key))) {
         const m = matchPastAnswer(f.question, answers, shapeOf(f));
         if (m && !(isChoice(f) && optionIndex(String(m.answer), f.options) < 0)) {
           Object.assign(item, { source: 'past', value: String(m.answer).trim(),
@@ -643,7 +693,7 @@
       item.checked = !f.filled && !ASK_FIRST.has(key) &&
         ((item.source === 'details' && sure) || (item.source === 'past' && !item.legal && item.matched.score >= HIGH));
       if (!item.checked && item.value && !f.filled) item.why = whyCheck(item, key, sure);
-      if (item.legal && !f.filled && item.source !== 'details') item.note = legalNote(f, key, details);
+      if (item.legal && !f.filled && item.source !== 'details') item.note = away ? `Left to you: ${away}.` : legalNote(f, key, details);
       return item;
     });
   }
@@ -1012,7 +1062,7 @@
     return bounds;
   }
 
-  const JW = { isSecretField, readLegal, isLegal, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

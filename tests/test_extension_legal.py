@@ -65,7 +65,8 @@ def test_only_a_plain_wording_is_read(tmp_path):
 @needs_node
 def test_the_plan_answers_the_plain_one_and_flags_the_rest(tmp_path):
     """The bug: "Will you require work authorization of any type?" read as "may you work", whose answer is the
-    opposite. An inverted wording is left blank, whatever an earlier form was told, and listed as left blank."""
+    opposite. An inverted wording is left blank, whatever an earlier form was told, and listed as left blank; so is
+    one naming a country when the settings hold none (see the Canada test below)."""
     got = run_js(tmp_path, """
 const details = { work_authorized: 'yes', needs_sponsorship: 'no' };
 const radio = (id, question) => ({ id, kind: 'radio', question, options: ['Yes', 'No'], required: true, type: 'radio', hint: 'needs sponsorship', autocomplete: '' });
@@ -78,8 +79,33 @@ console.log(JSON.stringify({ rows: plan.map((r) => [r.id, r.key, r.value, r.sour
   blank: JW.leftBlank(plan).map((r) => r.id), unset: [unset.value, unset.checked, /jobwatch Settings/.test(unset.note)] }));""")
     assert got == {"rows": [["a", "needs_sponsorship", "No", "details", True, True],
                             ["b", None, "Yes", "past", False, True],  # offered from the very same question, never ticked
-                            ["c", "work_authorized", "Yes", "details", True, True]],
-                   "blank": ["b"], "unset": ["", False, True]}
+                            ["c", None, "", "none", False, True]],
+                   "blank": ["b", "c"], "unset": ["", False, True]}
+
+
+@needs_node
+def test_another_countrys_right_to_work_is_left_to_you(tmp_path):
+    """The bug: settings for someone in the US answered "Are you authorized to work in Canada?" Yes, and an earlier
+    answer to the same words was offered too. The settings answer only for their own country: a question naming
+    another, or about "this country" for a job in another, is left blank with a note saying why."""
+    got = run_js(tmp_path, """
+const details = { country: 'USA', work_authorized: 'yes', needs_sponsorship: 'no' };
+const radio = (id, question) => ({ id, kind: 'radio', question, options: ['Yes', 'No'], required: true, type: 'radio', hint: '', autocomplete: '' });
+const fields = [radio('ca', 'Are you authorized to work in Canada?'), radio('us', 'Are you legally authorized to work in the U.S.?'),
+  radio('here', 'Will you require sponsorship to work in the country in which this job is located?')];
+const past = [{ question: 'Are you authorized to work in Canada?', answer: 'Yes', company: 'Globex' }];
+const row = (r) => [r.id, r.value, r.source, r.checked];
+const inCanada = JW.buildPlan(fields, details, past, { jobCountry: 'Canada' });
+const inUS = JW.buildPlan(fields, details, past, { jobCountry: 'United States' });
+const noCountry = JW.buildPlan(fields.slice(1, 2), { work_authorized: 'yes' }, [], { jobCountry: 'United States' });
+console.log(JSON.stringify({ canada: inCanada.map(row), us: inUS.map(row), notes: inCanada.map((r) => r.note),
+  unset: noCountry.map(row), blank: JW.leftBlank(inCanada).map((r) => r.id) }));""")
+    assert got["canada"] == [["ca", "", "none", False], ["us", "Yes", "details", True], ["here", "", "none", False]]
+    assert got["us"] == [["ca", "", "none", False], ["us", "Yes", "details", True], ["here", "No", "details", True]]
+    assert got["notes"][0] == "Left to you: it asks about Canada, and your settings answer only for United States."
+    assert got["notes"][2] == "Left to you: this job is in Canada, and your settings answer only for United States."
+    assert got["unset"] == [["us", "Yes", "details", True]]  # no country set: the job's, plainly named, still fills
+    assert got["blank"] == ["ca", "here"]
 
 
 @needs_node

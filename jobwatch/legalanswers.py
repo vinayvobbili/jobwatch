@@ -15,6 +15,7 @@ import re
 from .config import Applicant
 from .package import Package
 from .store import STAGES, Store
+from .text import bare_remote, in_us
 
 MARK = "Recorded by the browser extension"  # sent.MARK: the note line of an application the extension recorded
 
@@ -91,6 +92,75 @@ def read_legal(question) -> str | None:
     return "work_authorized" if ASKS_PERMITTED.search(t) else ""
 
 
+# --- logic.js legalElsewhere: which country's right to work -------------------------------------------------------
+
+# A country (or region), then the other ways a question names it: logic.js COUNTRIES, word for word.
+COUNTRIES = [
+    "united states|united states of america|usa|u s a|u s|the us|a us|america|new mexico|new england",
+    "united kingdom|uk|u k|great britain|britain|england|scotland|wales|northern ireland",
+    "canada", "mexico", "brazil", "argentina", "chile", "colombia", "peru", "costa rica", "ireland", "germany",
+    "france", "spain", "portugal", "italy", "netherlands|holland", "belgium", "luxembourg", "switzerland", "austria",
+    "poland", "czech republic|czechia", "sweden", "norway", "denmark", "finland", "iceland", "estonia", "latvia",
+    "lithuania", "romania", "bulgaria", "hungary", "greece", "croatia", "serbia", "ukraine", "russia", "turkey|turkiye",
+    "israel", "united arab emirates|uae", "saudi arabia", "qatar", "egypt", "south africa", "nigeria", "kenya", "ghana",
+    "morocco", "india", "pakistan", "bangladesh", "sri lanka", "nepal", "china", "hong kong", "taiwan", "japan",
+    "south korea|korea", "singapore", "malaysia", "indonesia", "philippines", "vietnam", "thailand",
+    "australia|new south wales", "new zealand", "european union|eu|eea|europe|emea", "asia pacific|apac|asia",
+    "latin america|latam", "north america", "south america", "central america", "the americas|americas", "africa",
+    "middle east"]
+REGIONS = {"european union", "asia pacific", "latin america", "north america", "south america", "central america",
+           "the americas", "africa", "middle east"}
+COUNTRY_FORMS = {form: line.split("|")[0] for line in COUNTRIES for form in line.split("|")}
+COUNTRY_RE = re.compile(r"\b(?:" + "|".join(sorted(COUNTRY_FORMS, key=len, reverse=True)) + r")\b")
+COUNTRY_CODES = {"us": "united states", "gb": "united kingdom"}  # a setting may hold the code
+
+
+def countries_in(text) -> list[str]:
+    """The countries and regions a text names, each once, by its first name in COUNTRIES."""
+    return list(dict.fromkeys(COUNTRY_FORMS[m] for m in COUNTRY_RE.findall(normalize(text))))
+
+
+def country_of(text) -> str:
+    """A country setting as countries_in names it ("USA" -> "united states"), "" when not set."""
+    n = normalize(text)
+    return COUNTRY_FORMS.get(n) or COUNTRY_CODES.get(n) or n
+
+
+def _names(countries) -> str:
+    return " and ".join(re.sub(r"\b[a-z]", lambda m: m.group().upper(), c) for c in countries)
+
+
+def elsewhere(question, own, job_country="") -> str:
+    """Why the settings can't answer a work authorization or sponsorship question, or "" when they can: it names a
+    country other than your own (or, with no country set, other than the job's), or names none and the job is in
+    another country than yours. logic.js legalElsewhere, word for word."""
+    mine, job, named = country_of(own), country_of(job_country), countries_in(question)
+    if named:
+        if not mine:
+            return "" if job and all(c == job for c in named) else (
+                f"it asks about {_names(named)}, and jobwatch doesn't know your own country "
+                "(set Country in jobwatch Settings)")
+        other = [c for c in named if c != mine]
+        return f"it asks about {_names(other)}, and your settings answer only for {_names([mine])}" if other else ""
+    if mine and job and job != mine:
+        return f"this job is in {_names([job])}, and your settings answer only for {_names([mine])}"
+    return ""
+
+
+def job_country(job) -> str:
+    """The one country a job is in, by its places and the board's own country, "" when they name none, a region, a
+    place jobwatch can't place, or more than one country. A bare "Remote" says nothing either way."""
+    found = set()
+    for place in [*job.locations, job.country or ""]:
+        if not place or bare_remote(place):
+            continue
+        named = countries_in(place) or (["united states"] if in_us(place) else [])
+        if not named or any(c in REGIONS for c in named):
+            return ""
+        found.update(named)
+    return found.pop() if len(found) == 1 else ""
+
+
 # Visa status asked another way: citizenship or permanent residence (logic.js LEGAL_STANDING, its immigration part)
 STATUS = re.compile(r"\b(?:citizen\w*|permanent resident\w*|green card)\b")
 
@@ -105,9 +175,10 @@ def yes_no(text) -> str:
     return m.group(1) if m else ""
 
 
-def judge(question: str, answer: str, applicant: Applicant) -> dict | None:
+def judge(question: str, answer: str, applicant: Applicant, job_country: str = "") -> dict | None:
     """One saved answer: None when its question isn't about the right to work, sponsorship or visa status, else
-    {question, answer, reads (what a yes means, '' unknown), verdict: agree, wrong or unjudged, why}."""
+    {question, answer, reads (what a yes means, '' unknown), verdict: agree, wrong or unjudged, why}. `job_country`:
+    the job's, when known (see elsewhere): an answer about another country than the settings' is never judged."""
     reads = read_legal(question)
     if reads is None:
         if not STATUS.search(normalize(question)):
@@ -115,6 +186,8 @@ def judge(question: str, answer: str, applicant: Applicant) -> dict | None:
         return {"question": question, "answer": answer, "reads": "", "verdict": "unjudged",
                 "why": "asks citizenship or residence, which the settings don't hold"}
     out = {"question": question, "answer": answer, "reads": reads}
+    if away := elsewhere(question, applicant.country, job_country):
+        return {**out, "verdict": "unjudged", "why": f"{away}: check it yourself"}
     if not reads:
         return {**out, "verdict": "unjudged", "why": "inverted, two-part or unfamiliar wording"}
     expected = yes_no(getattr(applicant, reads))
@@ -144,7 +217,8 @@ def audit(store: Store, applicant: Applicant, skip: tuple[str, ...] = ()) -> dic
         if not saved:
             no_answers.append(who)
             continue
-        found = [j for a in saved if (j := judge(a.get("question") or "", a.get("answer") or "", applicant))]
+        country = job_country(job)
+        found = [j for a in saved if (j := judge(a.get("question") or "", a.get("answer") or "", applicant, country))]
         (apps if found else none_legal).append({**who, "answers": found} if found else who)
     return {"checked": len(apps) + len(no_answers) + len(none_legal), "apps": apps, "no_answers": no_answers,
             "none_legal": none_legal, "skipped": skipped}

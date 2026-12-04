@@ -1406,6 +1406,9 @@ def cmd_applicant(args):
     if blank:
         print(f"\nThe extension leaves a form's questions about {' and '.join(blank)} blank until you set it "
               "(`jobwatch ui`, Settings).")
+    if have["country"] == "not set":
+        print("\nWith no country set, it leaves blank any work authorization or sponsorship question that names a "
+              "country other than the job's.")
 
 
 def cmd_legal_answers(args, cfg, store):

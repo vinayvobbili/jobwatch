@@ -36,7 +36,49 @@ def test_python_and_the_extension_never_drift(tmp_path):
     assert [legalanswers.read_legal(q) for q in questions] == js
 
 
-SETTINGS = Applicant(work_authorized="Yes", needs_sponsorship="No")
+# (question, own country, the job's): every branch of which country's right to work the settings answer for
+COUNTRY_CASES = [
+    ("Are you authorized to work in Canada?", "United States", ""),
+    ("Are you authorized to work in the U.S.?", "USA", "Canada"),
+    ("Do you have the right to work in the UK or the EU?", "United Kingdom", ""),
+    ("Will you require sponsorship to work in the country where this job is located?", "us", "Canada"),
+    ("Will you require sponsorship to work in the country where this job is located?", "", "Canada"),
+    ("Are you eligible to work in the United States of America?", "", "United States"),
+    ("Are you eligible to work in New Mexico?", "", ""),
+    ("Do you need us to sponsor your visa?", "Canada", "Canada"),
+]
+
+
+@needs_node
+def test_which_country_is_read_as_the_extension_does(tmp_path):
+    table, js = run_js(tmp_path, f"const cases = {json.dumps(COUNTRY_CASES)};"
+                                 "console.log(JSON.stringify([JW.COUNTRIES, cases.map(([q, own, job]) => "
+                                 "[JW.countriesIn(q), JW.legalElsewhere(q, own, job)])]));")
+    assert table == legalanswers.COUNTRIES
+    assert[[legalanswers.countries_in(q), legalanswers.elsewhere(q, own, job)] for q, own, job in COUNTRY_CASES] == js
+    assert [names for names, _ in js] == [["canada"], ["united states"], ["united kingdom", "european union"], [], [],
+                                          ["united states"], ["united states"], []]
+    assert [bool(why) for _, why in js] == [True, False, True, True, False, False, True, False]
+
+
+def test_an_answer_about_another_country_is_never_judged_right(tmp_path):
+    """Settings for someone in the US say nothing of Canada: a Yes kept for Canada is flagged to check, not agreed."""
+    us = Applicant(country="United States", work_authorized="Yes", needs_sponsorship="No")
+    got = legalanswers.judge("Are you authorized to work in Canada?", "Yes", us)
+    assert got["verdict"] == "unjudged" and "Canada" in got["why"]
+    here = "Are you eligible to work in this country?"
+    assert legalanswers.judge(here, "Yes", us, "canada")["verdict"] == "unjudged"
+    assert legalanswers.judge(here, "Yes", us, "united states")["verdict"] == "agree"
+    store = Store(tmp_path / "state.db")
+    job = store.add("Initech", "Platform Engineer", url="https://jobs.example.com/initech/1", status="applied")
+    for places, country in [(["Toronto, Canada"], "canada"), (["Boulder, CO", "Remote"], "united states"),
+                            (["Boulder, CO", "Toronto, Canada"], ""), (["Remote - EMEA"], ""), (["HQ 42"], "")]:
+        job.locations = places
+        assert legalanswers.job_country(job) == country
+    store.close()
+
+
+SETTINGS = Applicant(country="United States", work_authorized="Yes", needs_sponsorship="No")
 FAKE = "Plum-Teapot-0000"
 
 

@@ -942,7 +942,7 @@ class Applicant:
     linkedin: str = ""
     github: str = ""
     website: str = ""
-    work_authorized: str = ""   # yes or no: allowed to work in the job's country
+    work_authorized: str = ""   # yes or no: allowed to work in `country` (the job's when that isn't set)
     needs_sponsorship: str = ""  # yes or no: now or in the future
     relocate: str = ""          # yes or no
     notice_period: str = ""
