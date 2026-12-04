@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New: **Quick triage on Today**: the jobs Today shows, one at a time and large, decided from the keyboard. Q queues,
+  S skips, U takes the last call back (Put back on any decided card), the arrows step, D opens the details and O the
+  posting. Each card has what decides a quick call: pay, the place and its office days, the fit and its gaps, who
+  you know there and the must-haves the posting states. Pip cheers you on. Nothing is applied or sent.
+- New: **the hard requirements read years managing people and relocation** ("5+ years managing engineers", "must be
+  willing to relocate"), relocation against your applicant answer; a relocation package offered is not one. They
+  show in the keyword check and in Quick triage.
 - New: **a livelier first run**. The welcome opens with a "Let's start" button, a three-panel cartoon of how jobwatch
   works (Pip picks companies, sorts the matches, cheers as you press Submit) and a row showing which of the four steps
   you're on; each step's Save and Skip stay in sight while you fill it in. The column is centred and follows the page

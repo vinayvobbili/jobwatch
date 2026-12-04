@@ -10,11 +10,12 @@ whether you meet it:
 
 - years and degree from its requirement lines (not the nice-to-haves): the most years any of them asks, and the
   lowest degree level any of them names ("a bachelor's or master's" is a bachelor's), with "or equivalent experience"
-  noted;
-- clearance, citizenship, sponsorship and being on site or near an office, from anywhere in the posting;
-- you: the work history and degrees in the profile (profile.yaml, as degrees.profile_file finds it) and the answers
-  file's work_authorization and screening answers. Nothing is sent anywhere; a requirement your files say nothing
-  about is "check", never a guess.
+  noted; and years managing people ("5+ years managing engineers"), the most a requirement line asks;
+- clearance, citizenship, sponsorship, being on site or near an office (office days among it) and relocating, from
+  anywhere in the posting (relocation only as something asked of you, never a relocation package offered);
+- you: the work history and degrees in the profile (profile.yaml, as degrees.profile_file finds it), the answers
+  file's work_authorization and screening answers, and the watchlist's applicant.relocate. Nothing is sent anywhere;
+  a requirement your files say nothing about is "check", never a guess.
 """
 
 from __future__ import annotations
@@ -39,6 +40,15 @@ _ON_SITE = re.compile(r"\b(?:must|required to|need to)\s+(?:be\s+)?(?:currently\
                       r"|living|based)\b[^.;\n]{0,60}|\b(?:\d|one|two|three|four|five)\s*(?:\+\s*)?days?\s+(?:a|per|each"
                       r"|every|in)\s+(?:week|the office|office)\b[^.;\n]{0,30}|\b(?:this (?:is an?|role is|position is)"
                       r"\s+)(?:hybrid|on-?site|in-office)\b[^.;\n]{0,40}", re.I)
+# Relocating asked of you, not offered: "must be willing to relocate", "relocation to Boulder is required".
+_RELOCATE = re.compile(r"\b(?:must|required to|need to|willing(?:ness)? to|able to|open to|expected to)\s+(?:be\s+)?"
+                       r"(?:willing\s+to\s+|able\s+to\s+)?relocate\b[^.;\n]{0,40}|\brelocation\b[^.;\n]{0,30}?\b(?:is|are)"
+                       r"\s+(?:required|mandatory|expected)\b", re.I)
+# Years managing people: "5+ years managing engineering teams", "3+ years of people management experience".
+_MANAGING = re.compile(r"\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b(?:\s+(?:of|in|as|with))?(?:\s+[\w-]+){0,3}?\s+"
+                       r"(?:managing|leading|supervising)\s+(?:[\w-]+\s+){0,2}?(?:people|engineers|teams?|reports|managers"
+                       r"|developers|staff|organi[sz]ations?)\b|\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b(?:\s+(?:of|in))?"
+                       r"(?:\s+[\w-]+){0,2}?\s+(?:people|engineering|team|direct)\s+(?:management|leadership)\b", re.I)
 
 
 def _phrase(m: re.Match | None) -> str:
@@ -48,18 +58,23 @@ def _phrase(m: re.Match | None) -> str:
 def asked(description: str, locations: list[str] | None = None, remote: bool | None = None) -> dict:
     """What the posting asks that a form screens on: {years (the most any requirement line asks, else None), degree
     (the lowest level a requirement line names: 1 bachelor's, 2 master's, 3 doctorate; else None), or_equivalent,
-    clearance, citizenship, no_sponsorship, on_site (each the posting's words, else ""), places}."""
+    managing (the most years managing people a requirement line asks, else None), clearance, citizenship,
+    no_sponsorship, on_site, relocate (each the posting's words, else ""), places}."""
     lines = [line for line, kind in prep.asks(description, most=80) if kind == "need"]
     stated = [int(m.group(1)) for line in lines for m in _YEARS.finditer(line) if 0 < int(m.group(1)) <= 25]
+    managing = [int(m.group(1) or m.group(2)) for line in lines for m in _MANAGING.finditer(line)
+                if 0 < int(m.group(1) or m.group(2)) <= 25]
     level, equivalent = None, False
     for line in lines:
         if found := degrees.level_in(line):
             level = min(found) if level is None else min(level, min(found))
             equivalent = equivalent or bool(_EQUIVALENT.search(line))
     return {"years": max(stated, default=None), "degree": level, "or_equivalent": equivalent,
+            "managing": max(managing, default=None),
             "clearance": _phrase(_CLEARANCE.search(description)), "citizenship": _phrase(_CITIZEN.search(description)),
             "no_sponsorship": _phrase(_NO_SPONSOR.search(description)),
-            "on_site": "" if remote else _phrase(_ON_SITE.search(description)), "places": list(locations or [])[:3]}
+            "on_site": "" if remote else _phrase(_ON_SITE.search(description)),
+            "relocate": _phrase(_RELOCATE.search(description)), "places": list(locations or [])[:3]}
 
 
 def career_years(roles: list[dict], today: date | None = None) -> int | None:
@@ -75,15 +90,18 @@ def career_years(roles: list[dict], today: date | None = None) -> int | None:
     return max(0, (max(ends) - min(starts)) // 12)
 
 
-def rows(ask: dict, profile: Path | None, answers: dict, today: date | None = None) -> list[dict]:
+def rows(ask: dict, profile: Path | None, answers: dict, today: date | None = None, relocate: str = "") -> list[dict]:
     """Each hard requirement the posting states, against your files: [{what, asks, you, status (meets | short |
-    check)}]. Empty when it states none."""
+    check)}]. Empty when it states none. `relocate`: the watchlist's applicant.relocate ("yes", "no" or "")."""
     out = []
     if need := ask["years"]:
         have = career_years(workhistory.load(profile), today)
         status = CHECK if have is None else MEETS if have >= need else SHORT
         you = f"about {have} years of work history" if have is not None else "no dated roles in your profile"
         out.append({"what": "Years of experience", "asks": f"{need}+ years", "you": you, "status": status})
+    if lead := ask.get("managing"):
+        out.append({"what": "Managing people", "asks": f"{lead}+ years managing people",
+                    "you": "your files don't count these years", "status": CHECK})
     if level := ask["degree"]:
         held = degrees.load(profile)
         best = max(held, key=lambda d: d.level, default=None)
@@ -113,6 +131,11 @@ def rows(ask: dict, profile: Path | None, answers: dict, today: date | None = No
         where = f" ({'; '.join(ask['places'])})" if ask["places"] else ""
         out.append({"what": "Location", "asks": ask["on_site"] + where, "you": place or "no place in your profile",
                     "status": MEETS if near else CHECK})
+    if ask.get("relocate"):
+        said = (relocate or "").strip().lower()
+        you = {"yes": "you would relocate", "no": "you won't relocate"}.get(said, "your answers don't say")
+        out.append({"what": "Relocation", "asks": ask["relocate"], "you": you,
+                    "status": {"yes": MEETS, "no": SHORT}.get(said, CHECK)})
     return out
 
 
@@ -120,4 +143,5 @@ def for_job(cfg, posting) -> list[dict]:
     """The hard requirements of a posting (a Job) against the person's files beside the watchlist."""
     profile = degrees.profile_file(Path(cfg.path))
     answers = candidatefacts.load(candidatefacts.answers_file(Path(cfg.path)))
-    return rows(asked(posting.description, posting.locations, posting.remote), profile, answers)
+    return rows(asked(posting.description, posting.locations, posting.remote), profile, answers,
+                relocate=cfg.applicant.relocate)

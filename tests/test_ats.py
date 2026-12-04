@@ -320,6 +320,24 @@ def test_hard_requirements_are_read_from_requirement_lines_and_checked_against_y
         "years"] == 5  # a requirements heading that says "in this role" is still one
 
 
+@pytest.mark.parametrize(("line", "years"), [
+    ("- 8+ years building software, including 3+ years managing engineering teams", 3),
+    ("- 4+ years of people management experience", 4),
+    ("- 6+ years of backend experience; leading teams is a plus", None),
+])
+def test_years_managing_people_are_their_own_requirement(line, years):
+    assert hardreqs.asked(f"Requirements:\n{line}\n")["managing"] == years
+
+
+def test_relocation_asked_of_you_is_a_requirement_and_one_offered_is_not(tmp_path):
+    asked = hardreqs.asked("Requirements:\n- 5+ years of Go\n\nYou must be willing to relocate to Boulder, CO.\n")
+    assert asked["relocate"] == "must be willing to relocate to Boulder, CO"
+    assert hardreqs.asked("Requirements:\n- 5+ years of Go\n\nRelocation assistance is available.\n")["relocate"] == ""
+    by = {said: next(r for r in hardreqs.rows(asked, tmp_path / "none.yaml", {}, relocate=said)
+                     if r["what"] == "Relocation") for said in ("yes", "no", "")}
+    assert {s: r["status"] for s, r in by.items()} == {"yes": "meets", "no": "short", "": "check"}
+
+
 def test_the_command_prints_the_check_and_json(ctx, capsys):
     _, _, key, path = ctx
     cli.main(["-c", str(path), "ats", key])
