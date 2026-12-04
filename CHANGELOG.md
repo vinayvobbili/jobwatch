@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New: **must-haves you'd answer No to are flagged and left out of the picks**. A posting that requires what your own
+  files say you lack (years managing people against `leadership.direct_reports: false`, a tool you have 0 years of,
+  more years of a topic than you have, a degree above yours, an active clearance) shows the posting's line on its
+  card and leaves Today's picks, Apply next, the card's advice and the morning digest, each saying how many it left
+  out. Nothing is hidden: Apply anyway keeps a job in the picks for good. Alternatives, examples, list items,
+  preferences and familiarity are never flagged, and a file that says nothing is never a No. Office and relocation
+  requirements count only with `knockouts: {location: on}` (new watchlists have it). `jobwatch knockouts` lists them.
 - New: **Quick triage on Today**: the jobs Today shows, one at a time and large, decided from the keyboard. Q queues,
   S skips, U takes the last call back (Put back on any decided card), the arrows step, D opens the details and O the
   posting. Each card has what decides a quick call: pay, the place and its office days, the fit and its gaps, who

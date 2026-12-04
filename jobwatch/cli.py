@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import webbrowser
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -61,6 +62,7 @@ from . import (
     ics,
     inbox,
     joblist,
+    knockout,
     lca,
     learn,
     legalanswers,
@@ -170,6 +172,7 @@ from .watch import (
     compare_picks,
     compare_scores,
     counts_as_main,
+    entries_for,
     fetch_all,
     hidden,
     hold_credit,
@@ -2079,6 +2082,56 @@ def cmd_portals(args, cfg, store):
         _write(portals.markdown(view), None)
 
 
+def cmd_knockouts(args, cfg, store):
+    """The queued and Today's jobs whose posting states a must-have your own files say you'd answer No to (see
+    knockout.py), each with the posting's words; --keep KEY applies anyway (it stays in the picks for good), --flag
+    KEY takes that back. --counts says only how many, by kind."""
+    if args.keep or args.flag:
+        for key in args.keep or args.flag:
+            job, _ = store.find(key)
+            changed = store.keep_knockout(job.key, keep=bool(args.keep))
+            print(f"{job.display_company}: {job.title}: " + (
+                ("kept in the picks" if changed else "already kept") if args.keep else
+                ("flagged again" if changed else "wasn't kept")))
+        return
+    truth = knockout.for_config(cfg)
+    if args.location:
+        truth = replace(truth, location=True)
+    skip = tuple(args.skip)
+    groups = {"queued": queue(cfg, store)}
+    d = build_digest(cfg, store, include_seen=True, score_top=0)
+    groups["today"] = [*d.entries, *d.flagged]
+    if args.applied:  # to read what it would have said of the postings already applied to
+        groups["applied"] = entries_for(cfg, store, store.applications())
+    for entries in groups.values():
+        entries[:] = [e for e in entries if not any(e.job.key == s or e.job.key.endswith(s) for s in skip)]
+        knockout.mark(cfg, store, entries, truth)
+    view = {name: {"jobs": len(entries), "flagged": [e for e in entries if e.knockouts]}
+            for name, entries in groups.items()}
+    if args.format == "json":
+        print(json.dumps({name: {"jobs": v["jobs"], "flagged": [
+            {"key": e.job.key, "company": e.job.display_company, "title": e.job.title, **knockout.as_dict(e)}
+            for e in v["flagged"]]} for name, v in view.items()}, indent=2, ensure_ascii=False))
+        return
+    for name, label in (("queued", "Queued"), ("today", "Today"), ("applied", "Applied")):
+        if name not in view:
+            continue
+        flagged = view[name]["flagged"]
+        kept = sum(e.knockout_kept for e in flagged)
+        kinds = Counter(h.kind for e in flagged for h in e.knockouts)
+        print(f"{label}: {len(flagged)} of {view[name]['jobs']} flagged" + (f", {kept} kept anyway" if kept else "")
+              + (" (" + ", ".join(f"{knockout.LABELS[k].lower()} {n}" for k, n in kinds.most_common()) + ")"
+                 if kinds else ""))
+        if args.counts:
+            continue
+        for e in flagged:
+            print(f"  {e.job.display_company}: {e.job.title}  [{e.job.key}]" + ("  (kept anyway)" if e.knockout_kept
+                                                                                else ""))
+            for h in e.knockouts:
+                print(f"    {knockout.LABELS[h.kind]}: {h.line}")
+        print()
+
+
 def cmd_rejections(args, cfg, store):
     """Every application by how it ended, to see what the ones rejected unseen have in common. Reads only."""
     try:
@@ -3232,6 +3285,10 @@ def cmd_dev(args):
             print("Stopped the dev page." if devmode.stop() else "The dev page wasn't installed.")
             return
         where = devmode.home()
+        if args.copy_only:
+            devmode.snapshot(_prod_watchlist(args), where)
+            print(f"copied your data to {where}")
+            return
         if args.screenshot:
             for path in devmode.screenshot(devmode.url(args.port), Path(args.screenshot).expanduser()):
                 print(f"saved {path}")
@@ -3913,6 +3970,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--format", choices=["md", "json"], default="md")
     p.set_defaults(func=cmd_portals, read_only=True)
 
+    p = sub.add_parser("knockouts", help="the queued and Today's jobs whose posting states a must-have your own files "
+                       "say you'd answer No to (years managing people, a tool you have 0 years of, a clearance), "
+                       "with the posting's words: they are left out of the digest, Today's picks and Apply next. "
+                       "Reads only, unless --keep or --flag",
+                       description="What counts and where your answers come from: see knockout.py (the answers "
+                       "file's experience_years, leadership, screening and work_authorization; the profile's roles "
+                       "and degrees; guardrails a fit score's unmet must-haves trip too). Your files saying nothing "
+                       "is never a No.")
+    p.add_argument("--keep", nargs="+", metavar="KEY", help="apply anyway: keep these jobs in the picks for good")
+    p.add_argument("--flag", nargs="+", metavar="KEY", help="take back --keep: flag these jobs again")
+    p.add_argument("--counts", action="store_true", help="only how many are flagged, by kind")
+    p.add_argument("--applied", action="store_true", help="also the postings you applied to: what it would have said")
+    p.add_argument("--location", action="store_true", help="this run, also check the place, as knockouts.location: "
+                   "on does")
+    p.add_argument("--skip", action="append", default=[], metavar="KEY", help="leave this job out (a key or its "
+                   "ending)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_knockouts)
+
     p = sub.add_parser("rejections", help="every application by how it ended (rejected with no screen or interview, "
                        "rejected after one, in process, still open): days to the rejection, applicant system, "
                        "referral or not, where found, level, kind of work, posted pay against your target, remote, "
@@ -4460,6 +4536,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--stop", action="store_true", help="stop the dev page and remove its launchd job")
     p.add_argument("--screenshot", metavar="FILE", help="save a picture of the running dev page's top (its DEV strip "
                    "and header, none of your data), light and dark (FILE and FILE-dark); needs Playwright")
+    p.add_argument("--copy-only", action="store_true", help="only copy the real store and watchlist into the dev "
+                   "folder ($JOBWATCH_DEV_HOME, else ~/.local/share/jobwatch-dev), leaving the dev page's launchd job "
+                   "alone: with a folder of your own, `jobwatch dev --serve --port N` then runs a second dev page on "
+                   "it in the foreground, beside anyone else's")
     p.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)  # what the launchd job runs
     p.set_defaults(func=cmd_dev, needs_config=False)
 

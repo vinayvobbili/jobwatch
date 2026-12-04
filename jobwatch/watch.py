@@ -582,6 +582,10 @@ class Entry:
     # "marked" (you marked its company a staffing firm), "guessed" (its posting looks like an agency's) or None; the
     # warning is among `warnings` where those are made (see filters.staffing_source)
     staffing: str | None = None
+    # must-haves the posting states that your files say you'd answer No to (knockout.Hit), and whether you chose to
+    # keep the job in the picks anyway; filled where the picks are made (knockout.mark)
+    knockouts: list = field(default_factory=list)
+    knockout_kept: bool = False
 
     @property
     def keys(self) -> list[str]:
@@ -596,6 +600,9 @@ class Digest:
     score_errors: dict[str, str] = field(default_factory=dict)
     note: str = ""
     total: int = 0                # how many matched, before the limit: more than len(entries) when it cut some
+    # matches left out of entries for a must-have you'd answer No to (knockout.py), in the same order: Today still
+    # shows them, flagged, after the others
+    flagged: list[Entry] = field(default_factory=list)
 
 
 def pace(cfg: Config, store: Store, today: date | None = None) -> dict | None:
@@ -658,7 +665,11 @@ def queue(cfg: Config, store: Store, pay_budget: int = 0) -> list[Entry]:
     jobs whose time is up join it first."""
     store.wake_snoozed()
     rows = sorted(store.jobs(("queued",), include_closed=True), key=lambda r: r[1]["status_at"] or "")
-    return entries_for(cfg, store, rows, pay_budget)
+    from . import knockout  # (it reads postings with prep.py, which needs this module)
+
+    entries = entries_for(cfg, store, rows, pay_budget)
+    knockout.mark(cfg, store, entries)  # Apply next leaves a must-have you'd answer No to out of its order
+    return entries
 
 
 def entries_for(cfg: Config, store: Store, rows: list[tuple[Job, dict]], pay_budget: int = 0) -> list[Entry]:
@@ -2057,7 +2068,11 @@ def build_digest(cfg: Config, store: Store, include_seen: bool = False, score_to
             if todo:
                 digest.scored, digest.score_errors = score_entries(cfg, store, todo, progress)
     entries.sort(key=_ranker(cfg))
-    grouped = _spread(_group(entries), decay=cfg.age_decay)
+    from . import knockout  # (it reads postings with prep.py, which needs this module)
+
+    knockout.mark(cfg, store, entries)
+    digest.flagged = _group([e for e in entries if knockout.flagged(e)])
+    grouped = _spread(_group([e for e in entries if not knockout.flagged(e)]), decay=cfg.age_decay)
     digest.total = len(grouped)
     digest.entries = grouped[:limit] if limit else grouped
     return digest

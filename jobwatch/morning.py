@@ -22,7 +22,7 @@ import sys
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from . import APP_HOST, copymark, service
+from . import APP_HOST, copymark, knockout, service
 from .closed_notice import NoticeError, popup
 from .config import MORNING_PAGE, Config
 from .localday import local_day
@@ -45,15 +45,19 @@ def pick(cfg: Config, store: Store, since: datetime, limit: int = MORNING_PAGE) 
     """(the new matches, best first and at most `limit`, how many there are): what Today ranks, kept to the jobs first
     seen after `since` and not (maybe) the same opening as one acted on. Each is {key, title, company, url, fit
     (0-100 or None), pay, place}."""
-    found = []
-    for e in build_digest(cfg, store, include_seen=True, score_top=0).entries:
-        if e.duplicate or datetime.fromisoformat(e.record["first_seen"]) <= since:
-            continue
-        j = e.job
-        found.append({"key": j.key, "title": j.title, "company": j.display_company, "url": j.url,
-                      "fit": round(e.fit["score"]) if e.fit and not e.fit.get("stale") else None,
-                      "pay": j.pay() or "", "place": "; ".join(j.places[:2])})
+    found, _ = matches(cfg, store, since)
     return found[:limit], len(found)
+
+
+def matches(cfg: Config, store: Store, since: datetime) -> tuple[list[dict], int]:
+    """(every new match, as pick makes them; how many new ones were left out for a must-have you'd answer No to)."""
+    d = build_digest(cfg, store, include_seen=True, score_top=0)
+    new = lambda e: not e.duplicate and datetime.fromisoformat(e.record["first_seen"]) > since  # noqa: E731
+    found = [{"key": j.key, "title": j.title, "company": j.display_company, "url": j.url,
+              "fit": round(e.fit["score"]) if e.fit and not e.fit.get("stale") else None,
+              "pay": j.pay() or "", "place": "; ".join(j.places[:2])}
+             for e in d.entries if new(e) for j in [e.job]]
+    return found, sum(1 for e in d.flagged if new(e))
 
 
 def line(item: dict) -> str:
@@ -103,12 +107,15 @@ def run(cfg: Config, store: Store, scheduled: bool = False, dry_run: bool = Fals
         wait()
     last = store.morning_digest()
     since = max(last["at"] if last else now - FIRST_LOOK, now - LONGEST)
-    items, total = pick(cfg, store, since)
+    found, left = matches(cfg, store, since)
+    items, total = found[:MORNING_PAGE], len(found)
     if not items:
         if not dry_run:
             store.save_morning_digest(day, [], 0, now)
-        return "No new matches since the last digest."
+        return "No new matches since the last digest." + (f" {knockout.left_out_line(left)}." if left else "")
     title, body = summary(items, total, cfg.morning.top)
+    if left:
+        body += f"\n{left} left out: a must-have you'd answer No to"
     url = digest_url(store, port)
     if dry_run:
         return f"Would say:\n{title}\n{body}\n{url}"

@@ -117,6 +117,7 @@ class Rule:
     id: str
     pattern: re.Pattern
     internal: bool = False  # an internal name (its id says so): also kept out of the story digest's vocabulary
+    why: str = ""           # the rule's reason, as the file gives it
 
 
 def guardrails(path: Path | None) -> list[Rule]:
@@ -137,7 +138,7 @@ def guardrails(path: Path | None) -> list[Rule]:
         except re.error:
             continue
         rid = str(r.get("id") or "")
-        out.append(Rule(rid, rx, "internal" in rid.lower()))
+        out.append(Rule(rid, rx, "internal" in rid.lower(), " ".join(str(r.get("why") or "").split())))
     return out
 
 

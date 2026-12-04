@@ -31,6 +31,7 @@ from . import (
     followup,
     inbox,
     joblist,
+    knockout,
     lca,
     learn,
     levels,
@@ -359,7 +360,10 @@ def get_digest(
     list_applications. total is how many matched before the limit (jobs left out stay new for the next
     digest). not_scored, when set, says why a job is never fit-scored (a Hacker News post listing several
     roles). pace, unless the user turned it off: applications sent today against how many they aim for a day
-    (daily) and the most (max); once met, suggest the rest wait for tomorrow, but never refuse to help."""
+    (daily) and the most (max); once met, suggest the rest wait for tomorrow, but never refuse to help. knockouts:
+    matches left out of jobs because the posting states a must-have the user's own files say they'd answer No to
+    (years managing people, a tool they have 0 years of), each with the posting's words: say how many, and don't
+    suggest them unless the user asks."""
     cfg, store = _open()
     try:
         d = build_digest(cfg, store, include_seen=include_seen, score_top=score_top,
@@ -1034,7 +1038,9 @@ def list_queued_jobs() -> list[dict]:
     a posting to check is still open, ranks lower). staffing is marked (the person marked the company a staffing
     firm: set_company_staffing), guessed (the posting looks like an agency's) or null; a staffing firm's job is
     flagged and never left out. A job with rank null is not now, with
-    the reason (closed, already applied, a duplicate, on hold) and comes last. It is an order, not a go. The first
+    the reason (closed, already applied, a duplicate, on hold, a must-have the user would answer No to) and comes
+    last; knockout lists those must-haves with the posting's words ({hits, kept, out}; kept: the user chose to apply
+    anyway, so it stays in the order). It is an order, not a go. The first
     warning, and duplicate_of, say when it's (maybe) the same opening as one already applied to, queued or skipped:
     read them before asking anyone for a referral. Use it to pick the next application; jobs get here through
     mark_job with status queued. url is the company's own posting when jobwatch knows it (apply there); alert_url is
@@ -1051,7 +1057,7 @@ def list_queued_jobs() -> list[dict]:
                  "queued_at": e.record.get("status_at"), "closed": e.record.get("closed"),
                  "closed_state": closed_state(e.record), "warnings": e.warnings, "staffing": e.staffing,
                  "duplicate_of": e.duplicate.to_dict() if e.duplicate else None, **_pay(e.pay, e.job),
-                 **_lca(e.lca)}
+                 **_lca(e.lca), "knockout": knockout.as_dict(e)}
                 for p in picks for e in [p.entry]]
     finally:
         store.close()

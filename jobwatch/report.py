@@ -6,7 +6,7 @@ import json
 from datetime import date
 from typing import TYPE_CHECKING
 
-from . import failures, lca, levels, origin, storyfit
+from . import failures, knockout, lca, levels, origin, storyfit
 from .boardfirst import alert_link
 from .filters import STAFFING_WHY, staffing_label
 from .localday import local_day, local_when
@@ -225,6 +225,8 @@ def to_markdown(d: Digest, title: str = "jobwatch digest", more: str = "", pace:
            + " matching job(s)."]
     if d.rejected:
         out[-1] += " Filtered out: " + ", ".join(f"{n} by {k}" for k, n in sorted(d.rejected.items())) + "."
+    if d.flagged:
+        out.append(knockout.left_out_line(len(d.flagged)) + ".")
     if pace:
         out.append(pace["line"] + ("" if pace["line"].endswith((".", "!")) else "."))
     if d.scored:
@@ -254,6 +256,8 @@ def queue_markdown(entries: list[Entry], order: Order | None = None) -> str:
         out += ["## Apply next", "", "An order, not a go: which to apply to first, and why. Nothing is changed.", ""]
         out += [f"{p.rank}. {p.entry.job.title}, {p.entry.job.display_company}: {p.line}" for p in top]
         out.append("")
+    if n := sum(knockout.flagged(p.entry) for p in order.not_now):
+        out += [knockout.left_out_line(n) + ", under Not now.", ""]
     if order.ranked:
         out += ["## In that order", ""]
     for p in order.ranked:
@@ -436,4 +440,7 @@ def to_json(d: Digest) -> str:
                  for e in d.entries],
         "rejected": d.rejected, "scored": d.scored, "score_errors": d.score_errors, "note": d.note,
         "total": max(d.total, len(d.entries)),
+        # left out for a must-have you'd answer No to (knockout.py)
+        "knockouts": [{"key": e.job.key, "title": e.job.title, "company": e.job.display_company,
+                       "hits": [h.to_dict() for h in e.knockouts]} for e in d.flagged],
     }, indent=2, ensure_ascii=False)

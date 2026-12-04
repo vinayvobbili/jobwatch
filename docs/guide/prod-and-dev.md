@@ -22,6 +22,8 @@ jobwatch dev --tree ../my-worktree   # ... from a worktree, to try a branch
 jobwatch dev --refresh-data          # copy your data again first
 jobwatch dev --status                # where it runs from, and how old its data is
 jobwatch dev --stop
+JOBWATCH_DEV_HOME=~/dev-mine jobwatch dev --copy-only   # a snapshot of your own, leaving the dev page alone;
+JOBWATCH_DEV_HOME=~/dev-mine jobwatch dev --serve --port 8899   # then a second dev page on it, beside the first
 ```
 
 Dev never touches your real data or accounts:

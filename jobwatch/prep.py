@@ -138,8 +138,9 @@ def _heading(line: str) -> bool:
         and len(s) < 70
 
 
-def asks(description: str, most: int = 14) -> list[tuple[str, str]]:
-    """(line, kind) for the posting's requirements (need, nice) and responsibilities (do), in its order."""
+def asks(description: str, most: int = 14, guess: bool = True) -> list[tuple[str, str]]:
+    """(line, kind) for the posting's requirements (need, nice) and responsibilities (do), in its order. guess: with
+    no headings, take the sentences that read like requirements as needs (False: none)."""
     out, kind = [], None
     for raw in description.splitlines():
         line = _BULLET.sub("", raw).strip()
@@ -151,7 +152,7 @@ def asks(description: str, most: int = 14) -> list[tuple[str, str]]:
             continue
         if kind in ("need", "nice", "do") and 4 <= len(line.split()) <= 60:
             out.append((line, kind))
-    if not out:  # no headings: take the sentences that read like requirements
+    if not out and guess:  # no headings: take the sentences that read like requirements
         for s in re.split(r"(?<=[.;])\s+|\n", description):
             if re.search(r"\b(?:experience|years|proficien|familiar|knowledge|degree)\b", s, re.I) \
                     and 4 <= len(s.split()) <= 60:

@@ -846,6 +846,14 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .an-sep p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 .kv .dupe-note + .note { margin-top: 3px; }
 .badge.dupe.maybe { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
+/* a must-have you'd answer No to (knockout.py): the tag on the meta line, and the posting's words with Apply anyway */
+.badge.knockout { background: transparent; color: var(--bad); border: 1px solid var(--bad); text-transform: none;
+  letter-spacing: 0; cursor: help; }
+.badge.knockout.kept { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.ko-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13.5px; margin: 2px 0 4px; }
+.ko-line q { color: var(--text); font-style: italic; }
+.ko-line .ko-you { color: var(--muted); }
+.ko-line .btn { margin-left: auto; }
 /* a staffing firm's job: a calm neutral tag (the chip's own surface), not a warning: the Check row says what to do */
 .badge.staffing { background: var(--chip); color: var(--chip-text); border: 1px solid var(--line); text-transform: none;
   letter-spacing: 0; font-weight: 600; cursor: help; }
@@ -7152,7 +7160,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   // The title always leads its line, at the same spot on every card (muscle memory): the chips (the company page's stage,
   // new, closed, duplicate, staffing firm, same-title count) follow the company, place and age on the meta line.
   const tags = [stage, job.status === "new" ? h("span", { class: "badge new" }, "new") : null, closedBadge(job),
-    dupeBadge(job.duplicate_of), staffingBadge(job),
+    dupeBadge(job.duplicate_of), knockoutBadge(job), staffingBadge(job),
     job.same_title ? h("span", { class: "chip", title: `${job.same_title} more posting${job.same_title > 1 ? "s" : ""} with this title` },
       `+${job.same_title}`) : null].filter(Boolean);
   // An unscored job's "Score" button (scoreButton) has a twin that sits in the score slot, where the dash was.
@@ -7161,7 +7169,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   const parts = {
     pay: late && !job.pay ? lateSkel("pay") : paySources(job),
     why: late ? earlyWhy(job) : whyRow(job),
-    check: [linkNote(job), scoredWhileClosed(job), warnsLine(job)],
+    check: [knockoutLine(job), linkNote(job), scoredWhileClosed(job), warnsLine(job)],
     gaps: gapsLine(job.fit, true, job.key),
     skills: job.keywords.length ? h("div", { class: "chips", title: job.keywords.join(", ") },
       job.keywords.map(k => h("span", { class: "chip hit" }, k))) : null,
@@ -7243,6 +7251,35 @@ function staffingToggle(j, onChange) {
     onChange();
   };
   return b;
+}
+// A must-have the posting states that your own files say you'd answer No to (knockout.py): left out of the picks, Apply
+// next and the digest, never hidden. The tag says so on the meta line; the Check row quotes the posting and your files,
+// with Apply anyway (back in the picks for good) or, once kept, Flag again.
+const koTip = k => k.hits.map(x => `${x.label}: “${x.quote}” (${x.you})`).join("\n");
+function knockoutBadge(job) {
+  const k = job.knockout;
+  return k ? h("span", { class: "badge knockout" + (k.kept ? " kept" : ""), title: (k.kept ? "Kept in the picks anyway.\n" :
+    "Left out of the picks: a must-have you'd answer No to.\n") + koTip(k) }, k.kept ? "Must-have: kept" : "Must-have: No") : null;
+}
+function knockoutLine(job) {
+  const k = job.knockout;
+  if (!k) return null;
+  const x = k.hits[0], more = k.hits.length > 1 ? ` +${k.hits.length - 1} more` : "";
+  const b = h("button", { class: "btn small ghost", type: "button", title: k.kept
+    ? "Leave it out of today's picks, Apply next and the digest again"
+    : "Keep it in today's picks, Apply next and the digest for good, whatever the posting asks" },
+    k.kept ? "Flag again" : "Apply anyway");
+  const keep = to => api("/api/knockout/keep", { key: job.key, keep: to }).then(() => redrawInPlace(true));
+  b.onclick = async () => {
+    b.disabled = true;
+    try { await keep(!k.kept); }
+    catch (e) { b.disabled = false; toast(`Not saved: ${e.message}`); return; }
+    toast(k.kept ? "Flagged again: left out of the picks" : "Kept: back in the picks for good", async () => {
+      try { await keep(k.kept); } catch (e) { toast(`Not undone: ${e.message}`); }
+    });
+  };
+  return h("div", { class: "ko-line", title: koTip(k) }, h("b", {}, `${x.label}:`), h("q", {}, x.quote),
+    h("span", { class: "ko-you" }, `${x.you}${more}`), b);
 }
 // The card's Check row warnings: all but the duplicate one, which the Note row says (dupeNote).
 function warnsLine(job) {
@@ -11394,6 +11431,11 @@ function drawTodayPage(d, state) {
     if (v.sort === "pay") jobs = [...jobs].sort((a, b) => (payTop(b) ?? -1) - (payTop(a) ?? -1));
     if (v.sort === "worth") jobs = [...jobs].sort(byWorth);
     jobs = scoredFirst(cluesFirst(focusFirst(jobs, v), v), v);
+    // a must-have you'd answer No to: after the rest in any sort, and never among the picks
+    jobs = [...jobs.filter(j => !j.knockout?.out), ...jobs.filter(j => j.knockout?.out)];
+    const leftOut = jobs.filter(j => j.knockout?.out).length;
+    const leftNote = leftOut ? `, ${leftOut} left out for a must-have you'd answer No to` : "";
+    const lastNote = leftOut ? `, ${leftOut} with a must-have you'd answer No to last` : "";
     todayOrder = jobs;  // what Quick triage goes through
     triageLive?.();
     // Posted within at the watchlist's default isn't narrowing: the picks still lead (a changed one, Any too, is).
@@ -11402,9 +11444,9 @@ function drawTodayPage(d, state) {
     // Today's picks: the top few in this order. A search, company, keyword or quick narrowing looks through every match.
     const top = d.picks && jobs.length > d.picks;
     asPicks = !!(top && !narrowed && !v.all);
-    inView = asPicks ? stayInsert(spreadPicks(jobs, d.picks), STAYING) : jobs;
+    inView = asPicks ? stayInsert(spreadPicks(jobs.filter(j => !j.knockout?.out), d.picks), STAYING) : jobs;
     if (asPicks) {
-      fill(showing, `Today's ${d.picks} picks, ${SORTED[v.sort]}, of ${jobs.length} matching jobs${olderNote}`);
+      fill(showing, `Today's ${d.picks} picks, ${SORTED[v.sort]}, of ${jobs.length} matching jobs${leftNote}${olderNote}`);
       fill(list, inView.map((j, i) => todayCard(j, d.can_score, i)));
       fill(pager, h("div", { class: "more-all" }, h("button", { class: "btn", onclick: () => { v.all = true; drawToday(); } },
         `Show all ${jobs.length} matching jobs`)));
@@ -11416,7 +11458,7 @@ function drawTodayPage(d, state) {
     const back = top && !narrowed ? h("button", { class: "btn ghost", onclick: () => {
       v.all = false; drawToday(); scrollTo({ top: 0, behavior: REDUCED ? "auto" : "smooth" }); } }, `Back to today's ${d.picks} picks`) : null;
     fill(showing, (pg.range ? `Showing ${pg.range}` + (narrowed ? ` (${todayJobs.length} in all)` : "")
-      : `Showing ${jobs.length} of ${todayJobs.length}`) + olderNote,
+      : `Showing ${jobs.length} of ${todayJobs.length}`) + lastNote + olderNote,
       narrowed ? h("button", { class: "btn ghost", onclick: clear }, "Clear filters") : back);
     // Posted within hides everything left: say so, with the way to widen it (14 days, or any age).
     const widen = !jobs.length && older ? [

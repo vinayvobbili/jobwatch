@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
-from . import offices
+from . import knockout, offices
 from . import quiet as quiet_
 from .config import Config, Quiet
 from .dupes import Index, companies, company_key
@@ -202,6 +202,10 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     elif not top and floor and expected.get("base") and expected["base"] < floor:
         skip.append(("under_floor", f"Levels.fyi's median base for this level is {_k(expected['base'])}, under "
                                     "your floor"))
+    if knockout.flagged(entry):  # a form's question you'd answer No: the costliest kind of rejection unseen
+        what = entry.knockouts[0].what  # "Managing people" reads "managing people" mid-sentence; "AWS" stays
+        what = what[:1].lower() + what[1:] if what[1:2].islower() else what
+        skip.append(("knockout", f"it asks a must-have you'd answer No to ({what})"))
     if fit and fit.get("must_haves_total") and fit.get("must_haves_met", 0) * 2 < fit["must_haves_total"]:
         skip.append(("must_haves", f"it meets {fit.get('must_haves_met', 0)} of {fit['must_haves_total']} "
                                    "must-haves"))
@@ -265,7 +269,7 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     if closed_state(entry.record or {}) == "closed":  # confirmed by a second look: the one reason that settles it
         return {"call": "skip", "text": "The posting is closed."}
     why = dict(zip(said.codes, said.reasons, strict=False)) if said else {}  # older advice may carry no codes
-    hard = [c for c in ("applied_before", "turned_down", "under_floor", "must_haves")
+    hard = [c for c in ("applied_before", "turned_down", "under_floor", "knockout", "must_haves")
             if c in why and said.action == "skip"]
     if hard:
         return {"call": "skip", "text": f"Skip it: {why[hard[0]]}."}
@@ -322,6 +326,8 @@ REASONS = {
     "busy": f"{BUSY} or more applications at the company in the past {WEEK.days} days",
     "turned_down": f"{TURNED_DOWN} or more rejections from the company: apply somewhere new",
     "under_floor": "the posted pay, or Levels.fyi's median base when none is posted, is under pay.floor",
+    "knockout": "the posting states a must-have your own files say you'd answer No to (jobwatch knockouts), and "
+                "you haven't chosen to apply anyway",
     "must_haves": "the fit score found fewer than half the must-haves",
     "place": "the job is on-site only outside your places (filters.locations), whatever its remote flag says: "
              "listed in two or more places, or asking for office time",
@@ -347,6 +353,7 @@ def explain(cfg: Config, store: Store, key: str) -> dict:
     known = load_contacts(cfg)
     e = Entry(job, record, 0, [], fit=brief(job_fit(cfg, store, job.key)), duplicate=Index(store).match(job, record),
               contacts=known.at(job.display_company, job.company) if known else [])
+    knockout.mark(cfg, store, [e])
     history = History(store, quiet=cfg.quiet)
     said = None if past_advice(record) else advise(cfg, e, history)
     fit = e.fit.get("score") if e.fit else None

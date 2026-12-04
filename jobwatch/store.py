@@ -406,6 +406,12 @@ CREATE TRIGGER IF NOT EXISTS place_by_hand_gone AFTER DELETE ON jobs
 BEGIN
     DELETE FROM place_by_hand WHERE key = OLD.key;
 END;
+-- A job flagged for a must-have you'd answer No to (knockout.py) that you chose to keep in the picks anyway: it stays
+-- kept whatever the posting or your files say later, until you take it back.
+CREATE TABLE IF NOT EXISTS knockout_kept (
+    key TEXT PRIMARY KEY,
+    kept_at TEXT NOT NULL
+);
 """
 FETCHES_KEPT = 200  # the checks for new jobs remembered (when, and what they found)
 ACTIVITY_KEPT = 1000  # the things done in the background remembered, of each kind (see Store.log)
@@ -1315,7 +1321,8 @@ class Store:
                 db.execute("DELETE FROM scores WHERE key=? AND resume=?", (new, r["resume"]))
                 db.execute("UPDATE scores SET key=? WHERE key=? AND resume=?", (new, old, r["resume"]))
         moved = ["score_failures", "score_skipped", "drafts", "comps", "story_evidence", "note_history",
-                 "status_history", "interview_rounds", "round_declined", *([] if scored else ["score_stale"])]
+                 "status_history", "interview_rounds", "round_declined", "knockout_kept",
+                 *([] if scored else ["score_stale"])]
         for table in moved:  # OR IGNORE: where `new` has its own, that one stands
             db.execute(f"UPDATE OR IGNORE {table} SET key=? WHERE key=?", (new, old))
         for table in ("scores", "score_stale", *moved, "backfill_tried", "read_tried", "list_unplaced",
@@ -1719,6 +1726,22 @@ class Store:
                 "remote=coalesce(excluded.remote, remote), set_at=excluded.set_at",
                 (job.key, None if locations is None else json.dumps(job.locations), remote, _now()))
             self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
+
+    def knockouts_kept(self) -> set[str]:
+        """The jobs you chose to keep in the picks although a must-have you'd answer No to flags them."""
+        return {r[0] for r in self.db.execute("SELECT key FROM knockout_kept")}
+
+    def keep_knockout(self, key: str, keep: bool = True) -> bool:
+        """Keep a flagged job in the picks anyway (keep), or flag it again; whether that changed anything. KeyError
+        for a key that names no job."""
+        job, _ = self.find(key)
+        with self.db:
+            if keep:
+                done = self.db.execute("INSERT OR IGNORE INTO knockout_kept (key, kept_at) VALUES (?, ?)",
+                                       (job.key, _now()))
+            else:
+                done = self.db.execute("DELETE FROM knockout_kept WHERE key=?", (job.key,))
+        return done.rowcount > 0
 
     def replace_text(self, key: str, text: str):
         """Replace the posting text kept for a job from its board with a fuller one read again (a text that was

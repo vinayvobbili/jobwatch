@@ -697,6 +697,29 @@ def _apply_next(raw, path: Path) -> ApplyNext:
 
 
 @dataclass(frozen=True)
+class Knockouts:
+    """knockouts in the watchlist: which must-haves you'd answer No to keep a job out of the picks (see
+    knockout.py). `location`: also a posting's on-site, office-days or relocation requirement when your answers say
+    you won't relocate (off unless set: many people say yes to the place and talk about it later; `jobwatch init`
+    writes it on)."""
+    location: bool = False
+
+
+def _knockouts(raw, path: Path) -> Knockouts:
+    if raw is None:
+        return Knockouts()
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{path}: knockouts looks like {{location: on}}, got {raw!r}")
+    unknown = set(raw) - set(Knockouts.__dataclass_fields__)
+    if unknown:
+        raise ConfigError(f"{path}: unknown knockouts setting(s): {', '.join(sorted(unknown))}")
+    location = raw.get("location", Knockouts.location)
+    if not isinstance(location, bool):
+        raise ConfigError(f"{path}: knockouts.location must be on or off, got {location!r}")
+    return Knockouts(location)
+
+
+@dataclass(frozen=True)
 class Quiet:
     """quiet in the watchlist: days without news (a stage change or a note) before an application counts as
     gone quiet, by stage; 0 never counts that stage. `long`: days after which a quiet one stops crowding the
@@ -1060,6 +1083,7 @@ class Config:
     morning: Morning = field(default_factory=Morning)
     quiet: Quiet = field(default_factory=Quiet)
     apply_next: ApplyNext = field(default_factory=ApplyNext)
+    knockouts: Knockouts = field(default_factory=Knockouts)
     autoread: AutoRead = field(default_factory=AutoRead)  # the extension reads postings by itself, slowly (off)
     follow_ups: str = "off"   # follow_ups: reminders puts each follow-up day in Apple Reminders (see reminders.py)
     speech: Speech = field(default_factory=Speech)
@@ -1378,7 +1402,7 @@ SETTINGS = ("companies", "filters", "staffing_firms", "not_staffing_firms", "key
             "chat", "prep", "reply",
             "learning", "display", "pace", "calendar", "morning", "pay", "comps", "goals", "applicant", "alerts",
             "suggestions", "slow_boards", "ui", "incoming", "speech", "fetch_every", "follow_ups", "autoread",
-            "apply_next")
+            "apply_next", "knockouts")
 TIMELINES = ("week", "month", "quarter", "any")  # this week, this month, the next few months, no rush
 THEMES = ("system", "light", "dark")          # the page's colors; system follows the computer's setting
 WIDTHS = ("standard", "wide", "full")         # how wide the page grows on a big monitor
@@ -1782,6 +1806,7 @@ def load(explicit: str | Path | None = None) -> Config:
         pace=_pace(raw.get("pace"), path), calendar=_calendar(raw.get("calendar"), path),
         morning=_morning(raw.get("morning"), path),
         quiet=_quiet(raw.get("quiet"), path), apply_next=_apply_next(raw.get("apply_next"), path),
+        knockouts=_knockouts(raw.get("knockouts"), path),
         autoread=_autoread(raw.get("autoread"), path),
         follow_ups=_follow_ups(raw.get("follow_ups"), path),
         speech=_speech(raw.get("speech"), path),
@@ -1809,6 +1834,7 @@ def defaults() -> dict:
             "autoread": asdict(AutoRead()),
             "calendar": asdict(Calendar()),
             "morning": asdict(Morning()),
+            "knockouts": asdict(Knockouts()),
             "speech": asdict(Speech()),
             "incoming": {"sources": dict.fromkeys(INCOMING_SOURCES, True), "gmail_account": ""},
             "pay": {k: v for k, v in asdict(Pay()).items()
@@ -1924,6 +1950,14 @@ filters:
 # the rest still show on the card. 0 counts everyone you know there, however long ago.
 # apply_next:
 #   referral_days: 365
+
+# Knockouts (`jobwatch knockouts`): a job whose posting states a must-have your own files say you'd answer No to
+# (years managing people, a tool you've never used, a clearance) is flagged with the posting's words and left out of
+# the picks, the digest and Apply next; it stays on the page, and "Apply anyway" on its card keeps it. location: also
+# an on-site, office-days or relocation requirement when applicant.relocate is no. Off: you say yes to the place
+# and talk about it later.
+knockouts:
+  location: on
 
 # follow_ups: reminders keeps one Apple Reminders reminder (9:00, with an alert) per application that has a
 # follow-up day and something to do: a live stage (screening, interviewing, offer) or a next step set. Moved

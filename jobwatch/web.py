@@ -78,6 +78,7 @@ from . import (
     interviews,
     joblist,
     jobpass,
+    knockout,
     lca,
     learn,
     levels,
@@ -890,6 +891,8 @@ class App:
                 "company_posting": boardfirst.company_posting(j, e.record) or None,
                 # the LinkedIn or Indeed link it came in by, when `url` is the company's own posting
                 "alert_url": boardfirst.alert_link(e.record) or None,
+                # a must-have you'd answer No to: {hits: [{label, what, quote, you}], kept, out}, or null
+                "knockout": knockout.as_dict(e),
                 **origin.fields(j, e.record)}  # every source it was seen from, and when it was ingested
 
     def _pay(self, cfg, store, rows: list[tuple], most: int = 1000) -> dict[str, dict]:
@@ -1835,15 +1838,16 @@ class App:
             if fresh:
                 d = build_digest(cfg, store, include_seen=True, score_top=0)
             late = {}
+            shown = [*d.entries, *d.flagged]  # the flagged ones after the rest, each with its knockout
             if part != "list":
                 why = self.scorer.reasons(cfg, store)
-                pay = self._pay(cfg, store, [(e.job, None) for e in d.entries], most=cfg.pay.today)
+                pay = self._pay(cfg, store, [(e.job, None) for e in shown], most=cfg.pay.today)
                 history = advice.History(store, quiet=cfg.quiet)
-                worth = comps.worth(cfg, store, [(e.job, e.fit) for e in d.entries])
+                worth = comps.worth(cfg, store, [(e.job, e.fit) for e in shown])
                 open_now = store.in_progress()
                 late = {e.job.key: {"unscored": why.get(e.job.key), **pay.get(e.job.key, {}),
                                     "worth": worth[e.job.key], "waiting_on": store.waiting_on(e.job, open_now),
-                                    **self._advice(cfg, e, history, pay)} for e in d.entries}
+                                    **self._advice(cfg, e, history, pay)} for e in shown}
                 if part == "extra":
                     return {"jobs": late}
             token = secrets.token_urlsafe(8)
@@ -1853,7 +1857,8 @@ class App:
                              # past display.age_decay.cutoff_days: Best fit lists it below every younger job
                              "aged_out": cfg.age_decay.aged_out(e.job.age_days()),
                              **(late.get(e.job.key) or self.DIGEST_LATE)}
-                            for e in d.entries],
+                            for e in shown],
+                   "left_out": len(d.flagged),  # how many a must-have you'd answer No to keeps out of the picks
                    **({"token": token} if part == "list" else {}),
                    "rejected": d.rejected,
                    "can_score": bool(cfg.resume and cfg.resume.is_file()), "scoring": self.get_scoring({}),
@@ -1864,7 +1869,7 @@ class App:
                    "defaults": {"fit": cfg.today_fit, "pay": cfg.today_pay, "posted": cfg.today_posted},
                    "role_kinds": rolekinds.labels()}  # Today's Roles checkboxes; each job's "roles" are its kinds
             # "New" shows once: the next visit lists these as seen.
-            jobpass.set_status(store, [k for e in d.entries if e.record.get("status") == "new" for k in e.keys],
+            jobpass.set_status(store, [k for e in shown if e.record.get("status") == "new" for k in e.keys],
                                "shown")
             return out
         return self._with_store(run)
@@ -2357,6 +2362,21 @@ class App:
                 raise ApiError(str(e)) from None
             reminders.refresh(cfg, store, [body.get("key") or ""])
             return {"follow_up": until}
+        return self._with_store(run)
+
+    def post_knockout_keep(self, body) -> dict:
+        """Apply anyway (`keep`: true): a job flagged for a must-have you'd answer No to goes back in the picks, for
+        good; false flags it again. Answers {kept}."""
+        keep, key = body.get("keep", True), body.get("key")
+        if not isinstance(keep, bool) or not isinstance(key, str) or not key:
+            raise ApiError("knockout/keep needs a job's key and keep: true or false")
+
+        def run(cfg, store):
+            try:
+                store.keep_knockout(key, keep)
+            except KeyError:
+                raise ApiError("no such job", HTTPStatus.NOT_FOUND) from None
+            return {"kept": keep}
         return self._with_store(run)
 
     def post_followup_done(self, body) -> dict:
@@ -3349,6 +3369,7 @@ ROUTES = {
     ("GET", "/api/rounds/found"): App.get_rounds_found,
     ("POST", "/api/rounds/found"): App.post_rounds_found,
     ("POST", "/api/snooze"): App.post_snooze,
+    ("POST", "/api/knockout/keep"): App.post_knockout_keep,
     ("POST", "/api/followup/done"): App.post_followup_done,
     ("POST", "/api/followup/undo"): App.post_followup_undo,
     ("POST", "/api/remind"): App.post_remind,

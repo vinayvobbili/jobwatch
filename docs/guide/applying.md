@@ -82,7 +82,7 @@ A posting that may have closed, or one more than 60 days old that is not known t
 
 **Not now**
 
-These jobs are left out of the order and listed last, each with its reason: a posting that is closed; a job you already applied to; the same opening as one you already applied to, skipped or queued earlier (the one queued first stays in the order); and a job whose note says it is out of the queue or on hold. A later note line that says back in the queue, in the queue again, off hold or resume applying lifts the hold. A job that only might be a duplicate stays in the order, flagged.
+These jobs are left out of the order and listed last, each with its reason: a posting that is closed; a job you already applied to; the same opening as one you already applied to, skipped or queued earlier (the one queued first stays in the order); a job whose note says it is out of the queue or on hold; and a job whose posting states a must-have your own files say you'd answer No to (years managing people, a tool you have 0 years of, a clearance), quoted on its card. A later note line that says back in the queue, in the queue again, off hold or resume applying lifts the hold, and Apply anyway on the card puts a must-have job back in the order for good. A job that only might be a duplicate stays in the order, flagged.
 
 **An order, not a go**
 
@@ -103,6 +103,42 @@ and notes nothing:
 
 ```
 jobwatch check                             # closed (or back) since the last check; --all lists the open ones too
+```
+
+## Must-haves you'd answer No to
+
+An application form screens on questions ("Do you have 5+ years managing engineers?", "Do you hold an active
+clearance?"), and an honest No is very likely rejected unseen. jobwatch flags a job whose posting states such a
+must-have, quotes the posting's line, and leaves it out of what it recommends: the digest, Today's picks, Apply next
+and the card's advice, each saying how many it left out. The job stays on the page, flagged, after the others.
+Apply anyway on its card keeps it in the picks for good (Flag again takes that back).
+
+Only your own files answer, and a file that says nothing is never a No:
+
+- `leadership.direct_reports: false` (or `experience_years.people_management: 2`) in resume-kit's answers file,
+  against a requirement asking for people management ("5+ years managing engineers"; leading and mentoring don't
+  count).
+- `experience_years` in the same file (`{terraform: 0, llm: 2}`), against a requirement asking more years of a
+  topic, or hands-on experience of one you have 0 years of. Alternatives ("AWS, GCP or Azure"), examples ("tools
+  such as Terraform") and familiarity are never flagged.
+- A guardrail (claims you never make) that a requirement trips, only when the fit score also lists it as a must-have
+  not met.
+- More years of experience than your profile's roles add up to, a degree above your highest with no "or equivalent",
+  an active clearance (`screening.security_clearance: false`), and no visa sponsorship when you need it.
+- The place, only with this in the watchlist and `applicant.relocate: no`: a relocation requirement, or an office
+  requirement for a job on-site outside your places. A new watchlist turns it on; an older one has it off.
+
+```yaml
+knockouts:
+  location: on
+```
+
+Only requirement lines are read, never the preferred ones, and nothing is sent anywhere:
+
+```
+jobwatch knockouts                         # the queued and Today's flagged jobs, each with its quote
+jobwatch knockouts --applied --counts      # how many of your applications had one
+jobwatch knockouts --keep KEY              # apply anyway: keep it in the picks (--flag KEY takes it back)
 ```
 
 ## The same opening twice

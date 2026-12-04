@@ -130,9 +130,10 @@ def _sidecars(cfg, base: Path) -> list[Path]:
     """The files the watchlist names next to it (copied with it, so its relative paths still work on dev)."""
     from .contacts import TIES_FILE
 
-    # the profile's guardrails too: scoring.context never sends a fact they forbid (see scorecontext.py)
+    # the profile's guardrails too: scoring.context never sends a fact they forbid (see scorecontext.py); and the
+    # answers file, so dev flags the same must-haves you'd answer No to (knockout.py)
     named = [cfg.stories, cfg.connections, cfg.resume, getattr(cfg.prep, "sheets", None), base / "profile.yaml",
-             base / "guardrails.yaml"]
+             base / "guardrails.yaml", base / "answers.yaml"]
     if (base / "profile.yaml").is_file():  # resume-kit's content folder: its versions and confirmed keywords
         named += [base / name for name in KIT_FILES]
     if cfg.connections:

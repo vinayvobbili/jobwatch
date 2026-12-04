@@ -30,8 +30,10 @@ to be open when its company's board was read within LISTED_DAYS days and that re
 its place by the rules above, with its age ("posted 77 days ago") as one of its reasons and no flag.
 
 Not now, with the reason, and left out of the order: a posting that is closed, the same opening as one you
-already applied to, skipped or queued earlier (a possible duplicate of an application too), and a job whose note says
-it is out of the queue or on hold ("2026-11-02: Out of the queue ..."; a later "Back in the queue" lifts it).
+already applied to, skipped or queued earlier (a possible duplicate of an application too), a job whose note says
+it is out of the queue or on hold ("2026-11-02: Out of the queue ..."; a later "Back in the queue" lifts it), and a
+job whose posting states a must-have your own files say you'd answer No to (knockout.py), unless you chose to apply
+anyway.
 
 There is no switch for pausing applications: the pace setting is advice, so no banner is shown for one.
 """
@@ -42,6 +44,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
+from . import knockout
 from .advice import BUSY, TURNED_DOWN, WEEK, History
 from .config import ApplyNext, Config
 from .contacts import last_contact
@@ -251,6 +254,10 @@ def _excluded(entry: Entry) -> str:
         return "The posting is closed"
     if why := held(rec.get("note")):
         return f"On hold: {why}"
+    if knockout.flagged(entry):
+        hit = entry.knockouts[0]
+        more = f" (and {len(entry.knockouts) - 1} more)" if len(entry.knockouts) > 1 else ""
+        return f"A must-have you'd answer No to: {hit.what}{more}, \"{hit.quote}\" ({hit.you})"
     if d and not d.back and not d.reposted:
         other = d.other.title
         if d.strong and d.applied:
@@ -404,9 +411,12 @@ def rules(cfg: Config | None = None) -> Rules:
         {"heading": "Not now", "paragraphs": [
             "These jobs are left out of the order and listed last, each with its reason: a posting that is closed; a "
             "job you already applied to; the same opening as one you already applied to, skipped or queued earlier "
-            "(the one queued first stays in the order); and a job whose note says it is out of the queue or on hold. "
-            "A later note line that says back in the queue, in the queue again, off hold or resume applying lifts "
-            "the hold. A job that only might be a duplicate stays in the order, flagged."]},
+            "(the one queued first stays in the order); a job whose note says it is out of the queue or on hold; and "
+            "a job whose posting states a must-have your own files say you'd answer No to (years managing people, a "
+            "tool you have 0 years of, a clearance), quoted on its card. A later note line that says back in the "
+            "queue, in the queue again, off hold or resume applying lifts the hold, and Apply anyway on the card "
+            "puts a must-have job back in the order for good. A job that only might be a duplicate stays in the "
+            "order, flagged."]},
         {"heading": "An order, not a go", "paragraphs": [
             "Apply next only sorts. It does not change who is queued or any status, and it never stops you applying: "
             "nothing leaves the queue because of it. There is no score. Every job's reason line shows the parts it "
