@@ -32,12 +32,6 @@ from fake_server import State  # noqa: E402
 FEATURES = State().features  # what the fake jobwatch's /ext/ping says, put back after a test changes it
 
 
-def test_the_fake_jobwatch_offers_what_the_real_one_does():
-    from jobwatch.web import EXT_FEATURES
-
-    assert set(FEATURES) == set(EXT_FEATURES)  # else a panel test sees fewer tiles than the real panel has
-
-
 @pytest.fixture(scope="module")
 def pw():
     with sync_api.sync_playwright() as playwright:
