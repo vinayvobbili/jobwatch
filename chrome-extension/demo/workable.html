@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Platform Engineer - Initech</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; }
+  .field { margin: 14px 0; } .field > label, .question { font-weight: 600; display: block; }
+  input[type=text], input[type=email], textarea { width: 100%; padding: 6px; }
+  fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 12px; }
+  [role=radio] label { position: relative; display: block; padding: 6px 18px; border: 1px solid #999; border-radius: 16px; }
+  [role=radio][aria-checked=true] label { background: #00756a; color: #fff; }
+  [role=radio] input { position: absolute; opacity: 0; width: 16px; height: 16px; }
+  .field-error { color: #b00020; } .confirmation { background: #e6f6ea; padding: 12px; }
+</style>
+</head>
+<body>
+<!-- A form like Workable's: each yes/no choice is a role="radio" box around a real radio button that is hidden from
+     screen readers; a photo box sits above the resume box, and the resume box empties itself once it has the file. -->
+<h1>Platform Engineer</h1>
+<form action="#" novalidate>
+  <div class="field"><label for="firstname">First name *</label><input type="text" id="firstname" name="firstname" required data-controlled></div>
+  <div class="field"><label for="lastname">Last name *</label><input type="text" id="lastname" name="lastname" required data-controlled></div>
+  <div class="field"><label for="email">Email *</label><input type="email" id="email" name="email" required data-controlled></div>
+  <div class="field"><label for="headline">Headline</label><input type="text" id="headline" name="headline" data-controlled></div>
+  <div class="field"><label for="photo">Photo</label><input type="file" id="photo" name="photo" accept="image/*"></div>
+  <div class="field"><label for="resume">Resume *</label>
+    <div class="drop-zone"><input type="file" id="resume" name="resume" required><span class="file-name">Drop a file here</span></div></div>
+  <div class="field"><label for="linkedin">LinkedIn profile URL</label><input type="text" id="linkedin" name="CA_1" data-controlled></div>
+  <div class="field"><label for="cover">Cover letter</label><textarea id="cover" name="cover_letter" rows="3"></textarea></div>
+  <div class="field"><span class="question" id="q1_label">Will you require work authorization of any type? *</span>
+    <fieldset role="radiogroup" aria-labelledby="q1_label">
+      <div role="radio" aria-checked="false" tabindex="0"><label><input type="radio" name="QA_1" value="true" aria-hidden="true" tabindex="-1" required><span>YES</span></label></div>
+      <div role="radio" aria-checked="false" tabindex="-1"><label><input type="radio" name="QA_1" value="false" aria-hidden="true" tabindex="-1" required><span>NO</span></label></div>
+    </fieldset></div>
+  <div class="field"><span class="question" id="q2_label">Can you work without sponsorship? *</span>
+    <fieldset role="radiogroup" aria-labelledby="q2_label">
+      <div role="radio" aria-checked="false" tabindex="0"><label><input type="radio" name="QA_2" value="true" aria-hidden="true" tabindex="-1" required><span>YES</span></label></div>
+      <div role="radio" aria-checked="false" tabindex="-1"><label><input type="radio" name="QA_2" value="false" aria-hidden="true" tabindex="-1" required><span>NO</span></label></div>
+    </fieldset></div>
+  <button type="submit">Submit application</button>
+</form>
+<div class="confirmation" hidden>Your application has been successfully submitted. Thank you!</div>
+<script src="/fixture.js"></script>
+<script>
+  document.querySelectorAll('input[type="radio"]').forEach((input) => input.addEventListener('change', () => {
+    input.closest('fieldset').querySelectorAll('[role="radio"]').forEach((box) => {
+      box.setAttribute('aria-checked', String(box.querySelector('input').checked));
+    });
+    window.__state[input.name] = input.value;
+  }));
+  // the upload box keeps the file's name and lets go of the file
+  document.getElementById('resume').addEventListener('change', (e) => setTimeout(() => { e.target.value = ''; }, 200));
+</script>
+</body>
+</html>

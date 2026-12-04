@@ -29,9 +29,10 @@ DEMO_DIR = EXTENSION_DIR / "demo"
 
 HOSTS = ("job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com",
          "careers.initech.example", "www.linkedin.com", "www.theladders.com",
-         "my.greenhouse.io", "initech.wd5.myworkdayjobs.com")
-TLS_HOSTS = ("jobs.ashbyhq.com",)
+         "my.greenhouse.io", "initech.wd5.myworkdayjobs.com", "apply.workable.com")
+TLS_HOSTS = ("jobs.ashbyhq.com", "apply.workable.com")
 ROUTES = [
+    (r"^/initech/j/\w+/apply/?$", "workable.html"),
     (r"^/.+/apply/applyManually$", "workday.html"),  # Workday's My Experience step
     (r"^/initech/jobs/\d+$", "greenhouse.html"),
     (r"^/embed/job_app$", "greenhouse.html"),

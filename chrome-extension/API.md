@@ -236,13 +236,41 @@ Sent after the person submits the form.
 
 ```json
 {"url": "<the page's address>", "company": "Initech", "title": "Platform Engineer",
- "answers": [{"question": "Notice period?", "answer": "Two weeks."}], "resume": "resume.pdf"}
+ "answers": [{"question": "Notice period?", "answer": "Two weeks."}], "resume": "resume.pdf",
+ "files": [{"kind": "resume", "name": "resume.pdf", "b64": "<the file, base64>"},
+           {"kind": "letter", "name": "cover.pdf", "b64": ""}],
+ "cover_text": "<a cover letter typed or pasted into the form>"}
 ```
 
-→ `{"key": "ashby:initech/4f1c…", "status": "applied", "added": false}`. The job is marked applied (an
-application already further along keeps its stage), the answers are kept in its package, and the resume it
-named is attached to the package. A page jobwatch doesn't know yet is added from its link, with `company` and
-`title` from the page when the link can't be read; `added` says so.
+`answers` is every question the form had answered, as sent, but passwords and private numbers and the voluntary
+self-identification questions. `files` are the resume and cover letter that were on the form (`b64` empty for a
+file over 5 MB, or one the browser couldn't hold: then only its name is known); `[]` says there was none, and
+`cover_text` may be left out. `resume` is the resume's name, all an older extension sends.
+
+→
+
+```json
+{"key": "ashby:initech/4f1c…", "status": "applied", "added": false, "answers": 7,
+ "resume": {"name": "resume.pdf", "how": "sent"}, "letter": "cover-letter-sent.txt",
+ "next_step": "Status check", "follow_up": "2026-03-09", "version": "initech", "warnings": []}
+```
+
+The job is marked applied (an application already further along keeps its stage). A page jobwatch doesn't know yet
+is added from its link, with `company` and `title` from the page when the link can't be read; `added` says so. In
+its package:
+
+- the answers are kept (`answers`: how many it holds);
+- the resume that was on the form is the one kept, and an auto draft that was sent is no longer marked as one.
+  `resume.how` is `sent` (the one jobwatch had), `different` (another file was on the form, and is the one kept
+  now), `unknown` (only its name came and jobwatch has no copy of it) or `none`; `resume` is `null` for an older
+  extension naming a file jobwatch doesn't have;
+- a cover letter attached or pasted is kept (`letter`: its file's name, or `""`);
+- an application just applied for gets the next step "Status check" and a follow-up day a week out, each only if it
+  has none, and one dated note saying what was recorded. One further along keeps what it has;
+- if a resume-kit version built the resume (not your general one), today is recorded as the day applied on it, with
+  `resume applied` (`version`: its name, or `""`).
+
+`warnings` says in plain words what couldn't be recorded.
 
 ### `POST /ext/import-list`
 

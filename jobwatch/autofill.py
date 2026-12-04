@@ -25,11 +25,12 @@ from . import (
     filltext,
     linkedin,
     secretfields,
+    sent,
     sources,
     stories,
     tailor,
 )
-from .config import Config
+from .config import Applicant, Config
 from .models import Job
 from .resume import resume_text
 from .store import MANUAL, STAGES, Store
@@ -163,6 +164,12 @@ def applicant(cfg: Config) -> dict:
     if not out["salary"] and cfg.pay.target:
         out["salary"] = str(cfg.pay.target) + (f"-{cfg.pay.target_max}" if cfg.pay.target_max else "")
     return out
+
+
+def filled(a: Applicant) -> dict:
+    """Which of your details there are to fill with, without saying what they are: field -> "set", "not set", or
+    "declines" for a voluntary question answered "I don't wish to answer"."""
+    return {k: "declines" if v == "decline" else "set" if v else "not set" for k, v in asdict(a).items()}
 
 
 def resume_for(cfg: Config, store: Store, job: Job | None) -> Path | None:
@@ -350,8 +357,9 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
 
 def submitted(cfg: Config, store: Store, body: dict) -> dict:
     """What POST /ext/submitted does: the job marked applied (one further along keeps its stage), the form's
-    answers kept in its package, and the resume it named attached there. A page jobwatch doesn't know is added
-    from its link, with the company and title the page showed when the link can't be read."""
+    answers kept in its package, and with them what else it carried and the follow-up (see sent.record). A page
+    jobwatch doesn't know is added from its link, with the company and title the page showed when the link can't be
+    read."""
     url = str(body.get("url") or "").strip()
     if not url:
         raise ValueError("send the page's address (url)")
@@ -365,14 +373,12 @@ def submitted(cfg: Config, store: Store, body: dict) -> dict:
                           status="applied", boards=cfg.boards)
         added = True
     pkg = store.package(job.key)
-    sent = body.get("answers")
-    if isinstance(sent, list) and (kept := secretfields.split(sent)[0]):  # nothing left to keep wipes nothing
+    answered = body.get("answers")
+    if isinstance(answered, list) and (kept := secretfields.split(answered)[0]):  # nothing left to keep wipes nothing
         pkg.write(answers=kept)
-    name = str(body.get("resume") or "")
-    if name and (path := resume_for(cfg, store, job)) and path.name == name and pkg.resume() != path:
-        pkg.attach(path.name, path.read_bytes(), "resume")
+    carried = sent.record(cfg, store, job, body)
     _, rec = store.find(job.key)
-    return {"key": job.key, "status": rec["status"], "added": added}
+    return {"key": job.key, "status": rec["status"], "added": added, **carried}
 
 
 def keep_answers(store: Store, body: dict) -> dict:

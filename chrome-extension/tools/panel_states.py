@@ -4,8 +4,9 @@
 
 Runs the demo stack (see harness.py): the fake jobwatch with its made-up details and Chromium with the extension
 loaded, one tab per kind of page (an application form, a LinkedIn conversation, a LinkedIn list of jobs, a job
-posting, a page with nothing to do), and the panel pinned to each. Also the panel with jobwatch missing, and the
-settings page. Nothing real is shown: Jordan Rivera, Initech, Dana Whitfield.
+posting, a page with nothing to do), and the panel pinned to each. Also a form's review with a question left blank for
+you, what the panel says once your submit is recorded, the panel with jobwatch missing, and the settings page. Nothing
+real is shown: Jordan Rivera, Initech, Dana Whitfield.
 
 Needs Playwright with Chromium.
 """
@@ -66,6 +67,33 @@ def capture(out_dir: Path, headless: bool = True, playwright=None) -> list[Path]
             for theme in THEMES:
                 shoot(name, url, theme, NARROW)
             shoot(name, url, "light", WIDE)
+
+        # an application form reviewed (what is left blank for you), then what your own submit recorded
+        url = stack.url("apply.workable.com", "/initech/j/AB12CD34EF/apply/")
+        form = stack.context.new_page()
+        form.goto(url)
+        for theme in THEMES:
+            panel = harness.side_panel(stack, url)
+            panel.emulate_media(color_scheme=theme)
+            panel.set_viewport_size({"width": NARROW, "height": HEIGHT})
+            panel.click("#scan")
+            panel.wait_for_selector("#blanks:not([hidden])", timeout=20000)
+            panel.wait_for_timeout(700)
+            panel.screenshot(path=str(out_dir / f"panel-review-{theme}-narrow.png"))
+            written.append(out_dir / f"panel-review-{theme}-narrow.png")
+            if theme == THEMES[-1]:
+                panel.click("#fill")
+                panel.wait_for_selector("#toast", timeout=20000)
+                form.locator("input[name=QA_2][value=true]").locator("xpath=..").click()  # the person's own answer
+                form.click("button[type=submit]")
+                panel.wait_for_selector("#recorded:not([hidden])", timeout=20000)
+                panel.evaluate("() => { document.getElementById('toast')?.remove(); window.scrollTo(0, 0); }")
+                for shade in THEMES:
+                    panel.emulate_media(color_scheme=shade)
+                    panel.wait_for_timeout(700)
+                    panel.screenshot(path=str(out_dir / f"panel-recorded-{shade}-narrow.png"))
+                    written.append(out_dir / f"panel-recorded-{shade}-narrow.png")
+            panel.close()
 
         # jobwatch not running: today's behaviour, a note under the wordmark and no buttons
         harness.pair(stack, stack.api_url, "")

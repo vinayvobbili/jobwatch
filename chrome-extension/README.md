@@ -13,7 +13,10 @@ The extension does what those tools don't, because it works with your jobwatch:
 - **It attaches the job's resume.** The one tailored for that job, built for you (labeled **Auto draft**) when there
   is none, with its ATS keyword score and resume score shown before you apply.
 - **It records the application when you submit.** After you press Submit and the page shows it went through,
-  jobwatch marks the job applied and keeps the answers you gave, ready for the next form.
+  jobwatch marks the job applied and keeps what you sent: every answered question (not the voluntary
+  self-identification ones), ready for the next form, the resume and cover letter that were on the form, a status check
+  a week out (unless the application has its own next step or follow-up) and, when a resume-kit version built the
+  resume, the day applied on it. The panel says what was recorded.
 
 It fills only what is still empty. A field Simplify, Chrome or a password manager already filled is left alone, in the
 collapsed "Left as they are" group. The basics (name, email, phone, links, work authorization, the voluntary
@@ -64,6 +67,12 @@ The rows come in groups, so the usual path needs no ticking:
 - **Left as they are** (collapsed): already filled on the page; **Use ours** replaces one.
 
 Any row has **Skip**, with Undo. For a dropdown or a group of radio buttons the row shows the option it will pick.
+
+**Work authorization and sponsorship** are answered only when the question is plainly worded ("Are you authorized to
+work in...", "Will you require sponsorship...", "Will you require work authorization..."). One asked another way round
+("Can you work without sponsorship?"), two questions in one, or an earlier answer to one that only reads alike is never
+filled. **Left blank: yours to answer**, at the top of the panel, lists those and any required question still empty;
+press one to jump to its row.
 
 The **Resume/CV** card attaches the resume jobwatch tailored for this job, always preferring one you prepared. With
 none, it builds one with resume-kit (a spinner shows the seconds) and labels it **Auto draft**: it keeps your general

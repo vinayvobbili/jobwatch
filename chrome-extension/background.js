@@ -16,11 +16,13 @@ const JW = globalThis.JW;
 const JWRead = globalThis.JWRead;
 const JWPassive = globalThis.JWPassive;
 const PENDING_MAX_MS = 30 * 60 * 1000;
+const SUBMITTED_TIMEOUT_MS = 90 * 1000; // files to keep, and resume-kit to tell which version was sent
 const TAILOR_TIMEOUT_MS = 6 * 60 * 1000; // resume-kit drafts, then renders the PDF: a minute or two, up to its own limits
 const POSTING_TIMEOUT_MS = 90 * 1000; // jobwatch looks for the job's company board and scores it before it answers
 const POSTING_SLOW = "It may still be filling the job in: open jobwatch's Today to see, then press Read posting again if it isn't.";
 const pendingKey =(tabId) => `pending:${tabId}`;
 const ctxKey = (tabId) => `ctx:${tabId}`;
+const recordedKey = (tabId) => `recorded:${tabId}`; // what the last recorded application kept, until the panel's card is closed
 const readDoneKey = (tabId) => `readDone:${tabId}`; // a tab whose posting was read and given to jobwatch: it may be closed
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -82,7 +84,7 @@ chrome.windows.onRemoved.addListener((windowId) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  chrome.storage.session.remove([pendingKey(tabId), ctxKey(tabId), readDoneKey(tabId)]);
+  chrome.storage.session.remove([pendingKey(tabId), ctxKey(tabId), readDoneKey(tabId), recordedKey(tabId)]);
   readTabEnded(tabId, 'The posting tab was closed before it was read.');
   autoReader.onTabRemoved(tabId);
   const id = panelWindows.get(tabId);
@@ -832,12 +834,25 @@ async function importPassive() {
 
 // --- recording the application ---------------------------------------------------------------------
 
+/**
+ * What the form held as it went (page.js `sending`), at Submit or, for a form filled in steps, at Next: merged with
+ * the earlier steps of the same form. Only a pressed Submit (`submitted`) can later be recorded as an application.
+ */
 async function captured(tabId, msg, sender) {
   if (!(await getSettings()).token) return;
   const url = (sender.tab && sender.tab.url) || sender.url || '';
-  const pending = { url, pairs: msg.pairs || [], info: msg.info || {}, resume: msg.resume || '', at: Date.now() };
-  await chrome.storage.session.set({ [pendingKey(tabId)]: pending });
-  await keepAnswers(tabId, pending);
+  const key = pendingKey(tabId);
+  const now = { url, info: msg.info || {} };
+  const had = (await chrome.storage.session.get(key))[key];
+  const earlier = had && Date.now() - had.at < PENDING_MAX_MS && JW.sameForm(had, now) ? had : {};
+  const pending = { ...now, ...JW.mergeSent(earlier, msg), submitted: !!earlier.submitted || !msg.step, at: Date.now() };
+  try {
+    await chrome.storage.session.set({ [key]: pending });
+  } catch { // too big for the extension's storage: the files are named, not copied
+    pending.files = pending.files.map((f) => ({ ...f, b64: '' }));
+    await chrome.storage.session.set({ [key]: pending });
+  }
+  await keepAnswers(tabId, pending, msg.step);
 }
 
 /**
@@ -845,21 +860,21 @@ async function captured(tabId, msg, sender) {
  * navigates away loses nothing. It only keeps the answers in the job's package: it never marks the job applied
  * (that waits for the page to look like a confirmation, see record). Pressing Submit again updates the same package.
  */
-async function keepAnswers(tabId, pending) {
+async function keepAnswers(tabId, pending, quiet) {
   if (!pending.pairs.length) return;
   try {
     const r = await api('/ext/answers', { method: 'POST', body: { url: pending.url, answers: pending.pairs } });
-    if (r.saved) await toast(tabId, 'Answers saved to your jobwatch application.', true);
+    if (r.saved && !quiet) await toast(tabId, 'Answers saved to your jobwatch application.', true);
   } catch {
     /* an older jobwatch without /ext/answers, or none running: the confirmation path still records them */
   }
 }
 
-async function toast(tabId, text, ok) {
+async function toast(tabId, text, ok, recorded) {
   try {
     await chrome.action.setBadgeText({ tabId, text: ok ? '✓' : '!' });
     await chrome.action.setBadgeBackgroundColor({ tabId, color: ok ? '#0c9468' : '#d83450' });
-    await chrome.runtime.sendMessage({ type: 'toast', tabId, text, ok });
+    await chrome.runtime.sendMessage({ type: 'toast', tabId, text, ok, recorded });
   } catch {
     /* the side panel is closed; the badge still shows */
   }
@@ -880,18 +895,23 @@ async function record(tabId) {
 async function recordNow(tabId) {
   const stored = await chrome.storage.session.get([pendingKey(tabId), ctxKey(tabId)]);
   const pending = stored[pendingKey(tabId)];
-  if (!pending || Date.now() - pending.at > PENDING_MAX_MS) return;
+  if (!pending || !pending.submitted || Date.now() - pending.at > PENDING_MAX_MS) return;
   await chrome.storage.session.remove(pendingKey(tabId));
   const job = (stored[ctxKey(tabId)] || {}).job || {};
-  const body = { url: pending.url, answers: pending.pairs };
+  const body = { url: pending.url, answers: pending.pairs, files: pending.files || [] };
   const company = pending.info.company || job.company;
   const title = pending.info.title || job.title;
   if (company) body.company = company;
   if (title) body.title = title;
-  if (pending.resume) body.resume = pending.resume;
+  const resume = body.files.find((f) => f.kind === 'resume');
+  if (resume) body.resume = resume.name;
+  if (pending.cover) body.cover_text = pending.cover;
   try {
-    const r = await api('/ext/submitted', { method: 'POST', body });
-    await toast(tabId, r.added ? 'Recorded in jobwatch (added as a new job).' : 'Recorded in jobwatch as applied.', true);
+    const r = await api('/ext/submitted', { method: 'POST', body, timeout: SUBMITTED_TIMEOUT_MS });
+    const lines = JW.recordedLines(r, pending.missing);
+    if (r.added) lines[0] = 'Recorded in jobwatch (added as a new job).';
+    await chrome.storage.session.set({ [recordedKey(tabId)]: lines }); // for a panel opened only now
+    await toast(tabId, lines[0], true, lines);
   } catch (e) {
     await toast(tabId, `Couldn't record this in jobwatch: ${e.message}`, false);
   }

@@ -322,7 +322,12 @@ def _handler(state: State):
                                  "count": len(body.get("answers", []))})
             elif self.path == "/ext/submitted":
                 state.submitted.append(body)
-                self._json(200, {"key": "ashby:initech/4f1c", "status": "applied", "added": False})
+                resume = next((f["name"] for f in body.get("files", []) if f["kind"] == "resume"), "")
+                self._json(200, {"key": "ashby:initech/4f1c", "status": "applied", "added": False,
+                                 "answers": len(body.get("answers", [])),
+                                 "resume": {"name": resume, "how": "sent" if resume else "none"},
+                                 "letter": "cover-letter-sent.txt" if body.get("cover_text") else "",
+                                 "next_step": "Status check", "follow_up": "2026-03-09", "version": "", "warnings": []})
             else:
                 self._json(404, {"error": "not found"})
 

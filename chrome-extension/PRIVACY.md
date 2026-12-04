@@ -107,17 +107,21 @@ stored or filled.
 
 **Where what it reads goes:** only to your own jobwatch, which runs on your computer (`http://127.0.0.1`, or
 `localhost`). The extension sends it the page's address, the text of a question you ask it to draft together with your
-other written answers on that form (so a draft doesn't repeat them), and, when you press the form's Submit, the
-questions and answers on the form as they stood (not your name, contact details or voluntary self-identification
-answers), which jobwatch keeps in that job's application package; once the page shows it went through, also the
-company and job title and the name of the resume file, so the application is recorded; and the job cards of a list you import; and, when you press Draft reply, the text of the open LinkedIn conversation and the other person's name; and, when you press Fill this application, ATS check or Cover letter, the company and job title the page shows (so jobwatch can tell which of your jobs the page is). What jobwatch does with a draft request, such as which language
+other written answers on that form (so a draft doesn't repeat them), and, when you press the form's Submit (or its
+Next or Continue, on a form in steps), every question the form has answered, with the answer as it stood (your
+contact details and a pay figure included; never the voluntary self-identification questions, a password or a private
+number), which jobwatch keeps in that job's application package; once the page shows it went through, also the
+company and job title, a cover letter you typed or pasted into the form, and a copy of the resume and cover letter
+files attached on it (no other file is read: not a photo or a transcript), so the application is recorded with what
+was sent; and the job cards of a list you import; and, when you press Draft reply, the text of the open LinkedIn conversation and the other person's name; and, when you press Fill this application, ATS check or Cover letter, the company and job title the page shows (so jobwatch can tell which of your jobs the page is). What jobwatch does with a draft request, such as which language
 model it asks, is set in jobwatch, not in the extension. The extension's authors run no server and receive nothing.
 
 **What it stores:**
 - **In Chrome, on this computer:** the server address and token you enter in the options page; the number of pages
   and the passive-mode choice you set in the panel; and the job cards passive mode noted, until you import them.
 - **In the browser's session memory, until you close the tab or the browser:** the answers captured when you press
-  Submit, until the application is recorded (they have already been sent to your own jobwatch by then).
+  Submit, and the copies of the resume and cover letter attached on the form, until the application is recorded; and
+  the few lines that say what was recorded, which the side panel shows.
 
 **What it doesn't do:** it never submits a form for you, has no analytics, no tracking, no advertising, no sale or
 transfer of data, and no reading of any other site (passive mode runs only on linkedin.com and indeed.com).

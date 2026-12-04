@@ -26,9 +26,12 @@
   const KEYS = DETAIL_FIELDS.map((f) => f[0]);
   const YESNO = new Set(DETAIL_FIELDS.filter((f) => f[2] === 'yesno').map((f) => f[0]));
   const EEO = new Set(DETAIL_FIELDS.filter((f) => f[2] === 'eeo').map((f) => f[0]));
-  // Not kept as "answers" on a recorded application: who you are, and the voluntary questions.
+  // Who you are. A recorded application keeps these answers too (all but the voluntary ones), but an earlier one is
+  // offered back only to the very same question: "Reference email" is not "Email".
   const IDENTITY = new Set(['first_name', 'last_name', 'preferred_name', 'full_name', 'email', 'phone', 'city', 'state',
-    'country', 'postal_code', 'location', 'linkedin', 'github', 'website', ...EEO]);
+    'country', 'postal_code', 'location', 'linkedin', 'github', 'website']);
+  // Answered with the person's own legal standing, so never read off a guess.
+  const LEGAL_KEYS = new Set(['work_authorized', 'needs_sponsorship']);
 
   // Offered but never ticked for you: a pay number on a form is a negotiating move, so the person adds it on purpose.
   const ASK_FIRST = new Set(['salary']);
@@ -76,9 +79,7 @@
     { key: 'race', re: /\b(race|ethnic\w*)\b/ },
     { key: null, re: /\bpronouns?\b|\bsexual orientation\b|\btransgender\b/ },
     { key: 'gender', re: /\b(gender|sex)\b/ },
-    { key: 'work_authorized', not: /\b(requir\w*|need)\b.*\b(sponsor\w*|visa)\b/,
-      re: /\b(legally|lawfully)\b.*\bwork\b|\bauthori[sz]ed\b.*\bwork\b|\beligible to work\b|\bwork authori[sz]ation\b|\bright to work\b/ },
-    { key: 'needs_sponsorship', re: /\bsponsor\w*|\bvisa\b/ },
+    { legal: true }, // work authorization and sponsorship: read by readLegal, which never guesses
     { key: 'relocate', re: /\brelocat\w*/ },
     { key: 'notice_period', re: /\bnotice\b|\bearliest\b.*\bstart\b|\bstart date\b|\bwhen (can|could) you (start|join)\b|\bavailable to start\b/ },
     { key: 'salary', re: /\b(salary|compensation|remuneration)\b/ },
@@ -101,10 +102,71 @@
   const AUTOCOMPLETE = { 'given-name': 'first_name', 'family-name': 'last_name', name: 'full_name', email: 'email',
     tel: 'phone', 'postal-code': 'postal_code', 'address-level2': 'city', 'address-level1': 'state', 'country-name': 'country' };
 
+  // --- work authorization and sponsorship ---------------------------------------------------
+
+  // A question about the right to work. Its answer is a legal statement, and "Yes" means "I may work" to one wording
+  // and "I need your help to" to the next, so only a plain one is answered. An inverted or two-part question ("can you
+  // work without sponsorship?") reads like both, and is the person's to answer.
+  const LEGAL_TOPIC = new RegExp([
+    '\\bsponsorship\\b', '\\bvisas?\\b', '\\bimmigration\\b',
+    '\\b(?:requir\\w*|need\\w*)\\b(?: \\w+){0,6} sponsor\\w*', '\\bsponsor (?:you|your)\\b',
+    '\\b(?:work|employment) (?:authori[sz]ation|permit|eligibility)\\b', '\\bauthori[sz]ation to work\\b', '\\bpermit to work\\b',
+    '\\bauthori[sz]ed\\b.*\\bwork\\b', '\\b(?:legally|lawfully)\\b.*\\bwork\\b', '\\beligib\\w+ to (?:\\w+ly )?work\\b',
+    '\\bright to work\\b',
+  ].join('|'));
+  // a question about experience that only happens to say "visa" ("years with Visa's network") is no legal one
+  const LEGAL_ABOUT = /\b(?:experiences?|experienced|familiar\w*|knowledge|years|describe|tell us|a time)\b/;
+  const LEGAL_PLAINLY = /\b(?:sponsorship|authori[sz]\w*|eligib\w*)\b/;
+  // turned around: "without", or a "not" on what you need or may do
+  const LEGAL_INVERTED = new RegExp([
+    '\\bwithout\\b',
+    '\\b(?:not|never|no longer|wont|dont|doesnt|cannot|cant|isnt|arent|neither|nor)(?: \\w+){0,3} (?:requir\\w*|need\\w*|authori[sz]ed|eligible|permitted|entitled|allowed|able)\\b',
+    '\\b(?:are|re) you (?:unable|unauthori[sz]ed|ineligible)\\b',
+    '\\bno (?:need|requirement)\\b', '\\b(?:requir\\w*|need\\w*) no\\b',
+  ].join('|'));
+  // another kind of sponsorship, or the past: neither asks about needing this employer's help, now or later
+  const LEGAL_OTHER = /\b(?:clearance|tuition|education|certification|relocation|ever|previously|in the past|have you (?:been|had|required|needed))\b/;
+  // asks whether you may work ...
+  const ASKS_ALLOWED = /\b(?:are|re) (?:you|u)(?: \w+){0,4} (?:authori[sz]ed|eligible|entitled|permitted|able|allowed)\b|\b(?:do|will|would) you(?: \w+){0,3} have(?: \w+){0,4} (?:right|authori[sz]ation|permit|eligibility)\b|\bi am(?: \w+){0,3} (?:authori[sz]ed|eligible)\b|\bcan you(?: \w+){0,4} work\b/;
+  // ... or whether you will need to be sponsored
+  const ASKS_SPONSOR = /\b(?:requir\w*|need\w*|seek\w*|request\w*)\b(?: \w+){0,12} (?:sponsor\w*|visas?|immigration)\b|\b(?:sponsor\w*|visas?)\b(?: \w+){0,5} (?:requir\w*|need\w*)\b/;
+  const SPONSOR_LABEL = /^(?:(?:immigration|employment|work) )?(?:visa )?sponsorship(?: (?:required|needed|requirement))?(?: now or in the future)?$/;
+  // "will you require work authorization": the sponsorship question without the word. You, then require, then the
+  // authorization itself, with nothing but "any kind of" between ("need to show proof of" asks something else)
+  const ASKS_NEEDS_PERMIT = /\b(?:you|i)(?: \w+){0,6} (?:require|requires|need|needs)(?: (?:any|a|an|new|additional|further|some|kind|type|form|sort|of|assistance|help|support|with|in|obtaining))* (?:(?:work|employment) authori[sz]ation|authori[sz]ation to work)\b(?! (?:document\w*|verification|proof|form))/;
+  const OTHER_NEED = /\b(?:require|requires|requiring|need|needs|needing)\b(?: \w+){0,6} (?:authori[sz]ation|permit)\b/;
+  const ASKS_PERMITTED = /\b(?:legally|lawfully)\b.*\bwork\b|\bauthori[sz]ed\b.*\bwork\b|\beligib\w+ to (?:\w+ly )?work\b|\bwork (?:authori[sz]ation|eligibility)\b|\bauthori[sz]ation to work\b|\bright to work\b/;
+  const WANTS_DETAIL = /^(?:what|which|describe|explain|please (?:describe|explain|specify|list|select|state))\b|\b(?:status|type|basis|expir\w*)\b/;
+
+  /** How a question about the right to work reads: null when it isn't one, 'work_authorized' (yes means you may work),
+   * 'needs_sponsorship' (yes means you need the employer's help, now or later), or '' when that can't be told safely:
+   * inverted, two questions in one, about something else, or wording not known here. '' is never answered. */
+  function readLegal(question) {
+    const t = normalize(question);
+    if (!LEGAL_TOPIC.test(t) || (LEGAL_ABOUT.test(t) && !LEGAL_PLAINLY.test(t))) return null;
+    if (LEGAL_INVERTED.test(t) || LEGAL_OTHER.test(t)) return '';
+    const allowed = ASKS_ALLOWED.test(t);
+    if (/\bsponsor\w*|\bvisas?\b|\bimmigration\b/.test(t)) {
+      return !allowed && (ASKS_SPONSOR.test(t) || SPONSOR_LABEL.test(t)) ? 'needs_sponsorship' : '';
+    }
+    if (ASKS_NEEDS_PERMIT.test(t)) return allowed ? '' : 'needs_sponsorship';
+    if (OTHER_NEED.test(t) || WANTS_DETAIL.test(t)) return '';
+    return ASKS_PERMITTED.test(t) ? 'work_authorized' : '';
+  }
+
+  // Other questions about your legal standing: an earlier answer fits them only word for word.
+  const LEGAL_STANDING = /\b(?:citizen\w*|permanent resident\w*|green card|clearance|felony|convict\w*|non ?compete|restrictive covenant)\b/;
+  const isLegal = (question) => readLegal(question) !== null || LEGAL_STANDING.test(normalize(question));
+
   function classify(text) {
     const t = normalize(text);
     if (!t) return null;
-    for (const r of RULES) if (r.re.test(t) && !(r.not && r.not.test(t))) return r.key;
+    for (const r of RULES) {
+      if (r.legal) {
+        const read = readLegal(t);
+        if (read !== null) return read || null;
+      } else if (r.re.test(t)) return r.key;
+    }
     return null;
   }
 
@@ -116,6 +178,9 @@
     const q = f.weak ? '' : f.question;
     const words = normalize(q).split(' ').filter(Boolean).length;
     const limit = f.kind === 'textarea' ? 8 : 30;
+    // a legal question is answered by its own plain words or not at all: not from a field's name, nor a long one
+    const legal = q ? readLegal(q) : null;
+    if (legal === '' || (legal && words > limit)) return { key: null, sure: false };
     if (words && words <= limit) {
       const key = classify(q);
       if (key) return { key, sure: true };
@@ -126,7 +191,7 @@
     if (f.type === 'tel') return { key: 'phone', sure: true };
     if (f.kind !== 'textarea' && words <= limit) {
       const key = classify(f.hint);
-      if (key) return { key, sure: false };
+      if (key && !LEGAL_KEYS.has(key)) return { key, sure: false };
     }
     return { key: null, sure: false };
   }
@@ -217,8 +282,13 @@
     if (/^(decline|prefer not|dont wish|do not wish|i do not wish)/.test(v)) return find((o) => DECLINE.test(o));
     const yn = v.match(/^(yes|no)\b/);
     if (yn) {
-      const i = find((o) => new RegExp(`^${yn[1]}\\b`).test(o));
-      if (i >= 0 || v === yn[1]) return i;
+      const begins = new RegExp(`^${yn[1]}\\b`);
+      const starting = opts.map((o, i) => (begins.test(o) ? i : -1)).filter((i) => i >= 0);
+      if (v === yn[1]) { // a bare yes or no picks the option that is just that, else the only one that starts so
+        const exact = find((o) => o === v);
+        return exact >= 0 ? exact : starting.length === 1 ? starting[0] : -1;
+      }
+      if (starting.length) return starting[0];
     }
     for (const f of forms(v)) {
       const i = find((o) => o === f);
@@ -392,17 +462,18 @@
   // --- past answers ----------------------------------------------------------------------
 
   /** The earlier answer whose question reads most like `question`, or null. A sub-label (Month, Year, From) is never
-   * matched, and a one-word question only to the same word: "Year" is not "Years". `shape` (shapeOf) drops an answer
-   * that can't go in the field. */
+   * matched, and a one-word question, a legal one and one about who you are only to the same words: "Year" is not
+   * "Years", and an answer about one country's right to work says nothing of another's. `shape` (shapeOf) drops an
+   * answer that can't go in the field. */
   function matchPastAnswer(question, answers, shape) {
     const q = normalize(question);
     if (!q || GENERIC.test(q) || isSecretField({ question })) return null;
-    const oneWord = tokens(question).size <= 1;
+    const wordForWord = tokens(question).size <= 1 || isLegal(question);
     let best = null;
     for (const a of answers || []) {
       // an older jobwatch may still send a password it saved: never offered
       if (!a || !a.question || !String(a.answer || '').trim() || isSecretField({ question: a.question })) continue;
-      if (oneWord && normalize(a.question) !== q) continue;
+      if (normalize(a.question) !== q && (wordForWord || isLegal(a.question) || IDENTITY.has(classify(a.question)))) continue;
       if (shape && !fitsShape(shape, String(a.answer).trim())) continue;
       const score = similarity(question, a.question);
       if (score >= SHOW_MIN && (!best || score > best.score)) best = { ...a, score };
@@ -428,6 +499,70 @@
   }
 
   const COVER = /\bcover (letter|note)\b|\bletter of (interest|motivation)\b|\bmotivation letter\b/;
+
+  /** What a file or text field holds that is kept with the application: 'letter' (the cover letter), 'resume' (a file
+   * field), or ''. An upload box that says neither ("Upload your documents") goes by the attached file's name. */
+  function sentKind(f, fileName) {
+    if ((f.kind === 'file' || f.kind === 'textarea') && COVER.test(normalize(`${f.question} ${f.hint || ''}`))) return 'letter';
+    if (isResume(f)) return 'resume';
+    if (f.kind !== 'file' || !fileName || NOT_RESUME.test(normalize(f.question))) return '';
+    const name = normalize(String(fileName).replace(/[_.]+/g, ' '));
+    return COVER.test(name) ? 'letter' : /\b(resume|cv)\b/.test(name) ? 'resume' : '';
+  }
+
+  const CHOSEN = new Set(['select', 'radio', 'checkboxes', 'checkbox', 'combobox', 'buttons']);
+
+  /** A voluntary self-identification question (gender, race, veteran, disability and the like), by its question or,
+   * for a choice, what was chosen: never recorded with an application. */
+  function isVoluntary(f) {
+    if (EEO.has(classifyField(f).key)) return true;
+    if (/\b(sexual orientation|transgender)\b/.test(normalize(f.question))) return true;
+    return CHOSEN.has(f.kind) && [f.question, f.current].some((t) => EEO.has(classify(t)));
+  }
+
+  /** Whether two captures ({url, info}) are of one form: the same address, or the same site, company and role. */
+  function sameForm(a, b) {
+    const x = urlOf(a.url), y = urlOf(b.url);
+    if (!x || !y || x.origin !== y.origin) return false;
+    if (x.pathname === y.pathname) return true;
+    const who = (i) => normalize(`${(i || {}).company || ''} ${(i || {}).title || ''}`);
+    return !!who(a.info) && who(a.info) === who(b.info);
+  }
+
+  /**
+   * What a form filled in steps has sent so far: `earlier` ({pairs, cover, files}) and the form as it is `now`
+   * (page.js `sending`). An earlier step's answers and files stay; what is on the form now is as it is now, so a
+   * question it asks again (`asked`), or a file box it shows (`boxes`), takes the latest, even when emptied.
+   */
+  function mergeSent(earlier, now) {
+    const pairs = now.pairs || [], files = now.files || [], boxes = now.boxes || [];
+    const again = new Set([...(now.asked || []), ...pairs.map((p) => p.question)].map(normalize));
+    const kept = (earlier.files || []).filter((f) => !boxes.includes(f.kind) && !files.some((n) => n.kind === f.kind));
+    const copied = (f) => (f.b64 ? f : (earlier.files || []).find((e) => e.kind === f.kind && e.name === f.name && e.b64) || f);
+    return {
+      pairs: [...(earlier.pairs || []).filter((p) => !again.has(normalize(p.question))), ...pairs],
+      files: [...kept, ...files.map(copied)],
+      cover: now.cover || (boxes.includes('letter') ? '' : earlier.cover || ''),
+      missing: now.missing || [],
+    };
+  }
+
+  /** What jobwatch recorded for a submitted application (/ext/submitted), line by line, with the required questions
+   * the form still showed empty (`missing`). An older jobwatch says only the status: so do these lines. */
+  function recordedLines(r, missing) {
+    const out = [!r || !r.status || r.status === 'applied' ? 'Recorded in jobwatch as applied.' : `Recorded in jobwatch (still ${r.status}).`];
+    if (r && typeof r.answers === 'number') out.push(`${r.answers} answer${r.answers === 1 ? '' : 's'} kept.`);
+    const file = r && r.resume;
+    if (file && file.how === 'unknown') out.push(`Resume: the form had ${file.name}, which jobwatch has no copy of. Add it to the job.`);
+    else if (file && file.name) out.push(`Resume: ${file.name}${file.how === 'different' ? ', attached on the form instead of the one jobwatch had' : ''}.`);
+    else if (file) out.push('No resume seen on the form.');
+    if (r && r.letter) out.push('Cover letter kept.');
+    if (r && r.follow_up) out.push(`${r.next_step || 'Follow up'}: ${r.follow_up}.`);
+    if (r && r.version) out.push(`resume-kit: ${r.version} marked applied.`);
+    for (const w of (r && r.warnings) || []) out.push(w);
+    if (missing && missing.length) out.push(`Required and still empty on the form: ${missing.join('; ')}`);
+    return out;
+  }
 
   /**
    * The form's cover letter box among its scanned fields: { field } when a textarea is asked for one (an empty one
@@ -487,6 +622,7 @@
         return item;
       }
       if (f.kind === 'date') return item; // a date outside a work entry: yours to give
+      item.legal = isLegal(f.question);
       const { key, sure } = classifyField(f);
       const value = key ? valueFor(key, details) : '';
       if (value && !(isChoice(f) && optionIndex(value, f.options) < 0)) {
@@ -500,15 +636,25 @@
         }
       }
       item.checked = !f.filled && !ASK_FIRST.has(key) &&
-        ((item.source === 'details' && sure) || (item.source === 'past' && item.matched.score >= HIGH));
+        ((item.source === 'details' && sure) || (item.source === 'past' && !item.legal && item.matched.score >= HIGH));
       if (!item.checked && item.value && !f.filled) item.why = whyCheck(item, key, sure);
+      if (item.legal && !f.filled && item.source !== 'details') item.note = legalNote(f, key, details);
       return item;
     });
+  }
+
+  /** Why a legal question has no sure answer, in words for its row. */
+  function legalNote(f, key, details) {
+    if (!LEGAL_KEYS.has(key)) return 'Left to you: jobwatch can\'t be sure what a yes would mean here, and never guesses a legal answer.';
+    const label = DETAIL_FIELDS.find((d) => d[0] === key)[1];
+    if (!valueFor(key, details)) return `Left to you: set "${label}" in jobwatch Settings and it fills next time.`;
+    return 'Left to you: none of the choices says your stored answer plainly.';
   }
 
   /** Why an answer is offered but not filled until accepted, in words for the row. */
   function whyCheck(item, key, sure) {
     if (ASK_FIRST.has(key)) return 'Pay: check the number before it goes in.';
+    if (item.source === 'past' && item.legal) return `Your answer to "${item.matched.question}" on an earlier application: a legal answer, so check it before it goes in.`;
     if (item.source === 'past') return `From your answer to "${item.matched.question}", ${Math.round(item.matched.score * 100)}% alike: check it fits this job.`;
     if (item.source === 'details' && !sure) return "A guess from the field's name: check it's the right box.";
     return 'Check it before it goes in.';
@@ -556,6 +702,12 @@
     if (item.skipped || item.hold || (item.result && item.result.ok) || !String(item.value == null ? '' : item.value).trim()) return false;
     if (item.kind === 'file' && item.source !== 'resume') return false;
     return !!(item.checked || item.accepted);
+  }
+
+  /** The rows the form will be sent without unless you answer them: required ones and legal questions with nothing
+   * on the page and nothing Fill will put there. */
+  function leftBlank(items) {
+    return (items || []).filter((it) => (it.required || it.legal) && !it.filled && !it.leave && !(it.result && it.result.ok) && !willFill(it));
   }
 
   // --- a finished submission -------------------------------------------------------------
@@ -855,7 +1007,7 @@
     return bounds;
   }
 
-  const JW = { isSecretField, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { isSecretField, readLegal, isLegal, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Fixed: **the browser extension did not see yes/no questions drawn around radio buttons hidden from screen readers**
+  (Workable forms), so it neither filled, listed nor recorded them. A sponsorship question that never says
+  "sponsorship" ("Will you require work authorization...") is read as one, not as "may you work", whose answer is the
+  opposite. **A work authorization or sponsorship question is now answered only on a plain wording**: one asked another
+  way round ("can you work without sponsorship?"), two questions in one, or an earlier answer that only reads alike is
+  left blank, and the panel lists it, with any required question still empty, to answer yourself. The resume is no
+  longer named after a photo box that comes before it (extension 0.14.2).
+- Changed: **an application the extension records keeps what was sent**: every answered question (LinkedIn address,
+  contact details and pay figure included; never the voluntary self-identification ones), across a form's steps; the
+  resume that was on the form, which stops being marked an auto draft, or the name of one jobwatch has no copy of; a
+  cover letter attached or pasted; a "Status check" next step and follow-up a week out, with a dated note, where the
+  application has none; and the day applied on the resume-kit version that built the resume (needs a resume-kit with
+  `resume applied`). The panel says what was recorded. New: `jobwatch applicant` shows which of your details are set,
+  never their values.
 - Fixed: **the keyword pass listed words from a posting's notices to applicants** (a link word in capitals, "Privacy
   Notice") as keywords and must-haves. Privacy, equal-opportunity, accommodation, pay-range, interview-process and
   scam-warning text and headings shouted in capitals now give none; a requirement about privacy still counts. Check a

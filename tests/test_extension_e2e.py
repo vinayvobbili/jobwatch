@@ -242,9 +242,42 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     assert asked["What is your notice period?"] == "Two weeks."
     assert asked["Why do you want to work at Initech?"] == "I like small teams that own what they run."
     assert asked["Are you legally authorized to work in the United States?"] == "Yes"
-    assert not any("Email" in q or "Gender" in q or "Name" in q for q in asked)  # who you are isn't an answer
+    assert any("LinkedIn" in q for q in asked) and any("Email" in q for q in asked)  # every answered field, as sent
+    assert not any("Gender" in q or "Veteran" in q for q in asked)  # the voluntary questions aren't kept
     # the result of recording reaches the side panel
     panel.wait_for_function("() => document.getElementById('toast')?.textContent.includes('Recorded in jobwatch')")
+    page.close()
+
+
+def test_drawn_yes_no_boxes_are_answered_recorded_and_an_inverted_one_is_left(stack, ext, panels):
+    """Workable draws each choice around a real radio button it hides from screen readers: the form's sponsorship
+    question was never seen. A question asked the other way round stays blank, and the panel says so."""
+    url = stack.url("apply.workable.com", "/initech/j/AB12CD34EF/apply/")
+    page = open_form(stack, ext, url)
+    panel = start_panel(stack, panels, url)
+    assert badge(panel, "require work authorization") == "Your details" and ticked(panel, "require work authorization")
+    assert not ticked(panel, "work without sponsorship")
+
+    fill_selected(panel)
+    assert page.evaluate("[...document.querySelectorAll('input[type=radio]:checked')].map((i) => i.name + '=' + i.value)") == ["QA_1=false"]
+    assert "work without sponsorship" in panel.inner_text("#blanks")
+    assert state(page)["resume"] == "resume.pdf" and page.evaluate("document.querySelector('#photo').files.length") == 0
+    page.wait_for_function("() => !document.querySelector('#resume').files.length")  # the box lets go of the file
+
+    page.fill("#cover", "Dear Initech team, hello.")
+    page.locator("input[name=QA_2][value=true]").locator("xpath=..").click()  # the person's own answer
+    page.click("button[type=submit]")
+    harness.wait_until(lambda: stack.server.submitted, 15, "the application to be recorded")
+    sent = stack.server.submitted[0]
+    asked = {a["question"].rstrip(" *"): a["answer"] for a in sent["answers"]}
+    assert asked["Will you require work authorization of any type?"] == "NO"
+    assert asked["Can you work without sponsorship?"] == "YES"
+    assert asked["LinkedIn profile URL"].startswith("https://www.linkedin.com/")
+    assert [(f["kind"], f["name"], bool(f["b64"])) for f in sent["files"]] == [("resume", "resume.pdf", True)]
+    assert sent["resume"] == "resume.pdf" and sent["cover_text"] == "Dear Initech team, hello."
+    panel.wait_for_selector("#recorded:not([hidden])")
+    said = panel.inner_text("#recorded")
+    assert "Recorded in jobwatch as applied." in said and "resume.pdf" in said and "2026-03-09" in said
     page.close()
 
 

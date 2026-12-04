@@ -1247,9 +1247,11 @@ class App:
     def ext_submitted(self, body) -> dict:
         def run(cfg, store):
             try:
-                return autofill.submitted(cfg, store, body)
+                got = autofill.submitted(cfg, store, body)
             except sources.SourceError as e:
                 raise ApiError(f"couldn't read that posting: {e}") from None
+            reminders.refresh(cfg, store, [got["key"]])  # a reminder for its follow-up day, as for one set on the page
+            return got
         return self._with_store(run)
 
     def ext_tailor(self, body) -> dict:

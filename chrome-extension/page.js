@@ -29,7 +29,6 @@
   }
 
   const registry = new Map(); // field id -> {kind, els, ...} from the last scan
-  let counter = 0;
 
   // --- one object per supported system: how to read its title and where its field labels sit --------
 
@@ -115,8 +114,26 @@
     return clean(c.textContent);
   }
 
+  /** The box a page draws a radio button or checkbox as (role="radio" around the real input, which it hides from
+   * screen readers: Workable's yes/no questions), else null. */
+  const drawnAs = (el) => (/^(radio|checkbox)$/.test(el.type || '') && el.parentElement && el.parentElement.closest(`[role="${el.type}"], [role="switch"]`)) || null;
+  const onScreen = (el) => visible(el) || (!!drawnAs(el) && visible(drawnAs(el)));
+  /** What one choice of a radio group with no input (or of a button pair) says. */
+  const choiceText = (el) => textOf(el) || clean(el.getAttribute('aria-label') || '') || byIds(el.getAttribute('aria-labelledby') || '');
+
+  /** Whether a group of yes/no boxes is marked required: they carry no `required` of their own. */
+  function markedRequired(el) {
+    if (el.closest('[aria-required="true"]')) return true;
+    const box = (adapter().wrapper && el.closest(adapter().wrapper)) || (el.parentElement && el.parentElement.parentElement);
+    if (!box || box.querySelectorAll('button, [role="radio"]').length > 6) return false;
+    if (box.querySelector('[required], [aria-required="true"], label[class*="required" i]')) return true;
+    const label = box.querySelector('label, legend');
+    return !!label && /[*✱]|\(required\)\s*$/i.test(label.textContent.trim());
+  }
+
   /** react-select's hidden "required" input, or any other stand-in next to a custom dropdown. */
   function comboStandIn(el) {
+    if (drawnAs(el)) return false; // hidden from screen readers, but the very input that holds the answer
     if (el.getAttribute('aria-hidden') === 'true') return true;
     const box = el.parentElement && el.parentElement.closest('[class*="select" i], [class*="combobox" i]');
     return !!box && box.querySelectorAll('input, select, textarea').length <= 3 &&
@@ -350,15 +367,18 @@
     return JW.isSecretField({ question: sectionsOf(el)[0] || '' });
   }
 
-  /** Every fillable field on the page (but the secret ones), with what it says now. Sync, so a submit handler can use it. */
-  function gather() {
-    registry.clear();
-    counter = 0;
+  /** Every fillable field on the page (but the secret ones), with what it says now. Sync, so a submit handler can use
+   * it. `sent`: for what the person is sending, so read-only boxes (a date picker's) count too, and the rows of the
+   * last scan are left as they are. */
+  function gather({ sent = false } = {}) {
+    const into = sent ? new Map() : registry;
+    into.clear();
+    let counter = 0;
     const fields = [];
     const seen = new Set();
     const add = (f, reg) => {
       f.id = `f${++counter}`;
-      registry.set(f.id, reg);
+      into.set(f.id, reg);
       fields.push(f);
     };
     for (const el of document.querySelectorAll('input, textarea, select, [role="combobox"]')) {
@@ -368,8 +388,8 @@
       if (tag === 'INPUT' && ['hidden', 'submit', 'button', 'image', 'reset', 'search', 'range', 'color'].includes(type)) continue;
       if (el.disabled || /captcha|honeypot/i.test(`${el.name} ${el.id} ${el.className}`)) continue;
       const combo = el.getAttribute('role') === 'combobox';
-      if (type !== 'file' && !visible(el)) continue;
-      if (tag === 'INPUT' && el.readOnly && !combo) continue;
+      if (type !== 'file' && !onScreen(el)) continue;
+      if (tag === 'INPUT' && el.readOnly && !combo && !sent) continue;
       if (!combo && type !== 'file' && comboStandIn(el)) continue;
       if (type !== 'file' && secretControl(el, type)) continue;
       const base = { type, autocomplete: el.getAttribute('autocomplete') || '', hint: hintOf(el), required: el.required || el.getAttribute('aria-required') === 'true',
@@ -392,7 +412,7 @@
       }
 
       if (type === 'radio' || type === 'checkbox') {
-        const same = el.name ? [...document.querySelectorAll(`input[type="${type}"]`)].filter((n) => n.name === el.name && visible(n)) : [el];
+        const same = el.name ? [...document.querySelectorAll(`input[type="${type}"]`)].filter((n) => n.name === el.name && onScreen(n)) : [el];
         same.forEach((n) => seen.add(n));
         if (type === 'checkbox' && same.length === 1) {
           add({ ...base, kind: 'checkbox', question: optionLabel(el) || questionOf(el), options: [], filled: false, current: el.checked ? 'Yes' : '' }, { els: [el] });
@@ -401,6 +421,7 @@
         const labels = same.map(optionLabel);
         const checked = same.filter((n) => n.checked).map(optionLabel);
         add({ ...base, kind: type === 'radio' ? 'radio' : 'checkboxes', question: groupQuestion(same[0]), options: labels,
+          required: base.required || !!el.closest('[aria-required="true"]'),
           filled: checked.length > 0, current: checked.join(', '), hint: hintOf(same[0]) }, { els: same });
         continue;
       }
@@ -423,8 +444,18 @@
       }
       add({ ...base, kind: tag === 'TEXTAREA' ? 'textarea' : 'text', question: questionOf(el), options: [], filled: !!el.value.trim(), current: el.value }, { els: [el] });
     }
-    // yes/no button pairs (Ashby's): two plain buttons reading Yes and No inside one wrapper
     const done = new Set();
+    // a radio group drawn with no input at all (role="radio" boxes): its choices are pressed like buttons
+    for (const g of document.querySelectorAll('[role="radiogroup"]')) {
+      if (g.querySelector('input[type="radio"]')) continue;
+      const radios = [...g.querySelectorAll('[role="radio"]')].filter(visible);
+      if (radios.length < 2 || radios.some((n) => n.tagName === 'BUTTON' && n.type === 'submit' && n.form)) continue;
+      radios.forEach((n) => done.add(n.parentElement));
+      const on = radios.find((n) => n.getAttribute('aria-checked') === 'true');
+      add({ kind: 'buttons', type: '', autocomplete: '', hint: '', required: markedRequired(radios[0]), question: groupQuestion(radios[0]),
+        sections: sectionsOf(g), options: radios.map(choiceText), filled: !!on, current: on ? choiceText(on) : '' }, { els: radios });
+    }
+    // yes/no button pairs (Ashby's): two plain buttons reading Yes and No inside one wrapper
     for (const b of document.querySelectorAll('button')) {
       const p = b.parentElement;
       if (!p || done.has(p)) continue;
@@ -433,8 +464,8 @@
       if (btns.length !== 2 || !(texts.includes('yes') && texts.includes('no')) || btns.some((n) => n.type === 'submit')) continue;
       done.add(p);
       const on = btns.find((n) => n.getAttribute('aria-pressed') === 'true' || /active|selected|checked/i.test(n.className));
-      add({ kind: 'buttons', type: '', autocomplete: '', hint: '', required: false, question: nearby(btns[0]) || groupQuestion(btns[0]),
-        options: btns.map(textOf), filled: !!on, current: on ? textOf(on) : '' }, { els: btns });
+      add({ kind: 'buttons', type: '', autocomplete: '', hint: '', required: markedRequired(btns[0]), question: nearby(btns[0]) || groupQuestion(btns[0]),
+        sections: sectionsOf(btns[0]), options: btns.map(textOf), filled: !!on, current: on ? textOf(on) : '' }, { els: btns });
     }
     return fields;
   }
@@ -618,12 +649,16 @@
         return { id: item.id, ok: true, picked: clean(el.options[i].textContent) };
       }
       if (item.kind === 'radio' || item.kind === 'checkboxes' || item.kind === 'buttons') {
-        const i = JW.optionIndex(value, item.kind === 'buttons' ? els.map(textOf) : els.map(optionLabel));
+        const label = item.kind === 'buttons' ? choiceText : optionLabel;
+        const i = JW.optionIndex(value, els.map(label));
         if (i < 0) return { id: item.id, ok: false, error: 'No matching option' };
         const el = els[i];
         if (item.kind === 'buttons') press(el);
         else if (!el.checked) el.click();
-        return { id: item.id, ok: true, picked: item.kind === 'buttons' ? textOf(el) : optionLabel(el) };
+        await wait(60); // a page that redraws the choice itself may put the old one back
+        const took = item.kind !== 'buttons' ? el.checked : el.getAttribute('role') !== 'radio' || el.getAttribute('aria-checked') === 'true';
+        if (!took) return { id: item.id, ok: false, error: "The page didn't take the choice: click it yourself" };
+        return { id: item.id, ok: true, picked: label(el) };
       }
       if (item.kind === 'date') return { id: item.id, ...(await fillDate(reg, value)) };
       if (item.kind === 'checkbox') {
@@ -662,7 +697,7 @@
   let checkTimer = 0;
 
   function stillThere(els) {
-    return els.some((el) => el.isConnected && (el.type === 'file' || visible(el)));
+    return els.some((el) => el.isConnected && (el.type === 'file' || onScreen(el)));
   }
 
   function checkReplaced() {
@@ -692,6 +727,56 @@
     observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
   }
 
+  // --- the files put on the form ------------------------------------------------------------------
+
+  // The resume and the cover letter, noted as they are attached (by you or by Fill): many upload boxes empty their
+  // input once they have the file, so at Submit it would be gone. Only those two kinds are ever read.
+  const SENT_MAX = 5 * 1024 * 1024; // a bigger file is named, not copied: the extension's own storage holds ~10 MB
+  const attached = new Map(); // 'resume' | 'letter' -> { input, name, size, at, b64 }
+
+  function remember(input, dropped) {
+    const file = dropped || (input.files && input.files[0]);
+    const kind = JW.sentKind({ kind: 'file', question: questionOf(input) || hintOf(input), hint: hintOf(input), sections: sectionsOf(input) }, file && file.name);
+    if (!kind) return;
+    const had = attached.get(kind);
+    if (!file) { // taken out of its box
+      if (had && had.input === input) attached.delete(kind);
+      return;
+    }
+    if (had && had.name === file.name && had.size === file.size && had.at === file.lastModified) {
+      had.input = input;
+      return;
+    }
+    const entry = { input, name: file.name, size: file.size, at: file.lastModified, b64: '' };
+    attached.set(kind, entry);
+    if (file.size > SENT_MAX) return;
+    const reader = new FileReader();
+    reader.onload = () => { entry.b64 = String(reader.result).split(',')[1] || ''; };
+    reader.readAsDataURL(file);
+  }
+
+  const onAttach = (e) => {
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'file') remember(e.target);
+  };
+
+  function onDrop(e) {
+    const file = e.dataTransfer && e.dataTransfer.files[0];
+    for (let box = e.target, i = 0; file && box && box.querySelector && i < 5; i++, box = box.parentElement) {
+      const input = box.querySelector('input[type="file"]');
+      if (input) return remember(input, file);
+    }
+  }
+
+  /** What is attached as the form goes: [{ kind, name, b64 }]. One taken off again (its box still there and empty,
+   * its name nowhere on the page) is forgotten. */
+  function sentFiles() {
+    for (const input of document.querySelectorAll('input[type="file"]')) if (input.files && input.files[0]) remember(input);
+    for (const [kind, f] of attached) {
+      if (f.input.isConnected && !(f.input.files && f.input.files.length) && !JW.normalize(document.body.innerText).includes(JW.normalize(f.name).slice(0, 12))) attached.delete(kind);
+    }
+    return [...attached].map(([kind, f]) => ({ kind, name: f.name, b64: f.b64 }));
+  }
+
   // --- the person's own submit --------------------------------------------------------------------
 
   let watching = false;
@@ -702,28 +787,47 @@
       .some((n) => visible(n) && (n.getAttribute('aria-invalid') === 'true' || textOf(n).length > 0));
   }
 
-  /** Question/answer pairs worth keeping: not who you are, not the voluntary questions, not files. */
-  function collect() {
-    const pairs = [];
-    for (const f of gather()) {
-      if (!f.current || f.kind === 'file' || f.kind === 'checkbox' || f.kind === 'date' || !f.question) continue;
-      if (JW.workEntry(f.sections, f.hint) && JW.workKey(f.question, f.hint)) continue; // a job of yours: the profile has it
-      const k = JW.classifyField(f).key;
-      if (k && JW.IDENTITY.has(k)) continue;
-      pairs.push({ question: f.question, answer: f.current.trim() });
+  /** The form as it is being sent: { pairs: every answered question (never a password or private number, nor the
+   * voluntary ones), cover: a cover letter typed or pasted into it, missing: the required questions still empty }. */
+  function sending() {
+    const pairs = [], missing = [], asked = [], boxes = [], files = sentFiles();
+    let cover = '';
+    for (const f of gather({ sent: true })) {
+      const question = f.question || clean(f.hint);
+      if (!question || JW.isVoluntary(f)) continue;
+      if (JW.sentKind(f)) boxes.push(JW.sentKind(f));
+      const job = JW.workEntry(f.sections, f.hint);
+      const named = job && JW.workKey(question, f.hint) ? `Work experience ${job.n}: ${question}` : question;
+      asked.push(named);
+      const answered = ['checkbox', 'text', 'textarea', 'radio', 'checkboxes', 'buttons'].includes(f.kind) ? !!f.current.trim() : f.filled;
+      if (!answered) {
+        const onForm = f.kind === 'file' && files.some((s) => s.kind === JW.sentKind(f)); // an emptied upload box
+        if (f.required && !onForm) missing.push(question);
+        continue;
+      }
+      if (f.kind === 'file') continue; // see sentFiles
+      pairs.push({ question: named, answer: f.current.trim() });
+      if (f.kind === 'textarea' && JW.sentKind(f) === 'letter') cover = f.current.trim();
     }
-    return pairs;
+    return { pairs, cover, missing, files, asked, boxes };
   }
+
+  const collect = () => sending().pairs;
 
   function capture() {
     if (!alive()) return standDown();
     const now = Date.now();
     if (now - lastCapture < 1500) return;
     lastCapture = now;
-    const file = [...document.querySelectorAll('input[type="file"]')].map((i) => i.files && i.files[0]).find(Boolean);
     const before = JW.looksSubmitted(document.body.innerText);
-    tell({ type: 'captured', pairs: collect(), info: info(), resume: file ? file.name : '', frame: location.href });
+    tell({ type: 'captured', ...sending(), info: info(), frame: location.href });
     poll(before);
+  }
+
+  /** A multi-step form moving on: what this step holds is kept too, since it leaves the page. */
+  function keepStep() {
+    if (!alive()) return standDown();
+    tell({ type: 'captured', step: true, ...sending(), info: info(), frame: location.href });
   }
 
   // A page that shows its thank-you in place (no navigation): watch for it after each submit, one watcher at a time.
@@ -751,21 +855,25 @@
 
   function onClick(e) {
     const b = e.target.closest && e.target.closest('button, input[type="submit"], [role="button"]');
-    if (b && isSubmitControl(b)) capture();
+    if (!b) return;
+    if (isSubmitControl(b)) capture();
+    else if (/\b(next|continue)\b/i.test(b.value || b.textContent)) keepStep();
   }
+
+  const LISTENERS = [['submit', capture], ['click', onClick], ['change', onAttach], ['drop', onDrop]];
 
   function watch() {
     if (watching) return;
     watching = true;
-    document.addEventListener('submit', capture, true);
-    document.addEventListener('click', onClick, true);
+    for (const [type, on] of LISTENERS) document.addEventListener(type, on, true);
+    for (const input of document.querySelectorAll('input[type="file"]')) if (input.files && input.files[0]) remember(input);
   }
 
   /** Stop watching the page: no listeners, no observer, no timer left behind. */
   function standDown() {
     watching = false;
-    document.removeEventListener('submit', capture, true);
-    document.removeEventListener('click', onClick, true);
+    for (const [type, on] of LISTENERS) document.removeEventListener(type, on, true);
+    attached.clear();
     stopTracking();
   }
 
@@ -779,5 +887,5 @@
     return { title, company, text: JW.tidyText(root.innerText) };
   }
 
-  globalThis.JWPage = { scan, fill, info, collect, watch, gather, readPosting, alive, standDown };
+  globalThis.JWPage = { scan, fill, info, collect, sending, watch, gather, readPosting, alive, standDown };
 })();

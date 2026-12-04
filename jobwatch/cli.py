@@ -35,6 +35,7 @@ from . import (
     appstatus,
     ats,
     atsterms,
+    autofill,
     backup,
     boardfirst,
     boardmerge,
@@ -1389,6 +1390,19 @@ def cmd_secret_answers(args, cfg, store):
     found = (secretanswers.remove if args.remove else secretanswers.stored)(store, args.key or "")
     print(json.dumps(found, indent=2, ensure_ascii=False) if args.format == "json"
           else secretanswers.text(found, removed=args.remove))
+
+
+def cmd_applicant(args):
+    """Which of your details the browser extension has to fill with: the fields set and not set, never their values."""
+    have = autofill.filled(config.load(args.config).applicant)
+    if args.format == "json":
+        return print(json.dumps(have, indent=2))
+    for name, how in have.items():
+        print(f"{name:<18} {how}")
+    blank = [n for n in ("work_authorized", "needs_sponsorship") if have[n] == "not set"]
+    if blank:
+        print(f"\nThe extension leaves a form's questions about {' and '.join(blank)} blank until you set it "
+              "(`jobwatch ui`, Settings).")
 
 
 def cmd_package(args, cfg, store):
@@ -4503,6 +4517,11 @@ def build_parser() -> argparse.ArgumentParser:
                    "find one saved under a label this command doesn't know")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_secret_answers, read_only=True)  # packages are files: the database is never written
+
+    p = sub.add_parser("applicant", help="which of your details are set for the browser extension to fill forms with, "
+                       "the work authorization and sponsorship answers among them: set or not set, never a value")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_applicant, needs_config=False)
 
     p = sub.add_parser("draft-reply", help="draft a reply to a recruiter's message thread you saved as text (what "
                        "the extension's Draft reply does), with the local model and what's tracked at their company. "

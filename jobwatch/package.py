@@ -98,9 +98,17 @@ class Package:
         return self.dir / name
 
     def resume(self) -> Path | None:
-        """The resume sent, if one is attached (the latest, when there are several)."""
-        files = [f for f in self.data()["files"] if f["kind"] == "resume"]
-        return self.dir / files[0]["name"] if files else None
+        """The resume sent, if one is attached (the latest sent or attached, when there are several). One a submitted
+        form went without, because another file was on it, is never it (see not_sent)."""
+        files = [f for f in self.data()["files"] if f["kind"] == "resume" and not f.get("not_sent")]
+        if not files:
+            return None
+        return self.dir / max(files, key=lambda f: datetime.fromisoformat(f.get("sent") or f["added"]))["name"]
+
+    def same(self, data: bytes) -> str | None:
+        """The name this very file is kept under, or None."""
+        digest = hashlib.sha256(data).hexdigest()
+        return next((n for n, f in self._manifest()["files"].items() if f.get("sha256") == digest), None)
 
     def file(self, name: str) -> dict:
         """What the manifest says of one file (kind, added, auto_draft), {} for one it doesn't have."""
@@ -132,11 +140,10 @@ class Package:
             raise ValueError("that file is too large (20 MB at most)")
         if kind not in (None, "resume", "letter", "other"):
             raise ValueError("kind must be resume, letter or other")
+        if existing := self.same(data):
+            return existing
         m = self._manifest()
         digest = hashlib.sha256(data).hexdigest()
-        for existing, f in m["files"].items():
-            if f.get("sha256") == digest:
-                return existing
         stem, dot, ext = _safe(Path(name).name).rpartition(".")
         stem, ext = (stem, dot + ext) if dot and stem else (_safe(Path(name).name), "")
         final, n = f"{stem}{ext}", 2
@@ -159,6 +166,27 @@ class Package:
         gone.mkdir(exist_ok=True)
         shutil.move(path, gone / f"{datetime.now():%Y%m%d-%H%M%S}-{name}")
         m["files"].pop(name, None)
+        self._save(m)
+
+    def mark_sent(self, name: str, kind: str):
+        """Record that a submitted application carried this file as its resume or cover letter: it is what was sent,
+        so no longer an auto draft waiting to be read."""
+        self.path(name)
+        m = self._manifest()
+        f = m["files"][name]
+        f.pop("auto_draft", None)
+        f.pop("not_sent", None)
+        f.update(kind=kind, sent=datetime.now().astimezone().isoformat(timespec="microseconds"))
+        self._save(m)
+
+    def mark_not_sent(self, kind: str):
+        """A submitted form carried a file of this kind jobwatch has no copy of: none of those kept is what was sent.
+        They stay in the package, said to be unsent."""
+        m = self._manifest()
+        for f in m["files"].values():
+            if f["kind"] == kind:
+                f.pop("sent", None)
+                f["not_sent"] = True
         self._save(m)
 
     def secret_labels(self) -> list[str]:

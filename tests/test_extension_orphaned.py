@@ -220,7 +220,7 @@ globalThis.JWPage.watch();
 submit();
 done({ kept, afterSubmit, replaced, left, listeners: on.length, sent: sent.map((m) => m.type) });""")
     assert got == {"errors": [], "kept": True, "afterSubmit": {"listeners": 0, "sent": 0, "timers": 0}, "replaced": True,
-                   "left": 0, "listeners": 2, "sent": ["captured"]}
+                   "left": 0, "listeners": 4, "sent": ["captured"]}  # submit, click, a file attached or dropped
 
 
 @needs_node

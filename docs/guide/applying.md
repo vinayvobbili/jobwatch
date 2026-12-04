@@ -507,6 +507,12 @@ applicant:
 ```
 
 A salary question is offered with that number but never ticked for you: tick it when you want the form to say it.
+Work authorization and sponsorship questions are answered only when their wording is plain; any other is left blank
+and listed in the panel. `jobwatch applicant` shows which of these details are set, never their values.
+
+When your submit goes through, jobwatch records the application with every answered question (not the voluntary
+ones), the resume and cover letter that were on the form, a "Status check" follow-up a week out (unless it has one),
+and the day applied on the resume-kit version that built the resume.
 
 ## Companies with an office near you
 

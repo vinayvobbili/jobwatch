@@ -576,7 +576,7 @@
         actions.push(h('button', { class: `small use${item.accepted ? ' on' : ''}`, textContent: item.accepted ? 'Using it · Undo' : t === 'left' ? 'Use ours' : 'Use',
           title: item.accepted ? "Don't fill this one" : 'Fill this answer with the rest', onclick: () => { item.accepted = !item.accepted; redraw(item); } }));
       }
-      if (!item.key && (item.kind === 'text' || item.kind === 'textarea') && t !== 'ready') {
+      if (!item.key && !item.legal && (item.kind === 'text' || item.kind === 'textarea') && t !== 'ready') {
         actions.push(h('button', { class: 'small', textContent: item.source === 'draft' ? 'Draft again' : 'Draft with jobwatch', onclick: (e) => draft(item, e.currentTarget) }));
       }
       if (t !== 'left' && item.kind !== 'file') actions.push(h('button', { class: 'link skip', textContent: 'Skip', title: "Don't fill this one", onclick: () => { item.skipped = true; redraw(item); } }));
@@ -589,6 +589,7 @@
       item.kind === 'file' ? h('div', { class: 'meta', textContent: 'Attach this file yourself.' }) : edit,
       item.entry ? h('div', { class: 'meta', textContent: `Work experience ${item.entry}${item.note ? `: ${item.note}` : ', from your profile'}` }) : null,
       item.why ? h('div', { class: 'meta why', textContent: item.why }) : null,
+      item.legal && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,
       m && !item.why ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}.` }) : null,
       meta,
       resultLine(item),
@@ -745,8 +746,35 @@
     toast('Taken out of the field. If the page still shows the file, use its own remove button.', true);
   }
 
+  /** Take the person to a row, opening the folded group it sits in. */
+  function goTo(item) {
+    const el = item === resumeItem() ? $('resume-card') : document.querySelector(`[data-row="${CSS.escape(item.id)}"]`);
+    if (!el) return;
+    const fold = el.closest('details');
+    if (fold) fold.open = true;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.remove('flash');
+    void el.offsetWidth; // so the highlight runs again on a second press
+    el.classList.add('flash');
+  }
+
+  /** The required and legal questions the form would go without, named at the top of the review. */
+  function drawBlanks() {
+    const box = $('blanks');
+    if (!box) return;
+    const list = JW.leftBlank(state.items);
+    box.hidden = !list.length;
+    box.replaceChildren(...(list.length ? [
+      h('h3', {}, h('span', { textContent: 'Left blank: yours to answer' }), h('span', { class: 'n', textContent: String(list.length) })),
+      h('ul', {}, list.map((it) => h('li', {}, h('button', { class: 'blank', title: 'Show this question', onclick: () => goTo(it) },
+        h('span', { class: 'bq', textContent: it.question || '(no label)' }),
+        h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : ''].filter(Boolean).join(', ') }))))),
+    ] : []));
+  }
+
   function count() {
     const items = state.items;
+    drawBlanks();
     const n = items.filter(JW.willFill).length;
     const check = items.filter((it) => it.tier === 'check' && !it.accepted && !it.skipped).length;
     const need = items.filter((it) => it.tier === 'need' && !it.accepted && !it.skipped).length;
@@ -780,6 +808,7 @@
     view(
       h('div', { class: 'scroll' },
         h('div', { class: 'note', textContent: `Fill puts in every sure answer at once.${past ? ` ${past} came from earlier applications.` : ''} jobwatch never presses Submit or Save and Continue: you do.` }),
+        h('section', { id: 'blanks', hidden: true }),
         card ? h('div', { class: 'rows' }, resumeCard()) : null,
         group('ready', of('ready'), true), group('check', of('check'), true), group('need', of('need'), false), group('left', of('left'), false)),
       h('footer', {}, h('span', { id: 'count', class: 'count' }),
@@ -989,7 +1018,32 @@
     const ok = r.results.filter((x) => x.ok).length;
     render();
     const waiting = resumeItem() && state.res && state.res.build === 'running' ? ' The resume is still being built: press Fill again when it is ready.' : '';
-    toast(`Filled ${ok} of ${chosen.length}. Review the form, then submit it yourself.${waiting}`, ok === chosen.length);
+    const blank = JW.leftBlank(state.items).length;
+    const yours = blank ? ` ${blank} left blank for you: see the top of the list.` : '';
+    toast(`Filled ${ok} of ${chosen.length}. Review the form, then submit it yourself.${yours}${waiting}`, ok === chosen.length);
+  }
+
+  // --- what was recorded -----------------------------------------------------------------------------
+
+  const recordedKey = () => `recorded:${tabId}`;
+
+  /** The card saying what jobwatch kept of the application just sent: it stays, whatever the page does, until closed. */
+  function recordedCard(lines) {
+    const box = $('recorded');
+    box.hidden = !(lines && lines.length);
+    if (box.hidden) return box.replaceChildren();
+    if ($('blanks')) $('blanks').hidden = true; // the form has gone: the card says what was still empty on it
+    const [head, ...rest] = lines;
+    const close = () => { chrome.storage.session.remove(recordedKey()); recordedCard(null); };
+    box.replaceChildren(
+      h('div', { class: 'top' }, h('span', { class: 'tick', 'aria-hidden': 'true', textContent: '✓' }), h('div', { class: 'q', textContent: head }),
+        h('button', { id: 'recorded-close', class: 'link', textContent: 'Close', onclick: close })),
+      h('ul', {}, rest.map((line) => h('li', { class: /^(Required and still empty|Resume: the form had|No resume)/.test(line) ? 'warn' : '', textContent: line }))));
+  }
+
+  async function showRecorded() {
+    const got = tabId ? (await chrome.storage.session.get(recordedKey()))[recordedKey()] : null;
+    recordedCard(got);
   }
 
   // --- following the tab ---------------------------------------------------------------------------
@@ -1006,6 +1060,7 @@
     chrome.tabs.onActivated.addListener(({ tabId: now }) => {
       if (now === tabId) return;
       tabId = now;
+      showRecorded();
       if (!busy) idle(DEFAULT_IDLE);
     });
   }
@@ -1032,7 +1087,10 @@
 
   chrome.runtime.onMessage.addListener((msg, sender) => {
     if (msg && msg.type === 'formChanged' && sender.tab && sender.tab.id === tabId) stepChanged();
-    if (msg && msg.type === 'toast' && (!tabId || msg.tabId === tabId)) toast(msg.text, msg.ok);
+    if (msg && msg.type === 'toast' && (!tabId || msg.tabId === tabId)) {
+      toast(msg.text, msg.ok);
+      if (msg.recorded) recordedCard(msg.recorded);
+    }
     if (msg && JW.progressIsMine(msg, importing) && $('progress')) $('progress').textContent = msg.text;
   });
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -1048,6 +1106,8 @@
   async function init() {
     await checkPairing();
     idle(DEFAULT_IDLE);
+    if (!tabId) tabId = ((await chrome.tabs.query({ active: true, currentWindow: true }))[0] || {}).id || null;
+    showRecorded();
   }
 
   init();

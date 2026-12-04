@@ -3,7 +3,7 @@ import json
 import pytest
 import yaml
 
-from jobwatch import autofill, chat, config
+from jobwatch import autofill, chat, cli, config
 from jobwatch.store import Store
 from jobwatch.web import App
 
@@ -43,6 +43,17 @@ def test_applicant_section(watchlist):
         watchlist.write_text(yaml.safe_dump(raw))
         with pytest.raises(config.ConfigError, match=match):
             config.load(watchlist)
+
+
+def test_applicant_command_says_what_is_set_and_never_what_it_is(watchlist, capsys):
+    raw = yaml.safe_load(watchlist.read_text())
+    raw["applicant"] = {"email": "jordan@example.com", "work_authorized": True}
+    watchlist.write_text(yaml.safe_dump(raw))
+    cli.main(["-c", str(watchlist), "applicant"])
+    said = capsys.readouterr().out
+    lines = dict(line.split(maxsplit=1) for line in said.splitlines() if line and not line.startswith("The "))
+    assert (lines["email"], lines["work_authorized"], lines["needs_sponsorship"]) == ("set", "set", "not set")
+    assert lines["gender"] == "declines" and "jordan" not in said and "questions about needs_sponsorship" in said
 
 
 def test_token_is_kept_until_renewed(tmp_path):
@@ -87,7 +98,7 @@ def test_a_job_added_by_hand_is_found_by_its_link(app):
 def test_submitted_records_the_application(app):
     sent = [{"question": "Why Initech?", "answer": "The platform work."}]
     got = app.ext_submitted({"url": FORM, "answers": sent, "resume": "resume.txt"})
-    assert got == {"key": "ashby:initech:c1", "status": "applied", "added": False}
+    assert (got["key"], got["status"], got["added"]) == ("ashby:initech:c1", "applied", False)
     store = _store(app)
     try:
         data = store.package("ashby:initech:c1").data()
