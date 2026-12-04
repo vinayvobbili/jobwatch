@@ -581,7 +581,8 @@
    * One review row per scanned field. Ticked at the start only when it's a sure applicant-detail
    * match, the resume, or a past answer whose question reads almost the same (HIGH), on a field the page
    * hasn't already filled. Weaker past answers, drafts and guesses start unticked.
-   * `opts.resume` is the resume's file name when jobwatch has one.
+   * `opts.resume` is the resume's file name when jobwatch has one; `opts.resumeHeld` when it isn't ready to send (an
+   * auto draft: its headline and summary weren't written for this job), so it starts unticked.
    */
   function buildPlan(fields, details, answers, opts) {
     const items = planRows(fields, details, answers, opts);
@@ -598,7 +599,7 @@
         parts: f.parts || null, note: '', entry: null };
       if (f.kind === 'file') {
         item.resumeField = isResume(f);
-        if (item.resumeField && opts && opts.resume) Object.assign(item, { source: 'resume', value: opts.resume, checked: !f.filled });
+        if (item.resumeField && opts && opts.resume) Object.assign(item, { source: 'resume', value: opts.resume, checked: !f.filled && !opts.resumeHeld });
         return item;
       }
       // A field of a Work Experience entry is that job's, never your home's or an earlier form's answer.
@@ -681,7 +682,7 @@
   function resumeLabel(resume, using, why) {
     if (!resume || !resume.name) return { tag: 'none', text: 'No resume in jobwatch: attach one yourself, or add one in jobwatch Settings > Resume.' };
     if (using === 'general' || !resume.tailored) return { tag: 'general', text: `Your general resume, not tailored for this job${why ? `: ${why}` : '.'}` };
-    if (resume.auto_draft) return { tag: 'auto', text: 'Auto draft: your facts picked and ordered for this posting, but the headline and summary are still your general ones. Open it and check it before you submit.' };
+    if (resume.auto_draft) return { tag: 'auto', text: resume.review || "Not ready: its headline and summary weren't written for this job. Approve or edit them in jobwatch's Prepare dialog first." };
     return { tag: 'tailored', text: 'Tailored for this job.' };
   }
 

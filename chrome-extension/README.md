@@ -75,8 +75,10 @@ filled. **Left blank: yours to answer**, at the top of the panel, lists those an
 press one to jump to its row.
 
 The **Resume/CV** card attaches the resume jobwatch tailored for this job, always preferring one you prepared. With
-none, it builds one with resume-kit (a spinner shows the seconds) and labels it **Auto draft**: it keeps your general
-headline and summary, so it is less targeted. The card shows the file (**Open** to read it before you submit, **Swap**,
+none, it builds one with resume-kit (a spinner shows the seconds). One whose headline and summary weren't written for
+this job (jobwatch's model couldn't write ones your facts back) is labeled **Auto draft**: the card says whose they are
+and isn't attached until you approve or edit them in jobwatch's Prepare dialog, or press **Attach it anyway**. The card
+shows the file (**Open** to read it before you submit, **Swap**,
 **Remove**), its ATS keyword score, and its resume score, which runs in the background (it can take 10 minutes or more)
 and fills in when ready. If the build fails the card says why, and your general resume is attached only under a
 **General** label.

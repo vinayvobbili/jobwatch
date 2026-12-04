@@ -617,8 +617,11 @@
         : h('button', { id: 'resume-swap', class: 'small', textContent: 'Use general resume', onclick: () => swapResume('general') }));
     }
     if (state.canTailor && !(r && r.tailored) && !building) acts.push(h('button', { id: 'resume-build', class: 'small', textContent: 'Tailor one now', onclick: () => buildResume() }));
-    if (item.value && !building && item.filled && !(item.result && item.result.ok)) {
-      acts.push(h('button', { id: 'resume-use', class: `small use${item.accepted ? ' on' : ''}`, textContent: item.accepted ? 'Attaching ours · Undo' : 'Attach ours instead',
+    // an auto draft isn't attached until you say so: approve its headline and summary in jobwatch, or attach it anyway
+    const held = label.tag === 'auto' && item.which !== 'general' && !item.checked;
+    if (item.value && !building && (item.filled || held) && !(item.result && item.result.ok)) {
+      const words = item.filled ? ['Attaching ours · Undo', 'Attach ours instead'] : ['Attaching it · Undo', 'Attach it anyway'];
+      acts.push(h('button', { id: 'resume-use', class: `small use${item.accepted ? ' on' : ''}`, textContent: words[item.accepted ? 0 : 1],
         onclick: () => { item.accepted = !item.accepted; drawResume(); count(); } }));
     } else if (item.value && !building) {
       acts.push(item.result && item.result.ok
@@ -682,7 +685,7 @@
     item.hold = false;
     if (r.ok && r.resume) {
       state.resume = r.resume;
-      Object.assign(item, { source: 'resume', value: r.resume.name, which: 'kept', checked: !item.filled, result: null });
+      Object.assign(item, { source: 'resume', value: r.resume.name, which: 'kept', checked: !item.filled && !r.resume.auto_draft, result: null });
       Object.assign(state.res, { build: 'done', flag: r.checked ? '' : ((r.problems || [])[0] || "its checks didn't pass: review it in jobwatch") });
       drawResume();
       count();
@@ -728,7 +731,9 @@
   function swapResume(which) {
     const item = resumeItem();
     const r = state.resume;
-    Object.assign(item, { which, value: which === 'general' ? r.general : r.name, result: null, skipped: false });
+    // the general resume is ready as it is; the kept one waits again while it's an auto draft
+    Object.assign(item, { which, value: which === 'general' ? r.general : r.name, result: null, skipped: false,
+      checked: !item.filled && !(which === 'kept' && r.auto_draft), accepted: item.filled ? item.accepted : false });
     drawResume();
     count();
     if (item.filled || (item.result && item.result.ok)) toast('Press Fill to attach this one in its place.', true);

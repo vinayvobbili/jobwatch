@@ -208,14 +208,14 @@ const r = (o) => JW.resumeLabel(o.r, o.using, o.why);
 const kept = { name: 'Jordan_Rivera_Resume_Initech.pdf', tailored: true, auto_draft: false, general: 'resume.pdf' };
 const now = Date.parse('2026-12-04T10:00:00Z');
 console.log(JSON.stringify([
-  r({ r: kept }), r({ r: { ...kept, auto_draft: true } }), r({ r: kept, using: 'general' }),
+  r({ r: kept }), r({ r: { ...kept, auto_draft: true, review: 'Not ready: from your general resume.' } }), r({ r: kept, using: 'general' }),
   r({ r: { name: 'resume.pdf', tailored: false }, why: "resume-kit isn't set up" }), r({ r: null }),
   JW.scoreLine({ score: { score: 74, met: 5, total: 7 } }, now),
   JW.scoreLine({ running: true, since: '2026-12-04T09:57:55Z' }, now), JW.scoreLine({ running: true, since: null }, now),
   JW.scoreLine({ error: 'There is no resume kept for this job to score: tailor one first.' }, now), JW.scoreLine(null, now),
 ]));""")
     assert [x["tag"] for x in got[:5]] == ["tailored", "auto", "general", "general", "none"]
-    assert got[1]["text"].startswith("Auto draft:") and "headline and summary are still your general ones" in got[1]["text"]
+    assert got[1]["text"] == "Not ready: from your general resume."  # jobwatch's words: whose they are, and the headline
     assert got[3]["text"] == "Your general resume, not tailored for this job: resume-kit isn't set up"
     assert got[5] == "Resume score 74/100, must-haves 5 of 7"
     assert got[6] == "Resume score not ready yet: scoring for 2m 05s (often 10 minutes or more)"

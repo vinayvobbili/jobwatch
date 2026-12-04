@@ -432,7 +432,8 @@ def test_a_job_with_no_resume_of_its_own_gets_one_built_labeled_auto_draft_with_
     assert not panel.locator("#resume-open").count()  # nothing to open yet, and Fill leaves it out meanwhile
     panel.wait_for_function("() => document.getElementById('resume-tag').textContent === 'Auto draft'", timeout=20000)
     card = panel.locator("#resume-card")
-    assert TAILORED in card.inner_text() and "headline and summary are still your general ones" in card.inner_text()
+    # not ready to send: its headline and summary weren't written for this job, so it waits for you
+    assert TAILORED in card.inner_text() and "weren't written for this job" in card.inner_text()
     assert len(stack.server.tailors) == 1
     panel.wait_for_selector("#resume-ats")
     assert panel.locator("#resume-ats").inner_text().startswith("Keywords: 2 of 4")
@@ -444,6 +445,7 @@ def test_a_job_with_no_resume_of_its_own_gets_one_built_labeled_auto_draft_with_
         panel.locator("#resume-open").click()
     opened.value.close()
 
+    panel.locator("#resume-use").click()  # "Attach it anyway"
     fill_selected(panel)
     assert state(page)["resume"] == TAILORED and page.evaluate("window.__submits") == 0
     # swap in the general resume, and Fill puts it in place of the draft

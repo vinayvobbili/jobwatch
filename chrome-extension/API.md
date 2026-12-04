@@ -92,9 +92,11 @@ What jobwatch knows for the application on that page.
 - `job` is `null` when the page isn't for a job jobwatch can tell (then `/ext/submitted` adds it). Otherwise it carries
   `matched_by` (see above).
 - `resume` is the one saved with this job's application package if there is one (`tailored: true`), else the
-  watchlist's `resume:`; `null` when there's neither. A tailored one also says `auto_draft`: true when it was built
-  from a resume-kit draft whose headline and summary are still its parent version's (less targeted than one a person
-  tailored), and `general`: the watchlist resume's file name, to swap in instead (`null` when there's none).
+  watchlist's `resume:`; `null` when there's neither. A tailored one also says `auto_draft`: true when its headline
+  and summary weren't written for this job (another resume's, and nobody approved them), with `review`: what to tell
+  the person (whose they are, the headline, and to approve or edit them in the Prepare dialog); such a resume isn't
+  ready to send, so the panel doesn't attach it unless the person says so. And `general`: the watchlist resume's file
+  name, to swap in instead (`null` when there's none).
 - `can_tailor` is true when jobwatch knows the job and resume-kit is set up: `/ext/tailor` can make one.
 - `answers` are the form answers kept from earlier applications, newest first, each in full. A password, passcode,
   social security or card number is never among them, and `/ext/answers` and `/ext/submitted` keep none that is sent.
