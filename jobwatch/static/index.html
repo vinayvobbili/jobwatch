@@ -11366,9 +11366,16 @@ function rolesList(kinds, jobs, v, changed) {
 // The checkboxes in Today's Companies list: unticking one leaves its jobs out from now on
 // (filters.exclude_companies), ticking it again brings them back, each with Undo.
 const leftOut = () => (settings.filters || {}).exclude_companies || [];
+// The jobs of companies not left out. The server leaves them out too, but its fresh list (the whole table judged again
+// after the change) can take seconds or not come, and the cards on screen are kept until it does.
+function leftIn(jobs) {
+  const gone = new Set(leftOut().map(n => n.toLowerCase()));
+  return gone.size ? jobs.filter(j => !gone.has((j.company || "").toLowerCase())) : jobs;
+}
 async function saveLeftOut(list) {
   await api("/api/settings", { filters: mergeFilters(settings.filters || {}, { exclude_companies: list }) });
   settings = await api("/api/settings");
+  if (tab === "today") drawToday({ keepStaying: true });  // the cards of a company left out go now, not with the fresh list
   await render();
 }
 const leftOutBut = name => leftOut().filter(n => n.toLowerCase() !== name.toLowerCase());
@@ -11459,7 +11466,8 @@ function drawTodayPage(d, state) {
     : extraFailed ? j : { ...j, extraPending: true };
   // Top pay and Worth it (as the order) and a pay chip need what the second call brings: until it's here the list is placeholders
   const needsExtra = () => !extraObj && (v.pay || v.sort === "pay" || v.sort === "worth");
-  todayJobs = d.jobs.map(merge);
+  const listed = leftIn(d.jobs);  // (a list kept from before a company was left out has its jobs)
+  todayJobs = listed.map(merge);
   todayCanScore = d.can_score;
   if (!todayView.seeded) {  // the chips Today opens on (display.today_defaults), once; Any is a click away
     todayView.seeded = true;
@@ -11468,8 +11476,8 @@ function drawTodayPage(d, state) {
   }
   const postedDefault = (d.defaults || {}).posted || 0;
   const out = Object.values(d.rejected).reduce((a, b) => a + b, 0);
-  const fresh = d.jobs.filter(j => j.status === "new").length, strong = d.jobs.filter(j => j.fit && j.fit.score >= 75).length;
-  const picks = d.picks && d.jobs.length > d.picks ? d.picks : 0;  // Today's picks lead when there are more matches
+  const fresh = listed.filter(j => j.status === "new").length, strong = listed.filter(j => j.fit && j.fit.score >= 75).length;
+  const picks = d.picks && listed.length > d.picks ? d.picks : 0;  // Today's picks lead when there are more matches
   const byCompany = companyCounts(todayJobs, todayView);
   const v = todayView;
   const list = h("div", { class: "cards grid-cards" }), showing = h("div", { class: "showing" }), pager = h("div", {});
@@ -11480,7 +11488,8 @@ function drawTodayPage(d, state) {
   search.oninput = () => { v.q = search.value; drawToday(); };
   const companies = facetList(byCompany, () => v.company, name => { v.company = name; drawToday(); }, 12, {
     onhide: hideCompany, onshow: showCompany, onhideall: hideCompanies, onshowall: showCompanies,
-    hidden: () => (hidden && hidden.companies) || Object.fromEntries(leftOut().map(n => [n, 0])) });
+    // (the names saved as left out, so a change shows at once; their counts once the hidden call has caught up)
+    hidden: () => Object.fromEntries(leftOut().map(n => [n, (hidden && hidden.companies || {})[n] || 0])) });
   const narrow = h("div", {});
   // Offered once there is something to choose between: the kinds of source among Today's jobs.
   const sourceFilter = () => {
@@ -11526,7 +11535,7 @@ function drawTodayPage(d, state) {
   const sayPip = () => {
     if (!list.isConnected) return;  // (a page drawn over this one says its own)
     const there = new Set(todayJobs.map(j => j.key)), shown = inView.filter(j => there.has(j.key));
-    state.pip.say({ had: d.jobs.length, total: todayJobs.length, shown: shown.length, picks: asPicks,
+    state.pip.say({ had: listed.length, total: todayJobs.length, shown: shown.length, picks: asPicks,
       fresh: shown.filter(j => j.status === "new").length, pending, extraFailed, arrived, scoring: scorer,
       checking: checks?.running, checkError: checks?.error, unchecked: !!checks && !checks.at, paceMet: !!pace?.met });
   };
@@ -11545,6 +11554,8 @@ function drawTodayPage(d, state) {
     // (the list the server filtered by the saved minimum still has them: they go from it too)
     for (const p of stayClear(STAYING, keepStaying === true))
       if (p.saved) todayJobs = todayJobs.filter(j => j.key !== p.job.key);
+    todayJobs = leftIn(todayJobs);
+    for (const [k, p] of STAYING) if (!leftIn([p.job]).length) STAYING.delete(k);  // a kept card's company left out too
     companyCounts(todayJobs, v, byCompany);
     companies.redraw();
     roles.redraw();
@@ -11620,7 +11631,7 @@ function drawTodayPage(d, state) {
     state.bar,
     state.wait,  // (the loading panel, if the page has one: it floats over the cards until their last part is drawn)
     layout([
-      hero([picks ? [picks, "picks for today", "lead wide"] : null, [d.jobs.length, picks ? "matching" : "matching jobs", picks ? "" : "lead"],
+      hero([picks ? [picks, "picks for today", "lead wide"] : null, [listed.length, picks ? "matching" : "matching jobs", picks ? "" : "lead"],
         [fresh, "new since last look"], [strong, "strong fits (75+)", strong ? "good" : ""], [out, "hidden by filters"]].filter(Boolean)),
       panel(null, search, h("div", { style: "margin-top:10px" },
         segmented([["fit", "Best fit"], ["new", "Newest"], ["pay", "Top pay"], ["worth", "Worth it"]], v.sort,

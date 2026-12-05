@@ -176,6 +176,21 @@ def test_a_revisit_shows_the_last_data_at_once_and_refreshes_behind_it(opened):
     assert page.errors == []
 
 
+def test_a_company_unticked_leaves_today_at_once_while_the_fresh_list_is_on_its_way(opened):
+    # (the cards on screen stayed until the server's fresh list landed: seconds on a big table after the change)
+    page = opened("today")
+    expect(page.locator("main .card.job", has_text="Acme").first).to_be_visible(timeout=10000)
+    held = Held(page, "part=list")
+    page.get_by_label("Show Acme's jobs").uncheck()
+    held.seen(page)
+    expect(page.locator("main .facet.row.off", has_text="Acme")).to_be_visible()
+    expect(page.locator("main .card.job", has_text="Acme")).to_have_count(0)
+    held.release()
+    expect(page.locator("#updating")).to_be_hidden(timeout=10000)
+    expect(page.locator("main .card.job", has_text="Acme")).to_have_count(0)
+    assert page.errors == []
+
+
 def test_a_part_that_fails_says_so_where_it_goes_with_retry_and_the_rest_stays(opened):
     page = opened("today", hold=["part=extra"])
     page.held["part=extra"].seen(page)

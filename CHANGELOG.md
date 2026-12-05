@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: **a company unticked in Today's Companies kept cards on screen** until the fresh list came, seconds on a big
+  watchlist and never when it timed out. Its cards now go at once, and it shows unticked under Hidden straight away.
 - Fixed: **a LinkedIn job read in your browser lost the pay and posted age its page shows**, so it said "pay unknown"
   and "date unknown". Read posting now sends both (extension 0.14.3), and a job-list import or alert email keeps them
   when its card shows them, a single figure ("$150K/yr") included. They fill gaps only, the date is shown as
