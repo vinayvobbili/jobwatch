@@ -290,7 +290,9 @@ rest and a count of how many such tests would pass by chance. Small groups are f
 
 It reads only what jobwatch keeps and changes nothing. `--skip KEY` leaves an application's package folder unopened.
 Score the missing resumes first with `jobwatch resume-score --missing --backend agy:MODEL $(jobwatch rejections
---unscored)`; `--missing` never replaces a score already there.
+--unscored)`; `--missing` never replaces a score already there. Activity marks those rows **Backfill** (past
+applications scored for analysis; nothing is reopened), and a resume you sent that today's fact checks no longer pass is
+skipped, in one row for the whole batch, rather than shown as a failure.
 
 ## Insights
 

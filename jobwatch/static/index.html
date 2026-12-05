@@ -3252,6 +3252,8 @@ div.act .ico { flex: none; margin-top: 2px; color: var(--accent); }
 .act.notable { box-shadow: inset 3px 0 0 var(--good); }
 .act.notable.fail { box-shadow: inset 3px 0 0 var(--bad); }
 .act.unseen { background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+div.act.backfill { border-style: dashed; }
+.act.backfill:not(.fail) .ico { color: var(--muted); }
 .act .body { flex: 1; min-width: 0; }
 .act .what { font-weight: 600; overflow-wrap: anywhere; }
 .act .when { flex: none; width: 62px; margin-top: 2px; color: var(--muted); font-size: 12.5px;
@@ -17196,7 +17198,12 @@ function actListFor(kind) { return (ACT_KINDS.find(([k]) => k.split(",").include
 const activityView = { kind: remembered("activity.kind", "boards"), open: new Set(), timer: null, seen: "0" };
 const ACT_ICON = { boards: "refresh", mail: "inbox", score: "sparkle", pay: "dollar", logos: "cloud", prep: "file" };
 // what started it, said only when it was you: the schedule and the background are what jobwatch always does
-const ACT_BY = { page: "You pressed Check for new jobs" };
+// A backfill's rows (resumescore.BACKFILL*) are about applications already sent: each says nothing was reopened, and
+// looks apart from what happened today (a stack for an icon, a dashed edge).
+const ACT_BY = { page: "You pressed Check for new jobs",
+  "resume-backfill": "Past application, for analysis only. Nothing was reopened.",
+  "resume-backfill-skipped": "Past applications, left as they were sent. Nothing was reopened; nothing to do." };
+const actBackfill = e => (e.by || "").startsWith("resume-backfill");
 
 // A link to a job a row is about: its card on its tab (see openJobCard), its details when it has no card.
 function actJobLink(ref, label) {
@@ -17316,19 +17323,20 @@ function drawActivity(logs, d, logsError = null) {
     const label = at.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
     if (label !== day) rows.push(h("div", { class: "acts-day" }, day = label));
     let more = null;
-    if (e.detail.length) {
+    if (e.detail.length && e.by !== "resume-backfill-skipped") {  // its details name the jobs it links already
       more = h("details", {}, h("summary", {}, `${e.detail.length} detail${e.detail.length === 1 ? "" : "s"}`),
         h("ul", {}, e.detail.map(x => h("li", {}, x))));
       more.open = activityView.open.has(e.at);
       more.ontoggle = () => more.open ? activityView.open.add(e.at) : activityView.open.delete(e.at);
     }
     const one = (e.jobs || []).length === 1 ? e.jobs[0] : null;
-    rows.push(h("div", { class: "act" + (e.ok ? "" : " fail") + (e.notable ? " notable" : "") + (e.notable && e.at > seen ? " unseen" : ""),
+    rows.push(h("div", { class: "act" + (e.ok ? "" : " fail") + (e.notable ? " notable" : "") + (e.notable && e.at > seen ? " unseen" : "")
+        + (actBackfill(e) ? " backfill" : ""),
       title: e.notable ? "Worth a look" : null },
       // the time first, so a day's list reads down the clock
       h("span", { class: "when", title: `${at.toLocaleString()} (${ago(e.at)})` },
         at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })),
-      icon(ACT_ICON[e.kind] || "file", 16),
+      icon(actBackfill(e) ? "layers" : ACT_ICON[e.kind] || "file", 16),
       h("div", { class: "body" }, h("div", { class: "what" }, actWhat(e)), actAbout(e),
         ACT_BY[e.by] ? h("div", { class: "small muted" }, ACT_BY[e.by]) : null, actJobsList(e, activityView.open), more),
       // for the keyboard and the hover: a button to the one job's card, beside the link in the line

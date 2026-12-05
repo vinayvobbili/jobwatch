@@ -2922,25 +2922,33 @@ def cmd_tailor(args, cfg, store):
 def cmd_resume_score(args, cfg, store):
     """`resume-score KEY`: score the job's built resume against its posting (minutes), or --record one made already
     (the JSON of `resume score --json`, or the text of `resume score --brief`; "-" reads standard input). Several
-    keys are scored one after another, each in the foreground; one that fails is said and the rest go on."""
+    keys are scored one after another, each in the foreground; one that fails is said and the rest go on. With
+    --missing it is a backfill (see resumescore.run)."""
     keys = args.keys
     if args.missing:
         keys = [k for k in keys if not store.package(k).resume_score()]
         if skipped := len(args.keys) - len(keys):
             print(f"Left out {skipped} job(s) that already have a resume score")
-    if len(args.keys) > 1:
+    batch = resumescore.batch_start() if args.missing and not (args.record or args.background or args.version) else ""
+    if len(args.keys) > 1 or batch:
         if args.record or args.background or args.version:
             raise ValueError("--record, --background and --version are for one job at a time")
-        failed = 0
+        failed = older = 0
         for i, key in enumerate(keys, 1):
             try:
-                made = resumescore.run(cfg, store, key, "", args.backend or "")
+                made = resumescore.run(cfg, store, key, "", args.backend or "", batch=batch)
+            except resumescore.OlderThanFacts as e:
+                older += 1
+                print(f"[{i}/{len(keys)}] {key}: {e}", flush=True)
+                continue
             except (resumescore.ResumeScoreError, KeyError, ValueError) as e:
                 failed += 1
                 print(f"[{i}/{len(keys)}] {key}: not scored: {e}", flush=True)
                 continue
             print(f"[{i}/{len(keys)}] {key}: {made['score']:.0f}/100, must-haves {made['must_haves_met']}/"
                   f"{made['must_haves_total']}, by {made['scored_by'] or 'unknown'}", flush=True)
+        if older:
+            print(f"{older} of {len(keys)} {resumescore.SENT_OLDER}")
         if failed:
             raise SystemExit(f"{failed} of {len(keys)} not scored")
         return
@@ -4485,7 +4493,9 @@ def build_parser() -> argparse.ArgumentParser:
                                             "after another")
     p.add_argument("keys", nargs="+", metavar="key")
     p.add_argument("--missing", action="store_true",
-                   help="leave out the jobs that already have a resume score, so none is replaced")
+                   help="a backfill: leave out the jobs that already have a resume score, so none is replaced; the "
+                        "Activity rows of applications say they are a backfill, and a sent resume that fails "
+                        "today's fact checks is skipped, not failed")
     p.add_argument("--version", help="the resume-kit version to score (default: the one built for this job)")
     p.add_argument("--backend", help="scorers for resume-kit to try in order, e.g. agy,local (default: its own chain)")
     p.add_argument("--background", action="store_true",

@@ -288,6 +288,41 @@ def test_a_failed_score_is_raised_and_logged_for_the_activity_tab(ctx, kit):
     assert not (store.package("c1").dir / resumescore.PID_FILE).exists()  # a failure doesn't leave it marked as running
 
 
+def test_a_backfill_says_so_and_skips_resumes_older_than_the_facts_quietly(ctx, kit):
+    cfg, store = ctx
+    store.set_status(["ashby:initech:c1"], "rejected")
+    batch = resumescore.batch_start()
+    resumescore.run(cfg, store, "c1", batch=batch)
+    entry = store.activity(kind="score")[0]
+    assert entry["text"].startswith("Backfill: resume score for ") and entry["by"] == resumescore.BACKFILL
+    kit.out, kit.code = "", 1
+    kit.err = "error: initech-staff-data-engineer fails fact checks:\n  " + "a claim since withdrawn\n  " * 60
+    for _ in range(2):
+        with pytest.raises(resumescore.OlderThanFacts, match="skipped: sent version is older than today's facts"):
+            resumescore.run(cfg, store, "c1", batch=batch)
+    first, *rest = store.activity(kind="score")
+    assert first["text"] == "Backfill: skipped 2 past applications: sent version is older than today's facts"
+    assert first["ok"] and not first["notable"] and len(first["detail"]) == 2 and len(rest) == 1
+    # outside a backfill, a version that fails the checks is a failure, unless resume-kit says only newer rules fail it
+    with pytest.raises(resumescore.ResumeScoreError, match="printed no JSON"):
+        resumescore.run(cfg, store, "c1")
+    assert store.activity(kind="score")[0]["ok"] is False
+    kit.err += "\ninitech-staff-data-engineer was sent on 2026-09-01, before these rules: draft a new version"
+    with pytest.raises(resumescore.OlderThanFacts):
+        resumescore.run(cfg, store, "c1")
+    assert store.activity(kind="score")[0]["ok"] is True
+
+
+def test_the_backfill_demo_seeds_each_kind_of_row(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parent.parent / "scripts" / "demo"))
+    import backfill_rows
+
+    store = Store(config.load(backfill_rows.build(tmp_path / "demo")).state)
+    by = sorted(e["by"] for e in store.activity(kind="score"))
+    store.close()
+    assert by == [resumescore.BACKFILL, resumescore.BACKFILL, resumescore.BACKFILL_SKIPPED, "resume-score"]
+
+
 def test_resume_kit_is_told_where_jobwatchs_own_scorer_is(ctx, kit, monkeypatch, tmp_path):
     """The page runs as a service: no RESUME_KIT_SHORTLIST, and jobwatch's scripts folder isn't on PATH."""
     cfg, store = ctx

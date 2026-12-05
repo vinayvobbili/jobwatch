@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: **a backfill of resume scores filled Activity with red rows about applications already decided**. The rows of
+  `resume-score --missing` now say Backfill (past applications, for analysis; nothing reopened), and a sent resume
+  that today's fact checks no longer pass is skipped quietly, in one row per batch.
+- Fixed: **`jobwatch company` with a short name matched across two words** (the end of one run into the next). Part of
+  a name now counts only inside a word or from the start of one, on the command line, the page and `get_company`.
 - Fixed: **an old role newly matching a searched board read as "posted today"**.
   Its date is now the board's own, or unknown when the board gives none. Only boards that list every role still count
   an old role new to them as reposted. `jobwatch posted-dates --reposts` sets the dates already written that way to

@@ -7,6 +7,9 @@ list can show it. `jobwatch resume-score KEY` runs the score (in the foreground,
 records itself, and says in the Activity tab how it went) or records one that was already made: its JSON, or the text
 of `resume score --brief`.
 
+A backfill (`resume-score --missing`, over applications already sent, for comparing them) says so in each Activity row,
+and a sent resume that today's fact checks no longer pass is skipped quietly, one row per batch, not as a failure.
+
 The fit score (score.py) is a different thing: how well you match a posting, from your resume's facts. This one is how
 the resume built for that posting reads against it.
 """
@@ -20,7 +23,7 @@ import shutil
 import subprocess
 import sys
 import sysconfig
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import scorecontext, tailor
@@ -29,7 +32,7 @@ from .config import Config
 from .models import Job
 from .package import Package
 from .score import scorer_label
-from .store import Store
+from .store import STAGES, Store
 
 RUN_TIMEOUT = 3 * 3600   # the local scorer can take a quarter of an hour; agy falling back to it, longer
 MAX_GAPS = 30
@@ -46,8 +49,25 @@ NO_SCORER = (f"Scoring needs the shortlist-ai add-on, and it isn't installed. Ru
              "installed, then score again.")
 
 
+_FAILS_FACTS = "fails fact checks"  # resume-kit's words when a version doesn't pass its guardrails
+_SENT_BEFORE = "before these rules"  # ...and when it passes them as it was sent: the rules came later
+SENT_OLDER = "skipped: sent version is older than today's facts"
+# What started an Activity row of a backfill (the page says what that means under each)
+BACKFILL = "resume-backfill"
+BACKFILL_SKIPPED = "resume-backfill-skipped"
+
+
 class ResumeScoreError(ValueError):
     pass
+
+
+class OlderThanFacts(ResumeScoreError):
+    """A resume already sent that today's fact checks no longer pass: nothing is wrong, it just isn't scored."""
+
+
+def batch_start() -> str:
+    """What marks the scores of one backfill: when it started, as Activity rows are stamped."""
+    return datetime.now(UTC).isoformat(timespec="microseconds")
 
 
 def _clip(text, most: int = MAX_TEXT) -> str:
@@ -277,11 +297,30 @@ def _score(cmd: list[str], told: Path | None) -> tuple[subprocess.CompletedProce
     return done, False
 
 
-def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "") -> dict:
+def _log_skipped(store: Store, job: Job, what: str, batch: str, why: str):
+    """Say quietly that a sent resume wasn't scored: its own row, or for a backfill the one row of its batch."""
+    if not batch:
+        store.log("score", f"Skipped the resume score for {what}: sent version is older than today's facts",
+                  detail=[why], by="resume-score", jobs=[job.key])
+        return
+
+    def merge(prev):
+        detail = [*(prev["detail"] if prev else []), what]
+        jobs = [*(prev["jobs"] if prev else []), job.key]
+        many = "s" * (len(detail) != 1)
+        return (f"Backfill: skipped {len(detail)} past application{many}: sent version is older than today's facts",
+                detail, jobs, False)
+
+    store.log_merged("score", BACKFILL_SKIPPED, batch, merge)
+
+
+def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "", batch: str = "") -> dict:
     """Score the job's built resume against its posting with resume-kit (minutes), niced so the rest of the Mac stays
     quick, keep the result and say so in the Activity tab. Never two at once for one job. A failure is logged and
-    raised."""
+    raised. `batch` (batch_start) marks a backfill: for a job already applied to, the row says it is one. A sent
+    resume that fails today's fact checks raises OlderThanFacts and is logged as skipped, not as a failure."""
     job, name, argv = version_for(cfg, store, key, version)
+    past = batch if batch and store.find(job.key)[1].get("status") in STAGES else ""
     pkg = store.package(job.key)
     if pid := running(pkg):
         raise ResumeScoreError(f"a score of {name} is already running (process {pid}): it records itself when done")
@@ -306,6 +345,10 @@ def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "
         except OSError as e:
             raise ResumeScoreError(f"could not run resume-kit: {e}") from None
         why = (done.stderr or done.stdout or f"exit {done.returncode}").strip()[-600:]
+        said = f"{done.stderr}\n{done.stdout}"
+        if done.returncode and _FAILS_FACTS in said and (past or _SENT_BEFORE in said):
+            _log_skipped(store, job, what, past, why)
+            raise OlderThanFacts(SENT_OLDER)
         if done.returncode and _NO_SCORER in why:
             raise ResumeScoreError(NO_SCORER)
         try:
@@ -316,16 +359,19 @@ def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "
             raise ResumeScoreError(f"`resume score {name}` printed no JSON: {why}") from None
         if untold:
             made["flags"] = [NOT_TOLD, *made["flags"]]
+    except OlderThanFacts:
+        raise  # said already, quietly
     except ResumeScoreError as e:
-        store.log("score", f"Couldn't score the resume for {what}", ok=False, detail=[str(e)], notable=True,
-                  by="resume-score", jobs=[job.key])
+        store.log("score", f"{'Backfill: couldn' if past else 'Couldn'}'t score the resume for {what}", ok=False,
+                  detail=[str(e)], notable=not past, by=BACKFILL if past else "resume-score", jobs=[job.key])
         raise
     finally:
         (pkg.dir / PID_FILE).unlink(missing_ok=True)
         (pkg.dir / CONTEXT_FILE).unlink(missing_ok=True)
     keep(store, job.key, made)
-    store.log("score", f"Resume score for {what}: {made['score']:.0f}/100, must-haves "
-                       f"{made['must_haves_met']}/{made['must_haves_total']}", by="resume-score", jobs=[job.key],
+    store.log("score", f"{'Backfill: resume' if past else 'Resume'} score for {what}: {made['score']:.0f}/100, "
+                       f"must-haves {made['must_haves_met']}/{made['must_haves_total']}",
+              by=BACKFILL if past else "resume-score", jobs=[job.key],
               detail=[f"Missing: {g['gap']}" for g in made["gaps"]])
     return made
 
