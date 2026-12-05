@@ -4,12 +4,14 @@ Working on jobwatch from a git checkout means the code under the page changes al
 testing a change. So the page you use runs from a second checkout, PROD (a git worktree of the same repository,
 detached at a commit, with its own virtualenv), and only `jobwatch deploy` moves it:
 
-- `jobwatch deploy` fast-forwards prod to origin/main (or a tag or commit given), after a quick safety gate run on a
-  temporary checkout of that commit (it compiles, `jobwatch --version` runs, and the page's smoke test passes: see
-  SMOKE). A gate that fails, a prod checkout with changes of its own, or one that is not behind the target but beside
-  it, leaves prod as it is and exits non-zero. Then only the page's launchd job is restarted, the page is waited for,
-  and what changed is printed ("3 changes: ..."). The scheduled jobs (alerts, notify-closed, backup) run the prod
-  checkout's Python, so they pick the new code up on their next run.
+- `jobwatch deploy` fast-forwards prod to the newest commit of origin/main (or the tag or commit given) whose tests
+  passed in CI (cichecks.py); one that hasn't passed is taken only with `--untested` (the page's "Update anyway"),
+  never by the daily job. A quick safety gate runs first on a temporary checkout of that commit (it compiles,
+  `jobwatch --version` runs, and the page's smoke test passes: see SMOKE). A gate that fails, a prod checkout with
+  changes of its own, or one that is not behind the target but beside it, leaves prod as it is and exits non-zero.
+  Then only the page's launchd job is restarted, the page is waited for, and what changed is printed ("3 changes:
+  ..."). The scheduled jobs (alerts, notify-closed, backup) run the prod checkout's Python, so they pick the new code
+  up on their next run.
 - `--dry-run` lists what would deploy, `--status` how far prod is behind, `--rollback` goes back to the commit deployed
   before (the last KEPT deploys are kept in a small JSON file, history_path()).
 - `--if-idle` (the daily job at DEPLOY_HOUR) skips when the page was used in the last IDLE_MINUTES: the prod page
@@ -45,6 +47,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
+
+from . import cichecks
 
 PROD_LABEL = "io.github.jobwatch.ui"
 DEPLOY_LABEL = "io.github.jobwatch.deploy"
@@ -425,36 +429,37 @@ def gate(tree: Path, commit: str, python: Path, deps: bool = False,
         _run(["git", "-C", str(tree), "worktree", "prune"])
 
 
-def ci_status(tree: Path, commit: str, gh: str | None = None) -> str:
-    """One line on the CI of `commit` on GitHub, from the `gh` CLI. Never blocks a deploy and never raises: the full
-    test suite runs in CI, not before a push, so this is where a red main shows up. Green says so; red, still
-    running, or no run at all start with "WARNING"; a missing or failing gh says the status is unknown."""
-    gh = gh or shutil.which("gh")
-    where = commit[:7]
-    if not gh:
-        return f"CI status of {where} unknown: gh isn't installed"
-    r = _run([gh, "run", "list", "--commit", commit, "--json", "workflowName,status,conclusion", "--limit", "20"],
-             cwd=tree, timeout=30)
-    try:
-        runs = json.loads(r.stdout) if r.returncode == 0 else None
-    except ValueError:
-        runs = None
-    if not isinstance(runs, list):
-        return f"CI status of {where} unknown: gh couldn't say ({(r.stderr or r.stdout).strip()[:80] or 'no answer'})"
-    latest = {}  # newest first: a workflow's last run is the one that counts
-    for run in runs:
-        if isinstance(run, dict):
-            latest.setdefault(run.get("workflowName", ""), run)
-    if not latest:
-        return f"WARNING: CI hasn't run on {where} (no GitHub Actions run found); deploying anyway"
-    red = [name or "workflow" for name, run in latest.items()
-           if run.get("status") == "completed" and run.get("conclusion") not in ("success", "skipped", "neutral")]
-    running = [name or "workflow" for name, run in latest.items() if run.get("status") != "completed"]
-    if red:
-        return f"WARNING: CI failed on {where} ({', '.join(red)}); deploying anyway"
-    if running:
-        return f"WARNING: CI is still running on {where} ({', '.join(running)}); deploying anyway"
-    return f"CI passed on {where}"
+# ---- which commits passed their tests (cichecks.py): a deploy takes the newest that did
+
+def ci_checks(tree: Path, base: str, target: str, only_target: bool = False) -> cichecks.Checks:
+    return cichecks.checks(tree, base, target, only_target)
+
+
+def changes_with_tests(changes: list[cichecks.Change], usual: float | None = None, now: datetime | None = None,
+                       most: int = 15) -> str:
+    lines = [f"  - {short(c.title, 70)}: {c.words(now, usual)}" for c in changes[:most]]
+    if len(changes) > most:
+        lines.append(f"  ... and {len(changes) - most} more")
+    return "\n".join(lines)
+
+
+def test_lines(checks: cichecks.Checks, now: datetime | None = None) -> str:
+    """What the checks say about the changes prod lacks, in plain words (`--status`, and a deploy held back)."""
+    if checks.mode == "none":
+        return f"tests: {checks.reason}; only the safety gate checks a deploy"
+    if checks.mode == "unknown":
+        return f"tests: CI status unknown: {checks.reason}"
+    pick = checks.pick
+    out = []
+    if pick:
+        out.append(f"tests: CI passed on {pick.commit[:7]} ({short(pick.title, 60)}): a deploy takes "
+                   f"{plural(checks.covered, 'change')}")
+    else:
+        out.append("tests: none of these changes has passed CI yet")
+    if newer := checks.newer():
+        out.append(("Not taken yet (newer than that):\n" if pick else "")
+                   + changes_with_tests(newer, checks.usual, now))
+    return "\n".join(out)
 
 
 def deps_changed(tree: Path, old: str, new: str) -> bool:
@@ -471,45 +476,81 @@ class Result:
     gate: list[str] = field(default_factory=list)
     commit: str = ""
     previous: str = ""
-    ci: str = ""   # the commit's CI status line (ci_status), when asked for
+    ci: str = ""          # what the checks said, for printing after `line`
+    held: bool = False    # there are changes, and none of them may be taken without `untested`
+    failed: bool = False  # ... and the newest of them failed its tests
+    untested: bool = False   # deployed though its tests hadn't passed, because that was asked for
+
+
+def choose(tree: Path, st: Status, untested: bool,
+           check: Callable[..., cichecks.Checks]) -> tuple[str, str, str, cichecks.Checks]:
+    """Which commit a deploy takes: (the commit, or "" to hold back; what the checks say; a warning when it is one
+    that hasn't passed; the checks). The newest that passed its tests; the target itself when this checkout has no CI,
+    or when `untested` says so. A tag or commit asked for by name is held to the same rule, and nothing else is
+    taken in its place."""
+    checks = check(tree, st.commit, st.target_commit, st.target != REF)
+    newest = st.target_commit
+    if checks.mode == "none":
+        return newest, test_lines(checks), "", checks
+    if untested:
+        if checks.pick and checks.pick.commit == newest:
+            return newest, f"CI passed on {newest[:7]}", "", checks
+        first = next((c for c in checks.changes if c.commit == newest), None)
+        what = (f"CI status unknown: {checks.reason}" if checks.mode == "unknown" or not first
+                else f"{newest[:7]}: {first.words(usual=checks.usual)}")
+        warning = f"WARNING: deploying without passed tests, as asked ({what})"
+        return newest, warning, warning, checks
+    if not checks.pick:
+        return "", test_lines(checks), "", checks
+    return checks.pick.commit, test_lines(checks), "", checks
 
 
 def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = False, fetch: bool = True,
            python: Path | None = None, restart: Callable[[], str] | None = None,
            steps: Callable[[Path, Path, bool], list[list[str]]] = gate_steps, reference: Path | None = None,
-           now: datetime | None = None, ci: Callable[[Path, str], str] | None = None) -> Result:
-    """Fast-forward prod to `target` after the gate; `restart` is called once prod's files are the new ones (it
-    restarts the page and waits for it, and says how that went). Raises DeployError (GateFailed for the gate)
-    without changing prod. `reference`: the main checkout's virtualenv Python: the gate also fails when prod's
-    virtualenv, after the gate's install step, still lacks a package that one has (the scoring add-on).
-    `ci` (ci_status) names the commit's CI status in the Result; it is only information, never a condition."""
+           now: datetime | None = None, untested: bool = False,
+           check: Callable[..., cichecks.Checks] | None = None) -> Result:
+    """Fast-forward prod after the gate: to the newest commit of `target` that passed its tests in CI (cichecks.py),
+    or to `target` itself when `untested` asks for it or the checkout has no CI. When none passed, nothing changes
+    (Result.held). `restart` is called once prod's files are the new ones (it restarts the page and waits for it, and
+    says how that went). Raises DeployError (GateFailed for the gate) without changing prod. `reference`: the main
+    checkout's virtualenv Python: the gate also fails when prod's virtualenv, after the gate's install step, still
+    lacks a package that one has (the scoring add-on). `check`: ci_checks, unless a test brings its own."""
     st = status(tree, target, fetch)
     if st.dirty or st.ahead:
         raise DeployError(st.line())
     if not st.behind:
         return Result(False, f"Nothing to deploy: {st.line()}", commit=st.commit, previous=st.commit)
-    n = len(st.behind)
-    ci_line = ci(tree, st.target_commit) if ci else ""
+    commit, said_ci, warning, checks = choose(tree, st, untested, check or ci_checks)
+    if not commit:
+        newest = next((c for c in checks.changes if c.commit == st.target_commit), None)
+        why = ("CI status can't be read" if checks.mode == "unknown" else
+               "no newer version has passed its tests" if target == REF else f"{target} hasn't passed its tests")
+        again = "jobwatch deploy --untested" + ("" if target == REF else f" {target}")
+        return Result(False, f"Held back: {why}, so prod stays at {st.commit[:7]}. To deploy it all the same: {again}",
+                      st.behind, commit=st.commit, previous=st.commit, ci=said_ci, held=True,
+                      failed=bool(newest and newest.state == cichecks.FAILED))
+    changes = [t for t in git(tree, "log", "--format=%s", f"{st.commit}..{commit}").splitlines() if t]
+    n = len(changes)
     if dry_run:
         return Result(False, f"Would deploy {plural(n, 'change')} to prod ({st.commit[:7]} to "
-                             f"{st.target_commit[:7]}):\n{changes_text(st.behind)}", st.behind,
-                      commit=st.target_commit, previous=st.commit, ci=ci_line)
+                             f"{commit[:7]}):\n{changes_text(changes)}", changes,
+                      commit=commit, previous=st.commit, ci=said_ci, untested=bool(warning))
     python = python or python_of(tree)
     ref = packages(reference) if reference else None
     lacking = ref is not None and bool(env_report(python, tree, ref).missing)  # installs what is missing, too
-    ok, said = gate(tree, st.target_commit, python,
-                    deps_changed(tree, st.commit, st.target_commit) or lacking,
+    ok, said = gate(tree, commit, python, deps_changed(tree, st.commit, commit) or lacking,
                     partial(gate_steps, reference=reference) if steps is gate_steps else steps)
     if ok and ref is not None and (report := env_report(python, tree, ref)).missing:
         ok, said = False, said + ["FAIL environment"] + [f"     {line}" for line in report.lines()]
     if not ok:
         raise GateFailed(said)
-    git(tree, "checkout", "--detach", "--quiet", st.target_commit)
-    record(history, st.target_commit, st.commit, "deploy", now)
+    git(tree, "checkout", "--detach", "--quiet", commit)
+    record(history, commit, st.commit, "untested" if warning else "deploy", now)
     after = restart() if restart else ""
-    line = f"Deployed prod: {plural(n, 'change')} ({st.commit[:7]} to {st.target_commit[:7]})"
-    return Result(True, line + (f"; {after}" if after else "") + f"\n{changes_text(st.behind)}", st.behind, said,
-                  st.target_commit, st.commit, ci_line)
+    line = f"Deployed prod: {plural(n, 'change')} ({st.commit[:7]} to {commit[:7]})"
+    return Result(True, line + (f"; {after}" if after else "") + f"\n{changes_text(changes)}", changes, said,
+                  commit, st.commit, said_ci, untested=bool(warning))
 
 
 def rollback(tree: Path, *, history: Path, restart: Callable[[], str] | None = None,

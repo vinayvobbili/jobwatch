@@ -10,11 +10,12 @@ import os
 import struct
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
-from jobwatch import deploy, devmode
+from jobwatch import cichecks, deploy, devmode
 from jobwatch.web import serve
 
 from .conftest import TOKEN
@@ -29,9 +30,12 @@ def open_page(browser, watchlist, web, popped, monkeypatch):
     made = []
     monkeypatch.setattr("jobwatch.web.App._fetch_quietly", lambda self, tree: None)
 
-    def start(role, behind=()):
+    def start(role, behind=(), checks=None):
         monkeypatch.setattr(deploy, "status", lambda tree, target=deploy.REF, fetch=True: deploy.Status(
             tree, "a" * 40, "Start the watcher", target, "b" * 40, list(behind)))
+        # never GitHub: by default a checkout with no CI, where everything waiting can be deployed
+        monkeypatch.setattr(deploy, "ci_checks",
+                            lambda tree, base, target: checks or cichecks.Checks("none", reason="no CI here"))
         if "fetch_every" not in watchlist.read_text():
             watchlist.write_text(watchlist.read_text() + "fetch_every: off\n")
         srv = serve(watchlist, port=0, open_browser=False, token=TOKEN, role=role, background=role != "dev",
@@ -92,6 +96,35 @@ def test_the_chip_takes_no_room_from_the_header(open_page, width):
     page.evaluate("document.getElementById('deployChip').style.display = ''")
     chip = page.locator("#deployChip").bounding_box()
     assert chip["x"] >= 0 and chip["x"] + chip["width"] <= width
+
+
+def some_untested() -> cichecks.Checks:
+    """The newest failed, the one under it is still going, the oldest passed."""
+    changes = [cichecks.Change("f" * 40, CHANGES[2], cichecks.FAILED, seconds=840),
+               cichecks.Change("e" * 40, CHANGES[1], cichecks.TESTING, since=datetime.now(UTC).isoformat()),
+               cichecks.Change("d" * 40, CHANGES[0], cichecks.PASSED, seconds=960)]
+    return cichecks.Checks("ci", changes, usual=960, covered=1, pick=changes[2])
+
+
+def test_deploy_takes_what_passed_and_update_anyway_says_what_is_unverified(open_page):
+    page = open_page("prod", CHANGES, some_untested())
+    sync_api.expect(page.locator("#deployChip")).to_have_text("1 update ready·Deploy now")
+    asked = []
+    page.route("**/api/deploy", lambda route: (asked.append(route.request.post_data_json),
+                                               route.fulfill(status=400, json={"error": "stopped by the test"}))
+               if route.request.method == "POST" else route.continue_())
+    page.locator("#deployChip").click()
+    dialog = page.get_by_role("dialog", name="Updates ready")
+    sync_api.expect(dialog.locator(".deploy-risk")).to_contain_text(
+        "2 changes newer than the tested ones haven't passed the tests: 1 failed the tests, 1 still being tested")
+    sync_api.expect(dialog.locator(".deploy-state.testing")).to_contain_text("of about 16m")
+    shots(page, "deploy-untested")
+    dialog.get_by_role("button", name="Deploy 1 tested").click()
+    sync_api.expect(dialog.get_by_text("stopped by the test")).to_be_visible()
+    dialog.get_by_role("button", name="Update anyway").click()
+    sync_api.expect(dialog.get_by_role("button", name="Update anyway")).to_be_enabled()
+    assert asked == [{"commit": "d" * 40}, {"commit": "f" * 40, "untested": True}]
+    assert page.errors == []
 
 
 def test_no_chip_when_prod_is_up_to_date(open_page):

@@ -9,6 +9,12 @@
   read in (all with the keyboard too; place and size kept in the browser, never off screen), and it keeps what you
   typed when closed. It has a gradient header where Pip thinks (with the seconds) and cheers a reply, and colourful
   suggested questions. `scripts/screenshots.py --chat` takes its scenes.
+- Fixed: **updating the live page waits for the tests.** `jobwatch deploy`, the page's update button and the 6:00 job
+  deployed origin/main while CI was still running or had no result. They now take the newest commit whose CI passed and
+  name the newer changes still being tested or failed; when none passed, or the results can't be read, nothing changes.
+  Anything else takes `jobwatch deploy --untested`, or **Update anyway** in the page under plain words on what isn't
+  verified. The page shows each waiting change's test state and elapsed time. A checkout with no CI deploys as before.
+- CI on main no longer cancels a run when the next push arrives, so every pushed commit gets a result.
 - Fixed: **Intel Macs couldn't install jobwatch without Rust**: the newest `cryptography` (it comes with `mcp`)
   ships no wheel for them, so pip, uv and the Claude Desktop extension tried to build it. On Intel Macs jobwatch now
   keeps to `cryptography<49`.

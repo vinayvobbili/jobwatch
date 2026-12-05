@@ -3432,9 +3432,11 @@ def _switch_steps(staged: list[Path]) -> str:
 
 
 def cmd_deploy(args):
-    """`jobwatch deploy`: move the prod page to origin/main (see deploy.py)."""
+    """`jobwatch deploy`: move the prod page to the newest tested commit of origin/main (see deploy.py)."""
     from . import deploy, service
 
+    if args.untested and args.if_idle:
+        raise SystemExit("jobwatch: --untested is a choice you make yourself: the --if-idle job never takes it")
     prod = Path(args.prod).expanduser() if args.prod else deploy.prod_dir()
     history = deploy.history_path()
     cfg_path = _prod_watchlist(args)
@@ -3469,7 +3471,10 @@ def cmd_deploy(args):
                 raise SystemExit(1)
             return
         if args.status:
-            print(deploy.status(prod, target).line())
+            st = deploy.status(prod, target)
+            print(st.line())
+            if st.behind and not st.ahead:
+                print(deploy.test_lines(deploy.ci_checks(prod, st.commit, st.target_commit, target != deploy.REF)))
             print(deploy.environment(prod, reference).line())
             return
         if args.if_idle and not args.dry_run:
@@ -3484,14 +3489,19 @@ def cmd_deploy(args):
             _deploy_activity(cfg_path, f"Rolled prod back to {r.commit[:7]}", detail=r.changes, by=by)
             return
         r = deploy.deploy(prod, target, history=history, dry_run=args.dry_run, restart=restart, reference=reference,
-                          ci=deploy.ci_status)
+                          untested=args.untested)
         print(r.line)
         if r.ci:
-            print(r.ci)  # a warning, never a stop: CI (not the push) runs the full suite
+            print(r.ci)
         if r.deployed:
-            warning = [r.ci] if r.ci.startswith("WARNING") else []
-            _deploy_activity(cfg_path, f"Deployed prod: {deploy.plural(len(r.changes), 'change')}",
-                             detail=warning + [deploy.short(t) for t in r.changes], by=by)
+            said = " without passed tests" if r.untested else ""
+            _deploy_activity(cfg_path, f"Deployed prod{said}: {deploy.plural(len(r.changes), 'change')}",
+                             detail=([r.ci] if r.untested else []) + [deploy.short(t) for t in r.changes], by=by)
+        elif r.held and not args.dry_run:
+            _deploy_activity(cfg_path, "Deploy held back: no newer version has passed its tests", ok=not r.failed,
+                             detail=r.ci.splitlines(), by=by)
+            if not args.if_idle:  # the daily job tries again tomorrow; a person asked for a deploy and got none
+                raise SystemExit(1)
     except deploy.GateFailed as e:
         print("\n".join(e.lines), file=sys.stderr)
         _deploy_activity(cfg_path, "Deploy stopped: the safety gate failed", ok=False, detail=e.lines[-12:], by=by)
@@ -4820,9 +4830,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_ui, needs_config=False)
 
     p = sub.add_parser("deploy", help="move the prod page (jobwatch.localhost:8765, run from a checkout of its own) "
-                       "to origin/main: a quick safety gate first, then the page alone is restarted; nothing changes "
-                       "if the gate fails. --status, --dry-run, --rollback; --install sets prod up")
+                       "to the newest commit of origin/main whose tests passed in CI: a quick safety gate first, then "
+                       "the page alone is restarted; nothing changes if the gate fails. --status, --dry-run, "
+                       "--untested, --rollback; --install sets prod up")
     p.add_argument("target", nargs="?", help="a tag, branch or commit to deploy (default: origin/main)")
+    p.add_argument("--untested", action="store_true", help="deploy the newest commit (or the one named) though its "
+                   "tests haven't passed: still running, failed, never run, or their status can't be read (the safety "
+                   "gate still runs)")
     p.add_argument("--dry-run", action="store_true", help="list what would deploy, and change nothing")
     p.add_argument("--status", action="store_true", help="where prod stands: its commit, the changes it lacks, and "
                    "its environment (the scoring add-on and the other packages the page uses)")

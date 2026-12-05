@@ -73,8 +73,9 @@ A marked copy that you put back as the real file (a restored `.before-prune`) st
 ```
 jobwatch deploy --status     # prod's commit, and the changes it lacks ("3 commits behind origin/main: ...")
 jobwatch deploy --dry-run    # what would deploy
-jobwatch deploy              # fast-forward prod to origin/main
-jobwatch deploy v0.13.0      # ... or to a tag or commit
+jobwatch deploy              # fast-forward prod to the newest commit of origin/main whose tests passed
+jobwatch deploy v0.13.0      # ... or to a tag or commit (whose tests passed)
+jobwatch deploy --untested   # ... or to the newest one, tested or not
 jobwatch deploy --rollback   # back to the commit deployed before
 ```
 
@@ -82,6 +83,7 @@ A deploy:
 
 1. fetches origin, and refuses (changing nothing) when prod's checkout has changes of its own or commits origin/main
    hasn't: it only fast-forwards;
+   it then picks the commit by its tests (below);
 2. runs a quick **safety gate** on a temporary checkout of the new commit: it compiles, `jobwatch --version` runs, and
    `tests/test_page_smoke.py` (the page loads and answers) passes; a changed `pyproject.toml` installs its dependencies
    into prod's virtualenv first. A gate that fails exits non-zero and leaves prod as it was;
@@ -92,15 +94,46 @@ A deploy:
 The last ten deploys are kept in `~/.local/state/jobwatch/deploys.json` (`$JOBWATCH_DEPLOY_STATE`) for `--rollback`,
 which skips the gate: those commits passed it when they were deployed.
 
+### Only what passed its tests
+
+The full test suite runs in CI after a push, not before it, so a deploy asks GitHub (through the
+[`gh` CLI](https://cli.github.com/), signed in with `gh auth login`) and takes the **newest commit whose CI passed**,
+saying which newer changes are still being tested, failed or were never tested:
+
+```
+Deployed prod: 2 changes (1a2b3c4 to 5d6e7f8)
+...
+tests: CI passed on 5d6e7f8 (Show pay on the card): a deploy takes 2 changes
+Not taken yet (newer than that):
+  - Calmer spinners: still being tested (CI): 7 min 12 s so far, usually about 16 min
+```
+
+- **Passed** means the test workflow (`.github/workflows/ci.yml`) succeeded on that commit and no other workflow run on
+  it failed or is still going. A commit pushed together with others has no run of its own; a newer one that passed
+  covers it.
+- When nothing newer has passed, prod stays where it is ("Held back: ..."): `jobwatch deploy` exits non-zero, and the
+  6:00 job notes it in Activity and tries again the next day.
+- Installing anything else takes your say-so: `jobwatch deploy --untested`, or **Update anyway** in the page. The
+  daily job never does, so a failed commit is never taken on its own.
+- When the results can't be read (`gh` missing or signed out, no network), it says so and holds back the same way.
+- A checkout where no GitHub Actions workflow runs on a push (a copy of your own without them) has nothing to wait
+  for: the newest commit is deployed, and the safety gate is the only check.
+
+If you run your own copy's CI, let every push to the main branch finish its run (no `cancel-in-progress` there), or
+commits followed quickly by another are never tested.
+
 **Daily.** `io.github.jobwatch.deploy` runs `jobwatch deploy --if-idle` at 6:00. It skips (and says so in Activity:
 "Deploy skipped: you are in the page") when the page was used in the last 10 minutes (`--idle-minutes`): the prod page
 touches `page-used` beside the store while you use it. Use means your own mouse, keys, wheel or touch in the page. What
 an open tab asks on its own (notices, polls) and what scripts read from its API don't count, so a tab left open
 overnight doesn't hold the deploy back.
 
-**From the page.** When origin/main has changes prod hasn't, the prod page's header shows "3 updates ready · Deploy now".
-It opens the list of changes, with Deploy (the same deploy, gate first, with its seconds counting; the page reloads
-when prod is back) and Later. Dev, and a page not run as prod, show nothing of this.
+**From the page.** When origin/main has changes prod hasn't, the prod page's header shows "3 updates ready · Deploy now"
+(or "being tested" with the seconds, or "tests failed", while nothing newer has passed). It opens the list of changes,
+each with its test state and time, with Deploy (up to the newest that passed: the same deploy, gate first, with its
+seconds counting; the page reloads when prod is back) and Later. When there are newer changes that haven't passed, a
+box says in plain words what isn't verified, with **Update anyway** under it. Dev, and a page not run as prod, show
+nothing of this.
 
 ## Prod's virtualenv
 

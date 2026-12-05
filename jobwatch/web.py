@@ -60,6 +60,7 @@ from . import (
     cardfields,
     challenge,
     chat,
+    cichecks,
     closed_notice,
     company,
     comps,
@@ -837,6 +838,8 @@ class App:
         self._deploy_log_from = 0
         self._deploy_seen: tuple[float, dict] | None = None  # (when, status) of the last look at prod's checkout
         self._fetched_at = 0.0
+        self._tests_seen: tuple[float, tuple[str, str], object] | None = None  # (when, (prod, target), cichecks.Checks)
+        self._tests_reading = False
         # A watchlist read-modify-write (and its file_version check) at a time: held for a file's read and write only,
         # so a save never waits on a check (config.WRITING, shared with a check's own writes: see suggest.auto_watch)
         self.lock = config.WRITING
@@ -3257,31 +3260,55 @@ class App:
         deploy._run(["git", "-C", str(tree), "fetch", "--quiet", "origin"], timeout=120)
         self._deploy_seen = None  # look again with what came
 
+    def _read_tests(self, tree: Path, key: tuple[str, str]):
+        try:
+            self._tests_seen = (time.monotonic(), key, deploy.ci_checks(tree, *key))
+        finally:
+            self._tests_reading = False
+
+    def _tests_of(self, tree: Path, key: tuple[str, str]) -> dict:
+        """The test state of the waiting changes (cichecks.py). GitHub is asked behind the answer, never in it: until
+        it has said, the mode is "checking". Asked again after half a minute while something is still being tested (or
+        has no run yet), a minute when it couldn't be read, five minutes otherwise."""
+        seen = self._tests_seen if self._tests_seen and self._tests_seen[1] == key else None
+        if seen:
+            report = seen[2]
+            waiting = any(c.state in (cichecks.TESTING, cichecks.UNTESTED) for c in report.newer())
+            keep = 60 if report.mode == "unknown" else 30 if report.mode == "ci" and waiting else 300
+        if (not seen or time.monotonic() - seen[0] >= keep) and not self._tests_reading:
+            self._tests_reading = True
+            threading.Thread(target=self._read_tests, args=(tree, key), name="jobwatch-read-tests", daemon=True).start()
+        return seen[2].as_dict() if seen else {"mode": "checking", "changes": []}
+
     def get_deploy(self, q) -> dict:
-        """The prod page's updates: how many commits origin/main has that prod hasn't, with their titles, and the deploy
-        the page started (running, its exit code and its last lines). Read from git here, no network: origin is
-        fetched behind the answer at most every half hour. Nothing on any other page (dev, or a page not run as
-        prod)."""
+        """The prod page's updates: how many commits origin/main has that prod hasn't, with their titles, their test
+        state (`tests`, from GitHub, read behind the answer), and the deploy the page started (running, its exit code
+        and its last lines). The commits are read from git here, no network: origin is fetched behind the answer at
+        most every half hour, or every minute when asked with ?fresh=1 (the dialog is open). Nothing on any other
+        page (dev, or a page not run as prod)."""
         if self.role != "prod":
             return {"role": self.role}
         out = {"role": "prod", "behind": 0, "changes": [], "commit": "", "error": ""}
         now = time.monotonic()
+        tree = deploy.own_tree()
         if self._deploy_seen and now - self._deploy_seen[0] < 60:
-            out.update(self._deploy_seen[1])
+            seen = self._deploy_seen[1]
         else:
-            tree = deploy.own_tree()
             try:
                 st = deploy.status(tree, fetch=False)
                 seen = {"behind": 0 if st.ahead or st.dirty else len(st.behind), "changes": st.behind[:50],
-                        "commit": st.commit[:7], "title": deploy.short(st.title, 80)}
+                        "commit": st.commit[:7], "title": deploy.short(st.title, 80),
+                        "range": (st.commit, st.target_commit)}
             except deploy.DeployError as e:
                 seen = {"error": str(e)}
             self._deploy_seen = (now, seen)
-            out.update(seen)
-            if now - self._fetched_at > 1800:
-                self._fetched_at = now
-                threading.Thread(target=self._fetch_quietly, args=(tree,), name="jobwatch-fetch-origin",
-                                 daemon=True).start()
+        out.update({k: v for k, v in seen.items() if k != "range"})
+        if now - self._fetched_at > (60 if q.get("fresh") else 1800):
+            self._fetched_at = now
+            threading.Thread(target=self._fetch_quietly, args=(tree,), name="jobwatch-fetch-origin",
+                             daemon=True).start()
+        if out["behind"]:
+            out["tests"] = self._tests_of(tree, seen["range"])
         proc = self._deploy_proc
         if proc:
             out["running"] = proc.poll() is None
@@ -3295,10 +3322,17 @@ class App:
         return out
 
     def post_deploy(self, body) -> dict:
-        """Deploy now (the header's "N updates ready"): `jobwatch deploy` in a process of its own, outside this page's
-        process group, since it restarts this page. The page asks get_deploy until it's done or the page is back."""
+        """Update now (the header's chip): `jobwatch deploy` in a process of its own, outside this page's process
+        group, since it restarts this page. The page asks get_deploy until it's done or the page is back. `commit`: the
+        full id the dialog showed, so nothing that arrived since comes along; `untested`: "Update anyway", for that
+        commit, whose tests haven't passed. Without it, the deploy takes only what passed."""
         if self.role != "prod":
             raise ApiError("only the prod page deploys (jobwatch.localhost:8765)", HTTPStatus.CONFLICT)
+        commit, untested = str(body.get("commit") or ""), body.get("untested") is True
+        if commit and not re.fullmatch(r"[0-9a-f]{40}", commit):
+            raise ApiError("commit: a full commit id")
+        if untested and not commit:
+            raise ApiError("updating without passed tests needs the commit you were shown")
         if self._deploy_proc and self._deploy_proc.poll() is None:
             return {"started": False, "running": True}
         log = deploy.log_path()
@@ -3306,7 +3340,8 @@ class App:
         self._deploy_log_from = log.stat().st_size if log.exists() else 0
         with log.open("ab") as out:
             self._deploy_proc = subprocess.Popen(
-                [sys.executable, "-m", "jobwatch.cli", "-c", str(self.path), "deploy"], cwd=deploy.own_tree(),
+                [sys.executable, "-m", "jobwatch.cli", "-c", str(self.path), "deploy",
+                 *([commit] if commit else []), *(["--untested"] if untested else [])], cwd=deploy.own_tree(),
                 stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
                 env={**os.environ, deploy.PROD_ENV: os.environ.get(deploy.PROD_ENV) or str(deploy.own_tree())})
         self._deploy_seen = None

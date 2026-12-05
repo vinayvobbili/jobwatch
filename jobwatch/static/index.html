@@ -4458,6 +4458,27 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
 .deploy-out { margin: 10px 0 0; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap;
   max-height: 30vh; overflow: auto; padding: 8px 10px; border-radius: 10px; background: var(--chip); color: var(--chip-text); }
 .deploy-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+/* each waiting change's test state, and the box that says what "Update anyway" would install unverified */
+.deploy-title { margin-right: 8px; }
+.deploy-state { --c: var(--muted); display: inline-flex; align-items: center; gap: 5px; vertical-align: 1px; padding: 1px 9px;
+  border-radius: 999px; font-size: 11.5px; font-weight: 650; white-space: nowrap; color: var(--c);
+  border: 1px solid color-mix(in srgb, var(--c) 42%, transparent);
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--c) 11%, transparent); }
+.deploy-state.passed, .deploy-state.covered { --c: var(--good); } .deploy-state.failed { --c: var(--bad); }
+.deploy-state.testing { --c: var(--accent); } .deploy-state.cancelled, .deploy-state.untested, .deploy-state.unknown { --c: var(--warn-text); }
+.deploy-state.failed { border-width: 2px; } .deploy-state.cancelled, .deploy-state.untested, .deploy-state.unknown { border-style: dashed; }
+.deploy-state.covered { font-weight: 550; opacity: .85; }
+.deploy-state .spin-clock { min-width: 5ch; }
+.deploy-risk { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; margin: 0 0 12px;
+  padding: 11px 14px; border-radius: 12px; border: 1.5px solid color-mix(in srgb, var(--warn) 60%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.deploy-risk > .ico { color: var(--warn); }
+.deploy-risk p { margin: 0; font-size: 13px; line-height: 1.5; }
+.deploy-risk code { font-size: 12px; white-space: nowrap; }
+.btn.deploy-anyway { color: var(--warn-text); border-color: var(--warn); font-weight: 650; white-space: nowrap; }
+.deploy-chip .spin-clock { min-width: 6ch; }
+.deploy-chip[data-state="failed"] { border-color: var(--bad); }
+.deploy-chip[data-state="waiting"] { border-style: dashed; }
 @media (prefers-reduced-motion: reduce) { .deploy-chip { transition: none; } .deploy-chip:hover { transform: translateY(-50%); } }
 </style>
 </head>
@@ -19684,20 +19705,53 @@ if (ROLE === "prod") for (const type of ["pointerdown", "pointermove", "keydown"
   addEventListener(type, sayUsed, { capture: true, passive: true });
 
 // -- prod: the updates waiting on origin/main (docs/guide/prod-and-dev.md). The prod page's header gets a calm chip,
-// "3 updates ready · Deploy now", opening a dialog of the changes with Deploy and Later; Deploy runs `jobwatch deploy`
-// (the safety gate first) and the page reloads when prod is back. Every other page (dev, or one not run as prod) shows
-// nothing of this.
-let deployInfo = null, deployAsked = 0;
+// "3 updates ready · Deploy now", opening a dialog of the changes with each one's test state; Deploy runs `jobwatch
+// deploy` (the safety gate first) up to the newest change whose tests passed, and the page reloads when prod is back.
+// Anything newer is installed only by "Update anyway", under plain words on what isn't verified. Every other page (dev,
+// or one not run as prod) shows nothing of this.
+let deployInfo = null, deployAsked = 0, deployTimer = 0, deployRepaint = null;
 const DEPLOY_RECHECK_MS = 10 * 60 * 1000;
 async function checkDeploy() {
   if (ROLE !== "prod") return;
+  clearTimeout(deployTimer);
   deployAsked = Date.now();
-  try { deployInfo = await api("/api/deploy"); } catch { return; }
+  try { deployInfo = await api(deployRepaint ? "/api/deploy?fresh=1" : "/api/deploy"); } catch { return; }
+  deployInfo.at = Date.now();  // the test runs' seconds are as of now: the page counts on from here
   drawDeployChip();
+  if (deployRepaint) deployRepaint();
+  // again soon while GitHub hasn't answered or a test run is going; an open dialog looks more often
+  const t = deployState(deployInfo);
+  const wait = t.mode === "checking" ? 2000 : deployRepaint ? 15000 : t.waiting ? 60000 : 0;
+  if (wait && deployInfo.behind) deployTimer = setTimeout(() => { if (!document.hidden) checkDeploy(); }, wait);
 }
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && ROLE === "prod" && Date.now() - deployAsked > DEPLOY_RECHECK_MS) checkDeploy();
+  if (!document.hidden && ROLE === "prod" && Date.now() - deployAsked > (deployInfo && deployState(deployInfo).waiting ? 60000 : DEPLOY_RECHECK_MS))
+    checkDeploy();
 });
+// What can be installed: `ready` changes up to `tested` that passed (all of them where there are no tests to wait
+// for), and `newer`, the ones that haven't, newest first.
+function deployState(d) {
+  const t = d.tests || { mode: "checking", changes: [] };
+  const newer = t.mode === "ci" ? t.changes.filter(c => c.newer) : t.mode === "unknown" ? t.changes : [];
+  const ready = t.mode === "ci" ? t.ready : t.mode === "none" ? d.behind : 0;
+  return { ...t, newer, ready, waiting: newer.some(c => c.state === "testing" || c.state === "untested") };
+}
+const DEPLOY_STATES = { passed: ["check", "Tests passed"], failed: ["x", "Tests failed"], testing: ["clock", "Being tested"],
+  cancelled: ["stop", "Not tested: run cancelled"], untested: ["question", "No test run"], unknown: ["question", "Test state unknown"] };
+// A test run's seconds so far, ticking ("7m 12s of about 16m 00s"), from when the page was told them.
+function testClock(c, info, usual) {
+  const el = h("span", {});
+  spinnerClock(el, { since: info.at - Math.round((c.elapsed || 0) * 1000), expected: usual ? Math.round(usual) : null,
+    key: `tests-${c.commit}` });
+  return el;
+}
+function deployBadge(c, t, info) {
+  const [ico, words] = DEPLOY_STATES[c.state] || DEPLOY_STATES.unknown;
+  const took = c.state !== "testing" && c.elapsed ? ` in ${elapsedWords(c.elapsed)}` : "";
+  return h("span", { class: `deploy-state ${c.state}` }, icon(ico, 12), words + (c.state === "passed" || c.state === "failed" ? took : ""),
+    c.state === "testing" ? testClock(c, info, t.usual) : null);
+}
+const changesWord = n => `${n} change${n === 1 ? "" : "s"}`;
 function drawDeployChip() {
   let chip = document.getElementById("deployChip");
   const n = (deployInfo && deployInfo.behind) || 0;
@@ -19706,65 +19760,127 @@ function drawDeployChip() {
     chip = h("button", { id: "deployChip", class: "deploy-chip", type: "button", onclick: () => openDeploy(chip) });
     document.querySelector("header .bar").append(chip);
   }
-  fill(chip, icon("sparkle", 13), `${n} update${n === 1 ? "" : "s"} ready`, h("span", { class: "sep" }, "·"), h("b", {}, "Deploy now"));
-  chip.title = `origin/main has ${n} change${n === 1 ? "" : "s"} this page doesn't run yet: see them, and deploy when you like`;
+  const t = deployState(deployInfo), updates = k => `${k} update${k === 1 ? "" : "s"}`;
+  const newest = t.newer[0];
+  const [ico, lead, then, state] = t.ready ? ["sparkle", `${updates(t.ready)} ready`, h("b", {}, "Deploy now"), "ready"]
+    : t.mode === "checking" ? ["clock", updates(n), "checking tests…", "waiting"]
+    : t.mode === "unknown" ? ["question", updates(n), "test state unknown", "waiting"]
+    : newest && newest.state === "testing" ? ["clock", updates(n), h("span", {}, "being tested ", testClock(newest, deployInfo)), "waiting"]
+    : newest && newest.state === "failed" ? ["alert", updates(n), "tests failed", "failed"]
+    : ["question", updates(n), "not tested yet", "waiting"];
+  chip.dataset.state = state;
+  fill(chip, icon(ico, 13), lead, h("span", { class: "sep" }, "·"), then);
+  chip.title = `origin/main has ${changesWord(n)} this page doesn't run yet: see them and their tests`
+    + (t.ready && t.newer.length ? `. ${changesWord(t.newer.length)} newer than the tested ones` : "");
+}
+// What "Update anyway" would install unverified, in plain words.
+function deployRisk(t, d) {
+  if (t.mode === "unknown")
+    return [`jobwatch can't read the test results: ${t.reason}. `, `Nothing here is verified.`];
+  const count = s => t.newer.filter(c => s.includes(c.state)).length;
+  const parts = [[count(["failed"]), "failed the tests"], [count(["testing"]), "still being tested"],
+    [count(["cancelled", "untested", "unknown"]), "never tested"]].filter(([k]) => k).map(([k, w]) => `${k} ${w}`);
+  const k = t.newer.length;
+  return [`${changesWord(k)}${t.ready ? " newer than the tested ones" : ""} ${k === 1 ? "hasn't" : "haven't"} passed the tests: ${parts.join(", ")}. `,
+    `Updating anyway installs ${d.behind === 1 ? "it" : `all ${d.behind}`}.`];
 }
 function openDeploy(from) {
-  const d = deployInfo || { behind: 0, changes: [] };
   const shade = h("div", { class: "overlay deploy-shade", style: "display:flex" });
   let busy = false;  // deploying: the dialog stays until the page reloads or the deploy fails
   const close = () => {
     if (busy) return;
+    deployRepaint = null;
     shade.remove(); document.removeEventListener("keydown", esc); if (from && from.isConnected) from.focus();
   };
   const esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
   shade.onclick = e => { if (e.target === shade) close(); };
   document.addEventListener("keydown", esc);
-  const n = d.behind;
-  const more = n - d.changes.length;
-  const go = h("button", { class: "btn primary", type: "button" }, icon("zap", 13), "Deploy");
-  const later = h("button", { class: "btn", type: "button", onclick: close }, "Later");
-  const msg = h("p", { class: "small muted", role: "status" },
-    "A quick safety gate runs first; if it fails, nothing changes. The page restarts once, then reloads by itself.");
-  const out = h("pre", { class: "deploy-out", hidden: true });
-  const box = h("div", { class: "dialog deploy-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Updates ready" },
-    h("div", { class: "pagehead" }, h("div", {}, h("h3", {}, `${n} update${n === 1 ? "" : "s"} ready for this page`),
-      h("p", { class: "sub" }, `It runs ${d.commit || "an older commit"}${d.title ? `: ${d.title}` : ""}. These are on origin/main, newest first.`)),
-      closeButton(close)),
-    h("ol", { class: "deploy-list" }, d.changes.map(t => h("li", {}, t))),
-    more > 0 ? h("p", { class: "small muted" }, `… and ${more} more`) : null,
-    msg, out, h("div", { class: "deploy-actions" }, go, later));
+  const box = h("div", { class: "dialog deploy-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Updates ready" });
+  let drawn = "";
+  const paint = () => {
+    const d = deployInfo || { behind: 0, changes: [] }, t = deployState(d);
+    const shape = JSON.stringify([d.behind, d.commit, t.mode, t.ready, t.changes.map(c => [c.commit, c.state])]);
+    if (busy || shape === drawn) return;  // the clocks tick by themselves: nothing else changed
+    drawn = shape;
+    const held = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.act : "go";
+    const n = d.behind;
+    const go = h("button", { class: "btn primary", type: "button", "data-act": "go", disabled: !t.ready },
+      icon("zap", 13), t.ready && t.ready < n ? `Deploy ${t.ready} tested` : "Deploy");
+    const later = h("button", { class: "btn", type: "button", "data-act": "later", onclick: close }, "Later");
+    const anyway = t.newer.length ? h("button", { class: "btn deploy-anyway", type: "button", "data-act": "anyway" },
+      icon("alert", 13), "Update anyway") : null;
+    const msg = t.mode === "checking"
+      ? h("p", { class: "small muted", role: "status" }, busyNote("Reading the test results from GitHub…", { key: "tests-read" }))
+      : h("p", { class: "small muted", role: "status" },
+        (t.ready ? "" : "Nothing newer has passed its tests yet, so there is nothing safe to install. ")
+        + (t.mode === "none" ? `No tests to wait for here (${t.reason}). ` : "")
+        + "A quick safety gate runs first; if it fails, nothing changes. The page restarts once, then reloads by itself.");
+    const out = h("pre", { class: "deploy-out", hidden: true });
+    const rows = t.changes.length ? t.changes : d.changes.map(title => ({ title }));
+    const row = c => h("li", { class: c.newer ? "newer" : null }, h("span", { class: "deploy-title" }, c.title),
+      t.mode === "ci" && (c.newer || c.state === "passed") ? deployBadge(c, t, d)
+        : t.mode === "ci" ? h("span", { class: "deploy-state covered" }, icon("check", 12), "In the tested version") : null);
+    const shown = rows.slice(0, 50), more = Math.max(n, rows.length) - shown.length;
+    const title = t.ready && t.ready < n ? `${t.ready} of ${n} updates tested and ready`
+      : t.ready ? `${n} update${n === 1 ? "" : "s"} ready for this page`
+      : `${n} update${n === 1 ? "" : "s"} waiting for this page`;
+    const buttons = [go, later];
+    fill(box,
+      h("div", { class: "pagehead" }, h("div", {}, h("h3", {}, title),
+        h("p", { class: "sub" }, `It runs ${d.commit || "an older commit"}${d.title ? `: ${d.title}` : ""}. These are on origin/main, newest first.`)),
+        closeButton(close)),
+      h("ol", { class: "deploy-list" }, shown.map(row)),
+      more > 0 ? h("p", { class: "small muted" }, `… and ${more} more`) : null,
+      anyway ? h("div", { class: "deploy-risk" }, icon("alert", 18),
+        h("p", {}, h("b", {}, "Not verified. "), ...deployRisk(t, d),
+          " The safety gate only checks that the page starts. If something breaks, ", h("code", {}, "jobwatch deploy --rollback"), " goes back."),
+        anyway) : null,
+      msg, out, h("div", { class: "deploy-actions" }, buttons));
+    const run = async (btn, body) => {
+      busy = true; out.hidden = true;
+      for (const b of [go, later, anyway]) if (b) b.disabled = true;
+      msg.className = "small muted";
+      msg.textContent = "Running the safety gate, then restarting the page…";
+      const label = [...btn.childNodes];
+      const stop = buttonBusy(btn, "Deploying…", { usual: "deploy" });
+      const failed = (text, lines) => {
+        stop(); busy = false;
+        btn.replaceChildren(...label);
+        go.disabled = !t.ready; later.disabled = false; if (anyway) anyway.disabled = false;
+        msg.className = "small error"; msg.textContent = text;
+        if (lines && lines.length) { out.textContent = lines.join("\n"); out.hidden = false; }
+      };
+      try { await api("/api/deploy", body); } catch (e) { return failed(e.message); }
+      await deployWait(stop, failed);
+    };
+    const commit = t.mode === "ci" ? t.tested : t.target;
+    go.onclick = () => run(go, commit ? { commit } : {});
+    if (anyway) anyway.onclick = () => run(anyway, { commit: t.target, untested: true });
+    (box.querySelector(`[data-act="${held}"]:not(:disabled)`) || (t.ready ? go : later)).focus();
+  };
   shade.append(box);
   document.body.append(shade);
-  go.focus();
-  go.onclick = async () => {
-    busy = true; go.disabled = later.disabled = true; out.hidden = true;
-    msg.className = "small muted";
-    msg.textContent = "Running the safety gate, then restarting the page…";
-    const stop = buttonBusy(go, "Deploying…", { usual: "deploy" });
-    const failed = (text, lines) => {
-      stop(); busy = false;
-      fill(go, icon("zap", 13), "Try again"); go.disabled = later.disabled = false;
-      msg.className = "small error"; msg.textContent = text;
-      if (lines && lines.length) { out.textContent = lines.join("\n"); out.hidden = false; }
-    };
-    try { await api("/api/deploy", {}); } catch (e) { return failed(e.message); }
-    const deadline = Date.now() + 5 * 60 * 1000;
-    while (Date.now() < deadline) {
-      await new Promise(r => setTimeout(r, 1500));
-      let s = null;
-      try {
-        const r = await fetch("/api/deploy", { headers: { "X-Jobwatch-Token": TOKEN }, cache: "no-store" });
-        if (r.ok) s = await r.json();
-      } catch { /* the page is restarting */ }
-      if (s && s.running) continue;
-      if (s && s.exit) return failed("The deploy stopped: this page runs what it ran before.", s.output);
-      // done (the page restarted, so this one's token is stale) or not answering yet: reload once it serves the page
-      try { if ((await fetch("/", { cache: "no-store" })).ok && (!s || s.exit === 0)) { stop(true); location.reload(); return; } }
-      catch { /* not back yet */ }
-    }
-    failed("The page hasn't come back after five minutes: see ~/Library/Logs/jobwatch-deploy.log.");
-  };
+  paint();
+  deployRepaint = paint;
+  checkDeploy();
+}
+// After the deploy was started: waits for it, and reloads once prod is back; `failed` says why it stopped.
+async function deployWait(stop, failed) {
+  const deadline = Date.now() + 5 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, 1500));
+    let s = null;
+    try {
+      const r = await fetch("/api/deploy", { headers: { "X-Jobwatch-Token": TOKEN }, cache: "no-store" });
+      if (r.ok) s = await r.json();
+    } catch { /* the page is restarting */ }
+    if (s && s.running) continue;
+    if (s && s.exit) return failed("The deploy stopped: this page runs what it ran before.", s.output);
+    // done (the page restarted, so this one's token is stale) or not answering yet: reload once it serves the page
+    try { if ((await fetch("/", { cache: "no-store" })).ok && (!s || s.exit === 0)) { stop(true); location.reload(); return; } }
+    catch { /* not back yet */ }
+  }
+  failed("The page hasn't come back after five minutes: see ~/Library/Logs/jobwatch-deploy.log.");
 }
 
 (async () => {
