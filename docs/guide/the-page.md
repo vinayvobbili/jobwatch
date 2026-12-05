@@ -207,11 +207,16 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   where fit scores run, their model and the [prompt that scores fit](fit-scores.md#the-fit-score-prompt); your LinkedIn connections; the [chat](chat.md)'s model,
   reply length and instructions; [expected pay](watchlist.md); [job-alert emails](applying.md#job-alert-emails) from
   a mailbox; [Companies to watch](applying.md#companies-to-watch) and [Skills to build](skills.md); and, on the
-  **UI** tab, how the page looks: theme (system, light or dark), width (standard, wide or full, for a big monitor),
-  **Mascot** (Show or Hide Pip), **Mascot sounds** (On or Off), **Gloss** (the shine on buttons and cards),
-  **Animations** (Off for a still page; your computer's reduce-motion setting stills it either way) and **Loading
-  tips** (the rotating tips on loading panels). These change the page at once and are saved right away
-  (`display: {gloss: false, animations: false, tips: false}` in the watchlist). Each setting
+  **UI** tab, how the page looks: **Style** (Vivid, the full colour you get by default; Calm, soft and muted with
+  fewer gradients and glows; or Mono, a plain black-and-white page without Pip, pictures or confetti, where shapes and
+  marks say what colour said: a strong fit score is a filled disc and a weak one is dashed, errors carry a warning
+  sign), theme (system, light or dark),
+  width (standard, wide or full, for a big monitor), **Mascot** (Show or Hide Pip), **Mascot sounds** (On or Off),
+  **Gloss** (the shine on buttons and cards), **Animations** (Off for a still page; your computer's reduce-motion
+  setting stills it either way) and **Loading tips** (the rotating tips on loading panels). Style goes with light and
+  dark and leaves the switches as you set them (Mono shows no Pip whatever Mascot says; Vivid or Calm brings Pip back
+  as you set it). These change the page at once and are saved right away
+  (`display: {style: calm, gloss: false, animations: false, tips: false}` in the watchlist). Each setting
   says in a line what it does, a blank one shows its default, and a bad value is refused with why, leaving
   the file as it was.
 - **About this tab:** every tab has a small **i** at the top right of the page. It opens a large dialog that says,

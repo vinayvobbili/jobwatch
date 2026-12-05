@@ -486,6 +486,8 @@ def test_settings_hides_the_mascot_and_remembers_it(opened, watchlist):
 def test_settings_ui_turns_gloss_animations_and_tips_off_at_once(opened, watchlist):
     page = opened("settings")
     page.locator("#set-tab-ui").click()
+    page.locator("#set-ui .field").filter(has_text="Style").get_by_role("button", name="Mono").click()
+    expect(page.locator("#set-ui")).to_contain_text("Saved.")
     for label in ("Gloss", "Animations", "Loading tips"):
         page.locator("#set-ui .field").filter(has_text=label).get_by_role("button", name="Off").click()
         expect(page.locator("#set-ui")).to_contain_text("Saved.")
@@ -496,9 +498,14 @@ def test_settings_ui_turns_gloss_animations_and_tips_off_at_once(opened, watchli
     assert panel.evaluate("n => getComputedStyle(n.querySelector('.wait-tip')).display") == "none"
     assert page.evaluate(RUNNING_ANIMATIONS_JS) == 0
     display = yaml.safe_load(watchlist.read_text())["display"]
-    assert (display["gloss"], display["animations"], display["tips"]) == (False, False, False)
+    assert [display[k] for k in ("style", "gloss", "animations", "tips")] == ["mono", False, False, False]
+    assert display.get("mascot", True) is True                       # mono hides Pip without turning the switch off
     page.reload()                                                    # the browser remembers them before settings land
-    assert page.evaluate(f"[{html}.gloss, {html}.animations, {html}.tips]") == ["off", "off", "off"]
+    kept = page.evaluate(f"['style', 'mascot', 'gloss', 'animations', 'tips'].map(k => {html}[k])")
+    assert kept == ["mono", "off", "off", "off", "off"]
+    page.locator("#set-tab-ui").click()
+    page.locator("#set-ui .field").filter(has_text="Style").get_by_role("button", name="Calm").click()
+    expect(page.locator("html")).to_have_attribute("data-mascot", "on")
     assert page.errors == []
 
 

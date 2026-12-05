@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- New: **Settings → UI → Style: Vivid, Calm or Mono**. Vivid is the page as it was, and the default. Calm is soft and
+  muted: less colour, fewer gradients and glows. Mono is a plain black-and-white page: Pip, the pictures and confetti
+  are gone rather than greyed, and what colour said is said by shape or mark as well: a strong fit score is a filled
+  disc and a weak one dashed, errors carry a warning sign, tags to look at get a heavier or dashed edge, and Insights'
+  bars are solid, striped, dotted and outlined. It applies at once, in light and dark, and leaves your other UI
+  switches as saved, so Vivid or Calm brings the art back (`display: {style: calm}` in the watchlist).
 - New: **a gentler first run**. The setup questions are no longer one long grey form: each is a small card with its
   own icon, marked Optional until it's answered. Preferences are chips you tap in order (1st, 2nd, 3rd; tap again to
   take one out, "I don't mind" is a chip of its own) instead of rows of dropdowns, the resume has a drop zone with

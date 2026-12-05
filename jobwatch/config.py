@@ -1079,8 +1079,9 @@ class Config:
     slow_boards: SlowBoards = field(default_factory=SlowBoards)
     ui: Ui = field(default_factory=Ui)
     incoming: Incoming = field(default_factory=Incoming)
-    theme: str = "system"      # the page: see THEMES and WIDTHS
+    theme: str = "system"      # the page: see THEMES, WIDTHS and STYLES
     width: str = "standard"
+    style: str = "vivid"       # display.style: how much colour the page has
     today: int = 10            # display.today: Today and the digest lead with this many of the best (0: all)
     today_fit: int = 0         # display.today_defaults.fit: the fit-score chip Today loads on (0: Any)
     today_pay: int = 0         # display.today_defaults.pay: the top-pay chip Today loads on (0: Any)
@@ -1423,6 +1424,7 @@ SETTINGS = ("companies", "filters", "staffing_firms", "not_staffing_firms", "key
 TIMELINES = ("week", "month", "quarter", "any")  # this week, this month, the next few months, no rush
 THEMES = ("system", "light", "dark")          # the page's colors; system follows the computer's setting
 WIDTHS = ("standard", "wide", "full")         # how wide the page grows on a big monitor
+STYLES = ("vivid", "calm", "mono")            # full colour, soft and muted, or black, white and greys
 # The page's look (Settings → UI), each on by default: display.<name>, true or false, and what it turns on.
 # display.mascot is the one the Chrome extension reads too (/ext/ping's look).
 LOOK = {"mascot": "Pip, the page's mascot", "gloss": "the shine on buttons, chips and cards",
@@ -1764,6 +1766,9 @@ def load(explicit: str | Path | None = None) -> Config:
         raise ConfigError(f"{path}: display.theme must be one of {', '.join(THEMES)}, got {theme!r}")
     if width not in WIDTHS:
         raise ConfigError(f"{path}: display.width must be one of {', '.join(WIDTHS)}, got {width!r}")
+    style = str(display.get("style", "vivid"))
+    if style not in STYLES:
+        raise ConfigError(f"{path}: display.style must be one of {', '.join(STYLES)}, got {style!r}")
     today = _whole(display.get("today", 10), "display.today", path, "0 shows every match")
     chips = display.get("today_defaults") or {}
     if not isinstance(chips, dict) or set(chips) - {"fit", "pay", "posted"}:
@@ -1844,7 +1849,7 @@ def load(explicit: str | Path | None = None) -> Config:
         suggest=_suggestions(raw.get("suggestions"), path),
         slow_boards=_slow_boards(raw.get("slow_boards"), path), ui=_ui(raw.get("ui"), path),
         incoming=_incoming(raw.get("incoming"), path),
-        theme=theme, width=width, today=today, today_fit=today_fit, today_pay=today_pay,
+        theme=theme, width=width, style=style, today=today, today_fit=today_fit, today_pay=today_pay,
         today_posted=today_posted, age_decay=_age_decay(display.get("age_decay"), path), company_view=company_view,
         story_fit=story_fit, **look,
         pace=_pace(raw.get("pace"), path), calendar=_calendar(raw.get("calendar"), path),
@@ -1871,8 +1876,8 @@ def defaults() -> dict:
             "chat": {k: v for k, v in asdict(Chat()).items()
                      if k not in ("backend", "prompt", "keychain", "key_command")},
             "learning": {"timeline": "quarter", "jobs": Config.learn_jobs},
-            "display": {"theme": "system", "width": "standard", "today": Config.today, "company": "matches",
-                        "story_fit": False, **dict.fromkeys(LOOK, True),
+            "display": {"theme": "system", "width": "standard", "style": "vivid", "today": Config.today,
+                        "company": "matches", "story_fit": False, **dict.fromkeys(LOOK, True),
                         "today_defaults": {"posted": Config.today_posted}, "age_decay": asdict(AgeDecay())},
             "pace": asdict(Pace()),
             "autoread": asdict(AutoRead()),
@@ -1948,6 +1953,7 @@ filters:
 #   company: matches     # a company's page lists the open roles your filters pass; all lists every one
 #   today_defaults: {fit: 80, pay: 250000}   # the Fit score and Top pay chips Today opens on (0: Any)
 #   story_fit: true      # count your stories (`jobwatch scores --story-check --apply`) toward the fit minimum
+#   style: calm          # calm: soft and muted. mono: black and white, no Pip or pictures. vivid: full colour
 #   mascot: false        # a quiet page: no Pip, the little bird at the top right of each tab and on empty pages
 #   gloss: false         # flat surfaces: no shine on buttons, chips, tiles and cards
 #   animations: false    # a still page (your computer's reduce-motion setting stills it anyway)

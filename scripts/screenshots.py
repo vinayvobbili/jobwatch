@@ -24,6 +24,9 @@ and --width full at those page widths too.
 
 --brief presses Play brief on Today and takes it being read, by the voice this computer gives it.
 
+--styles takes Today (or --tab) in each of Settings → UI's styles, vivid, calm and mono, and reports text that calm or
+mono made faint.
+
 The chat scenes show a canned reply (--reply FILE for your own): screenshots never call a model, and never
 check the boards.
 """
@@ -41,12 +44,14 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 from jobwatch import chat
+from jobwatch.config import STYLES
 from jobwatch.web import serve
 
 SIZES = {"ultrawide": (2560, 1440), "wide": (1920, 1080), "laptop": (1600, 1000), "desktop": (1280, 900),
          "narrow": (860, 900),  # a desktop window dragged narrow
          "phone": (390, 844)}
 TABS = ("today", "interviews", "queue", "applied", "comps", "skills", "settings")
+ALL_TABS = (*TABS, "referrals", "company", "insights", "activity", "settings/ui")
 DEMO_VIEW = {"width": 1280, "height": 760}  # the demo's slides show it 1200 px wide, cropped from the top
 
 CANNED = ("Three stand out:\n\n1. **The best fit** matches most of your must-haves.\n"
@@ -448,6 +453,92 @@ def briefs(config: Path, out: Path, themes=("light", "dark")):
     print(f"Wrote the brief's screenshots to {out}")
 
 
+# In the page: each visible run of text and its contrast against the flat colors behind it, as painted through the
+# root's filter (the style's saturate or grayscale). Text over a gradient or a picture is not measured.
+CONTRAST_JS = """() => {
+  const ink = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgba = c => { ink.clearRect(0, 0, 1, 1); ink.fillStyle = c; ink.fillRect(0, 0, 1, 1);
+    const d = ink.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const filter = getComputedStyle(document.documentElement).filter;
+  const grey = /grayscale/.test(filter), sat = grey ? 0 : Number((/saturate\\(([\\d.]+)/.exec(filter) || [0, 1])[1]);
+  const W = [.2126, .7152, .0722];
+  const seen = c => { const y = c[0] * W[0] + c[1] * W[1] + c[2] * W[2];
+    return [0, 1, 2].map(i => Math.max(0, Math.min(255, y + sat * (c[i] - y)))); };
+  const lum = c => seen(c).reduce((sum, v, i) => { v /= 255;
+    return sum + W[i] * (v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); }, 0);
+  const over = (top, under) => [0, 1, 2].map(i => top[i] * top[3] + under[i] * (1 - top[3]));
+  const page = rgba(getComputedStyle(document.documentElement).getPropertyValue("--bg"));
+  const behind = el => { const layers = [];
+    for (let e = el; e && e !== document.body; e = e.parentElement) {
+      const s = getComputedStyle(e), c = rgba(s.backgroundColor);
+      if (/url\\(|gradient\\(\\d+deg, rgb/.test(s.backgroundImage) && c[3] < .5) return null;
+      if (c[3]) layers.push(c);
+      if (c[3] >= .99) break;
+    }
+    return layers.reverse().reduce((under, top) => over(top, under), page); };
+  const out = [];
+  for (const el of document.querySelectorAll("body *")) {
+    const text = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join("").trim();
+    if (!/[A-Za-z0-9]/.test(text) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    if (el.closest("svg, [disabled]")) continue;
+    const box = el.getBoundingClientRect(), s = getComputedStyle(el), bg = behind(el), fg = rgba(s.color);
+    if (!box.width || !bg || !fg[3]) continue;
+    const [a, b] = [lum(over(fg, bg)), lum(bg)].sort((x, y) => y - x);
+    out.push({ what: el.tagName.toLowerCase() + [...el.classList].map(c => "." + c).join(""), text: text.slice(0, 40),
+      ratio: Math.round((a + .05) / (b + .05) * 100) / 100 });
+  }
+  return out;
+}"""
+FAINT = 4.0   # a style's text under this contrast is reported, when it is also this much under what vivid gives it
+LOST = 0.6
+
+
+def faint(vivid: list, styled: list) -> list:
+    """The text a style made hard to read: under FAINT:1 and at least LOST under the same text in vivid, one line for
+    each kind of element, the faintest first."""
+    was = {(t["what"], t["text"]): t["ratio"] for t in vivid}
+    worst: dict = {}
+    for t in styled:
+        before = was.get((t["what"], t["text"]))
+        if before is None or t["ratio"] >= FAINT or before - t["ratio"] < LOST:
+            continue
+        if t["what"] not in worst or t["ratio"] < worst[t["what"]][0]:
+            worst[t["what"]] = (t["ratio"], before, t["text"])
+    return sorted((ratio, before, what, text) for what, (ratio, before, text) in worst.items())
+
+
+def styles(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",), tabs=("today",)):
+    """Each of `tabs` in each of Settings → UI's styles (style-TAB-STYLE-THEME-SIZE.png), the part in view, reporting
+    text that calm or mono made faint (faint). The style and theme are set on the page, not saved: the watchlist stays
+    as it is."""
+    out.mkdir(parents=True, exist_ok=True)
+    folder = config.expanduser().resolve().parent
+    with serving(config) as url, sync_playwright() as p:
+        browser = p.chromium.launch()
+        for theme in themes:
+            for size in sizes:
+                w, h = SIZES[size]
+                page = browser.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
+                page.on("pageerror", lambda e: print(f"page error: {e}"))
+                for tab in tabs:
+                    open_tab(page, url, tab)
+                    vivid = []
+                    for style in STYLES:  # vivid first: what the others are measured against
+                        page.evaluate("d => applyDisplay(d)", {"theme": theme, "style": style})
+                        if "/" not in tab:  # drawn again, as on coming to the tab: words follow the style too
+                            page.evaluate("t => go(t)", tab)
+                        page.wait_for_timeout(1200)
+                        hide_folder(page, folder)
+                        page.screenshot(path=out / f"style-{tab}-{style}-{theme}-{size}.png", animations="disabled")
+                        texts = page.evaluate(CONTRAST_JS)
+                        vivid = vivid or texts
+                        for ratio, before, what, text in faint(vivid, texts):
+                            print(f"{theme}/{size}: {tab} in {style}: {ratio}:1 (vivid {before}) {what} {text!r}")
+                page.close()
+        browser.close()
+    print(f"Wrote the styles' screenshots to {out}")
+
+
 def _sheet(browser, shots, path: Path, width: int, columns: int):
     """The cut-outs ((theme, name, png) each) as one picture, each under its name, `columns` to a row."""
     cells = "".join(f'<figure><figcaption>{tab} · {theme}</figcaption><img src="data:image/png;base64,'
@@ -484,7 +575,7 @@ def main():
     ap.add_argument("--theme", choices=["light", "dark"], action="append")
     ap.add_argument("--size", choices=list(SIZES), action="append")
     ap.add_argument("--viewport", action="store_true", help="only the visible part, not the whole page")
-    ap.add_argument("--tab", choices=TABS, action="append", help="only this tab (and what opens on it)")
+    ap.add_argument("--tab", choices=ALL_TABS, action="append", help="only this tab (and what opens on it)")
     ap.add_argument("--pages", action="store_true", help="each tab a screen at a time too (TAB-THEME-SIZE-p1.png...)")
     ap.add_argument("--demo", action="store_true", help="the README demo video's scenes (scripts/demo)")
     ap.add_argument("--reply", type=Path, metavar="FILE", help="what the chat answers, instead of a generic reply")
@@ -498,6 +589,8 @@ def main():
                     "(onboarding-STEP-THEME-SIZE.png; sizes: desktop unless given), from a --fresh demo watchlist")
     ap.add_argument("--width", choices=["standard", "wide", "full"], action="append",
                     help="with --onboarding: the page-width setting to take it at (standard unless given)")
+    ap.add_argument("--styles", action="store_true", help="Today (or --tab) in each of Settings → UI's styles "
+                    "(style-TAB-STYLE-THEME-SIZE.png; sizes: desktop unless given)")
     args = ap.parse_args()
     if args.logo:
         return logo(args.out, args.logo)
@@ -512,6 +605,9 @@ def main():
     if args.onboarding:
         return onboarding(args.config, args.out, tuple(args.theme or ("light", "dark")),
                           tuple(args.size or ("desktop",)), tuple(args.width or ("standard",)))
+    if args.styles:
+        return styles(args.config, args.out, tuple(args.theme or ("light", "dark")),
+                      tuple(args.size or ("desktop",)), tuple(args.tab or ("today",)))
     if args.demo:
         return demo(args.config, args.out, reply)
     sizes = tuple(args.size or ("wide", "desktop"))  # ultrawide and phone only when asked for

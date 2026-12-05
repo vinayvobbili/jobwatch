@@ -83,10 +83,12 @@ def test_display_settings(app, watchlist):
     assert (cfg.theme, cfg.width) == ("dark", "wide")
     assert app.get_settings({})["display"] == {"theme": "dark", "width": "wide"}
     assert yaml.safe_load(watchlist.read_text())["filters"]  # the rest of the watchlist is kept
-    app.post_settings({"display": {"gloss": False, "animations": False, "tips": False}})  # Settings → UI
+    app.post_settings({"display": {"style": "calm", "gloss": False, "animations": False, "tips": False}})  # the UI tab
     cfg = config.load(watchlist)
-    assert (cfg.mascot, cfg.gloss, cfg.animations, cfg.tips) == (True, False, False, False)
-    for bad, key in (({"theme": "sepia"}, "theme"), ({"width": "huge"}, "width"), ({"tips": "off"}, "tips")):
+    assert (cfg.style, cfg.mascot, cfg.gloss, cfg.animations, cfg.tips) == ("calm", True, False, False, False)
+    assert app.get_settings({})["display"]["style"] == "calm"
+    for bad, key in (({"theme": "sepia"}, "theme"), ({"width": "huge"}, "width"), ({"style": "loud"}, "style"),
+                     ({"tips": "off"}, "tips")):
         with pytest.raises(config.ConfigError, match=rf"display\.{key}"):
             app.post_settings({"display": bad})
     assert config.load(watchlist).theme == "system" and config.load(watchlist).tips is False  # the last good save

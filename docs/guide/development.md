@@ -91,6 +91,7 @@ chat with a canned reply (it needs
 `pip install playwright && python -m playwright install chromium`). `--headers` puts every tab's header (the mascot
 and its bubble at the top right, with a line for each one the headline runs into) on one contact sheet per size, and
 every pose of the mascot on another. `--brief` presses Play brief and shows it being read with this computer's voice.
+`--styles` takes Today (or `--tab`) in each of Settings → UI's styles and reports text a style made faint.
 `scripts/audio_samples.py OUTDIR` writes WAV files of Pip's sounds and of a
 made-up morning brief, to listen to after changing either.
 When a tab feels slow, `jobwatch timing` measures it: it makes each tab's API calls (what the page itself asks for)
