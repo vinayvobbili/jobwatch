@@ -146,6 +146,7 @@ from .score import (
 from .store import COMP_FIELDS, ENDED, HEALTH_FIELDS, MANUAL, OVER, STAGES, STATUSES, Store, closed_state
 from .watch import (
     MANY_ROLES,
+    BotCheck,
     Entry,
     _fits,
     asked_line,
@@ -207,6 +208,10 @@ UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", "
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
 EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
                 "list-mygreenhouse", "resume-score")
+
+
+# What the "posting-saved" event carries: the fields of a read's answer the page's card uses (afterRead)
+POSTING_SAVED = ("key", "said", "has_text", "saved", "scoring", "closed", "reopened", "not_scored")
 
 
 class ApiError(Exception):
@@ -665,6 +670,8 @@ class Solver:
         self._lock = threading.Lock()
         self._states: dict[str, dict] = {}
         self._thread: threading.Thread | None = None
+        self._cancel = threading.Event()  # set by cancel(): the running solve stops
+        self._line: Callable = challenge.progress_line
 
     @property
     def running(self) -> str:
@@ -672,16 +679,29 @@ class Solver:
         with self._lock:
             return next((e for e, s in self._states.items() if s["stage"] != "done"), "")
 
-    def start(self, entry: str) -> dict:
+    def start(self, entry: str, work: Callable | None = None, line: Callable = challenge.progress_line) -> dict:
+        """Start a solve. `work(cfg, cancel, tick)`, when given, is the solve (a posting's: post_posting_solve) and
+        returns the fields of its done state; else the board `entry` is solved. `line(stage, seconds)` words the
+        progress. One window at a time, whatever it is for."""
         with self._lock:
             if self._thread:
                 raise ApiError("A browser window is already open for a site's check: finish that one first.",
                                HTTPStatus.CONFLICT)
-            self._states[entry] = {"entry": entry, "stage": "opening", "seconds": 0.0,
-                                   "line": challenge.progress_line("opening", 0)}
-            self._thread = threading.Thread(target=self._run, args=(entry,), name="jobwatch-solve", daemon=True)
+            self._cancel = threading.Event()
+            self._line = line
+            self._states[entry] = {"entry": entry, "stage": "opening", "seconds": 0.0, "line": line("opening", 0)}
+            self._thread = threading.Thread(target=self._run, args=(entry, work), name="jobwatch-solve", daemon=True)
             self._thread.start()
             return dict(self._states[entry])
+
+    def cancel(self, entry: str) -> bool:
+        """Stop the solve of `entry` (its window closes, nothing is read); whether it was running."""
+        with self._lock:
+            s = self._states.get(entry)
+            if not (self._thread and s and s["stage"] != "done"):
+                return False
+            self._cancel.set()
+            return True
 
     def state(self, entry: str) -> dict | None:
         with self._lock:
@@ -694,29 +714,32 @@ class Solver:
 
     def _tick(self, entry: str, stage: str, seconds: float):
         with self._lock:
-            self._states[entry].update(stage=stage, seconds=round(seconds, 1),
-                                       line=challenge.progress_line(stage, seconds))
+            self._states[entry].update(stage=stage, seconds=round(seconds, 1), line=self._line(stage, seconds))
 
-    def _run(self, entry: str):
+    def _run(self, entry: str, work: Callable | None = None):
         done: dict = {"stage": "done", "ok": False}
+        tick = lambda stage, seconds: self._tick(entry, stage, seconds)  # noqa: E731
         try:
             cfg = self.app._cfg()
-            out = (self._solve or challenge.solve)(cfg, entry, tick=lambda stage, seconds: self._tick(entry, stage,
-                                                                                                    seconds), by="page")
-            done.update(ok=out.ok, said=out.said, jobs=out.jobs, new=out.new, seconds=round(out.seconds, 1))
-            if out.new:
-                self.app.score_in_background()
+            if work:
+                done.update(work(cfg, self._cancel, tick))
+            else:
+                out = (self._solve or challenge.solve)(cfg, entry, tick=tick, by="page")
+                done.update(ok=out.ok, said=out.said, jobs=out.jobs, new=out.new, seconds=round(out.seconds, 1))
+                if out.new:
+                    self.app.score_in_background()
         except (challenge.BrowserMissing, ValueError, ApiError) as e:
             done["said"] = str(e)
         except Exception as e:  # never take the page down
             done["said"] = f"The browser window stopped: {type(e).__name__}: {e}"
             uilog.say(f"jobwatch: solving {entry}'s check stopped: {type(e).__name__}: {e}")
-        try:
-            done["status"] = self.app._with_store(lambda cfg, store: failures.status(
-                entry, next((b.name or b.board for b in cfg.boards if b.entry == entry), entry),
-                store.board_checks().get(entry)))
-        except Exception:  # the card redraws from Activity's own answer
-            done["status"] = None
+        if not work:
+            try:
+                done["status"] = self.app._with_store(lambda cfg, store: failures.status(
+                    entry, next((b.name or b.board for b in cfg.boards if b.entry == entry), entry),
+                    store.board_checks().get(entry)))
+            except Exception:  # the card redraws from Activity's own answer
+                done["status"] = None
         with self._lock:
             self._states[entry].update(done)
             self._thread = None
@@ -1342,6 +1365,8 @@ class App:
                 # unless its posting is closed (got["not_scored"], from this read or an earlier one): nobody can
                 # apply to it. The check inside counts the score spared.
                 got["scoring"] = self.score_posted_in_background(got["key"], replaced=got["saved"])
+        # a card waiting for this posting from the person's own browser (it met a bot check) takes the answer
+        self.events.publish("posting-saved", {k: got[k] for k in POSTING_SAVED if k in got})
         self._publish_read_finished(got)
         return got
 
@@ -1787,6 +1812,41 @@ class App:
         if not state:
             raise ApiError(f"No browser window was opened for {entry or 'that board'}.", HTTPStatus.NOT_FOUND)
         return state
+
+    def post_posting_solve(self, body) -> dict:
+        """Read posting met a bot check: open the posting in a browser window of jobwatch's own, for the person to
+        pass the check there, then read it in that window and score it as Read posting does (challenge.read_posting).
+        Answers at once; GET /api/posting/solve?key= says how it goes, POST /api/posting/solve/cancel stops it. The
+        person's own browser is the other way (the extension's Save this posting: ext_posting's "posting-saved")."""
+        if why := challenge.missing():
+            raise ApiError(why, HTTPStatus.CONFLICT, code="no_browser")
+        key = self._with_store(lambda cfg, store: store.find(body.get("key") or "")[0].key)
+        url = str(body.get("url") or "").strip()  # the company's page given for the job, else its own link
+
+        def work(cfg, cancel, tick) -> dict:
+            out = challenge.read_posting(cfg, key, tick=tick, cancel=cancel, url=url)
+            done = {"ok": out.ok, "said": out.said, "seconds": round(out.seconds, 1), "key": key}
+            if out.ok:
+                got = self._with_store(lambda cfg, store: autofill.not_scored(
+                    store, {"key": key, "said": out.said, "has_text": True}))
+                got["scoring"] = self.score_posted_in_background(key, replaced=True)
+                self._publish_read_finished(got)
+                done.update(got, ok=True)
+            return done
+        return self.solver.start(f"posting:{key}", work, challenge.posting_line)
+
+    def get_posting_solve(self, q) -> dict:
+        """How a posting's solve goes: {entry, stage (opening, waiting, reading, done), seconds, line}, and when it is
+        done {ok, said} with, when it was read, what Read posting answers (has_text, scoring, not_scored)."""
+        key = (q.get("key") or [""])[0]
+        state = self.solver.state(f"posting:{key}")
+        if not state:
+            raise ApiError("No browser window was opened for that posting.", HTTPStatus.NOT_FOUND)
+        return state
+
+    def post_posting_solve_cancel(self, body) -> dict:
+        """Stop a posting's solve: its window closes and nothing is read."""
+        return {"cancelled": self.solver.cancel(f"posting:{body.get('key') or ''}")}
 
     def post_board_resume(self, body) -> dict:
         """Read a paused board again from the next check on."""
@@ -2566,9 +2626,12 @@ class App:
             job, _ = store.find(key)
             self.score_in_background()  # it may have text to score now (a closed job is left out of the line)
             offer = suggest.watch_offer(cfg, job, body.get("url"))
+            # the link was kept but its site answered with a bot check: the page offers to get past it
+            checked = not job.description.strip() and sources.CHALLENGED in "; ".join(said)
             return autofill.not_scored(store, {"key": key, "said": "; ".join(said),
                                                "has_text": bool(job.description.strip()),
-                                               **({"board_offer": offer} if offer else {})})
+                                               **({"board_offer": offer} if offer else {}),
+                                               **({"bot_check": True} if checked else {})})
         got = self._with_store(run)
         if got.pop("board", False):  # text was just read for a board job: asking for it is asking for its score
             got["scoring"] = self.score_posted_in_background(got["key"], replaced=True)
@@ -2586,6 +2649,8 @@ class App:
                 said = "Saved the pasted text; the job's link stays the board's"
             else:
                 said = read_text(store, job.key, url)
+        except BotCheck as e:  # the page offers to get past the check (post_posting_solve, or the person's browser)
+            raise ApiError(str(e), code="bot_check") from None
         except ValueError as e:
             raise ApiError(str(e)) from None
         # a job whose posting is closed or being checked is read but not scored (not_scored says why)
@@ -3432,6 +3497,9 @@ ROUTES = {
     ("POST", "/api/board/retry"): App.post_board_retry,
     ("POST", "/api/board/solve"): App.post_board_solve,
     ("GET", "/api/board/solve"): App.get_board_solve,
+    ("POST", "/api/posting/solve"): App.post_posting_solve,
+    ("GET", "/api/posting/solve"): App.get_posting_solve,
+    ("POST", "/api/posting/solve/cancel"): App.post_posting_solve_cancel,
     ("POST", "/api/board/resume"): App.post_board_resume,
     ("POST", "/api/board/pause"): App.post_board_pause,
     ("POST", "/api/board/remove"): App.post_board_remove,

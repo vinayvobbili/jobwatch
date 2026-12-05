@@ -254,6 +254,19 @@ What it can't do, honestly:
 - It needs Playwright and its Chromium: `pip install 'jobwatch[browser]' && python -m playwright install chromium`.
   Without them the button says so.
 
+**One posting behind a check.** When Read posting on a card meets a "prove you're human" check, the card says so and
+offers a way past it, beside Paste the text instead:
+
+- **Open in my browser** (first when the jobwatch browser extension is connected): the posting opens in a new tab of
+  your own browser, which most checks let through without asking. Pass the check there if it asks, then click the
+  extension's icon and press Save this posting. The card waits, counting the seconds, and fills in and scores the
+  job when the text arrives. Cancel stops the wait; after 5 minutes it gives up. The extension can't read another
+  site's page until you click its icon, so this one click is yours.
+- **Use a jobwatch window** (first without the extension): the posting opens in a browser window of jobwatch's own,
+  as for Solve in browser. Pass the check there; jobwatch reads the posting, closes the window and scores the job.
+  The card counts the seconds and has Cancel. One window at a time: other blocked cards wait their turn, so nothing
+  opens a stream of windows.
+
 Nothing is deleted without you: pausing only skips the board, and your `jobwatch.yaml` is never changed by it. The
 counts live in jobwatch's own database; `jobwatch fetch` lists failed, paused and resumed boards the same way.
 

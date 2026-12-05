@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New: **Read posting gets past a "prove you're human" check with you**. When a posting's site answers jobwatch with
+  a bot check, the card offers Open in my browser (the extension's Save this posting sends the text back, and the
+  card fills in and scores the job) or Use a jobwatch window (pass the check there; jobwatch reads the posting), with
+  the seconds counting and a Cancel. Paste the text instead stays. jobwatch never answers a check itself.
 - Fixed: **unticking a company in Today's Companies could do nothing for minutes**: the save waited behind a mailbox
   read or a board check, which held the same lock over their network work (and a restart lost it). A save now waits
   only for another write of the watchlist, and a check or mail read that adds a board reads the file afresh, so

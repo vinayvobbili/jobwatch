@@ -26,7 +26,8 @@ def page(description: str = TEXT) -> str:
 
 @pytest.fixture
 def pages(monkeypatch, web):
-    """Pages by address: sources.get_text serves them (robots.txt allows all), anything else is a 404."""
+    """Pages by address: sources.get_text serves them (robots.txt allows all), anything else is a 404. A page that is
+    an exception raises it (a bot check is sources.Refused)."""
     served = {OWN_PAGE: page()}
 
     def get(url, timeout=30):
@@ -34,6 +35,8 @@ def pages(monkeypatch, web):
             return ""
         if url not in served:
             raise sources.NotFound(url)
+        if isinstance(served[url], Exception):
+            raise served[url]
         return served[url]
 
     monkeypatch.setattr(sources, "get_text", get)
@@ -177,3 +180,36 @@ def test_read_text_takes_the_page_reader_as_get(app, pages):
         assert said.startswith("Read ") and "from globex.example" in said
     finally:
         store.close()
+
+
+def test_a_bot_check_is_named_so_the_page_offers_a_way_past_it(app, pages):
+    """The page keys on code bot_check to offer the person's own browser or a jobwatch window; a plain refusal (HTTP
+    403) is not one: no window helps there."""
+    key = add_board_job(app, OWN_PAGE)
+    pages[OWN_PAGE] = sources.Refused(f"{OWN_PAGE}: {sources.CHALLENGED}")
+    with pytest.raises(ApiError) as e:
+        app.post_posting({"key": key, "url": OWN_PAGE})
+    assert e.value.code == "bot_check" and "paste its text here instead" in str(e.value)
+    pages[OWN_PAGE] = sources.Refused(f"{OWN_PAGE}: HTTP 403")
+    with pytest.raises(ApiError) as e:
+        app.post_posting({"key": key, "url": OWN_PAGE})
+    assert e.value.code is None
+
+
+def test_the_extension_fills_a_board_job_from_its_own_page_past_a_bot_check(app, pages):
+    """Save this posting on the job's own page (opened in the person's browser after Read posting met a bot check)
+    gives the text-less board job that page's text, keeps its link, and tells a waiting card (posting-saved). A page
+    that only shares its company and title doesn't."""
+    key = add_board_job(app, OWN_PAGE)
+    pages[OWN_PAGE] = sources.Refused(f"{OWN_PAGE}: {sources.CHALLENGED}")
+    heard = app.events.subscribe()
+    other = {"page_url": "https://globex.example/job-detail/9999/", "company": "Globex",
+             "title": "Staff Python Engineer", "text": TEXT}
+    with pytest.raises(ValueError, match="comes from its board"):
+        app.ext_posting(other)
+    got = app.ext_posting({**other, "page_url": OWN_PAGE + "?source=careers"})
+    assert got["key"] == key and got["has_text"] and got["said"].startswith("Filled in from the page's text")
+    job = job_of(app, key)
+    assert job.url == OWN_PAGE and job.description.startswith("Build detection pipelines")
+    events = [heard.get_nowait() for _ in range(heard.qsize())]
+    assert ("posting-saved", key) in [(kind, data.get("key")) for kind, data in events]

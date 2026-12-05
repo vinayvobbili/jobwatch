@@ -524,6 +524,104 @@ def test_the_page_starts_a_solve_and_hears_how_it_goes(cfg, monkeypatch):
     assert done["status"]["challenge"]  # the fake read nothing: the board is still Blocked, and says so
 
 
+# -- one posting behind a check (Read posting met it): read_posting, and the page's endpoints
+
+POSTING_URL = f"{HOST}/en_US/careers/JobDetail/Senior-Firmware-Engineer/16180"
+
+
+def posting_job(cfg) -> str:
+    """A job from a VC fund's board with its link alone, to the made-up portal's posting."""
+    from jobwatch.models import Job
+
+    job = Job(source="vc", company="fund.example/jobs", id="initech-16180", title="Senior Firmware Engineer",
+              url=POSTING_URL, company_name="Initech")
+    store = Store(cfg.state)
+    try:
+        store.keep(job)
+        return job.key
+    finally:
+        store.close()
+
+
+def description(cfg, key) -> str:
+    store = Store(cfg.state)
+    try:
+        return store.find(key)[0].description
+    finally:
+        store.close()
+
+
+def test_a_posting_behind_a_check_is_read_once_the_person_passes_it(cfg, site, chromium, web):
+    key = posting_job(cfg)
+    stages = []
+    threading.Timer(1.0, site.passed.set).start()
+    out = challenge.read_posting(cfg, key, wait=30, tick=lambda stage, seconds: stages.append(stage), headless=True,
+                                 prepare=site.install)
+    assert out.ok, out.said
+    assert stages[0] == "opening" and "waiting" in stages and stages[-1] == "reading"
+    assert description(cfg, key).strip()
+    assert all(t for u, t in site.seen if "JobDetail" in u and u != POSTING_URL)  # read past the check only
+    assert challenge.profile_dir(cfg, "posting-careers.initech.example").is_dir()  # one profile per site
+
+
+def test_a_cancelled_posting_solve_reads_nothing(cfg, site, chromium, web):
+    key = posting_job(cfg)
+    cancel = threading.Event()
+    threading.Timer(1.0, cancel.set).start()
+    out = challenge.read_posting(cfg, key, wait=30, cancel=cancel, headless=True, prepare=site.install)
+    assert not out.ok and out.said.startswith("Stopped before the check was passed")
+    assert description(cfg, key) == ""
+
+
+def test_the_page_starts_a_posting_solve_cancels_it_and_hears_the_read(cfg, monkeypatch):
+    """The solve state machine for one posting: opening, waiting (with the seconds), a Cancel reaching the work, done
+    with what Read posting answers; and one window at a time, whatever it is for."""
+    from jobwatch.web import ApiError, App
+
+    key = posting_job(cfg)
+    went, asked = threading.Event(), {}
+
+    def fake(cfg, key, tick, cancel, url):
+        asked["url"] = url
+        tick("waiting", 42.0)
+        went.wait(10)
+        if cancel.is_set():
+            return challenge.Outcome(key, False, "Stopped before the check was passed: nothing was read.")
+        store = Store(cfg.state)
+        try:
+            store.set_description(key, "Build firmware in C. " * 20)
+        finally:
+            store.close()
+        return challenge.Outcome(key, True, "Read 400 characters from careers.initech.example", seconds=50)
+
+    monkeypatch.setattr(challenge, "missing", lambda: "")
+    monkeypatch.setattr(challenge, "read_posting", fake)
+    app = App(cfg.path)
+    started = app.post_posting_solve({"key": key})
+    assert started["stage"] == "opening" and started["line"] == "Opening a browser window…"
+    for _ in range(100):
+        if app.get_posting_solve({"key": [key]})["stage"] == "waiting":
+            break
+        threading.Event().wait(0.02)
+    line = app.get_posting_solve({"key": [key]})["line"]
+    assert line.startswith("Waiting for you to pass the check in the window… 42 s")
+    with pytest.raises(ApiError, match="already open"):
+        app.post_board_solve({"entry": ENTRY})
+    assert app.post_posting_solve_cancel({"key": key}) == {"cancelled": True}
+    went.set()
+    app.solver.wait(10)
+    done = app.get_posting_solve({"key": [key]})
+    assert done["stage"] == "done" and not done["ok"] and done["said"].startswith("Stopped")
+    went.clear()
+    app.post_posting_solve({"key": key, "url": f"{HOST}/elsewhere"})
+    went.set()
+    app.solver.wait(10)
+    done = app.get_posting_solve({"key": [key]})
+    assert asked["url"] == f"{HOST}/elsewhere"
+    assert done["ok"] and done["has_text"] and done["key"] == key and "scoring" in done
+    assert app.post_posting_solve_cancel({"key": key}) == {"cancelled": False}  # nothing running
+
+
 def test_the_page_is_told_at_once_when_playwright_is_missing(cfg, monkeypatch):
     from jobwatch.web import ApiError, App
 

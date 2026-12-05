@@ -76,13 +76,13 @@ def token(cfg_state: Path, renew: bool = False) -> str:
 
 
 def _links(url: str) -> list[str]:
-    """The page's address and the posting's own link it may be kept under: without its query, its ending slash or
-    the form's last part."""
+    """The page's address and the posting's own link it may be kept under: without its query (with and without its
+    ending slash) or the form's last part."""
     p = urlparse(url.strip())
     if not p.scheme or not p.netloc:
         return []
     bare = p._replace(query="", fragment="").geturl().rstrip("/")
-    out = [url.strip(), bare]
+    out = [url.strip(), bare, bare + "/"]
     head, _, last = bare.rpartition("/")
     if last.lower() in FORM_PARTS:
         out.append(head)
@@ -630,6 +630,8 @@ def _posting(cfg: Config, store: Store, body: dict, get=None) -> dict:
                 said.append(moved)
             return _posted(store, store.find(job.key)[0], "; ".join(said), False, auto)
         if job.source != MANUAL:
+            if _own_page(store, job, links):
+                return _board_text(store, job, links, text, get, auto)
             raise ValueError(f"{job.display_company}: {job.title} comes from its board, which sets its link and text: "
                              "press Read posting on its card in jobwatch")
         read, gone = _read(links, get)
@@ -668,6 +670,27 @@ def _posting(cfg: Config, store: Store, body: dict, get=None) -> dict:
     job, _ = save_job(store, link, company, title, text, note=came, boards=cfg.boards, find_board=not later)
     return {**_posted(store, job, _said(job), True, auto), **({"find_on_board": True} if later else {}),
             **({"gone": gone} if gone else {})}
+
+
+def _own_page(store: Store, job: Job, links: list[str]) -> bool:
+    """Whether the page the person has open is this job's own link (or its posting on the board), not another page
+    that only shares its company and title."""
+    return any((m := match(store, link)) and m[0].key == job.key and m[2] in ("board", "link") for link in links)
+
+
+def _board_text(store: Store, job: Job, links: list[str], text: str, get, auto: str) -> dict:
+    """A job from a board with no posting text yet, whose own page the person has open (as when jobwatch's Read
+    posting met a bot check there and the person opened it in their own browser): the posting read from that link,
+    else the text the page showed. The job's link stays the board's."""
+    read, gone = _read(links, get)
+    if not (read or text):
+        raise ValueError("jobwatch can't read postings on that site: use Save this posting to jobwatch on the page")
+    store.set_description(job.key, read.description if read else text, read)
+    if not read:
+        store.add_note(job.key, "Posting text sent from the page you had open, by the browser extension")
+    gone = gone or (not read and _gone(text)) or ""
+    said = _said(read) if read else "Filled in from the page's text"
+    return {**_posted(store, store.find(job.key)[0], said, False, auto), **({"gone": gone} if gone else {})}
 
 
 def find_on_board(cfg: Config, store: Store, key: str, get=None, page=None) -> str:

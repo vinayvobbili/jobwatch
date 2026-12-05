@@ -1856,6 +1856,21 @@ input[type=url]:focus { outline: none; border-color: var(--accent); box-shadow: 
 .post-form label { margin: 4px 0 0; }
 .post-offer { flex-basis: 100%; display: grid; gap: 8px; }
 .post-offer:empty { display: none; }
+/* Read posting met a bot check (botCheckPass): the way past it, then the wait with its seconds and Cancel */
+.bot-pass { display: grid; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+  border-top: 2px solid var(--accent); background: var(--panel-solid); font-size: 13.5px; line-height: 1.45; }
+.bot-head { display: flex; gap: 10px; align-items: flex-start; }
+.bot-ico { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  color: var(--accent); background: var(--accent-soft); }
+.bot-head b { color: var(--accent); }
+.bot-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.bot-wait { display: grid; gap: 6px; }
+.bot-acts[hidden], .bot-wait[hidden] { display: none; }
+.bot-line { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.bot-line .busy-spin { color: var(--accent); }
+.bot-line .busy-note { display: inline-flex; gap: 8px; align-items: center; }
+.bot-progress { font-variant-numeric: tabular-nums; }
+.bot-hint { font-size: 12.5px; color: var(--muted); }
 .post-msg { flex-basis: 100%; font-size: 13.5px; line-height: 1.45; padding: 8px 12px; border-radius: 10px; color: var(--bad);
   border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); background: color-mix(in srgb, var(--bad) 9%, transparent); }
 .post-msg[data-tone=ok] { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent);
@@ -6627,6 +6642,12 @@ function listenForEvents() {
     cardNote(d.key, d.text);
     redrawUnscored([d.key], { [d.key]: { unscored: { code: d.code, text: d.text } } });
   });
+  // A posting the extension's Save this posting sent from the person's own browser: a card waiting on it (it met a bot
+  // check, botCheckPass) takes the answer
+  es.addEventListener("posting-saved", e => {
+    const d = JSON.parse(e.data);
+    POSTING_WAITERS.get(d.key)?.(d);
+  });
 }
 // Under the ring: the model that made the score and where it ran ("Sonnet 5.5 · agy", "Qwen3.5-9B · local"). A score
 // is never made again on its own, a fallback's included: `jobwatch score --rescore` does that when asked.
@@ -7651,6 +7672,11 @@ function postingControls(job, done) {
       button.replaceChildren(saved);
       say(`${saved}. ${r.said}`, "ok");
       toast(readToast(r));
+      if (r.bot_check) {  // the link was kept, but its site asks visitors to prove they are human: offer to get past it
+        POSTING_HELD.delete(job.key);
+        if (body.url) job.url = body.url.trim();
+        return botCheckPass(job, offerBox, done, say);
+      }
       if (!r.board_offer) return void setTimeout(() => finish(r), SAVED_SHOWN_MS);
       // The link names the company's unwatched board: offer to watch it here, and change the card when they're done
       const o = r.board_offer;
@@ -7665,6 +7691,7 @@ function postingControls(job, done) {
       toast(text);
       button.disabled = false;
       button.replaceChildren(...idle);
+      if (e.code === "bot_check") botCheckPass(job, offerBox, done, say, body.url);
     }
   };
   const read = !offer.direct ? null : h("button", { class: "btn primary", title: `Read the posting at ${new URL(job.url).hostname.replace(/^www\./, "")}` +
@@ -7690,6 +7717,93 @@ function postingControls(job, done) {
     (url || text).focus();
   };
   return [offer.browser ? readButton(job, (r) => done(r, "extension")) : read, open, msg, offerBox];
+}
+
+// Read posting met a bot check ("prove you are human"): the card offers to get past it, and reads the posting then.
+// jobwatch never answers a check itself: the person does, in one of two places.
+//  - Their own browser, where the posting usually opens without a fuss (a real browser passes most checks unseen). The
+//    extension can't read a company's page by itself (it has no access to other sites), so the person clicks its icon
+//    there and presses Save this posting; the server's "posting-saved" event fills this card in. Needs the extension,
+//    and the job's own link (the page is matched to the job by it).
+//  - A browser window of jobwatch's own (POST /api/posting/solve, asked how it goes each second): the way without the
+//    extension, or when the person prefers it. Some sites' checks don't let a program-driven browser through.
+// One window at a time (the server's Solver): many blocked cards never open a stream of windows. Paste the text stays.
+const POSTING_WAITERS = new Map();  // job key -> what to do when its posting comes from the person's own browser
+const OWN_BROWSER_WAIT_S = 300;     // as long as jobwatch's own window waits (challenge.WAIT)
+function botCheckPass(job, box, done, say, given = "") {
+  const url = (given || "").trim() || job.url;
+  let host;
+  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { return; }
+  // the person's browser can send the text back only through the extension, and only for the job's own link
+  const bridge = document.documentElement.dataset.jobwatchBridge === "1" && url === job.url;
+  const status = h("div", { class: "bot-wait", role: "status", hidden: true });
+  const mine = h("button", { class: bridge ? "btn primary" : "btn", type: "button",
+    title: bridge ? "Opens the posting in a new tab of your browser. Pass the check there if it asks, then click the jobwatch " +
+      "extension's icon and press Save this posting: this card fills in and the job is scored."
+      : "Opens the posting in a new tab of your browser. With the jobwatch browser extension its text comes back by itself; " +
+      "without it, copy the text from there into Paste the text instead." }, icon("external", 13), "Open in my browser");
+  const own = h("button", { class: bridge ? "btn" : "btn primary", type: "button",
+    title: "Opens the posting in a browser window of jobwatch's own (not your browser). Pass the check there, then jobwatch " +
+      "reads the posting, closes the window and scores the job." }, icon("lock", 13), "Use a jobwatch window");
+  const acts = h("div", { class: "bot-acts" }, bridge ? [mine, own] : [own, mine]);
+  const panel = h("div", { class: "bot-pass" },
+    h("div", { class: "bot-head" }, h("span", { class: "bot-ico" }, icon("lock", 16)),
+      h("span", {}, h("b", {}, host), " asks visitors to prove they are human. Pass its check yourself and jobwatch reads the posting then.")),
+    acts, status);
+  fill(box, panel);
+  // the waiting line: a spinner, the words and the seconds, a hint under it, and Cancel
+  const waiting = (line, hint, cancel) => {
+    acts.hidden = true;
+    say("");
+    const note = typeof line === "string" ? busyNote(line, { since: Date.now() }) : line;
+    fill(status, h("div", { class: "bot-line" }, typeof line === "string" ? h("span", { class: "busy-spin", "aria-hidden": "true" }) : null, note), hint ? h("div", { class: "bot-hint" }, hint) : null,
+      h("div", {}, h("button", { class: "btn ghost", type: "button", onclick: cancel }, icon("x", 13), "Cancel")));
+    status.hidden = false;
+    return note;
+  };
+  const back = (error) => {  // to the offer again, with what went wrong under it until the next try
+    POSTING_HELD.delete(job.key);
+    status.hidden = true;
+    fill(status);
+    acts.hidden = false;
+    if (error) say(error, "error");
+  };
+  const read = (r, how) => {  // the posting is saved: the card changes as after any Read posting
+    toast(readToast(r));
+    releasePosting(job.key, () => done(r, how));
+  };
+  mine.onclick = () => {
+    window.open(url, "_blank", "noopener");
+    if (!bridge) return say(`Opened ${host} in a new tab. Copy the posting's text from there into Paste the text instead.`, "ok");
+    holdPosting(job.key);
+    let timer = 0;
+    const end = () => { POSTING_WAITERS.delete(job.key); clearTimeout(timer); note.stop?.(); };
+    const note = waiting("Waiting for the posting from your browser…",
+      `On ${host}'s tab: pass the check if it asks, then click the jobwatch icon and press Save this posting.`,
+      () => { end(); back(""); });
+    timer = setTimeout(() => { end(); back(`Nothing came from your browser in ${OWN_BROWSER_WAIT_S / 60} minutes, so nothing was read. Try again, or paste the text instead.`); },
+      OWN_BROWSER_WAIT_S * 1000);
+    POSTING_WAITERS.set(job.key, r => { end(); read(closedRead(r), "extension"); });
+  };
+  own.onclick = async () => {
+    let s;
+    try { s = await api("/api/posting/solve", { key: job.key, ...(url !== job.url ? { url } : {}) }); }
+    catch (e) { return back(e.message); }
+    holdPosting(job.key);
+    const line = h("span", { class: "bot-progress" }, s.line);
+    waiting(h("span", { class: "busy-note" }, h("span", { class: "busy-spin", "aria-hidden": "true" }), line),
+      "jobwatch only watches the window: whatever the check asks, you do it there.",
+      () => api("/api/posting/solve/cancel", { key: job.key }).catch(() => {}));
+    try {
+      while (s.stage !== "done") {
+        await new Promise(r => setTimeout(r, 1000));
+        s = await api(`/api/posting/solve?key=${encodeURIComponent(job.key)}`);
+        line.textContent = s.line;
+      }
+    } catch (e) { return back(e.message); }
+    if (!s.ok) return back(s.said);
+    read(s, "window");
+  };
 }
 
 // A job from a LinkedIn alert: opens its LinkedIn page in a new tab (jobwatch never reads linkedin.com itself). There,

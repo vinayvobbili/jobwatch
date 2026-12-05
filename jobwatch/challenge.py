@@ -523,6 +523,89 @@ def solve(cfg: Config, name: str, wait: float = WAIT, tick: Tick | None = None, 
                    jobs=report.jobs, new=len(report.new), waited=waited, seconds=since(), asked=asked, **traced)
 
 
+MIN_TEXT = 200  # characters a window's page must show to be taken as the posting's text (as the extension asks)
+
+_PAGE_TEXT = "() => document.body ? document.body.innerText : ''"
+
+
+def posting_line(stage: str, seconds: float, wait: float = WAIT) -> str:
+    """What a card says while a posting's solve runs."""
+    s = int(seconds)
+    if stage == "waiting":
+        return f"Waiting for you to pass the check in the window… {s} s (it gives up after {int(wait // 60) or 1} min)"
+    if stage == "reading":
+        return f"Reading the posting in the window… {s} s"
+    return "Opening a browser window…"
+
+
+def read_posting(cfg: Config, key: str, wait: float = WAIT, tick: Tick | None = None,
+                 cancel: threading.Event | None = None, headless: bool = False,
+                 prepare: Callable | None = None, url: str = "") -> Outcome:
+    """One job's posting, whose site answered Read posting with a bot check: its link (or `url`, the company's page
+    the person gave for it) opened in a browser window of
+    jobwatch's own (a profile per site, so a clearance there helps the site's next posting), waited on for up to
+    `wait` seconds while the person passes the check, then read there as Read posting reads it (watch.read_text,
+    through the window), else the text the page shows a visitor. The job's link never changes. `cancel` set (the
+    card's Cancel) closes the window and reads nothing. Saves the text; scoring is the caller's (it is the page's).
+    Raises BrowserMissing without Playwright or its Chromium, KeyError for a job jobwatch doesn't have."""
+    from .watch import read_text
+
+    tick = tick or (lambda stage, seconds: None)
+    started = time.monotonic()
+    since = lambda: time.monotonic() - started  # noqa: E731
+    store = store_for(cfg)
+    try:
+        job, _ = store.find(key)
+    finally:
+        store.close()
+    url, who = (url.strip() or job.url or "").split("#")[0], f"{job.display_company}: {job.title}"
+    if job.description.strip():
+        return Outcome(key, True, f"{who} already has its posting text", seconds=since())
+    host = urlparse(url).netloc.lower()
+    if not host:
+        return Outcome(key, False, f"{who} has no link to open: paste its text instead.", seconds=since())
+    stop = cancel or threading.Event()
+
+    def ticking(stage: str, seconds: float):
+        if stop.is_set():
+            raise Stopped("cancelled")
+        tick(stage, seconds)
+    stopped = "Stopped before the check was passed: nothing was read. Try again, or paste the text instead."
+    tick("opening", 0.0)
+    with Browser(profile_dir(cfg, f"posting-{host}"), headless=headless, prepare=prepare) as browser:
+        try:
+            browser.call(lambda page: _open(page, url))
+            took = browser.call(lambda page: _wait_clear(page, stop, wait, ticking, started))
+        except sources.SourceError as e:
+            return Outcome(key, False, f"Couldn't open the posting in the window: {str(e).removeprefix(f'{url}: ')}",
+                           seconds=since(), error=str(e))
+        except Stopped:
+            return Outcome(key, False, stopped, seconds=since())
+        if took is None:
+            return Outcome(key, False, f"Gave up after {int(wait // 60) or 1} min: the window still showed the "
+                           "site's check, so nothing was read. Try again, or paste the text instead.",
+                           waited=since(), seconds=since())
+        tick("reading", since())
+        try:
+            shown = browser.call(lambda page: page.evaluate(_PAGE_TEXT)) or ""
+        except Exception:  # the window was closed as it was read: the posting's own read below may still work
+            shown = ""
+        store = store_for(cfg)
+        try:
+            try:
+                said = read_text(store, key, url, browser.get)
+            except ValueError as e:  # the site's posting isn't readable as data: what the page shows a visitor is
+                gone = store.find(key)[1].get("closed")  # its page is gone (404 or 410): no page text stands in
+                if gone or len(shown.strip()) < MIN_TEXT or sources.challenge_page(shown):
+                    return Outcome(key, False, str(e), waited=took, seconds=since(), asked=browser.asked)
+                store.set_description(key, shown.strip())
+                said = f"Read {len(shown.strip()):,} characters from the page in the window; the job's link stays"
+            store.add_note(key, f"Posting read in a jobwatch browser window, past {host}'s check")
+        finally:
+            store.close()
+    return Outcome(key, True, said, waited=took, seconds=since(), asked=browser.asked)
+
+
 def read_nothing(who: str, careers: str, seen: int, asked: list[dict], base: str = "") -> str:
     """What a solve says when the window got past the check but the board listed no jobs: never a success, since an
     empty board, a list in a place this source doesn't read and a page that wasn't let in all look the same. `seen`

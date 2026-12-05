@@ -1165,6 +1165,17 @@ def _host(url: str) -> str:
     return urlparse(url if "//" in url else f"https://{url}").netloc.lower().removeprefix("www.")
 
 
+class BotCheck(ValueError):
+    """read_text's failure when the posting's site answered with a bot check ("prove you are human"): a person can
+    pass it, in their own browser (the extension's Save this posting) or in a window of jobwatch's own
+    (challenge.read_posting), and the posting is read then."""
+
+
+def is_bot_check(e: Exception) -> bool:
+    """Whether a read failed on a bot check a person can pass, not a plain refusal (HTTP 403, robots.txt)."""
+    return isinstance(e, sources.Refused) and sources.CHALLENGED in str(e)
+
+
 def read_text(store: Store, key: str, url: str, get=None) -> str:
     """Give a job from a board that has no posting text (a VC portfolio board lists a job with its link alone) the
     text of the posting at `url`: a supported board's posting, else a page that carries the job as schema.org
@@ -1196,8 +1207,10 @@ def read_text(store: Store, key: str, url: str, get=None) -> str:
         raise ValueError(f"Couldn't read the posting for {who} from {host}: its page is gone (404 or 410), so the "
                          "job looks closed and is not scored. Paste its text here if it is still open.") from e
     except sources.SourceError as e:
-        raise ValueError(f"Couldn't read the posting for {who} from {host}: {str(e).removeprefix(f'{url}: ')}. "
-                         "Paste its text here instead.") from None
+        why = f"Couldn't read the posting for {who} from {host}: {str(e).removeprefix(f'{url}: ')}. "
+        if is_bot_check(e):
+            raise BotCheck(why + "Get past the check to read it, or paste its text here instead.") from None
+        raise ValueError(why + "Paste its text here instead.") from None
     if not posting.description.strip():
         raise ValueError(f"The page at {host} has no posting text for {who}. Paste the text here instead.")
     store.set_description(key, posting.description, posting)
