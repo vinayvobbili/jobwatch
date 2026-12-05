@@ -2,8 +2,10 @@
 is a fake; all names and numbers are made up."""
 
 import json
+import subprocess
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
@@ -274,6 +276,16 @@ def test_score_again_offers_the_order_and_holds_claude_to_the_caps(watchlist, se
     offered = {(c["backend"], c["model"]): c for c in got["choices"]}
     assert all((s["backend"], s["model"]) in offered for s in got["order"])
     assert "daily cap" in offered["claude", got["order"][0]["model"]]["paused"]
+
+
+def test_the_never_send_check_counts_patterns_and_shows_none(tmp_path):
+    (tmp_path / "never.txt").write_text("# made up\nproject bluefin\nre:(unclosed\n")
+    script = Path(__file__).parents[1] / "scripts" / "check_never_send.py"
+    run = subprocess.run([sys.executable, str(script), str(tmp_path / "never.txt")], capture_output=True, text=True)
+    assert run.returncode == 1 and "line 3" in run.stdout and "unclosed" not in run.stdout
+    (tmp_path / "never.txt").write_text("project bluefin\n")
+    run = subprocess.run([sys.executable, str(script), str(tmp_path / "never.txt")], capture_output=True, text=True)
+    assert run.stdout.strip() == "Accepted: 1 pattern"
 
 
 def test_a_claude_reply_cut_short_still_counts(monkeypatch):
