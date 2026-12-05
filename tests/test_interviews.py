@@ -271,7 +271,7 @@ def test_page_has_an_interviews_tab(server):
     """Interviews coming up are a tab of their own, a card opens the job's details, and sheets open in a new tab."""
     page = request(server, "GET", "/")[1].decode()
     assert '<button data-tab="interviews">Interviews<span id="ivcount"></span></button>' in page
-    assert '"today", "interviews", "queue"' in page and "interviews: renderInterviews" in page
+    assert '"applied", "interviews",' in page and "interviews: renderInterviews" in page
     assert '"/api/interviews"' in page and "openDetails(iv.key)" in page
     assert "sheetChip(j, j.sheets_base)" in page and "sheetChip(iv, d.sheets_base)" in page
 

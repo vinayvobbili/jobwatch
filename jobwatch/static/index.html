@@ -70,6 +70,8 @@ nav button { background: none; border: 0; color: var(--muted); padding: 6px 14px
   font: inherit; font-weight: 550; cursor: pointer; display: flex; align-items: center; gap: 6px;
   transition: color .15s, background .15s; }
 nav button:hover { color: var(--text); }
+nav#tabs button .ico { flex: none; color: var(--tab-ico, currentColor); opacity: .8; transition: opacity .15s; }
+nav#tabs button:hover .ico, nav#tabs button.on .ico { opacity: 1; }
 nav button.on { color: var(--text); background: var(--panel-solid); box-shadow: 0 1px 3px rgba(20, 26, 46, .12); }
 /* the open tab gets a gradient underline that sweeps in */
 nav button { position: relative; }
@@ -2347,6 +2349,10 @@ table.apps .src-cell .origin { margin: 0; }
   60% { transform: translate(-50%, -3px) scale(1.03); } }
 .overlay { position: fixed; inset: 0; background: rgba(8, 10, 20, .5); backdrop-filter: blur(4px);
   display: none; z-index: 10; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto; }
+/* While any dialog is open the page behind holds still (syncDialogs sets the class; the stable scrollbar gutter keeps it
+   from shifting), and a pane inside a dialog that reaches its end never hands the wheel on to what is under it. */
+@media screen { html.dialog-open { overflow: hidden; } }  /* (a printed dialog still runs on to every page) */
+.overlay, .overlay * { overscroll-behavior: contain; }
 .dialog { background: var(--panel-solid); border: 1px solid var(--line); border-radius: 20px; max-width: 780px;
   width: 100%; padding: 22px 24px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .5); animation: rise .3s both; }
 .posting { white-space: pre-wrap; font-size: 14px; max-height: 60vh; overflow-y: auto; border-top: 1px solid
@@ -3726,13 +3732,13 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
 .ins-bars button { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
   border: 0; background: none; padding: 0; cursor: pointer; position: relative; font: inherit; color: inherit; }
 .ins-bars .ins-b { width: 100%; max-width: 46px; border-radius: 6px 6px 2px 2px; background: var(--gloss-sheen), var(--bc, var(--grad));
-  box-shadow: var(--gloss-edge); transform-origin: bottom; animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; }
+  box-shadow: var(--gloss-edge); transform-origin: bottom; animation: ins-grow .6s cubic-bezier(.2, .7, .2, 1) both; }
 .ins-bars .ins-b.zero { background: color-mix(in srgb, var(--muted) 22%, transparent); box-shadow: none; }
 .ins-bars .ins-b.young { background: repeating-linear-gradient(135deg, var(--bc) 0 6px, color-mix(in srgb, var(--bc) 35%, transparent) 6px 11px); }
 .ins-bars .v { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ins-bars button:hover .ins-b:not(.zero) { filter: brightness(1.1); }
 .ins-bars button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-@keyframes rise { from { transform: scaleY(0); } }
+@keyframes ins-grow { from { transform: scaleY(0); } }  /* (its own name: "rise" is every card's and dialog's) */
 .ins-axis { display: flex; gap: 3px; margin-top: 6px; font-size: 11.5px; color: var(--muted); }
 .ins-axis span { flex: 1 1 0; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ins-axis.ends { justify-content: space-between; } .ins-axis.ends span { flex: none; }
@@ -3951,10 +3957,12 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
    draws the tabs a little closer, and a window too narrow for one row gives them a row of their own. */
 .brand, #fetchBtn { flex: none; white-space: nowrap; }
 @media (min-width: 761px) and (max-width: 1380px) { .bar { padding-inline: 20px; gap: 12px; } nav#tabs button { padding-inline: 9px; } }
-@media (min-width: 761px) and (max-width: 1180px) {
+@media (min-width: 1541px) and (max-width: 1700px) { nav#tabs button { padding-inline: 7px; gap: 5px; } }
+@media (min-width: 1441px) and (max-width: 1540px) { nav#tabs button { padding-inline: 5px; gap: 4px; font-size: 13.5px; } }
+@media (min-width: 761px) and (max-width: 1440px) {
   .bar { flex-wrap: wrap; row-gap: 8px; }
   nav#tabs { order: 3; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
-  nav#tabs button { flex: 1 0 auto; justify-content: center; }
+  nav#tabs button { flex: 1 0 auto; justify-content: center; padding-inline: 5px; gap: 4px; }  /* (icons and names fit) */
 }
 /* PROD AND DEV (docs/guide/prod-and-dev.md). Any page but the live one (dev, a test copy, a demo, a plain page beside
    prod: data-role="dev") has an amber strip across the top, always in view, so it is never taken for the real page;
@@ -4003,14 +4011,14 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
       </svg><span>job<b>watch</b></span></span>
     <nav id="tabs">
       <button data-tab="today">Today</button>
-      <button data-tab="interviews">Interviews<span id="ivcount"></span></button>
       <button data-tab="queue">Queue<span id="qcount"></span></button>
       <button data-tab="applied">Applications<span id="duecount"></span></button>
-      <button data-tab="insights">Insights</button>
+      <button data-tab="interviews">Interviews<span id="ivcount"></span></button>
+      <button data-tab="referrals">Referrals</button>
       <button data-tab="company">Company</button>
       <button data-tab="comps">Comps</button>
-      <button data-tab="referrals">Referrals</button>
       <button data-tab="skills">Skills</button>
+      <button data-tab="insights">Insights</button>
       <button data-tab="activity">Activity</button>
       <button data-tab="settings">Settings</button>
     </nav>
@@ -4382,6 +4390,10 @@ const ICONS = {
   trenddown: "M23 18l-9.5-9.5-5 5L1 6M17 18h6v-6",
   link: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
   linkedin: "M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6zM2 9h4v12H2zM4 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  // the tab bar's
+  sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42",
+  pulse: "M22 12h-4l-3 9L9 3l-3 9H2",
+  sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
 };
 function icon(name, size = 15) {
   const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
@@ -9995,13 +10007,38 @@ const allDialogs = () => [...document.querySelectorAll(".overlay")];
 const openDialogs = () => allDialogs().filter(o => o.style.display === "flex");
 const levelOf = o => +o.dataset.level || 0;
 const topDialog = () => { syncDialogs(); return openDialogs().reduce((top, o) => !top || levelOf(o) >= levelOf(top) ? o : top, null); };
+const watchedDialogs = new WeakSet();
 function syncDialogs() {
   const open = openDialogs();
   for (const o of allDialogs()) {
+    // one shown or hidden by its style, without leaving the body, is seen too
+    if (!watchedDialogs.has(o)) { watchedDialogs.add(o); dialogWatch.observe(o, { attributes: true, attributeFilter: ["style"] }); }
     if (!open.includes(o)) { delete o.dataset.level; o.style.zIndex = ""; }
     else if (!o.dataset.level) { o.dataset.level = String(++dialogLevel); o.style.zIndex = o.dataset.level; }
   }
+  // the page behind is locked from the first dialog's opening until the last one closes
+  document.documentElement.classList.toggle("dialog-open", open.length > 0);
 }
+// The wheel over a part of the top dialog that doesn't scroll (its header or footer, or its backdrop) scrolls the
+// dialog's own scroll area, the tallest pane in it that scrolls; the page behind never moves (html.dialog-open).
+const scrollsY = el => el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY);
+const dialogPane = new WeakMap();
+document.addEventListener("wheel", e => {
+  const top = !e.ctrlKey && e.deltaY && topDialog();
+  if (!top) return;
+  for (let el = e.target; el instanceof Element; el = el.parentElement) {
+    if (scrollsY(el)) return;  // it scrolls itself
+    if (el === top) break;
+  }
+  let pane = dialogPane.get(top);
+  if (!pane || !top.contains(pane) || !scrollsY(pane)) {
+    pane = [...top.querySelectorAll("*")].filter(scrollsY).sort((a, b) => b.clientHeight - a.clientHeight)[0];
+    if (pane) dialogPane.set(top, pane);
+  }
+  if (!pane) return;
+  pane.scrollTop += e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? pane.clientHeight : 1);
+  e.preventDefault();
+}, { passive: false });
 const dialogWatch = new MutationObserver(syncDialogs);
 dialogWatch.observe(document.body, { childList: true });
 dialogWatch.observe(document.getElementById("overlay"), { attributes: true, attributeFilter: ["style"] });
@@ -17997,9 +18034,20 @@ function go(name) {
     : name === "applied" && pathOfView(appView) ? "/" + pathOfView(appView) : ""));
   return render();
 }
-for (const b of document.querySelectorAll("#tabs button")) b.onclick = () => go(b.dataset.tab);
+// Each tab's icon and colour, before its name (decorative: icon() is aria-hidden). Queue, Interviews, Referrals and Company
+// reuse the icon their tab's actions have elsewhere (Open the Queue, the brief's interviews, people you know, the company).
+const TAB_ICONS = { today: ["sun", "--tip-orange"], queue: ["bookmark", "--tip-teal"], applied: ["note", "--tip-sky"],
+  interviews: ["calendar", "--tip-violet"], referrals: ["users", "--tip-rose"], company: ["building", "--tip-indigo"],
+  comps: ["dollar", "--tip-green"], skills: ["award", "--warn"], insights: ["pie", "--accent-2"], activity: ["pulse", ""],
+  settings: ["sliders", ""] };
+for (const b of document.querySelectorAll("#tabs button")) {
+  const [name, color] = TAB_ICONS[b.dataset.tab] || [];
+  if (name) b.prepend(icon(name, 15));
+  if (color) b.style.setProperty("--tab-ico", `var(${color})`);
+  b.onclick = () => go(b.dataset.tab);
+}
 listenForEvents();
-const TABS = ["today", "interviews", "queue", "applied", "insights", "company", "comps", "referrals", "skills", "activity", "settings"];
+const TABS = ["today", "queue", "applied", "interviews", "referrals", "company", "comps", "skills", "insights", "activity", "settings"];
 window.addEventListener("hashchange", () => {
   const to = pageOfHash(location.hash, TABS);
   if (!to || !settings) return;

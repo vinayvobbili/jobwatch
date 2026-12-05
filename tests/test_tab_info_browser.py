@@ -196,6 +196,25 @@ def test_it_sits_on_the_dialog_stack_and_escape_closes_only_the_top_one(opened):
     expect(page.locator(DIALOG)).to_have_count(0)
 
 
+def test_the_wheel_over_a_dialog_never_scrolls_the_page_behind(opened):
+    """A bug that reached the user: wheeling past the end of a modal scrolled the page under it."""
+    page = opened(viewport={"width": 1280, "height": 700})
+    info(page, "today")
+    page.evaluate(f"document.querySelector('{DIALOG}').append(Object.assign(document.createElement('div'),"
+                  " { style: 'height:3000px' })); document.body.append(Object.assign(document.createElement('div'),"
+                  " { style: 'height:4000px' })); window.scrollTo(0, 300)")  # a tall dialog on a tall page, scrolled
+    assert page.evaluate("window.scrollY") == 300
+    page.mouse.move(640, 400)
+    for _ in range(40):
+        page.mouse.wheel(0, 400)
+    page.wait_for_timeout(300)
+    assert page.evaluate("window.scrollY") == 300
+    page.keyboard.press("Escape")
+    expect(page.locator(DIALOG)).to_have_count(0)
+    page.mouse.wheel(0, 400)                                    # the last one closed: the page scrolls again
+    page.wait_for_function("window.scrollY > 300")
+
+
 def test_pressing_the_button_twice_opens_one_dialog(opened):
     page = opened()
     page.evaluate("openTabInfo('today'); openTabInfo('today')")

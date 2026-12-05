@@ -4,6 +4,13 @@
 
 - Fixed: `jobwatch ats` counted a name spelled out before its acronym twice ("Agent Development Kit (ADK)" gave "ADK"
   and a bare "Development Kit", which as a gap then matched any other kit). The acronym is the one keyword now.
+- Changed: **the tabs follow the job hunt, each with its own icon**: Today, Queue, Applications and Interviews, then
+  Referrals, Company, Comps and Skills to look things up, then Insights, Activity and Settings. Links to a tab work as
+  before. Up to 1440px wide the tabs have a row of their own, so the page never scrolls sideways.
+- Fixed: **scrolling over a dialog scrolled the page behind it** once the dialog reached its end. The page now holds
+  still while any dialog is open, and the wheel over a dialog's header scrolls the dialog.
+- Fixed: **dialogs and cards grew in from a sliver** after the Insights tab came in (its bars' animation had taken
+  the name of theirs), and the page was wider than a 1280 or 1440px window.
 - New: **must-haves you'd answer No to are flagged and left out of the picks**. A posting that requires what your own
   files say you lack (years managing people against `leadership.direct_reports: false`, a tool you have 0 years of,
   more years of a topic than you have, a degree above yours, an active clearance) shows the posting's line on its

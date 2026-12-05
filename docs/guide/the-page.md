@@ -230,8 +230,8 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   job-hunt tip that changes every 10 seconds, and after every two or three of those a short usage tip about the page
   ("Hover a score ring and press **Score again** to redo it with a model you pick."); each one is about the page only
   (never a terminal command) and quotes a control by its own label. A small grey label above each tip says which kind
-  it is, **Job hunt tip** or **Jobwatch usage tip**. It is the same panel on Today, Interviews, Queue, Applications, Company,
-  Comps, Referrals, Skills, Activity and Settings, and inside a dialog that loads (a job's details, a prep sheet, a mock
+  it is, **Job hunt tip** or **Jobwatch usage tip**. It is the same panel on Today, Queue, Applications, Interviews, Referrals,
+  Company, Comps, Skills, Insights, Activity and Settings, and inside a dialog that loads (a job's details, a prep sheet, a mock
   interview). A fast load never shows it, it stays at least a moment once it has appeared so it doesn't flicker, an
   error replaces it with the tab's own message and Retry, and a tab you have already seen opens on its last data with
   no panel. Where a tab asks for its data in parts (Today, the Queue, Activity) the bar moves as each part lands, and

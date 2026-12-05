@@ -156,7 +156,7 @@ def test_page_has_a_skills_tab(server):
     """Skills to build, with where to learn them, is a tab of its own, and a job's gap chips link to it."""
     page = request(server, "GET", "/")[1].decode()
     assert '<button data-tab="skills">Skills</button>' in page
-    assert '"skills", "activity", "settings"]' in page and "skills: renderSkills" in page
+    assert '"skills", "insights", "activity", "settings"]' in page and "skills: renderSkills" in page
     assert '"/api/skills"' in page and 'go("skills")' in page
 
 
