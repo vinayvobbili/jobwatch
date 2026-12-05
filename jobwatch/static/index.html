@@ -3296,6 +3296,7 @@ div.act .ico { flex: none; margin-top: 2px; color: var(--accent); }
 .settings-grid .lead { margin: 2px 0 8px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 2px 16px; align-items: start; }
 .fields .wide { grid-column: 1 / -1; }
+@media (min-width: 761px) { #set-ui .fields { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } }  /* Page width's three choices on one row */
 .fields .span3 { grid-column: span 3; }  /* only in a full-width card: it has 4 columns or more off a phone */
 .field > label { margin: 10px 0 4px; font-size: 13.5px; }
 .field .help, .card .help { color: var(--muted); font-size: 12.5px; line-height: 1.4; margin-top: 4px; }
