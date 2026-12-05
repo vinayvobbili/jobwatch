@@ -88,10 +88,12 @@ def test_display_settings(app, watchlist):
     assert (cfg.style, cfg.mascot, cfg.gloss, cfg.animations, cfg.tips) == ("calm", True, False, False, False)
     assert app.get_settings({})["display"]["style"] == "calm"
     for bad, key in (({"theme": "sepia"}, "theme"), ({"width": "huge"}, "width"), ({"style": "loud"}, "style"),
-                     ({"tips": "off"}, "tips")):
+                     ({"list": "grid"}, "list"), ({"tips": "off"}, "tips")):
         with pytest.raises(config.ConfigError, match=rf"display\.{key}"):
             app.post_settings({"display": bad})
     assert config.load(watchlist).theme == "system" and config.load(watchlist).tips is False  # the last good save
+    app.post_settings({"display": {"list": "table"}})  # Today's and the Queue's Cards/Table switch
+    assert config.load(watchlist).list_view == "table"
 
 
 def test_a_company_unticked_on_today_is_a_view_only(app, watchlist, web):

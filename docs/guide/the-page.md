@@ -196,6 +196,17 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   **Queue now**.
 - **Quick triage** on Today goes through the jobs one at a time, large, from the keyboard: Q queues, S skips, U
   undoes, the arrows step, D opens the details, O the posting, R reads a posting that has no text yet and F scores.
+- **Cards or a table:** the **Cards / Table** switch on Today and the Queue (or **Settings → UI → Lists**, saved as
+  `display: {list: table}`) shows the same jobs as a plain spreadsheet, under the same filters, search and sort
+  chips. Today's table lists **every match**, not only the picks, 200 rows at a time. Each column head sorts (press
+  again to reverse, a third time for the page's own order; picking a sort chip drops the column's). **Columns** picks
+  what shows (title, company, fit, pay, location, age and status to begin with; where, worth it, source, people,
+  department, skills and note too), kept in this browser with the sort. A title opens the job's details, and each row
+  has the card's actions as icons, with the same Undo. From the keyboard: ↑ and ↓ (or K and J) move between rows,
+  Enter opens one, Q queues, S skips, Z snoozes and, on the Queue, R removes. **CSV** downloads the rows listed, in
+  their order, with the columns shown and each posting's link; a cell that a spreadsheet would run as a formula gets
+  a `'` in front. Applications' own Cards / Table switch follows this setting until you press it there, and its
+  table has **Columns** and **CSV** too.
 - **Your data** is one folder on this computer (`~/.local/share/jobwatch`). `jobwatch backup` writes the database,
   what you sent with each application and the watchlist to a dated archive in a synced drive's folder (Google
   Drive, Dropbox or OneDrive, or `--dest`), keeping the newest 30; `jobwatch backup --install` runs it daily on a
@@ -218,7 +229,7 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   fewer gradients and glows; or Mono, a plain black-and-white page without Pip, pictures or confetti, where shapes and
   marks say what colour said: a strong fit score is a filled disc and a weak one is dashed, errors carry a warning
   sign), theme (system, light or dark),
-  width (standard, wide or full, for a big monitor), **Mascot** (Show or Hide Pip), **Mascot sounds** (On or Off),
+  width (standard, wide or full, for a big monitor), **Lists** (Cards or Table, see above), **Mascot** (Show or Hide Pip), **Mascot sounds** (On or Off),
   **Gloss** (the shine on buttons and cards), **Animations** (Off for a still page; your computer's reduce-motion
   setting stills it either way) and **Loading tips** (the rotating tips on loading panels). Style goes with light and
   dark and leaves the switches as you set them (Mono shows no Pip whatever Mascot says; Vivid or Calm brings Pip back

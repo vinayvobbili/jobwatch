@@ -112,6 +112,7 @@ display:                                  # the browser page
                                           # Today opens on; fit and pay unset or 0 are Any, posted unset is 7, 0 is Any
   age_decay: {grace_days: 7, per_day: 0.5, cutoff_days: 120}  # how age lowers a job in Best fit's order (the page guide)
   company: matches                        # a company's page: the open roles your filters pass, or all
+  list: cards                             # table: Today and the Queue as a plain table (sort, pick columns, CSV)
 pace:                                     # applications a day: counted on Today and the queue, never enforced
   daily: 3                                # 0 turns it off, for when job hunting is your full-time job
   max: 5                                  # from this many on, the rest can wait until tomorrow

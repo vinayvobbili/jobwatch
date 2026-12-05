@@ -27,8 +27,6 @@ facts file (--facts, YAML) gives what the mail says, and corrects a channel the 
 
 from __future__ import annotations
 
-import csv
-import io
 import json
 import random
 import re
@@ -42,7 +40,21 @@ from urllib.parse import urlparse
 
 import yaml
 
-from . import ats, degrees, levels, origin, portals, prep, prepare, reached, rolekinds, secretfields, sources, tailor
+from . import (
+    ats,
+    degrees,
+    levels,
+    origin,
+    portals,
+    prep,
+    prepare,
+    reached,
+    rolekinds,
+    secretfields,
+    sources,
+    tablecsv,
+    tailor,
+)
 from .config import Config
 from .localday import local_day
 from .package import MANIFEST, RESUME_SCORE, _safe, kind_of
@@ -637,16 +649,15 @@ CSV_COLUMNS = ("key", "company", "title", "status", "group", "reached", "intervi
 
 def to_csv(rows: list[dict]) -> str:
     """One line per application, every column the summary reads."""
-    out = io.StringIO()
-    w = csv.DictWriter(out, CSV_COLUMNS, extrasaction="ignore", lineterminator="\n")
-    w.writeheader()
+    lines = []
     for r in rows:
         k = r["knockouts"]
-        w.writerow({**r, "ats_score": r["ats"]["score"], "ats_keywords": r["ats"]["keywords"],
-                    "ats_file": r["ats"]["file"], "ats_why": r["ats"]["why"], "asks_years": k["years"],
-                    "asks_degree": k["degree"], "or_equivalent": k["or_equivalent"], "not_met": "; ".join(k["over"]),
-                    "screens": "; ".join(label for label, _ in k["screens"])})
-    return out.getvalue()
+        flat = {**r, "ats_score": r["ats"]["score"], "ats_keywords": r["ats"]["keywords"],
+                "ats_file": r["ats"]["file"], "ats_why": r["ats"]["why"], "asks_years": k["years"],
+                "asks_degree": k["degree"], "or_equivalent": k["or_equivalent"], "not_met": "; ".join(k["over"]),
+                "screens": "; ".join(label for label, _ in k["screens"])}
+        lines.append([flat.get(c) for c in CSV_COLUMNS])
+    return tablecsv.to_csv(CSV_COLUMNS, lines)
 
 
 _ICONS = {"ats": "🔑", "fit": "🧩", "resume_score": "📄", "posting_age": "📅"}

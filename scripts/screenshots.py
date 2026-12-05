@@ -30,6 +30,9 @@ mono made faint.
 
 --chat takes the floating Ask Pip panel: its greeting, thinking, a reply, moved, expanded and in mono.
 
+--table takes Today, Queue and Applications as tables (--width wide and --width full too), the Columns menu, and Today's
+table in calm and mono; it reports a table that scrolls sideways.
+
 The chat scenes show a canned reply (--reply FILE for your own): screenshots never call a model, and never
 check the boards.
 """
@@ -633,6 +636,55 @@ def chat_panel(config: Path, out: Path, themes=("light", "dark"), sizes=("deskto
     print(f"Wrote the chat panel's screenshots to {out}")
 
 
+TABLE_TABS = ("today", "queue", "applied")
+# In the page: the lists as tables, in this style, theme and page width, without saving any of it.
+AS_TABLE_JS = """d => { settings.display = { ...(settings.display || {}), list: "table" };
+  applyDisplay({ ...settings.display, ...d }); }"""
+
+
+def tables(config: Path, out: Path, themes=("light", "dark"), sizes=("laptop",), widths=("standard",),
+           tabs=TABLE_TABS):
+    """Today, Queue and Applications as tables (table-TAB-THEME-SIZE-WIDTH.png), then Today with the Columns menu open
+    and in the calm and mono styles. The watchlist stays as it is. A table or page scrolling sideways is reported."""
+    out.mkdir(parents=True, exist_ok=True)
+    folder = config.expanduser().resolve().parent
+    with serving(config) as url, sync_playwright() as p:
+        browser = p.chromium.launch()
+        for theme in themes:
+            for size in sizes:
+                w, h = SIZES[size]
+                page = browser.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
+                page.on("pageerror", lambda e: print(f"page error: {e}"))
+
+                def take(tab, width, style="vivid", name="", menu=False, page=page, theme=theme, at=f"{theme}-{size}"):
+                    open_tab(page, url, tab, settle=0)
+                    page.evaluate(AS_TABLE_JS, {"theme": theme, "width": width, "style": style})
+                    page.evaluate("t => go(t)", tab)
+                    page.wait_for_load_state("networkidle")
+                    page.wait_for_timeout(1200)
+                    if menu:
+                        page.locator(".sh-cols summary").click()
+                        page.wait_for_timeout(300)
+                    hide_folder(page, folder)
+                    page.screenshot(path=out / f"table-{name or tab}-{at}-{width}.png", animations="disabled")
+                    if over := sideways(page):
+                        print(f"{at}/{width}: {name or tab} scrolls sideways by {over}px")
+                    inner = page.evaluate("() => [...document.querySelectorAll('.apps-wrap')]"
+                                          ".map(e => e.scrollWidth - e.clientWidth).find(n => n > 0) || 0")
+                    if inner:
+                        print(f"{at}/{width}: {name or tab}'s table scrolls sideways by {inner}px")
+
+                for width in widths:
+                    for tab in tabs:
+                        take(tab, width)
+                take("today", widths[0], name="columns", menu=True)
+                for style in ("calm", "mono"):
+                    take("today", widths[0], style=style, name=style)
+                page.close()
+        browser.close()
+    print(f"Wrote the tables' screenshots to {out}")
+
+
 def _sheet(browser, shots, path: Path, width: int, columns: int):
     """The cut-outs ((theme, name, png) each) as one picture, each under its name, `columns` to a row."""
     cells = "".join(f'<figure><figcaption>{tab} · {theme}</figcaption><img src="data:image/png;base64,'
@@ -684,7 +736,10 @@ def main():
     ap.add_argument("--filters", action="store_true", help="the title and text filters in words: Settings' card and "
                     "Today's Filters dialog (filters-*-THEME-SIZE.png; sizes: desktop unless given)")
     ap.add_argument("--width", choices=["standard", "wide", "full"], action="append",
-                    help="with --onboarding or --filters: the page-width setting to take it at (standard unless given)")
+                    help="with --onboarding, --filters or --table: the page-width setting to take it at (standard "
+                    "unless given)")
+    ap.add_argument("--table", action="store_true", help="Today, Queue and Applications as tables, the Columns menu, "
+                    "calm and mono (table-TAB-THEME-SIZE-WIDTH.png; sizes: laptop unless given)")
     ap.add_argument("--styles", action="store_true", help="Today (or --tab) in each of Settings → UI's styles "
                     "(style-TAB-STYLE-THEME-SIZE.png; sizes: desktop unless given)")
     ap.add_argument("--chat", action="store_true", help="the floating chat panel: greeting, thinking, replied, "
@@ -706,6 +761,9 @@ def main():
     if args.styles:
         return styles(args.config, args.out, tuple(args.theme or ("light", "dark")),
                       tuple(args.size or ("desktop",)), tuple(args.tab or ("today",)))
+    if args.table:
+        return tables(args.config, args.out, tuple(args.theme or ("light", "dark")), tuple(args.size or ("laptop",)),
+                      tuple(args.width or ("standard",)), tuple(args.tab or TABLE_TABS))
     if args.chat:
         return chat_panel(args.config, args.out, tuple(args.theme or ("light", "dark")),
                           tuple(args.size or ("desktop",)), reply)

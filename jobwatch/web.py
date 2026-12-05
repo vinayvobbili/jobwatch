@@ -122,6 +122,7 @@ from . import (
     stories,
     storyfind,
     suggest,
+    tablecsv,
     tailor,
     timeline,
     uilog,
@@ -2915,6 +2916,17 @@ class App:
         span = "-".join(d for d in (start, end) if d)
         return rejections.to_csv(rows).encode("utf-8"), f"jobwatch-applications{'-' + span if span else ''}.csv"
 
+    def post_table_csv(self, body) -> dict:
+        """The rows a table on the page shows (its columns, in its order), as a CSV file: {name, csv}."""
+        name, columns, rows = body.get("name"), body.get("columns"), body.get("rows")
+        if name not in ("today", "queue", "applications"):
+            raise ApiError("name must be today, queue or applications")
+        if not (isinstance(columns, list) and columns and isinstance(rows, list) and
+                all(isinstance(r, list) and len(r) == len(columns) and
+                    all(v is None or isinstance(v, (str, int, float)) for v in r) for r in rows)):
+            raise ApiError("columns is the header row, and rows are lists of text or numbers of the same length")
+        return {"name": f"jobwatch-{name}-{date.today().isoformat()}.csv", "csv": tablecsv.to_csv(columns, rows)}
+
     # -- what was sent with an application
 
     def post_package(self, body) -> dict:
@@ -3727,6 +3739,7 @@ ROUTES = {
     ("GET", "/api/skills"): App.get_skills,
     ("GET", "/api/insights"): App.get_insights,
     ("POST", "/api/insights/check"): App.post_insights_check,
+    ("POST", "/api/table/csv"): App.post_table_csv,
     ("GET", "/api/prep"): App.get_prep,
     ("GET", "/api/mock"): App.get_mock,
     ("POST", "/api/mock/save"): App.post_mock_save,

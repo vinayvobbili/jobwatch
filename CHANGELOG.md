@@ -9,6 +9,12 @@
   one on purpose, and `init --force` keeps the file's `state:` and `cache:` lines. Watchlists you already have are read
   as before. The startup line of `jobwatch ui` and the page's settings (`database`) name the database in use, and the
   NOT LIVE strip no longer says "your real data" of a page with its own.
+- New: **Today and the Queue as a plain table**, for when cards are more than you want: a **Cards / Table** switch
+  (or **Settings → UI → Lists**, `display: {list: table}`), the same filters, search and Undo, sortable columns you
+  can show or hide, a sticky head, keys to move and act (Q queue, S skip, Z snooze), a title that opens the details,
+  and a **CSV** of what's listed. Applications' table gains **Columns** and **CSV**. In every CSV jobwatch writes,
+  Insights and `jobwatch rejections --csv` too, a cell that a spreadsheet would run as a formula now gets a `'` in
+  front. `scripts/screenshots.py --table` takes its pictures.
 - **Ask Pip is on every tab** once your watchlist is set up, with suggested questions that fit the tab; an open panel
   and its conversation stay as you change tabs. The chat now reads your queue and your next interview rounds too, and
   on a company's page that company's matching jobs.

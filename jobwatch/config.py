@@ -1144,6 +1144,7 @@ class Config:
     # Today, and nothing else reads it (they're checked, scored, notified and in digests as ever;
     # filters.exclude_companies is the rule that leaves a company out of all that)
     today_hidden: tuple[str, ...] = ()
+    list_view: str = "cards"   # display.list: Today's and the Queue's jobs as cards or a table (LIST_VIEWS)
     company_view: str = "matches"  # display.company: which open roles a company's page lists (COMPANY_VIEWS)
     story_fit: bool = False    # display.story_fit: count your stories' evidence toward the fit minimum (storyfit.py)
     mascot: bool = True        # display.mascot: Pip at the top right of tabs and on empty pages (false: a quiet page)
@@ -1489,6 +1490,8 @@ LOOK = {"mascot": "Pip, the page's mascot", "gloss": "the shine on buttons, chip
 # A company's page lists the open roles you haven't acted on that pass every filter Today uses (matches), or all
 # of them (all). Postings you queued, applied to or skipped are listed either way.
 COMPANY_VIEWS = ("matches", "all")
+# How the page lists jobs (display.list, also the Cards/Table switch over the list): cards, or a plain table.
+LIST_VIEWS = ("cards", "table")
 
 
 def _command(value, path: Path) -> str:
@@ -1831,7 +1834,10 @@ def load(explicit: str | Path | None = None) -> Config:
     style = str(display.get("style", "vivid"))
     if style not in STYLES:
         raise ConfigError(f"{path}: display.style must be one of {', '.join(STYLES)}, got {style!r}")
-    today = _whole(display.get("today", 10), "display.today", path, "0 shows every match")
+    list_view = str(display.get("list", "cards"))
+    if list_view not in LIST_VIEWS:
+        raise ConfigError(f"{path}: display.list must be one of {', '.join(LIST_VIEWS)}, got {list_view!r}")
+    today =_whole(display.get("today", 10), "display.today", path, "0 shows every match")
     chips = display.get("today_defaults") or {}
     if not isinstance(chips, dict) or set(chips) - {"fit", "pay", "posted"}:
         raise ConfigError(f"{path}: display.today_defaults is {{fit: 80, pay: 250000, posted: 7}}, got {chips!r}")
@@ -1918,7 +1924,7 @@ def load(explicit: str | Path | None = None) -> Config:
         incoming=_incoming(raw.get("incoming"), path),
         theme=theme, width=width, style=style, today=today, today_fit=today_fit, today_pay=today_pay,
         today_posted=today_posted, age_decay=_age_decay(display.get("age_decay"), path), company_view=company_view,
-        today_hidden=today_hidden,
+        today_hidden=today_hidden, list_view=list_view,
         story_fit=story_fit, **look,
         pace=_pace(raw.get("pace"), path), calendar=_calendar(raw.get("calendar"), path),
         morning=_morning(raw.get("morning"), path),
@@ -1945,7 +1951,7 @@ def defaults() -> dict:
                      if k not in ("backend", "prompt", "keychain", "key_command")},
             "learning": {"timeline": "quarter", "jobs": Config.learn_jobs},
             "display": {"theme": "system", "width": "standard", "style": "vivid", "today": Config.today,
-                        "company": "matches", "story_fit": False, **dict.fromkeys(LOOK, True),
+                        "company": "matches", "list": "cards", "story_fit": False, **dict.fromkeys(LOOK, True),
                         "today_defaults": {"posted": Config.today_posted}, "age_decay": asdict(AgeDecay())},
             "pace": asdict(Pace()),
             "autoread": asdict(AutoRead()),
@@ -2022,6 +2028,7 @@ filters:
 # display:
 #   today: 10            # how many picks a day; 0 shows every match
 #   company: matches     # a company's page lists the open roles your filters pass; all lists every one
+#   list: table          # Today and the Queue as a plain table (sort, pick columns, download CSV); cards is the default
 #   today_defaults: {fit: 80, pay: 250000}   # the Fit score and Top pay chips Today opens on (0: Any)
 #   today_hidden: [Initech]   # unticked in Today's Companies list: off that view only, still scored and in digests
 #   story_fit: true      # count your stories (`jobwatch scores --story-check --apply`) toward the fit minimum
