@@ -29,6 +29,11 @@
   Edition isn't covered.
 - Fixed: **on a board's first read, every role but one that was posted more than 14 days earlier read as "posted
   today"** (all sources). A first read now keeps the board's own dates. Roles already stored keep the date they got.
+- Added: **coming back after a career break.** A new choice in setting up and in Settings → Your goals
+  (`goals.returning`). Return-to-work programs (returnships) then pass your title filters, and big boards are searched
+  for them too. Every such posting gets a green **Returnship** badge, from its title or its opening paragraphs; look-
+  alikes such as "return on investment", "returns processing" or a workers' compensation "return to work coordinator"
+  don't.
 - Fixed: **a "Remote" job whose only office is remote in another country passed a US remote filter** ("Remote" with
   the office "Remote Canada"). A bare "Remote" whose other places all name another country is remote there.
   `scripts/remote_abroad.py` counts the stored jobs this changes.

@@ -860,6 +860,11 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .badge.staffing { background: var(--chip); color: var(--chip-text); border: 1px solid var(--line); text-transform: none;
   letter-spacing: 0; font-weight: 600; cursor: help; }
 .staff-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 2px; }
+/* a return-to-work program (returnship.py): good news, so the good colour, with the pill's gloss on top */
+.badge.returnship { display: inline-flex; align-items: center; gap: 4px; text-transform: none; letter-spacing: 0; cursor: help;
+  color: var(--good); border: 1px solid color-mix(in srgb, var(--good) 55%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, #fff 18%, transparent), transparent 55%),
+    color-mix(in srgb, var(--good) 14%, transparent); }
 .co-sub .badge.staffing { flex: none; }
 .cmp-who .badge.staffing { align-self: flex-start; margin-top: 3px; }
 .btn.staff-toggle { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
@@ -7307,7 +7312,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   // The title always leads its line, at the same spot on every card (muscle memory): the chips (the company page's stage,
   // new, closed, duplicate, staffing firm, same-title count) follow the company, place and age on the meta line.
   const tags = [stage, job.status === "new" ? h("span", { class: "badge new" }, "new") : null, closedBadge(job),
-    dupeBadge(job.duplicate_of), knockoutBadge(job), staffingBadge(job),
+    dupeBadge(job.duplicate_of), knockoutBadge(job), staffingBadge(job), returnshipBadge(job),
     job.same_title ? h("span", { class: "chip", title: `${job.same_title} more posting${job.same_title > 1 ? "s" : ""} with this title` },
       `+${job.same_title}`) : null].filter(Boolean);
   // An unscored job's "Score" button (scoreButton) has a twin that sits in the score slot, where the dash was.
@@ -7365,6 +7370,13 @@ function staffingBadge(job) {
   return job?.staffing ? h("span", { class: "badge staffing", "data-staffing": job.staffing,
     title: STAFFING_TIPS[job.staffing] || "" },
     job.staffing === "via" && job.agency ? `via ${job.agency}` : "Staffing firm") : null;  // the client is named: the firm only
+}
+// A return-to-work program (a returnship: a paid role for people coming back after a career break), from its title or
+// posting (returnship.py). `job.returnship` is the words that said so, quoted in the tooltip.
+function returnshipBadge(job) {
+  return job?.returnship ? h("span", { class: "badge returnship",
+    title: `A return-to-work program: a paid role for people coming back after a career break. The posting says “${job.returnship}”.` },
+    icon("refresh", 12), "Returnship") : null;
 }
 // The toggle in the job's details: marks the company (as the card shows it) a staffing firm, or takes the mark off. It
 // saves at once; a failed save puts it back and says why; the toast undoes it. `onChange(job)` redraws the details.
@@ -8703,7 +8715,7 @@ function openTriage(opener) {
     const meta = [h("b", { class: "co" }, job.company), placeItem(job.locations),
       age(job.age_days) ? h("span", { class: "posted" }, age(job.age_days, job.posted_approx).replace(/^posted /, "")) : undated(job)].filter(Boolean);
     const tags = [job.status === "new" ? h("span", { class: "badge new" }, "new") : null, closedBadge(job),
-      dupeBadge(job.duplicate_of), staffingBadge(job)].filter(Boolean);
+      dupeBadge(job.duplicate_of), staffingBadge(job), returnshipBadge(job)].filter(Boolean);
     const ways = triageWays(job.where);
     const [ic, word] = TRIAGE_STAMP[done] || [];
     return h("article", { class: `tri-card fit-${job.fit ? fitClass(job.fit.score) : "none"}`, "data-key": job.key, "data-done": done || null },
@@ -9319,7 +9331,7 @@ async function openDetails(key) {
         h("div", { class: "meta" }, [j.company, j.locations.join("; "), j.pay || (j.told_pay ? `${j.told_pay} told by the recruiter`
           : j.est_pay ? j.est_pay.label.replace(/^Est\. /, "est. ") : "pay not posted")].filter(Boolean).join(" · ") + (alt ? " ·" : ""), alt),
         j.posted_as ? h("div", { class: "meta" }, postedAs(j)) : null,
-        h("div", { class: "staff-row" }, staffingBadge(j), staffingToggle(j, () => openDetails(j.key))),
+        h("div", { class: "staff-row" }, staffingBadge(j), staffingToggle(j, () => openDetails(j.key)), returnshipBadge(j)),
         detailsFacts(j),
         j.meeting ? h("div", { class: "iv-banner" },
           h("b", {}, `${j.meeting.round_label || j.meeting.label} · ${fmtDay(j.meeting.day)} · ${meetingTime(j.meeting)} · ${relDay(j.meeting.day, todayIso())}`),
@@ -11885,7 +11897,7 @@ function onboardAbout(ctx) {
     } catch (e) { pasteMsg.textContent = e.message; pasteMsg.className = "small error"; }
   } }, "Use this text");
   return h("div", { class: "card" },
-    form.aboutField,
+    form.aboutField, form.returning,
     h("div", { class: "field" }, h("label", {}, "Your resume ", h("span", { class: "hint" }, "optional")),
       uploadField("resume", ".pdf,.docx,.txt,.md", s.resume, "It stays on this computer. Fit scores and title suggestions read it " +
         "(PDF and Word files need: pip install 'jobwatch[score]')."),
@@ -14376,7 +14388,12 @@ function goalsForm(s) {
     trackCtl.dispatchEvent(new Event("change", { bubbles: true }));  // Settings marks it unsaved
   });
   const horizon = textInput(g.horizon, "e.g. take risks for the next 3-5 years");
+  const back = checkLine(g.returning, "Yes, I'm coming back after a career break");
   return {
+    // coming back after a break (goals.returning): return-to-work programs show whatever their title
+    returning: field("Coming back after time away?", back.el, "Time off to raise a family, care for someone, study or get well? " +
+      "Turn this on and return-to-work programs (returnships: paid roles for people coming back) show up with a " +
+      "Returnship badge, even when their title isn't one of yours."),
     // the free-text box, and the questions after it (onboarding puts the resume between them)
     aboutField: field("Tell me about yourself", about, "Who you are and what you want next, in your own words. It stays on this computer; " +
       "it goes to a model only if you ask for title suggestions."),
@@ -14391,7 +14408,7 @@ function goalsForm(s) {
       field("Which track?", trackCtl, "Individual contributor, people manager, or either."),
       field("How far ahead are you thinking?", horizon, "In your own words: how much risk you will take, and for how long.")],
     values: () => merged(g, { about: textOf(about), company_kinds: kinds.value(), roles: roles.value(), stages: stages.value(),
-      track: track === "either" ? null : track, horizon: textOf(horizon) }),
+      track: track === "either" ? null : track, horizon: textOf(horizon), returning: back.box.checked || null }),
   };
 }
 
@@ -14462,7 +14479,7 @@ function goalsCard(s) {
   const p = s.pay || {}, form = goalsForm(s), weights = weightSliders(s);
   const target = textInput(targetText(p), "e.g. 180000, or 170000-190000"), floor = numInput(p.floor, "e.g. 150000", { step: 5000 });
   const el = setCard("goals", "Your goals", "what you want next: it shapes how Comps scores a job's career value",
-    form.aboutField, form.questions,
+    form.aboutField, form.returning, form.questions,
     h("div", { class: "fields" },
       field("Pay target (per year)", target, "What you'd like to be offered: a number, or a range like 170000-190000. Comps scores pay against it."),
       field("Lowest you'd accept (private)", floor, "Private: kept in your watchlist file, never shown anywhere else on the page " +

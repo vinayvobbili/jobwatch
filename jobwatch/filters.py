@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from . import sources
+from . import returnship, sources
 from .dupes import companies, company_key
 from .models import Job
 from .text import (
@@ -96,6 +96,9 @@ class Filters:
     staffing_firms: list[str] = field(default_factory=list)
     # The ones you said are not (not_staffing_firms, copied the same way): the guess is off for them.
     not_staffing_firms: list[str] = field(default_factory=list)
+    # Coming back after a career break (goals.returning, copied the same way): a return-to-work program passes the
+    # title rules, whatever its title (see returnship.py).
+    returning: bool = False
 
     @classmethod
     def from_dict(cls, d: dict | None) -> Filters:
@@ -104,6 +107,8 @@ class Filters:
             if own in d:
                 raise ValueError(f"{own} is a setting of its own, not one of filters: put it at the top of the "
                                  "watchlist, beside filters")
+        if "returning" in d:
+            raise ValueError("returning is one of goals (goals: {returning: true}), not one of filters")
         unknown = set(d) - set(cls.__dataclass_fields__)
         if unknown:
             raise ValueError(f"unknown filter setting(s): {', '.join(sorted(unknown))}")
@@ -223,6 +228,8 @@ def search_terms(f: Filters) -> list[str]:
 # Sources whose keyword search also matches where a posting is (an Avature portal's search reads the whole posting,
 # its place included), so a board with no plain title words can be asked for the places the person wants.
 PLACE_SEARCH = ("avature",)
+# What a big board is also searched for, for a person coming back after a career break (Filters.returning).
+RETURNER_WORDS = ("returnship", "return to work", "reentry")
 
 
 def place_terms(f: Filters) -> list[str]:
@@ -241,6 +248,8 @@ def board_reads(b, f: Filters) -> dict:
     reads: dict = {"search": search_terms(f)}
     if b.source in PLACE_SEARCH and not reads["search"] and (places := place_terms(f)):
         reads["places"] = places
+    if f.returning and reads["search"]:  # a program's title may have none of the title words
+        reads["search"] = reads["search"] + [w for w in RETURNER_WORDS if w not in reads["search"]]
     if b.max_pages:
         reads["max_pages"] = b.max_pages
     if b.search_words:
@@ -431,9 +440,10 @@ def rejection(job: Job, f: Filters, fit: dict | None = None, client: bool = True
         return "company", f"company {name!r}"
     if client and unnamed_client(job):
         return "client", CLIENT_NOT_NAMED
-    if f.titles and not _any_text(f.titles, job.listed_title):
+    program = f.returning and (f.titles or f.exclude_titles) and returnship.is_returnship(job)
+    if f.titles and not program and not _any_text(f.titles, job.listed_title):
         return "title", "title"
-    if p := _any_text(f.exclude_titles, job.listed_title):
+    if not program and (p := _any_text(f.exclude_titles, job.listed_title)):
         return "excluded", f"title matches {p!r}"
     if f.exclude_text and (p := _any_text(f.exclude_text, f"{job.listed_title}\n{job.description}")):
         return "excluded", f"text matches {p!r}"

@@ -906,6 +906,9 @@ class Goals:
     stages: tuple = ()
     track: str = "either"
     horizon: str = ""
+    # Coming back after a career break: return-to-work programs (returnships) pass the title filters, and a big board
+    # is searched for them too (see returnship.py). No score changes.
+    returning: bool = False
 
     @property
     def scores(self) -> bool:
@@ -942,9 +945,14 @@ def _goals(raw, path: Path) -> Goals:
         if not isinstance(raw.get(k, ""), str):
             raise ConfigError(f"{path}: goals.{k} is text in your own words, got {raw[k]!r}{quote_hint(raw[k])}")
         text[k] = raw.get(k, "").strip()
+    returning = raw.get("returning", False)
+    if not isinstance(returning, bool):
+        raise ConfigError(f"{path}: goals.returning is true (coming back after a career break) or false, "
+                          f"got {returning!r}")
     return Goals(company_kinds=_preferences(raw.get("company_kinds", []), "company_kinds", GOAL_KINDS, path),
                  roles=_preferences(raw.get("roles", []), "roles", GOAL_ROLES, path),
-                 stages=_preferences(raw.get("stages", []), "stages", GOAL_STAGES, path), track=track, **text)
+                 stages=_preferences(raw.get("stages", []), "stages", GOAL_STAGES, path), track=track,
+                 returning=returning, **text)
 
 
 @dataclass(frozen=True)
@@ -1770,9 +1778,11 @@ def load(explicit: str | Path | None = None) -> Config:
     staffing = _company_names(raw.get("staffing_firms"), "staffing_firms", path)
     not_staffing = _company_names(raw.get("not_staffing_firms"), "not_staffing_firms", path)
     tracks = _tracks(raw.get("tracks"), raw.get("filters") or {}, path)
+    goals = _goals(raw.get("goals"), path)
     for f in (filters, *own.values(), *(t[1] for t in tracks)):  # every filter set knows who you marked
         f.staffing_firms = list(staffing)
         f.not_staffing_firms = list(not_staffing)
+        f.returning = goals.returning
     return Config(
         path=path, boards=boards, unknown=[b for b in listed if b.source not in SOURCES], filters=filters,
         board_filters=own, tracks=tracks,
@@ -1821,7 +1831,7 @@ def load(explicit: str | Path | None = None) -> Config:
         state=_path(raw["state"], base) if raw.get("state") else DEFAULT_STATE,
         cache=_path(raw["cache"], base) if raw.get("cache") else DEFAULT_CACHE,
         imap=_imap(alerts.get("imap"), path), pay=_pay(raw.get("pay"), path),
-        comps=_comps(raw.get("comps"), path), goals=_goals(raw.get("goals"), path),
+        comps=_comps(raw.get("comps"), path), goals=goals,
         applicant=_applicant(raw.get("applicant"), path),
         fetch_every=None if (at := _at(raw.get("fetch_every"), path)) else _every(raw.get("fetch_every"), path),
         fetch_at=at,
@@ -2081,6 +2091,8 @@ scoring:
 #                                                   # Company health says it; or: any
 #   track: ic                                       # ic, manager or either
 #   horizon: "take risks for the next 3-5 years"
+#   returning: true                                 # coming back after a career break: return-to-work programs
+#                                                   # (returnships) show whatever their title
 
 # How the Comps tab ranks your opportunities (any numbers, scaled to add up to 1). See docs/guide/comps.md.
 # comps:

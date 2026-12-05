@@ -225,7 +225,17 @@ goals:
   stages: [growth, startup, public]               # seed to Series B, Series C+, listed; or: any
   track: ic                                       # ic, manager or either
   horizon: "take risks for the next 3-5 years"
+  returning: true                                 # coming back after a career break
 ```
+
+**Coming back after a career break?** `returning: true` (Settings → Your goals, or the first step of setting up)
+lets return-to-work programs through your title filters. A returnship is a paid role, often 10 to 20 weeks with a
+mentor, for people who stepped away from work to raise a family, care for someone or study. jobwatch spots one by
+its title ("Returnship", "ReEntry Program", "Return to Work Program") or by its first paragraphs (a program for
+people who took a career break), and gives it a **Returnship** badge whoever you are. It leaves alone the
+look-alikes: return on investment, a store's returns, a tax return, a workers' compensation "return to work
+coordinator", a reentry program for people leaving prison, and a spacecraft's reentry. Big boards searched by title
+words (Workday and the like) are also searched for "returnship", "return to work" and "reentry". No score changes.
 
 `company_kinds` and `roles` are in order of preference: a kind scores 90, 65 or 40 (first choice best) and a role
 adds +10, 0 or -10; one you leave off the list ranks last, and `any` is neutral (65 and 0). Name only one of the

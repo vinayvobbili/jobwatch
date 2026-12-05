@@ -108,6 +108,7 @@ from . import (
     reply,
     report,
     resumescore,
+    returnship,
     rolekinds,
     roundsheets,
     scorecontext,
@@ -894,6 +895,7 @@ class App:
                 "history": {"text": e.history, "keys": e.history_keys} if e.history_keys else None,
                 "staffing": e.staffing,  # "marked" (by you), "via" (client named), "guessed" (posting) or null
                 "agency": j.agency or None,  # the staffing firm, when "via"
+                "returnship": returnship.returnship(j),  # a return-to-work program: the words that say so, or null
                 "duplicate_of": e.duplicate.to_dict() if e.duplicate else None,
                 # from a LinkedIn or Indeed alert or list, and found on the company's own board: its posting there
                 "company_posting": boardfirst.company_posting(j, e.record) or None,
@@ -2442,7 +2444,8 @@ class App:
             return {"key": job.key, "title": job.title, "posted_as": job.posted_as or None,
                     "company": job.display_company, "url": job.url,
                     "link_note": job.link_note or None, "staffing": cfg.staffing(job),
-                    "agency": job.agency or None, **origin.fields(job, rec),
+                    "agency": job.agency or None, "returnship": returnship.returnship(job),
+                    **origin.fields(job, rec),
                     "pay": job.pay(), "salary_max": job.salary_max, "pay_per": job.pay_per or None,
                     "told_pay": comps.told_pay(job.pay(), store.comp(job.key)),
                     "comp": store.comp(job.key),  # what a recruiter said about pay: the Pay details form's values
