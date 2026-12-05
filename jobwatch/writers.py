@@ -9,14 +9,10 @@ watchlist keys that decide it.
 
 from __future__ import annotations
 
-import os
 from datetime import date, datetime
-from pathlib import Path
 
-import yaml
-
-from . import credit, followup, outreach, tailor
-from .config import Config, entry_until, fallback_entry, split_until
+from . import credit, followup, outreach, resumechain, tailor
+from .config import Config, fallback_entry
 from .scorestats import default_model
 from .store import Store
 from .watch import chain_steps, unavailable_now
@@ -60,70 +56,44 @@ def _scorer(backend: str, model: str, note: str = "", off: str = "") -> dict:
 
 
 def _fit(cfg: Config, store: Store, now: datetime | None) -> dict:
-    dated = {fallback_entry(e): entry_until(e) for e in cfg.score_fallback if credit.is_dated(e)}
+    dated = {fallback_entry(e): e for e in cfg.score_fallback if credit.is_dated(e)}
     steps = []
     for sid in chain_steps(cfg):
         backend, _, model = sid.partition(":")
-        until = dated.get((backend, model))
-        note = f"on the credit, until {_day(until)}" if until else \
+        entry = dated.get((backend, model))
+        note = credit.note(entry, credit.today_eastern(now)) if entry else \
             {"claude": "billed per job", "agy": "your subscription's quota"}.get(backend, "that API's limits")
         steps.append(_scorer(backend, model, note, unavailable_now(cfg, store, backend, model)))
     sends = SCORE_SENDS + CONTEXT_SENDS.get(cfg.score_context, [])
     return _task("fit", "scores", "Fit scores", "target", steps, sends, "scoring.backend, scoring.fallback")
 
 
-def _content_dir() -> Path:
-    """resume-kit's content folder, as resume-kit finds it."""
-    return Path(os.environ.get("RESUME_KIT_CONTENT") or "~/.config/resume-kit/content").expanduser()
-
-
-def resume_chain(content: Path, env: str = "", now: datetime | None = None) -> list[str]:
-    """The entries `resume score` tries, as resume-kit reads them: $RESUME_KIT_BACKEND, else the scoring: block of
-    jobwatch.yaml in its content folder; a Claude entry only with an `until` day still ahead, and then first. [] when
-    neither says: resume-kit's own default (agy, then local)."""
-    entries = [e.strip() for e in env.split(",") if e.strip()]
-    if not entries:
-        try:
-            block = (yaml.safe_load((content / "jobwatch.yaml").read_text()) or {}).get("scoring") or {}
-            first = str(block.get("backend") or "")
-        except (OSError, yaml.YAMLError, AttributeError):
-            return []
-        if not first:
-            return []
-        if block.get("model") and ":" not in first:
-            first = f"{first}:{block['model']}"
-        more = block.get("fallback") or []
-        entries = [first, *map(str, [more] if isinstance(more, str) else more)]
-    today = credit.today_eastern(now)
-
-    def open_credit(e: str) -> bool:
-        until = entry_until(e)
-        return fallback_entry(e)[0] == "claude" and bool(until and today < until)
-
-    return sorted((e for e in entries if fallback_entry(e)[0] in ("agy", "local") or open_credit(e)),
-                  key=lambda e: not open_credit(e))
-
-
-def _resume(cfg: Config, now: datetime | None) -> dict:
-    setting = "resume-kit: $RESUME_KIT_BACKEND, else its content folder's jobwatch.yaml scoring:"
+def _resume(cfg: Config, store: Store, now: datetime | None) -> dict:
+    setting = "resume-kit: $RESUME_KIT_BACKEND, else its content folder's jobwatch.yaml scoring:; the credit's caps"
     if not tailor.ready(cfg.resume_kit):
         return _task("resume", "scores", "Resume scores", "file", [_step("template", "resume-kit isn't set up")], [],
                      setting)
+    chain = resumechain.plan(cfg, store, now=now)
     steps = []
-    for e in resume_chain(_content_dir(), os.environ.get("RESUME_KIT_BACKEND", ""), now):
+    for p in chain.passed:  # a preferred scorer left out: shown in its place, with why
+        steps.append(_scorer(*fallback_entry(p["scorer"]), off=p["why"]))
+    for e in chain.steps:
         backend, model = fallback_entry(e)
-        note = f"on the credit, until {_day(entry_until(e))}" if split_until(e)[1] else "your subscription's quota"
+        if backend == "claude":
+            note = credit.note(chain.credit or e, credit.today_eastern(now))
+        else:
+            note = "your subscription's quota"
         steps.append(_scorer(backend, model, note))
-    if not steps:
-        steps = [_step("agy", "agy", "", "resume-kit's own default"), _here()]
+    if not chain.steps:
+        steps += [_step("agy", "agy", "", "resume-kit's own default"), _here()]
     return _task("resume", "scores", "Resume scores", "file", steps, ["the built resume", "the posting's text"],
                  setting)
 
 
-def _headline(cfg: Config, now: datetime | None) -> dict:
+def _headline(cfg: Config, store: Store, now: datetime | None) -> dict:
     """A tailored resume's headline and summary: the resume scores' writers without Claude (fitwording.py), then your
     general resume's wording for you to approve or edit."""
-    scores = _resume(cfg, now)
+    scores = _resume(cfg, store, now)
     steps = [s for s in scores["steps"] if s["kind"] in ("agy", "local", "template")]
     if tailor.ready(cfg.resume_kit):
         steps.append(_step("template", "Your general resume's", "", "you approve or edit it in Prepare"))
@@ -136,7 +106,7 @@ def _draft_steps(cfg: Config, store: Store, now: datetime | None) -> list[dict]:
     steps = []
     if cfg.reply.followup == "claude":
         entry = followup.credit_entry(cfg)
-        note = f"on the credit, until {_day(entry_until(entry))}" if entry else "billed to your API key"
+        note = credit.note(entry, credit.today_eastern(now)) if entry else "billed to your API key"
         off = credit.skip_reason(cfg, store, entry, now) if entry else ""
         steps.append(_step("claude", "Claude API", followup.CLAUDE_MODEL, note, off))
         if cfg.reply.followup_agy:
@@ -184,12 +154,15 @@ def _letters(cfg: Config) -> list[dict]:
 
 
 def overview(cfg: Config, store: Store, now: datetime | None = None) -> dict:
-    """{tasks (see the module), credit: each API credit with its end, caps and what the ledger says it spent}."""
-    money = [{k: c[k] for k in ("model", "until", "skipped", "spent_today", "spent_total", "daily_cap", "total_cap")}
+    """{tasks (see the module), credit: each API credit with its end (a monthly one's next renewal), caps and what the
+    ledger says it spent, in all or in this cycle}."""
+    money = [{k: c[k] for k in ("model", "until", "monthly", "renews", "since", "skipped", "spent_today", "spent_total",
+                                "daily_cap", "total_cap")}
              for c in credit.status(cfg, store, now)]
     for c in money:
         c["ends"] = _day(date.fromisoformat(c["until"]))
+        c["since"] = _day(date.fromisoformat(c["since"])) if c["since"] else ""
         c["days_left"] = max((date.fromisoformat(c["until"]) - credit.today_eastern(now)).days, 0)
-    tasks = [_fit(cfg, store, now), _resume(cfg, now), _headline(cfg, now), *_drafts(cfg, store, now), *_chatty(cfg),
-             *_letters(cfg)]
+    tasks = [_fit(cfg, store, now), _resume(cfg, store, now), _headline(cfg, store, now), *_drafts(cfg, store, now),
+             *_chatty(cfg), *_letters(cfg)]
     return {"tasks": tasks, "credit": money}

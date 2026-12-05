@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from jobwatch import cli, config, resumescore, tailor
+from jobwatch import cli, config, credit, resumescore, tailor
 from jobwatch.store import Store
 from jobwatch.web import App
 
@@ -265,6 +265,43 @@ def test_run_passes_the_version_and_the_backend_it_was_given(ctx, kit):
     resumescore.run(cfg, store, "c1", version="initech-data", backend="local")
     assert next(a for a in kit.calls if "score" in a) == [
         "nice", "-n", "19", "resume", "score", "initech-data", "--json", "--backend", "local"]
+
+
+def test_a_claude_credit_scores_the_resume_first_its_spend_is_counted_and_a_skip_is_said(
+        watchlist, ctx, kit, monkeypatch, capsys):
+    cfg, store = ctx
+    # The shell's list names a bare claude, which resume-kit alone refuses: the watchlist's credit takes its place
+    monkeypatch.setenv("RESUME_KIT_BACKEND", "claude,agy,local")
+    cfg.score_fallback = ("claude:claude-sonnet-5-5 until 2099-01-01",)
+    cfg.score_credit_daily = 0.1
+    kit.out = json.dumps({**SCORED, "backend": "claude:claude-sonnet-5-5", "usage": {"input_tokens": 100_000}})
+    made = resumescore.run(cfg, store, "c1", version="initech-staff-data-engineer")
+    sent = next(a for a in kit.calls if "score" in a)
+    assert sent[-2:] == ["--backend", "claude:claude-sonnet-5-5 until 2099-01-01,agy,local"]
+    assert made["scored_by"] == "claude:claude-sonnet-5-5" and "passed_over" not in made
+    assert store.credit_spent(credit.today_eastern())[0] == pytest.approx(0.2)  # a Sonnet 5.5 call at list price
+    assert store.activity(kind="score")[0]["detail"][0] == "$0.20 of the Claude credit"
+
+    # past the day's cap now: Claude is left out, agy's own quota failure comes back from resume-kit, and both are said
+    kit.out = json.dumps({**SCORED, "backend": "agy:model-b",
+                          "failed_backends": {"agy:model-a": "shortlist failed (1):\nnoise\nAGY_ERROR: quota"}})
+    kit.calls.clear()
+    made = resumescore.run(cfg, store, "c1", version="initech-staff-data-engineer")
+    assert next(a for a in kit.calls if "score" in a)[-2:] == ["--backend", "agy,local"]
+    assert [p["scorer"] for p in made["passed_over"]] == ["claude:claude-sonnet-5-5", "agy:model-a"]
+    said = resumescore.lines(made)
+    assert said[1].startswith("  Claude didn't score it: credit daily cap $0.10 reached")
+    assert said[2] == "  model-a (agy) didn't score it: shortlist failed (1): AGY_ERROR: quota"
+    assert store.credit_spent(credit.today_eastern())[0] == pytest.approx(0.2)  # agy's score costs nothing
+    with pytest.raises(resumescore.ResumeScoreError, match=r"no scorer to try\. Claude didn't score it"):
+        resumescore.run(cfg, store, "c1", version="initech-staff-data-engineer", backend="claude")
+
+    capsys.readouterr()
+    cli.main(["-c", str(watchlist), "scored", "--resume", "--since", "2026-01-01"])
+    out = capsys.readouterr().out
+    assert "by model-b (agy)  ashby:initech:c1" in out and "Claude didn't score it" in out
+    cli.main(["-c", str(watchlist), "scored", "--resume", "--since", "2026-01-01", "--skip", "C1"])
+    assert "No resume scores since" in capsys.readouterr().out  # a skipped job's package is never opened
 
 
 def test_a_job_with_no_resume_version_is_pointed_to_tailor(ctx, kit):

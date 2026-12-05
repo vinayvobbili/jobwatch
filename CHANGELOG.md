@@ -22,6 +22,16 @@
   and a **CSV** of what's listed. Applications' table gains **Columns** and **CSV**. In every CSV jobwatch writes,
   Insights and `jobwatch rejections --csv` too, a cell that a spreadsheet would run as a formula now gets a `'` in
   front. `scripts/screenshots.py --table` takes its pictures.
+- New: **an API credit that renews each month**: `claude:<model> monthly DAY` in `scoring.fallback`, capped per cycle
+  by `scoring.credit.monthly_usd`. It scores first in every cycle, and as the renewal nears the unspent part raises
+  the day's cap so it doesn't expire unused. Entries with `until` work as before.
+- Fixed: **resume scores could skip the Claude credit without saying so.** With a credit in the watchlist and Claude
+  on resume-kit's list (a bare `claude` too, which resume-kit alone refuses), jobwatch now puts the credit first while
+  its caps allow, counts what the score cost in the credit's ledger (with a shortlist-ai that reports its tokens),
+  and keeps why a preferred scorer was left out or failed: in the job's **Details**, `jobwatch show` and Activity.
+  `jobwatch scored --resume` lists resume scores with who made each.
+- Fixed: a score by a bare `agy` entry read " (agy)"; and "· not set up" on a chain step was squeezed into the step
+  number's badge.
 - **Ask Pip is on every tab** once your watchlist is set up, with suggested questions that fit the tab; an open panel
   and its conversation stay as you change tabs. The chat now reads your queue and your next interview rounds too, and
   on a company's page that company's matching jobs.

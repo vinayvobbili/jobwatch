@@ -3168,11 +3168,11 @@ class App:
 
     def _choices(self, cfg, store) -> list[dict]:
         """ai.choices, each with `paused`: why it can't score now though it is set up (unavailable_now), or "". The
-        chain in the order a job meets it (watch.chain_steps): a dated Claude entry first until its day comes."""
+        chain in the order a job meets it (watch.chain_steps): a Claude credit entry first while it lasts."""
         st = ai.status(cfg.api_keychain, cfg.api_key_command, cfg.score_providers)
         defaults = {b: scorestats.default_model(b) for b in cfg.backends}
         today = credit.today_eastern()
-        first = [e for e in cfg.score_fallback if credit.is_dated(e) and config.entry_until(e) > today]
+        first = [e for e in cfg.score_fallback if credit.is_dated(e) and credit.window_open(e, today)]
         chain = [*((config.fallback_entry(e)[0], fallback_model(cfg, e)) for e in first),
                  (cfg.backend, cfg.score_model),
                  *((config.fallback_entry(e)[0], fallback_model(cfg, e)) for e in cfg.score_fallback)]

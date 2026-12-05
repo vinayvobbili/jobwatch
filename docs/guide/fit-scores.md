@@ -257,10 +257,29 @@ scoring:
   credit: {daily_usd: 3, total_usd: 90}           # these are the defaults
 ```
 
+**A credit that renews each month.** Some plans include API credit that arrives each billing cycle and expires at
+its end. Name the day of the month it renews (the day after the charge, so the new credit has arrived), and cap it
+per cycle with `scoring.credit.monthly_usd` (90):
+
+```yaml
+scoring:
+  backend: agy
+  fallback: ["claude:claude-sonnet-5-5 monthly 15", agy:gemini-4-argon-medium, local]
+  credit: {daily_usd: 3, monthly_usd: 45}
+```
+
+It scores first in every cycle. Early on, `daily_usd` is the day's limit; as the renewal nears with money unspent,
+what is left is spread over the remaining days and the day's limit rises, so less of it expires unused. The monthly
+cap pauses the step until the renewal. A renewal day past a month's end means its last day. One monthly entry is the
+only credit entry the chain can have. jobwatch can't see your balance or your plan: keep `monthly_usd` under the
+credit, leave auto-reload off, and if the plan ends, add the last day (`... monthly 15 until 2027-03-15`) or take the
+entry out, or its calls would draw on credit you bought.
+
 `jobwatch credit` shows the entry, what the ledger has spent against the caps and whether it would score now;
 `jobwatch credit --test` scores the one unscored job with the shortest posting through it alone (nothing else is
 tried), to see one charge arrive in the Anthropic Console before turning it on. `--entry 'claude:MODEL until
-YYYY-MM-DD'` tests an entry that isn't in the watchlist. The key comes from `scoring.keychain` like any Claude call.
+YYYY-MM-DD'` (or `'claude:MODEL monthly DAY'`) tests an entry that isn't in the watchlist. The key comes from
+`scoring.keychain` like any Claude call.
 
 A new shortlist-ai (a release, or its prompts or scoring code changed) is another scorer: new jobs are scored
 by it, and the scores made before keep showing, unflagged: a new scorer never marks a score stale by itself

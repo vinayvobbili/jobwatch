@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import chat, credit, localmodel, logtail, service, uilog
+from .config import fallback_entry
 from .watch import chain_steps, paused_steps
 
 COLD_SECONDS = 10  # a first completion slower than this, with a fast second one, is a model that had to load
@@ -236,7 +237,8 @@ def scoring_status(cfg, store) -> dict:
     paused = paused_steps(cfg, store)
     steps = [{"step": s.removesuffix(":"), "paused": (paused[s]["reason"] if s in paused else "")}
              for s in chain_steps(cfg)]
-    credits = [{"entry": c["entry"].split(" until ")[0], "skipped": c["skipped"]} for c in credit.status(cfg, store)]
+    credits = [{"entry": ":".join(fallback_entry(c["entry"])), "skipped": c["skipped"]}
+               for c in credit.status(cfg, store)]
     return {"steps": steps, "credit": credits, "chat": cfg.chat.backend}
 
 

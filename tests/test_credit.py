@@ -214,6 +214,66 @@ def test_credit_only_tries_nothing_else(tmp_path, store, calls, monkeypatch):
     assert (results, errors) == ({}, {}) and calls.log == []
 
 
+# a credit that renews monthly
+
+MONTHLY = "claude:claude-sonnet-5-5 monthly 15"
+
+
+@pytest.mark.parametrize("day, today, start, renews", [
+    (15, "2026-03-16", "2026-03-15", "2026-04-15"),
+    (15, "2026-03-15", "2026-03-15", "2026-04-15"),   # the renewal day starts the new cycle
+    (15, "2026-03-14", "2026-02-15", "2026-03-15"),
+    (31, "2026-03-01", "2026-02-28", "2026-03-31"),   # a shorter month renews on its last day
+    (5, "2026-01-02", "2025-12-05", "2026-01-05"),    # across the year
+])
+def test_a_monthly_cycle_runs_from_one_renewal_day_to_the_next(day, today, start, renews):
+    got = credit.cycle(day, datetime.fromisoformat(today).date())
+    assert [d.isoformat() for d in got] == [start, renews]
+
+
+def test_a_monthly_credit_is_capped_each_cycle_and_what_is_left_is_spread_as_the_renewal_nears(tmp_path, store):
+    cfg = _cfg(tmp_path, backend="agy", fallback=["local", MONTHLY], credit={"daily_usd": 3, "monthly_usd": 30})
+    entry = cfg.score_fallback[1]
+    store.add_credit_spend(datetime(2026, 3, 10).date(), "claude-sonnet-5-5", 1, 0, 0, 0, 0, 25.0)  # last cycle's
+    early, late = _at("2026-03-16T12:00:00-04:00"), _at("2026-04-13T12:00:00-04:00")
+    assert credit.budget(cfg, store, entry, early).day_cap == 3  # 30 days left: the day's own cap
+    money = credit.budget(cfg, store, entry, late)
+    assert (money.spent, money.day_cap, money.ends.isoformat()) == (0, 15, "2026-04-15")  # 30 unspent, 2 days left
+    store.add_credit_spend(datetime(2026, 4, 13).date(), "claude-sonnet-5-5", 1, 0, 0, 0, 0, 14.0)
+    assert credit.skip_reason(cfg, store, entry, late) == ""  # today's spend doesn't shrink today's own cap
+    store.add_credit_spend(datetime(2026, 4, 14).date(), "claude-sonnet-5-5", 1, 0, 0, 0, 0, 16.0)
+    why = credit.skip_reason(cfg, store, entry, _at("2026-04-14T12:00:00-04:00"))
+    assert why == "credit monthly cap $30.00 reached ($30.00 since Mar 15): skipped until Apr 15"
+    said, until = credit.cap_pause(cfg, store, entry, _at("2026-04-14T12:00:00-04:00"))
+    assert said.startswith("monthly cap $30.00") and until.isoformat() == "2026-04-15T00:00:00-04:00"
+    assert credit.skip_reason(cfg, store, entry, _at("2026-04-15T00:30:00-04:00")) == ""  # renewed
+
+
+def test_a_monthly_entry_loads_and_an_end_day_closes_it(tmp_path, store):
+    cfg = _cfg(tmp_path, backend="agy", fallback=["claude:claude-sonnet-5-5  monthly  15  until 2026-05-01"])
+    [entry] = cfg.score_fallback
+    assert entry == "claude:claude-sonnet-5-5 monthly 15 until 2026-05-01"
+    assert config.fallback_entry(entry) == ("claude", "claude-sonnet-5-5") and cfg.score_credit_monthly == 90
+    [s] = credit.status(cfg, store, _at("2026-03-16T12:00:00-04:00"))
+    assert (s["monthly"], s["renews"], s["since"], s["until"]) == (True, True, "2026-03-15", "2026-04-15")
+    [s] = credit.status(cfg, store, _at("2026-04-20T12:00:00-04:00"))
+    assert (s["renews"], s["until"]) == (False, "2026-05-01")  # the last cycle ends with the entry
+    assert "credit window ended" in credit.skip_reason(cfg, store, entry, _at("2026-05-01T09:00:00-04:00"))
+    assert _cfg(tmp_path, backend="agy", fallback=[MONTHLY], batch_api=True).score_batch_api
+
+
+@pytest.mark.parametrize("scoring, match", [
+    ({"fallback": ["claude:claude-sonnet-5-5 monthly 32"]}, "the day of the month"),
+    ({"fallback": ["claude monthly 15"]}, "needs its model"),
+    ({"fallback": [MONTHLY, "claude:claude-opus-5-1 until 2026-12-20"]}, "one credit entry"),
+    ({"fallback": [MONTHLY], "credit": {"total_usd": 90}}, "capped by scoring.credit.monthly_usd"),
+    ({"fallback": [ENTRY], "credit": {"monthly_usd": 90}}, "is for a monthly entry"),
+])
+def test_a_bad_monthly_entry_or_cap_is_refused(tmp_path, scoring, match):
+    with pytest.raises(config.ConfigError, match=match):
+        _cfg(tmp_path, backend="agy", **scoring)
+
+
 # the watchlist
 
 def test_a_dated_entry_is_written_one_way_and_names_the_same_scorer_as_without_the_date():

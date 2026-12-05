@@ -208,6 +208,7 @@ def test_a_result_with_requirements_left_unjudged_is_a_failure(shortlist, tmp_pa
     ("claude:claude-sonnet-5-5", "claude-sonnet-5-5"),
     ("local:mlx-community/Qwen3.5-9B-MLX-4bit", "Qwen3.5-9B-MLX-4bit (local)"),
     ("claude:", "claude"),
+    ("agy", "agy"),  # resume-kit's bare entry: no model to name
 ])
 def test_scorer_label(by, label):
     assert scorer_label(by) == label

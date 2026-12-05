@@ -1454,8 +1454,8 @@ class Store:
         sql = (f"SELECT key, source, company, json_extract(data, '$.company_name'), {_LISTED_TITLE}, "
                "json_extract(data, '$.locations') FROM jobs" + ("" if include_closed else " WHERE closed IS NULL"))
         for key, source, company, name, title, places in self.db.execute(sql):
-            yield Job(source, company, key, title or "", "", company_name=name or "",
-                      locations=json.loads(places) if places else [])
+            yield Job(source, company, key.removeprefix(f"{source}:{company}:"), title or "", "",
+                      company_name=name or "", locations=json.loads(places) if places else [])
 
     def company_names(self, statuses: tuple[str, ...], include_closed: bool = False) -> list[tuple[str, str, str, str]]:
         """(key, source, board company, the company name its posting gives or "") of the jobs at these statuses,
@@ -2451,11 +2451,13 @@ class Store:
                 (day.isoformat(), model, jobs, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens,
                  usd))
 
-    def credit_spent(self, day: date) -> tuple[float, float]:
-        """(dollars spent on this day, dollars spent in all) from the credit ledger, across models."""
+    def credit_spent(self, day: date, since: date | None = None) -> tuple[float, float]:
+        """(dollars spent on this day, dollars spent in all, or from `since` on) from the credit ledger, across
+        models."""
         today = self.db.execute("SELECT COALESCE(SUM(usd), 0) AS n FROM credit_spend WHERE day=?",
                                 (day.isoformat(),)).fetchone()["n"]
-        total = self.db.execute("SELECT COALESCE(SUM(usd), 0) AS n FROM credit_spend").fetchone()["n"]
+        total = self.db.execute("SELECT COALESCE(SUM(usd), 0) AS n FROM credit_spend WHERE day>=?",
+                                ((since or date.min).isoformat(),)).fetchone()["n"]
         return float(today), float(total)
 
     def credit_ledger(self) -> list[dict]:

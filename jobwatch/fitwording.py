@@ -18,7 +18,7 @@ import os
 import re
 import time
 
-from . import agytext, chat, writer
+from . import agytext, chat, resumechain, writer
 from .config import Config, fallback_entry
 from .store import Store
 
@@ -56,8 +56,8 @@ ASK = 'Answer with JSON only: {"headline": "...", "summary": "..."}'
 
 def chain(cfg: Config) -> list[str]:
     """The writers to try, as `backend[:model]` entries: resume-kit's scoring chain without its Claude entries."""
-    from .writers import _content_dir, resume_chain  # writers reads tailor, which reads this
-    entries = resume_chain(_content_dir(), os.environ.get("RESUME_KIT_BACKEND", "")) or list(DEFAULT_CHAIN)
+    listed = resumechain.asked(resumechain.content_dir(), os.environ.get(resumechain.ENV, ""))
+    entries = resumechain.as_resume_kit(listed) or list(DEFAULT_CHAIN)
     return [e for e in entries if fallback_entry(e)[0] in ("agy", "local")]
 
 

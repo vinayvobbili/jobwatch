@@ -23,14 +23,14 @@ import shutil
 import subprocess
 import sys
 import sysconfig
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
-from . import scorecontext, tailor
+from . import credit, resumechain, scorecontext, tailor
 from .ai import INSTALL_SCORE
-from .config import Config
+from .config import Config, fallback_entry
 from .models import Job
-from .package import Package
+from .package import RESUME_SCORE, Package
 from .score import scorer_label
 from .store import STAGES, Store
 
@@ -93,6 +93,7 @@ def from_json(data: dict, version: str = "") -> dict:
     notes = m.get("gap_notes") or {}
     unmet = [{"id": r["requirement_id"], "kind": r.get("kind", ""), "verdict": r["verdict"]}
              for r in m.get("requirements") or [] if r.get("verdict") != "met"]
+    passed = _passed(data)
     return {"score": round(float(m["score"]), 1), "must_haves_met": int(m.get("must_haves_met") or 0),
             "must_haves_total": int(m.get("must_haves_total") or 0),
             "role": _clip((m.get("job") or {}).get("title"), 200),
@@ -102,7 +103,18 @@ def from_json(data: dict, version: str = "") -> dict:
             "unmet": unmet[:MAX_UNMET], "flags": [_clip(f, 300) for f in (data.get("flags") or [])[:10]],
             "scored_by": _clip(data.get("backend"), 100), "version": _clip(data.get("version") or version, 100),
             "scored_at": _local(data.get("scored_at")),
-            "pages": data.get("pages"), "pdf": Path(data["pdf"]).name if data.get("pdf") else None}
+            "pages": data.get("pages"), "pdf": Path(data["pdf"]).name if data.get("pdf") else None,
+            **({"passed_over": passed} if passed else {})}
+
+
+def _passed(data: dict) -> list[dict]:
+    """The scorers `resume score` left out, or that failed before the one that scored: {scorer, why}."""
+    why = data.get("skipped_why") or {}
+    left = [(s, why.get(s) or "resume-kit left it out") for s in data.get("skipped_backends") or []]
+    for s, said in (data.get("failed_backends") or {}).items():
+        said = [line.strip() for line in str(said).splitlines() if line.strip()] or ["(no reason given)"]
+        left.append((s, said[0] if len(said) == 1 else f"{said[0]} {said[-1]}"))  # the reason is on the last line
+    return [{"scorer": resumechain.name(str(s)), "why": _clip(w, 300)} for s, w in left]
 
 
 _HEADER = re.compile(r"^Scored (?P<pdf>.+?) \((?P<pages>\d+) page\(s\)\)(?: with (?P<by>\S+))?$")
@@ -175,13 +187,46 @@ def compact(record: dict | None) -> dict | None:
             "version": record.get("version") or "", "by": record.get("scored_by") or ""}
 
 
+def who(scorer: str) -> str:
+    """A resume scorer, for people."""
+    return "this Mac" if scorer == "local" else scorer_label(scorer)
+
+
+def passed_over_lines(record: dict) -> list[str]:
+    """Why each scorer ahead of the one that scored didn't: "Claude didn't score it: ..."."""
+    return [f"{'Claude' if p['scorer'].startswith('claude') else who(p['scorer'])} didn't score it: {p['why']}"
+            for p in record.get("passed_over") or []]
+
+
+def kept_scores(store: Store, since: date | None = None, by: str = "",
+                skip: tuple[str, ...] = ()) -> list[tuple[Job, dict]]:
+    """(job, record) of every kept resume score, newest first: from a local day on, made by a backend (`by`), and
+    never opening a job whose key holds one of `skip`."""
+    scored = {p.parent.name for p in store.packages.glob(f"*/{RESUME_SCORE}")}
+    out = []
+    for job in store.iter_where(include_closed=True):
+        if any(s.lower() in job.key.lower() for s in skip):
+            continue
+        pkg = Package(store.packages, job.key)
+        if pkg.dir.name not in scored or not (record := pkg.resume_score()):
+            continue
+        made = str(record.get("scored_at") or "")[:10]
+        if since and made < since.isoformat():
+            continue
+        if by and str(record.get("scored_by") or "").partition(":")[0] != by:
+            continue
+        out.append((job, record))
+    return sorted(out, key=lambda r: str(r[1].get("scored_at") or ""), reverse=True)
+
+
 def lines(record: dict) -> list[str]:
-    """`jobwatch show`'s lines: the score and who made it and when, the summary, what is missing."""
-    who = record.get("scored_by") or ""
-    by = f" by {'this Mac' if who == 'local' else scorer_label(who)}" if who else ""
+    """`jobwatch show`'s lines: the score and who made it and when, why a preferred scorer didn't, the summary, what is
+    missing."""
+    by = f" by {who(record['scored_by'])}" if record.get("scored_by") else ""
     out = [f"Resume score {record['score']:.0f}/100, must-haves {record['must_haves_met']}/{record['must_haves_total']}"
            f" (scored {record['scored_at'][:10]}{by}"
            + (f", version {record['version']}" if record.get("version") else "") + ")"]
+    out += [f"  {line}" for line in passed_over_lines(record)]
     if record.get("summary"):
         out.append(f"  {record['summary']}")
     for g in record.get("gaps") or []:
@@ -314,11 +359,28 @@ def _log_skipped(store: Store, job: Job, what: str, batch: str, why: str):
     store.log_merged("score", BACKFILL_SKIPPED, batch, merge)
 
 
+def _spend(store: Store, entry: str, data: dict) -> str:
+    """Put what a score on the Claude credit cost in the ledger the caps are checked against (resume-kit keeps none);
+    a line for the Activity row, or "" when another scorer made it."""
+    backend, model = fallback_entry(str(data.get("backend") or ""))
+    if backend != "claude":
+        return ""
+    usage = data.get("usage")
+    if not usage:
+        return "What Claude spent isn't in the credit ledger: this shortlist-ai reports no token usage (update it)"
+    tokens = ("input_tokens", "output_tokens", "cache_write_tokens", "cache_read_tokens")
+    usd = credit.record(store, {"model": model or fallback_entry(entry)[1],
+                                **{k: int(usage.get(k) or 0) for k in tokens}})
+    return f"${usd:.2f} of the Claude credit"
+
+
 def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "", batch: str = "") -> dict:
     """Score the job's built resume against its posting with resume-kit (minutes), niced so the rest of the Mac stays
     quick, keep the result and say so in the Activity tab. Never two at once for one job. A failure is logged and
     raised. `batch` (batch_start) marks a backfill: for a job already applied to, the row says it is one. A sent
-    resume that fails today's fact checks raises OlderThanFacts and is logged as skipped, not as a failure."""
+    resume that fails today's fact checks raises OlderThanFacts and is logged as skipped, not as a failure.
+    With a Claude API credit in the watchlist, jobwatch picks the scorers (resumechain.py): Claude first while its caps
+    allow, its spend kept in the ledger, and when it is left out the reason is kept with the score."""
     job, name, argv = version_for(cfg, store, key, version)
     past = batch if batch and store.find(job.key)[1].get("status") in STAGES else ""
     pkg = store.package(job.key)
@@ -327,8 +389,13 @@ def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "
     pkg.dir.mkdir(parents=True, exist_ok=True)
     (pkg.dir / PID_FILE).write_text(str(os.getpid()))
     what = f"{job.title} at {job.display_company}"
+    told_why: list[str] = []  # the scorers left out and what Claude cost, for the Activity row
     try:
-        cmd = [*argv, "score", name, "--json", *(["--backend", backend] if backend else [])]
+        chain = resumechain.plan(cfg, store, backend)
+        told_why = passed_over_lines({"passed_over": chain.passed})
+        if chain.passed and not chain.steps:
+            raise ResumeScoreError(f"no scorer to try. {'; '.join(told_why)}")
+        cmd = [*argv, "score", name, "--json", *(["--backend", chain.backend] if chain.backend else [])]
         if shutil.which("nice"):
             cmd = ["nice", "-n", "19", *cmd]
         # The screener blinds the resume's own location, and a resume says nothing about work authorization: the same
@@ -352,18 +419,25 @@ def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "
         if done.returncode and _NO_SCORER in why:
             raise ResumeScoreError(NO_SCORER)
         try:
-            made = from_json(json.loads(done.stdout), name)
-        except ResumeScoreError as e:
-            raise ResumeScoreError(f"`resume score {name}` gave no score: {e}. {why}") from None
+            data = json.loads(done.stdout)
         except ValueError:
             raise ResumeScoreError(f"`resume score {name}` printed no JSON: {why}") from None
+        spent = _spend(store, chain.credit, data) if chain.credit else ""  # spent even when there is no score
+        try:
+            made = from_json(data, name)
+        except ResumeScoreError as e:
+            raise ResumeScoreError(f"`resume score {name}` gave no score: {e}. {why}") from None
+        if chain.passed:
+            made["passed_over"] = [*chain.passed, *made.get("passed_over", [])]
+        told_why = [*passed_over_lines(made), *([spent] if spent else [])]
         if untold:
             made["flags"] = [NOT_TOLD, *made["flags"]]
     except OlderThanFacts:
         raise  # said already, quietly
     except ResumeScoreError as e:
         store.log("score", f"{'Backfill: couldn' if past else 'Couldn'}'t score the resume for {what}", ok=False,
-                  detail=[str(e)], notable=not past, by=BACKFILL if past else "resume-score", jobs=[job.key])
+                  detail=[str(e), *(t for t in told_why if t not in str(e))], notable=not past,
+                  by=BACKFILL if past else "resume-score", jobs=[job.key])
         raise
     finally:
         (pkg.dir / PID_FILE).unlink(missing_ok=True)
@@ -372,7 +446,7 @@ def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "
     store.log("score", f"{'Backfill: resume' if past else 'Resume'} score for {what}: {made['score']:.0f}/100, "
                        f"must-haves {made['must_haves_met']}/{made['must_haves_total']}",
               by=BACKFILL if past else "resume-score", jobs=[job.key],
-              detail=[f"Missing: {g['gap']}" for g in made["gaps"]])
+              detail=[*told_why, *(f"Missing: {g['gap']}" for g in made["gaps"])])
     return made
 
 

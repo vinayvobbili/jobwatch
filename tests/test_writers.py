@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 import pytest
 import yaml
 
-from jobwatch import config, writers
+from jobwatch import config, resumechain, writers
 from jobwatch.store import Store
 from jobwatch.web import App
 
@@ -85,13 +85,14 @@ def test_the_credit_shows_the_ledger_against_its_caps_and_skips_a_spent_one(tmp_
 
 
 def test_the_resume_chain_is_read_as_resume_kit_reads_it(tmp_path):
-    assert writers.resume_chain(tmp_path, now=NOW) == []  # no settings: resume-kit's own default
+    def kit(env="", now=NOW):
+        return resumechain.as_resume_kit(resumechain.asked(tmp_path, env), now)
+
+    assert kit() == []  # no settings: resume-kit's own default
     (tmp_path / "jobwatch.yaml").write_text(yaml.safe_dump({"scoring": SCORING}))
-    assert writers.resume_chain(tmp_path, now=NOW) == ["claude:claude-sonnet-5-5 until 2026-04-01",
-                                                       "agy:made-up-sonnet", "local"]
-    later = datetime(2026, 4, 2, 15, tzinfo=UTC)
-    assert writers.resume_chain(tmp_path, now=later) == ["agy:made-up-sonnet", "local"]
-    assert writers.resume_chain(tmp_path, "local,claude", NOW) == ["local"]
+    assert kit() == ["claude:claude-sonnet-5-5 until 2026-04-01", "agy:made-up-sonnet", "local"]
+    assert kit(now=datetime(2026, 4, 2, 15, tzinfo=UTC)) == ["agy:made-up-sonnet", "local"]
+    assert kit("local,claude") == ["local"]
 
 
 def test_the_page_endpoint_serves_it(tmp_path):

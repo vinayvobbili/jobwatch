@@ -499,7 +499,7 @@ def cmd_score(args, cfg, store):
         cfg = replace(cfg, backend=backend, score_model=model,  # a fallback the same as this run's scorer is dropped
                       score_fallback=tuple(e for e in cfg.score_fallback
                                            if fallback_entry(e) not in ((backend, ""), (backend, model))))
-    # scoring.batch_api makes it the default while Claude scores first (scoring.backend, or a dated Claude entry ahead
+    # scoring.batch_api makes it the default while Claude scores first (scoring.backend, or a Claude credit entry ahead
     # of it); a job that falls to another scorer is scored as usual
     claude_first = claude_scores_first(cfg, store)
     args.batch_api = args.batch_api or (cfg.score_batch_api and claude_first)
@@ -731,20 +731,26 @@ def _cost(cfg, store):
 
 
 def cmd_credit(args, cfg, store):
-    """`credit`: the dated Claude entry of scoring.fallback (an API credit that ends, see credit.py): its end day,
-    what the ledger says it has spent against the caps, and whether it would score now. --test scores the one
-    unscored job with the shortest posting through it alone (no other scorer is tried), to see a charge arrive."""
+    """`credit`: the Claude credit entry of scoring.fallback (an API credit that ends or renews monthly, see
+    credit.py): its end or renewal day, what the ledger says it has spent against the caps, and whether it would score
+    now. --test scores the one unscored job with the shortest posting through it alone (no other scorer is tried), to
+    see a charge arrive."""
     entry = credit_entry(args.entry, "--entry") if args.entry else next(
         (e for e in cfg.score_fallback if credit.is_dated(e)), "")
     if not entry:
-        print("No dated Claude entry in scoring.fallback (claude:claude-sonnet-5-5 until YYYY-MM-DD): the credit "
-              "step is off. `--entry 'claude:MODEL until YYYY-MM-DD'` shows or tests one that isn't in the watchlist.")
+        print("No Claude credit entry in scoring.fallback (claude:claude-sonnet-5-5 until YYYY-MM-DD, or monthly DAY): "
+              "the credit step is off. `--entry 'claude:MODEL monthly DAY'` shows or tests one that isn't in the "
+              "watchlist.")
         return
     cfg = replace(cfg, score_fallback=(entry,))
     s = credit.status(cfg, store)[0]
     print(f"{s['entry']}: " + (f"skipped, {s['skipped']}" if s["skipped"] else "scoring"))
-    print(f"  spent today ${s['spent_today']:.4f} of ${s['daily_cap']:.2f}, in all ${s['spent_total']:.4f} of "
+    over = f"this cycle (since {s['since']})" if s["monthly"] else "in all"
+    print(f"  spent today ${s['spent_today']:.4f} of ${s['daily_cap']:.2f}, {over} ${s['spent_total']:.4f} of "
           f"${s['total_cap']:.2f} (Eastern days, list price)")
+    if s["monthly"]:
+        print(f"  {'renews' if s['renews'] else 'ends'} {s['until']}: what is unspent then is gone, so the day's cap "
+              "rises as that day nears")
     for r in store.credit_ledger():
         print(f"  {r['day']}  {r['model']}: {plural(r['jobs'], 'job')}, {r['input_tokens']:,} in, "
               f"{r['output_tokens']:,} out, {r['cache_write_tokens']:,} cache write, "
@@ -790,7 +796,7 @@ def cmd_credit(args, cfg, store):
                        f"({fit['scored_by'].partition(':')[2]})", by="credit test", jobs=pick.keys)
     after = credit.status(cfg, store)[0]
     print(f"Scored {pick.job.key}: {fit['score']:.0f}/100 by {fit['scored_by']}")
-    print(f"  this call ${after['spent_total'] - s['spent_total']:.4f}; ledger now ${after['spent_total']:.4f} in all")
+    print(f"  this call ${after['spent_total'] - s['spent_total']:.4f}; ledger now ${after['spent_total']:.4f} {over}")
 
 
 def cmd_scorers(args, cfg, store):
@@ -1134,9 +1140,33 @@ def cmd_link_activity(args, cfg, store):
     print(f"{actjobs.backfill(store.db)} Activity rows linked to their jobs")
 
 
+def _resume_scored(args, store, since: date):
+    """`scored --resume`: the resume scores kept with jobs (resumescore.py) from a day on, newest first, with who made
+    each and why a scorer ahead of that one didn't. A job whose key holds a --skip is not opened."""
+    rows = [(job, r) for job, r in resumescore.kept_scores(store, since, args.by or "", tuple(args.skip or ()))
+            if (r.get("score") or 0) >= args.min]
+    if not rows:
+        print(f"No resume scores since {since:%a %b %-d}" + (f" of {args.min:g} or more" if args.min else "")
+              + (f" by {args.by}" if args.by else "") + ".")
+        return
+    by: dict[str, int] = {}
+    for job, r in rows:
+        who = resumescore.who(r["scored_by"]) if r.get("scored_by") else "unlabelled"
+        by[who] = by.get(who, 0) + 1
+        print(f"{r.get('score') or 0:5.1f}  {str(r.get('scored_at') or '')[:16].replace('T', ' ')}  "
+              f"{job.display_company}: {job.title}\n       by {who}  {job.key}")
+        for line in resumescore.passed_over_lines(r):
+            print(f"       {line}")
+    print(f"\n{plural(len(rows), 'resume score')} since {since:%a %b %-d}: "
+          + ", ".join(f"{n} by {who}" for who, n in sorted(by.items(), key=lambda kv: -kv[1])))
+
+
 def cmd_scored(args, cfg, store):
     """The fit scores made from a day on (default today), best first, with who made each: Claude, agy, or the
-    on-device model as a fallback (worth scoring again with Claude: `score --rescore MIN`)."""
+    on-device model as a fallback (worth scoring again with Claude: `score --rescore MIN`). --resume: the resume
+    scores instead."""
+    if args.resume:
+        return _resume_scored(args, store, datetime.fromisoformat(day(args.since)).date())
     if not (cfg.resume and cfg.resume.is_file()):
         raise ConfigError("set `resume:` in the watchlist to a resume file to score fit")
     since = datetime.fromisoformat(day(args.since)).date()
@@ -3773,10 +3803,11 @@ def build_parser() -> argparse.ArgumentParser:
                    "dollars this month, the recorded runs by day) and stop")
     p.set_defaults(func=cmd_score)
 
-    p = sub.add_parser("credit", help="the dated Claude entry of scoring.fallback (an API credit that ends): its "
-                       "end day, spend against the caps, and --test, one real call through it")
-    p.add_argument("--entry", default=None, metavar="'claude:MODEL until YYYY-MM-DD'",
-                   help="look at or test this entry instead of the watchlist's (it is not saved)")
+    p = sub.add_parser("credit", help="the Claude credit entry of scoring.fallback (an API credit that ends or renews "
+                       "monthly): its end or renewal day, spend against the caps, and --test, one real call through it")
+    p.add_argument("--entry", default=None, metavar="'claude:MODEL monthly DAY'",
+                   help="look at or test this entry (or 'claude:MODEL until YYYY-MM-DD') instead of the watchlist's "
+                   "(it is not saved)")
     p.add_argument("--test", action="store_true",
                    help="score the one unscored job with the shortest posting through it alone, and show the "
                    "ledger's charge for the call (saved as that job's score)")
@@ -3945,6 +3976,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="from this day on: YYYY-MM-DD, today, yesterday or -N days (default: today)")
     p.add_argument("--min", type=float, default=0, metavar="SCORE", help="only scores of at least SCORE")
     p.add_argument("--by", choices=BACKENDS, default=None, help="only scores this backend made")
+    p.add_argument("--resume", action="store_true",
+                   help="the resume scores kept with jobs instead, newest first, with why a preferred scorer didn't")
+    p.add_argument("--skip", action="append", default=None, metavar="KEY",
+                   help="with --resume: don't open jobs whose key contains KEY (repeatable)")
     p.set_defaults(func=cmd_scored, read_only=True)
 
     p = sub.add_parser("scores", help="whether the fit scores still stand against your resume: how many were made "

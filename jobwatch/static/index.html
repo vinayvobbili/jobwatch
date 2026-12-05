@@ -662,6 +662,10 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
   background: var(--gloss-sheen-chip), color-mix(in srgb, var(--bad) 10%, transparent); }
 .rs-sec .rs-v { display: inline-block; min-width: 3.4em; margin-right: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
 .rs-sec .rs-v.not_met { color: var(--bad); } .rs-sec .rs-v.partial { color: var(--warn); }
+.rs-sec .rs-passed { display: flex; gap: 7px; align-items: flex-start; margin: 8px 0; padding: 7px 10px; border-radius: 9px;
+  overflow-wrap: anywhere; border: 1px solid color-mix(in srgb, var(--warn) 38%, transparent);
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--warn) 9%, transparent); }
+.rs-sec .rs-passed svg { flex: none; margin-top: 3px; color: var(--warn); }
 /* An unscored card: the Score button where the ring would be, "not scored yet" beneath it */
 .card.job > .fitbox.noscore { row-gap: 5px; }
 /* the corner one is the loud one: filled with the cyan gradient, white text */
@@ -2687,6 +2691,7 @@ textarea { min-height: 70px; resize: vertical; }
 .ai-chain .link.off .ico { display: none; }
 .ai-chain .then { color: var(--accent); display: inline-flex; }
 .ai-chain .link .n { font-size: 11px; font-weight: 800; opacity: .8; }
+.ai-chain .step .unset { font-size: 11px; font-weight: 700; opacity: .85; white-space: nowrap; }
 /* a chain step: its number, backend, model menu and ← → × tools; a paused one (out of credit or quota) is dimmed */
 .ai-chain .step { cursor: default; padding: 4px 6px 4px 12px; }
 .ai-chain .step:hover { transform: none; }
@@ -6657,7 +6662,7 @@ function fitWord(score) { return score >= 85 ? "Excellent fit" : score >= 75 ? "
 // Who made a score (score.scorer_label): "claude-sonnet-5-5", or "Qwen3.5-9B-MLX-4bit (local)".
 function scorerLabel(by) {
   const [backend, ...rest] = by.split(":"), model = rest.join(":");
-  return backend === "local" ? `${model.split("/").pop()} (local)` : model || backend;
+  return backend === "local" && model ? `${model.split("/").pop()} (local)` : model || backend;
 }
 // Why a score is stale, for a tooltip: it was made under an older resume (stale_why "older_resume": it stays as made
 // until you decide, see the scores note), or you marked it stale (it is scored again). Same words as scorestate.wording.
@@ -6841,6 +6846,9 @@ function resumeScoreSection(j) {
         h("div", {}, h("b", {}, `${r.must_haves_met} of ${r.must_haves_total}`), " must-haves seen in the resume"),
         h("div", { class: "muted small" }, `Scored ${fmtDay(localDay(r.scored_at))}` + (r.scored_by ? ` by ${scorerName(r.scored_by)}` : "") +
           (r.version ? ` · version ${r.version}` : "")))),
+    // why a scorer ahead of that one was left out or failed (resumechain.py)
+    (r.passed_over || []).map(p => h("p", { class: "small rs-passed" }, icon("info", 13),
+      h("span", {}, h("b", {}, `${p.scorer.startsWith("claude") ? "Claude" : scorerName(p.scorer)} didn't score it: `), p.why))),
     r.summary ? h("p", { class: "small muted" }, r.summary) : null,
     (r.flags || []).map(f => h("p", { class: "small error" }, f)),
     h("h5", {}, gaps.length ? "What the screener says is missing" : "The screener found every must-have"),
@@ -13597,10 +13605,16 @@ function aiSetup(s) {
       const [b, ...m] = e.split(":");
       return { b, m: m.join(":") || (b === "agy" ? scoring.agy_model || "" : "") };
     })];
-  // A dated step (claude:MODEL until DAY: an API credit that ends, see credit.py) scores first while it lasts, wherever
-  // the watchlist lists it (in fallback, after scoring.backend), so it's shown first and pinned there: the chain reads
-  // in the order a job meets it, as `jobwatch scorers` lists it. scoring.backend is the first step that isn't dated.
-  const dated = st => / until \d{4}-\d{2}-\d{2}$/.test(st.m);
+  // A credit step (claude:MODEL until DAY, or monthly DAY: an API credit that ends or renews, see credit.py) scores
+  // first while it lasts, wherever the watchlist lists it (in fallback, after scoring.backend), so it's shown first and
+  // pinned there: the chain reads in the order a job meets it, as `jobwatch scorers` lists it. scoring.backend is the
+  // first step that isn't one.
+  const dated = st => / (until \d{4}-\d{2}-\d{2}|monthly \d{1,2})$/.test(st.m);
+  const bare = m => m.split(/ (?:until|monthly) /)[0];  // a step's model without its credit's days
+  const lasts = m => {
+    const day = / monthly (\d{1,2})/.exec(m), end = / until (\S+)$/.exec(m);
+    return [day ? `its credit renews on day ${day[1]} of each month` : null, end ? `until ${end[1]}` : null].filter(Boolean).join(", ");
+  };
   steps.sort((x, y) => Number(dated(y)) - Number(dated(x)));
   const pinned = () => steps.filter(dated).length;
   const primary = () => steps.find(st => !dated(st)) || steps[0];
@@ -13659,14 +13673,14 @@ function aiSetup(s) {
       drop.disabled = steps.length === 1 || (!dated(st) && steps.filter(x => !dated(x)).length === 1);  // one is scoring.backend
       drop.onclick = () => { steps.splice(i, 1); sync(); };
       // paused (out of credit or quota): kept in its place, dimmed, skipped until the time it's tried again
-      const p = info && info.paused && info.paused[`${st.b}:${st.m.split(" until ")[0]}`];
+      const p = info && info.paused && info.paused[`${st.b}:${bare(st.m)}`];
       const back = p && backAt(p.until);
       return h("div", { class: "link step" + (i ? "" : " main") + (p ? " paused" : ""),
         title: p ? `Skipped: ${p.reason} since ${new Date(p.since).toLocaleString()}; tried again ${back}`
-          : dated(st) ? `Scores first while its credit lasts (until ${st.m.slice(-10)}); then the next one`
+          : dated(st) ? `Scores first while its credit lasts (${lasts(st.m)}); then the next one`
             : i ? "Tried when the one before can't score" : "Scores first" },
         h("span", { class: "n" }, String(i + 1)), look(st.b).name, modelMenu(st),
-        !ready(st.b) ? h("span", { class: "n" }, "· not set up") : null,
+        !ready(st.b) ? h("span", { class: "unset" }, "· not set up") : null,
         p ? h("span", { class: "pause-tag" }, icon("clock", 11), `${p.reason} · back ${back}`) : null,
         h("span", { class: "step-tools" }, move(i - 1, "Try it earlier", "←"), move(i + 1, "Try it later", "→"), drop));
     };
@@ -13726,7 +13740,7 @@ function aiSetup(s) {
   // What a backend has scored and cost, on its card: counts, the cost line and its place in the chain (the chain
   // editor's order, so a dated step reads "main" as it runs). Claude's card also holds its cost since the month began.
   const roleOf = b => { const i = steps.findIndex(st => st.b === b); return i < 0 ? "not used" : i ? "fallback" : "main"; };
-  const stepName = st => look(st.b).name + ((st.m || def(st.b)) ? ` · ${shortModel((st.m || def(st.b)).split(" until ")[0])}` : "");
+  const stepName = st => look(st.b).name + ((st.m || def(st.b)) ? ` · ${shortModel(bare(st.m || def(st.b)))}` : "");
   const useBlock = b => {
     const u = usage && usage.backends.find(x => x.backend === b);
     if (!u) return null;
@@ -13780,7 +13794,7 @@ function aiSetup(s) {
       test.disabled = true; result.className = "muted";
       fill(result, busyNote(b === "local" ? "Loading the model (a minute or more the first time)…" : "Asking the model…"));
       try {
-        const r = await api("/api/ai/test", { backend: b, model: ((steps.find(st => st.b === b) || {}).m || "").split(" until ")[0] });
+        const r = await api("/api/ai/test", { backend: b, model: bare((steps.find(st => st.b === b) || {}).m || "") });
         result.className = r.ok ? "done-ok" : "error";
         result.textContent = r.ok ? `Answered in ${r.seconds}s · ${r.model.split("/").pop()}` : r.error;
       } catch (e) { result.className = "error"; result.textContent = e.message; }
@@ -16012,11 +16026,14 @@ function writerMeter(label, spent, cap) {
       h("i", { style: `width:${share}%` })));
 }
 function writerCredit(c) {
+  const when = c.days_left ? `${c.renews ? "renews" : "ends"} ${c.ends} · ${plural(c.days_left, "day")} left` : `ended ${c.ends}`;
   return h("div", { class: "wr-credit", "data-writer-credit": "1" },
     h("div", { class: "wr-credit-head" }, h("span", { class: "wr-ico" }, icon("dollar", 15)), h("b", {}, "Claude API credit"),
-      h("span", { class: "wr-ends" }, icon("calendar", 12), c.days_left ? `ends ${c.ends} · ${plural(c.days_left, "day")} left` : `ended ${c.ends}`)),
-    writerMeter("Spent in all (jobwatch's ledger)", c.spent_total, c.total_cap),
+      h("span", { class: "wr-ends" }, icon("calendar", 12), when)),
+    writerMeter(c.monthly ? `Spent this cycle, since ${c.since} (jobwatch's ledger)` : "Spent in all (jobwatch's ledger)",
+      c.spent_total, c.total_cap),
     writerMeter("Spent today (Eastern)", c.spent_today, c.daily_cap),
+    c.monthly ? h("p", { class: "small muted" }, "What a cycle leaves unspent expires, so today's cap rises as the renewal nears.") : null,
     c.skipped ? h("p", { class: "small wr-why" }, "Skipped now: " + c.skipped) : null);
 }
 function writersCard() {

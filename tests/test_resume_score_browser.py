@@ -29,7 +29,8 @@ def queue(browser, server, watchlist):
     store = Store(config.load(watchlist).state)
     try:
         store.set_status([SCORED, OTHER], "queued", None)
-        resumescore.record(store, SCORED, json.dumps(MADE))
+        resumescore.record(store, SCORED, json.dumps(
+            {**MADE, "failed_backends": {"claude:claude-sonnet-5-5": "no valid API key"}}))
     finally:
         store.close()
     store_score(watchlist, SCORED, 86)
@@ -62,6 +63,7 @@ def test_the_badge_opens_the_details_with_what_the_screener_says_is_missing(queu
     expect(section).to_be_visible()
     expect(section.locator(".ring span")).to_have_text("81")
     expect(section).to_contain_text("9 of 11 must-haves seen in the resume")
+    expect(section.locator(".rs-passed")).to_have_text("Claude didn't score it: no valid API key")
     expect(section).to_contain_text("What the screener says is missing")
     expect(section).to_contain_text("Expert-level Python skills.")
     expect(section.locator(".rs-real")).to_have_count(1)  # the Kubernetes gap is a real one: don't add it

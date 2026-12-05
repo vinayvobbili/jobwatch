@@ -707,7 +707,7 @@ def _note_usage(model, backend: str, batch: bool, jobs: int):
 def scorer_label(scored_by: str) -> str:
     """Who made a score, for people: "claude-sonnet-5-5", or "Qwen3.5-9B-MLX-4bit (local)"."""
     backend, _, model = scored_by.partition(":")
-    named = backend in ("local", "agy") or (backend != "claude" and model)  # a provider's too
+    named = backend != "claude" and model  # a provider's, agy's or the on-device one
     return f"{model.rsplit('/', 1)[-1]} ({backend})" if named else model or backend
 
 

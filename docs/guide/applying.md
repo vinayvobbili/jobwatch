@@ -396,6 +396,11 @@ jobwatch resume-score c1 --record score.json   # keep one that was made already 
   beside what you sent, `jobwatch applications` adds "resume score 87" to each, and an assistant reads it as
   `resume_score` in `get_application_package`.
 - A score is of the resume as it was built that day: rebuild the resume and score again to see what changed.
+- Who scores it is resume-kit's list (`$RESUME_KIT_BACKEND`, else the `scoring:` block of its content folder's
+  `jobwatch.yaml`). With a [Claude API credit](fit-scores.md) in your watchlist and Claude anywhere on that list,
+  jobwatch puts the credit first while its caps allow and counts what the score cost in the same ledger as fit
+  scores. When a preferred scorer is left out or fails (a cap, a quota, a key), the details say which and why.
+  `jobwatch scored --resume --since -30` lists the resume scores with who made each.
 
 ## Checking a resume for ATS keywords
 
