@@ -137,7 +137,7 @@ class State:
         # /ext/ping's features (web.EXT_FEATURES); an older jobwatch has none
         self.features = ["posting", "reply", "import-list", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
                          "list-mygreenhouse", "resume-score"]
-        self.mascot = True  # /ext/ping's mascot: the watchlist's display.mascot (Pip shown)
+        self.mascot = True  # /ext/ping's look.mascot: the watchlist's display.mascot (Pip shown)
         self.added_applications: list[dict] = []  # /ext/add-applications: the rows the panel sent back
         self.replies: list[dict] = []  # /ext/reply: what the extension sent from a conversation
         self.reply_answer: dict = {}  # /ext/reply: fields to change in the canned answer (local, warnings, ...)
@@ -189,7 +189,7 @@ def _handler(state: State):
             known = state.know_every_page or "initech" in page
             if url.path == "/ext/ping":
                 self._json(200, {"ok": True, "version": JOBWATCH_VERSION, "features": state.features,
-                                 "mascot": state.mascot})
+                                 "look": {"mascot": state.mascot}})
             elif url.path == "/ext/context":
                 state.contexts.append({k: v[0] for k, v in parse_qs(url.query).items()})
                 job = {"key": "ashby:initech/4f1c", "title": "Platform Engineer", "company": "Initech",

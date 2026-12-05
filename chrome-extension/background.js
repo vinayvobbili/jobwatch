@@ -182,10 +182,10 @@ async function open(tabId) {
   }
 }
 
-/** jobwatch's ping. Whether it shows Pip (display.mascot) is kept for the panel and the settings page (look.js). */
+/** jobwatch's ping. Whether it shows Pip (look.mascot) is kept for the panel and the settings page (look.js). */
 async function ping(settings, timeout) {
   const p = await api('/ext/ping', { settings, timeout });
-  await chrome.storage.local.set({ mascot: p.mascot !== false });
+  await chrome.storage.local.set({ mascot: p.look?.mascot !== false }); // an older jobwatch sends no look: shown
   return p;
 }
 

@@ -224,6 +224,9 @@ def test_ping_tells_the_extension_the_pages_look(server, watchlist):
     raw = yaml.safe_load(watchlist.read_text())
     watchlist.write_text(yaml.safe_dump({**raw, "display": {"mascot": False}}))  # Settings → UI hid Pip
     assert json.loads(request(server, "GET", "/ext/ping", headers=ok)[1])["look"]["mascot"] is False
+    watchlist.write_text("display: [broken\n")  # pairing still tests fine while the watchlist has a mistake in it
+    data = json.loads(request(server, "GET", "/ext/ping", headers=ok)[1])
+    assert data["ok"] and data["look"]["mascot"] is True
 
 
 def test_extension_calls_need_its_token(server, watchlist):
@@ -245,18 +248,6 @@ def test_extension_calls_need_its_token(server, watchlist):
     new = json.loads(request(server, "POST", "/api/extension/token", {}, headers={"X-Jobwatch-Token": TOKEN})[1])
     assert request(server, "GET", "/ext/ping", headers=ok)[0] == 403
     assert request(server, "GET", "/ext/ping", headers={"X-Jobwatch-Extension": new["token"]})[0] == 200
-
-
-def test_the_extensions_ping_says_whether_pip_is_shown(server, watchlist):
-    token = json.loads(request(server, "GET", "/api/extension", headers={"X-Jobwatch-Token": TOKEN})[1])["token"]
-    ping = lambda: json.loads(request(server, "GET", "/ext/ping", headers={"X-Jobwatch-Extension": token})[1])  # noqa: E731
-    assert ping()["mascot"] is True
-    raw = yaml.safe_load(watchlist.read_text())
-    raw["display"] = {"mascot": False}
-    watchlist.write_text(yaml.safe_dump(raw))
-    assert ping()["mascot"] is False
-    watchlist.write_text("display: [broken\n")  # pairing still tests fine while the watchlist has a mistake in it
-    assert ping()["ok"] and ping()["mascot"] is True
 
 
 def test_extension_resume_is_the_file(server, watchlist):

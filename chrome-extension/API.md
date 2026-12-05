@@ -44,9 +44,10 @@ One flat object, as the watchlist's `applicant:` section keeps it. Every field i
 
 ### `GET /ext/ping`
 
-`{"ok": true, "version": "0.9.0", "features": ["posting", "import-list"], "mascot": true}`. Used by the options page to test
-pairing. `mascot` is the watchlist's `display.mascot`: `false` hides Pip, the mascot, in the side panel and on the options
-page (the toolbar icon stays); an older jobwatch sends none, and Pip is shown. `features`
+`{"ok": true, "version": "0.9.0", "features": ["posting", "import-list"], "look": {"mascot": true}}`. Used by the options
+page to test pairing. `look` is the page's look from jobwatch's settings, each `true` or `false`; the extension follows
+`look.mascot` (`false` hides Pip, the mascot, in the side panel and on the options page; the toolbar icon stays), and
+with an older jobwatch, which sends no `look`, Pip is shown. `features`
 names what jobwatch offers beyond filling: the side panel shows **Save this posting to jobwatch** only when it has
 `posting` (`POST /ext/posting`), so an older jobwatch, which sends no `features`, gets no button that would fail. The
 other names: `import-list`, `reply`, `ats` (`POST /ext/ats`), `cover` (`POST /ext/cover`) and `list-ladders` (a jobwatch

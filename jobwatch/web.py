@@ -1197,11 +1197,8 @@ class App:
 
     def ext_ping(self) -> dict:
         """What the extension asks first: this jobwatch's version, what it offers, and the page's look (ext_look:
-        whether Pip, the mascot, is shown, and the rest of Settings → UI). `mascot` on its own is look.mascot, for
-        the extension versions that read it there."""
-        look = self.ext_look()
-        return {"ok": True, "version": __version__, "features": list(EXT_FEATURES), "mascot": look["mascot"],
-                "look": look}
+        whether Pip, the mascot, is shown, and the rest of Settings → UI)."""
+        return {"ok": True, "version": __version__, "features": list(EXT_FEATURES), "look": self.ext_look()}
 
     def get_extension(self, q) -> dict:
         """The token to paste into the extension, and the address it calls."""
