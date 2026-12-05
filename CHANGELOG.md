@@ -71,8 +71,10 @@
 - Fixed: **updating the live page waits for the tests.** `jobwatch deploy`, the page's update button and the 6:00 job
   deployed origin/main while CI was still running or had no result. They now take the newest commit whose CI passed and
   name the newer changes still being tested or failed; when none passed, or the results can't be read, nothing changes.
-  Anything else takes `jobwatch deploy --untested`, or **Update anyway** in the page under plain words on what isn't
-  verified. The page shows each waiting change's test state and elapsed time. A checkout with no CI deploys as before.
+  Anything else takes `jobwatch deploy --untested`, or **Update anyway** in the page's **Settings → UI → Updates to
+  this page**, under plain words on what isn't verified; each unverified change's test state and time are there too.
+  The page's header offers only what passed ("2 updates available" with **Deploy**) and shows nothing while nothing
+  has. A checkout with no CI deploys as before.
 - Fixed: **cover letters follow a merged job and are in the backup.** Merging two entries for one opening left the
   old entry's cover letter versions behind under its old key, and `jobwatch backup` didn't hold the `covers` folder.
 - CI on main no longer cancels a run when the next push arrives, so every pushed commit gets a result.

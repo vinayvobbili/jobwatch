@@ -1,7 +1,7 @@
-"""In a real browser: the prod page's header has "N updates ready · Deploy now" when origin/main is ahead, opening a
-dialog of the changes with Deploy and Later; with nothing waiting, or on the dev page, there is no chip. The dev page
-says DEV in its tab title and in an amber strip that stays in view. Skipped where Playwright or its browser isn't
-installed."""
+"""In a real browser: the prod page's header has "N updates available" with Deploy when changes on origin/main have
+passed their tests; with nothing verified waiting, or on the dev page, there is no pill. What isn't verified, with
+"Update anyway", is in Settings. The dev page says DEV in its tab title and in an amber strip that stays in view.
+Skipped where Playwright or its browser isn't installed."""
 
 # ruff: noqa: F811  (the `browser` argument is the fixture imported from test_browser)
 from __future__ import annotations
@@ -66,18 +66,19 @@ def open_page(browser, watchlist, web, popped, monkeypatch):
 def test_the_prod_page_offers_the_waiting_updates_and_later_closes(open_page):
     page = open_page("prod", CHANGES)
     chip = page.locator("#deployChip")
-    sync_api.expect(chip).to_have_text("3 updates ready·Deploy now")
-    chip.click()
-    dialog = page.get_by_role("dialog", name="Updates ready")
+    what = chip.locator(".deploy-what")
+    sync_api.expect(what).to_have_text("3 updates available")
+    what.click()
+    dialog = page.get_by_role("dialog", name="Updates available")
     sync_api.expect(dialog).to_be_visible()
     sync_api.expect(dialog.locator(".deploy-list li")).to_have_text(CHANGES)
     sync_api.expect(dialog.get_by_role("button", name="Deploy")).to_be_focused()
     dialog.get_by_role("button", name="Later").click()
     sync_api.expect(dialog).to_have_count(0)
-    sync_api.expect(chip).to_be_focused()
-    chip.click()
+    sync_api.expect(what).to_be_focused()
+    what.click()
     page.keyboard.press("Escape")
-    sync_api.expect(page.get_by_role("dialog", name="Updates ready")).to_have_count(0)
+    sync_api.expect(page.get_by_role("dialog", name="Updates available")).to_have_count(0)
     assert page.errors == []
 
 
@@ -106,29 +107,43 @@ def some_untested() -> cichecks.Checks:
     return cichecks.Checks("ci", changes, usual=960, covered=1, pick=changes[2])
 
 
-def test_deploy_takes_what_passed_and_update_anyway_says_what_is_unverified(open_page):
+def test_the_pill_installs_only_what_passed_and_settings_keeps_the_rest(open_page):
     page = open_page("prod", CHANGES, some_untested())
-    sync_api.expect(page.locator("#deployChip")).to_have_text("1 update ready·Deploy now")
     asked = []
     page.route("**/api/deploy", lambda route: (asked.append(route.request.post_data_json),
                                                route.fulfill(status=400, json={"error": "stopped by the test"}))
                if route.request.method == "POST" else route.continue_())
-    page.locator("#deployChip").click()
-    dialog = page.get_by_role("dialog", name="Updates ready")
-    sync_api.expect(dialog.locator(".deploy-risk")).to_contain_text(
-        "2 changes newer than the tested ones haven't passed the tests: 1 failed the tests, 1 still being tested")
-    sync_api.expect(dialog.locator(".deploy-state.testing")).to_contain_text("of about 16m")
-    shots(page, "deploy-untested")
-    dialog.get_by_role("button", name="Deploy 1 tested").click()
+    chip = page.locator("#deployChip")
+    sync_api.expect(chip.locator(".deploy-what")).to_have_text("1 update available")
+    chip.get_by_role("button", name="Deploy").click()  # starts at once, in the dialog that shows its progress
+    dialog = page.get_by_role("dialog", name="Updates available")
     sync_api.expect(dialog.get_by_text("stopped by the test")).to_be_visible()
-    dialog.get_by_role("button", name="Update anyway").click()
-    sync_api.expect(dialog.get_by_role("button", name="Update anyway")).to_be_enabled()
+    sync_api.expect(dialog.locator(".deploy-list li .deploy-title")).to_have_text(CHANGES[:1])
+    sync_api.expect(dialog.get_by_role("button", name="Update anyway")).to_have_count(0)
+    shots(page, "deploy-failed")
+    page.keyboard.press("Escape")
+    page.evaluate("location.hash = '#settings/ui'")
+    card = page.locator("#set-updates")
+    card.locator("summary").click()
+    sync_api.expect(card.locator(".deploy-list li .deploy-title")).to_have_text([CHANGES[2], CHANGES[1]])
+    card.get_by_role("button", name="Update anyway").scroll_into_view_if_needed()
+    shots(page, "deploy-settings")
+    card.get_by_role("button", name="Update anyway").click()
+    sync_api.expect(card.get_by_text("stopped by the test")).to_be_visible()
     assert asked == [{"commit": "d" * 40}, {"commit": "f" * 40, "untested": True}]
     assert page.errors == []
 
 
-def test_no_chip_when_prod_is_up_to_date(open_page):
-    page = open_page("prod", [])
+def none_passed() -> cichecks.Checks:
+    return cichecks.Checks("ci", [cichecks.Change("f" * 40, CHANGES[2], cichecks.FAILED),
+                                  cichecks.Change("e" * 40, CHANGES[1], cichecks.TESTING)])
+
+
+@pytest.mark.parametrize("behind, checks", [([], None), (CHANGES[1:], none_passed())])
+def test_no_pill_when_nothing_verified_is_waiting(open_page, behind, checks):
+    page = open_page("prod", behind, checks)
+    with page.expect_response("**/api/deploy"):
+        page.evaluate("checkDeploy()")
     page.wait_for_timeout(300)
     sync_api.expect(page.locator("#deployChip")).to_have_count(0)
     assert page.errors == []
@@ -147,8 +162,9 @@ def shots(page, name):
 
 def test_the_chip_and_dialog_look(open_page):
     page = open_page("prod", CHANGES)
+    sync_api.expect(page.locator("#deployChip")).to_be_visible()  # once the tests' results are in
     shots(page, "deploy-chip")
-    page.locator("#deployChip").click()
+    page.locator("#deployChip .deploy-what").click()
     shots(page, "deploy-dialog")
     assert page.errors == []
 

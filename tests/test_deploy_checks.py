@@ -1,5 +1,5 @@
 """`jobwatch deploy` takes only what passed its tests: the newest commit of origin/main whose CI succeeded, never a
-failed, running or untested one unless `--untested` (the page's "Update anyway") asks; nothing readable means the same
+failed, running or untested one unless `--untested` ("Update anyway" in Settings) asks; nothing readable means the same
 rule; a checkout with no CI deploys as before. Real git repositories (test_deploy.py's) and a stand-in `gh` that
 prints what `gh run list --json` would; GitHub is never asked."""
 
@@ -10,10 +10,11 @@ import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from jobwatch import cichecks, deploy
+from jobwatch import cichecks, deploy, web
 from jobwatch.store import Store
 
 from .conftest import TOKEN
@@ -171,6 +172,15 @@ def test_the_daily_job_holds_back_quietly_and_a_person_is_told(prod_env, gh, cap
     finally:
         store.close()
     assert len(held) == 2 and not held[0]["ok"]
+
+
+def test_what_had_passed_is_still_offered_while_a_newer_push_is_read():
+    old = cichecks.Change("b" * 40, "Add the Globex board", cichecks.PASSED)
+    report = cichecks.Checks("ci", [old], covered=1, pick=old)
+    app = SimpleNamespace(_tests_seen=(0.0, ("a" * 40, "b" * 40), report), _tests_reading=True)
+    got = web.App._tests_of(app, Path(), ("a" * 40, "c" * 40))
+    assert got["reading"] and got["tested"] == old.commit and got["ready"] == 1
+    assert web.App._tests_of(app, Path(), ("b" * 40, "c" * 40))["mode"] == "checking"  # prod moved
 
 
 def test_the_page_is_told_the_test_state_and_passes_the_choice_on(role_server, monkeypatch, tmp_path):

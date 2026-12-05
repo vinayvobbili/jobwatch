@@ -1,6 +1,6 @@
 """Which commits have passed their tests, read from GitHub Actions with the `gh` CLI: what `jobwatch deploy` (and so
-the page's update button and the daily 6:00 job) goes by. It takes the newest commit that passed, and an untested or
-failed one only when the person asks for it (`--untested`, the page's "Update anyway").
+the page's Deploy button and the daily 6:00 job) goes by. It takes the newest commit that passed, and an untested or
+failed one only when the person asks for it (`--untested`, "Update anyway" in the page's Settings).
 
 A commit **passed** when the test workflow (`.github/workflows/ci.yml`, by its `name:`) succeeded on it and no other
 workflow run on it failed or is still going; with no such file, when at least one run succeeded and none failed, is

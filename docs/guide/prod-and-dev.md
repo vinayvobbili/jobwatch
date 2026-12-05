@@ -115,8 +115,8 @@ Not taken yet (newer than that):
   covers it.
 - When nothing newer has passed, prod stays where it is ("Held back: ..."): `jobwatch deploy` exits non-zero, and the
   6:00 job notes it in Activity and tries again the next day.
-- Installing anything else takes your say-so: `jobwatch deploy --untested`, or **Update anyway** in the page. The
-  daily job never does, so a failed commit is never taken on its own.
+- Installing anything else takes your say-so: `jobwatch deploy --untested`, or **Update anyway** in the page's
+  **Settings → UI → Updates to this page**. The daily job never does, so a failed commit is never taken on its own.
 - When the results can't be read (`gh` missing or signed out, no network), it says so and holds back the same way.
 - A checkout where no GitHub Actions workflow runs on a push (a copy of your own without them) has nothing to wait
   for: the newest commit is deployed, and the safety gate is the only check.
@@ -130,12 +130,15 @@ touches `page-used` beside the store while you use it. Use means your own mouse,
 an open tab asks on its own (notices, polls) and what scripts read from its API don't count, so a tab left open
 overnight doesn't hold the deploy back.
 
-**From the page.** When origin/main has changes prod hasn't, the prod page's header shows "3 updates ready · Deploy now"
-(or "being tested" with the seconds, or "tests failed", while nothing newer has passed). It opens the list of changes,
-each with its test state and time, with Deploy (up to the newest that passed: the same deploy, gate first, with its
-seconds counting; the page reloads when prod is back) and Later. When there are newer changes that haven't passed, a
-box says in plain words what isn't verified, with **Update anyway** under it. Dev, and a page not run as prod, show
-nothing of this.
+**From the page.** When changes on origin/main have passed their tests, the prod page's header shows "3 updates
+available" with a **Deploy** button. The count, and what Deploy installs, stop at the newest commit that passed: the
+same deploy, gate first, with its seconds counting; the page reloads when prod is back. Pressing the count instead
+lists what those updates are, with Deploy and Later. While nothing has passed, the header shows nothing, whatever is
+waiting.
+
+What isn't verified is only in **Settings → UI → Updates to this page**: the newer changes, folded away, each with its
+test state and time, and **Update anyway** under plain words on what that installs. Dev, and a page not run as prod,
+show nothing of this.
 
 ## Prod's virtualenv
 

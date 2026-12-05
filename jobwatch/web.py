@@ -3365,7 +3365,9 @@ class App:
     def _tests_of(self, tree: Path, key: tuple[str, str]) -> dict:
         """The test state of the waiting changes (cichecks.py). GitHub is asked behind the answer, never in it: until
         it has said, the mode is "checking". Asked again after half a minute while something is still being tested (or
-        has no run yet), a minute when it couldn't be read, five minutes otherwise."""
+        has no run yet), a minute when it couldn't be read, five minutes otherwise. While the results for a newly
+        arrived commit are read, the last ones for the same prod commit are answered, marked `reading`: what had passed
+        still has, so the page's offer doesn't blink away at every push."""
         seen = self._tests_seen if self._tests_seen and self._tests_seen[1] == key else None
         if seen:
             report = seen[2]
@@ -3374,7 +3376,12 @@ class App:
         if (not seen or time.monotonic() - seen[0] >= keep) and not self._tests_reading:
             self._tests_reading = True
             threading.Thread(target=self._read_tests, args=(tree, key), name="jobwatch-read-tests", daemon=True).start()
-        return seen[2].as_dict() if seen else {"mode": "checking", "changes": []}
+        if seen:
+            return seen[2].as_dict()
+        last = self._tests_seen
+        if last and last[1][0] == key[0] and last[2].mode == "ci":
+            return {**last[2].as_dict(), "reading": True}
+        return {"mode": "checking", "changes": []}
 
     def get_deploy(self, q) -> dict:
         """The prod page's updates: how many commits origin/main has that prod hasn't, with their titles, their test
@@ -3418,10 +3425,10 @@ class App:
         return out
 
     def post_deploy(self, body) -> dict:
-        """Update now (the header's chip): `jobwatch deploy` in a process of its own, outside this page's process
+        """Deploy (the header's pill): `jobwatch deploy` in a process of its own, outside this page's process
         group, since it restarts this page. The page asks get_deploy until it's done or the page is back. `commit`: the
-        full id the dialog showed, so nothing that arrived since comes along; `untested`: "Update anyway", for that
-        commit, whose tests haven't passed. Without it, the deploy takes only what passed."""
+        full id the page showed, so nothing that arrived since comes along; `untested`: Settings' "Update anyway", for
+        that commit, whose tests haven't passed. Without it, the deploy takes only what passed."""
         if self.role != "prod":
             raise ApiError("only the prod page deploys (jobwatch.localhost:8765)", HTTPStatus.CONFLICT)
         commit, untested = str(body.get("commit") or ""), body.get("untested") is True

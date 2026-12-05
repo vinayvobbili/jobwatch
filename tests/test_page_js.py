@@ -737,7 +737,7 @@ console.log(JSON.stringify(out));
     assert out["cards"] == sorted(["goals", "companies", "filters", "keywords", "today", "display", "resume",
                                    "stale", "providers", "prompts", "chat", "people", "pay", "alerts",
                                    "incoming", "suggestions", "skills", "applicant", "tailor", "extension",
-                                   "autoread", "writers", "ui"])
+                                   "autoread", "writers", "ui", "updates"])
     assert out["hash"] == {"tab": "settings", "sub": "ai"}
     assert out["bare"] == {"tab": "settings", "sub": None} and out["bad"] == {"tab": "settings", "sub": None}
     assert out["today"] == {"tab": "today", "sub": None}

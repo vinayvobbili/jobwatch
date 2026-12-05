@@ -5,7 +5,7 @@ testing a change. So the page you use runs from a second checkout, PROD (a git w
 detached at a commit, with its own virtualenv), and only `jobwatch deploy` moves it:
 
 - `jobwatch deploy` fast-forwards prod to the newest commit of origin/main (or the tag or commit given) whose tests
-  passed in CI (cichecks.py); one that hasn't passed is taken only with `--untested` (the page's "Update anyway"),
+  passed in CI (cichecks.py); one that hasn't passed is taken only with `--untested` ("Update anyway" in Settings),
   never by the daily job. A quick safety gate runs first on a temporary checkout of that commit (it compiles,
   `jobwatch --version` runs, and the page's smoke test passes: see SMOKE). A gate that fails, a prod checkout with
   changes of its own, or one that is not behind the target but beside it, leaves prod as it is and exits non-zero.
