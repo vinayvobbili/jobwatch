@@ -70,6 +70,7 @@ from . import (
     credit,
     daybrief,
     deploy,
+    discover,
     dupes,
     estimate,
     failures,
@@ -796,6 +797,67 @@ class Solver:
             self._thread = None
 
 
+class Discoverer:
+    """Where should jobwatch look: the starter directory's boards read for the watchlist's titles and places
+    (discover.run with add), in a thread of its own. The request that starts it answers at once; the page asks how
+    it goes (state) while the person moves on, and Today fills as boards with matching jobs are kept. One run at a
+    time; the last one's state is kept until the next starts."""
+
+    def __init__(self, app: App, run: Callable | None = None):
+        self.app, self._run_fn = app, run  # None: discover.run
+        self._lock = threading.Lock()
+        self._state: dict | None = None
+        self._started = 0.0
+        self._thread: threading.Thread | None = None
+
+    def state(self) -> dict:
+        """{"running", "seconds", "progress" (discover.Progress), "error"}; "why" says what's missing before a run
+        can start (no title yet)."""
+        with self._lock:
+            s = dict(self._state or {"running": False, "progress": None, "error": ""})
+            if self._state:
+                s["seconds"] = round((s.pop("ended", None) or time.monotonic()) - self._started, 1)
+        try:
+            s["why"] = discover.why_not(self.app._cfg())
+        except (ApiError, config.ConfigError) as e:
+            s["why"] = str(e)
+        return s
+
+    def start(self) -> dict:
+        with self._lock:
+            if not (self._thread and self._thread.is_alive()):
+                cfg = self.app._cfg()
+                if why := discover.why_not(cfg):
+                    raise ApiError(why)
+                self._started = time.monotonic()
+                self._state = {"running": True, "progress": discover.Progress().to_dict(), "error": ""}
+                self._thread = threading.Thread(target=self._run, name="jobwatch-discover", daemon=True)
+                self._thread.start()
+        return self.state()
+
+    def wait(self, timeout: float | None = None):
+        if t := self._thread:
+            t.join(timeout)
+
+    def _heard(self, p: discover.Progress):
+        with self._lock:
+            self._state["progress"] = p.to_dict()
+        if p.watching:
+            self.app.events.publish("discover", p.to_dict())
+
+    def _run(self):
+        error = ""
+        try:
+            self.app._with_store(lambda cfg, store: (self._run_fn or discover.run)(
+                cfg, store, add=True, progress=self._heard, by="page"))
+            self.app.score_in_background()
+        except Exception as e:  # never take the page down
+            error = f"Looking for companies stopped: {type(e).__name__}: {e}"
+            uilog.say(f"jobwatch: {error}")
+        with self._lock:
+            self._state.update(running=False, error=error, ended=time.monotonic())
+
+
 class Events:
     """What the page hears without asking (Server-Sent Events on /events): each open page has a queue, and publish
     puts an event on every one. A page that goes away is dropped when its stream ends."""
@@ -860,6 +922,7 @@ class App:
         self.logos = LogoLookup(self)
         self.refresher = Refresher(self)
         self.solver = Solver(self)
+        self.discoverer = Discoverer(self)
         self.background = background
         self.port: int | None = None  # where the page listens, once serving (the digest's notification opens it)
         self._digest_kept: tuple | None = None  # (token, when, digest) of the last Today list, for its extra call
@@ -1667,6 +1730,15 @@ class App:
             return onboard.suggest(self._cfg())
         except ValueError as e:
             raise ApiError(str(e)) from None
+
+    def get_discover(self, q) -> dict:
+        """How the look for companies hiring for your titles goes (see Discoverer.state)."""
+        return self.discoverer.state()
+
+    def post_discover(self, body) -> dict:
+        """Start looking for companies hiring for your titles and places (see discover.py); answers at once with the
+        state. A run already going is left to go on."""
+        return self.discoverer.start()
 
     def post_find(self, body) -> list[dict]:
         query = (body.get("company") or "").strip()
@@ -3659,6 +3731,8 @@ ROUTES = {
     ("GET", "/api/videos"): App.get_videos,
     ("GET", "/api/apply-next/rules"): App.get_apply_next_rules,
     ("POST", "/api/onboarding/titles"): App.post_onboarding_titles,
+    ("GET", "/api/discover"): App.get_discover,
+    ("POST", "/api/discover"): App.post_discover,
     ("POST", "/api/find"): App.post_find,
     ("GET", "/api/suggestions"): App.get_suggestions,
     ("POST", "/api/suggestions/add"): App.post_suggestion_add,

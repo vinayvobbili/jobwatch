@@ -3092,6 +3092,39 @@ main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
 .ob-co { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; font-size: 13.5px;
   font-weight: 600; border: 1px solid var(--line); background: var(--panel-solid); animation: rise .35s cubic-bezier(.2, .7, .2, 1) both; }
 .ob-co .mono { width: 28px; height: 28px; font-size: 11px; border-radius: 50%; }
+.ob-co-n { min-width: 22px; padding: 1px 7px; border-radius: 999px; text-align: center; font-size: 11px; font-weight: 800;
+  font-variant-numeric: tabular-nums; color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+/* Where to look (discoverLive): what it's doing and the seconds, a bar of the boards read, three counts, the companies as
+   they're found and a job-hunt tip while it looks. The counts and seconds never move anything: tabular, a set width. */
+.ob-find { display: grid; gap: 14px; min-width: 0; }
+.ob-find[hidden] { display: none; }
+.ob-find-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 24px; font-size: 14px; font-weight: 600; }
+.ob-find-top .busy-note, .ob-find-done { font-variant-numeric: tabular-nums; }
+.ob-find-done { display: inline-flex; align-items: center; gap: 6px; color: var(--good); }
+.ob-find-bar { height: 10px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--muted) 16%, transparent); }
+.ob-find-bar > i { display: block; height: 100%; width: 0; border-radius: inherit; transition: width .5s ease;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .38), transparent 60%), var(--grad); }
+.ob-find-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ob-find-tile { --tc: var(--accent); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px;
+  padding: 10px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--tc) 30%, var(--line));
+  background: var(--gloss-sheen-panel), linear-gradient(135deg, color-mix(in srgb, var(--tc) 9%, var(--panel-solid)), var(--panel-solid)); }
+.ob-find-ico { grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: var(--tc);
+  background: color-mix(in srgb, var(--tc) 15%, transparent); }
+.ob-find-tile b { font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; min-width: 4ch; }
+.ob-find-tile > span:last-child { color: var(--muted); font-size: 12px; font-weight: 600; }
+.ob-found { display: flex; flex-wrap: wrap; gap: 8px; }
+.ob-found:empty { display: none; }
+.ob-find-more { align-self: center; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.ob-find-tip { --tip: var(--tip-indigo); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px;
+  min-height: 56px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.ob-find-tip[hidden] { display: none; }
+.ob-find-tip[data-accent="violet"] { --tip: var(--tip-violet); } .ob-find-tip[data-accent="green"] { --tip: var(--tip-green); }
+.ob-find-tip[data-accent="amber"] { --tip: var(--tip-orange); } .ob-find-tip[data-accent="rose"] { --tip: var(--tip-rose); }
+.ob-find-tip[data-accent="blue"] { --tip: var(--tip-sky); } .ob-find-tip[data-accent="teal"] { --tip: var(--tip-teal); }
+.ob-find-tip .wait-ico { grid-row: span 2; width: 40px; height: 40px; }
+.ob-find-tip .wait-kind { margin: 0; }
+.ob-find-tip .wait-text { max-width: none; font-size: 14.5px; text-wrap: pretty; }
+.ob-find-end { margin: 0; font-size: 13.5px; line-height: 1.55; }
 /* the step's foot: Pip and the answered dots on the left, the buttons on the right */
 .ob-foot { flex-wrap: nowrap; gap: 10px; }
 .ob-foot > .ob-pal, .ob-foot > .ob-foot-gap { flex: 1; min-width: 0; }
@@ -5907,8 +5940,8 @@ const PIP_TABS = {
   // for each of those
   welcome: { mood: "waving", loading: "Hi, I'm Pip! Let's set things up.", what: "the welcome", says: s => [
     ["waving", "detective", "hopeful", "tinkering"][s.step || 0] || "waving",
-    s.empty ? "Hi! Point me at a few companies." : s.step ? ["", "Thanks. Now, what should I look for?",
-      "Which companies should I keep an eye on?", "Last bit, and it's all optional."][s.step] || "Nearly there."
+    s.empty ? "Hi! Shall I find some companies for you?" : s.step ? ["", "Thanks. Now, what should I look for?",
+      "I'm finding companies hiring for you.", "Last bit, and it's all optional."][s.step] || "Nearly there."
       : "Hi, I'm Pip! Let's set things up."] },
 };
 // What Pip says on a tab, given what the tab knows: {mood, state, line}. state: "loading", "error" (a worried Pip), else
@@ -13063,27 +13096,38 @@ function toWatchPanel() {
   return el;
 }
 
-// -- first run: "Tell me about yourself", then the jobs you want, the companies to watch and the optional rest.
+// -- first run: "Tell me about yourself", then the jobs you want, where to look (found for you) and the optional rest.
 // Each step saves as you go and can be skipped; the last one ends on Today. A watchlist with no companies opens
-// here (renderWelcome); once finished or skipped, Today only offers a way back to the companies step.
+// here (renderWelcome); once finished or skipped, Today offers to find companies, or a way back to the step.
 
-const ONBOARD_STEPS = ["About you", "Jobs you want", "Companies", "The rest"];
+const ONBOARD_STEPS = ["About you", "Jobs you want", "Where to look", "The rest"];
 const onboarding = { step: 0 };
 
+// After the first run, with nothing watched yet: a look for companies going on shows here as it goes, and Today takes
+// over once one is watched; else a button starts one.
 function renderWelcome() {
   if (remembered("onboarded", "")) {
-    return put(welcomeCard({ empty: true },
+    const toToday = async () => {
+      try { settings = await api("/api/settings"); } catch { return; }
+      if (settings.companies.length && tab === "today" && main.querySelector(".welcome.empty-watch")) render();
+    };
+    const live = discoverLive({ start: false, on: { found: toToday, done: () => { find.disabled = false; toToday(); } } });
+    const find = h("button", { class: "btn primary", onclick: () => { live.again(); find.disabled = true; } }, icon("search", 14), "Find companies for me");
+    const card = welcomeCard({ empty: true },
       h("h2", {}, "Nothing to watch yet"),
-      h("p", {}, "jobwatch looks at the careers pages of companies you choose. Add a few and it starts looking."),
-      h("div", { class: "row" },
-        h("button", { class: "btn primary", onclick: () => { onboarding.step = 2; renderOnboarding(); } }, "Add companies", icon("arrow", 14)),
-        h("button", { class: "btn", onclick: () => go("settings") }, "Open Settings"))));
+      h("p", {}, "jobwatch reads the job boards of the companies it watches. Let it find companies hiring for your " +
+        "titles and places, or name your own."),
+      h("div", { class: "row" }, find,
+        h("button", { class: "btn", onclick: () => { onboarding.step = 2; renderOnboarding(); } }, "Add companies", icon("arrow", 14)),
+        h("button", { class: "btn", onclick: () => go("settings") }, "Open Settings")), live);
+    card.classList.add("empty-watch");
+    return put(card);
   }
   renderOnboarding();
 }
 
 function renderOnboarding() {
-  const steps = [onboardAbout, onboardJobs, onboardCompanies, onboardRest], n = onboarding.step, last = steps.length - 1;
+  const steps = [onboardAbout, onboardJobs, onboardWhere, onboardRest], n = onboarding.step, last = steps.length - 1;
   const move = to => {
     onboarding.justDone = to > n ? n : null;  // its tick pops on the track
     onboarding.step = Math.max(0, Math.min(last, to)); renderOnboarding(); scrollTo({ top: 0 });
@@ -13110,7 +13154,7 @@ function renderOnboarding() {
   };
   const welcome = welcomeCard({ step: n },
     h("h2", {}, n === 0 ? "Welcome to jobwatch" : ONBOARD_STEPS[n]),
-    h("p", {}, n === 0 ? "jobwatch checks the careers pages of companies you choose and shows you the new jobs that match " +
+    h("p", {}, n === 0 ? "jobwatch finds companies hiring for the jobs you want, checks their careers pages and shows you the new jobs that match " +
       "what you're looking for. It runs on your computer, and it never applies for you. A few questions first; " +
       "every one can wait." : `Step ${n + 1} of ${steps.length}. Everything is saved as you go, and you can change it later in Settings.`),
     n ? null : h("div", { class: "row ob-go" },
@@ -13122,7 +13166,7 @@ function renderOnboarding() {
 
 // Where you are in the first run's steps: done ones ticked, this one lit. It shows the way and moves nothing (Back and
 // Skip under the step do that, knowing what's typed).
-const ONBOARD_ICONS = ["users", "target", "building", "sparkle"];
+const ONBOARD_ICONS = ["users", "target", "search", "sparkle"];
 function onboardTrack(n) {
   const just = onboarding.justDone;
   onboarding.justDone = null;
@@ -13136,7 +13180,7 @@ function onboardTrack(n) {
 // is held against a skip. Settings keeps its own fields (goalsForm); these store the same values.
 const OB_MOODS = ["hopeful", "detective", "eager", "tinkering"];
 const OB_HELLO = ["Answer what you like. Skip the rest.", "A title or two is plenty to start.",
-  "Even one company is a fine start.", "Both optional. Later is fine too."];
+  "I'm looking for you. Go on any time.", "Both optional. Later is fine too."];
 const OB_NODS = ["Noted.", "Good to know.", "Got it, thanks.", "That helps."];
 function obPal(step) {
   const base = OB_MOODS[step] || "hopeful";
@@ -13177,10 +13221,11 @@ function obPal(step) {
 // One question on a card of its own: an icon in its accent (--ac), the question and why it's asked, then the answer.
 // done() says whether it's answered: the card's "Optional" tag turns into a tick and Pip says `cheer` (a line, a
 // function giving one, or nothing for a plain nod). Answers report in with a bubbling "change". done null: not a
-// question to count (the companies step counts what's watched instead).
+// question to count (the where-to-look step counts what's watched instead). label: the tag's word, when the card
+// isn't a question ("Automatic").
 let obCardCount = 0;
-function obCard(pal, { ic, ac, title, why, cheer, span }, body, done) {
-  const tag = h("span", { class: "ob-q-tag" }, "Optional"), id = `ob-q-${obCardCount}`;
+function obCard(pal, { ic, ac, title, why, cheer, span, label = "Optional" }, body, done) {
+  const tag = h("span", { class: "ob-q-tag" }, label), id = `ob-q-${obCardCount}`;
   const card = h("section", { class: "ob-q" + (span ? " span" : ""), style: `--ac:${ac}; --i:${obCardCount++ % 9}`, "aria-labelledby": id },
     h("div", { class: "ob-q-head" }, h("span", { class: "ob-q-ico" }, icon(ic, 20)),
       h("div", {}, h("h3", { id }, title), why ? h("p", {}, why) : null), tag), body);
@@ -13319,8 +13364,8 @@ const WELCOME_SKY = `<svg class="welcome-sky" viewBox="0 0 260 180" aria-hidden=
   <path class="sk-spark sk-pink" d="M154 10 Q154 16 160 16 Q154 16 154 22 Q154 16 148 16 Q154 16 154 10Z"/></svg>`;
 // How it works, a panel each: Pip's pose, the panel's colour and icon, a title, a line and the scene behind Pip
 const HOW_SCENES = [
-  { mood: "detective", color: "var(--accent)", icon: "building", title: "Pick your companies",
-    text: "Name the companies you'd love to join. jobwatch reads their careers pages for you.", art: `
+  { mood: "detective", color: "var(--accent)", icon: "building", title: "Say what you want",
+    text: "Your job titles and places. jobwatch finds companies hiring for them and reads their job boards for you.", art: `
     <g class="hw-cloud"><path class="hw-paper" d="M22 34 q3 -10 14 -8 q6 -11 18 -4 q13 -1 13 9 q0 8 -11 8 H30 q-9 0 -8 -5Z"/></g>
     <path class="hw-wall2" d="M24 119 V72 q0 -6 6 -6 h30 q6 0 6 6 V119Z"/><path class="hw-wall" d="M66 119 V46 q0 -6 6 -6 h44 q6 0 6 6 V119Z"/>
     <path class="hw-wall2" d="M122 119 V80 q0 -6 6 -6 h34 q6 0 6 6 V119Z"/>
@@ -13527,27 +13572,128 @@ function workLocations(how, places) {
   return [...(how === "remote" ? [] : places), ...(how === "near" ? [] : ["remote"])];
 }
 
-// Step 3: the companies to watch: the same find-and-add as Settings, each added at once, plus any companies
-// jobwatch already suggests.
-function onboardCompanies(ctx) {
+// Where should jobwatch look (discover.py): a run's state from /api/discover, asked again every DISCOVER_POLL_MS while it
+// goes. What it's doing and the seconds, a bar of the boards read, the companies and matching jobs found so far, the
+// companies as they come in, and a job-hunt tip that changes every 10 seconds. The run is the server's: leaving the page
+// leaves it going, and coming back shows it where it is. start: begin a run when none has been made (the step's first
+// visit); else one that isn't running shows only once it has a result. back: a way to the titles, when there are none.
+// on.found(n, latest) hears each time the count of companies grows; on.done(state) once, at the end.
+const DISCOVER_POLL_MS = 1500, DISCOVER_SHOWN = 12;
+function discoverLive({ start = true, back = null, on = {} } = {}) {
+  const status = h("div", { class: "ob-find-top", role: "status" });
+  const fillEl = h("i");
+  const bar = h("div", { class: "ob-find-bar", role: "progressbar", "aria-label": "Job boards read", "aria-valuemin": "0" }, fillEl);
+  const nCo = h("b"), nJobs = h("b"), nBoards = h("b");
+  const tile = (ic, color, num, label) => h("div", { class: "ob-find-tile", style: `--tc:${color}` },
+    h("span", { class: "ob-find-ico" }, icon(ic, 18)), num, h("span", {}, label));
+  const tiles = h("div", { class: "ob-find-tiles" }, tile("building", "var(--accent)", nCo, "companies hiring"),
+    tile("target", "var(--good)", nJobs, "matching jobs"), tile("search", "var(--tip-sky)", nBoards, "job boards read"));
+  const found = h("div", { class: "ob-found", "aria-label": "Companies found" });
+  const tip = h("p", { class: "ob-find-tip", hidden: true });
+  const end = h("p", { class: "ob-find-end", hidden: true });
+  const err = h("p", { class: "error small", role: "alert", hidden: true });
+  const el = h("div", { class: "ob-find" }, status, bar, tiles, found, end, tip, err);
+  let timer = 0, busy = null, slot = -1, shownTip = lastWaitLine, count = 0, over = false;
+  const rotate = s => {
+    if (Math.floor(s / WAIT_ROTATE_S) === slot) return;
+    slot = Math.floor(s / WAIT_ROTATE_S);
+    shownTip = lastWaitLine = nextWaitLine(shownTip);
+    const t = WAIT_LINES[shownTip];
+    tip.dataset.accent = t.accent;
+    tip.replaceChildren(...waitTip(t));
+  };
+  const draw = st => {
+    const p = st.progress || { total: 0, done: 0, companies: 0, matching: 0, found: [], skipped: 0, failed: 0 };
+    steadyNumbers(nCo, String(p.companies)); steadyNumbers(nJobs, String(p.matching));
+    steadyNumbers(nBoards, p.total ? `${p.done} of ${p.total}` : "0");
+    fillEl.style.width = `${p.total ? Math.round(p.done / p.total * 100) : 0}%`;
+    bar.setAttribute("aria-valuemax", String(p.total)); bar.setAttribute("aria-valuenow", String(p.done));
+    fill(found, p.found.slice(-DISCOVER_SHOWN).map(f => h("span", { class: "ob-co", title: `${plural(f.jobs, "matching job")}` },
+      monogram(f.company), f.company, h("span", { class: "ob-co-n" }, String(f.jobs)))),
+      p.companies > Math.min(p.found.length, DISCOVER_SHOWN) ? h("span", { class: "ob-find-more" }, `and ${p.companies - Math.min(p.found.length, DISCOVER_SHOWN)} more`) : null);
+    if (st.running) {
+      if (!busy) {
+        busy = busyNote("Looking for companies hiring for your titles…", { since: Date.now() - (st.seconds || 0) * 1000, onTick: rotate });
+        fill(status, busy);
+        tip.hidden = false;
+      }
+    } else {
+      busy?.stop(true); busy = null;
+      tip.hidden = true;
+      if (st.progress) {
+        fill(status, h("span", { class: "ob-find-done" }, icon("check", 15), `Done in ${elapsedWords(st.seconds || 0)}`));
+        end.hidden = false;
+        end.textContent = p.companies
+          ? `Found ${plural(p.companies, "company", "companies")} with ${plural(p.matching, "matching job")}. jobwatch watches them now, ` +
+            "and their jobs are on Today. It keeps finding more as new jobs come in."
+          : "Nothing matched your titles and places on these boards today. Try a broader title, or another place; " +
+            "your job-alert emails bring in the rest, and their companies are watched too.";
+      }
+    }
+    err.hidden = !st.error; err.textContent = st.error || "";
+    if (p.companies > count) { count = p.companies; on.found?.(count, p.found.at(-1)); }
+    if (!st.running && st.progress && !over) { over = true; on.done?.(st); }
+  };
+  const poll = async () => {
+    timer = 0;
+    if (!el.isConnected) return busy?.stop();  // the page moved on: the run goes on without it
+    try {
+      const st = await api("/api/discover");
+      draw(st);
+      if (st.running) timer = setTimeout(poll, DISCOVER_POLL_MS);
+    } catch (e) {
+      err.textContent = e.message; err.hidden = false;
+      timer = setTimeout(poll, DISCOVER_POLL_MS * 4);
+    }
+  };
+  const go = async fresh => {
+    try {
+      let st = await api("/api/discover");
+      if (st.why && !st.running) {
+        el.hidden = false;
+        fill(status, h("span", {}, st.why));
+        if (back) status.append(h("button", { class: "btn small", type: "button", onclick: back }, "Add a title"));
+        bar.hidden = tiles.hidden = true;
+        return;
+      }
+      if (fresh || (start && !st.running && !st.progress)) { st = await api("/api/discover", {}); over = false; count = 0; }
+      el.hidden = !st.running && !st.progress;
+      bar.hidden = tiles.hidden = false;
+      draw(st);
+      clearTimeout(timer);
+      if (st.running) timer = setTimeout(poll, DISCOVER_POLL_MS);
+    } catch (e) { el.hidden = false; err.textContent = e.message; err.hidden = false; }
+  };
+  el.hidden = !start;
+  el.again = () => go(true);  // look again (a button's), with what's saved now
+  go(false);
+  return el;
+}
+
+// Step 3: where to look. jobwatch finds the companies itself (discoverLive, discover.py): the look starts as the step
+// opens and shows as it goes, and never holds the person up (it carries on when they move on; Today fills as companies
+// are found). The words say what it reads and what it can't, and how the rest comes in (alert emails). A company of
+// their own is a small extra, and none at all is fine.
+function onboardWhere(ctx) {
   const pal = obPal(2), watching = h("div", { class: "ob-watching" });
-  const suggested = h("div", { class: "ob-chips" }), err = h("div", { class: "error small", role: "alert", hidden: true });
-  const also = obCard(pal, { ic: "inbox", ac: "var(--accent-2)", span: true, title: "Seen in your job alerts",
-    why: "Tap one to watch it too." }, h("div", { class: "ob-stack" }, suggested, err), null);
-  also.hidden = true;
-  const count = () => settings.companies.length;
+  const mine = () => settings.companies.filter(c => !["hn", "vc"].includes(c.source));
   const drawWatching = () => {
-    const n = count();
-    fill(watching, n ? settings.companies.map(c => h("span", { class: "ob-co" }, monogram(c.name || c.board), c.name || c.board))
-      : h("p", { class: "ob-note" }, "None yet. Add one above, or skip and add them later."));
-    pal.tally(n ? `Watching ${plural(n, "company", "companies")}` : "");
+    const n = settings.companies.length;
+    fill(watching, mine().length ? mine().map(c => h("span", { class: "ob-co" }, monogram(c.name || c.board), c.name || c.board))
+      : h("p", { class: "ob-note" }, "None named. That's fine: jobwatch finds them for you."));
+    pal.tally(n ? `Watching ${plural(n, "board")}` : "");
   };
-  const added = name => {
-    drawWatching();
-    const n = count();
-    pal.say(n === 1 ? `Added ${name}. One is a fine start.` : `Added ${name}. That's ${n} to watch.`);
-  };
+  const added = name => { drawWatching(); pal.say(`Added ${name}. I'll watch it too.`); };
   drawWatching();
+  const live = discoverLive({ back: ctx.back, on: {
+    found: (n, latest) => {
+      pal.say(n === 1 ? `Found one: ${latest.company}!` : `${n} companies so far. ${latest.company} too!`, "cheering");
+      api("/api/settings").then(s => { settings = s; drawWatching(); }).catch(() => {});
+    },
+    done: st => pal.say(st.progress.companies ? "All done. They're on Today." : "Nothing yet. Alerts can fill the gaps.",
+      st.progress.companies ? "cheering" : "hopeful"),
+  } });
+  const again = h("button", { class: "btn ghost small", type: "button", onclick: () => live.again() }, icon("refresh", 13), "Look again");
   const finder = companyFinder(hit => settings.companies.some(c => c.source === hit.source && c.board === hit.board),
     async (hit, typed) => {
       await api("/api/settings", { companies: [...settings.companies.map(c => ({ ...c })),
@@ -13555,34 +13701,25 @@ function onboardCompanies(ctx) {
       settings = await api("/api/settings");
       added(hit.name || typed);
     });
-  (async () => {
-    try {
-      const list = (await api("/api/suggestions")).companies.filter(c => c.entry);
-      if (!list.length) return;
-      also.hidden = false;
-      fill(suggested, list.slice(0, 6).map(c => {
-        const b = h("button", { class: "ob-chip", type: "button", "aria-pressed": "false", onclick: async () => {
-          if (b.getAttribute("aria-pressed") === "true") return;
-          b.disabled = true; err.hidden = true;
-          try {
-            await api("/api/suggestions/add", { company: c.company }); settings = await api("/api/settings");
-            b.setAttribute("aria-pressed", "true"); b.title = "Added"; added(c.name);
-          } catch (ex) { err.textContent = ex.message; err.hidden = false; }
-          b.disabled = false;
-        } }, h("span", { class: "ob-chip-ico" }, icon("plus", 15)), h("span", {}, c.name));
-        return b;
-      }));
-    } catch { /* a suggestion, not the step */ }
-  })();
+  const dream = h("details", { class: "ob-open" },
+    h("summary", {}, icon("plus", 14), h("span", { class: "when-shut" }, "Add a company"), h("span", { class: "when-open" }, "Done adding")),
+    h("div", { class: "ob-stack" }, h("div", { class: "row find" }, h("div", { style: "flex:1" }, finder.input), finder.button),
+      finder.out, h("span", { class: "ob-sub-label" }, icon("building", 13), "Named by you"), watching));
   return h("div", { class: "card" },
-    obIntro("Companies to watch", "Name the places you'd like to hear from. jobwatch reads their careers pages for you."),
+    obIntro("Where should jobwatch look?", "Leave it to jobwatch: it finds companies hiring for your titles and places, " +
+      "and keeps watching them. Go on whenever you like; it carries on."),
     h("div", { class: "ob-grid" },
-      obCard(pal, { ic: "search", ac: "var(--accent)", span: true, title: "Find a company",
-        why: "Type its name, or paste a link to one of its jobs. Add as many as you like; each is saved as you add it." },
-        h("div", { class: "ob-stack" }, h("div", { class: "row find" }, h("div", { style: "flex:1" }, finder.input), finder.button),
-          finder.out, h("span", { class: "ob-sub-label" }, icon("building", 13), "Watching"), watching), null),
-      also),
-    onboardActions(ctx, async () => {}, pal));  // nothing left to save: each company was saved when added
+      obCard(pal, { ic: "search", ac: "var(--accent)", span: true, label: "Automatic", title: "Finding companies for you",
+        why: "It reads public job boards, large employers' careers pages and investors' portfolio boards, for your " +
+          "titles and places. It never reads LinkedIn or Indeed, and nothing about you is sent beyond those searches." },
+        h("div", { class: "ob-stack" }, live, h("div", { class: "row" }, again)), null),
+      obCard(pal, { ic: "inbox", ac: "var(--tip-sky)", label: "Next step", title: "The rest come by email",
+        why: "Jobs posted only on LinkedIn or Indeed reach jobwatch through your job-alert emails, and their companies " +
+          "are watched too." },
+        h("p", { class: "ob-note" }, "The next step sets that up, or Settings → Alerts & skills any time."), null),
+      obCard(pal, { ic: "heart", ac: "var(--tip-rose)", title: "A company you'd love to join?",
+        why: "Optional. Name one and it's watched too, whatever it's hiring for today." }, dream, null)),
+    onboardActions(ctx, async () => {}, pal));  // nothing to save: what's found, or named, is saved as it comes
 }
 
 // Where the AI runs (fit scores; the chat and title suggestions too, except on agy): each choice with what it

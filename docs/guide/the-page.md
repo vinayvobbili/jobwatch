@@ -32,7 +32,10 @@ four short steps, each saved as you go and each skippable:
 2. **Jobs you want:** titles, places, remote, and a pay target. If a model is set up and you added a resume,
    **Suggest titles from my resume** offers titles and keywords, marked as suggestions; nothing is sent
    anywhere unless you press it, and nothing is added until you click it.
-3. **Companies:** type a name or paste a link to one of their jobs; each board found is added with a click.
+3. **Where to look:** jobwatch finds companies hiring for your titles and places by itself, showing them as they
+   come in, with the seconds; you can go on while it looks (see
+   [Finding companies for you](watchlist.md#finding-companies-for-you)). A company you'd love to join is an
+   optional extra: type a name or paste a link to one of their jobs.
 4. **The rest:** fit scoring and job-alert emails, both optional ("Later" leaves them for Settings).
 
 It ends on Today; press **Check for new jobs** to look. Everything it asks is also in Settings. To keep it in

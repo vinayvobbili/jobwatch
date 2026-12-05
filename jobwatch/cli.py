@@ -52,6 +52,8 @@ from . import (
     cover,
     credit,
     cues,
+    directory,
+    discover,
     doctor,
     drill,
     drillclub,
@@ -269,6 +271,51 @@ def cmd_returnships(args):
         print(f"Marked {n} as checked today in {returnprograms.path()}")
     if any(c.result in (returnprograms.GONE, returnprograms.CHANGED) for c in results):
         raise SystemExit(1)
+
+
+def cmd_directory(args):
+    """`directory`: the starter directory discover.py reads (see directory.py)."""
+    items = directory.load()
+    if args.mark and not args.check:
+        raise SystemExit("--mark goes with --check: only a board read today gets today's date")
+    if args.resolve:
+        limited: set[str] = set()  # a source that said slow down isn't asked again
+        todo = [i for i in items if not i.board]
+        found, taken = 0, {i.board for i in items if i.board}  # a board is one company's
+        for n, item in enumerate(todo, 1):  # one company at a time: each lookup is dozens of requests
+            board = directory.resolve_one(item, limited=limited, taken=taken)
+            print(f"[{n}/{len(todo)}] {item.name}: {board or 'no board found'}", file=sys.stderr, flush=True)
+            if board:  # written as found: a long run stopped partway keeps what it found
+                found += directory.save_boards({item.name: board})
+                taken.add(board)
+        print(f"Found {found} of {len(todo)} boards and wrote them into {directory.path()}")
+        items = directory.load()
+    if not args.check:
+        if not args.resolve:
+            for i in items:
+                print(f"{i.name}: {i.board or 'not looked up yet'}" + (f"  ({', '.join(i.kinds)})" if i.kinds else "")
+                      + (f"  checked {i.verified}" if i.verified else ""))
+        return
+    results = []
+    for i in items:
+        if i.board:
+            results.append(c := directory.check_one(i))
+            print(directory.line(c), flush=True)
+    if args.mark:
+        print(f"Marked {directory.mark(results)} as checked today in {directory.path()}")
+    if any(c.result == directory.GONE for c in results):
+        raise SystemExit(1)
+
+
+def cmd_discover(args, cfg, store):
+    """`discover`: find companies hiring for the watchlist's titles and places, with nothing named (see
+    discover.py)."""
+    started = time.monotonic()
+
+    def said(p: discover.Progress):
+        print(discover.progress_line(p, time.monotonic() - started), file=sys.stderr, flush=True)
+    result = discover.run(cfg, store, add=args.add, progress=said)
+    print(discover.text(result, args.add))
 
 
 def cmd_find(args):
@@ -3690,6 +3737,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mark", action="store_true", help="with --check: put today's date on the programs that passed, "
                    "in the list's file (a jobwatch checkout's jobwatch/data/returnships.yaml)")
     p.set_defaults(func=cmd_returnships, needs_config=False)
+
+    p = sub.add_parser("directory", help="the starter directory a first run reads to find companies hiring for "
+                       "your titles: public boards of large employers and of venture funds' portfolios")
+    p.add_argument("--resolve", action="store_true", help="look up the board of each company that has none yet "
+                   "(from its careers page, else its name, as `find` does) and write it into the directory")
+    p.add_argument("--check", action="store_true", help="peek at every board and say which still list open roles; "
+                   "exits 1 when one is gone")
+    p.add_argument("--mark", action="store_true", help="with --check: put today's date on the boards that listed "
+                   "open roles, in the directory's file (a jobwatch checkout's jobwatch/data/directory.yaml)")
+    p.set_defaults(func=cmd_directory, needs_config=False)
+
+    p = sub.add_parser("discover", help="find companies hiring for your titles and places, with no company named: "
+                       "reads the starter directory's boards (see `jobwatch directory`) and says which have matching "
+                       "jobs; --add watches them")
+    p.add_argument("--add", action="store_true", help="watch the boards with a matching job, keep the jobs found, "
+                   "and turn on suggestions.auto_watch (the watchlist is rewritten, the old one kept as .bak)")
+    p.set_defaults(func=cmd_discover)
 
     p = sub.add_parser("scan", help="check a list of companies (a post naming who's hiring, an investor's "
                        "portfolio) against your filters: each one's board, its jobs that pass, and with --add, "

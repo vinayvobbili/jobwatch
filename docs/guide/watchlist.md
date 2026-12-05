@@ -426,6 +426,51 @@ not_staffing_firms: [Initech]
 
 Both are lists of their own, not filters: they are not allowed under `filters:`.
 
+## Finding companies for you
+
+You don't have to name a company. Give your titles and places and jobwatch finds the companies hiring for them. The
+first run's **Where to look** step does this. So does **Find companies for me** on a page that watches nothing yet,
+and `jobwatch discover --add`. You can go on while it works: Today fills as companies are found.
+
+It reads a starter directory that ships with jobwatch (`jobwatch/data/directory.yaml`):
+
+- **Feeders.** HN's Who is hiring and eight venture funds' portfolio boards, each one board of many companies.
+  Startups and tech companies come in through these.
+- **Large employers.** About 60 big employers in healthcare, retail, logistics, hospitality and finance, each
+  with its own careers board.
+
+Each board is listed for your titles, never read in full:
+
+- A board whose search matches places is searched for each title near each place you named ("Registered Nurse
+  Boulder").
+- Clinical titles (nurse, therapist, pharmacist...) read only the healthcare employers.
+- Your own filters judge each role: title, place, pay and age.
+
+A board with a matching role joins your watchlist, and its roles are kept, so they show on Today right away. The next
+check reads them in full. A feeder's matching roles each come in under their own company, which then shows under
+[Companies to watch](applying.md#companies-to-watch). The run also turns on `suggestions.auto_watch`, so companies
+whose jobs keep coming in are watched by its rules.
+
+```bash
+jobwatch discover            # what it would watch, with a few matching roles from each board
+jobwatch discover --add      # watch them, and keep their roles
+```
+
+What it reads and what it doesn't:
+
+- It reads only public job boards, with jobwatch's user agent and each source's own pace.
+- Nothing about you is sent beyond the titles and places it searches for.
+- It never reads LinkedIn or Indeed. Their jobs reach you through your job-alert emails (Settings → Alerts), and
+  those companies are watched too.
+- Coverage is best for tech and for large employers. A small local employer (a clinic, a school district, a city)
+  comes in through alert emails, or name it yourself.
+
+The directory is a list of public careers boards only:
+
+- `jobwatch directory` lists it.
+- `--check` peeks at every board, and `--mark` records the date each one answered.
+- `--resolve` looks up the board for each company that has none yet, from its name or its careers page (`look:`).
+
 ## Hacker News' Who is hiring
 
 `hn:whoishiring` watches the latest monthly "Ask HN: Who is hiring?" thread; `hn:whoishiring/3` the last three

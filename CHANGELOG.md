@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- New: **jobwatch finds the companies for you.** The first run's third step is now **Where to look**, not a list of
+  companies to type. With only your titles and places, it reads a bundled directory of public boards: venture funds'
+  portfolio boards, HN's Who is hiring and the boards of large employers in healthcare, retail, logistics,
+  hospitality and finance. Each board with a matching role is watched, and its jobs show on Today within a minute
+  or two. The step shows the boards read, the companies and matching jobs as they're found, and the seconds. It never
+  holds you up. Adding a company you'd love to join is a small optional extra. The words say what it reads (public
+  boards, never LinkedIn or Indeed) and that alert emails bring in the rest. A page with nothing watched offers
+  **Find companies for me**. From the command line: `jobwatch discover [--add]`; `jobwatch directory [--resolve |
+  --check --mark]` maintains the directory. See
+  [Finding companies for you](docs/guide/watchlist.md#finding-companies-for-you).
 - Fixed: **jobwatch no longer requests a LinkedIn, Indeed or TheLadders page you hand it.** Some ways in checked the
   site and others didn't: the assistant's `find_board` (and `jobwatch find`, the page's board search) with a LinkedIn
   company page's link read that page. The refusal is now in the one place every page is read from. Indeed alert

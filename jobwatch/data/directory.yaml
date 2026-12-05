@@ -1,0 +1,196 @@
+# The starter directory: public job boards that a first run reads for someone who named job titles and places but no
+# company (jobwatch/discover.py). Only public board addresses, each found from the employer's name or its public
+# careers page by `jobwatch directory --resolve`, never taken from anyone's watchlist. `jobwatch directory --check`
+# peeks at every board again; `--mark` puts today's date on the ones still listing open roles. A board that's gone
+# comes off the list.
+#
+# feeders: boards that list many companies' jobs (venture funds' portfolio boards, HN's Who is hiring), each job
+#   under its own company. Startups and tech companies come in through these, not one by one.
+# companies: large established employers that hire in many places for work beyond office roles (healthcare, retail,
+#   logistics, hospitality, finance). A clinical title reads the healthcare ones.
+# name, board (source:board), look (a careers page --resolve reads when the name alone finds nothing), verified
+feeders:
+  - name: Hacker News Who is hiring
+    board: hn:whoishiring
+    kinds: [tech]
+  - name: Andreessen Horowitz portfolio
+    board: vc:jobs.a16z.com
+    kinds: [tech, healthcare]
+  - name: Sequoia portfolio
+    board: vc:jobs.sequoiacap.com
+    kinds: [tech]
+  - name: General Catalyst portfolio
+    board: vc:jobs.generalcatalyst.com
+    kinds: [tech, healthcare]
+  - name: Accel portfolio
+    board: vc:jobs.accel.com
+    kinds: [tech]
+  - name: Kleiner Perkins portfolio
+    board: vc:jobs.kleinerperkins.com
+    kinds: [tech]
+  - name: Lightspeed portfolio
+    board: vc:jobs.lsvp.com
+    kinds: [tech]
+  - name: Bessemer portfolio
+    board: vc:jobs.bvp.com
+    kinds: [tech]
+  - name: Oak HC/FT portfolio
+    board: vc:jobs.oakhcft.com
+    kinds: [healthcare, finance]
+companies:
+  # healthcare: hospitals, clinics, dialysis, rehabilitation, behavioral health and insurers
+  - name: HCA Healthcare
+    look: careers.hcahealthcare.com
+    kinds: [healthcare]
+  - name: CommonSpirit Health
+    look: www.commonspirit.careers
+    kinds: [healthcare]
+  - name: Kaiser Permanente
+    look: www.kaiserpermanentejobs.org
+    kinds: [healthcare]
+  - name: DaVita
+    look: careers.davita.com
+    kinds: [healthcare]
+  - name: Fresenius Medical Care
+    board: workday:freseniusmedicalcare.wd3/fme
+    look: jobs.fmcna.com
+    kinds: [healthcare]
+  - name: Walgreens
+    look: jobs.walgreens.com
+    kinds: [healthcare, retail]
+  - name: Tenet Healthcare
+    look: jobs.tenethealth.com
+    kinds: [healthcare]
+  - name: Ascension
+    board: oracle:ibpcjb.fa.ocs/CX_1004
+    look: jobs.ascension.org
+    kinds: [healthcare]
+  - name: Providence
+    look: providence.jobs
+    kinds: [healthcare]
+  - name: Intermountain Health
+    look: careers.intermountainhealth.org
+    kinds: [healthcare]
+  - name: AdventHealth
+    look: jobs.adventhealth.com
+    kinds: [healthcare]
+  - name: Trinity Health
+    look: jobs.trinity-health.org
+    kinds: [healthcare]
+  - name: Advocate Health
+    look: careers.advocatehealth.org
+    kinds: [healthcare]
+  - name: Mayo Clinic
+    look: jobs.mayoclinic.org
+    kinds: [healthcare]
+  - name: Cleveland Clinic
+    look: jobs.clevelandclinic.org
+    kinds: [healthcare]
+  - name: Encompass Health
+    board: oracle:ibwsjb.fa.ocs/CX
+    look: jobs.encompasshealth.com
+    kinds: [healthcare]
+  - name: Select Medical
+    look: www.selectmedical.com/careers
+    kinds: [healthcare]
+  - name: Concentra
+    board: icims:concentrainc
+    kinds: [healthcare]
+  - name: Quest Diagnostics
+    look: careers.questdiagnostics.com
+    kinds: [healthcare]
+  - name: Community Health Systems
+    kinds: [healthcare]
+  - name: Universal Health Services
+    board: icims:universalhealthservices
+    kinds: [healthcare]
+  - name: Acadia Healthcare
+    board: icims:acadiahealthcare
+    kinds: [healthcare]
+  - name: LifePoint Health
+    kinds: [healthcare]
+  - name: Option Care Health
+    kinds: [healthcare]
+  - name: Elevance Health
+    look: careers.elevancehealth.com
+    kinds: [healthcare]
+  - name: Centene
+    board: workday:centene.wd5/centene_external
+    look: jobs.centene.com
+    kinds: [healthcare]
+  - name: Molina Healthcare
+    look: careers.molinahealthcare.com
+    kinds: [healthcare]
+  - name: ChenMed
+    kinds: [healthcare]
+  # retail, hospitality and logistics
+  - name: Lowe's
+    look: talent.lowes.com
+    kinds: [retail]
+  - name: Starbucks
+    look: careers.starbucks.com
+    kinds: [retail, hospitality]
+  - name: Kroger
+    look: www.krogerfamilycareers.com
+    kinds: [retail]
+  - name: Albertsons
+    look: www.albertsonscompanies.com/careers
+    kinds: [retail]
+  - name: Best Buy
+    look: jobs.bestbuy.com
+    kinds: [retail]
+  - name: REI
+    kinds: [retail]
+  - name: Nordstrom
+    kinds: [retail]
+  - name: Ulta Beauty
+    kinds: [retail]
+  - name: Petco
+    kinds: [retail]
+  - name: Marriott
+    look: careers.marriott.com
+    kinds: [hospitality]
+  - name: Hilton
+    look: jobs.hilton.com
+    kinds: [hospitality]
+  - name: Delta Air Lines
+    kinds: [hospitality, logistics]
+  - name: United Airlines
+    kinds: [hospitality, logistics]
+  - name: Southwest Airlines
+    kinds: [hospitality, logistics]
+  - name: UPS
+    look: www.jobs-ups.com
+    kinds: [logistics]
+  - name: FedEx
+    look: careers.fedex.com
+    kinds: [logistics]
+  - name: Amazon
+    board: amazon:amazon
+    kinds: [retail, logistics, tech]
+  # banks, insurers and payments
+  - name: JPMorganChase
+    look: careers.jpmorgan.com
+    kinds: [finance]
+  - name: Charles Schwab
+    kinds: [finance]
+  - name: Vanguard
+    kinds: [finance]
+  - name: State Farm
+    kinds: [finance]
+  - name: Progressive
+    kinds: [finance]
+  - name: USAA
+    kinds: [finance]
+  - name: Nationwide
+    kinds: [finance]
+  - name: American Express
+    kinds: [finance]
+  - name: U.S. Bank
+    kinds: [finance]
+  - name: PNC
+    kinds: [finance]
+  - name: Visa
+    kinds: [finance]
+  - name: Mastercard
+    kinds: [finance]

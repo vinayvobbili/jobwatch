@@ -382,7 +382,15 @@ def headers(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",
     print(f"Wrote the header sheets to {out}")
 
 
-ONBOARD_STEPS = ("about", "jobs", "companies", "rest")
+ONBOARD_STEPS = ("about", "jobs", "where", "rest")
+# The "where" step's look for companies (/api/discover), partway through, on made-up companies: a shot never reads a
+# real board, and shows the run as it goes.
+FAKE_DISCOVER = {"running": True, "seconds": 23, "error": "", "why": "", "progress": {
+    "total": 40, "done": 17, "companies": 6, "matching": 14, "watching": 6, "failed": 0, "finished": False,
+    "skipped": 0,
+    "found": [{"company": c, "jobs": n, "board": "greenhouse:example"} for c, n in (
+        ("Globex Health", 4), ("Initech", 2), ("Umbrella Clinics", 3), ("Hooli", 1), ("Vandelay Care", 3),
+        ("Soylent Labs", 1))]}}
 # In the page: first-run step n, in theme t at page width w, from its top.
 ONBOARD_STEP_JS = """([n, t, w]) => {
   remember('onboarded', ''); onboarding.step = n; renderOnboarding();
@@ -405,6 +413,7 @@ def onboarding(config: Path, out: Path, themes=("light", "dark"), sizes=("deskto
                 page = browser.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
                 errors = []
                 page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+                page.route("**/api/discover", lambda route: route.fulfill(json=FAKE_DISCOVER))
                 page.goto(url)
                 page.wait_for_load_state("networkidle")
                 for width in widths:
