@@ -75,6 +75,7 @@ from . import (
     followup,
     hardreqs,
     ics,
+    insights,
     interviews,
     joblist,
     jobpass,
@@ -102,6 +103,7 @@ from . import (
     reached,
     referrals,
     rehearse,
+    rejections,
     reminders,
     reply,
     report,
@@ -189,7 +191,7 @@ RESCORE_RETRIES = 1
 STARTUP_WAIT = 20.0
 STARTUP_DATA_WAIT = 60.0
 TAB_CALLS = ("/api/digest", "/api/queue", "/api/applications", "/api/interviews", "/api/company", "/api/comps",
-             "/api/referrals", "/api/skills", "/api/activity")
+             "/api/referrals", "/api/skills", "/api/activity", "/api/insights")
 PREP_SAVE_MAX = 2 * 1024 * 1024  # the edits to one prep sheet
 BRIEFS_KEPT = 4  # the morning briefs whose words are still held, for the audio asked for after them
 EVENT_PING = 15  # seconds between keep-alive comments on /events
@@ -783,6 +785,10 @@ class App:
         self._voice_lock = threading.Lock()
         self.first_call = threading.Event()  # set by the first API answer sent, and first_data by the first tab's
         self.first_data = threading.Event()  # (see TAB_CALLS): the startup work waits for them
+        # Insights' rows (insights.rows: a second or two on a big store) and the fingerprints of the files they were
+        # read from (see _insights_rows); one build at a time
+        self._insight_rows: tuple[tuple, list[dict]] | None = None
+        self._insights_lock = threading.Lock()
 
     def score_in_background(self):
         if self.background:
@@ -2624,6 +2630,57 @@ class App:
             raise ApiError(f"timeline must be one of {', '.join(config.TIMELINES)}")
         return self._with_store(lambda cfg, store: learn.to_dict(learn.gather(cfg, store, timeline)))
 
+    # -- insights: numbers, trends and comparisons from the applications (insights.py)
+
+    def _insights_rows(self, check: bool = False) -> list[dict]:
+        """Every application's row, read again only when the store, the watchlist or the packages changed since
+        (so a change of the tab's date range or scorer is instant); check: work out the keyword checks not done yet
+        first."""
+        with self._insights_lock:
+            cfg = self._cfg()
+            state = Path(cfg.state).expanduser()
+            sig = tuple((s.st_mtime_ns, s.st_size) if (s := _stat(p)) else None for p in
+                        (state, state.with_name(state.name + "-wal"), self.path, state.parent / "packages"))
+            kept = self._insight_rows
+            if not check and kept and kept[0] == sig:
+                return kept[1]
+            got = self._with_store(lambda cfg, store: insights.rows(cfg, store, check=check))
+            self._insight_rows = (sig, got)
+            return got
+
+    @staticmethod
+    def _insights_range(q) -> tuple[str, str]:
+        days = tuple((q.get(name) or [""])[0] for name in ("from", "to"))
+        for day in days:
+            try:
+                if day:
+                    date.fromisoformat(day)
+            except ValueError:
+                raise ApiError(f"{day!r} isn't a day (YYYY-MM-DD)") from None
+        return days
+
+    def get_insights(self, q) -> dict:
+        """The Insights tab (insights.view): `from` and `to` (days applied) narrow it, `scorer` picks whose resume
+        scores are compared."""
+        start, end = self._insights_range(q)
+        return insights.view(self._insights_rows(), start=start, end=end, scorer=(q.get("scorer") or [""])[0])
+
+    def post_insights_check(self, body) -> dict:
+        """Work out the keyword checks not done yet (the resume kept with each application against its posting's
+        keywords, on this computer: no model, nothing fetched) and keep them, so the tab counts them from now on."""
+        before = time.monotonic()
+        waiting = insights.checkable(self._insights_rows())
+        rows = self._insights_rows(check=True)
+        return {"checked": waiting - insights.checkable(rows), "left": insights.checkable(rows),
+                "seconds": round(time.monotonic() - before, 1)}
+
+    def insights_csv(self, q) -> tuple[bytes, str]:
+        """One row per application in the tab's date range, as `jobwatch rejections --csv` writes it."""
+        start, end = self._insights_range(q)
+        rows = insights.in_range(self._insights_rows(), start, end)
+        span = "-".join(d for d in (start, end) if d)
+        return rejections.to_csv(rows).encode("utf-8"), f"jobwatch-applications{'-' + span if span else ''}.csv"
+
     # -- what was sent with an application
 
     def post_package(self, body) -> dict:
@@ -3391,6 +3448,8 @@ ROUTES = {
     ("POST", "/api/scores/unmark"): App.post_scores_unmark,
     ("GET", "/api/chat"): App.get_chat,
     ("GET", "/api/skills"): App.get_skills,
+    ("GET", "/api/insights"): App.get_insights,
+    ("POST", "/api/insights/check"): App.post_insights_check,
     ("GET", "/api/prep"): App.get_prep,
     ("GET", "/api/mock"): App.get_mock,
     ("POST", "/api/mock/save"): App.post_mock_save,
@@ -3423,6 +3482,13 @@ APP_FILES = {
 }
 # The names a request may give as its Host (see _host_ok): this machine's, the page's own, and the dev page's.
 HOSTS = ("127.0.0.1", "localhost", APP_HOST, DEV_HOST)
+
+
+def _stat(path: Path) -> os.stat_result | None:
+    try:
+        return path.stat()
+    except OSError:
+        return None
 
 
 def accepts_gzip(header: str) -> bool:
@@ -3795,6 +3861,9 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 elif method == "GET" and url.path == "/api/package/file":
                     body, ctype, name = app.package_file(arg("key"), arg("name"))
                     return self._send(HTTPStatus.OK, body, ctype, name)
+                elif method == "GET" and url.path == "/api/insights/csv":
+                    body, name = app.insights_csv(q)
+                    return self._send(HTTPStatus.OK, body, "text/csv; charset=utf-8", name)
                 elif method == "POST" and url.path == "/api/chat":
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):

@@ -278,6 +278,30 @@ It reads only what jobwatch keeps and changes nothing. `--skip KEY` leaves an ap
 Score the missing resumes first with `jobwatch resume-score --missing --backend agy:MODEL $(jobwatch rejections
 --unscored)`; `--missing` never replaces a score already there.
 
+## Insights
+
+The Insights tab turns the same rows into a page: applications sent, heard back, reached a person, rejected unseen, still
+open and the median days to a rejection; a funnel from applied to offer; applications per week, the share that reached
+a person and the days to a rejection by month applied; the ones that reached a person and the ones rejected unseen side
+by side (keyword coverage, fit, resume score, posting age); and one card per kind. Click any number, bar or dot for the
+applications behind it. Pick dates at the top, or download them as CSV.
+
+```
+jobwatch insights                          # the tab as text
+jobwatch insights --from 2026-09-01        # applied from that day (--to for an end)
+jobwatch insights --check                  # work out the missing keyword checks first (on this computer, free)
+jobwatch insights --csv apps.csv           # one row per application
+jobwatch insights --format json            # everything the tab draws
+```
+
+"What this suggests" comes from fixed rules, not a model. A group needs 8 decided (reached a person or rejected unseen),
+and so do the rest, before it is compared; smaller ones say "too few to say". A difference is called out only when it
+holds after allowing for every comparison made (Holm's method); one that doesn't is at most "worth watching". Resume
+scores from different scorers are never mixed: the tab compares one scorer's, and lets you pick which. Rejections marked
+on a day with 5 or more marked at once (a catch-up) are left out of every timing figure, since that day says nothing of
+when the answer came. The keyword checks the button works out are kept in `keyword-coverage.json` beside the store; fit
+and resume scores come only from a model you run yourself.
+
 ## Follow-up and thank-you drafts
 
 When the follow-up day comes, or after an interview, jobwatch drafts the email from a few things it already keeps for

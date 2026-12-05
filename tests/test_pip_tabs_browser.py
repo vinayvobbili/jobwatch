@@ -30,9 +30,11 @@ SPOT = f"{HEAD} .pip-spot"
 PIP = f"{SPOT} svg.mascot"
 SAY = f"{HEAD} .pip-line"
 THEMES = [("light", {"color_scheme": "light"}), ("dark", {"color_scheme": "dark"})]
-TABS = ["today", "interviews", "queue", "applied", "company", "comps", "referrals", "skills", "activity", "settings"]
+TABS = ["today", "interviews", "queue", "applied", "insights", "company", "comps", "referrals", "skills", "activity",
+        "settings"]
 # tab: the call that brings its data (company: with a company picked)
 CALLS = {"interviews": "/api/interviews", "queue": "/api/queue?part=list", "applied": "/api/applications",
+         "insights": "/api/insights",
          "company": "/api/company?", "comps": "/api/comps?", "referrals": "/api/referrals", "skills": "/api/skills",
          "activity": "/api/activity?kind="}
 
@@ -300,6 +302,9 @@ STATES = {
     "applied": [{"total": 0}, {"total": 9, "offers": 1}, {"total": 9, "offers": 12}, {"total": 9, "move": 1},
                 {"total": 999, "move": 999}, {"total": 400, "inProgress": 400}, {"total": 999, "awaiting": 999},
                 {"total": 31}],
+    "insights": [{"all": 0}, {"all": 9, "n": 0}, {"all": 9, "n": 9, "decided": 3},
+                 {"all": 999, "n": 999, "findings": 1}, {"all": 999, "n": 999, "findings": 999},
+                 {"all": 999, "n": 999, "decided": 40}],
     "company": [{"none": True}, {"jobs": 9, "inProgress": 2}, {"jobs": 4, "people": 1}, {"jobs": 4, "people": 88},
                 {"jobs": 4, "open": 1}, {"jobs": 999, "open": 999}, {"jobs": 0, "watched": False},
                 {"jobs": 0, "watched": True}, {"jobs": 3, "watched": True}],

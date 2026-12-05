@@ -43,12 +43,16 @@ _NAMED_REQ = re.compile(r"\b(?:req(?:uisition)?\.?(?:\s*(?:id|#|number|no\.?))?|
 _SHAPED_REQ = re.compile(r"(?<![A-Za-z0-9])((?:R|JR|REQ|WD|P)-?\d{4,})(?![A-Za-z0-9])")
 
 
-def _where(job: Job, store) -> tuple[str, str] | None:
+_ASK = object()
+
+
+def _where(job: Job, store, linked=_ASK) -> tuple[str, str] | None:
     """(source, board) of the board that holds the application: the job's own, or for one added by hand, the board
-    its link is on, else of the posting it is linked to by requisition id."""
+    its link is on, else of the posting it is linked to by requisition id. linked: store.linked(job) when the caller
+    has it already (None for no posting), so it isn't looked up again."""
     if job.source != MANUAL:
         return job.source, job.company
-    for url in (job.url, getattr(store.linked(job), "url", "")):
+    for url in (job.url, getattr(store.linked(job) if linked is _ASK else linked, "url", "")):
         if url and (found := sources.detect(url)):
             return found
     return None

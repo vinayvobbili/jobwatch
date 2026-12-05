@@ -42,7 +42,7 @@ from urllib.parse import urlparse
 
 import yaml
 
-from . import ats, degrees, levels, origin, portals, prep, reached, rolekinds, secretfields, sources, tailor
+from . import ats, degrees, levels, origin, portals, prep, prepare, reached, rolekinds, secretfields, sources, tailor
 from .config import Config
 from .localday import local_day
 from .package import MANIFEST, RESUME_SCORE, _safe, kind_of
@@ -285,14 +285,71 @@ def group_of(status: str, interviewed: bool) -> str:
     return TALKING if status != "applied" or interviewed else WAITING
 
 
-def _ats(cfg: Config, store: Store, key: str, resume: Path | None) -> dict:
+NOT_CHECKED = "not checked yet"
+
+
+class AtsCache:
+    """The keyword check of each application's resume, kept in a file beside the store (keyword-coverage.json), so
+    the Insights tab doesn't read every PDF again on each visit. An entry holds fingerprints of the posting text and
+    the resume it read: a change to either makes it count as not checked. A check the page's Prepare kept for the same
+    posting and the same file (prepare.saved_ats) counts too."""
+
+    FILE = "keyword-coverage.json"
+
+    def __init__(self, store: Store):
+        self.path = Path(store.path).parent / self.FILE
+        try:
+            entries = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            entries = {}
+        self.entries: dict[str, dict] = entries if isinstance(entries, dict) else {}
+        self.changed = False
+
+    def look(self, cfg: Config, store: Store, job, posting, resume: Path) -> dict | None:
+        """{score, keywords} of a check of this resume against this posting text, if one is kept."""
+        seen, sent = prepare.posting_digest(posting), prepare.file_digest(resume)
+        e = self.entries.get(job.key)
+        if isinstance(e, dict) and e.get("posting") == seen and e.get("resume") == sent:
+            return {"score": e.get("score"), "keywords": e.get("keywords") or 0}
+        kept = prepare.saved_ats(cfg, store, job, raw=True)
+        if kept and kept.get("posting") == seen and kept.get("resume") == sent and kept.get("score") is not None:
+            return {"score": kept["score"], "keywords": kept.get("total", len(kept["found"]) + len(kept["missing"]))}
+        return None
+
+    def keep(self, job, posting, resume: Path, score: int | None, keywords: int) -> None:
+        self.entries[job.key] = {"posting": prepare.posting_digest(posting), "resume": prepare.file_digest(resume),
+                                 "score": score, "keywords": keywords, "file": resume.name,
+                                 "at": datetime.now().astimezone().isoformat(timespec="seconds")}
+        self.changed = True
+
+    def save(self) -> None:
+        if not self.changed:
+            return
+        tmp = self.path.with_name(self.FILE + ".new")
+        tmp.write_text(json.dumps(self.entries, indent=1, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(self.path)
+        self.changed = False
+
+
+def _ats(cfg: Config, store: Store, job, posting, resume: Path | None, cache: AtsCache | None = None,
+         check: bool = True) -> dict:
+    """The keyword check of the resume sent: from `cache` when it holds one; else worked out now (and kept in the
+    cache) when `check`, else "not checked yet"."""
     if not resume:
         return {"score": None, "keywords": 0, "file": None, "why": "no resume kept"}
+    if not posting.description.strip():
+        return {"score": None, "keywords": 0, "file": resume.name, "why": "no posting text"}
+    if cache is not None and (hit := cache.look(cfg, store, job, posting, resume)):
+        return {**hit, "file": resume.name, "why": ""}
+    if not check:
+        return {"score": None, "keywords": 0, "file": resume.name, "why": NOT_CHECKED}
     try:
-        got = ats.check(cfg, store, key, resume=resume)  # with a file given, nothing is saved
+        got = ats.check(cfg, store, job.key, resume=resume)  # with a file given, nothing is saved
     except (ValueError, OSError) as e:
         why = "no posting text" if "no posting text" in str(e) else "resume can't be read"
         return {"score": None, "keywords": 0, "file": resume.name, "why": why}
+    if cache is not None:
+        cache.keep(job, posting, resume, got["score"], got["total"])
     return {"score": got["score"], "keywords": got["total"], "file": resume.name, "why": ""}
 
 
@@ -310,10 +367,13 @@ def _age(applied: str, posted: datetime | None, first_seen: str | None) -> tuple
 
 def application(cfg: Config, store: Store, job, rec: dict, history: list[dict], reach: dict | None,
                 fit: dict | None, fact: dict, years: int | None, today: date, versions: list[dict] | None = None,
-                skip: bool = False, check_ats: bool = True) -> dict:
-    """One application's row. skip: its package folder is not opened (no resume, letter or resume score read)."""
+                skip: bool = False, check_ats: bool = True, ats_cache: AtsCache | None = None) -> dict:
+    """One application's row. skip: its package folder is not opened (no resume, letter or resume score read).
+    ats_cache: keyword checks kept from before are taken from it, and new ones kept in it; with check_ats False only
+    the kept ones are read."""
     status, interviewed = rec["status"], reach is not None
-    posting = store.linked(job) or job
+    link = store.linked(job)
+    posting = link or job
     applied = _day(fact.get("applied")) or rec.get("applied_at") or ""
     rejected, basis, hours, hour = "", "", None, None
     if status == "rejected":
@@ -327,7 +387,7 @@ def application(cfg: Config, store: Store, job, rec: dict, history: list[dict], 
             marked = next((h["at"] for h in reversed(history) if h["status"] == "rejected"), rec.get("status_at"))
             rejected, basis = local_day(marked), "marked"
     days = (date.fromisoformat(rejected) - date.fromisoformat(applied[:10])).days if rejected and applied else None
-    found = portals._where(job, store)
+    found = portals._where(job, store, link)
     urls = [job.url, getattr(posting, "url", ""), rec.get("alert_url") or ""]
     who, words = channel(rec.get("note"), rec.get("via"), rec.get("next_step"))
     if fact.get("channel"):
@@ -349,6 +409,8 @@ def application(cfg: Config, store: Store, job, rec: dict, history: list[dict], 
             "applied": applied[:10], "rejected": rejected, "rejected_basis": basis, "days": days, "hours": hours,
             "rejected_hour": hour, "age": (today - date.fromisoformat(applied[:10])).days if applied else None,
             "interview": reached.LABELS[reach["stage"]] if reach else "",
+            "stage": reach["stage"] if reach else reached.NONE,
+            "went_through": sorted(({h["status"] for h in history} | {status}) & set(reached.LADDER)),
             "system": system_of(urls, *(found or (job.source, ""))), "channel": who, "channel_words": words,
             "found": sightings[0]["label"] if sightings else "unknown",
             "staffing": "yes" if job.agency or cfg.staffing(job) else "no",
@@ -360,8 +422,9 @@ def application(cfg: Config, store: Store, job, rec: dict, history: list[dict], 
             "closed_on": closed, "closed": "yes" if closed else "no",
             "cover": "skipped" if skip else "yes" if letter_sent(folder) else "no",
             "version": version, "wording_from": wording_from, "wording": wording,
-            "ats": _ats(cfg, store, job.key, resume) if check_ats else
-            {"score": None, "keywords": 0, "file": resume.name if resume else None, "why": "not checked"},
+            "ats": _ats(cfg, store, job, posting, resume, ats_cache, check_ats)
+            if check_ats or ats_cache is not None
+            else {"score": None, "keywords": 0, "file": resume.name if resume else None, "why": "not checked"},
             "fit": (fit or {}).get("score"), "resume_score": (score or {}).get("score"),
             "resume_score_by": (score or {}).get("scored_by") or "", "resume_scored": scored_at,
             "resume_scored_after": bool(scored_at and applied and scored_at > applied[:10]),
@@ -527,16 +590,25 @@ def build(cfg: Config, store: Store, facts: dict[str, dict] | None = None, years
     see summarize."""
     today, facts = today or date.today(), facts or {}
     years = years if years is not None else cfg.pay.years
+    rows = applications(cfg, store, facts, years, today, skip, versions, check_ats)
+    return {"today": today.isoformat(), "years": years, "applications": rows, "summary": summarize(rows, scorer),
+            "unmatched": sorted(set(facts) - {r["key"] for r in rows})}
+
+
+def applications(cfg: Config, store: Store, facts: dict[str, dict], years: int | None, today: date,
+                 skip: tuple[str, ...] = (), versions: list[dict] | None = None, check_ats: bool = True,
+                 ats_cache: AtsCache | None = None) -> list[dict]:
+    """Every application's row (see application), newest rejection first."""
     pairs = store.applications()
     keys = [j.key for j, _ in pairs]
     history, reach, fits = store.status_history(keys), reached.find(store, pairs, today), store.scores("")
     rows = [application(cfg, store, job, rec, history.get(job.key, []), reach.get(job.key), fits.get(job.key),
                         facts.get(job.key, {}), years, today, versions,
-                        skip=any(job.key == s or job.key.endswith(s) for s in skip), check_ats=check_ats)
+                        skip=any(job.key == s or job.key.endswith(s) for s in skip), check_ats=check_ats,
+                        ats_cache=ats_cache)
             for job, rec in pairs]
     rows.sort(key=lambda r: (r["rejected"], r["applied"]), reverse=True)
-    return {"today": today.isoformat(), "years": years, "applications": rows, "summary": summarize(rows, scorer),
-            "unmatched": sorted(set(facts) - set(keys))}
+    return rows
 
 
 def unscored(rows: list[dict]) -> list[str]:

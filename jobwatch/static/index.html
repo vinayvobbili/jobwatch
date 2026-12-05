@@ -3683,6 +3683,107 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
 .context-pick { gap: 8px; }
 @media (max-width: 900px) { .context-dialog .ctx-cols { grid-template-columns: 1fr; } .dialog.context-dialog { height: auto; } }
 
+/* Insights: tiles that open what's behind them, a funnel, bar charts drawn in HTML (crisp text, themed), dot strips side
+   by side and one card per kind. The four outcomes keep one colour each everywhere on the tab. */
+:root { --ins-reached: #0c9468; --ins-unseen: #e0456b; --ins-open: #3b82f6; --ins-other: #94a3b8; }
+:root[data-theme="dark"] { --ins-reached: #3ddc97; --ins-unseen: #ff7a93; --ins-open: #60a5fa; --ins-other: #64748b; }
+.ins-range { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.pip-acts:has(.ins-range) { max-width: min(52vw, 560px); }
+.ins-range select, .ins-range input { width: auto; margin: 0; font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 9px;
+  border: 1px solid var(--line); background: var(--panel-solid); color: var(--text); }
+.ins-range .to { color: var(--muted); font-size: 13px; }
+.ins-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
+.ins-tiles .stat { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.ins-tiles .stat .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.ins-tiles .stat.lead .sub { color: rgba(255, 255, 255, .82); }
+.ins-tiles .stat:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ins-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; align-items: start; }
+.ins-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+@media (min-width: 2400px) { :root[data-width="full"] .ins-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .ins-grid { grid-template-columns: 1fr; } }
+.ins-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 14px; margin-bottom: 14px; align-items: start; }
+.ins-row > .panel, .ins-grid > .panel, .ins-cards > .panel { margin: 0; }
+.ins-note { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+.ins-says { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ins-says li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-radius: 12px; font-size: 14px;
+  border: 1px solid color-mix(in srgb, var(--k) 30%, transparent); background: var(--gloss-sheen-chip), color-mix(in srgb, var(--k) 8%, transparent); }
+.ins-says li .ico { color: var(--k); margin-top: 2px; }
+.ins-says li[data-kind="finding"] { --k: var(--good); } .ins-says li[data-kind="lean"] { --k: var(--warn); }
+.ins-says li[data-kind="none"] { --k: var(--accent); } .ins-says li[data-kind="fact"] { --k: var(--accent-2); }
+.ins-says li[data-kind="young"] { --k: var(--ins-open); } .ins-says li[data-kind="few"] { --k: var(--muted); }
+.ins-says li b.tag { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--k); margin-right: 6px; }
+.ins-says li button.link { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: var(--accent); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px; margin-left: 6px; }
+.ins-funnel { display: flex; flex-direction: column; gap: 8px; }
+.ins-funnel button { display: grid; grid-template-columns: 130px minmax(0, 1fr) 92px; gap: 10px; align-items: center; border: 0;
+  background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.ins-funnel .lane { height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--muted) 12%, transparent); overflow: hidden; }
+.ins-funnel .fillbar { height: 100%; min-width: 4px; border-radius: 8px; background: var(--gloss-sheen), var(--fc);
+  box-shadow: var(--gloss-edge); transform-origin: left; animation: grow .7s cubic-bezier(.2, .7, .2, 1) both; }
+.ins-funnel .n { font-variant-numeric: tabular-nums; font-weight: 700; } .ins-funnel .n small { color: var(--muted); font-weight: 500; }
+.ins-funnel button:hover .fillbar { filter: brightness(1.08); }
+.ins-bars { display: flex; align-items: flex-end; gap: 3px; height: 170px; padding-top: 18px; }
+.ins-bars button { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  border: 0; background: none; padding: 0; cursor: pointer; position: relative; font: inherit; color: inherit; }
+.ins-bars .ins-b { width: 100%; max-width: 46px; border-radius: 6px 6px 2px 2px; background: var(--gloss-sheen), var(--bc, var(--grad));
+  box-shadow: var(--gloss-edge); transform-origin: bottom; animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; }
+.ins-bars .ins-b.zero { background: color-mix(in srgb, var(--muted) 22%, transparent); box-shadow: none; }
+.ins-bars .ins-b.young { background: repeating-linear-gradient(135deg, var(--bc) 0 6px, color-mix(in srgb, var(--bc) 35%, transparent) 6px 11px); }
+.ins-bars .v { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ins-bars button:hover .ins-b:not(.zero) { filter: brightness(1.1); }
+.ins-bars button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+@keyframes rise { from { transform: scaleY(0); } }
+.ins-axis { display: flex; gap: 3px; margin-top: 6px; font-size: 11.5px; color: var(--muted); }
+.ins-axis span { flex: 1 1 0; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-axis.ends { justify-content: space-between; } .ins-axis.ends span { flex: none; }
+.ins-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+.ins-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 5px; vertical-align: -1px; }
+.ins-key i.hatch { background: repeating-linear-gradient(135deg, var(--c) 0 3px, transparent 3px 6px); }
+.ins-side { display: flex; flex-direction: column; gap: 18px; }
+.ins-measure h5 { margin: 0 0 6px; font-size: 14px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ins-measure h5 small { font-weight: 500; color: var(--muted); font-size: 12.5px; }
+.ins-strip { display: grid; grid-template-columns: 150px minmax(0, 1fr) 150px; gap: 12px; align-items: center; font-size: 13px; margin: 3px 0; }
+.ins-strip .track { position: relative; height: 22px; border-radius: 11px; background: color-mix(in srgb, var(--c) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 22%, transparent); }
+.ins-strip .dot { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; border: 0; padding: 0;
+  background: var(--c); opacity: .75; cursor: pointer; box-shadow: 0 0 0 1.5px var(--panel-solid); }
+.ins-strip .dot:hover, .ins-strip .dot:focus-visible { opacity: 1; transform: scale(1.5); z-index: 2; outline: none; }
+.ins-strip .med { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--text); }
+.ins-strip .ins-who { display: flex; align-items: center; gap: 6px; font-weight: 600; } .ins-strip .ins-who i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.ins-strip .stat-txt { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ins-scale { display: grid; grid-template-columns: 150px minmax(0, 1fr) 150px; gap: 12px; font-size: 11.5px; color: var(--muted); }
+.ins-scale div { display: flex; justify-content: space-between; }
+.ins-kind table { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
+.ins-kind td.val button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-kind .more { margin-top: 6px; }
+.ins-kind td { padding: 5px 4px; vertical-align: middle; } .ins-kind tr + tr td { border-top: 1px dashed var(--line); }
+.ins-kind td.val { width: 34%; } .ins-kind td.val button { border: 0; background: none; padding: 0; font: inherit; color: var(--text); cursor: pointer; text-align: left; }
+.ins-kind td.val button:hover { color: var(--accent); text-decoration: underline; }
+.ins-kind tr.missing td.val button { color: var(--muted); font-style: italic; }
+.ins-kind td.ins-cell { width: 26%; } .ins-kind td.say { width: 40%; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ins-stack { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--muted) 10%, transparent); }
+.ins-stack span { height: 100%; background: var(--gloss-sheen-chip), var(--c); }
+.ins-badge { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--k);
+  background: color-mix(in srgb, var(--k) 14%, transparent); border: 1px solid color-mix(in srgb, var(--k) 40%, transparent); }
+.ins-badge.finding { --k: var(--good); } .ins-badge.lean { --k: var(--warn); }
+.ins-cover { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px 22px; }
+.ins-cover .meter { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--muted) 14%, transparent); overflow: hidden; margin: 5px 0; }
+.ins-cover .meter span { display: block; height: 100%; background: var(--gloss-sheen-chip), var(--grad); border-radius: 5px; }
+.ins-cover .why { font-size: 12.5px; color: var(--muted); }
+.ins-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.ins-acts select { width: auto; margin: 0 0 0 6px; font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 9px; }
+.ins-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ins-table th { position: sticky; top: 0; text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted);
+  padding: 8px; background: var(--panel-solid); border-bottom: 1px solid var(--line); }
+.ins-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ins-table tr:hover td { background: var(--accent-soft); }
+.ins-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.ins-table button.open { border: 0; background: none; padding: 0; font: inherit; font-weight: 650; color: var(--text); cursor: pointer; text-align: left; }
+.ins-table button.open:hover { color: var(--accent); text-decoration: underline; }
+.ins-out { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .ins-out i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.ins-dialog-body { padding: 14px 22px 24px; }
+@media (max-width: 1100px) { .ins-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ins-row { grid-template-columns: 1fr; } }
+
 /* GLOSS. One layer over the page's own look, last so it wins: a top-edge highlight and a soft diagonal sheen on the
    chrome and containers (buttons, chips, badges, tiles, cards, panels, rings, the open tab, Close, dialogs), a sheen
    that sweeps across buttons and tiles once per hover, layered shadows with an indigo glow, and a coloured shiny
@@ -3905,6 +4006,7 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
       <button data-tab="interviews">Interviews<span id="ivcount"></span></button>
       <button data-tab="queue">Queue<span id="qcount"></span></button>
       <button data-tab="applied">Applications<span id="duecount"></span></button>
+      <button data-tab="insights">Insights</button>
       <button data-tab="company">Company</button>
       <button data-tab="comps">Comps</button>
       <button data-tab="referrals">Referrals</button>
@@ -5153,6 +5255,13 @@ const PIP_TABS = {
     : s.inProgress ? ["cheering", `${s.inProgress} in progress. Keep it rolling!`]
     : s.awaiting ? ["hopeful", `${s.awaiting} awaiting a reply. Fingers crossed!`]
     : ["hopeful", "Onward! The next yes is out there."] },
+  // all (applications ever), n (in the dates picked), decided (reached a person or rejected unseen), findings (that hold)
+  insights: { mood: "curious", loading: "Crunching your numbers…", what: "your insights", says: s => ["curious",
+    !s.all ? "Your first application starts the stats."
+    : !s.n ? "Nothing applied in these dates."
+    : s.findings ? (s.findings === 1 ? "One pattern stands out. Take a look!" : `${s.findings} patterns stand out. Take a look!`)
+    : s.decided < 16 ? `${s.decided} decided so far. Keep going!`
+    : `${pipCount(s.n, "application")}, read and counted.`] },
   // none (no company picked), jobs, inProgress, people (known there), open (to act on), watched
   company: { mood: "detective", loading: "Digging into the records…", what: "this company", says: s => ["detective",
     s.none ? "Which company shall we look into?"
@@ -16010,6 +16119,26 @@ const TAB_INFO = {
     learn: ["tracking.md#looking-up-a-company", "Tracking applications: Looking up a company"],
     videos: [],
   },
+  insights: {
+    title: "Insights",
+    about: "Insights turns your own applications into numbers, trends and comparisons: how many reached a person, how long " +
+      "answers take, and what the ones that got through have in common.",
+    can: [
+      "Click any number, bar or dot to see the applications behind it, and open one from there.",
+      "Follow the funnel from applied to offer, and applications and replies by week and month.",
+      "Compare the ones that reached a person with the ones rejected unseen: keyword coverage, fit, resume score, posting age.",
+      "See each kind side by side: how you applied, the application system, level, pay against your target and more.",
+      "Pick dates, and download the applications as a CSV file for a spreadsheet.",
+      "Fill in missing keyword checks on this computer, free, with one button.",
+    ],
+    tips: [
+      "A difference is called out only when it holds after allowing for how many comparisons were made.",
+      "Small groups say too few to say: a few more answers make them count.",
+      "Everything is worked out on this computer from what jobwatch keeps. Nothing is sent anywhere.",
+    ],
+    learn: ["tracking.md#insights", "Tracking applications: Insights"],
+    videos: [],
+  },
   comps: {
     title: "Comps",
     about: "Comps puts your live opportunities and any company you pick side by side, so you can compare pay, fit and company " +
@@ -16355,6 +16484,322 @@ function drawComps(d) {
   if (form && compView.reveal) form.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" });
   compView.reveal = false;
   stickCompHead();
+}
+
+// -- insights: numbers, trends and comparisons from your own applications. insights.py works them out on this computer
+// (no model, nothing fetched); the page draws them. Every number, bar and dot opens the applications behind it.
+const INS_PRESETS = [["all", "All time"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["year", "This year"], ["custom", "Pick dates"]];
+const insightsView = { preset: remembered("insights.preset", "all"), from: remembered("insights.from", ""),
+  to: remembered("insights.to", ""), scorer: "" };
+const INS_SIDES = { reached: "Reached a person", unseen: "Rejected unseen", open: "Still open", other: "Withdrawn or closed" };
+const INS_STEPS = ["Applied", "Reached a person", "Interview", "Final round", "Offer"];
+const INS_STEP_COLORS = ["var(--ins-open)", "var(--ins-reached)", "var(--s-interviewing)", "var(--accent-2)", "var(--s-offer)"];
+const INS_SAYS = { finding: ["sparkle", "Stands out"], lean: ["eye", ""], none: ["check", ""], fact: ["bulb", ""],
+  young: ["clock", ""], few: ["info", ""] };
+// A value as insights.py counts it (Python's str): the drill-down picks the same applications the counts were made of.
+const insVal = v => v === null || v === undefined ? "None" : v === true ? "True" : v === false ? "False" : String(v);
+const insPlural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const insMonday = day => addDays(day, -((new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7));
+const insMonth = (m, long) => { const [y, n] = m.split("-").map(Number); return long ? `${MONTHS[n - 1]} ${y}` : MONTHS[n - 1]; };
+// The days the range picked stands for: [from, to] ("" for open-ended).
+function insightsDates() {
+  const v = insightsView, today = localDay(new Date().toISOString());
+  if (v.preset === "custom") return [v.from, v.to];
+  if (v.preset === "year") return [today.slice(0, 4) + "-01-01", ""];
+  if (v.preset === "30" || v.preset === "90") return [addDays(today, -Number(v.preset)), ""];
+  return ["", ""];
+}
+function insightsQuery() {
+  const [from, to] = insightsDates();
+  const q = new URLSearchParams(Object.entries({ from, to, scorer: insightsView.scorer }).filter(([, v]) => v)).toString();
+  return q ? "?" + q : "";
+}
+
+async function renderInsights() {
+  await dataTab(loadCtx(), "/api/insights" + insightsQuery(), { what: "your insights", kind: "insights", draw: drawInsights,
+    head: insightsHead(), skeleton: h("div", {}, skelHero(4), skelPanel(), skelRows(4)) });
+}
+
+function insightsHead(state) {
+  const v = insightsView, [from, to] = insightsDates();
+  const keep = () => { remember("insights.preset", v.preset); remember("insights.from", v.from); remember("insights.to", v.to); render(); };
+  const pick = h("select", { "aria-label": "Which applications", title: "Applications applied in these dates" },
+    INS_PRESETS.map(([k, label]) => h("option", { value: k }, label)));
+  pick.value = v.preset;
+  const day = (value, label) => { const el = h("input", { type: "date", "aria-label": label, title: label }); el.value = value; return el; };
+  const a = day(from, "Applied from"), b = day(to, "Applied up to");
+  pick.onchange = () => { v.preset = pick.value; if (v.preset === "custom") { v.from = a.value; v.to = b.value; } keep(); };
+  a.onchange = b.onchange = () => { v.preset = "custom"; v.from = a.value; v.to = b.value; keep(); };
+  const csv = h("button", { class: "btn ghost", type: "button", title: "One row per application in these dates, for a spreadsheet" },
+    icon("download", 14), "CSV");
+  csv.onclick = () => insightsCsv(csv);
+  return pipHead("insights", pagehead("Insights", "Numbers, trends and comparisons from your own applications, worked out on this computer.",
+    h("div", { class: "ins-range" }, pick, a, h("span", { class: "to" }, "to"), b, csv)), state);
+}
+
+async function insightsCsv(btn) {
+  const label = [...btn.childNodes];
+  const stop = buttonBusy(btn, "Preparing…");
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/insights/csv" + insightsQuery(), { headers: { "X-Jobwatch-Token": TOKEN } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+    const named = /filename\*=UTF-8''([^;]+)/.exec(r.headers.get("Content-Disposition") || "");
+    const url = URL.createObjectURL(await r.blob());
+    const link = h("a", { download: named ? decodeURIComponent(named[1]) : "jobwatch-applications.csv" });
+    link.href = url;  // (a blob: address of this page's own making, not a link from the data)
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    stop(true);
+  } catch (e) { stop(false); toast(e.message); }
+  btn.disabled = false;
+  btn.replaceChildren(...label);
+}
+
+// The applications behind a number, in a large dialog: one row each, newest first unless `sort` says otherwise; a row
+// opens the job.
+function openInsRows(title, list, { note = "", sort = null } = {}) {
+  const opener = document.activeElement;
+  const shade = h("div", { class: "overlay rank-shade ins-shade", style: "display:flex", onclick: e => { if (e.target === shade) close(); } });
+  const box = h("div", { class: "dialog rank-dialog", role: "dialog", "aria-modal": "true", "aria-label": title, tabindex: "-1" });
+  const close = () => {
+    shade.remove(); document.removeEventListener("keydown", keys, true);
+    if (opener?.isConnected && opener !== document.body) opener.focus();
+  };
+  const keys = e => {
+    if (topDialog() !== shade) return;  // the job opened from it is on top: Esc is its
+    if (e.key === "Escape") { e.stopImmediatePropagation(); close(); }
+    else if (e.key === "Tab") trapTab(box, e);
+  };
+  const rows = [...list].sort(sort || ((x, y) => (y.applied || "").localeCompare(x.applied || "")));
+  const num = (v, unit = "") => v === null || v === undefined ? "" : `${v}${unit}`;
+  const out = r => h("span", { class: "ins-out", style: `--c:var(--ins-${r.side})` }, h("i", {}), INS_SIDES[r.side]);
+  const table = h("div", { class: "table-wrap" }, h("table", { class: "ins-table" },
+    h("thead", {}, h("tr", {}, ["Application", "Applied", "Outcome", "Got to", "Days to answer", "How applied", "System", "Fit",
+      "Keywords", "Resume score"].map(c => h("th", {}, c)))),
+    h("tbody", {}, rows.map(r => h("tr", {},
+      h("td", {}, h("button", { class: "open", type: "button", title: "Open this job", onclick: () => openDetails(r.key) }, r.company),
+        h("div", { class: "small muted" }, r.title)),
+      h("td", {}, fmtDay(r.applied, localDay(new Date().toISOString()))), h("td", {}, out(r)), h("td", {}, INS_STEPS[r.step]),
+      h("td", { class: "num", title: r.batch ? "Marked on a catch-up day: left out of timing" : null },
+        num(r.days), r.batch ? h("div", { class: "small muted" }, "catch-up") : null),
+      h("td", {}, r.channel), h("td", {}, r.system), h("td", { class: "num" }, num(r.fit)), h("td", { class: "num" }, num(r.ats, "%")),
+      h("td", { class: "num" }, num(r.resume_score)))))));
+  box.append(h("div", { class: "rk-head" }, icon("layers", 20),
+      h("div", { class: "rk-title" }, h("h2", {}, title), h("div", { class: "small muted" }, insPlural(rows.length, "application") + (note ? ` · ${note}` : ""))),
+      closeButton(close)),
+    h("div", { class: "ins-dialog-body" }, rows.length ? table : emptyState("None here.")));
+  document.addEventListener("keydown", keys, true);
+  shade.append(box);
+  document.body.append(shade);
+  box.focus();
+}
+
+// A bar chart in HTML: items [{label, value, text?, tip, cls?, color?, onclick?}], scaled to `max` (else the tallest).
+function insBars(items, { max = 0, ends = false } = {}) {
+  const top = max || Math.max(1, ...items.map(i => i.value || 0)), say = items.length <= 26;
+  return h("div", {}, h("div", { class: "ins-bars" }, items.map((it, n) => h("button", { type: "button", title: it.tip, "aria-label": it.tip,
+      onclick: it.onclick || null, disabled: !it.onclick },
+    say ? h("span", { class: "v" }, it.text ?? String(it.value ?? "")) : null,
+    h("span", { class: "ins-b" + (it.value ? "" : " zero") + (it.cls ? " " + it.cls : ""),
+      style: `height:${it.value ? `calc((100% - 18px) * ${Math.max(.02, it.value / top)})` : "2px"};${it.color ? `--bc:${it.color};` : ""}` +
+        `animation-delay:${Math.min(n * 25, 500)}ms` })))),
+    ends && items.length > 1 ? h("div", { class: "ins-axis ends" }, h("span", {}, items[0].label), h("span", {}, items[items.length - 1].label))
+      : h("div", { class: "ins-axis" }, items.map(it => h("span", { title: it.label }, it.label))));
+}
+
+function drawInsights(d) {
+  const t = d.tiles, rows = d.rows, today = d.today, min = d.min_decided;
+  const findings = d.tests.filter(x => x.holds);
+  const head = insightsHead({ all: d.all, n: t.applications, decided: t.decided, findings: findings.length });
+  if (!d.all) return put(head, livelyEmpty("curious", "Your insights start with your first application",
+    "Mark a job applied, or add one you applied to elsewhere, and this tab counts the replies, the trends and what the ones " +
+    "that reach a person have in common. All of it worked out on this computer.",
+    h("button", { class: "btn primary", type: "button", onclick: () => go("applied") }, icon("plus", 14), "Go to Applications")));
+  if (!t.applications) return put(head, emptyState("No applications in these dates.",
+    h("button", { class: "btn", type: "button", style: "margin-top:10px", onclick: () => { insightsView.preset = "all"; remember("insights.preset", "all"); render(); } },
+      "Show all time")));
+  const open = (title, list, opts) => openInsRows(title, list, opts);
+  const timed = rows.filter(r => r.side === "unseen" && r.days !== null && r.days >= 0 && !r.batch);
+  const testOf = (field, value) => d.tests.find(x => x.field === field && (value === undefined || x.value === value));
+  const detail = x => `Chance of a split at least this lopsided if it made no difference: ${x.p}; allowing for the ` +
+    `${d.tests.length} comparisons made: ${x.adjusted}.`;
+  const badge = x => !x ? null : x.holds ? h("span", { class: "ins-badge finding", title: detail(x) }, "Stands out")
+    : x.p < .05 ? h("span", { class: "ins-badge lean", title: detail(x) + " Could be chance." }, "Worth watching") : null;
+
+  // the six numbers
+  const tile = (n, label, sub, list, cls, tip, opts) => {
+    const num = h("div", { class: "num" }, "0");
+    if (typeof n === "number" && Number.isInteger(n)) countUp(num, n); else num.textContent = n ?? "–";
+    return h("button", { type: "button", class: "stat " + (cls || ""), title: tip, onclick: () => open(label[0].toUpperCase() + label.slice(1), list, opts) },
+      num, h("div", { class: "lbl" }, label), sub ? h("div", { class: "sub" }, sub) : null);
+  };
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+  const tiles = h("div", { class: "ins-tiles" },
+    tile(t.applications, "applications sent", d.range.first ? `since ${fmtDay(d.range.from || d.range.first, today)}` : "", rows, "",
+      "Every application in these dates"),
+    tile(t.heard_back, "heard back", `${pct(t.heard_back, t.applications)}% of sent`,
+      rows.filter(r => r.side === "reached" || r.status === "rejected"), "", "A person reached out, or a rejection came"),
+    tile(t.reached, "reached a person", t.decided ? `${t.reached_rate}% of ${t.decided} decided` : "none decided yet",
+      rows.filter(r => r.side === "reached"), "lead", "A screen, an interview or more: a person looked"),
+    tile(t.unseen, "rejected unseen", "no screen or interview", rows.filter(r => r.side === "unseen"), "",
+      "Rejected with no screen or interview recorded"),
+    tile(t.open, "still open", "no answer yet", rows.filter(r => r.side === "open"), "", "Applied, and nobody has answered yet"),
+    tile(t.median_days, "median days to a rejection", `${t.timed} timed` + (t.batch ? `, ${t.batch} catch-ups left out` : ""),
+      timed, "", "From applying to a rejection with no screen. Rejections marked on a catch-up day are left out.",
+      { sort: (x, y) => x.days - y.days, note: "fastest first" }));
+
+  // what this suggests, and the funnel
+  const says = h("ul", { class: "ins-says" }, d.suggestions.map(s => {
+    const [ic, tag] = INS_SAYS[s.kind] || INS_SAYS.fact;
+    const behind = s.field && s.value !== undefined ? rows.filter(r => insVal(r[s.field]) === s.value)
+      : s.field ? rows.filter(r => (r.side === "reached" || r.side === "unseen") && r[s.field] !== null) : null;
+    return h("li", { "data-kind": s.kind, title: s.detail || null }, icon(ic, 16),
+      h("div", {}, tag ? h("b", { class: "tag" }, tag) : null, s.text,
+        behind ? h("button", { class: "link", type: "button", onclick: () => open(s.value !== undefined ? `${s.value}` : s.text.split(":")[0], behind,
+          s.value === undefined ? { sort: (x, y) => (y[s.field] ?? -1) - (x[s.field] ?? -1), note: "highest first" } : undefined) }, "Show them") : null));
+  }));
+  const funnel = h("div", { class: "ins-funnel" }, d.funnel.map((s, i) => h("button", { type: "button",
+      title: `${s.label}: ${s.n}` + (s.of_previous !== null ? ` (${s.of_previous}% of the step before)` : ""),
+      onclick: () => open(i ? `Got to: ${s.label}` : "Applied", rows.filter(r => r.step >= i)) },
+    h("span", {}, s.label), h("div", { class: "lane" }, h("div", { class: "fillbar",
+      style: `width:${Math.max(1.5, s.of_applied || 0)}%;--fc:${INS_STEP_COLORS[i]};animation-delay:${i * 90}ms` })),
+    h("span", { class: "n" }, String(s.n), s.of_previous !== null ? h("small", {}, ` · ${s.of_previous}%`) : null))));
+  const top = h("div", { class: "ins-row" },
+    h("div", { class: "panel" }, h("h4", {}, "What this suggests"), says,
+      h("p", { class: "ins-note" }, "From fixed rules on your own numbers. A difference is called out only when it holds after allowing for every " +
+        "comparison made; hover a line for the figures.")),
+    h("div", { class: "panel" }, h("h4", {}, "Funnel"), funnel,
+      h("p", { class: "ins-note" }, "Each step counts the ones that got at least that far; the percent is of the step before.")));
+
+  // trends
+  const monthRows = m => rows.filter(r => r.month === m);
+  const weekly = insBars(d.weeks.map(w => ({ label: fmtDay(w.week, today), value: w.n, color: "var(--grad)",
+    tip: `Week of ${fmtDay(w.week, today)}: ${insPlural(w.n, "application")}`,
+    onclick: w.n ? () => open(`Applied the week of ${fmtDay(w.week, today)}`, rows.filter(r => r.applied && insMonday(r.applied) === w.week)) : null })),
+    { ends: d.weeks.length > 12 });
+  const rate = insBars(d.months.map(m => ({ label: `${insMonth(m.month)} (${m.decided})`, value: m.rate || 0,
+    text: m.rate === null ? "–" : `${m.rate}%`, cls: m.young ? "young" : "", color: "var(--ins-reached)",
+    tip: `${insMonth(m.month, true)}: ${m.reached} of ${m.decided} decided reached a person; ${m.n} applied, ${m.open} still open` +
+      (m.young ? ". Most are still open, so this will move." : ""),
+    onclick: () => open(`Applied in ${insMonth(m.month, true)}`, monthRows(m.month)) })), { max: 100 });
+  const buckets = insBars(d.timing.buckets.map(b => ({ label: b.label, value: b.n, color: "var(--ins-unseen)",
+    tip: `${b.label}: ${insPlural(b.n, "rejection")} with no screen`,
+    onclick: b.n ? () => open(`Rejected unseen, ${b.label} after applying`, timed.filter(r => r.days >= b.low && r.days <= b.high)) : null })));
+  const medians = insBars(d.months.map(m => ({ label: `${insMonth(m.month)} (${m.timed})`, value: m.median_days || 0,
+    text: m.median_days === null ? "–" : `${m.median_days}d`, color: "var(--accent-2)",
+    tip: `${insMonth(m.month, true)}: median ${m.median_days ?? "–"} days, from ${insPlural(m.timed, "timed rejection")}`,
+    onclick: m.timed ? () => open(`Rejected unseen, applied in ${insMonth(m.month, true)}`, timed.filter(r => r.month === m.month),
+      { sort: (x, y) => x.days - y.days, note: "fastest first" }) : null })));
+  const catchups = Object.entries(d.timing.batch_days);
+  const key = (...items) => h("div", { class: "ins-key" }, items.map(([c, text, hatch]) => h("span", {}, h("i", { class: hatch ? "hatch" : null, style: `--c:${c}` }), text)));
+  const trends = h("div", { class: "ins-grid" },
+    h("div", { class: "panel" }, h("h4", {}, "Applications per week"), weekly),
+    h("div", { class: "panel" }, h("h4", {}, "Reached a person, by month applied"), rate,
+      key(["var(--ins-reached)", "share of the decided (in brackets) that reached a person"], ["var(--ins-reached)", "most still open: will move", true])),
+    h("div", { class: "panel" }, h("h4", {}, "Days to a rejection with no screen"), buckets,
+      h("p", { class: "ins-note" }, `${insPlural(d.timing.n, "rejection")} timed, to the day each was marked or read from mail.` +
+        (catchups.length ? ` Left out: ${catchups.map(([day, n]) => `${fmtDay(day, today)} (${n})`).join(", ")}, days with ` +
+          `${d.timing.batch_min} or more marked at once, which say nothing of when the answer came.` : "") +
+        (d.timing.before_applied ? ` ${d.timing.before_applied} dated before applying are left out too.` : ""))),
+    h("div", { class: "panel" }, h("h4", {}, "Median days to a rejection, by month applied"), medians,
+      h("p", { class: "ins-note" }, "In brackets: how many rejections each median rests on.")));
+
+  // side by side
+  const sideBy = h("div", { class: "panel" }, h("h4", {}, "Reached a person and rejected unseen, side by side"),
+    h("div", { class: "ins-side" }, d.measures.map(m => insStrips(m, d, rows, testOf(m.id), badge, min))),
+    h("p", { class: "ins-note" }, "Each dot is an application (click it to open it); the dark line is the median. Values that are missing are " +
+      "left out, and the count says how many each side rests on."));
+
+  // the kinds
+  const kinds = h("div", { class: "ins-cards" }, d.breakdowns.map(b => {
+    const most = Math.max(1, ...b.values.map(e => e.n)), FEW = 8;
+    const more = b.values.length > FEW + 1 ? h("button", { class: "btn ghost more", type: "button" }, `Show all ${b.values.length}`) : null;
+    const body = h("tbody", {}, b.values.map((e, n) => {
+      const x = testOf(b.id, e.value);
+      const say = e.missing ? `${e.n} · not compared`
+        : e.decided < min ? `${e.reached} of ${e.decided} decided · too few to say`
+        : `${e.reached} of ${e.decided} reached (${e.rate}%)`;
+      return h("tr", { class: e.missing ? "missing" : null, hidden: more && n >= FEW && !e.missing },
+        h("td", { class: "val" }, h("button", { type: "button", title: `Show the ${e.n} with ${b.label.toLowerCase()}: ${e.value}`,
+          onclick: () => open(`${b.label}: ${e.value}`, rows.filter(r => insVal(r[b.id]) === e.value)) }, e.value)),
+        h("td", { class: "ins-cell" }, h("div", { class: "ins-stack", title: `${e.n}: ${e.reached} reached a person, ${e.unseen} rejected unseen, ` +
+            `${e.open} still open, ${e.other} withdrawn or closed` },
+          ["reached", "unseen", "open", "other"].map(s => e[s] ? h("span", { style: `width:${100 * e[s] / most}%;--c:var(--ins-${s})` }) : null))),
+        h("td", { class: "say" }, say, badge(x)));
+    }));
+    if (more) more.onclick = () => { for (const tr of body.rows) tr.hidden = false; more.remove(); };
+    return h("div", { class: "panel ins-kind" }, h("h4", {}, b.label), h("table", {}, body), more);
+  }));
+  const kindsHead = h("div", {}, section("By kind", d.breakdowns.length),
+    key(...Object.entries(INS_SIDES).map(([s, label]) => [`var(--ins-${s})`, label])),
+    t.decided < 2 * min ? h("p", { class: "ins-note" }, `Comparisons start at ${2 * min} decided; you have ${t.decided}. ` +
+      "The counts are here already.") : null);
+
+  put(head, tiles, top, section("Trends", ""), trends, sideBy, kindsHead, kinds, insCoverage(d, rows));
+}
+
+// One number's dot strips: reached a person, rejected unseen and still open on one scale, each with its median.
+function insStrips(m, d, rows, test, badge, min) {
+  const byKey = new Map(rows.map(r => [r.key, r]));
+  const values = ["reached", "unseen", "open"].flatMap(s => m.points[s].map(p => p[0]));
+  const hi = m.id === "posting_age" ? Math.max(30, Math.ceil(Math.max(0, ...values) / 10) * 10) : 100;
+  const at = v => `${Math.max(0, Math.min(100, 100 * v / hi))}%`;
+  const a = m.spread.reached, b = m.spread.unseen;
+  const verdict = test ? badge(test) || h("span", { class: "small muted", title: `Chance of a gap this large if they didn't differ: ${test.p}.` },
+      "no clear difference")
+    : h("span", { class: "small muted" }, `too few to compare (each side needs ${min})`);
+  const strip = s => {
+    const sp = m.spread[s], lack = m.lacking[s];
+    return h("div", { class: "ins-strip", style: `--c:var(--ins-${s})` },
+      h("span", { class: "ins-who" }, h("i", {}), INS_SIDES[s]),
+      h("div", { class: "track" }, m.points[s].map(([v, key]) => {
+        const r = byKey.get(key);
+        return h("button", { class: "dot", type: "button", style: `left:${at(v)}`, title: `${r ? `${r.company}: ${r.title}` : key} · ${v}${m.unit}`,
+          "aria-label": `${r ? r.company : key}, ${v}${m.unit}`, onclick: () => openDetails(key) });
+      }), sp.n ? h("span", { class: "med", style: `left:${at(sp.median)}`, title: `Median ${sp.median}${m.unit}` }) : null),
+      h("span", { class: "stat-txt" }, sp.n ? `median ${sp.median}${m.unit} · ${sp.n}` : "none", lack ? ` (${lack} without)` : ""));
+  };
+  return h("div", { class: "ins-measure" },
+    h("h5", {}, m.label, m.scorer ? h("small", {}, `scores by ${m.scorer} only`) : null,
+      a.n && b.n ? h("small", {}, `median ${a.median}${m.unit} against ${b.median}${m.unit}`) : null, verdict),
+    ["reached", "unseen", "open"].map(strip),
+    h("div", { class: "ins-scale" }, h("span", {}), h("div", {}, h("span", {}, "0"), h("span", {}, `${hi}${m.unit}`)), h("span", {})));
+}
+
+// What each number rests on, why the rest lack it, and the free local fill-in: keyword checks. Fit and resume scores come
+// from a model you run yourself; this tab never starts one.
+function insCoverage(d, rows) {
+  const scorers = Object.entries(d.scorers);
+  const meters = h("div", { class: "ins-cover" }, d.coverage.map(c => h("div", {},
+    h("div", {}, h("b", {}, c.label), h("span", { class: "small muted" }, ` · ${c.have} of ${c.of}`)),
+    h("div", { class: "meter" }, h("span", { style: `width:${c.of ? 100 * c.have / c.of : 0}%` })),
+    h("div", { class: "why" }, Object.entries(c.why).map(([why, n]) => `${why} ${n}`).join(" · ") || "every one has it"))));
+  const acts = h("div", { class: "ins-acts" });
+  if (d.checkable) {
+    const btn = h("button", { class: "btn primary", type: "button" }, icon("search", 14), `Check ${insPlural(d.checkable, "resume")} now`);
+    btn.onclick = async () => {
+      const stop = buttonBusy(btn, "Checking…");
+      btn.disabled = true;
+      try {
+        const got = await api("/api/insights/check", {}, undefined, undefined, 600);
+        stop(true);
+        toast(`${insPlural(got.checked, "keyword check")} added in ${got.seconds} s.`);
+        render();
+      } catch (e) { stop(false); btn.disabled = false; fill(btn, icon("search", 14), `Check ${insPlural(d.checkable, "resume")} now`); toast(e.message); }
+    };
+    acts.append(btn, h("span", { class: "small muted" }, `Keyword coverage of the resume you sent against its posting, on this computer ` +
+      `and free: about ${Math.max(2, Math.round(d.checkable / 10))} seconds. Kept, so it's done once.`));
+  }
+  if (scorers.length > 1) {
+    const pick = h("select", { "aria-label": "Whose resume scores to compare" }, scorers.map(([name, n]) => h("option", { value: name }, `${name} (${n})`)));
+    pick.value = d.scorer;
+    pick.onchange = () => { insightsView.scorer = pick.value; render(); };
+    acts.append(h("label", { class: "small" }, "Resume scores by ", pick));
+  }
+  return h("div", { class: "panel", style: "margin-top:14px" }, h("h4", {}, "What each number rests on"), meters, acts,
+    h("p", { class: "ins-note" }, (d.scorer ? `Resume scores from different scorers are never mixed: only ${d.scorer}'s are compared. ` : "") +
+      "Fit and resume scores come from a model you run yourself; this tab never starts one. Everything here is worked out on this computer."));
 }
 
 // -- skills: what the matching jobs ask for that the resume doesn't show, and where to learn it
@@ -17498,7 +17943,7 @@ async function render() {
       if (tab === "settings") renderSettings();
     } else if (!settings.exists || (!settings.companies.length && tab !== "applied")) renderWelcome();
     else await loading(document.querySelector(`#tabs button[data-tab="${tab}"]`),
-      { today: renderToday, interviews: renderInterviews, queue: renderQueue, applied: renderApplied, company: renderCompany, comps: renderComps, referrals: renderReferrals, skills: renderSkills,
+      { today: renderToday, interviews: renderInterviews, queue: renderQueue, applied: renderApplied, insights: renderInsights, company: renderCompany, comps: renderComps, referrals: renderReferrals, skills: renderSkills,
         activity: renderActivity }[tab]);
   } catch (e) {
     if (isAbort(e)) return;  // this tab was left while it loaded
@@ -17554,7 +17999,7 @@ function go(name) {
 }
 for (const b of document.querySelectorAll("#tabs button")) b.onclick = () => go(b.dataset.tab);
 listenForEvents();
-const TABS = ["today", "interviews", "queue", "applied", "company", "comps", "referrals", "skills", "activity", "settings"];
+const TABS = ["today", "interviews", "queue", "applied", "insights", "company", "comps", "referrals", "skills", "activity", "settings"];
 window.addEventListener("hashchange", () => {
   const to = pageOfHash(location.hash, TABS);
   if (!to || !settings) return;

@@ -2079,13 +2079,17 @@ class Store:
         if job.source != MANUAL:
             return None
         found = {}
-        scopes = ([("source!=?", (MANUAL,))] if boards is None else
-                  [("source=? AND company=?", board) for board in boards])
+        boards_ = None if boards is None else {f"{source}:{company}:" for source, company in boards}
         for req in {m.group(1).upper() for m in _REQ.finditer(f"{' '.join(job.titles)} {job.url} {job.id}")}:
             digits = re.sub(r"\D", "", req)
-            # the key ends in the posting's id: asked first, it spares reading every posting's JSON
-            rows = [r for where, args in scopes for r in self.db.execute(
-                f"SELECT data FROM jobs WHERE {where} AND key LIKE ?", (*args, f"%{digits}%"))]
+            # The key (source:company:id) ends in the posting's id. Only the keys are read first, from the key's own
+            # index (a filter on another column would read every row of a big table), and a posting's JSON is read
+            # only when its source, board and id fit.
+            keys = [k for (k,) in self.db.execute("SELECT key FROM jobs WHERE key LIKE ?", (f"%{digits}%",))
+                    if (parts := k.split(":", 2))
+                    and (parts[0] != MANUAL if boards_ is None else f"{parts[0]}:{parts[1]}:" in boards_)
+                    and _same_req(req, parts[-1])]
+            rows = [r for k in keys for r in self.db.execute("SELECT data FROM jobs WHERE key=?", (k,))]
             for r in rows:
                 other = Job.from_dict(json.loads(r["data"]))
                 same_company = job.company.replace("-", "") in (_slug(other.display_company).replace("-", "")

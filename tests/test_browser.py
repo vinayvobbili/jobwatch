@@ -14,7 +14,7 @@ from jobwatch.watch import fetch_all
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-TABS = ["today", "interviews", "queue", "applied", "comps", "referrals", "skills", "activity", "settings"]
+TABS = ["today", "interviews", "queue", "applied", "insights", "comps", "referrals", "skills", "activity", "settings"]
 # Patterns with commas of their own, and a place with one: the Settings boxes once split all three at the comma.
 FILTERS = {
     "titles": ["engineer", "developer"],

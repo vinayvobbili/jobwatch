@@ -41,6 +41,15 @@
   excited to bring the platform I deployed in production") was skipped as a look ahead, and a number no line of your
   resume or stories carries (the posting's "12 years") passed on your own work when the rest of the sentence traced.
   Both are now flagged, and a draft writes them again from your resume or cuts them.
+- New: **an Insights tab**: your applications as numbers, trends and comparisons, worked out on your computer. Tiles
+  (sent, heard back, reached a person, rejected unseen, still open, median days to a rejection), the funnel from
+  applied to offer, applications and replies by week or month, reach rate by month (young months marked) and time to
+  a rejection; then each kind side by side (how you applied, application system, level, kind of work, fit, keyword
+  coverage, resume score, posting age, cover letter, taken down, questions answered No, pay against your target) and
+  a "what this suggests" list that only calls something a pattern once it holds after allowing for every comparison
+  made. Click any number to see the applications behind it. Dates, a CSV download, how much each figure rests on and a
+  button that fills missing keyword checks for free. Days when many rejections were marked at once are left out of the
+  timing. `jobwatch insights` prints the same (`--from`, `--to`, `--check`, `--csv`, `--format json`, `--skip`).
 - New: **Apply in the Prepare (Review) dialog**, the next step once the package is ready: the card's own button, opening
   the application form in a new tab with the dialog left open. Until then it reads "Apply anyway" and says why.
 - New: **`jobwatch legal-answers`** checks the work authorization, sponsorship and visa answers kept with your sent

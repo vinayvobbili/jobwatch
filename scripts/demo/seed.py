@@ -4,6 +4,7 @@ Hooli), made-up jobs and a made-up resume, for the README's demo video.
     python scripts/demo/seed.py -o scripts/demo/out/demo
     python scripts/demo/seed.py -o scripts/demo/out/demo-more --more    # + the tutorials' records
     python scripts/demo/seed.py -o scripts/demo/out/fresh --fresh       # a first run: nothing watched yet
+    python scripts/demo/seed.py -o scripts/demo/out/insights --insights  # + four months for the Insights tab
 
 Everything lives in that folder (watchlist, resume, state, cache). Nothing reads or writes your own watchlist or
 ~/.local/share/jobwatch, and nothing reaches the network: the jobs are written straight into the state file.
@@ -13,7 +14,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import dataclasses
 import json
+import random
 import shutil
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -414,6 +417,94 @@ def rejections(cfg, store: Store):
                                                "found": terms[:found], "missing": terms[found:]}, cfg.resume)
 
 
+# The Insights tab's demo: four months of made-up applications with a spread of outcomes, scores and kinds, so every
+# chart and card has something to show. Seeded, so it is the same every time.
+INSIGHT_COMPANIES = ("Initech", "Globex", "Umbrella", "Hooli", "Vandelay", "Soylent", "Cyberdyne", "Acme", "Wonka",
+                     "Tyrell", "Aperture", "Massive Dynamic", "Pied Piper", "Gringotts", "Monsters Inc", "Dunder")
+INSIGHT_TITLES = ("Senior Platform Engineer", "Staff Software Engineer", "Senior Backend Engineer", "ML Engineer",
+                  "Security Engineer", "Principal AI Engineer", "Senior Data Engineer", "Lead Software Engineer")
+INSIGHT_LINKS = ("https://boards.greenhouse.io/{c}/jobs/{n}", "https://jobs.lever.co/{c}/{n}",
+                 "https://jobs.ashbyhq.com/{c}/{n}", "https://{c}.wd5.myworkdayjobs.com/Careers/job/Remote/Engineer_R{n}",
+                 "https://careers.{c}.example.com/jobs/{n}")
+INSIGHT_POSTING = ("Requirements: Python, Kubernetes, Terraform, SQL, AWS, LLM, RAG, Spark, Go and CI/CD.\n"
+                   "Nice to have: Rust, React.")
+INSIGHT_PAY = "pay:\n  target: 190000\n"
+
+
+def insights_demo(cfg, store: Store, n: int = 76):
+    """Add n applications for the Insights tab: open, rejected unseen (some marked on one catch-up day), reached a
+    person, interviewed, one offer; with fit, keyword and resume scores (two scorers), posting ages and pay. A few keep
+    a resume and posting text with no keyword check yet, for the tab's Check button."""
+    rng = random.Random(7)
+    today = date.today()
+    catch_up, caught = today - timedelta(days=45), 0
+    rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id)
+    for i in range(n):
+        company, title = rng.choice(INSIGHT_COMPANIES), rng.choice(INSIGHT_TITLES)
+        slug = company.lower().replace(" ", "")
+        ago = int(rng.triangular(1, 122, 40))
+        applied = today - timedelta(days=ago)
+        good = rng.random()  # how well it fits: fit and keywords follow it, and so (loosely) does the outcome
+        referred = rng.random() < .15
+        job = store.add(company, title, INSIGHT_LINKS[i % len(INSIGHT_LINKS)].format(c=slug, n=4100 + i),
+                        status="applied", applied=applied.isoformat(), description=INSIGHT_POSTING,
+                        note="Referred by a friend on the team" if referred else None)
+        age = rng.choice((0, 1, 2, 3, 5, 6, 9, 12, 16, 22, 35))
+        low = rng.choice((0, 150_000, 170_000, 185_000, 200_000))
+        job = dataclasses.replace(job, posted=datetime.combine(applied - timedelta(days=age), datetime.min.time(), UTC),
+                                  salary_min=low or None, salary_max=low + 40_000 if low else None)
+        store.update(job, titles=True)
+        store.save_score(job.key, rid, {"score": round(48 + 46 * good + rng.uniform(-6, 6)), "must_haves_met": 3,
+                                        "must_haves_total": 4, "gaps": [], "summary": "", "flags": []})
+        package = store.package(job.key)
+        package.attach(f"Resume_{slug.title()}.txt", (RESUME + f"\n{company} {i}\n").encode())
+        resume = max(package.dir.glob("Resume_*.txt"))
+        if i % 9:  # every ninth is left for the Check button
+            score = max(20, min(95, round(30 + 50 * good + rng.uniform(-10, 10))))
+            prepare.save_ats(store, job, job, {"file": resume.name, "tailored": False, "checks": [], "score": score,
+                                               "found_n": score // 10, "total": 10, "found": [], "missing": []}, resume)
+        if i % 4:
+            package.keep_resume_score({"score": round(50 + 40 * good + rng.uniform(-8, 8)), "must_haves_met": 2,
+                                       "must_haves_total": 4, "gaps": [], "unmet": [], "flags": [], "summary": "",
+                                       "version": "demo", "scored_by": "cloud:demo" if i % 7 == 0 else "local:demo",
+                                       "scored_at": today.isoformat()})
+        chance = .08 + .45 * good + (.3 if referred else 0) - (.12 if age > 14 else 0)
+        if ago < 28 and rng.random() < .75:
+            continue  # still open
+        if rng.random() < .05:
+            store.set_status([job.key], "withdrawn")
+            continue
+        if rng.random() < chance:
+            store.set_status([job.key], "screening")
+            heard = applied + timedelta(days=rng.randint(3, 12))
+            store.add_round(job.key, kind="recruiter_screen", state="done", day=min(heard, today).isoformat())
+            far = rng.random()
+            if far > .45:
+                store.set_status([job.key], "interviewing")
+                store.add_round(job.key, kind="technical", state="done",
+                                day=min(heard + timedelta(days=6), today).isoformat())
+                if far > .85:
+                    store.add_round(job.key, kind="panel", state="done",
+                                    day=min(heard + timedelta(days=12), today).isoformat())
+                    if far > .95 and ago > 30:
+                        store.set_status([job.key], "offer")
+                        continue
+            if ago < 30 and far > .45:
+                continue  # still talking
+            took = (heard - applied).days + rng.randint(4, 14)
+        else:
+            took = rng.choice((0, 1, 1, 2, 3, 5, 6, 8, 9, 11, 14, 17, 21, 26, 33))
+        store.set_status([job.key], "rejected")
+        when = applied + timedelta(days=took)
+        if applied < catch_up < when and caught < 6:  # marked late, on one evening with five others
+            when, caught = catch_up, caught + 1
+        stamp = datetime.combine(min(when, today), datetime.min.time()).replace(hour=19).astimezone()
+        at = stamp.astimezone(UTC).isoformat()
+        with store.db:  # a status is stamped as it is set, in its history too: these were set on earlier days
+            store.db.execute("UPDATE jobs SET status_at=? WHERE key=?", (at, job.key))
+            store.db.execute("UPDATE status_history SET at=? WHERE key=? AND status='rejected'", (at, job.key))
+
+
 def settle_dates(store: Store):
     """Dates a person would see: a job applied to was first seen the day before at the latest (local days, so no
     UTC day ahead of today), and the boards were last checked three hours ago, with nothing failed."""
@@ -430,10 +521,11 @@ def settle_dates(store: Store):
         store.db.execute("UPDATE fetches SET at=?", (three_hours_ago.isoformat(),))
 
 
-def seed(out: Path, more: bool = False, rejected: bool = False, fresh: bool = False) -> Path:
+def seed(out: Path, more: bool = False, rejected: bool = False, fresh: bool = False, insights: bool = False) -> Path:
     """Write the demo into `out`, replacing an earlier demo there; returns its watchlist. more: the tutorials'
     extra records on top (see extras). rejected: applications rejected with no interview (see rejections).
-    fresh: a first run instead, with no company, job or resume yet, so the page opens on its welcome."""
+    fresh: a first run instead, with no company, job or resume yet, so the page opens on its welcome.
+    insights: four months of applications for the Insights tab (see insights_demo)."""
     out = out.expanduser().resolve()
     if out.exists() and any(out.iterdir()):
         if not (out / MARK).is_file():
@@ -461,6 +553,10 @@ def seed(out: Path, more: bool = False, rejected: bool = False, fresh: bool = Fa
         extras(out, store)
     if rejected:
         rejections(config.load(out / "jobwatch.yaml"), store)
+    if insights:
+        with (out / "jobwatch.yaml").open("a") as f:
+            f.write(INSIGHT_PAY)
+        insights_demo(config.load(out / "jobwatch.yaml"), store)
     settle_dates(store)
     store.close()
     return out / "jobwatch.yaml"
@@ -473,10 +569,12 @@ def main():
     ap.add_argument("--rejected", action="store_true",
                     help="add applications rejected with no interview, some with scores")
     ap.add_argument("--fresh", action="store_true", help="a first run: nothing watched yet, to see the welcome")
+    ap.add_argument("--insights", action="store_true",
+                    help="add four months of applications with outcomes and scores, for the Insights tab")
     args = ap.parse_args()
-    if args.fresh and (args.more or args.rejected):
-        ap.error("--fresh is a first run: it takes no --more or --rejected")
-    print(f"Demo watchlist: {seed(args.out, args.more, args.rejected, args.fresh)}")
+    if args.fresh and (args.more or args.rejected or args.insights):
+        ap.error("--fresh is a first run: it takes no --more, --rejected or --insights")
+    print(f"Demo watchlist: {seed(args.out, args.more, args.rejected, args.fresh, args.insights)}")
 
 
 if __name__ == "__main__":

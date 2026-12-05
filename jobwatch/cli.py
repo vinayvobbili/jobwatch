@@ -61,6 +61,7 @@ from . import (
     gaptier,
     ics,
     inbox,
+    insights,
     joblist,
     knockout,
     lca,
@@ -2156,6 +2157,27 @@ def cmd_rejections(args, cfg, store):
         _write(rejections.render(view, everything=args.all), args.out)
 
 
+def cmd_insights(args, cfg, store):
+    """The Insights tab as text. Reads only; --check keeps the keyword checks it works out beside the store."""
+    try:
+        facts = rejections.load_facts(args.facts)
+    except (OSError, ValueError, yaml.YAMLError) as e:
+        sys.exit(f"jobwatch insights: {e}")
+    for given in (args.start, args.end):
+        if given:
+            date.fromisoformat(given)  # ValueError: said as jobwatch: ...
+    rows = insights.rows(cfg, store, skip=tuple(args.skip), facts=facts, check=args.check)
+    if args.csv:
+        args.csv.expanduser().write_text(rejections.to_csv(insights.in_range(rows, args.start, args.end)),
+                                         encoding="utf-8")
+        print(f"Wrote {args.csv}", file=sys.stderr)
+    view = insights.view(rows, start=args.start, end=args.end, scorer=args.scorer)
+    if args.format == "json":
+        print(json.dumps(view, indent=2, ensure_ascii=False, default=str))
+    else:
+        _write(insights.render(view), args.out)
+
+
 def cmd_backup(args, cfg, store):
     dest = args.dest.expanduser() if args.dest else backup.default_dest()
     also = [path.expanduser().resolve() for path in args.also] or backup.installed_also(dest)
@@ -4025,6 +4047,29 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--format", choices=["md", "json"], default="md")
     p.add_argument("-o", "--out", type=Path)
     p.set_defaults(func=cmd_rejections, read_only=True)
+
+    p = sub.add_parser("insights", help="numbers, trends and comparisons from your own applications, as the page's "
+                       "Insights tab shows them: applied, heard back, reached a person, rejected unseen, the funnel, "
+                       "month by month, and what reached a person more or less often. Works on this computer only",
+                       description="The page's Insights tab as text (or JSON). A difference is called out only when "
+                       "it holds after allowing for every comparison made; days to a rejection leave out days on "
+                       "which many rejections were marked at once.")
+    p.add_argument("--from", dest="start", metavar="DAY", default="", help="only applications applied on or after "
+                                                                           "this day (YYYY-MM-DD)")
+    p.add_argument("--to", dest="end", metavar="DAY", default="", help="... and on or before this day")
+    p.add_argument("--scorer", default="", help="whose resume scores to compare (default: the one that scored most)")
+    p.add_argument("--check", action="store_true",
+                   help="first work out the keyword checks not done yet (on this computer: the resume sent against "
+                        "the posting's keywords) and keep them for the page")
+    p.add_argument("--skip", action="append", default=[], metavar="KEY",
+                   help="an application whose package folder is left closed (no resume, letter or answers read); "
+                        "repeat for more")
+    p.add_argument("--facts", type=Path, metavar="FILE",
+                   help="YAML of what the mails say, by job key (see `jobwatch rejections --help`)")
+    p.add_argument("--csv", type=Path, metavar="FILE", help="also write one row per application to this CSV file")
+    p.add_argument("--format", choices=["md", "json"], default="md")
+    p.add_argument("-o", "--out", type=Path)
+    p.set_defaults(func=cmd_insights, read_only=True)
 
     p = sub.add_parser("backup", help="a dated copy of the database, what you sent with each application and the "
                                       "watchlist, in a synced drive's folder (Google Drive, Dropbox, OneDrive)")
