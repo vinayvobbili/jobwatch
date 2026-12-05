@@ -152,7 +152,9 @@ def test_the_committed_icons_are_the_ones_the_tool_draws():
     for size in make_icons.SIZES:
         png = (EXT / "icons" / f"icon{size}.png").read_bytes()
         assert struct.unpack(">II", png[16:24]) == (size, size)
-        assert _pixels(png) == _pixels(make_icons.render_png(size))
+        committed, drawn = _pixels(png), _pixels(make_icons.render_png(size))
+        # one level of a channel apart is the platform's float maths (macOS drew them, CI is Linux), not another icon
+        assert len(committed) == len(drawn) and max(abs(a - b) for a, b in zip(committed, drawn, strict=True)) <= 1
 
 
 def _pixels(png: bytes) -> bytes:
