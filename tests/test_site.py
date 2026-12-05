@@ -162,7 +162,8 @@ def test_display_settings_live_in_a_gear_popover():
 
 
 def test_private_tile_and_demo_data_caption():
-    assert '<a class="tile" href="#private"><b>Private</b><span>your data stays on your computer</span></a>' in PAGE
+    tile = '<b>Private</b><span>files saved on your computer; you pick the AI</span>'
+    assert f'<a class="tile" href="#private">{tile}</a>' in PAGE
     assert "made from made-up data" not in PAGE
     assert "The whole app in under two minutes.</p>" in PAGE
     # once under the tour, once under the tutorials
