@@ -174,6 +174,14 @@ in, nor a follow-up line like `If they push: "…"`:
 jobwatch prep ~/prep/acme-sheet.html --drill ~/prep/acme-drill.mp4 --no-pause
 ```
 
+A sheet often asks one thing two ways with the same answer. Before rendering, the drill puts such questions together:
+the first, then **or asked as** the others, then the answer once. Answers count as one when they are the same or
+near-copies (one inside the other, a sentence split or lightly reworded); a different figure or a "not" keeps
+sentences apart, and when one answer has a single sentence the other lacks, that sentence is kept. It prints what it
+put together, about how much shorter the video is, and the sentences to check. `--club-judge` also asks the local
+model server on your computer (never an online one) about answers told again in quite other words; `--no-club` reads
+every answer in full.
+
 To practise out loud a few times instead of watching, `jobwatch rehearse ~/prep/acme-sheet.html` writes
 `acme-sheet-rehearse.html` next to the sheet (same cards as the drill) and opens it. One question at a time is read
 aloud by a voice of your browser's that runs on your computer, never an online one (the page says so when there is

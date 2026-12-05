@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: **a drill video reads a repeated answer once**. Before rendering, `jobwatch prep ... --drill` finds the
+  questions whose answers are the same or near-copies (one inside the other, a sentence split or lightly reworded),
+  asks them together ("Or asked as ...") over that answer, keeps a sentence only one of them had, and prints what it
+  put together, the time saved and the sentences to check. `--club-judge` also asks the local model server on your
+  computer about answers told again in other words; `--no-club` reads everything.
 - Fixed: **a "Remote" job whose only office is remote in another country passed a US remote filter** ("Remote" with
   the office "Remote Canada"). A bare "Remote" whose other places all name another country is remote there.
   `scripts/remote_abroad.py` counts the stored jobs this changes.

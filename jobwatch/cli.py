@@ -54,6 +54,7 @@ from . import (
     cues,
     doctor,
     drill,
+    drillclub,
     dupes,
     estimate,
     filltext,
@@ -2674,6 +2675,18 @@ def cmd_ask(args, cfg, store):
     _stream(pieces)
 
 
+def _club(cards, judged: bool):
+    """The review before a drill is rendered: questions that share an answer are asked together over it, said once."""
+    try:
+        out = drillclub.club(cards, drillclub.local_judge() if judged else None)
+    except drillclub.JudgeUnavailable as e:
+        print(f"reworded answers not judged, only near-copies are put together (the local model: {e})", file=sys.stderr)
+        out = drillclub.club(cards)
+    for line in drillclub.report(out):
+        print(line, file=sys.stderr)
+    return out
+
+
 def cmd_drill(args, cfg, store):
     """A drill video, from a job's prep sheet or (KEY is a file) from a prep sheet written by hand."""
     page = Path(args.key).expanduser()
@@ -2690,7 +2703,9 @@ def cmd_drill(args, cfg, store):
     print(f"({len(cards)} questions, {'no pause' if not pause else f'{pause:g} s to answer each'}; "
           "Kokoro speaks on this computer)", file=sys.stderr)
     theme = drill.resolve_theme(args.theme)
-    out = drill.render(drill.segments(cards, title, pause, theme), args.drill)
+    if not args.no_club:
+        cards = _club(cards, args.club_judge)
+    out = drill.render(drillclub.segments(cards, title, pause, theme), args.drill)
     print(f"wrote {out}", file=sys.stderr)
 
 
@@ -4291,6 +4306,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pause", type=float, default=drill.PAUSE, metavar="SECONDS",
                    help=f"with --drill: seconds to answer each question (default {drill.PAUSE:g})")
     p.add_argument("--no-pause", action="store_true", help="with --drill: no pause, for a quick review")
+    p.add_argument("--no-club", action="store_true", help="with --drill: read every question's answer, even a repeat "
+                   "(by default questions that share an answer are asked together and it is read once)")
+    p.add_argument("--club-judge", action="store_true", help="with --drill: also ask the local model server on this "
+                   "computer which answers are one answer reworded (without it only near-copies are put together)")
     p.add_argument("--theme", choices=("light", "dark", "system"), default="dark",
                    help="with --drill: slide theme (default dark); system follows this Mac's Light/Dark setting")
     p.set_defaults(func=cmd_prep)
