@@ -3655,25 +3655,45 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 .prompt textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px;
   line-height: 1.5; margin-top: 8px; }
 .prompt .row { justify-content: space-between; margin-top: 6px; }
-/* chat: a floating panel on Today, a column beside the posting in a job's details */
+/* chat: a floating panel on every tab, a column beside the posting in a job's details */
 .chat { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--panel-solid);
   border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
-.chat-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; border-bottom: 1px solid var(--line);
-  background: linear-gradient(135deg, rgba(90, 92, 242, .1), rgba(162, 74, 240, .07)); }
+.chat-head { display: flex; align-items: center; gap: 8px; padding: 11px 10px 11px 14px; color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, 0) 55%), var(--grad); }
 .spark { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #fff;
   background: var(--grad); box-shadow: 0 6px 16px -6px rgba(90, 92, 242, .7); }
-.chat-head .t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.chat-head .t b { font-weight: 650; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-head .spark { background: rgba(255, 255, 255, .22); box-shadow: none; }
+.chat-head .t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; border-radius: 8px; }
+.chat-head .t:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.chat-head .t b { font-weight: 700; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-sub { display: flex; align-items: center; min-width: 0; min-height: 20px; }
 .where { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; color: var(--muted); }
-.where.private { color: var(--good); }
+.chat-head .where { min-width: 0; overflow: hidden; white-space: nowrap; color: rgba(255, 255, 255, .92); }
+.chat-now { font-size: 12px; font-weight: 650; padding: 1px 9px; border-radius: 999px; background: rgba(255, 255, 255, .22);
+  white-space: nowrap; font-variant-numeric: tabular-nums; animation: rise .2s both; }
+.chat-now:empty { display: none; }
+.chat-sub:has(.chat-now:not(:empty)) .where { display: none; }
+.chat-head .icon-btn { flex: none; padding: 6px; color: #fff; }
+.chat-head .icon-btn:hover { background: rgba(255, 255, 255, .2); color: #fff; }
+.chat-head .icon-btn[hidden] { display: none; }
+.chat-head .icon-btn:focus-visible { outline: 2px solid #fff; }
+.chat-head .ask-face { width: 44px; height: 44px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .75), 0 6px 14px -6px rgba(0, 0, 0, .5); }
+.chat-head .ask-face[data-how="thinking"] { animation: chat-ponder 1.4s ease-in-out infinite; }
+.chat-head .ask-face[data-how="happy"] { animation: ob-pop .45s cubic-bezier(.2, .8, .2, 1.4) both; }
+@keyframes chat-ponder { 50% { box-shadow: 0 0 0 5px rgba(255, 255, 255, .35), 0 6px 14px -6px rgba(0, 0, 0, .5); } }
 .icon-btn { border: 0; background: none; color: var(--muted); border-radius: 9px; padding: 7px; cursor: pointer;
   display: grid; place-items: center; transition: background .15s, color .15s; }
 .icon-btn:hover { background: var(--chip); color: var(--text); }
-.chat-log { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px; display: flex;
+  flex-direction: column; gap: 10px; background: radial-gradient(360px 240px at 100% 0%, var(--accent-soft), transparent 70%),
+    radial-gradient(320px 220px at 0% 100%, color-mix(in srgb, var(--accent-2) 11%, transparent), transparent 70%); }
 .msg { max-width: 88%; padding: 9px 13px; border-radius: 16px; font-size: 14px; line-height: 1.55;
   overflow-wrap: anywhere; animation: rise .25s both; }
-.msg.user { align-self: flex-end; background: var(--grad); color: #fff; border-bottom-right-radius: 5px; white-space: pre-wrap; }
-.msg.bot { align-self: flex-start; background: var(--chip); border-bottom-left-radius: 5px; }
+.msg.user { align-self: flex-end; background: var(--grad); color: #fff; border-bottom-right-radius: 5px; white-space: pre-wrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 8px 18px -12px rgba(90, 92, 242, .8); }
+.msg.bot { align-self: flex-start; background: color-mix(in srgb, var(--accent) 7%, var(--panel-solid));
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); border-bottom-left-radius: 5px;
+  box-shadow: 0 8px 18px -16px rgba(20, 26, 46, .6); }
 .msg.bot p { margin: 0 0 7px; } .msg.bot > :last-child { margin-bottom: 0; }
 .msg.bot ul, .msg.bot ol { margin: 3px 0 7px; padding-left: 20px; } .msg.bot li { margin: 3px 0; }
 .msg.bot code { font-size: 12.5px; background: color-mix(in srgb, var(--text) 8%, transparent); padding: 1px 5px; border-radius: 5px; }
@@ -3694,10 +3714,17 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 .chat-hello { margin: auto 0; text-align: center; color: var(--muted); padding: 6px 4px; font-size: 14px; }
 .chat-hello .spark { width: 46px; height: 46px; border-radius: 15px; margin: 0 auto 12px; animation: float 3.2s ease-in-out infinite; }
 .suggest { display: flex; flex-direction: column; gap: 7px; margin-top: 16px; }
-.suggest button { text-align: left; font: inherit; font-size: 13.5px; color: var(--text); background: var(--panel-solid);
-  border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; cursor: pointer;
-  transition: border-color .15s, background .15s, transform .15s; }
-.suggest button:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateX(3px); }
+.suggest button { display: flex; align-items: center; gap: 10px; text-align: left; font: inherit; font-size: 13.5px;
+  color: var(--text); border: 1px solid color-mix(in srgb, var(--tone) 38%, var(--line)); border-radius: 14px;
+  padding: 7px 12px 7px 8px; cursor: pointer;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 12%, var(--panel-solid)), var(--panel-solid) 72%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); animation: rise .3s backwards; animation-delay: calc(var(--i) * 60ms);
+  transition: border-color .15s, box-shadow .15s, transform .15s; }
+.suggest button:hover { border-color: var(--tone); transform: translateY(-2px);
+  box-shadow: 0 10px 20px -14px var(--tone); }
+.sg-ico { flex: none; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 17%, transparent); }
+.hello-pip { display: flex; justify-content: center; margin-bottom: 6px; }
 .chat-input { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
 .chat-input textarea { min-height: 42px; max-height: 160px; resize: none; border-radius: 12px; padding: 10px 12px; line-height: 1.4; }
 .send { flex: none; width: 42px; height: 42px; border-radius: 12px; border: 0; background: var(--grad); color: #fff;
@@ -3718,9 +3745,31 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 .ask-face .mascot { margin-top: 3px; }
 :root:not([data-mascot="off"]) .no-pip, :root[data-mascot="off"] .if-pip { display: none !important; }
 .chat-fab .ico { animation: twinkle 2.8s ease-in-out infinite; }
+:root.has-fab main { padding-bottom: 112px; }  /* the last row (Settings' Save, a pager) scrolls clear of the button */
+/* open in its corner, it stays under the header, and on Settings under the bar with Save settings too (before that bar
+   sticks to the top as well as after) */
+:root.on-settings .chat-pop { height: min(700px, max(380px, calc(100vh - 350px))); }
 .chat-pop { position: fixed; right: 28px; bottom: 28px; z-index: 9; width: min(440px, calc(100vw - 32px));
-  height: min(700px, calc(100vh - 110px)); border-radius: 18px; box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .5);
+  height: min(700px, calc(100vh - var(--head, 64px) - 104px)); border-radius: 18px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .55);
   transform-origin: bottom right; animation: pop .28s cubic-bezier(.2, .8, .2, 1) both; }
+/* floating over the page, or large over it: a gradient border all round, so it never reads as white on white */
+.chat-pop .chat, .chat-big .chat { border: 2px solid transparent;
+  background: linear-gradient(var(--panel-solid), var(--panel-solid)) padding-box, var(--grad) border-box; }
+.chat-pop .chat-head { cursor: grab; touch-action: none; user-select: none; padding-left: 18px; }
+.chat-pop .chat-head:active { cursor: grabbing; }
+.chat-grip { position: absolute; left: 0; top: 0; z-index: 2; width: 22px; height: 22px; padding: 0; border: 0; background: none;
+  border-radius: 16px 6px 6px; cursor: nwse-resize; touch-action: none; }
+.chat-grip::before { content: ""; position: absolute; left: 6px; top: 6px; width: 9px; height: 9px; border: solid #fff;
+  border-width: 2px 0 0 2px; border-top-left-radius: 7px; opacity: .85; }
+.chat-grip:hover::before { opacity: 1; width: 11px; height: 11px; }
+.chat-grip:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.chat-zoom { align-items: center; padding: 16px; }
+.chat-big { width: 86vw; height: 86vh; border-radius: 18px; box-shadow: 0 40px 100px -24px rgba(0, 0, 0, .6);
+  animation: pop .28s cubic-bezier(.2, .8, .2, 1) both; }
+.chat-big .chat-log, .chat-big .chat-input { padding-inline: max(18px, calc((100% - 980px) / 2)); }
+.chat-big .msg { font-size: 15px; }
+.chat-big .chat-hello { width: 100%; max-width: 780px; margin: auto; }
+.chat-big .suggest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .prep { max-width: 920px; }
 .prep h3 { font-size: 15px; margin: 22px 0 8px; }
 .prep .ask { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
@@ -4716,6 +4765,8 @@ const ICONS = {
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   inbox: "M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
   sparkle: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15v5M16.5 17.5h5M5 3v4M3 5h4",
+  shrink: "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",
+  corner: "M7 7l10 10M17 8v9H8M3 21h18V3",
   lock: "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V7a4 4 0 0 1 8 0v4",
   cloud: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z",
   send: "M12 19V5M5 12l7-7 7 7",
@@ -10634,6 +10685,7 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   const top = topDialog();
   if (top && top.id === "overlay") closeDetails();
+  else if (top?.classList.contains("chat-zoom")) zoomChat(false);
   else if (!top) homeChat(false);
 });
 
@@ -10805,15 +10857,36 @@ const askWho = () => pipHidden() ? "jobwatch" : "Pip";
 const askName = (about = "") => [h("span", { class: "if-pip" }, `Ask Pip${about}`), h("span", { class: "no-pip" }, `Ask jobwatch${about}`)];
 const askTip = () => `${pipHidden() ? "Ask jobwatch" : "Ask Pip, jobwatch's helper,"} about your jobs and applications. ` +
   "It can't apply or send anything.";
+// How Pip looks at the top of a chat: [mood, the part of the drawing that is its face]
+const CHAT_FACES = { idle: ["peeking", "24 10 112 98"], thinking: ["focused", "24 24 112 98"], happy: ["cheering", "16 18 128 112"] };
 function askFace(size) {  // the face is decoration here: the words beside it name the button
-  const face = mascot("peeking", size, "24 10 112 98");
-  face.setAttribute("aria-hidden", "true");
-  face.removeAttribute("role");
-  face.removeAttribute("aria-label");
-  return h("span", { class: "ask-face if-pip" }, face);
+  const el = h("span", { class: "ask-face if-pip" });
+  el.react = how => {
+    const [mood, box] = CHAT_FACES[how], face = mascot(mood, size, box);
+    face.setAttribute("aria-hidden", "true");
+    face.removeAttribute("role");
+    face.removeAttribute("aria-label");
+    el.dataset.how = how;
+    fill(el, face);
+  };
+  el.react("idle");
+  return el;
+}
+// A suggested question's icon and colour, by what it asks about (the first that matches).
+const SUGGEST_LOOKS = [[/\bknow\b|referr/i, "users", "--tip-rose"], [/follow-?up|draft/i, "send", "--tip-sky"],
+  [/interview|prep|next step|recruiter/i, "calendar", "--tip-violet"], [/\bpay\b|paid/i, "dollar", "--tip-green"],
+  [/gap|learn|keyword|resume|skill/i, "award", "--tip-orange"], [/stand|rejection|differently/i, "pie", "--tip-indigo"],
+  [/apply|queue|fit/i, "target", "--tip-teal"]];
+function suggestChip(text, i, onclick) {
+  const [, name, tone] = SUGGEST_LOOKS.find(([re]) => re.test(text)) || [null, "sparkle", "--tip-indigo"];
+  return h("button", { style: `--tone: var(${tone}); --i: ${i}`, onclick }, h("span", { class: "sg-ico" }, icon(name, 15)),
+    h("span", {}, text));
 }
 
-function chatBox({ key = null, about = "", intro, suggestions, onclose }) {
+// hello(): {intro, suggestions} read each time the empty chat is drawn (box.rehello() draws it again, for a panel that
+// stays open across tabs); extra(): more to send with each question; buttons: more for the header, before its own.
+function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ intro, suggestions }), extra,
+    buttons = [], onclose }) {
   const id = key || "home";
   if (!chats.has(id)) chats.set(id, []);
   const history = chats.get(id);
@@ -10840,6 +10913,20 @@ function chatBox({ key = null, about = "", intro, suggestions, onclose }) {
   const fresh = h("button", { class: "icon-btn", title: "Start over", "aria-label": "Start over",
     onclick: () => { if (busy) busy.abort(); history.length = 0; draw(); input.focus(); } }, icon("refresh", 15));
   let busy = null;  // an AbortController while a reply streams
+  const face = askFace(38), now = h("span", { class: "chat-now", role: "status" });
+  let calm = 0, endTick = () => {};  // Pip's mood in the header: thinking with the seconds, then happy for a moment
+  const mood = how => {
+    clearTimeout(calm); endTick();
+    face.react(how);
+    if (how === "thinking") {
+      const tick = h("span", {});
+      fill(now, "Thinking ", tick);
+      endTick = spinnerClock(tick, { short: true });
+    } else {
+      fill(now, how === "happy" ? "Here you go!" : null);
+      if (how === "happy") calm = setTimeout(() => mood("idle"), 4000);
+    }
+  };
 
   const grow = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight + 2, 160) + "px"; };
   const scroll = () => { log.scrollTop = log.scrollHeight; };
@@ -10850,11 +10937,13 @@ function chatBox({ key = null, about = "", intro, suggestions, onclose }) {
     send.disabled = !on && !input.value.trim();
     fresh.style.visibility = save.style.visibility = history.length ? "" : "hidden";
   };
+  const greet = ({ intro, suggestions }) => h("div", { class: "chat-hello" },
+    h("div", { class: "hello-pip if-pip" }, mascot("waving", 96)), h("div", { class: "spark no-pip" }, icon("sparkle", 24)),
+    h("div", {}, intro),
+    h("div", { class: "suggest" }, suggestions.map((s, i) => suggestChip(s, i, () => ask(s)))));
   const draw = () => {
     fill(log, history.length ? history.map(m => m.role === "user" ? h("div", { class: "msg user" }, m.content)
-      : h("div", { class: "turn" }, h("div", { class: "msg bot" }, md(m.content)), replyMeta(m)))
-      : h("div", { class: "chat-hello" }, h("div", { class: "spark" }, icon("sparkle", 24)), h("div", {}, intro),
-        h("div", { class: "suggest" }, suggestions.map(s => h("button", { onclick: () => ask(s) }, s)))));
+      : h("div", { class: "turn" }, h("div", { class: "msg bot" }, md(m.content)), replyMeta(m))) : greet(hello()));
     scroll();
     setBusy(!!busy);
   };
@@ -10866,6 +10955,7 @@ function chatBox({ key = null, about = "", intro, suggestions, onclose }) {
     input.value = ""; grow();
     busy = new AbortController();
     draw();
+    mood("thinking");
     const expect = expectedSeconds(), clock = h("span", {});
     const status = h("span", {}, expect ? `~${expect}s expected` : "");
     const out = h("div", { class: "msg bot" }, h("div", { class: "thinking" },
@@ -10889,7 +10979,7 @@ function chatBox({ key = null, about = "", intro, suggestions, onclose }) {
     };
     try {
       const r = await fetch("/api/chat", { method: "POST", signal: busy.signal,
-        body: JSON.stringify({ key, messages: history.map(({ role, content }) => ({ role, content })) }),
+        body: JSON.stringify({ key, ...extra?.(), messages: history.map(({ role, content }) => ({ role, content })) }),
         headers: { "X-Jobwatch-Token": TOKEN, "Content-Type": "application/json" } });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
       const reader = r.body.getReader(), dec = new TextDecoder();
@@ -10911,6 +11001,7 @@ function chatBox({ key = null, about = "", intro, suggestions, onclose }) {
     } catch (e) { failed = e.name === "AbortError" ? "stopped" : e.message; }
     busy = null;
     stopClock();
+    mood(reply && !failed ? "happy" : "idle");
     if (reply) {
       const entry = { role: "assistant", content: reply, stats };
       history.push(entry);
@@ -10934,33 +11025,178 @@ function chatBox({ key = null, about = "", intro, suggestions, onclose }) {
   const form = h("form", { class: "chat-input", onsubmit: e => { e.preventDefault(); busy ? busy.abort() : ask(input.value); } },
     input, send);
   const box = h("div", { class: "chat" },
-    h("div", { class: "chat-head" }, askFace(30), h("div", { class: "spark no-pip" }, icon("sparkle", 17)),
-      h("div", { class: "t" }, h("b", { title: askTip() }, askName(about)), where), save, fresh,
+    h("div", { class: "chat-head" }, face, h("div", { class: "spark no-pip" }, icon("sparkle", 17)),
+      h("div", { class: "t" }, h("b", { title: askTip() }, askName(about)), h("span", { class: "chat-sub" }, where, now)),
+      save, fresh, buttons,  // (the first two are blank until there is a conversation: their room is at the title's end)
       onclose ? h("button", { class: "icon-btn", title: "Close", "aria-label": "Close", onclick: onclose }, icon("x", 16)) : null),
     log, form);
   draw();
+  box.rehello = () => { if (!history.length) draw(); };
+  box.latest = scroll;
   return box;
 }
 
-// Today's floating "Ask" button and the panel it opens.
+// What the floating chat greets you with on each tab. Every question is one its data answers (chat.home_context):
+// today's matching jobs, your queue, your applications, the skill gaps and your resume. Not your settings or activity.
+const CHAT_TABS = {
+  today: ["Ask about today's jobs and your applications.", ["Which 3 jobs should I apply to first, and why?",
+    "What follow-ups are due this week?", "Which gaps come up most across these jobs?", "Where do my applications stand?"]],
+  queue: ["Ask about the jobs in your queue.", ["Which queued job should I apply to first, and why?",
+    "How well do my queued jobs fit my resume?", "Do I know anyone at the companies in my queue?"]],
+  applied: ["Ask about your applications.", ["Where do my applications stand?", "What follow-ups are due this week?",
+    "Which application should I chase first, and why?", "Draft a short follow-up for the one that has waited longest"]],
+  interviews: ["Ask about your interviews and next steps.", ["What interviews and next steps do I have coming up?",
+    "What should I prepare for first?", "Which of my interviews need a follow-up?"]],
+  referrals: ["Ask where the people you know can help.", ["At which of today's and queued jobs do I know someone?",
+    "Where would a referral help me most?", "Draft a short referral request I can adapt, for my best fit where I know someone"]],
+  comps: ["Ask about the pay on today's jobs.", ["Which of today's jobs post the highest pay?",
+    "Which well-paid jobs here fit me best?", "Which of the best fits don't post their pay?"]],
+  skills: ["Ask about the skills these jobs want.", ["Which gaps come up most across these jobs?",
+    "What should I learn first, given my timeline?", "Which gaps can I close with experience already on my resume?"]],
+  insights: ["Ask how your search is going.", ["Where do my applications stand?", "What should I do differently this week?",
+    "Do my rejections have anything in common?"]],
+  activity: ["Ask about your jobs and applications.", ["Which 3 jobs should I apply to first, and why?",
+    "What follow-ups are due this week?", "Where do my applications stand?"]],
+  settings: ["Ask what your resume and today's jobs suggest for your search. I can't read or change these settings.", [
+    "Which keywords describe my resume best?", "What do today's jobs ask for that my resume doesn't show?",
+    "What kinds of role do I fit best among today's jobs?"]],
+};
+const chatCompany = () => tab === "company" ? companyView.q : "";
+function chatHello() {
+  const company = chatCompany();
+  const [intro, suggestions] = company ? [`Ask about ${company}: its roles, your applications there and how you fit.`,
+    [`Which roles at ${company} fit me best?`, `Where do I stand with ${company}?`,
+      `What should my resume lead with for ${company}?`]] : CHAT_TABS[tab] || CHAT_TABS.today;
+  return { intro: `${intro} I can read your resume, but I can't apply or send anything.`, suggestions };
+}
+
+// The floating "Ask" button, on every tab once the watchlist is set up, and the panel it opens. A job's details have
+// their own chat, and their backdrop covers this one. The panel is made once and then only hidden, so the conversation
+// and what's typed stay through tabs and closing. It can be dragged by its header, resized from its top left corner
+// (both kept in this browser, always on screen) and expanded into a large dialog to read in.
 const chatFab = h("button", { class: "chat-fab", style: "display:none", onclick: () => homeChat(true) },
   askFace(32), h("span", { class: "no-pip" }, icon("sparkle", 18)), askName());
 chatFab.onpointerenter = chatFab.onfocus = () => { chatFab.title = askTip(); };
 chatFab.title = askTip();
 document.body.append(chatFab);
-let chatPop = null;
+// A saved place {x, y, w, h} made to fit a window of vw by vh: no smaller than usable, no larger than the window,
+// and all of it in view.
+function fitPlace({ x, y, w, h }, vw, vh) {
+  w = Math.min(Math.max(w, 340), vw - 16);
+  h = Math.min(Math.max(h, 380), vh - 16);
+  return { x: Math.max(8, Math.min(x, vw - w - 8)), y: Math.max(8, Math.min(y, vh - h - 8)), w, h };
+}
+// A place moved by (dx, dy), or resized by dragging its top left corner that far (the bottom right one stays put).
+function movedPlace(p, dx, dy, resize, vw, vh) {
+  if (!resize) return fitPlace({ ...p, x: p.x + dx, y: p.y + dy }, vw, vh);
+  const right = p.x + p.w, bottom = p.y + p.h;
+  const w = Math.min(Math.max(p.w - dx, 340), right - 8), h = Math.min(Math.max(p.h - dy, 380), bottom - 8);
+  return fitPlace({ x: right - w, y: bottom - h, w, h }, vw, vh);
+}
+let chatPop = null, chatZoom = null;  // the panel, and the large dialog while it is expanded
+let chatPlace = null;  // null: the default corner
+try {
+  const p = JSON.parse(remembered("chat.place", "null"));
+  if (p && ["x", "y", "w", "h"].every(k => Number.isFinite(p[k]))) chatPlace = p;
+} catch { /* the corner */ }
+const chatView = () => [document.documentElement.clientWidth, innerHeight];
+function placeChat() {
+  if (!chatPop) return;
+  const p = chatPlace && fitPlace(chatPlace, ...chatView());
+  Object.assign(chatPop.style, p ? { left: p.x + "px", top: p.y + "px", width: p.w + "px", height: p.h + "px",
+    right: "auto", bottom: "auto" } : { left: "", top: "", width: "", height: "", right: "", bottom: "" });
+  chatPop.corner.hidden = !p || !!chatZoom;
+}
+addEventListener("resize", placeChat);  // (the saved place itself is kept for a wider window)
+const placeNow = () => ({ x: chatPop.offsetLeft, y: chatPop.offsetTop, w: chatPop.offsetWidth, h: chatPop.offsetHeight });
+function setChatPlace(p) {
+  chatPlace = p;
+  remember("chat.place", JSON.stringify(p));
+  placeChat();
+}
+function nudgeChat(e) {  // arrows on the title move the panel, on the corner grip resize it; Home: the default corner
+  if (chatZoom) return;
+  const by = e.shiftKey ? 100 : 25;
+  const d = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }[e.key];
+  if (!d && e.key !== "Home") return;
+  e.preventDefault();
+  setChatPlace(d ? movedPlace(placeNow(), ...d, e.currentTarget.classList.contains("chat-grip"), ...chatView()) : null);
+}
+function dragChat(handle, resize) {
+  handle.addEventListener("pointerdown", e => {
+    if (chatZoom || e.button || (!resize && e.target.closest("button, input, textarea, a"))) return;
+    e.preventDefault();
+    const from = placeNow(), x = e.clientX, y = e.clientY;
+    let moved = false;
+    const move = m => {
+      moved ||= Math.abs(m.clientX - x) + Math.abs(m.clientY - y) > 3;
+      if (!moved) return;
+      chatPlace = movedPlace(from, m.clientX - x, m.clientY - y, resize, ...chatView());
+      placeChat();
+    };
+    const done = () => {
+      for (const [type, fn] of [["pointermove", move], ["pointerup", done], ["pointercancel", done]]) removeEventListener(type, fn);
+      if (moved) setChatPlace(chatPlace);
+    };
+    addEventListener("pointermove", move); addEventListener("pointerup", done); addEventListener("pointercancel", done);
+  });
+}
+function zoomChat(on) {
+  if (on === !!chatZoom) return;
+  const { box, grow } = chatPop;
+  fill(grow, icon(on ? "shrink" : "expand", 15));
+  grow.title = on ? "Back to the small panel" : "Expand to a large view";
+  grow.setAttribute("aria-label", grow.title);
+  if (on) {
+    chatZoom = h("div", { class: "overlay chat-zoom", style: "display:flex", onclick: e => { if (e.target === chatZoom) zoomChat(false); } },
+      h("div", { class: "chat-big", role: "dialog", "aria-modal": "true", "aria-label": `Ask ${askWho()}` }, box));
+    chatPop.style.display = "none";
+    document.body.append(chatZoom);
+    box.querySelector("textarea").focus();
+  } else {
+    chatPop.append(box);
+    chatZoom.remove(); chatZoom = null;
+    chatPop.style.display = "";
+    grow.focus();
+  }
+  placeChat();
+  box.latest();
+}
+function makeChatPop() {
+  const tool = (name, title, onclick) => h("button", { class: "icon-btn", type: "button", title, "aria-label": title, onclick }, icon(name, 15));
+  const corner = tool("corner", "Back to the corner", () => setChatPlace(null));
+  const grow = tool("expand", "Expand to a large view", () => zoomChat(!chatZoom));
+  const box = chatBox({ onclose: () => homeChat(false), hello: chatHello, extra: () => ({ company: chatCompany() }),
+    buttons: [corner, grow] });
+  const grip = h("button", { class: "chat-grip", type: "button", title: "Drag to resize (or use the arrow keys)",
+    "aria-label": "Resize the chat: arrow keys", onkeydown: nudgeChat });
+  const pop = h("div", { class: "chat-pop" }, grip, box);
+  Object.assign(pop, { box, grow, corner });
+  const head = box.querySelector(".chat-head"), title = head.querySelector(".t");
+  Object.assign(title, { tabIndex: 0, onkeydown: nudgeChat,
+    title: "Drag to move (or use the arrow keys here; Home goes back to the corner)" });
+  head.addEventListener("dblclick", e => { if (!chatZoom && !e.target.closest("button")) setChatPlace(null); });
+  dragChat(head, false);
+  dragChat(grip, true);
+  return pop;
+}
 function homeChat(open) {
-  if (!open) { chatPop?.remove(); chatPop = null; chatFab.style.visibility = ""; return; }
-  if (chatPop) return;
-  chatPop = h("div", { class: "chat-pop" }, chatBox({
-    onclose: () => homeChat(false),
-    intro: "Ask about today's jobs and your applications. I can read your resume, but I can't apply or send anything.",
-    suggestions: ["Which 3 jobs should I apply to first, and why?", "What follow-ups are due this week?",
-      "Which gaps come up most across these jobs?", "Where do my applications stand?"],
-  }));
-  document.body.append(chatPop);
+  if (!open) {
+    if (!chatPop || chatPop.hidden) return;
+    zoomChat(false);
+    const had = chatPop.contains(document.activeElement);
+    chatPop.hidden = true;
+    chatFab.style.visibility = "";
+    if (had) chatFab.focus();
+    return;
+  }
+  if (!chatPop) document.body.append(chatPop = makeChatPop());
+  chatPop.hidden = false;
   chatFab.style.visibility = "hidden";
-  chatPop.querySelector("textarea").focus();
+  placeChat();
+  chatPop.box.rehello();
+  chatPop.box.latest();
+  chatPop.box.querySelector("textarea").focus();
 }
 
 // -- tabs
@@ -15581,7 +15817,7 @@ function chatCard(s) {
   const turns = numInput(c.max_turns, d.max_turns, { min: 1, max: 200 });
   const prompt = promptFold({ name: "chat prompt", about: "what the assistant is told before every question: its " +
     "rules, then today's date and the jobs, applications and resume it reads", ...s.chat_prompt });
-  const el = setCard("chat", "Chat", [askName(), ", on Today and beside each job"],
+  const el = setCard("chat", "Chat", [askName(), ", on every tab and beside each job"],
     h("div", { class: "fields" },
       field("Runs on", backend, "Claude gets your question, resume and the jobs; this Mac keeps them here."),
       field("Claude model", claude, "When it runs on Claude."),
@@ -19056,9 +19292,12 @@ async function render() {
   if (tab !== "today") briefClose();  // its text and Pip leave with Today: so does its voice
   for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.tab === tab);
   document.getElementById("fetchBtn").style.display = settings.companies.length ? "" : "none";
-  const home = tab === "today" && settings.exists && settings.companies.length > 0;
-  chatFab.style.display = home ? "" : "none";
-  if (!home) homeChat(false);
+  const ready = !!settings.exists && settings.companies.length > 0;  // not during the first run
+  chatFab.style.display = ready ? "" : "none";
+  document.documentElement.classList.toggle("has-fab", ready);
+  document.documentElement.classList.toggle("on-settings", tab === "settings");
+  if (!ready) homeChat(false);
+  chatPop?.box.rehello();
   try {
     if (tab === "settings") {
       // read again, so a board that failed since (its health) is shown as it is now

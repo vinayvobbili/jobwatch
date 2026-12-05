@@ -98,6 +98,17 @@ def test_home_chat_sees_todays_jobs_and_applications(watchlist, web, fake_model)
     assert fake_model["messages"] == [{"role": "user", "content": "What should I do first?"}]
 
 
+def test_the_chat_on_other_tabs_sees_the_queue_and_the_company_shown(watchlist, web, fake_model):
+    app = App(watchlist)  # what its suggested questions on Queue and a company's page ask about
+    app.post_fetch({})
+    app.post_mark({"keys": ["c1"], "status": "queued", "note": "referral first"})
+    list(app.chat({"company": "Acme", "messages": [{"role": "user", "content": "?"}]})[1])
+    system = fake_model["system"]
+    queue = system.split("## The user's queue (1,")[1].split("##")[0]
+    assert "Staff Data Engineer" in queue and "note: referral first" in queue
+    assert "## The company whose page the user is on: Acme (" in system
+
+
 def test_job_chat_sees_the_posting_as_data(watchlist, web, fake_model):
     app = App(watchlist)
     app.post_fetch({})

@@ -3321,11 +3321,12 @@ class App:
         return chat.where(c.backend, c.model)
 
     def chat(self, body) -> tuple[dict, object]:
-        """({where replies come from}, the reply in pieces), about one job (`key`) or today's jobs and your
-        applications. Everything that can fail does so here, before the reply starts streaming."""
+        """({where replies come from}, the reply in pieces), about one job (`key`) or today's jobs, your queue and
+        your applications (`company`: asked from that company's page). Everything that can fail does so here, before
+        the reply starts streaming."""
         def run(cfg, store):
             messages = chat.clean(body.get("messages"), cfg.chat.max_turns)
-            return chat.start(cfg, store, messages, body.get("key"))
+            return chat.start(cfg, store, messages, body.get("key"), str(body.get("company") or "")[:200])
         return self._with_store(run)
 
     def get_mock(self, q) -> dict:

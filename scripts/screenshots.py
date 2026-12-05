@@ -27,6 +27,8 @@ and --width full at those page widths too.
 --styles takes Today (or --tab) in each of Settings → UI's styles, vivid, calm and mono, and reports text that calm or
 mono made faint.
 
+--chat takes the floating Ask Pip panel: its greeting, thinking, a reply, moved, expanded and in mono.
+
 The chat scenes show a canned reply (--reply FILE for your own): screenshots never call a model, and never
 check the boards.
 """
@@ -37,6 +39,7 @@ import argparse
 import base64
 import os
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -59,9 +62,10 @@ CANNED = ("Three stand out:\n\n1. **The best fit** matches most of your must-hav
           "Want me to compare their gaps with your resume?")
 
 
-def canned_chat(text: str = CANNED):
-    """Answer every chat with `text`, streamed a word at a time as a model would."""
+def canned_chat(text: str = CANNED, wait: float = 0):
+    """Answer every chat with `text`, streamed a word at a time as a model would, after `wait` seconds."""
     def reply(backend, system, messages, **settings):
+        time.sleep(wait)
         for word in text.split(" "):
             yield word + " "
     chat.check = lambda backend, keychain="", key_command="": None
@@ -539,6 +543,54 @@ def styles(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",)
     print(f"Wrote the styles' screenshots to {out}")
 
 
+def chat_panel(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",), reply: str = CANNED):
+    """The floating Ask Pip panel (chat-panel-SCENE-THEME-SIZE.png): greeting on Queue, thinking, replied, still open
+    on Settings, dragged elsewhere, expanded, and in the mono style."""
+    out.mkdir(parents=True, exist_ok=True)
+    folder = config.expanduser().resolve().parent
+    canned_chat(reply, wait=3)
+    with serving(config) as url, sync_playwright() as p:
+        browser = p.chromium.launch()
+        for theme in themes:
+            for size in sizes:
+                w, h = SIZES[size]
+                page = browser.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
+                page.on("pageerror", lambda e: print(f"page error: {e}"))
+
+                def snap(scene, page=page, name=f"{theme}-{size}"):
+                    page.wait_for_timeout(700)
+                    hide_folder(page, folder)
+                    page.screenshot(path=out / f"chat-panel-{scene}-{name}.png")
+
+                open_tab(page, url, "queue")
+                page.evaluate("d => applyDisplay(d)", {"theme": theme, "style": "vivid"})  # whatever is saved
+                page.locator(".chat-fab").click()
+                snap("greeting")
+                page.locator(".chat-pop .suggest button").first.click()
+                page.wait_for_timeout(1200)
+                snap("thinking")
+                page.wait_for_function("!document.querySelector('.send.stop')", timeout=20000)
+                snap("replied")
+                page.evaluate("t => go(t)", "settings")
+                page.wait_for_load_state("networkidle")
+                snap("settings")
+                title = page.locator(".chat-pop .chat-head .t").bounding_box()
+                page.mouse.move(title["x"] + 8, title["y"] + 8)
+                page.mouse.down()
+                page.mouse.move(w * .3, h * .3, steps=5)
+                page.mouse.up()
+                snap("moved")
+                page.get_by_role("button", name="Expand to a large view").click()
+                snap("expanded")
+                page.keyboard.press("Escape")
+                page.evaluate("d => applyDisplay(d)", {"theme": theme, "style": "mono"})
+                page.locator(".chat-pop [aria-label='Start over']").click()
+                snap("mono")
+                page.close()
+        browser.close()
+    print(f"Wrote the chat panel's screenshots to {out}")
+
+
 def _sheet(browser, shots, path: Path, width: int, columns: int):
     """The cut-outs ((theme, name, png) each) as one picture, each under its name, `columns` to a row."""
     cells = "".join(f'<figure><figcaption>{tab} · {theme}</figcaption><img src="data:image/png;base64,'
@@ -591,6 +643,8 @@ def main():
                     help="with --onboarding: the page-width setting to take it at (standard unless given)")
     ap.add_argument("--styles", action="store_true", help="Today (or --tab) in each of Settings → UI's styles "
                     "(style-TAB-STYLE-THEME-SIZE.png; sizes: desktop unless given)")
+    ap.add_argument("--chat", action="store_true", help="the floating chat panel: greeting, thinking, replied, "
+                    "moved, expanded, mono (chat-panel-SCENE-THEME-SIZE.png; sizes: desktop unless given)")
     args = ap.parse_args()
     if args.logo:
         return logo(args.out, args.logo)
@@ -608,6 +662,9 @@ def main():
     if args.styles:
         return styles(args.config, args.out, tuple(args.theme or ("light", "dark")),
                       tuple(args.size or ("desktop",)), tuple(args.tab or ("today",)))
+    if args.chat:
+        return chat_panel(args.config, args.out, tuple(args.theme or ("light", "dark")),
+                          tuple(args.size or ("desktop",)), reply)
     if args.demo:
         return demo(args.config, args.out, reply)
     sizes = tuple(args.size or ("wide", "desktop"))  # ultrawide and phone only when asked for

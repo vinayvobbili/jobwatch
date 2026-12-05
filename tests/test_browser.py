@@ -88,6 +88,39 @@ def test_every_tab_opens_without_a_script_error(page):
     assert page.errors == []
 
 
+def test_ask_pip_stays_across_tabs_and_its_panel_moves_and_expands(jobs, page):
+    expect, pop = sync_api.expect, page.locator(".chat-pop")
+    page.emulate_media(reduced_motion="reduce")  # the panel's entrance doesn't scale it while it is measured
+    page.locator(".chat-fab").click()
+    words = page.locator(".chat textarea")
+    words.fill("half a question")
+    page.locator('nav [data-tab="queue"]').click()
+    expect(pop.locator(".suggest button").first).to_contain_text("Which queued job should I apply to first")
+    expect(words).to_have_value("half a question")
+    title = pop.locator(".chat-head .t").bounding_box()
+    page.mouse.move(title["x"] + 5, title["y"] + 5)
+    page.mouse.down()
+    page.mouse.move(-500, -500, steps=4)  # dragged far past the corner of the window: it stays in view
+    page.mouse.up()
+    assert (pop.bounding_box()["x"], pop.bounding_box()["y"]) == (8, 8)
+    page.get_by_role("button", name="Expand to a large view").click()
+    big = page.locator(".chat-big")
+    assert big.bounding_box()["width"] > .8 * page.viewport_size["width"]
+    expect(page.locator("html.dialog-open")).to_have_count(1)  # the page behind holds still
+    page.keyboard.press("Escape")
+    expect(big).to_have_count(0)
+    expect(words).to_have_value("half a question")
+    page.locator('nav [data-tab="settings"]').click()
+    pop.get_by_role("button", name="Close").click()
+    expect(pop).to_be_hidden()
+    page.reload()
+    page.locator(".chat-fab").click()  # on Settings too, where it was left
+    assert (pop.bounding_box()["x"], pop.bounding_box()["y"]) == (8, 8)
+    pop.get_by_role("button", name="Back to the corner").click()
+    assert pop.bounding_box()["x"] > 8
+    assert page.errors == []
+
+
 def test_saving_settings_writes_the_watchlist_back_as_it_was(page, watchlist):
     before = config.load(watchlist).filters
     page.goto(page.url.split("#")[0] + "#settings/search")

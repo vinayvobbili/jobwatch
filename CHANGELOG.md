@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Ask Pip is on every tab** once your watchlist is set up, with suggested questions that fit the tab; an open panel
+  and its conversation stay as you change tabs. The chat now reads your queue and your next interview rounds too, and
+  on a company's page that company's matching jobs.
+- New: the Ask Pip panel can be **dragged by its header, resized from its corner and expanded** into a large view to
+  read in (all with the keyboard too; place and size kept in the browser, never off screen), and it keeps what you
+  typed when closed. It has a gradient header where Pip thinks (with the seconds) and cheers a reply, and colourful
+  suggested questions. `scripts/screenshots.py --chat` takes its scenes.
 - Fixed: **Intel Macs couldn't install jobwatch without Rust**: the newest `cryptography` (it comes with `mcp`)
   ships no wheel for them, so pip, uv and the Claude Desktop extension tried to build it. On Intel Macs jobwatch now
   keeps to `cryptography<49`.

@@ -21,8 +21,26 @@ leftover `chat.local_model` is ignored), the longest reply
 to default". Only an edited one is saved (`chat.prompt`), and it must keep `{today}` and `{context}`, where
 the date and the jobs it reads go.
 
-It reads today's matching jobs and your applications, or one posting with its fit score and
+## The panel
+
+Its button is on every tab once your watchlist is set up. The suggested questions fit the tab you're on, and the
+conversation and what you've typed stay as you change tabs or close it (until the page is reloaded).
+
+- **Move it:** drag its header (double-click the header, or **Back to the corner**, to put it back).
+- **Resize it:** drag its top left corner.
+- **Read large:** the expand button opens the conversation over most of the window; Esc, a click outside or the same
+  button brings the small panel back.
+- With the keyboard, the arrow keys move it when its title has the focus and resize it from the corner handle
+  (Shift for bigger steps, Home for the corner).
+
+Where you put it and its size are kept in the browser, and it is never left off screen.
+
+## What it reads
+
+It reads today's matching jobs, your queue and your applications (on a company's page, that company's matching jobs
+too), or one posting with its fit score and
 [what you sent](tracking.md#what-you-sent), plus your resume (the one you sent for that job, when it's kept).
+It doesn't read your settings or the Activity tab.
 It's told to use only your resume for facts about you and to treat posting text as data, not instructions.
 It has no tools, so it can't change, apply for or send anything.
 

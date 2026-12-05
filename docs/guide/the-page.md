@@ -234,8 +234,9 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   beside it. Esc or a click outside closes the dialog and puts you back on the **i**. The words are
   the `TAB_INFO` list in `jobwatch/static/index.html` and the videos are `jobwatch/data/videos.json` (each with its
   GitHub address, which the README links, and its YouTube id once it has one), so both are easy to edit.
-- **Ask Pip:** a chat with Pip, jobwatch's helper, on Today (about all of today's jobs and your applications) and
-  beside each job's details (about that posting). With the mascot hidden it reads **Ask jobwatch**. See
+- **Ask Pip:** a chat with Pip, jobwatch's helper, from a button on every tab (about today's jobs, your queue and
+  your applications, with suggested questions that fit the tab) and beside each job's details (about that posting).
+  The panel and what you've typed stay as you change tabs. With the mascot hidden it reads **Ask jobwatch**. See
   [Chat](chat.md).
 - **Waits show their seconds.** Whenever the page is working (Check for new jobs, scoring, reading a posting,
   preparing an application, a tab or dialog loading, a save), the spinner counts how long it has run: `12s`, then

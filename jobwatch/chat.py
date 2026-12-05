@@ -25,10 +25,12 @@ from datetime import date
 
 from . import learn, report
 from .config import Chat, Config
+from .filters import excluded_company
+from .models import Job
 from .resume import resume_text
 from .score import load_api_key, resume_id
 from .store import Store
-from .watch import MANY_ROLES, build_digest, quiet_applications, scorable
+from .watch import MANY_ROLES, build_digest, load_contacts, quiet_applications, scorable
 
 MAX_MESSAGE = 8000
 LOCAL_URL = "http://127.0.0.1:8010/v1"  # the shared local model server, unless LOCAL_LLM_URL says otherwise
@@ -120,19 +122,34 @@ def _fit_line(fit: dict | None) -> str:
     return line + (f", gaps: {'; '.join(map(str, fit['gaps'][:6]))}" if fit.get("gaps") else "")
 
 
-def home_context(cfg: Config, store: Store) -> str:
-    """Today's matching jobs and every application, one line each."""
+def _job_line(job: Job, fit: dict | None, keywords=(), known: int = 0, note: str = "") -> str:
+    bits = [f"{job.display_company} — {job.title}", "; ".join(job.places[:3]), job.pay(),
+            f"posted {job.age_days()} days ago" if job.age_days() is not None else "", _fit_line(fit),
+            f"mentions {', '.join(keywords)}" if keywords else "",
+            f"the user knows {known} people there" if known else "", f"note: {note}" if note else ""]
+    return "- " + " | ".join(b for b in bits if b)
+
+
+def home_context(cfg: Config, store: Store, company: str = "") -> str:
+    """Today's matching jobs, the queue and every application, one line each. company: the one whose page the user
+    is on, whose matching jobs are all listed again (the list of today's stops at 40)."""
     d = build_digest(cfg, store, include_seen=True, score_top=0)
-    out = [f"## Today's matching jobs ({len(d.entries)}, best first; shown on the user's screen)"]
-    for e in d.entries[:40]:
-        j = e.job
-        bits = [f"{j.display_company} — {j.title}", "; ".join(j.places[:3]), j.pay(),
-                f"posted {j.age_days()} days ago" if j.age_days() is not None else "", _fit_line(e.fit),
-                f"mentions {', '.join(e.keywords)}" if e.keywords else "",
-                f"the user knows {len(e.contacts)} people there" if e.contacts else ""]
-        out.append("- " + " | ".join(b for b in bits if b))
+    out = [f"## Today's matching jobs ({len(d.entries)}, best first)"]
+    out += [_job_line(e.job, e.fit, e.keywords, len(e.contacts)) for e in d.entries[:40]]
     if len(d.entries) > 40:
         out.append(f"- …and {len(d.entries) - 40} more")
+    if queued := store.jobs(("queued",)):
+        contacts = load_contacts(cfg)
+        scored = bool(cfg.resume and cfg.resume.is_file())
+        rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if scored else ""
+        out.append(f"\n## The user's queue ({len(queued)}, picked to apply to, not applied yet)")
+        out += [_job_line(j, store.score(j.key, rid) if scored else None,
+                          known=len(contacts.at(j.display_company, j.company)) if contacts else 0,
+                          note=rec.get("note") or "") for j, rec in queued[:40]]
+    if company:
+        there = [e for e in d.entries if excluded_company(e.job, [company])]
+        out.append(f"\n## The company whose page the user is on: {company} ({len(there)} matching jobs)")
+        out += [_job_line(e.job, e.fit, e.keywords, len(e.contacts)) for e in there[:40]]
     apps = store.applications()
     found = quiet_applications(cfg, store, apps)
     out.append(f"\n## The user's applications ({len(apps)}, follow-ups due first)")
@@ -141,6 +158,7 @@ def home_context(cfg: Config, store: Store) -> str:
         bits = [f"{j.display_company} — {j.title}: {rec['status']}",
                 f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
                 f"next step: {rec['next_step']}" if rec.get("next_step") else "",
+                f"next interview round: {rec['next_round']}" if rec.get("next_round") else "",
                 f"{report.follow_phrase(rec)}{due}" if report.follow_phrase(rec) else "",
                 f"note: {rec['note']}" if rec.get("note") else ""]
         out.append("- " + " | ".join(b for b in bits if b))
@@ -162,12 +180,14 @@ def job_context(cfg: Config, store: Store, key: str) -> str:
                       "<posting>", job.to_text()[:24000], "</posting>"] + (["", sent] if sent else []))
 
 
-def start(cfg: Config, store: Store, messages: list[dict], key: str | None = None) -> tuple[dict, Iterator[str]]:
-    """({where the reply comes from}, the reply in pieces), about one job or, without a key, the whole search.
-    The context is read now, so the store can close while the reply streams."""
+def start(cfg: Config, store: Store, messages: list[dict], key: str | None = None,
+          company: str = "") -> tuple[dict, Iterator[str]]:
+    """({where the reply comes from}, the reply in pieces), about one job or, without a key, the whole search
+    (company: asked from that company's page). The context is read now, so the store can close while the reply
+    streams."""
     c = cfg.chat
     check(c.backend, c.keychain, c.key_command)
-    context =job_context(cfg, store, key) if key else home_context(cfg, store)
+    context = job_context(cfg, store, key) if key else home_context(cfg, store, company)
     sent = store.package(key).resume() if key else None
     if resume := resume_text(sent):  # what the employer actually has
         context += f"\n\n## The resume the user sent for this job ({sent.name})\n<resume>\n{resume}\n</resume>"
