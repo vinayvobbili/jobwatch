@@ -4025,14 +4025,45 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
    by side and one card per kind. The four outcomes keep one colour each everywhere on the tab. */
 :root { --ins-reached: #0c9468; --ins-unseen: #e0456b; --ins-open: #3b82f6; --ins-other: #94a3b8; }
 :root[data-theme="dark"] { --ins-reached: #3ddc97; --ins-unseen: #ff7a93; --ins-open: #60a5fa; --ins-other: #64748b; }
-.ins-range { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
-.pip-acts:has(.ins-range) { max-width: min(52vw, 560px); }
-.ins-range select, .ins-range input { width: auto; margin: 0; font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 9px;
-  border: 1px solid var(--line); background: var(--panel-solid); color: var(--text); }
-.ins-range .to { color: var(--muted); font-size: 13px; }
+/* the date bar under the header: a tinted group of its own, quick ranges, the two days and the download, so the choice
+   of what's counted is seen at once */
+.datebar { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 14px; margin: 0 0 16px; padding: 9px 12px; border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 15%, var(--panel-solid)), color-mix(in srgb, var(--accent-2) 8%, var(--panel-solid)) 55%,
+    color-mix(in srgb, var(--accent) 12%, var(--panel-solid)));
+  box-shadow: var(--gloss-edge-panel), 0 10px 24px -18px color-mix(in srgb, var(--accent) 85%, transparent); }
+.datebar-lbl { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.datebar-lbl i { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 10px; color: #fff;
+  background: var(--gloss-sheen), var(--grad); box-shadow: var(--gloss-edge), var(--gloss-glow); }
+.datebar-chips, .datebar-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+button.datebar-chip { font: inherit; font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; cursor: pointer; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line)); background: var(--gloss-sheen-chip), var(--panel-solid);
+  transition: transform .12s, border-color .15s, box-shadow .15s; }
+button.datebar-chip:hover { transform: translateY(-1px); border-color: var(--accent); }
+button.datebar-chip[aria-pressed="true"] { color: #fff; border-color: transparent; background: var(--gloss-sheen), var(--grad);
+  box-shadow: var(--gloss-edge), var(--gloss-glow); }
+button.datebar-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.datebar-day { display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 2px 4px 2px 10px; border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line)); background: var(--panel-solid); cursor: text; }
+.datebar-day > span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--accent); }
+.datebar-day input { width: auto; margin: 0; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; padding: 3px 4px;
+  border: 0; border-radius: 7px; background: transparent; color: var(--text); accent-color: var(--accent); }
+.datebar-day input::-webkit-calendar-picker-indicator { cursor: pointer; padding: 3px; border-radius: 6px; background-color: var(--accent-soft); }
+.datebar-day:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.datebar-dates[data-on] .datebar-day { border: 1.5px solid var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.datebar-arrow { display: inline-flex; color: var(--accent); }
+button.btn.datebar-csv { margin-left: auto; color: #fff; font-weight: 700; border-color: transparent;
+  background: var(--gloss-sheen), linear-gradient(135deg, #047857, #0f766e); box-shadow: var(--gloss-edge), 0 8px 18px -10px rgba(4, 120, 87, .9); }
+button.btn.datebar-csv:hover { color: #fff; border-color: transparent; transform: translateY(-1px); filter: brightness(1.1); }
+.ins-kind button.btn.more { margin-top: 8px; color: var(--accent); font-size: 13px; font-weight: 650;
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); background: var(--gloss-sheen-chip), var(--accent-soft); }
+.ins-scorer select { width: auto; margin: 0 0 0 4px; font: inherit; font-size: 13px; font-weight: 600; padding: 5px 9px; border-radius: 10px;
+  color: var(--text); border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel-solid)); accent-color: var(--accent); }
 .ins-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
 .ins-tiles .stat { text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .ins-tiles .stat .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.ins-tiles .stat.lead { color: #fff; }  /* (not the page's text colour, which the rule above inherits) */
 .ins-tiles .stat.lead .sub { color: rgba(255, 255, 255, .82); }
 .ins-tiles .stat:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .ins-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; align-items: start; }
@@ -6081,10 +6112,10 @@ function partError(err, retry, what = "this part") {
 }
 // A tab with one data call: its head and placeholders at once, the page when the data lands (the last data first on a
 // revisit), and where it can't come an inline Retry in place of the placeholders, the head still there.
-async function dataTab(ctx, path, { head, skeleton, what, draw, kind }) {
+async function dataTab(ctx, path, { head, bar, skeleton, what, draw, kind }) {
   const host = h("div", {}, skeleton);
   const wait = ctx.wait(`Loading ${what}`, { kind, path });  // the loading panel, if it is slow
-  const place = ctx.shell(head, wait?.node, host);
+  const place = ctx.shell(head, bar, wait?.node, host);  // bar: a tab's own controls, which stay if the data can't come
   try { await ctx.swr(path, d => { place(); draw(d); }); wait?.finish(true); }
   catch (e) {
     wait?.finish(false);
@@ -17750,7 +17781,7 @@ const TAB_INFO = {
       "Follow the funnel from applied to offer, and applications and replies by week and month.",
       "Compare the ones that reached a person with the ones rejected unseen: keyword coverage, fit, resume score, posting age.",
       "See each kind side by side: how you applied, the application system, level, pay against your target and more.",
-      "Pick dates, and download the applications as a CSV file for a spreadsheet.",
+      "Pick a quick range or your own dates under the header, and download those applications as a CSV file for a spreadsheet.",
       "Fill in missing keyword checks on this computer, free, with one button.",
     ],
     tips: [
@@ -18110,7 +18141,8 @@ function drawComps(d) {
 
 // -- insights: numbers, trends and comparisons from your own applications. insights.py works them out on this computer
 // (no model, nothing fetched); the page draws them. Every number, bar and dot opens the applications behind it.
-const INS_PRESETS = [["all", "All time"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["year", "This year"], ["custom", "Pick dates"]];
+// the quick ranges; days picked by hand are "custom", which no chip stands for
+const INS_PRESETS = [["week", "This week"], ["30", "30 days"], ["90", "90 days"], ["year", "This year"], ["all", "All time"]];
 const insightsView = { preset: remembered("insights.preset", "all"), from: remembered("insights.from", ""),
   to: remembered("insights.to", ""), scorer: "" };
 const INS_SIDES = { reached: "Reached a person", unseen: "Rejected unseen", open: "Still open", other: "Withdrawn or closed" };
@@ -18127,6 +18159,7 @@ const insMonth = (m, long) => { const [y, n] = m.split("-").map(Number); return 
 function insightsDates() {
   const v = insightsView, today = localDay(new Date().toISOString());
   if (v.preset === "custom") return [v.from, v.to];
+  if (v.preset === "week") return [insMonday(today), ""];
   if (v.preset === "year") return [today.slice(0, 4) + "-01-01", ""];
   if (v.preset === "30" || v.preset === "90") return [addDays(today, -Number(v.preset)), ""];
   return ["", ""];
@@ -18139,24 +18172,37 @@ function insightsQuery() {
 
 async function renderInsights() {
   await dataTab(loadCtx(), "/api/insights" + insightsQuery(), { what: "your insights", kind: "insights", draw: drawInsights,
-    head: insightsHead(), skeleton: h("div", {}, skelHero(4), skelPanel(), skelRows(4)) });
+    head: insightsHead(), bar: insightsBar(), skeleton: h("div", {}, skelHero(4), skelPanel(), skelRows(4)) });
 }
 
 function insightsHead(state) {
+  return pipHead("insights", pagehead("Insights", "Numbers, trends and comparisons from your own applications, worked out on this computer."), state);
+}
+
+function insightsPick(preset) {
+  insightsView.preset = preset;
+  for (const k of ["preset", "from", "to"]) remember("insights." + k, insightsView[k]);
+  render();
+}
+
+// Which applications the tab counts, by the day applied: a quick range or two days of your own, and those as a CSV file.
+function insightsBar() {
   const v = insightsView, [from, to] = insightsDates();
-  const keep = () => { remember("insights.preset", v.preset); remember("insights.from", v.from); remember("insights.to", v.to); render(); };
-  const pick = h("select", { "aria-label": "Which applications", title: "Applications applied in these dates" },
-    INS_PRESETS.map(([k, label]) => h("option", { value: k }, label)));
-  pick.value = v.preset;
+  const chips = INS_PRESETS.map(([k, label]) => h("button", { type: "button", class: "datebar-chip", "aria-pressed": String(v.preset === k),
+    onclick: () => insightsPick(k) }, label));
   const day = (value, label) => { const el = h("input", { type: "date", "aria-label": label, title: label }); el.value = value; return el; };
   const a = day(from, "Applied from"), b = day(to, "Applied up to");
-  pick.onchange = () => { v.preset = pick.value; if (v.preset === "custom") { v.from = a.value; v.to = b.value; } keep(); };
-  a.onchange = b.onchange = () => { v.preset = "custom"; v.from = a.value; v.to = b.value; keep(); };
-  const csv = h("button", { class: "btn ghost", type: "button", title: "One row per application in these dates, for a spreadsheet" },
-    icon("download", 14), "CSV");
+  a.onchange = b.onchange = () => { v.from = a.value; v.to = b.value; insightsPick("custom"); };
+  const field = (word, input) => h("label", { class: "datebar-day" }, h("span", {}, word), input);
+  const csv = h("button", { class: "btn datebar-csv", type: "button", title: "One row per application in these dates, for a spreadsheet" },
+    icon("download", 15), "CSV");
   csv.onclick = () => insightsCsv(csv);
-  return pipHead("insights", pagehead("Insights", "Numbers, trends and comparisons from your own applications, worked out on this computer.",
-    h("div", { class: "ins-range" }, pick, a, h("span", { class: "to" }, "to"), b, csv)), state);
+  return h("div", { class: "datebar" },
+    h("span", { class: "datebar-lbl", title: "Applications applied in these dates" }, h("i", {}, icon("calendar", 17)), "Applied"),
+    h("div", { class: "datebar-chips", role: "group", "aria-label": "Which applications" }, chips),
+    h("div", { class: "datebar-dates", "data-on": v.preset === "custom" ? "" : null },
+      field("From", a), h("span", { class: "datebar-arrow", "aria-hidden": "true" }, icon("arrow", 14)), field("To", b)),
+    csv);
 }
 
 async function insightsCsv(btn) {
@@ -18234,13 +18280,14 @@ function drawInsights(d) {
   const t = d.tiles, rows = d.rows, today = d.today, min = d.min_decided;
   const findings = d.tests.filter(x => x.holds);
   const head = insightsHead({ all: d.all, n: t.applications, decided: t.decided, findings: findings.length });
-  if (!d.all) return put(head, livelyEmpty("curious", "Your insights start with your first application",
+  const bar = insightsBar();
+  if (!d.all) return put(head, bar, livelyEmpty("curious", "Your insights start with your first application",
     "Mark a job applied, or add one you applied to elsewhere, and this tab counts the replies, the trends and what the ones " +
     "that reach a person have in common. All of it worked out on this computer.",
     h("button", { class: "btn primary", type: "button", onclick: () => go("applied") }, icon("plus", 14), "Go to Applications")));
-  if (!t.applications) return put(head, emptyState("No applications in these dates.",
-    h("button", { class: "btn", type: "button", style: "margin-top:10px", onclick: () => { insightsView.preset = "all"; remember("insights.preset", "all"); render(); } },
-      "Show all time")));
+  if (!t.applications) return put(head, bar, emptyState("No applications in these dates.",
+    h("button", { class: "btn primary", type: "button", style: "margin-top:10px", onclick: () => insightsPick("all") },
+      icon("calendar", 14), "Show all time")));
   const open = (title, list, opts) => openInsRows(title, list, opts);
   const timed = rows.filter(r => r.side === "unseen" && r.days !== null && r.days >= 0 && !r.batch);
   const testOf = (field, value) => d.tests.find(x => x.field === field && (value === undefined || x.value === value));
@@ -18358,7 +18405,7 @@ function drawInsights(d) {
     t.decided < 2 * min ? h("p", { class: "ins-note" }, `Comparisons start at ${2 * min} decided; you have ${t.decided}. ` +
       "The counts are here already.") : null);
 
-  put(head, tiles, top, section("Trends", ""), trends, sideBy, kindsHead, kinds, insCoverage(d, rows));
+  put(head, bar, tiles, top, section("Trends", ""), trends, sideBy, kindsHead, kinds, insCoverage(d, rows));
 }
 
 // One number's dot strips: reached a person, rejected unseen and still open on one scale, each with its median.
@@ -18417,7 +18464,7 @@ function insCoverage(d, rows) {
     const pick = h("select", { "aria-label": "Whose resume scores to compare" }, scorers.map(([name, n]) => h("option", { value: name }, `${name} (${n})`)));
     pick.value = d.scorer;
     pick.onchange = () => { insightsView.scorer = pick.value; render(); };
-    acts.append(h("label", { class: "small" }, "Resume scores by ", pick));
+    acts.append(h("label", { class: "small ins-scorer" }, "Resume scores by ", pick));
   }
   return h("div", { class: "panel", style: "margin-top:14px" }, h("h4", {}, "What each number rests on"), meters, acts,
     h("p", { class: "ins-note" }, (d.scorer ? `Resume scores from different scorers are never mixed: only ${d.scorer}'s are compared. ` : "") +

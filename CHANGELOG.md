@@ -16,6 +16,10 @@
   read in (all with the keyboard too; place and size kept in the browser, never off screen), and it keeps what you
   typed when closed. It has a gradient header where Pip thinks (with the seconds) and cheers a reply, and colourful
   suggested questions. `scripts/screenshots.py --chat` takes its scenes.
+- Changed: **Insights' date range is a bar of its own under the header**, in an accent-bordered, tinted group: quick
+  chips (This week, new; 30 days, 90 days, This year, All time), From and To date fields and a coloured CSV button.
+  It stays in place when the tab's data can't load. The "Show all", scorer and "Show all time" controls on the tab are
+  coloured to match.
 - Fixed: **updating the live page waits for the tests.** `jobwatch deploy`, the page's update button and the 6:00 job
   deployed origin/main while CI was still running or had no result. They now take the newest commit whose CI passed and
   name the newer changes still being tested or failed; when none passed, or the results can't be read, nothing changes.

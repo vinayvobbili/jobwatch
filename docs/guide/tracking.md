@@ -300,7 +300,8 @@ The Insights tab turns the same rows into a page: applications sent, heard back,
 open and the median days to a rejection; a funnel from applied to offer; applications per week, the share that reached
 a person and the days to a rejection by month applied; the ones that reached a person and the ones rejected unseen side
 by side (keyword coverage, fit, resume score, posting age); and one card per kind. Click any number, bar or dot for the
-applications behind it. Pick dates at the top, or download them as CSV.
+applications behind it. The date bar under the header counts the applications sent this week, in the last 30 or 90
+days, this year, at any time, or between two days of your own, and its **CSV** button downloads those.
 
 ```
 jobwatch insights                          # the tab as text
