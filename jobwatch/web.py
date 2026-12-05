@@ -383,7 +383,7 @@ class Refresher:
 
     One check at a time: pressing the button while one runs (scheduled or not) waits for it and gets its counts,
     so no board is asked twice. Each check is the same as pressing the button, and the background scorer picks
-    up its new jobs."""
+    up its new jobs. Boards added since the last check are read soon by themselves, only them (see due)."""
 
     RETRY = timedelta(minutes=15)
     NEW_BOARD_WAIT = timedelta(minutes=2)  # after a check, before a board added since is read: boards come in a row
@@ -395,6 +395,10 @@ class Refresher:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self.tried: datetime | None = None   # when the last scheduled check started
+        self.tried_boards: frozenset[str] = frozenset()  # the watchlist's boards then
+        self.tried_added: datetime | None = None  # when newly added boards were last read by themselves
+        self.added: dict | None = None       # what that read found: {at, new}, for Today
+        self._added_only = False             # whether the check running now reads only newly added boards
         self.error = ""                      # why the last scheduled check failed, until one works
         self.lca_tried: datetime | None = None  # when the LCA data was last refreshed (or tried)
         self.mail_read: datetime | None = None  # when the page last read the mailbox, alone or in a check
@@ -403,34 +407,47 @@ class Refresher:
     def running(self) -> bool:
         return self._current is not None
 
-    def fetch(self, by: str = "page") -> dict:
+    def fetch(self, by: str = "page", added_only: bool = False) -> dict:
         """Check every board now, or wait for the check already running; its counts, errors and summary. `by`:
-        what started it, for the Activity log (page: the button; schedule)."""
-        with self._lock:
-            mine = self._current is None
+        what started it, for the Activity log (page: the button; schedule). added_only: read just the boards never
+        read yet, which counts as no check (a check asked for while that runs follows it)."""
+        while True:
+            with self._lock:
+                mine = self._current is None
+                if mine:
+                    self._current, self._added_only = Future(), added_only
+                current, partly = self._current, self._added_only
             if mine:
-                self._current = Future()
-            current = self._current
-        if not mine:
-            return current.result()
-        self.mail_read = datetime.now(UTC)  # a check reads the mailbox too
+                break
+            out = current.result()
+            if added_only or not partly:
+                return out
+        if not added_only:
+            self.mail_read = datetime.now(UTC)  # a check reads the mailbox too
         try:
             # (not the watchlist's lock: a save goes ahead meanwhile, and a board the check adds reads the file afresh)
             with self.app.checking:
-                out = self.app._with_store(lambda cfg, store: self._fetch(cfg, store, by))
-            current.set_result(out)
+                out = self.app._with_store(lambda cfg, store: self._fetch(cfg, store, by, added_only))
         except BaseException as e:
-            current.set_exception(e)
-            raise
-        finally:
             with self._lock:
                 self._current = None
+            current.set_exception(e)
+            raise
+        if added_only:
+            self.added = {"at": datetime.now(UTC).isoformat(), "new": out["new"]}
+        with self._lock:
+            self._current = None
+        current.set_result(out)
         self.app.score_in_background()
         return out
 
     @staticmethod
-    def _fetch(cfg, store, by: str = "") -> dict:
-        r = fetch_all(cfg, store, by=by)
+    def _fetch(cfg, store, by: str = "", added_only: bool = False) -> dict:
+        checks = store.board_checks() if added_only else {}
+        added = tuple(b.entry for b in cfg.boards if b.entry not in checks) if added_only else ()
+        if added_only and not added:  # taken off the watchlist since
+            return {"boards": 0, "jobs": 0, "new": 0, "errors": {}, "warnings": {}, "cut": {}, "summary": ""}
+        r = fetch_all(cfg, store, by=by, added=added)
         return {"boards": r.boards, "jobs": r.jobs, "new": len(r.new), "errors": r.errors, "warnings": r.warnings,
                 "cut": r.cut, "summary": report.fetch_summary(r)}
 
@@ -455,36 +472,60 @@ class Refresher:
         self.app.score_in_background()
         return len(found.new)
 
-    def due(self, now: datetime | None = None) -> bool:
-        """Whether a scheduled check is due: fetch_every is on, there are boards, and the last check is older
-        than fetch_every (or there's none), and no scheduled check started in the last RETRY. With times of day
-        (fetch_at), it's due once the latest of them has passed with no check since: one missed while the
-        computer slept is caught up once, and a check by hand after it counts.
+    def due(self, now: datetime | None = None) -> str:
+        """What is due: "all", a scheduled check; "added", a read of the boards added since the last one; "", nothing.
 
-        A board added since the last check (never read) makes one due too, NEW_BOARD_WAIT after the last check or
-        try: the first check starts within a minute of the first board, and onboarding adds the rest after it, which
-        waited for the next scheduled check while Today said the boards were checked (12/5)."""
+        A check is due when fetch_every is on, there are boards, the last check is older than fetch_every (or
+        there's none) and no scheduled check started in the last RETRY. With times of day (fetch_at), it's due once
+        the latest of them has passed with no check since: one missed while the computer slept is caught up once,
+        and a check by hand after it counts.
+
+        A board added since the last check (never read) is read NEW_BOARD_WAIT after the last check or try, and
+        only the new ones: onboarding adds boards while the first check runs, and they waited for the next one while
+        Today said the boards were checked. (Reading everything for them meant a whole check after every restart
+        and after every check that started watching a board.)"""
         now = now or datetime.now(UTC)
         if not self.app.path.is_file():
-            return False
+            return ""
         try:
             cfg = self.app._cfg()
         except ConfigError:  # the page shows what's wrong with the watchlist; check once it's fixed
-            return False
+            return ""
         if not (cfg.fetch_every or cfg.fetch_at) or not cfg.boards:
-            return False
+            return ""
         store = Store(cfg.state)
         try:
             last, checks = store.last_fetch(), store.board_checks()
         finally:
             store.close()
-        unread = any(b.entry not in checks for b in cfg.boards) and not any(
-            t and now - t < self.NEW_BOARD_WAIT for t in (self.tried, last and last["at"]))
-        if self.tried and now - self.tried < self.RETRY:
-            return unread
-        if cfg.fetch_at:
-            return last is None or last["at"] < slot(cfg.fetch_at, now) or unread
-        return last is None or now - last["at"] >= cfg.fetch_every or unread
+        if last is None:
+            late = True
+        elif cfg.fetch_at:
+            late = last["at"] < slot(cfg.fetch_at, now)
+        else:
+            late = now - last["at"] >= cfg.fetch_every
+        if late and not (self.tried and now - self.tried < self.RETRY):
+            return "all"
+        unread = {b.entry for b in cfg.boards if b.entry not in checks}
+        if not unread or any(t and now - t < self.NEW_BOARD_WAIT
+                             for t in (self.tried, self.tried_added, last and last["at"])):
+            return ""
+        if last is None:  # no check has read anything yet: a board added since the try is worth another at once
+            return "all" if unread - self.tried_boards else ""
+        return "added"
+
+    def run_due(self, now: datetime | None = None):
+        """Do what is due (see due), as the schedule's thread does."""
+        what = self.due(now)
+        if what == "all":
+            self.tried = datetime.now(UTC)
+            self.tried_boards = frozenset(b.entry for b in self.app._cfg().boards)
+            out = self.fetch(by="schedule")
+            self.error = "" if out["boards"] or not out["errors"] else "every board failed"
+            self.after_scheduled(out)
+        elif what:
+            self.tried_added = datetime.now(UTC)
+            self.fetch(by="schedule", added_only=True)
 
     def status(self, cfg, store) -> dict:
         """For Today: when the boards were last checked (at, ISO), running, how often they're checked by
@@ -498,7 +539,8 @@ class Refresher:
                 "times": [t.strftime("%H:%M") for t in times],
                 "next": slot(times, datetime.now(UTC), after=True).isoformat() if times else None,
                 "new": last["new"] if last else 0, "errors": last["errors"] if last else {},
-                "warnings": last["warnings"] if last else {}, "error": self.error, "backup": backup.overdue()}
+                "warnings": last["warnings"] if last else {}, "error": self.error, "backup": backup.overdue(),
+                "added": self.added}  # the last read of newly added boards alone: {at, new}, or null
 
     def start(self):
         with self._lock:
@@ -527,11 +569,7 @@ class Refresher:
     def _run(self):
         while not self._stop.is_set():
             try:
-                if self.due():
-                    self.tried = datetime.now(UTC)
-                    out = self.fetch(by="schedule")
-                    self.error = "" if out["boards"] or not out["errors"] else "every board failed"
-                    self.after_scheduled(out)
+                self.run_due()
             except Exception as e:  # never take the page down: say why, and try again later
                 self.error = f"{type(e).__name__}: {e}"
                 uilog.say(f"jobwatch: scheduled check for new jobs failed: {self.error}")
@@ -1996,7 +2034,8 @@ class App:
             jobpass.set_status(store, [k for e in shown if e.record.get("status") == "new" for k in e.keys],
                                "shown")
             return out
-        return self._with_store(run)
+        with jobpass.one_view():  # a write meanwhile (a check of the boards) doesn't make one call judge twice
+            return self._with_store(run)
 
     def get_hidden(self, q) -> dict:
         """What the filters hide from Today: how many, by which filter (filters.KINDS), and with `kind`, those

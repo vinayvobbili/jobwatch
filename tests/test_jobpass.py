@@ -1,6 +1,8 @@
 """The filter pass (jobpass.py): every tab that starts from "which jobs pass the filters" shares one run of it, and
 gets what the per-tab passes it replaced gave."""
 
+import threading
+import time
 from dataclasses import replace
 from datetime import timedelta
 
@@ -365,6 +367,57 @@ def test_a_result_made_while_a_write_lands_is_made_again(setup):
         return len(runs)
     assert jobpass.remembered(store, "x", (), make) == 1
     assert jobpass.remembered(store, "x", (), make) == 2  # the first was made from an older file: not served
+    assert jobpass.remembered(store, "x", (), make) == 2
+
+
+def test_calls_waiting_while_writes_keep_landing_share_the_next_run(setup):
+    """During a check of the boards every call found the last result older than the file and made its own, one
+    after another: Today took minutes."""
+    cfg, store, _ = setup
+    jobpass.forget()
+    runs, running, release, got = [], threading.Event(), threading.Event(), []
+
+    def make():
+        runs.append(1)
+        if len(runs) == 1:
+            running.set()
+            release.wait(10)
+        return len(runs)
+
+    def ask():
+        mine = Store(cfg.state)
+        got.append(jobpass.remembered(mine, "x", (), make))
+        mine.close()
+
+    first = threading.Thread(target=ask)
+    first.start()
+    assert running.wait(10)
+    store.add_note("greenhouse:initech:1", "written during the first run")
+    waiting = [threading.Thread(target=ask) for _ in range(3)]
+    for t in waiting:
+        t.start()
+    time.sleep(0.2)  # (let them ask while the first run is still going)
+    release.set()
+    for t in [first, *waiting]:
+        t.join(10)
+    assert sorted(got) == [1, 2, 2, 2]  # one more run for all three, which holds the write
+
+
+def test_one_requests_reads_take_each_result_once_though_a_write_lands(setup):
+    _, store, _ = setup
+    jobpass.forget()
+    runs = []
+
+    def make():
+        runs.append(1)
+        return len(runs)
+    with jobpass.one_view():
+        assert jobpass.remembered(store, "x", (), make) == 1
+        store.add_note("greenhouse:initech:1", "written between the reads")
+        assert jobpass.remembered(store, "x", (), make) == 1
+        # what is made from a result already older than the file is made again by the next request
+        assert jobpass.remembered(store, "y", (), lambda: jobpass.remembered(store, "x", (), make)) == 1
+    assert jobpass.remembered(store, "y", (), lambda: "afresh") == "afresh"
     assert jobpass.remembered(store, "x", (), make) == 2
 
 

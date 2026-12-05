@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **Today could take minutes to load**. A board added since the last check (one a check had just started
+  watching, say) set off a whole check of every board, again after each restart: now only the new boards are read.
+  And while a check saves after every board, Today's calls no longer judge the whole list of jobs one after another:
+  calls that are waiting share one run. `scripts/time_today.py` times them.
 - New: **job titles match their words in any order**. `backend engineer` now finds "Software Engineer, Backend" as
   well as "Senior Backend Engineer"; before, a title had to hold it word for word, so a first search often found
   nothing. Out of order, a posting that is another kind of job with the same words is left out ("Sales Engineer,

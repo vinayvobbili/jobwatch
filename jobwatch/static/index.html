@@ -10865,18 +10865,23 @@ function backupLate(b) {
   return !b ? null : b.last ? `Last backup ${b.last}` : "No backup found";
 }
 
+// How many new jobs came in since the page drew `first` (a status of the checks): a check's, or those of newly added
+// boards read by themselves (`added`), which is no check.
+const newSince = (first, c) => c.at !== first.at ? c.new || 0
+  : c.added && c.added.at !== first.added?.at ? c.added.new : 0;
+
 // When the boards were last checked. The page checks them by itself every few hours (fetch_every in the
 // watchlist) and the button checks now; a check that finishes while you read offers to show what it found.
 let checkedTimer = null;
 function watchChecked(first, el, told) {  // told(status): each time it is read
   clearTimeout(checkedTimer);
-  const seen = first.at;
   const hours = n => n === 24 ? "day" : n % 24 === 0 ? `${n / 24} days` : n === 1 ? "hour" : `${+n.toFixed(1)} hours`;
   const draw = c => {
     told?.(c);
     const failed = Object.keys(c.errors || {}), warned = Object.keys(c.warnings || {});
-    const fresh = c.at !== seen && !c.running && c.new ? h("button", { class: "btn ghost", onclick: () => renderToday() },
-      `Show ${c.new} new job${c.new === 1 ? "" : "s"}`) : null;
+    const found = c.running ? 0 : newSince(first, c);
+    const fresh = found ? h("button", { class: "btn ghost", onclick: () => renderToday() },
+      `Show ${found} new job${found === 1 ? "" : "s"}`) : null;
     el.classList.toggle("spin", c.running);
     fill(el, c.running ? icon("refresh", 14) : null,
       c.at ? `Boards checked ${ago(c.at)}` : "Boards not checked yet", c.running ? " · checking now…" : null,
@@ -11876,7 +11881,7 @@ function drawTodayPage(d, state) {
     ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, triageButton()), list, pager]));
   drawToday({ keepStaying: true });
   if (d.checked) watchChecked(d.checked, checked, c => {
-    checks = c; arrived = c.at !== d.checked.at && !c.running ? c.new || 0 : 0; sayPip();
+    checks = c; arrived = c.running ? 0 : newSince(d.checked, c); sayPip();
   });
   if (d.scoring) watchScoring(d.scoring, scoring, s => { scorer = s; sayPip(); });
   watchScoreState(staleScores);

@@ -91,18 +91,27 @@ def test_a_check_is_due_when_the_last_is_older_than_fetch_every(watchlist, web):
     store.close()
 
 
-def test_a_board_added_after_a_check_is_read_soon_not_at_the_next_scheduled_one(watchlist, web):
-    # onboarding: the first check started a minute after the first company, and the ones added next waited 6 hours
+def test_a_board_added_after_a_check_is_read_soon_and_only_it(watchlist, web):
+    # onboarding: the first check started a minute after the first company, and the ones added next waited 6 hours.
+    # Reading every board for them instead meant a whole check after every restart: only the new ones are read.
     app = App(watchlist, background=True)
     r = app.refresher
     r.tried = datetime.now(UTC)
     app.post_fetch({})
+    store = Store(config.load(watchlist).state)
+    checked, before = store.last_fetch()["at"], store.board_checks()
     config.add_board(watchlist, "workable:hooli")
     assert not r.due()  # boards come in a row: wait a little for the rest
     later = datetime.now(UTC) + r.NEW_BOARD_WAIT + timedelta(seconds=1)
-    assert r.due(later)
-    app.post_fetch({})  # read now (it failed: no such board here), so not due again
-    assert not r.due(later + r.NEW_BOARD_WAIT)
+    assert r.due(later) == "added"
+    r.run_due(later)
+    after = store.board_checks()
+    assert set(after) == set(before) | {"workable:hooli"}
+    assert all(after[e]["history"] == c["history"] for e, c in before.items())  # no other board was asked
+    assert store.last_fetch()["at"] == checked  # no check: the schedule is as it was
+    assert r.status(config.load(watchlist), store)["added"]
+    assert not r.due(later + r.NEW_BOARD_WAIT)  # read (it failed: no such board here), so not due again
+    store.close()
 
 
 def test_no_check_without_a_watchlist_or_boards(tmp_path, watchlist):

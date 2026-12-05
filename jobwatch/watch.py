@@ -294,7 +294,8 @@ def _merge_alert_entries(cfg: Config, store: Store, report: FetchReport, read: s
 
 
 def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, mail=None,
-              reread: tuple[str, ...] = (), by: str = "", every_board: bool = False, only: str = "") -> FetchReport:
+              reread: tuple[str, ...] = (), by: str = "", every_board: bool = False, only: str = "",
+              added: tuple[str, ...] = ()) -> FetchReport:
     """Pull the boards in the watchlist that are due (see boards_due; every_board: all of them) and record what is
     new. Boards that fail are reported and skipped, each failure said in plain words (see failures.py) the first time
     and when it changes, not at every check; a board whose address is gone is paused after a few checks and asked
@@ -303,7 +304,8 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
     check on (see suggest.auto_watch).
 
     `only`: read just this board (by entry, board or name), paused or not, and nothing else (no mailbox, no other
-    postings checked): the page's "Retry now". A paused board that answers is resumed.
+    postings checked): the page's "Retry now". A paused board that answers is resumed. `added`: the same for these
+    entries, boards added since the last check, which the page reads soon after. Neither counts as a check.
 
     A searched board's postings are read in full once; the boards named in `reread` (by entry, board or name) have
     every matching posting read again, as after a fix to how their pages are read.
@@ -319,7 +321,8 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
     many companies' posts (HN) that passes the filters, from a company whose board isn't watched, makes that
     company a suggestion to watch (see suggest.py)."""
     report = FetchReport()
-    for b in cfg.unknown:  # a source this version can't read: say so, and check the rest
+    partly = bool(only or added)  # some boards by name: nothing else is read, and no check is recorded
+    for b in () if partly else cfg.unknown:  # a source this version can't read: say so, and check the rest
         report.errors[b.entry] = UNKNOWN_SOURCE
         report.kinds[b.entry] = "unsupported"
     # Big boards are searched for the watchlist's titles (a board's own, when its entry has filters), and a
@@ -332,12 +335,13 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
         to_read = [b for b in cfg.boards if only.lower() in {b.entry.lower(), b.board.lower(), (b.name or "").lower()}]
         if not to_read:
             raise ValueError(f"no watched board named {only}: see `jobwatch list`")
-        report.errors, report.kinds = {}, {}  # a retry says nothing of the boards it left alone
+    elif added:
+        to_read = [b for b in cfg.boards if b.entry in added]
     else:
         to_read = boards_due(cfg, store, again, every_board=every_board)
     # the slow boards left for a later check; a paused board isn't one of them (it waits for its weekly retry)
     report.not_due = [b.entry for b in cfg.boards
-                      if b not in to_read and not only and not (checks.get(b.entry) or {}).get("paused_at")]
+                      if b not in to_read and not partly and not (checks.get(b.entry) or {}).get("paused_at")]
     paused_before = {b.entry for b in to_read if (checks.get(b.entry) or {}).get("paused_at")}
     known = {b: store.known_jobs(b.source, b.board) for b in to_read if sources.SOURCES[b.source].search
              and not again & {b.entry.lower(), b.board.lower(), (b.name or "").lower()}}
@@ -422,7 +426,7 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
                     report.warnings[b.entry] = f"companies to watch not noted: {e}"
     new = _merge_alert_entries(cfg, store, report, {(b.source, b.board) for b, _ in answered}, new, by)
     checked = len(report.new)  # the boards' new jobs; the mailbox's come next
-    if not only:
+    if not partly:
         _read_mailbox(cfg, store, report, mail, page, by)
         # Queued jobs, open applications and Today's alert and hand-added jobs are checked to still be posted (a few a
         # run, none more than once a day): a posting taken down leaves Today, as a watched board's jobs do.
@@ -444,11 +448,11 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
     report.duplicates = dupes.record(store, new) if new else {}
     # How each board's read went. With no board answering the network is down: that says nothing about any board
     # (a retry of one board is asked for, so it counts).
-    recorded = bool(answered) or bool(only)
+    recorded = bool(answered) or partly
     if recorded:
         for b, count in answered:
             store.save_board_read(b.entry, took.get(b.entry, 0.0), count)
-        for entry in [b.entry for b in to_read] + [b.entry for b in cfg.unknown if not only]:
+        for entry in [b.entry for b in to_read] + [b.entry for b in cfg.unknown if not partly]:
             if entry in report.errors:
                 store.save_board_failure(entry, report.kinds.get(entry) or failures.classify(report.errors[entry]),
                                          report.errors[entry])
@@ -465,23 +469,25 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
         store.log("boards", f"{plural(len(report.quiet), 'board')} went quiet", ok=False,
                   detail=[f"{e}: {report.errors.get(e, 'no open roles')}" for e in report.quiet], by=by, notable=True)
     # Boards that meet the rules join the watchlist, read from the next check on (see suggest.auto_watch).
-    if not only:
+    if not partly:
         try:
-            _, added = suggest.auto_watch(cfg, store, get, page)
+            _, joined = suggest.auto_watch(cfg, store, get, page)
         except Exception as e:  # a board watched a day later is fine: it never fails a check
             report.warnings["suggestions.auto_watch"] = str(e)
         else:
-            report.watching = [s.entry for s in added]
-            if added:
-                store.log("boards", f"Now watching {plural(len(added), 'more board')}",
-                          detail=[f"{s.name}: {s.entry} ({suggest.why_watched(cfg, s)})" for s in added], by=by)
+            report.watching = [s.entry for s in joined]
+            if joined:
+                store.log("boards", f"Now watching {plural(len(joined), 'more board')}",
+                          detail=[f"{s.name}: {s.entry} ({suggest.why_watched(cfg, s)})" for s in joined], by=by)
         store.record_fetch(report.boards, report.jobs, len(report.new), report.errors, report.warnings)
     boards = {k: v for k, v in report.errors.items() if k != MAILBOX}
     failed, repeated = failure_lines(store, report, recorded, paused_before)
     # What the check found that Today shows leads; the thousands of new postings the filters hide are a detail.
     yours = for_you(cfg, new)
     head = (f"Retried {to_read[0].entry}" if only else
-            f"Checked {plural(report.boards, 'board')}: {found_line(len(yours))}" if report.boards
+            f"Read {plural(report.boards, 'newly added board')}: {found_line(len(yours))}" if added and report.boards
+            else "Couldn't read the newly added boards" if added
+            else f"Checked {plural(report.boards, 'board')}: {found_line(len(yours))}" if report.boards
             else "Couldn't check the boards")
     if only and report.boards:
         head += f": {found_line(len(yours))}"
@@ -497,7 +503,7 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
               + [f"Cut: {b}: {line}" for b, line in report.cut.items()]
               + ([f"{report.jobs:,} open jobs, {checked} new, {checked - len(yours)} hidden by your filters"]
                  if report.boards else []), by=by,
-              notable=not report.boards and bool(boards) and not only,  # every board failed: no network, or worse
+              notable=not report.boards and bool(boards) and not partly,  # every board failed: no network, or worse
               jobs=[j.key for j in yours][:ACTIVITY_LINES])
     return report
 
