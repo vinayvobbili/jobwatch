@@ -109,6 +109,15 @@ def test_a_clearance_flags_only_when_you_said_you_hold_none_and_it_must_be_held_
     assert kinds(posting("Ability to obtain a Secret clearance"), Truth(clearance=False)) == []
 
 
+def test_a_board_s_final_clearance_line_is_a_clearance_must_have_unless_it_says_none():
+    job = posting("Strong Python in production services")
+    job.description = "Final clearance: Top Secret\nClearance required to start: None\n\n" + job.description
+    hits = check(job, Truth(clearance=False))
+    assert [(h.kind, h.quote) for h in hits] == [("clearance", "Final clearance: Top Secret")]
+    job.description = job.description.replace("Final clearance: Top Secret", "Final clearance: None")
+    assert kinds(job, Truth(clearance=False)) == []
+
+
 def test_the_place_is_no_knockout_unless_the_setting_is_on_and_you_said_you_won_t_relocate():
     job = posting("Strong Python in production services", "Must be willing to relocate to Boulder, CO")
     assert kinds(job, Truth(relocate="no")) == []

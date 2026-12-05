@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
@@ -298,6 +298,14 @@ def _merge_alert_entries(cfg: Config, store: Store, report: FetchReport, read: s
     return [j for j in new if j.key not in gone]
 
 
+def _keep_unread(known: Mapping[str, Job], jobs: list[Job]) -> None:
+    """For a searched board read again (fetch_all's reread, which reads it without what is stored): a job this read
+    only listed (the board rate-limited, or its title isn't wanted now) stays as stored, text and all."""
+    for i, j in enumerate(jobs):
+        if not j.description and (stored := known.get(j.key)) and stored.description and stored.key == j.key:
+            jobs[i] = stored
+
+
 def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, mail=None,
               reread: tuple[str, ...] = (), by: str = "", every_board: bool = False, only: str = "",
               added: tuple[str, ...] = ()) -> FetchReport:
@@ -400,6 +408,8 @@ def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, 
                 report.warnings[b.entry] = unread[b.entry]
             up = hosted.answer(b.source, b.board, up) if sources.SOURCES[b.source].hosted else None
             src = sources.SOURCES[b.source]
+            if src.search and again & {b.entry.lower(), b.board.lower(), (b.name or "").lower()}:
+                _keep_unread(store.known_jobs(b.source, b.board), jobs)
             for j in jobs:
                 # A searched board's name is only its tenant id ("acme"): the watchlist's name reads better. A
                 # thread of many companies' posts (HN) names each post's own.

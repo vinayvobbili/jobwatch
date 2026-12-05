@@ -835,8 +835,15 @@ def _eightfold_job(board: str, pid: str, p: dict) -> Job:
                posted=datetime.fromtimestamp(int(posted), UTC) if str(posted or "").isdigit() else None)
 
 
+# Fields some tenants show on a job's page apart from its text, each kept as a line of it (knockout.py reads the
+# final clearance): the line's label and the field's key.
+EIGHTFOLD_FIELDS = (("Final clearance", "efcustomTextFinalclearancefortherole"),
+                    ("Clearance required to start", "efcustomTextCustclearancepriortostart"),
+                    ("Telework", "efcustomTextCustteleworklocation"))
+
+
 def _eightfold_read(j: Job, info: dict) -> Job:
-    """The posting's text, work site, travel and pay from its position_details."""
+    """The posting's text, work site, travel, EIGHTFOLD_FIELDS and pay from its position_details."""
     j.url = info.get("publicUrl") or j.url
     site = " ".join(_listish(info.get("efcustomTextWorkSite")))
     travel = " ".join(_listish(info.get("efcustomTextRequiredTravel")))
@@ -845,8 +852,10 @@ def _eightfold_read(j: Job, info: dict) -> Job:
     j.description = html_to_text(info.get("jobDescription") or "")
     _salary(j, j.description)
     # Always a first line, so a stored job without one is known to be unread (see fetch_eightfold's backfill).
+    fields = [f"{label}: {value}" for label, key in EIGHTFOLD_FIELDS
+              if (value := ", ".join(v.strip() for v in _listish(info.get(key)) if v.strip()))]
     j.description = "\n".join([f"Work site: {site or 'not stated'}"]
-                              + ([f"Required travel: {travel}"] if travel else []) + ["", j.description])
+                              + ([f"Required travel: {travel}"] if travel else []) + fields + ["", j.description])
     return j
 
 

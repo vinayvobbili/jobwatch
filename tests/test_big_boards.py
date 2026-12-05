@@ -284,7 +284,31 @@ def test_eightfold_work_site_marks_remote():
         "Work site: 0 days / week in-office – remote\nRequired travel: Less than 25%\n\nBuild things")
 
 
+def test_eightfold_keeps_the_page_s_clearance_and_telework_fields_in_the_text():
+    web = one_posting_web()
+    web.responses[f"{EF}/position_details?position_id=12&domain=globex.com"]["data"].update(
+        efcustomTextFinalclearancefortherole=["Top Secret"], efcustomTextCustclearancepriortostart=["None"],
+        efcustomTextCustteleworklocation="['Employee will Telework Full Time']", efcustomTextTypeofjob=None)
+    j = sources.posting("https://globex.eightfold.ai/careers/job/12?domain=globex.com", web)
+    assert j.description.startswith("Work site: not stated\nFinal clearance: Top Secret\n"
+                                    "Clearance required to start: None\n"
+                                    "Telework: Employee will Telework Full Time\n\n")
+
+
 RATE_LIMITED = sources.SourceError("https://globex.eightfold.ai/api/pcsx/search: HTTP 429")
+
+
+def test_reading_a_board_again_keeps_the_text_of_a_job_it_could_not_read(tmp_path):
+    path = tmp_path / "watchlist.yaml"
+    path.write_text("companies:\n  - eightfold:globex\nfilters:\n  titles: [engineer]\n", encoding="utf-8")
+    store = Store(tmp_path / "state.db")
+    store.sync("eightfold", "globex", [Job(source="eightfold", company="globex", id="1", url="u",
+                                           title="Principal Platform Engineer", description="Work site: x\n\nkept")])
+    web = eightfold_web()
+    web.responses[f"{EF}/position_details?position_id=1&domain=globex.com"] = RATE_LIMITED
+    report = fetch_all(config.load(path), store, get=web, reread=("eightfold:globex",))
+    assert not report.errors, report.errors
+    assert store.find("eightfold:globex:1")[0].description == "Work site: x\n\nkept"
 
 
 def test_a_board_rate_limited_partway_keeps_the_newest_roles():

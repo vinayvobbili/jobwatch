@@ -20,8 +20,9 @@ answer. Your files saying nothing is never a No:
 - a guardrail (resume-kit's guardrails.yaml beside the profile: claims you never make) that a requirement line
   trips, only when the fit score also lists that requirement among the must-haves not met: two sources agree.
 - years of experience (more than your dated roles add up to) and a degree (above your highest, with no "or
-  equivalent"), from the profile; an active clearance (answers screening.security_clearance); no visa sponsorship
-  when you need it (work_authorization, or applicant.needs_sponsorship).
+  equivalent"), from the profile; an active clearance, or a board's "Final clearance:" line naming one (answers
+  screening.security_clearance); no visa sponsorship when you need it (work_authorization, or
+  applicant.needs_sponsorship).
 - the place, only with `knockouts: {location: on}` in the watchlist and applicant.relocate (or the answers'
   screening.relocate) saying no: relocation asked of you, or an on-site or office-days requirement for a job that is
   on-site outside your places (filters.onsite_elsewhere).
@@ -103,6 +104,8 @@ _CLEARANCE = re.compile(
     r"|\b(?:security|secret|top secret|TS/SCI)\s+clearance\s+(?:is\s+)?required\b", re.I)
 _CLEARANCE_SOFT = re.compile(r"\bobtain|\beligib|\bability to\b|\bable to\b|\bwilling|\bprefer|\ba plus\b|"
                              r"\bnot required\b|\bno clearance\b|\bwithout\b|\bsponsor", re.I)
+# A board's own field for the clearance the role ends up needing, kept as a line of the text (sources.EIGHTFOLD_FIELDS)
+_FINAL_CLEARANCE = re.compile(r"^Final clearance:[ \t]*(?!(?:none|no\b|not\b|n/?a\b))\S.*$", re.I | re.M)
 _COUNTRY = re.compile(r"\bUnited States\b|\bU\.?S\.?A?\b|\bcountry\b|\bCanada\b|\bstates?\b", re.I)
 
 # Names of topics as the answers file may write them, and how a posting writes them. Others are read by their own
@@ -384,10 +387,14 @@ def check(job, t: Truth, fit: dict | None = None, filters=None) -> list[Hit]:
         if hit:
             out.append(hit)
     if t.clearance is False:
-        for m in _CLEARANCE.finditer(text):
-            if not _CLEARANCE_SOFT.search(sentence := _sentence(text, m)):
-                out.append(Hit("clearance", "An active clearance", _quote(sentence), "your answers say you hold none"))
-                break
+        if m := _FINAL_CLEARANCE.search(text):
+            out.append(Hit("clearance", "A security clearance", _quote(m.group(0)), "your answers say you hold none"))
+        else:
+            for m in _CLEARANCE.finditer(text):
+                if not _CLEARANCE_SOFT.search(sentence := _sentence(text, m)):
+                    out.append(Hit("clearance", "An active clearance", _quote(sentence),
+                                   "your answers say you hold none"))
+                    break
     if t.sponsorship is True and (m := hardreqs._NO_SPONSOR.search(text)):
         out.append(Hit("sponsorship", "No visa sponsorship", _quote(_sentence(text, m)),
                        "your answers say you need sponsorship"))
