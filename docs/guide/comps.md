@@ -234,8 +234,8 @@ mentor, for people who stepped away from work to raise a family, care for someon
 its title ("Returnship", "ReEntry Program", "Return to Work Program") or by its first paragraphs (a program for
 people who took a career break), and gives it a **Returnship** badge whoever you are. It leaves alone the
 look-alikes: return on investment, a store's returns, a tax return, a workers' compensation "return to work
-coordinator", a reentry program for people leaving prison, and a spacecraft's reentry. Big boards searched by title
-words (Workday and the like) are also searched for "returnship", "return to work" and "reentry". No score changes.
+coordinator", a reentry program for people leaving prison, and a spacecraft's reentry. Big boards that jobwatch searches by
+title words are also searched for "returnship", "return to work" and "reentry". No score changes.
 
 `company_kinds` and `roles` are in order of preference: a kind scores 90, 65 or 40 (first choice best) and a role
 adds +10, 0 or -10; one you leave off the list ranks last, and `any` is neutral (65 and 0). Name only one of the
