@@ -1191,6 +1191,24 @@ def test_the_theme_chosen_in_settings_is_the_one_the_panel_wears(stack, ext, pan
         page.close()
 
 
+def test_pip_is_in_the_panel_unless_jobwatch_hides_it(stack, ext, panels):
+    url = f"http://127.0.0.1:{stack.site_port}/generic.html"
+    page = open_form(stack, ext, url)
+    try:
+        panel = harness.side_panel(stack, url)
+        panels.append(panel)
+        panel.wait_for_selector("#lead .mascot", state="visible")  # the empty state's Pip
+        assert panel.is_visible("header .pip")
+        stack.server.mascot = False  # display.mascot: false in the watchlist
+        panel.reload()
+        panel.wait_for_selector("#lead .mascot", state="hidden")
+        panel.wait_for_selector("header .pip", state="hidden")
+    finally:
+        stack.server.mascot = True
+        ext.evaluate("() => chrome.storage.local.remove('mascot')")
+        page.close()
+
+
 def test_panel_states_are_captured_for_every_kind_of_page(tmp_path, pw):
     try:
         written = {p.name for p in panel_states.capture(tmp_path, playwright=pw)}

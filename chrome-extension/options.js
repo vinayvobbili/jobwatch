@@ -4,9 +4,13 @@ import { getSettings } from './lib.js';
 const result = document.getElementById('result');
 const root = document.documentElement;
 
-function say(text, ok) {
+/** The line beside the buttons; `paired`: Pip cheers under it, or looks worried (nothing while checking). */
+function say(text, ok, paired) {
   result.textContent = text;
   result.className = ok ? 'ok' : 'bad';
+  const hello = document.getElementById('hello');
+  if (paired === undefined) hello.replaceChildren();
+  else hello.replaceChildren(globalThis.JWPip.mascot(paired ? 'celebrating' : 'worried', 120));
 }
 
 // Theme (System first) and Width, remembered in the browser
@@ -54,14 +58,14 @@ document.getElementById('form').addEventListener('submit', async (e) => {
   say('Checking...', true);
   const settings = await save();
   const r = await chrome.runtime.sendMessage({ type: 'test', settings });
-  say(r.ok ? `Saved. Connected to jobwatch ${r.version}.` : `Saved, but ${r.error}`, r.ok);
+  say(r.ok ? `Saved. Connected to jobwatch ${r.version}.` : `Saved, but ${r.error}`, r.ok, r.ok);
 });
 
 document.getElementById('test').addEventListener('click', async () => {
   say('Checking...', true);
   const settings = await save();
   const r = await chrome.runtime.sendMessage({ type: 'test', settings });
-  say(r.ok ? `Connected to jobwatch ${r.version}.` : r.error, r.ok);
+  say(r.ok ? `Connected to jobwatch ${r.version}.` : r.error, r.ok, r.ok);
 });
 
 getSettings().then((s) => {

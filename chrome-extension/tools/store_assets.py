@@ -52,8 +52,10 @@ STAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
   img {{ display: block; }}
   .one img {{ border-radius: 12px; box-shadow: 0 12px 36px rgb(60 40 140 / 0.3); }}
   .split img + img {{ box-shadow: -1px 0 0 #d9dcea; }}
+  img.mark {{ position: absolute; top: 11px; right: 32px; width: 56px; height: 56px; padding: 5px; border-radius: 50%;
+              background: #fff; box-shadow: 0 8px 20px -8px rgb(30 20 90 / 0.7); }}
 </style></head><body>
-  <header><h1>{title}</h1><p>{subtitle}</p></header>
+  <header><h1>{title}</h1><p>{subtitle}</p></header><img class="mark" src="{mark}" alt="">
   <div class="shots {kind}">{images}</div>
 </body></html>"""
 
@@ -62,14 +64,15 @@ BRAND_CSS = """
   body {{ background: radial-gradient(520px 300px at 85% -10%, rgb(236 72 153 / 0.35), transparent 65%),
                       linear-gradient(135deg, #4f52e8, #9b3fe8); color: #fff;
           font: 15px/1.35 -apple-system, "Segoe UI", system-ui, sans-serif; box-sizing: border-box; }}
-  .brand img {{ box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55); }}
+  .brand img {{ background: #fff; border-radius: 50%; box-sizing: border-box;
+                box-shadow: 0 10px 24px -10px rgb(30 20 90 / 0.8); }}
   h1 {{ margin: 0; font-weight: 800; letter-spacing: -0.02em; }}
 """
 
 PROMO_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>""" + BRAND_CSS + """
   body {{ display: flex; flex-direction: column; justify-content: center; padding: 0 32px; }}
   .brand {{ display: flex; align-items: center; gap: 14px; }}
-  .brand img {{ width: 64px; height: 64px; border-radius: 14px; }}
+  .brand img {{ width: 72px; height: 72px; padding: 6px; }}
   h1 {{ font-size: 36px; }}
   p {{ margin: 18px 0 0; font-size: 17px; }}
   .never {{ margin-top: 14px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; opacity: 0.85; }}
@@ -83,7 +86,10 @@ MARQUEE_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>""" + 
   body {{ display: flex; gap: 72px; padding: 0 88px; }}
   .copy {{ flex: 1; display: flex; flex-direction: column; justify-content: center; }}
   .brand {{ display: flex; align-items: center; gap: 22px; }}
-  .brand img {{ width: 96px; height: 96px; border-radius: 20px; box-shadow: 0 0 0 3px rgb(255 255 255 / 0.55); }}
+  .brand img {{ width: 104px; height: 104px; padding: 9px; }}
+  .halo {{ position: absolute; left: 636px; bottom: 22px; width: 172px; height: 172px; border-radius: 50%;
+           display: grid; place-items: center; background: rgb(255 255 255 / 0.94);
+           box-shadow: 0 18px 40px -16px rgb(30 20 90 / 0.8); }}
   h1 {{ font-size: 64px; }}
   p {{ margin: 30px 0 0; font-size: 28px; line-height: 1.3; max-width: 640px; }}
   .shot {{ margin-top: 56px; width: {panel}px; height: {shot_h}px; object-fit: cover; object-position: top;
@@ -94,7 +100,12 @@ MARQUEE_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>""" + 
     <p>{pitch}</p>
   </div>
   <img class="shot" src="{shot}">
+  <div class="halo">{wave}</div>
 </body></html>"""
+
+# Pip's colours on a white halo (pip.css takes them from the page's theme), standing still for the picture
+PIP_COLOURS = (":root { --accent: #5457f0; --accent-2: #a14cf2; --good: #0c9468; --warn: #f59e0b; --panel-solid: #fff; "
+               "--text: #141a2e; --line: #e2e5f0; } .mascot, .mascot * { animation: none !important; }")
 
 
 def data_uri(path: Path) -> str:
@@ -105,7 +116,16 @@ def stage_html(title: str, subtitle: str, shots, size=SCREEN) -> str:
     """A caption band over one capture, or over two side by side (the form, then the side panel)."""
     images = "".join(f'<img src="{data_uri(p)}">' for p in shots)
     return STAGE.format(w=size[0], h=size[1], cap=CAPTION_H, body=size[1] - CAPTION_H, title=title,
-                        subtitle=subtitle, images=images, kind="split" if len(shots) > 1 else "one")
+                        subtitle=subtitle, images=images, kind="split" if len(shots) > 1 else "one",
+                        mark=data_uri(harness.EXTENSION_DIR / "icons" / "icon128.png"))
+
+
+def pip_art(mood: str, width: int) -> str:
+    """Pip in a pose, drawn by the extension's own copy (pip.js, pip.css), as markup for one composed image."""
+    css = (harness.EXTENSION_DIR / "pip.css").read_text(encoding="utf-8")
+    js = (harness.EXTENSION_DIR / "pip.js").read_text(encoding="utf-8")
+    return (f'<style>{css}{PIP_COLOURS}</style><div id="pip-art"></div><script>{js}</script>'
+            f'<script>document.getElementById("pip-art").append(JWPip.mascot("{mood}", {width}))</script>')
 
 
 def render(context, html: str, size, target: Path) -> Path:
@@ -128,7 +148,7 @@ def promo_small_html(icon: Path) -> str:
 
 def promo_marquee_html(icon: Path, shot: Path) -> str:
     return MARQUEE_HTML.format(w=MARQUEE[0], h=MARQUEE[1], panel=PANEL_W, shot_h=MARQUEE[1] - 56,
-                               icon=data_uri(icon), shot=data_uri(shot), pitch=PITCH)
+                               icon=data_uri(icon), shot=data_uri(shot), pitch=PITCH, wave=pip_art("waving", 140))
 
 
 def scroll_to(page, selector: str, text: str, block: str = "start") -> None:
@@ -210,7 +230,7 @@ def _capture(pw, out_dir: Path, headless: bool) -> list:
         # 4. the options page: paired with the local jobwatch
         options = stack.extension_page("options.html")
         options.emulate_media(color_scheme="light")
-        options.set_viewport_size({"width": 760, "height": 460})
+        options.set_viewport_size({"width": 760, "height": 640})  # tall enough for the whole of Pip's answer
         options.click("#test")
         options.wait_for_selector("#result.ok", timeout=10000)
         options.fill("#serverUrl", "http://127.0.0.1:8765")  # the usual address, not the fake server's random port

@@ -3,15 +3,16 @@
 > Last Updated: 2026-12-04
 
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
-(item ID `abackmpdpfflgiaccgfkababjplgolfi`; the listing shows 0.12.0, updated 2026-11-18)
+(item ID `abackmpdpfflgiaccgfkababjplgolfi`; **published: 0.13.0**, the listing updated 2026-11-26)
 
-**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.14.3**
-(`dist/jobwatch-extension-0.14.3.zip`: 0.14.2 plus "What's new (0.14.3)", Read posting keeping the pay and posted age
-a LinkedIn job page shows above the description; it replaces 0.14.2, 0.14.1 and 0.14.0, which should not be
-submitted). 0.14.2 was 0.14.1 plus "What's new (0.14.2)", yes/no boxes drawn around hidden radio buttons
+**Nothing is in review.** Every version after 0.13.0 is built but not submitted. **Prepared to submit next: 0.14.4**
+(`dist/jobwatch-extension-0.14.4.zip`: 0.14.3 plus "What's new (0.14.4)", Pip the mascot as the icon and in the panel;
+it replaces 0.14.3, 0.14.2, 0.14.1 and 0.14.0, which should not be submitted). 0.14.3 was 0.14.2 plus "What's new
+(0.14.3)", Read posting keeping the pay and posted age a LinkedIn job page shows above the description.
+0.14.2 was 0.14.1 plus "What's new (0.14.2)", yes/no boxes drawn around hidden radio buttons
 filled, legal questions answered only on a plain wording, and a recorded application keeping what was sent. 0.14.1 was 0.14.0 plus "What's new (0.14.1)", password and
 private-number fields never read. 0.14.0 was 0.13.8 plus "What's new (0.14.0)", the review without checkboxes and the Resume/CV
-card; no new permission, host or content script; regenerate screenshots 1 to 3 first). 0.13.8 was 0.13.7 plus Workday's
+card; no new permission, host or content script). 0.13.8 was 0.13.7 plus Workday's
 split dates and work experience entries. 0.13.7
 (`dist/jobwatch-extension-0.13.7.zip`, built by `python chrome-extension/tools/package.py`; it carries 0.13.2's reading postings
 by itself, with the new `alarms` and `idle` permissions, 0.13.3's fix to how a closed posting is read, 0.13.4's re-checking of
@@ -21,8 +22,8 @@ spinner with the seconds on the panel's busy buttons, 0.13.6's removed postings 
 can't be found is an answer, not a stop for the day) and the stop's list of pages with why each had no posting, on jobwatch's
 page too, and 0.13.7's quiet end for the scripts a reload or update leaves on open pages and the pay an Indeed page shows only
 in its header: no new permission, no new host, no new content script). **Not submitted: the developer approves that.** Its
-paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.14.3" below (with "What's new (0.14.3)"), and
-the developer's manual-test checklists in "Manual test checklist for 0.13.7", "Manual test checklist for 0.13.6", "Manual test
+paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.14.4" below (with "What's new (0.14.4)"), and
+the developer's manual-test checklists in "Manual test checklist for 0.14.4", "Manual test checklist for 0.13.7", "Manual test checklist for 0.13.6", "Manual test
 checklist for 0.13.5" (MyGreenhouse) and "Manual test checklist for 0.13.4".
 
 Everything the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) asks for, in the order it asks.
@@ -115,10 +116,13 @@ English
 YouTube promo: https://youtu.be/cILjM1IF4ZQ
 
 Absolute paths: `/Users/vinayvobbili/PycharmProjects/jobwatch/dist/store/` (the files above). Regenerated
-2026-11-17 from 0.12.0 (they show the redesigned panel and "paired 0.12.0"). The store takes at most five: upload
-1, 2, 3, 5 and 6, and drop 4 (pairing). All data in the images is made up (the demo server's Jordan Rivera and Initech).
-**0.14.0 changes the review panel (groups instead of checkboxes, the Resume/CV card): regenerate screenshots 1 to 3 before
-submitting it.**
+2026-12-04 from 0.14.4: Pip, jobwatch's mascot, is the store icon, sits in each screenshot's caption band and on both
+promo tiles, and the screenshots show the 0.14 review panel. The store takes at most five: upload 1, 2, 3, 5 and 6, and
+drop 4 (pairing). All data in the images is made up (the demo server's Jordan Rivera and Initech). Upload the new store
+icon with the 0.14.4 package.
+
+The toolbar icons (`icons/icon16.png` to `icon128.png`) are Pip too, drawn by `python chrome-extension/tools/make_icons.py`;
+check them at 16px with `tools/icon_sheet.py`.
 
 ### Screenshot Notes
 
@@ -137,11 +141,14 @@ leading with the page it is on. Capture them with `python chrome-extension/tools
 `panel-<form|thread|list|posting|idle>-<light|dark>-narrow.png`, the wide list panel, the not-paired state and the
 settings page. Suggested store shots, composed with `store_assets.compose` beside the page: (a) the application-form
 lead card with the Apply / Messages / Jobs tiles, (b) the LinkedIn conversation card with Draft reply, (c) the job-list
-card with Pages to read, Note jobs while I browse and the seen-while-browsing badge, (d) the dark theme. Screenshots 1 to 6
-were regenerated for 0.12.0. All data is made up (Jordan Rivera, Initech,
-Dana Whitfield).
+card with Pages to read, Note jobs while I browse and the seen-while-browsing badge, (d) the dark theme. All data is made
+up (Jordan Rivera, Initech, Dana Whitfield).
 
-## Paste blocks for 0.14.3
+## Paste blocks for 0.14.4
+
+0.14.4 changes no dashboard text block: it is 0.14.3 plus Pip, jobwatch's mascot ("What's new (0.14.4)"), with no new
+permission, host permission, content script or data type. What changes in the dashboard is the images: the store icon,
+the screenshots and the promo tiles.
 
 0.14.3 asks for no new permission, host permission or content script, and ticks no new data type. On a job page it
 already reads (Read posting and the opt-in automatic reading), it now also sends the user's own jobwatch two lines the
@@ -189,14 +196,13 @@ One block per dashboard field (Privacy practices tab; the Package tab has no Wha
 and `sidepanel.js` on 2026-12-01 (`read-posting.js`, `auto-read.js`, `auto-reader.js`, `page-bridge.js` and `background.js` again
 for 0.13.6, and with `passive.js`, `page.js` and `job-lists.js` for 0.13.7, on 2026-12-03; `page.js`, `logic.js` and
 `background.js` for 0.13.8, and with `sidepanel.js` for 0.14.0, on 2026-12-04). What is submitted is exactly
-`dist/jobwatch-extension-0.14.3.zip`
+`dist/jobwatch-extension-0.14.4.zip`
 (`python chrome-extension/tools/package.py`; `logic.js` and `page.js` again for 0.14.1, with `background.js` and
-`sidepanel.js` for 0.14.2, and `read-posting.js`, `auto-reader.js` and `background.js` for 0.14.3). **Order of submissions:** 0.13.0 is in review; 0.13.1 waits on it (its own notes are
-not in this file); 0.13.2 and 0.13.3 were prepared but never submitted and 0.13.4 replaces them (0.13.4 is 0.13.2 plus the
-closed-posting fix and the re-check below, **no new permission, host permission or content script**); 0.13.4 is built on top of
-all of them and is submitted only after 0.13.0 is approved, so these blocks are the full set for the dashboard and their changes
-from the live 0.12.0 are 0.13.0's plus 0.13.2's. The developer's manual-test checklist for 0.13.4 is under "Manual test checklist
-for 0.13.4", after the blocks.
+`sidepanel.js` for 0.14.2, `read-posting.js`, `auto-reader.js` and `background.js` for 0.14.3, and `background.js`,
+`sidepanel.js`, `options.js`, `look.js` and the new `pip.js` for 0.14.4). **Order of submissions:** 0.13.0 is published;
+0.13.1 to 0.14.3 were never submitted and 0.14.4 carries all of them, so these blocks are the full set for the dashboard.
+Their changes from the published 0.13.0 include 0.13.2's two permissions, `alarms` and `idle`. The developer's manual-test
+checklists are after the blocks.
 
 0.13.4 makes automatic reading (0.13.2) also **re-check** the LinkedIn and Indeed jobs the user already has, for a posting taken
 down, because jobwatch's own daily check cannot read those pages. In the same slow, capped, opt-in way and from the same daily
@@ -218,7 +224,7 @@ reads LinkedIn and Indeed job pages by itself, slowly and a few a day, for jobs 
 reuses `read-posting.js` and `page-bridge.js`); a test guards the permissions list. Changed blocks: Single purpose, `alarms` and
 `idle` (new), tabs, the host permission box, the content-script justification, What's new.
 
-0.13.0's changes from the live 0.12.0 (already in review):
+0.13.0's changes from 0.12.0 (published with 0.13.0):
 - Single purpose: adds Ladders lists, and ATS check / Cover letter (in the code since 0.12.0's release, never submitted).
 - Justification: activeTab: adds the Ladders list (the one place the list reader runs on activeTab alone).
 - Justification: scripting: adds the Ladders list reader, and the one in-page function that fills an empty cover letter box.
@@ -242,7 +248,9 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
 
-### What's new (next version, not yet versioned)
+### What's new (0.14.4)
+
+New look: Pip, jobwatch's mascot, is the toolbar icon and sits in the panel and on the options page: reading a page, waiting when there is nothing to do, asleep when jobwatch isn't running, worried when something fails and celebrating when a form is filled or an application recorded. With a newer jobwatch, hiding Pip there (display.mascot: false) hides it in the panel and options page too; the toolbar icon stays. No new permission or site access, and nothing new is sent.
 
 Changed: ATS check and the Resume/CV card show the keyword figure as "7 of 12 real keywords in the resume" instead of a percentage, since no applicant tracking system has a keyword score to pass, and they count only the posting's real keywords (an any-of list once; a lab's or team's name, or a word you told jobwatch is no requirement, not at all). When some missing keywords are ones your facts show, or ones only you can confirm, the panel says how many and points to the job's Keyword pass in jobwatch to decide on them. No new permission or site access, and nothing new is sent: the figures come from your own jobwatch's answer to the same ATS check.
 
@@ -386,7 +394,7 @@ Why, if a reviewer asks: PII and Health come from the user's own jobwatch and ar
 
 ### What's new (0.13.0)
 
-The dashboard has no "What's new" field (checked 2026-11-17); this text is for the GitHub release notes and, if you want it, the listing description, not a paste block. It covers the live 0.12.0 and what has changed in the extension since (Read posting, ATS check and Cover letter, the popup panel, Draft reply fixes, Ladders). Only what a user of the extension sees:
+The dashboard has no "What's new" field (checked 2026-11-17); this text is for the GitHub release notes and, if you want it, the listing description, not a paste block. It covers 0.12.0 and what had changed in the extension since (Read posting, ATS check and Cover letter, the popup panel, Draft reply fixes, Ladders). Only what a user of the extension sees:
 
 New: Read the jobs on this list now works on Ladders ("Recommended Jobs" and searches on theladders.com), a page at a time like Indeed, up to the number of pages you set. It reads the same job cards (number, title, company, place, pay, how long ago it was posted, and the job's page address on Ladders, which your jobwatch keeps only as a reference: you apply on the company's own site). The extension reads Ladders only on the tab where you click its icon and only when you press the button, and "Note jobs while I browse" is not offered there. It needs the newest jobwatch (`pip install -U jobwatch`); with an older one the panel says so instead of offering the button.
 
@@ -415,6 +423,17 @@ New: ATS check and Cover letter, on a job's page. ATS check shows which of the p
 ### What's new (0.10.0, live)
 
 New: import the jobs from a LinkedIn or Indeed list into your own jobwatch. Press "Read the jobs on this list" on a list you have open, or tick "Note jobs while I browse" in the side panel (it is off by default) and import the jobs noted while you browsed. The jobs go only to the jobwatch on your own computer. Also: one side panel per tab, and list imports can run in several tabs at once. This version adds LinkedIn and Indeed (job-list pages) as a site the extension runs on; the privacy policy is updated.
+
+## Manual test checklist for 0.14.4
+
+For the developer, before submitting 0.14.4 (the earlier checklists below still apply to what they cover):
+1. In chrome://extensions, reload the unpacked build: Pip is the toolbar icon and reads clearly at that size. Open the
+   panel on a made-up or throwaway application page, press Fill this application, then Fill: Pip reads while it scans and
+   cheers once everything is filled. Do not press the form's Submit.
+2. Quit jobwatch and open the panel again: Pip is asleep and the panel says jobwatch is needed. Start it, press Check
+   again, and the page's actions come back.
+3. On the options page, press Test: Pip celebrates; with a wrong token it looks worried.
+4. Switch the theme to Dark and look at the panel and the options page once.
 
 ## Manual test checklist for 0.13.7
 
@@ -607,6 +626,7 @@ The extension fills job application forms from the jobwatch app, which runs on t
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 0.14.4 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.4.zip`, replacing 0.14.3. Pip, jobwatch's mascot: new toolbar and store icons (`tools/make_icons.py`), the page's own drawing copied into `pip.js` and `pip.css` (`tools/make_pip.py`) for the panel and options page, new store images. `/ext/ping`'s `mascot` (from the user's own jobwatch) hides it, kept in `chrome.storage.local`. Importing the jobs seen while browsing now shows a spinner with the seconds. **No new permission, host permission or content script.** | Ready to submit (not submitted) |
 | 0.14.3 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.3.zip`, replacing 0.14.2. `read-posting.js` reads the pay chip and posted age a LinkedIn job page shows above its description (`topCard`) and sends them as `pay` and `posted` on `/ext/posting` (`background.js`, `auto-reader.js`); an older jobwatch ignores them. **No new permission, host permission or content script.** | Ready to submit (not submitted) |
 | 0.14.2 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.2.zip`, replacing 0.14.1. `page.js` reads radio buttons and checkboxes drawn as `role="radio"` boxes around an input hidden from screen readers, and radio groups with no input; `readLegal` (`logic.js`) answers a work authorization or sponsorship question only on a plain wording; a submit keeps every answered field but the voluntary ones, across a form's steps, with the resume and cover letter attached (`background.js`, `page.js`); the panel lists required and legal questions left blank and shows what was recorded. Needs a jobwatch that takes `files` on `/ext/submitted` for the files (an older one records as before). **No new permission, host permission or content script.** | Ready to submit (not submitted) |
 | 0.14.1 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.1.zip`, replacing 0.14.0. Security fix: `isSecretField` (`logic.js`) keeps password, one-time-code, security-answer, social security and card fields out of every scan (`page.js`) and out of past-answer matches. No manifest change but the version. | Ready to submit (not submitted) |
@@ -615,8 +635,8 @@ The extension fills job application forms from the jobwatch app, which runs on t
 | 0.13.5 | 2026-12-01 (prepared) | Upload: `dist/jobwatch-extension-0.13.5.zip` (`python chrome-extension/tools/package.py`), on top of 0.13.4. MyGreenhouse (my.greenhouse.io) for Read the jobs on this list: its "Recommended jobs", job search and Applications page (`job-lists.js`: job and application card readers, the list's own scroll container scrolled to load the rest; `listMode`, `LIST_SITES` and `LIST_FEATURE` in `logic.js`; the panel's Applications view with an "Add N as applied" button, `addApplications` in `background.js` calling the new `POST /ext/add-applications`). Reached through activeTab like Ladders: **no new permission, host permission or content script**, no `greenhouse` in the manifest (a test guards it). The panel offers it only to a jobwatch that lists `list-mygreenhouse` in `/ext/ping`. Data types and certifications unchanged; `PRIVACY.md` names MyGreenhouse. Not tried against the real signed-in site's job-search and dashboard cards (the Applications page's structure was read from the real page; the manual checklist is "Manual test checklist for 0.13.5"). Also in 0.13.5, still **no new permission**: when automatic reading stops for a sign-in or security check, `auto-reader.js` leaves that tab open and records its id in `chrome.storage.session` (`autoReadKept`, one per site); the panel's "Open the tab" (`autoReadOpenTab`, from the extension's own pages only) focuses it with `tabs.update` and `windows.update`; Resume or the next day closes it with `tabs.remove` only if the id matches and its address (read through the existing `tabs` permission) is still on that site. The panel's busy buttons show the existing spinner and a seconds counter. | Prepared (not submitted; the developer approves) |
 | 0.13.3 | 2026-11-28 (prepared) | Upload: `dist/jobwatch-extension-0.13.3.zip`, replacing 0.13.2 (never submitted; everything in its row below is in 0.13.3). Closed postings: Read posting reads the page's top card as well as its text and sends the notice's words with `closed: true` (`closed_text`); one list of wordings shared with jobwatch's server; an open-looking page is read once more after 0.8 s for a notice drawn late; the page bridge passes `not_scored`, `scoring` and `reopened` on to jobwatch's page, which showed "scoring it now" for a posting the server had found closed. **No new permission, host permission or content script.** | prepared |
 | 0.13.2 | 2026-11-28 (prepared) | Upload: `dist/jobwatch-extension-0.13.2.zip` (after 0.13.0 is approved; 0.13.1 is separate). Read postings automatically (`auto-read.js` scheduler, `auto-reader.js` service-worker loop, `/ext/read-queue` and `/ext/read-report`, a status line with Pause / Resume / Off in the side panel and on jobwatch's Today, a kill switch on the options page; off by default, opt-in in jobwatch's Settings). **New permissions: `alarms`, `idle`.** No new host permission, no new content script. Limits: one job at a time, a random 2 to 3 minute pause, 25 a day per site and 50 in all, stops for the day at the first sign of trouble. Data types and certifications unchanged; `PRIVACY.md` has a new paragraph. Not yet tried against real LinkedIn or Indeed (the developer's manual checklist is in "Manual test checklist for 0.13.2"). | Prepared (not submitted; waits for 0.13.0) |
-| 0.13.0 | 2026-11-25 (prepared) | Upload: `dist/jobwatch-extension-0.13.0.zip` (built with `python chrome-extension/tools/package.py`; 81,098 bytes, 21 files, nothing else is in it). Ladders lists for Read the jobs on this list (`job-lists.js` already read Ladders; the panel, `listMode` in `logic.js` and the service worker now offer it, reached through activeTab: **no new permission and no new host**, no `theladders.com` in the manifest; the panel offers it only to a jobwatch that lists `list-ladders` in `/ext/ping`). Also in this version, never submitted before: Read posting (`read-posting.js` on the LinkedIn/Indeed content-script entry, `page-bridge.js` on the local addresses, a background tab, the capability `ping`, and a fallback for an older extension), ATS check and Cover letter, the panel as a popup window for installed web apps, Draft reply (frames, shadow roots, InMail, message bubble). Permissions and `host_permissions` are the same as 0.12.0; the content scripts changed (see "Paste blocks for 0.13.0"). The privacy practices answers (data types, certifications) are unchanged; the privacy policy (`PRIVACY.md`) now names Ladders. | Ready to submit (not submitted) |
-| 0.12.0 | 2026-11-17 (submitted), live 2026-11-18 | Covers 0.11.0 (below), which was never submitted. Upload: `dist/jobwatch-extension-0.12.0.zip` (65,245 bytes, 19 files). Side panel redesign: a lead card chosen from the tab's address and title (`pageContext` in `logic.js`) with the page's one action, every action as a dimmable tile in Apply / Messages / Jobs groups, a paired-status chip in the header, and a System / Light / Dark theme kept in `chrome.storage.local` and set on the options page (`look.js`). Same buttons, same messages to the service worker, no new permission (the `tabs` permission already gave the tab title; it is used only to read a company, role or conversation name for the card, and is never sent anywhere). Draft reply: reads the one open LinkedIn conversation when the user presses the button, shows jobwatch's draft with warnings and "check this" notes and whether it was written on this computer, and types it into the message box (never presses Send). Adds Personal communications to the data-use ticks and the privacy policy's LinkedIn messages paragraph. Also in 0.12.0: the side panel shows a spinner with elapsed seconds while a draft or import runs, and the project's fonts; Draft reply finds the open thread on the current LinkedIn page, says when your message is last and offers a follow-up; list-import fixes (the board lookups have a time budget, the extension keeps its worker alive and says what to do when jobwatch doesn't answer). No new permission. Built and tested against a demo page only (`demo/linkedin-messages.html`), not yet against the real LinkedIn. | Published (listing shows 0.12.0, updated 2026-11-18) |
+| 0.13.0 | 2026-11-25 (prepared) | Upload: `dist/jobwatch-extension-0.13.0.zip` (built with `python chrome-extension/tools/package.py`; 81,098 bytes, 21 files, nothing else is in it). Ladders lists for Read the jobs on this list (`job-lists.js` already read Ladders; the panel, `listMode` in `logic.js` and the service worker now offer it, reached through activeTab: **no new permission and no new host**, no `theladders.com` in the manifest; the panel offers it only to a jobwatch that lists `list-ladders` in `/ext/ping`). Also in this version, first submitted with it: Read posting (`read-posting.js` on the LinkedIn/Indeed content-script entry, `page-bridge.js` on the local addresses, a background tab, the capability `ping`, and a fallback for an older extension), ATS check and Cover letter, the panel as a popup window for installed web apps, Draft reply (frames, shadow roots, InMail, message bubble). Permissions and `host_permissions` are the same as 0.12.0; the content scripts changed (see "Paste blocks for 0.13.0"). The privacy practices answers (data types, certifications) are unchanged; the privacy policy (`PRIVACY.md`) now names Ladders. | Published (listing shows 0.13.0, updated 2026-11-26) |
+| 0.12.0 | 2026-11-17 (submitted), live 2026-11-18 | Covers 0.11.0 (below), which was never submitted. Upload: `dist/jobwatch-extension-0.12.0.zip` (65,245 bytes, 19 files). Side panel redesign: a lead card chosen from the tab's address and title (`pageContext` in `logic.js`) with the page's one action, every action as a dimmable tile in Apply / Messages / Jobs groups, a paired-status chip in the header, and a System / Light / Dark theme kept in `chrome.storage.local` and set on the options page (`look.js`). Same buttons, same messages to the service worker, no new permission (the `tabs` permission already gave the tab title; it is used only to read a company, role or conversation name for the card, and is never sent anywhere). Draft reply: reads the one open LinkedIn conversation when the user presses the button, shows jobwatch's draft with warnings and "check this" notes and whether it was written on this computer, and types it into the message box (never presses Send). Adds Personal communications to the data-use ticks and the privacy policy's LinkedIn messages paragraph. Also in 0.12.0: the side panel shows a spinner with elapsed seconds while a draft or import runs, and the project's fonts; Draft reply finds the open thread on the current LinkedIn page, says when your message is last and offers a follow-up; list-import fixes (the board lookups have a time budget, the extension keeps its worker alive and says what to do when jobwatch doesn't answer). No new permission. Built and tested against a demo page only (`demo/linkedin-messages.html`), not yet against the real LinkedIn. | Published (2026-11-18, replaced by 0.13.0) |
 | 0.11.0 | | Never submitted; folded into 0.12.0. List import reads the card's visible title, and drops LinkedIn's screen-reader text ("Selected, ...", the title said twice) from titles; the import summary shows jobwatch's own coverage and says when a list was imported before. Setup text (side panel, options page, README) says to run `jobwatch`, which now opens the app. | not submitted |
 | 0.10.0 | | Passive mode and list import for LinkedIn and Indeed job lists (adds the LinkedIn/Indeed content script), one side panel per tab, list imports run in parallel (one per tab). LinkedIn/Indeed list import, passive mode off by default, one side panel per tab, parallel list imports. New promo video: https://youtu.be/cILjM1IF4ZQ. Upload: `dist/jobwatch-extension-0.10.0.zip`. Paste blocks and screenshots 5 and 6 ready; submitted for review 2026-11-14. | Published (live, nothing pending as of 2026-11-17) |
 | 0.9.0 | 2026-11-10 | First submission: fills Greenhouse, Lever and Ashby forms from details and earlier answers, drafts, resume attach, records the application, LinkedIn Apply handoff. | Published |
@@ -643,7 +663,9 @@ Fill in the 0.10.0 date from the dashboard. The 0.9.0 date is the listing's "Upd
   Settings (which shows the limits and a warning that LinkedIn may restrict accounts that look automated), is slow and capped
   (one job at a time, a random 2 to 3 minutes apart, 25 a day per site, 50 in all), stops for the day at the first sign of
   trouble and has a kill switch; text goes only to the user's local jobwatch. Test instructions step 9 shows where it is.
-- 0.13.0 prepared 2026-11-25, not yet submitted. Notes to the reviewer, if the dashboard has a field for them (the test
+- 0.14.4 prepared 2026-12-04: Pip the mascot (icons, panel, options page, store images). No manifest change but the
+  version. Not submitted: the developer approves that.
+- 0.13.0 prepared 2026-11-25; published (listing updated 2026-11-26). Notes to the reviewer, if the dashboard has a field for them (the test
   instructions above are the field for this): the extension's permissions and host permissions are unchanged; since 0.12.0
   it adds two content-script entries (`read-posting.js` on LinkedIn/Indeed, acting only on a page jobwatch opened with
   `#jobwatch-read`; `page-bridge.js` on local addresses, passing one request to the service worker, which refuses any

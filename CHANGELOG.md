@@ -7,6 +7,10 @@
   asks them together ("Or asked as ...") over that answer, keeps a sentence only one of them had, and prints what it
   put together, the time saved and the sentences to check. `--club-judge` also asks the local model server on your
   computer about answers told again in other words; `--no-club` reads everything.
+- New: **Pip in the browser extension** (0.14.4): the toolbar and store icons, the side panel and the options page,
+  where it reads, waits, dozes while jobwatch isn't running, worries and celebrates. Hiding the mascot in jobwatch
+  hides it there too (`/ext/ping` says so).
+- Fixed: a YAML mistake in the watchlist left every call from the extension without an answer.
 - Fixed: **a "Remote" job whose only office is remote in another country passed a US remote filter** ("Remote" with
   the office "Remote Canada"). A bare "Remote" whose other places all name another country is remote there.
   `scripts/remote_abroad.py` counts the stored jobs this changes.

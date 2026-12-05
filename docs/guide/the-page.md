@@ -110,7 +110,8 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   new jobs a check found, or a save done or failed. The line comes from what that tab already shows, so it asks for
   nothing more, changes when the page does, and moves nothing as it comes and goes. With reduced motion, Pip stands
   still and the bubble simply shows and hides. For a quieter page, **Settings → Today & display → Mascot → Hide** (or
-  `display: {mascot: false}` in the watchlist) takes it away everywhere.
+  `display: {mascot: false}` in the watchlist) takes it away everywhere, the browser extension's panel and options page
+  included (its toolbar icon stays).
 - **Click Pip** (or focus it and press Enter) for a trick with a cheerful line, and a soft chirp, coo or trill that
   goes with it. Quick clicks go from a giggle to dizzy to "back to work", and one new sound cuts the last, so they
   never pile up. The sounds are made in your browser as they play (no files, nothing fetched), and only ever on a

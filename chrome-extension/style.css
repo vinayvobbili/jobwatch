@@ -1,7 +1,7 @@
 /* jobwatch's look (jobwatch/static/index.html): violet gradient, soft glows, light and dark following the system. */
 :root {
   --bg: #f3f4fa; --glow-1: rgba(99, 102, 241, .16); --glow-2: rgba(236, 72, 153, .09);
-  --panel: rgba(255, 255, 255, .9); --text: #141a2e; --muted: #626a84; --line: #e2e5f0;
+  --panel: rgba(255, 255, 255, .9); --panel-solid: #fff; --text: #141a2e; --muted: #626a84; --line: #e2e5f0;
   --accent: #5457f0; --accent-2: #a14cf2; --soft: rgba(84, 87, 240, .1);
   --good: #0c9468; --warn: #c26d00; --bad: #d83450; --chip: #eef0f8;
   --grad: linear-gradient(135deg, #5a5cf2, #a24af0);
@@ -11,7 +11,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0a0d16; --glow-1: rgba(99, 102, 241, .2); --glow-2: rgba(192, 80, 240, .1);
-    --panel: rgba(21, 25, 38, .88); --text: #e9ebf5; --muted: #8f97b2; --line: #252a3b;
+    --panel: rgba(21, 25, 38, .88); --panel-solid: #151926; --text: #e9ebf5; --muted: #8f97b2; --line: #252a3b;
     --accent: #8d8fff; --accent-2: #c77dff; --soft: rgba(141, 143, 255, .14);
     --good: #3ddc97; --warn: #fbbf24; --bad: #ff7a93; --chip: #1e2333;
     color-scheme: dark;
@@ -19,7 +19,7 @@
 }
 :root[data-theme="dark"] {
   --bg: #0a0d16; --glow-1: rgba(99, 102, 241, .2); --glow-2: rgba(192, 80, 240, .1);
-  --panel: rgba(21, 25, 38, .88); --text: #e9ebf5; --muted: #8f97b2; --line: #252a3b;
+  --panel: rgba(21, 25, 38, .88); --panel-solid: #151926; --text: #e9ebf5; --muted: #8f97b2; --line: #252a3b;
   --accent: #8d8fff; --accent-2: #c77dff; --soft: rgba(141, 143, 255, .14);
   --good: #3ddc97; --warn: #fbbf24; --bad: #ff7a93; --chip: #1e2333;
   color-scheme: dark;
@@ -37,6 +37,14 @@ a { color: var(--accent); }
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 button { font: inherit; cursor: pointer; }
+/* Pip (pip.js, coloured by pip.css): the head by the wordmark, and a pose in the empty and success states */
+.pip { flex: none; display: block; filter: drop-shadow(0 4px 7px rgba(110, 70, 240, .35)); }
+.empty > .mascot { margin: 0 auto 8px; }
+.pipnote {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--panel); font-size: 12.5px; font-weight: 600; text-align: left; animation: rise .35s both;
+}
+.pipnote .mascot { flex: none; }
 .go {
   background: var(--grad); color: #fff; border: 0; border-radius: 10px; padding: 8px 16px; font-weight: 700;
   box-shadow: 0 8px 18px -10px rgba(110, 70, 240, .8); transition: transform .15s, filter .15s;

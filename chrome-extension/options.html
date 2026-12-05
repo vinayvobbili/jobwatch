@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>jobwatch settings</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="pip.css" />
     <style>
       main { max-width: 600px; margin: 28px auto; padding: 0 16px; }
       :root[data-width="wide"] main { max-width: 900px; }
@@ -28,7 +29,9 @@
       #result { margin-left: 4px; font-size: 13px; }
       #result.ok { color: var(--good); } #result.bad { color: var(--bad); }
       .top { display: flex; align-items: flex-start; gap: 12px; }
-      .top > div:first-child { flex: 1; }
+      .top > div { flex: none; }
+      .top > .words { flex: 1; }
+      #hello .mascot { margin: 10px auto 0; }
       .look { display: flex; gap: 8px; } .look select { width: auto; }
       label.inline { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
       label.inline input { width: auto; accent-color: var(--accent); }
@@ -39,7 +42,8 @@
   <body>
     <main>
       <div class="top">
-        <div>
+        <img class="pip" src="icons/icon128.png" width="64" height="64" alt="Pip, the jobwatch mascot" />
+        <div class="words">
           <h1 class="brand">jobwatch application filler</h1>
           <p class="lead">
             Fill the basics with Simplify or Chrome autofill, then jobwatch fills the rest: answers from your earlier
@@ -65,6 +69,7 @@
           <button class="ghost" id="test" type="button">Test</button>
           <span id="result"></span>
         </div>
+        <div id="hello"></div>
       </form>
 
       <section class="card" id="auto-read">
@@ -100,6 +105,7 @@
     <script src="logic.js"></script>
     <script src="auto-read.js"></script>
     <script src="look.js"></script>
+    <script src="pip.js"></script>
     <script type="module" src="options.js"></script>
   </body>
 </html>

@@ -5,6 +5,7 @@ import re
 import struct
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ import pytest
 EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
 sys.path.insert(0, str(EXT / "tools"))
 import make_icons  # noqa: E402
+import make_pip  # noqa: E402
 import package  # noqa: E402
 import store_assets  # noqa: E402
 
@@ -150,7 +152,26 @@ def test_the_committed_icons_are_the_ones_the_tool_draws():
     for size in make_icons.SIZES:
         png = (EXT / "icons" / f"icon{size}.png").read_bytes()
         assert struct.unpack(">II", png[16:24]) == (size, size)
-        assert png == make_icons.render_png(size)
+        assert _pixels(png) == _pixels(make_icons.render_png(size))
+
+
+def _pixels(png: bytes) -> bytes:
+    """The rows inside one of the tool's PNGs (one IDAT chunk): zlib builds differ in how they compress them."""
+    at = png.index(b"IDAT")
+    return zlib.decompress(png[at + 4:at + 4 + struct.unpack(">I", png[at - 4:at])[0]])
+
+
+def test_pip_can_be_copied_from_the_page_and_has_every_pose_the_extension_asks_for():
+    fresh = make_pip.build()  # fails if the page moved the drawing from where the tool looks
+    shipped = (EXT / "pip.js").read_text(encoding="utf-8")
+    asked = set()
+    for name in ("sidepanel.js", "options.js"):
+        source = (EXT / name).read_text(encoding="utf-8")
+        for call in re.findall(r"(?:\bpip|pipNote|JWPip\.mascot)\(([^()]*?'[a-z]+'[^()]*)", source):
+            asked |= set(re.findall(r"'([a-z]+)'", call.split(",")[0]))
+    assert {"waving", "dozing", "celebrating", "worried", "reading"} <= asked
+    for mood in asked:
+        assert f"\n  {mood}: {{" in shipped and f"\n  {mood}: {{" in fresh["pip.js"], mood
 
 
 def test_the_e2e_tests_wait_with_functions_not_expression_strings():

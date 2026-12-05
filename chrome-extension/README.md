@@ -200,10 +200,14 @@ auto-reader.js      the service worker's auto-read loop (alarms, idle, one inact
 reply.js            injected by Draft reply only: reads the one open LinkedIn conversation, types the draft into its box (never presses Send)
                     (ATS check and Cover letter inject no new script: the cover letter box is found with logic.js + page.js, and filled only on its own press)
 sidepanel.*         the review panel in Chrome's side panel: pairing status, the lead card and action tiles for the page, scan, rows, fill, drafts, results
-look.js             the System / Light / Dark theme (set on the options page) for the panel and the options page
+look.js             the System / Light / Dark theme (set on the options page) for the panel and the options page, and
+                    whether Pip is shown (jobwatch's display.mascot)
+pip.js, pip.css     Pip, jobwatch's mascot: the page's own drawing, written by tools/make_pip.py (don't edit)
 options.*           the options page (server, token, theme and width)
 demo/               fixture forms imitating Greenhouse, Lever and Ashby, and a generic one
-tools/              make_icons.py, package.py (store zip), fake_server.py (API.md stand-in), harness.py (Playwright),
+tools/              make_icons.py (Pip as the toolbar icon), icon_sheet.py (the icons on a light and a dark toolbar),
+                    make_pip.py, package.py (store zip), store_assets.py (store images), panel_states.py (the panel's
+                    screens, light and dark), fake_server.py (API.md stand-in), harness.py (Playwright),
                     live_check.py (what the extension makes of a real form; reads only, never fills or submits)
 API.md              the contract with jobwatch's local server
 ```

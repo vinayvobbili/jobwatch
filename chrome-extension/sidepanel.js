@@ -56,6 +56,11 @@
     setTimeout(() => t.isConnected && t.remove(), 7000);
   }
 
+  // Pip, the mascot, in a pose (pip.js); look.js hides it when jobwatch says so, and what it stands beside stays
+  const pip = (mood, width) => globalThis.JWPip.mascot(mood, width);
+  const pipNote = (mood, text) => h('div', { class: 'pipnote', role: 'status' }, pip(mood, 62), h('span', { textContent: text }));
+  let wentWrong = ''; // the last failure's words: shown on the home view with a worried Pip
+
   function view(...body) {
     stopWorking(); // any new view ends the elapsed counter of the one it replaces
     homeShown = null; // home() sets it again after drawing itself
@@ -69,7 +74,7 @@
     workingTimer = null;
   }
   function showWorking(message, ...more) {
-    view(h('div', { class: 'empty' },
+    view(h('div', { class: 'empty' }, pip('reading', 118),
       h('div', { class: 'msg working' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', { textContent: message }),
         h('span', { id: 'elapsed', class: 'elapsed', textContent: JW.elapsedLabel(0) })),
       ...more));
@@ -291,6 +296,7 @@
       h('h2', { textContent: ctx.heading }),
       ctx.detail ? h('div', { class: 'detail', textContent: ctx.detail }) : null,
       WHY[ctx.kind] ? h('div', { class: 'why', textContent: WHY[ctx.kind] }) : null,
+      ctx.kind === 'idle' ? pip('waving', 112) : null, // nothing to do on this page: the empty state is Pip's
       oldList ? h('div', { id: 'list-old', class: 'why', textContent: `This jobwatch is too old to read ${JW.LIST_SITES[ctx.list]} lists. Update jobwatch (pip install -U jobwatch), then reopen this panel.` }) : null,
       offered ? h('button', { id: 'lead-go', class: 'go', textContent: label, onclick: action[1], disabled: ctx.primary === 'import-list' && importing }) : null,
       ctx.kind === 'list' && features.includes('import-list') && !oldList ? listOptions(ctx.list) : null,
@@ -309,7 +315,9 @@
     if (busy || mine !== homeToken) return; // the person pressed something, or the page changed again, while this was reading the page
     const cards = [leadCard(ctx, tab, importing), ...tileGroups(ctx, tab, seen, importing),
       features.includes('auto-read') ? autoReadCard() : null];
-    view(h('div', { class: 'scroll' }, h('div', { class: 'empty home' }, message ? h('div', { class: 'msg', textContent: message }) : null, cards)));
+    const said = !message ? null : message === wentWrong
+      ? h('div', { class: 'msg oops' }, pip('worried', 54), h('span', { textContent: message })) : h('div', { class: 'msg', textContent: message });
+    view(h('div', { class: 'scroll' }, h('div', { class: 'empty home' }, said, cards)));
     homeShown = message || '';
   }
 
@@ -321,7 +329,7 @@
     $('where').textContent = '';
     if (!ready) {
       homeShown = null;
-      view(h('div', { class: 'empty' }, h('div', { textContent: 'Nothing to fill from until jobwatch is running.' }),
+      view(h('div', { class: 'empty' }, pip('dozing', 150), h('div', { textContent: 'Nothing to fill from until jobwatch is running.' }),
         h('button', { id: 'recheck', class: 'ghost', textContent: 'Check again', onclick: async () => { if (await checkPairing()) idle(text); } })));
       return;
     }
@@ -329,13 +337,14 @@
   }
 
   function failed(message) {
+    wentWrong = message;
     home(message);
   }
 
   /** What the posting action did, with a link to the job on jobwatch's page. */
   function posted(r) {
     $('where').textContent = `${r.title} at ${r.company}`;
-    view(h('div', { class: 'empty done' }, h('div', { class: 'msg good', textContent: r.said + '.' }),
+    view(h('div', { class: 'empty done' }, pip('celebrating', 160), h('div', { class: 'msg good', textContent: r.said + '.' }),
       h('a', { class: 'go linkbtn', href: r.link, target: '_blank', rel: 'noopener', textContent: 'See it in jobwatch' }),
       h('div', { class: 'msg small', textContent: r.has_text ? '' : 'Press Apply on the company\'s site, then use "Save this posting to jobwatch" on its page.' })));
   }
@@ -515,7 +524,7 @@
 
   /** LinkedIn's Apply button was pressed: the company's site opens in a new tab, and jobwatch follows it there. */
   function opened() {
-    view(h('div', { class: 'empty' }, h('div', { class: 'msg good', textContent: "Opening the company's posting in a new tab." }),
+    view(h('div', { class: 'empty' }, pip('eager', 150), h('div', { class: 'msg good', textContent: "Opening the company's posting in a new tab." }),
       h('div', { class: 'msg small', textContent: 'jobwatch fills the job in when that page has loaded, if it is a job site it can read. If not, use "Save this posting to jobwatch" on that page.' })));
   }
 
@@ -908,8 +917,10 @@
     const boards = (r.unwatched || []).map((b) => h('div', { class: 'row' },
       h('div', { class: 'q', textContent: `${b.company}: ${b.jobs} job${b.jobs === 1 ? '' : 's'}` }),
       h('div', { class: 'meta', textContent: `Board ${b.entry} isn't on your watchlist.` })));
+    const added = (r.added || []).length;
     view(h('div', { class: 'scroll' },
-      r.stopped ? h('div', { class: 'note', textContent: r.stopped }) : null,
+      r.stopped ? h('div', { class: 'note', textContent: r.stopped }) : pipNote(added ? 'celebrating' : 'relaxed',
+        added ? `${added} new job${added === 1 ? '' : 's'} in jobwatch!` : 'All read. Here is how it compares with jobwatch.'),
       h('div', { class: 'rows' }, sites),
       unplaced.length ? h('div', { class: 'note', textContent: "Couldn't place these on their company's board. They're tracked from the list; watch the company's board in jobwatch and they're filled in." }) : null,
       unplaced.length ? h('div', { class: 'rows' }, unplaced) : null,
@@ -976,8 +987,8 @@
   async function importSeen() {
     if (busy) return;
     busy = true;
-    view(h('div', { class: 'empty' }, h('div', { class: 'msg', textContent: 'Sending the jobs you saw to jobwatch...' }),
-      h('div', { class: 'msg small', textContent: 'Looking for each on its company\'s own board. This can take a few minutes.' })));
+    showWorking('Sending the jobs you saw to jobwatch...',
+      h('div', { class: 'msg small', textContent: 'Looking for each on its company\'s own board. This can take a few minutes.' }));
     const r = await send({ type: 'importPassive' });
     busy = false;
     if (!r.ok) return failed(r.error);
@@ -1022,6 +1033,11 @@
     for (const it of chosen) it.result = byId.get(it.id) || null;
     const ok = r.results.filter((x) => x.ok).length;
     render();
+    const list = document.querySelector('#view .scroll');
+    if (list && chosen.length && ok === chosen.length) {
+      list.prepend(pipNote('cheering', 'Filled! Read the form through, then Submit is yours to press.'));
+      list.scrollTop = 0;
+    }
     const waiting = resumeItem() && state.res && state.res.build === 'running' ? ' The resume is still being built: press Fill again when it is ready.' : '';
     const blank = JW.leftBlank(state.items).length;
     const yours = blank ? ` ${blank} left blank for you: see the top of the list.` : '';
@@ -1038,10 +1054,11 @@
     box.hidden = !(lines && lines.length);
     if (box.hidden) return box.replaceChildren();
     if ($('blanks')) $('blanks').hidden = true; // the form has gone: the card says what was still empty on it
+    document.querySelector('#view .scroll > .pipnote')?.remove(); // and "Submit is yours to press" has been done
     const [head, ...rest] = lines;
     const close = () => { chrome.storage.session.remove(recordedKey()); recordedCard(null); };
     box.replaceChildren(
-      h('div', { class: 'top' }, h('span', { class: 'tick', 'aria-hidden': 'true', textContent: '✓' }), h('div', { class: 'q', textContent: head }),
+      h('div', { class: 'top' }, h('span', { class: 'tick', 'aria-hidden': 'true', textContent: '✓' }), pip('celebrating', 56), h('div', { class: 'q', textContent: head }),
         h('button', { id: 'recorded-close', class: 'link', textContent: 'Close', onclick: close })),
       h('ul', {}, rest.map((line) => h('li', { class: /^(Required and still empty|Resume: the form had|No resume)/.test(line) ? 'warn' : '', textContent: line }))));
   }

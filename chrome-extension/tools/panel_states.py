@@ -101,17 +101,24 @@ def capture(out_dir: Path, headless: bool = True, playwright=None) -> list[Path]
         panel.set_viewport_size({"width": NARROW, "height": 420})
         panel.wait_for_selector("#pair.warn", timeout=20000)
         panel.wait_for_timeout(500)
-        panel.screenshot(path=str(out_dir / "panel-not-paired-light-narrow.png"))
-        written.append(out_dir / "panel-not-paired-light-narrow.png")
+        for theme in THEMES:
+            panel.emulate_media(color_scheme=theme)
+            panel.wait_for_timeout(200)
+            panel.screenshot(path=str(out_dir / f"panel-not-paired-{theme}-narrow.png"))
+            written.append(out_dir / f"panel-not-paired-{theme}-narrow.png")
         panel.close()
         harness.pair(stack, stack.api_url, harness.TOKEN)
 
         options.set_viewport_size({"width": 760, "height": 640})
         options.reload()
         options.wait_for_selector("#theme")
-        options.wait_for_timeout(500)
-        options.screenshot(path=str(out_dir / "options-light.png"))
-        written.append(out_dir / "options-light.png")
+        options.click("#test")  # Pip answers a connection test
+        options.wait_for_selector("#hello .mascot")
+        for theme in THEMES:
+            options.emulate_media(color_scheme=theme)
+            options.wait_for_timeout(500)
+            options.screenshot(path=str(out_dir / f"options-{theme}.png"))
+            written.append(out_dir / f"options-{theme}.png")
     return written
 
 

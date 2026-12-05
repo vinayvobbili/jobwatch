@@ -1186,12 +1186,22 @@ class App:
     def _state(self) -> Path:
         """Where the history is kept, for the extension's token: the watchlist's state, else the default one."""
         try:
-            return config.load(self.path).state if self.path.is_file() else config.DEFAULT_STATE
-        except ConfigError:
-            return config.DEFAULT_STATE
+            self._good_state = config.load(self.path).state if self.path.is_file() else config.DEFAULT_STATE
+        except (ConfigError, yaml.YAMLError):  # a mistake in the file must not drop the extension's calls unanswered,
+            return getattr(self, "_good_state", config.DEFAULT_STATE)  # or change the token while jobwatch runs
+        return self._good_state
 
     def ext_token(self) -> str:
         return autofill.token(self._state())
+
+    def ext_ping(self) -> dict:
+        """What the extension asks first: this jobwatch's version, what it offers, and whether Pip, the mascot, is
+        shown (display.mascot; shown when there is no watchlist yet or it can't be read)."""
+        try:
+            mascot = self._cfg().mascot
+        except Exception:  # no watchlist, or a mistake in it (a YAML one too): pairing must still test fine
+            mascot = True
+        return {"ok": True, "version": __version__, "features": list(EXT_FEATURES), "mascot": mascot}
 
     def get_extension(self, q) -> dict:
         """The token to paste into the extension, and the address it calls."""
@@ -3938,7 +3948,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 query = parse_qs(url.query)
                 page, company, title = ((query.get(k) or [""])[0] for k in ("url", "company", "title"))
                 if method == "GET" and url.path == "/ext/ping":
-                    data = {"ok": True, "version": __version__, "features": list(EXT_FEATURES)}
+                    data = app.ext_ping()
                 elif method == "GET" and url.path == "/ext/context":
                     data = app.ext_context(page, company, title)
                 elif method == "GET" and url.path == "/ext/resume":

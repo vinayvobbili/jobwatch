@@ -134,7 +134,7 @@ async function handle(msg, tabId, sender) {
     case 'autoReadOpenTab': return autoReadControl(msg, sender); // "Open the tab": the panel's, or jobwatch's own page's
     case 'open': return open(tabId);
     case 'status': return status();
-    case 'test': return { ...(await api('/ext/ping', { settings: msg.settings })) };
+    case 'test': return { ...(await ping(msg.settings)) };
     case 'analyze': return analyze(tabId);
     case 'fill': return fill(tabId, msg.items);
     case 'draft': return draft(tabId, msg.question, msg.words, msg.others);
@@ -182,11 +182,18 @@ async function open(tabId) {
   }
 }
 
+/** jobwatch's ping. Whether it shows Pip (display.mascot) is kept for the panel and the settings page (look.js). */
+async function ping(settings, timeout) {
+  const p = await api('/ext/ping', { settings, timeout });
+  await chrome.storage.local.set({ mascot: p.mascot !== false });
+  return p;
+}
+
 async function status() {
   const s = await getSettings();
   if (!s.token) return { paired: false };
   try {
-    const p = await api('/ext/ping', { settings: s, timeout: 4000 });
+    const p = await ping(s, 4000);
     return { paired: true, reachable: true, version: p.version, features: p.features || [] };
   } catch (e) {
     return { paired: true, reachable: false, error: e.message };

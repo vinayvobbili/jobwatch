@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>jobwatch</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="pip.css" />
     <style>
       html, body { height: 100%; }
       body { display: flex; flex-direction: column; min-width: 280px; overflow: hidden; }
@@ -231,11 +232,19 @@
       #recorded ul { margin-top: 6px; padding-left: 18px; font-size: 12.5px; color: var(--muted); }
       #recorded li { margin-top: 3px; overflow-wrap: anywhere; }
       #recorded li.warn { color: var(--warn); font-weight: 600; }
+      /* what Pip adds to the cards: with Pip hidden, the cards are as they were (the tick stands in on the recorded one) */
+      #recorded .mascot { flex: none; margin: -4px 0; }
+      :root:not([data-mascot="off"]) #recorded .tick { display: none; }
+      .scroll > .pipnote { margin: 10px 14px 0; }
+      .lead.idle .mascot { margin: 10px auto 0; }
+      .empty.home > .msg.oops { display: flex; align-items: center; gap: 10px; }
+      .msg.oops .mascot { flex: none; }
       [hidden] { display: none !important; }
     </style>
   </head>
   <body>
     <header>
+      <img class="pip" src="icons/icon48.png" width="28" height="28" alt="Pip, the jobwatch mascot" />
       <span class="brand">jobwatch</span>
       <span id="pair">Checking...</span>
       <a id="options" href="#">Settings</a>
@@ -246,6 +255,7 @@
     <script src="logic.js"></script>
     <script src="auto-read.js"></script>
     <script src="look.js"></script>
+    <script src="pip.js"></script>
     <script src="sidepanel.js"></script>
   </body>
 </html>
