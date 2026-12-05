@@ -368,7 +368,7 @@ def test_other_tabs_have_no_rules_block_and_no_note(browser, server, queue):
     expect(page.locator(".an-note")).to_have_count(0)
     page.locator("#tabInfoBtn").click()
     expect(page.locator(".tabinfo-dialog")).to_be_visible()
-    expect(page.locator("[data-how]")).to_have_count(0)
+    expect(page.locator(".tabinfo-dialog [data-how]")).to_have_count(0)  # Pip's chat face has a data-how too
     shut(page)
 
 
