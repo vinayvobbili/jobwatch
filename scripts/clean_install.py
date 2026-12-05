@@ -4,6 +4,7 @@
     scripts/clean_install.py                      # the newest dist/*.mcpb (scripts/build-mcpb makes it)
     scripts/clean_install.py --from-checkout      # run this checkout's jobwatch in it, not the pinned release
     scripts/clean_install.py --platforms          # also: every dependency has a ready-built wheel on each system
+    scripts/clean_install.py --walk               # also: a search, find and add a public board, fetch, a digest
 
 Claude Desktop brings its own uv for an extension of type "uv": it unpacks the bundle, runs `uv sync`, then
 `uv run server.py`. This does the same with an empty home folder, an empty cache, a PATH holding uv alone (no
@@ -136,6 +137,21 @@ def first_run(replies: list[dict]) -> list[str]:
     return out
 
 
+# --walk: what a new user's first conversation asks next, on a real public board (the network is needed)
+WALK = [("set_search", {"titles": ["engineer"], "locations": ["remote"]}), ("find_board", {"company": "Duolingo"}),
+        ("add_board", {"entry": "greenhouse:duolingo"}), ("fetch_jobs", {}), ("get_digest", {"limit": 3})]
+
+
+def walk_lines(replies: list[dict], calls: list[tuple[str, dict]] = WALK, width: int = 240) -> list[str]:
+    """One line per --walk call: its name, ok / ERROR / not in this release, and the start of what it said."""
+    out = []
+    for (name, _), reply in zip(calls, replies, strict=True):
+        said = " ".join(text_of(reply).split())
+        state = "not in this release" if not reply else "ERROR" if reply.get("isError") else "ok"
+        out.append(f"{name}: {state}" + (f": {said[:width]}" if said else ""))
+    return out
+
+
 def run(cmd: list[str], env: dict[str, str] | None = None) -> None:
     done = subprocess.run(cmd, env=env, capture_output=True, text=True)
     if done.returncode:
@@ -143,7 +159,7 @@ def run(cmd: list[str], env: dict[str, str] | None = None) -> None:
         raise SystemExit(f"clean_install: {' '.join(cmd[:3])} failed\n{tail}")
 
 
-def install(bundle: Path, work: Path, uv: str, from_checkout: bool) -> list[str]:
+def install(bundle: Path, work: Path, uv: str, from_checkout: bool, walk: bool = False) -> list[str]:
     ext, home, bin_dir = work / "extension", work / "home", work / "bin"
     for d in (ext, home, bin_dir):
         d.mkdir()
@@ -165,9 +181,10 @@ def install(bundle: Path, work: Path, uv: str, from_checkout: bool) -> list[str]
     synced = time.monotonic() - began
     began = time.monotonic()
     replies = session([command, "run", "--directory", str(ext), "server.py"], env,
-                      [("list_boards", {}), ("set_search", SEARCH), ("list_boards", {})])
+                      [("list_boards", {}), ("set_search", SEARCH), ("list_boards", {}), *(WALK if walk else [])])
     return [f"installed with an empty home, cache and PATH in {synced:.0f}s (a Python downloaded by uv)",
-            *first_run(replies), f"started and answered in {time.monotonic() - began:.1f}s"]
+            *first_run(replies[:5]), *(walk_lines(replies[5:]) if walk else []),
+            f"started and answered in {time.monotonic() - began:.1f}s"]
 
 
 def check_platforms(bundle: Path, work: Path, uv: str, platforms: tuple[str, ...] = PLATFORMS) -> list[str]:
@@ -193,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("bundle", nargs="?", type=Path, help="the .mcpb (default: the newest in dist/)")
     ap.add_argument("--from-checkout", action="store_true",
                     help="build this checkout's jobwatch and run that in the bundle, to try changes before a release")
+    ap.add_argument("--walk", action="store_true",
+                    help="then a first conversation's next calls: a search, find and add a public board, fetch, digest")
     ap.add_argument("--platforms", action="store_true",
                     help="also check that every dependency has a wheel for Windows, macOS and Linux")
     args = ap.parse_args(argv)
@@ -202,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     bundle = (args.bundle or newest_bundle(ROOT / "dist")).resolve()
     print(f"bundle: {bundle.name} ({bundle.stat().st_size // 1024} kB)")
     with tempfile.TemporaryDirectory() as tmp:
-        for line in install(bundle, Path(tmp), uv, args.from_checkout):
+        for line in install(bundle, Path(tmp), uv, args.from_checkout, args.walk):
             print(line)
         if args.platforms:
             for line in check_platforms(bundle, Path(tmp), uv):

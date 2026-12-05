@@ -26,3 +26,11 @@ def test_a_first_run_that_leaves_a_new_user_stuck_fails():
         clean.first_run([info, listed, {"isError": True, "content": [{"text": "Traceback"}]}, {}, told])
     with pytest.raises(SystemExit, match="didn't save"):
         clean.first_run([info, listed, told, {"isError": True, "content": [{"text": "refused"}]}, told])
+
+
+def test_the_walk_says_each_call_and_what_it_answered():
+    calls = [("find_board", {}), ("add_board", {}), ("set_search", {})]
+    replies = [{"content": [{"text": "greenhouse:globex\n 12 open roles"}]},
+               {"isError": True, "content": [{"text": "no"}]}, {}]
+    assert clean.walk_lines(replies, calls) == ["find_board: ok: greenhouse:globex 12 open roles",
+                                                "add_board: ERROR: no", "set_search: not in this release"]
