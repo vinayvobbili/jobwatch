@@ -3807,7 +3807,7 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 /* chat: a floating panel on every tab, a column beside the posting in a job's details */
 .chat { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--panel-solid);
   border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
-.chat-head { display: flex; align-items: center; gap: 8px; padding: 11px 10px 11px 14px; color: #fff;
+.chat-head { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px; color: #fff;
   background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, 0) 55%), var(--grad); }
 .spark { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #fff;
   background: var(--grad); box-shadow: 0 6px 16px -6px rgba(90, 92, 242, .7); }
@@ -3826,13 +3826,14 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 .chat-head .icon-btn:hover { background: rgba(255, 255, 255, .2); color: #fff; }
 .chat-head .icon-btn[hidden] { display: none; }
 .chat-head .icon-btn:focus-visible { outline: 2px solid #fff; }
-.chat-head .ask-face { width: 44px; height: 44px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .75), 0 6px 14px -6px rgba(0, 0, 0, .5); }
+.chat-head .ask-face { width: 38px; height: 38px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7), 0 6px 14px -6px rgba(0, 0, 0, .5); }
 .chat-head .ask-face[data-face="thinking"] { animation: chat-ponder 1.4s ease-in-out infinite; }
 .chat-head .ask-face[data-face="happy"] { animation: ob-pop .45s cubic-bezier(.2, .8, .2, 1.4) both; }
 @keyframes chat-ponder { 50% { box-shadow: 0 0 0 5px rgba(255, 255, 255, .35), 0 6px 14px -6px rgba(0, 0, 0, .5); } }
 .icon-btn { border: 0; background: none; color: var(--muted); border-radius: 9px; padding: 7px; cursor: pointer;
   display: grid; place-items: center; transition: background .15s, color .15s; }
 .icon-btn:hover { background: var(--chip); color: var(--text); }
+.chat-log > :first-child { margin-top: auto; }  /* a short conversation sits against the input, as in a messenger */
 .chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px; display: flex;
   flex-direction: column; gap: 10px; background: radial-gradient(360px 240px at 100% 0%, var(--accent-soft), transparent 70%),
     radial-gradient(320px 220px at 0% 100%, color-mix(in srgb, var(--accent-2) 11%, transparent), transparent 70%); }
@@ -3861,16 +3862,38 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 .caret { display: inline-block; margin-left: 2px; animation: caret 1s steps(2, start) infinite; }
 .msg.err { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
 .msg .stopped { color: var(--muted); font-size: 12.5px; font-style: italic; }
-/* a reply still to come: the loading panel in its place, without Pip (the header has the face) or the page's dim */
-.msg.bot.waiting { align-self: stretch; max-width: 100%; padding: 0; border: 0; background: none; box-shadow: none; }
-.msg.waiting .wait-wrap.inline .wait-screen { width: min(560px, 100%); margin: 0 auto; padding: 14px 18px 12px;
-  box-shadow: 0 8px 20px -12px rgba(20, 26, 46, .45); }
-.msg.waiting .wait-title { margin-bottom: 6px; text-wrap: balance; }
-.msg.waiting .wait-tip { height: 10rem; gap: 10px; }
-.msg.waiting .wait-ico { width: 38px; height: 38px; }
-.msg.waiting .wait-text { font-size: 1.05rem; }
-.msg.waiting .wait-bar { margin-top: 8px; }
-:root[data-tips="off"] .msg.waiting .wait-bar { margin-top: 8px; }
+/* a reply's row: Pip's small face at the bubble's top left, the bubble and its lines beside it */
+.turn { position: relative; padding-left: 36px; }
+.turn-face { position: absolute; left: 0; top: 0; }
+.turn-face .ask-face { width: 28px; height: 28px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 30%, transparent),
+  0 4px 10px -4px rgba(20, 26, 46, .4); }
+.turn-face .ask-face .mascot { margin-top: 2px; }
+.turn-face .ask-face[data-face="thinking"] { animation: float 2.4s ease-in-out infinite; }
+.turn-face .spark { width: 28px; height: 28px; border-radius: 9px; }
+/* a reply still to come: its bubble, at a steady width, with what it waits for, the rotating tip (the focal point: one
+   accent, in its icon and key phrase) and a slim bar with the one timer. No card, border or dim of its own. */
+.turn:has(> .msg.waiting) { width: min(88%, 430px); }
+.msg.bot.waiting { width: 100%; padding: 10px 14px 12px; }
+.msg.waiting .wait-wrap.inline .wait-screen { width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: none;
+  box-shadow: none; text-align: left; animation: none; }
+.msg.waiting .wait-head { display: flex; align-items: flex-start; gap: 7px; }
+.wait-dot { flex: none; width: 7px; height: 7px; margin-top: .45em; border-radius: 50%; background: var(--accent);
+  animation: wait-pulse 1.4s ease-in-out infinite; }
+@keyframes wait-pulse { 50% { opacity: .3; transform: scale(.75); } }
+.msg.waiting .wait-title { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; line-height: 1.4; font-weight: 600;
+  color: var(--muted); text-wrap: pretty; }
+.msg.waiting .wait-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.msg.waiting .wait-count { flex: none; margin: 0; font-size: 11.5px; }
+.msg.waiting .wait-tip { height: auto; min-height: 5.6rem; margin-top: 8px; display: grid; grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-rows: auto auto; column-gap: 10px; row-gap: 2px; align-content: center; justify-items: start; }
+.msg.waiting .wait-ico { grid-row: span 2; align-self: start; width: 30px; height: 30px; margin-top: 1px; }
+.msg.waiting .wait-ico svg { width: 16px; height: 16px; }
+.msg.waiting .wait-kind { margin: 0; font-size: 10.5px; }
+.msg.waiting .wait-text { max-width: none; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.msg.waiting .wait-bar { flex: 1; height: 3px; margin-top: 0; }
+:root[data-tips="off"] .msg.waiting .wait-bar { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .wait-dot, .turn-face .ask-face[data-face="thinking"] { animation: none; } }
+:root[data-animations="off"] .wait-dot, :root[data-animations="off"] .turn-face .ask-face { animation: none; }
 .chat-hello { margin: auto 0; text-align: center; color: var(--muted); padding: 6px 4px; font-size: 14px; }
 .chat-hello .spark { width: 46px; height: 46px; border-radius: 15px; margin: 0 auto 12px; animation: float 3.2s ease-in-out infinite; }
 .suggest { display: flex; flex-direction: column; gap: 7px; margin-top: 16px; }
@@ -3915,21 +3938,23 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 /* floating over the page, or large over it: a gradient border all round, so it never reads as white on white */
 .chat-pop .chat, .chat-big .chat { border: 2px solid transparent;
   background: linear-gradient(var(--panel-solid), var(--panel-solid)) padding-box, var(--grad) border-box; }
-.chat-pop .chat-head { cursor: grab; touch-action: none; user-select: none; padding-left: 18px; }
+.chat-pop .chat-head { cursor: grab; touch-action: none; user-select: none; padding-left: 28px; }
 .chat-pop .chat-head:active { cursor: grabbing; }
-.chat-grip { position: absolute; left: 0; top: 0; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0;
-  background: rgba(255, 255, 255, .28); box-shadow: 0 1px 4px rgba(0, 0, 0, .28); border-radius: 17px 4px 14px 4px;
-  cursor: nwse-resize; touch-action: none; }
-.chat-grip::before { content: ""; position: absolute; left: 6px; top: 6px; width: 10px; height: 10px; border: solid #fff;
-  border-width: 3px 0 0 3px; border-top-left-radius: 7px; }
-.chat-grip:hover { background: rgba(255, 255, 255, .5); }
-.chat-grip:hover::before { width: 12px; height: 12px; }
-.chat-grip:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+/* the resize grip: two white arcs following the top left corner, in the room left of Pip's face; brighter on hover */
+.chat-grip { position: absolute; left: 2px; top: 2px; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0;
+  background: none; border-radius: 16px 6px 12px 6px; cursor: nwse-resize; touch-action: none; opacity: .75;
+  transition: opacity .15s, background .15s; }
+.chat-grip::before, .chat-grip::after { content: ""; position: absolute; border: solid #fff; border-width: 2px 0 0 2px; }
+.chat-grip::before { left: 5px; top: 5px; width: 11px; height: 11px; border-top-left-radius: 10px; }
+.chat-grip::after { left: 10px; top: 10px; width: 5px; height: 5px; border-top-left-radius: 5px; }
+.chat-grip:hover, .chat-grip:focus-visible { opacity: 1; background: rgba(255, 255, 255, .18); }
+.chat-grip:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .chat-zoom { align-items: center; padding: 16px; }
 .chat-big { width: 86vw; height: 86vh; border-radius: 18px; box-shadow: 0 40px 100px -24px rgba(0, 0, 0, .6);
   animation: pop .28s cubic-bezier(.2, .8, .2, 1) both; }
 .chat-big .chat-log, .chat-big .chat-input { padding-inline: max(18px, calc((100% - 980px) / 2)); }
 .chat-big .msg { font-size: 15px; }
+.chat-big .turn:has(> .msg.waiting) { width: min(88%, 540px); }
 .chat-big .chat-hello { width: 100%; max-width: 780px; margin: auto; }
 .chat-big .suggest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .prep { max-width: 920px; }
@@ -6338,8 +6363,9 @@ function nextWaitLine(prev, mix = waitMix) {
 //    never back, instead of leaving it to the clock.
 //  - finish(ok): the panel goes now, wherever the page has put it; ok keeps the seconds the load took.
 //  - since: when the work began (ms), for a wait drawn again after it started (a dialog opened on a run going on).
-//  - chat: the panel in the place of a chat's reply: it shows at once, without Pip (the chat's header has the face), and
-//    say(title) changes its title to what is being waited for.
+//  - chat: the panel inside a chat's reply bubble, compact: it shows at once, without Pip (the bubble has its face), the
+//    title (what is being waited for: say(title) changes it), the tip under it, then a slim bar with the one timer
+//    ("12s of ~30s") at its end.
 // A tab's panels (not `inline`) are the open tab's: leaving the tab ends them (abortWaits), so there is one at a time.
 const tabWaits = new Set();
 let lastWaitLine = -1;  // the tip a panel showed last: the next panel doesn't start on it
@@ -6353,9 +6379,12 @@ function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAUL
   const tick = h("span", { hidden: true });  // the spinner clock's own ticker, never seen: onTick draws the panel
   // the tip is the panel's focal point, right under the title; the bar and its seconds sit below it, quieter. Pip holds
   // on to the top edge, to the side, and reads along.
-  const heading = h("p", { class: "wait-title" }, title);
+  const heading = h("p", { class: "wait-title" }, title), secs = h("span", {}), of = h("span", {});
+  if (chat) count.append(secs, of);
   const el = h("div", { class: "wait-screen", role: "group", "aria-label": title, hidden: true },
-    chat ? null : pipButton("peeking", 92), heading, line, bar, count, note ? h("p", { class: "wait-note" }, note) : null, tick);
+    chat ? [h("div", { class: "wait-head" }, h("span", { class: "wait-dot", "aria-hidden": "true" }), heading), line,
+      h("div", { class: "wait-foot" }, bar, count)]
+      : [pipButton("peeking", 92), heading, line, bar, count], note ? h("p", { class: "wait-note" }, note) : null, tick);
   const lead = inline && !chat ? h("div", { class: "muted wait-lead" }, busyNote(`${title}…`, { since })) : null;
   const started = since && since < Date.now() ? since : Date.now();
   let slot = -1, shown = lastWaitLine, seconds = 0, total = 0, done = 0, shownAt = 0, over = false;
@@ -6367,13 +6396,17 @@ function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAUL
     }
     const slow = s >= expected;
     el.classList.toggle("indet", slow);
+    if (chat) {  // only the seconds that change keep a steady width: "12s of ~30s", then "41s · still working"
+      steadyNumbers(secs, `${s}s`);
+      of.textContent = slow ? " · still working" : ` of ~${expected}s`;
+    }
     if (slow) {
       bar.removeAttribute("aria-valuenow");
-      steadyNumbers(count, `Still working, ${s} s`);
+      if (!chat) steadyNumbers(count, `Still working, ${s} s`);
     } else {
       fillEl.style.width = `${Math.min(97, Math.max(s / expected * 100, total ? done / total * 90 : 0))}%`;
       bar.setAttribute("aria-valuenow", String(s));
-      steadyNumbers(count, `${s} / ${expected} seconds`);
+      if (!chat) steadyNumbers(count, `${s} / ${expected} seconds`);
     }
     if (Math.floor(s / WAIT_ROTATE_S) !== slot) {
       slot = Math.floor(s / WAIT_ROTATE_S);
@@ -11219,20 +11252,19 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
   const fresh = h("button", { class: "icon-btn", title: "Start over", "aria-label": "Start over",
     onclick: () => { if (busy) busy.abort(); history.length = 0; draw(); input.focus(); } }, icon("refresh", 15));
   let busy = null;  // an AbortController while a reply streams
-  const face = askFace(38), now = h("span", { class: "chat-now", role: "status" });
-  let calm = 0, endTick = () => {};  // Pip's mood in the header: thinking with the seconds, then happy for a moment
-  const mood = how => {
-    clearTimeout(calm); endTick();
+  const face = askFace(34), now = h("span", { class: "chat-now", role: "status" });
+  // Pip's mood in the header: thinking (the reply's bubble has what it waits for and the one timer), "Writing…" as the
+  // words come, then happy for a moment
+  let calm = 0;
+  const mood = (how, say = null) => {
+    clearTimeout(calm);
     face.react(how);
-    if (how === "thinking") {
-      const tick = h("span", {});
-      fill(now, "Thinking ", tick);
-      endTick = spinnerClock(tick, { short: true });
-    } else {
-      fill(now, how === "happy" ? "Here you go!" : null);
-      if (how === "happy") calm = setTimeout(() => mood("idle"), 4000);
-    }
+    fill(now, how === "happy" ? "Here you go!" : say);
+    if (how === "happy") calm = setTimeout(() => mood("idle"), 4000);
   };
+  // A reply's row: Pip's small face beside the bubble (the plain icon where Pip is hidden), then the bubble and its lines
+  const pipTurn = (pip, ...kids) => h("div", { class: "turn" },
+    h("span", { class: "turn-face", "aria-hidden": "true" }, pip, h("span", { class: "spark no-pip" }, icon("sparkle", 13))), kids);
 
   const grow = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight + 2, 160) + "px"; };
   const scroll = () => { log.scrollTop = log.scrollHeight; };
@@ -11249,7 +11281,7 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
     h("div", { class: "suggest" }, suggestions.map((s, i) => suggestChip(s, i, () => ask(s)))));
   const draw = () => {
     fill(log, history.length ? history.map(m => m.role === "user" ? h("div", { class: "msg user" }, m.content)
-      : h("div", { class: "turn" }, h("div", { class: "msg bot" }, md(m.content, m.links)), replyMeta(m))) : greet(hello()));
+      : pipTurn(askFace(24), h("div", { class: "msg bot" }, md(m.content, m.links)), replyMeta(m))) : greet(hello()));
     scroll();
     setBusy(!!busy);
   };
@@ -11265,14 +11297,19 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
     // Until the first words: the loading panel, its bar against how long the first words took lately.
     const expect = usualSeconds("chat-first");
     const wait = waitScreen(null, { title: `${askWho()} is thinking…`, expected: expect || WAIT_DEFAULT_S, inline: true, chat: true });
-    const out = h("div", { class: "msg bot waiting" }, wait.node);
-    const turn = h("div", { class: "turn" }, out);
+    const out = h("div", { class: "msg bot waiting" }, wait.node), pip = askFace(24);
+    pip.react("thinking");
+    const turn = pipTurn(pip, out);
     let told = false;  // the server said what it waits for
     const late = spinnerClock(h("span", {}), { say: "Thinking", onTick: s => {
       // Well past the estimate with no word from the server: the shared local model is likely on another job.
       if (expect && !told && s > 2 * expect) wait.say("Taking longer than expected: the model may be busy with another job…");
     } });
-    const waited = () => { late(); wait.finish(); out.classList.remove("waiting"); };
+    const waited = () => {
+      if (!out.classList.contains("waiting")) return;
+      late(); wait.finish(); out.classList.remove("waiting");
+      if (busy) mood("thinking", "Writing…");
+    };
     log.append(turn); scroll();
     let reply = "", failed = null, queued = false, stats = null, finished = false, links = [];
     const paint = () => {  // the reply so far, with a caret while it's still being written
@@ -11309,6 +11346,7 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
     busy = null;
     waited();
     mood(reply && !failed ? "happy" : "idle");
+    pip.react("idle");
     if (reply) {
       const entry = { role: "assistant", content: reply, stats, links };
       history.push(entry);

@@ -28,7 +28,8 @@ Today's Filters dialog), with --width the same way.
 --styles takes Today (or --tab) in each of Settings → UI's styles, vivid, calm and mono, and reports text that calm or
 mono made faint.
 
---chat takes the floating Ask Pip panel: its greeting, thinking, a reply, moved, expanded and in mono.
+--chat takes the floating Ask Pip panel: its greeting, thinking, a reply, moved, expanded, in mono, on the Wide page and
+in a short window, then the chat in a job's details thinking and replied.
 
 --table takes Today, Queue and Applications as tables (--width wide and --width full too), the Columns menu, and Today's
 table in calm and mono; it reports a table that scrolls sideways.
@@ -66,11 +67,13 @@ CANNED = ("Three stand out:\n\n1. **The best fit** matches most of your must-hav
           "Want me to compare their gaps with your resume?")
 
 
-def canned_chat(text: str = CANNED, wait: float = 0):
-    """Answer every chat with `text`, streamed a word at a time as a model would, after `wait` seconds. With
-    llm.order in the watchlist, Claude passes (its cap spent) and the next cloud step answers, so the panel shows
-    both; no model is called."""
+def canned_chat(text: str = CANNED, wait: float = 0, status: str = ""):
+    """Answer every chat with `text`, streamed a word at a time as a model would, after `wait` seconds (saying
+    `status` while it waits, as the server says what it waits for). With llm.order in the watchlist, Claude passes
+    (its cap spent) and the next cloud step answers, so the panel shows both; no model is called."""
     def reply(backend, system, messages, **settings):
+        if status:
+            yield {"status": status}
         time.sleep(wait)
         for word in text.split(" "):
             yield word + " "
@@ -609,10 +612,11 @@ def styles(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",)
 
 def chat_panel(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",), reply: str = CANNED):
     """The floating Ask Pip panel (chat-panel-SCENE-THEME-SIZE.png): greeting on Queue, thinking, replied, still open
-    on Settings, dragged elsewhere, expanded, and in the mono style."""
+    on Settings, dragged elsewhere, expanded, in the mono style, on the Wide page, in a short window, and the chat
+    in a job's details thinking and replied."""
     out.mkdir(parents=True, exist_ok=True)
     folder = config.expanduser().resolve().parent
-    canned_chat(reply, wait=3)
+    canned_chat(reply, wait=6, status="Reading about 900 words of your data")
     with serving(config) as url, sync_playwright() as p:
         browser = p.chromium.launch()
         for theme in themes:
@@ -631,9 +635,10 @@ def chat_panel(config: Path, out: Path, themes=("light", "dark"), sizes=("deskto
                 page.locator(".chat-fab").click()
                 snap("greeting")
                 page.locator(".chat-pop .suggest button").first.click()
-                page.wait_for_timeout(1200)
+                page.wait_for_timeout(3000)
                 snap("thinking")
-                page.wait_for_function("!document.querySelector('.send.stop')", timeout=20000)
+                done = "!document.querySelector('.send.stop')"
+                page.wait_for_function(done, timeout=20000)
                 snap("replied")
                 page.evaluate("t => go(t)", "settings")
                 page.wait_for_load_state("networkidle")
@@ -653,7 +658,28 @@ def chat_panel(config: Path, out: Path, themes=("light", "dark"), sizes=("deskto
                 page.locator(".chat-pop .suggest button").first.click()
                 page.wait_for_timeout(600)
                 snap("mono-thinking")
-                page.wait_for_function("!document.querySelector('.send.stop')", timeout=20000)
+                page.wait_for_function(done, timeout=20000)
+                page.evaluate("d => applyDisplay(d)", {"theme": theme, "style": "vivid", "width": "wide"})
+                page.evaluate("t => go(t)", "today")
+                page.wait_for_load_state("networkidle")
+                snap("wide")
+                page.get_by_role("button", name="Back to the corner").click()
+                page.set_viewport_size({"width": w, "height": 620})  # a short window
+                page.locator(".chat-pop [aria-label='Start over']").click()
+                page.locator(".chat-pop .suggest button").first.click()
+                page.wait_for_timeout(2000)
+                snap("short-thinking")
+                page.wait_for_function(done, timeout=20000)
+                snap("short-replied")
+                page.set_viewport_size({"width": w, "height": h})
+                page.locator(".chat-pop [aria-label='Start over']").click()
+                page.locator(".chat-pop [aria-label='Close']").click()
+                page.get_by_role("button", name="Details").first.click(timeout=5000)
+                page.locator(".job-chat .suggest button").first.click()
+                page.wait_for_timeout(3000)
+                snap("job-thinking")
+                page.wait_for_function(done, timeout=20000)
+                snap("job-replied")
                 page.close()
         browser.close()
     print(f"Wrote the chat panel's screenshots to {out}")
@@ -766,7 +792,8 @@ def main():
     ap.add_argument("--styles", action="store_true", help="Today (or --tab) in each of Settings → UI's styles "
                     "(style-TAB-STYLE-THEME-SIZE.png; sizes: desktop unless given)")
     ap.add_argument("--chat", action="store_true", help="the floating chat panel: greeting, thinking, replied, "
-                    "moved, expanded, mono (chat-panel-SCENE-THEME-SIZE.png; sizes: desktop unless given)")
+                    "moved, expanded, mono, Wide, a short window and a job's details "
+                    "(chat-panel-SCENE-THEME-SIZE.png; sizes: desktop unless given)")
     args = ap.parse_args()
     if args.logo:
         return logo(args.out, args.logo)
