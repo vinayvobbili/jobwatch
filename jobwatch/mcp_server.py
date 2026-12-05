@@ -257,7 +257,8 @@ def list_boards() -> dict:
 def set_search(
     titles: Annotated[list[str] | None, Field(description=(
         "Job titles to look for, as employers write them, e.g. [\"registered nurse\", \"RN\"]; a job's title must "
-        "hold one of them. Replaces the list; [] means any title; omit to leave it."))] = None,
+        "hold every word of one, in any order (\"backend engineer\" finds \"Software Engineer, Backend\"); a title in "
+        "double quotes only as written. Replaces the list; [] means any title; omit to leave it."))] = None,
     exclude_titles: Annotated[list[str] | None, Field(description=(
         "Words that rule a title out, e.g. [\"travel\", \"manager\"]. Replaces the list; [] clears it; omit to "
         "leave it."))] = None,

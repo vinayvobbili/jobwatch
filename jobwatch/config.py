@@ -20,7 +20,7 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString, LiteralScalarString
 from ruamel.yaml.util import load_yaml_guess_indent
 
-from . import GUIDE, degrees, dupes
+from . import GUIDE, degrees, dupes, titlematch
 from .filters import Filters, staffing_source
 from .score import Provider, check_prompts
 from .sources import SOURCES
@@ -1172,7 +1172,7 @@ class Config:
         isn't watched (an alert email's, one added by link) gets other rules."""
         if own := self.board_filters.get((job.source, job.company)):
             return own
-        return next((f for titles, f in self.tracks if any(re.search(t, job.title, re.I) for t in titles)),
+        return next((f for titles, f in self.tracks if titlematch.first(titles, job.title)),
                     self.filters)
 
     def filters_of(self, b: Board) -> Filters:
@@ -1914,7 +1914,8 @@ companies:
 fetch_every: 6h
 
 filters:
-  titles: ["engineer", "developer"]            # regexes; the title must match one
+  titles: ["engineer", "developer"]            # the title must match one: plain words in any order ("backend
+                                               # engineer" finds "Engineer, Backend"), "in quotes" or a regex as written
   exclude_titles: ["intern", "manager"]
   # exclude_text: ["red team|offensive security"]  # regexes on the posting's text; a match rejects the job
   # exclude_companies: ["Initech"]             # companies whose jobs you never want (Today hides one in a click)

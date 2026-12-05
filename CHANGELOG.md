@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New: **job titles match their words in any order**. `backend engineer` now finds "Software Engineer, Backend" as
+  well as "Senior Backend Engineer"; before, a title had to hold it word for word, so a first search often found
+  nothing. Out of order, a posting that is another kind of job with the same words is left out ("Sales Engineer,
+  Security" for `security engineer`, "Product Operations Manager" for `product manager`). A title in quotes, or a
+  regex, still matches only as written, and `exclude_titles` exclude exactly what they did. The fetch, Today, the
+  digest, tracks, set_search and `find --roles` all use the one rule. `jobwatch title-order` shows what it adds on
+  the jobs already stored (`--titles` tries other titles), and changes nothing.
 - Fixed: **a request made while the watchlist was being saved could be told there was no watchlist**: the old file was
   moved aside before the new one took its place. It is now copied to `.bak`, so the watchlist is never missing.
 - Fixed: **a backfill of resume scores filled Activity with red rows about applications already decided**. The rows of

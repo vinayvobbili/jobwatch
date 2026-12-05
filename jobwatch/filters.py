@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from . import returnship, sources
+from . import returnship, sources, titlematch
 from .dupes import companies, company_key
 from .models import Job
 from .text import (
@@ -56,7 +56,9 @@ _QUOTE_HINT = ' (YAML reads an unquoted yes, no, on or off as true or false: wri
 
 @dataclass
 class Filters:
-    titles: list[str] = field(default_factory=list)          # regexes; the title must match one (none: any title)
+    # The title must match one (none: any title): plain words in any order, or a regex or "quoted phrase" as
+    # written (titlematch.py).
+    titles: list[str] = field(default_factory=list)
     exclude_titles: list[str] = field(default_factory=list)  # regexes; a match rejects the job
     # Regexes on the posting's text (title and description); a match rejects the job: kinds of work you never
     # want ("penetration test\w*|red team"). Only text that's there can exclude: a job listed but not read in
@@ -214,22 +216,23 @@ def focus_hits(job: Job, focus: list[str]) -> int:
 
 
 def title_ok(title: str, f: Filters) -> bool:
-    """The title rules alone: what a searched board (Workday, Eightfold) reads in full."""
-    return (not f.titles or bool(_any(f.titles, title))) and not _any(f.exclude_titles, title)
+    """The title rules alone: what a searched board (Workday, Eightfold) reads in full. A wanted title in plain words
+    matches in any order (titlematch.py); exclusions match as written."""
+    return (not f.titles or bool(titlematch.first(f.titles, title))) and not _any(f.exclude_titles, title)
 
 
 def search_terms(f: Filters) -> list[str]:
-    """What to search a big board for: the title filters that are plain words ("engineer", "data platform"), and the
-    short words `set_search` saves to be matched whole (WHOLE_WORD).
+    """What to search a big board for: the title filters that are plain words ("engineer", "data platform"), a quoted
+    one without its quotes, and the short words `set_search` saves to be matched whole (WHOLE_WORD).
 
     A title written as any other regex, r"\\bengineer\\b" included, can't be searched for; with none plain, the whole
     board is listed (capped)."""
-    words = (WHOLE_WORD.sub(r"\1", t) for t in f.titles)
+    words = (titlematch.exact(WHOLE_WORD.sub(r"\1", t)) for t in f.titles)
     return [t for t in words if not re.search(r"[\\^$.*+?()\[\]{}|]", t)]
 
 
 # How `set_search` writes a short word said in plain words ("RN"): matched whole in a title, and still searched for.
-WHOLE_WORD = re.compile(r"^\\b\(\?:(\w+)\)\\b$")
+WHOLE_WORD = titlematch.WHOLE_WORD
 
 
 # Sources whose keyword search also matches where a posting is (an Avature portal's search reads the whole posting,
@@ -448,7 +451,7 @@ def rejection(job: Job, f: Filters, fit: dict | None = None, client: bool = True
     if client and unnamed_client(job):
         return "client", CLIENT_NOT_NAMED
     program = f.returning and (f.titles or f.exclude_titles) and returnship.is_returnship(job)
-    if f.titles and not program and not _any_text(f.titles, job.listed_title):
+    if f.titles and not program and not titlematch.first(f.titles, job.listed_title):
         return "title", "title"
     if not program and (p := _any_text(f.exclude_titles, job.listed_title)):
         return "excluded", f"title matches {p!r}"

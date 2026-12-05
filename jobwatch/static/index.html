@@ -10971,7 +10971,7 @@ function fitField(inp) {
 // What each part of the bar edits: [label, hint] and input pairs, and the filter keys it saves.
 const FILTER_GROUPS = {
   titles: { keys: ["titles", "exclude_titles", "exclude_text"], fields: inp => [
-    filterLabel("Job titles", "one per line; a title must contain one"), inp.titles,
+    filterLabel("Job titles", "one per line; a title must have one's words, in any order (in \"quotes\": as written)"), inp.titles,
     filterLabel("Leave out titles with", "one per line"), inp.exclude,
     filterLabel("Leave out postings that mention", "one per line; matched in the whole posting"), inp.excludeText] },
   companies: { keys: ["exclude_companies"], fields: inp => [
@@ -11836,12 +11836,13 @@ function drawTodayPage(d, state) {
       v.posted < 14 ? h("button", { class: "btn", onclick: () => setPosted(14) }, "Widen to 14 days") : null,
       h("button", { class: "btn ghost", onclick: () => setPosted(0) }, "Show any age")] : null;
     const shown = stayInsert(pg.items, STAYING);  // the cards kept after a score, back where they stood
-    // Nothing matches, mostly for its title: a first search's titles are often too long to be in a board's ("Backend
-    // Engineer" isn't in "Software Engineer, Backend"), and the general advice doesn't say which filter to loosen.
+    // Nothing matches, mostly for its title: a first search's titles are often too specific to be in a board's ("Backend
+    // Engineer" finds "Software Engineer, Backend", not "Backend Developer"), and the general advice doesn't say which
+    // filter to loosen.
     const byTitle = !todayJobs.length && hidden?.by?.title && hidden.by.title * 2 >= hidden.total ? hidden.by.title : 0;
     fill(list, shown.length ? shown.map((j, i) => todayCard(j, d.can_score, i))
       : byTitle ? emptyState(`None of the ${byTitle.toLocaleString()} role${byTitle === 1 ? "" : "s"} at your companies has one of your job titles in its own. ` +
-          "A title has to contain yours word for word: “Backend Engineer” isn't in “Software Engineer, Backend”. Shorter titles (“Backend”, “Engineer”) find more.",
+          "A title has to hold every word of yours, in any order: “Backend Engineer” finds “Software Engineer, Backend”, not “Backend Developer”. Fewer words (“Backend”) find more.",
           h("div", { class: "row", style: "justify-content:center;margin-top:10px" },
             h("button", { class: "btn", onclick: () => openFilters("titles") }, "Change your titles"),
             h("button", { class: "btn ghost", onclick: () => openHidden("title") }, `See the ${byTitle.toLocaleString()} titles`)))
@@ -12144,7 +12145,7 @@ function onboardJobs(ctx) {
   api("/api/onboarding").then(draw).catch(() => fill(ideas));
   return h("div", { class: "card" },
     h("div", { class: "fields" },
-      field("Job titles you want", titles, "One per line; a title must contain one."),
+      field("Job titles you want", titles, "One per line; a title must have one's words, in any order."),
       field("How do you want to work?", h("div", { class: "stack" }, howCtl, country), null, "wide"),
       placesField,
       field("Pay target (per year)", target, "What you'd like to be offered: a number, or a range like 170000-190000.")),
@@ -17736,7 +17737,7 @@ function renderSettings() {
 
   const filtersCard = setCard("filters", "What you're looking for", "a job must pass these to show",
     h("div", { class: "fields" },
-      field("Job titles", titles, "One per line; a title must contain one."),
+      field("Job titles", titles, "One per line; a title must have one's words, in any order (in \"quotes\": as written)."),
       field("Leave out titles with", exclude, "One per line."),
       field("Leave out postings that mention", inp.excludeText,
         "One per line, matched in the whole posting; jobs listed without their text still show."),

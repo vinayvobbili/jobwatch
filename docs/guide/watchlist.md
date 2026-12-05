@@ -27,7 +27,7 @@ companies:
   - vc:jobs.example.vc                                  # a VC fund's portfolio job board (host of its jobs page)
 
 filters:
-  titles: ["engineer", "architect"]       # regexes; the title must match one
+  titles: ["engineer", "architect"]       # the title must match one (see Job titles below)
   exclude_titles: ["intern", "manager"]
   exclude_text: ["penetration test\\w*|red team"]   # regexes on the posting's text; a match rejects the job (a job
                                           # listed without its description passes: only text that's there counts)
@@ -115,6 +115,16 @@ apply_next:                               # the order of the queue (see the appl
 fetch_every: 6h                           # the page checks the boards this often (90m, 1d; off to stop),
                                           # or at set times: 8am, 2pm, 8pm
 ```
+
+**Job titles.** A title in plain words matches a posting's title that holds all its words, whole, in any order:
+`backend engineer` finds "Backend Engineer", "Senior Backend Software Engineer" and "Software Engineer, Backend".
+Out of order, a posting that is another kind of job with the same words is left out: "Sales Engineer, Security" or
+"Solutions Engineer - Security" for `security engineer`, "Engineering Manager, Product" or "Product Operations
+Manager" for `product manager` (unless your title has that word too). Put a title in quotes (`'"backend
+engineer"'`) to match it only as written, or write a regex (`\bsre\b`, `^(?!.*intern).*engineer`), which always
+matches as written. `exclude_titles` match as written, never in any order. `jobwatch title-order` shows, on the
+jobs already stored, which roles the any-order rule adds for your titles (`--titles` tries others first); it
+changes nothing.
 
 Relative paths are resolved from the watchlist's folder. State (which jobs you've seen, applied to or
 skipped, and their scores) lives in one SQLite file, by default `~/.local/share/jobwatch/state.db`. Settings
@@ -345,7 +355,7 @@ to on one of these boards). A job from a board that isn't watched is judged by t
 track's. The page's Settings keeps them as written; they're changed in the file.
 
 A **track** does the same for a kind of job, by its title, wherever it comes from: a job-alert email's, one added
-by link, a watched board's. A job whose title matches one of a track's `titles` (regexes) is judged by the
+by link, a watched board's. A job whose title matches one of a track's `titles` (matched like `filters.titles`) is judged by the
 watchlist's filters with the track's `filters:` replacing them one by one; the first track that matches counts,
 and a board's own filters come before any track.
 

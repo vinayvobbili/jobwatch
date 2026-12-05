@@ -122,6 +122,7 @@ from . import (
     suggest,
     textgaps,
     timeline,
+    titleorder,
     variants,
     whynot,
 )
@@ -987,6 +988,14 @@ def cmd_text_gaps(args, cfg, store):
     statuses = tuple(args.status) if args.status else textgaps.STATUSES
     g = textgaps.scan(cfg, store, statuses, every=args.all, apply=args.apply)
     print(json.dumps(g.to_dict(), indent=2) if args.format == "json" else textgaps.text(g, args.apply))
+
+
+def cmd_title_order(args, cfg, store):
+    """`title-order`: what matching a title's words in any order adds or drops on the stored jobs (titleorder.py).
+    Read-only."""
+    c = titleorder.compare(cfg, store.iter_jobs(tuple(args.status) if args.status else None), titles=args.titles,
+                           skip=tuple(args.skip or ()))
+    print(json.dumps(c.to_dict(), indent=2) if args.format == "json" else titleorder.text(c, args.shown))
 
 
 def cmd_posted_dates(args, cfg, store):
@@ -3787,6 +3796,18 @@ def build_parser() -> argparse.ArgumentParser:
                    "place gaps are never changed")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_text_gaps)
+
+    p = sub.add_parser("title-order", help="compare title matching as written with matching a title's words in any "
+                       "order, on the open jobs already stored: how many roles it adds or drops, with their titles. "
+                       "Read-only")
+    p.add_argument("--titles", nargs="+", metavar="TITLE", help="try these titles instead of the watchlist's")
+    p.add_argument("--status", action="append", choices=STATUSES, metavar="STATUS",
+                   help="only jobs in this status (repeatable; default every open job)")
+    p.add_argument("--skip", action="append", metavar="KEY", help="leave out jobs whose key holds this (repeatable)")
+    p.add_argument("--shown", type=int, default=titleorder.SHOWN, metavar="N",
+                   help=f"titles listed per group (0: all; default {titleorder.SHOWN})")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_title_order, read_only=True)
 
     p = sub.add_parser("posted-dates", help="find the jobs a board's first read stored as posted that day though they "
                        "were older, and read each one's true date from its board. Read-only unless --apply (writes "
