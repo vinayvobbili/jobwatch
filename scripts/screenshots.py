@@ -19,6 +19,9 @@ at 2x, named for the slides that use them (today.png, chat.png, prep.png, ...).
 --headers cuts out every tab's header (the headline, with the mascot and its bubble at the top right) onto one contact
 sheet for each size, and reports a header whose headline runs into the bubble or whose mascot is out of place.
 
+--onboarding takes the first run's four steps (point -c at `scripts/demo/seed.py --fresh`'s watchlist), --width wide
+and --width full at those page widths too.
+
 --brief presses Play brief on Today and takes it being read, by the voice this computer gives it.
 
 The chat scenes show a canned reply (--reply FILE for your own): screenshots never call a model, and never
@@ -366,6 +369,46 @@ def headers(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",
     print(f"Wrote the header sheets to {out}")
 
 
+ONBOARD_STEPS = ("about", "jobs", "companies", "rest")
+# In the page: first-run step n, in theme t at page width w, from its top.
+ONBOARD_STEP_JS = """([n, t, w]) => {
+  remember('onboarded', ''); onboarding.step = n; renderOnboarding();
+  document.documentElement.dataset.theme = t; document.documentElement.dataset.width = w;
+  scrollTo({ top: 0 });
+}"""
+
+
+def onboarding(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",), widths=("standard",)):
+    """The first run's four steps (renderOnboarding), each the whole page, in each theme, size and page width:
+    onboarding-STEP-THEME-SIZE[-WIDTH].png. Point -c at a first-run watchlist (scripts/demo/seed.py --fresh) so the
+    steps show what a stranger sees. A script error is printed."""
+    out.mkdir(parents=True, exist_ok=True)
+    folder = config.expanduser().resolve().parent
+    with serving(config) as url, sync_playwright() as p:
+        browser = p.chromium.launch()
+        for theme in themes:
+            for size in sizes:
+                w, h = SIZES[size]
+                page = browser.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
+                errors = []
+                page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+                page.goto(url)
+                page.wait_for_load_state("networkidle")
+                for width in widths:
+                    for n, step in enumerate(ONBOARD_STEPS):
+                        page.evaluate(ONBOARD_STEP_JS, [n, theme, width])
+                        page.wait_for_load_state("networkidle")
+                        page.wait_for_timeout(1200)  # let entrance animations settle
+                        hide_folder(page, folder)
+                        tail = "" if width == "standard" else f"-{width}"
+                        page.screenshot(path=out / f"onboarding-{step}-{theme}-{size}{tail}.png", full_page=True)
+                for e in errors:
+                    print(f"{theme}/{size}: page error: {e}")
+                page.close()
+        browser.close()
+    print(f"Wrote the first run's screenshots to {out}")
+
+
 BRIEF = ".card.brief"
 HEARD_WITHIN = 200_000  # ms: the voice being made (a first download included), then the brief read to its end
 
@@ -451,6 +494,10 @@ def main():
                     help="only the brand mark, as a SIZE-pixel square logo.png (default 512); needs no watchlist")
     ap.add_argument("--brief", action="store_true", help="Today with the morning brief being read, with this "
                     "computer's voice (brief-THEME.png), the first one played to its end")
+    ap.add_argument("--onboarding", action="store_true", help="the first run's four steps, whole pages "
+                    "(onboarding-STEP-THEME-SIZE.png; sizes: desktop unless given), from a --fresh demo watchlist")
+    ap.add_argument("--width", choices=["standard", "wide", "full"], action="append",
+                    help="with --onboarding: the page-width setting to take it at (standard unless given)")
     args = ap.parse_args()
     if args.logo:
         return logo(args.out, args.logo)
@@ -462,6 +509,9 @@ def main():
     if args.headers:
         return headers(args.config, args.out, tuple(args.theme or ("light", "dark")),
                        tuple(args.size or ("desktop",)))
+    if args.onboarding:
+        return onboarding(args.config, args.out, tuple(args.theme or ("light", "dark")),
+                          tuple(args.size or ("desktop",)), tuple(args.width or ("standard",)))
     if args.demo:
         return demo(args.config, args.out, reply)
     sizes = tuple(args.size or ("wide", "desktop"))  # ultrawide and phone only when asked for

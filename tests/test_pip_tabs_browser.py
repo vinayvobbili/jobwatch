@@ -408,11 +408,31 @@ def test_the_welcome_card_has_pip_waving(opened):
     snap(page, "pip-tabs-welcome")
 
 
-def test_the_first_runs_next_action_goes_to_the_first_question_and_the_steps_follow(opened):
+def test_the_first_runs_next_action_goes_to_the_first_question_and_the_steps_follow(opened, watchlist):
     page = opened()
     page.evaluate("remember('onboarded', ''); onboarding.step = 0; renderWelcome()")
     page.get_by_role("button", name="Let's start").click()
     expect(page.locator(".ob-form textarea").first).to_be_focused()
+    # preferences by tapping chips: the order tapped is the order kept, a second tap takes one out and the rest close
+    # up, "I don't mind" stands alone; each is saved as the watchlist keeps it and shown again on the way back
+    kinds = page.locator(".ob-q", has_text="What kind of company?")
+    kinds.get_by_role("button", name="A consultancy").click()
+    kinds.get_by_role("button", name="A tech company").click()
+    expect(kinds.get_by_role("button", name="A tech company, 2nd choice")).to_have_attribute("aria-pressed", "true")
+    kinds.get_by_role("button", name="A consultancy, 1st choice").click()
+    expect(kinds.get_by_role("button", name="A tech company, 1st choice")).to_be_visible()
+    expect(kinds).to_have_class(re.compile(r"\banswered\b"))
+    stages = page.locator(".ob-q", has_text="A startup or an established company?")
+    stages.get_by_role("button", name="Growth stage").click()
+    stages.get_by_role("button", name="I don't mind").click()
+    expect(stages.locator("[aria-pressed=true]")).to_have_count(1)
+    page.get_by_role("button", name="Save and continue").click()
+    expect(page.locator(".ob-track [aria-current=step]")).to_have_text("Jobs you want")
+    goals = yaml.safe_load(watchlist.read_text())["goals"]
+    assert goals["company_kinds"] == ["tech"] and goals["stages"] == ["any"]
+    page.get_by_role("button", name="Back").click()  # its first press, which once stuck the foot and lost the click
+    kinds = page.locator(".ob-q", has_text="What kind of company?")
+    expect(kinds.get_by_role("button", name="A tech company, 1st choice")).to_have_attribute("aria-pressed", "true")
     page.get_by_role("button", name="Skip for now").click()
     expect(page.locator(".ob-track [aria-current=step]")).to_have_text("Jobs you want")
     expect(page.get_by_role("button", name="Let's start")).to_have_count(0)

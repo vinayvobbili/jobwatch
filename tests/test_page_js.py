@@ -546,6 +546,21 @@ console.log(JSON.stringify({
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_tapping_chips_keeps_the_order_of_preference(tmp_path):
+    """Onboarding's chips: a tap puts a choice next in line, a second tap takes it out and the rest close up, and "I
+    don't mind" ("any") stands alone, as the watchlist keeps it."""
+    js = tmp_path / "taps.js"
+    js.write_text(page_function("rankTap") + """
+const taps = keys => keys.reduce(rankTap, []);
+console.log(JSON.stringify([taps(["b", "a"]), taps(["b", "a", "c", "b"]), taps(["b", "any"]), taps(["any", "a"]),
+  taps(["any", "any"])]));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [["b", "a"], ["a", "c"], ["any"], ["a"], []]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_how_you_want_to_work_reads_and_writes_the_places(tmp_path):
     """Onboarding's "How do you want to work?": remote only, hybrid or on-site near the places named, or either,
     read from filters.locations and written back; hybrid or on-site with no place is refused (no places would let

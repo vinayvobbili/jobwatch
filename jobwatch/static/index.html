@@ -2868,7 +2868,123 @@ main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
    button pressed never moves from under the pointer */
 .ob-form.working > .actions { position: sticky; bottom: 10px; z-index: 2;
   box-shadow: 0 -8px 24px -18px color-mix(in srgb, var(--accent) 80%, rgba(0, 0, 0, .6)); }
-.ob-form.working :is(input, textarea, select) { scroll-margin-bottom: 90px; }
+.ob-form.working :is(input, textarea, select) { scroll-margin-bottom: 110px; }
+.onboard > .card.ob-form { padding: 24px 24px 18px; }
+/* a question a card (obCard): the icon in its own accent (--ac), a hairline of it on top, "Optional" until it's answered */
+.ob-intro { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 6px; }
+.ob-intro h3 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+.ob-intro p { margin: 0; color: var(--muted); font-size: 14px; }
+.ob-group { margin: 22px 0 10px; color: var(--muted); font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.ob-intro + .ob-grid { margin-top: 18px; }
+.ob-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+:root:is([data-width="wide"], [data-width="full"]) .ob-grid { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
+.ob-grid > .span { grid-column: 1 / -1; }
+.ob-q { --ac: var(--accent); position: relative; display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px;
+  border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--ac) 26%, var(--line));
+  background: var(--gloss-sheen-panel), var(--panel-solid); box-shadow: var(--shadow);
+  transition: border-color .25s, box-shadow .25s; }
+.ob-q[hidden] { display: none; }
+.ob-q::before { content: ""; position: absolute; inset: -1px 22px auto; height: 3px; border-radius: 0 0 4px 4px; background: var(--ac); opacity: .8; }
+.ob-q:focus-within { border-color: color-mix(in srgb, var(--ac) 60%, var(--line));
+  box-shadow: var(--shadow), 0 0 0 4px color-mix(in srgb, var(--ac) 11%, transparent); }
+.ob-q-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.ob-q-ico { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; color: var(--panel-solid);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .34), transparent 55%), var(--ac); box-shadow: 0 7px 14px -8px var(--ac); }
+.ob-q-head h3 { margin: 3px 0 0; font-size: 15.5px; line-height: 1.3; }
+.ob-q-head p { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.ob-q-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+  font-size: 11.5px; font-weight: 700; color: var(--muted); background: var(--chip); }
+.ob-q.answered .ob-q-tag { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.ob-q textarea { min-height: 92px; }
+.ob-stack { display: grid; gap: 12px; min-width: 0; }
+.ob-sub { display: grid; gap: 8px; }
+.ob-sub[hidden] { display: none; }
+.ob-sub-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
+.ob-sub-label .ico { color: var(--ac); }
+.ob-note { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+/* chips to tap (chipRank, chipPick): an icon in the card's accent, filled with it once picked, the place (1st...) after it */
+.ob-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ob-chip { --ac2: var(--ac, var(--accent)); display: inline-flex; align-items: center; gap: 8px; min-height: 40px;
+  padding: 6px 14px 6px 7px; border-radius: 999px; border: 1.5px solid var(--line); color: var(--text); cursor: pointer;
+  background: var(--gloss-sheen-chip), var(--panel-solid); font: inherit; font-size: 13.5px; font-weight: 600; text-align: left;
+  transition: transform .15s, border-color .15s, background-color .15s, box-shadow .15s; }
+.ob-chip:not(:has(.ob-chip-ico)) { padding-left: 14px; }
+.ob-chip:hover:not(:disabled) { transform: translateY(-1px); border-color: color-mix(in srgb, var(--ac2) 55%, var(--line)); }
+.ob-chip:focus-visible { outline: 2px solid var(--ac2); outline-offset: 2px; }
+.ob-chip-ico { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--ac2);
+  background: color-mix(in srgb, var(--ac2) 13%, transparent); transition: background-color .15s, color .15s; }
+.ob-chip[aria-pressed="true"] { border-color: var(--ac2); box-shadow: 0 6px 14px -10px var(--ac2);
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--ac2) 12%, var(--panel-solid)); }
+.ob-chip[aria-pressed="true"] .ob-chip-ico { color: var(--panel-solid); background: var(--ac2); }
+.ob-rank { min-width: 30px; padding: 1px 7px; border-radius: 999px; text-align: center; font-size: 11px; font-weight: 800;
+  font-variant-numeric: tabular-nums; color: var(--panel-solid); background: var(--ac2); }
+.ob-rank:empty { display: none; }
+.ob-chip.any { border-style: dashed; }
+.ob-chip.any[aria-pressed="true"] { border-style: solid; }
+/* the resume's drop zone (resumeDrop): the whole of it is the file button */
+.ob-resume { display: grid; gap: 10px; }
+.ob-drop { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 16px;
+  padding: 16px 18px; border-radius: 14px; border: 2px dashed color-mix(in srgb, var(--ac) 45%, var(--line)); cursor: pointer;
+  background: color-mix(in srgb, var(--ac) 5%, var(--panel-solid)); transition: border-color .15s, background-color .15s, transform .15s; }
+.ob-drop:hover, .ob-drop.over { border-color: var(--ac); background: color-mix(in srgb, var(--ac) 11%, var(--panel-solid)); }
+.ob-drop.over { transform: scale(1.01); }
+.ob-drop:has(.ob-file:focus-visible) { outline: 2px solid var(--ac); outline-offset: 3px; }
+.ob-drop.has { border-style: solid; border-color: color-mix(in srgb, var(--good) 55%, var(--line)); }
+.ob-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ob-drop-art { grid-row: span 3; width: 58px; height: 58px; }
+.ob-drop-art .od-sheet { fill: var(--panel-solid); stroke: color-mix(in srgb, var(--ac) 60%, var(--line)); stroke-width: 2; }
+.ob-drop-art .od-line { fill: none; stroke: color-mix(in srgb, var(--ac) 35%, var(--line)); stroke-width: 3.5; stroke-linecap: round; }
+.ob-drop-art .od-badge { fill: var(--ac); }
+.ob-drop.has .od-badge { fill: var(--good); }
+.ob-drop-art .od-arrow { fill: none; stroke: var(--panel-solid); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ob-drop b { font-size: 14.5px; }
+.ob-drop-sub { color: var(--muted); font-size: 12.5px; }
+.ob-drop-state { display: inline-flex; align-items: center; gap: 5px; color: var(--good); font-size: 12.5px; font-weight: 700; }
+.ob-drop-state:empty { display: none; }
+.ob-drop-state.error { color: var(--bad); font-weight: 600; }
+.onboard details.ob-paste { margin: 0; }
+.onboard .ob-paste summary { display: inline-flex; align-items: center; gap: 6px; color: var(--ac); font-size: 13px; }
+.ob-paste[open] summary { margin-bottom: 8px; }
+.ob-paste .row { margin-top: 8px; }
+/* the extras: "Set it up now" opens one */
+.onboard details.ob-open { margin: 0; }
+.onboard .ob-open > summary { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; list-style: none;
+  border: 1.5px solid color-mix(in srgb, var(--ac) 50%, var(--line)); color: var(--ac); font-size: 13.5px; }
+.ob-open > summary::-webkit-details-marker { display: none; }
+.ob-open > summary:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.ob-open[open] > summary { margin-bottom: 12px; }
+.ob-open[open] > summary .ico { rotate: 45deg; }
+.ob-open:not([open]) .when-open, .ob-open[open] .when-shut { display: none; }
+.ob-open > .card { margin: 0; box-shadow: none; }
+/* the companies watched, each with its logo */
+.ob-watching { display: flex; flex-wrap: wrap; gap: 8px; }
+.ob-co { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; font-size: 13.5px;
+  font-weight: 600; border: 1px solid var(--line); background: var(--panel-solid); animation: rise .35s cubic-bezier(.2, .7, .2, 1) both; }
+.ob-co .mono { width: 28px; height: 28px; font-size: 11px; border-radius: 50%; }
+/* the step's foot: Pip and the answered dots on the left, the buttons on the right */
+.ob-foot { flex-wrap: nowrap; gap: 10px; }
+.ob-foot > .ob-pal, .ob-foot > .ob-foot-gap { flex: 1; min-width: 0; }
+.ob-pal { display: flex; align-items: center; gap: 10px; }
+.ob-pal-pip { flex: none; width: 52px; height: 55px; margin: -14px 0 -6px; }
+.ob-pal-pip .pip-btn { display: block; }
+.ob-pal-say { display: grid; gap: 3px; min-width: 0; }
+.ob-pal-line { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-pal-count { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ob-pal-count:not(:has(.ob-tally:not(:empty))) { display: none; }
+.ob-dots { display: inline-flex; gap: 4px; }
+.ob-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); transition: background-color .3s, transform .3s; }
+.ob-dots i.on { background: var(--good); }
+:root[data-mascot="off"] :is(.ob-pal-pip, .ob-pal-line) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .ob-q { animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 50ms); }
+  .ob-q.answered .ob-q-tag { animation: ob-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+  .ob-dots i.on { animation: ob-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+  .ob-chip[aria-pressed="true"] .ob-rank { animation: ob-pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+  .ob-track li.just .dot { animation: ob-pop .6s cubic-bezier(.3, 1.6, .5, 1); }
+  .ob-pal-line { animation: wait-swap .3s ease both; }
+}
+@media (prefers-reduced-motion: reduce) { .ob-chip, .ob-drop { transition: none; } .ob-chip:hover:not(:disabled) { transform: none; } }
+@keyframes ob-pop { from { transform: scale(.5); opacity: .3; } }
 @media (max-width: 1000px) {
   .welcome.with-pip.has-sky { grid-template-columns: auto minmax(0, 1fr); }
   .welcome-sky { display: none; }
@@ -2877,7 +2993,8 @@ main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
   .onboard { width: 100%; }
   .how { grid-template-columns: minmax(0, 1fr); }
   .how-card::after { display: none; }
-  .ob-form > .fields { grid-template-columns: minmax(0, 1fr); }
+  .ob-form > .fields, .ob-grid { grid-template-columns: minmax(0, 1fr); }
+  .ob-foot { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .welcome-sky .sk-float { animation: sky-float 5.5s ease-in-out infinite; }
@@ -5385,7 +5502,9 @@ const PIP_TABS = {
   // for each of those
   welcome: { mood: "waving", loading: "Hi, I'm Pip! Let's set things up.", what: "the welcome", says: s => [
     ["waving", "detective", "hopeful", "tinkering"][s.step || 0] || "waving",
-    s.empty ? "Hi! Point me at a few companies." : s.step ? "You're doing great. Keep going!" : "Hi, I'm Pip! Let's set things up."] },
+    s.empty ? "Hi! Point me at a few companies." : s.step ? ["", "Thanks. Now, what should I look for?",
+      "Which companies should I keep an eye on?", "Last bit, and it's all optional."][s.step] || "Nearly there."
+      : "Hi, I'm Pip! Let's set things up."] },
 };
 // What Pip says on a tab, given what the tab knows: {mood, state, line}. state: "loading", "error" (a worried Pip), else
 // how it is drawn. s.phase "loading" or "failed" comes before the tab's data.
@@ -11969,7 +12088,11 @@ function renderWelcome() {
 
 function renderOnboarding() {
   const steps = [onboardAbout, onboardJobs, onboardCompanies, onboardRest], n = onboarding.step, last = steps.length - 1;
-  const move = to => { onboarding.step = Math.max(0, Math.min(last, to)); renderOnboarding(); scrollTo({ top: 0 }); };
+  const move = to => {
+    onboarding.justDone = to > n ? n : null;  // its tick pops on the track
+    onboarding.step = Math.max(0, Math.min(last, to)); renderOnboarding(); scrollTo({ top: 0 });
+  };
+  obCardCount = 0;
   const finish = async () => {
     remember("onboarded", "1");
     try { settings = await api("/api/settings"); } catch { /* the tabs read it again */ }
@@ -11977,7 +12100,14 @@ function renderOnboarding() {
   };
   const ctx = { step: n, last: n === last, back: () => move(n - 1), next: () => n === last ? finish() : move(n + 1) };
   const form = classed(steps[n](ctx), "ob-form");
-  form.addEventListener("focusin", () => form.classList.add("working"), { once: true });
+  // the foot sticks once a question is being answered; not on a press of its own buttons, which it would move from
+  // under the pointer between press and release (the click lost)
+  const working = e => {
+    if (e.target.closest(".actions")) return;
+    form.classList.add("working");
+    form.removeEventListener("focusin", working);
+  };
+  form.addEventListener("focusin", working);
   const start = () => {
     form.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" });
     form.querySelector("textarea, input, select")?.focus({ preventScroll: true });
@@ -11998,10 +12128,179 @@ function renderOnboarding() {
 // Skip under the step do that, knowing what's typed).
 const ONBOARD_ICONS = ["users", "target", "building", "sparkle"];
 function onboardTrack(n) {
-  return h("ol", { class: "ob-track", "aria-label": "Setup steps" }, ONBOARD_STEPS.map((name, i) =>
-    h("li", { class: i < n ? "done" : i === n ? "on" : null, "aria-current": i === n ? "step" : null },
+  const just = onboarding.justDone;
+  onboarding.justDone = null;
+  return h("ol", { class: "ob-track", "aria-label": `Setup steps: step ${n + 1} of ${ONBOARD_STEPS.length}` }, ONBOARD_STEPS.map((name, i) =>
+    h("li", { class: i < n ? "done" + (i === just ? " just" : "") : i === n ? "on" : null, "aria-current": i === n ? "step" : null },
       h("span", { class: "dot" }, icon(i < n ? "check" : ONBOARD_ICONS[i], 18)), h("span", {}, name))));
 }
+
+// -- the first run's questions, a bite each. Pip sits in the step's foot (beside Save, so always in sight) and answers
+// each answer with a short line; dots there show how many are answered. Every card says it's optional, and nothing
+// is held against a skip. Settings keeps its own fields (goalsForm); these store the same values.
+const OB_MOODS = ["hopeful", "detective", "eager", "tinkering"];
+const OB_HELLO = ["Answer what you like. Skip the rest.", "A title or two is plenty to start.",
+  "Even one company is a fine start.", "Both optional. Later is fine too."];
+const OB_NODS = ["Noted.", "Good to know.", "Got it, thanks.", "That helps."];
+function obPal(step) {
+  const base = OB_MOODS[step] || "hopeful";
+  const spot = h("div", { class: "ob-pal-pip" }, pipButton(base, 52, PIP_HEAD_BOX));
+  const line = h("span", { class: "ob-pal-line", role: "status" }, OB_HELLO[step] || "");
+  const dots = h("span", { class: "ob-dots", "aria-hidden": "true" }), tally = h("span", { class: "ob-tally" });
+  const done = [];
+  let nods = 0, later = 0;
+  const pose = m => spot.replaceChildren(pipButton(m, 52, PIP_HEAD_BOX));
+  const pal = {
+    el: h("div", { class: "ob-pal" }, spot, h("div", { class: "ob-pal-say" }, line, h("span", { class: "ob-pal-count" }, dots, tally))),
+    track: fn => { done.push(fn); pal.refresh(); },
+    say: (text, mood = "cheering") => {
+      line.textContent = text;
+      pose(mood);
+      clearTimeout(later);
+      later = setTimeout(() => { if (spot.isConnected) pose(base); }, 3600);
+    },
+    tally: text => { tally.textContent = text; },
+    // dots and "N of M answered"; true when every card is
+    refresh: () => {
+      if (!done.length) return false;
+      const got = done.map(f => !!f()), n = got.filter(Boolean).length;
+      fill(dots, got.map(on => h("i", { class: on ? "on" : null })));
+      tally.textContent = `${n} of ${got.length} answered`;
+      return n === got.length;
+    },
+    // a card's answer came in (now) or went (not now)
+    landed: (now, line) => {
+      const all = pal.refresh();
+      if (!now) return pal.say("No problem. It can stay blank.", base);
+      pal.say(all ? "That's all of them. Thank you!" : line || OB_NODS[nods++ % OB_NODS.length]);
+    },
+  };
+  return pal;
+}
+
+// One question on a card of its own: an icon in its accent (--ac), the question and why it's asked, then the answer.
+// done() says whether it's answered: the card's "Optional" tag turns into a tick and Pip says `cheer` (a line, a
+// function giving one, or nothing for a plain nod). Answers report in with a bubbling "change". done null: not a
+// question to count (the companies step counts what's watched instead).
+let obCardCount = 0;
+function obCard(pal, { ic, ac, title, why, cheer, span }, body, done) {
+  const tag = h("span", { class: "ob-q-tag" }, "Optional"), id = `ob-q-${obCardCount}`;
+  const card = h("section", { class: "ob-q" + (span ? " span" : ""), style: `--ac:${ac}; --i:${obCardCount++ % 9}`, "aria-labelledby": id },
+    h("div", { class: "ob-q-head" }, h("span", { class: "ob-q-ico" }, icon(ic, 20)),
+      h("div", {}, h("h3", { id }, title), why ? h("p", {}, why) : null), tag), body);
+  // its first box to type in is named by the question (the rest name themselves)
+  card.querySelector("textarea:not([aria-label]), input:not([type=file]):not([aria-label])")?.setAttribute("aria-labelledby", id);
+  if (!done) return card;
+  let was = !!done();
+  const show = () => { card.classList.toggle("answered", was); fill(tag, was ? [icon("check", 12), "Answered"] : "Optional"); };
+  show();
+  pal.track(done);
+  card.addEventListener("change", () => {
+    const now = !!done();
+    if (now === was) return pal.refresh();  // a choice moved, or text changed: no new line
+    was = now;
+    show();
+    pal.landed(now, typeof cheer === "function" ? cheer() : cheer);
+  });
+  return card;
+}
+const changed = el => el.dispatchEvent(new Event("change", { bubbles: true }));
+
+// Preference by tapping: a tap puts a choice next in line, a second tap takes it out (the rest close up); "any" ("I
+// don't mind") stands alone, clearing the others, and any choice clears it. Returns the new order.
+function rankTap(order, key) {
+  if (key === "any") return order[0] === "any" ? [] : ["any"];
+  const rest = order.filter(k => k !== "any");
+  return rest.includes(key) ? rest.filter(k => k !== key) : [...rest, key];
+}
+// Chips tapped in order of preference, each showing its place (1st, 2nd...), and "I don't mind" as a chip of its own.
+// value() is the list as the watchlist keeps it, as rankPicker's: ["any"] for no preference, [] for none said.
+function chipRank(options, saved, icons = {}) {
+  let order = saved.filter(k => k === "any" || options.some(([v]) => v === k));
+  if (order.includes("any")) order = ["any"];
+  const all = [...options, ["any", "I don't mind"]];
+  const said = h("span", { class: "sr-only", "aria-live": "polite" });
+  const el = h("div", { class: "ob-chips", role: "group" });
+  const chips = all.map(([v, label]) => h("button", { type: "button", class: "ob-chip" + (v === "any" ? " any" : ""), "data-v": v,
+    onclick: () => {
+      order = rankTap(order, v);
+      draw();
+      const n = order.indexOf(v);
+      said.textContent = n < 0 ? `${label}: taken out` : v === "any" ? "No preference" : `${label}: ${CHOICES[n]} choice`;
+      changed(el);
+    } },
+    h("span", { class: "ob-chip-ico" }, icon(icons[v] || (v === "any" ? "badge" : "sparkle"), 15)), h("span", {}, label),
+    h("b", { class: "ob-rank", "aria-hidden": "true" })));
+  const draw = () => chips.forEach((c, i) => {
+    const [v, label] = all[i], n = order.indexOf(v), ranked = n >= 0 && v !== "any";
+    c.setAttribute("aria-pressed", String(n >= 0));
+    c.lastChild.textContent = ranked ? CHOICES[n] : "";
+    c.setAttribute("aria-label", ranked ? `${label}, ${CHOICES[n]} choice` : label);
+  });
+  draw();
+  el.append(...chips, said);
+  return { el, value: () => [...order] };
+}
+// One of a few, as chips. value() is the one picked; onpick(v) on a tap.
+function chipPick(options, value, icons = {}, onpick = () => {}) {
+  let picked = value;
+  const el = h("div", { class: "ob-chips", role: "group" });
+  const chips = options.map(([v, label]) => h("button", { type: "button", class: "ob-chip", "data-v": v,
+    onclick: () => { picked = v; draw(); onpick(v); changed(el); } },
+    h("span", { class: "ob-chip-ico" }, icon(icons[v] || "sparkle", 15)), h("span", {}, label)));
+  const draw = () => chips.forEach((c, i) => c.setAttribute("aria-pressed", String(options[i][0] === picked)));
+  draw();
+  el.append(...chips);
+  return { el, value: () => picked };
+}
+
+// The resume as a drop zone: drop a file on it, or click (or Enter) to choose one; pasting the text is the other way.
+// Each is saved at once (as the upload in Settings), and the zone then says which file is used.
+const OB_PAPER = `<svg class="ob-drop-art" viewBox="0 0 64 64" aria-hidden="true"><rect class="od-sheet" x="12" y="6" width="36" height="46" rx="6"/>
+  <path class="od-line" d="M20 18 H40 M20 26 H36 M20 34 H38"/><circle class="od-badge" cx="46" cy="46" r="12"/>
+  <path class="od-arrow" d="M46 52 V40 M41 45 L46 40 L51 45"/></svg>`;
+function resumeDrop(current) {
+  const input = h("input", { type: "file", accept: ".pdf,.docx,.txt,.md", class: "ob-file" });
+  const state = h("span", { class: "ob-drop-state", role: "status" });
+  const zone = h("label", { class: "ob-drop" }, input, drawn(OB_PAPER),
+    h("b", {}, "Drop your resume here"), h("span", { class: "ob-drop-sub" }, "or click to choose a file: PDF, Word or text"), state);
+  const using = name => {
+    zone.classList.toggle("has", !!name);
+    fill(state, name ? [icon("check", 13), `Using ${name}`] : "");
+    state.classList.remove("error");
+  };
+  const send = async (file, name) => {
+    fill(state, busyNote("Saving…")); state.classList.remove("error");
+    try {
+      const r = await api(`/api/upload?kind=resume&name=${encodeURIComponent(name)}`, undefined, file);
+      settings.resume = r.resume; settings.exists = true;
+      using(r.resume);
+      changed(zone);
+    } catch (e) { state.textContent = e.message; state.classList.add("error"); }
+  };
+  input.onchange = () => { if (input.files[0]) send(input.files[0], input.files[0].name); };
+  zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("over"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+  zone.addEventListener("drop", e => {
+    e.preventDefault(); zone.classList.remove("over");
+    const file = e.dataTransfer.files[0];
+    if (file) send(file, file.name);
+  });
+  using(current);
+  const pasted = h("textarea", { rows: 4, placeholder: "Paste the text of your resume here", "aria-label": "Your resume's text" });
+  const use = h("button", { class: "btn", type: "button", onclick: () => {
+    if (pasted.value.trim()) send(new Blob([pasted.value], { type: "text/plain" }), "resume.txt");
+  } }, "Use this text");
+  return h("div", { class: "ob-resume" }, zone,
+    h("details", { class: "ob-paste" }, h("summary", {}, icon("clip", 13), "Paste the text instead"), pasted, h("div", { class: "row" }, use)),
+    h("p", { class: "ob-note" }, "PDF and Word files need: pip install 'jobwatch[score]'. Text always works."));
+}
+
+// The step's opening lines, over its cards
+function obIntro(title, text) {
+  return h("div", { class: "ob-intro" }, h("h3", {}, title), h("p", {}, text));
+}
+const obGroup = (label, ...cards) => [h("h4", { class: "ob-group" }, label), h("div", { class: "ob-grid" }, cards)];
 
 // The first run's pictures, drawn here (original art). drawn() turns one into an element.
 function drawn(svg) {
@@ -12064,74 +12363,122 @@ function howItWorks() {
       h("div", { class: "how-text" }, h("span", { class: "how-n" }, icon(s.icon, 18)), h("h3", {}, `${i + 1}. ${s.title}`), h("p", {}, s.text)))));
 }
 
-// Back, Save and continue, and Skip for now under a step. save() writes what the step asked; a failure shows
-// beside the buttons and stays on the step.
-function onboardActions(ctx, save) {
+// The step's foot: Pip and the answered dots, then Back, Skip for now and Save and continue. save() writes what the step
+// asked; a failure shows beside the buttons and stays on the step. The next step says the rest (the track's tick pops,
+// Pip's line moves on; the last step a little confetti), and a skip is never remarked on.
+function onboardActions(ctx, save, pal) {
   const msg = h("span", { class: "small muted", role: "status" });
   const next = h("button", { class: "btn primary" }, ctx.last ? "Save and go to Today" : "Save and continue", icon("arrow", 14));
   next.onclick = async () => {
     next.disabled = true; fill(msg, busyNote("Saving…")); msg.className = "small muted";
-    try { await save(); settings = await api("/api/settings"); ctx.next(); }
-    catch (e) { msg.textContent = e.message; msg.className = "small error"; next.disabled = false; }
+    try {
+      await save(); settings = await api("/api/settings");
+      if (ctx.last) confetti(next, { count: 50, power: .7 });
+      ctx.next();
+    } catch (e) { msg.textContent = e.message; msg.className = "small error"; next.disabled = false; }
   };
-  return h("div", { class: "row actions" }, ctx.step ? h("button", { class: "btn", onclick: ctx.back }, "Back") : null, next,
-    h("button", { class: "btn", onclick: ctx.next }, ctx.last ? "Later" : "Skip for now"), msg);
+  return h("div", { class: "row actions ob-foot" }, pal ? pal.el : h("span", { class: "ob-foot-gap" }), msg,
+    ctx.step ? h("button", { class: "btn", onclick: ctx.back }, "Back") : null,
+    h("button", { class: "btn", onclick: ctx.next }, ctx.last ? "Later" : "Skip for now"), next);
 }
 
+const GOAL_ICONS = { tech: "zap", consulting: "chat", enterprise: "briefcase", product: "layers", customer: "users",
+  internal: "sliders", startup: "sparkle", growth: "trendup", public: "building" };
+const TRACKS = [["ic", "Individual contributor"], ["manager", "Manager"], ["either", "Either"]];
+const TRACK_ICONS = { ic: "pencil", manager: "users", either: "layers" };
+const MATTER_ICONS = { pay: "dollar", career: "award", health: "pulse", fit: "target" };
+
 // Step 1: Tell me about yourself: in your own words, your resume, and what you want next.
+// It stores `goals` and the Comps weights as goalsForm and mattersField do.
 function onboardAbout(ctx) {
-  const s = settings, form = goalsForm(s), matters = mattersField(s);
-  const pasted = h("textarea", { rows: 4, placeholder: "…or paste the text of your resume here" });
-  const pasteMsg = h("span", { class: "small muted" });
-  const paste = h("button", { class: "btn", onclick: async () => {
-    if (!pasted.value.trim()) return;
-    fill(pasteMsg, busyNote("Saving…")); pasteMsg.className = "small muted";
-    try {
-      const r = await api("/api/upload?kind=resume&name=resume.txt", undefined, new Blob([pasted.value], { type: "text/plain" }));
-      settings.resume = r.resume; settings.exists = true;
-      pasteMsg.textContent = `Saved as ${r.resume}`;
-    } catch (e) { pasteMsg.textContent = e.message; pasteMsg.className = "small error"; }
-  } }, "Use this text");
+  const s = settings, g = s.goals || {}, pal = obPal(0);
+  const about = h("textarea", { rows: 4, placeholder: "e.g. Eight years in clinic operations. I'd like steadier hours " +
+    "and a team that looks out for each other." });
+  about.value = g.about || "";
+  let back = !!g.returning;
+  const backBtn = h("button", { type: "button", class: "ob-chip", "aria-pressed": String(back), onclick: () => {
+    back = !back; backBtn.setAttribute("aria-pressed", String(back)); changed(backBtn);
+  } }, h("span", { class: "ob-chip-ico" }, icon("refresh", 15)), h("span", {}, "Yes, I'm coming back after a break"));
+  const kinds = chipRank(GOAL_KINDS, g.company_kinds || [], GOAL_ICONS), roles = chipRank(GOAL_ROLES, g.roles || [], GOAL_ICONS);
+  const stages = chipRank(GOAL_STAGES, g.stages || [], GOAL_ICONS), matters = chipRank(MATTERS, mattersOrder(s), MATTER_ICONS);
+  let track = g.track || "either", trackSaid = !!g.track;
+  const trackCtl = chipPick(TRACKS, track, TRACK_ICONS, v => { track = v; trackSaid = true; });
+  const horizon = textInput(g.horizon, "e.g. open to a risk for the next few years");
+  const said = list => () => list.value().length > 0;
+  const values = () => merged(g, { about: textOf(about), company_kinds: kinds.value(), roles: roles.value(), stages: stages.value(),
+    track: track === "either" ? null : track, horizon: textOf(horizon), returning: back || null });
   return h("div", { class: "card" },
-    form.aboutField, form.returning,
-    h("div", { class: "field" }, h("label", {}, "Your resume ", h("span", { class: "hint" }, "optional")),
-      uploadField("resume", ".pdf,.docx,.txt,.md", s.resume, "It stays on this computer. Fit scores and title suggestions read it " +
-        "(PDF and Word files need: pip install 'jobwatch[score]')."),
-      pasted, h("div", { class: "row" }, paste, pasteMsg)),
-    form.questions, matters.el,
+    obIntro("A little about you", "Small questions, one at a time. Every card is optional, and you can change any answer later in Settings."),
+    obGroup("You",
+      obCard(pal, { ic: "pencil", ac: "var(--accent)", span: true, title: "In your own words",
+        why: "Who you are and what you'd like next. A line or two is plenty. It stays on this computer; it goes to a " +
+          "model only if you ask for title suggestions.", cheer: "Thank you. That helps me look." }, about, () => !!about.value.trim()),
+      obCard(pal, { ic: "file", ac: "var(--accent-2)", title: "Your resume",
+        why: "Fit scores and title ideas read it. It stays on this computer.", cheer: "Got it. It stays right here." },
+        resumeDrop(s.resume), () => !!settings.resume),
+      obCard(pal, { ic: "refresh", ac: "var(--good)", title: "Coming back after time away?",
+        why: "Raising a family, caring for someone, studying or getting well: time away is part of a working life. " +
+          "If that's you, paid return-to-work programs (returnships) get a badge, whatever their title.",
+        cheer: "Welcome back. I'll flag returnships." },
+        h("div", { class: "ob-chips" }, backBtn,
+          h("button", { class: "btn ghost small", type: "button", onclick: openReturnships }, icon("external", 13), "See return-to-work programs")),
+        () => back)),
+    obGroup("What you'd like next",
+      obCard(pal, { ic: "building", ac: "var(--tip-sky)", title: "What kind of company?",
+        why: "Tap in order of preference; tap again to take one out." }, kinds.el, said(kinds)),
+      obCard(pal, { ic: "bulb", ac: "var(--tip-violet)", title: "What would you rather be doing?",
+        why: "What the job builds, in order of preference." }, roles.el, said(roles)),
+      obCard(pal, { ic: "trendup", ac: "var(--tip-teal)", title: "A startup or an established company?",
+        why: "In order. Comps uses it where it knows a company's stage." }, stages.el, said(stages)),
+      obCard(pal, { ic: "users", ac: "var(--tip-orange)", title: "Which track?",
+        why: "Hands-on work, leading people, or open to both." }, trackCtl.el, () => trackSaid),
+      obCard(pal, { ic: "clock", ac: "var(--tip-indigo)", title: "How far ahead are you thinking?",
+        why: "In your own words: how much risk feels right, and for how long.", cheer: "Thanks. No wrong answer there." },
+        horizon, () => !!horizon.value.trim()),
+      obCard(pal, { ic: "star", ac: "var(--tip-rose)", title: "What matters most in a company?",
+        why: "In order. Comps weighs jobs by it; Settings can fine-tune it later.",
+        cheer: "Helpful. I'll weigh jobs that way." }, matters.el, said(matters))),
     onboardActions(ctx, async () => {
-      const weights = matters.weights();
-      await api("/api/settings", { goals: form.values(), ...(weights ? { comps: merged(s.comps, { weights }) } : {}) });
-    }));
+      const weights = mattersWeights(matters.value());
+      await api("/api/settings", { goals: values(), ...(weights ? { comps: merged(s.comps, { weights }) } : {}) });
+    }, pal));
 }
 
 // Step 2: the jobs you want: titles, places, remote, and a pay target. "Suggest titles from my resume" is offered
 // only when a model can run (/api/onboarding); the suggestions are clearly marked and nothing is added until clicked.
 function onboardJobs(ctx) {
-  const s = settings, f = s.filters || {}, places0 = f.locations || [];
+  const s = settings, f = s.filters || {}, places0 = f.locations || [], pal = obPal(1);
   const titles = areaInput(f.titles, "Registered Nurse\nProduct Manager");
-  const places = areaInput(places0.filter(l => l.toLowerCase() !== "remote"), "New York\nDenver");
-  const country = choice([["US", "Remote jobs open in the US"], ["any", "Remote jobs anywhere"]],
-    (f.remote_country || "US").toLowerCase() === "any" ? "any" : "US");
-  let how = workStyle(places0);
-  const placesField = field("Where", places, "A city or state, one per line. Hybrid jobs count as jobs in their city: " +
-    "most boards don't say which are hybrid.");
+  titles.rows = 4;
+  const places = areaInput(places0.filter(l => l.toLowerCase() !== "remote"), "Boulder, CO\nDenver");
+  places.rows = 3;
+  places.setAttribute("aria-label", "Where: a city or state a line");
+  let how = workStyle(places0), howSaid = places0.length > 0;
+  const country = chipPick([["US", "Open in the US"], ["any", "Anywhere"]],
+    (f.remote_country || "US").toLowerCase() === "any" ? "any" : "US", { US: "flag", any: "cloud" });
+  const placesBox = h("div", { class: "ob-sub" }, h("label", { class: "ob-sub-label" }, icon("pin", 13), "Where? A city or state a line"),
+    places, h("p", { class: "ob-note" }, "Hybrid jobs count as jobs in their city: most boards don't say which are hybrid."));
+  const countryBox = h("div", { class: "ob-sub" }, h("span", { class: "ob-sub-label" }, icon("cloud", 13), "Remote jobs"), country.el);
   const sync = () => {
-    placesField.style.display = how === "remote" ? "none" : "";
-    country.style.display = how === "near" ? "none" : "";
+    placesBox.hidden = how === "remote";
+    countryBox.hidden = how === "near";
   };
-  const howCtl = segmented(WORK_STYLES, how, v => { how = v; sync(); });
+  const howCtl = chipPick(WORK_STYLES, how, { remote: "cloud", near: "pin", either: "layers" }, v => { how = v; howSaid = true; sync(); });
   sync();
   const target = textInput(targetText(s.pay || {}), "e.g. 180000, or 170000-190000");
   const keywords = new Set();
-  const ideas = h("div", {});
-  const chips = (title, list, add) => h("div", { class: "small", style: "margin-top:8px" }, title, " ",
-    list.map(t => h("button", { class: "chip toggle", onclick: e => { add(t); e.currentTarget.classList.add("on"); } }, t)));
-  const addTitle = t => { if (!unlines(titles.value).includes(t)) titles.value = lines([...unlines(titles.value), t]); };
+  const ideas = h("div", { class: "ob-ideas" });
+  const chips = (title, list, add) => h("div", { class: "ob-sub" }, h("span", { class: "ob-sub-label" }, icon("sparkle", 13), title),
+    h("div", { class: "ob-chips" }, list.map(t => h("button", { class: "ob-chip", type: "button", "aria-pressed": "false",
+      onclick: e => { add(t); e.currentTarget.setAttribute("aria-pressed", "true"); } }, h("span", {}, t)))));
+  const addTitle = t => {
+    if (!unlines(titles.value).includes(t)) titles.value = lines([...unlines(titles.value), t]);
+    changed(titles);
+  };
   const draw = o => {
-    if (!o.ready) return fill(ideas, h("div", { class: "help" }, o.why ? `Title suggestions need a model: ${o.why}` : ""));
-    const ask = h("button", { class: "btn" }, "Suggest titles from my resume");
-    const note = h("div", { class: "help" }, o.where.local
+    if (!o.ready) return fill(ideas, o.why ? h("p", { class: "ob-note" }, `Title ideas need a model: ${o.why}`) : null);
+    const ask = h("button", { class: "btn", type: "button" }, icon("sparkle", 14), "Suggest titles from my resume");
+    const note = h("p", { class: "ob-note" }, o.where.local
       ? "Optional. Your resume and what you told me go to the model on this computer, only when you press this."
       : `Optional. Your resume and what you told me go to ${o.where.label} (not this computer) only when you press this.`);
     const out = h("div", {});
@@ -12149,19 +12496,24 @@ function onboardJobs(ctx) {
   };
   api("/api/onboarding").then(draw).catch(() => fill(ideas));
   return h("div", { class: "card" },
-    h("div", { class: "fields" },
-      field("Job titles you want", titles, "One per line; a title must have one's words, in any order."),
-      field("How do you want to work?", h("div", { class: "stack" }, howCtl, country), null, "wide"),
-      placesField,
-      field("Pay target (per year)", target, "What you'd like to be offered: a number, or a range like 170000-190000.")),
-    ideas,
+    obIntro("The jobs you want", "What should jobwatch look for? Rough is fine: you can sharpen it any time."),
+    h("div", { class: "ob-grid" },
+      obCard(pal, { ic: "target", ac: "var(--accent)", title: "Job titles",
+        why: "One a line. A job matches when its title has the words, in any order.", cheer: "Good. I'll look for those." },
+        h("div", { class: "ob-stack" }, titles, ideas), () => !!titles.value.trim()),
+      obCard(pal, { ic: "pin", ac: "var(--good)", title: "How do you want to work?",
+        why: "Remote, near you, or either.", cheer: "Okay. I'll keep to that." },
+        h("div", { class: "ob-stack" }, howCtl.el, placesBox, countryBox), () => howSaid),
+      obCard(pal, { ic: "dollar", ac: "var(--warn)", title: "Pay you'd like",
+        why: "Per year: a number, or a range like 170000-190000. A rough guess is fine: it helps rank jobs by pay.",
+        cheer: "Noted. A guide, not a rule." }, target, () => !!target.value.trim())),
     onboardActions(ctx, async () => {
       const locations = workLocations(how, placeLines(places.value));
-      const body = { filters: mergeFilters(f, { titles: unlines(titles.value), locations, remote_country: country.value }),
+      const body = { filters: mergeFilters(f, { titles: unlines(titles.value), locations, remote_country: country.value() }),
         pay: merged(s.pay, targetValues(target.value)) };
       if (keywords.size) body.keywords = { ...(s.keywords || {}), ...Object.fromEntries([...keywords].map(k => [k, 1])) };
       await api("/api/settings", body);
-    }));
+    }, pal));
 }
 
 // "How do you want to work?" and filters.locations, both ways: remote only is ["remote"]; hybrid or on-site is the
@@ -12179,38 +12531,59 @@ function workLocations(how, places) {
 // Step 3: the companies to watch: the same find-and-add as Settings, each added at once, plus any companies
 // jobwatch already suggests.
 function onboardCompanies(ctx) {
-  const watching = h("div", { class: "small muted" }), also = h("div", {});
-  const drawWatching = () => fill(watching, settings.companies.length
-    ? `Watching ${settings.companies.length}: ${settings.companies.map(c => c.name || c.board).join(", ")}` : "Not watching any company yet.");
+  const pal = obPal(2), watching = h("div", { class: "ob-watching" });
+  const suggested = h("div", { class: "ob-chips" }), err = h("div", { class: "error small", role: "alert", hidden: true });
+  const also = obCard(pal, { ic: "inbox", ac: "var(--accent-2)", span: true, title: "Seen in your job alerts",
+    why: "Tap one to watch it too." }, h("div", { class: "ob-stack" }, suggested, err), null);
+  also.hidden = true;
+  const count = () => settings.companies.length;
+  const drawWatching = () => {
+    const n = count();
+    fill(watching, n ? settings.companies.map(c => h("span", { class: "ob-co" }, monogram(c.name || c.board), c.name || c.board))
+      : h("p", { class: "ob-note" }, "None yet. Add one above, or skip and add them later."));
+    pal.tally(n ? `Watching ${plural(n, "company", "companies")}` : "");
+  };
+  const added = name => {
+    drawWatching();
+    const n = count();
+    pal.say(n === 1 ? `Added ${name}. One is a fine start.` : `Added ${name}. That's ${n} to watch.`);
+  };
   drawWatching();
   const finder = companyFinder(hit => settings.companies.some(c => c.source === hit.source && c.board === hit.board),
     async (hit, typed) => {
       await api("/api/settings", { companies: [...settings.companies.map(c => ({ ...c })),
         { source: hit.source, board: hit.board, name: hit.name || typed }] });
       settings = await api("/api/settings");
-      drawWatching();
+      added(hit.name || typed);
     });
   (async () => {
     try {
       const list = (await api("/api/suggestions")).companies.filter(c => c.entry);
       if (!list.length) return;
-      fill(also, h("div", { class: "help" }, "Companies jobwatch has seen in your job alerts:"), list.slice(0, 5).map(c => {
-        const err = h("div", { class: "error small", role: "alert", hidden: true });
-        return h("div", {}, h("div", { class: "list-item" }, h("div", { style: "flex:1" }, h("b", {}, c.name)),
-          h("button", { class: "btn", onclick: async e => {
-            const b = e.currentTarget;
-            b.disabled = true; err.hidden = true;
-            try { await api("/api/suggestions/add", { company: c.company }); settings = await api("/api/settings");
-              drawWatching(); b.replaceWith(h("span", { class: "muted small" }, "added")); }
-            catch (ex) { b.disabled = false; err.textContent = ex.message; err.hidden = false; }
-          } }, "Add")), err);
+      also.hidden = false;
+      fill(suggested, list.slice(0, 6).map(c => {
+        const b = h("button", { class: "ob-chip", type: "button", "aria-pressed": "false", onclick: async () => {
+          if (b.getAttribute("aria-pressed") === "true") return;
+          b.disabled = true; err.hidden = true;
+          try {
+            await api("/api/suggestions/add", { company: c.company }); settings = await api("/api/settings");
+            b.setAttribute("aria-pressed", "true"); b.title = "Added"; added(c.name);
+          } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+          b.disabled = false;
+        } }, h("span", { class: "ob-chip-ico" }, icon("plus", 15)), h("span", {}, c.name));
+        return b;
       }));
     } catch { /* a suggestion, not the step */ }
   })();
-  const actions = onboardActions(ctx, async () => {});  // nothing left to save: each company was saved when added
   return h("div", { class: "card" },
-    h("p", { class: "small muted lead" }, "Type a company's name, or paste a link to one of their jobs. Add as many as you like."),
-    h("div", { class: "row find" }, h("div", { style: "flex:1" }, finder.input), finder.button), finder.out, watching, also, actions);
+    obIntro("Companies to watch", "Name the places you'd like to hear from. jobwatch reads their careers pages for you."),
+    h("div", { class: "ob-grid" },
+      obCard(pal, { ic: "search", ac: "var(--accent)", span: true, title: "Find a company",
+        why: "Type its name, or paste a link to one of its jobs. Add as many as you like; each is saved as you add it." },
+        h("div", { class: "ob-stack" }, h("div", { class: "row find" }, h("div", { style: "flex:1" }, finder.input), finder.button),
+          finder.out, h("span", { class: "ob-sub-label" }, icon("building", 13), "Watching"), watching), null),
+      also),
+    onboardActions(ctx, async () => {}, pal));  // nothing left to save: each company was saved when added
 }
 
 // Where the AI runs (fit scores; the chat and title suggestions too, except on agy): each choice with what it
@@ -12693,26 +13066,34 @@ const AI_METERS = [["Scores", "quality"], ["Low cost", "cost"], ["Privacy", "pri
 // Step 4: optional extras, each closed until opened: where the AI runs and job-alert emails. "Later" leaves both
 // for Settings.
 function onboardRest(ctx) {
-  const s = settings, scoring = s.scoring || {};
+  const s = settings, scoring = s.scoring || {}, pal = obPal(3);
   const aiS = aiSetup(s);
   const alertsC = alertsCard(s);
-  const fit = h("details", {}, h("summary", {}, "AI: fit scores (how well each job matches your resume) and the chat"),
-    h("p", { class: "small muted" }, "Pick where the model runs: Claude's API, your Antigravity subscription, or " +
-      "this Mac. Each one says what it still needs. More in Settings."),
-    aiS.el);
-  const alerts = h("details", {}, h("summary", {}, "Job-alert emails: read LinkedIn, Built In and Indeed alerts from your mailbox"),
-    alertsC);
+  const open = (body, line) => {
+    const d = h("details", { class: "ob-open" }, h("summary", {}, icon("plus", 14), h("span", { class: "when-shut" }, "Set it up now"),
+      h("span", { class: "when-open" }, "Leave it for later")), body);
+    d.addEventListener("toggle", () => pal.say(d.open ? line : "Sure. It's in Settings any time.", d.open ? "tinkering" : "hopeful"));
+    return d;
+  };
+  const fit = open(h("div", {}, h("p", { class: "ob-note" }, "Pick where the model runs: Claude's API, your Antigravity " +
+    "subscription, or this Mac. Each one says what it still needs. More in Settings."), aiS.el), "Take your time with this one.");
+  const alerts = open(alertsC, "Okay. Each part says what it needs.");
   alertsC.classList.remove("full");
   return h("div", { class: "card" },
-    h("p", { class: "small muted lead" }, "Both are optional. Open one to set it up, or press Later."),
-    fit, alerts,
+    obIntro("Two extras", "Both are optional, and both can wait. Open one to set it up, or press Later."),
+    h("div", { class: "ob-grid" },
+      obCard(pal, { ic: "sparkle", ac: "var(--accent)", span: true, title: "Fit scores and the chat",
+        why: "A model reads each job against your resume and says how well it fits. It can also answer questions about your search." },
+        fit, null),
+      obCard(pal, { ic: "inbox", ac: "var(--tip-sky)", span: true, title: "Job-alert emails",
+        why: "jobwatch can read the LinkedIn, Built In and Indeed alerts in your mailbox and add their jobs." }, alerts, null)),
     onboardActions(ctx, async () => {
       const body = {};
       if (fit.open) body.scoring = merged(scoring, aiS.values());
       const imap = alerts.open ? alertsC.values() : null;
       if (imap) body.alerts = imap;
       if (Object.keys(body).length) await api("/api/settings", body);
-    }));
+    }, pal));
 }
 
 const queueView = { page: 1, sort: remembered("queue.sort", "next") };
@@ -14706,15 +15087,6 @@ function mattersOrder(s) {
   const saved = (s.comps || {}).weights || {};
   if (!Object.keys(saved).length) return [];
   return MATTERS.map(([k]) => k).sort((a, b) => (saved[b] ?? 0) - (saved[a] ?? 0));
-}
-function mattersField(s) {
-  const pick = rankPicker(MATTERS, mattersOrder(s));
-  return {
-    el: h("div", { class: "field" }, h("label", {}, "What matters most to you in a company?"),
-      h("div", { class: "help" }, "Best first. The Comps tab weighs jobs by it; Settings fine-tunes the weights. " +
-        "Anything else (remote, mission, team size)? Say it in Tell me about yourself."), pick.el),
-    weights: () => mattersWeights(pick.value()),
-  };
 }
 
 // Settings' first card: goals, pay target and floor, and the Comps weights.

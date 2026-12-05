@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- New: **a gentler first run**. The setup questions are no longer one long grey form: each is a small card with its
+  own icon, marked Optional until it's answered. Preferences are chips you tap in order (1st, 2nd, 3rd; tap again to
+  take one out, "I don't mind" is a chip of its own) instead of rows of dropdowns, the resume has a drop zone with
+  pasting as the other way, and Pip sits beside Save with a short line for each answer and dots for how many are
+  done. The answers are stored as before, and a step opened again shows them. Fixed on the way: the first press of
+  Back or Skip on a step could be lost. `scripts/screenshots.py --onboarding` takes the four steps.
 - Fixed: **Today could take minutes to load**. A board added since the last check (one a check had just started
   watching, say) set off a whole check of every board, again after each restart: now only the new boards are read.
   And while a check saves after every board, Today's calls no longer judge the whole list of jobs one after another:
