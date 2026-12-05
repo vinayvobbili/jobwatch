@@ -13,6 +13,15 @@
 - Fixed: **a plain install (no `jobwatch[score]`) left fit scores blank without saying why**, and a digest with
   `scoring.top` set stopped with an error instead of listing the jobs. Today, the digest, `jobwatch unscored` and
   `jobwatch init` now say how to add the scoring add-on, with pip or uv.
+- New: **set your whole search from a chat** (MCP tool `set_search`): job titles, places, least pay, keywords and
+  your resume's text, in plain words. Until now the Claude Desktop extension could add employers but not say what
+  you were looking for without editing a file. A short word like "RN" is matched whole, never inside "intern".
+- New: [a plain-words guide to the Claude Desktop extension](docs/guide/claude-desktop.md), a made-up nurse's demo
+  (`scripts/demo/nurse.py`), and `scripts/clean_install.py`, which installs the built extension with no developer
+  tools around.
+- Changed: **less of a software-only page.** Today's Top pay chips step up from your pay floor when it is under
+  $150K (a $78K floor gives $90K+ to $150K+), the Roles checkboxes (kinds of tech work) stay away when no job is
+  any of them, and the first-run title hint leads with a nurse.
 - New: **a drill video reads a repeated answer once**. Before rendering, `jobwatch prep ... --drill` finds the
   questions whose answers are the same or near-copies (one inside the other, a sentence split or lightly reworded),
   asks them together ("Or asked as ...") over that answer, keeps a sentence only one of them had, and prints what it

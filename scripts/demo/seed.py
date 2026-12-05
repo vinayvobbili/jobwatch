@@ -505,7 +505,7 @@ def insights_demo(cfg, store: Store, n: int = 76):
             store.db.execute("UPDATE status_history SET at=? WHERE key=? AND status='rejected'", (at, job.key))
 
 
-def settle_dates(store: Store):
+def settle_dates(store: Store, boards: dict | None = None):
     """Dates a person would see: a job applied to was first seen the day before at the latest (local days, so no
     UTC day ahead of today), and the boards were last checked three hours ago, with nothing failed."""
     local = datetime.now().astimezone()
@@ -515,7 +515,8 @@ def settle_dates(store: Store):
             seen = min(datetime.fromisoformat(rec["first_seen"]), applied - timedelta(days=1))
             with store.db:
                 store.db.execute("UPDATE jobs SET first_seen=? WHERE key=?", (seen.isoformat(), job_.key))
-    store.record_fetch(len(BOARDS), sum(map(len, BOARDS.values())), 6, {}, {})
+    boards = BOARDS if boards is None else boards
+    store.record_fetch(len(boards), sum(map(len, boards.values())), 6, {}, {})
     with store.db:
         three_hours_ago = (local - timedelta(hours=3)).astimezone(UTC)
         store.db.execute("UPDATE fetches SET at=?", (three_hours_ago.isoformat(),))

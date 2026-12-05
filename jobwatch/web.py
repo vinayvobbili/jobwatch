@@ -1900,6 +1900,7 @@ class App:
                    "picks": cfg.today, "pace": pace(cfg, store),
                    # the chips Today opens on (Posted within: 7 days unless set)
                    "defaults": {"fit": cfg.today_fit, "pay": cfg.today_pay, "posted": cfg.today_posted},
+                   "pay_floor": cfg.filters.min_salary,  # what the Top pay chips step up from
                    "role_kinds": rolekinds.labels()}  # Today's Roles checkboxes; each job's "roles" are its kinds
             # "New" shows once: the next visit lists these as seen.
             jobpass.set_status(store, [k for e in shown if e.record.get("status") == "new" for k in e.keys],

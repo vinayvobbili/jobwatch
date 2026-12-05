@@ -11360,6 +11360,13 @@ function worthLine(worth) {
 // over it keeps it. A job with no clue at all is hidden by default (so a $175K+ chip lists only jobs known to pay that),
 // and shows when "No pay clue" is on Show, a choice kept in this browser.
 const payShown = (j, v) => { const t = payTop(j); return !v.pay || (t == null ? v.noClue !== "hide" : t >= v.pay); };
+// The Top pay chips' steps. A watchlist whose pay floor is well under the usual ones (nursing, teaching and most
+// work outside software) steps up from its own floor instead: a $78K floor gives $90K+, $110K+, $130K+, $150K+.
+const payChips = floor => {
+  const from = Math.ceil((floor || 0) / 10000) * 10000 + 10000;
+  const steps = floor && floor < 150000 ? [0, 1, 2, 3].map(i => from + i * 20000) : [175000, 200000, 250000, 300000];
+  return [[0, "Any"], ...steps.map(n => [n, `$${n / 1000}K+`])];
+};
 // With a pay chip on, jobs with a pay clue come before the ones without, each part in the order it was in.
 const cluesFirst = (jobs, v) => !v.pay ? jobs : [...jobs.filter(j => payTop(j) != null), ...jobs.filter(j => payTop(j) == null)];
 // With a fit chip on, scored jobs come before the ones not scored yet, each part in the order it was in.
@@ -11573,8 +11580,7 @@ function drawTodayPage(d, state) {
     }),
     h("div", { class: "hint", style: "margin-top:8px",
       title: "The top of the posted range; with no posted pay, the Levels.fyi figure, else the H-1B filings'" }, "Top pay"),
-    segmented([[0, "Any"], [175000, "$175K+"], [200000, "$200K+"], [250000, "$250K+"], [300000, "$300K+"]], v.pay,
-      k => { v.pay = k; drawToday(); }),
+    segmented(payChips(d.pay_floor), v.pay, k => { v.pay = k; drawToday(); }),
     h("div", { class: "hint", style: "margin-top:8px",
       title: "Jobs no source has any pay figure for: hidden while a pay chip is on (Hide, the default), or shown after the ones with a figure (Show)" }, "No pay clue"),
     segmented([["show", "Show"], ["hide", "Hide"]], v.noClue, k => { v.noClue = k; remember("today.noclue", k); drawToday(); }),
@@ -11697,7 +11703,9 @@ function drawTodayPage(d, state) {
         segmented([["fit", "Best fit"], ["new", "Newest"], ["pay", "Top pay"], ["worth", "Worth it"]], v.sort,
           k => { v.sort = k; remember("today.sort", k); drawToday(); }))),
       panel("Narrow down", narrow),
-      (d.role_kinds || []).length ? panel("Roles", roles) : null,
+      // the kinds are kinds of tech work: where no job is any of them (a nurse's), there is nothing to tick
+      (d.role_kinds || []).length && (v.rolesOff.size || todayJobs.some(j => (j.roles || []).some(r => r !== "other")))
+        ? panel("Roles", roles) : null,
       panel("Companies", companies),
       toWatchPanel(),
     ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, triageButton()), list, pager]));
@@ -11931,7 +11939,7 @@ function onboardAbout(ctx) {
 // only when a model can run (/api/onboarding); the suggestions are clearly marked and nothing is added until clicked.
 function onboardJobs(ctx) {
   const s = settings, f = s.filters || {}, places0 = f.locations || [];
-  const titles = areaInput(f.titles, "Product Manager\nData Engineer");
+  const titles = areaInput(f.titles, "Registered Nurse\nProduct Manager");
   const places = areaInput(places0.filter(l => l.toLowerCase() !== "remote"), "New York\nDenver");
   const country = choice([["US", "Remote jobs open in the US"], ["any", "Remote jobs anywhere"]],
     (f.remote_country || "US").toLowerCase() === "any" ? "any" : "US");

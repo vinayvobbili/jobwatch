@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from jobwatch import cardfields, config, timeline
+from jobwatch import cardfields, config, filters, timeline
 from jobwatch.store import Store
 from jobwatch.watch import load_contacts
 
@@ -39,6 +39,18 @@ def test_seed_keeps_made_up_jobs_in_its_own_folder(out):
                                                                       "rejected"}
         assert len(store.jobs(("queued",))) == 2
         assert [j for j, _ in rows if j.salary_min is None and j.salary_max is None]  # a job with no pay clue
+    finally:
+        store.close()
+
+
+def test_the_nurses_demo_is_a_search_the_filters_agree_with(tmp_path):
+    """The demo for people outside software: every job it shows passes its own title rules, in its own folder."""
+    cfg = config.load(load("nurse").seed(tmp_path / "nurse"))
+    assert cfg.state.resolve().is_relative_to((tmp_path / "nurse").resolve()) and cfg.fetch_every is None
+    store = Store(cfg.state)
+    try:
+        assert all(filters.title_ok(job.title, cfg.filters) for job, _ in store.jobs(include_closed=True))
+        assert {rec["status"] for _, rec in store.applications()} >= {"applied", "screening", "interviewing"}
     finally:
         store.close()
 
