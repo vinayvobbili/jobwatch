@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from urllib.parse import urlparse
 
 from . import linkedin, sources
 from .localday import local_day
@@ -187,19 +186,12 @@ def _text_reqs(text: str) -> set[str]:
 
 
 def _link_id(url: str) -> tuple[str, str] | None:
-    """(source, id) of the posting a link is to, for a link to one job on a supported board or LinkedIn."""
+    """(source, id) of the posting a link is to, for a link to one job on a supported board (or a company's own
+    careers page embedding one, "?gh_jid=") or LinkedIn."""
     if pid := linkedin.job_id(url):
         return "linkedin", f"linkedin:{pid}"
-    found = sources.detect(url)
-    if not found:
-        return None
-    source = found[0]
-    if source == "workday":  # .../job/<place>/<title>_R0123456
-        path = urlparse(url if "//" in url else f"https://{url}").path
-        pid = path.rstrip("/").rsplit("_", 1)[-1] if "/job/" in path and "_" in path else None
-    else:
-        pid = sources._posting_id(source, url)
-    return (source, _norm_id(pid)) if pid and _norm_id(pid) else None
+    found = sources.posting_ref(url)
+    return (found[0], _norm_id(found[2])) if found and _norm_id(found[2]) else None
 
 
 @dataclass
@@ -305,6 +297,7 @@ class Match:
     # The same opening, applied to and ended (rejected, withdrawn), seen again after it ended: a req put on hold
     # and reopened. Worth hearing about whatever date the posting shows (some boards keep the first one).
     back: bool = False
+    level_apart: bool = False  # a title-only match whose titles differ by level ("Senior" on one alone)
 
     @property
     def status(self) -> str:
@@ -356,7 +349,8 @@ class Match:
         if not self.strong:
             head = self.label.removesuffix(": check it's a different opening")
             tail = ": check it's a different opening" if self.status != "skipped" else ""
-            return f"{head}, {o.title} ({o.key}; same title){tail}"
+            alike = "same title but for the level" if self.level_apart else "same title"
+            return f"{head}, {o.title} ({o.key}; {alike}){tail}"
         todo = self._todo
         return f"{self.label}: same opening as {o.title} ({o.key}; {self.why}). {todo[0].upper()}{todo[1:]}"
 
@@ -366,7 +360,8 @@ class Match:
                 "check whether that application carries over before applying again" if self.applied and
                 self.reposted else "don't apply or ask for a referral again" if self.applied else
                 "don't queue it twice" if self.status == "queued" else
-                "it comes back when your application there ends" if self.status == "snoozed" else "you skipped it then")
+                "it comes back when the other roles there are settled" if self.status == "snoozed"
+                else "you skipped it then")
 
     @property
     def plain(self) -> str:
@@ -376,8 +371,9 @@ class Match:
         o = self.other
         if not self.strong:
             head = self.label.removesuffix(": check it's a different opening")
-            return f"{head}: same title as {o.title}." + (" Check it's a different opening."
-                                                         if self.status != "skipped" else "")
+            alike = "only the level differs from" if self.level_apart else "same title as"
+            return f"{head}: {alike} {o.title}." + (" Check it's a different opening."
+                                                    if self.status != "skipped" else "")
         todo = self._todo
         return f"{self.label}: same opening as {o.title}. {todo[0].upper()}{todo[1:]}."
 
@@ -434,11 +430,17 @@ class Index:
             why = same_opening(sig, pinned[0])
             why = why if why and why != SAME_TITLE else "matched when it came in"
             return _back(Match(pinned[0].job, pinned[1], why, _old_req(sig, pinned[0], why)), record)
-        found = [Match(other.job, rec, why, _old_req(sig, other, why))
+        found = [Match(other.job, rec, why, _old_req(sig, other, why),
+                       level_apart=why == SAME_TITLE and _level_apart(sig, other))
                  for other, rec in others if (why := same_opening(sig, other))]
         found.sort(key=lambda m: m.record.get("status_at") or "", reverse=True)
         found.sort(key=lambda m: (not m.strong, _RANK[m.status]))  # stable: the latest first within each
         return _back(found[0], record) if found else None
+
+
+def _level_apart(a: Signature, b: Signature) -> bool:
+    """Whether two jobs matched by title alone say different levels: no title they go by is the same, level and all."""
+    return not any(t == u for t in a.titles for u in b.titles)
 
 
 def _back(m: Match, record: dict) -> Match:

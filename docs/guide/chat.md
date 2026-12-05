@@ -2,7 +2,8 @@
 
 [← jobwatch guide](README.md)
 
-Ask questions in plain words: "which three should I apply to first?", "what follow-ups are due?", "how well
+**Ask Pip** on the page (or **Ask jobwatch**, with the mascot hidden) is a chat with jobwatch's helper. Ask
+questions in plain words: "which three should I apply to first?", "what follow-ups are due?", "how well
 do I fit this one, honestly?", "what will they ask in interviews?". The chat runs where fit scores do,
 unless `chat.backend` says otherwise:
 

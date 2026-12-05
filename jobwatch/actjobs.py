@@ -13,7 +13,7 @@ import sqlite3
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from .models import Job
+from .models import Job, shown_company
 
 KEPT = 100  # jobs one row keeps
 LOOKED = 25  # lines of one row read for names (a row names at most this many jobs: watch.ACTIVITY_LINES)
@@ -59,12 +59,17 @@ def scan(db: sqlite3.Connection, wanted: set[Name]) -> dict[Name, list[str]]:
     if not wanted:
         return found
     for r in db.execute("SELECT key, company, json_extract(data, '$.company_name') AS name, "
+                        "json_extract(data, '$.source') AS source, "
                         "json_extract(data, '$.title') AS title, json_extract(data, '$.posted_title') AS posted "
                         "FROM jobs"):
+        # a line has the company as shown; an older one may have the board's own name for it ("initech-labs")
+        companies = {_norm(r["name"] or r["company"]),
+                     _norm(shown_company(r["source"], r["company"], r["name"] or ""))}
         # a job the person retitled is named by either: an older line has the posting's title
         for title in {_norm(r["title"]), _norm(r["posted"] or r["title"])}:
-            if (k := (_norm(r["name"] or r["company"]), title)) in wanted:
-                found.setdefault(k, []).append(r["key"])
+            for company in companies:
+                if (k := (company, title)) in wanted:
+                    found.setdefault(k, []).append(r["key"])
     return found
 
 

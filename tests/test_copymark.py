@@ -115,7 +115,7 @@ def test_digest_notify_on_a_copy_shows_nothing_and_says_what_it_would(tmp_path, 
     cli.main(["-c", str(path), "digest", "--notify"])
     out = capsys.readouterr().out
     assert popped == []
-    assert out.startswith(NOT_SHOWN) and "Platform Engineer, initech" in out and "1 new match" in out
+    assert out.startswith(NOT_SHOWN) and "Platform Engineer, Initech" in out and "1 new match" in out
 
 
 def test_digest_notify_on_a_live_looking_file_still_shows(tmp_path, popped, capsys):

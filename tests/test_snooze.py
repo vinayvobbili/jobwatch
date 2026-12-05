@@ -1,5 +1,5 @@
-"""Snoozed: a job wanted, but not while an application is in progress at its company. It comes back to the queue when
-that application ends, or after SNOOZE_DAYS, since many companies never say no."""
+"""Snoozed: a job wanted, but not while another role at its company is queued or applied to. It comes back to the queue
+when those settle, or after SNOOZE_DAYS, since many companies never say no."""
 
 import json
 from datetime import date, timedelta
@@ -32,10 +32,10 @@ def status(store, key):
     return store.find(key)[1]["status"]
 
 
-def test_snoozing_needs_an_application_in_progress_at_the_company(store):
+def test_snoozing_needs_another_role_at_the_company(store):
     _, other = two_roles(store)
     elsewhere = store.add("Initech", "Principal Engineer", status="queued")
-    with pytest.raises(ValueError, match="no application is in progress at Initech"):
+    with pytest.raises(ValueError, match="nothing else at Initech is queued or applied to"):
         store.set_status([elsewhere.key], "snoozed")
     assert status(store, elsewhere.key) == "queued"
     store.set_status([other], "snoozed")
@@ -47,6 +47,16 @@ def test_an_ended_application_does_not_count_as_in_progress(store):
     store.set_status([applied], "rejected")
     with pytest.raises(ValueError):
         store.set_status([other], "snoozed")
+
+
+def test_a_job_held_off_for_queued_roles_can_snooze_until_they_settle(store):
+    first, second, held = (store.add("Globex", t, status="queued").key
+                           for t in ("Staff Engineer", "Security Engineer", "Principal Engineer"))
+    store.set_status([held], "snoozed")
+    store.set_status([first], "skipped")
+    assert status(store, held) == "snoozed"
+    store.set_status([second], "skipped")
+    assert status(store, held) == "queued"
 
 
 def test_a_job_does_not_wait_on_itself(store):
@@ -63,7 +73,7 @@ def test_it_comes_back_to_the_queue_when_the_application_ends(store, ending):
     store.set_status([applied], ending)
     _, rec = store.find(other)
     assert rec["status"] == "queued" and rec["follow_up"] is None
-    assert "Back from snooze: your application there ended" in rec["note"]
+    assert "Back from snooze: nothing else there is queued or open any more" in rec["note"]
 
 
 def test_it_waits_for_every_application_there(store):

@@ -2,10 +2,31 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
 from .text import RATE_UNITS, is_remote, pay_label, sane_pay
+
+TENANT_NAMED = ("workday", "eightfold", "oracle", "taleo")
+
+
+def readable_name(slug: str) -> str:
+    """A board's name ("initech", "initech-labs") with capitals. Anything else is left as it is: a name that has a
+    capital or a space already, or that is a domain or a path."""
+    if not re.fullmatch(r"[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*", slug):
+        return slug
+    return " ".join(word[:1].upper() + word[1:] for word in re.split(r"[-_]", slug))
+
+
+def shown_company(source: str, company: str, company_name: str = "") -> str:
+    """A job's company as shown: the name the board or you gave, else the board's name made readable
+    ("initech-labs" reads "Initech Labs")."""
+    if company_name:
+        # boards that are only searched name their jobs by the tenant, itself a board name
+        slug = company.partition(".")[0].partition("/")[0]
+        return readable_name(slug) if source in TENANT_NAMED and company_name == slug else company_name
+    return readable_name(company)
 
 
 @dataclass
@@ -76,7 +97,8 @@ class Job:
 
     @property
     def display_company(self) -> str:
-        return self.company_name or self.company
+        """The company's name as shown (see shown_company)."""
+        return shown_company(self.source, self.company, self.company_name)
 
     @property
     def places(self) -> list[str]:

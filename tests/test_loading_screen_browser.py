@@ -2,7 +2,7 @@
 back a centered panel shows a progress bar and "elapsed / expected seconds", a job-hunt tip or word of encouragement
 that changes every 10 seconds (never the same one twice running; the tip is the panel's focal point and the look is
 restrained: a plain panel, an icon in a soft circle, large text with one semi-bold key phrase, both in one accent per
-tip, a fixed height, readable in both themes, no gradient or side border), a sliding bar
+tip, a fixed height, readable in both themes, no gradient or side border inside the panel's frame), a sliding bar
 and "Still working, N s" once past the expected time, and goes the moment the cards are drawn (the list; the second
 call that adds each one's pay and advice fills in behind it), keeping that load's seconds as the next visit's
 estimate. It works with storage blocked, in the dark theme and with reduced motion. The page's clock is Playwright's
@@ -316,20 +316,20 @@ BORDER_WIDTHS_JS = """e => { const s = getComputedStyle(e);
 CLEAR = "rgba(0, 0, 0, 0)"
 
 
-def test_the_panel_has_no_gradient_tint_side_border_or_highlight_a_color_dump_cannot_creep_back(slow_today):
+def test_the_tip_has_no_gradient_tint_side_border_or_highlight_a_color_dump_cannot_creep_back(slow_today):
     page = slow_today(seed=300)
     page.clock.run_for(1500)
     for accent in page.evaluate("WAIT_ACCENTS"):                        # whatever the tip's accent
         page.evaluate(f"""() => {{ const l = document.querySelector('main .wait-line'); l.dataset.accent = '{accent}';
           l.replaceChildren(...waitTip(WAIT_LINES.find(t => t.accent === '{accent}'))); }}""")
-        for sel in (PANEL, f"{PANEL} .wait-line", f"{PANEL} .wait-ico", f"{PANEL} .wait-kind", f"{PANEL} .wait-text",
+        for sel in (f"{PANEL} .wait-line", f"{PANEL} .wait-ico", f"{PANEL} .wait-kind", f"{PANEL} .wait-text",
                     f"{PANEL} strong"):
             assert "gradient" not in style_of(page, sel, "backgroundImage"), (accent, sel)
             borders = page.eval_on_selector(sel, BORDER_WIDTHS_JS)
             assert len(set(borders)) == 1 and float(borders[0][:-2]) <= 1, (accent, sel, borders)  # no thick side edge
             assert "inset" not in style_of(page, sel, "boxShadow"), (accent, sel)                  # no inner highlight
         for sel in (f"{PANEL} .wait-line", f"{PANEL} .wait-ico", f"{PANEL} .wait-kind", f"{PANEL} strong"):
-            assert style_of(page, sel, "borderTopWidth") == "0px", (accent, sel)    # only the panel has a border
+            assert style_of(page, sel, "borderTopWidth") == "0px", (accent, sel)    # the frame is the panel's alone
         assert style_of(page, f"{PANEL} .wait-line", "backgroundColor") == CLEAR    # the tip sits on the panel
         assert style_of(page, f"{PANEL} strong", "backgroundColor") == CLEAR        # no marker behind the phrase
         assert style_of(page, f"{PANEL} .wait-fill", "backgroundImage") == "none"   # the bar is one flat indigo

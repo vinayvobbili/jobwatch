@@ -162,7 +162,7 @@ def test_the_links_the_other_matches_used_still_win_over_a_name(ctx):
 def test_context_names_the_job_and_how_it_was_told(app, ctx):
     cfg, store = ctx
     got = autofill.context(cfg, store, GLOBEX_SITE, "Globex", "Machine Learning Engineer")
-    assert got["job"]["key"] == LEVER and got["job"]["matched_by"] == "name" and got["job"]["company"] == "globex"
+    assert got["job"]["key"] == LEVER and got["job"]["matched_by"] == "name" and got["job"]["company"] == "Globex"
     assert autofill.context(cfg, store, GLOBEX_SITE)["job"] is None
     assert autofill.context(cfg, store, LI_BOARD)["job"]["matched_by"] == "linkedin"
     board = autofill.context(cfg, store, "https://jobs.ashbyhq.com/initech/c1/application")

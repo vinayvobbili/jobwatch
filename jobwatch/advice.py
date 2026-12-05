@@ -117,7 +117,9 @@ class History:
         self.by_company: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
         self.gone: set[str] = set()  # applications that never answered: they no longer hold a company's others
         for job, rec in store.jobs((*STAGES, "queued"), include_closed=True):
-            if (q := quiet_.assess(job, rec, quiet or Quiet(), self.today)) and q["move"] == "close":
+            q = quiet_.assess(job, rec, quiet or Quiet(), self.today)
+            dropped = rec.get("status") == "queued" and rec.get("closed")  # a queued role gone with its posting
+            if dropped or (q and q["move"] == "close"):
                 self.gone.add(job.key)
             for name in companies(job):
                 self.by_company[name].append((job.key, rec.get("applied_at") or "", rec.get("status") or ""))
@@ -196,6 +198,16 @@ def _how_to_score(cfg: Config, job) -> str:
     return "press Score on the card" if job.description.strip() else "Read posting scores it"
 
 
+def applied_already(entry: Entry):
+    """The application this card's opening already has (a strong dupes match on the same req or posting id, not
+    posted again under a new one nor back after it ended); None when there's none."""
+    d = entry.duplicate
+    if d and d.strong and d.applied and not d.reposted and not d.back \
+            and (entry.record or {}).get("status") not in STAGES:
+        return d
+    return None
+
+
 def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = None) -> Advice | None:
     """Queue, skip or score it first, and why; None when nothing stands out either way. A job never scored has only
     its pay to go on, and pay alone says to score it first, not to queue it (a score made under an older resume
@@ -211,6 +223,8 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     top = job.salary_max or job.salary_min
     skip, go, extra = [], [], []  # (code, reason): the code names the rule (REASONS)
 
+    if done := applied_already(entry):  # nothing else about it matters: one reason, the one the bottom line says
+        return Advice("skip", [f"you already applied to this opening on {done.day}"], codes=["applied_before"])
     d = entry.duplicate
     if d and d.strong and d.applied and entry.record.get("status") not in STAGES:
         skip.append(("applied_before", f"you already applied to this opening on {d.day}"))
@@ -278,10 +292,11 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
 
 
 def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
-    """The card's bottom line, in plain words: {"call": apply | stretch | hold | skip | score, "text"} ("score": a job
-    never scored whose pay is all there is to go on: score it first, with the way to). Skip for a hard
-    reason (applied already, turned down there TURNED_DOWN times, under the pay floor, most must-haves missing,
-    not a close match); hold off when
+    """The card's bottom line, in plain words: {"call": apply | stretch | hold | skip | score | applied, "text"}
+    ("score": a job never scored whose pay is all there is to go on: score it first, with the way to; "applied": the
+    opening already has your application, so there is nothing to queue, apply to or skip). Skip for a hard
+    reason (turned down there TURNED_DOWN times, under the pay floor, most must-haves missing, not a close match,
+    or an opening you applied to that was posted again); hold off (the card offers Snooze) when
     other roles at the company are already queued or in progress, or one is at screening or past it (ask the
     recruiter there instead, and earlier rejections there don't count as turned down); go ahead (queue it from
     Today, apply once queued), or go ahead as a stretch when must-haves are missing or the fit is only fair. None
@@ -289,6 +304,10 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     fit, company = entry.fit, entry.job.display_company
     if past_advice(entry.record):  # applied, or skipped by you: decided, so no bottom line
         return None
+    if done := applied_already(entry):
+        since = f", now {done.status}" if done.status != "applied" else ""
+        return {"call": "applied", "text": f"Nothing to send here: you already applied to this opening on {done.day}"
+                                           f"{since}."}
     if closed_state(entry.record or {}) == "closed":  # confirmed by a second look: the one reason that settles it
         return {"call": "skip", "text": "The posting is closed."}
     why = dict(zip(said.codes, said.reasons, strict=False)) if said else {}  # older advice may carry no codes
@@ -303,12 +322,12 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
         return {"call": "skip", "text": "Skip it: not a close match."}
     # The next step: queue it from Today, apply once it's queued.
     go = "Apply" if (entry.record or {}).get("status") == "queued" else "Queue it"
-    # Holding off isn't skipping: the job stays, and this turns once one of the others there is settled.
-    later = f"leave it, don't skip: this turns to {go.split()[0]} once one of those is settled or goes quiet."
+    # Holding off isn't skipping: Snooze sets it aside, and it comes back once the others there are settled.
+    later = "snooze it, don't skip: it comes back to your queue once those are settled, or in 3 weeks."
     if (n := history.in_play(entry)) >= BUSY:
         return {"call": "hold", "text": f"Hold off: {plural(n, 'other role')} at {company} already queued or "
                                         f"applied to; {later}"}
-    if "busy" in why:
+    if "busy" in why and history.in_play(entry):  # with nothing left unsettled there is nothing to wait for
         return {"call": "hold", "text": f"Hold off: {why['busy']}; {later}"}
     if stage := history.talking(entry):  # a live process there: ask about this role in it, not cold
         return {"call": "hold", "text": f"Hold off: another role at {company} is at {stage} now; ask your recruiter "

@@ -41,8 +41,8 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
 
 - **Today:** new matching jobs, with pay, how long ago they were posted, keywords, and who you know there.
   At the top right, point at **Pip**, the page's mascot, for one line on where things stand: still reading postings,
-  new jobs or picks waiting, nothing new, all caught up, or what failed. **Play brief**, under it, reads you the
-  **morning brief** (below).
+  new jobs or picks waiting, nothing new, all caught up, or what failed. **Play brief**, beside **Quick triage**
+  over the cards, reads you the **morning brief** (below).
   It leads with **today's picks**: the top 10 in the order you sort by (best fit, newest or top pay), since
   a few good applications a day beat a long list. **Show all** opens every match, and the search and
   company filter always look through all of them. Today opens on **Posted within 7d**, so a posting older than
@@ -183,9 +183,12 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   strip on top; [`jobwatch notify-closed`](tracking.md#closed-postings) pops that up on your Mac once a day.
 - **Company:** everything tracked at one company, whatever its status, as the same cards with the buttons each
   status calls for. Find one with the box at the top (`/` from any tab), or click a company's name on a card.
-  **Snooze** on a card sets a job aside while you have an application in progress at that company: it isn't a
-  no, and it comes back to your Queue when that application ends, or after 3 weeks if there's no news. The Queue
-  lists what's snoozed at the side, with **Queue now**.
+  **Snooze** on a card sets a job aside while you have an application in progress at that company, or while its
+  bottom line says to hold off for roles you queued there: it isn't a no, and it comes back to your Queue when
+  those are settled, or after 3 weeks if there's no news. The Queue lists what's snoozed at the side, with
+  **Queue now**.
+- **Quick triage** on Today goes through the jobs one at a time, large, from the keyboard: Q queues, S skips, U
+  undoes, the arrows step, D opens the details, O the posting, R reads a posting that has no text yet and F scores.
 - **Your data** is one folder on this computer (`~/.local/share/jobwatch`). `jobwatch backup` writes the database,
   what you sent with each application and the watchlist to a dated archive in a synced drive's folder (Google
   Drive, Dropbox or OneDrive, or `--dest`), keeping the newest 30; `jobwatch backup --install` runs it daily on a
@@ -219,8 +222,9 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   beside it. Esc or a click outside closes the dialog and puts you back on the **i**. The words are
   the `TAB_INFO` list in `jobwatch/static/index.html` and the videos are `jobwatch/data/videos.json` (each with its
   GitHub address, which the README links, and its YouTube id once it has one), so both are easy to edit.
-- **Ask jobwatch:** a chat on Today (about all of today's jobs and your applications) and beside each job's
-  details (about that posting). See [Chat](chat.md).
+- **Ask Pip:** a chat with Pip, jobwatch's helper, on Today (about all of today's jobs and your applications) and
+  beside each job's details (about that posting). With the mascot hidden it reads **Ask jobwatch**. See
+  [Chat](chat.md).
 - **Waits show their seconds.** Whenever the page is working (Check for new jobs, scoring, reading a posting,
   preparing an application, a tab or dialog loading, a save), the spinner counts how long it has run: `12s`, then
   `1m 05s`, inside the score ring or beside the words ("Scoring… 12s"). So you can tell it is working, not stuck.
@@ -313,7 +317,7 @@ terminal instead. The local backend needs nothing.
 ## On the command line
 
 ```
-jobwatch init                         # writes an example jobwatch.yaml in this folder
+jobwatch init                         # writes an example watchlist to ~/.config/jobwatch/config.yaml, the page's
 jobwatch find --add "Globex"          # find a company's board and watch it
 jobwatch find "Globex" "Scale AI"   # find each company's board (without --add: only print it)
 jobwatch find https://jobs.lever.co/spotify/4f1c2a9e-...   # or paste any job link

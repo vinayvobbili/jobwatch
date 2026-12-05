@@ -143,22 +143,22 @@ def test_the_toggle_in_the_details_marks_at_once_with_an_undo_and_the_card_follo
     snap(page, "staffing-details-before")
     toggle.click()
     # the company as the card shows it
-    expect(page.locator("#toastText")).to_have_text("Marked globex as a staffing firm")
+    expect(page.locator("#toastText")).to_have_text("Marked Globex as a staffing firm")
     expect(page.locator("#toastUndo")).to_be_visible()
     expect(page.locator("#dialog .staff-toggle")).to_have_attribute("aria-pressed", "true")  # the dialog drew again
     expect(page.locator("#dialog .badge.staffing")).to_have_attribute("title", STAFFING_WHY["marked"])
-    assert config.load(watchlist).staffing_firms == ["globex"]  # saved already, not on close
+    assert config.load(watchlist).staffing_firms == ["Globex"]  # saved already, not on close
     assert "# my watchlist" in watchlist.read_text()
     snap(page, "staffing-details-marked")
     page.keyboard.press("Escape")
     expect(tag(page, GLOBEX_ML)).to_have_text("Staffing firm")  # the page behind drew again on close
     toggle = open_details(page, GLOBEX_ML)
     toggle.click()  # off again, by the toggle itself
-    expect(page.locator("#toastText")).to_have_text("globex is no longer marked as a staffing firm")
+    expect(page.locator("#toastText")).to_have_text("Globex is no longer marked as a staffing firm")
     assert config.load(watchlist).staffing_firms == []
     page.locator("#toastUndo").click()  # and the Undo of that puts the mark back
     expect(page.locator("#dialog .staff-toggle")).to_have_attribute("aria-pressed", "true")
-    assert config.load(watchlist).staffing_firms == ["globex"]
+    assert config.load(watchlist).staffing_firms == ["Globex"]
     shut(page)
 
 
@@ -186,9 +186,9 @@ def test_the_toggle_is_a_real_button_with_a_name_and_the_keyboard_works(jobs, br
     assert toggle.evaluate("e => e.tagName") == "BUTTON" and toggle.get_attribute("type") == "button"
     toggle.focus()
     page.keyboard.press("Enter")
-    expect(page.locator("#toastText")).to_have_text("Marked globex as a staffing firm")
+    expect(page.locator("#toastText")).to_have_text("Marked Globex as a staffing firm")
     expect(page.locator("#dialog .staff-toggle")).to_have_attribute("aria-pressed", "true")
-    assert config.load(watchlist).staffing_firms == ["globex"]
+    assert config.load(watchlist).staffing_firms == ["Globex"]
     shut(page)
 
 

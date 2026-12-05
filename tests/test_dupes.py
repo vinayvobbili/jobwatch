@@ -242,12 +242,13 @@ def test_the_plain_words_name_no_key_and_no_id(store):
     assert m.to_dict()["note"] == m.plain and m.to_dict()["text"] == m.line
     skipped = store.add("Globex", "ML Platform Engineer", status="skipped")
     m = dupes.check(store, store.add("Globex", "Senior ML Platform Engineer", status="queued").key)
-    assert m.plain == f"Possible duplicate of a job you skipped {m.day}: same title as ML Platform Engineer."
+    assert m.plain == (f"Possible duplicate of a job you skipped {m.day}: only the level differs from "
+                       "ML Platform Engineer.")
     assert skipped.key not in m.plain
     applied = store.add("Umbrella", "Data Platform Engineer (482913)", applied="2026-02-11")
     m = dupes.check(store, store.add("Umbrella", "Senior Data Platform Engineer", status="queued").key)
-    assert m.plain == ("Possible duplicate of your 2026-02-11 application: same title as Data Platform Engineer "
-                       "(482913). Check it's a different opening.")
+    assert m.plain == ("Possible duplicate of your 2026-02-11 application: only the level differs from Data Platform "
+                       "Engineer (482913). Check it's a different opening.")
     assert applied.key not in m.plain
 
 
@@ -266,11 +267,11 @@ def test_an_application_beats_a_queued_or_skipped_match_and_an_id_beats_a_title(
 def test_nothing_is_hidden_from_the_digest(watchlist, web):
     cfg = config.load(watchlist)
     store = Store(cfg.state)
-    store.add("Initech", "Staff Data Engineer", applied="2026-09-20", note="posting: jobs.ashbyhq.com/initech/c1")
+    store.add("Initech", "Staff Data Engineer", status="queued", note="posting: jobs.ashbyhq.com/initech/c1")
     fetch_all(cfg, store)
     d = build_digest(cfg, store, score_top=0)
     entry = next(e for e in d.entries if e.job.key == "ashby:initech:c1")
-    assert entry.duplicate.strong and entry.duplicate.label == "Already applied 2026-09-20"
+    assert entry.duplicate.strong and entry.duplicate.label.startswith("Already queued ")
     assert entry.warnings[0] == entry.duplicate.line
     assert "duplicate" not in d.rejected
     assert store.find("c1")[1]["duplicate_of"] == "manual:initech:staff-data-engineer"  # recorded by the fetch

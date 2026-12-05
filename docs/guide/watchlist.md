@@ -64,7 +64,7 @@ scoring:
   auto: true                              # the page scores every new match in the background
   # batch: 10                             # ...this many jobs in a row, then a rest (0: no rests)
   # rest: 10                              # ...of this many minutes
-chat:                                     # Ask jobwatch; leave any of these out for its default
+chat:                                     # Ask Pip; leave any of these out for its default
   backend: local                          # claude or local; default: scoring.backend
   claude_model: claude-sonnet-5-5
   max_tokens: 1500                        # the longest reply

@@ -15,13 +15,22 @@ def run(capsys, *argv):
     return capsys.readouterr()
 
 
-def test_init_writes_a_loadable_example(tmp_path, capsys, monkeypatch):
+def test_init_writes_a_loadable_example_where_the_page_looks(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("JOBWATCH_CONFIG", raising=False)
+    here, home = tmp_path / "jobwatch.yaml", tmp_path / "home" / "config.yaml"
+    monkeypatch.setattr(config, "DEFAULT_PATHS", (here, home))
     monkeypatch.chdir(tmp_path)
     run(capsys, "init")
-    cfg = config.load(tmp_path / "jobwatch.yaml")
+    assert config.find_config() == config.locate() == home and not here.exists()
+    cfg = config.load(home)
     assert cfg.boards and cfg.filters.locations
     with pytest.raises(SystemExit, match="exists"):
         cli.main(["init"])
+    here.write_text(home.read_text())  # a watchlist already in this folder stays the one used: no second one
+    home.unlink()
+    with pytest.raises(SystemExit, match="exists"):
+        cli.main(["init"])
+    assert not home.exists()
 
 
 def test_example_config_is_valid_yaml():
@@ -264,10 +273,9 @@ def test_registry_entry_matches_the_release():
 def test_python_dash_m_runs_the_command_line(tmp_path, capsys, monkeypatch):
     import runpy
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "argv", ["jobwatch", "init"])
+    monkeypatch.setattr(sys, "argv", ["jobwatch", "init", "mine.yaml"])
     runpy.run_module("jobwatch", run_name="__main__")
-    assert (tmp_path / "jobwatch.yaml").is_file()
-    monkeypatch.setattr(sys, "argv", ["jobwatch", "init"])
+    assert (tmp_path / "mine.yaml").is_file()
     with pytest.raises(SystemExit, match="exists"):  # errors end the same way as the console script
         runpy.run_module("jobwatch", run_name="__main__")
 

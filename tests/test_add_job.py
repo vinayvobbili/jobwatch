@@ -3,6 +3,7 @@
 import pytest
 
 from jobwatch import cli, sources
+from jobwatch.models import Job
 from jobwatch.store import Store
 from jobwatch.watch import save_job
 from jobwatch.web import App
@@ -30,6 +31,16 @@ def test_workable():
     assert eng.posted.date().isoformat() == "2026-07-01"
     assert admin.remote is None and admin.salary_min == 50_000
     assert sources.careers_url("workable", "initech") == "https://apply.workable.com/initech/"
+
+
+@pytest.mark.parametrize("source, board, name, shown", [
+    ("lever", "initech-labs", "", "Initech Labs"),  # a board's name gets capitals
+    ("lever", "initech", "initech", "initech"),  # a name you typed is yours
+    ("greenhouse", "iRobotics", "", "iRobotics"),
+    ("workday", "initech.wd5/Careers", "initech", "Initech"),  # a searched board names its jobs by the tenant
+])
+def test_a_board_name_is_shown_readable_and_a_typed_name_left_alone(source, board, name, shown):
+    assert Job(source, board, "1", "Engineer", "", company_name=name).display_company == shown
 
 
 @pytest.mark.parametrize("url, expected", [

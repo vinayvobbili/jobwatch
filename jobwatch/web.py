@@ -2005,7 +2005,7 @@ class App:
                 pay = self._pay(cfg, store, [(e.job, None) for e in shown], most=cfg.pay.today)
                 history = advice.History(store, quiet=cfg.quiet)
                 worth = comps.worth(cfg, store, [(e.job, e.fit) for e in shown])
-                open_now = store.in_progress()
+                open_now = store.pending()
                 late = {e.job.key: {"unscored": why.get(e.job.key), **pay.get(e.job.key, {}),
                                     "worth": worth[e.job.key], "waiting_on": store.waiting_on(e.job, open_now),
                                     **self._advice(cfg, e, history, pay)} for e in shown}
@@ -2108,8 +2108,8 @@ class App:
         pay = self._pay(cfg, store, [(e.job, e.pay) for e in entries], most=most)
         history = advice.History(store, quiet=cfg.quiet)
         worth = comps.worth(cfg, store, [(e.job, e.fit) for e in entries])
-        open_now = store.in_progress()
-        kept = {e.job.key: self._resume_name(store, e.job) for e in entries}
+        open_now = store.pending()
+        kept ={e.job.key: self._resume_name(store, e.job) for e in entries}
         # A job applied to or skipped is past advice (_advice gives it none).
         late = {e.job.key: {"worth": worth[e.job.key], "resume": kept[e.job.key],
                             # a second small badge beside the fit ring (None until a score is kept: no badge)
@@ -2158,10 +2158,10 @@ class App:
         return self._with_store(run)
 
     def get_snoozed(self, q) -> list[dict]:
-        """The jobs waiting for an application at their company to end, and which applications those are."""
+        """The jobs waiting for other roles at their company to be settled, and which roles those are."""
         def run(cfg, store):
             store.wake_snoozed()
-            open_now = store.in_progress()
+            open_now = store.pending()
             return [{"key": j.key, "title": j.title, "company": j.display_company, "url": j.url,
                      "back_by": rec["follow_up"], "waiting_on": store.waiting_on(j, open_now), **origin.fields(j, rec)}
                     for j, rec in store.jobs(("snoozed",), include_closed=True)]
@@ -2586,6 +2586,7 @@ class App:
                     "told_pay": comps.told_pay(job.pay(), store.comp(job.key)),
                     "comp": store.comp(job.key),  # what a recruiter said about pay: the Pay details form's values
                     "locations": job.places, "text": job.to_text(),
+                    "has_text": bool(job.description.strip()),  # the posting's own text, not just the lines above it
                     "contacts": known.at(job.display_company, job.company) if known else [],
                     "find_referral": contacts.linkedin_search(job.display_company),
                     "candidate_home": store.candidate_home(job),

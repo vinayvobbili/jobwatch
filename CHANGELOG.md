@@ -12,6 +12,27 @@
   watching, say) set off a whole check of every board, again after each restart: now only the new boards are read.
   And while a check saves after every board, Today's calls no longer judge the whole list of jobs one after another:
   calls that are waiting share one run. `scripts/time_today.py` times them.
+- Changed: **the chat is Ask Pip**, with Pip's face on its button; with the mascot turned off (Settings > UI) it reads
+  Ask jobwatch, with the plain icon.
+- New: **Quick triage reads and scores**. A job with no posting text has Read posting there too (R), with Paste the text
+  instead and the bot-check ways past; Score and Score again are there as well (F). A run keeps its spinner while you
+  step to other jobs, and the view fills in when it lands. Must-haves say "Not known yet" for a posting with no text,
+  not that it lists none.
+- Fixed: **the same opening showed as a second card**. A copy from a VC portfolio board, an alert or LinkedIn whose link
+  carries the posting's own id (`gh_jid` and the like) folds into the job from the company's board, taking its state and
+  text; tracking parameters don't matter, and a title alone never merges. Read posting on such a careers-site link reads
+  the text from the board's own API. A board posting of a job you already applied to (hand-added ones too, by req or
+  posting id) folds into your application; until it does, its card offers no Queue or Apply. `jobwatch dupes --merge`
+  shows what it would fold, and changes nothing without `--apply`.
+- Fixed: **"hold off" cards without a Snooze button**. Every card told to hold offers Snooze, whether it waits on roles
+  you queued or applied to, and the job comes back when those settle or in 3 weeks. A "possible duplicate" whose title
+  differs only by level says so, not "same title".
+- Fixed: **the loading panel was white on white**: it has an accent border, a deeper shadow and dims the page behind.
+- Changed: **Play brief sits beside Quick triage** over Today's cards, both in colour; the brief opens under them.
+- Fixed, from a first run: company names taken from a board's name are capitalised ("Initech Labs"); `jobwatch init`
+  writes the watchlist where the page looks (`~/.config/jobwatch`, or `./jobwatch.yaml` when one is there already);
+  Today's greeting no longer promises new roles when none match; Interviews points to the prep sheet guide instead of a
+  watchlist key; the sleeping mascot's "z Z" is drawn, not text; Settings names the AI quota pools in words.
 - New: **job titles match their words in any order**. `backend engineer` now finds "Software Engineer, Backend" as
   well as "Senior Backend Engineer"; before, a title had to hold it word for word, so a first search often found
   nothing. Out of order, a posting that is another kind of job with the same words is left out ("Sales Engineer,

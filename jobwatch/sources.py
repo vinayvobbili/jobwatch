@@ -3653,6 +3653,50 @@ def _posting_id(source: str, url: str) -> str | None:
     return None
 
 
+# The query parameters a company's own careers page names a posting with when it embeds its job system's board
+# ("initech.com/careers?gh_jid=1234567"): the link names the posting, not the board. With the board's hosted page.
+_EMBEDDED = {"gh_jid": ("greenhouse", re.compile(r"\d{4,}"), "https://job-boards.greenhouse.io/{}/jobs/{}"),
+             "ashby_jid": ("ashby", re.compile(r"[0-9a-fA-F-]{36}"), "https://jobs.ashbyhq.com/{}/{}")}
+
+
+def posting_ref(url: str) -> tuple[str, str, str] | None:
+    """(source, board, posting id) a link to one job names: a link on a supported board, or a company's own careers
+    page embedding one (board "" then: the link doesn't say it). None for any other link."""
+    found = detect(url)
+    parsed = urlparse(url if "//" in url else f"https://{url}")
+    if not found:
+        for name, value in (q.partition("=")[::2] for q in parsed.query.split("&")):
+            if name in _EMBEDDED and _EMBEDDED[name][1].fullmatch(value):
+                return _EMBEDDED[name][0], "", value
+        return None
+    source, board = found
+    if source == "workday":  # .../job/<place>/<title>_R0123456
+        pid = parsed.path.rstrip("/").rsplit("_", 1)[-1] if "/job/" in parsed.path and "_" in parsed.path else None
+    else:
+        pid = _posting_id(source, url)
+    return (source, board, pid) if pid else None
+
+
+def embedded_posting(url: str, get=None, names=()) -> Job | None:
+    """The posting a company's own careers page embeds (a posting_ref with no board), read from its job system's API:
+    the board is guessed from `names` (the company's) and the page's domain, and counts only when it lists that very
+    id. None when the link isn't such a page or no guess has the posting."""
+    ref = posting_ref(url)
+    if not ref or ref[1]:
+        return None
+    source, _, pid = ref
+    hosted = next(page for kind, _, page in _EMBEDDED.values() if kind == source)
+    labels = (urlparse(url if "//" in url else f"https://{url}").hostname or "").split(".")
+    guesses = [n for name in names for n in board_names(name)] + labels[-2:-1]
+    for board in list(dict.fromkeys(guesses))[:4]:
+        try:
+            if found := posting(hosted.format(board, pid), get):
+                return found
+        except SourceError:
+            continue
+    return None
+
+
 def _eightfold_on_own_domain(url: str, get) -> Job | None:
     """A link to one job on a company's own careers domain in front of Eightfold (jobs.initech.com/careers/job/<id>,
     which is initech.eightfold.ai's): the posting, read from the tenant named by the domain; None when the link
@@ -3681,7 +3725,8 @@ def posting(url: str, get=None, hosts=()) -> Job | None:
     if not found and zoho_job(url):  # a company's own Zoho Recruit page: its data is in the page, no board behind it
         return _zoho_posting(url, get)
     if not found:
-        return _eightfold_on_own_domain(url, get or get_json) or _sitemap_posting(url, get, hosts)
+        return (embedded_posting(url, get) or _eightfold_on_own_domain(url, get or get_json)
+                or _sitemap_posting(url, get, hosts))
     source, board = found
     if source == "eightfold":  # read on its own: a big board is thousands of roles
         pid = _posting_id(source, url)

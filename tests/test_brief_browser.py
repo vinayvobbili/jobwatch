@@ -22,7 +22,7 @@ from .test_pip_tricks_browser import HEAD, LOOK, PIP
 from .test_progressive_browser import Held
 
 expect = sync_api.expect
-PLAY = f"{HEAD} button.brief-play"
+PLAY = "main .status-row button.brief-play"
 BOX = "main .card.brief"
 LINES = f"{BOX} .brief-lines li"
 LIT = f"{BOX} .brief-lines li.on"

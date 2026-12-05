@@ -217,7 +217,7 @@ def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES),
                     except PlaywrightTimeout as e:
                         print(f"{theme}/{size}: skipped applied-sent: {why_timed_out(e)}")
                 # Chat: Today's floating panel, then the column in a job's details, each after one question.
-                for name, button in (("chat-home", "Ask jobwatch"), ("chat-job", "Details")) if "today" in tabs else ():
+                for name, button in (("chat-home", "Ask Pip"), ("chat-job", "Details")) if "today" in tabs else ():
                     open_tab(page, url, "today", settle=0)
                     try:
                         ask_first_suggestion(page, button)
@@ -255,7 +255,7 @@ def demo(config: Path, out: Path, reply: str = CANNED):
         page.screenshot(path=out / "details.png")
 
         open_tab(page, url, "today")  # the chat panel, after one suggested question
-        ask_first_suggestion(page, "Ask jobwatch")
+        ask_first_suggestion(page, "Ask Pip")
         page.wait_for_timeout(200)
         page.screenshot(path=out / "chat.png")
 

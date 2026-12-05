@@ -106,15 +106,21 @@ main[aria-busy="true"]:not([data-shell]) { opacity: .5; pointer-events: none; tr
 /* the loading panel (waitScreen): centered over the placeholders of a tab that is slow to open, with a progress bar
    (elapsed / expected seconds, then a sliding bar once past it) and a job-hunt tip that changes every 10 seconds. The
    wrap is sticky and zero-high, so the placeholders don't move and the panel stays in view as the page scrolls, under
-   the header (--head) with room to spare. Restrained on purpose: a plain panel surface, one accent per tip (the icon and
-   the key phrase), the bar in the app's own indigo. No gradient, side border or highlight (tests/test_loading_screen_browser.py). */
+   the header (--head) with room to spare. The panel stands clear of what is behind it (white cards under a white panel
+   read as one sheet): a 2px border of the page's gradient all round, a deep shadow, and a light dim of the page (the
+   wide spread of its shadow, which never takes a click). Inside it stays restrained on purpose: a plain surface, one
+   accent per tip (the icon and the key phrase), the bar in the app's own indigo, no tint, side bar or highlight. */
 /* (flow-root: the panel's top margin, Pip's room, stays inside the wrap, so it holds when the wrap is stuck too) */
 .wait-wrap { position: sticky; display: flow-root; top: calc(var(--head, 64px) + 16px); bottom: 27rem; height: 0; z-index: 4; }  /* bottom: the panel's height, Pip's room over it and a margin, so it is pulled up into view when the page puts it below the fold */
 .wait-screen { width: min(520px, 100%); margin: 20px auto 0; padding: 26px 32px 24px; text-align: center;
-  background: var(--panel-solid); border: 1px solid var(--line); border-radius: var(--radius);
-  box-shadow: 0 1px 2px rgba(20, 26, 46, .05), 0 12px 28px -18px rgba(20, 26, 46, .24);  /* not the gloss --shadow: no inner highlight */
+  border: 2px solid transparent; border-radius: var(--radius);
+  background: linear-gradient(var(--panel-solid), var(--panel-solid)) padding-box, var(--grad) border-box;
+  background-color: var(--panel-solid);
+  /* not the gloss --shadow (no inner highlight); the last, widest one is the dim over the page */
+  box-shadow: 0 4px 12px rgba(20, 26, 46, .14), 0 28px 60px -14px rgba(20, 26, 46, .45), 0 0 0 100vmax rgba(20, 26, 46, .16);
   animation: wait-in .3s cubic-bezier(.2, .7, .2, 1); }
-:root[data-theme="dark"] .wait-screen { box-shadow: 0 12px 28px -18px rgba(0, 0, 0, .8); }
+:root[data-theme="dark"] .wait-screen {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .55), 0 30px 64px -14px rgba(0, 0, 0, .9), 0 0 0 100vmax rgba(0, 0, 0, .42); }
 .wait-screen[hidden] { display: none; }
 .wait-title { margin: 0 0 20px; font-weight: 600; font-size: .85rem; letter-spacing: .01em; color: var(--muted); }
 .wait-note { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }
@@ -421,7 +427,13 @@ button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-
   background: color-mix(in srgb, var(--tc) 12%, var(--panel-solid)); color: var(--tc); border: 1px solid color-mix(in srgb, var(--tc) 30%, var(--line)); }
 .tri-tally .q { --tc: var(--accent); } .tri-tally .s { --tc: var(--bad); }
 .tri-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 22px; padding-top: 16px; }
-.tri-stage { min-height: 0; overflow-y: auto; padding: 2px 8px 8px 2px; }
+.tri-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tri-stage { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 2px 8px 8px 2px; }
+/* Read posting and Score for the job in view, under its card: the card's own controls (scoreButton) */
+.tri-acts { flex: none; max-height: 46%; overflow-y: auto; margin: 4px 8px 8px 2px; padding: 11px 14px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line)); background: var(--panel-solid); background-image: var(--gloss-sheen-panel); }
+.tri-act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tri-acts[hidden], .tri-act[hidden], .tri-keys div[hidden] { display: none; }
 .tri-card { animation: rise .25s both; }
 .tri-card.from-right { animation-name: tri-from-right; } .tri-card.from-left { animation-name: tri-from-left; }
 @keyframes tri-from-right { from { opacity: 0; transform: translateX(26px); } }
@@ -652,7 +664,7 @@ nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
   background: var(--vc); }
 .verdict .vtext { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .verdict.apply { --vc: var(--good); } .verdict.stretch, .verdict.score { --vc: #d97706; } .verdict.hold { --vc: #0284c7; }
-.verdict.skip { --vc: var(--bad); }
+.verdict.skip { --vc: var(--bad); } .verdict.applied { --vc: #7c3aed; }
 /* The city in an ask-first line, a link to the company's jobs there: the line's own color, underlined, lit on hover. */
 .citylink { color: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px;
   text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); border-radius: 3px; }
@@ -2658,7 +2670,7 @@ label.check.off { opacity: .55; cursor: not-allowed; }
 @media (max-width: 480px) { .wait-screen button.pip-btn { right: 16px; } .wait-screen .mascot { width: 80px; }
   .wait-wrap .wait-screen, .wait-wrap.inline .wait-screen { margin-top: 58px; } }
 /* Pip at the top right of every tab's header (pipHead), one unit: its line in a speech bubble to its left (rolled up
-   until asked for: pipBubble), the header's buttons (Today's Play brief) under the bubble, the "i" past it; the headline
+   until asked for: pipBubble), the header's buttons under the bubble, the "i" past it; the headline
    and subtitle are flush left, in line with what is under them. Pip and the bubble are anchored to the right, the same
    spot and size on every tab, and the bubble's room is a fixed width, kept while it is rolled up, so nothing moves as it
    comes and goes or as the data arrives (tests/test_pip_browser.py, tests/test_pip_tabs_browser.py,
@@ -3047,13 +3059,13 @@ main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
 .mascot .m-steam { fill: none; stroke: color-mix(in srgb, var(--text) 38%, transparent); stroke-width: 2.8; stroke-linecap: round; }
 .mascot .m-drop { fill: #7fd0ff; stroke: #2f86c9; stroke-width: 1.4; }
 .mascot .m-spark, .mascot .m-heart { fill: var(--accent-2); }
-.mascot .m-zzz { fill: var(--accent-2); font: 800 17px system-ui, sans-serif; }
+.mascot .m-zzz { fill: none; stroke: var(--accent-2); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .mascot .m-float { animation: mascot-bob 2.6s ease-in-out infinite; }
 .mascot .m-steam { animation: mascot-steam 2.8s ease-in-out infinite; }
 .mascot .m-wave { animation: mascot-wave 1.5s ease-in-out infinite; transform-box: view-box; transform-origin: 112px 90px; }
 .mascot .m-spin { animation: mascot-spin 5s linear infinite; transform-box: fill-box; transform-origin: center; }
 .mascot .m-zzz { animation: mascot-twinkle 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.mascot .m-zzz:nth-of-type(2n) { animation-delay: -.8s; }
+.mascot .m-zzz + .m-zzz { animation-delay: -.8s; }
 @keyframes mascot-steam { 50% { transform: translateY(-4px); opacity: .35; } }
 @keyframes mascot-wave { 50% { transform: rotate(-16deg); } }
 @keyframes mascot-spin { to { transform: rotate(360deg); } }
@@ -3165,7 +3177,6 @@ main .pip-head:has(button.pip-btn[data-trick]) .pip-say { visibility: hidden !im
 main.quiet .card, main.quiet .stat, main.quiet .seg, main.quiet .ring, main.quiet .stat.lead::after { animation: none; }
 /* the morning brief (Today → Play brief): Pip talking beside the text, the sentence being read lit. Nothing in a line
    changes size as it lights, so the lines stay put. */
-button.btn.brief-play { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); font-weight: 650; }
 .card.brief { --stripe: linear-gradient(180deg, var(--accent), var(--accent-2)); display: grid; grid-template-columns: 104px minmax(0, 1fr);
   gap: 18px; align-items: start; margin: 0 0 16px; border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
   animation: none; }  /* (Today's redraws set it back in place: it doesn't rise again each time) */
@@ -3317,7 +3328,8 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 /* the pace, board check, scoring and "Showing" lines share one row above the cards, wrapping when it's narrow */
 .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin: 0 0 12px; }
 .status-row > .pace, .status-row > .scoring, .status-row > .showing { margin: 0; }
-.status-row > .tri-open { margin-left: auto; }  /* Quick triage: at the row's right end, over the cards it goes through */
+/* Today's two buttons, one group at the row's right end, over the cards: it wraps as a whole, never apart */
+.status-row > .today-acts { display: flex; flex: none; align-items: stretch; gap: 10px; margin-left: auto; }
 .pace.met span { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); font-weight: 600; }
 /* the day's pace reached: a sparkle and a sheen across the pill */
 .pace.met span { position: relative; overflow: hidden; }
@@ -3325,6 +3337,27 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .pace.met span::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
   background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--good) 22%, transparent), transparent 70%);
   animation: sheen 2.6s ease-in-out 3; }
+/* Play brief (teal to blue, a mint arrow) and Quick triage (the page's gradient, a yellow bolt): filled and glossy; they
+   lift on hover, and a sheen crosses them now and then */
+.today-acts > button.btn { --act-ico: #fde047; --act-fill: var(--grad); --act-glow: rgba(110, 80, 240, .85);
+  position: relative; overflow: hidden; color: #fff; border-color: transparent; font-weight: 700;
+  background: var(--gloss-fill), var(--act-fill); box-shadow: var(--gloss-edge), 0 8px 18px -8px var(--act-glow);
+  transition: transform .15s ease, box-shadow .15s ease; }
+.today-acts > button.btn.brief-play { --act-ico: #a7f3d0; --act-fill: linear-gradient(120deg, #0f766e, #0369a1);
+  --act-glow: rgba(3, 105, 161, .85); }
+.today-acts > button.btn:hover:not(:disabled) { color: #fff; transform: translateY(-2px); box-shadow: var(--gloss-edge), var(--gloss-glow-hover); }
+.today-acts > button.btn .ico { color: var(--act-ico); fill: var(--act-ico); filter: drop-shadow(0 0 4px var(--act-ico)); }
+.today-acts > button.btn::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 1; transform: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .28) 50%, transparent 62%) 150% 0 / 250% 100% no-repeat;
+  animation: act-sheen 4.5s ease-in-out infinite; }
+.today-acts > button.btn.tri-open::after { animation-delay: .5s; }
+.today-acts > button.btn:disabled::after { animation: none; opacity: 0; }
+@keyframes act-sheen { 0%, 55% { background-position: 150% 0; } 85%, 100% { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .today-acts > button.btn { transition: none; }
+  .today-acts > button.btn:hover:not(:disabled) { transform: none; }
+  .today-acts > button.btn::after { animation: none; background-position: 30% 0; }
+}
 /* reading postings by itself (the extension's auto-reader): a glossy pill with Pause / Resume / Off, amber once it has stopped */
 .autoread { --k: var(--accent); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 6px 4px 12px; border-radius: 16px;
   font-size: 13.5px; position: relative; overflow: hidden; color: var(--chip-text); border: 1px solid color-mix(in srgb, var(--k) 38%, transparent);
@@ -3657,6 +3690,13 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
   background: var(--grad); box-shadow: 0 16px 36px -10px rgba(90, 92, 242, .65); cursor: pointer;
   animation: rise .4s both; transition: transform .2s; }
 .chat-fab:hover { transform: translateY(-2px) scale(1.03); }
+.chat-fab:has(.ask-face) { align-items: center; }
+:root:not([data-mascot="off"]) .chat-fab { padding: 8px 22px 8px 9px; }
+/* Pip's face on a round chip, so it reads on the gradient and in the panel's header */
+.ask-face { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden;
+  background: var(--panel-solid); box-shadow: 0 4px 12px -4px rgba(20, 26, 46, .45); }
+.ask-face .mascot { margin-top: 3px; }
+:root:not([data-mascot="off"]) .no-pip, :root[data-mascot="off"] .if-pip { display: none !important; }
 .chat-fab .ico { animation: twinkle 2.8s ease-in-out infinite; }
 .chat-pop { position: fixed; right: 28px; bottom: 28px; z-index: 9; width: min(440px, calc(100vw - 32px));
   height: min(700px, calc(100vh - 110px)); border-radius: 18px; box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .5);
@@ -4737,7 +4777,7 @@ const PIP_MOODS = {
     `${PIP_WING(41, 95, 10)}${PIP_WING(119, 95, -10)}${PIP_FACE(PIP_SHUT_EYES, `<ellipse class="m-mouth-open" cx="80" cy="88" rx="3.5" ry="4"/>`)}
      <path class="m-hat" d="M46 46 Q56 14 86 19 Q112 22 126 54 Q112 42 114 49 Q82 33 46 46Z"/><path class="m-prop" d="M45 44 Q80 30 115 47 L112 55 Q80 40 48 52Z"/>
      <circle class="m-prop" cx="128" cy="59" r="7"/>`,
-    `<text class="m-zzz" x="20" y="42">z</text><text class="m-zzz" x="28" y="28">Z</text>`) },
+    `<path class="m-zzz" d="M18 34 H26 L18 43 H26"/><path class="m-zzz" d="M27 17 H39 L27 30 H39"/>`) },
   tinkering: { label: "Pip, the mascot, tinkering with a wrench", art: PIP_STAND(
     `${PIP_LEFT}${PIP_FACE(PIP_OPEN_EYES(2, 2), `<path class="m-mouth" d="M72 86 Q80 93 88 85"/><path class="m-mouth" d="M84 90 Q87 95 89 87"/>`)}
      <path class="m-brow" d="M38 52 Q80 34 122 52" opacity=".55"/><circle class="m-glass" cx="65" cy="43" r="9.5"/><circle class="m-glass" cx="95" cy="43" r="9.5"/>`,
@@ -5416,13 +5456,13 @@ function pipHead(name, el, state) {
   el.pipSay(state || { phase: "loading" });
   return el;
 }
-// Today's header. Returns { el, say(state) }.
+// Today's header. Returns { el, say(state), matching(n) }: n roles on Today, once the list has said.
 function todayHead() {
-  const head = heroHead("Today", "Your best-fit roles, ", "ranked and ready",
-    todayLine(greeting(new Date().getHours()), settings.companies.length));
-  head.append(briefButton());
+  const line = n => todayLine(greeting(new Date().getHours()), settings.companies.length, n);
+  const head = heroHead("Today", "Your best-fit roles, ", "ranked and ready", line());
+  const sub = head.querySelector("p.sub");
   const el = pipHead("today", head);
-  return { el, say: el.pipSay };
+  return { el, say: el.pipSay, matching: n => { sub.textContent = line(n); } };
 }
 // What Pip says on each tab but Today, from the data the tab already has, as data: its usual pose (mood), its line while
 // loading, what it couldn't load, and says(state) -> [mood, line, state?] for the drawn tab. Lines are 40 characters at
@@ -6065,7 +6105,10 @@ const TONES = { applied: "win", queued: "win", screening: "win", interviewing: "
 
 // The day's hello on Today, by the local hour.
 // The greeting ends in an emoji, so a dash joins it to the line, not a full stop.
-function todayLine(hello, companies) { return `${hello} — new roles at the ${companies} companies you watch, best fit first.`; }
+function todayLine(hello, companies, matching) {
+  const watched = companies === 1 ? "company you watch" : `${companies} companies you watch`;
+  return matching === 0 ? `${hello} — no roles waiting from the ${watched}.` : `${hello} — new roles at the ${watched}, best fit first.`;
+}
 function greeting(hour) {
   return hour < 5 ? "Burning the midnight oil 🌙" : hour < 12 ? "Good morning ☀️" : hour < 17 ? "Good afternoon 🌤️"
     : "Good evening 🌆";
@@ -6478,6 +6521,7 @@ async function openRescore(key) {
   const close = () => {
     shade.remove(); document.removeEventListener("keydown", esc);
     wait?.finish(false); RESCORE_HEARD.delete(key);  // the run goes on: the page hears its score all the same
+    triageLive?.();  // Quick triage, under this dialog, says a run is on
   };
   const esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
   shade.onclick = e => { if (e.target === shade) close(); };
@@ -6701,6 +6745,7 @@ async function refreshTodayCard(key, then = {}) {
 // Back from a posting opened in front (an extension without background reads): what the read did to that card. Elsewhere
 // than Today the page is drawn again where it was.
 function readCardAfterFocus(job) {
+  triageHeard?.([job.key]);
   if (tab === "today" && todayJobs.some(j => j.key === job.key) && document.getElementById("job-" + job.key))
     return refreshTodayCard(job.key);
   return redrawInPlace();
@@ -6717,6 +6762,7 @@ function listenForEvents() {
     const d = JSON.parse(e.data), keys = d.keys || [d.key];
     RESCORING.delete(d.key);
     RESCORE_HEARD.get(d.key)?.({ kind: "score", data: d });
+    triageHeard?.(keys);
     // A card on Today the score would drop stays, drawn again where it stands; the others are drawn as before.
     const held = keys.filter(k => stayHold(k, d.fit)), rest = keys.filter(k => !held.includes(k));
     held.forEach(stayRedraw);
@@ -6745,7 +6791,9 @@ function listenForEvents() {
     if (!heard) toast(said);
     cardNote(d.key, said, true);  // stays on the card: a toast is easy to miss
     // an unscored card now says why, and offers Score
-    redrawUnscored([d.key], { [d.key]: { unscored: { code: "failed", text: `Scoring failed: ${d.error}` } } });
+    const failed = { unscored: { code: "failed", text: `Scoring failed: ${d.error}` } };
+    redrawUnscored([d.key], { [d.key]: failed });
+    triageHeard?.([d.key], failed);
   });
   // A read that ended with no score coming (the posting is closed, no text, nothing lined up): the card's "scoring now"
   // spinner stops and the server's reason shows. No toast: the read's own answer has said it.
@@ -6753,7 +6801,9 @@ function listenForEvents() {
     const d = JSON.parse(e.data);
     READ_FINISHED.set(d.key, { ...d, at: Date.now() });
     RESCORING.delete(d.key);
-    redrawUnscored([d.key], { [d.key]: d.code ? { unscored: { code: d.code, text: d.said ? `Read: ${d.said}` : d.text } } : {} });
+    const ended = d.code ? { unscored: { code: d.code, text: d.said ? `Read: ${d.said}` : d.text } } : {};
+    redrawUnscored([d.key], { [d.key]: ended });
+    triageHeard?.([d.key], ended);
   });
   // A job found closed while it waited its turn is dropped from scoring, not failed: say so, and leave Score on the card
   es.addEventListener("score-skipped", e => {
@@ -7335,9 +7385,9 @@ function cardRows(parts, left = []) {  // `left`: rows this card leaves out (the
 }
 // Where the advice goes once the pay is known (see the pay poll), a dash until then.
 const noAdvice = job => h("span", { class: "kv-none", "data-advice": job.key }, "—");
-// The card's bottom line, in plain words (advice.verdict): apply, apply as a stretch, hold off, skip it, or score it
-// first (a job never scored, with only its pay to go on).
-const VERDICT_ICON = { apply: "check", stretch: "zap", hold: "pause", skip: "x", score: "gauge" };
+// The card's bottom line, in plain words (advice.verdict): apply, apply as a stretch, hold off, skip it, score it
+// first (a job never scored, with only its pay to go on), or applied (your application already has this opening).
+const VERDICT_ICON = { apply: "check", stretch: "zap", hold: "pause", skip: "x", score: "gauge", applied: "check" };
 function verdictLine(job) {
   const v = job.verdict;
   if (!v || NO_BOTTOM_LINE.includes(job.status)) return h("span", { "data-verdict": job.key, hidden: true });  // already decided
@@ -8040,9 +8090,13 @@ function readButton(job, done) {
   return b;
 }
 
-function scoreButton(job, canScore, card = j => todayCard(j, canScore, 0)) {
+// `drawn(job)`: told as well after a read or a score, by a view that shows the job beside its card (Quick triage)
+function scoreButton(job, canScore, card = j => todayCard(j, canScore, 0), drawn = null) {
   if (job.fit && !job.fit.stale) return null;
-  const redraw = j => document.getElementById("job-" + j.key)?.replaceWith(card(j));  // (gone if its tab was left)
+  const redraw = j => {
+    document.getElementById("job-" + j.key)?.replaceWith(card(j));  // (gone if its tab was left)
+    drawn?.(j);
+  };
   if (job.unscored?.code === "no_text")
     return [postingControls(job, async (r, how) => {  // read in the background: this card alone changes
       // jobwatch scores a job as soon as its posting is read (whatever scoring.auto says): the card waits for the
@@ -8054,7 +8108,7 @@ function scoreButton(job, canScore, card = j => todayCard(j, canScore, 0)) {
       if (r.closed) Object.assign(job, { closed_state: "closed", closed: new Date().toISOString() });
       else if (closedRead) Object.assign(job, { closed_state: code, closed: job.closed || new Date().toISOString() });
       if (closedRead) Object.assign(job, (await fetchAdvice([job.key]))[job.key] || {});
-      if (document.getElementById("job-" + job.key)) redraw(job);
+      redraw(job);
     }), linkedinButton(job), unscoredNote(job)];
   if (!canScore || NO_SCORE_BUTTON.includes(job.unscored?.code)) return unscoredNote(job);
   // Two buttons, one handler and one label: the bottom row's "Score" and the card's corner one (jobCard puts that one
@@ -8089,17 +8143,31 @@ function scoreButton(job, canScore, card = j => todayCard(j, canScore, 0)) {
   return [b, unscoredNote(job)];
 }
 
-// "Snooze": not a no, only not while an application is in progress at the same company. The job comes back to the
-// queue when that application ends, or after store.SNOOZE_DAYS (many companies never say no). `act(status, label)`
-// marks it. No button when there's nothing to wait for.
+// "Snooze": not a no, only not while another role at the same company is unsettled. The job comes back to the queue
+// when those settle, or after store.SNOOZE_DAYS (many companies never say no). `act(status, label)` marks it. Offered
+// when an application there is in progress, and on every card whose bottom line says to hold off (that one may wait
+// on roles you only queued). No button when there's nothing to wait for.
 const SNOOZE_LIMIT = "3 weeks";
+function waitingWords(on) {
+  const queued = on.filter(a => a.status === "queued").length;
+  if (on.length === 1) return queued ? `the ${on[0].title} role you queued there` : `your ${on[0].title} application`;
+  if (queued === on.length) return `the ${on.length} roles you queued there`;
+  return queued ? `the ${on.length} other roles there you queued or applied to` : `your ${on.length} applications there`;
+}
 function snoozeButton(job, act) {
   const on = job.waiting_on || [];
-  if (!on.length || closedState(job) === "closed" || job.status === "snoozed") return null;
-  const what = on.length === 1 ? `your ${on[0].title} application` : `your ${on.length} applications there`;
-  return actButton("snooze", { title: `Set it aside while ${what} is in progress. It comes back to your queue ` +
-      `when ${on.length === 1 ? "that ends" : "they end"}, or in ${SNOOZE_LIMIT} if there's no news.`,
-    onclick: () => act("snoozed", `😴 Snoozed: ${job.title}. Back in your queue when ${what} ends, or in ${SNOOZE_LIMIT}.`) });
+  const wanted = job.verdict?.call === "hold" || on.some(a => a.status !== "queued");
+  if (!on.length || !wanted || closedState(job) === "closed" || job.status === "snoozed") return null;
+  const what = waitingWords(on), settled = on.length === 1 ? "is settled" : "are settled";
+  return actButton("snooze", { title: `Set it aside until ${what} ${settled}. It comes back to your queue ` +
+      `then, or in ${SNOOZE_LIMIT} if there's no news.`,
+    onclick: () => act("snoozed", `😴 Snoozed: ${job.title}. Back in your queue when ${what} ${settled}, or in ${SNOOZE_LIMIT}.`) });
+}
+// A card for an opening your application already has (the same req or posting id, not posted again since): nothing
+// on it queues, applies or skips. The next check folds the two into one entry.
+function appliedAlready(job) {
+  const d = job.duplicate_of;
+  return !!d && d.strong && !d.reposted && !d.back && APPLIED.includes(d.status) && !APPLIED.includes(job.status);
 }
 
 // Opens the application form in a new tab (a link, so the browser lets it open); `then` runs alongside, e.g.
@@ -8859,6 +8927,7 @@ function followupButton(a) {
 }
 
 function todayCard(job, canScore, i) {
+  if (appliedAlready(job)) return jobCard(job, [detailsButton(job)], i);
   return jobCard(job, [
     actButton("queue", {
       onclick: () => mark(job, "queued", null, `📌 Queued: ${job.title}. ${pick(QUEUED)}`, job.status) }),
@@ -8879,6 +8948,7 @@ function todayCard(job, canScore, i) {
 // in its order and under its filters (todayOrder). Queue and Skip are the cards' own marks (/api/mark), each with
 // Undo; nothing is applied, submitted or sent. Pip cheers along. Closing it draws Today again, without the decided ones.
 let todayOrder = null, triageLive = null;  // triageLive: the open triage's redraw, when Today's pay and advice land
+let triageHeard = null;  // triageHeard(keys, then): the open triage asks again for jobs a score or a read changed
 const TRIAGE_STAMP = { queued: ["bookmark", "Queued"], skipped: ["x", "Skipped"] };
 // How the job can be done, as one phrase: ["remote", "onsite"] reads "Remote, on-site or hybrid".
 const TRIAGE_WHERE = { remote: ["remote"], onsite: ["on-site", "hybrid"] };
@@ -8890,6 +8960,12 @@ function triageButton() {
   return h("button", { class: "btn tri-open", type: "button", onclick: e => openTriage(e.currentTarget),
     title: "Go through these jobs one at a time, large: Q queues, S skips, U takes the last call back and the arrows " +
       "step. Nothing is applied or sent." }, icon("zap", 13), "Quick triage");
+}
+// Today's two buttons, side by side at the status row's right end. Until the list is in there is nothing to triage.
+function todayActs(ready = true) {
+  const triage = triageButton();
+  triage.disabled = !ready;
+  return h("div", { class: "today-acts" }, briefButton(), triage);
 }
 // What Pip says after a call: [mood, line], from how many are decided (`done`) of `total`. Lines stay short.
 function triageSay(event, done, total) {
@@ -8905,7 +8981,8 @@ function triageSay(event, done, total) {
   return event === "queued" ? ["cheering", `${pick(QUEUED)} ${togo}`] : ["ready", `${pick(SKIPPED)} ${togo}`];
 }
 function openTriage(opener) {
-  const jobs = (todayOrder || todayJobs).filter(j => !["queued", "skipped", ...APPLIED].includes(j.status));
+  const jobs = (todayOrder || todayJobs).filter(j => !["queued", "skipped", ...APPLIED].includes(j.status)
+    && !appliedAlready(j));  // nothing to decide about those
   if (!jobs.length) { toast("Nothing to triage: no job on Today matches these filters."); return; }
   // done: each decided job's status; log: the calls in order, for Undo ({job, to, from, prev}); info: /api/job's answer
   const st = { at: 0, dir: 1, done: new Map(), log: [], info: new Map(), busy: false, error: "", marked: false };
@@ -8914,6 +8991,7 @@ function openTriage(opener) {
   const box = h("div", { class: "dialog tri-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Quick triage", tabindex: "-1" });
   const count = h("span", { class: "tri-count" }), fillBar = h("i"), tally = h("div", { class: "tri-tally" });
   const stage = h("div", { class: "tri-stage" }), line = h("div", { class: "tri-line" });
+  const acts = h("div", { class: "tri-acts" }), actsFor = new Map();  // key -> { node, state }: see actionsFor
   const pip = pipButton("ready", 128, PIP_HEAD_BOX), say = h("div", { class: "tri-say", role: "status" }, line);
   const kbd = k => h("kbd", { class: "tri-kbd" }, k);
   const keyed = (b, k) => { b.append(kbd(k)); b.setAttribute("aria-keyshortcuts", k); return b; };
@@ -8929,11 +9007,14 @@ function openTriage(opener) {
   const posting = keyed(h("a", { class: "btn tri-posting", target: "_blank", rel: "noopener noreferrer",
     title: "Read the posting on its own site, in a new tab (nothing is applied)" }, icon("external", 13), "Posting"), "O");
   const legend = h("div", { class: "tri-keys", "aria-label": "Keys" }, [["Q", "Queue"], ["S", "Skip"], ["U", "Undo"],
-    ["← →", "Step"], ["D", "Details"], ["O", "Posting"], ["Esc", "Close"]].map(([k, w]) => h("div", {}, kbd(k), h("span", {}, w))));
+    ["← →", "Step"], ["R", "Read posting"], ["F", "Fit score"], ["D", "Details"], ["O", "Posting"], ["Esc", "Close"]]
+    .map(([k, w]) => h("div", { "data-k": k.toLowerCase() }, kbd(k), h("span", {}, w))));
+  const legendKey = k => legend.querySelector(`[data-k="${k}"]`);  // R and F show only while they do something
   box.append(
     h("div", { class: "tri-head" }, h("h2", {}, icon("zap", 18), "Quick triage"), count,
       h("div", { class: "tri-bar", "aria-hidden": "true" }, fillBar), tally, closeButton(close)),
-    h("div", { class: "tri-body" }, stage, h("aside", { class: "tri-side" }, h("div", { class: "tri-pip" }, say, pip), legend)),
+    h("div", { class: "tri-body" }, h("div", { class: "tri-main" }, stage, acts),
+      h("aside", { class: "tri-side" }, h("div", { class: "tri-pip" }, say, pip), legend)),
     h("div", { class: "tri-foot" }, back, h("div", { class: "tri-calls" }, skip, queue), h("div", { class: "tri-more" }, undoBtn, details, posting), next));
   shade.append(box);
   document.body.append(shade);
@@ -8949,7 +9030,7 @@ function openTriage(opener) {
     if (!job || st.info.has(job.key)) return;
     st.info.set(job.key, null);
     api("/api/job?key=" + encodeURIComponent(job.key))
-      .then(j => st.info.set(job.key, { must: j.must || [] }), e => st.info.set(job.key, { error: e.message }))
+      .then(j => st.info.set(job.key, { must: j.must || [], text: j.has_text }), e => st.info.set(job.key, { error: e.message }))
       .then(() => { if (jobs[st.at]?.key === job.key && shade.isConnected) draw(false); });
   };
   const tile = (kind, ic, label, ...kids) => h("section", { class: `tri-tile t-${kind}` },
@@ -8957,18 +9038,41 @@ function openTriage(opener) {
   const pill = r => h("span", { class: `ats-pill ${ATS_HARD[r.status]?.[1] || "warn"}` }, ATS_HARD[r.status]?.[0] || r.status);
   const mustRow = r => h("div", { class: "tri-must", title: `You: ${r.you}` }, pill(r),
     h("span", {}, h("b", {}, r.what), " ", r.asks, h("span", { class: "muted" }, ` · you: ${r.you}`)));
-  const musts = (info, where) => {
+  const musts = (info, where, job) => {
     if (info === undefined || info === null) return h("div", { class: "skel late-skel why", "aria-hidden": "true" });
     if (info.error) return h("div", { class: "error small" }, `Couldn't read them: ${info.error}`);
     const rows = info.must.filter(r => (r.what === "Location") === where);
-    return rows.length ? rows.map(mustRow) : where ? null : h("span", { class: "muted" }, "The posting lists none");
+    if (rows.length || where) return rows.map(mustRow);
+    const unread = info.text === false || job.unscored?.code === "no_text";
+    return h("span", { class: "muted" }, unread ? "Not known yet: no posting text" : "The posting lists none");
   };
   const fitTile = job => {
-    if (!job.fit) return h("span", { class: "muted" }, job.unscored?.text || "No fit score yet");
+    if (!job.fit) return scoringNow(job) ? noFitBox(job) : h("span", { class: "muted" }, job.unscored?.text || "No fit score yet");
     const s = Math.round(job.fit.score);
     return [h("div", { class: "tri-fitword" }, h("b", {}, `${s}/100`), ` ${fitWord(s)}`,
       job.fit.must_haves_total ? h("span", { class: "muted" }, ` · must-haves ${job.fit.must_haves_met}/${job.fit.must_haves_total}`) : null),
+      RESCORING.has(job.key) ? busyNote("Scoring again…", { key: "rescore:" + job.key, usual: "score" }) : null,
       gapsLine(job.fit, true, job.key)];
+  };
+  // Read posting (with its paste and bot-check follow-ups) and Score, the card's own (scoreButton): one block a job,
+  // kept in the dialog while it is open, so a read or a score under way keeps its spinner and its form while you step to
+  // other jobs. A block is made again when its job's state changes, never while it is at work.
+  const stateOf = j => [j.unscored?.code, j.fit?.score, j.fit?.stale, j.closed_state, todayCanScore].join("|");
+  const drawnAgain = job => {  // the card's code read or scored it: its block and what /api/job said are old
+    actsFor.get(job.key)?.node.remove(); actsFor.delete(job.key); st.info.delete(job.key); st.marked = true;
+    if (shade.isConnected) draw(false);
+  };
+  const actionsFor = job => {
+    const kept = actsFor.get(job.key);
+    if (kept && (kept.state === stateOf(job) || POSTING_HELD.has(job.key) || kept.node.querySelector(".busy-spin"))) return kept.node;
+    kept?.node.remove();
+    const made = scoreButton(job, todayCanScore, undefined, drawnAgain);  // [what it offers..., the note the tile says]
+    const again = job.fit && !job.fit.stale && todayCanScore ? actButton("score", { class: "small secondary",
+      title: "Score again with a model you pick", onclick: () => openRescore(job.key) }, "Score again") : null;
+    const node = h("div", { class: "tri-act" }, Array.isArray(made) ? made.slice(0, -1) : null, again);
+    actsFor.set(job.key, { node, state: stateOf(job) });
+    acts.append(node);
+    return node;
   };
   const card = job => {
     const done = st.done.get(job.key), info = st.info.get(job.key), sep = () => h("span", { class: "sep" }, "·");
@@ -8992,10 +9096,10 @@ function openTriage(opener) {
         tile("pay", "dollar", "Pay", job.extraPending && !job.pay ? lateSkel("pay") : paySources(job)),
         tile("where", "pin", "Where", ways ? h("div", { class: "tri-ways" }, ways) : null,
           job.locations.length ? h("div", {}, job.locations.slice(0, 4).join(" · ") + (job.locations.length > 4 ? ` +${job.locations.length - 4} more` : "")) : null,
-          musts(info, true)),
+          musts(info, true, job)),
         tile("fit", "target", "Fit and gaps", fitTile(job)),
         tile("people", "users", "People you know", peopleList(job, { most: 3 })),
-        tile("must", "alert", "Must-haves it states", musts(info, false))),
+        tile("must", "alert", "Must-haves it states", musts(info, false, job))),
       job.extraPending ? null : verdictLine(job), warnsLine(job), dupeNote(job.duplicate_of));
   };
   const finish = () => {
@@ -9019,7 +9123,24 @@ function openTriage(opener) {
     back.disabled = at === 0; next.disabled = !job; undoBtn.disabled = !st.log.length || st.busy;
     posting.hidden = !job?.url;
     if (job?.url) posting.href = job.url;
+    showActs(job);
     if (job) { learn(jobs[at]); learn(jobs[at + 1]); }
+  }
+  // The block for the job in view is shown and the others are hidden, never taken out
+  function showActs(job) {
+    const node = job ? actionsFor(job) : null;
+    for (const el of acts.children) el.hidden = el !== node;
+    acts.hidden = !node || !node.childElementCount;
+    if (document.activeElement?.closest(".tri-act[hidden]")) box.focus();
+    legendKey("r").hidden = !(job && job.unscored?.code === "no_text" && node.querySelector("button"));
+    legendKey("f").hidden = !(job && node.querySelector("button.act-score"));
+  }
+  function readNow() {
+    const job = jobs[st.at] && live(jobs[st.at]);
+    if (job?.unscored?.code === "no_text") actionsFor(job).querySelector("button")?.click();
+  }
+  function scoreNow() {
+    if (jobs[st.at]) actionsFor(live(jobs[st.at])).querySelector("button.act-score")?.click();
   }
   // the next job not decided yet, after this one and then from the start; past the end when every one is decided
   const nextOpen = () => {
@@ -9078,16 +9199,31 @@ function openTriage(opener) {
     if (mod && k !== "z") return;
     const act = mod ? undo : { q: () => decide("queued"), s: () => decide("skipped"), x: () => decide("skipped"), u: undo,
       ArrowRight: () => step(1), ArrowLeft: () => step(-1), j: () => step(1), k: () => step(-1),
-      d: () => jobs[st.at] && openDetails(jobs[st.at].key), o: () => jobs[st.at]?.url && posting.click(), "/": () => {} }[k];
+      d: () => jobs[st.at] && openDetails(jobs[st.at].key), o: () => jobs[st.at]?.url && posting.click(),
+      r: readNow, f: scoreNow, "/": () => {} }[k];
     if (!act) return;
     e.preventDefault(); e.stopPropagation();
     if (!e.repeat || k.startsWith("Arrow")) act();  // a held Q or S makes one call; a held arrow keeps stepping
   };
   document.addEventListener("keydown", keys, true);
   triageLive = () => { if (shade.isConnected && !st.busy) draw(false); };
+  // A score or a read the server tells of (the background scorer, the extension): that job is asked for again
+  triageHeard = async (wanted, then = {}) => {
+    for (const job of jobs.filter(j => wanted.includes(j.key))) {
+      try {
+        const d = await api(`/api/job?key=${encodeURIComponent(job.key)}`), mine = live(job);
+        Object.assign(mine, { fit: d.fit, unscored: d.fit ? null : then.unscored || d.unscored || null });
+        Object.assign(mine, (await fetchAdvice([job.key]))[job.key] || {});
+        st.info.set(job.key, { must: d.must || [], text: d.has_text });
+      } catch { st.info.delete(job.key); }
+      if (shade.isConnected) draw(false);
+    }
+  };
   function close() {
     document.removeEventListener("keydown", keys, true);
-    triageLive = null;
+    triageLive = triageHeard = null;
+    // a "watch their board?" offer left open: its card on Today is free to be drawn again
+    for (const [key, a] of actsFor) if (a.node.querySelector(".post-offer:not(:empty) .btn") && !a.node.querySelector(".bot-pass")) POSTING_HELD.delete(key);
     shade.remove();
     if (opener?.isConnected) opener.focus();
     if (st.marked) render();  // Today without the jobs decided here
@@ -9625,7 +9761,7 @@ async function openDetails(key) {
         gapChips(j.skills),
         j.text ? [h("div", { class: "d-head" }, icon("file", 14), "The posting"), h("div", { class: "posting" }, j.text)] : null),
       h("div", { class: "job-chat" }, chatBox({
-        key: j.key, title: `Ask about ${j.company}`, intro: `Ask anything about ${j.title}: how you fit, what to lead with, how to prepare.`,
+        key: j.key, about: ` about ${j.company}`, intro: `Ask anything about ${j.title}: how you fit, what to lead with, how to prepare.`,
         suggestions: APPLIED.includes(j.status)
           ? ["Prep me for a recruiter call about this role", "What did I tell them? Sum up what I sent",
             "What are they likely to ask in interviews?", "Draft a short follow-up note to the recruiter"]
@@ -10518,7 +10654,22 @@ function replyMeta(m) {
 const expectedSeconds = () => usualSeconds("chat");
 const rememberSeconds = s => rememberUsual("chat", s);
 
-function chatBox({ key = null, title, intro, suggestions, onclose }) {
+// The chat's name: Ask Pip, with Pip's face, or Ask jobwatch with the plain icon where Pip is hidden (Settings,
+// Mascot). Both are drawn and the stylesheet shows one, so the switch takes at once.
+const pipHidden = () => document.documentElement.dataset.mascot === "off";
+const askWho = () => pipHidden() ? "jobwatch" : "Pip";
+const askName = (about = "") => [h("span", { class: "if-pip" }, `Ask Pip${about}`), h("span", { class: "no-pip" }, `Ask jobwatch${about}`)];
+const askTip = () => `${pipHidden() ? "Ask jobwatch" : "Ask Pip, jobwatch's helper,"} about your jobs and applications. ` +
+  "It can't apply or send anything.";
+function askFace(size) {  // the face is decoration here: the words beside it name the button
+  const face = mascot("peeking", size, "24 10 112 98");
+  face.setAttribute("aria-hidden", "true");
+  face.removeAttribute("role");
+  face.removeAttribute("aria-label");
+  return h("span", { class: "ask-face if-pip" }, face);
+}
+
+function chatBox({ key = null, about = "", intro, suggestions, onclose }) {
   const id = key || "home";
   if (!chats.has(id)) chats.set(id, []);
   const history = chats.get(id);
@@ -10535,6 +10686,7 @@ function chatBox({ key = null, title, intro, suggestions, onclose }) {
   const send = h("button", { class: "send", type: "submit", title: "Send (Enter)", "aria-label": "Send" }, icon("send", 17));
   const save = h("button", { class: "icon-btn", title: "Download the conversation", "aria-label": "Download the conversation",
     onclick: () => {
+      const title = `Ask ${askWho()}${about}`;
       const text = `# ${title}\n\n` + history.map(m => (m.role === "user" ? "**You:** " : "**jobwatch:** ") + m.content +
         (m.stats ? `\n\n_${statsText(m.stats)}_` : "")).join("\n\n---\n\n") + "\n";
       const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/markdown" })),
@@ -10638,8 +10790,8 @@ function chatBox({ key = null, title, intro, suggestions, onclose }) {
   const form = h("form", { class: "chat-input", onsubmit: e => { e.preventDefault(); busy ? busy.abort() : ask(input.value); } },
     input, send);
   const box = h("div", { class: "chat" },
-    h("div", { class: "chat-head" }, h("div", { class: "spark" }, icon("sparkle", 17)),
-      h("div", { class: "t" }, h("b", {}, title), where), save, fresh,
+    h("div", { class: "chat-head" }, askFace(30), h("div", { class: "spark no-pip" }, icon("sparkle", 17)),
+      h("div", { class: "t" }, h("b", { title: askTip() }, askName(about)), where), save, fresh,
       onclose ? h("button", { class: "icon-btn", title: "Close", "aria-label": "Close", onclick: onclose }, icon("x", 16)) : null),
     log, form);
   draw();
@@ -10647,14 +10799,17 @@ function chatBox({ key = null, title, intro, suggestions, onclose }) {
 }
 
 // Today's floating "Ask" button and the panel it opens.
-const chatFab = h("button", { class: "chat-fab", style: "display:none", onclick: () => homeChat(true) }, icon("sparkle", 18), "Ask jobwatch");
+const chatFab = h("button", { class: "chat-fab", style: "display:none", onclick: () => homeChat(true) },
+  askFace(32), h("span", { class: "no-pip" }, icon("sparkle", 18)), askName());
+chatFab.onpointerenter = chatFab.onfocus = () => { chatFab.title = askTip(); };
+chatFab.title = askTip();
 document.body.append(chatFab);
 let chatPop = null;
 function homeChat(open) {
   if (!open) { chatPop?.remove(); chatPop = null; chatFab.style.visibility = ""; return; }
   if (chatPop) return;
   chatPop = h("div", { class: "chat-pop" }, chatBox({
-    title: "Ask about your search", onclose: () => homeChat(false),
+    onclose: () => homeChat(false),
     intro: "Ask about today's jobs and your applications. I can read your resume, but I can't apply or send anything.",
     suggestions: ["Which 3 jobs should I apply to first, and why?", "What follow-ups are due this week?",
       "Which gaps come up most across these jobs?", "Where do my applications stand?"],
@@ -11770,10 +11925,12 @@ async function renderToday() {
   // the wait company (its time is kept for the next visit's estimate). A revisit draws the last list at once.
   const wait = ctx.wait("Getting today's jobs ready", { kind: "today", path: listPath, expected: WAIT_DEFAULT_S });
   wait?.parts(2);  // the list, then the pay and advice: the bar moves as each lands
-  const listHost = h("div", {}, h("div", { class: "status-row" }), skelCards(6)), extraNote = h("div");
-  // (above the layout, not in the list: on a narrow screen the side column's placeholders come first, and the panel
-  // would sit below the fold)
-  const place = ctx.shell(pip.el, briefBox(), barHost, wait?.node, layout([skelHero(5), skelPanel(), skelPanel(), skelPanel()], [extraNote, listHost]));
+  // (the brief opens under the buttons that play it, so they stay where they were pressed)
+  const waitingRow = () => h("div", { class: "status-row" }, todayActs(false));
+  const listHost = h("div", {}, waitingRow(), briefBox(), skelCards(6)), extraNote = h("div");
+  // (the loading panel is above the layout, not in the list: on a narrow screen the side column's placeholders come
+  // first, and the panel would sit below the fold)
+  const place = ctx.shell(pip.el, barHost, wait?.node, layout([skelHero(5), skelPanel(), skelPanel(), skelPanel()], [extraNote, listHost]));
   // The panel goes as soon as the cards are drawn: the list draws them (each holding the place of its pay and advice) and
   // the second call fills those in behind the panel's back. It waits for the second call only when what is shown needs it
   // (Top pay or Worth it as the order, or a pay chip on: until then the list is placeholders), and goes at once when the
@@ -11798,7 +11955,7 @@ async function renderToday() {
       if (isAbort(e)) throw e;
       place();
       pip.say({ phase: "failed" });
-      fill(listHost, partError(e, () => render(), "today's jobs"));
+      fill(listHost, waitingRow(), briefBox(), partError(e, () => render(), "today's jobs"));
     }),
     loadExtra(),
     // What the filters hide: a hint, so Today opens without it if it can't be counted.
@@ -11814,6 +11971,7 @@ function drawTodayPage(d, state) {
   // Top pay and Worth it (as the order) and a pay chip need what the second call brings: until it's here the list is placeholders
   const needsExtra = () => !extraObj && (v.pay || v.sort === "pay" || v.sort === "worth");
   const listed = leftIn(d.jobs);  // (a list kept from before a company was left out has its jobs)
+  state.pip.matching(listed.length);
   todayJobs = listed.map(merge);
   todayCanScore = d.can_score;
   if (!todayView.seeded) {  // the chips Today opens on (display.today_defaults), once; Any is a click away
@@ -11982,7 +12140,6 @@ function drawTodayPage(d, state) {
   fill(state.bar, filterBar(hidden));
   put(
     state.pip.el,
-    briefBox(),
     state.bar,
     state.wait,  // (the loading panel, if the page has one: it floats over the cards until their last part is drawn)
     layout([
@@ -11997,7 +12154,7 @@ function drawTodayPage(d, state) {
         ? panel("Roles", roles) : null,
       panel("Companies", companies),
       toWatchPanel(),
-    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, triageButton()), list, pager]));
+    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, todayActs()), briefBox(), list, pager]));
   drawToday({ keepStaying: true });
   if (d.checked) watchChecked(d.checked, checked, c => {
     checks = c; arrived = c.running ? 0 : newSince(d.checked, c); sayPip();
@@ -12593,6 +12750,9 @@ function onboardCompanies(ctx) {
 // before can't. ← and → move a step (moving one to the front makes it the one that scores first), × takes it out,
 // and "Add a step" puts one at the end. values() gives scoring's backend, model and fallback.
 const AI_ORDER = ["claude", "agy", "local"];
+// a quota pool (watch.POOLS) in words; a scoring.providers API goes by its own name
+const POOL_NAMES = { claude_api: "Claude API", agy_claude_gpt: "Antigravity: Claude and GPT",
+  agy_gemini: "Antigravity: Gemini", local: "On this Mac" };
 // when a paused step or pool is tried again: "Tue, Dec 1, 9:50 PM", or "when resumed" (the credit's total cap)
 const backAt = until => new Date(until).getUTCFullYear() >= 9999 ? "when resumed"
   : new Date(until).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -12689,7 +12849,8 @@ function aiSetup(s) {
     const flags = ((info && info.pools) || []).map(p => h("span", {
       class: "pool-flag" + (p.available ? "" : " off"),
       title: p.available ? "Available" : `Paused: ${p.reason}; back ${backAt(p.until)}` },
-      h("i", { class: "dot" }), p.name, p.available ? null : ` · back ${backAt(p.until)}`));
+      h("i", { class: "dot" }), POOL_NAMES[p.name] || AI_LOOK[p.name]?.name || p.name,
+      p.available ? null : ` · back ${backAt(p.until)}`));
     fill(chain, h("div", { class: "title" }, "Scores with the first; if it can't, tries the next"),
       flags.length ? h("div", { class: "pool-flags" }, flags) : null,
       steps.map((st, i) => [i ? h("span", { class: "then" }, icon("arrow", 14)) : null, step(st, i)]),
@@ -13325,6 +13486,8 @@ function skipClosedButton(job) {
 function queueCard(job, i) {
   const note = h("input", { type: "text", placeholder: "Note (optional): referred by…, applied with…" });
   note.value = job.note || "";
+  const remove = () => actButton("remove", { onclick: () => mark(job, "shown", null, `Removed from the queue: ${job.title}`, "queued") });
+  if (appliedAlready(job)) return jobCard(job, [remove(), detailsButton(job)], i, note);
   return jobCard(job, [
     ...preparedFoot([applyButton(job),
       actButton("applied", { onclick: () => mark(job, "applied", note.value || null,
@@ -13332,7 +13495,7 @@ function queueCard(job, i) {
       prepareButton(job)],
     [snoozeButton(job, (status, label) => mark(job, status, null, label, "queued")),
       closedState(job) === "closed" ? skipClosedButton(job) : null,
-      actButton("remove", { onclick: () => mark(job, "shown", null, `Removed from the queue: ${job.title}`, "queued") }),
+      remove(),
       detailsButton(job)]),
     scoreButton(job, job.can_score, j => queueCard({ apply_next: job.apply_next, ...j }, 0)),
   ], i, note);
@@ -13546,8 +13709,8 @@ function drawInterviews(d) {
     group("Today", today), group("Coming up", later),
     group("Not scheduled yet", unset, "muted"),
     d.sheets_folder ? null : h("p", { class: "small muted", style: "margin-top:16px" },
-      "To link the prep sheets you write, set prep.sheets in the watchlist to their folder: a sheet named " +
-      "acme-onsite.html shows on Acme's interviews."));
+      "jobwatch can build a prep sheet from a job's posting. To link sheets you write yourself too, see ",
+      sheetsGuide(), "."));
 }
 
 function interviewCard(iv, d, i = 0) {
@@ -13605,14 +13768,16 @@ function sheetChip(item, base) {
       h("div", { class: "txt" },
         h("b", {}, several ? `${item.sheet_choices.length} sheets could be this round's` : "No prep sheet for this round yet"),
         h("small", {}, several ? "Put the round's date or the interviewer's name in one's title and it becomes Start here."
-          : sheetHow(item.sheet_hint)),
+          : item.sheet_hint ? sheetHow(item.sheet_hint) : ["A sheet you wrote can be linked too: see ", sheetsGuide(), "."]),
         h("div", { class: "row acts" }, pick, build, earlier))));
 }
 // How to write the sheet a round is missing: the file name and title that link it.
 function sheetHow(hint) {
   return hint ? `To use your own, save ${hint.file} in your prep sheets folder with the title “${hint.title}”.`
-    : "To use your own, set prep.sheets in the watchlist to the folder your sheets are in.";
+    : "A sheet you wrote can be linked too: see prep sheets in the guide.";
 }
+const sheetsGuide = () => h("a", { href: TAB_INFO_DOCS + "interview-prep.md#prep-sheets", target: "_blank", rel: "noopener",
+  onclick: e => e.stopPropagation() }, "prep sheets in the guide ↗");
 // The sheets written for other rounds, behind a button of their own so none passes for the one to start with.
 function earlierSheets(list, label, base, cls) {
   return list?.length ? sheetMenu(list, base, { cls, label: `${label || "Earlier sheets"} (${list.length}) ▾`,
@@ -14686,7 +14851,7 @@ const SET_LOOK = {
   people: ["users", 40, "Who you know at companies"], usage: ["dollar", 35, "Which backend scores, and what it cost"],
   prompts: ["pencil", -20, "What the model is told"],
   providers: ["cloud", 75, "A free or paid API (OpenRouter, Groq, Google or any OpenAI-compatible one) for fit scores"],
-  chat: ["send", 30, "Ask jobwatch"], pay: ["dollar", -60, "Expected pay"], alerts: ["inbox", 10, "Job-alert emails"],
+  chat: ["send", 30, "The chat about your jobs"],pay: ["dollar", -60, "Expected pay"], alerts: ["inbox", 10, "Job-alert emails"],
   incoming: ["inbox", 80, "Texts, WhatsApp, Gmail and LinkedIn"],
   suggestions: ["plus", -10, "Companies worth watching"], skills: ["arrow", 55, "What to learn next"],
   display: ["refresh", -40, "Company pages, stories and files"], ui: ["sparkle", -90, "How the page looks and moves"],
@@ -15222,7 +15387,7 @@ function chatCard(s) {
   const turns = numInput(c.max_turns, d.max_turns, { min: 1, max: 200 });
   const prompt = promptFold({ name: "chat prompt", about: "what the assistant is told before every question: its " +
     "rules, then today's date and the jobs, applications and resume it reads", ...s.chat_prompt });
-  const el = setCard("chat", "Chat", "Ask jobwatch, on Today and beside each job",
+  const el = setCard("chat", "Chat", [askName(), ", on Today and beside each job"],
     h("div", { class: "fields" },
       field("Runs on", backend, "Claude gets your question, resume and the jobs; this Mac keeps them here."),
       field("Claude model", claude, "When it runs on Claude."),
@@ -16752,12 +16917,12 @@ const TAB_INFO = {
     can: [
       "See each job's fit score (the ring, out of 100), its pay and how long ago it was posted.",
       "Queue the jobs you want to apply to and Skip the rest. Every Skip has an Undo.",
-      "Press Quick triage to go through the list one job at a time, large: Q queues, S skips, U undoes, the arrows step. " +
-        "Nothing is applied or sent.",
+      "Press Quick triage to go through the list one job at a time, large: Q queues, S skips, U undoes, the arrows step, " +
+        "R reads a missing posting and F scores. Nothing is applied or sent.",
       "Narrow the list with the search box, the Posted within and Fit score chips, and the Companies list.",
       "Open Filters to see, in plain words, what jobwatch is leaving out and why.",
       "Press Check for new jobs to look at the boards right now, or leave it: it checks by itself every few hours.",
-      "Ask jobwatch a question about today's jobs with the chat button.",
+      "Press Ask Pip (Ask jobwatch if you hide the mascot) to ask jobwatch's helper about today's jobs.",
     ],
     tips: [
       "Today leads with the top picks. Show all opens every match.",
@@ -18420,6 +18585,7 @@ function companyCard(j, i, c) {
   const details = () => [detailsButton(j), whoButton];
   const actions = APPLIED.includes(j.status) ? [details(), posting(),
       j.has_package ? h("span", { class: "sent-chip", title: "What you sent is saved with this job" }, icon("clip", 13), "package saved") : null]
+    : appliedAlready(j) ? [details(), posting()]
     : j.status === "queued" ? [preparedFoot([applyButton(j), actButton("applied", { onclick: () => act("applied") }),
       prepareButton(j)], [snoozeButton(j, act), skipIt(), detailsButton(j), whoButton]), score()]
     : j.status === "snoozed" ? [queueIt("Queue now"), applyButton(j), skipIt(), details(), score()]

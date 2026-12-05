@@ -274,7 +274,7 @@ def test_hidden_since_lists_what_just_came_in_from_every_filter(app, web):
     app.post_fetch({})
     now = datetime.now(UTC)
     got = app._with_store(lambda cfg, store: watch.hidden(cfg, store, since=now - timedelta(hours=1)))
-    assert sorted((j["kind"], j["company"]) for j in got["jobs"]) == [("excluded", "globex"), ("place", "Acme")]
+    assert sorted((j["kind"], j["company"]) for j in got["jobs"]) == [("excluded", "Globex"), ("place", "Acme")]
     assert app._with_store(lambda cfg, store: watch.hidden(cfg, store, since=now + timedelta(minutes=1)))["total"] == 0
     assert app._with_store(lambda cfg, store: watch.hidden(cfg, store, "place", since=now - timedelta(hours=1)))[
         "by"] == {"excluded": 1, "place": 1}

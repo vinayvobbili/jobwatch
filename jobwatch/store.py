@@ -17,7 +17,7 @@ from pathlib import Path
 from . import actjobs, copymark, gaptier, linkedin, origin, rounds, scorestate, softtraits, storyfit
 from .contacts import clean_link, clean_person, company_key, link_keys, person_key
 from .degrees import reconcile
-from .models import Job
+from .models import Job, shown_company
 from .package import POSTING, Package
 from .score import resume_family, unjudged
 from .sources import SOURCES, candidate_home, detect
@@ -34,8 +34,9 @@ OVER = ("rejected", "withdrawn")
 OPEN = ("applied", "screening", "interviewing")
 IN_PROGRESS = tuple(s for s in STAGES if s not in ENDED)
 TALKING = tuple(s for s in IN_PROGRESS if s != "applied")  # someone replied: screening, interviewing, offer
-# snoozed: wanted, but waiting for the application in progress at its company to end. It's queued again then, or
-# after SNOOZE_DAYS (its follow_up day), since many companies never say no (wake_snoozed).
+# snoozed: wanted, but waiting for the other roles at its company (queued, or an application in progress) to be
+# settled. It's queued again then, or after SNOOZE_DAYS (its follow_up day), since many companies never say no
+# (wake_snoozed).
 STATUSES = ("new", "shown", "queued", *STAGES, "skipped", "snoozed")
 SNOOZE_DAYS = 21
 VERDICTS = ("use", "skip")  # what can be said of a person to ask for a referral
@@ -602,10 +603,12 @@ def _posting(data: str) -> Job:
 class KnownJobs(Mapping):
     """A board's stored jobs by key, each read from the database when asked for, as the board posts it (under the
     posting's title: a read of the board hands these back to Store.sync). A board's reads run in worker threads, so
-    each thread reads through a connection of its own."""
+    each thread reads through a connection of its own. folded: keys merged into another entry (Store.folded), each
+    read as that entry under its own key, so the board's read doesn't fetch the role again."""
 
-    def __init__(self, path: Path, keys: set[str], board: tuple[str, str] = ("", "")):
-        self._path, self._keys, self._board, self._local = path, keys, board, threading.local()
+    def __init__(self, path: Path, keys: set[str], board: tuple[str, str] = ("", ""), folded: dict | None = None):
+        self._path, self._keys, self._board, self._local = path, keys | set(folded or ()), board, threading.local()
+        self._folded = folded or {}
 
     def values(self):
         """Each job, one at a time, in one query (not a read per key)."""
@@ -620,10 +623,13 @@ class KnownJobs(Mapping):
     def __getitem__(self, key: str) -> Job:
         if key not in self._keys:
             raise KeyError(key)
-        row = self._db().execute("SELECT data FROM jobs WHERE key=?", (key,)).fetchone()
+        row = self._db().execute("SELECT data FROM jobs WHERE key=?", (self._folded.get(key, key),)).fetchone()
         if not row:
             raise KeyError(key)
-        return _posting(row[0])
+        job = _posting(row[0])
+        if key in self._folded:
+            job.source, job.company, job.id = key.split(":", 2)
+        return job
 
     def __contains__(self, key) -> bool:
         return key in self._keys
@@ -933,7 +939,10 @@ class Store:
             read_before = any('"via": "board"' in r["seen_from"] if r["seen_from"] else not r["via"] for r in rows)
             own = self._own_titles([j.key for j in jobs])
             reposts = read_before and not searched(source)
+            folded = self.folded(source, company)
             for job in jobs:
+                if job.key in folded:  # one entry for one opening: it lives under the other key now
+                    continue
                 if reposts and job.key not in known and job.posted and \
                         (datetime.now(UTC) - job.posted).days > REPOST_DAYS:
                     job.posted = datetime.now(UTC)  # reposted: new to the board today, not months old
@@ -1268,7 +1277,30 @@ class Store:
         searched board's jobs, not their postings' text."""
         keys = {r["key"] for r in self.db.execute("SELECT key FROM jobs WHERE source=? AND company=?",
                                                   (source, company))}
-        return KnownJobs(self.path, keys, (source, company))
+        return KnownJobs(self.path, keys, (source, company), self.folded(source, company))
+
+    def folded(self, source: str, company: str) -> dict[str, str]:
+        """{old key: new key} for one board's roles merged into an entry that is still there (merge_jobs): a portfolio
+        board's copy of a company's posting. The board may list the role for weeks; it isn't recorded again."""
+        prefix = f"{source}:{company}:"
+        rows = self.db.execute("SELECT old, new FROM merged_keys WHERE old>=? AND old<? AND new IN "
+                               "(SELECT key FROM jobs)", (prefix, prefix[:-1] + ";"))
+        return {r[0]: r[1] for r in rows}
+
+    def open_keys(self, source: str) -> list[str]:
+        """The keys of every open job of one source."""
+        return [r[0] for r in self.db.execute("SELECT key FROM jobs WHERE source=? AND closed IS NULL", (source,))]
+
+    def board_keys(self) -> list[tuple[str, str]]:
+        """(key, source) of every job a board listed, open or closed."""
+        return [tuple(r) for r in self.db.execute("SELECT key, source FROM jobs WHERE source!=?", (MANUAL,))]
+
+    def portfolio_copies(self) -> list[tuple[Job, dict]]:
+        """(job, record) of the open roles from VC portfolio boards whose link may name a company's own posting
+        (boardmerge.py reads only these in full), oldest first."""
+        rows = self.db.execute("SELECT key, json_extract(data, '$.url') FROM jobs WHERE source='vc' AND closed IS "
+                               "NULL ORDER BY first_seen").fetchall()
+        return self.jobs_with_keys([key for key, url in rows if url])
 
     def from_alerts(self) -> list[tuple[Job, dict]]:
         """(job, record) for the open jobs still tracked from a job alert's or list's own words (source manual),
@@ -1564,16 +1596,17 @@ class Store:
     def set_status(self, keys: list[str], status: str, note: str | None = None, on: str | None = None):
         """Move jobs to a status. Moving to an application stage records the day applied: `on` when given (it
         corrects an earlier day), else today unless a day is already recorded. It also saves the posting as it
-        reads then; moving back before applying clears the day. Snoozing needs an application in progress at the
-        job's company to wait for, and sets the day it comes back at the latest (see wake_snoozed)."""
+        reads then; moving back before applying clears the day. Snoozing needs another role at the job's company,
+        queued or applied to, to wait for (waiting_on), and sets the day it comes back at the latest (see
+        wake_snoozed)."""
         if status not in STATUSES:
             raise ValueError(f"status must be one of {', '.join(STATUSES)}")
         if status == "snoozed":
             for key in keys:
                 job, _ = self.find(key)
                 if not self.waiting_on(job):
-                    raise ValueError(f"no application is in progress at {job.display_company}, so {job.key} has "
-                                     "nothing to wait for: queue it or skip it")
+                    raise ValueError(f"nothing else at {job.display_company} is queued or applied to, so {job.key} "
+                                     "has nothing to wait for: queue it or skip it")
         with self.db:
             for key in keys:
                 self._keep_replaced(key, note)
@@ -1639,32 +1672,44 @@ class Store:
             self.clear_live_items([f["key"] for f in found])
         return found
 
-    def in_progress(self) -> dict[str, list[dict]]:
-        """The applications still open, by company (contacts.company_key): each one's key, title and status."""
+    def pending(self) -> dict[str, list[dict]]:
+        """The roles not settled yet, by company (each name it goes by, dupes.companies): the queued ones whose
+        posting is still up and the applications still open. Each one's key, title and status."""
+        from .dupes import companies  # dupes reads this module
+
         out: dict[str, list[dict]] = {}
-        for job, rec in self.jobs(IN_PROGRESS, include_closed=True):  # a closed posting's application can go on
-            out.setdefault(company_key(job.display_company), []).append(
-                {"key": job.key, "title": job.title, "status": rec["status"]})
+        for job, rec in self.jobs(("queued", *IN_PROGRESS), include_closed=True):  # an application can outlive
+            if rec["status"] == "queued" and rec["closed"]:  # its posting; a queued role gone with it is settled
+                continue
+            entry = {"key": job.key, "title": job.title, "status": rec["status"]}
+            for name in companies(job):
+                out.setdefault(name, []).append(entry)
         return out
 
     def waiting_on(self, job: Job, open_now: dict[str, list[dict]] | None = None) -> list[dict]:
-        """The other applications in progress at this job's company (pass `open_now` when you have in_progress())."""
-        at = (self.in_progress() if open_now is None else open_now).get(company_key(job.display_company), [])
-        return [a for a in at if a["key"] != job.key]
+        """What this job can be snoozed for: the other roles at its company not settled yet (pass `open_now` when you
+        have pending()). An application waits only on other applications, never on a role still queued."""
+        from .dupes import companies
+
+        found = self.pending() if open_now is None else open_now
+        at = {a["key"]: a for name in sorted(companies(job)) for a in found.get(name, [])}
+        mine = at.pop(job.key, None)
+        applied = mine is not None and mine["status"] != "queued"
+        return [a for a in at.values() if not (applied and a["status"] == "queued")]
 
     def wake_snoozed(self) -> list[str]:
-        """Queue the snoozed jobs whose company has no application in progress any more, or whose day to come back
+        """Queue the snoozed jobs whose company has nothing left unsettled (see pending), or whose day to come back
         has come (many companies never say no), and note why. Returns their keys."""
         rows = self.jobs(("snoozed",), include_closed=True)
         if not rows:
             return []
-        open_now, today = self.in_progress(), date.today().isoformat()
+        open_now, today = self.pending(), date.today().isoformat()
         why = {}
         for job, rec in rows:
             if not self.waiting_on(job, open_now):
-                why[job.key] = "your application there ended"
+                why[job.key] = "nothing else there is queued or open any more"
             elif rec["follow_up"] and rec["follow_up"] <= today:
-                why[job.key] = "its time was up, with no news from your application there"
+                why[job.key] = "its time was up, with the other roles there still unsettled"
         with self.db:
             for key in why:
                 at = _now()
@@ -2573,10 +2618,11 @@ class Store:
         for i in range(0, len(keys), 500):
             chunk = keys[i:i + 500]
             for r in self.db.execute("SELECT key, company, status, json_extract(data, '$.company_name') AS name, "
+                                     "json_extract(data, '$.source') AS source, "
                                      f"json_extract(data, '$.title') AS title FROM jobs WHERE key IN "
                                      f"({','.join('?' * len(chunk))})", chunk):
-                out[r["key"]] = {"key": r["key"], "company": r["name"] or r["company"], "title": r["title"],
-                                 "status": r["status"]}
+                out[r["key"]] = {"key": r["key"], "company": shown_company(r["source"], r["company"], r["name"] or ""),
+                                 "title": r["title"], "status": r["status"]}
         return out
 
     def last_fetch(self) -> dict | None:

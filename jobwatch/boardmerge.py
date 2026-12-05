@@ -3,14 +3,21 @@ the same posting read later from the company's watched board would stay two entr
 board's key (its next reads keep that one), with your status, notes, rounds, scores and package, and both sources.
 The old key still finds it.
 
-Only on strong evidence: the same posting link or LinkedIn job id under the same title, the posting's requisition id,
-or the only open posting on the company's board with the same title word for word, in the same city (or neither naming
-one), not requisitioned differently nor posted long after the alert named it. Never when you've acted on both entries,
-or when two entries match one posting. A job you added by hand is left as it is."""
+A VC fund's portfolio board lists a copy of a company's posting too: one whose link names the posting's id (or is
+the posting's link) is folded into it the same way. And an application, one you added by hand too, takes in the
+board posting that shares its posting or requisition id, so an opening you applied to never comes back as a new card.
+
+Only on strong evidence: the same posting link, posting id in the link or LinkedIn job id (under the same title, for
+an alert's entry), the posting's requisition id, or, for an alert's entry, the only open posting on the company's
+board with the same title word for word, in the same city (or neither naming one), not requisitioned differently nor
+posted long after the alert named it. Never when you've applied on both entries (or acted on both, for an alert's or
+portfolio's entry), or when two alert entries match one posting. A job you added by hand and haven't applied to is
+left as it is."""
 
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -18,7 +25,7 @@ from . import alerts, dupes, linkedin, origin, sources
 from .config import Config
 from .models import Job
 from .package import Package
-from .store import Store
+from .store import ENDED, MANUAL, STAGES, Store
 from .text import cities
 
 # A title's words that only say where the job is done: "(Remote)", "- Hybrid" at the end, "REMOTE - " before it.
@@ -126,14 +133,146 @@ def _match(store: Store, job: Job, rec: dict, boards: list[tuple[str, str]],
     return other, theirs, "the only open posting there with this title, in the same place"
 
 
+def _by_id(store: Store, job: Job, rec: dict, read: set[tuple[str, str]] | None,
+           ids: dict) -> tuple[Job, dict] | None:
+    """The one open posting on a company's own board that an entry's links name by its id (sources.posting_ref: a
+    link on the board, or the company's careers page embedding it, "?gh_jid="). A link that doesn't say the board
+    counts only for a posting at the entry's company."""
+    found = {}
+    for url in (job.url, rec.get("alert_url")):
+        if not url or not (ref := sources.posting_ref(url)):
+            continue
+        source, board, pid = ref
+        if source not in sources.SOURCES or sources.SOURCES[source].many_companies:
+            continue
+        if source not in ids:  # a source's open postings by id, read once a plan
+            ids[source] = {}
+            for key in store.open_keys(source):
+                _, theirs, theirs_id = key.split(":", 2)
+                ids[source].setdefault(theirs_id.lower(), []).append((theirs, key))
+        for theirs, key in ids[source].get(pid.lower(), []):
+            if not board or theirs.lower() == board.lower():
+                found[key] = (source, theirs), board
+    if len(found) != 1:
+        return None
+    [(key, (where, named))] = found.items()
+    if read is not None and where not in read and (job.source, job.company) not in read:
+        return None
+    other, theirs = store.find(key)
+    return (other, theirs) if named or dupes.companies(job) & dupes.companies(other) else None
+
+
+def _candidate(store: Store, job: Job, rec: dict, watched: alerts._Resolver, read: set[tuple[str, str]] | None,
+               listed: dict, ids: dict) -> tuple[Job, dict, str] | str | None:
+    """_match for an entry, and the posting its link names by id. A portfolio board's copy (source "vc") links the
+    posting itself, so its id is enough whatever it calls the role; it's never matched on a title alone. An alert's
+    entry may have been given its link by a title like its own, so there the title must agree too."""
+    copy = job.source == "vc"
+    boards = [(s, b) for s, b, _ in watched.watched(job.display_company)
+              if not sources.SOURCES[s].many_companies and (read is None or (s, b) in read or (job.source, job.company)
+                                                            in read)]
+    got = _match(store, job, rec, boards, listed) if boards and not copy else None
+    if isinstance(got, tuple):
+        return got
+    if hit := _by_id(store, job, rec, read, ids):
+        if copy or _same_title(job, hit[0]):
+            return *hit, "the same posting id in its link"
+        return _retitled(hit[0])
+    if copy and boards:  # a careers site whose links carry no id jobwatch knows: the very same link
+        links, _ = _links(job.url)
+        here = [key for board in boards for key, _, theirs, _ in _listing(store, board, listed) if links & theirs]
+        if len(here) == 1:
+            other, theirs = store.find(here[0])
+            if _same_title(job, other):
+                return other, theirs, "the same posting link"
+    return got
+
+
+def _posting_ids(job: Job) -> set[str]:
+    """The ids a board's posting is known by: its own and its link's, not ones its text mentions."""
+    found = {dupes._norm_id(job.id)}
+    if job.url and (link := dupes._link_id(job.url)):
+        found.add(link[1])
+    return found - {""}
+
+
+def _applied_to(job: Job, sig: dupes.Signature, other: Job, theirs: dict, note: str) -> str | None:
+    """Why a board's posting is the opening an application is for, or None. By id only. An id that only the
+    application's note names may be a related opening's, so the title has to agree there too."""
+    post = dupes.Signature.of(other, theirs.get("note"))
+    why = dupes.same_opening(sig, post)
+    shared = _posting_ids(other) & sig.ids
+    if not why or why == dupes.SAME_TITLE or why.startswith("reposted") or not shared:
+        return None
+    if shared & dupes.Signature.of(job, "").ids:
+        return why
+    return why if any(dupes.title_key(a)[0] == dupes.title_key(b)[0] for a in job.titles for b in other.titles) \
+        else None
+
+
+def _applications(store: Store, read: set[tuple[str, str]] | None) -> Plan:
+    """The board postings of openings already applied to (or further), to fold into the application: one you added
+    by hand or from an alert takes its posting's key, link, text and closing, keeping your tracking; one that is on a
+    board already takes that board's other copy of the posting (a Workday requisition listed twice)."""
+    out = Plan()
+    apps = [(job, rec, dupes.Signature.of(job, rec.get("note"))) for job, rec in store.applications()]
+    if not apps:
+        return out
+    wanted = {i for _, _, sig in apps for i in sig.ids}
+    by_id: dict[str, list[str]] = {}
+    for key, source in store.board_keys():
+        if source in sources.SOURCES and not sources.SOURCES[source].many_companies:
+            if (i := dupes._norm_id(key.split(":", 2)[2])) in wanted:
+                by_id.setdefault(i, []).append(key)
+    claims: dict[str, list[tuple[Job, dict, Job, dict, str]]] = {}  # by posting key
+    for job, rec, sig in apps:
+        for other, theirs in store.jobs_with_keys(sorted({k for i in sig.ids for k in by_id.get(i, ())})):
+            if other.key == job.key or not (why := _applied_to(job, sig, other, theirs, rec.get("note") or "")):
+                continue
+            if job.source != MANUAL and (job.source, job.company) != (other.source, other.company):
+                continue
+            if rec["status"] in ENDED and theirs["first_seen"] > (rec.get("status_at") or ""):
+                continue  # posted again after it ended: worth its own card ("Open again")
+            claims.setdefault(other.key, []).append((job, rec, other, theirs, why))
+    mine: dict[str, list[tuple[Job, dict, str]]] = {}  # the postings of one application
+    for found in claims.values():
+        job, rec, other, theirs, why = found[0]
+        if theirs["status"] in STAGES:
+            if job.source == MANUAL:
+                out.apart.append((job, f"you have applied on both it and {other.key}"))
+        elif len(found) > 1:
+            out.apart += [(j, f"{len(found)} applications match {other.key}") for j, *_ in found]
+        else:
+            mine.setdefault(job.key, []).append((other, theirs, why))
+    for job, _, _ in apps:
+        if not (here := mine.get(job.key)) or (read is not None and not any((o.source, o.company) in read
+                                                                           for o, _, _ in here)):
+            continue
+        here.sort(key=lambda p: (bool(p[1]["closed"]), p[0].key))  # an open posting leads
+        if job.source != MANUAL:
+            out.matches += [Match(other, job, why) for other, _, why in here]
+            continue
+        if len({i for other, _, _ in here for i in _posting_ids(other)}) > 1:
+            out.apart.append((job, f"it names several postings: {', '.join(o.key for o, _, _ in here)}"))
+            continue
+        (first, _, why), *copies = here
+        if Package(store.packages, job.key).dir.exists() and Package(store.packages, first.key).dir.exists():
+            out.apart.append((job, f"both it and {first.key} have a saved package"))
+            continue
+        out.matches.append(Match(job, first, why, True))
+        out.matches += [Match(other, first, why) for other, _, why in copies]
+    return out
+
+
 def plan(cfg: Config, store: Store, read: set[tuple[str, str]] | None = None) -> Plan:
-    """What would be merged, and the likely pairs that would not be. read: only these (source, board)s."""
-    out, found, listed = Plan(), [], {}
+    """What would be merged, and the likely pairs that would not be. read: only entries or postings of these
+    (source, board)s."""
+    out, found, listed, ids = _applications(store, read), [], {}, {}
+    done = {m.old.key for m in out.matches} | {job.key for job, _ in out.apart}
+    taken = {m.new.key for m in out.matches}  # postings that get your tracking from an entry
     watched = alerts._Resolver(cfg.boards)
-    for job, rec in store.from_alerts():
-        boards = [(s, b) for s, b, _ in watched.watched(job.display_company)
-                  if not sources.SOURCES[s].many_companies and (read is None or (s, b) in read)]
-        if not boards or not (got := _match(store, job, rec, boards, listed)):
+    for job, rec in [*store.from_alerts(), *store.portfolio_copies()]:
+        if job.key in done or job.key in taken or not (got := _candidate(store, job, rec, watched, read, listed, ids)):
             continue
         if isinstance(got, str):
             out.apart.append((job, got))
@@ -143,12 +282,19 @@ def plan(cfg: Config, store: Store, read: set[tuple[str, str]] | None = None) ->
         if yours and _acted(store, other, theirs):
             out.apart.append((job, f"you have acted on both it and {other.key}"))
             continue
+        if other.key in done:  # that posting is itself being folded into an application
+            continue
         found.append(Match(job, other, why, yours))
     for m in found:
-        if (n := sum(x.new.key == m.new.key for x in found)) > 1:
+        # several funds list one posting; two alerts' entries matching one posting may be two openings
+        if m.old.source != "vc" and (n := sum(x.new.key == m.new.key and x.old.source != "vc" for x in found)) > 1:
             out.apart.append((m.old, f"{n} alert entries match {m.new.key}"))
+        elif m.yours and m.new.key in taken:
+            out.apart.append((m.old, f"you have acted on both it and another entry for {m.new.key}"))
         else:
             out.matches.append(m)
+            if m.yours:
+                taken.add(m.new.key)
     return out
 
 
@@ -160,12 +306,21 @@ def apply(cfg: Config, store: Store, m: Match):
     store.merge_jobs(old.key, m.new.key, m.yours)
     if where.is_dir() and not (to := Package(store.packages, m.new.key).dir).exists():
         where.rename(to)
+    elsewhere = old.url if old.url and alerts.clean_link(old.url) != alerts.clean_link(m.new.url) else ""
+    if old.url and not elsewhere and store.find(m.new.key)[1]["alert_url"] == old.url:
+        store.clear_alert_url(m.new.key)  # the posting's own link with tracking on it is no second link
     if m.yours or rec.get("note"):
-        came = origin.label(rec["via"])
-        store.add_note(m.new.key, f"Merged in the entry tracked from {'an' if came[0] in 'AEIOU' else 'a'} {came}"
-                       + (f" ({old.url})" if old.url and old.url != m.new.url else "") + f": {m.why}.")
-    from . import reminders  # here: reminders reads watch, which merges (an import circle at the top)
-    reminders.refresh(cfg, store, [m.new.key], gone=(old.key,))
+        if old.source == MANUAL and not rec["via"]:
+            what = "the entry you added"
+        elif rec["via"]:
+            came = origin.label(rec["via"])
+            what = f"the entry tracked from {'an' if came[0] in 'AEIOU' else 'a'} {came}"
+        else:
+            what = "a portfolio board's copy" if old.source == "vc" else "the board's other copy"
+        store.add_note(m.new.key, f"Merged in {what}" + (f" ({elsewhere})" if elsewhere else "") + f": {m.why}.")
+    if m.yours:  # a bare copy never had a reminder, and a first merge can fold thousands of them
+        from . import reminders  # here: reminders reads watch, which merges (an import circle at the top)
+        reminders.refresh(cfg, store, [m.new.key], gone=(old.key,))
 
 
 def run(cfg: Config, store: Store, read: set[tuple[str, str]] | None = None) -> list[Match]:
@@ -180,14 +335,23 @@ def line(m: Match) -> str:
     return f"{m.new.display_company}: {m.new.title}"
 
 
+def _kind(old: Job) -> str:
+    """The sort of entry folded into another, for the count."""
+    return "added by you or from alerts" if old.source == MANUAL else \
+        "from portfolio boards" if old.source == "vc" else "listed twice by a board"
+
+
 def text(p: Plan, applied: bool = False) -> str:
     """`jobwatch dupes --merge`: what was or would be merged, and what is left as two."""
     n = len(p.matches)
     if not n:
-        out = ["No entry from an alert or list has a posting on a watched board to merge with."]
+        out = ["No entry has another for the same opening to merge with."]
     else:
-        out = [f"{'Merged' if applied else 'Would merge'} {n} entr{'y' if n == 1 else 'ies'} from alerts or lists "
-               "into the company board's posting" + (":" if applied else " (nothing changed; add --apply):")]
+        kinds = Counter((_kind(m.old), m.yours) for m in p.matches)
+        counts = ", ".join(f"{count} {kind}{' with your tracking' if yours else ''}"
+                           for (kind, yours), count in sorted(kinds.items()))
+        out = [f"{'Merged' if applied else 'Would merge'} {n} entr{'y' if n == 1 else 'ies'} into the one for the "
+               "same opening" + ("" if applied else " (nothing changed; add --apply)") + f": {counts}."]
         for m in p.matches:
             out.append(f"  {line(m)}")
             if _title(m.old.title) != _title(m.new.title):

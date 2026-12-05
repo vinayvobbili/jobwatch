@@ -102,8 +102,8 @@ def test_an_interview_there_now_outweighs_old_rejections(watchlist):
     assert "turned_down" not in said.codes
     assert verdict(e, history, said) == {
         "call": "hold", "text": "Hold off: another role at Globex is at screening now; ask your recruiter there "
-                                "about this one instead of applying cold, or leave it, don't skip: this turns to "
-                                "Queue once one of those is settled or goes quiet."}
+                                "about this one instead of applying cold, or snooze it, don't skip: it comes back "
+                                "to your queue once those are settled, or in 3 weeks."}
     store.close()
 
 
@@ -141,8 +141,8 @@ def test_the_bottom_line_says_apply_stretch_hold_or_skip(watchlist):
     save_job(store, company="Globex", title="Engineer 1", status="queued")
     settles = save_job(store, company="Globex", title="Engineer 2", status="screening")[0]
     assert call(entry(job(**paid), fit(90, 4, 4))) == {
-        "call": "hold", "text": "Hold off: 2 other roles at Globex already queued or applied to; leave it, don't "
-                                "skip: this turns to Queue once one of those is settled or goes quiet."}
+        "call": "hold", "text": "Hold off: 2 other roles at Globex already queued or applied to; snooze it, don't "
+                                "skip: it comes back to your queue once those are settled, or in 3 weeks."}
     # Many never answer: one with no news for quiet.long days (45) is likely closed and no longer holds it.
     later = date.today() + timedelta(days=cfg.quiet.long)
     assert call(entry(job(**paid), fit(90, 4, 4)), History(store, later, cfg.quiet))["call"] == "apply"
@@ -266,17 +266,24 @@ def test_pay_under_the_floor_and_missing_must_haves_say_skip(watchlist):
     store.close()
 
 
-def test_the_same_opening_already_applied_to_says_skip(watchlist):
+def test_the_same_opening_already_applied_to_has_nothing_to_queue_or_skip(watchlist):
     cfg = cfg_with(watchlist)
     store = Store(cfg.state)
 
     class Same:  # a dupes.Match by a req id, to an application
-        strong, applied, day = True, True, "2026-01-05"
-    e = entry(job())
+        strong, applied, day, status, reposted, back = True, True, "2026-01-05", "applied", False, False
+    e = entry(job(low=190000, high=260000), fit(90, 4, 4))
     e.duplicate = Same()
-    assert advise(cfg, e, History(store)).reasons == ["you already applied to this opening on 2026-01-05"]
+    said = advise(cfg, e, History(store))
+    assert said.reasons == ["you already applied to this opening on 2026-01-05"]
+    bottom = verdict(e, History(store), said)
+    assert bottom == {"call": "applied",
+                      "text": "Nothing to send here: you already applied to this opening on 2026-01-05."}
+    assert said.line_beyond(bottom["text"]) == ""
+    e.duplicate.reposted = True  # posted again under a new req: the person decides, so the line stays a caution
+    assert verdict(e, History(store), advise(cfg, e, History(store)))["call"] == "skip"
     e.duplicate.strong = False  # the same title only: maybe another opening
-    assert advise(cfg, e, History(store)) is None
+    assert verdict(e, History(store), advise(cfg, e, History(store)))["call"] == "apply"
     store.close()
 
 

@@ -227,9 +227,14 @@ def _should_open(args) -> bool:
 
 
 def cmd_init(args):
-    path = Path(args.path)
+    """The example watchlist, where every other command and the page will look for it: a path you give (here or with
+    -c or $JOBWATCH_CONFIG), else ./jobwatch.yaml when there is one already, else ~/.config/jobwatch/config.yaml."""
+    here, home = config.DEFAULT_PATHS
+    named = args.path or args.config or os.environ.get("JOBWATCH_CONFIG")
+    path = Path(named or (here if here.exists() else home)).expanduser()
     if path.exists() and not args.force:
         raise SystemExit(f"{path} exists (use --force to overwrite)")
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(config.EXAMPLE)
     print(f"Wrote {path}. Add companies with `jobwatch find --add \"Company\"`, then run `jobwatch run`.")
     if hint := addon_hint():
@@ -1570,7 +1575,7 @@ def cmd_add(args, cfg, store):
 
 def cmd_dupes(args, cfg, store):
     """Pairs of tracked jobs that are (maybe) the same opening, where you acted on one: read-only. With --merge, the
-    entries from alerts that a watched board's postings take in (boardmerge.py): a dry run, or --apply."""
+    entries that become one with the company board's posting (boardmerge.py): a dry run, or --apply."""
     if args.apply and not args.merge:
         raise ValueError("--apply is for --merge: the pairs alone change nothing")
     if args.merge:
@@ -3546,7 +3551,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="command", title="commands", metavar="COMMAND")
 
     p = sub.add_parser("init", help="write an example watchlist")
-    p.add_argument("path", nargs="?", default="jobwatch.yaml")
+    p.add_argument("path", nargs="?", help="where to write it (default: ~/.config/jobwatch/config.yaml, which the "
+                   "page and the extension use, or ./jobwatch.yaml when this folder has one)")
     p.add_argument("--force", action="store_true")
     p.set_defaults(func=cmd_init, needs_config=False)
 
@@ -4834,8 +4840,9 @@ def build_parser() -> argparse.ArgumentParser:
                        "id) or maybe the same (the same title), where you queued, applied to or skipped one. "
                        "Read-only, but for --merge --apply")
     p.add_argument("--strong", action="store_true", help="only the same opening, not the same title alone")
-    p.add_argument("--merge", action="store_true", help="instead: the jobs tracked from an alert's words whose posting "
-                   "is on a watched board, which a check makes into one entry; a dry run saying which and why")
+    p.add_argument("--merge", action="store_true", help="instead: the entries a check makes into one (an application, "
+                   "a job from an alert or a portfolio board's copy, and the same posting on the company's board); a "
+                   "dry run saying which and why")
     p.add_argument("--apply", action="store_true", help="with --merge: make each such pair one entry now")
     p.set_defaults(func=cmd_dupes, read_only=True)
 

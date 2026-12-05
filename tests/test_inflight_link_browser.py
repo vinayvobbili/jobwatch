@@ -66,7 +66,7 @@ def test_the_reason_and_the_check_row_say_the_same_words_with_the_number_a_link(
     page = open_queue(browser, server)
     initech, globex = card(page, INITECH), card(page, GLOBEX_ML)
     expect(initech.locator(".an-why")).to_contain_text("1 application already in flight at Initech")
-    expect(globex.locator(".an-why")).to_contain_text("2 applications already in flight at globex")  # the board's name
+    expect(globex.locator(".an-why")).to_contain_text("2 applications already in flight at Globex")
     for c, n in ((initech, 1), (globex, 2)):
         reason = c.locator(".an-why .inlink")
         expect(reason).to_have_count(1)
@@ -75,7 +75,7 @@ def test_the_reason_and_the_check_row_say_the_same_words_with_the_number_a_link(
         expect(check).to_have_count(1)
         expect(check).to_have_text(f"{n} open")
     expect(initech.locator('[data-row="check"]')).to_contain_text("at Initech before: 1 open (applied ")
-    expect(globex.locator('[data-row="check"]')).to_contain_text("at globex before: 1 rejected (")
+    expect(globex.locator('[data-row="check"]')).to_contain_text("at Globex before: 1 rejected (")
     expect(globex.locator('[data-row="check"]')).to_contain_text("2 open (applied ")
     shut(page)
 
@@ -100,9 +100,9 @@ def test_several_applications_open_the_companys_page_which_lists_them(browser, s
     page = open_queue(browser, server)
     c = card(page, GLOBEX_ML)
     link = c.locator(".an-why .inlink" if where == "reason" else '[data-row="check"] .inlink')
-    expect(link).to_have_accessible_name("Open the applications at globex")
+    expect(link).to_have_accessible_name("Open the applications at Globex")
     link.click()
-    expect(page).to_have_url(f"http://127.0.0.1:{server}/#company/globex")
+    expect(page).to_have_url(f"http://127.0.0.1:{server}/#company/Globex")
     main = page.locator("main")
     for title in ("Platform Engineer", "Data Engineer"):
         expect(main).to_contain_text(title)
@@ -124,5 +124,5 @@ def test_the_links_work_from_the_keyboard(browser, server, queue):
     many = card(page, GLOBEX_ML).locator('[data-row="check"] .inlink')
     many.focus()
     page.keyboard.press("Enter")
-    expect(page).to_have_url(f"http://127.0.0.1:{server}/#company/globex")
+    expect(page).to_have_url(f"http://127.0.0.1:{server}/#company/Globex")
     shut(page)

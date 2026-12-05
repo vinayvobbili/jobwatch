@@ -5,10 +5,11 @@ evidence. No network: the boards are canned (the `web` fixture). Every company, 
 import pytest
 import yaml
 
-from jobwatch import alerts, cli, config, origin
+from jobwatch import alerts, boardmerge, cli, config, origin
+from jobwatch.models import Job
 from jobwatch.package import Package
 from jobwatch.store import Store
-from jobwatch.watch import fetch_all
+from jobwatch.watch import fetch_all, read_text
 
 LI = "https://www.linkedin.com/jobs/view/{}/"
 TEXT = "&lt;p&gt;Build services for the platform team. Pay $150,000 &amp;mdash; $190,000 USD&lt;/p&gt;"
@@ -201,6 +202,54 @@ def test_two_alert_entries_matching_one_posting_stay_apart(web, watchlist, state
     board(web, posting())
     check(watchlist, state)
     assert keys(state) == sorted([BOARD.format(7), first, second])
+
+
+CAREERS = "https://www.umbrellacorp.example/job-detail/?gh_jid=1234567"
+FUND = "jobs.fund.example"
+
+
+def copy(url=CAREERS + "&gh_src=abc123"):
+    """A fund's portfolio board listing the same posting: its link, no text, under the fund's own id."""
+    return Job("vc", FUND, "umbrella-1234567", "Platform Engineer", url, company_name="Umbrella")
+
+
+def embedded_board(web):
+    board(web, {**posting(1234567), "absolute_url": CAREERS}, posting(8, "Data Engineer"))
+
+
+def test_a_portfolio_copy_with_the_posting_id_in_its_link_is_the_board_job(web, watchlist, state):
+    embedded_board(web)
+    check(watchlist, state)
+    key = BOARD.format(1234567)
+    state.set_status([BOARD.format(8)], "queued")
+    state.set_status([key], "snoozed")
+    state.sync("vc", FUND, [copy()])
+    check(watchlist, state)
+    assert keys(state) == sorted([key, BOARD.format(8)])
+    job, rec = state.find(copy().key)
+    assert job.key == key and rec["status"] == "snoozed" and job.description
+    assert state.sync("vc", FUND, [copy()]) == []  # the fund lists it again: still the one entry
+    assert keys(state) == sorted([key, BOARD.format(8)])
+
+
+def test_reading_a_careers_link_with_the_posting_id_asks_the_job_system(web, watchlist, state):
+    embedded_board(web)
+    state.sync("vc", FUND, [copy()])
+    read_text(state, copy().key, CAREERS)
+    assert "platform team" in state.find(copy().key)[0].description
+
+
+def test_a_hand_added_application_folds_into_the_posting_with_its_requisition(web, watchlist, state):
+    mine = state.add("Umbrella", "Data Engineer", applied="2026-11-20", note="Req R1234567.").key
+    listed = Job("workday", "umbrella.wd5/Careers", "R1234567-1", "Data Engineer",
+                 "https://umbrella.wd5.myworkdayjobs.com/Careers/job/Boulder-CO/Data-Engineer_R1234567-1",
+                 company_name="Umbrella", description="Build the data platform.")
+    state.sync("workday", "umbrella.wd5/Careers", [listed])
+    boardmerge.run(config.load(watchlist), state)
+    assert keys(state) == [listed.key]
+    job, rec = state.find(mine)
+    assert (job.key, rec["status"], rec["applied_at"]) == (listed.key, "applied", "2026-11-20")
+    assert job.description == listed.description and job.url == listed.url and "Req R1234567." in rec["note"]
 
 
 def test_a_job_you_added_by_hand_is_left_as_it_is(web, watchlist, state):

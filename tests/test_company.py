@@ -86,7 +86,7 @@ def test_search_finds_a_company_under_any_status_and_ranks_the_exact_name_first(
 def test_a_board_name_finds_its_company(store):
     store.sync("greenhouse", "initech", [board_job("i1", "Support Engineer", "", source="greenhouse",
                                                    board="initech")])
-    assert [c["name"] for c in company.search(store, "initech")] == ["initech"]
+    assert [c["name"] for c in company.search(store, "initech")] == ["Initech"]
 
 
 # -- the view

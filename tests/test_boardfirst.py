@@ -80,7 +80,7 @@ def test_a_job_at_a_watched_company_is_matched_to_the_board_by_title(web, watchl
     yours, today = autoread.recheck_candidates(config.load(watchlist), state)
     assert job.key not in [j.key for j in yours + today]  # the board's check covers it now
     said = [a for a in state.activity() if a["text"].startswith("Merged")]
-    assert said[0]["text"] == "Merged 1 job from alerts with the same posting on the company's board"
+    assert said[0]["text"] == "Merged 1 job tracked twice into one entry for each opening"
     assert [j["key"] for j in said[0]["jobs"]] == [job.key]
 
 

@@ -61,7 +61,7 @@ def test_check_command(watchlist, web, capsys):
     capsys.readouterr()
     cli.main(["-c", str(watchlist), "check"])
     out, err = capsys.readouterr()
-    assert out.startswith("closed    lever:globex:aaaa-1111  globex: Machine Learning Engineer")
+    assert out.startswith("closed    lever:globex:aaaa-1111  Globex: Machine Learning Engineer")
     assert "c1" not in out and err.strip() == "1 closed, 1 open"
     cli.main(["-c", str(watchlist), "check", "--all", "--status", "applied"])
     assert "open      ashby:initech:c1" in capsys.readouterr().out

@@ -115,7 +115,7 @@ def test_settings_show_each_quota_pool_as_a_dot_and_a_paused_one_with_when_it_is
     assert flags.count() >= 4
     sync_api.expect(page.locator(".ai-chain .pool-flag.off")).to_have_count(1)
     off = page.locator(".ai-chain .pool-flag.off").inner_text()
-    assert off.startswith("agy_gemini") and "back" in off and "Dec" in off
+    assert off.startswith("Antigravity: Gemini") and "back" in off and "Dec" in off
     assert page.errors == []
 
 

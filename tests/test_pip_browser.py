@@ -198,11 +198,8 @@ def test_pip_sits_at_the_top_right_and_nothing_moves_as_the_data_arrives(today, 
     assert abs(title["x"] - bar["x"]) <= 1                           # the headline flush with what is under it
     assert title["x"] + title["width"] <= bubble["x"]                # and never under the bubble
     assert abs((info["x"] + info["width"]) - (bar["x"] + bar["width"])) <= 1  # the unit ends where the page does
-    play = box(page, f"{HEAD} button.brief-play")
-    assert play["y"] >= bubble["y"] + bubble["height"]               # Play brief under the bubble
-    assert abs((play["x"] + play["width"]) - (pip["x"] - 12)) <= 3
     pressable = page.eval_on_selector_all(f"{HEAD} button, {HEAD} a", "all => all.map(b => b.className)")
-    assert sorted(pressable) == sorted(["pip-mute", "pip-btn", "btn brief-play"])
+    assert sorted(pressable) == sorted(["pip-mute", "pip-btn"])
     expect(page.locator(f"{HEAD} h1")).to_have_text("Your best-fit roles, ranked and ready")
     assert say["height"] > 0 and fits(page, SAY)
     inside_the_width(page, HEAD)

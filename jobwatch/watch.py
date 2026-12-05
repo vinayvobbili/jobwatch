@@ -274,8 +274,9 @@ def read_mail(cfg: Config, store: Store, page=None, mail=None, by: str = "") -> 
 
 def _merge_alert_entries(cfg: Config, store: Store, report: FetchReport, read: set[tuple[str, str]],
                          new: list[Job], by: str) -> list[Job]:
-    """Make one entry of each job still tracked from an alert's words and its posting on a board just read
-    (boardmerge.py), into `report` and the Activity log; the new board jobs left, without the ones so merged."""
+    """Make one entry of each job tracked twice (an alert's words, a portfolio board's copy or an application, and
+    the posting on a company's board: boardmerge.py), when its board was just read; into `report` and the Activity
+    log. The new jobs left: without the merged entries, and without a posting merged into an entry already seen."""
     if not read:
         return new
     try:
@@ -285,12 +286,14 @@ def _merge_alert_entries(cfg: Config, store: Store, report: FetchReport, read: s
         return new
     if not merged:
         return new
-    keys = [m.new.key for m in merged]
-    report.new = [k for k in report.new if k not in keys]
+    keys = list(dict.fromkeys(m.new.key for m in merged))
+    fresh = set(report.new)
+    gone = {m.old.key for m in merged} | {m.new.key for m in merged if m.old.key not in fresh}
+    report.new = [k for k in report.new if k not in gone]
     n = len(merged)
-    store.log("boards", f"Merged {n} job{'s' * (n != 1)} from alerts with the same posting on the company's board",
+    store.log("boards", f"Merged {n} job{'s' * (n != 1)} tracked twice into one entry for each opening",
               detail=[boardmerge.line(m) for m in merged][:ACTIVITY_LINES], by=by, jobs=keys[:ACTIVITY_LINES])
-    return [j for j in new if j.key not in keys]
+    return [j for j in new if j.key not in gone]
 
 
 def fetch_all(cfg: Config, store: Store, workers: int = 8, get=None, page=None, mail=None,
@@ -1183,6 +1186,20 @@ def is_bot_check(e: Exception) -> bool:
     return isinstance(e, sources.Refused) and sources.CHALLENGED in str(e)
 
 
+def _embedded(store: Store, job: Job, url: str, get) -> Job | None:
+    """For a company's careers page embedding its job system's board ("?gh_jid="), the posting it names: as already
+    read from the company's board, else from the job system's API. None for any other link, or when neither has it."""
+    ref = sources.posting_ref(url)
+    if not ref or ref[1]:
+        return None
+    for key in store.open_keys(ref[0]):
+        if key.split(":", 2)[2].lower() == ref[2].lower():
+            other, _ = store.find(key)
+            if other.description.strip() and dupes.companies(job) & dupes.companies(other):
+                return other
+    return sources.embedded_posting(url, get, names=(job.display_company,))
+
+
 def read_text(store: Store, key: str, url: str, get=None) -> str:
     """Give a job from a board that has no posting text (a VC portfolio board lists a job with its link alone) the
     text of the posting at `url`: a supported board's posting, else a page that carries the job as schema.org
@@ -1202,7 +1219,7 @@ def read_text(store: Store, key: str, url: str, get=None) -> str:
                          f"it: open {who} there and press Read posting with the jobwatch extension, or paste the "
                          "text here")
     try:
-        posting = sources.posting(url, get) or sources.page_posting(url, get)
+        posting = _embedded(store, job, url, get) or sources.posting(url, get) or sources.page_posting(url, get)
     except sources.NotFound as e:
         # The job's own link answering 404 or 410 says the posting is gone: a first look (checking), not scored. An
         # address the person typed that answers 404 says nothing about the job (a typo): the old message, no mark.

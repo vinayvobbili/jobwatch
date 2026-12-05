@@ -96,7 +96,7 @@ def test_the_matches_pass_the_filters_and_are_not_acted_on_or_old(cfg, store):
     land(store, [old], at=NOW - timedelta(days=5))
     items, total = morning.pick(cfg, store, NOW - timedelta(days=1))
     assert [i["key"] for i in items] == [ok.key] and total == 1
-    assert items[0] == {"key": ok.key, "title": "Platform Engineer", "company": "initech",
+    assert items[0] == {"key": ok.key, "title": "Platform Engineer", "company": "Initech",
                         "url": "https://boards.example/1", "fit": None, "pay": "$150K–$190K", "place": "Remote"}
 
 
@@ -134,7 +134,7 @@ def test_a_run_shows_one_notification_and_saves_the_digest(cfg, store, shown):
     land(store, [job("1"), job("2", title="SRE")])
     out = morning.run(cfg, store, now=NOW, port=9000, show=shown)
     (title, body, url), = shown.calls
-    assert title == "jobwatch: 2 new matches" and "Platform Engineer, initech ($150K–$190K)" in body
+    assert title == "jobwatch: 2 new matches" and "Platform Engineer, Initech ($150K–$190K)" in body
     assert url == f"http://jobwatch.localhost:9000/digest/{store.secret('digest')}" and out.startswith(title)
     saved = store.morning_digest()
     assert saved["day"] == "2026-03-16" and saved["at"] == NOW and len(saved["items"]) == 2

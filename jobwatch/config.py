@@ -2054,7 +2054,7 @@ scoring:
   #                      # `jobwatch scores --show-context`
   # context_deny: []     # words no fact or story line may carry to the scorer (internal tool names, say)
 
-# The assistant (`jobwatch ask`, Ask jobwatch on the page). Leave a setting out for its default.
+# The assistant (`jobwatch ask`, Ask Pip on the page). Leave a setting out for its default.
 # chat:
 #   backend: local                                  # claude or local; default: scoring.backend
 #   claude_model: claude-sonnet-5-5

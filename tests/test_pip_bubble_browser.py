@@ -181,8 +181,8 @@ def test_the_keyboard_rolls_it_out_reaches_the_speaker_and_esc_rolls_it_up(opene
     expect(page.locator(MUTE)).to_be_focused()
     page.wait_for_timeout(700)
     out(page)
-    page.keyboard.press("Tab")                                   # on to Play brief
-    expect(page.locator(f"{HEAD} button.brief-play")).to_be_focused()
+    page.keyboard.press("Tab")                                   # on past the header
+    expect(page.locator(MUTE)).not_to_be_focused()
     shut(page)
     page.keyboard.press("Shift+Tab")                             # back: the speaker is rolled up, so Pip comes first
     expect(page.locator(PIP)).to_be_focused()
