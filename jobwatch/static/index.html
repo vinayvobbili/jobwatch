@@ -7777,13 +7777,18 @@ function botCheckPass(job, box, done, say, given = "") {
     if (!bridge) return say(`Opened ${host} in a new tab. Copy the posting's text from there into Paste the text instead.`, "ok");
     holdPosting(job.key);
     let timer = 0;
-    const end = () => { POSTING_WAITERS.delete(job.key); clearTimeout(timer); note.stop?.(); };
+    // the server tells this page when the posting comes (a "posting-saved" event) only while it is asked to wait
+    api("/api/posting/await", { key: job.key }).catch(e => { end(true); back(e.message); });
+    const end = (quiet = false) => {
+      POSTING_WAITERS.delete(job.key); clearTimeout(timer); note.stop?.();
+      if (!quiet) api("/api/posting/await", { key: job.key, stop: true }).catch(() => {});
+    };
     const note = waiting("Waiting for the posting from your browser…",
       `On ${host}'s tab: pass the check if it asks, then click the jobwatch icon and press Save this posting.`,
       () => { end(); back(""); });
     timer = setTimeout(() => { end(); back(`Nothing came from your browser in ${OWN_BROWSER_WAIT_S / 60} minutes, so nothing was read. Try again, or paste the text instead.`); },
       OWN_BROWSER_WAIT_S * 1000);
-    POSTING_WAITERS.set(job.key, r => { end(); read(closedRead(r), "extension"); });
+    POSTING_WAITERS.set(job.key, r => { end(true); read(closedRead(r), "extension"); });
   };
   own.onclick = async () => {
     let s;

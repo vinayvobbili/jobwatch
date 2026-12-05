@@ -207,9 +207,12 @@ def test_the_extension_fills_a_board_job_from_its_own_page_past_a_bot_check(app,
              "title": "Staff Python Engineer", "text": TEXT}
     with pytest.raises(ValueError, match="comes from its board"):
         app.ext_posting(other)
+    assert app.post_posting_await({"key": key}) == {"key": key, "waiting": True}  # the card waits for it
     got = app.ext_posting({**other, "page_url": OWN_PAGE + "?source=careers"})
     assert got["key"] == key and got["has_text"] and got["said"].startswith("Filled in from the page's text")
     job = job_of(app, key)
     assert job.url == OWN_PAGE and job.description.startswith("Build detection pipelines")
     events = [heard.get_nowait() for _ in range(heard.qsize())]
-    assert ("posting-saved", key) in [(kind, data.get("key")) for kind, data in events]
+    assert [kind for kind, data in events if data.get("key") == key].count("posting-saved") == 1
+    app.ext_posting({**other, "page_url": OWN_PAGE})  # read again, with no card waiting: no event
+    assert all(kind != "posting-saved" for kind, _ in [heard.get_nowait() for _ in range(heard.qsize())])

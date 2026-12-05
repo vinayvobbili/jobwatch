@@ -212,6 +212,7 @@ EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders
 
 # What the "posting-saved" event carries: the fields of a read's answer the page's card uses (afterRead)
 POSTING_SAVED = ("key", "said", "has_text", "saved", "scoring", "closed", "reopened", "not_scored")
+AWAIT_SECONDS = 330  # how long a card's wait for its posting from the person's browser holds (the page gives up at 300)
 
 
 class ApiError(Exception):
@@ -799,6 +800,7 @@ class App:
         self.rescore_runs: dict[str, dict] = {}  # a Score again running: {key: {backend, model, since}}, for its dialog
         self._rescore_again: set[str] = set()  # a posting's text replaced while its job was being scored: once more
         self._rescoring_lock = threading.Lock()
+        self.awaiting: dict[str, float] = {}  # job key -> until when a card waits for its posting (post_posting_await)
         self.scorer = Scorer(self)
         self.pay = PayLookup(self)
         self.drills = prepedit.DrillQueue(lambda sheet, cap: prepedit.render_drill(sheet, cap, self.path), self.log)
@@ -1365,10 +1367,25 @@ class App:
                 # unless its posting is closed (got["not_scored"], from this read or an earlier one): nobody can
                 # apply to it. The check inside counts the score spared.
                 got["scoring"] = self.score_posted_in_background(got["key"], replaced=got["saved"])
-        # a card waiting for this posting from the person's own browser (it met a bot check) takes the answer
-        self.events.publish("posting-saved", {k: got[k] for k in POSTING_SAVED if k in got})
         self._publish_read_finished(got)
+        # a card waiting for this posting from the person's own browser (it met a bot check) takes the answer
+        with self._rescoring_lock:
+            waited = self.awaiting.pop(got["key"], 0.0) > time.monotonic()
+        if waited:
+            self.events.publish("posting-saved", {k: got[k] for k in POSTING_SAVED if k in got})
         return got
+
+    def post_posting_await(self, body) -> dict:
+        """A card waits for its posting from the person's own browser (Read posting met a bot check; they open it there
+        and press the extension's Save this posting): ext_posting then tells the page with a "posting-saved" event,
+        once, within AWAIT_SECONDS. `stop` (Cancel) ends the wait."""
+        key = self._with_store(lambda cfg, store: store.find(body.get("key") or "")[0].key)
+        with self._rescoring_lock:
+            if body.get("stop") is True:
+                self.awaiting.pop(key, None)
+            else:
+                self.awaiting[key] = time.monotonic() + AWAIT_SECONDS
+        return {"key": key, "waiting": body.get("stop") is not True}
 
     def _publish_read_finished(self, got: dict):
         """Tell every open page that this read ended without a score coming: the posting is closed (or being
@@ -3500,6 +3517,7 @@ ROUTES = {
     ("POST", "/api/posting/solve"): App.post_posting_solve,
     ("GET", "/api/posting/solve"): App.get_posting_solve,
     ("POST", "/api/posting/solve/cancel"): App.post_posting_solve_cancel,
+    ("POST", "/api/posting/await"): App.post_posting_await,
     ("POST", "/api/board/resume"): App.post_board_resume,
     ("POST", "/api/board/pause"): App.post_board_pause,
     ("POST", "/api/board/remove"): App.post_board_remove,
