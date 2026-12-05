@@ -21,6 +21,35 @@ leftover `chat.local_model` is ignored), the longest reply
 to default". Only an edited one is saved (`chat.prompt`), and it must keep `{today}` and `{context}`, where
 the date and the jobs it reads go.
 
+## One order of AIs (`llm.order`)
+
+Instead of one backend, you can name several, tried first to last:
+
+```yaml
+llm:
+  order: [claude, "agy:claude-sonnet-5-5-high", "agy:gemini-4-hydrogen-high", local]
+  never_send: ~/Documents/never-send.txt
+```
+
+Unset (the default), nothing changes: `chat.backend` decides, as above. Set, each question goes to the first step
+that can answer. The panel says who it is asking, and under each reply who answered and, in plain words, why an
+earlier one didn't (the cap is spent, the quota is used up, no network). The next step is tried only before the first
+words arrive.
+
+- `claude` or `claude:<model>`: Anthropic's API, on your API credit's terms: a dated or monthly claude entry of
+  `scoring.fallback` has to be open, and its caps apply; without one, `scoring.credit.daily_usd` and `total_usd` cap
+  it. What every reply costs goes in the same ledger as the fit scores'.
+- `agy` or `agy:<model>`: Google's Antigravity CLI, with commands, files, links and MCP servers all denied for the
+  call, because the data it reads holds other people's words (postings, notes).
+- `local`: the model server on this computer, with the shorter data it can read (below).
+
+**What a cloud step receives:** your question, the conversation, your resume, your applications with their notes, and
+the postings the question is about, in full. **Never sent:** passwords, API keys and tokens, social security, ID,
+passport, bank account and card numbers, and any line that matches your `never_send` file (an employer's internal
+names, say: one phrase per line, any case, or `re:` and a regular expression). These are found by their shape and
+labels, which can miss one written some other way, so put anything you know in the file. Keep that file out of any
+repository. If it is named but can't be read, nothing is sent and only `local` can answer.
+
 ## The panel
 
 Its button is on every tab once your watchlist is set up. The suggested questions fit the tab you're on, and the

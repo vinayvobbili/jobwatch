@@ -3853,6 +3853,10 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
   font-variant-numeric: tabular-nums; }
 .msg-meta .icon-btn { padding: 4px; }
 .msg-meta .copied { color: var(--good); }
+/* with llm.order: who wrote this reply, and why the ones before it didn't */
+.msg-by { padding-left: 4px; font-size: 11.5px; color: var(--muted); }
+.msg-by b { color: var(--text); font-weight: 600; }
+.msg-by .msg-skip { display: block; }
 .caret { display: inline-block; margin-left: 2px; animation: caret 1s steps(2, start) infinite; }
 .msg.err { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
 .msg .stopped { color: var(--muted); font-size: 12.5px; font-style: italic; }
@@ -11085,8 +11089,16 @@ function copyButton(text) {
   return b;
 }
 function replyMeta(m) {
-  return h("div", { class: "msg-meta" }, copyButton(() => m.content),
-    m.stats ? h("span", { title: m.stats.model || "" }, statsText(m.stats)) : null);
+  return [h("div", { class: "msg-meta" }, copyButton(() => m.content),
+    m.stats ? h("span", { title: m.stats.model || "" }, statsText(m.stats)) : null), answeredBy(m.stats)];
+}
+// With llm.order: the model that wrote it, what was kept back from it, and why each one before it didn't.
+function answeredBy(s) {
+  if (!s?.answered) return null;
+  const kept = s.removed ? ` · ${s.removed} private ${s.removed === 1 ? "item" : "items"} left out` : "";
+  return h("div", { class: "msg-by" }, "Answered by ", h("b", {}, s.answered),
+    s.local ? ", nothing left this computer" : kept,
+    (s.skipped || []).map(why => h("span", { class: "msg-skip" }, why)));
 }
 // How long replies took lately (kept in this browser), for "~20s expected" while the next one is written.
 // The same record every spinner keeps (usualSeconds, the spinner clock), under the kind "chat".
@@ -11139,8 +11151,11 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
     if (i.error) return fill(where, i.error);
     where.classList.toggle("private", i.local);
     where.title = i.local ? `${i.model} runs on this computer. Nothing you ask leaves it.`
+      : i.backend === "order" ? `Each question goes to the first that can answer: ${i.model}. Claude (Anthropic) and ` +
+        "agy (Google) get your question, resume and the job data, with passwords, keys, ID and account numbers taken out."
       : `Sent to Anthropic's ${i.model}, with your resume and the job data shown here.`;
-    fill(where, icon(i.local ? "lock" : "cloud", 12), i.local ? "Private · runs on this computer" : `${i.label} · cloud`);
+    fill(where, icon(i.local ? "lock" : "cloud", 12), i.local ? "Private · runs on this computer"
+      : i.backend === "order" ? i.label : `${i.label} · cloud`);
   });
   const input = h("textarea", { rows: 1, placeholder: "Ask anything…", "aria-label": "Your question" });
   const send = h("button", { class: "send", type: "submit", title: "Send (Enter)", "aria-label": "Send" }, icon("send", 17));
@@ -11148,7 +11163,7 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
     onclick: () => {
       const title = `Ask ${askWho()}${about}`;
       const text = `# ${title}\n\n` + history.map(m => (m.role === "user" ? "**You:** " : "**jobwatch:** ") + m.content +
-        (m.stats ? `\n\n_${statsText(m.stats)}_` : "")).join("\n\n---\n\n") + "\n";
+        (m.stats ? `\n\n_${m.stats.answered ? `Answered by ${m.stats.answered} · ` : ""}${statsText(m.stats)}_` : "")).join("\n\n---\n\n") + "\n";
       const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/markdown" })),
         download: title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".md" });
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -11252,7 +11267,7 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
       finished = true;
       paint();
       if (failed) out.append(h("p", { class: "stopped" }, failed === "stopped" ? "Stopped." : `Cut off: ${failed}`));
-      turn.append(replyMeta(entry));
+      turn.append(...replyMeta(entry).filter(Boolean));
       if (stats?.seconds && !failed) rememberSeconds(Math.round(stats.seconds - (stats.waited_seconds || 0)));  // the reply alone
       if (stats?.first_seconds && !failed) rememberUsual("chat-first", Math.round(stats.first_seconds));
     } else {
@@ -16574,8 +16589,8 @@ function displaySetter(msg) {
     settings.display = { ...(settings.display || {}), [k]: v };
     applyDisplay(settings.display);
     waiting++;
-    msg.textContent = "Saving…"; msg.className = "small muted";
-    return settingsSaves = settingsSaves.then(async () => {  // one watchlist save at a time
+    fill(msg, busyNote("Saving…")); msg.className = "small muted";
+    return settingsSaves =settingsSaves.then(async () => {  // one watchlist save at a time
       try {
         await api("/api/settings", { display: { ...settings.display } });
         if (waiting === 1) { msg.textContent = "Saved."; msg.className = "small muted"; }

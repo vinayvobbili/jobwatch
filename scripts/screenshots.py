@@ -50,7 +50,7 @@ from pathlib import Path
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
-from jobwatch import chat
+from jobwatch import chat, llmorder
 from jobwatch.config import STYLES
 from jobwatch.web import serve
 
@@ -67,13 +67,20 @@ CANNED = ("Three stand out:\n\n1. **The best fit** matches most of your must-hav
 
 
 def canned_chat(text: str = CANNED, wait: float = 0):
-    """Answer every chat with `text`, streamed a word at a time as a model would, after `wait` seconds."""
+    """Answer every chat with `text`, streamed a word at a time as a model would, after `wait` seconds. With
+    llm.order in the watchlist, Claude passes (its cap spent) and the next cloud step answers, so the panel shows
+    both; no model is called."""
     def reply(backend, system, messages, **settings):
         time.sleep(wait)
         for word in text.split(" "):
             yield word + " "
+
+    def spent(cfg, model, prompt):
+        raise llmorder.Skip("today's Claude cap of $5.00 (scoring.credit.daily_usd) is spent")
     chat.check = lambda backend, keychain="", key_command="": None
     chat.reply = reply
+    llmorder._ask_claude = spent
+    llmorder._ask_agy = lambda cfg, model, prompt: reply("agy", "", [])
 
 
 @contextmanager

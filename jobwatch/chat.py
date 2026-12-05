@@ -262,10 +262,40 @@ def start(cfg: Config, store: Store, messages: list[dict], key: str | None = Non
           company: str = "") -> tuple[dict, Iterator[str]]:
     """({where the reply comes from, and `links`: see context_links}, the reply in pieces), about one job or, without
     a key, the whole search (company: asked from that company's page). The context is read now, so the store can
-    close while the reply streams. The model on this computer gets less (see topics) and writes less."""
+    close while the reply streams. The model on this computer gets less (see topics) and writes less. With
+    llm.order set, its steps answer instead of chat.backend (see llmorder)."""
     c = cfg.chat
+    if cfg.llm.order:
+        return _start_ordered(cfg, store, messages, key, company)
     check(c.backend, c.keychain, c.key_command)
     local = c.backend == "local"
+    system, links, sent, max_tokens, say = request(cfg, store, messages, key, company, local)
+    info = {**where(c.backend, c.model), "links": links}
+    return info, reply(c.backend, system, sent, model=c.model, max_tokens=max_tokens, **({"say": say} if say else {}))
+
+
+def _start_ordered(cfg: Config, store: Store, messages: list[dict], key: str | None,
+                   company: str) -> tuple[dict, Iterator[str]]:
+    from . import llmorder  # it asks the models through this module
+    system, links, sent, max_tokens, _ = request(cfg, store, messages, key, company, False)
+
+    def here():  # read only if it comes to the model on this computer, which gets less
+        own = Store(cfg.state, education=cfg.education, story_fit=cfg.story_fit, gap_rules=cfg.gap_rules)
+        try:
+            system, _, sent, max_tokens, say = request(cfg, own, messages, key, company, True)
+        finally:
+            own.close()
+        return llmorder.Prompt(system, sent, max_tokens, say)
+
+    return ({**llmorder.where(cfg), "links": links},
+            llmorder.stream(cfg, llmorder.Prompt(system, sent, max_tokens), here))
+
+
+def request(cfg: Config, store: Store, messages: list[dict], key: str | None, company: str,
+            local: bool) -> tuple[str, list[str], list[dict], int, str]:
+    """(the instructions with the data, the addresses a reply may link, the messages, the longest reply, what a local
+    model is about to do or "") for one question; local: cut down to what the model on this computer should read."""
+    c = cfg.chat
     about = topics(messages) if local else None
     most = (LOCAL_RESUME if key or "resume" in about else LOCAL_RESUME_HEAD) if local else None
     context = (job_context(cfg, store, key, LOCAL_POSTING if local else 24000) if key
@@ -283,16 +313,15 @@ def start(cfg: Config, store: Store, messages: list[dict], key: str | None = Non
         job, rec = store.find(key)
         own = (job.url, alert_link(rec))
     links = context_links(context, own)
-    max_tokens, more = c.max_tokens, {}
+    max_tokens, say = c.max_tokens, ""
     if local:
         context = f"{BRIEF}\n\n{context}"
         messages = clean(messages, LOCAL_TURNS)
         max_tokens = LOCAL_REPLY_TOKENS if max_tokens == Chat.max_tokens else max_tokens
     system = system_prompt(context, template=c.prompt)
     if local:
-        more["say"] = f"reading about {round(len(system.split()), -2):,} words of your data"
-    info = {**where(c.backend, c.model), "links": links}
-    return info, reply(c.backend, system, messages, model=c.model, max_tokens=max_tokens, **more)
+        say = f"reading about {round(len(system.split()), -2):,} words of your data"
+    return system, links, messages, max_tokens, say
 
 
 def reply(backend: str, system: str, messages: list[dict], model: str = "",
@@ -316,7 +345,16 @@ def stats_line(stats: dict) -> str:
 THINKING_ROOM = 16000  # current Claude models think before answering, and that counts against max_tokens
 
 
-def _claude(system: str, messages: list[dict], model: str, max_tokens: int) -> Iterator[str | dict]:
+def _usage_so_far(stream):
+    """The usage of a reply that didn't finish, or None before it began."""
+    try:
+        return stream.current_message_snapshot.usage
+    except (AssertionError, AttributeError):
+        return None
+
+
+def _claude(system: str, messages: list[dict], model: str, max_tokens: int, used=None) -> Iterator[str | dict]:
+    """used(usage, characters written): told once the call has cost something, also when the reply is cut short."""
     import anthropic
 
     # Each turn resends the instructions, the resume, the jobs and the conversation so far: automatic prompt
@@ -325,8 +363,15 @@ def _claude(system: str, messages: list[dict], model: str, max_tokens: int) -> I
     # (a 150-word form answer) comes back cut off or empty.
     with anthropic.Anthropic().messages.stream(model=model, max_tokens=max_tokens + THINKING_ROOM, system=system,
                                                messages=messages, cache_control={"type": "ephemeral"}) as stream:
-        yield from stream.text_stream
-        usage = stream.get_final_message().usage
+        usage, wrote = None, 0
+        try:
+            for text in stream.text_stream:
+                wrote += len(text)
+                yield text
+            usage = stream.get_final_message().usage
+        finally:
+            if used and (spent := usage or _usage_so_far(stream)):
+                used(spent, wrote)
         cached = (usage.cache_creation_input_tokens or 0) + (usage.cache_read_input_tokens or 0)
         yield {"input_tokens": usage.input_tokens + cached, "output_tokens": usage.output_tokens}
 

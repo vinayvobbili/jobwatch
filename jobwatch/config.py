@@ -498,6 +498,40 @@ def _reply(raw, path: Path) -> Reply:
 
 
 @dataclass(frozen=True)
+class Llm:
+    """llm in the watchlist (see llmorder.py). `order`: the AIs asked, first to last, for what jobwatch has a model
+    write ("claude", "agy:gemini-...", "local"); empty (the default): each feature keeps its own setting.
+    `never_send`: a private file of patterns whose lines never go to claude or agy (see neversend.py)."""
+    order: tuple[str, ...] = ()
+    never_send: Path | None = None
+
+
+def _llm(raw, path: Path) -> Llm:
+    raw = _section(raw, "llm", Llm, path, "{order: [claude, agy, local]}")
+    order = raw.get("order") or []
+    example = 'llm.order is a list such as [claude, "agy:gemini-4-hydrogen-high", local]'
+    if not isinstance(order, list) or not all(isinstance(e, str) for e in order):
+        raise ConfigError(f"{path}: {example}, got {order!r:.80}")
+    steps = []
+    for entry in order:
+        backend, model = fallback_entry(entry)
+        if is_credit_entry(entry):
+            raise ConfigError(f"{path}: llm.order entry {entry!r}: a credit's end or renewal stays in "
+                              "scoring.fallback; llm.order keeps to it")
+        if backend not in BACKENDS or (backend == "local" and model):
+            raise ConfigError(f"{path}: {example} (claude or agy, with :model to name one, or local), got {entry!r}")
+        if model and not re.fullmatch(r"[A-Za-z0-9][\w.-]*", model):  # it goes on agy's command line: never a flag
+            raise ConfigError(f"{path}: llm.order entry {entry!r} doesn't name a model")
+        steps.append(f"{backend}:{model}" if model else backend)
+    if len(set(steps)) != len(steps):
+        raise ConfigError(f"{path}: llm.order names a step twice: {order!r:.120}")
+    never = raw.get("never_send") or ""
+    if not isinstance(never, str):
+        raise ConfigError(f"{path}: llm.never_send is a file, got {never!r:.80}")
+    return Llm(order=tuple(steps), never_send=_path(never, path.parent) if never else None)
+
+
+@dataclass(frozen=True)
 class Suggestions:
     """suggestions in the watchlist: Companies to watch (see suggest.py)."""
     half_life: int = 30  # days: a job that came in this long ago counts half as much as one that came in today
@@ -1155,6 +1189,7 @@ class Config:
     chat: Chat = field(default_factory=lambda: Chat(backend="local"))
     prep: Prep = field(default_factory=Prep)
     reply: Reply = field(default_factory=Reply)
+    llm: Llm = field(default_factory=Llm)
     timeline: str = "quarter"  # how soon you want to close a skill gap: see TIMELINES
     near: str = ""             # a city, for certificate programs at colleges nearby
     learn_jobs: int = 5        # learning.jobs: example jobs listed with each skill
@@ -1501,7 +1536,7 @@ def locate(explicit: str | Path | None = None) -> Path:
 
 SETTINGS = ("companies", "filters", "staffing_firms", "not_staffing_firms", "keywords", "focus", "resume",
             "connections", "connections_skip", "employer", "stories", "resume_kit", "scoring",
-            "chat", "prep", "reply",
+            "chat", "prep", "reply", "llm",
             "learning", "display", "pace", "calendar", "morning", "pay", "comps", "goals", "applicant", "alerts",
             "suggestions", "slow_boards", "ui", "incoming", "speech", "fetch_every", "follow_ups", "autoread",
             "apply_next", "knockouts")
@@ -1950,7 +1985,7 @@ def load(explicit: str | Path | None = None) -> Config:
         score_workers=max(1, _whole(scoring.get("workers", 4), "scoring.workers", path, "1 makes one call at a time")),
         chat=_chat(raw.get("chat"), backend, path, str(scoring.get("keychain") or "").strip(),
                    str(scoring.get("key_command") or "").strip()),
-        prep=_prep(raw.get("prep"), path), reply=_reply(raw.get("reply"), path),
+        prep=_prep(raw.get("prep"), path), reply=_reply(raw.get("reply"), path), llm=_llm(raw.get("llm"), path),
         timeline=timeline, near=_near(learning, filters),
         learn_jobs=_whole(learning.get("jobs", 5), "learning.jobs", path, "0 lists none"),
         suggest=_suggestions(raw.get("suggestions"), path),
@@ -2185,6 +2220,14 @@ scoring:
 #   max_tokens: 1500                                # the longest reply
 #   max_turns: 24                                   # the latest messages sent with each question
 #   # prompt: |                                     # its instructions (Settings > Chat); keep {today} and {context}
+
+# One order of AIs, tried first to last (docs/guide/chat.md); unset, each feature keeps its own setting. Set, Ask Pip
+# sends your question, resume, applications, notes and postings to the first that can answer. claude keeps to the
+# API credit's dates and caps (scoring.fallback, scoring.credit); agy runs with every tool denied. Passwords, keys,
+# ID and account numbers are taken out first, and so is any line matching the never_send file.
+# llm:
+#   order: [claude, "agy:claude-sonnet-5-5-high", "agy:gemini-4-hydrogen-high", local]
+#   # never_send: ~/Documents/never-send.txt        # one phrase (or re:pattern) per line; keep it out of any repo
 
 # Optional: your projects in your own words (see examples/stories.yaml in the repo). `jobwatch prep KEY --draft`
 # drafts likely questions and answer outlines from them and your resume only, with the chat's model.

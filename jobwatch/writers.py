@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from . import credit, followup, outreach, resumechain, tailor
+from . import credit, followup, llmorder, outreach, resumechain, tailor
 from .config import Config, fallback_entry
 from .scorestats import default_model
 from .store import Store
@@ -133,12 +133,32 @@ def _chat_step(cfg: Config) -> dict:
     return _here()
 
 
-def _chatty(cfg: Config) -> list[dict]:
+def _order_steps(cfg: Config, store: Store, now: datetime | None) -> list[dict]:
+    """llm.order's writers (see llmorder), each with why it isn't asked now."""
+    out = []
+    for backend, model in llmorder.steps(cfg):
+        if backend == "claude":
+            entry = followup.credit_entry(cfg)
+            note = credit.note(entry, credit.today_eastern(now)) if entry else "billed to your API key"
+            out.append(_step("claude", "Claude API", model, note, llmorder.claude_blocked(cfg, store, model, now)))
+        elif backend == "agy":
+            out.append(_step("agy", "agy", model, "no tools or files in reach",
+                             unavailable_now(cfg, store, "agy", model)))
+        else:
+            out.append(_here())
+    return out
+
+
+def _chatty(cfg: Config, store: Store, now: datetime | None) -> list[dict]:
     step = [_chat_step(cfg)]
     rows = [("chat", "Chat assistant", "chat"), ("prep", "Prep sheet drafts", "calendar"),
             ("mock", "Mock interviews and story finder", "mic"), ("answers", "Application form answers", "pencil"),
             ("titles", "Job title suggestions", "sparkle")]
-    return [_task(i, "chat", name, icon, step, CHAT_SENDS[i], "chat.backend") for i, name, icon in rows]
+    tasks = [_task(i, "chat", name, icon, step, CHAT_SENDS[i], "chat.backend") for i, name, icon in rows]
+    if cfg.llm.order:
+        tasks[0] = _task("chat", "chat", "Chat assistant", "chat", _order_steps(cfg, store, now), CHAT_SENDS["chat"],
+                         "llm.order, llm.never_send")
+    return tasks
 
 
 def _letters(cfg: Config) -> list[dict]:
@@ -164,5 +184,5 @@ def overview(cfg: Config, store: Store, now: datetime | None = None) -> dict:
         c["since"] = _day(date.fromisoformat(c["since"])) if c["since"] else ""
         c["days_left"] = max((date.fromisoformat(c["until"]) - credit.today_eastern(now)).days, 0)
     tasks = [_fit(cfg, store, now), _resume(cfg, store, now), _headline(cfg, store, now), *_drafts(cfg, store, now),
-             *_chatty(cfg), *_letters(cfg)]
+             *_chatty(cfg, store, now), *_letters(cfg)]
     return {"tasks": tasks, "credit": money}

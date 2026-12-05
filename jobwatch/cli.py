@@ -2789,7 +2789,10 @@ def _stream(pieces) -> dict:
     for piece in pieces:
         if isinstance(piece, dict):  # what it's waiting for, or what the model reports at the end
             got.update(piece)
-            if "status" in piece or "output_tokens" in piece:
+            if "answered" in piece:  # llm.order: who it was, and why not the ones before
+                print("(" + " ".join([f"{s}." for s in piece["skipped"]] + [f"Answered by {piece['answered']}"]) + ")",
+                      file=sys.stderr)
+            elif "status" in piece or "output_tokens" in piece:
                 print(f"({piece['status']}…)" if "status" in piece else "\n(" + chat.stats_line(piece) + ")",
                       file=sys.stderr)
             continue

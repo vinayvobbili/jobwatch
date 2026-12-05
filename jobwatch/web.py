@@ -85,6 +85,7 @@ from . import (
     lca,
     learn,
     levels,
+    llmorder,
     localmodel,
     logos,
     logtail,
@@ -3508,8 +3509,8 @@ class App:
         return self._with_store(lambda cfg, store: scorestats.summary(cfg, store, self.get_scoring({})))
 
     def get_chat(self, q) -> dict:
-        c = self._cfg().chat
-        return chat.where(c.backend, c.model)
+        cfg = self._cfg()
+        return llmorder.where(cfg) if cfg.llm.order else chat.where(cfg.chat.backend, cfg.chat.model)
 
     def chat(self, body) -> tuple[dict, object]:
         """({where replies come from}, the reply in pieces), about one job (`key`) or today's jobs, your queue and
