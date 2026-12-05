@@ -75,13 +75,20 @@ def worst_contrast(page, selector):
     # a style rule, not the element's own style: the page replaces a count's element whenever it refreshes the counts
     hidden = page.add_style_tag(content="nav .count { color: transparent !important; }")
     try:
-        for attempt in range(3):
+        # a tab just opened may still be loading: its ring and seconds widen its button, moving the pills beside it,
+        # and when they go the pills move back. A picture taken across such a move shows what is beside the pill, so
+        # only one of a pill that was in the same place before and after counts
+        for _ in range(20):
             try:
+                before = pill.bounding_box()
                 shot = pill.screenshot()
-                break
-            except sync_api.Error:
-                if attempt == 2:
-                    raise
+                if before and pill.bounding_box() == before:
+                    break
+            except sync_api.Error:  # (replaced under the camera)
+                pass
+            page.wait_for_timeout(100)
+        else:
+            pytest.fail(f"{selector} never held still to be pictured")
         painted = page.evaluate(PAINTED_PIXELS, base64.b64encode(shot).decode())
     finally:
         hidden.evaluate("e => e.remove()")
