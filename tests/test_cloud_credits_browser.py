@@ -29,20 +29,37 @@ def test_check_now_beside_a_local_score_brings_the_cloud_back_and_offers_the_res
     ask(cfg)
     assert state(cfg)["value"] is False
     monkeypatch.setattr(watch, "score_jobs", lambda *a, **k: ({}, {}))
-    Fakes(monkeypatch)  # credit bought
+    expect, shots = sync_api.expect, os.environ.get("CLOUD_SHOTS")  # CLOUD_SHOTS: a folder, to look while building
 
-    expect = sync_api.expect
+    def look(name):
+        for scheme in ("light", "dark") if shots else ():
+            page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
+            page.screenshot(path=f"{shots}/{name}-{scheme}.png")
+
+    base = page.url.split("#")[0]
+    page.goto(base + "#settings/ai")
+    page.reload()
+    out = page.locator(".cloud-panel", has_text="Cloud credits are out")
+    expect(out.first).to_be_visible(timeout=10000)
+    out.first.scroll_into_view_if_needed()
+    look("settings")
+    page.goto(base + "#today")
     page.reload()
     page.wait_for_load_state("networkidle")
+    page.locator(".chat-fab").click()
+    expect(page.locator(".chat-pop .cloud-panel")).to_contain_text("Next daily check")
+    look("pip")
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    look("today")
+
+    Fakes(monkeypatch)  # credit bought
     page.locator(".cloud-go").first.click()
     dialog = page.get_by_role("dialog", name="Cloud models")
     expect(dialog).to_contain_text("back: it answered", timeout=15000)
-    if shot := os.environ.get("CLOUD_SHOTS"):  # for looking at it while building
-        page.screenshot(path=f"{shot}/dialog.png")
+    look("dialog")
     dialog.get_by_role("button", name="Rescore").click()
     expect(dialog).to_contain_text("to be made again")
-    if shot:
-        page.screenshot(path=f"{shot}/rescored.png")
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
     assert state(cfg)["value"] is True and page.errors == []
