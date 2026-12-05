@@ -74,6 +74,9 @@ def canned_chat(text: str = CANNED, wait: float = 0):
         time.sleep(wait)
         for word in text.split(" "):
             yield word + " "
+        if backend == "claude":
+            yield {"backend": "claude", "model": "claude-sonnet-5-5", "input_tokens": 3210,  # made-up usage
+                   "output_tokens": 412, "tokens_per_sec": 61.5}
 
     def spent(cfg, model, prompt):
         raise llmorder.Skip("today's Claude cap of $5.00 (scoring.credit.daily_usd) is spent")

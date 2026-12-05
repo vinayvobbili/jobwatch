@@ -19,6 +19,7 @@ import http.client
 import json
 import os
 import re
+import time
 import urllib.parse
 from collections import Counter
 from collections.abc import Iterator
@@ -363,17 +364,28 @@ def _claude(system: str, messages: list[dict], model: str, max_tokens: int, used
     # (a 150-word form answer) comes back cut off or empty.
     with anthropic.Anthropic().messages.stream(model=model, max_tokens=max_tokens + THINKING_ROOM, system=system,
                                                messages=messages, cache_control={"type": "ephemeral"}) as stream:
+        began = time.monotonic()  # the response has opened: the model is writing, its hidden thinking first
         usage, wrote = None, 0
         try:
             for text in stream.text_stream:
                 wrote += len(text)
                 yield text
-            usage = stream.get_final_message().usage
+            took = time.monotonic() - began
+            final = stream.get_final_message()
+            usage = final.usage
         finally:
             if used and (spent := usage or _usage_so_far(stream)):
                 used(spent, wrote)
         cached = (usage.cache_creation_input_tokens or 0) + (usage.cache_read_input_tokens or 0)
-        yield {"input_tokens": usage.input_tokens + cached, "output_tokens": usage.output_tokens}
+        answered = getattr(final, "model", model)
+        yield {"backend": "claude", "model": answered, "input_tokens": usage.input_tokens + cached,
+               "output_tokens": usage.output_tokens, **_speed(usage.output_tokens, took)}
+
+
+def _speed(tokens: int, took: float) -> dict:
+    """Tokens per second over the whole time they were written. output_tokens counts the thinking done before the
+    first visible word, so dividing by the time after that word would make a thinking model look far faster."""
+    return {"tokens_per_sec": round(tokens / took, 1)} if tokens and took > 0 else {}
 
 
 def local_url() -> str:
@@ -450,7 +462,7 @@ def _local(system: str, messages: list[dict], max_tokens: int, say: str = "") ->
     ignores `model`: nothing here is specific to one model."""
     body = {"model": "local", "messages": [*([{"role": "system", "content": system}] if system else []), *messages],
             "max_tokens": max_tokens, "stream": True, "stream_options": {"include_usage": True}}
-    usage = {}
+    usage, model, began, thought = {}, "", None, False
     if local_busy():
         yield {"status": BUSY}
     elif say:
@@ -470,10 +482,19 @@ def _local(system: str, messages: list[dict], max_tokens: int, say: str = "") ->
                     err = chunk["error"]
                     raise ChatUnavailable(err.get("message") if isinstance(err, dict) else str(err))
                 usage = chunk.get("usage") or usage
+                model = chunk.get("model") or model
                 for choice in chunk.get("choices") or ():
-                    if text := (choice.get("delta") or {}).get("content"):
+                    delta = choice.get("delta") or {}
+                    thinking, text = delta.get("reasoning_content") or delta.get("reasoning"), delta.get("content")
+                    if (thinking or text) and began is None:
+                        began = time.monotonic()
+                    thought = thought or bool(thinking)
+                    if text:
                         yield text
         except (OSError, http.client.HTTPException) as e:  # a dropped connection or a read that timed out
             raise ChatUnavailable(f"the local model server stopped answering: {e}") from e
     if usage:
-        yield {"input_tokens": usage.get("prompt_tokens", 0), "output_tokens": usage.get("completion_tokens", 0)}
+        out = usage.get("completion_tokens", 0)
+        named = {"model": model} if model not in ("", "local") else {}  # "local" is only what we asked for
+        yield {"input_tokens": usage.get("prompt_tokens", 0), "output_tokens": out, **named,
+               **(_speed(out, time.monotonic() - began) if thought else {})}

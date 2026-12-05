@@ -136,7 +136,8 @@ def rates(r: dict) -> str:
     writing = r["seconds"] - r["first_seconds"]
     read = f", reading {r['input_tokens'] / r['first_seconds']:.0f} tokens/s" \
         if r.get("input_tokens") and r["first_seconds"] else ""
-    wrote = f", writing {r['output_tokens'] / writing:.1f} tokens/s" if r.get("output_tokens") and writing > 0 else ""
+    speed = r.get("tokens_per_sec") or (r["output_tokens"] / writing if r.get("output_tokens") and writing > 0 else 0)
+    wrote = f", writing {speed:.1f} tokens/s" if speed else ""  # the model's own figure counts its thinking time
     return (f"first words after {r['first_seconds']} s, done after {r['seconds']} s; {r.get('input_tokens', 0):,} "
             f"tokens in, {r.get('output_tokens', 0):,} out{read}{wrote}")
 

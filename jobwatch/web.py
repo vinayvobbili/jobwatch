@@ -4090,7 +4090,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             def line(obj):
                 self.wfile.write(json.dumps(obj, ensure_ascii=False).encode() + b"\n")
                 self.wfile.flush()
-            start, first, stats = time.monotonic(), None, {"model": info.get("model")}
+            start, first, stats = time.monotonic(), None, {"backend": info.get("backend"), "model": info.get("model")}
             try:
                 line({"info": info})
                 for piece in pieces:

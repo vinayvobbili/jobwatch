@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Changed: **the line under a chat reply is shorter and names who answered** (such as "Sonnet 5.5 · Claude API"), with
+  **TTFT** and **TPS** in place of the longer labels; hover any part for what it means.
+- Fixed: **tokens per second under a Claude reply was inflated.** The count includes the thinking done before the first
+  visible word, but was divided by the time after it. It is now measured over the whole time the model was writing.
 - Fixed: **Ask Pip comes back as you left it**: the large view is remembered too, not only where the small panel sits
   and its size (closing it or reloading never opens it by itself). Double-clicking its header no longer sends it back
   to the corner and forgets your place; **Back to the corner** and Home still do. The resize handle is easier to see.

@@ -53,20 +53,26 @@ def test_backends_say_what_is_missing(monkeypatch):
 
 
 def test_claude_chat_caches_the_conversation_and_counts_cached_input(monkeypatch):
-    sent = {}
+    sent, clock = {}, [0.0]
+    monkeypatch.setattr(chat.time, "monotonic", lambda: clock[0])
+    event = types.SimpleNamespace
 
     class Stream:
-        text_stream = iter(["Hi"])
-
         def __enter__(self):
             return self
 
         def __exit__(self, *exc):
             return False
 
+        @property
+        def text_stream(self):  # the response is open: 14 seconds of hidden thinking, then 6 of visible words
+            clock[0] = 14.0
+            yield "Hi"
+            clock[0] = 20.0
+
         def get_final_message(self):
-            return types.SimpleNamespace(usage=types.SimpleNamespace(
-                input_tokens=20, output_tokens=4, cache_creation_input_tokens=100, cache_read_input_tokens=800))
+            return event(model="claude-test-1", usage=event(
+                input_tokens=20, output_tokens=2400, cache_creation_input_tokens=100, cache_read_input_tokens=800))
 
     class Messages:
         def stream(self, **kwargs):
@@ -79,7 +85,8 @@ def test_claude_chat_caches_the_conversation_and_counts_cached_input(monkeypatch
     out = list(chat._claude("sys", [{"role": "user", "content": "q"}], "claude-test", 100))
     assert sent["cache_control"] == {"type": "ephemeral"}
     assert sent["max_tokens"] == 100 + chat.THINKING_ROOM  # thinking counts too: a short cap left no answer
-    assert out == ["Hi", {"input_tokens": 920, "output_tokens": 4}]  # what was read from the cache is input too
+    assert out == ["Hi", {"backend": "claude", "model": "claude-test-1", "input_tokens": 920,  # the cached input too
+                          "output_tokens": 2400, "tokens_per_sec": 120.0}]  # over all 20 s, not the 6 after "Hi"
 
 
 def test_home_chat_sees_todays_jobs_and_applications(watchlist, web, fake_model):

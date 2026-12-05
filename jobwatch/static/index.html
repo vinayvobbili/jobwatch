@@ -3853,7 +3853,8 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
   font-variant-numeric: tabular-nums; }
 .msg-meta .icon-btn { padding: 4px; }
 .msg-meta .copied { color: var(--good); }
-/* with llm.order: who wrote this reply, and why the ones before it didn't */
+.msg-stats span { white-space: nowrap; }  /* the line may wrap between its parts, never inside one */
+/* with llm.order: why the ones before the answering model didn't, and what was kept back */
 .msg-by { padding-left: 4px; font-size: 11.5px; color: var(--muted); }
 .msg-by b { color: var(--text); font-weight: 600; }
 .msg-by .msg-skip { display: block; }
@@ -11066,19 +11067,32 @@ function md(text, known) {
   return out;
 }
 
-// "⚡ 14.2s (1.9s to first word) | 3,210→412 tokens | 28 tokens/s", from the reply's stats.
-function statsText(s) {
-  if (!s) return "";
-  const paren = parts => parts.some(Boolean) ? ` (${parts.filter(Boolean).join(", ")})` : "";
-  const n = x => Number(x).toLocaleString();
-  return "⚡ " + [
-    s.seconds != null ? `${s.seconds}s` + paren([s.waited_seconds ? `${s.waited_seconds}s waiting for a fit score` : "",
-      s.first_seconds ? `${Math.max(0, s.first_seconds - (s.waited_seconds || 0)).toFixed(1)}s to first word` : ""]) : "",
-    s.output_tokens ? (s.input_tokens ? `${n(s.input_tokens)}→` : "") + `${n(s.output_tokens)} tokens` : "",
-    s.tokens_per_sec ? `${s.tokens_per_sec} tokens/s` : "",
-    s.peak_memory_gb ? `${s.peak_memory_gb} GB peak` : "",
-  ].filter(Boolean).join(" | ");
+// Who answered, as the stats line names it: "Sonnet 5.5 · Claude API", "Qwen3-8B · local", or "local model".
+const PROVIDERS = { claude: "Claude API", agy: "agy", local: "local" };
+function modelLabel(s) {
+  const id = s.model || "", claude = id.match(/^claude-([a-z]+)-(\d+(?:-\d{1,2})?)(?:-\d{8})?$/);
+  const name = claude ? `${claude[1][0].toUpperCase()}${claude[1].slice(1)} ${claude[2].replace("-", ".")}`
+    : id.split("/").pop();
+  const provider = PROVIDERS[s.backend] || s.backend || "";
+  return [name, name.startsWith(provider) ? "" : provider].filter(Boolean).join(" · ");
 }
+// The reply's stats as [text, what it means]: "Sonnet 5.5 · Claude API | 19.5s | TTFT 14.2s | 3,210→412 tokens | 28 TPS"
+function statsParts(s) {
+  const n = x => Number(x).toLocaleString(), waited = s.waited_seconds || 0;
+  return [
+    s.model ? [modelLabel(s), `The model that answered: ${s.model}`] : null,
+    s.seconds != null ? [`${s.seconds}s`, "The whole reply, from your question to its last word"] : null,
+    waited ? [`waited ${waited}s`, "Waiting for a fit score to finish before the model could start"] : null,
+    s.first_seconds ? [`TTFT ${Math.max(0, s.first_seconds - waited).toFixed(1)}s`,
+      "Time to first token: how long until the first visible word, any thinking included"] : null,
+    s.output_tokens ? [(s.input_tokens ? `${n(s.input_tokens)}→` : "") + `${n(s.output_tokens)} tokens`,
+      "Tokens the model read → tokens it wrote, its hidden thinking included"] : null,
+    s.tokens_per_sec ? [`${s.tokens_per_sec} TPS`,
+      "Tokens per second: what the model wrote over the time it spent writing it, thinking included"] : null,
+    s.peak_memory_gb ? [`${s.peak_memory_gb} GB peak`, "The most memory the model used on this computer"] : null,
+  ].filter(Boolean);
+}
+const statsText = s => s ? "⚡ " + statsParts(s).map(p => p[0]).join(" | ") : "";
 function copyButton(text) {
   const b = h("button", { class: "icon-btn", title: "Copy", "aria-label": "Copy the reply" }, icon("copy", 13));
   b.onclick = async () => {
@@ -11092,11 +11106,14 @@ function copyButton(text) {
 }
 function replyMeta(m) {
   return [h("div", { class: "msg-meta" }, copyButton(() => m.content),
-    m.stats ? h("span", { title: m.stats.model || "" }, statsText(m.stats)) : null), answeredBy(m.stats)];
+    m.stats ? h("span", { class: "msg-stats" }, "⚡ ",
+      statsParts(m.stats).map(([text, tip], i) => [i ? " | " : null, h("span", { title: tip }, text)])) : null),
+  answeredBy(m.stats)];
 }
-// With llm.order: the model that wrote it, what was kept back from it, and why each one before it didn't.
+// With llm.order, when there's more to say than the stats line's model name: what was kept back from the model
+// that answered, and why each one before it didn't.
 function answeredBy(s) {
-  if (!s?.answered) return null;
+  if (!s?.answered || !(s.removed || s.skipped?.length)) return null;
   const kept = s.removed ? ` · ${s.removed} private ${s.removed === 1 ? "item" : "items"} left out` : "";
   return h("div", { class: "msg-by" }, "Answered by ", h("b", {}, s.answered),
     s.local ? ", nothing left this computer" : kept,
@@ -11165,7 +11182,7 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
     onclick: () => {
       const title = `Ask ${askWho()}${about}`;
       const text = `# ${title}\n\n` + history.map(m => (m.role === "user" ? "**You:** " : "**jobwatch:** ") + m.content +
-        (m.stats ? `\n\n_${m.stats.answered ? `Answered by ${m.stats.answered} · ` : ""}${statsText(m.stats)}_` : "")).join("\n\n---\n\n") + "\n";
+        (m.stats ? `\n\n_${statsText(m.stats)}_` : "")).join("\n\n---\n\n") + "\n";
       const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/markdown" })),
         download: title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".md" });
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);

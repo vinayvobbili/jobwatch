@@ -32,9 +32,9 @@ llm:
 ```
 
 Unset (the default), nothing changes: `chat.backend` decides, as above. Set, each question goes to the first step
-that can answer. The panel says who it is asking, and under each reply who answered and, in plain words, why an
-earlier one didn't (the cap is spent, the quota is used up, no network). The next step is tried only before the first
-words arrive.
+that can answer. The panel says who it is asking, and under each reply who answered. When an earlier step didn't, a
+second line says why in plain words (the cap is spent, the quota is used up, no network); it also says when private
+items were left out. The next step is tried only before the first words arrive.
 
 - `claude` or `claude:<model>`: Anthropic's API, on your API credit's terms: a dated or monthly claude entry of
   `scoring.fallback` has to be open, and its caps apply; without one, `scoring.credit.daily_usd` and `total_usd` cap
@@ -88,7 +88,9 @@ section, without sending it.
 While you wait, the loading panel stands where the answer will appear: a line about job hunting, a new one every 10
 seconds, the seconds gone against how long recent first words took, and what the model is doing.
 
-Under each reply are a copy button and what it took: seconds, tokens in and out, and tokens per second. While a reply is on its
+Under each reply are a copy button and what it took: the model that answered and where it ran, the seconds, TTFT
+(time to the first visible word), tokens in and out, and TPS (tokens per second over the whole time the model was
+writing, any hidden thinking included). Hover a part for what it means. While a reply is on its
 way, a timer shows how long it's been against how long recent replies took. The download button in the chat's
 header saves the conversation as Markdown. The same thing works from the terminal:
 
