@@ -34,6 +34,7 @@ from . import (
     sources,
     suggest,
 )
+from .ai import INSTALL_SCORE
 from .config import AGE_DECAY, UNKNOWN_SOURCE, AgeDecay, Board, Config, fallback_entry
 from .contacts import Contacts, company_key
 from .filters import (
@@ -1221,7 +1222,7 @@ NO_RESUME = ("no_resume", "No resume to score against: add it in Settings (resum
 NO_TEXT = filltext.NO_TEXT  # a job from LinkedIn or Indeed gets filltext.no_text_why's more specific line
 MANY_ROLES = ("many_roles", "Not scored: a post listing several roles; watch the company's board to score each one")
 STALE = ("stale", "Marked stale: press ↻ or run `jobwatch score --rescore` to score it again")
-NO_SCORER = ("no_addon", "No scoring add-on: pip install 'jobwatch[score]'")
+NO_SCORER = ("no_addon", f"No scoring add-on: {INSTALL_SCORE}")
 
 
 def scorable(job: Job) -> bool:

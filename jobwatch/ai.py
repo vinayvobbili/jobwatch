@@ -26,7 +26,18 @@ AGY_PLACES = ("~/.local/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy")
 _KEY = re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}")
 _ITEM = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
-INSTALL_SCORE = "pip install 'jobwatch[score]'"
+def install_score(prefix: str = sys.prefix) -> str:
+    """The command that adds the scoring add-on to this install. `uv tool install jobwatch` (what the README says)
+    makes an environment pip doesn't reach; uv marks it with a uv-receipt.toml. pipx's (the README's other way) live
+    in its venvs folder."""
+    if (Path(prefix) / "uv-receipt.toml").is_file():
+        return "uv tool install 'jobwatch[score]'"
+    if (Path(prefix) / "pipx_metadata.json").is_file():
+        return "pipx install --force 'jobwatch[score]'"
+    return "pip install 'jobwatch[score]'"
+
+
+INSTALL_SCORE = install_score()
 LOCAL_STEP = ("Run any OpenAI-compatible local model server (vllm-mlx serve, mlx_lm.server, LM Studio), "
               "and set LOCAL_LLM_URL if it isn't at http://127.0.0.1:8010/v1")
 AGY_DOCS = "https://antigravity.google/docs/cli"

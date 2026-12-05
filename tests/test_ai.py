@@ -156,6 +156,13 @@ def test_without_the_scoring_add_on_claude_and_agy_ask_to_install_it(monkeypatch
     assert s["local"]["ready"]
 
 
+def test_a_uv_tool_install_is_told_the_uv_command(tmp_path):
+    # the README installs with `uv tool install jobwatch`, whose environment pip doesn't reach
+    assert ai.install_score(str(tmp_path)) == "pip install 'jobwatch[score]'"
+    (tmp_path / "uv-receipt.toml").write_text("[tool]\n")
+    assert ai.install_score(str(tmp_path)) == "uv tool install 'jobwatch[score]'"
+
+
 def test_local_asks_for_a_model_server_when_none_answers(monkeypatch):
     ready_here(monkeypatch, local_server_up=lambda: False)
     s = ai.status()

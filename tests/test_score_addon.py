@@ -2,7 +2,7 @@
 
 import yaml
 
-from jobwatch import cli, config, report, watch
+from jobwatch import ai, cli, config, report, watch
 from jobwatch.store import Store
 from jobwatch.web import App
 
@@ -20,7 +20,8 @@ def test_plain_install_says_how_to_add_scoring(watchlist, web, monkeypatch, tmp_
     digest = watch.build_digest(cfg, store)
     assert digest.entries and "pip install 'jobwatch[score]'" in report.to_markdown(digest)
     assert {w["code"] for w in watch.unscored_reasons(cfg, store).values()} == {"no_addon"}
-    assert "uv tool install" in App(str(watchlist)).get_scoring({})["hint"]
+    # the command for this install (uv, pipx, pip)
+    assert ai.INSTALL_SCORE in App(str(watchlist)).get_scoring({})["hint"]
 
     cli.main(["init", str(tmp_path / "new.yaml")])
     assert "jobwatch[score]" in capsys.readouterr().out

@@ -9,11 +9,12 @@ from datetime import date, timedelta
 
 from . import knockout, offices
 from . import quiet as quiet_
+from .ai import INSTALL_SCORE
 from .config import Config, Quiet
 from .dupes import Index, companies, company_key
 from .filters import office_city, office_shown, onsite_elsewhere, remote_tied
 from .officelink import office_jobs_url, search_place
-from .score import brief
+from .score import addon_hint, brief
 from .store import STAGES, Store, closed_state
 from .watch import STRONG_FIT, Entry, job_fit, load_contacts, plural, scorable
 
@@ -190,6 +191,8 @@ def _how_to_score(cfg: Config, job) -> str:
     posting when its text isn't there yet (that scores it at once). "" when nothing on the card can score it."""
     if not (cfg.resume and cfg.resume.is_file()) or not scorable(job):
         return ""
+    if addon_hint():  # a plain install's card has no Score button: say what adds one
+        return f"scores need the add-on: {INSTALL_SCORE}"
     return "press Score on the card" if job.description.strip() else "Read posting scores it"
 
 

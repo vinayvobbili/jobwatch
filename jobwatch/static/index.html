@@ -11836,7 +11836,15 @@ function drawTodayPage(d, state) {
       v.posted < 14 ? h("button", { class: "btn", onclick: () => setPosted(14) }, "Widen to 14 days") : null,
       h("button", { class: "btn ghost", onclick: () => setPosted(0) }, "Show any age")] : null;
     const shown = stayInsert(pg.items, STAYING);  // the cards kept after a score, back where they stood
+    // Nothing matches, mostly for its title: a first search's titles are often too long to be in a board's ("Backend
+    // Engineer" isn't in "Software Engineer, Backend"), and the general advice doesn't say which filter to loosen.
+    const byTitle = !todayJobs.length && hidden?.by?.title && hidden.by.title * 2 >= hidden.total ? hidden.by.title : 0;
     fill(list, shown.length ? shown.map((j, i) => todayCard(j, d.can_score, i))
+      : byTitle ? emptyState(`None of the ${byTitle.toLocaleString()} role${byTitle === 1 ? "" : "s"} at your companies has one of your job titles in its own. ` +
+          "A title has to contain yours word for word: “Backend Engineer” isn't in “Software Engineer, Backend”. Shorter titles (“Backend”, “Engineer”) find more.",
+          h("div", { class: "row", style: "justify-content:center;margin-top:10px" },
+            h("button", { class: "btn", onclick: () => openFilters("titles") }, "Change your titles"),
+            h("button", { class: "btn ghost", onclick: () => openHidden("title") }, `See the ${byTitle.toLocaleString()} titles`)))
       : emptyState(!jobs.length && older
         ? `Nothing posted in the last ${dayCount(v.posted)} matches your filters, and ${older} older posting${older === 1 ? " is" : "s are"} hidden by Posted within. Widen it to 14 days or Any to see ${older === 1 ? "it" : "them"}.`
         : todayJobs.length ? "No jobs match these filters. Loosen one and see what turns up."
@@ -11879,7 +11887,7 @@ function drawTodayPage(d, state) {
     setExtraFailed() { extraFailed = true; todayJobs = todayJobs.map(merge); drawLate(list, () => drawToday({ keepStaying: true })); },
     needsExtra,
     // what the filters hide: the filter line and the Companies list know it now
-    setHidden(x) { hidden = x; fill(state.bar, filterBar(hidden)); companies.redraw(); },
+    setHidden(x) { hidden = x; fill(state.bar, filterBar(hidden)); companies.redraw(); if (!todayJobs.length) drawToday(); },
   };
 }
 
@@ -12117,14 +12125,15 @@ function onboardJobs(ctx) {
   const draw = o => {
     if (!o.ready) return fill(ideas, h("div", { class: "help" }, o.why ? `Title suggestions need a model: ${o.why}` : ""));
     const ask = h("button", { class: "btn" }, "Suggest titles from my resume");
-    const note = h("div", { class: "help" }, `Optional. Your resume and what you told me go to ${o.where.label}` +
-      `${o.where.local ? "" : " (not this computer)"} only when you press this.`);
+    const note = h("div", { class: "help" }, o.where.local
+      ? "Optional. Your resume and what you told me go to the model on this computer, only when you press this."
+      : `Optional. Your resume and what you told me go to ${o.where.label} (not this computer) only when you press this.`);
     const out = h("div", {});
     ask.onclick = async () => {
       ask.disabled = true; fill(out, h("div", { class: "muted small" }, busyNote("Thinking…")));
       try {
         const r = await api("/api/onboarding/titles", {});
-        fill(out, h("div", { class: "help" }, `Suggestions from ${r.where.label}, not facts about you. Click the ones you want.`),
+        fill(out, h("div", { class: "help" }, `Suggestions from ${r.where.local ? "the model on this computer" : r.where.label}, not facts about you. Click the ones you want.`),
           chips("Titles:", r.titles, addTitle),
           r.keywords.length ? chips("Keywords:", r.keywords, k => keywords.add(k)) : null);
       } catch (e) { fill(out, h("div", { class: "error small" }, e.message)); }
@@ -14513,7 +14522,9 @@ function companyFinder(has, add) {
           : h("button", { class: "btn primary", onclick: async e => {
               const b = e.target;
               b.disabled = true;
-              try { await add(hit, input.value.trim()); b.replaceWith(h("span", { class: "muted small" }, "added")); }
+              // a pasted link or source:board isn't the company's name: the board's own name (or slug) shows instead
+              const typed = input.value.trim();
+              try { await add(hit, /[:/]/.test(typed) ? "" : typed); b.replaceWith(h("span", { class: "muted small" }, "added")); }
               catch (err) { b.disabled = false; b.replaceWith(h("span", { class: "error small" }, err.message)); }
             } }, "Add")))
         : [h("div", { class: "muted small" }, "No Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Rippling, SmartRecruiters, Avature, iCIMS, Jobvite, Taleo, Gem or Recruitee board found, nor one linked from their own careers page. Try a link to their " +

@@ -386,6 +386,7 @@ class Refresher:
     up its new jobs."""
 
     RETRY = timedelta(minutes=15)
+    NEW_BOARD_WAIT = timedelta(minutes=2)  # after a check, before a board added since is read: boards come in a row
 
     def __init__(self, app: App, tick: float = 60):
         self.app, self.tick = app, tick
@@ -458,7 +459,11 @@ class Refresher:
         """Whether a scheduled check is due: fetch_every is on, there are boards, and the last check is older
         than fetch_every (or there's none), and no scheduled check started in the last RETRY. With times of day
         (fetch_at), it's due once the latest of them has passed with no check since: one missed while the
-        computer slept is caught up once, and a check by hand after it counts."""
+        computer slept is caught up once, and a check by hand after it counts.
+
+        A board added since the last check (never read) makes one due too, NEW_BOARD_WAIT after the last check or
+        try: the first check starts within a minute of the first board, and onboarding adds the rest after it, which
+        waited for the next scheduled check while Today said the boards were checked (12/5)."""
         now = now or datetime.now(UTC)
         if not self.app.path.is_file():
             return False
@@ -466,17 +471,20 @@ class Refresher:
             cfg = self.app._cfg()
         except ConfigError:  # the page shows what's wrong with the watchlist; check once it's fixed
             return False
-        if (not (cfg.fetch_every or cfg.fetch_at) or not cfg.boards
-                or (self.tried and now - self.tried < self.RETRY)):
+        if not (cfg.fetch_every or cfg.fetch_at) or not cfg.boards:
             return False
         store = Store(cfg.state)
         try:
-            last = store.last_fetch()
+            last, checks = store.last_fetch(), store.board_checks()
         finally:
             store.close()
+        unread = any(b.entry not in checks for b in cfg.boards) and not any(
+            t and now - t < self.NEW_BOARD_WAIT for t in (self.tried, last and last["at"]))
+        if self.tried and now - self.tried < self.RETRY:
+            return unread
         if cfg.fetch_at:
-            return last is None or last["at"] < slot(cfg.fetch_at, now)
-        return last is None or now - last["at"] >= cfg.fetch_every
+            return last is None or last["at"] < slot(cfg.fetch_at, now) or unread
+        return last is None or now - last["at"] >= cfg.fetch_every or unread
 
     def status(self, cfg, store) -> dict:
         """For Today: when the boards were last checked (at, ISO), running, how often they're checked by

@@ -52,7 +52,7 @@ A chat on claude.ai, or in an app whose plugins run in the cloud, can't reach jo
 Extras: `jobwatch[local]` (fit scores with a local model on any
 OpenAI-compatible server, `LOCAL_LLM_URL` if it isn't at `http://127.0.0.1:8010/v1`),
 `jobwatch[video]` (drill videos) and `jobwatch[lca]` (H-1B wage filings as a second pay source). Prefer a terminal?
-`jobwatch init`, `jobwatch find "Globex"`, then `jobwatch run` daily.
+`jobwatch init`, `jobwatch find --add "Globex"`, then `jobwatch run` daily.
 [More on the page and the command line →](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/the-page.md)
 
 ## Example
@@ -87,7 +87,7 @@ Fit 78/100, must-haves 4/6 (scored by Qwen3.5-9B · local)
 
 ## Why trust it
 
-- About 2,400 tests in 121 modules, none of which touch the network (a fixture fails any test that tries).
+- About 7,400 tests in 350 modules, none of which touch the network (a fixture fails any test that tries).
 - CI runs ruff and the whole suite on Python 3.11 and 3.13; a push runs smoke tests and a privacy audit first.
 - Fit scoring was checked on a small eval of 29 expected verdicts: the suggested 16 GB model (Qwen3.5-9B, 4-bit)
   agreed on 28, Gemma 4 12B on 29. Only the 16 GB row of the model table was tested.

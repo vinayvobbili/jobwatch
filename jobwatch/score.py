@@ -28,6 +28,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from . import softtraits
+from .ai import INSTALL_SCORE
 from .models import Job
 from .scorecontext import RULE as FACTS_RULE
 from .scorecontext import adds_facts
@@ -49,9 +50,8 @@ class ScoringUnavailable(RuntimeError):
 
 
 # A plain `jobwatch` install has no scorer, so every fit score is blank: the page, the digest and `init` say how to
-# add it. pip doesn't reach a uv tool's environment, so the uv command is named too.
-NO_ADDON = ("Fit scores are blank: the scoring add-on isn't installed. Run pip install 'jobwatch[score]' "
-            "(installed with uv? uv tool install 'jobwatch[score]'), then restart jobwatch.")
+# add it, with the command for the way this copy was installed (pip doesn't reach a uv tool's environment).
+NO_ADDON = (f"Fit scores are blank: the scoring add-on isn't installed. Run {INSTALL_SCORE}, then restart jobwatch.")
 
 
 def installed() -> bool:

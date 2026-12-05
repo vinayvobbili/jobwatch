@@ -1219,7 +1219,10 @@ def _board(entry, path: Path, strict: bool = True) -> Board:
         raise ConfigError(f"{path}: {entry['source']}:{entry['board']}: max_pages is how many search pages of a "
                           f"portal are read at most, a whole number from 1 to {MAX_PAGES}, got {pages!r}")
     words = _search_words(entry.get("search_words"), entry, path)
-    return Board(str(entry["source"]), str(entry["board"]), entry.get("name") or "", careers, dict(own), pages, words)
+    name = str(entry.get("name") or "").strip()
+    if "://" in name:  # the link pasted to find the board isn't the company's name (12/5: "https://jobs.ashbyhq.com/...")
+        name = ""
+    return Board(str(entry["source"]), str(entry["board"]), name, careers, dict(own), pages, words)
 
 
 def _search_words(raw, entry: dict, path: Path) -> tuple[str, ...]:
@@ -1891,12 +1894,11 @@ def defaults() -> dict:
 EXAMPLE = """\
 # jobwatch watchlist. Docs: https://github.com/vinayvobbili/jobwatch
 #
-# Find a company's board with:  jobwatch find "Company Name"   (or paste a careers/job link)
+# Watch a company's board with:  jobwatch find --add "Company Name"   (or paste a careers/job link)
 
 companies:
-  - greenhouse:globex
-  - lever:spotify
-  - ashby:initech
+  - lever:spotify   # a real board, so the first `jobwatch run` shows something; take it off when you add yours
+  # - greenhouse:globex                          # the entries `jobwatch find` prints go here
   # - {source: greenhouse, board: stripe, name: Stripe}
   # - {board: ashby:acme, careers: https://acme.example/careers}   # its Ashby pages are offline: link here
   # - {board: greenhouse:initech, filters: {titles: [adjunct, instructor], min_salary: 0}}  # its own filters

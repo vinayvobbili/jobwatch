@@ -197,6 +197,10 @@ def test_pay_alone_says_score_it_first_to_a_job_with_no_score_yet(watchlist):
     unread = job(**rich)  # no posting text yet: reading the posting scores it
     assert verdict(entry(unread), history, advise(cfg, entry(unread), history))["text"] == \
         f"Score it first (Read posting scores it): {PAY_FACT}."
+    with pytest.MonkeyPatch.context() as plain:  # a plain install: no Score button to press (12/5, first run)
+        plain.setattr("jobwatch.score.installed", lambda: False)
+        assert verdict(entry(posted), history, advise(cfg, entry(posted), history))["text"].startswith(
+            "Score it first (scores need the add-on: ")
     ask = advise(cfg, entry(job(), None), history, {"base": 230000, "ask": 245000})  # Levels.fyi's ask, no posted pay
     assert (ask.action, ask.codes) == ("score", ["pay"]) and ask.reasons[0].startswith("Levels.fyi suggests")
     assert advise(cfg, entry(job(), fit(None, 0, 0)), history, {"ask": 245000}).action == "score"  # a row with no score

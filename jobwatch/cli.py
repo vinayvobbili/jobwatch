@@ -230,7 +230,7 @@ def cmd_init(args):
     if path.exists() and not args.force:
         raise SystemExit(f"{path} exists (use --force to overwrite)")
     path.write_text(config.EXAMPLE)
-    print(f"Wrote {path}. Add companies with `jobwatch find \"Company\"`, then run `jobwatch run`.")
+    print(f"Wrote {path}. Add companies with `jobwatch find --add \"Company\"`, then run `jobwatch run`.")
     if hint := addon_hint():
         print(hint)
 

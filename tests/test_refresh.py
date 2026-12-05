@@ -91,6 +91,20 @@ def test_a_check_is_due_when_the_last_is_older_than_fetch_every(watchlist, web):
     store.close()
 
 
+def test_a_board_added_after_a_check_is_read_soon_not_at_the_next_scheduled_one(watchlist, web):
+    # onboarding: the first check started a minute after the first company, and the ones added next waited 6 hours
+    app = App(watchlist, background=True)
+    r = app.refresher
+    r.tried = datetime.now(UTC)
+    app.post_fetch({})
+    config.add_board(watchlist, "workable:hooli")
+    assert not r.due()  # boards come in a row: wait a little for the rest
+    later = datetime.now(UTC) + r.NEW_BOARD_WAIT + timedelta(seconds=1)
+    assert r.due(later)
+    app.post_fetch({})  # read now (it failed: no such board here), so not due again
+    assert not r.due(later + r.NEW_BOARD_WAIT)
+
+
 def test_no_check_without_a_watchlist_or_boards(tmp_path, watchlist):
     assert not App(tmp_path / "none.yaml").refresher.due()
     watchlist.write_text("companies: []\n")

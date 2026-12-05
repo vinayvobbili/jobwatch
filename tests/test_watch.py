@@ -44,6 +44,12 @@ def test_add_board_starts_a_watchlist(tmp_path):
     assert path.read_text().startswith("# jobwatch watchlist")
 
 
+def test_a_pasted_link_is_not_taken_for_the_company_name(watchlist):
+    # the page's Find sent the link it was given as the name: Settings then listed "https://jobs.ashbyhq.com/hooli"
+    cfg = config.add_board(watchlist, "ashby:hooli", "https://jobs.ashbyhq.com/hooli")
+    assert cfg.boards[-1].label == "hooli"
+
+
 def test_removing_the_last_board_leaves_an_empty_watchlist(watchlist):
     for entry in ("greenhouse:acme", "lever:globex", "ashby:initech"):
         cfg = config.remove_board(watchlist, entry)

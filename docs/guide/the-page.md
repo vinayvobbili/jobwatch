@@ -313,8 +313,9 @@ terminal instead. The local backend needs nothing.
 ## On the command line
 
 ```
-jobwatch init                         # writes an example jobwatch.yaml
-jobwatch find "Globex" "Scale AI"   # find each company's board
+jobwatch init                         # writes an example jobwatch.yaml in this folder
+jobwatch find --add "Globex"          # find a company's board and watch it
+jobwatch find "Globex" "Scale AI"   # find each company's board (without --add: only print it)
 jobwatch find https://jobs.lever.co/spotify/4f1c2a9e-...   # or paste any job link
 jobwatch find "Globex" --roles agent   # also list the board's open roles with "agent" in the title
 ```
