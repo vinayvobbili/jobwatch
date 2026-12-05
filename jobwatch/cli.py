@@ -16,7 +16,7 @@ import time
 import webbrowser
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -81,6 +81,7 @@ from . import (
     pagetrim,
     paysources,
     portals,
+    posteddates,
     prep,
     profile,
     profilegaps,
@@ -986,6 +987,45 @@ def cmd_text_gaps(args, cfg, store):
     statuses = tuple(args.status) if args.status else textgaps.STATUSES
     g = textgaps.scan(cfg, store, statuses, every=args.all, apply=args.apply)
     print(json.dumps(g.to_dict(), indent=2) if args.format == "json" else textgaps.text(g, args.apply))
+
+
+def cmd_posted_dates(args, cfg, store):
+    """`posted-dates`: the jobs a board's first read stored as posted that day though they were older (posteddates.py),
+    each read again from its board for the true date. Read-only unless --apply, which writes only posting dates."""
+    if args.from_file:
+        found = posteddates.load(args.from_file.expanduser())
+        found.rows = [r for r in found.rows if not any(s in r.key for s in args.skip or ())]
+        found.applied = found.changed_meanwhile = 0
+        reader = posteddates.Reader()
+        for row in found.rows:
+            if any(s in row.key for s in args.reread or ()):
+                reader.read(row)
+            else:
+                posteddates.rejudge(row)
+    else:
+        found = posteddates.find(store, skip=args.skip or ())
+        if not args.offline:
+            posteddates.read(found, progress=lambda msg: print(msg, file=sys.stderr, flush=True))
+    for said in args.date or ():
+        key, _, value = said.partition("=")
+        posteddates.give(found, key, value)
+    if args.apply:
+        if args.offline and not args.from_file:
+            raise ValueError("--apply writes what the boards say: leave out --offline, or give --from FILE")
+        posteddates.apply(store, found)
+    if args.save:
+        posteddates.save(found, args.save.expanduser())
+    checks = posteddates.check_pages(posteddates.sample(found.rows, args.check_pages)) if args.check_pages else []
+    sampled = posteddates.later_sample(store, found, args.later_sample) if args.later_sample else []
+    if args.format == "json":
+        print(json.dumps({**asdict(found), "checks": [asdict(c) for c in checks],
+                          "later_sample": [asdict(r) for r in sampled]}, indent=2))
+        return
+    print(posteddates.text(found, args.apply, args.shown, later=args.later))
+    if args.check_pages:
+        print(posteddates.check_text(checks))
+    if sampled:
+        print(posteddates.sample_text(sampled))
 
 
 def cmd_client(args, cfg, store):
@@ -3727,6 +3767,29 @@ def build_parser() -> argparse.ArgumentParser:
                    "place gaps are never changed")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_text_gaps)
+
+    p = sub.add_parser("posted-dates", help="find the jobs a board's first read stored as posted that day though they "
+                       "were older, and read each one's true date from its board. Read-only unless --apply (writes "
+                       "posting dates only: the true one, or unknown)")
+    p.add_argument("--offline", action="store_true", help="only list and count them: read no board")
+    p.add_argument("--apply", action="store_true", help="write the dates (take a backup first: jobwatch backup)")
+    p.add_argument("--later", action="store_true", help="also count, by board, the roles given that day's date at a "
+                   "later read (the repost rule: left as they are)")
+    p.add_argument("--later-sample", type=int, default=0, metavar="N", help="read N of those from their boards (the "
+                   "ones queued or acted on first) to see how old they really are; never written")
+    p.add_argument("--save", type=Path, metavar="FILE", help="keep what was read, to check and then --apply --from it")
+    p.add_argument("--from", dest="from_file", type=Path, metavar="FILE",
+                   help="use what --save kept instead of reading the boards again")
+    p.add_argument("--reread", action="append", metavar="KEY", help="with --from: read again the jobs whose key "
+                   "holds this (repeatable)")
+    p.add_argument("--date", action="append", metavar="KEY=DATE", help="say one affected job's date yourself, as its "
+                   "posting's page shows it: YYYY-MM-DD, or unknown (repeatable)")
+    p.add_argument("--check-pages", type=int, default=0, metavar="N",
+                   help="check N of the proposed changes against each posting's own public page")
+    p.add_argument("--skip", action="append", metavar="KEY", help="leave out jobs whose key holds this (repeatable)")
+    p.add_argument("--shown", type=int, default=20, metavar="N", help="rows listed (0: all; default 20)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_posted_dates, read_only=True)
 
     p = sub.add_parser("link-activity", help="link the Activity rows that name no job yet to the one job each "
                        "names (company and title, when exactly one job has them)")

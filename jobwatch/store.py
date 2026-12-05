@@ -914,13 +914,15 @@ class Store:
         self._titles.clear()
         with self.db:
             self._begin_write()
-            rows = self.db.execute("SELECT key, slim, status, closed FROM jobs WHERE source=? AND company=?",
-                                   (source, company)).fetchall()
+            rows = self.db.execute("SELECT key, slim, status, closed, via, seen_from FROM jobs "
+                                   "WHERE source=? AND company=?", (source, company)).fetchall()
             known = {r["key"] for r in rows}
             slim = {r["key"] for r in rows if r["slim"] and r["status"] == "new"}  # not acted on: text stays dropped
+            # a job that came in by your link or an alert before the board was ever read doesn't make this a later read
+            read_before = any('"via": "board"' in r["seen_from"] if r["seen_from"] else not r["via"] for r in rows)
             own = self._own_titles([j.key for j in jobs])
             for job in jobs:
-                if rows and job.key not in known and job.posted and \
+                if read_before and job.key not in known and job.posted and \
                         (datetime.now(UTC) - job.posted).days > REPOST_DAYS:
                     job.posted = datetime.now(UTC)  # reposted: new to the board today, not months old
                 job.retitle(own.get(job.key, ""))  # the job as kept: a title the person gave it stays theirs
@@ -1782,6 +1784,25 @@ class Store:
         kept = self.package(job.key)
         if rec["status"] in STAGES or (kept.dir / POSTING).is_file():  # applied before, queued again for a reposting
             kept.keep_posting(job, again=True)
+
+    def posted_rows(self) -> list[sqlite3.Row]:
+        """Every job's posting date and how it came in, no posting's text read: what posteddates.py looks through."""
+        return self.db.execute("SELECT key, source, company, json_extract(data, '$.posted') AS posted, "
+                               "json_extract(data, '$.posted_approx') AS posted_approx, first_seen, closed, status, "
+                               "via, seen_from, alert_url FROM jobs").fetchall()
+
+    def reset_posted(self, key: str, was: str, posted: datetime | None) -> bool:
+        """Replace a job's posting date (None: unknown) when it still is `was`, as stored; nothing else on the job
+        changes. False when the date has changed since it was read."""
+        with self.db:
+            self._begin_write()
+            row = self.db.execute("SELECT data FROM jobs WHERE key=?", (key,)).fetchone()
+            data = json.loads(row["data"]) if row else {}
+            if not row or data.get("posted") != was:
+                return False
+            data["posted"] = posted.isoformat() if posted else None
+            self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(data), key))
+        return True
 
     def read_pay(self, key: str, text: str | None = None) -> bool:
         """Read the posted pay again from the job's saved text, when it has none (a pay that is there is never

@@ -8,6 +8,12 @@
   neither overwrites the other. The company's cards go at once; a save that takes a moment shows its seconds above
   the list, and one that fails puts the cards back and says why there. Adding a suggested company no longer holds
   every other save while its board is looked for.
+- New: **`jobwatch posted-dates`** finds the roles a board's first read stored as "posted today" though they were
+  older, reads each one again from its board, and with `--apply` writes the true date, or leaves it unknown where
+  the board no longer says. Read-only otherwise; `--save` and `--from` apply exactly what you checked, and
+  `--check-pages` compares a sample with the postings' own pages. Nothing but the posting date is touched.
+- Fixed: **a job kept from your link or an alert before its board was first read** made that first read give every
+  older role that day's date.
 - New: **an eval of what the plugin promises**: `scripts/plugin_eval.py` runs `claude plugin eval` cases (never
   applies, status emails only propose, no invented proof or contacts, and more) against the real MCP server on
   made-up records, with no network.
