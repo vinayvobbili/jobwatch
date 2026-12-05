@@ -16,7 +16,7 @@
   else root.ChatDock = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
-  const VERSION = "0.1.0";
+  const VERSION = "0.2.0";
 
   // ---------------------------------------------------------------- pure parts (tests/js/chatdock.test.mjs)
 
@@ -489,10 +489,15 @@
   // Returns { fab, box, open(), close(), zoom(on), zoomed, isOpen, show(on) }.
   function dock(o) {
     const store = storeOf(o);
-    const fab = el("button", { class: "cd-fab", type: "button" }, faceChip(o, 32), plainMark(o, 18), askName(o));
-    const fabTip = () => o.fabTip?.() || `Ask ${whoOf(o)}`;
-    fab.onpointerenter = fab.onfocus = () => { fab.title = fabTip(); };
-    fab.title = fabTip();
+    // At rest only the face (or the plain mark) shows; on hover or keyboard focus the stylesheet rolls the label out
+    // to its left. The label stays in the page all along, so it is always the button's name.
+    const fab = el("button", { class: "cd-fab", type: "button" },
+      el("span", { class: "cd-fab-label" }, el("span", {}, askName(o))), faceChip(o, 34), plainMark(o, 22));
+    if (o.fabTip) {  // a tooltip only when the app has more to say than the label
+      const tip = () => { fab.title = o.fabTip() || ""; };
+      fab.onpointerenter = fab.onfocus = tip;
+      tip();
+    }
     fab.onclick = () => api.open();
     document.body.append(fab);
     let pop = null, zoom = null, place = readPlace(store.get("chat.place", "null"));

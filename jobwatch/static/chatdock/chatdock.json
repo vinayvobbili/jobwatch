@@ -1,9 +1,9 @@
 {
   "name": "chatdock",
-  "version": "0.1.0",
-  "source": "141c9f4",
+  "version": "0.2.0",
+  "source": "0417515",
   "files": {
-    "chatdock.js": "690b8c62f1916686a26a1e648c7d81f58b49d674f2e17898e121190fc05b033d",
-    "chatdock.css": "bf186ed56f956a750427cc8e4670a853cc2a79907820cf2054bbadc5c3b80687"
+    "chatdock.js": "73942fde7a3020250b9a96ac17f9b18be2befdcd030527c58716fc52ba1df0d6",
+    "chatdock.css": "72e2c377df2c56b88883041edb9499b2ff608a85566150506642a65454cbbf99"
   }
 }

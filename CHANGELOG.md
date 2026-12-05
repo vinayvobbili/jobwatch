@@ -6,6 +6,8 @@
   required to start: None", "Telework: ...", when the board sends them), and a final clearance other than None is a
   clearance knockout. Jobs already stored get them with `jobwatch fetch --reread BOARD`, which now also keeps a
   stored posting's text when that read can't read it again.
+- Changed: **the Ask Pip button rests as just Pip's face.** Hover it, or reach it with the keyboard, and "Ask Pip"
+  rolls out to the left (it simply appears with reduced motion). With Pip hidden, the plain icon does the same.
 - Changed: **the header's update pill reads just "2 new updates"**, and **the update window is easier to read**: each
   change as a card with its kind's icon and colour, Pip in a coloured head, a Deploy button that stays in reach, the
   seconds and a tip while it installs, a short "Updated!" before the page reloads, and a plain word when there is

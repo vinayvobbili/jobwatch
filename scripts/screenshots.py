@@ -28,8 +28,8 @@ Today's Filters dialog), with --width the same way.
 --styles takes Today (or --tab) in each of Settings → UI's styles, vivid, calm and mono, and reports text that calm or
 mono made faint.
 
---chat takes the floating Ask Pip panel: its greeting, thinking, a reply, moved, expanded, in mono, on the Wide page and
-in a short window, then the chat in a job's details thinking and replied.
+--chat takes the floating Ask Pip button, resting and hovered, and its panel: its greeting, thinking, a reply, moved,
+expanded, in mono, on the Wide page and in a short window, then the chat in a job's details thinking and replied.
 
 --table takes Today, Queue and Applications as tables (--width wide and --width full too), the Columns menu, and Today's
 table in calm and mono; it reports a table that scrolls sideways.
@@ -632,6 +632,12 @@ def chat_panel(config: Path, out: Path, themes=("light", "dark"), sizes=("deskto
 
                 open_tab(page, url, "queue")
                 page.evaluate("d => applyDisplay(d)", {"theme": theme, "style": "vivid"})  # whatever is saved
+                corner = {"x": w - 360, "y": h - 120, "width": 360, "height": 120}
+                page.wait_for_timeout(900)
+                page.screenshot(path=out / f"chat-button-rest-{theme}-{size}.png", clip=corner)
+                page.locator(".cd-fab").hover()
+                page.wait_for_timeout(1100)  # the label has rolled out
+                page.screenshot(path=out / f"chat-button-hover-{theme}-{size}.png", clip=corner)
                 page.locator(".cd-fab").click()
                 snap("greeting")
                 page.locator(".cd-pop .cd-suggest button").first.click()
