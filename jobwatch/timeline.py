@@ -243,6 +243,31 @@ def chip(tl: dict) -> str | None:
     return f"{done} round{'s' * (done != 1)} done · none scheduled"
 
 
+def in_words(line: dict | None) -> str:
+    """Where an application's interviews stand, counted out for a model so nothing is left to work out (a chip's
+    "Round 3 of 3" reads as three done): the rounds done, the next one and whether it is flagged final, and how many
+    are left when the total is known, else that it is not recorded. line: a summaries() entry, or a timeline whose
+    next is its item."""
+    if not line:
+        return "no interview rounds recorded"
+    done, held, nxt = line["done"], line["held"], line["next"]
+    said = [f"{done} round{'s' * (done != 1)} done"]
+    if held:
+        said.append(f"{held} held with no outcome recorded")
+    if line.get("over"):
+        return "; ".join([*said, "the application has ended"])
+    if nxt:
+        when = " ".join(x for x in (nxt.get("day"), nxt.get("time")) if x) or "not dated yet"
+        said.append(f"next: {nxt['label']} on {when}" + (", flagged the final round" if nxt.get("final") else ""))
+    if total := line.get("total"):
+        left = total - done - held
+        said.append(f"{total} rounds in all, {left} still to come" if left else f"{total} rounds in all, none left")
+    else:
+        typical = f" (the posting says about {line['typical']}: typical, not confirmed)" if line.get("typical") else ""
+        said.append(f"how many rounds are left is not recorded: none is flagged final{typical}")
+    return "; ".join(said)
+
+
 def public(r: dict) -> dict:
     """A stored round row as the API and the CLI show it."""
     return {**{k: r.get(k) for k in ("id", "kind", "state", "day", "time", "length", "who", "mode", "outcome", "note",

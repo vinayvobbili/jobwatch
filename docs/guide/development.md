@@ -70,7 +70,13 @@ python scripts/plugin_eval.py                          # every case, one run eac
 python scripts/plugin_eval.py --case 'status-*' --runs 3
 python scripts/plugin_eval.py list                     # the cases
 python scripts/plugin_eval.py call list_applications   # what a tool answers on the made-up records; no model
+python scripts/plugin_eval.py show <result.json> --case compare-offers --steps   # runs passed, failed answers, tool calls
+python scripts/plugin_eval.py why <result.json> --case compare-offers            # a judge's reasons for each failure
 ```
+
+The report keeps a judge's votes but not its reasons; `why` asks a judge again, on the same transcript, which claims
+broke the criteria and which tool result holds or contradicts each, so a wrong grader shows up as well as a wrong
+answer (it calls the model too).
 
 It needs Claude Code on the PATH and this checkout's `dev,mcp` extras. Each run tests a temporary copy of `plugin/`
 whose server is this checkout's, started by `scripts/plugin_eval_server.py` on made-up records in a throwaway folder,

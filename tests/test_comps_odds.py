@@ -143,7 +143,8 @@ def test_the_page_api_and_the_tool_set_the_likelihood(tracked, monkeypatch):
     ToolError = pytest.importorskip("mcp.server.mcpserver.exceptions").ToolError
     monkeypatch.setenv("JOBWATCH_CONFIG", str(tracked))
     assert mcp.set_comp("initech", likelihood="high")["comp"]["likelihood"] == "high"
-    assert {o["key"]: o["comp"]["likelihood"] for o in mcp.get_comps()["opportunities"]}[INITECH] == "high"
+    said = {o["key"]: o["likelihood"] for o in mcp.get_comps()["opportunities"]}
+    assert said[INITECH] == "high (the person's own estimate)" and said[ACME] == "not set"
     assert mcp.set_comp("initech", likelihood="")["comp"] is None
     with pytest.raises(ToolError):
         mcp.set_comp("initech", likelihood="sure")  # a Literal: refused before it is kept

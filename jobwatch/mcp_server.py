@@ -80,7 +80,8 @@ server = MCPServer(
         "change and end your turn asking: call mark_job only after the person says yes to it. \"Update my tracker\" "
         "with an email is not that yes, nor is your own reading when it differs from the proposal.\n"
         "- Record only what the person told you, or what you looked up and can source: never invent a round, a story, "
-        "a contact or a figure.\n"
+        "a contact or a figure. In answers, state as fact only what a tool result says (an unrecorded figure is "
+        "unknown, not zero); say the rest is not recorded, or mark it plainly as your guess.\n"
         "- The same opening can be tracked twice, under different titles. Before drafting a referral request or an "
         "application, check get_job's duplicate_of and list_queued_jobs' warnings. strong means the same req or "
         "posting id (already applied: don't apply or ask for a referral again); otherwise only the title matches, so "
@@ -891,7 +892,8 @@ def list_applications(
     (nudge: a short check-in to the recruiter or a contact; cold: let it go; or close: likely closed, ask the
     person whether to mark it rejected or withdrawn; never change it on your own), advice, and contacts the
     person knows there. rounds is
-    null for an application with no interview rounds, else chip ("Round 3 of ? · next: Panel Mon Nov 30"), done,
+    null for an application with no interview rounds, else said (rounds done, the next and whether it is final,
+    how many are left or that this is not recorded: quote it), chip ("Round 3 of ? · next: Panel Mon Nov 30"), done,
     held, number, typical, total (the number of rounds when the last one is flagged final: "Round 3 of 3 ·
     final"), dots (each round's state) and next (kind, label, day, time, length, final); get_rounds has the whole
     timeline."""
@@ -907,7 +909,9 @@ def list_applications(
                  "candidate_home": store.candidate_home(j), "due": report.follow_up_due(rec, found.get(j.key)),
                  "no_contact": quiet.uncontacted(rec), "quiet": found.get(j.key),
                  "group": report.group_of(rec, found.get(j.key)), "place": places[j.key],
-                 "closed_state": closed_state(rec), "rounds": on_rounds.get(j.key),
+                 "closed_state": closed_state(rec),
+                 "rounds": on_rounds.get(j.key) and {"said": timeline.in_words(on_rounds[j.key]),
+                                                     **on_rounds[j.key]},
                  **{k: rec.get(k) for k in fields}}
                 for j, rec in quiet.order(rows, found) if report.follow_up_due(rec, found.get(j.key)) or not due_only]
     finally:
@@ -925,36 +929,27 @@ def get_comps(
         "Add these companies' health as columns of their own, even ones with no job tracked (Levels.fyi-style "
         "company comparison). Overrides stages."))] = None,
 ) -> dict:
-    """Open applications side by side, to compare offers and processes: for each, its stage, applied day, next
-    step and follow-up, pay as posted, pay_estimate (only for a job whose posting lists no pay: a guess at the
-    base from what the person was told, H-1B filings or Levels.fyi, with estimate: true, low, mid, high, basis and
-    detail: always say it's an estimate and give its basis; it is not in the suggestion), places, fit score
-    (must-haves met, top gaps), people the person knows
-    there, and the compensation details they were told (base, bonus, equity, sign-on, asked, offered, note; set
-    them with set_comp), and the company's health (set it with set_company_health; stale when older than 90
-    days: research it again). Each opportunity's pay_year breaks the pay down by the YEAR, never the 4-year total:
-    base, bonus (a percent is a share of the base per year), equity (its value over its vesting, 4 years when none
-    is said; "not valued" with a reason when it has no price or a clear vesting), the one-time sign-on kept apart,
-    total (base + bonus + equity a year) and first_year (total + sign-on); a part with no figure is "not given" or
-    "not valued", never 0: quote the yearly figures and say which parts are missing. best says which opportunity
-    is highest in posted pay, base, offered, total a year and fit.
-    suggestion ranks them by rules (career value from the company's kind and the job's role, pay against the
-    person's base target, fit, company health; the pay part scores the base alone, and when a bonus or equity could
-    be valued its input adds "total a year $X (base + bonus + equity)" beside it, never scored) with the weights,
-    each part's score and input, and a
-    reason: explain it, and say what is missing (no health kept, no kind or role, no pay known) rather than
-    guessing. A part with no real value is scored by the default 50 and listed in the ranking row's "assumed" (its
-    part has known: false: say "not found, default 50 assumed"); "fill" says what to look up and run to replace
-    each default with the real value: look for it first, then set_comp or set_company_health. The order and the
-    suggestion never read the stage: how far along a process is says nothing of what the job is worth, only of
-    odds and timing. Those are separate: each opportunity's next_date (its next scheduled round, else its
-    follow-up day; next_date_from says which), comp.likelihood (low, medium or high: the person's own estimate, set with
-    set_comp, never computed: don't guess it), and timing, set when two live processes decide more than 14 days
-    apart (its line says which two and offers what to ask them; pass it on in those words). rounds, for an
-    opportunity with interview rounds, is its timeline in a line (chip) and the next round, final: true when it
-    is the last: with none, or none final, don't guess how close an offer is. A next_date from a follow-up day is
-    the person's own reminder, not the company's deadline. Use it when the person asks how their opportunities
-    compare; for one application's status use list_applications."""
+    """Open applications side by side, to compare offers and processes, from the person's records only. Each
+    opportunity: status, applied_at, next_step, follow_up, next_date (with whether it is their scheduled round or
+    the person's own follow-up reminder, never a company deadline), rounds (rounds done, the next one, whether it is
+    flagged final and how many are left, or that this is not recorded), posted_pay, pay_year (by the YEAR, never
+    a 4-year total: base (with where it came from: told, offered or posted), bonus, equity a year, the one-time
+    sign-on apart, total_a_year and first_year; a part nobody typed is "not recorded (unknown, not zero)" and one
+    that can't be priced "not valued"), comp (exactly what was typed with set_comp), negotiation (what was asked
+    and offered; nothing else of a negotiation is kept), fit, likelihood (the person's own estimate, set with
+    set_comp only when they say it), health (only what was kept with set_company_health, its not_recorded naming
+    the rest; stale means research it again), known_there (people the person knows at the company: their job
+    title, not their part in this hiring), pay_estimate (only a guess: say so and give its basis) and
+    not_recorded: what the records don't hold for it. not_kept says what jobwatch never keeps. Say each
+    not-recorded thing is not recorded; never fill one in from the stage, a note or what is usual.
+    versus_offer: each one's total a year against each offer's, the difference worked out: quote it rather than
+    redo the sums. health_versus_offer: each company's kept health set against each offer's company, fact by fact
+    (and which facts only one has): compare companies on these alone. best: the highest in posted pay, base,
+    offered, total a year and fit. suggestion ranks them by rules (career value, pay against the base target, fit,
+    company health; never the stage) with each part and a reason; a part in assumed was scored by the default 50
+    ("not found, default 50 assumed") and fill says what would replace it.
+    timing: a notice when two live processes decide more than 14 days apart; pass it on in its words. Use it when
+    the person asks how their opportunities compare; for one application's status use list_applications."""
     cfg, store = _open()
     try:
         try:
@@ -962,11 +957,7 @@ def get_comps(
         except (KeyError, ValueError) as e:
             raise ToolError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
         jobs = [o for o in view["opportunities"] if o["kind"] == "job"]
-        on_rounds = timeline.summaries(store, [store.find(o["key"]) for o in jobs])
-        for o in jobs:
-            if line := on_rounds.get(o["key"]):
-                o["rounds"] = {"chip": line["chip"], "next": line["next"]}
-        return view
+        return comps.for_tool(view, timeline.summaries(store, [store.find(o["key"]) for o in jobs]))
     finally:
         store.close()
 
@@ -1199,10 +1190,12 @@ def get_company(
     jobs: each with key, title, status, posted, applied_at, closed, next_step, follow_up, due, note, package
     (what was saved: files, answers, note) and duplicate_of (see get_job); contacts: people the user knows there,
     with find_referral, a LinkedIn search for someone who could introduce them; watch: whether the company's
-    board is on the watchlist and, when it isn't, add_board (the entry and name to pass add_board) and command.
-    Closed postings never acted on are only counted (closed_unacted), so are open ones not acted on that the
-    filters leave out (left_out, with left_out_by: filter -> count) unless every_role, and the other open ones
-    not acted on are listed up to 25 (more_open). also names other companies the name matched. Returns an error
+    board is on the watchlist and, when it isn't, add_board (the entry and name to pass add_board) and command;
+    health: what was kept about the company with set_company_health (not_recorded names the rest), or a sentence
+    saying nothing is recorded about it: say so rather than describe the company from elsewhere. Closed postings
+    never acted on are only counted (closed_unacted), so are open ones not acted on that the filters leave out
+    (left_out, with left_out_by: filter -> count) unless every_role, and the other open ones not acted on are
+    listed up to 25 (more_open). also names other companies the name matched. Returns an error
     when none matches. Use it when the person names a company and you don't know which stage it's at; for one
     job's full text, fit and prep use get_job, for every application list_applications, and for all jobs of one
     status list_jobs. status limits it to jobs in those statuses, none cut (to act on them all at once, see
@@ -1213,7 +1206,7 @@ def get_company(
                                   statuses=tuple(status or ()))):
             # a ToolError, so the model reads the message: any other exception's text stays on the server
             raise ToolError(f"no tracked job is at a company matching {name!r}")
-        return v
+        return {**v, "health": comps.health_said(comps.aged(store.health(v["company"])))}
     finally:
         store.close()
 
@@ -1348,14 +1341,18 @@ def get_rounds(key: Key) -> dict:
     length (minutes), who (the people met), mode (Teams, Zoom, Phone, Onsite), outcome, note and source (next_step:
     from its next step; you: added by hand; inferred: read from the notes when the person asked). Also
     done and held counts, number (which round the next one is), next (its number), typical (how many rounds the
-    posting says there are, a hint, not confirmed) and chip (the one-line summary). Later rounds that aren't scheduled
+    posting says there are, a hint, not confirmed), chip (the one-line summary) and said (the same counted out:
+    rounds done, the next and whether it is final, how many are left or that this is not recorded; quote it rather
+    than count from the chip). Later rounds that aren't scheduled
     are never listed, and past rounds that were never recorded are not suggested: don't offer to add them
     unasked. A round is written automatically when mark_job sets a next step with a round; use set_round
     to add one that happened, correct one, record how one went, or delete one."""
     _, store = _open()
     try:
         job, rec = store.find(key)
-        return timeline.payload(store, job, rec)
+        tl = timeline.payload(store, job, rec)
+        nxt = next((r for r in tl["items"] if r["state"] == "next"), None)
+        return {"said": timeline.in_words({**tl, "next": nxt}) if tl["items"] else timeline.in_words(None), **tl}
     except KeyError as e:
         raise ToolError(str(e.args[0])) from None
     finally:

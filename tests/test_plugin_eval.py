@@ -47,7 +47,8 @@ def test_the_eval_server_answers_from_made_up_records_only(monkeypatch):
 
     assert text("fetch_jobs") == (False, "Checked 5 board(s): 14 open roles, 1 new.")
     compared = json.loads(text("get_comps")[1])["opportunities"]  # a compared process says if its next round is last
-    assert [o["rounds"]["next"]["final"] for o in compared if o["key"] == "ashby:initech:c0"] == [True]
+    assert [o["rounds"].endswith("flagged the final round; 3 rounds in all, 1 still to come")
+            for o in compared if o["key"] == "ashby:initech:c0"] == [True]
     failed, said = text("add_board", {"entry": "ashby:initech"}, "fresh")
     watchlist = Path(json.loads(said)["watchlist"])
     assert not failed and watchlist.parent.name == "world" and "jobwatch-eval-" in str(watchlist)
@@ -66,6 +67,22 @@ def test_the_plugin_under_test_never_runs_the_released_server_or_publishes(tmp_p
     args = type("Args", (), dict(model="sonnet", judge_model="sonnet", max_cost_usd=1.0, jobs=1, runs=None,
                                  keep_temp=False))
     assert "--no-publish" in runner.command(tmp_path, "seeded", tmp_path, args)
+
+
+def test_show_lists_each_failed_runs_tool_calls_and_counts_the_runs():
+    use = {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "mcp__plugin_jobwatch_jobwatch__get_comps", "input": {"stages": ["offer"]}}]}}
+    said = {"type": "user", "message": {"content": [
+        {"type": "tool_result", "content": [{"type": "text", "text": '{"opportunities": []}'}]}]}}
+    evidence = "\n".join([json.dumps(use), json.dumps(said), '{"type":"user","mess[…5 chars elided…]',
+                          json.dumps({"type": "result", "result": "Nothing to compare."})])
+    assert runner.steps_in(evidence).splitlines() == ['-> get_comps {"stages": ["offer"]}',
+                                                      '   <- {"opportunities": []}',
+                                                      '   (not JSON, 38 chars: {"type":"user","mess[…5 chars elided…])']
+    runs = [{"graders": [{"name": "grounded", "passed": False, "evidence": evidence}]}, {"graders": [{"passed": True}]}]
+    result = {"cases": [{"name": "compare-offers", "arms": {"with": runs}}]}
+    assert runner.tally(result) == ["compare-offers: 1/2 runs passed"]
+    assert runner.failures(result, steps=True)[0].endswith("--\nNothing to compare.")
 
 
 def test_every_case_has_graders_that_name_real_tools():

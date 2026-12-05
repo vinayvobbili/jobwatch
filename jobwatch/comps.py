@@ -622,6 +622,190 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
             "choices": choices(store), "suggestion": suggestion, "timing": decision_gap(rows)}
 
 
+# What no record keeps, so a comparison must say it is not recorded rather than work it out (get_comps says it once).
+NOT_KEPT = ("jobwatch keeps no offer deadline, no history of a negotiation (only what was asked and what was offered, "
+            "undated and in no order), no rounds beyond each process's rounds line, nobody's part in a hiring (the "
+            "people in known_there are the person's own connections at the company), and no company facts beyond its "
+            "health (no size, age, product or reputation): anything this result doesn't say is not recorded, and two "
+            "companies compare on a fact only where both have it.")
+# Where a yearly base came from, said beside it: a told range is not a posted one, and neither is an offer.
+BASE_FROM = {"offered": " (the offer)", "base": " (the base they told the person, not the posted pay)",
+             "posted": " (the posted pay stands in: nothing was told)"}
+UNKNOWN_PART = "not recorded (unknown, not zero)"  # a pay part nobody typed
+HEALTH_SAID = ("listing", "kind", "stage", "raised", "revenue", "headcount", "layoffs", "rating", "risk")
+HEALTH_WORDS = {"listing": "public or private", "kind": "kind of company", "stage": "stage and last round",
+                "raised": "total raised", "revenue": "revenue", "headcount": "headcount trend", "layoffs": "layoffs",
+                "rating": "employee rating", "risk": "risk"}
+
+
+def _pay_said(r: dict) -> dict | None:
+    """pay_year as words a year: each part's figure or "not given", the one-time sign-on apart, the total a year
+    and the first year. None when there is neither a posted pay nor anything a recruiter said."""
+    y, c = r["pay_year"], r["comp"]
+    if not y or (y["base"]["state"] != payyear.VALUED and not any(c.get(k) for k in ("bonus", "equity", "signon"))):
+        return None
+
+    def said(p: dict) -> str:
+        if p["state"] == payyear.NOT_GIVEN:  # nothing typed: unknown, which "not given" reads as none to a model
+            return UNKNOWN_PART
+        return p["label"] + (f" ({p['reason']})" if p["state"] == payyear.NOT_VALUED and p.get("reason") else "")
+
+    base, equity = y["base"], y["equity"]
+    unknown = [n for n, k in (("bonus", "bonus"), ("equity", "equity"), ("sign-on", "signon"))
+               if y[k]["state"] == payyear.NOT_GIVEN]
+    out = {"base": said(base) + BASE_FROM.get(base.get("from"), ""),
+           "bonus": said(y["bonus"]),
+           "equity": said(equity) + (f" ({equity['detail']})" if equity["state"] == payyear.VALUED else ""),
+           "signon": said(y["signon"]) + (", once" if y["signon"]["state"] == payyear.VALUED else ""),
+           "total_a_year": f"{y['total']['label']} ({y['total']['note']}"
+                           + (f"; {', '.join(unknown)} not recorded" if unknown else "") + ")"
+           if y["total"] else "unknown: no base recorded"}
+    if y["first_year"] and y["signon"]["state"] == payyear.VALUED:
+        out["first_year"] = f"{y['first_year']['label']} ({y['first_year']['note']})"
+    return out
+
+
+def _negotiation(comp: dict) -> str:
+    asked, offered = comp.get("asked"), comp.get("offered")
+    if not (asked or offered):
+        return "nothing recorded: no ask, offer or counter-offer"
+    got = " and ".join(x for x in (offered and f"they offered {offered}", asked and f"the person asked {asked}") if x)
+    return (f"{got}: that is all that is kept. When each was said, which came first, and whether either side moved, "
+            "countered or replied are not recorded")
+
+
+def _versus(r: dict, offer: dict) -> str | None:
+    """How one opportunity's yearly pay stands against an offer's, worked out here so the answer needs no sums, with
+    the paying side named first: "Initech pays from $20K less to $10K more a year than the Globex offer (total a year
+    $160K–$190K against $180K)". None when either has no total."""
+    def total(x: dict) -> dict | None:
+        return x["pay_year"] and x["pay_year"]["total"]
+
+    mine, theirs = total(r), total(offer)
+    if not (mine and theirs):
+        return None
+    low, high = mine["low"] - theirs["low"], mine["high"] - theirs["high"]
+    if mine["low"] != mine["high"] or theirs["low"] != theirs["high"]:  # a range: its ends against the other's
+        low, high = mine["low"] - theirs["high"], mine["high"] - theirs["low"]
+
+    def words(d: float) -> str:
+        return "the same" if not d else f"{payyear.money(abs(d))} {'more' if d > 0 else 'less'}"
+
+    gap = words(low) if low == high else f"from {words(low)} to {words(high)}"
+    return (f"{r['company']} pays {gap} a year than the {offer['company']} offer (total a year {mine['label']} "
+            f"against {theirs['label']})")
+
+
+def _health_versus(r: dict, offer: dict) -> str | None:
+    """One company's kept health facts set against the offer's company, fact by fact, so a comparison quotes only
+    what both have: "Initech against Vandelay Industries (the offer), on what both have: raised $180M against $25M;
+    headcount growing, both; ... Only Initech has revenue. Nothing about runway, burn, profit or size is kept."
+    None when it's the same company or neither has a fact."""
+    mine, theirs = r["health"] or {}, offer["health"] or {}
+    if r["company"] == offer["company"] or not any(mine.get(k) or theirs.get(k) for k in HEALTH_SAID):
+        return None
+    both, only = [], {r["company"]: [], offer["company"]: []}
+    for k in HEALTH_SAID:
+        a, b = mine.get(k), theirs.get(k)
+        if a and b:
+            both.append(f"{k} {a}, both" if a == b else f"{k} {a} against {b}")
+        elif a or b:
+            only[r["company"] if a else offer["company"]].append(HEALTH_WORDS[k])
+    said = f"{r['company']} against {offer['company']} (the offer), on what both have: {'; '.join(both) or 'nothing'}"
+    return said +"".join(f". Only {name} has {', '.join(ks)}" for name, ks in only.items() if ks) + (
+        ". Nothing about runway, burn, profit, size or growth beyond these is kept")
+
+
+def health_said(h: dict | None) -> dict | str:
+    """A company's health (aged) as a model reads it: only what was kept, with not_recorded naming each fact that
+    wasn't, or one sentence saying nothing is recorded about the company at all."""
+    if not h or not any(h.get(k) for k in HEALTH_SAID):
+        return "nothing recorded about this company: no funding, headcount, layoffs, rating or kind kept"
+    out = {k: h[k] for k in (*HEALTH_SAID, "sources", "as_of") if h.get(k)}
+    if h.get("stale"):
+        out["stale"] = f"{h['age_days']} days old: research it again" if h.get("age_days") else "no date given"
+    if gaps := [HEALTH_WORDS[k] for k in HEALTH_SAID if not h.get(k)]:
+        out["not_recorded"] = gaps
+    return out
+
+
+def _missing(r: dict) -> list[str]:
+    """What is not recorded for one opportunity, in plain words, so it is said as missing rather than filled in."""
+    c, gone = r["comp"], []
+    if r["status"] == "offer":
+        gone.append("the offer's deadline")
+    elif r["status"] in ("screening", "interviewing"):
+        gone.append("when they will decide or make an offer")
+    if not r["pay"] and not c.get("base") and not c.get("offered"):
+        gone.append("any pay figure: none posted or told" + (" (pay_estimate is only a guess)"
+                                                             if r.get("pay_estimate") else ""))
+    gone += [name for name, k in (("bonus", "bonus"), ("equity", "equity"), ("sign-on", "signon")) if not c.get(k)]
+    if not r["fit"]:
+        gone.append("a fit score")
+    if not c.get("role") and not c.get("career_note"):
+        gone.append("what the role is for a career")
+    if not c.get("likelihood"):
+        gone.append("the person's likelihood of an offer (only they can set it)")
+    if c.get("note"):
+        gone.append("when the comp note was said")
+    return gone
+
+
+def for_tool(v: dict, rounds: dict[str, dict]) -> dict:
+    """The comparison as get_comps gives it to a model: what each opportunity's records hold, in words that need no
+    working out, and what they don't hold, said plainly (not_recorded). rounds is timeline.summaries for its jobs.
+    The page's fields for drawing (choices, sort figures, the per-part numbers) are left out."""
+    rows = []
+    for r in v["opportunities"]:
+        if r["kind"] == "company":
+            rows.append({"company": r["company"], "kind": "company", "health": health_said(r["health"])})
+            continue
+        c = r["comp"]
+        follow = r["next_date_from"] == "next step"
+        row = {"key": r["key"], "company": r["company"], "title": r["title"], "status": r["status"],
+               "applied_at": r["applied_at"], "next_step": r["next_step"] or "none recorded",
+               "follow_up": r["follow_up"],
+               "next_date": r["next_date"] and (
+                   f"{r['next_date']}: " + ("the person's own follow-up reminder, not a deadline the company set"
+                                           if follow else "their next scheduled round")),
+               "rounds": timeline.in_words(rounds.get(r["key"])),
+               "posted_pay": r["pay"] or "none posted", "pay_year": _pay_said(r),
+               "comp": {k: x for k, x in c.items() if x},
+               "negotiation": _negotiation(c),
+               "fit": (f"{r['fit']['score']:.0f}/100, must-haves {r['fit']['met']}/{r['fit']['total']}"
+                       + (f"; gaps: {'; '.join(r['fit']['gaps'])}" if r["fit"]["gaps"] else "")
+                       + ("; stale: the resume changed since" if r["fit"]["stale"] else "")) if r["fit"]
+               else "not scored",
+               "likelihood": f"{c['likelihood']} (the person's own estimate)" if c.get("likelihood") else "not set",
+               "health": health_said(r["health"]),
+               "known_there": [p["name"] + (f" ({p['position']})" if p.get("position") else "")
+                               + (f", {p['why']}" if p.get("why") else "") for p in r["contacts"]],
+               "not_recorded": _missing(r)}
+        for name in ("posted_as", "staffing", "agency", "lca_pay", "glassdoor_url"):
+            if r.get(name):
+                row[name] = r[name]
+        if guess := r.get("pay_estimate"):
+            row["pay_estimate"] = {k: guess[k] for k in ("estimate", "basis", "label", "detail")}
+        rows.append(row)
+    s = v["suggestion"]
+    ranking = [{"key": x["key"], "company": x["company"], "total": x["total"], "reason": x["reason"],
+                "parts": [part_text(k, p) for k, p in x["parts"].items()],
+                **({"assumed": x["assumed"], "fill": [f["what"] for f in x["fill"]]} if x["assumed"] else {})}
+               for x in s["ranking"]]
+    jobs = [r for r in v["opportunities"] if r["kind"] == "job"]
+    offers = [o for o in jobs if o["status"] == "offer"]
+    versus = [line for offer in offers for r in jobs if r is not offer and (line := _versus(r, offer))]
+    health_versus = list(dict.fromkeys(line for offer in offers for r in v["opportunities"]  # once per company
+                                       if (line := _health_versus(r, offer))))
+    return {"today": v["today"], "stages": v["stages"], "not_kept": NOT_KEPT, "opportunities": rows,
+            **({"versus_offer": versus} if versus else {}),
+            **({"health_versus_offer": health_versus} if health_versus else {}),
+            "best": {k: keys for k, keys in v["best"].items() if keys},
+            "suggestion": {"weights": {k: round(w, 2) for k, w in s["weights"].items()}, "target": s["target"],
+                           "ranking": ranking},
+            **({"timing": v["timing"]["line"]} if v["timing"] else {})}
+
+
 def text(v: dict) -> str:
     """The same comparison for the terminal: one block per opportunity, in the suggestion's order, with * after the
     highest in a row. What is worth to you comes first; where each stands (stage, dates, your likelihood) is a

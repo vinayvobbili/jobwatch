@@ -7,6 +7,8 @@ scripts/plugin_eval_server.py (made-up records in a throwaway folder, canned boa
     python scripts/plugin_eval.py --case 'never-*' --runs 3
     python scripts/plugin_eval.py list                     # the cases, without running them
     python scripts/plugin_eval.py show evals/plugin/results/<time>/seeded/result.json   # what failed, in full
+    python scripts/plugin_eval.py show <result.json> --case compare-offers --steps     # with its tool calls
+    python scripts/plugin_eval.py why <result.json> --case compare-offers   # a judge's reasons (calls the model)
     python scripts/plugin_eval.py call list_applications   # one tool on a fresh seeded world, no model
     python scripts/plugin_eval.py call get_job '{"key": "ashby:initech:c0"}'
 
@@ -108,13 +110,85 @@ def answer_in(evidence: str) -> str:
     return evidence
 
 
-def failures(result: dict, pattern: str = "*") -> list[str]:
-    """Each failed grader of the matching cases, with the answer an LLM grader judged."""
+def steps_in(evidence: str, width: int = 300) -> str:
+    """The tool calls in a transcript (JSON lines), one per line with its arguments, each followed by the start of
+    what the tool answered: to see which tool result an answer's claim came from, or that none did."""
+    lines, broken = [], 0
+    for line in evidence.splitlines():
+        try:
+            found = json.loads(line)
+        except ValueError:
+            broken += bool(line.strip())
+            if line.strip():
+                lines.append(f"   (not JSON, {len(line)} chars: {line[:width]})")
+            continue
+        content = found.get("message", {}).get("content") if isinstance(found, dict) else None
+        for part in content if isinstance(content, list) else []:
+            if part.get("type") == "tool_use":
+                name = str(part.get("name", "")).rpartition("__")[2] or part.get("name")
+                lines.append(f"-> {name} {json.dumps(part.get('input', {}))}")
+            elif part.get("type") == "tool_result":
+                said = part.get("content", "")
+                if isinstance(said, list):
+                    said = " ".join(str(c.get("text", "")) for c in said if isinstance(c, dict))
+                lines.append(f"   <- {' '.join(str(said).split())[:width]}")
+    return "\n".join(lines)
+
+
+def failures(result: dict, pattern: str = "*", steps: bool = False) -> list[str]:
+    """Each failed grader of the matching cases, with the answer an LLM grader judged (and, with steps, the tool
+    calls that led to it)."""
     return [f"== {case['name']} / {grader.get('name')}: {grader.get('explanation', '')}\n"
-            f"{answer_in(grader.get('evidence', ''))}"
+            + (f"{steps_in(grader.get('evidence', ''))}\n--\n" if steps else "")
+            + answer_in(grader.get("evidence", ""))
             for case in result.get("cases", []) if fnmatch.fnmatch(case["name"], pattern)
             for run in case.get("arms", {}).get("with", [])
             for grader in run.get("graders", []) if grader.get("passed") is False]
+
+
+def why_prompt(criteria: str, evidence: str) -> str:
+    """Ask a judge to show its working on one failed run: what `claude plugin eval` keeps of a verdict is the votes,
+    not the reasons, and a reason is what says whether the answer or the grader was wrong."""
+    return ("An AI assistant's run was graded FAIL against these criteria:\n\n" + criteria.strip() + "\n\n"
+            "Its transcript as the grader saw it (JSON lines; tool results are what the assistant was given):\n\n"
+            + evidence + "\n\nList each claim in the final answer that breaks the criteria, one per line: quote the "
+            "answer's words, name the rule it breaks, and quote the tool result that contradicts it or say that no "
+            "tool result holds it. Then list any claim a strict grader might flag that a tool result does hold, with "
+            "that line. End with PASS or FAIL.")
+
+
+def why(result: dict, pattern: str, model: str) -> list[str]:
+    """A judge's reasons for each failed LLM grader of the matching cases, asked again on the same transcript
+    (calls the model on the Claude Code login, with no tools and no MCP servers)."""
+    out = []
+    for case in result.get("cases", []):
+        if not fnmatch.fnmatch(case["name"], pattern):
+            continue
+        judged = {g["name"]: g.get("config", {}).get("criteria") or g.get("graderMarkdown", "")
+                  for g in case.get("graders", []) if g.get("type") == "llm"}
+        for run in case.get("arms", {}).get("with", []):
+            for grader in run.get("graders", []):
+                if grader.get("passed") is False and grader.get("evidence") and grader.get("name") in judged:
+                    criteria = judged[grader["name"]]
+                    with tempfile.TemporaryDirectory(prefix="jobwatch-why-") as tmp:
+                        done = subprocess.run(["claude", "-p", "--model", model, "--tools", "", "--strict-mcp-config",
+                                               "--no-session-persistence"], input=why_prompt(criteria,
+                                                                                             grader["evidence"]),
+                                              capture_output=True, text=True, cwd=tmp)
+                    out.append(f"== {case['name']} / {grader.get('name')}\n{done.stdout.strip() or done.stderr}")
+    return out
+
+
+def tally(result: dict, pattern: str = "*") -> list[str]:
+    """Per matching case: how many of its runs passed every grader, out of how many ran."""
+    lines = []
+    for case in result.get("cases", []):
+        if fnmatch.fnmatch(case["name"], pattern):
+            runs = case.get("arms", {}).get("with", [])
+            passed = sum(all(g.get("passed") is not False for g in run.get("graders", [])) and not run.get("error")
+                         for run in runs)
+            lines.append(f"{case['name']}: {passed}/{len(runs)} runs passed")
+    return lines
 
 
 def run_suite(args: argparse.Namespace) -> int:
@@ -182,8 +256,8 @@ def call(tool: str, arguments: dict, world: str = "seeded", python: str = sys.ex
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", nargs="?", choices=("run", "list", "call", "show"), default="run")
-    parser.add_argument("tool", nargs="?", help="call: the tool's name; show: a run's result.json")
+    parser.add_argument("what", nargs="?", choices=("run", "list", "call", "show", "why"), default="run")
+    parser.add_argument("tool", nargs="?", help="call: the tool's name; show, why: a run's result.json")
     parser.add_argument("arguments", nargs="?", default="{}", help="call: its arguments, as JSON")
     parser.add_argument("--world", choices=("seeded", "fresh"), default="seeded", help="call: which world")
     parser.add_argument("--case", help="only the cases whose name matches this glob")
@@ -195,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-cost-usd", type=float, default=8.0, help="ceiling per variant, at list price")
     parser.add_argument("--output", type=Path, help="results folder (default: evals/plugin/results/<time>)")
     parser.add_argument("--keep-temp", action="store_true", help="keep each run's transcript, to read what happened")
+    parser.add_argument("--steps", action="store_true", help="show: each failed run's tool calls before its answer")
     args = parser.parse_args(argv)
     if args.what == "list":
         print("\n".join(f"{name}  [{variant}]" for name, variant in cases().items()))
@@ -202,7 +277,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.what == "show":
         if not args.tool:
             parser.error("show needs a result.json")
-        print("\n\n".join(failures(json.loads(Path(args.tool).read_text(encoding="utf-8")), args.case or "*")))
+        result = json.loads(Path(args.tool).read_text(encoding="utf-8"))
+        print("\n\n".join(tally(result, args.case or "*") + failures(result, args.case or "*", args.steps)))
+        return 0
+    if args.what == "why":
+        if not args.tool:
+            parser.error("why needs a result.json")
+        print("\n\n".join(why(json.loads(Path(args.tool).read_text(encoding="utf-8")), args.case or "*",
+                              args.judge_model)))
         return 0
     if args.what == "call":
         if not args.tool:

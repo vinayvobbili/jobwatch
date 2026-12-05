@@ -226,9 +226,7 @@ def test_set_and_get_comps_tools(tracked, monkeypatch):
     mcp.set_comp("globex", note="")
     v = mcp.get_comps()
     assert [o["company"] for o in v["opportunities"]] == ["Acme", "Globex", "Initech"]
-    assert v["opportunities"][1]["comp"] == {"base": "150-190K", "bonus": None, "equity": None, "signon": None,
-                                             "asked": None, "offered": None, "note": None, "role": None,
-                                             "career_note": None, "glassdoor": None, "likelihood": None}
+    assert v["opportunities"][1]["comp"] == {"base": "150-190K"}  # only what was typed: the cleared note is gone
     assert len(mcp.get_comps(stages=["applied"])["opportunities"]) == 1
     assert [o["company"] for o in mcp.get_comps(keys=["umbrella"])["opportunities"]] == ["Umbrella"]
     with pytest.raises(ToolError, match="no job matches"):
@@ -244,7 +242,77 @@ def test_a_typed_in_glassdoor_figure_comes_with_its_search_link(tracked, monkeyp
     mcp.set_comp("globex", glassdoor="150-190K")
     rows = {o["company"]: o for o in mcp.get_comps()["opportunities"]}
     assert rows["Globex"]["glassdoor_url"].startswith("https://www.glassdoor.com/Search/results.htm?keyword=Globex%20")
-    assert rows["Acme"]["glassdoor_url"] is None  # nothing typed in: nothing to check
+    assert "glassdoor_url" not in rows["Acme"]  # nothing typed in: nothing to check
+
+
+# -- what get_comps tells a model: each fact the records hold, and each they don't, said plainly (no inventing)
+
+def test_an_offer_says_its_deadline_and_negotiation_steps_are_not_recorded(tracked, monkeypatch):
+    mcp = pytest.importorskip("jobwatch.mcp_server")
+    monkeypatch.setenv("JOBWATCH_CONFIG", str(tracked))
+    store = Store(config.load(tracked).state)
+    store.track("manual:initech:ml-engineer", next_step="Decide on the offer", follow_up="+3")
+    store.close()
+    mcp.set_comp("initech", base="180K", asked="190K", offered="180K", signon="15K", note="Their usual band")
+    rows = {o["company"]: o for o in mcp.get_comps()["opportunities"]}
+    offer, acme = rows["Initech"], rows["Acme"]
+    assert offer["next_date"].endswith(": the person's own follow-up reminder, not a deadline the company set")
+    assert offer["negotiation"] == ("they offered 180K and the person asked 190K: that is all that is kept. When each "
+                                    "was said, which came first, and whether either side moved, countered or replied "
+                                    "are not recorded")
+    assert acme["negotiation"] == "nothing recorded: no ask, offer or counter-offer"
+    assert {"the offer's deadline", "bonus", "equity", "when the comp note was said"} <= set(offer["not_recorded"])
+    assert "the offer's deadline" not in acme["not_recorded"]  # only an offer has one to miss
+    assert "when they will decide or make an offer" in acme["not_recorded"]
+    assert offer["pay_year"]["signon"] == "$15K, once" and offer["pay_year"]["bonus"] == comps.UNKNOWN_PART
+    assert offer["pay_year"]["total_a_year"] == "$180K (base; bonus, equity not recorded)"  # unknown, never none
+    assert offer["pay_year"]["base"] == "$180K (the offer)" and acme["posted_pay"] == "$170K–$210K"
+    assert acme["pay_year"]["base"] == "$170K–$210K (the posted pay stands in: nothing was told)"
+    v = mcp.get_comps()
+    assert "no offer deadline" in v["not_kept"]
+    assert v["versus_offer"] == [  # worked out, the paying side named first, so no answer redoes (or flips) the sums
+        "Acme pays from $10K less to $30K more a year than the Initech offer (total a year $170K–$210K against $180K)",
+        "Globex pays from $20K less to $10K more a year than the Initech offer (total a year $160K–$190K against "
+        "$180K)"]
+
+
+def test_rounds_are_counted_out_and_an_unknown_count_is_said(tracked, monkeypatch):
+    mcp = pytest.importorskip("jobwatch.mcp_server")
+    monkeypatch.setenv("JOBWATCH_CONFIG", str(tracked))
+    store = Store(config.load(tracked).state)
+    ahead = date.fromordinal(date.today().toordinal() + 3).isoformat()
+    for key in ("manual:acme:platform-engineer", "manual:globex:data-lead"):
+        store.add_round(key, kind="recruiter_screen", state="done", day="2026-10-05")
+        store.add_round(key, kind="panel", day=ahead, time="10:00", final="acme" in key)
+    store.close()
+    rows = {o["company"]: o for o in mcp.get_comps()["opportunities"]}
+    assert rows["Acme"]["rounds"] == (f"1 round done; next: Panel / onsite loop on {ahead} 10:00, flagged the final "
+                                      "round; 2 rounds in all, 1 still to come")
+    assert rows["Globex"]["rounds"].endswith("how many rounds are left is not recorded: none is flagged final")
+    assert rows["Initech"]["rounds"] == "no interview rounds recorded"
+
+
+def test_company_facts_are_only_those_kept_and_the_rest_named_missing(tracked, monkeypatch):
+    mcp = pytest.importorskip("jobwatch.mcp_server")
+    monkeypatch.setenv("JOBWATCH_CONFIG", str(tracked))
+    mcp.set_company_health("acme", listing="private", stage="Series A, $20M, 2025", layoffs="none")
+    rows = {o["company"]: o for o in mcp.get_comps()["opportunities"]}
+    acme = rows["Acme"]["health"]
+    assert (acme["stage"], acme["layoffs"]) == ("Series A, $20M, 2025", "none") and "revenue" not in acme
+    assert {"revenue", "headcount trend", "employee rating"} <= set(acme["not_recorded"])
+    nothing = "nothing recorded about this company: no funding, headcount, layoffs, rating or kind kept"
+    assert rows["Globex"]["health"] == nothing
+    assert mcp.get_company("globex")["health"] == nothing  # get_company says the same
+    assert mcp.get_company("acme")["health"]["stage"] == "Series A, $20M, 2025"
+    assert mcp.get_comps()["health_versus_offer"][0].startswith(  # nothing kept for the offer's company, said so
+        "Acme against Initech (the offer), on what both have: nothing. Only Acme has public or private, stage")
+    mcp.set_company_health("initech", listing="private", layoffs="none", rating="4.1")
+    assert mcp.get_comps()["health_versus_offer"] == [  # fact by fact, so no answer compares on one side's fact
+        "Acme against Initech (the offer), on what both have: listing private, both; layoffs none, both. Only Acme has "
+        "stage and last round. Only Initech has employee rating. Nothing about runway, burn, profit, size or growth "
+        "beyond these is kept",
+        "Globex against Initech (the offer), on what both have: nothing. Only Initech has public or private, layoffs, "
+        "employee rating. Nothing about runway, burn, profit, size or growth beyond these is kept"]
 
 
 # -- company health, the company-only columns and the suggestion

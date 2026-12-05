@@ -29,7 +29,11 @@ jobwatch health "Acme" --kind tech --listing private --stage "Series B, $50M, 20
 
 A field you leave out stays; `''` clears it; `--clear` forgets all of a job's or company's. Health older than
 90 days (or with no date) is marked stale. Over MCP the tools are `set_comp`, `set_company_health` and
-`get_comps`.
+`get_comps`. `get_comps` gives Claude each fact in words that need no working out (rounds done and left, where a
+base came from, each offer's yearly total against the others) and names what your records don't hold, such as an
+offer's deadline, the steps of a negotiation or a company's size, so Claude says those are unknown instead of
+guessing them. Still check by hand what it can't know: an offer's real deadline, its equity terms, and anything said
+on a call you didn't record.
 
 ## Pay by the year
 

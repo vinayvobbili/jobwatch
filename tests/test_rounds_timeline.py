@@ -856,6 +856,12 @@ def test_get_and_set_round(watchlist, monkeypatch):
     assert done["items"][0]["who"] == "Sam Ortiz" and done["chip"].startswith("Round 2 of ?")
     [listed] = [a for a in mcp.list_applications() if a["key"].endswith("field-engineer")]
     assert listed["rounds"]["dots"] == ["done", "next"]
+    # counted out for a model, so a "Round 2 of ?" is never read as rounds left or done
+    unknown = "how many rounds are left is not recorded: none is flagged final"
+    assert listed["rounds"]["said"].startswith("1 round done; next: Recruiter screen on ")
+    assert listed["rounds"]["said"].endswith(unknown) and mcp.get_rounds("initech")["said"] == listed["rounds"]["said"]
+    mcp.set_round("initech", "edit", done["items"][1]["id"], final=True)
+    assert mcp.get_rounds("initech")["said"].endswith(", flagged the final round; 2 rounds in all, 1 still to come")
     with pytest.raises(mcp.ToolError, match="needs the round's id"):
         mcp.set_round("initech", "delete")
     with pytest.raises(mcp.ToolError, match="round must be"):

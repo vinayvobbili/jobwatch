@@ -16,6 +16,15 @@
 - Fixed: **Claude recorded a pasted status email without asking** when told "update my tracker". The server's
   instructions, the tool and the skill now say to show the change and wait for your yes.
 - The `get_comps` tool now gives each process's next interview round, and whether it is the last.
+- Fixed: **Claude comparing offers stated things the records don't hold**: a negotiation that "moved", "3 of 3
+  rounds done", a follow-up day read as the company's deadline, "no equity" for equity nobody typed, a company
+  called smaller or faster-growing. `get_comps` now says each fact in words that need no working out (rounds done
+  and left, where a base came from, each offer's yearly total against the others with the difference worked out,
+  each company's kept health against the offer's company fact by fact)
+  and names what isn't recorded (`not_recorded`, `not_kept`, "not recorded (unknown, not zero)"); it is also about
+  a fifth of its old size. `get_company` gives the company's health, or says nothing is recorded about it, and
+  `get_rounds` and `list_applications` count the rounds out too. `scripts/plugin_eval.py show --steps` lists a
+  failed run's tool calls and `why` asks a judge for its reasons.
 - Fixed: **a plain install (no `jobwatch[score]`) left fit scores blank without saying why**, and a digest with
   `scoring.top` set stopped with an error instead of listing the jobs. Today, the digest, `jobwatch unscored` and
   `jobwatch init` now say how to add the scoring add-on, with pip or uv.

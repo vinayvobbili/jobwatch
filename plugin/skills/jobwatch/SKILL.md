@@ -118,8 +118,11 @@ exactly what was sent.
 - `get_comps`: the live opportunities (or any jobs and companies you name) side by side, with a rule-based
   suggestion (value only: the interview stage never changes it); explain its reasons and say what is missing. Its
   `timing` says when two live processes decide more than 14 days apart: pass it on. An opportunity's `rounds` says
-  which round is next and whether it is the last: without that, don't guess how close an offer is. A follow-up day
-  is the user's reminder, not a company's deadline. `set_comp` takes the user's own
+  which round is next and how many are left, or that this is not recorded: then don't guess how close an offer is.
+  A follow-up day is the user's reminder, not a company's deadline. Each opportunity's `not_recorded` (and the
+  result's `not_kept`) names what the records don't hold, such as an offer deadline, negotiation steps or company
+  facts: say those are not recorded rather than fill them in, and mark any judgement of your own as yours. Quote
+  `versus_offer` for pay gaps and `health_versus_offer` for company facts rather than working them out. `set_comp` takes the user's own
   `likelihood` (low, medium, high) of an offer only when they say it: never guess one. It keeps what a recruiter said about pay
   (base, bonus, equity, asked, offered) as the user tells you, and the job's `role` (`product` builds the company's
   own product, `customer` is forward-deployed or customer-facing, `internal` builds internal tools) with a
