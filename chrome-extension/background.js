@@ -595,7 +595,7 @@ async function readPosting(msg, sender) {
   if (!id) throw new Expected("This isn't a LinkedIn or Indeed job page.");
   const text = String(msg.text || '');
   if (text.length < 200) throw new Expected("This page doesn't show a job posting's text.");
-  const body = { [site]: id, company: msg.company, title: msg.title, text, closed: !!msg.closed, closed_text: String(msg.closed_text || '').slice(0, 200) };
+  const body = { [site]: id, company: msg.company, title: msg.title, text, closed: !!msg.closed, closed_text: String(msg.closed_text || '').slice(0, 200), ...JWRead.cardFields(msg) };
   let r;
   try {
     r = await api('/ext/posting', { method: 'POST', body, settings, timeout: POSTING_TIMEOUT_MS, slow: POSTING_SLOW });

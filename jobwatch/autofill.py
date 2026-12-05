@@ -547,10 +547,16 @@ def posting(cfg: Config, store: Store, body: dict, get=None) -> dict:
     never read. `said` tells what happened; `where` is the page's tab the job is on. `closed`: the page said the
     posting is closed, which marks the job closed whatever its status or text (`closed` in the answer, and `said`).
     `closed` false (Read posting found no closed banner) on the job's own page, by its id, reopens a job marked
-    closed: the site shows it taking applications, which is as positive as the banner was."""
+    closed: the site shows it taking applications, which is as positive as the banner was. `pay` and `posted`: the
+    pay chip and posted age the site's page shows under the title ("$150K/yr", "2 weeks ago"), kept where the job has
+    none (a stated or a board's figure is never changed)."""
     got = _posting(cfg, store, body, get)
     gone = got.pop("gone", "")  # what reading the posting itself showed (a 404 or 410, a page that says so)
     site = filltext.SITES["indeed" if not body.get("linkedin") and body.get("indeed") else "linkedin"]
+    if shown := filltext.keep_card(store, got["key"], str(body.get("pay") or "")[:80],
+                                   str(body.get("posted") or "")[:60],
+                                   f"the {site} page you had open, by the browser extension"):
+        got["said"] += f"; set {' and '.join(shown)}"
     # the extension's own report, or a closed notice on a line of its own in the text it sent (an older extension, or a
     # page whose top card the reader missed, still gets the job marked and not scored)
     said = str(body.get("closed_text") or "").strip()[:200] if body.get("closed") is True else ""

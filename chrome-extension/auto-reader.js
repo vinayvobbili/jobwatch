@@ -254,7 +254,7 @@ export function onPosting(msg, sender) {
       throw new ApiError("This page doesn't show the job's posting.");
     }
     const body = { [site]: id, company: msg.company, title: msg.title, text, closed: !!msg.closed,
-      closed_text: String(msg.closed_text || '').slice(0, 200), auto: true };
+      closed_text: String(msg.closed_text || '').slice(0, 200), auto: true, ...JWRead.cardFields(msg) };
     let r;
     try {
       r = await api('/ext/posting', { method: 'POST', body, settings: await getSettings(), timeout: POSTING_TIMEOUT_MS });

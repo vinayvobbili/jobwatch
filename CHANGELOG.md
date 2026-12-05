@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: **a LinkedIn job read in your browser lost the pay and posted age its page shows**, so it said "pay unknown"
+  and "date unknown". Read posting now sends both (extension 0.14.3), and a job-list import or alert email keeps them
+  when its card shows them, a single figure ("$150K/yr") included. They fill gaps only, the date is shown as
+  approximate, and the company's own board replaces both. `jobwatch card-facts` sets them by hand, and `--gaps`
+  counts the LinkedIn jobs still missing them.
 - Fixed: `jobwatch ats` counted a name spelled out before its acronym twice ("Agent Development Kit (ADK)" gave "ADK"
   and a bare "Development Kit", which as a gap then matched any other kit). The acronym is the one keyword now.
 - Changed: **the tabs follow the job hunt, each with its own icon**: Today, Queue, Applications and Interviews, then

@@ -52,7 +52,7 @@ sites show a posting only to a signed-in browser. When you press **Read posting*
 opens that job's page in a new tab with `#jobwatch-read` added to its address. The extension reads a LinkedIn or Indeed page
 only when its address ends that way, which only that button adds (on every other page of those sites the script does nothing).
 On that page it reads the job's description (its text, without the rest of the page), the job's title and company as the
-page shows them, and whether the site says the posting is closed (LinkedIn's "no longer accepting applications", Indeed's "expired"). It gives them, with the job's number from the
+page shows them, on LinkedIn the pay and how long ago the job was posted as shown above the description, and whether the site says the posting is closed (LinkedIn's "no longer accepting applications", Indeed's "expired"). It gives them, with the job's number from the
 address, to your own jobwatch, shows a small banner on the page, and closes the tab. Nothing else on the page is read, nothing
 is kept by the extension, and it never clicks anything. If the page asks you to sign in or shows a captcha, the banner says so and
 nothing is sent. So that this tab opens behind the page you are on, a small script also runs on addresses of your own computer
@@ -62,7 +62,7 @@ that page, and the extension answers only your own jobwatch.
 **Reading postings by itself (off by default):** if you turn on **Read postings automatically** in your own jobwatch's Settings
 (and have not turned it off in the extension), the extension does what Read posting does without your pressing the button, for
 jobs your jobwatch picks (it asks your jobwatch for the next one). It opens that LinkedIn or Indeed job in a tab behind your
-others, reads the same things (the description, title, company and whether the posting is closed), gives them to your own
+others, reads the same things (the description, title, company, pay, posted age and whether the posting is closed), gives them to your own
 jobwatch and closes the tab. It is slow and small by design: one job at a time, a random pause of 2 to 3 minutes, at most 25 a day
 for each site and 50 a day in all, only while you are not using LinkedIn or Indeed, and it stops for the day at the first sign of
 trouble. It never signs in, scrolls, clicks or follows a link. Nothing is sent to the developer or a third party and there is no

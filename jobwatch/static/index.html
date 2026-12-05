@@ -5890,9 +5890,10 @@ function showError(where, err) {
   where.replaceChildren(h("div", { class: "card error" }, String(err.message || err)));
 }
 
-function age(days) {
+// approx: worked out from a job site's "2 weeks ago", not a date the posting gives
+function age(days, approx) {
   if (days === null || days === undefined) return "";
-  return days === 0 ? "posted today" : `posted ${days}d ago`;
+  return days === 0 ? "posted today" : `posted ${approx ? "about " : ""}${days}d ago`;
 }
 // The youngest a posting can be, in days: its age, or for one with no posting date the whole days since jobwatch
 // first saw it (`ingested`): it can't have been posted after that. Posted within goes by this (Job.least_age_days).
@@ -7276,7 +7277,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
   const meta = [h("b", { class: "co", title: `See everything at ${job.company}`, role: "link", tabindex: 0,
     onclick: () => openCompany(job.company),
     onkeydown: e => { if (e.key === "Enter") openCompany(job.company); } }, job.company), placeItem(job.locations),
-    age(job.age_days) ? h("span", { class: "posted", title: age(job.age_days) }, age(job.age_days).replace(/^posted /, "")) : undated(job),
+    age(job.age_days) ? h("span", { class: "posted", title: age(job.age_days, job.posted_approx) }, age(job.age_days, job.posted_approx).replace(/^posted /, "")) : undated(job),
     postedAs(job), altLink(job)]
     .filter(Boolean);
   // The title always leads its line, at the same spot on every card (muscle memory): the chips (the company page's stage,
@@ -8671,7 +8672,7 @@ function openTriage(opener) {
   const card = job => {
     const done = st.done.get(job.key), info = st.info.get(job.key), sep = () => h("span", { class: "sep" }, "·");
     const meta = [h("b", { class: "co" }, job.company), placeItem(job.locations),
-      age(job.age_days) ? h("span", { class: "posted" }, age(job.age_days).replace(/^posted /, "")) : undated(job)].filter(Boolean);
+      age(job.age_days) ? h("span", { class: "posted" }, age(job.age_days, job.posted_approx).replace(/^posted /, "")) : undated(job)].filter(Boolean);
     const tags = [job.status === "new" ? h("span", { class: "badge new" }, "new") : null, closedBadge(job),
       dupeBadge(job.duplicate_of), staffingBadge(job)].filter(Boolean);
     const ways = (job.where || []).map(w => TRIAGE_WHERE[w]).filter(Boolean);
@@ -11146,7 +11147,7 @@ async function openHidden(kind) {
       h("div", { class: "hidden-list", style: "margin-top:10px" }, d.jobs.map(j => h("div", { class: "list-item" },
         h("div", { style: "flex:1;min-width:0" }, link(j.url, j.title, "title"),
           h("div", { class: "meta" }, h("b", {}, j.company),
-            [j.locations.slice(0, 3).join("; "), j.pay ? h("span", { class: payClass("pay", j.pay) }, j.pay) : null, age(j.age_days)]
+            [j.locations.slice(0, 3).join("; "), j.pay ? h("span", { class: payClass("pay", j.pay) }, j.pay) : null, age(j.age_days, j.posted_approx)]
               .filter(Boolean).map(x => [h("span", { class: "sep" }, "·"), x]))),
         h("span", { class: "chip why" }, j.why)))),
       d.more ? h("p", { class: "small muted" }, `and ${d.more.toLocaleString()} more, newest shown first`) : null);

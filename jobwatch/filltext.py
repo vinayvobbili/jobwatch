@@ -20,12 +20,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from urllib.parse import urlparse
 
-from . import alerts, closed_phrases, sources
+from . import alerts, closed_phrases, pagecard, sources
 from .models import Job
 from .store import MANUAL, Store
-from .text import without_site_chrome
+from .text import parse_pay, without_site_chrome
 
 SITES = {"linkedin": "LinkedIn", "indeed": "Indeed"}
 STATUSES = ("new", "shown", "queued")  # the jobs one is about to look at or apply to
@@ -62,6 +63,8 @@ class PagePosting:
     text: str
     closed: bool = False  # the site says it's not taking applications any more
     notice: str = ""  # its words ("No longer accepting applications")
+    pay: str = ""  # LinkedIn's pay chip under the title, and how old it says the posting is (pagecard.top_card)
+    posted: str = ""
 
 
 def browser_site(url: str) -> str:
@@ -89,7 +92,8 @@ def posting_from_page(site: str, page_text: str) -> PagePosting:
         text = without_site_chrome((rest[:e.start()] if e else rest).strip())
         if len(text) >= MIN_TEXT:
             said = closed_phrases.notice_in(page_text[:s.start()])  # the top card: everything above the description
-            return PagePosting(site, with_pay(site, page_text[:s.start()], text), bool(said), said)
+            card = pagecard.top_card(page_text[:s.start()]) if site == "linkedin" else ("", "")
+            return PagePosting(site, with_pay(site, page_text[:s.start()], text), bool(said), said, *card)
     if said := closed_phrases.gone(page_text):
         raise PageError(f"{SITES[site]} no longer has the posting: its page says \"{said.rstrip('. ')}\"")
     for pattern, why in _WALL:
@@ -199,8 +203,46 @@ def save_page_posting(store: Store, key: str, read: PagePosting):
         store.log("mail", f"Read the posting text of {job.display_company}: {job.title} from the "
                   f"{SITES[read.site]} page in the browser", jobs=[key])
     store.add_note(key, f"Posting text read from the {SITES[read.site]} page, in the person's own browser")
+    keep_card(store, key, read.pay, read.posted, f"the {SITES[read.site]} page, in the person's own browser")
     if read.closed:
         mark_closed(store, key, SITES[read.site])
+
+
+def keep_card(store: Store, key: str, pay: str, posted: str, where: str,
+              at: datetime | None = None) -> list[str]:
+    """Keep a page's pay chip and posted age ("2 weeks ago", counted back from `at`, default now) on the job, where
+    it has none (Store.fill_card_facts). Words that aren't a pay or an age are ignored."""
+    return store.fill_card_facts(key, pagecard.card_pay(pay),
+                                 pagecard.posted_ago(posted, at or datetime.now(UTC)), where)
+
+
+def from_linkedin(job: Job, rec: dict) -> bool:
+    """Whether a job added by hand or from an alert or a list came from LinkedIn: how it came in, or its links."""
+    return job.source == MANUAL and (str(rec.get("via") or "").startswith("linkedin")
+                                     or "linkedin" in (browser_site(job.url), browser_site(rec.get("alert_url"))))
+
+
+def card_gaps(store: Store) -> str:
+    """The open LinkedIn jobs with no posted pay or no posted date, counted by what could fill them without opening
+    each page, and the queued ones listed. Read-only."""
+    jobs = [(j, r) for j, r in store.iter_jobs() if from_linkedin(j, r)]
+    no_pay = [(j, r) for j, r in jobs if j.salary_min is None]
+    no_date = [(j, r) for j, r in jobs if not j.posted]
+    stated = sum(bool(parse_pay(j.description)) for j, _ in no_pay)
+    read = sum(bool(j.description.strip()) for j, _ in no_pay)
+    out = [f"Open LinkedIn jobs (found nowhere better): {len(jobs)}",
+           f"  no posted pay: {len(no_pay)} ({read} with posting text already, {len(no_pay) - read} with none yet)",
+           f"    stated in the saved text (`jobwatch text-gaps --apply` sets it): {stated}",
+           f"  no posted date: {len(no_date)}",
+           f"  neither: {sum(j.salary_min is None and not j.posted for j, _ in jobs)}",
+           f"  have a pay: {len(jobs) - len(no_pay)}; have a date: {len(jobs) - len(no_date)}"]
+    queued = [j for j, r in jobs if r["status"] == "queued" and (j.salary_min is None or not j.posted)]
+    if queued:
+        out.append(f"Queued with a gap ({len(queued)}):")
+        for j in queued:
+            missing = " and ".join(w for w, gap in (("pay", j.salary_min is None), ("date", not j.posted)) if gap)
+            out.append(f"  {j.display_company}: {j.title}  (no {missing})\n    {j.key}")
+    return "\n".join(out)
 
 
 def mark_closed(store: Store, key: str, site: str) -> bool:

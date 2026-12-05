@@ -76,6 +76,7 @@ from . import (
     offices,
     origin,
     outreach,
+    pagecard,
     pagetrim,
     paysources,
     portals,
@@ -147,6 +148,7 @@ from .store import (
     HEALTH_FIELDS,
     LIKELIHOODS,
     LISTINGS,
+    MANUAL,
     ROLES,
     STAGES,
     STATUSES,
@@ -903,6 +905,35 @@ def cmd_place(args, cfg, store):
     if not args.key or args.apply:
         raise ValueError("give a job's key (--apply goes with --alert-tags)")
     print(setplace.set_place(store, args.key, args.places, args.remote, args.reason))
+
+
+def cmd_card_facts(args, cfg, store):
+    """`card-facts KEY --pay "$150K/yr" --posted "2 weeks ago"`: keep the pay chip and posted age a job site shows
+    beside a posting, typed as the site writes them. They fill gaps only, and a company board read later replaces
+    them (pagecard). --as-of DAY: the day the site said them. --gaps: count the LinkedIn jobs missing them."""
+    if args.gaps:
+        if args.key or args.pay or args.posted or args.as_of:
+            raise ValueError("--gaps takes nothing else")
+        print(filltext.card_gaps(store))
+        return
+    if not args.key or not (args.pay or args.posted):
+        raise ValueError("give a job's key and --pay or --posted (or --gaps alone)")
+    job = store.find(args.key)[0]
+    if job.source != MANUAL:
+        raise ValueError(f"{job.key} is read from its company's board; its pay and date come from there")
+    if args.pay and not pagecard.card_pay(args.pay):
+        raise ValueError(f'not a pay chip: "{args.pay}" (write it as the site does: "$150K/yr", "$50/hr - $60/hr")')
+    if args.posted and not pagecard.is_age(args.posted):
+        raise ValueError(f'not a posted age: "{args.posted}" (write it as the site does: "2 weeks ago")')
+    at = datetime.fromisoformat(args.as_of).replace(hour=12, tzinfo=UTC) if args.as_of else None
+    said = filltext.keep_card(store, job.key, args.pay or "", args.posted or "",
+                              "the job site's page, entered by hand", at)
+    if said:
+        print(f"{job.key}: set {' and '.join(said)}")
+        return
+    job = store.find(job.key)[0]
+    posted = f"{job.posted:%Y-%m-%d}" if job.posted else "none"
+    print(f"{job.key}: left as it is (posted pay {job.pay() or 'unknown'}, posted date {posted})")
 
 
 def cmd_repay(args, cfg, store):
@@ -3607,6 +3638,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--clear", action="store_true", help="undo it: the staffing firm is the company again and the "
                    "via is taken off the title")
     p.set_defaults(func=cmd_client)
+
+    p = sub.add_parser("card-facts", help="keep the pay and posted age a job site shows beside a posting, or count "
+                       "the LinkedIn jobs missing them")
+    p.add_argument("key", nargs="?", help="the job's key, posting id or company")
+    p.add_argument("--pay", metavar="WORDS", help='the pay chip as the site writes it: "$150K/yr", "$50/hr - $60/hr"')
+    p.add_argument("--posted", metavar="WORDS", help='the age as the site writes it: "2 weeks ago"')
+    p.add_argument("--as-of", dest="as_of", metavar="YYYY-MM-DD", help="the day the site said it (default: today)")
+    p.add_argument("--gaps", action="store_true", help="only count the open LinkedIn jobs missing pay or a date")
+    p.set_defaults(func=cmd_card_facts)
 
     p = sub.add_parser("repay", help="read a job's posted pay again from its saved posting text, when it has none")
     p.add_argument("key", help="the job's key, posting id or company")

@@ -94,7 +94,8 @@ job-posting markup, or the page's plain text (a hiring tool's page such as Breez
 When the page can't be read, the link is still set, the text there stays, and the command says so; it never invents
 text. When text is saved and the job has no posted pay, the pay is read from it (a range, or one figure stated as the
 base: "$180,000 annual base salary target") and the command says what it found, or that the text states none; a pay the
-job already has is never changed. `jobwatch repay KEY` does the same from the text already saved. A job with a
+job already has is never changed (but pay a job site showed beside the posting gives way to the new link's own).
+`jobwatch repay KEY` does the same from the text already saved. A job with a
 company-page text already keeps it unless you pass `--text`. The key, status, applied day,
 the notes already there, rounds, package and follow-ups never change. A link that is another tracked job's own is
 refused with that job's key (it is probably the same opening: `jobwatch dupes`), and so is a link that isn't http or
@@ -105,6 +106,19 @@ For a site that doesn't allow reading it, use `--keep-text` (or `--text`). The b
 itself: when you send the text of a page on the employer's own site (or a hiring tool jobwatch knows) for a job whose
 title still opens a job site's alert, and it is the text jobwatch already has, that page becomes the title's link and
 the job site's stays as the second.
+
+### Pay and posted age shown by a job site
+
+A LinkedIn job page shows the pay and how long ago the job was posted above its description. The extension's Read
+posting sends both, and a job-list import or an alert email keeps them when its card shows them. They fill gaps only,
+for jobs added by hand or from an alert: the date is counted back from the day the site said it and shown as
+"posted about 14d ago", and the company's own board, read later, replaces both.
+
+```sh
+jobwatch card-facts KEY --pay '$150K/yr' --posted '2 weeks ago'   # by hand, as the site writes them
+jobwatch card-facts KEY --posted '3 days ago' --as-of 2026-05-20  # counted back from the day you saw it
+jobwatch card-facts --gaps                                        # how many open LinkedIn jobs miss pay or a date
+```
 
 ### Correcting where a job is
 

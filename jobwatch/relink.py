@@ -105,15 +105,19 @@ def _host(url: str) -> str:
 
 def _pay_after(job, posting, text: str) -> tuple[str, str]:
     """(state, pay) once `text` is the job's: what store.set_description will do with the posted pay. A job that has
-    one keeps it; else the pay the page's markup gave, else the pay read from the text."""
-    if job.salary_min is not None:
+    one keeps it, unless it is only what a job site showed and the new link was read; else the pay the page's markup
+    gave, else the pay read from the text."""
+    weak = job.pay_from_card and posting is not None
+    if job.salary_min is not None and not weak:
         return "kept", job.pay()
     seen = copy.copy(job)
     if posting and posting.salary_min is not None:
         seen.set_pay(posting.salary_min, posting.salary_max, posting.currency, posting.pay_per)
-    if seen.salary_min is None and (found := parse_pay(text)):
+    if (seen.salary_min is None or seen.pay_from_card) and (found := parse_pay(text)):
         seen.set_pay(*found[:2], "USD", found[2])
-    return ("set", seen.pay()) if seen.salary_min is not None else ("none", "")
+    if seen.salary_min is None:
+        return "none", ""
+    return ("kept" if seen.pay() == job.pay() else "set"), seen.pay()
 
 
 def relink(cfg, store: Store, key: str, url: str, text: str | None = None, keep_old: bool = True,

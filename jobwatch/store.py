@@ -1287,6 +1287,9 @@ class Store:
                 b.description = a.description
             if b.salary_min is None:
                 b.salary_min, b.salary_max, b.currency, b.pay_per = a.salary_min, a.salary_max, a.currency, a.pay_per
+                b.pay_from_card = a.pay_from_card
+            if not b.posted and a.posted:
+                b.posted, b.posted_approx = a.posted, a.posted_approx
             b.remote = True if a.remote else b.remote
             if a.posted_title:  # the title you gave it
                 b.retitle(a.title)
@@ -1756,21 +1759,23 @@ class Store:
         posting is gone), so it can be scored and prepped. The pay is read from it if none is set, and the
         posting kept with the application is replaced: what was kept had no text to keep. With `posting` (the
         job read from its link later), its pay, places, remote flag, department and posted day fill in what
-        the application has none of. A job from a board takes text only when its board gave none (a VC portfolio
-        board lists a job with its link alone); it never changes the board's link."""
+        the application has none of, and its pay and day replace ones only a job site showed (pagecard.py). A job
+        from a board takes text only when its board gave none (a VC portfolio board lists a job with its link
+        alone); it never changes the board's link."""
         job, rec = self.find(key)
         if job.source != MANUAL and job.description.strip():
             raise ValueError(f"{job.display_company}: {job.title} comes from its board, which gave its text, so "
                              "jobwatch keeps that")
         job.description = without_site_chrome(text.strip())
         if posting:
-            if job.salary_min is None and posting.salary_min is not None:
+            if posting.salary_min is not None and (job.salary_min is None or job.pay_from_card):
                 job.set_pay(posting.salary_min, posting.salary_max, posting.currency, posting.pay_per)
             job.locations = job.locations or list(posting.locations)
             job.remote = posting.remote if job.remote is None else job.remote
             job.department = job.department or posting.department
-            job.posted = job.posted or posting.posted
-        if job.salary_min is None and (pay := parse_pay(job.description)):
+            if posting.posted and (not job.posted or job.posted_approx):
+                job.posted, job.posted_approx = posting.posted, posting.posted_approx
+        if (job.salary_min is None or (posting and job.pay_from_card)) and (pay := parse_pay(job.description)):
             job.set_pay(*pay[:2], "USD", pay[2])
         with self.db:
             self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
@@ -1792,6 +1797,33 @@ class Store:
         if rec["status"] in STAGES or (kept.dir / POSTING).is_file():
             kept.keep_posting(job, again=True)
         return job.salary_min is not None
+
+    def fill_card_facts(self, key: str, pay: tuple[int, int, str] | None, posted: datetime | None,
+                        where: str) -> list[str]:
+        """Keep what a job site showed beside a posting (pagecard.py) on a job added by hand or from an alert or a
+        list: the pay (low, high, per) and about when it was posted, each only where the job has none, so a board's
+        or a stated figure is never changed. A job from a board is left alone: its board says. `where` says, in the
+        note, where it was seen. Returns what was set, in words."""
+        job, rec = self.find(key)
+        if job.source != MANUAL:
+            return []
+        said = []
+        if pay and job.salary_min is None:
+            job.set_pay(*pay[:2], "USD", pay[2])
+            if job.salary_min is not None:
+                job.pay_from_card = True
+                said.append(f"posted pay {job.pay()}")
+        if posted and not job.posted:
+            job.posted, job.posted_approx = posted, True
+            said.append(f"posted about {posted.date().isoformat()}")
+        if not said:
+            return []
+        self.update(job)
+        self.add_note(job.key, f"Set {' and '.join(said)}, from {where}")
+        kept = self.package(job.key)
+        if rec["status"] in STAGES or (kept.dir / POSTING).is_file():
+            kept.keep_posting(job, again=True)
+        return said
 
     def would_replace(self, key: str, new: str | None) -> int:
         """How many characters of the job's note setting it to `new` would drop: 0 when `new` is None (the note stays),

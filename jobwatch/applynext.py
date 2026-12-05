@@ -201,7 +201,7 @@ def _freshness(entry: Entry, now: datetime) -> tuple[int, Reason | None, int | N
     job = entry.job
     if job.posted:
         age = job.age_days(now)
-        text = f"posted {_ago(age)}"
+        text = f"posted {'about ' if job.posted_approx and age else ''}{_ago(age)}"
         return _band(age), Reason("fresh", text, age=True), age
     seen = _stamp(entry.record.get("first_seen"))
     tracked = max(0, (now - seen).days) if seen else 0

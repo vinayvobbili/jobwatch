@@ -255,16 +255,16 @@ class Result:
                 "applications": self.applications.to_dict() if self.applications else None}
 
 
-def _alert(r: Record) -> alerts.Alert:
-    if r.source == "mygreenhouse":  # the board's own posting: read from there (a supported board's link)
-        return alerts.Alert(r.title, r.company, r.location, r.pay.replace("/yr", ""), r.url, "ats" if r.url else "",
-                            via(r.source))
+def _alert(r: Record, at: datetime) -> alerts.Alert:
+    """The record as an alert's card; `at`: when the list was taken in, which its "3 days ago" counts back from."""
     if r.reference:  # the pay is the aggregator's own estimate: kept in the note, not as the job's pay
         aside = f"Its pay estimate (not the employer's): {r.pay}." if r.pay else ""
         return alerts.Alert(r.title, r.company, r.location, "", r.url, r.source if r.url else "", via(r.source),
                             reference=True, aside=aside)
-    return alerts.Alert(r.title, r.company, r.location, r.pay.replace("/yr", ""), r.url, r.source if r.url else "",
-                        via(r.source))
+    # MyGreenhouse's is the board's own posting: read from there (a supported board's link)
+    site = "ats" if r.source == "mygreenhouse" else r.source
+    return alerts.Alert(r.title, r.company, r.location, r.pay.replace("/yr", ""), r.url, site if r.url else "",
+                        via(r.source), chip=r.pay, posted=r.posted, said_at=at)
 
 
 def _via(store: Store, key: str) -> str | None:
@@ -307,7 +307,7 @@ def take(cfg, store: Store, recs: list[Record], dry_run: bool = False, page=None
             taker.resolver.found_boards.setdefault(key, [])  # not looked for again, one by one, below
         result.cut = len(cut)
     for r in recs:
-        f = taker.take(_alert(r))
+        f = taker.take(_alert(r, now or datetime.now(UTC)))
         if f is None:
             continue
         s = Seen(r, "", key=f.key, filtered=f.reason)

@@ -44,6 +44,10 @@ class Job:
     # The posting's own country, when the board gives it apart from the places ("United States of America" beside an
     # office named only "HEADQUARTERS 42"): the place filter counts it. "": read, and none given. None: not read.
     country: str | None = None
+    # The posted pay, or the posted date, is only what a job site showed beside the posting (see pagecard.py): the
+    # date worked out from "2 weeks ago", so shown as "about". The company's own board, read later, replaces either.
+    pay_from_card: bool = False
+    posted_approx: bool = False
 
     @property
     def key(self) -> str:
@@ -98,6 +102,7 @@ class Job:
         self.salary_min, self.salary_max = kept if kept else (None, None)
         self.currency = currency or self.currency
         self.pay_per = per if kept and per in RATE_UNITS else ""
+        self.pay_from_card = False
 
     @property
     def is_rate(self) -> bool:
@@ -146,6 +151,9 @@ class Job:
             del d["posted_title"]  # only a job the person retitled carries it
         if self.country is None:
             del d["country"]
+        for mark in ("pay_from_card", "posted_approx"):
+            if not d[mark]:
+                del d[mark]
         return d
 
     @classmethod

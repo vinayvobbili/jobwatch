@@ -881,6 +881,7 @@ class App:
         return {"key": j.key, "title": j.title, "posted_as": j.posted_as or None, "company": j.display_company,
                 "url": j.url, "apply_url": sources.apply_url(j.url), "where": j.where,
                 "locations": j.places, "pay": j.pay(), "age_days": j.age_days(), "department": j.department,
+                "posted_approx": j.posted_approx or None,
                 "status": e.record.get("status"), "note": e.record.get("note"), "closed": e.record.get("closed"),
                 "closed_state": closed_state(e.record), "status_at": e.record.get("status_at"),
                 "relevance": e.relevance, "keywords": e.keywords,

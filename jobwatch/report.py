@@ -128,7 +128,7 @@ def _line(e: Entry) -> list[str]:
     if j.pay():
         facts.append(j.pay())
     if (age := j.age_days()) is not None:
-        facts.append("posted today" if age == 0 else f"posted {age}d ago")
+        facts.append("posted today" if age == 0 else f"posted {'about ' if j.posted_approx else ''}{age}d ago")
     out = [f"### [{j.title}]({j.url})", " · ".join(f for f in facts if f)]
     if j.link_note:
         out.append(f"**Link:** {j.link_note}")

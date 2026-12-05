@@ -119,7 +119,9 @@ LinkedIn and Indeed show a job's description only to a signed-in browser, so job
 an alert email. Such a job's card on Queue and Today says why ("No posting text: LinkedIn blocks automatic reading; open it and
 press Read posting") and has a **Read posting** button. It opens the job in a new tab of your own browser with `#jobwatch-read`
 added to the address; the extension reads that page's description (only then: on any other page of those sites its script does
-nothing), gives it to jobwatch, shows a banner and closes the tab. Back in jobwatch the card fills in and the job is scored. You
+nothing), gives it to jobwatch, shows a banner and closes the tab. Back in jobwatch the card fills in and the job is scored.
+On LinkedIn it also takes the pay shown above the description and the posted age ("2 weeks ago"): jobwatch keeps them
+only where the job has none, marks the date as approximate, and lets the company's own board replace both. You
 must be signed in to the site in that browser; if the page shows a sign-in or a captcha, the banner says so and nothing is sent.
 With the newest extension that tab opens behind the one you are on and only that card changes; with an older one (jobwatch's
 page checks) it opens in front as described, and jobwatch says once to update or reload the extension.

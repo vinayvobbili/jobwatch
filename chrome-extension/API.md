@@ -345,6 +345,11 @@ a link added by hand), else from `text`. No job found: one is added. → `{"key"
 `where` is the tab of jobwatch's page the job is on. A page jobwatch can't read, sent with no `text`, answers `400`
 saying to use **Save this posting to jobwatch** on it.
 
+`pay` and `posted` (optional, from Read posting on a LinkedIn page) are what the site shows above the description, in
+its own words: `"pay": "$150K/yr"` (a figure or a range, a year or an hour) and `"posted": "Reposted 3 days ago"`. For
+a job added by hand or from an alert, jobwatch keeps them only where it has no posted pay or date (the date counted back
+from now and marked approximate); a board's posting read later replaces both. Words it can't read are ignored.
+
 `auto: true` (new, with feature `auto-read`) marks a read the extension started by itself (auto-read, below). jobwatch
 refuses it with `400` unless Settings has Read postings automatically on, saves the text exactly as for a pressed Read
 posting, logs "Read <title> at <company> from linkedin.com" (or `indeed.com`) in Activity, and does not start a score

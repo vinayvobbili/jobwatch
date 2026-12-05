@@ -35,6 +35,14 @@
   // $160,000 a year"), never in it: kept as a "Pay:" line before the description, so jobwatch reads the pay. An
   // "Estimated ..." pay is Indeed's guess, never kept. The SAME pattern as jobwatch/filltext.py's _INDEED_PAY.
   const INDEED_PAY = /^(?:Pay\s*:?\s*)?(\$[\d,.]+[Kk]?(?:\s*[-–]\s*\$[\d,.]+[Kk]?)?\s+(?:a|an|per)\s+(?:year|hour|month|week|day))\b/;
+  // LinkedIn shows the posting's age in the line under its title ("United States · 2 weeks ago · Over 100 applicants") and
+  // the pay as a chip of its own below that ("$150K/yr", "$60/hr - $70/hr"), never in the description. The SAME patterns
+  // as jobwatch/pagecard.py's (tests/test_pagecard.py holds the two readers to the same answers).
+  const CARD_PAY = /^\$\s?[\d,.]+\s*K?(?:\s*\/\s*(?:yr|year|hr|hour)\b|\s+(?:a|an|per)\s+(?:year|hour)\b)?(?:\s*(?:-|–|—|to)\s*\$\s?[\d,.]+\s*K?(?:\s*\/\s*(?:yr|year|hr|hour)\b|\s+(?:a|an|per)\s+(?:year|hour)\b)?)?$/i;
+  const CARD_UNIT = /\/\s*(?:yr|year|hr|hour)\b|\b(?:a|an|per)\s+(?:year|hour)\b/i;
+  const CARD_AGE = /^(?:(?:re)?posted\s+)?(?:\d{1,3}\+?\s+(?:second|minute|hour|day|week|month|year)s?\s+ago|just now|just posted|today|yesterday)$/i;
+  const CHIPS_END = /^(?:easy apply|apply\b|save\b|saved\b|use ai\b|about the job|people you|meet the)/i;
+  const CHIP_LINES = 10;
   // The words that say the posting is closed (LinkedIn's red line under the title, Indeed's expired notice). The SAME list
   // as jobwatch/closed_phrases.py's FRAGMENTS (tests/test_closed_phrases.py compares them): add a wording to both.
   const CLOSED_FRAGMENTS = [
@@ -193,7 +201,8 @@
       const text = (e ? rest.slice(0, e.index) : rest).trim();
       if (text.length >= MIN_TEXT) {
         const closed_text = closedNoticeIn(pageText.slice(0, s.index));
-        return { text: withPay(site, pageText.slice(0, s.index), text), closed: !!closed_text, closed_text };
+        const card = site === 'linkedin' ? topCard(pageText.slice(0, s.index)) : {};
+        return { text: withPay(site, pageText.slice(0, s.index), text), closed: !!closed_text, closed_text, ...card };
       }
     }
     const gone = goneNotice(pageText);
@@ -205,6 +214,23 @@
   }
 
   const textOf = (el) => (el ? String(el.innerText || el.textContent || '').trim() : '');
+
+  /** The pay chip and posted age LinkedIn shows above the description, as written: { pay?, posted? }. The chips are the
+   * lines after the age's line, up to the Apply and Save buttons, so a figure elsewhere on the page is never taken for
+   * the job's pay. `top`: the page's text above the description. Mirrors jobwatch/pagecard.py's top_card. */
+  function topCard(top) {
+    const lines = String(top || '').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    for (let i = 0; i < lines.length; i += 1) {
+      const posted = lines[i].includes('·') ? lines[i].split('·').map((w) => w.trim()).find((w) => CARD_AGE.test(w)) : '';
+      if (!posted) continue;
+      for (const chip of lines.slice(i + 1, i + 1 + CHIP_LINES)) {
+        if (CHIPS_END.test(chip)) break;
+        if (CARD_PAY.test(chip) && CARD_UNIT.test(chip)) return { pay: chip, posted };
+      }
+      return { posted };
+    }
+    return {};
+  }
 
   /** The pay an Indeed page shows above its description ("$150,000 - $160,000 a year"), '' when it shows none or only
    * Indeed's estimate. `top`: the page's text above the description. Mirrors jobwatch/filltext.py's top_pay. */
@@ -224,7 +250,11 @@
     return pay && !topPay(site, text) ? `Pay: ${pay}\n\n${text}` : text;
   }
 
-  /** What this page says about the job: { site, id, title, company, text, closed } or { error }. `doc` is the page's
+  /** The fields of the POST /ext/posting body for the top card a read message carries: { pay?, posted? }, each cut short
+   * and left out when the page showed none. */
+  const cardFields = (msg) => Object.fromEntries(['pay', 'posted'].filter((k) => msg && msg[k]).map((k) => [k, String(msg[k]).slice(0, 80)]));
+
+  /** What this page says about the job: { site, id, title, company, text, closed, pay?, posted? } or { error }. `doc` is the page's
    * document (anything with body.innerText and querySelector, in tests), `url` its address. */
   function readPage(doc, url) {
     const site = siteOf(url);
@@ -247,7 +277,7 @@
     const company = textOf(doc.querySelector(site === 'indeed'
       ? '[data-testid="inlineHeader-companyName"], [data-company-name="true"]'
       : '.job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__company-name, a[href*="/company/"]')).split('\n')[0];
-    return { site, id, title, company, text: read.text, closed: read.closed, closed_text: read.closed_text || '' };
+    return { site, id, title, company, text: read.text, closed: read.closed, closed_text: read.closed_text || '', ...(read.pay ? { pay: read.pay } : {}), ...(read.posted ? { posted: read.posted } : {}) };
   }
 
   const SHORT_PAGE = 3000; // a page this short with the notice on a line of its own is a closed page with no posting left on it
@@ -272,7 +302,7 @@
     return { error: read.error, wall: '' };
   }
 
-  const api = { CLOSED_FRAGMENTS, GONE_FRAGMENTS, GONE_STATUS, goneNotice, goneOf, failure, closedNotice, closedNoticeIn, topCardNotice, topPay, siteOf, jobId, postingFromText, readPage, recheckPage, readUrl, recheckUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH, HASH_RECHECK };
+  const api = { topCard, cardFields, CLOSED_FRAGMENTS, GONE_FRAGMENTS, GONE_STATUS, goneNotice, goneOf, failure, closedNotice, closedNoticeIn, topCardNotice, topPay, siteOf, jobId, postingFromText, readPage, recheckPage, readUrl, recheckUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH, HASH_RECHECK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JWRead = api;
 
@@ -364,7 +394,7 @@
     try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the page is going away */ }
     let r;
     try {
-      r = await send({ type: 'readPosting', site: read.site, id: read.id, title: read.title, company: read.company, text: read.text, closed: read.closed, closed_text: read.closed_text, url: location.href });
+      r = await send({ type: 'readPosting', site: read.site, id: read.id, title: read.title, company: read.company, text: read.text, closed: read.closed, closed_text: read.closed_text, pay: read.pay, posted: read.posted, url: location.href });
     } catch (e) {
       if (e === ORPHANED) throw e;
       return banner(`couldn't reach the extension: ${e.message}`, false);

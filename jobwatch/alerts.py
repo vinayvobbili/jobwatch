@@ -39,12 +39,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from email.message import EmailMessage
 from email.policy import default as default_policy
-from email.utils import parseaddr
+from email.utils import parseaddr, parsedate_to_datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlparse
 
-from . import dupes, linkedin, sources, suggest
+from . import dupes, linkedin, pagecard, sources, suggest
 from .filters import reject_reason, rejection, unnamed_client
 from .localday import local_day
 from .models import Job
@@ -454,6 +454,9 @@ class Alert:
     remote: bool = False  # the alert's search was for remote jobs only, whatever each card says
     reference: bool = False  # the link is an aggregator's page (Ladders): kept in a note, never as where to apply
     aside: str = ""    # what else the aggregator said (its own pay estimate), kept in that note
+    chip: str = ""     # the card's pay line as written ("$150K/yr"): one figure for a year is read from this
+    posted: str = ""   # how old the card says the posting is ("3 days ago"), and when it said so
+    said_at: datetime | None = None
 
     def __post_init__(self):
         self.company = linkedin.unrated(self.company)  # Indeed puts the star rating after the name
@@ -645,14 +648,27 @@ def parse(msg: EmailMessage) -> list[Alert]:
         cards = text_cards(text)
     via, parse_card = _parser_for(domain, cards)
     remote = via == "linkedin-alert" and remote_search(markup, text)
+    sent = _sent(msg)
     out = []
     for card in cards:
         a = parse_card(card)
         if a and a.title and a.company and not _BUTTON.match(a.title):
             a.title, a.company, a.via = " ".join(a.title.split()), " ".join(a.company.split()), via
             a.remote = remote and unplaced(a.location)
+            a.chip = next((x for x in card.lines[1:8] if pagecard.card_pay(x)), "")
+            a.posted = next((w.strip() for x in card.lines[1:] for w in x.split("·") if pagecard.is_age(w.strip())), "")
+            a.said_at = sent
             out.append(a)
     return out
+
+
+def _sent(msg: EmailMessage) -> datetime | None:
+    """When the email was sent, by its Date header; None without one that reads (an age in it can't be dated then)."""
+    try:
+        when = parsedate_to_datetime(str(msg.get("Date") or ""))
+    except (TypeError, ValueError, IndexError):
+        return None
+    return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
 # -- robots.txt: may jobwatch read this page?
@@ -850,6 +866,11 @@ def email_job(a: Alert) -> Job:
         job.remote = True
     if found := parse_pay(a.pay):
         job.set_pay(*found[:2], "USD", found[2])
+    if job.salary_min is None and not a.reference and (found := pagecard.card_pay(a.chip or a.pay)):
+        job.set_pay(*found[:2], "USD", found[2])
+        job.pay_from_card = job.salary_min is not None
+    if a.said_at and not a.reference and (posted := pagecard.posted_ago(a.posted, a.said_at)):
+        job.posted, job.posted_approx = posted, True
     return job
 
 
@@ -1157,6 +1178,8 @@ class Taker:
                     store.update(f.job)
             if not dry_run:
                 store.saw(f.job.key, a.via, a.url)  # one more place it was seen
+                self._fill_gaps(f.job, a)
+                f.job = store.find(f.job.key)[0]
             f.reason = reject_reason(f.job, cfg.filters_for(f.job))
             return f
         f.result = "new"
@@ -1167,6 +1190,20 @@ class Taker:
             suggest.record(store, cfg.boards, f.job, self.resolver.looked(f.alert.company))
         tracked.add(f.job)
         return f
+
+    def _fill_gaps(self, job: Job, a: Alert):
+        """A pay or an age this card carries, kept on the job already tracked where it has none: only when the card's
+        link is that job's own, so another posting of the same title never lends its pay."""
+        card = email_job(a)
+        if card.salary_min is None and not card.posted:
+            return
+        links = {clean_link(u) for u in (job.url, self.store.find(job.key)[1].get("alert_url")) if u}
+        if not a.url or clean_link(a.url) not in links:
+            return
+        pay = (card.salary_min, card.salary_max, card.pay_per) if card.salary_min is not None else None
+        where = LABELS.get(a.via, "job site's list") if a.via.endswith("-list") else \
+            f"{LABELS.get(a.via, 'a')} job alert"
+        self.store.fill_card_facts(job.key, pay, card.posted, f"the {where}")
 
     def _follow(self, f: Found):
         emailed = f.job

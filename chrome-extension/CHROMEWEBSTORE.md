@@ -5,10 +5,11 @@
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; the listing shows 0.12.0, updated 2026-11-18)
 
-**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.14.2**
-(`dist/jobwatch-extension-0.14.2.zip`: 0.14.1 plus "What's new (0.14.2)", yes/no boxes drawn around hidden radio buttons
-filled, legal questions answered only on a plain wording, and a recorded application keeping what was sent; it replaces
-0.14.1 and 0.14.0, which should not be submitted). 0.14.1 was 0.14.0 plus "What's new (0.14.1)", password and
+**In review: 0.13.0** (`dist/jobwatch-extension-0.13.0.zip`); 0.13.1 waits on it. **Prepared after both: 0.14.3**
+(`dist/jobwatch-extension-0.14.3.zip`: 0.14.2 plus "What's new (0.14.3)", Read posting keeping the pay and posted age
+a LinkedIn job page shows above the description; it replaces 0.14.2, 0.14.1 and 0.14.0, which should not be
+submitted). 0.14.2 was 0.14.1 plus "What's new (0.14.2)", yes/no boxes drawn around hidden radio buttons
+filled, legal questions answered only on a plain wording, and a recorded application keeping what was sent. 0.14.1 was 0.14.0 plus "What's new (0.14.1)", password and
 private-number fields never read. 0.14.0 was 0.13.8 plus "What's new (0.14.0)", the review without checkboxes and the Resume/CV
 card; no new permission, host or content script; regenerate screenshots 1 to 3 first). 0.13.8 was 0.13.7 plus Workday's
 split dates and work experience entries. 0.13.7
@@ -20,7 +21,7 @@ spinner with the seconds on the panel's busy buttons, 0.13.6's removed postings 
 can't be found is an answer, not a stop for the day) and the stop's list of pages with why each had no posting, on jobwatch's
 page too, and 0.13.7's quiet end for the scripts a reload or update leaves on open pages and the pay an Indeed page shows only
 in its header: no new permission, no new host, no new content script). **Not submitted: the developer approves that.** Its
-paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.14.2" below (with "What's new (0.14.2)"), and
+paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.14.3" below (with "What's new (0.14.3)"), and
 the developer's manual-test checklists in "Manual test checklist for 0.13.7", "Manual test checklist for 0.13.6", "Manual test
 checklist for 0.13.5" (MyGreenhouse) and "Manual test checklist for 0.13.4".
 
@@ -64,7 +65,7 @@ How it works
 • On a LinkedIn job, press Open the company's posting and the extension presses LinkedIn's Apply button for you, so the company's own page opens. jobwatch reads the posting there. On a company page it can't read, press Save this posting to jobwatch.
 • On a LinkedIn, Indeed, Ladders or MyGreenhouse list of jobs, press Read the jobs on this list to send the list's job cards to your jobwatch. While you browse LinkedIn and Indeed, the job cards you see are also noted on your computer (not on Ladders or MyGreenhouse), and nothing leaves it until you press Import. A checkbox in the side panel turns this off.
 • On MyGreenhouse's Applications page, the same button sends your applications (job title, company, status and how long ago you applied) to your jobwatch, which shows which ones it is missing or has under another status. Adding the missing ones to jobwatch as applied is a separate button you press.
-• When your jobwatch holds a LinkedIn or Indeed job with no posting text, its Read posting button opens that job in a tab behind the one you are on. The extension reads the job's description there, gives it to your jobwatch and closes the tab. It reads only a page your own jobwatch opened.
+• When your jobwatch holds a LinkedIn or Indeed job with no posting text, its Read posting button opens that job in a tab behind the one you are on. The extension reads the job's description there (on LinkedIn also the pay shown above it and how long ago it was posted), gives it to your jobwatch and closes the tab. It reads only a page your own jobwatch opened.
 • On a LinkedIn conversation with a recruiter, press Draft reply to this conversation. The extension reads that one open conversation and gives it to your jobwatch, which writes a draft with the model on your computer. The panel shows the draft, warnings and what to check, and says where it was written. Put in the message box types it into LinkedIn's box. The extension never presses Send: you read it and send it yourself.
 • On a job's page, press ATS check to see which of the posting's keywords the resume jobwatch keeps for that job doesn't show (checked by jobwatch on your computer, with no model, and nothing is changed). Press Cover letter to have jobwatch draft one with the model on your computer and keep it with the job. The panel shows the letter to edit and copy. Fill the cover letter box puts it in the form's own cover letter box only if that box is empty (Replace is a second, separate press) and never presses Submit.
 
@@ -140,7 +141,13 @@ card with Pages to read, Note jobs while I browse and the seen-while-browsing ba
 were regenerated for 0.12.0. All data is made up (Jordan Rivera, Initech,
 Dana Whitfield).
 
-## Paste blocks for 0.14.2
+## Paste blocks for 0.14.3
+
+0.14.3 asks for no new permission, host permission or content script, and ticks no new data type. On a job page it
+already reads (Read posting and the opt-in automatic reading), it now also sends the user's own jobwatch two lines the
+page shows above the description: the pay LinkedIn shows and how long ago the job was posted. Changed blocks: the
+detailed description (the Read posting line), the content-script justification, the "Why" under data types, the Website
+content row, and the privacy policy. See "What's new (0.14.3)".
 
 0.14.2 asks for no new permission, host permission or content script, and ticks no new data type. It sends the user's own
 jobwatch more of what the user just submitted: every answered question (contact details included; never the voluntary
@@ -182,9 +189,9 @@ One block per dashboard field (Privacy practices tab; the Package tab has no Wha
 and `sidepanel.js` on 2026-12-01 (`read-posting.js`, `auto-read.js`, `auto-reader.js`, `page-bridge.js` and `background.js` again
 for 0.13.6, and with `passive.js`, `page.js` and `job-lists.js` for 0.13.7, on 2026-12-03; `page.js`, `logic.js` and
 `background.js` for 0.13.8, and with `sidepanel.js` for 0.14.0, on 2026-12-04). What is submitted is exactly
-`dist/jobwatch-extension-0.14.2.zip`
-(`python chrome-extension/tools/package.py`; `logic.js` and `page.js` again for 0.14.1, and with `background.js` and
-`sidepanel.js` for 0.14.2). **Order of submissions:** 0.13.0 is in review; 0.13.1 waits on it (its own notes are
+`dist/jobwatch-extension-0.14.3.zip`
+(`python chrome-extension/tools/package.py`; `logic.js` and `page.js` again for 0.14.1, with `background.js` and
+`sidepanel.js` for 0.14.2, and `read-posting.js`, `auto-reader.js` and `background.js` for 0.14.3). **Order of submissions:** 0.13.0 is in review; 0.13.1 waits on it (its own notes are
 not in this file); 0.13.2 and 0.13.3 were prepared but never submitted and 0.13.4 replaces them (0.13.4 is 0.13.2 plus the
 closed-posting fix and the re-check below, **no new permission, host permission or content script**); 0.13.4 is built on top of
 all of them and is submitted only after 0.13.0 is approved, so these blocks are the full set for the dashboard and their changes
@@ -242,6 +249,10 @@ Changed: ATS check and the Resume/CV card show the keyword figure as "7 of 12 re
 Fixed: a tailored resume whose headline and summary weren't written for the job (taken from another of your resumes) was attached like a ready one. The Resume/CV card now says it isn't ready, whose headline and summary it has and what the headline says, and leaves it out of Fill until you approve or edit them in jobwatch's Prepare dialog (scan again after) or press "Attach it anyway". Your general resume stays one click away with Swap. No new permission or site access, and nothing new is sent.
 
 Fixed: a "may you work" question worded around sponsorship ("Will you be able to work in the US with no sponsorship required?", "free of any sponsorship requirement", "Select No if you will require sponsorship") was read as the sponsorship question, so a No meant for "I need no sponsorship" said "I can't work here". Such wordings are now left blank for you, like any other inverted one. Passport, driver's license, bank account and routing number fields are now never read, kept or offered back, like password and social security fields. A work authorization or sponsorship question about another country than the one in your settings ("Are you authorized to work in Canada?" when you live in the US), or about "this country" for a job in another one, is no longer answered from your settings or an earlier form: it's left blank with a note saying why. No new permission or site access, and nothing new is sent.
+
+### What's new (0.14.3)
+
+Fixed: reading a LinkedIn job's posting kept only its description, so the pay LinkedIn shows above it and the "2 weeks ago" under the title were lost. Read posting now gives your own jobwatch both: the pay is kept as the job's pay and the age as an approximate posted date, only where the job has none, and the company's own job board replaces either. Update jobwatch too. No new permission or site access.
 
 ### What's new (0.14.2)
 
@@ -341,7 +352,7 @@ These are the only network destinations the extension talks to: the jobwatch app
 
 ### Justification: content script on LinkedIn and Indeed (https://www.linkedin.com/*, https://*.indeed.com/*)
 
-A content script runs on LinkedIn and Indeed pages. It does nothing unless the address is a list of jobs (a search, "Jobs based on your preferences", "Jobs for you"), or a single job page whose address ends in #jobwatch-read, which only the user's own jobwatch adds (its Read posting button opens the job in a new tab that way). On a list it reads only the job cards the page has already drawn: the job number on the site, title, company, place, pay and how long ago it was posted. On a #jobwatch-read job page it reads that job's description, title and company, and whether the site says the posting is closed (LinkedIn's "no longer accepting applications", Indeed's "expired"), gives them to the user's local jobwatch (the job's number comes from the tab's address), shows a banner and closes the tab. Nothing else on either page is read: no profile or account data.
+A content script runs on LinkedIn and Indeed pages. It does nothing unless the address is a list of jobs (a search, "Jobs based on your preferences", "Jobs for you"), or a single job page whose address ends in #jobwatch-read, which only the user's own jobwatch adds (its Read posting button opens the job in a new tab that way). On a list it reads only the job cards the page has already drawn: the job number on the site, title, company, place, pay and how long ago it was posted. On a #jobwatch-read job page it reads that job's description, title and company, on LinkedIn the pay chip and posted age shown above the description, and whether the site says the posting is closed (LinkedIn's "no longer accepting applications", Indeed's "expired"), gives them to the user's local jobwatch (the job's number comes from the tab's address), shows a banner and closes the tab. Nothing else on either page is read: no profile or account data.
 
 Draft reply (only when the user presses the button in the side panel; a script injected for that press, not the content script above): on a LinkedIn conversation the user has open, it reads the other person's name and the text and times of the messages already on screen in that one conversation. It does not scroll, open another conversation or read the message list, and keeps nothing: the text goes to the user's own local jobwatch, which writes a draft. When the user presses Put in the message box it types the draft into that conversation's message box and nothing else; it never clicks Send or any other button. If jobwatch is set to use a cloud model for replies, jobwatch (not the extension) sends the conversation to it, and the panel says so.
 
@@ -365,7 +376,7 @@ Tick: Personally identifiable information, Health information, Personal communic
 
 Leave unticked: Financial and payment information, Authentication information, Location, Web history, User activity.
 
-Why, if a reviewer asks: PII and Health come from the user's own jobwatch and are written into the form they are filling (Health: the voluntary self-identification answers, only when the user ticks that row). Website content is the form's questions, the job cards of a LinkedIn, Indeed or Ladders list, and (Read posting, and the opt-in automatic reading of 0.13.2, which reads the same things without a button press) the description of a LinkedIn or Indeed job page the user's own jobwatch picked or opened. The extension keeps in local storage only today's counts, its on, paused or off state and the keys of jobs it tried; nothing new leaves the computer. Personal communications is the text of the one LinkedIn conversation the user asks for a reply to, read only when they press Draft reply. All of it goes only to the user's own jobwatch on the same computer; none to the developer or a third party. The pairing token is the user's own credential for their own jobwatch, stored locally.
+Why, if a reviewer asks: PII and Health come from the user's own jobwatch and are written into the form they are filling (Health: the voluntary self-identification answers, only when the user ticks that row). Website content is the form's questions, the job cards of a LinkedIn, Indeed or Ladders list, and (Read posting, and the opt-in automatic reading of 0.13.2, which reads the same things without a button press) the description (and on LinkedIn the pay and posted age shown above it) of a LinkedIn or Indeed job page the user's own jobwatch picked or opened. The extension keeps in local storage only today's counts, its on, paused or off state and the keys of jobs it tried; nothing new leaves the computer. Personal communications is the text of the one LinkedIn conversation the user asks for a reply to, read only when they press Draft reply. All of it goes only to the user's own jobwatch on the same computer; none to the developer or a third party. The pairing token is the user's own credential for their own jobwatch, stored locally.
 
 ### Data use: certifications to tick
 
@@ -535,7 +546,7 @@ Tick **Personally identifiable information**, **Health information**, **Personal
 | Location | No | | The city and state in the user's details are an address for the form, not the device's location. | |
 | Web history | No | | Only the active tab's address, and the address of the one tab LinkedIn's Apply button opens, are used, only to give to the user's own jobwatch; nothing is kept as a history. | |
 | User activity | No | | No clicks, keystrokes or mouse movement are recorded. After a scan it only notices that the form was submitted (the form's submit event, or a click on its Submit button), so it can send the answers as they stood to jobwatch. | |
-| Website content | Yes | No (only to the user's own jobwatch) | Reads the form's questions, answer options, current values, the page address, and the company and job title shown on the page; on LinkedIn, Indeed, Ladders and MyGreenhouse lists, the job cards, and on MyGreenhouse's Applications page each application's card (title, company, status, how long ago); with Save this posting to jobwatch, the job text a company's page shows. Sent to the local jobwatch to find earlier answers, draft an answer, import jobs, keep the answers when the user presses Submit (or Next or Continue on a form in steps), and record the application, with a cover letter typed into the form and the resume and cover letter files attached on it (no other file is read). With ATS check and Cover letter the page's company and job title go to the local jobwatch to tell which job it is. | No |
+| Website content | Yes | No (only to the user's own jobwatch) | Reads the form's questions, answer options, current values, the page address, and the company and job title shown on the page; on LinkedIn, Indeed, Ladders and MyGreenhouse lists, the job cards, and on MyGreenhouse's Applications page each application's card (title, company, status, how long ago); with Save this posting to jobwatch, the job text a company's page shows; with Read posting, a job page's description, title and company, and on LinkedIn the pay and posted age shown above it. Sent to the local jobwatch to find earlier answers, draft an answer, import jobs, keep the answers when the user presses Submit (or Next or Continue on a form in steps), and record the application, with a cover letter typed into the form and the resume and cover letter files attached on it (no other file is read). With ATS check and Cover letter the page's company and job title go to the local jobwatch to tell which job it is. | No |
 
 ### Data Use Certification
 
@@ -596,6 +607,7 @@ The extension fills job application forms from the jobwatch app, which runs on t
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 0.14.3 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.3.zip`, replacing 0.14.2. `read-posting.js` reads the pay chip and posted age a LinkedIn job page shows above its description (`topCard`) and sends them as `pay` and `posted` on `/ext/posting` (`background.js`, `auto-reader.js`); an older jobwatch ignores them. **No new permission, host permission or content script.** | Ready to submit (not submitted) |
 | 0.14.2 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.2.zip`, replacing 0.14.1. `page.js` reads radio buttons and checkboxes drawn as `role="radio"` boxes around an input hidden from screen readers, and radio groups with no input; `readLegal` (`logic.js`) answers a work authorization or sponsorship question only on a plain wording; a submit keeps every answered field but the voluntary ones, across a form's steps, with the resume and cover letter attached (`background.js`, `page.js`); the panel lists required and legal questions left blank and shows what was recorded. Needs a jobwatch that takes `files` on `/ext/submitted` for the files (an older one records as before). **No new permission, host permission or content script.** | Ready to submit (not submitted) |
 | 0.14.1 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.1.zip`, replacing 0.14.0. Security fix: `isSecretField` (`logic.js`) keeps password, one-time-code, security-answer, social security and card fields out of every scan (`page.js`) and out of past-answer matches. No manifest change but the version. | Ready to submit (not submitted) |
 | 0.13.7 | 2026-12-03 (prepared) | Upload: `dist/jobwatch-extension-0.13.7.zip`, on top of 0.13.6. A reload or update no longer leaves errors on open pages: `read-posting.js`, `passive.js`, `page-bridge.js`, `page.js` and `job-lists.js` see that `chrome.runtime.id` is gone and stop (no message, listener, observer or timer), and a newly injected `page.js` replaces the stranded copy. `background.js` (`runtime.onInstalled` with `update`) and `startup` drop a page that was being read (`dropOrphaned`): no strike toward the day's stop, and its tab is closed only if its id, job and `#jobwatch-read` / `#jobwatch-recheck` marker are as opened. Also `read-posting.js` keeps the pay an Indeed page shows above its description as a "Pay:" line (never an estimate). **No new permission, host permission or content script.** | Prepared (not submitted; the developer approves) |
