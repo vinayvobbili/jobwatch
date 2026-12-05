@@ -136,8 +136,8 @@ def ask_first_suggestion(page, open_with: str | None):
     """Open a chat with this button, click its first suggested question and wait for the reply."""
     if open_with:
         page.get_by_role("button", name=open_with).first.click(timeout=5000)
-    page.locator(".suggest button").first.click(timeout=5000)
-    page.wait_for_function("document.querySelectorAll('.msg.bot').length && !document.querySelector('.send.stop')",
+    page.locator(".cd-suggest button").first.click(timeout=5000)
+    page.wait_for_function("document.querySelectorAll('.cd-msg.cd-bot').length && !document.querySelector('.cd-stop')",
                            timeout=10000)
     page.wait_for_timeout(400)
 
@@ -632,18 +632,18 @@ def chat_panel(config: Path, out: Path, themes=("light", "dark"), sizes=("deskto
 
                 open_tab(page, url, "queue")
                 page.evaluate("d => applyDisplay(d)", {"theme": theme, "style": "vivid"})  # whatever is saved
-                page.locator(".chat-fab").click()
+                page.locator(".cd-fab").click()
                 snap("greeting")
-                page.locator(".chat-pop .suggest button").first.click()
+                page.locator(".cd-pop .cd-suggest button").first.click()
                 page.wait_for_timeout(3000)
                 snap("thinking")
-                done = "!document.querySelector('.send.stop')"
+                done = "!document.querySelector('.cd-stop')"
                 page.wait_for_function(done, timeout=20000)
                 snap("replied")
                 page.evaluate("t => go(t)", "settings")
                 page.wait_for_load_state("networkidle")
                 snap("settings")
-                title = page.locator(".chat-pop .chat-head .t").bounding_box()
+                title = page.locator(".cd-pop .cd-title").bounding_box()
                 page.mouse.move(title["x"] + 8, title["y"] + 8)
                 page.mouse.down()
                 page.mouse.move(w * .3, h * .3, steps=5)
@@ -653,9 +653,9 @@ def chat_panel(config: Path, out: Path, themes=("light", "dark"), sizes=("deskto
                 snap("expanded")
                 page.keyboard.press("Escape")
                 page.evaluate("d => applyDisplay(d)", {"theme": theme, "style": "mono"})
-                page.locator(".chat-pop [aria-label='Start over']").click()
+                page.locator(".cd-pop [aria-label='Start over']").click()
                 snap("mono")
-                page.locator(".chat-pop .suggest button").first.click()
+                page.locator(".cd-pop .cd-suggest button").first.click()
                 page.wait_for_timeout(600)
                 snap("mono-thinking")
                 page.wait_for_function(done, timeout=20000)
@@ -665,17 +665,17 @@ def chat_panel(config: Path, out: Path, themes=("light", "dark"), sizes=("deskto
                 snap("wide")
                 page.get_by_role("button", name="Back to the corner").click()
                 page.set_viewport_size({"width": w, "height": 620})  # a short window
-                page.locator(".chat-pop [aria-label='Start over']").click()
-                page.locator(".chat-pop .suggest button").first.click()
+                page.locator(".cd-pop [aria-label='Start over']").click()
+                page.locator(".cd-pop .cd-suggest button").first.click()
                 page.wait_for_timeout(2000)
                 snap("short-thinking")
                 page.wait_for_function(done, timeout=20000)
                 snap("short-replied")
                 page.set_viewport_size({"width": w, "height": h})
-                page.locator(".chat-pop [aria-label='Start over']").click()
-                page.locator(".chat-pop [aria-label='Close']").click()
+                page.locator(".cd-pop [aria-label='Start over']").click()
+                page.locator(".cd-pop [aria-label='Close']").click()
                 page.get_by_role("button", name="Details").first.click(timeout=5000)
-                page.locator(".job-chat .suggest button").first.click()
+                page.locator(".job-chat .cd-suggest button").first.click()
                 page.wait_for_timeout(3000)
                 snap("job-thinking")
                 page.wait_for_function(done, timeout=20000)

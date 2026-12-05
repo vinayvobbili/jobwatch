@@ -8,6 +8,9 @@
   nothing to deploy or it failed.
 - Changed: **every tab's title has a bar beside it in the colour of the tab's icon** (neutral in Mono and in the
   Table view), and the Queue's **Add a job** moved down to the **Cards / Table** row.
+- Changed: **Ask Pip's window is now chatdock's**, a chat window shared with other local apps (copied into
+  `jobwatch/static/chatdock` by `chatdock vendor`; a test fails if the copy is edited by hand). It looks and works as
+  before: drag, resize, expand, the waiting bubble and the stats line.
 - New (with `llm.order`): **jobwatch notices when cloud credits run out, and when they come back.** Once the local
   model is answering because every cloud step is out (credit, quota, cap or key; not a network blip), calls go straight
   to it. The page checks daily at 8:00, and **Check now** (beside a locally made score, in Ask Pip and in Settings) or

@@ -3943,6 +3943,8 @@ APP_FILES = {
     "icon.svg": "image/svg+xml", "icon-192.png": "image/png", "icon-512.png": "image/png",
     "icon-maskable-512.png": "image/png", "apple-touch-icon.png": "image/png",
     "manifest.webmanifest": "application/manifest+json", "icon-dev.svg": "image/svg+xml",
+    # the chat window, shared with other apps (copied in from chatdock: static/chatdock/chatdock.json says which)
+    "chatdock/chatdock.js": "text/javascript; charset=utf-8", "chatdock/chatdock.css": "text/css; charset=utf-8",
 }
 # The names a request may give as its Host (see _host_ok): this machine's, the page's own, and the dev page's.
 HOSTS = ("127.0.0.1", "localhost", APP_HOST, DEV_HOST)
@@ -4118,13 +4120,13 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             self.send_header("Content-Length", "0")
             self.end_headers()
 
-        def _send_logo(self, body: bytes, ctype: str):
+        def _send_logo(self, body: bytes, ctype: str, cache: str = "private, max-age=86400"):
             """A logo or the app's icon: cached a day by the browser, and sandboxed (an SVG opened on its own can't
             run scripts)."""
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "private, max-age=86400")
+            self.send_header("Cache-Control", cache)
             self.send_header("Content-Security-Policy", "sandbox")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
@@ -4281,8 +4283,10 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             if method == "GET" and (ctype := APP_FILES.get(url.path.lstrip("/"))):
                 # The page's own icons and manifest, for the tab and for installing it as an app: no token (the
                 # browser fetches them on its own), nothing personal in them.
-                return self._send_logo(resources.files("jobwatch").joinpath("static", url.path[1:]).read_bytes(),
-                                       ctype)
+                # The chat window's script and stylesheet are asked again each time: they change with the page.
+                return self._send_logo(resources.files("jobwatch").joinpath("static", *url.path[1:].split("/"))
+                                       .read_bytes(), ctype,
+                                       "no-cache" if url.path.startswith("/chatdock/") else "private, max-age=86400")
             if method == "GET" and url.path.startswith("/logo/"):
                 # A company's logo for an <img>, which can't send the token header: the token is in the address.
                 tok, _, name = url.path[len("/logo/"):].partition("/")

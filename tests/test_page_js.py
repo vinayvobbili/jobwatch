@@ -523,11 +523,12 @@ def test_a_reply_links_only_what_jobwatch_gave_the_model_and_shows_any_other_add
     known = chat.context_links(context, ["https://boards.example/globex/7?ref=a", ""])
     assert known == ["https://boards.example/globex/7?ref=a", "https://jobs.example.com/1",
                      "https://initech.example/team"]
+    dock = resources.files("jobwatch").joinpath("static/chatdock/chatdock.js")  # the page's markdown is chatdock's
     js = tmp_path / "links.js"
-    js.write_text(page_function("replyLink") + page_function("inline") + """
-const location = { origin: "http://jobwatch.localhost:8765" };
-const link = url => "LINK " + url, h = (tag, attrs, text) => tag + " " + text;
+    js.write_text("const { inlineParts } = require(" + json.dumps(str(dock)) + """);
+const origin = "http://jobwatch.localhost:8765";
 const known = """ + json.dumps(known) + """;
+const inline = (text, k) => inlineParts(text, k, origin).map(p => p.t === "link" ? "LINK " + p.url : p.v);
 console.log(JSON.stringify([
   inline("[apply](https://boards.example/globex/7?ref=a)", known),
   inline("[apply](https://boards.example/globex/7?ref=a&d=NOTES)", known),

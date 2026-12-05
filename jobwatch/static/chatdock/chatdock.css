@@ -1,0 +1,224 @@
+/* chatdock: the shared chat window's look (chatdock.js draws it). Every class starts with cd-.
+   It takes the app's palette from the custom properties most of the user's apps already set, each with a fallback:
+   --grad (filled surfaces, white text on them in both themes), --accent, --accent-2, --accent-soft, --panel-solid,
+   --line, --text, --muted, --chip, --bad, --good, --bg, --head (the app header's height). An app can set the --cd-*
+   ones below instead. The mascot hides with html[data-mascot="off"]; reduced motion is honoured. */
+:root {
+  --cd-grad: var(--grad, linear-gradient(135deg, #5a5cf2, #a24af0));
+  --cd-accent: var(--accent, #5457f0);
+  --cd-accent-2: var(--accent-2, #a14cf2);
+  --cd-accent-soft: var(--accent-soft, color-mix(in srgb, var(--cd-accent) 10%, transparent));
+  --cd-panel: var(--panel-solid, #fff);
+  --cd-line: var(--line, #e3e5ee);
+  --cd-text: var(--text, #1b1f33);
+  --cd-muted: var(--muted, #646a85);
+  --cd-chip: var(--chip, #eef0f8);
+  --cd-bad: var(--bad, #d83450);
+  --cd-good: var(--good, #0c9468);
+  --cd-field: var(--cd-panel);
+  --cd-glow: color-mix(in srgb, var(--cd-accent) 65%, transparent);
+  --cd-top: var(--head, 64px);
+}
+
+/* the button on every screen */
+.cd-fab { position: fixed; right: 28px; bottom: 28px; z-index: 9; display: inline-flex; gap: 9px; align-items: center;
+  border: 0; border-radius: 999px; padding: 14px 22px 14px 18px; font: inherit; font-weight: 650; color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 55%), var(--cd-grad);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 16px 36px -10px var(--cd-glow); cursor: pointer;
+  animation: cd-rise .4s both; transition: transform .2s; }
+.cd-fab:hover { transform: translateY(-2px) scale(1.03); }
+.cd-fab:focus-visible { outline: 3px solid var(--cd-accent); outline-offset: 3px; }
+:root:not([data-mascot="off"]) .cd-fab:has(.cd-face) { padding: 8px 22px 8px 9px; }
+.cd-fab .cd-spark { width: auto; height: auto; background: none; box-shadow: none; border-radius: 0; }
+.cd-fab .cd-spark .cd-ico { animation: cd-twinkle 2.8s ease-in-out infinite; }
+
+/* the mascot, or the plain mark where it is hidden: both drawn, one shown */
+:root:not([data-mascot="off"]) .cd-no-face, :root[data-mascot="off"] .cd-if-face { display: none !important; }
+.cd-face { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden;
+  background: var(--cd-panel); box-shadow: 0 4px 12px -4px rgba(20, 26, 46, .45); }
+.cd-face > svg, .cd-face > span { display: block; max-width: 100%; height: auto; margin-top: 3px; }
+.cd-spark { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #fff;
+  background: var(--cd-grad); box-shadow: 0 6px 16px -6px var(--cd-glow); }
+
+/* the panel, in its corner or where it was put */
+.cd-pop { position: fixed; right: 28px; bottom: 28px; z-index: 9; width: min(440px, calc(100vw - 32px));
+  height: min(700px, calc(100vh - var(--cd-top) - 104px)); min-height: 380px; border-radius: 18px;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .55); transform-origin: bottom right;
+  animation: cd-pop .28s cubic-bezier(.2, .8, .2, 1) both; }
+.cd-pop[hidden] { display: none; }
+.cd-chat { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--cd-panel); color: var(--cd-text);
+  border: 1px solid var(--cd-line); border-radius: 18px; overflow: hidden; }
+/* floating over the page, or large over it: a gradient border all round, so it never reads as white on white */
+.cd-pop .cd-chat, .cd-big .cd-chat { border: 2px solid transparent;
+  background: linear-gradient(var(--cd-panel), var(--cd-panel)) padding-box, var(--cd-grad) border-box; }
+
+/* the header: the face, the name and where the model runs (or what it is doing now), then the tools */
+.cd-head { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px; color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, 0) 55%), var(--cd-grad); }
+.cd-pop .cd-head { cursor: grab; touch-action: none; user-select: none; padding-left: 28px; }
+.cd-pop .cd-head:active { cursor: grabbing; }
+.cd-head .cd-spark { background: rgba(255, 255, 255, .22); box-shadow: none; }
+.cd-head .cd-face { width: 38px; height: 38px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7), 0 6px 14px -6px rgba(0, 0, 0, .5); }
+.cd-head .cd-face[data-face="thinking"] { animation: cd-ponder 1.4s ease-in-out infinite; }
+.cd-head .cd-face[data-face="happy"] { animation: cd-bounce .45s cubic-bezier(.2, .8, .2, 1.4) both; }
+.cd-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; border-radius: 8px; }
+.cd-title:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.cd-title b { font-weight: 700; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-sub { display: flex; align-items: center; min-width: 0; min-height: 20px; }
+.cd-where { display: inline-flex; gap: 5px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap;
+  font-size: 12px; color: rgba(255, 255, 255, .92); }
+.cd-now { font-size: 12px; font-weight: 650; padding: 1px 9px; border-radius: 999px; background: rgba(255, 255, 255, .22);
+  white-space: nowrap; font-variant-numeric: tabular-nums; animation: cd-rise .2s both; }
+.cd-now:empty { display: none; }
+.cd-sub:has(.cd-now:not(:empty)) .cd-where { display: none; }
+.cd-btn { flex: none; border: 0; background: none; color: var(--cd-muted); border-radius: 9px; padding: 6px; cursor: pointer;
+  display: grid; place-items: center; transition: background .15s, color .15s; }
+.cd-btn:hover { background: var(--cd-chip); color: var(--cd-text); }
+.cd-btn[hidden] { display: none; }
+.cd-head .cd-btn { color: #fff; }
+.cd-head .cd-btn:hover { background: rgba(255, 255, 255, .2); color: #fff; }
+.cd-head .cd-btn:focus-visible { outline: 2px solid #fff; }
+.cd-ico { display: block; }
+/* the resize grip: two white arcs following the top left corner, in the room left of the face; brighter on hover */
+.cd-grip { position: absolute; left: 2px; top: 2px; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0;
+  background: none; border-radius: 16px 6px 12px 6px; cursor: nwse-resize; touch-action: none; opacity: .75;
+  transition: opacity .15s, background .15s; }
+.cd-grip::before, .cd-grip::after { content: ""; position: absolute; border: solid #fff; border-width: 2px 0 0 2px; }
+.cd-grip::before { left: 5px; top: 5px; width: 11px; height: 11px; border-top-left-radius: 10px; }
+.cd-grip::after { left: 10px; top: 10px; width: 5px; height: 5px; border-top-left-radius: 5px; }
+.cd-grip:hover, .cd-grip:focus-visible { opacity: 1; background: rgba(255, 255, 255, .18); }
+.cd-grip:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+/* the large view: a dialog over a dimmed page */
+.cd-zoom { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(8, 10, 20, .5); backdrop-filter: blur(4px); overscroll-behavior: contain; }
+.cd-big { width: 86vw; height: 86vh; border-radius: 18px; box-shadow: 0 40px 100px -24px rgba(0, 0, 0, .6);
+  animation: cd-pop .28s cubic-bezier(.2, .8, .2, 1) both; }
+.cd-big .cd-log, .cd-big .cd-input { padding-inline: max(18px, calc((100% - 980px) / 2)); }
+.cd-big .cd-msg { font-size: 15px; }
+.cd-big .cd-turn:has(> .cd-msg.cd-waiting) { width: min(88%, 540px); }
+.cd-big .cd-hello { width: 100%; max-width: 780px; margin: auto; }
+.cd-big .cd-suggest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media screen { html.cd-locked { overflow: hidden; } }
+
+/* the conversation */
+.cd-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px; display: flex;
+  flex-direction: column; gap: 10px; background: radial-gradient(360px 240px at 100% 0%, var(--cd-accent-soft), transparent 70%),
+    radial-gradient(320px 220px at 0% 100%, color-mix(in srgb, var(--cd-accent-2) 11%, transparent), transparent 70%); }
+.cd-log > :first-child { margin-top: auto; }  /* a short conversation sits against the input, as in a messenger */
+.cd-log::-webkit-scrollbar { width: 14px; }
+.cd-log::-webkit-scrollbar-track { background: var(--sb-track, color-mix(in srgb, var(--cd-accent) 8%, transparent)); border-radius: 999px; }
+.cd-log::-webkit-scrollbar-thumb { background: var(--sb-sheen, linear-gradient(90deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0) 56%)),
+  var(--sb-thumb, linear-gradient(180deg, var(--cd-accent), var(--cd-accent-2))); background-clip: padding-box;
+  border: 2px solid transparent; border-radius: 999px; }
+.cd-log::-webkit-scrollbar-thumb:hover { background: var(--sb-sheen, none), var(--sb-thumb-hover, var(--cd-grad)); background-clip: padding-box; }
+@supports not selector(::-webkit-scrollbar) { .cd-log { scrollbar-color: var(--cd-accent) transparent; scrollbar-width: auto; } }
+.cd-msg { max-width: 88%; padding: 9px 13px; border-radius: 16px; font-size: 14px; line-height: 1.55;
+  overflow-wrap: anywhere; animation: cd-rise .25s both; }
+.cd-user { align-self: flex-end; background: var(--cd-grad); color: #fff; border-bottom-right-radius: 5px; white-space: pre-wrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 8px 18px -12px var(--cd-glow); }
+.cd-bot { align-self: flex-start; background: color-mix(in srgb, var(--cd-accent) 7%, var(--cd-panel));
+  border: 1px solid color-mix(in srgb, var(--cd-accent) 18%, var(--cd-line)); border-bottom-left-radius: 5px;
+  box-shadow: 0 8px 18px -16px rgba(20, 26, 46, .6); }
+.cd-bot p { margin: 0 0 7px; } .cd-bot > :last-child { margin-bottom: 0; }
+.cd-bot ul, .cd-bot ol { margin: 3px 0 7px; padding-left: 20px; } .cd-bot li { margin: 3px 0; }
+.cd-bot code { font-size: 12.5px; background: color-mix(in srgb, var(--cd-text) 8%, transparent); padding: 1px 5px; border-radius: 5px; }
+.cd-bot a { color: var(--cd-accent); }
+.cd-err { background: color-mix(in srgb, var(--cd-bad) 12%, transparent); color: var(--cd-bad); border-color: transparent; }
+.cd-stopped { color: var(--cd-muted); font-size: 12.5px; font-style: italic; }
+.cd-caret { display: inline-block; margin-left: 2px; animation: cd-caret 1s steps(2, start) infinite; }
+/* a reply's row: the small face at the bubble's top left, the bubble and its lines beside it */
+.cd-turn { position: relative; align-self: flex-start; max-width: 88%; display: flex; flex-direction: column; gap: 4px;
+  padding-left: 36px; animation: cd-rise .25s both; }
+.cd-turn .cd-msg { max-width: 100%; animation: none; }
+.cd-turn-face { position: absolute; left: 0; top: 0; }
+.cd-turn-face .cd-face { width: 28px; height: 28px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--cd-accent) 30%, transparent),
+  0 4px 10px -4px rgba(20, 26, 46, .4); }
+.cd-turn-face .cd-face > svg, .cd-turn-face .cd-face > span { margin-top: 2px; }
+.cd-turn-face .cd-face[data-face="thinking"] { animation: cd-float 2.4s ease-in-out infinite; }
+.cd-turn-face .cd-spark { width: 28px; height: 28px; border-radius: 9px; }
+.cd-meta { display: flex; align-items: center; gap: 4px; padding-left: 4px; font-size: 11.5px; color: var(--cd-muted);
+  font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.cd-meta .cd-btn { padding: 4px; }
+.cd-meta .cd-copied { color: var(--cd-good); }
+.cd-stats span { white-space: nowrap; }  /* the line may wrap between its parts, never inside one */
+.cd-above { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-left: 36px; }
+.cd-live-above { display: contents; }  /* what an app shows above the reply being written (above()) */
+
+/* a reply still to come: its bubble, at a steady width, with what it waits for, the rotating tip (the focal point:
+   one accent, in its icon and key phrase) and a slim bar with the one timer. No card, border or dim of its own. */
+.cd-turn:has(> .cd-msg.cd-waiting) { width: min(88%, 430px); }
+.cd-bot.cd-waiting { width: 100%; padding: 10px 14px 12px; }
+.cd-wait-head { display: flex; align-items: flex-start; gap: 7px; }
+.cd-wait-dot { flex: none; width: 7px; height: 7px; margin-top: .45em; border-radius: 50%; background: var(--cd-accent);
+  animation: cd-pulse 1.4s ease-in-out infinite; }
+.cd-wait-title { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; line-height: 1.4; font-weight: 600; color: var(--cd-muted);
+  text-wrap: pretty; }
+.cd-wait-tip { --cd-tip: var(--cd-accent); min-height: 5.6rem; margin: 8px 0 0; display: grid; grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-rows: auto auto; column-gap: 10px; row-gap: 2px; align-content: center; justify-items: start; }
+.cd-wait-ico { grid-row: span 2; align-self: start; width: 30px; height: 30px; margin-top: 1px; display: grid; place-items: center;
+  border-radius: 50%; color: var(--cd-tip); background: color-mix(in srgb, var(--cd-tip) 12%, var(--cd-panel)); }
+.cd-wait-ico svg { width: 16px; height: 16px; }
+.cd-wait-kind { margin: 0; font-size: 10.5px; line-height: 1.2; font-weight: 600; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--cd-muted); }
+.cd-wait-kind::after { content: ":"; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.cd-wait-text { font-size: 15px; line-height: 1.45; font-weight: 500; color: var(--cd-text); text-wrap: pretty; }
+.cd-wait-text strong { font-weight: 600; color: var(--cd-tip); }
+.cd-wait-ico, .cd-wait-kind, .cd-wait-text { animation: cd-swap .45s cubic-bezier(.2, .7, .2, 1) both; }
+.cd-wait-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.cd-wait-bar { flex: 1; height: 3px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--cd-muted) 18%, transparent); }
+.cd-wait-fill { height: 100%; width: 0; border-radius: inherit; background: var(--cd-accent); transition: width .5s linear; }
+.cd-indet .cd-wait-fill { width: 38%; transition: none; animation: cd-slide 1.5s ease-in-out infinite alternate; }
+.cd-wait-count { flex: none; margin: 0; font-size: 11.5px; color: var(--cd-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cd-wait-secs { display: inline-block; min-width: 4ch; text-align: right; }  /* the seconds never push the bar about */
+
+/* the empty chat: the mascot waving, a line, and questions to tap */
+.cd-hello { margin: auto 0; text-align: center; color: var(--cd-muted); padding: 6px 4px; font-size: 14px; }
+.cd-hello-art { display: flex; justify-content: center; margin-bottom: 6px; }
+.cd-hello-mark { width: 46px; height: 46px; border-radius: 15px; margin: 0 auto 12px; display: grid; place-items: center; color: #fff;
+  background: var(--cd-grad); box-shadow: 0 14px 30px -12px var(--cd-glow); animation: cd-float 3.2s ease-in-out infinite; }
+.cd-suggest { display: flex; flex-direction: column; gap: 7px; margin-top: 16px; }
+.cd-suggest button { --cd-tone: var(--cd-accent); display: flex; align-items: center; gap: 10px; text-align: left; font: inherit;
+  font-size: 13.5px; color: var(--cd-text); border: 1px solid color-mix(in srgb, var(--cd-tone) 38%, var(--cd-line)); border-radius: 14px;
+  padding: 7px 12px 7px 8px; cursor: pointer;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--cd-tone) 12%, var(--cd-panel)), var(--cd-panel) 72%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); animation: cd-rise .3s backwards; animation-delay: calc(var(--i, 0) * 60ms);
+  transition: border-color .15s, box-shadow .15s, transform .15s; }
+.cd-suggest button:hover { border-color: var(--cd-tone); transform: translateY(-2px); box-shadow: 0 10px 20px -14px var(--cd-tone); }
+.cd-suggest button:focus-visible { outline: 2px solid var(--cd-tone); outline-offset: 2px; }
+.cd-sg-ico { flex: none; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: var(--cd-tone);
+  background: color-mix(in srgb, var(--cd-tone) 17%, transparent); }
+.cd-sg-ico svg { width: 15px; height: 15px; }
+
+/* the input */
+.cd-input { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px 12px; border-top: 1px solid var(--cd-line); }
+.cd-input textarea { flex: 1; width: 100%; min-height: 42px; max-height: 160px; resize: none; border-radius: 12px; padding: 10px 12px;
+  line-height: 1.4; font: inherit; font-size: 14px; color: var(--cd-text); background: var(--cd-field); border: 1px solid var(--cd-line);
+  transition: border-color .15s, box-shadow .15s; }
+.cd-input textarea:focus { outline: none; border-color: var(--cd-accent); box-shadow: 0 0 0 3px var(--cd-accent-soft); }
+.cd-send { flex: none; width: 42px; height: 42px; border-radius: 12px; border: 0; color: #fff; cursor: pointer; display: grid; place-items: center;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 55%), var(--cd-grad);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); transition: transform .15s, opacity .15s; }
+.cd-send:hover { transform: scale(1.06); }
+.cd-send:disabled { opacity: .4; cursor: default; transform: none; }
+.cd-send.cd-stop { background: var(--cd-text); color: var(--cd-panel); }
+.cd-foot { font-size: 11.5px; color: var(--cd-muted); padding: 0 14px 10px; text-align: center; }
+
+@keyframes cd-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes cd-pop { from { opacity: 0; transform: translateY(14px) scale(.95); } }
+@keyframes cd-float { 50% { transform: translateY(-6px); } }
+@keyframes cd-twinkle { 50% { transform: rotate(16deg) scale(1.18); } }
+@keyframes cd-bounce { from { transform: scale(.5); opacity: .3; } }
+@keyframes cd-ponder { 50% { box-shadow: 0 0 0 5px rgba(255, 255, 255, .35), 0 6px 14px -6px rgba(0, 0, 0, .5); } }
+@keyframes cd-caret { to { visibility: hidden; } }
+@keyframes cd-pulse { 50% { opacity: .3; transform: scale(.75); } }
+@keyframes cd-swap { from { opacity: 0; transform: translateY(6px); } }
+@keyframes cd-slide { from { transform: translateX(0); } to { transform: translateX(163%); } }
+@media (prefers-reduced-motion: reduce) {
+  .cd-fab, .cd-pop, .cd-big, .cd-msg, .cd-turn, .cd-now, .cd-suggest button, .cd-hello-mark, .cd-wait-dot, .cd-face,
+  .cd-wait-ico, .cd-wait-kind, .cd-wait-text, .cd-fab .cd-spark .cd-ico { animation: none !important; }
+  .cd-wait-fill { transition: none; }
+  .cd-indet .cd-wait-fill { width: 100%; opacity: .5; }
+  .cd-fab, .cd-suggest button, .cd-send { transition: none; }
+}
+@media print { .cd-fab, .cd-pop, .cd-zoom { display: none !important; } }

@@ -9,6 +9,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#5a5cf2">
+<!-- Ask Pip's window: chatdock, shared with the user's other apps (vendored: `chatdock vendor jobwatch/static/chatdock`) -->
+<link rel="stylesheet" href="/chatdock/chatdock.css">
 <style>
 :root {
   --bg: #f3f4fa; --glow-1: rgba(99, 102, 241, .16); --glow-2: rgba(236, 72, 153, .09);
@@ -1031,7 +1033,6 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .cloud-row > .ico { flex: none; margin-top: 2px; }
 .cloud-row.back > .ico { color: var(--good); } .cloud-row.out > .ico, .cloud-row.held > .ico { color: var(--warn); }
 .cloud-rescore { align-self: flex-start; }
-.chat > .cloud-panel { margin: 6px 12px 0; max-height: 40%; overflow-y: auto; }
 /* Rescore: a small round button on the ring's edge, shown on hover; a ring being scored again spins its rim */
 .ring { position: relative; }
 .rescore-btn { position: absolute; right: -6px; top: -6px; width: 22px; height: 22px; border-radius: 50%;
@@ -3834,39 +3835,15 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 .prompt textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px;
   line-height: 1.5; margin-top: 8px; }
 .prompt .row { justify-content: space-between; margin-top: 6px; }
-/* chat: a floating panel on every tab, a column beside the posting in a job's details */
-.chat { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--panel-solid);
-  border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
-.chat-head { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px; color: #fff;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, 0) 55%), var(--grad); }
+/* Ask Pip: chatdock's window (static/chatdock/chatdock.css, shared with the user's other apps) floating on every tab and
+   as a column beside the posting in a job's details. What follows is jobwatch's own: the bubbles the mock interview and
+   the story finder draw, and where the shared window sits on this page. */
 .spark { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #fff;
   background: var(--grad); box-shadow: 0 6px 16px -6px rgba(90, 92, 242, .7); }
-.chat-head .spark { background: rgba(255, 255, 255, .22); box-shadow: none; }
-.chat-head .t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; border-radius: 8px; }
-.chat-head .t:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.chat-head .t b { font-weight: 700; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-sub { display: flex; align-items: center; min-width: 0; min-height: 20px; }
 .where { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; color: var(--muted); }
-.chat-head .where { min-width: 0; overflow: hidden; white-space: nowrap; color: rgba(255, 255, 255, .92); }
-.chat-now { font-size: 12px; font-weight: 650; padding: 1px 9px; border-radius: 999px; background: rgba(255, 255, 255, .22);
-  white-space: nowrap; font-variant-numeric: tabular-nums; animation: rise .2s both; }
-.chat-now:empty { display: none; }
-.chat-sub:has(.chat-now:not(:empty)) .where { display: none; }
-.chat-head .icon-btn { flex: none; padding: 6px; color: #fff; }
-.chat-head .icon-btn:hover { background: rgba(255, 255, 255, .2); color: #fff; }
-.chat-head .icon-btn[hidden] { display: none; }
-.chat-head .icon-btn:focus-visible { outline: 2px solid #fff; }
-.chat-head .ask-face { width: 38px; height: 38px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7), 0 6px 14px -6px rgba(0, 0, 0, .5); }
-.chat-head .ask-face[data-face="thinking"] { animation: chat-ponder 1.4s ease-in-out infinite; }
-.chat-head .ask-face[data-face="happy"] { animation: ob-pop .45s cubic-bezier(.2, .8, .2, 1.4) both; }
-@keyframes chat-ponder { 50% { box-shadow: 0 0 0 5px rgba(255, 255, 255, .35), 0 6px 14px -6px rgba(0, 0, 0, .5); } }
 .icon-btn { border: 0; background: none; color: var(--muted); border-radius: 9px; padding: 7px; cursor: pointer;
   display: grid; place-items: center; transition: background .15s, color .15s; }
 .icon-btn:hover { background: var(--chip); color: var(--text); }
-.chat-log > :first-child { margin-top: auto; }  /* a short conversation sits against the input, as in a messenger */
-.chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px; display: flex;
-  flex-direction: column; gap: 10px; background: radial-gradient(360px 240px at 100% 0%, var(--accent-soft), transparent 70%),
-    radial-gradient(320px 220px at 0% 100%, color-mix(in srgb, var(--accent-2) 11%, transparent), transparent 70%); }
 .msg { max-width: 88%; padding: 9px 13px; border-radius: 16px; font-size: 14px; line-height: 1.55;
   overflow-wrap: anywhere; animation: rise .25s both; }
 .msg.user { align-self: flex-end; background: var(--grad); color: #fff; border-bottom-right-radius: 5px; white-space: pre-wrap;
@@ -3878,13 +3855,6 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 .msg.bot ul, .msg.bot ol { margin: 3px 0 7px; padding-left: 20px; } .msg.bot li { margin: 3px 0; }
 .msg.bot code { font-size: 12.5px; background: color-mix(in srgb, var(--text) 8%, transparent); padding: 1px 5px; border-radius: 5px; }
 .msg.bot a { color: var(--accent); }
-.turn { align-self: flex-start; max-width: 88%; display: flex; flex-direction: column; gap: 4px; animation: rise .25s both; }
-.turn .msg { max-width: 100%; animation: none; }
-.msg-meta { display: flex; align-items: center; gap: 4px; padding-left: 4px; font-size: 11.5px; color: var(--muted);
-  font-variant-numeric: tabular-nums; }
-.msg-meta .icon-btn { padding: 4px; }
-.msg-meta .copied { color: var(--good); }
-.msg-stats span { white-space: nowrap; }  /* the line may wrap between its parts, never inside one */
 /* with llm.order: why the ones before the answering model didn't, and what was kept back */
 .msg-by { padding-left: 4px; font-size: 11.5px; color: var(--muted); }
 .msg-by b { color: var(--text); font-weight: 600; }
@@ -3892,101 +3862,14 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 .caret { display: inline-block; margin-left: 2px; animation: caret 1s steps(2, start) infinite; }
 .msg.err { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
 .msg .stopped { color: var(--muted); font-size: 12.5px; font-style: italic; }
-/* a reply's row: Pip's small face at the bubble's top left, the bubble and its lines beside it */
-.turn { position: relative; padding-left: 36px; }
-.turn-face { position: absolute; left: 0; top: 0; }
-.turn-face .ask-face { width: 28px; height: 28px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 30%, transparent),
-  0 4px 10px -4px rgba(20, 26, 46, .4); }
-.turn-face .ask-face .mascot { margin-top: 2px; }
-.turn-face .ask-face[data-face="thinking"] { animation: float 2.4s ease-in-out infinite; }
-.turn-face .spark { width: 28px; height: 28px; border-radius: 9px; }
-/* a reply still to come: its bubble, at a steady width, with what it waits for, the rotating tip (the focal point: one
-   accent, in its icon and key phrase) and a slim bar with the one timer. No card, border or dim of its own. */
-.turn:has(> .msg.waiting) { width: min(88%, 430px); }
-.msg.bot.waiting { width: 100%; padding: 10px 14px 12px; }
-.msg.waiting .wait-wrap.inline .wait-screen { width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: none;
-  box-shadow: none; text-align: left; animation: none; }
-.msg.waiting .wait-head { display: flex; align-items: flex-start; gap: 7px; }
-.wait-dot { flex: none; width: 7px; height: 7px; margin-top: .45em; border-radius: 50%; background: var(--accent);
-  animation: wait-pulse 1.4s ease-in-out infinite; }
-@keyframes wait-pulse { 50% { opacity: .3; transform: scale(.75); } }
-.msg.waiting .wait-title { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; line-height: 1.4; font-weight: 600;
-  color: var(--muted); text-wrap: pretty; }
-.msg.waiting .wait-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-.msg.waiting .wait-count { flex: none; margin: 0; font-size: 11.5px; }
-.msg.waiting .wait-tip { height: auto; min-height: 5.6rem; margin-top: 8px; display: grid; grid-template-columns: 30px minmax(0, 1fr);
-  grid-template-rows: auto auto; column-gap: 10px; row-gap: 2px; align-content: center; justify-items: start; }
-.msg.waiting .wait-ico { grid-row: span 2; align-self: start; width: 30px; height: 30px; margin-top: 1px; }
-.msg.waiting .wait-ico svg { width: 16px; height: 16px; }
-.msg.waiting .wait-kind { margin: 0; font-size: 10.5px; }
-.msg.waiting .wait-text { max-width: none; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
-.msg.waiting .wait-bar { flex: 1; height: 3px; margin-top: 0; }
-:root[data-tips="off"] .msg.waiting .wait-bar { margin-top: 0; }
-@media (prefers-reduced-motion: reduce) { .wait-dot, .turn-face .ask-face[data-face="thinking"] { animation: none; } }
-:root[data-animations="off"] .wait-dot, :root[data-animations="off"] .turn-face .ask-face { animation: none; }
-.chat-hello { margin: auto 0; text-align: center; color: var(--muted); padding: 6px 4px; font-size: 14px; }
-.chat-hello .spark { width: 46px; height: 46px; border-radius: 15px; margin: 0 auto 12px; animation: float 3.2s ease-in-out infinite; }
-.suggest { display: flex; flex-direction: column; gap: 7px; margin-top: 16px; }
-.suggest button { display: flex; align-items: center; gap: 10px; text-align: left; font: inherit; font-size: 13.5px;
-  color: var(--text); border: 1px solid color-mix(in srgb, var(--tone) 38%, var(--line)); border-radius: 14px;
-  padding: 7px 12px 7px 8px; cursor: pointer;
-  background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 12%, var(--panel-solid)), var(--panel-solid) 72%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); animation: rise .3s backwards; animation-delay: calc(var(--i) * 60ms);
-  transition: border-color .15s, box-shadow .15s, transform .15s; }
-.suggest button:hover { border-color: var(--tone); transform: translateY(-2px);
-  box-shadow: 0 10px 20px -14px var(--tone); }
-.sg-ico { flex: none; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 17%, transparent); }
-.hello-pip { display: flex; justify-content: center; margin-bottom: 6px; }
-.chat-input { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
-.chat-input textarea { min-height: 42px; max-height: 160px; resize: none; border-radius: 12px; padding: 10px 12px; line-height: 1.4; }
-.send { flex: none; width: 42px; height: 42px; border-radius: 12px; border: 0; background: var(--grad); color: #fff;
-  cursor: pointer; display: grid; place-items: center; transition: transform .15s, opacity .15s; }
-.send:hover { transform: scale(1.06); }
-.send:disabled { opacity: .4; cursor: default; transform: none; }
-.send.stop { background: var(--text); color: var(--bg); }
-.chat-fab { position: fixed; right: 28px; bottom: 28px; z-index: 9; display: inline-flex; gap: 9px; align-items: center;
-  border: 0; border-radius: 999px; padding: 14px 22px 14px 18px; font: inherit; font-weight: 650; color: #fff;
-  background: var(--grad); box-shadow: 0 16px 36px -10px rgba(90, 92, 242, .65); cursor: pointer;
-  animation: rise .4s both; transition: transform .2s; }
-.chat-fab:hover { transform: translateY(-2px) scale(1.03); }
-.chat-fab:has(.ask-face) { align-items: center; }
-:root:not([data-mascot="off"]) .chat-fab { padding: 8px 22px 8px 9px; }
-/* Pip's face on a round chip, so it reads on the gradient and in the panel's header */
-.ask-face { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden;
-  background: var(--panel-solid); box-shadow: 0 4px 12px -4px rgba(20, 26, 46, .45); }
-.ask-face .mascot { margin-top: 3px; }
 :root:not([data-mascot="off"]) .no-pip, :root[data-mascot="off"] .if-pip { display: none !important; }
-.chat-fab .ico { animation: twinkle 2.8s ease-in-out infinite; }
 :root.has-fab main { padding-bottom: 112px; }  /* the last row (Settings' Save, a pager) scrolls clear of the button */
 /* open in its corner, it stays under the header, and on Settings under the bar with Save settings too (before that bar
    sticks to the top as well as after) */
-:root.on-settings .chat-pop { height: min(700px, max(380px, calc(100vh - 350px))); }
-.chat-pop { position: fixed; right: 28px; bottom: 28px; z-index: 9; width: min(440px, calc(100vw - 32px));
-  height: min(700px, calc(100vh - var(--head, 64px) - 104px)); border-radius: 18px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .55);
-  transform-origin: bottom right; animation: pop .28s cubic-bezier(.2, .8, .2, 1) both; }
-/* floating over the page, or large over it: a gradient border all round, so it never reads as white on white */
-.chat-pop .chat, .chat-big .chat { border: 2px solid transparent;
-  background: linear-gradient(var(--panel-solid), var(--panel-solid)) padding-box, var(--grad) border-box; }
-.chat-pop .chat-head { cursor: grab; touch-action: none; user-select: none; padding-left: 28px; }
-.chat-pop .chat-head:active { cursor: grabbing; }
-/* the resize grip: two white arcs following the top left corner, in the room left of Pip's face; brighter on hover */
-.chat-grip { position: absolute; left: 2px; top: 2px; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0;
-  background: none; border-radius: 16px 6px 12px 6px; cursor: nwse-resize; touch-action: none; opacity: .75;
-  transition: opacity .15s, background .15s; }
-.chat-grip::before, .chat-grip::after { content: ""; position: absolute; border: solid #fff; border-width: 2px 0 0 2px; }
-.chat-grip::before { left: 5px; top: 5px; width: 11px; height: 11px; border-top-left-radius: 10px; }
-.chat-grip::after { left: 10px; top: 10px; width: 5px; height: 5px; border-top-left-radius: 5px; }
-.chat-grip:hover, .chat-grip:focus-visible { opacity: 1; background: rgba(255, 255, 255, .18); }
-.chat-grip:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-.chat-zoom { align-items: center; padding: 16px; }
-.chat-big { width: 86vw; height: 86vh; border-radius: 18px; box-shadow: 0 40px 100px -24px rgba(0, 0, 0, .6);
-  animation: pop .28s cubic-bezier(.2, .8, .2, 1) both; }
-.chat-big .chat-log, .chat-big .chat-input { padding-inline: max(18px, calc((100% - 980px) / 2)); }
-.chat-big .msg { font-size: 15px; }
-.chat-big .turn:has(> .msg.waiting) { width: min(88%, 540px); }
-.chat-big .chat-hello { width: 100%; max-width: 780px; margin: auto; }
-.chat-big .suggest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+:root.on-settings .cd-pop { height: min(700px, max(380px, calc(100vh - 350px))); }
+.overlay.cd-zoom { align-items: center; padding: 16px; }  /* the large view is on the page's dialog stack (.overlay) */
+:root[data-tips="off"] .cd-wait-tip { display: none; }
+.cd-chat > .cloud-panel { margin: 6px 12px 0; max-height: 40%; overflow-y: auto; }
 .prep { max-width: 920px; }
 .prep h3 { font-size: 15px; margin: 22px 0 8px; }
 .prep .ask { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
@@ -4583,7 +4466,7 @@ button.btn.datebar-csv:hover { color: #fff; border-color: transparent; transform
   .jc-meta .sep { display: none; } .meta.jc-meta { column-gap: 12px; }
   /* and the title takes two lines before it is cut */
   .jc-title a.title, .jc-title span.title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
-  .chat-fab { right: 16px; bottom: 16px; } .chat-pop { right: 16px; bottom: 16px; height: calc(100vh - 90px); }
+  .cd-fab { right: 16px; bottom: 16px; } .cd-pop { right: 16px; bottom: 16px; height: calc(100vh - 90px); }
   .fitbox { text-align: left; margin-top: 8px; } .ring { margin: 0; }
   .fitchip.stay { max-width: 9.5em; }
   .fpart .v { max-width: 62vw; } .fbar .sep { display: none; }
@@ -4810,6 +4693,7 @@ body:has(#deployChip) .snav { top: calc(var(--head, 64px) + 18px); }  /* its Sav
 <div class="overlay" id="overlay"><div class="dialog" id="dialog"></div></div>
 <div class="toast" id="toast"><span id="toastText"></span><button id="toastUndo">Undo</button></div>
 
+<script src="/chatdock/chatdock.js"></script>
 <script>
 "use strict";
 const TOKEN = "__JOBWATCH_TOKEN__";
@@ -11181,8 +11065,8 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   const top = topDialog();
   if (top && top.id === "overlay") closeDetails();
-  else if (top?.classList.contains("chat-zoom")) zoomChat(false);
-  else if (!top) homeChat(false);
+  else if (top?.classList.contains("cd-zoom")) pipDock.zoom(false);
+  else if (!top) pipDock.close();
 });
 
 // -- what you sent: copies of the resume, letter and form answers for an application, kept with the job
@@ -11281,7 +11165,6 @@ function sentSection(j) {
 
 // -- chat: ask the model from scoring.backend (Claude, or the one on this computer) about the search or one job
 
-const chats = new Map();  // "home" or a job key -> [{role, content}], kept while the page is open
 let chatInfo = null;
 function getChatInfo() { return chatInfo ??= api("/api/chat").catch(e => ({ error: e.message })); }
 // With llm.order the page's words about where text goes come from it: `usual` until /api/chat says so.
@@ -11293,69 +11176,11 @@ function orderText(usual, ordered) {
   return s;
 }
 
-// A reply's link is clickable only when the model can't have made its address up: it is one jobwatch's own data held,
-// whole (`known`: the reply's info.links, never one from a posting's text), or this page's. Any other shows as text
-// with its address in full: a posting can talk a model into a link that carries your notes off in its address.
-function replyLink(url, label, known) {
-  let here = false;
-  try { here = /^https?:\/\//i.test(url) && new URL(url).origin === location.origin; } catch { /* not an address */ }
-  if (here || known?.includes(url)) return link(url, label);
-  return label === url ? url : `${label} (${url})`;
-}
-// A safe subset of Markdown (paragraphs, lists, headings, bold, code, links; no images), built as DOM nodes.
-function inline(text, known) {
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:[^)\s]+\))/).filter(Boolean).map(part => {
-    let m;
-    if (/^\*\*[^*]+\*\*$/.test(part)) return h("strong", {}, part.slice(2, -2));
-    if (/^`[^`]+`$/.test(part)) return h("code", {}, part.slice(1, -1));
-    if ((m = part.match(/^\[([^\]]+)\]\((https?:[^)\s]+)\)$/))) return replyLink(m[2], m[1], known);
-    return part;
-  });
-}
-function md(text, known) {
-  const out = [];
-  let list = null;
-  for (const line of text.split("\n")) {
-    let m;
-    if ((m = line.match(/^\s*([-*•]|\d+[.)])\s+(.*)$/))) {
-      const tag = /\d/.test(m[1]) ? "ol" : "ul";
-      if (!list || list.tagName.toLowerCase() !== tag) out.push(list = h(tag, {}));
-      list.append(h("li", {}, inline(m[2], known)));
-    } else {
-      list = null;
-      if ((m = line.match(/^#{1,6}\s+(.*)$/))) out.push(h("p", {}, h("strong", {}, inline(m[1], known))));
-      else if (line.trim()) out.push(h("p", {}, inline(line, known)));
-    }
-  }
-  return out;
-}
-
-// Who answered, as the stats line names it: "Sonnet 5.5 · Claude API", "Qwen3-8B · local", or "local model".
-const PROVIDERS = { claude: "Claude API", agy: "agy", local: "local" };
-function modelLabel(s) {
-  const id = s.model || "", claude = id.match(/^claude-([a-z]+)-(\d+(?:-\d{1,2})?)(?:-\d{8})?$/);
-  const name = claude ? `${claude[1][0].toUpperCase()}${claude[1].slice(1)} ${claude[2].replace("-", ".")}`
-    : id.split("/").pop();
-  const provider = PROVIDERS[s.backend] || s.backend || "";
-  return [name, name.startsWith(provider) ? "" : provider].filter(Boolean).join(" · ");
-}
-// The reply's stats as [text, what it means]: "Sonnet 5.5 · Claude API | 19.5s | TTFT 14.2s | 3,210→412 tokens | 28 TPS"
-function statsParts(s) {
-  const n = x => Number(x).toLocaleString(), waited = s.waited_seconds || 0;
-  return [
-    s.model ? [modelLabel(s), `The model that answered: ${s.model}`] : null,
-    s.seconds != null ? [`${s.seconds}s`, "The whole reply, from your question to its last word"] : null,
-    waited ? [`waited ${waited}s`, "Waiting for a fit score to finish before the model could start"] : null,
-    s.first_seconds ? [`TTFT ${Math.max(0, s.first_seconds - waited).toFixed(1)}s`,
-      "Time to first token: how long until the first visible word, any thinking included"] : null,
-    s.output_tokens ? [(s.input_tokens ? `${n(s.input_tokens)}→` : "") + `${n(s.output_tokens)} tokens`,
-      "Tokens the model read → tokens it wrote, its hidden thinking included"] : null,
-    s.tokens_per_sec ? [`${s.tokens_per_sec} TPS`,
-      "Tokens per second: what the model wrote over the time it spent writing it, thinking included"] : null,
-    s.peak_memory_gb ? [`${s.peak_memory_gb} GB peak`, "The most memory the model used on this computer"] : null,
-  ].filter(Boolean);
-}
-const statsText = s => s ? "⚡ " + statsParts(s).map(p => p[0]).join(" | ") : "";
+// A safe subset of Markdown (paragraphs, lists, headings, bold, code, links; no images), from chatdock: a reply's
+// link is clickable only when the model can't have made its address up: it is one jobwatch's own data held, whole
+// (`known`: the reply's info.links, never one from a posting's text), or this page's. Any other shows as text with its
+// address in full: a posting can talk a model into a link that carries your notes off in its address.
+const md = (text, known) => ChatDock.md(text, known);
 function copyButton(text) {
   const b = h("button", { class: "icon-btn", title: "Copy", "aria-label": "Copy the reply" }, icon("copy", 13));
   b.onclick = async () => {
@@ -11367,12 +11192,6 @@ function copyButton(text) {
   };
   return b;
 }
-function replyMeta(m) {
-  return [h("div", { class: "msg-meta" }, copyButton(() => m.content),
-    m.stats ? h("span", { class: "msg-stats" }, "⚡ ",
-      statsParts(m.stats).map(([text, tip], i) => [i ? " | " : null, h("span", { title: tip }, text)])) : null),
-  answeredBy(m.stats)];
-}
 // With llm.order, when there's more to say than the stats line's model name: what was kept back from the model
 // that answered, and why each one before it didn't. `always`: where no stats line names the model (mock, stories).
 function answeredBy(s, always = false) {
@@ -11382,11 +11201,6 @@ function answeredBy(s, always = false) {
     s.local ? ", nothing left this computer" : kept,
     (s.skipped || []).map(why => h("span", { class: "msg-skip" }, why)));
 }
-// How long replies took lately (kept in this browser), for "~20s expected" while the next one is written.
-// The same record every spinner keeps (usualSeconds, the spinner clock), under the kind "chat".
-const expectedSeconds = () => usualSeconds("chat");
-const rememberSeconds = s => rememberUsual("chat", s);
-
 // The chat's name: Ask Pip, with Pip's face, or Ask jobwatch with the plain icon where Pip is hidden (Settings,
 // Mascot). Both are drawn and the stylesheet shows one, so the switch takes at once.
 const pipHidden = () => document.documentElement.dataset.mascot === "off";
@@ -11396,39 +11210,29 @@ const askTip = () => `${pipHidden() ? "Ask jobwatch" : "Ask Pip, jobwatch's help
   "It can't apply or send anything.";
 // How Pip looks at the top of a chat: [mood, the part of the drawing that is its face]
 const CHAT_FACES = { idle: ["peeking", "24 10 112 98"], thinking: ["focused", "24 24 112 98"], happy: ["cheering", "16 18 128 112"] };
-function askFace(size) {  // the face is decoration here: the words beside it name the button
-  const el = h("span", { class: "ask-face if-pip" });
-  el.react = how => {
-    const [mood, box] = CHAT_FACES[how], face = mascot(mood, size, box);
-    face.setAttribute("aria-hidden", "true");
-    face.removeAttribute("role");
-    face.removeAttribute("aria-label");
-    el.dataset.face = how;
-    fill(el, face);
-  };
-  el.react("idle");
-  return el;
+function pipFace(how, size) {
+  const [mood, box] = CHAT_FACES[how] || CHAT_FACES.idle;
+  return mascot(mood, size, box);
 }
 // A suggested question's icon and colour, by what it asks about (the first that matches).
 const SUGGEST_LOOKS = [[/\bknow\b|referr/i, "users", "--tip-rose"], [/follow-?up|draft/i, "send", "--tip-sky"],
   [/interview|prep|next step|recruiter/i, "calendar", "--tip-violet"], [/\bpay\b|paid/i, "dollar", "--tip-green"],
   [/gap|learn|keyword|resume|skill/i, "award", "--tip-orange"], [/stand|rejection|differently/i, "pie", "--tip-indigo"],
   [/apply|queue|fit/i, "target", "--tip-teal"]];
-function suggestChip(text, i, onclick) {
+function suggestLook(text) {
   const [, name, tone] = SUGGEST_LOOKS.find(([re]) => re.test(text)) || [null, "sparkle", "--tip-indigo"];
-  return h("button", { style: `--tone: var(${tone}); --i: ${i}`, onclick }, h("span", { class: "sg-ico" }, icon(name, 15)),
-    h("span", {}, text));
+  return { icon: icon(name, 15), color: `var(${tone})` };
 }
-
-// hello(): {intro, suggestions} read each time the empty chat is drawn (box.rehello() draws it again, for a panel that
-// stays open across tabs); extra(): more to send with each question; buttons: more for the header, before its own.
-function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ intro, suggestions }), extra,
-    buttons = [], onclose }) {
-  const id = key || "home";
-  if (!chats.has(id)) chats.set(id, []);
-  const history = chats.get(id);
-  const log = h("div", { class: "chat-log", "aria-live": "polite" });
-  const where = h("span", { class: "where" }, "…");
+// The reply's waiting bubble rotates the loading panel's tips, in the same mix (nextWaitLine) and colours.
+const TIP_TONES = { indigo: "--tip-indigo", violet: "--tip-violet", green: "--tip-green", amber: "--tip-orange", rose: "--tip-rose",
+  blue: "--tip-sky", teal: "--tip-teal" };
+function chatTip() {
+  const tip = WAIT_LINES[lastWaitLine = nextWaitLine(lastWaitLine)];
+  return { icon: icon(tip.icon, 24), color: `var(${TIP_TONES[tip.accent]})`, label: KIND_LABEL[tip.kind], text: tip.text, em: tip.em };
+}
+// The line under the chat's name: where its model runs.
+function chatWhere(where) {
+  where.textContent = "…";
   getChatInfo().then(i => {
     if (i.error) return fill(where, i.error);
     where.classList.toggle("private", i.local);
@@ -11439,150 +11243,29 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
     fill(where, icon(i.local ? "lock" : "cloud", 12), i.local ? "Private · runs on this computer"
       : i.backend === "order" ? i.label : `${i.label} · cloud`);
   });
-  const input = h("textarea", { rows: 1, placeholder: "Ask anything…", "aria-label": "Your question" });
-  const send = h("button", { class: "send", type: "submit", title: "Send (Enter)", "aria-label": "Send" }, icon("send", 17));
-  const save = h("button", { class: "icon-btn", title: "Download the conversation", "aria-label": "Download the conversation",
-    onclick: () => {
-      const title = `Ask ${askWho()}${about}`;
-      const text = `# ${title}\n\n` + history.map(m => (m.role === "user" ? "**You:** " : "**jobwatch:** ") + m.content +
-        (m.stats ? `\n\n_${statsText(m.stats)}_` : "")).join("\n\n---\n\n") + "\n";
-      const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/markdown" })),
-        download: title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".md" });
-      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    } }, icon("download", 15));
-  const fresh = h("button", { class: "icon-btn", title: "Start over", "aria-label": "Start over",
-    onclick: () => { if (busy) busy.abort(); history.length = 0; draw(); input.focus(); } }, icon("refresh", 15));
-  let busy = null;  // an AbortController while a reply streams
-  const face = askFace(34), now = h("span", { class: "chat-now", role: "status" });
-  // Pip's mood in the header: thinking (the reply's bubble has what it waits for and the one timer), "Writing…" as the
-  // words come, then happy for a moment
-  let calm = 0;
-  const mood = (how, say = null) => {
-    clearTimeout(calm);
-    face.react(how);
-    fill(now, how === "happy" ? "Here you go!" : say);
-    if (how === "happy") calm = setTimeout(() => mood("idle"), 4000);
+}
+// jobwatch's side of chatdock's window (static/chatdock/chatdock.js): Pip, the tips, the cloud models' panel and
+// /api/chat, which decides what goes to which model (chat.py). `o`: the conversation's own (key, about, hello, extra).
+// A conversation's history is kept per key ("home" or a job's) while the page is open.
+function pipChat(o = {}) {
+  let cloud = null;
+  return {
+    names: { mascot: "Pip", plain: "jobwatch" }, store: { get: remembered, set: remember }, mascotHidden: pipHidden,
+    face: pipFace, greetArt: () => mascot("waving", 96), titleTip: askTip, fabTip: askTip,
+    chip: suggestLook, tip: chatTip, where: chatWhere,
+    words: { late: "Taking longer than expected: the model may be busy with another job…" },
+    meta: m => answeredBy(m.stats),
+    banner: () => cloud = cloudPanel({ quiet: true }),
+    afterReply: () => cloud?.load(),  // a reply from this computer may be what showed the cloud models are out
+    request: ({ messages, extra, signal }) => fetch("/api/chat", { method: "POST", signal,
+      body: JSON.stringify({ key: o.key || null, ...extra, messages }),
+      headers: { "X-Jobwatch-Token": TOKEN, "Content-Type": "application/json" } }),
+    ...o,
   };
-  // A reply's row: Pip's small face beside the bubble (the plain icon where Pip is hidden), then the bubble and its lines
-  const pipTurn = (pip, ...kids) => h("div", { class: "turn" },
-    h("span", { class: "turn-face", "aria-hidden": "true" }, pip, h("span", { class: "spark no-pip" }, icon("sparkle", 13))), kids);
-
-  const grow = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight + 2, 160) + "px"; };
-  const scroll = () => { log.scrollTop = log.scrollHeight; };
-  const setBusy = on => {
-    fill(send, icon(on ? "stop" : "send", on ? 14 : 17));
-    send.classList.toggle("stop", on);
-    send.title = on ? "Stop" : "Send (Enter)";
-    send.disabled = !on && !input.value.trim();
-    fresh.style.visibility = save.style.visibility = history.length ? "" : "hidden";
-  };
-  const greet = ({ intro, suggestions }) => h("div", { class: "chat-hello" },
-    h("div", { class: "hello-pip if-pip" }, mascot("waving", 96)), h("div", { class: "spark no-pip" }, icon("sparkle", 24)),
-    h("div", {}, intro),
-    h("div", { class: "suggest" }, suggestions.map((s, i) => suggestChip(s, i, () => ask(s)))));
-  const draw = () => {
-    fill(log, history.length ? history.map(m => m.role === "user" ? h("div", { class: "msg user" }, m.content)
-      : pipTurn(askFace(24), h("div", { class: "msg bot" }, md(m.content, m.links)), replyMeta(m))) : greet(hello()));
-    scroll();
-    setBusy(!!busy);
-  };
-
-  async function ask(text) {
-    text = text.trim();
-    if (!text || busy) return;
-    history.push({ role: "user", content: text });
-    input.value = ""; grow();
-    busy = new AbortController();
-    draw();
-    mood("thinking");
-    // Until the first words: the loading panel, its bar against how long the first words took lately.
-    const expect = usualSeconds("chat-first");
-    const wait = waitScreen(null, { title: `${askWho()} is thinking…`, expected: expect || WAIT_DEFAULT_S, inline: true, chat: true });
-    const out = h("div", { class: "msg bot waiting" }, wait.node), pip = askFace(24);
-    pip.react("thinking");
-    const turn = pipTurn(pip, out);
-    let told = false;  // the server said what it waits for
-    const late = spinnerClock(h("span", {}), { say: "Thinking", onTick: s => {
-      // Well past the estimate with no word from the server: the shared local model is likely on another job.
-      if (expect && !told && s > 2 * expect) wait.say("Taking longer than expected: the model may be busy with another job…");
-    } });
-    const waited = () => {
-      if (!out.classList.contains("waiting")) return;
-      late(); wait.finish(); out.classList.remove("waiting");
-      if (busy) mood("thinking", "Writing…");
-    };
-    log.append(turn); scroll();
-    let reply = "", failed = null, queued = false, stats = null, finished = false, links = [];
-    const paint = () => {  // the reply so far, with a caret while it's still being written
-      queued = false;
-      fill(out, md(reply, links));
-      let last = out.lastElementChild;
-      if (last && /^(UL|OL)$/.test(last.tagName)) last = last.lastElementChild;
-      if (!finished) (last || out).append(h("span", { class: "caret" }, "▋"));
-      scroll();
-    };
-    try {
-      const r = await fetch("/api/chat", { method: "POST", signal: busy.signal,
-        body: JSON.stringify({ key, ...extra?.(), messages: history.map(({ role, content }) => ({ role, content })) }),
-        headers: { "X-Jobwatch-Token": TOKEN, "Content-Type": "application/json" } });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
-      const reader = r.body.getReader(), dec = new TextDecoder();
-      let buf = "";
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let nl;
-        while ((nl = buf.indexOf("\n")) >= 0) {
-          const msg = JSON.parse(buf.slice(0, nl));
-          buf = buf.slice(nl + 1);
-          if (msg.info) links = msg.info.links || [];
-          if (msg.text) { if (!reply) waited(); reply += msg.text; if (!queued) { queued = true; requestAnimationFrame(paint); } }
-          if (msg.stats) stats = msg.stats;
-          if (msg.status) { told = true; wait.say(msg.status + "…"); }
-          if (msg.error) failed = msg.error;
-        }
-      }
-    } catch (e) { failed = e.name === "AbortError" ? "stopped" : e.message; }
-    busy = null;
-    waited();
-    mood(reply && !failed ? "happy" : "idle");
-    pip.react("idle");
-    if (reply) {
-      const entry = { role: "assistant", content: reply, stats, links };
-      history.push(entry);
-      finished = true;
-      paint();
-      if (failed) out.append(h("p", { class: "stopped" }, failed === "stopped" ? "Stopped." : `Cut off: ${failed}`));
-      turn.append(...replyMeta(entry).filter(Boolean));
-      if (stats?.seconds && !failed) rememberSeconds(Math.round(stats.seconds - (stats.waited_seconds || 0)));  // the reply alone
-      if (stats?.first_seconds && !failed) rememberUsual("chat-first", Math.round(stats.first_seconds));
-    } else {
-      history.pop();  // nothing came back: give the question back to edit or resend
-      if (failed !== "stopped") { input.value = text; grow(); }
-      draw();
-      if (failed && failed !== "stopped") log.append(h("div", { class: "msg bot err" }, failed));
-      scroll();
-    }
-    setBusy(false);
-    cloud.load();  // a reply from this computer may be what showed the cloud models are out
-  }
-
-  const cloud = cloudPanel({ quiet: true });
-  input.oninput = () => { grow(); setBusy(!!busy); };
-  input.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(input.value); } };
-  const form = h("form", { class: "chat-input", onsubmit: e => { e.preventDefault(); busy ? busy.abort() : ask(input.value); } },
-    input, send);
-  const box = h("div", { class: "chat" },
-    h("div", { class: "chat-head" }, face, h("div", { class: "spark no-pip" }, icon("sparkle", 17)),
-      h("div", { class: "t" }, h("b", { title: askTip() }, askName(about)), h("span", { class: "chat-sub" }, where, now)),
-      save, fresh, buttons,  // (the first two are blank until there is a conversation: their room is at the title's end)
-      onclose ? h("button", { class: "icon-btn", title: "Close", "aria-label": "Close", onclick: onclose }, icon("x", 16)) : null),
-    cloud, log, form);
-  draw();
-  box.rehello = () => { if (!history.length) draw(); };
-  box.latest = scroll;
-  return box;
+}
+// A job's own chat, beside its posting in the details.
+function chatBox({ key, about = "", intro, suggestions }) {
+  return ChatDock.box(pipChat({ key, about, hello: () => ({ intro, suggestions }) }));
 }
 
 // What the floating chat greets you with on each tab. Every question is one its data answers (chat.home_context):
@@ -11619,137 +11302,12 @@ function chatHello() {
   return { intro: `${intro} I can read your resume, but I can't apply or send anything.`, suggestions };
 }
 
-// The floating "Ask" button, on every tab once the watchlist is set up, and the panel it opens. A job's details have
-// their own chat, and their backdrop covers this one. The panel is made once and then only hidden, so the conversation
-// and what's typed stay through tabs and closing. It can be dragged by its header, resized from its top left corner
-// and expanded into a large dialog to read in: place, size and large or small are kept in this browser (and it is
-// always on screen).
-const chatFab = h("button", { class: "chat-fab", style: "display:none", onclick: () => homeChat(true) },
-  askFace(32), h("span", { class: "no-pip" }, icon("sparkle", 18)), askName());
-chatFab.onpointerenter = chatFab.onfocus = () => { chatFab.title = askTip(); };
-chatFab.title = askTip();
-document.body.append(chatFab);
-// A saved place {x, y, w, h} made to fit a window of vw by vh: no smaller than usable, no larger than the window,
-// and all of it in view.
-function fitPlace({ x, y, w, h }, vw, vh) {
-  w = Math.min(Math.max(w, 340), vw - 16);
-  h = Math.min(Math.max(h, 380), vh - 16);
-  return { x: Math.max(8, Math.min(x, vw - w - 8)), y: Math.max(8, Math.min(y, vh - h - 8)), w, h };
-}
-// A place moved by (dx, dy), or resized by dragging its top left corner that far (the bottom right one stays put).
-function movedPlace(p, dx, dy, resize, vw, vh) {
-  if (!resize) return fitPlace({ ...p, x: p.x + dx, y: p.y + dy }, vw, vh);
-  const right = p.x + p.w, bottom = p.y + p.h;
-  const w = Math.min(Math.max(p.w - dx, 340), right - 8), h = Math.min(Math.max(p.h - dy, 380), bottom - 8);
-  return fitPlace({ x: right - w, y: bottom - h, w, h }, vw, vh);
-}
-let chatPop = null, chatZoom = null;  // the panel, and the large dialog while it is expanded
-let chatPlace = null;  // null: the default corner
-try {
-  const p = JSON.parse(remembered("chat.place", "null"));
-  if (p && ["x", "y", "w", "h"].every(k => Number.isFinite(p[k]))) chatPlace = p;
-} catch { /* the corner */ }
-const chatView = () => [document.documentElement.clientWidth, innerHeight];
-function placeChat() {
-  if (!chatPop) return;
-  const p = chatPlace && fitPlace(chatPlace, ...chatView());
-  Object.assign(chatPop.style, p ? { left: p.x + "px", top: p.y + "px", width: p.w + "px", height: p.h + "px",
-    right: "auto", bottom: "auto" } : { left: "", top: "", width: "", height: "", right: "", bottom: "" });
-  chatPop.corner.hidden = !p || !!chatZoom;
-}
-addEventListener("resize", placeChat);  // (the saved place itself is kept for a wider window)
-const placeNow = () => ({ x: chatPop.offsetLeft, y: chatPop.offsetTop, w: chatPop.offsetWidth, h: chatPop.offsetHeight });
-function setChatPlace(p) {
-  chatPlace = p;
-  remember("chat.place", JSON.stringify(p));
-  placeChat();
-}
-function nudgeChat(e) {  // arrows on the title move the panel, on the corner grip resize it; Home: the default corner
-  if (chatZoom) return;
-  const by = e.shiftKey ? 100 : 25;
-  const d = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }[e.key];
-  if (!d && e.key !== "Home") return;
-  e.preventDefault();
-  setChatPlace(d ? movedPlace(placeNow(), ...d, e.currentTarget.classList.contains("chat-grip"), ...chatView()) : null);
-}
-function dragChat(handle, resize) {
-  handle.addEventListener("pointerdown", e => {
-    if (chatZoom || e.button || (!resize && e.target.closest("button, input, textarea, a"))) return;
-    e.preventDefault();
-    const from = placeNow(), x = e.clientX, y = e.clientY;
-    let moved = false;
-    const move = m => {
-      moved ||= Math.abs(m.clientX - x) + Math.abs(m.clientY - y) > 3;
-      if (!moved) return;
-      chatPlace = movedPlace(from, m.clientX - x, m.clientY - y, resize, ...chatView());
-      placeChat();
-    };
-    const done = () => {
-      for (const [type, fn] of [["pointermove", move], ["pointerup", done], ["pointercancel", done]]) removeEventListener(type, fn);
-      if (moved) setChatPlace(chatPlace);
-    };
-    addEventListener("pointermove", move); addEventListener("pointerup", done); addEventListener("pointercancel", done);
-  });
-}
-// `keep`: your own choice of small or large, which the next opening goes by; closing the panel isn't one.
-function zoomChat(on, keep = true) {
-  if (on === !!chatZoom) return;
-  if (keep) remember("chat.big", on ? "1" : "0");
-  const { box, grow } = chatPop;
-  fill(grow, icon(on ? "shrink" : "expand", 15));
-  grow.title = on ? "Back to the small panel" : "Expand to a large view";
-  grow.setAttribute("aria-label", grow.title);
-  if (on) {
-    chatZoom = h("div", { class: "overlay chat-zoom", style: "display:flex", onclick: e => { if (e.target === chatZoom) zoomChat(false); } },
-      h("div", { class: "chat-big", role: "dialog", "aria-modal": "true", "aria-label": `Ask ${askWho()}` }, box));
-    chatPop.style.display = "none";
-    document.body.append(chatZoom);
-    box.querySelector("textarea").focus();
-  } else {
-    chatPop.append(box);
-    chatZoom.remove(); chatZoom = null;
-    chatPop.style.display = "";
-    grow.focus();
-  }
-  placeChat();
-  box.latest();
-}
-function makeChatPop() {
-  const tool = (name, title, onclick) => h("button", { class: "icon-btn", type: "button", title, "aria-label": title, onclick }, icon(name, 15));
-  const corner = tool("corner", "Back to the corner", () => setChatPlace(null));
-  const grow = tool("expand", "Expand to a large view", () => zoomChat(!chatZoom));
-  const box = chatBox({ onclose: () => homeChat(false), hello: chatHello, extra: () => ({ company: chatCompany() }),
-    buttons: [corner, grow] });
-  const grip = h("button", { class: "chat-grip", type: "button", title: "Drag to resize (or use the arrow keys)",
-    "aria-label": "Resize the chat: arrow keys", onkeydown: nudgeChat });
-  const pop = h("div", { class: "chat-pop" }, grip, box);
-  Object.assign(pop, { box, grow, corner });
-  const head = box.querySelector(".chat-head"), title = head.querySelector(".t");
-  Object.assign(title, { tabIndex: 0, onkeydown: nudgeChat,
-    title: "Drag to move (or use the arrow keys here; Home goes back to the corner)" });
-  dragChat(head, false);
-  dragChat(grip, true);
-  return pop;
-}
-function homeChat(open) {
-  if (!open) {
-    if (!chatPop || chatPop.hidden) return;
-    zoomChat(false, false);
-    const had = chatPop.contains(document.activeElement);
-    chatPop.hidden = true;
-    chatFab.style.visibility = "";
-    if (had) chatFab.focus();
-    return;
-  }
-  if (!chatPop) document.body.append(chatPop = makeChatPop());
-  chatPop.hidden = false;
-  chatFab.style.visibility = "hidden";
-  placeChat();
-  chatPop.box.rehello();
-  chatPop.box.latest();
-  chatPop.box.querySelector("textarea").focus();
-  zoomChat(remembered("chat.big", "0") === "1", false);
-}
+// The floating "Ask" button, on every tab once the watchlist is set up, and the panel it opens (the shared chatdock
+// window: drag, resize, expand, place and size kept in this browser). A job's details have their own chat, and their
+// backdrop covers this one. Escape is jobwatch's own handler below, so it closes the top dialog first.
+const pipDock = ChatDock.dock(pipChat({ hello: chatHello, extra: () => ({ company: chatCompany() }),
+  zoomClass: "overlay", escape: false }));
+pipDock.show(false);
 
 // -- tabs
 
@@ -20497,11 +20055,10 @@ async function render() {
   for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.tab === tab);
   document.getElementById("fetchBtn").style.display = settings.companies.length ? "" : "none";
   const ready = !!settings.exists && settings.companies.length > 0;  // not during the first run
-  chatFab.style.display = ready ? "" : "none";
+  pipDock.show(ready);
   document.documentElement.classList.toggle("has-fab", ready);
   document.documentElement.classList.toggle("on-settings", tab === "settings");
-  if (!ready) homeChat(false);
-  chatPop?.box.rehello();
+  pipDock.box?.rehello();
   try {
     if (tab === "settings") {
       // read again, so a board that failed since (its health) is shown as it is now

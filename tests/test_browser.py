@@ -90,28 +90,28 @@ def test_every_tab_opens_without_a_script_error(page):
 
 
 def test_ask_pip_stays_across_tabs_and_its_panel_moves_and_expands(jobs, page):
-    expect, pop = sync_api.expect, page.locator(".chat-pop")
+    expect, pop = sync_api.expect, page.locator(".cd-pop")
     page.emulate_media(reduced_motion="reduce")  # the panel's entrance doesn't scale it while it is measured
-    page.locator(".chat-fab").click()
-    words = page.locator(".chat textarea")
+    page.locator(".cd-fab").click()
+    words = page.locator(".cd-chat textarea")
     words.fill("half a question")
     page.locator('nav [data-tab="queue"]').click()
-    expect(pop.locator(".suggest button").first).to_contain_text("Which queued job should I apply to first")
+    expect(pop.locator(".cd-suggest button").first).to_contain_text("Which queued job should I apply to first")
     expect(words).to_have_value("half a question")
-    title = pop.locator(".chat-head .t").bounding_box()
+    title = pop.locator(".cd-title").bounding_box()
     page.mouse.move(title["x"] + 5, title["y"] + 5)
     page.mouse.down()
     page.mouse.move(-500, -500, steps=4)  # dragged far past the corner of the window: it stays in view
     page.mouse.up()
     assert (pop.bounding_box()["x"], pop.bounding_box()["y"]) == (8, 8)
     page.get_by_role("button", name="Expand to a large view").click()
-    big = page.locator(".chat-big")
+    big = page.locator(".cd-big")
     assert big.bounding_box()["width"] > .8 * page.viewport_size["width"]
     expect(page.locator("html.dialog-open")).to_have_count(1)  # the page behind holds still
     page.keyboard.press("Escape")
     expect(big).to_have_count(0)
     expect(words).to_have_value("half a question")
-    grip = pop.locator(".chat-grip").bounding_box()
+    grip = pop.locator(".cd-grip").bounding_box()
     page.mouse.move(grip["x"] + 5, grip["y"] + 5)
     page.mouse.down()
     page.mouse.move(grip["x"] + 65, grip["y"] + 45, steps=4)  # resized: smaller by 60 by 40
@@ -119,22 +119,22 @@ def test_ask_pip_stays_across_tabs_and_its_panel_moves_and_expands(jobs, page):
     left = pop.bounding_box()
     page.locator('nav [data-tab="settings"]').click()  # a tab with a height of its own for the panel in its corner
     assert pop.bounding_box() == left
-    pop.locator(".chat-head .t").dblclick()  # no accidental way back to the corner
+    pop.locator(".cd-title").dblclick()  # no accidental way back to the corner
     pop.get_by_role("button", name="Close").click()
     expect(pop).to_be_hidden()
     page.reload()
-    page.locator(".chat-fab").click()  # on Settings too, where and as large as it was left
+    page.locator(".cd-fab").click()  # on Settings too, where and as large as it was left
     assert pop.bounding_box() == left
     page.get_by_role("button", name="Expand to a large view").click()
     big.get_by_role("button", name="Close").click()  # closed while large
     page.reload()
-    expect(page.locator(".chat-fab")).to_be_visible()
+    expect(page.locator(".cd-fab")).to_be_visible()
     expect(big).to_have_count(0)  # never opened by itself
-    page.locator(".chat-fab").click()
+    page.locator(".cd-fab").click()
     expect(big).to_be_visible()
     page.keyboard.press("Escape")  # small by choice, and it stays small
     page.reload()
-    page.locator(".chat-fab").click()
+    page.locator(".cd-fab").click()
     assert pop.bounding_box() == left
     expect(big).to_have_count(0)
     pop.get_by_role("button", name="Back to the corner").click()
@@ -151,15 +151,15 @@ def test_a_chat_reply_waits_in_the_loading_panel_and_takes_its_place(jobs, page,
         yield "Acme first."
     monkeypatch.setattr(chat, "check", lambda backend, keychain="", key_command="": None)
     monkeypatch.setattr(chat, "reply", reply)
-    page.locator(".chat-fab").click()
-    page.locator(".chat textarea").fill("Which job first?")
+    page.locator(".cd-fab").click()
+    page.locator(".cd-chat textarea").fill("Which job first?")
     page.keyboard.press("Enter")
-    panel = page.locator(".chat-log .wait-screen")
-    expect(panel.locator(".wait-title")).to_have_text("Reading about 900 words of your data…")
-    expect(panel.locator(".wait-tip .wait-text strong")).to_be_visible()
+    panel = page.locator(".cd-log .cd-wait")
+    expect(panel.locator(".cd-wait-title")).to_have_text("Reading about 900 words of your data…")
+    expect(panel.locator(".cd-wait-tip .cd-wait-text strong")).to_be_visible()
     expect(panel.get_by_role("progressbar")).to_be_visible()
     go.set()
-    expect(page.locator(".chat-log .msg.bot")).to_contain_text("Acme first.")
+    expect(page.locator(".cd-log .cd-msg.cd-bot")).to_contain_text("Acme first.")
     expect(panel).to_have_count(0)
     assert page.errors == []
 
