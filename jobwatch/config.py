@@ -6,6 +6,7 @@ import functools
 import io
 import os
 import re
+import shutil
 import threading
 from dataclasses import asdict, dataclass, field
 from datetime import date, time, timedelta
@@ -1603,8 +1604,8 @@ def save(path: Path, settings: dict) -> Config:
     except Exception:
         tmp.unlink()
         raise
-    if path.is_file():
-        path.replace(path.with_name(path.name + ".bak"))
+    if path.is_file():  # copied, not moved: a request reading the watchlist meanwhile always finds one
+        shutil.copy2(path, path.with_name(path.name + ".bak"))
     tmp.replace(path)
     cfg.path = path
     return cfg

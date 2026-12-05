@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: **a request made while the watchlist was being saved could be told there was no watchlist**: the old file was
+  moved aside before the new one took its place. It is now copied to `.bak`, so the watchlist is never missing.
 - Fixed: **a backfill of resume scores filled Activity with red rows about applications already decided**. The rows of
   `resume-score --missing` now say Backfill (past applications, for analysis; nothing reopened), and a sent resume
   that today's fact checks no longer pass is skipped quietly, in one row per batch.

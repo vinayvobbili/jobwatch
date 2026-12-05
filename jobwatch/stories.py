@@ -20,6 +20,7 @@ rest of the file, so its comments stay.
 from __future__ import annotations
 
 import re
+import shutil
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
@@ -214,7 +215,7 @@ def add(path: Path, story: Story) -> Story:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".new")
     tmp.write_text(new, encoding="utf-8")
-    if path.is_file():
-        path.replace(path.with_name(path.name + ".bak"))
+    if path.is_file():  # copied, not moved: the file is never missing to a reader
+        shutil.copy2(path, path.with_name(path.name + ".bak"))
     tmp.replace(path)
     return story

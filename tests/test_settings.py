@@ -111,6 +111,21 @@ def test_a_bad_setting_is_refused_and_the_file_left_as_it_was(watchlist, section
     assert watchlist.read_bytes() == before
 
 
+def test_the_watchlist_is_never_missing_while_it_is_saved(watchlist, monkeypatch):
+    real, there = Path.replace, []
+
+    def replace(self, target):
+        done = real(self, target)
+        there.append(watchlist.is_file())
+        return done
+
+    monkeypatch.setattr(Path, "replace", replace)
+    before = watchlist.read_bytes()
+    config.save(watchlist, {"suggestions": {"limit": 4}})
+    assert there and all(there)  # a request in between got "No watchlist yet"
+    assert watchlist.with_name(watchlist.name + ".bak").read_bytes() == before
+
+
 def test_a_literal_brace_in_the_chat_prompt(watchlist):
     write(watchlist, chat={"prompt": "Answer as JSON like {{\"jobs\": []}}. {today}\n{context}"})
     text = chat.system_prompt("DATA", template=config.load(watchlist).chat.prompt)
