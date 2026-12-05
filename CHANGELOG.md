@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Changed: **the header's update pill reads just "2 new updates"**, and **the update window is easier to read**: each
+  change as a card with its kind's icon and colour, Pip in a coloured head, a Deploy button that stays in reach, the
+  seconds and a tip while it installs, a short "Updated!" before the page reloads, and a plain word when there is
+  nothing to deploy or it failed.
+- Changed: **every tab's title has a bar beside it in the colour of the tab's icon** (neutral in Mono and in the
+  Table view), and the Queue's **Add a job** moved down to the **Cards / Table** row.
 - New (with `llm.order`): **jobwatch notices when cloud credits run out, and when they come back.** Once the local
   model is answering because every cloud step is out (credit, quota, cap or key; not a network blip), calls go straight
   to it. The page checks daily at 8:00, and **Check now** (beside a locally made score, in Ask Pip and in Settings) or
@@ -100,8 +106,7 @@
   name the newer changes still being tested or failed; when none passed, or the results can't be read, nothing changes.
   Anything else takes `jobwatch deploy --untested`, or **Update anyway** in the page's **Settings → UI → Updates to
   this page**, under plain words on what isn't verified; each unverified change's test state and time are there too.
-  The page's header offers only what passed ("2 updates available" with **Deploy**) and shows nothing while nothing
-  has. A checkout with no CI deploys as before.
+  The page's header offers only what passed and shows nothing while nothing has. A checkout with no CI deploys as before.
 - Fixed: **cover letters follow a merged job and are in the backup.** Merging two entries for one opening left the
   old entry's cover letter versions behind under its old key, and `jobwatch backup` didn't hold the `covers` folder.
 - CI on main no longer cancels a run when the next push arrives, so every pushed commit gets a result.

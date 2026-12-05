@@ -2818,7 +2818,18 @@ label.check.off { opacity: .55; cursor: not-allowed; }
 main > .pagehead.pip-head { --pip-room: clamp(260px, 29vw, 320px); display: grid; grid-template-columns: minmax(0, 1fr) auto 80px;
   grid-template-areas: "text say pip" "text acts pip"; grid-template-rows: 48px minmax(37px, 1fr); column-gap: 12px;
   align-items: start; margin-bottom: 14px; }
-.pip-head .pip-text { grid-area: text; min-width: 0; padding-right: 12px; }
+.pip-head .pip-text { grid-area: text; position: relative; min-width: 0; padding-right: 12px; }
+/* Every tab's title has a rounded bar on its left in the colour of the tab's icon (pipHead sets --title-bar; a tab whose
+   icon has no colour of its own gets the neutral one), as tall as the title and its subtitle. It hangs in the page's
+   margin, so the title stays flush with what is under it. Mono and a list shown as a spreadsheet keep it neutral. */
+.pip-head { --title-bar: var(--muted); --title-glow: color-mix(in srgb, var(--title-bar) 55%, transparent); }
+.pip-head .pip-text::before { content: ""; position: absolute; left: -17px; top: 3px; bottom: 2px; width: 5px; border-radius: 999px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--title-bar) 62%, #fff), var(--title-bar) 55%);
+  box-shadow: 0 0 12px var(--title-glow), 0 0 3px var(--title-glow); }
+:root[data-style="mono"] .pip-head, main:has(.sheet-host, .sheet-wrap, .sheet-tools) .pip-head {
+  --title-bar: var(--muted) !important; --title-glow: transparent; }
+:root[data-style="calm"] .pip-head { --title-glow: transparent; }
+@media (max-width: 640px) { .pip-head .pip-text::before { left: -11px; width: 4px; } }
 main > .pagehead.pip-head > .pip-spot { grid-area: pip; width: 80px; height: 85px; }
 .pip-head .pip-top { grid-area: say; justify-self: end; display: flex; align-items: center; justify-content: flex-end;
   width: var(--pip-room); max-width: 100%; height: 48px; }
@@ -3503,6 +3514,7 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .status-row > .pace, .status-row > .scoring, .status-row > .showing { margin: 0; }
 /* Today's two buttons, one group at the row's right end, over the cards: it wraps as a whole, never apart */
 .status-row > .today-acts { display: flex; flex: none; align-items: stretch; gap: 10px; margin-left: auto; }
+.status-row > .queue-add { flex: none; margin-left: auto; }  /* the Queue's Add a job: the same end of its row */
 .pace.met span { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); font-weight: 600; }
 /* the day's pace reached: a sparkle and a sheen across the pill */
 .pace.met span { position: relative; overflow: hidden; }
@@ -4615,22 +4627,108 @@ button.btn.datebar-csv:hover { color: #fff; border-color: transparent; transform
 :root[data-role="dev"] header { top: 30px; border-bottom-color: #f59f00; }
 /* it hangs from the header's bottom edge, under the "Check for new jobs" button, so it takes no room from the tabs */
 .bar { position: relative; }
-.deploy-chip { position: absolute; right: 32px; top: 100%; transform: translateY(-50%); z-index: 1;
-  display: inline-flex; align-items: center; gap: 4px; padding: 3px 3px 3px 5px; border-radius: 999px;
-  font-size: 12.5px; white-space: nowrap; color: var(--pill-fg); border: 1px solid var(--pill-edge);
-  background: var(--gloss-sheen-chip), var(--pill-bg); box-shadow: var(--gloss-edge-panel), var(--gloss-glow);
-  transition: transform .15s, box-shadow .15s; }
-.deploy-chip:hover { transform: translateY(calc(-50% - 1px)); box-shadow: var(--gloss-edge-panel), var(--gloss-glow-hover); }
+.deploy-chip { position: absolute; right: 32px; top: 100%; transform: translateY(-50%); z-index: 1; white-space: nowrap; }
 @media (max-width: 760px) { .deploy-chip { right: 16px; } }
 body:has(#deployChip) .snav { top: calc(var(--head, 64px) + 18px); }  /* its Save stays clear of the pill */
-.deploy-what { display: inline-flex; align-items: center; gap: 6px; padding: 2px 7px; border: 0; border-radius: 999px;
-  background: none; font: inherit; font-weight: 650; color: inherit; cursor: pointer; }
-.btn.deploy-go { padding: 3px 12px; border-radius: 999px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+.deploy-what { display: inline-flex; align-items: center; gap: 7px; padding: 5px 15px; border: 0; border-radius: 999px;
+  font: inherit; font-size: 12.5px; font-weight: 700; color: #fff; cursor: pointer;
+  background: var(--gloss-fill), var(--grad); box-shadow: var(--gloss-edge), var(--gloss-glow);
+  transition: transform .15s, box-shadow .15s; }
+.deploy-what:hover { transform: translateY(-1px); box-shadow: var(--gloss-edge), var(--gloss-glow-hover); }
+.deploy-what .ico { color: #fde047; filter: drop-shadow(0 0 4px #fde047); }
 .deploy-card p { margin: 0 0 8px; }
 .deploy-more summary { cursor: pointer; font-weight: 650; font-size: 13px; }
+/* the update window: a gradient head in the colour of what's happening, with Pip; the release notes as cards, each with
+   its kind's icon and colour; a footer whose Deploy stays in reach however long the notes are */
 .deploy-shade { z-index: 30; align-items: center; }
-.deploy-dialog { max-width: 760px; width: min(760px, calc(100vw - 32px)); }
-.deploy-dialog h3 { margin: 0 0 4px; }
+.dialog.deploy-dialog { display: flex; flex-direction: column; overflow: hidden; padding: 0; max-height: 88vh;
+  width: min(820px, calc(100vw - 48px)); max-width: none; border: 2px solid transparent;
+  background: linear-gradient(var(--panel-solid), var(--panel-solid)) padding-box, var(--grad) border-box;
+  box-shadow: 0 30px 80px -20px rgba(40, 20, 110, .55), var(--gloss-glow); }
+:root[data-width="wide"] .dialog.deploy-dialog { width: min(1120px, 90vw); }
+:root[data-width="full"] .dialog.deploy-dialog { width: 90vw; }
+.dp-head { --dp: linear-gradient(120deg, #4338ca, #7e22ce 55%, #be185d); position: relative; display: flex;
+  align-items: center; gap: 18px; padding: 18px 22px; color: #fff; overflow: hidden; flex: none;
+  background: var(--gloss-sheen), var(--dp); }
+.deploy-dialog[data-state="done"] .dp-head, .deploy-dialog[data-state="none"] .dp-head {
+  --dp: linear-gradient(120deg, #047857, #0f766e 55%, #0369a1); }
+.deploy-dialog[data-state="failed"] .dp-head { --dp: linear-gradient(120deg, #9f1239, #b91c1c 55%, #c2410c); }
+.dp-head::after { content: ""; position: absolute; inset: -40px; pointer-events: none; opacity: .75;
+  background: radial-gradient(circle at 62% 28%, #fde047 0 3px, transparent 4px), radial-gradient(circle at 74% 66%, #67e8f9 0 4px, transparent 5px),
+    radial-gradient(circle at 83% 34%, #fff 0 2px, transparent 3px), radial-gradient(circle at 53% 72%, #f9a8d4 0 3px, transparent 4px),
+    radial-gradient(circle at 91% 78%, #a7f3d0 0 3px, transparent 4px), radial-gradient(circle at 43% 24%, #fff 0 2px, transparent 3px),
+    radial-gradient(120% 90% at 100% 0, rgba(255, 255, 255, .22), transparent 55%);
+  animation: dp-drift 7s ease-in-out infinite alternate; }
+@keyframes dp-drift { from { transform: translate(-8px, 5px); } to { transform: translate(10px, -7px); } }
+.dp-pip { flex: none; display: grid; place-items: center; width: 108px; height: 108px; border-radius: 50%; z-index: 1;
+  background: radial-gradient(circle, rgba(255, 255, 255, .96) 60%, rgba(255, 255, 255, .35) 68%, transparent 71%); }
+:root[data-theme="dark"] .dp-pip { background: radial-gradient(circle, rgba(16, 20, 38, .88) 60%, rgba(16, 20, 38, .35) 68%, transparent 71%); }
+:root[data-mascot="off"] .dp-pip { display: none; }
+.dp-title { flex: 1; min-width: 0; z-index: 1; }
+.deploy-dialog .dp-title h3 { margin: 0 0 4px; font-size: 26px; letter-spacing: -.01em; color: #fff;
+  font-variant-numeric: tabular-nums; text-shadow: 0 2px 12px rgba(0, 0, 0, .25); }
+.dp-title p { margin: 0; font-size: 13.5px; line-height: 1.45; color: rgba(255, 255, 255, .92); }
+.deploy-dialog .dp-head button.btn.btn-close { align-self: flex-start; flex: none; z-index: 1; color: #fff;
+  border-color: rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .18); }
+.deploy-dialog .dp-head button.btn.btn-close .ico { color: #fff; }
+.deploy-dialog .dp-head button.btn.btn-close:hover { background: rgba(255, 255, 255, .32); }
+.dp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 22px; }
+.deploy-dialog .dp-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0;
+  list-style: none; max-height: none; overflow: visible; }
+:root:is([data-width="wide"], [data-width="full"]) .deploy-dialog .dp-notes { grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); }
+.dp-note { --k: var(--accent); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 13px; align-items: start;
+  padding: 12px 15px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--k) 34%, var(--line));
+  background: var(--gloss-sheen-chip), var(--panel-solid); box-shadow: 0 8px 18px -16px var(--k);
+  animation: rise .35s both; transition: transform .15s, box-shadow .15s; }
+.deploy-dialog .dp-notes .dp-note { margin: 0; }
+.dp-note:nth-child(2) { animation-delay: .05s; } .dp-note:nth-child(3) { animation-delay: .1s; }
+.dp-note:nth-child(4) { animation-delay: .15s; } .dp-note:nth-child(n+5) { animation-delay: .2s; }
+.dp-note:hover { transform: translateY(-1px); box-shadow: 0 12px 22px -14px var(--k); }
+.dp-note[data-accent="violet"] { --k: var(--accent-2); } .dp-note[data-accent="green"] { --k: #059669; }
+.dp-note[data-accent="amber"] { --k: #d97706; } .dp-note[data-accent="rose"] { --k: #db2777; }
+.dp-note[data-accent="blue"] { --k: #2563eb; } .dp-note[data-accent="teal"] { --k: #0d9488; }
+:root[data-theme="dark"] .dp-note[data-accent="green"] { --k: #34d399; }
+:root[data-theme="dark"] .dp-note[data-accent="amber"] { --k: #fbbf24; }
+:root[data-theme="dark"] .dp-note[data-accent="rose"] { --k: #f472b6; }
+:root[data-theme="dark"] .dp-note[data-accent="blue"] { --k: #60a5fa; }
+:root[data-theme="dark"] .dp-note[data-accent="teal"] { --k: #2dd4bf; }
+.dp-ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: var(--k);
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--k) 15%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.dp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin-bottom: 3px; }
+.dp-kind { font-size: 11px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; color: var(--k); }
+.dp-area { font-size: 11.5px; padding: 0 8px; border-radius: 999px; background: var(--chip); color: var(--chip-text); }
+.dp-newest { font-size: 11px; font-weight: 750; padding: 1px 8px; border-radius: 999px; color: #fff; background: var(--gloss-fill), var(--grad); }
+.dp-meta .deploy-state { margin-left: auto; }
+.dp-note .deploy-title { display: block; margin: 0; font-size: 15px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.dp-rest { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.dp-info { display: flex; gap: 9px; align-items: flex-start; margin: 14px 0 0; line-height: 1.5; }
+.dp-info .ico { flex: none; margin-top: 2px; color: var(--accent); }
+.dp-trouble { margin: 0 0 14px; padding: 12px 15px; border-radius: 14px; border: 2px solid color-mix(in srgb, var(--bad) 55%, transparent);
+  background: color-mix(in srgb, var(--bad) 9%, transparent); }
+.dp-trouble > b { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--bad); font-size: 15px; }
+.dp-trouble p { margin: 0; }
+.dp-quiet, .dp-done { display: grid; justify-items: center; gap: 8px; padding: 22px 12px; text-align: center; }
+.dp-quiet > b, .dp-done > b { font-size: 18px; }
+.dp-quiet p { margin: 0; max-width: 52ch; }
+.dp-bigcheck { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; color: #fff;
+  background: var(--gloss-fill), linear-gradient(135deg, #10b981, #0d9488); box-shadow: var(--gloss-edge), 0 14px 28px -12px #0d9488;
+  animation: dp-pop .5s cubic-bezier(.2, 1.7, .5, 1) both; }
+@keyframes dp-pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+.deploy-dialog[data-state="busy"] .dp-body .wait-wrap.inline .wait-screen { margin: 2px auto 0; }
+.deploy-dialog .wait-screen button.pip-btn { display: none; }  /* Pip is already in the window's head */
+.dialog.deploy-dialog .wait-screen { box-shadow: 0 14px 30px -18px rgba(40, 20, 110, .5); }  /* in the window: no page dim */
+.deploy-dialog[data-state="busy"] .dp-body > p[role="status"] { text-align: center; margin: 12px 0 0; }
+.dp-foot { flex: none; padding: 13px 22px 16px; border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel-solid)); }
+.deploy-dialog[data-state="busy"] .dp-foot, .deploy-dialog[data-state="done"] .dp-foot { display: none; }
+.deploy-dialog .btn.deploy-now { position: relative; overflow: hidden; padding: 11px 34px; border-radius: 999px; font-size: 16px;
+  font-weight: 750; color: #fff; border-color: transparent; background: var(--gloss-fill), var(--grad);
+  box-shadow: var(--gloss-edge), 0 12px 24px -10px rgba(110, 80, 240, .85); transition: transform .15s, box-shadow .15s; }
+.deploy-dialog .btn.deploy-now:hover:not(:disabled) { color: #fff; transform: translateY(-2px); box-shadow: var(--gloss-edge), var(--gloss-glow-hover); }
+.deploy-now .ico { color: #fde047; fill: #fde047; filter: drop-shadow(0 0 4px #fde047); }
+.deploy-now::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .32) 50%, transparent 62%) 150% 0 / 250% 100% no-repeat;
+  animation: act-sheen 3.5s ease-in-out infinite; }
 .deploy-list { margin: 12px 0 14px; padding-left: 22px; max-height: 52vh; overflow: auto; }
 .deploy-list li { margin: 5px 0; line-height: 1.45; }
 .deploy-out { margin: 10px 0 0; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap;
@@ -4654,7 +4752,12 @@ body:has(#deployChip) .snav { top: calc(var(--head, 64px) + 18px); }  /* its Sav
 .deploy-risk p { margin: 0; font-size: 13px; line-height: 1.5; }
 .deploy-risk code { font-size: 12px; white-space: nowrap; }
 .btn.deploy-anyway { color: var(--warn-text); border-color: var(--warn); font-weight: 650; white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .deploy-chip { transition: none; } .deploy-chip:hover { transform: translateY(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .deploy-what, .deploy-dialog .btn.deploy-now, .dp-note { transition: none; animation: none; }
+  .deploy-what:hover, .deploy-dialog .btn.deploy-now:hover:not(:disabled), .dp-note:hover { transform: none; }
+  .dp-head::after, .dp-bigcheck { animation: none; }
+  .deploy-now::after { animation: none; background-position: 30% 0; }
+}
 </style>
 </head>
 <body>
@@ -5887,6 +5990,8 @@ function pipHead(name, el, state) {
   if (acts.length) el.append(h("div", { class: "pip-acts" }, acts));
   el.classList.add("pip-head");
   el.dataset.pip = name;
+  const tint = TAB_ICONS[name]?.[1];  // the bar left of the title is the colour of the tab's icon
+  if (tint) el.style.setProperty("--title-bar", `var(${tint})`);
   el.style.setProperty("--pip-clock", `-${Math.round(performance.now())}ms`);
   const bubble = pipBubble(spot, say);
   let last = null;  // the line last said with the tab's data in
@@ -14546,8 +14651,8 @@ async function renderQueue() {
     fill(subText, "Jobs you picked to apply to, " + ({ next: "in the order to apply to them.", worth: "most worth it first." }[queueView.sort] || "oldest first."));
     fill(noteHost, queueView.sort === "next" && (!ao || ao.ranked.length) ? applyNote() : null);
   };
-  const head = pipHead("queue", pagehead("Apply queue", [subText, noteHost],
-    h("button", { class: "btn primary", onclick: () => fill(addArea, addForm(null)) }, icon("plus", 14), "Add a job")));
+  const head = pipHead("queue", pagehead("Apply queue", [subText, noteHost]));
+  const addJob = h("button", { class: "btn primary queue-add", onclick: () => fill(addArea, addForm(null)) }, icon("plus", 14), "Add a job");
   // The numbers on the cards, from what is queued now (a job that left leaves a gap).
   const drawNext = () => {
     const ao = applyOrder(queueJobs);
@@ -14611,7 +14716,7 @@ async function renderQueue() {
         step(3, "Apply on their site", "Answer honestly and press Submit yourself."),
         step(4, "Press “I applied”", "It moves to Applications, where you track what comes next.")), "an-steps"),
       classed(snoozedPanel(), "an-snoozed"),
-    ], [h("div", { class: "status-row" }, paceEl, showing, listSwitch(() => drawQueue())), extraNote, listHost]), "an-layout"));
+    ], [h("div", { class: "status-row" }, paceEl, showing, listSwitch(() => drawQueue()), addJob), extraNote, listHost]), "an-layout"));
   drawHead(null);  // before the list has come: the order's note shows at once, so the title does not jump
   // (until the second call has landed or failed, a card holds the places of its pay and advice: extraPending, see jobCard)
   const merge = () => rows.map(j => extra ? (extra[j.key] ? { ...j, ...extra[j.key] } : j) : extraFailed ? j : { ...j, extraPending: true });
@@ -20535,7 +20640,7 @@ if (ROLE === "prod") for (const type of ["pointerdown", "pointermove", "keydown"
   addEventListener(type, sayUsed, { capture: true, passive: true });
 
 // -- prod: the updates waiting on origin/main (docs/guide/prod-and-dev.md). Only those whose tests passed are offered:
-// the header gets a pill, "2 updates available" with Deploy, both opening a window of the changes whose Deploy runs
+// the header gets a pill, "2 new updates", which only opens a window of the changes, whose own Deploy runs
 // `jobwatch deploy` (the safety gate first) up to the newest one that passed. While nothing has passed there is no pill,
 // whatever is waiting. What isn't verified shows only in Settings > UI > Updates, with "Update anyway" under plain
 // words. Every other page (dev, or one not run as prod) shows nothing of this.
@@ -20585,19 +20690,47 @@ function deployBadge(c, t, info) {
     c.state === "testing" ? testClock(c, info, t.usual) : null);
 }
 const changesWord = n => `${n} change${n === 1 ? "" : "s"}`;
-const updatesWord = n => `${n} update${n === 1 ? "" : "s"}`;
+const newUpdates = n => `${n} new update${n === 1 ? "" : "s"}`;
+// The pill only says what is there and opens the window; the action is inside it, after the release notes.
 function drawDeployChip() {
   let chip = document.getElementById("deployChip");
   const n = deployInfo ? deployState(deployInfo).ready : 0;
   if (!n) { if (chip) chip.remove(); return; }
   if (!chip) {
-    const what = h("button", { class: "deploy-what", type: "button", title: "See what they change", onclick: () => openDeploy(what) });
-    const go = h("button", { class: "btn primary deploy-go", type: "button", title: "See what changes, then confirm",
-      onclick: () => openDeploy(go) }, icon("zap", 12), "Deploy");
-    chip = h("div", { id: "deployChip", class: "deploy-chip", role: "group", "aria-label": "Updates" }, what, go);
+    const what = h("button", { class: "deploy-what", type: "button", title: "See what's new", "aria-haspopup": "dialog",
+      onclick: () => openDeploy(what) });
+    chip = h("div", { id: "deployChip", class: "deploy-chip" }, what);
     document.querySelector("header .bar").append(chip);
   }
-  fill(chip.firstChild, icon("sparkle", 13), `${updatesWord(n)} available`);
+  fill(chip.firstChild, icon("sparkle", 13), newUpdates(n));
+}
+// What a change is about, read from its commit subject: [pattern, label, icon, accent]. The first that matches wins.
+const UPDATE_KINDS = [
+  [/\bfix(es|ed)?\b|\bbug|\bbroke|no longer|\bcrash/i, "Fix", "check", "green"],
+  [/\bfast(er)?\b|\bspeed|\bquick(er)?\b/i, "Faster", "zap", "amber"],
+  [/\bdocs?\b|\bguide\b|readme|changelog/i, "Docs", "file", "blue"],
+  [/\btests?\b|\bci\b/i, "Tests", "badge", "teal"],
+  [/^add\b|\badds\b|\bnew\b/i, "New", "sparkle", "violet"],
+  [/colou?r|livel|calm|design|\blooks?\b|\bshows?\b|\bpill\b|\bheader\b|\bcards?\b|\bwindow\b|\bpage\b/i, "Page", "eye", "rose"],
+];
+// A commit subject made readable: a "slug: " in front names the area, and a later colon parts the headline from the rest.
+function updateWords(subject) {
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const slug = /^([a-z0-9][a-z0-9_./-]*):\s+(.+)$/.exec(subject);
+  const text = slug ? cap(slug[2]) : subject;
+  const parts = /^(.{8,}?):\s+(.+)$/.exec(text);
+  return { area: slug ? slug[1] : "", head: parts ? parts[1] : text, rest: parts ? cap(parts[2]) : "" };
+}
+// One release note: its kind's icon and colour, the headline, the rest under it.
+function updateNote(change, newest, badge) {
+  const [, label, ico, accent] = UPDATE_KINDS.find(k => k[0].test(change.title)) || [null, "Update", "trendup", "indigo"];
+  const words = updateWords(change.title);
+  return h("li", { class: "dp-note", "data-accent": accent },
+    h("span", { class: "dp-ico" }, icon(ico, 19)),
+    h("div", {},
+      h("div", { class: "dp-meta" }, h("span", { class: "dp-kind" }, label), words.area ? h("span", { class: "dp-area" }, words.area) : null,
+        newest ? h("span", { class: "dp-newest" }, "Newest") : null, badge),
+      h("b", { class: "deploy-title" }, words.head), words.rest ? h("span", { class: "dp-rest" }, words.rest) : null));
 }
 // What "Update anyway" would install unverified, in plain words.
 function deployRisk(t, d) {
@@ -20616,9 +20749,13 @@ function sayTrouble(msg, out, trouble) {
   msg.className = "small error"; msg.textContent = trouble.text;
   if (trouble.lines && trouble.lines.length) { out.textContent = trouble.lines.join("\n"); out.hidden = false; }
 }
-// Starts a deploy from `btn`, which spins with the seconds: the page reloads when prod is back, or `stopped` gets why
-// it didn't, with the buttons as they were.
-async function runDeploy(btn, body, msg, out, buttons, stopped) {
+// Starts a deploy from `btn`, which spins with the seconds: when prod is back, `done` has its small moment and the page
+// reloads; otherwise `stopped` gets why it didn't, with the buttons as they were.
+async function runDeploy(btn, body, msg, out, buttons, stopped, done = async () => {
+    toast("Updated! Reloading the page…", null, "win");
+    confetti(btn, { count: 40, power: .6 });
+    await new Promise(r => setTimeout(r, 1500));
+  }) {
   const was = buttons.map(b => b.disabled);
   for (const b of buttons) b.disabled = true;
   out.hidden = true;
@@ -20635,9 +20772,14 @@ async function runDeploy(btn, body, msg, out, buttons, stopped) {
     stopped(trouble);
   };
   try { await api("/api/deploy", body); } catch (e) { return failed(e.message); }
-  await deployWait(stop, failed);
+  await deployWait(stop, failed, done);
 }
-// The dialog of the updates that can be installed (their tests passed). Opening it starts nothing: its own Deploy does.
+// The update window's head: Pip in the mood of what's happening, the title and one line; `close` where it can be closed.
+function deployHead(mood, title, sub, close) {
+  return h("div", { class: "dp-head" }, h("span", { class: "dp-pip" }, pipButton(mood, 96)),
+    h("div", { class: "dp-title" }, h("h3", {}, title), h("p", {}, sub)), close ? closeButton(close, true) : null);
+}
+// The window of the updates that can be installed (their tests passed). Opening it starts nothing: its own Deploy does.
 function openDeploy(from) {
   const shade = h("div", { class: "overlay deploy-shade", style: "display:flex" });
   let busy = false, trouble = null;  // deploying: the dialog stays until the page reloads or the deploy fails
@@ -20649,40 +20791,76 @@ function openDeploy(from) {
   const esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
   shade.onclick = e => { if (e.target === shade) close(); };
   document.addEventListener("keydown", esc);
-  const box = h("div", { class: "dialog deploy-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Updates available" });
+  const box = h("div", { class: "dialog deploy-dialog", role: "dialog", "aria-modal": "true", "aria-label": "New updates" });
   let drawn = "";
   const paint = () => {
     const d = deployInfo || { behind: 0, changes: [] }, t = deployState(d), n = t.ready;
-    const shape = JSON.stringify([d.commit, t.mode, n, t.tested]);
+    const shape = JSON.stringify([d.commit, d.error, d.exit, d.running, t.mode, n, t.tested, t.newer.length]);
     if (busy || shape === drawn) return;
     drawn = shape;
     const held = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.act : "go";
-    const go = h("button", { class: "btn primary", type: "button", "data-act": "go", disabled: !n }, icon("zap", 13), "Deploy");
-    const later = h("button", { class: "btn", type: "button", "data-act": "later", onclick: close }, "Later");
-    const msg = h("p", { class: "small muted", role: "status" },
-      (t.mode === "none" ? `No tests to wait for here (${t.reason}). ` : "")
-      + "A quick safety gate runs first; if it fails, nothing changes. The page restarts once, then reloads by itself.");
-    const out = h("pre", { class: "deploy-out", hidden: true });
-    // only what Deploy installs: nothing newer than the newest change that passed
-    const rows = t.mode === "ci" ? t.changes.filter(c => !c.newer) : t.mode === "none" ? d.changes.map(title => ({ title })) : [];
-    const row = c => h("li", {}, h("span", { class: "deploy-title" }, c.title),
-      t.mode !== "ci" ? null : c.state === "passed" ? deployBadge(c, t, d)
-        : h("span", { class: "deploy-state covered" }, icon("check", 12), "In the tested version"));
-    const shown = rows.slice(0, 50), more = n - shown.length;
-    fill(box,
-      h("div", { class: "pagehead" }, h("div", {}, h("h3", {}, n ? `${updatesWord(n)} available` : "No updates available"),
-        h("p", { class: "sub" }, `This page runs ${d.commit || "an older commit"}${d.title ? `: ${d.title}` : ""}. Newest first.`)),
-        closeButton(close)),
-      h("ol", { class: "deploy-list" }, shown.map(row)),
-      more > 0 ? h("p", { class: "small muted" }, `… and ${more} more`) : null,
-      msg, out, h("div", { class: "deploy-actions" }, go, later));
-    sayTrouble(msg, out, trouble);
-    const commit = t.mode === "ci" ? t.tested : t.target;
-    go.onclick = () => {
+    const go = n ? h("button", { class: "btn deploy-now", type: "button", "data-act": "go" }, icon("zap", 16), "Deploy") : null;
+    const later = h("button", { class: "btn", type: "button", "data-act": "later", onclick: close }, n ? "Later" : "Close");
+    // why the last try stopped: this window's own, or the page's last deploy as the server tells it
+    const bad = trouble || (d.exit && !d.running ? { text: "The deploy stopped: this page runs what it ran before.", lines: d.output } : null);
+    const msg = h("p", { class: "small", role: "status" }), out = h("pre", { class: "deploy-out", hidden: true });
+    const alarm = bad ? h("div", { class: "dp-trouble" }, h("b", {}, icon("alert", 17), "The update didn't go in"), msg, out) : null;
+    sayTrouble(msg, out, bad);
+    const runs = `This page runs ${d.commit || "an older commit"}${d.title ? `: ${d.title}` : ""}.`;
+    const quiet = (title, ...kids) => h("div", { class: "dp-quiet" }, h("b", {}, title), ...kids);
+    let mood = "excited", title = newUpdates(n), notes;
+    if (n) {
+      // only what Deploy installs: nothing newer than the newest change that passed
+      const rows = t.mode === "ci" ? t.changes.filter(c => !c.newer) : t.mode === "none" ? d.changes.map(title => ({ title })) : [];
+      const shown = rows.slice(0, 50), more = n - shown.length;
+      const badge = c => t.mode !== "ci" ? null : c.state === "passed" ? deployBadge(c, t, d)
+        : h("span", { class: "deploy-state covered" }, icon("check", 12), "In the tested version");
+      notes = [h("ol", { class: "deploy-list dp-notes" }, shown.map((c, i) => updateNote(c, !i && shown.length > 1, badge(c)))),
+        more > 0 ? h("p", { class: "small muted" }, `… and ${more} more`) : null,
+        h("p", { class: "small muted dp-info" }, icon("lock", 14), h("span", {},
+          (t.mode === "none" ? `No tests to wait for here (${t.reason}). ` : "")
+          + "A quick safety gate runs first; if it fails, nothing changes. The page restarts once, then reloads by itself."))];
+    } else if (d.error) {
+      mood = "worried"; title = "Can't look for updates"; notes = quiet("The check for updates failed", h("p", { class: "error" }, d.error));
+    } else if (t.mode === "checking") {
+      mood = "detective"; title = "Looking for updates";
+      notes = quiet("One moment", h("p", { class: "muted" }, busyNote("Reading the test results from GitHub…", { key: "tests-read" })));
+    } else {
+      mood = "relaxed"; title = "Nothing to deploy";
+      notes = t.newer.length
+        ? quiet("No tested update yet", h("p", { class: "muted" },
+          `${changesWord(t.newer.length)} on origin/main ${t.newer.length === 1 ? "hasn't" : "haven't"} passed the tests. Settings, UI, Updates lists them.`))
+        : quiet("You're up to date", h("p", { class: "muted" }, "There is nothing newer to install."));
+    }
+    const state = bad || d.error ? "failed" : n ? "ready" : "none";
+    box.dataset.state = state;
+    const body = h("div", { class: "dp-body" }, alarm, notes);
+    fill(box, deployHead(bad ? "worried" : mood, title, n ? `${runs} Newest first.` : runs, close), body,
+      h("div", { class: "dp-foot" }, h("div", { class: "deploy-actions" }, go, later)));
+    if (go) go.onclick = () => {
       busy = true; trouble = null;
-      runDeploy(go, commit ? { commit } : {}, msg, out, [go, later], why => { busy = false; trouble = why; });
+      const commit = t.mode === "ci" ? t.tested : t.target;
+      const wait = waitScreen("deploy", { title: "Installing and restarting", inline: true, expected: usualSeconds("deploy") || 45 });
+      const said = h("p", { class: "small muted", role: "status" }), log = h("pre", { class: "deploy-out", hidden: true });
+      box.dataset.state = "busy";
+      box.querySelector(".dp-head").replaceWith(deployHead("tinkering", `Deploying ${newUpdates(n)}`,
+        "Hang tight: the page reloads by itself when it's ready."));
+      fill(body, wait.node, said, log);
+      runDeploy(go, commit ? { commit } : {}, said, log, [go, later], why => {
+        wait.finish(false);
+        busy = false; trouble = why; drawn = "";
+        paint();
+      }, async () => {
+        wait.finish(true);
+        box.dataset.state = "done";
+        box.querySelector(".dp-head").replaceWith(deployHead("celebrating", "Updated!", "The new version is up."));
+        fill(body, h("div", { class: "dp-done", role: "status" }, h("span", { class: "dp-bigcheck" }, icon("check", 34)),
+          h("b", {}, `${newUpdates(n)} installed`), h("p", { class: "muted" }, busyNote("Reloading the page…"))));
+        confetti(body, { count: 80, power: .8 });
+        await new Promise(r => setTimeout(r, 2200));
+      });
     };
-    (box.querySelector(`[data-act="${held}"]:not(:disabled)`) || (n ? go : later)).focus();
+    (box.querySelector(`[data-act="${held}"]:not(:disabled)`) || go || later).focus();
   };
   shade.append(box);
   document.body.append(shade);
@@ -20712,7 +20890,7 @@ function updatesCard() {
     if (t.mode === "checking")
       return say(h("p", { class: "small muted" }, busyNote("Reading the test results from GitHub…", { key: "tests-read" })));
     const ready = h("p", { class: "small muted" },
-      t.ready ? `${updatesWord(t.ready)} available: Deploy is on the pill under the header.`
+      t.ready ? `${newUpdates(t.ready)}: open the pill under the header to read them and deploy.`
         : t.mode === "unknown" ? `The test results can't be read: ${t.reason}.` : "No verified update to install.");
     if (!t.newer.length) return say(ready);
     const anyway = h("button", { class: "btn deploy-anyway", type: "button" }, icon("alert", 13), "Update anyway");
@@ -20744,7 +20922,7 @@ function updatesCard() {
   return el;
 }
 // After the deploy was started: waits for it, and reloads once prod is back; `failed` says why it stopped.
-async function deployWait(stop, failed) {
+async function deployWait(stop, failed, done) {
   const deadline = Date.now() + 5 * 60 * 1000;
   while (Date.now() < deadline) {
     await new Promise(r => setTimeout(r, 1500));
@@ -20756,8 +20934,9 @@ async function deployWait(stop, failed) {
     if (s && s.running) continue;
     if (s && s.exit) return failed("The deploy stopped: this page runs what it ran before.", s.output);
     // done (the page restarted, so this one's token is stale) or not answering yet: reload once it serves the page
-    try { if ((await fetch("/", { cache: "no-store" })).ok && (!s || s.exit === 0)) { stop(true); location.reload(); return; } }
-    catch { /* not back yet */ }
+    let back = false;
+    try { back = (await fetch("/", { cache: "no-store" })).ok && (!s || s.exit === 0); } catch { /* not back yet */ }
+    if (back) { stop(true); await done(); location.reload(); return; }
   }
   failed("The page hasn't come back after five minutes: see ~/Library/Logs/jobwatch-deploy.log.");
 }

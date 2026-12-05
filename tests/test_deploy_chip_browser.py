@@ -1,6 +1,7 @@
-"""In a real browser: the prod page's header has "N updates available" with Deploy when changes on origin/main have
-passed their tests; with nothing verified waiting, or on the dev page, there is no pill. What isn't verified, with
-"Update anyway", is in Settings. The dev page says DEV in its tab title and in an amber strip that stays in view.
+"""In a real browser: the prod page's header has "N new updates" when changes on origin/main have passed their tests,
+opening a window with their notes and a Deploy; with nothing verified waiting, or on the dev page, there is no pill.
+What isn't verified, with "Update anyway", is in Settings. The dev page says DEV in its tab title and in an amber strip
+that stays in view.
 Skipped where Playwright or its browser isn't installed."""
 
 # ruff: noqa: F811  (the `browser` argument is the fixture imported from test_browser)
@@ -67,18 +68,18 @@ def test_the_prod_page_offers_the_waiting_updates_and_later_closes(open_page):
     page = open_page("prod", CHANGES)
     chip = page.locator("#deployChip")
     what = chip.locator(".deploy-what")
-    sync_api.expect(what).to_have_text("3 updates available")
+    sync_api.expect(what).to_have_text("3 new updates")
     what.click()
-    dialog = page.get_by_role("dialog", name="Updates available")
+    dialog = page.get_by_role("dialog", name="New updates")
     sync_api.expect(dialog).to_be_visible()
-    sync_api.expect(dialog.locator(".deploy-list li")).to_have_text(CHANGES)
+    sync_api.expect(dialog.locator(".deploy-list li .deploy-title")).to_have_text(CHANGES)
     sync_api.expect(dialog.get_by_role("button", name="Deploy")).to_be_focused()
     dialog.get_by_role("button", name="Later").click()
     sync_api.expect(dialog).to_have_count(0)
     sync_api.expect(what).to_be_focused()
     what.click()
     page.keyboard.press("Escape")
-    sync_api.expect(page.get_by_role("dialog", name="Updates available")).to_have_count(0)
+    sync_api.expect(page.get_by_role("dialog", name="New updates")).to_have_count(0)
     assert page.errors == []
 
 
@@ -114,9 +115,9 @@ def test_the_pill_installs_only_what_passed_and_settings_keeps_the_rest(open_pag
                                                route.fulfill(status=400, json={"error": "stopped by the test"}))
                if route.request.method == "POST" else route.continue_())
     chip = page.locator("#deployChip")
-    sync_api.expect(chip.locator(".deploy-what")).to_have_text("1 update available")
-    chip.get_by_role("button", name="Deploy").click()  # only opens the window: nothing starts until its Deploy
-    dialog = page.get_by_role("dialog", name="Updates available")
+    sync_api.expect(chip.locator(".deploy-what")).to_have_text("1 new update")
+    chip.get_by_role("button").click()  # only opens the window: nothing starts until its Deploy
+    dialog = page.get_by_role("dialog", name="New updates")
     sync_api.expect(dialog.locator(".deploy-list li .deploy-title")).to_have_text(CHANGES[:1])
     page.wait_for_timeout(300)
     assert asked == []
@@ -163,12 +164,51 @@ def shots(page, name):
         page.screenshot(path=str(Path(folder) / f"{name}-{theme}.png"))
 
 
-def test_the_chip_and_dialog_look(open_page):
-    page = open_page("prod", CHANGES)
+NOTES = ["globex-board: Cards show the pay range: no more digging through the posting",
+         "Fix the Initech board that listed closed jobs",
+         "Add a filter for remote roles",
+         "Calmer spinners: each one counts its seconds",
+         "Docs: the guide explains snoozing"]
+
+
+def test_the_window_installs_says_so_and_reloads(open_page):
+    page = open_page("prod", NOTES)
     sync_api.expect(page.locator("#deployChip")).to_be_visible()  # once the tests' results are in
     shots(page, "deploy-chip")
     page.locator("#deployChip .deploy-what").click()
+    dialog = page.get_by_role("dialog", name="New updates")
+    sync_api.expect(dialog.locator(".deploy-title")).to_have_count(len(NOTES))
     shots(page, "deploy-dialog")
+    if os.environ.get("JOBWATCH_SHOTS"):  # the other widths, and the window with nothing to install
+        for width in ("wide", "full", "standard"):
+            page.set_viewport_size({"width": 1920, "height": 1080})
+            # kept in the page's settings too: a change of colour scheme applies them again
+            page.evaluate("w => { settings.display = {...settings.display, width: w}; applyDisplay(settings.display) }",
+                          width)
+            if width != "standard":
+                shots(page, f"deploy-dialog-{width}")
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.evaluate("window.kept = deployInfo; deployInfo = {...kept, behind: 0, tests: {mode: 'ci', ready: 0, "
+                      "changes: []}}; deployRepaint()")
+        shots(page, "deploy-nothing")
+        page.evaluate("deployInfo = window.kept; deployRepaint()")
+    state = {"running": True}
+
+    def deploying(route):  # no deploy really starts: the page is told one is running, then that it went in
+        if route.request.method == "POST":
+            return route.fulfill(json={"started": True, "running": True})
+        real = route.fetch().json()
+        route.fulfill(json={**real, "running": state["running"], "exit": None if state["running"] else 0})
+
+    page.route("**/api/deploy*", deploying)
+    page.evaluate("window.before = true")
+    dialog.get_by_role("button", name="Deploy").click()
+    sync_api.expect(dialog.get_by_role("progressbar")).to_be_visible()
+    shots(page, "deploy-busy")
+    state["running"] = False
+    sync_api.expect(dialog.get_by_text(f"{len(NOTES)} new updates installed")).to_be_visible()
+    shots(page, "deploy-done")
+    page.wait_for_function("window.before === undefined")  # reloaded
     assert page.errors == []
 
 
