@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import io
+import json
 import os
 import re
 import shutil
@@ -32,6 +33,58 @@ DEFAULT_CACHE = Path(os.environ.get("JOBWATCH_CACHE", Path.home() / ".cache" / "
 
 class ConfigError(ValueError):
     pass
+
+
+# A watchlist without `state:` reads the default database. One being created anywhere but the usual place, when that
+# database already holds data, is another search (a test page, a second watchlist): it gets a database of its own,
+# written into the file, rather than reading and writing that data without a word. `jobwatch init --share-data` says
+# to share it.
+OWN_DATA_COMMENT = ("This watchlist's own database and cache, beside it: the default database already held another "
+                    "watchlist's data.\nDelete these lines to share that one.")
+
+
+def own_databases(path: Path) -> tuple[Path, Path]:
+    """The state and cache of a watchlist that keeps its own: a folder beside it, named after it."""
+    folder = path.parent / f"{path.stem}-data"
+    return folder / "state.db", folder / "cache"
+
+
+def gets_own_data(path: Path) -> bool:
+    """Whether the watchlist about to be created at path gets its own database: there's no file there yet, it isn't
+    ~/.config/jobwatch/config.yaml (where a run without -c creates one) and the default database exists."""
+    path = Path(path).expanduser()
+    return (not path.is_file() and DEFAULT_STATE.is_file()
+            and path.resolve() != DEFAULT_PATHS[1].expanduser().resolve())
+
+
+def new_state(path: Path) -> Path:
+    """The database of the watchlist that doesn't exist yet, as it will be once created."""
+    return own_databases(Path(path).expanduser())[0] if gets_own_data(path) else DEFAULT_STATE
+
+
+def _own_settings(path: Path) -> dict[str, str]:
+    """The state: and cache: values written into such a watchlist, relative to it. $JOBWATCH_CACHE, when set, still
+    says where the cache goes."""
+    state, cache = (p.relative_to(path.parent).as_posix() for p in own_databases(path))
+    return {"state": state} if os.environ.get("JOBWATCH_CACHE") else {"state": state, "cache": cache}
+
+
+def example(path: Path, share_data: bool = False) -> str:
+    """What `jobwatch init` writes at path: EXAMPLE, with the state: and cache: lines of the file it replaces, or
+    those of a database of its own (see gets_own_data). share_data: neither, so it reads the default database."""
+    if share_data:
+        return EXAMPLE
+    if path.is_file():  # --force starts the settings over, not the history
+        lines = [line for line in path.read_text(encoding="utf-8").splitlines() if re.match(r"(state|cache)\s*:", line)]
+        comment = "Where this watchlist's data was before `jobwatch init --force`."
+    elif gets_own_data(path):
+        lines = [f"{k}: {json.dumps(v)}" for k, v in _own_settings(path).items()]
+        comment = OWN_DATA_COMMENT
+    else:
+        return EXAMPLE
+    if not lines:
+        return EXAMPLE
+    return EXAMPLE.rstrip("\n") + "\n\n" + "".join(f"# {c}\n" for c in comment.splitlines()) + "\n".join(lines) + "\n"
 
 
 MAX_PAGES = 5000  # the most search pages of one Avature portal a board may ask to read
@@ -1580,7 +1633,8 @@ def save(path: Path, settings: dict) -> Config:
     """Update the watchlist's settings (other keys, such as state, are kept) and write it.
 
     The new file is checked before it replaces the old one, which is kept as <name>.bak.
-    Comments, quotes and indentation in a hand-written file are kept; only the changed values change."""
+    Comments, quotes and indentation in a hand-written file are kept; only the changed values change.
+    A file this creates may get state: and cache: of its own (see gets_own_data)."""
     unknown = set(settings) - set(SETTINGS)
     if unknown:
         raise ConfigError(f"unknown setting(s): {', '.join(sorted(unknown))}")
@@ -1594,6 +1648,10 @@ def save(path: Path, settings: dict) -> Config:
             raw.pop(key, None)
         else:
             raw[key] = _merge(raw[key], value) if key in raw else _fresh(value)
+    if gets_own_data(path):
+        for key, value in _own_settings(path).items():
+            raw[key] = _fresh(value)
+        raw.yaml_set_comment_before_after_key("state", before=OWN_DATA_COMMENT)
     path.parent.mkdir(parents=True, exist_ok=True)
     out = io.StringIO()
     rt.dump(raw, out)
@@ -1686,7 +1744,7 @@ def mark_staffing(path: Path, name: str, on: bool | None = True) -> tuple[Config
         if wanted != any(dupes.company_key(str(n)) == key for n in have):
             changes[setting] = [*have, name] if wanted else [n for n in have if dupes.company_key(str(n)) != key]
     if not changes:
-        return (load(path) if path.is_file() else Config(path=path, boards=[])), False
+        return (load(path) if path.is_file() else Config(path=path, boards=[], state=new_state(path))), False
     return save(path, changes), True
 
 

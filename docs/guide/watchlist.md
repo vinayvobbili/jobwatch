@@ -144,6 +144,12 @@ Relative paths are resolved from the watchlist's folder. State (which jobs you'v
 skipped, and their scores) lives in one SQLite file, by default `~/.local/share/jobwatch/state.db`. Settings
 shows where it and the cache are; change them in the file (a new state path starts an empty history).
 
+A **new** watchlist made anywhere but `~/.config/jobwatch/config.yaml` (`jobwatch -c trial/jobwatch.yaml ui`,
+`jobwatch init PATH`, `$JOBWATCH_CONFIG`), when that default database already exists, gets its own instead: `state:`
+and `cache:` lines for a `<name>-data` folder beside it are written into the file, so a second or trial watchlist never
+reads or writes the first one's history. To share on purpose, `jobwatch init PATH --share-data`, or delete the two
+lines. A watchlist you already have is read as before.
+
 `pay: {levels: true, years: 12}` (off by default) adds an estimate of a queued or viewed job's level and pay from
 the company's public salary pages on Levels.fyi, with a link to the page. The ask it suggests is
 `pay.ask_over` percent over the level's median base, rounded up to `pay.round`, kept within a posted range. It's meant for personal use: you're

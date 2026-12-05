@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **a new watchlist no longer reads and writes another one's data.** `jobwatch -c new/jobwatch.yaml ui` (or
+  `init PATH`, `find --add`, `$JOBWATCH_CONFIG` with the MCP server) with no file there yet used the default database.
+  When that database already exists, a watchlist created anywhere but `~/.config/jobwatch/config.yaml` now gets
+  `state:` and `cache:` of its own, in a `<name>-data` folder beside it; `jobwatch init --share-data` shares the default
+  one on purpose, and `init --force` keeps the file's `state:` and `cache:` lines. Watchlists you already have are read
+  as before. The startup line of `jobwatch ui` and the page's settings (`database`) name the database in use, and the
+  NOT LIVE strip no longer says "your real data" of a page with its own.
 - **Ask Pip is on every tab** once your watchlist is set up, with suggested questions that fit the tab; an open panel
   and its conversation stay as you change tabs. The chat now reads your queue and your next interview rounds too, and
   on a company's page that company's matching jobs.

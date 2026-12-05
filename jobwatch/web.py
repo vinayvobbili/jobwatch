@@ -932,7 +932,10 @@ class App:
         elif self.copy:
             name, words = "TEST COPY", "A temporary copy of your store: nothing you do here changes your data"
         elif self._beside_prod:
-            name, words = "NOT LIVE", "Not your prod page (started without --prod): it reads and writes your real data"
+            own = self._state() == config.own_databases(self.path)[0]
+            name, words = "NOT LIVE", ("Not your prod page (started without --prod): "
+                                       + ("this watchlist has its own database" if own
+                                          else "it reads and writes your real data"))
         else:
             return None
         return name, f"{words} · port {port}"
@@ -1084,6 +1087,7 @@ class App:
                 "comps": raw.get("comps") or {},
                 # where the history is kept: shown, changed only in the file (a new path starts an empty history)
                 "state": raw.get("state"), "cache": raw.get("cache"),
+                "database": str(self._state()),  # the one this page is on, whether or not the file names it
                 # what each setting left out is, for the page to show
                 "defaults": config.defaults(),
                 # the prompts fit scoring sends: shortlist-ai's, with the edited ones (scoring.prompts) in place
@@ -1319,9 +1323,10 @@ class App:
     # -- the browser extension (see autofill.py)
 
     def _state(self) -> Path:
-        """Where the history is kept, for the extension's token: the watchlist's state, else the default one."""
+        """Where the history is kept (the extension's token is beside it): the watchlist's state, else the default
+        one; with no watchlist yet, the one it will get (config.new_state)."""
         try:
-            self._good_state = config.load(self.path).state if self.path.is_file() else config.DEFAULT_STATE
+            self._good_state = config.load(self.path).state if self.path.is_file() else config.new_state(self.path)
         except (ConfigError, yaml.YAMLError):  # a mistake in the file must not drop the extension's calls unanswered,
             return getattr(self, "_good_state", config.DEFAULT_STATE)  # or change the token while jobwatch runs
         return self._good_state
@@ -4289,7 +4294,11 @@ def serve(config_path: Path, port: int = 8765, open_browser: bool = True, token:
     server.app = app
     port_ref[0] = app.port = server.server_address[1]
     url = f"http://{DEV_HOST if role == 'dev' else APP_HOST}:{port_ref[0]}/"
-    uilog.say(f"jobwatch{' (dev)' if role == 'dev' else ''} is running at {url}  (watchlist: {config_path}). "
+    try:
+        database = f", database: {app._state()}"
+    except Exception:  # a watchlist that can't be read: the page itself says what's wrong
+        database = ""
+    uilog.say(f"jobwatch{' (dev)' if role == 'dev' else ''} is running at {url}  (watchlist: {config_path}{database}). "
               "Press Ctrl+C to stop.")
     if open_browser:
         threading.Timer(0.3, webbrowser.open, (url,)).start()

@@ -84,6 +84,18 @@ with canned boards and no network, other programs or files under your home folde
 `claude plugin eval plugin` finds no cases. Reports land in `evals/plugin/results/` and are never published. A new
 case is a folder with `prompt.md` (its `tags:` say `seeded`, `fresh` or `skill-only`) and `graders/*.md`.
 
+**To see a first run** without touching your own data, seed an isolated one and open it; its watchlist names its own
+`state:` and `cache:` in that folder:
+
+```
+python scripts/demo/seed.py -o scripts/demo/out/fresh --fresh
+jobwatch -c scripts/demo/out/fresh/jobwatch.yaml ui --port 8897
+```
+
+An empty `-c` path works too (a new watchlist gets its own database when the default one exists, see
+[the watchlist](watchlist.md)), but a watchlist you write by hand without `state:` reads the default database, so
+give one a `state:` line. The line `jobwatch ui` prints as it starts names the database it is on.
+
 Tests use canned board responses and never touch the network, except the check that every curated course
 link still resolves: `JOBWATCH_LINK_TESTS=1 pytest tests/test_learn.py`. To see how `jobwatch ui` looks after a change,
 `scripts/screenshots.py` captures every tab in light and dark, at wide and desktop widths, plus the

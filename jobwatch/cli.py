@@ -228,6 +228,12 @@ def _should_open(args) -> bool:
     return bool(args.open) or _at_a_terminal()
 
 
+def own_data_note(path: Path) -> str:
+    """Said when a new watchlist was given its own database (config.gets_own_data)."""
+    return (f"It has its own database, {config.own_databases(path)[0]}: the default one, {config.DEFAULT_STATE}, "
+            "already holds another watchlist's data.")
+
+
 def cmd_init(args):
     """The example watchlist, where every other command and the page will look for it: a path you give (here or with
     -c or $JOBWATCH_CONFIG), else ./jobwatch.yaml when there is one already, else ~/.config/jobwatch/config.yaml."""
@@ -237,8 +243,11 @@ def cmd_init(args):
     if path.exists() and not args.force:
         raise SystemExit(f"{path} exists (use --force to overwrite)")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(config.EXAMPLE)
+    own = config.gets_own_data(path) and not args.share_data
+    path.write_text(config.example(path, args.share_data), encoding="utf-8")
     print(f"Wrote {path}. Add companies with `jobwatch find --add \"Company\"`, then run `jobwatch run`.")
+    if own:
+        print(own_data_note(path) + " (`jobwatch init --share-data --force` shares it instead.)")
     if hint := addon_hint():
         print(hint)
 
@@ -309,9 +318,13 @@ def _watch(args, query: str, boards: list[tuple[str, str]]):
         return
     source, board = boards[0]
     name = "" if ":" in query or "/" in query else query  # a link or an entry names no company to show
-    cfg = config.add_board(config.locate(args.config), f"{source}:{board}", name)
+    path = config.locate(args.config)
+    own = config.gets_own_data(path)
+    cfg = config.add_board(path, f"{source}:{board}", name)
     print(f"    Watching {source}:{board}{f' as {name}' if name else ''} ({cfg.path}; the old file is kept as "
           f"{cfg.path.name}.bak): `jobwatch fetch` reads it.")
+    if own:
+        print(f"    {own_data_note(path)}")
 
 
 def cmd_scan(args, cfg, store):
@@ -3625,6 +3638,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("path", nargs="?", help="where to write it (default: ~/.config/jobwatch/config.yaml, which the "
                    "page and the extension use, or ./jobwatch.yaml when this folder has one)")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--share-data", action="store_true", help="read and write the default database even if it holds "
+                   "another watchlist's data (otherwise a new watchlist elsewhere gets its own, beside it)")
     p.set_defaults(func=cmd_init, needs_config=False)
 
     p = sub.add_parser("find", help="find a company's job board (by name, or a job/careers link)")
