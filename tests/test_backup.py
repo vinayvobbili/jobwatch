@@ -9,7 +9,7 @@ from datetime import date
 
 import pytest
 
-from jobwatch import backup, config
+from jobwatch import backup, config, cover
 from jobwatch.store import Store
 
 
@@ -19,6 +19,9 @@ def cfg(watchlist):
     s = Store(c.state)
     s.add("Globex", "Staff Engineer", status="applied", note="Referred by Dana")
     s.package(s.find("Globex")[0].key).attach("resume.txt", b"my resume")
+    letters = cover.folder_of(s, s.find("Globex")[0].key)
+    letters.mkdir(parents=True)
+    (letters / "v1.md").write_text("Dear Globex team,\n")
     s.close()
     (c.state.parent / "extension-token").write_text("not-a-real-token")
     (c.state.parent / "lca.db").write_bytes(b"big download")
@@ -36,6 +39,7 @@ def test_an_archive_holds_the_database_packages_and_watchlist_but_no_secret(cfg,
     held = names(archive)
     assert "state.db" in held and "packages" in held and f"config/{cfg.path.name}" in held
     assert any(n.endswith("resume.txt") for n in held)
+    assert any(n.startswith("covers/") and n.endswith("v1.md") for n in held)
     assert not any("extension-token" in n or "lca.db" in n for n in held)
 
 

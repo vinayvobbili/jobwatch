@@ -48,6 +48,8 @@
   name the newer changes still being tested or failed; when none passed, or the results can't be read, nothing changes.
   Anything else takes `jobwatch deploy --untested`, or **Update anyway** in the page under plain words on what isn't
   verified. The page shows each waiting change's test state and elapsed time. A checkout with no CI deploys as before.
+- Fixed: **cover letters follow a merged job and are in the backup.** Merging two entries for one opening left the
+  old entry's cover letter versions behind under its old key, and `jobwatch backup` didn't hold the `covers` folder.
 - CI on main no longer cancels a run when the next push arrives, so every pushed commit gets a result.
 - Fixed: **Intel Macs couldn't install jobwatch without Rust**: the newest `cryptography` (it comes with `mcp`)
   ships no wheel for them, so pip, uv and the Claude Desktop extension tried to build it. On Intel Macs jobwatch now

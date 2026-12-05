@@ -1,8 +1,8 @@
 """A dated copy of what can't be fetched again, in a folder that leaves the machine (a synced drive).
 
-Everything jobwatch knows lives in one folder on this computer: the database (every job, status, note and score) and
-the packages (what you sent with each application). `jobwatch backup` writes them to one .tar.gz, with the watchlist
-and the connections file, and keeps the newest few. `--install` runs it daily through launchd.
+Everything jobwatch knows lives in one folder on this computer: the database (every job, status, note and score), the
+packages (what you sent with each application) and the cover letters. `jobwatch backup` writes them to one .tar.gz, with
+the watchlist and the connections file, and keeps the newest few. `--install` runs it daily through launchd.
 
 Left out: the page's extension token (a secret, and made again) and the LCA filings (downloaded again with `lca
 update`). The database is copied with SQLite's own backup, so a check or a score running at the time can't tear it,
@@ -76,7 +76,8 @@ def parts(cfg: Config, also: Sequence[Path] = ()) -> list[tuple[Path, str]]:
     """(file or folder, its name in the archive) for what's there, the database apart (see _copy_db). `also` is what
     else can't be fetched again, such as files a private repo ignores; a path that's missing is refused, in backup."""
     home = cfg.state.parent
-    found = [(home / "packages", "packages"), (home / "resume", "resume"), (cfg.path, f"config/{cfg.path.name}")]
+    found = [(home / "packages", "packages"), (home / "covers", "covers"), (home / "resume", "resume"),
+             (cfg.path, f"config/{cfg.path.name}")]
     if cfg.connections:
         found.append((cfg.connections, f"config/{cfg.connections.name}"))
     return [(p, name) for p, name in found if p.exists()] + [(p, f"also/{p.name}") for p in also]

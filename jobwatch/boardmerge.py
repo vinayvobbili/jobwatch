@@ -1,6 +1,7 @@
 """One entry for one opening. A job tracked from a job alert's or list's own words (no posting found for it then) and
 the same posting read later from the company's watched board would stay two entries; this makes them one, on the
-board's key (its next reads keep that one), with your status, notes, rounds, scores and package, and both sources.
+board's key (its next reads keep that one), with your status, notes, rounds, scores, package and letters, and both
+sources.
 The old key still finds it.
 
 A VC fund's portfolio board lists a copy of a company's posting too: one whose link names the posting's id (or is
@@ -299,13 +300,17 @@ def plan(cfg: Config, store: Store, read: set[tuple[str, str]] | None = None) ->
 
 
 def apply(cfg: Config, store: Store, m: Match):
-    """Merge one pair (see Store.merge_jobs), moving the saved package and saying so in the note when anything of
-    yours came across."""
+    """Merge one pair (see Store.merge_jobs), moving the saved package and cover letters, and saying so in the note
+    when anything of yours came across."""
+    from . import cover  # here: cover reads much of jobwatch, which merges (an import circle at the top)
+
     old, rec = store.find(m.old.key)
-    where = Package(store.packages, old.key).dir
+    where, letters = Package(store.packages, old.key).dir, cover.folder_of(store, old.key)
     store.merge_jobs(old.key, m.new.key, m.yours)
-    if where.is_dir() and not (to := Package(store.packages, m.new.key).dir).exists():
-        where.rename(to)
+    new_package, new_letters = Package(store.packages, m.new.key).dir, cover.folder_of(store, m.new.key)
+    for mine, theirs in ((where, new_package), (letters, new_letters)):
+        if mine.is_dir() and not theirs.exists():  # where the board's job has its own, that one stands
+            mine.rename(theirs)
     elsewhere = old.url if old.url and alerts.clean_link(old.url) != alerts.clean_link(m.new.url) else ""
     if old.url and not elsewhere and store.find(m.new.key)[1]["alert_url"] == old.url:
         store.clear_alert_url(m.new.key)  # the posting's own link with tracking on it is no second link

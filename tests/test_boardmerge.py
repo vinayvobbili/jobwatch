@@ -5,7 +5,7 @@ evidence. No network: the boards are canned (the `web` fixture). Every company, 
 import pytest
 import yaml
 
-from jobwatch import alerts, boardmerge, cli, config, origin
+from jobwatch import alerts, boardmerge, cli, config, cover, origin
 from jobwatch.models import Job
 from jobwatch.package import Package
 from jobwatch.store import Store
@@ -96,10 +96,14 @@ def test_what_you_did_with_the_alert_entry_moves_to_the_board_job(web, watchlist
     state.save_score(old, "resume-1", {"score": 81})
     state.set_comp(old, base="$196K")
     Package(state.packages, old).write(answers=[{"question": "Notice period?", "answer": "Two weeks"}])
+    letters = cover.folder_of(state, old)
+    letters.mkdir(parents=True)
+    (letters / "v1.md").write_text("Dear Umbrella team,\n")
     board(web, posting(1, "Sales Lead"), posting())
     check(watchlist, state)
     job, rec = state.find(old)
     assert job.key == BOARD.format(7)
+    assert cover.latest(state, job.key)["version"] == 1
     assert (rec["status"], rec["applied_at"], rec["next_step"], rec["follow_up"]) == (
         "applied", "2026-11-20", "Recruiter call", "2026-12-20")
     assert "Referred by Sam." in rec["note"]
