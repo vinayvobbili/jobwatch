@@ -9,7 +9,7 @@ from datetime import timedelta
 import pytest
 import yaml
 
-from jobwatch import config, jobpass, referrals, watch
+from jobwatch import config, jobpass, leftback, referrals, watch
 from jobwatch.filters import KINDS, reject_reason, rejection, relevance
 from jobwatch.models import Job
 from jobwatch.store import Store
@@ -127,6 +127,17 @@ def test_the_pass_gives_what_the_separate_passes_gave(setup):
     for kind in ("", *KINDS):
         assert watch.hidden(cfg, store, kind) == old_hidden(cfg, store, kind)
     assert watch.hidden(cfg, store)["by"] and watch.hidden(cfg, store)["companies"] == {"Umbrella": 1}
+
+
+def test_taking_a_company_off_the_leave_out_list_is_previewed_without_writing(setup):
+    cfg, store, path = setup
+    jobpass.forget()
+    before = path.read_text()
+    got = leftback.preview(cfg, store, ["Umbrella", "Hooli"])
+    assert got["companies"] == [{"name": "Umbrella", "listed": True, "back": 1, "scored": 0, "to_score": 1},
+                                {"name": "Hooli", "listed": False, "back": 0, "scored": 0, "to_score": 0}]
+    assert got["to_score"] == 1 and "1 to score" in leftback.text(got)
+    assert path.read_text() == before and cfg.filters.exclude_companies == ["Umbrella"]
 
 
 def test_redo_passes_still_lets_a_stale_score_under_min_fit_through(setup):

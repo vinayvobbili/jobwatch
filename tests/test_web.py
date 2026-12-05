@@ -94,6 +94,29 @@ def test_display_settings(app, watchlist):
     assert config.load(watchlist).theme == "system" and config.load(watchlist).tips is False  # the last good save
 
 
+def test_a_company_unticked_on_today_is_a_view_only(app, watchlist, web):
+    """Unticking a company in Today's Companies list used to add it to filters.exclude_companies, so its jobs were no
+    longer scored, notified or in digests. display.today_hidden changes nothing but what the page draws."""
+    app.post_fetch({})
+    before = app.get_digest({"part": ["extra"]}), watch.hidden(*_open(watchlist))
+    app.post_settings({"display": {"today_hidden": ["acme"]}})
+    cfg = config.load(watchlist)
+    assert cfg.today_hidden == ("acme",) and cfg.filters.exclude_companies == []
+    d = app.get_digest({})
+    assert "Acme" in {j["company"] for j in d["jobs"]}  # still matching: only the page leaves its cards off
+    assert set(before[0]["jobs"]) == {j["key"] for j in d["jobs"]} and watch.hidden(*_open(watchlist)) == before[1]
+    on_today = {j["key"] for j in d["jobs"]}
+    status = {(job.display_company, rec["status"]) for job, rec in _open(watchlist)[1].jobs(("new", "shown"))
+              if job.key in on_today}
+    assert {s for c, s in status if c == "Acme"} == {"new"}  # not seen yet, so still in the next digest of new jobs
+    assert {s for c, s in status if c != "Acme"} == {"shown"}
+
+
+def _open(watchlist):
+    cfg = config.load(watchlist)
+    return cfg, Store(cfg.state)
+
+
 def test_digest_marks_new_jobs_seen_and_queue_flow(app, web):
     app.post_fetch({})
     first = app.get_digest({})

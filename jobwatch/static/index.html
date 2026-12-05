@@ -3265,6 +3265,11 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .facet.row.off .fname { color: var(--muted); text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent); }
 .facet-status { margin: 0 8px 6px; }
+.view-hidden { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 9px 14px;
+  border-radius: 14px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.view-hidden .vh-say { flex: 1; min-width: 220px; }
+.view-hidden .vh-eye { font-size: 18px; }
+.view-hidden .btn { flex: none; }
 .facet-saving { animation: fade .2s ease-out both; }  /* (its delay, inline: shown once the save takes a moment) */
 .facet-sep { display: flex; align-items: center; gap: 8px; margin: 10px 8px 4px; font-size: 11px; font-weight: 700;
   letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -3483,7 +3488,22 @@ div.act.backfill { border-style: dashed; }
 /* Settings: two columns of cards (the long ones span both), each a grid of fields that fills its width */
 .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .settings-grid > .card { margin: 0; scroll-margin-top: calc(var(--head, 64px) + 64px); }
-.settings-grid > .card.full, .settings-grid > #set-resume { grid-column: 1 / -1; }  /* the AI tiles want the width */
+/* the AI tiles want the width, the keywords lay out several to a row, and a card with no neighbour on its tab takes
+   the whole row rather than leave half of it empty */
+.settings-grid > .card.full, .settings-grid > :is(#set-resume, #set-keywords, #set-today, #set-people, #set-skills) { grid-column: 1 / -1; }
+.kws { display: grid; grid-template-columns: repeat(auto-fill, minmax(285px, 1fr)); gap: 8px; margin: 4px 0 10px; }
+.kwi { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 5px; border-radius: 12px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.kwi:focus-within { border-color: var(--accent); }
+.kwi input { flex: 1; min-width: 0; width: 100%; padding: 6px 9px; }
+.kww { display: flex; flex: none; }
+.kww button, .kwx { border: 0; background: none; font: inherit; cursor: pointer; color: var(--muted); border-radius: 7px; }
+.kww button { padding: 2px 2px; font-size: 17px; line-height: 1; opacity: .4; }
+.kww button.on { opacity: 1; color: var(--accent); }
+.kww button:hover, .kwx:hover { background: var(--chip); }
+.kwx { flex: none; width: 26px; height: 26px; font-size: 12px; }
+.kwx:hover { color: var(--text); }
+.kw-foot { gap: 12px; align-items: center; flex-wrap: wrap; }
 .settings-grid h3 { margin: 0 0 4px; }
 .settings-grid .lead { margin: 2px 0 8px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 2px 16px; align-items: start; }
@@ -10993,8 +11013,8 @@ function segmented(options, value, onpick) {
   return el;
 }
 // `toggle`, when given ({hidden: name -> count, onhide, onshow}): a checkbox on each row, ticked while its jobs
-// show. Unticking leaves that name out (a company from Today); the ones left out stay listed at the end, unticked
-// with the jobs they'd bring back, so ticking one again is a click away.
+// show. Unticking hides that name (a company from Today's view); the hidden ones stay listed at the end, unticked
+// with the jobs they'd show, so ticking one again is a click away.
 // With `toggle.onhideall` and `toggle.onshowall` (each given the names), a search box narrows the list and All / None
 // tick or untick every name it shows at once.
 function facetList(counts, active, onpick, most = 12, toggle = null) {
@@ -11013,13 +11033,13 @@ function facetList(counts, active, onpick, most = 12, toggle = null) {
     } }, label);
     return h("div", { class: "facet-tools" }, search,
       btn("All", "Tick every company listed (the filter's matches when you've typed one)", false),
-      btn("None", "Hide every company listed from Today (the filter's matches when you've typed one): saved, like " +
-        "unticking each, until you tick them again", true));
+      btn("None", "Hide every company listed from this view (the filter's matches when you've typed one): saved, like " +
+        "unticking each, until you tick them again. They're still checked and scored", true));
   })() : null;
   const el = h("div", {}, bulk, list);
   const fill_ = (...kids) => fill(list, ...kids);
   const box = (name, on) => {
-    const c = h("input", { type: "checkbox", title: on ? `Untick to hide ${name}'s jobs` : `Tick to show ${name}'s jobs again`,
+    const c = h("input", { type: "checkbox", title: on ? `Untick to hide ${name}'s jobs from this view` : `Tick to show ${name}'s jobs again`,
       "aria-label": `Show ${name}'s jobs` });
     c.checked = on;
     c.onchange = () => { c.disabled = true; (on ? toggle.onhide : toggle.onshow)(name); };
@@ -11378,7 +11398,7 @@ const FILTER_GROUPS = {
     filterLabel("Leave out titles with", "one per line"), inp.exclude,
     filterLabel("Leave out postings that mention", "one per line; matched in the whole posting"), inp.excludeText] },
   companies: { keys: ["exclude_companies"], fields: inp => [
-    filterLabel("Leave out companies", "one per line, by name; delete a line to see its jobs again"),
+    filterLabel("Leave out companies", "one per line, by name: never shown, scored or in digests; delete a line to bring its jobs back"),
     inp.excludeCompanies] },
   places: { keys: ["locations", "remote_country", "home_state", "nearby_offices"], fields: inp => [
     filterLabel("Places", "“remote”, or a city or state, one per line"), inp.locations,
@@ -11956,82 +11976,93 @@ function rolesList(kinds, jobs, v, changed) {
   return el;
 }
 
-// The checkboxes in Today's Companies list: unticking one leaves its jobs out from now on
-// (filters.exclude_companies), ticking it again brings them back, each with Undo. A change shows at once: its cards go
-// before the save returns (leftOut counts the changes on their way). Saves go one at a time, oldest first, each sending
-// the list as saved plus its own change. One that takes more than a moment says so with its seconds; one that fails
-// takes its change back (the cards return) and says why above the list until the next change.
-const LEFT_OUT_CHANGES = [];  // {names, out (true: left out), since (ms)}: on their way to the watchlist, oldest first
-let leftOutSaves = Promise.resolve(), leftOutError = "";
-const LEFT_OUT_WAIT = 60;  // seconds a save may take before the page says it failed (a check never holds one up)
+// The checkboxes in Today's Companies list are a view: unticking one hides its cards from Today (display.today_hidden,
+// kept across reloads) and nothing else. Its board is still read and its jobs scored, notified and in digests;
+// "Leave out companies" in Settings (filters.exclude_companies) is the rule for a company never wanted. Ticking it
+// again shows them, each change with Undo. A change shows at once: the cards go before the save returns (viewHidden
+// counts the changes on their way). Saves go one at a time, oldest first, each sending the list as saved plus its own
+// change. One that takes more than a moment says so with its seconds; one that fails takes its change back (the cards
+// return) and says why above the list until the next change.
+const HIDE_CHANGES = [];  // {names, hide (false: show again), since (ms)}: on their way to the watchlist, oldest first
+let hideSaves = Promise.resolve(), hideError = "";
+const HIDE_WAIT = 60;  // seconds a save may take before the page says it failed (a check never holds one up)
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
-const withChange = (list, c) => [...list.filter(n => !c.names.some(m => sameName(m, n))), ...(c.out ? c.names : [])];
-const leftOut = () => LEFT_OUT_CHANGES.reduce(withChange, (settings.filters || {}).exclude_companies || []);
-// The jobs of companies not left out. The server leaves them out too, but its fresh list (the whole table judged again
-// after the change) can take seconds or not come, and the cards on screen are kept until it does.
-function leftIn(jobs) {
-  const gone = new Set(leftOut().map(n => n.toLowerCase()));
-  return gone.size ? jobs.filter(j => !gone.has((j.company || "").toLowerCase())) : jobs;
+const withChange = (list, c) => [...list.filter(n => !c.names.some(m => sameName(m, n))), ...(c.hide ? c.names : [])];
+const savedHidden = () => (settings.display || {}).today_hidden || [];
+const viewHidden = () => HIDE_CHANGES.reduce(withChange, savedHidden());
+// [the jobs Today shows, the ones set aside because their company is unticked]
+function splitHidden(jobs) {
+  const gone = new Set(viewHidden().map(n => n.toLowerCase())), shown = [], aside = [];
+  for (const j of jobs) (gone.has((j.company || "").toLowerCase()) ? aside : shown).push(j);
+  return [shown, aside];
 }
 const companiesWord = names => names.length === 1 ? names[0] : `${names.length} companies`;
-// Leaves `names` out (out) or brings them back; resolves true once saved, false when the save failed (said inline).
-function changeLeftOut(names, out) {
-  const change = { names, out, since: Date.now() };
-  LEFT_OUT_CHANGES.push(change);
-  leftOutError = "";
-  if (tab === "today") drawToday({ keepStaying: true });  // the cards of a company left out go now, not with the save
-  const done = leftOutSaves.then(async () => {
-    const list = withChange((settings.filters || {}).exclude_companies || [], change);
+// Hides `names` from Today (hide) or shows them again; resolves true once saved, false when the save failed (said inline).
+function changeViewHidden(names, hide) {
+  const change = { names, hide, since: Date.now() };
+  HIDE_CHANGES.push(change);
+  hideError = "";
+  if (tab === "today") drawToday({ keepStaying: true });  // the cards go (or come back) now, not with the save
+  const done = hideSaves.then(async () => {
     let saved = false;
     try {
-      await api("/api/settings", { filters: mergeFilters(settings.filters || {}, { exclude_companies: list }) },
-        undefined, undefined, LEFT_OUT_WAIT);
-      settings = { ...settings, filters: { ...(settings.filters || {}), exclude_companies: list } };
+      const display = merged(settings.display, { today_hidden: withChange(savedHidden(), change) });
+      await api("/api/settings", { display }, undefined, undefined, HIDE_WAIT);
+      settings = { ...settings, display: display || {} };
       saved = true;
     } catch (e) {
       const why = e instanceof TypeError ? "jobwatch didn't answer (it may have restarted). Try again." : e.message;
-      leftOutError = `Couldn't ${out ? "hide" : "bring back"} ${companiesWord(names)}: ${why}` +
-        (out ? ` ${names.length === 1 ? "Its" : "Their"} jobs are back on Today.` : "");
+      hideError = `Couldn't ${hide ? "hide" : "show"} ${companiesWord(names)}: ${why}` +
+        (hide ? ` ${names.length === 1 ? "Its" : "Their"} jobs are back on Today.` : "");
     }
-    LEFT_OUT_CHANGES.splice(LEFT_OUT_CHANGES.indexOf(change), 1);
-    if (!LEFT_OUT_CHANGES.length) {  // the last one: the settings as saved, and Today's fresh list
+    HIDE_CHANGES.splice(HIDE_CHANGES.indexOf(change), 1);
+    if (!HIDE_CHANGES.length) {  // the last one: the settings as saved
       try { settings = await api("/api/settings"); } catch { /* the next render reads them */ }
     }
-    // Today drawn again from its list: a failed hide's cards come back (the list the page kept still has them)
-    if (!saved || !LEFT_OUT_CHANGES.length) await render();
-    else if (tab === "today") drawToday({ keepStaying: true });
+    if (tab === "today") drawToday({ keepStaying: true });  // (the page keeps every job: nothing to fetch again)
     return saved;
   });
-  leftOutSaves = done.catch(() => false);  // (a draw that threw doesn't stop the next save)
+  hideSaves = done.catch(() => false);  // (a draw that threw doesn't stop the next save)
   return done;
 }
 // Above the Companies list: the save on its way, after a moment, with its seconds; or why the last one failed.
-function leftOutStatus() {
-  if (leftOutError) return h("p", { class: "small error facet-status", role: "alert" }, leftOutError);
-  const c = LEFT_OUT_CHANGES[0];
+function hideStatus() {
+  if (hideError) return h("p", { class: "small error facet-status", role: "alert" }, hideError);
+  const c = HIDE_CHANGES[0];
   if (!c) return null;
   const wait = Math.max(0, 900 - (Date.now() - c.since));  // (a save that returns at once never shows it)
   return h("div", { class: "small muted facet-status facet-saving", style: `animation-delay:${wait}ms` },
-    busyNote(`${c.out ? "Hiding" : "Bringing back"} ${companiesWord(c.names)}…`, { since: c.since }));
+    busyNote(`${c.hide ? "Hiding" : "Showing"} ${companiesWord(c.names)}…`, { since: c.since }));
+}
+// Over Today's cards while any company is unticked: which, how many jobs that keeps off the page, and all of them back.
+function viewHiddenNote(names, n) {
+  if (!names.length) return null;
+  return h("div", { class: "view-hidden", role: "status" }, h("span", { class: "vh-eye", "aria-hidden": "true" }, "🙈"),
+    h("span", { class: "vh-say", title: names.join(", ") },
+      h("b", {}, `${companiesWord(names)} ${names.length === 1 ? "is" : "are"} hidden from this view`),
+      n ? ` · ${n} job${n === 1 ? "" : "s"} not shown` : "",
+      h("span", { class: "small muted" }, " Still checked, scored and in your digests.")),
+    h("button", { class: "btn", onclick: () => showCompanies(names) }, "Show all"));
 }
 async function hideCompany(name) {
   if (todayView.company === name) todayView.company = "";
-  if (await changeLeftOut([name], true))
-    toast(`🙈 Hid ${name}: it waits unticked at the bottom of Companies.`, () => changeLeftOut([name], false));
+  if (await changeViewHidden([name], true))
+    toast(`🙈 Hid ${name} from Today: it waits unticked at the bottom of Companies.`, () => changeViewHidden([name], false));
 }
 async function hideCompanies(names) {
   if (names.includes(todayView.company)) todayView.company = "";
-  const added = names.filter(n => !leftOut().some(m => sameName(m, n)));
-  if (await changeLeftOut(names, true))
-    toast(`🙈 Hid ${names.length} compan${names.length === 1 ? "y" : "ies"}: tick the ones you want back.`, () => changeLeftOut(added, false));
+  const added = names.filter(n => !viewHidden().some(m => sameName(m, n)));
+  if (await changeViewHidden(names, true))
+    toast(`🙈 Hid ${names.length} compan${names.length === 1 ? "y" : "ies"} from Today: tick the ones you want back.`,
+      () => changeViewHidden(added, false));
 }
 async function showCompanies(names) {
-  if (await changeLeftOut(names, false))
-    toast(`👀 ${names.length} compan${names.length === 1 ? "y is" : "ies are"} back on Today.`, () => changeLeftOut(names, true), "win");
+  if (await changeViewHidden(names, false))
+    toast(`👀 ${names.length} compan${names.length === 1 ? "y is" : "ies are"} back on Today.`, () => changeViewHidden(names, true), "win");
 }
 async function showCompany(name) {
-  if (await changeLeftOut([name], false))
-    toast(`👀 ${name}'s jobs are back on Today.`, () => changeLeftOut([name], true), "win");
+  if (await changeViewHidden([name], false))
+    toast(`👀 ${name}'s jobs are back on Today.`, () => changeViewHidden([name], true), "win");
 }
 
 // Today opens on its head, its filters and placeholders, and fills in as three calls come back, none waiting for another:
@@ -12094,9 +12125,18 @@ function drawTodayPage(d, state) {
     : extraFailed ? j : { ...j, extraPending: true };
   // Top pay and Worth it (as the order) and a pay chip need what the second call brings: until it's here the list is placeholders
   const needsExtra = () => !extraObj && (v.pay || v.sort === "pay" || v.sort === "worth");
-  const listed = leftIn(d.jobs);  // (a list kept from before a company was left out has its jobs)
+  // The jobs of companies unticked in the Companies list are set aside, not dropped: ticking one shows its cards at once,
+  // each back in its place in the server's order. listed: the jobs the page counts (the ones not set aside).
+  const place = new Map(d.jobs.map((j, i) => [j.key, i]));
+  const hiddenSig = () => viewHidden().join("\n");
+  let aside = [], listed = [], splitFor = hiddenSig();
+  const applyHidden = () => {
+    [todayJobs, aside] = splitHidden([...todayJobs, ...aside].sort((a, b) => place.get(a.key) - place.get(b.key)));
+    [listed] = splitHidden(d.jobs);
+  };
+  todayJobs = d.jobs.map(merge);
+  applyHidden();
   state.pip.matching(listed.length);
-  todayJobs = listed.map(merge);
   todayCanScore = d.can_score;
   if (!todayView.seeded) {  // the chips Today opens on (display.today_defaults), once; Any is a click away
     todayView.seeded = true;
@@ -12105,20 +12145,29 @@ function drawTodayPage(d, state) {
   }
   const postedDefault = (d.defaults || {}).posted || 0;
   const out = Object.values(d.rejected).reduce((a, b) => a + b, 0);
-  const fresh = listed.filter(j => j.status === "new").length, strong = listed.filter(j => j.fit && j.fit.score >= 75).length;
-  const picks = d.picks && listed.length > d.picks ? d.picks : 0;  // Today's picks lead when there are more matches
+  const drawTiles = () => {
+    const fresh = listed.filter(j => j.status === "new").length, strong = listed.filter(j => j.fit && j.fit.score >= 75).length;
+    const picks = d.picks && listed.length > d.picks ? d.picks : 0;  // Today's picks lead when there are more matches
+    return hero([picks ? [picks, "picks for today", "lead wide"] : null, [listed.length, picks ? "matching" : "matching jobs", picks ? "" : "lead"],
+      [fresh, "new since last look"], [strong, "strong fits (75+)", strong ? "good" : ""], [out, "hidden by filters"]].filter(Boolean));
+  };
+  let tiles = null;
   const byCompany = companyCounts(todayJobs, todayView);
   const v = todayView;
   const list = h("div", { class: "cards grid-cards" }), showing = h("div", { class: "showing" }), pager = h("div", {});
   const scoring = h("div", { class: "scoring" }), checked = h("div", { class: "scoring checked" });
-  const staleScores = h("div", { class: "scoring stale-scores" });
+  const staleScores = h("div", { class: "scoring stale-scores" }), hiddenNote = h("div", {});
   const search = h("input", { type: "search", placeholder: "Search titles and companies" });
   search.value = v.q;
   search.oninput = () => { v.q = search.value; drawToday(); };
   const companies = facetList(byCompany, () => v.company, name => { v.company = name; drawToday(); }, 12, {
-    onhide: hideCompany, onshow: showCompany, onhideall: hideCompanies, onshowall: showCompanies, status: leftOutStatus,
-    // (the names saved as left out, so a change shows at once; their counts once the hidden call has caught up)
-    hidden: () => Object.fromEntries(leftOut().map(n => [n, (hidden && hidden.companies || {})[n] || 0])) });
+    onhide: hideCompany, onshow: showCompany, onhideall: hideCompanies, onshowall: showCompanies, status: hideStatus,
+    // (the unticked names, each with the jobs ticking it would show under the other filters)
+    hidden: () => {
+      const n = companyCounts(aside, { ...v, company: "" });
+      return Object.fromEntries(viewHidden().map(name =>
+        [name, Object.entries(n).reduce((sum, [c, k]) => sum + (sameName(c, name) ? k : 0), 0)]));
+    } });
   const narrow = h("div", {});
   // Offered once there is something to choose between: the kinds of source among Today's jobs.
   const sourceFilter = () => {
@@ -12157,7 +12206,8 @@ function drawTodayPage(d, state) {
     drawToday();
   };
   drawNarrow();
-  const roles = rolesList(d.role_kinds || [], todayJobs, v, () => drawToday());
+  const inRoles = [...todayJobs];  // refilled in place when companies are hidden or shown: the Roles list keeps reading it
+  const roles = rolesList(d.role_kinds || [], inRoles, v, () => drawToday());
   // What Pip says in the header: from the cards in view and what the board check, the scorer and the pace last said.
   let inView = [], asPicks = false, pending = null, scorer = d.scoring, checks = d.checked, pace = d.pace, arrived = 0;
   const sayPip = () => {
@@ -12182,8 +12232,22 @@ function drawTodayPage(d, state) {
     // (the list the server filtered by the saved minimum still has them: they go from it too)
     for (const p of stayClear(STAYING, keepStaying === true))
       if (p.saved) todayJobs = todayJobs.filter(j => j.key !== p.job.key);
-    todayJobs = leftIn(todayJobs);
-    for (const [k, p] of STAYING) if (!leftIn([p.job]).length) STAYING.delete(k);  // a kept card's company left out too
+    applyHidden();
+    for (const [k, p] of STAYING) if (splitHidden([p.job])[1].length) {  // a kept card's company is hidden too
+      STAYING.delete(k);
+      if (p.saved) aside = aside.filter(j => j.key !== k);
+    }
+    fill(hiddenNote, viewHiddenNote(viewHidden(), aside.length));
+    if (splitFor !== hiddenSig()) {  // a company hidden or shown: what counts the jobs counts them again
+      splitFor = hiddenSig();
+      state.pip.matching(listed.length);
+      const next = drawTiles();
+      tiles.replaceWith(next);
+      tiles = next;
+      inRoles.splice(0, inRoles.length, ...todayJobs);
+      drawNarrow();
+      watchPay(todayJobs);
+    }
     companyCounts(todayJobs, v, byCompany);
     companies.redraw();
     roles.redraw();
@@ -12245,8 +12309,11 @@ function drawTodayPage(d, state) {
     // Nothing matches, mostly for its title: a first search's titles are often too specific to be in a board's ("Backend
     // Engineer" finds "Software Engineer, Backend", not "Backend Developer"), and the general advice doesn't say which
     // filter to loosen.
-    const byTitle = !todayJobs.length && hidden?.by?.title && hidden.by.title * 2 >= hidden.total ? hidden.by.title : 0;
+    const byTitle = !todayJobs.length && !aside.length && hidden?.by?.title && hidden.by.title * 2 >= hidden.total ? hidden.by.title : 0;
     fill(list, shown.length ? shown.map((j, i) => todayCard(j, d.can_score, i))
+      : !jobs.length && aside.some(j => through(j, v.posted)) ? emptyState("Every job that matches is at a company you've hidden from this view.",
+          h("div", { class: "row", style: "justify-content:center;margin-top:10px" },
+            h("button", { class: "btn", onclick: () => showCompanies(viewHidden()) }, "Show them all")))
       : byTitle ? emptyState(`None of the ${byTitle.toLocaleString()} role${byTitle === 1 ? "" : "s"} at your companies has one of your job titles in its own. ` +
           "A title has to hold every word of yours, in any order: “Backend Engineer” finds “Software Engineer, Backend”, not “Backend Developer”. Fewer words (“Backend”) find more.",
           h("div", { class: "row", style: "justify-content:center;margin-top:10px" },
@@ -12262,23 +12329,23 @@ function drawTodayPage(d, state) {
   };
 
   fill(state.bar, filterBar(hidden));
+  tiles = drawTiles();
   put(
     state.pip.el,
     state.bar,
     state.wait,  // (the loading panel, if the page has one: it floats over the cards until their last part is drawn)
     layout([
-      hero([picks ? [picks, "picks for today", "lead wide"] : null, [listed.length, picks ? "matching" : "matching jobs", picks ? "" : "lead"],
-        [fresh, "new since last look"], [strong, "strong fits (75+)", strong ? "good" : ""], [out, "hidden by filters"]].filter(Boolean)),
+      tiles,
       panel(null, search, h("div", { style: "margin-top:10px" },
         segmented([["fit", "Best fit"], ["new", "Newest"], ["pay", "Top pay"], ["worth", "Worth it"]], v.sort,
           k => { v.sort = k; remember("today.sort", k); drawToday(); }))),
       panel("Narrow down", narrow),
       // the kinds are kinds of tech work: where no job is any of them (a nurse's), there is nothing to tick
-      (d.role_kinds || []).length && (v.rolesOff.size || todayJobs.some(j => (j.roles || []).some(r => r !== "other")))
+      (d.role_kinds || []).length && (v.rolesOff.size || d.jobs.some(j => (j.roles || []).some(r => r !== "other")))
         ? panel("Roles", roles) : null,
       panel("Companies", companies),
       toWatchPanel(),
-    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, todayActs()), briefBox(), list, pager]));
+    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, todayActs()), briefBox(), hiddenNote, list, pager]));
   drawToday({ keepStaying: true });
   if (d.checked) watchChecked(d.checked, checked, c => {
     checks = c; arrived = c.running ? 0 : newSince(d.checked, c); sayPip();
@@ -12288,9 +12355,9 @@ function drawTodayPage(d, state) {
   watchPay(todayJobs);
   return {
     // the second call's answer: each job gets its pay, advice and the rest, in the cards where they stand
-    setExtra(x) { extraObj = x; todayJobs = todayJobs.map(merge); drawLate(list, () => drawToday({ keepStaying: true })); watchPay(todayJobs); },
+    setExtra(x) { extraObj = x; todayJobs = todayJobs.map(merge); aside = aside.map(merge); drawLate(list, () => drawToday({ keepStaying: true })); watchPay(todayJobs); },
     // it can't come: the cards stop holding places for it (what they have stays; the note says what's missing)
-    setExtraFailed() { extraFailed = true; todayJobs = todayJobs.map(merge); drawLate(list, () => drawToday({ keepStaying: true })); },
+    setExtraFailed() { extraFailed = true; todayJobs = todayJobs.map(merge); aside = aside.map(merge); drawLate(list, () => drawToday({ keepStaying: true })); },
     needsExtra,
     // what the filters hide: the filter line and the Companies list know it now
     setHidden(x) { hidden = x; fill(state.bar, filterBar(hidden)); companies.redraw(); if (!todayJobs.length) drawToday(); },
@@ -18177,6 +18244,34 @@ function boardsNeedingAttention(list) {
 }
 
 const STAR_URL = "https://github.com/vinayvobbili/jobwatch", TIP_URL = "https://ko-fi.com/vinayvobbili";
+// How much a keyword matters (keywords: word -> 1, 2 or 3), as three stars: a click on one sets it, arrow keys too.
+// The choice is kept in the element's data-value; changed() says it moved.
+const KW_WEIGHTS = ["matters", "matters more", "matters most"];
+function kwWeight(value, changed) {
+  const el = h("div", { class: "kww", role: "radiogroup", "aria-label": "How much it matters" });
+  const show = n => {
+    el.dataset.value = n;
+    el.title = KW_WEIGHTS[n - 1];
+    stars.forEach((b, i) => {
+      b.classList.toggle("on", i < n);
+      b.setAttribute("aria-checked", String(i === n - 1));
+      b.tabIndex = i === n - 1 ? 0 : -1;
+    });
+  };
+  const pick = n => { show(n); changed(); };
+  const stars = KW_WEIGHTS.map((label, i) => h("button", { type: "button", role: "radio", title: label, "aria-label": label,
+    onclick: () => pick(i + 1) }, "★"));
+  el.addEventListener("keydown", e => {
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    pick(Math.min(3, Math.max(1, Number(el.dataset.value) + step)));
+    stars[el.dataset.value - 1].focus();
+  });
+  el.append(...stars);
+  show(Math.min(3, Math.max(1, Math.round(value))));
+  return el;
+}
 function renderSettings() {
   const s = settings, f = s.filters || {};
   const companies = s.companies.map(c => ({ ...c }));
@@ -18267,13 +18362,21 @@ function renderSettings() {
     return Object.keys(out).length ? out : null;
   };
 
-  const kwRows = h("div", {});
+  // Keywords, several to a row: the word, how much it matters (kwWeight) and ✕. Enter in a word starts the next one.
+  const kwRows = h("div", { class: "kws" });
   const addKw = (k = "", w = 1) => {
-    const word = h("input", { type: "text", placeholder: "e.g. Python" }); word.value = k;
-    const weight = h("select", {}, [1, 2, 3].map(n => h("option", { value: n }, ["", "matters", "matters more", "matters most"][n])));
-    weight.value = String(Math.min(3, Math.max(1, Math.round(w))));
-    const row = h("div", { class: "kw" }, word, weight, h("button", { class: "btn", onclick: () => row.remove() }, "✕"));
+    const word = h("input", { type: "text", placeholder: "e.g. Python", "aria-label": "Keyword" }); word.value = k;
+    const weight = kwWeight(w, () => kwRows.dispatchEvent(new Event("change", { bubbles: true })));
+    const row = h("div", { class: "kwi" }, word, weight,
+      h("button", { type: "button", class: "kwx", title: "Remove this keyword", "aria-label": "Remove this keyword",
+        onclick: () => row.remove() }, "✕"));
+    word.addEventListener("keydown", e => {
+      if (e.key !== "Enter" || e.isComposing || !word.value.trim()) return;
+      e.preventDefault();
+      addKw().focus();
+    });
     kwRows.append(row);
+    return word;
   };
   Object.entries(s.keywords || {}).forEach(([k, w]) => addKw(k, w));
   if (!Object.keys(s.keywords || {}).length) addKw();
@@ -18365,8 +18468,8 @@ function renderSettings() {
   const save = async () => {
     const keywords = {};
     for (const row of kwRows.children) {
-      const [word, weight] = row.querySelectorAll("input, select");
-      if (word.value.trim()) keywords[word.value.trim()] = Number(weight.value);
+      const word = row.querySelector("input");
+      if (word.value.trim()) keywords[word.value.trim()] = Number(row.querySelector(".kww").dataset.value);
     }
     const filters = mergeFilters(f, { ...filterValues(inp), exclude_departments: unlines(departments.value),
       flags: flagValues() });
@@ -18411,7 +18514,8 @@ function renderSettings() {
       field("Leave out postings that mention", inp.excludeText,
         "One per line, matched in the whole posting; jobs listed without their text still show."),
       field("Leave out companies", inp.excludeCompanies,
-        "One per line, by name. On Today, unticking a company in the Companies list adds it here."),
+        "One per line, by name. A lasting rule for companies you never want: their jobs aren't shown, scored, notified " +
+        "or put in digests (their boards are still checked). To only hide one from Today, untick it in Today's Companies list."),
       field("Places", h("div", { class: "stack" }, locations, country), "“remote”, or a city or state, one per line."),
       field("Leave out departments", departments, "One per line, for boards that list a department."),
       field("Your state", inp.home, "Remote jobs open only in other states are left out."),
@@ -18433,7 +18537,10 @@ function renderSettings() {
     companiesCard,
     filtersCard,
     setCard("keywords", "Keywords", "jobs mentioning these rank higher; a title match counts double",
-      kwRows, h("button", { class: "btn", onclick: () => addKw() }, "Add keyword")),
+      kwRows, h("div", { class: "row kw-foot" },
+        h("button", { type: "button", class: "btn", onclick: () => addKw().focus() }, "Add keyword"),
+        h("span", { class: "small muted" }, KW_WEIGHTS.map((w, i) => `${"★".repeat(i + 1)} ${w}`).join(" · "),
+          " · Enter in a keyword starts the next one"))),
     setCard("today", "Today's picks and your pace", null,
       h("div", { class: "fields" },
         field("Today shows the top", picksN, "In the order you sort by; 0 shows every match."),
@@ -18525,7 +18632,7 @@ function renderSettings() {
   };
   grid.addEventListener("input", dirty);
   grid.addEventListener("change", dirty);
-  grid.addEventListener("click", e => { if (e.target.closest(".company .x, .kw .btn, .prompt .btn, .list-item .btn")) dirty(e); });
+  grid.addEventListener("click", e => { if (e.target.closest(".company .x, .kw .btn, .kwx, .prompt .btn, .list-item .btn")) dirty(e); });
   put(head, bar, grid,
     h("div", { class: "row end" }, h("button", { class: "btn primary", onclick: save }, icon("check", 14), "Save settings")),
     // jobwatch has no usage tracking, so a star is the only way its author learns anyone uses it

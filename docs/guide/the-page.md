@@ -84,9 +84,16 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   Settings → Your search. Its **Show the filter summary on Today** (kept in this browser) brings back the
   long strip of every filter, each part opening the dialog on it. The side panels' **Narrow down** chips are
   something else: they narrow what Today shows, without changing your filters.
-  The **Companies** list beside Today has a checkbox on each company: untick one to leave its jobs out from now on
+  The **Companies** list beside Today has a checkbox on each company: untick one to hide its postings from Today
   (it waits unticked at the bottom of the list, and each change has Undo). Its box filters the list as you type,
-  and **All** and **None** tick or untick every company shown, or just the ones that match what you typed.
+  and **All** and **None** tick or untick every company shown, or just the ones that match what you typed. It is a
+  choice of view only, saved in the watchlist (`display: {today_hidden: [Initech]}`): a hidden company's jobs are
+  still checked, scored, notified and put in digests, and `jobwatch show` and MCP list them as before. While any
+  company is hidden, a line above the list says which and how many jobs that keeps off, with **Show all**. For a
+  company you never want, use **Leave out companies** (`filters.exclude_companies`) in Settings → Your search or in
+  the Filters dialog instead: its jobs aren't shown, scored, notified or put in digests. Before taking names off
+  that list, `jobwatch hidden --without Initech` says how many jobs would come back and how many fit scores they
+  would be waiting for, changing nothing.
   A job you score (the **Score** button, **Read posting**, or the background scorer) whose new fit falls under your
   fit filter, the saved minimum or the **Fit** chip, **stays on Today until the next refresh** instead of vanishing
   before you have read it: it keeps its place, its ring and its gaps, and a chip where the fit pill goes says

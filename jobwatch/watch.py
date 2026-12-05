@@ -2141,7 +2141,7 @@ def hidden(cfg: Config, store: Store, kind: str = "", limit: int = 100, since: d
     are listed (`kind` still narrows it): what a fetch or an alert email just brought in that you won't see.
     `source` counts only that source's jobs (manual: the ones from alert emails and links). "companies": each
     company left out (filters.exclude_companies, as written) -> the jobs it would bring back to Today, the ones
-    every other filter passes."""
+    every other filter passes (leftback.py adds what taking one off would ask of the scorer)."""
     if kind and kind not in KINDS:
         raise ValueError(f"kind must be one of {', '.join(KINDS)}")
     by: dict[str, int] = {}

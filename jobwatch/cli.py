@@ -67,6 +67,7 @@ from . import (
     knockout,
     lca,
     learn,
+    leftback,
     legalanswers,
     levels,
     logos,
@@ -1643,7 +1644,14 @@ def cmd_advice(args, cfg, store):
 
 
 def cmd_hidden(args, cfg, store):
-    """What the filters hide from Today, by filter; with a filter's name, its jobs and why: read-only."""
+    """What the filters hide from Today, by filter; with a filter's name, its jobs and why: read-only. --without
+    NAME: what taking that company off "Leave out companies" would bring back, and the scoring it would ask for."""
+    if args.without:
+        if args.kind or args.since or args.source:
+            raise ValueError("--without looks at companies left out: it goes with --format only")
+        p = leftback.preview(cfg, store, args.without)
+        print(json.dumps(p, indent=2, ensure_ascii=False) if args.format == "json" else leftback.text(p))
+        return
     since = None
     if args.since:
         if not (ago := duration(args.since)):
@@ -5058,6 +5066,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--since", metavar="AGO", help="only jobs first seen in the last AGO (6h, 90m, 1d), every "
                    "filter's listed: what a fetch or alert email just brought in")
     p.add_argument("--source", help="only this source's jobs (manual: from alert emails and links; greenhouse, ...)")
+    p.add_argument("--without", action="append", metavar="COMPANY", help="what taking this company off \"Leave out "
+                   "companies\" would bring back, and how many fit scores it would ask for (repeatable)")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_hidden, read_only=True)
 

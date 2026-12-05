@@ -178,7 +178,7 @@ def test_a_revisit_shows_the_last_data_at_once_and_refreshes_behind_it(opened):
     assert page.errors == []
 
 
-def test_a_company_unticked_leaves_today_at_once_while_its_save_is_on_its_way(opened):
+def test_a_company_unticked_leaves_today_at_once_while_its_save_is_on_its_way(opened, watchlist):  # noqa: F811
     # (the cards stayed, and the box sat unticked and greyed, while the save waited minutes behind a mailbox read)
     page = opened("today")
     expect(page.locator("main .card.job", has_text="Acme").first).to_be_visible(timeout=10000)
@@ -197,6 +197,14 @@ def test_a_company_unticked_leaves_today_at_once_while_its_save_is_on_its_way(op
     held.release()
     expect(page.locator("main .facet-status")).to_have_count(0, timeout=10000)
     expect(page.locator("main .card.job", has_text="Acme")).to_have_count(0)
+    cfg = config.load(watchlist)  # a choice of view, never a rule of the search
+    assert cfg.today_hidden == ("Acme",) and cfg.filters.exclude_companies == []
+    page.reload()
+    expect(page.locator("main .view-hidden")).to_contain_text("Acme is hidden from this view", timeout=10000)
+    expect(page.locator("main .card.job", has_text="Acme")).to_have_count(0)
+    page.locator("main .view-hidden button", has_text="Show all").click()
+    expect(page.locator("main .card.job", has_text="Acme").first).to_be_visible(timeout=10000)
+    expect(page.locator("main .view-hidden")).to_be_hidden()
     assert page.errors == []
 
 

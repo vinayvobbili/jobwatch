@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed: **unticking a company in Today's Companies list only hides it from Today.** It used to add the company to
+  **Leave out companies** (`filters.exclude_companies`), so its jobs were no longer scored, notified or put in
+  digests. The ticks are now `display.today_hidden`; a line above the list says what is hidden, with **Show all**.
+  Names already under Leave out companies stay there: to only hide one, delete its line there, save, and untick it
+  on Today.
+- New: `jobwatch hidden --without NAME` says what taking a company off Leave out companies would bring back, and how
+  many fit scores would then be waiting, without changing anything.
+- **Settings → Your search** uses the page's width: Keywords is a compact grid, each word with a one-click
+  three-star importance and its remove button beside it (Enter adds the next), and cards that sat alone in half a row
+  on the Today, People and Skills tabs of Settings span it.
 - New: **Settings → UI → Style: Vivid, Calm or Mono**. Vivid is the page as it was, and the default. Calm is soft and
   muted: less colour, fewer gradients and glows. Mono is a plain black-and-white page: Pip, the pictures and confetti
   are gone rather than greyed, and what colour said is said by shape or mark as well: a strong fit score is a filled
