@@ -12922,7 +12922,8 @@ function drawTodayPage(d, state) {
     const leftNote = leftOut ? `, ${leftOut} left out for a must-have you'd answer No to` : "";
     const lastNote = leftOut ? `, ${leftOut} with a must-have you'd answer No to last` : "";
     const table = jobsView() === "table";  // every match as rows: no picks, no pages
-    list.className = table ? "cards sheet-host" : "cards grid-cards";
+    list.classList.toggle("sheet-host", table);
+    list.classList.toggle("grid-cards", !table);
     todayOrder = table ? sheetOrder("today", shownColumns("today", jobColumns("today")), jobs) : jobs;  // what Quick triage goes through
     triageLive?.();
     // Posted within at the watchlist's default isn't narrowing: the picks still lead (a changed one, Any too, is).
@@ -14211,7 +14212,8 @@ async function renderQueue() {
     const ordered = queueView.sort === "next" && ao.any ? [...ao.ranked, ...ao.left]
       : queueView.sort === "worth" ? [...queueJobs].sort(byWorth) : queueJobs;
     const table = jobsView() === "table";
-    list.className = table ? "cards sheet-host" : "cards grid-cards top-aligned";
+    list.classList.toggle("sheet-host", table);
+    list.classList.toggle("grid-cards", !table);
     if (table) {
       fill(showing, null);
       fill(list, jobSheet("queue", ordered, drawQueue, () => queueJobs));
