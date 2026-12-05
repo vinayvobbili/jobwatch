@@ -49,6 +49,14 @@ def test_a_place_outside_the_united_states_is_not_called_american():
     assert lines({"contact": ["Initech, Boulder"]}, {}) == []  # no state: no claim about a country
 
 
+def test_a_place_in_another_country_says_that_country():
+    assert lines({"location": "Halifax, Nova Scotia, Canada"}, {}) == [
+        "Based in Canada (Halifax, Nova Scotia, Canada)", "Open to remote work within Canada"]
+    assert lines({"contact": ["dana@example.com", "Leeds, UK"]}, {})[0] == "Based in the United Kingdom (Leeds, UK)"
+    assert lines({"location": "Lyon, Europe"}, {}) == []  # a region names no country
+    assert lines({"location": "Boulder, CO"}, {})[0].startswith("Based in the United States")
+
+
 def test_a_sponsorship_need_is_said_not_hidden():
     answers = {"work_authorization": {"authorized_us": True, "sponsorship_now_or_future": True}}
     assert lines({}, answers) == ["Authorized to work in the United States; will need visa sponsorship"]

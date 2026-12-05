@@ -506,8 +506,19 @@ run's "How do you want to work?" card):
 Pay shows in its own currency everywhere: `€80K–€95K`, `£65K`, `₹25L–₹30L` (lakhs; crores as `Cr`), and other
 dollars as before (`$150K–$196K CAD`). A posting with no currency stated is read as US dollars, as it always was.
 
-Some things stay US-only: `home_state` and "remote only in CA, NV" (US states), the H-1B pay estimates (US
-Department of Labor filings) and the Google and Amazon boards' default of US roles (watch `google:google/any` or
+Pay written in a posting's text is read in its own currency too, the way each place writes it: `€60.000 – €75.000`,
+`60 000 – 75 000 EUR brutto`, `CHF 120'000`, `£50k-£60k`, `₹25-30 LPA`, `INR 25,00,000`, a month's pay as the year
+it comes to (`€4,500 per month`), and other dollars by their mark (`CA$`, `C$`, `A$`, `S$`, or `CAD` after the
+figures). A range is read wherever it stands; one figure only next to a pay word (salary, pay, base, CTC, package,
+gross), so "€2 billion in revenue" or "a £500 equipment budget" is never pay. A Hacker News post's pay piece (`€80k`)
+and Google's line for the role's own country (`Canada: $86000 - $88000 (CAD)`) count the same way.
+
+The fit scorer is told the country your profile's place names ("Based in Canada (Halifax, Nova Scotia, Canada)",
+"Open to remote work within Canada"), as it is told a US state.
+
+Some things stay US-only: `home_state` and "remote only in CA, NV" (US states), the work authorization lines the
+scorer is told (the answers file's fields are about the US), the H-1B pay estimates (US Department of Labor filings;
+a job placed in another country gets none) and the Google and Amazon boards' default of US roles (watch `google:google/any` or
 `amazon:amazon/any` for all of them).
 
 `scripts/intl_compare.py` shows what these rules change on your own stored jobs, against the code before them,

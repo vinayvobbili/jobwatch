@@ -213,11 +213,14 @@ def test_the_compare_command_counts_changes_by_currency(tmp_path):
     dollars = job(low=120_000, high=140_000)
     dollars.id = "2"
     Store(tmp_path / "state.db").sync("greenhouse", "globex", [rupees, dollars])
+    (tmp_path / "copy").mkdir()
+    assert script.verdicts(str(watchlist), script.snapshot(str(watchlist), tmp_path / "copy")).keys() == \
+        {"greenhouse:globex:1", "greenhouse:globex:2"}  # both sides read one copy
     new = script.verdicts(str(watchlist))
     assert new["greenhouse:globex:1"]["stored"][0] == "pay" and new["greenhouse:globex:2"]["stored"][0] == "pay"
     old = {k: dict(v) for k, v in new.items()}
     old["greenhouse:globex:1"]["stored"] = None  # as the code before read it: ₹ as dollars, above the floor
     c = script.compare(old, new)["stored"]
-    assert c["jobs"] == 2 and c["same"] == 1 and c["now hidden, pay in another currency"] == 1
-    assert "now hidden, pay in USD or none" not in c
+    assert c["jobs"] == 2 and c["same"] == 1 and c["now hidden, INR"] == 1
+    assert "now hidden, USD" not in c
     assert "greenhouse" not in script.report(script.compare(old, new), "HEAD")  # counts only

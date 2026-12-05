@@ -59,6 +59,16 @@
   title says whether it would show and which rule decides; Advanced opens the patterns themselves in a large dialog.
   A rule nobody edits is saved exactly as written. The Warnings list works the same way. `jobwatch rules` prints the
   same reading (`--counts`, `--try`, `--examples`).
+- New: **pay in other currencies is read from a posting's text**, as each place writes it (`€60.000 – €75.000`,
+  `CHF 120'000`, `₹25-30 LPA`, `€4,500 per month` as the year it comes to), and other dollars by their mark (`CA$`,
+  `A$`, `S$`, `$120,000 - $150,000 CAD`): such pay used to be skipped or kept as US dollars. A single figure counts
+  only beside a pay word. Hacker News pay pieces (`€80k`) and Google's line for a role's own country count too.
+  `Los Angeles, CA $150,000` stays US dollars, and `CAD software` isn't a currency. `scripts/intl_compare.py` now
+  reads one copy of the state file on both sides and counts pay that was read where none was (`no pay → USD`).
+- Fixed: **a job in another country got an H-1B pay estimate** from US filings (the employer's anywhere in the US).
+  A job whose places name only other countries ("Berlin, Germany", "Remote - India") now gets none.
+- New: the fit scorer is told **a country other than the US** when your profile's place names one ("Pune, India"):
+  "Based in India", "Open to remote work within India", as a US state already was.
 - New: **job hunting outside the US.** `filters.remote_country` takes any country or region, by name or code
   (`Canada`, `UK`, `IN`, `DE`, `EU`), not only US or any: a remote job then counts when it's open there, in a region
   that takes it in ("Remote - EMEA" for Germany, "Remote - APAC" for India) or worldwide, and "Remote - US" no longer

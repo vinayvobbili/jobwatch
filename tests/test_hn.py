@@ -109,7 +109,7 @@ def test_roles_listed_further_on_and_pay_in_another_currency(hn):
     umbrella = by_company(sources.fetch("hn", "whoishiring"))["Umbrella Corp"]
     assert umbrella.title == "Senior Backend Engineer; Product Designer"
     assert umbrella.locations == ["Berlin, Germany"] and not umbrella.remote
-    assert umbrella.salary_min is None  # €80k isn't a range in dollars
+    assert (umbrella.salary_min, umbrella.currency) == (80_000, "EUR")  # €80k is in euros, not dollars
     assert umbrella.url == "https://jobs.lever.co/umbrella" and umbrella.boards == ["lever:umbrella"]  # not LinkedIn
 
 

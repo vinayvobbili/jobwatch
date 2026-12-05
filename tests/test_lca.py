@@ -115,6 +115,17 @@ def test_wages_become_yearly():
     assert lca.yearly(5, "Hour") is None and lca.yearly("n/a", "Year") is None and lca.yearly(100_000, "") is None
 
 
+def test_a_job_outside_the_us_gets_no_estimate_from_us_filings():
+    def job(*places, country=None):
+        return Job(source="greenhouse", company="globex", id="1", title="Platform Engineer", url="https://example.com",
+                   locations=list(places), country=country)
+    assert lca.for_job(object(), job("Berlin, Germany")) is None  # the index isn't even read
+    assert lca.abroad(job("Remote", country="Canada")) and lca.abroad(job("Remote - India"))
+    for here in (job("Boulder, CO"), job("Remote - US"), job("Remote"), job("Toronto"),
+                 job("London, UK", "Boulder, CO"), job("Remote - EMEA")):
+        assert not lca.abroad(here), here.locations
+
+
 def test_employer_names_match_the_boards_names():
     for filed, board in (("Initech Systems, Inc.", "Initech"), ("Umbrella, Inc.", "Umbrella"),
                          ("Hooli USA, Inc.", "Hooli"), ("ACME CORP", "Acme"), ("Globex Systems, Inc.", "globex")):

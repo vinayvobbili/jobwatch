@@ -47,7 +47,7 @@ from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlparse
 
-from . import __version__, titlematch
+from . import __version__, otherpay, titlematch
 from .countries import COUNTRY_FORMS, normalize
 from .models import Job
 from .text import (
@@ -56,7 +56,6 @@ from .text import (
     html_to_text,
     in_us,
     is_remote,
-    parse_pay,
     pay_period,
     sane_pay,
     split_locations,
@@ -455,9 +454,11 @@ def _time(value) -> datetime | None:
 
 
 def _salary(job: Job, text: str) -> None:
-    """Fill the pay range from free text when the board has no structured field for it."""
-    if job.salary_min is None and (found := parse_pay(text)):
-        job.set_pay(*found[:2], job.currency or "USD", found[2])
+    """Fill the pay range from free text when the board has no structured field for it: in dollars, or in the
+    currency the text gives it in (otherpay)."""
+    if job.salary_min is None and (found := otherpay.pay_in(text)):
+        low, high, per, currency = found
+        job.set_pay(low, high, currency if currency != "USD" else job.currency or "USD", per)
 
 
 def parse_greenhouse(data: dict, board: str) -> list[Job]:
@@ -1265,9 +1266,22 @@ def _google_job(e: ET.Element, board: str, read: bool = True) -> Job:
         j.description = html_to_text(e.findtext("description") or "")
         if us := _US_PAY.search(j.description):
             _salary(j, us.group(0))
-        elif not _OTHER_PAY.search(j.description):  # pay in another country's currency isn't a US range
+        elif lines := _OTHER_PAY.findall(j.description):  # pay in another country's currency isn't a US range
+            _google_other_pay(j, lines)
+        else:
             _salary(j, j.description)
     return j
+
+
+def _google_other_pay(j: Job, lines: list[str]) -> None:
+    """The pay of a role outside the US, from the feed's line for a country it is in ("Canada: $86000 - $88000
+    (CAD)"), in the currency the line names. No pay is set when no line is for one of its places."""
+    places = " ".join(j.locations).lower()
+    for line in lines:
+        country, _, rest = line.partition(":")
+        if country.strip().lower() in places and (found := otherpay.pay_in(rest)):
+            j.set_pay(found[0], found[1], rest.rstrip()[-4:-1], found[2])
+            return
 
 
 def _title_has(title: str, terms) -> bool:
@@ -3022,9 +3036,9 @@ def _hn_post(c: dict, board: str, description: str) -> Job | None:
     job = Job(source="hn", company=board, id=str(c["id"]), title=title, url=url or hn, company_name=company,
               locations=split_locations(*places), remote=True if remote else None, posted=posted,
               description=description, posting_url=hn if url else "", boards=boards)
-    if not _HN_OTHER_PAY.search(pay or head):  # "€80k", "$150k CAD": not a range in dollars
-        if pay and (found := parse_pay(pay)):
-            job.set_pay(*found[:2], "USD", found[2])
+    if pay and (found := otherpay.pay_in(pay, labelled=True)):  # "$150k-$180k", "€80k", "£70-90k"
+        job.set_pay(*found[:2], found[3], found[2])
+    elif not _HN_OTHER_PAY.search(pay or head):  # "$150k CAD" unread: not a range in dollars
         _salary(job, description)
     return job
 

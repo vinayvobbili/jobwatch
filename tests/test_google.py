@@ -59,7 +59,7 @@ def test_google_any_is_everywhere():
     assert jobs[SINGAPORE].key == f"google:google/any:{SINGAPORE}"
     canada = jobs[ALBERTA]  # not in the US board's list (see above): Canada, not California
     assert canada.locations == ["Alberta, Canada"] and canada.remote is True
-    assert canada.salary_min is None and "198000" in canada.description  # CAD pay isn't a US range
+    assert canada.salary_min == 198000 and canada.currency == "CAD"  # the Canada line, in Canadian dollars
     with pytest.raises(sources.SourceError):
         sources.fetch("google", "alphabet", google_web())
 

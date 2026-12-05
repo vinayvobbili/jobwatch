@@ -43,9 +43,10 @@ from urllib.parse import quote, urlencode, urljoin, urlsplit
 
 from . import sources
 from .contacts import company_key
+from .countries import REGIONS, countries_in
 from .levels import seniority
 from .models import Job
-from .text import us_states
+from .text import in_us, us_states
 
 SITE = "https://www.dol.gov"
 PAGE = f"{SITE}/agencies/eta/foreign-labor/performance"  # where the DOL publishes its files: read, never linked to
@@ -692,14 +693,23 @@ def places(job: Job, home_state: str = "") -> tuple[list[str], list[str]]:
     return cities, [home_state] if home_state else list(dict.fromkeys(states))
 
 
+def abroad(job: Job) -> bool:
+    """The job is outside the US: its places (or its country) name another country and none is in the US. US
+    filings say nothing of pay in Toronto or Berlin."""
+    named = [p for p in [*job.locations, job.country or ""] if p]
+    if not named or any(in_us(p) for p in named):
+        return False
+    return any(c != "united states" and c not in REGIONS for p in named for c in countries_in(p))
+
+
 def for_job(index: Index | None, job: Job, home_state: str = "", *, unposted_only: bool = False) -> Estimate | None:
-    """The job's estimate from the cache; None without a cache, an employer filed under another name, or fewer
-    than MIN_FILINGS matches (then nothing is shown, never a guess). With a home state (filters.home_state), only
-    its filings count, never another state's or the whole country's: the employer's there first, else every
-    employer's there for the same kind of work and seniority (its market), since few employers file three for one
-    title in any one state. `unposted_only`: the page's way, LCA being only an estimate, so a job whose posting
-    lists its pay (job.pay()) gets none and the cache is not even read for it."""
-    if index is None or (unposted_only and job.pay()):
+    """The job's estimate from the cache; None without a cache, a job outside the US (abroad), an employer filed
+    under another name, or fewer than MIN_FILINGS matches (then nothing is shown, never a guess). With a home state
+    (filters.home_state), only its filings count, never another state's or the whole country's: the employer's there
+    first, else every employer's there for the same kind of work and seniority (its market), since few employers file
+    three for one title in any one state. `unposted_only`: the page's way, LCA being only an estimate, so a job whose
+    posting lists its pay (job.pay()) gets none and the cache is not even read for it."""
+    if index is None or (unposted_only and job.pay()) or abroad(job):
         return None
     cities, states = places(job, home_state)
     return index.estimate(job_keys(job), job.title, cities, states, anywhere=not home_state, market=bool(home_state))

@@ -10,8 +10,10 @@ run time from files that stay on this computer:
   the answers file (answers.yaml beside the watchlist, else in resume-kit's content folder): work_authorization's
       authorized_us and sponsorship_now_or_future. The status, citizenship and dates are never sent.
 
-A place that isn't in a US state makes no claim about a country, and an answer that isn't there makes no claim
-about authorization: nothing is guessed. scorecontext puts the lines in front of the scorer as its own section.
+A place in another country ("Toronto, Ontario, Canada", "Pune, India") says that country, and that remote work
+within it is fine. A place that names no country (a town alone) makes no claim, and an answer that isn't there
+makes no claim about authorization (the answers file's fields are about the US): nothing is guessed. scorecontext
+puts the lines in front of the scorer as its own section.
 """
 
 from __future__ import annotations
@@ -21,6 +23,9 @@ import re
 from pathlib import Path
 
 import yaml
+
+from . import homecountry
+from .countries import REGIONS
 
 US = "the United States"
 _STATES = {
@@ -81,6 +86,22 @@ def _place(profile: dict) -> tuple[str, str]:
     return "", ""
 
 
+def _abroad(profile: dict) -> tuple[str, str]:
+    """(place as the profile writes it, country as the page names it) of the profile's `location:` or first
+    `contact:` entry that ends in a country other than the US ("Toronto, Ontario, Canada", "Pune, India");
+    ("", "") when none does. A region ("Berlin, EU") names no country."""
+    for entry in [profile.get("location"), *(profile.get("contact") or [])]:
+        if not isinstance(entry, str) or "," not in entry or "@" in entry or len(entry) > 80:
+            continue
+        try:
+            country = homecountry.parse(entry.rsplit(",", 1)[1].strip().rstrip("."))
+        except ValueError:
+            continue
+        if country not in (homecountry.US, homecountry.ANY) and country not in REGIONS:
+            return entry.strip().rstrip("."), homecountry.label(country)
+    return "", ""
+
+
 def lines(profile, answers) -> list[str]:
     """The facts, one per line, as the scorer reads them: where the candidate is based (the country, then the place
     and its state), that remote work within that country is fine, and whether work authorization needs
@@ -92,6 +113,9 @@ def lines(profile, answers) -> list[str]:
     if code:
         out.append(f"Based in {US} ({place}; the state of {_STATES[code]})")
         out.append(f"Open to remote work within {US}")
+    elif (found := _abroad(profile))[0]:
+        out.append(f"Based in {found[1]} ({found[0]})")
+        out.append(f"Open to remote work within {found[1]}")
     auth = answers.get("work_authorization")
     if isinstance(auth, dict) and auth.get("authorized_us") is True:
         sponsor = auth.get("sponsorship_now_or_future")

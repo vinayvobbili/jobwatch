@@ -10,8 +10,9 @@ check of its board could give it: each board's own reader decides in the end, so
 is counted by what the job's pay is in, so a US watchlist can see that only jobs paid in another currency moved.
 
 REF defaults to the commit before international support (the parent of the commit that added
-jobwatch/homecountry.py). That code is unpacked to a temporary folder and run in a second Python; the state file is
-opened read-only on both sides and nothing is written to the watchlist's folder.
+jobwatch/homecountry.py). That code is unpacked to a temporary folder and run in a second Python. Both sides read one
+copy of the state file, taken first (a check running meanwhile would otherwise change jobs between the two reads);
+nothing is written to the watchlist's folder.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import argparse
 import io
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tarfile
@@ -47,14 +49,15 @@ def _reread(job, sources):
     return copy if same and (job.currency or "USD") in ("", "USD") else job
 
 
-def verdicts(config_path: str | None) -> dict[str, dict]:
-    """{job key: the verdicts and pay labels} under whichever jobwatch this Python imports."""
+def verdicts(config_path: str | None, state: str | None = None) -> dict[str, dict]:
+    """{job key: the verdicts and pay labels} under whichever jobwatch this Python imports, from `state` (a copy of
+    the state file) or the watchlist's own."""
     from jobwatch import config, filters, sources
     from jobwatch.store import Store
 
     cfg = config.load(config_path)
     out = {}
-    for job, rec in Store(cfg.state, read_only=True).iter_jobs():
+    for job, rec in Store(state or cfg.state, read_only=True).iter_jobs():
         f = cfg.filters_for(job)
         seen = (rec or {}).get("first_seen")
         again = _reread(job, sources)
@@ -82,35 +85,52 @@ def default_before() -> str:
     return f"{added[-1]}^"
 
 
-def before(ref: str, config_path: str | None) -> dict[str, dict]:
+def snapshot(config_path: str | None, into: Path) -> str:
+    """A copy of the watchlist's state file in `into`, read from the original without writing to it."""
+    from jobwatch import config
+
+    copy = into / "state.db"
+    with sqlite3.connect(f"{Path(config.load(config_path).state).resolve().as_uri()}?mode=ro", uri=True) as src, \
+            sqlite3.connect(copy) as dst:
+        src.backup(dst)
+    return str(copy)
+
+
+def before(ref: str, config_path: str | None, state: str | None = None) -> dict[str, dict]:
     """verdicts() under the code at `ref`, run in a second Python."""
     with tempfile.TemporaryDirectory() as tmp:
         _unpack(ref, Path(tmp))
         out = Path(tmp) / "verdicts.json"
         env = {**os.environ, "PYTHONPATH": tmp, "PYTHONDONTWRITEBYTECODE": "1"}
-        cmd = [sys.executable, __file__, "--verdicts", str(out)] + (["--config", config_path] if config_path else [])
+        cmd = [sys.executable, __file__, "--verdicts", str(out)] + (["--config", config_path] if config_path else []) \
+            + (["--state", state] if state else [])
         subprocess.run(cmd, check=True, env=env, cwd=tmp)
         return json.loads(out.read_text(encoding="utf-8"))
 
 
+def _paid(currency: str) -> str:
+    return currency or "no pay"
+
+
 def compare(old: dict[str, dict], new: dict[str, dict]) -> dict[str, Counter]:
-    """Counts of what changed, per view ("stored", "reread"): verdicts by direction and by the pay's currency
-    (USD or none, or another), and pay labels by currency."""
+    """Counts of what changed, per view ("stored", "reread"): verdicts by direction and by what the pay is in (its
+    currency or no pay, and "no pay → EUR" or "USD → CAD" when the two sides differ), and pay labels the same way."""
     out = {"stored": Counter(), "reread": Counter()}
     for key in old.keys() & new.keys():
         a, b = old[key], new[key]
         for view, label, cur in (("stored", "label", "currency"), ("reread", "reread_label", "reread_currency")):
             c = out[view]
             c["jobs"] += 1
-            paid = "usd" if a[cur] in ("", "USD") and b[cur] in ("", "USD") else "other"
+            was, now = _paid(a[cur]), _paid(b[cur])
+            paid = was if was == now else f"{was} → {now}"
             if a[view] == b[view]:
                 c["same"] += 1
             else:
                 way = "now hidden" if a[view] is None else "now shown" if b[view] is None else "hidden by another rule"
-                c[f"{way}, pay {'in USD or none' if paid == 'usd' else 'in another currency'}"] += 1
+                c[f"{way}, {paid}"] += 1
                 c[f"{way}, filter {(b[view] or a[view])[0]}"] += 1
             if a[label] != b[label]:
-                c[f"pay label changed, {'USD or none' if paid == 'usd' else 'another currency'}"] += 1
+                c[f"pay label changed, {paid}"] += 1
     return out
 
 
@@ -129,12 +149,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--config", help="the watchlist (default: the one jobwatch finds)")
     p.add_argument("--before", help="the git ref to compare with (default: the commit before international support)")
     p.add_argument("--verdicts", help=argparse.SUPPRESS)  # the second Python's half: write the verdicts here
+    p.add_argument("--state", help=argparse.SUPPRESS)  # ... from this copy of the state file
     args = p.parse_args(argv)
     if args.verdicts:
-        Path(args.verdicts).write_text(json.dumps(verdicts(args.config)), encoding="utf-8")
+        Path(args.verdicts).write_text(json.dumps(verdicts(args.config, args.state)), encoding="utf-8")
         return 0
     ref = args.before or default_before()
-    print(report(compare(before(ref, args.config), verdicts(args.config)), ref))
+    with tempfile.TemporaryDirectory() as tmp:
+        state = snapshot(args.config, Path(tmp))
+        print(report(compare(before(ref, args.config, state), verdicts(args.config, state)), ref))
     return 0
 
 

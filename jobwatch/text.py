@@ -79,8 +79,10 @@ def html_to_text(markup: str) -> str:
 
 _NUMBER = r"(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+(?:\.\d+)?)"  # 180,000 or 180,000.00 or 180 (with K)
 _AMOUNT = r"\$\s?" + _NUMBER + r"\s*([kK])?"
-# "USD $120,000.00 - USD $180,000.00" as well as "$180K - $220K"
-_RANGE = re.compile(_AMOUNT + r"\s*(?:USD)?\s*(?:-|–|—|to)\s*(?:USD\s*)?\$?\s?" + _NUMBER + r"\s*([kK])?")
+# "USD $120,000.00 - USD $180,000.00" as well as "$180K - $220K", and another dollar's mark on the second figure
+# ("CA$120,000 - CA$150,000", "A$140k – A$170k": see _which_dollar)
+_SECOND = r"(?:USD\s*|(?:US|CA|C|AU|A|NZ|SG|S|HK|MX)(?=\$))?"
+_RANGE = re.compile(_AMOUNT + r"\s*(?:USD)?\s*(?:-|–|—|to)\s*" + _SECOND + r"\$?\s?" + _NUMBER + r"\s*([kK])?")
 _NOT_ANNUAL = re.compile(r"\s*(?:USD\s*)?(?:/|per\s+|an?\s+)(hour|hr|month|mo|week|wk|day)\b", re.I)
 # "$75 an hour", "$70/hr": one amount, an hourly wage
 _HOURLY = re.compile(_AMOUNT + r"(?=\s*(?:USD\s*)?(?:/|per\s+|an?\s+)(?:hour|hr)\b)", re.I)
@@ -94,7 +96,7 @@ _USD_AFTER = re.compile(r"(?<![\d,.$])(\d{2,3},\d{3})(?:\.\d{2})?\s*(?:USD\s*)?(
 # word there and is not read. A range is read first (_RANGE), so a figure that starts one is left to it, and a
 # rate ("$25,000 a month") is not a year's pay.
 _PAY_WORD = r"(?:base|starting|target|annual|yearly|salary|pay|compensation|at)"
-_ALONE = (r"(?!\s*(?:-|–|—|to)\s*(?:USD\s*)?\$)"
+_ALONE = (r"(?!\s*(?:-|–|—|to)\s*" + _SECOND + r"\$)"
           r"(?!\s*(?:USD\s*)?(?:/|per\s+|an?\s+)(?:hour|hr|month|mo|week|wk|day)\b)")
 _BASE_BEFORE = re.compile(r"\b(?:(?:annual|yearly)\s+)?(?:base|starting|target)\b(?:\s+" + _PAY_WORD + r"\b)*"
                           r"(?:[\s:=–—-]|\b(?:of|is|at|about|around|approximately)\b)*" + _AMOUNT + _ALONE, re.I)
@@ -106,14 +108,43 @@ def base_pay(text: str) -> int | None:
     """The yearly pay of a posting that gives one figure as its base ("$180,000 annual base salary target, plus
     bonus and equity"), in dollars: the first figure beside a base, starting or target word. None when there is
     none, or it is under the plausibility floor."""
+    found = _base(text)
+    return found[0] if found else None
+
+
+def _base(text: str) -> tuple[int, str] | None:
+    """base_pay's figure and the dollar it is in (see _which_dollar)."""
     found = [m for pattern in (_BASE_BEFORE, _BASE_AFTER) for m in pattern.finditer(text)]
-    amounts = (_dollars(m.group(1), m.group(2)) for m in sorted(found, key=lambda m: m.start()))
-    return next((a for a in amounts if a >= _LOWEST), None)
+    for m in sorted(found, key=lambda m: m.start()):
+        if (amount := _dollars(m.group(1), m.group(2))) >= _LOWEST:
+            sign = text.rfind("$", 0, m.start(1) + 1)
+            return amount, _which_dollar(text, sign, m.end(2) if m.group(2) else m.end(1))
+    return None
+
+
+# Which dollar a "$" figure is, when the text says: a mark before its sign ("CA$", "C$", "A$", "AUD $", "US$") or a
+# code after the figure or range ("$120,000 - $150,000 CAD", "$45/hr (AUD)"). USD when nothing says. A short mark
+# only touching its sign: "Los Angeles, CA $150,000" is California's pay in US dollars.
+_DOLLAR_BEFORE = re.compile(r"(?:^|[^A-Za-z])(?:(USD|CAD|AUD|NZD|SGD|HKD|MXN)\s?|(US|CA|C|AU|A|NZ|SG|S|HK|MX))$")
+# A code after it, on the same line, ending the figure: not "CAD software", "CAD/CAM" (design) on the next line
+_DOLLAR_AFTER = re.compile(r"[ \t]*\(?[ \t]*(USD|CAD|AUD|NZD|SGD|HKD|MXN)\b(?=[ \t]*(?:$|[^\w\s/]|/[ \t]*(?i:y|h|mo)"
+                           r"|(?i:per|a|an|annual\w*|yearly|base|salary|gross|plus|and|or|\d)\b))", re.M)
+_DOLLAR_MARKS = {"US": "USD", "CA": "CAD", "C": "CAD", "AU": "AUD", "A": "AUD", "NZ": "NZD", "SG": "SGD", "S": "SGD",
+                 "HK": "HKD", "MX": "MXN"}
+
+
+def _which_dollar(text: str, sign: int, end: int) -> str:
+    """The currency of the "$" at `sign` whose figure (or range, or rate) ends at `end`."""
+    if sign >= 0 and (m := _DOLLAR_BEFORE.search(text[max(0, sign - 8):sign])):
+        return m.group(1) or _DOLLAR_MARKS[m.group(2)]
+    m = _DOLLAR_AFTER.match(text, end)
+    return m.group(1) if m else "USD"
 
 
 # Paid hours, days, weeks and months in a year: a rate is compared and shown as the yearly pay it comes to.
 PER_YEAR = {"hour": 2080, "hr": 2080, "day": 260, "week": 52, "wk": 52, "month": 12, "mo": 12}
 _LOWEST = 20_000  # less a year than any salary: a bonus, a stipend or a typo
+LOWEST = _LOWEST
 
 
 def _dollars(number: str, k: str | None) -> int:
@@ -171,7 +202,14 @@ def labelled_pay(text: str) -> tuple[int, int] | None:
 
 def parse_pay(text: str) -> tuple[int, int, str] | None:
     """(low, high, per): the yearly pay range in the text, and per "hour" when it was an hourly wage turned into
-    the year it comes to, else "" (a stated yearly pay). See parse_salary."""
+    the year it comes to, else "" (a stated yearly pay). See parse_salary; dollar_pay also says which dollar."""
+    found = dollar_pay(text)
+    return found[:3] if found else None
+
+
+def dollar_pay(text: str) -> tuple[int, int, str, str] | None:
+    """parse_pay's (low, high, per) and the dollar it is in: USD, or CAD, AUD... when the text marks it ("CA$",
+    "A$", "$120,000 - $150,000 CAD"; see _which_dollar)."""
     text, hourly = text or "", None
     for m in _RANGE.finditer(text):
         low, high = _dollars(m.group(1), m.group(2)), _dollars(m.group(3), m.group(4) or m.group(2))
@@ -179,20 +217,22 @@ def parse_pay(text: str) -> tuple[int, int, str] | None:
             continue
         if per := _NOT_ANNUAL.match(text, m.end()):
             if PER_YEAR[per.group(1).lower()] == PER_YEAR["hour"]:
-                hourly = hourly or (annual(low, "hour"), annual(high, "hour"))
+                hourly = hourly or (annual(low, "hour"), annual(high, "hour"),
+                                    _which_dollar(text, m.start(), per.end()))
         elif low >= _LOWEST:
-            return low, high, ""
+            return low, high, "", _which_dollar(text, m.start(), m.end())
     for m in _USD_AFTER.finditer(text):
         low, high = _dollars(m.group(1), None), _dollars(m.group(2), None)
         if not (_NOT_ANNUAL.match(text, m.end()) or high < low):
-            return low, high, ""
+            return low, high, "", "USD"
     if found := labelled_pay(text):  # the posting's own pay field, ahead of an hourly wage said in passing
-        return (*found, "")
-    if (base := base_pay(text)):  # one figure, as the base: low and high are the same
-        return base, base, ""
+        return (*found, "", "USD")
+    if found := _base(text):  # one figure, as the base: low and high are the same
+        return found[0], found[0], "", found[1]
     if not hourly and (m := _HOURLY.search(text)):
-        hourly = (annual(_dollars(m.group(1), m.group(2)), "hour"),) * 2
-    return (*hourly, "hour") if hourly and hourly[0] >= _LOWEST else None
+        end = (_NOT_ANNUAL.match(text, m.end()) or m).end()
+        hourly = (*(annual(_dollars(m.group(1), m.group(2)), "hour"),) * 2, _which_dollar(text, m.start(), end))
+    return (*hourly[:2], "hour", hourly[2]) if hourly and hourly[0] >= _LOWEST else None
 
 
 def parse_salary(text: str) -> tuple[int, int] | None:
