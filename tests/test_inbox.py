@@ -54,6 +54,16 @@ def test_each_kind_is_classified_and_quoted(store, name, kind, suggested, phrase
     assert phrase in email.phrase
 
 
+@pytest.mark.parametrize("sentence", [
+    "we have decided not to move forward with your application",
+    "we've chosen not to proceed with your candidacy",
+])
+def test_a_rejection_that_decided_not_to_move_forward_is_not_read_as_its_thanks(sentence):
+    """The thank-you in front used to make it a confirmation, so nothing was proposed."""
+    email = inbox.read(alerts.message(f"Thank you for applying. After careful consideration, {sentence}."))
+    assert (email.kind, email.status) == ("rejection", "rejected")
+
+
 def test_a_confirmation_that_mentions_a_possible_interview_is_still_a_confirmation():
     email = inbox.read(mail("confirmation_greenhouse.eml"))
     assert (email.kind, email.status) == ("confirmation", "applied")

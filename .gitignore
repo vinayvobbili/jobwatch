@@ -12,5 +12,7 @@ plugin/uv.lock
 # Your own watchlist and state stay out of the repo.
 jobwatch.yaml
 *.db
+# Runs of the plugin eval suite (scripts/plugin_eval.py): transcripts and reports.
+evals/plugin/results/
 # The demo video's seeded data, screenshots, slides and renders (scripts/demo/make-video).
 scripts/demo/out/

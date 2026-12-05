@@ -59,6 +59,25 @@ worktree>` serves it at `jobwatch-dev.localhost:8888` on a copy of your data, wi
 moves only with `jobwatch deploy`. See [Prod and dev](prod-and-dev.md). Agents follow the same rule: test on dev
 (`jobwatch dev --tree <your worktree>`), never restart or touch prod; deploys are `jobwatch deploy`.
 
+**The plugin eval** checks that Claude with the plugin does what the README promises (never applies, status emails
+only propose, no invented proof, contacts or claims, a new user's watchlist...). The cases are in `evals/plugin/`, in
+`claude plugin eval`'s format. It calls a model on your Claude Code login (about $3 to $4 a full run at list price),
+so it isn't in CI: run it after changing the skill, the server's instructions or a tool's description, and before a
+release.
+
+```
+python scripts/plugin_eval.py                          # every case, one run each, on Sonnet
+python scripts/plugin_eval.py --case 'status-*' --runs 3
+python scripts/plugin_eval.py list                     # the cases
+python scripts/plugin_eval.py call list_applications   # what a tool answers on the made-up records; no model
+```
+
+It needs Claude Code on the PATH and this checkout's `dev,mcp` extras. Each run tests a temporary copy of `plugin/`
+whose server is this checkout's, started by `scripts/plugin_eval_server.py` on made-up records in a throwaway folder,
+with canned boards and no network, other programs or files under your home folder. Run it through this script:
+`claude plugin eval plugin` finds no cases. Reports land in `evals/plugin/results/` and are never published. A new
+case is a folder with `prompt.md` (its `tags:` say `seeded`, `fresh` or `skill-only`) and `graders/*.md`.
+
 Tests use canned board responses and never touch the network, except the check that every curated course
 link still resolves: `JOBWATCH_LINK_TESTS=1 pytest tests/test_learn.py`. To see how `jobwatch ui` looks after a change,
 `scripts/screenshots.py` captures every tab in light and dark, at wide and desktop widths, plus the

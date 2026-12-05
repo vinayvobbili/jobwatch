@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- New: **an eval of what the plugin promises**: `scripts/plugin_eval.py` runs `claude plugin eval` cases (never
+  applies, status emails only propose, no invented proof or contacts, and more) against the real MCP server on
+  made-up records, with no network.
+- Fixed: **a rejection that "decided not to move forward with your application" was read as its own thank-you** and
+  proposed nothing.
+- Fixed: **Claude recorded a pasted status email without asking** when told "update my tracker". The server's
+  instructions, the tool and the skill now say to show the change and wait for your yes.
+- The `get_comps` tool now gives each process's next interview round, and whether it is the last.
 - New: **a drill video reads a repeated answer once**. Before rendering, `jobwatch prep ... --drill` finds the
   questions whose answers are the same or near-copies (one inside the other, a sentence split or lightly reworded),
   asks them together ("Or asked as ...") over that answer, keeps a sentence only one of them had, and prints what it
