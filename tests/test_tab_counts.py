@@ -77,13 +77,17 @@ def worst_contrast(page, selector):
     try:
         # a tab just opened may still be loading: its ring and seconds widen its button, moving the pills beside it,
         # and when they go the pills move back. A picture taken across such a move shows what is beside the pill, so
-        # only one of a pill that was in the same place before and after counts
+        # only one of a pill that was in the same place before and after counts, and that matches the picture before it
+        # (a pill in its place can still be mid-repaint)
+        last = None
         for _ in range(20):
             try:
                 before = pill.bounding_box()
-                shot = pill.screenshot()
+                shot = pill.screenshot(animations="disabled")
                 if before and pill.bounding_box() == before:
-                    break
+                    if shot == last:
+                        break
+                    last = shot
             except sync_api.Error:  # (replaced under the camera)
                 pass
             page.wait_for_timeout(100)
