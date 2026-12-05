@@ -2,8 +2,10 @@
 job's package and shown by `jobwatch show`, the applications list, the card's and the details' API. resume-kit is
 faked, so no shortlist-ai, node or LibreOffice; every name and number is made up."""
 
+import io
 import json
 import os
+import re
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -61,10 +63,13 @@ class ScoreKit:
     def __init__(self, versions=("initech-staff-data-engineer",), out=None, code=0, err=""):
         self.versions, self.out, self.code, self.err = list(versions), out, code, err
         self.calls: list[list[str]] = []
+        self.envs: list[dict] = []  # each score's environment
 
     def __call__(self, argv, input=None, capture_output=None, text=None, timeout=None, **kw):
         assert isinstance(argv, list) and timeout
         self.calls.append(argv)
+        if kw.get("env"):
+            self.envs.append(kw["env"])
         if argv[0] == "nice":
             assert argv[1:3] == ["-n", "19"]
             argv = argv[3:]
@@ -278,6 +283,7 @@ def test_a_claude_credit_scores_the_resume_first_its_spend_is_counted_and_a_skip
     made = resumescore.run(cfg, store, "c1", version="initech-staff-data-engineer")
     sent = next(a for a in kit.calls if "score" in a)
     assert sent[-2:] == ["--backend", "claude:claude-sonnet-5-5 until 2099-01-01,agy,local"]
+    assert kit.envs[-1][resumescore.PLANNED_ENV] == "1"  # resume-kit must not count this run a second time
     assert made["scored_by"] == "claude:claude-sonnet-5-5" and "passed_over" not in made
     assert store.credit_spent(credit.today_eastern())[0] == pytest.approx(0.2)  # a Sonnet 5.5 call at list price
     assert store.activity(kind="score")[0]["detail"][0] == "$0.20 of the Claude credit"
@@ -302,6 +308,31 @@ def test_a_claude_credit_scores_the_resume_first_its_spend_is_counted_and_a_skip
     assert "by model-b (agy)  ashby:initech:c1" in out and "Claude didn't score it" in out
     cli.main(["-c", str(watchlist), "scored", "--resume", "--since", "2026-01-01", "--skip", "C1"])
     assert "No resume scores since" in capsys.readouterr().out  # a skipped job's package is never opened
+
+
+def test_resume_kit_asks_for_the_monthly_credit_and_its_spend_counts_against_the_caps(watchlist, capsys,
+                                                                                      monkeypatch):
+    entry = "claude:claude-sonnet-5-5 monthly 15"
+    watchlist.write_text(watchlist.read_text() + f"scoring:\n  backend: agy\n  fallback: [\"{entry}\", local]\n"
+                                                 "  credit: {daily_usd: 0.1, monthly_usd: 40}\n")
+
+    def ask(*argv, stdin=""):
+        monkeypatch.setattr("sys.stdin", io.StringIO(stdin))
+        capsys.readouterr()
+        cli.main(["-c", str(watchlist), "resume-credit", *argv])
+        return json.loads(capsys.readouterr().out)
+
+    plan = ask("plan", "--backend", "claude,agy:model-a,local")
+    assert plan["credit"] == entry and not plan["passed"]
+    assert re.fullmatch(r"claude:claude-sonnet-5-5 until \d{4}-\d\d-\d\d,agy:model-a,local", plan["backend"])
+    used = {"backend": "local", "also_spent": [  # Claude gave no score, another scorer did: its tokens count too
+        {"backend": "claude:claude-sonnet-5-5", "usage": {"input_tokens": 25_000_000}}]}
+    assert ask("spend", "--entry", entry, stdin=json.dumps(used))["spent"] == "$50.00 of the Claude credit"
+    plan = ask("plan", "--backend", "claude,agy:model-a,local")  # past the cycle's cap now, whatever day it is
+    assert plan["credit"] == "" and plan["backend"] == "agy:model-a,local"
+    assert plan["passed"][0]["why"].startswith("credit monthly cap $40.00 reached")
+    with pytest.raises(SystemExit, match=r"a credit entry of scoring\.fallback"):
+        ask("spend", "--entry", "claude:claude-sonnet-5-5 monthly 3", stdin=json.dumps(used))
 
 
 def test_a_job_with_no_resume_version_is_pointed_to_tailor(ctx, kit):

@@ -45,6 +45,8 @@ NOT_TOLD = "Scored without where you're based and may work: update resume-kit an
 _MARKS = {"✅": "met", "🟡": "partial", "❌": "not_met"}
 SCORER_ENV = "RESUME_KIT_SHORTLIST"  # where resume-kit looks for shortlist-ai's `shortlist`, before PATH
 _NO_SCORER = "shortlist-ai not found"  # resume-kit's words when it found neither
+# Set on a `resume score` whose Claude step jobwatch chose and counts: resume-kit then doesn't ask `resume-credit` too
+PLANNED_ENV = "RESUME_KIT_CREDIT_PLANNED"
 NO_SCORER = (f"Scoring needs the shortlist-ai add-on, and it isn't installed. Run {INSTALL_SCORE} where jobwatch is "
              "installed, then score again.")
 
@@ -327,11 +329,13 @@ def _kit_env() -> dict[str, str]:
     return env
 
 
-def _score(cmd: list[str], told: Path | None) -> tuple[subprocess.CompletedProcess, bool]:
+def _score(cmd: list[str], told: Path | None, counted: bool) -> tuple[subprocess.CompletedProcess, bool]:
     """(what `resume score` did, whether the scorer went untold): with `told`, its file goes along as --context; a
-    resume-kit or shortlist-ai from before that option refuses it at once, and the score is run without."""
+    resume-kit or shortlist-ai from before that option refuses it at once, and the score is run without. `counted`:
+    the chain has the Claude credit step and its spend is counted here (PLANNED_ENV)."""
     def go(extra: list[str]):
-        return subprocess.run([*cmd, *extra], capture_output=True, text=True, timeout=RUN_TIMEOUT, env=_kit_env())
+        env = {**_kit_env(), **({PLANNED_ENV: "1"} if counted else {})}
+        return subprocess.run([*cmd, *extra], capture_output=True, text=True, timeout=RUN_TIMEOUT, env=env)
 
     if not told:
         return go([]), False
@@ -359,18 +363,20 @@ def _log_skipped(store: Store, job: Job, what: str, batch: str, why: str):
     store.log_merged("score", BACKFILL_SKIPPED, batch, merge)
 
 
-def _spend(store: Store, entry: str, data: dict) -> str:
+def spend(store: Store, entry: str, data: dict) -> str:
     """Put what a score on the Claude credit cost in the ledger the caps are checked against (resume-kit keeps none);
-    a line for the Activity row, or "" when another scorer made it."""
-    backend, model = fallback_entry(str(data.get("backend") or ""))
-    if backend != "claude":
+    a line saying so, or "" when Claude was not run. `data`: the JSON of `resume score`, whose `also_spent` lists
+    Claude runs that gave no score before another scorer did."""
+    runs = [(fallback_entry(str(r.get("backend") or "")), r.get("usage"))
+            for r in (data, *(data.get("also_spent") or []))]
+    runs = [(model or fallback_entry(entry)[1], usage) for (backend, model), usage in runs if backend == "claude"]
+    if not runs:
         return ""
-    usage = data.get("usage")
-    if not usage:
-        return "What Claude spent isn't in the credit ledger: this shortlist-ai reports no token usage (update it)"
     tokens = ("input_tokens", "output_tokens", "cache_write_tokens", "cache_read_tokens")
-    usd = credit.record(store, {"model": model or fallback_entry(entry)[1],
-                                **{k: int(usage.get(k) or 0) for k in tokens}})
+    usd = sum(credit.record(store, {"model": model, **{k: int(usage.get(k) or 0) for k in tokens}})
+              for model, usage in runs if usage)
+    if not all(usage for _, usage in runs):
+        return "What Claude spent isn't in the credit ledger: this shortlist-ai reports no token usage (update it)"
     return f"${usd:.2f} of the Claude credit"
 
 
@@ -405,7 +411,7 @@ def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "
             told = (pkg.dir / CONTEXT_FILE).resolve()
             told.write_text(about + "\n", encoding="utf-8")
         try:
-            done, untold = _score(cmd, told)
+            done, untold = _score(cmd, told, bool(chain.credit))
         except subprocess.TimeoutExpired:
             raise ResumeScoreError(
                 f"`resume score {name}` took over {RUN_TIMEOUT // 60} minutes and was stopped") from None
@@ -422,7 +428,7 @@ def run(cfg: Config, store: Store, key: str, version: str = "", backend: str = "
             data = json.loads(done.stdout)
         except ValueError:
             raise ResumeScoreError(f"`resume score {name}` printed no JSON: {why}") from None
-        spent = _spend(store, chain.credit, data) if chain.credit else ""  # spent even when there is no score
+        spent = spend(store, chain.credit, data) if chain.credit else ""  # spent even when there is no score
         try:
             made = from_json(data, name)
         except ResumeScoreError as e:

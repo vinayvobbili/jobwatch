@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: **a monthly Claude credit covers resume-kit's own scores.** `resume score` (and its `score_version` tool) asks
+  the new `jobwatch resume-credit` command whether Claude may score and reports what it used, so the caps and the
+  ledger count it. Needs the matching resume-kit.
 - Fixed: **Deploy on the header's update pill opens the window first.** It started the deploy on that one click; now it
   shows what is changing, and nothing starts until you press Deploy there.
 - Changed: **Ask Pip's answers are much shorter**: the answer first, about 120 words, at most a few one-line bullets,

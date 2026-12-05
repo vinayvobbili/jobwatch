@@ -401,6 +401,9 @@ jobwatch resume-score c1 --record score.json   # keep one that was made already 
   jobwatch puts the credit first while its caps allow and counts what the score cost in the same ledger as fit
   scores. When a preferred scorer is left out or fails (a cap, a quota, a key), the details say which and why.
   `jobwatch scored --resume --since -30` lists the resume scores with who made each.
+- With a monthly credit, resume-kit's own `resume score` (and its `score_version` tool) uses it too, under the same
+  caps and ledger: it asks `jobwatch resume-credit` which scorers to try, then reports the tokens Claude used. Claude
+  is left out, with the reason shown, while a cap or a pause holds, and tried again on a later run.
 
 ## Checking a resume for ATS keywords
 

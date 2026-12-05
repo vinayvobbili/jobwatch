@@ -5,7 +5,8 @@ folder), but it keeps no spend ledger, knows only an entry with an `until` day, 
 the watchlist has a credit entry (credit.py), jobwatch decides about Claude and passes resume-kit the chain: wherever
 the list names Claude in any form, the watchlist's credit entry goes first, written the way resume-kit takes it,
 while jobwatch's caps and pauses allow; otherwise Claude is left out. Either way the reason is kept with the score
-(`passed_over`), and what Claude spends goes in the ledger (resumescore.run).
+(`passed_over`), and what Claude spends goes in the ledger (resumescore.run). A `resume score` run without jobwatch
+asks the same through `jobwatch resume-credit` when the watchlist's credit renews monthly.
 """
 
 from __future__ import annotations

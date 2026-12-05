@@ -105,6 +105,7 @@ from . import (
     reply,
     report,
     resolve,
+    resumechain,
     resumescore,
     returnprograms,
     rolekinds,
@@ -3109,6 +3110,28 @@ def cmd_tailor(args, cfg, store):
         raise SystemExit(1)
 
 
+def cmd_resume_credit(args, cfg, store):
+    """`resume-credit`: what resume-kit asks when you run its `resume score` yourself and the watchlist's Claude credit
+    renews monthly, so the caps and the ledger hold there too (resumechain.py). `plan --backend LIST` prints, as JSON,
+    the scorers to try ({backend, credit, passed}: the credit entry that may be spent, "" for none, and why not).
+    `spend --entry ENTRY` reads the score's JSON on standard input and puts what Claude's calls used in the ledger."""
+    if args.action == "plan":
+        if not args.backend:
+            raise ValueError("plan takes --backend, the scorers asked for")
+        plan = resumechain.plan(cfg, store, args.backend)
+        print(json.dumps({"backend": plan.backend, "credit": plan.credit, "passed": list(plan.passed)}))
+        return
+    if args.entry not in cfg.score_fallback or not credit.is_dated(args.entry):
+        raise ValueError(f"spend takes --entry, a credit entry of scoring.fallback; got {args.entry!r}")
+    try:
+        data = json.load(sys.stdin)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        raise ValueError("spend reads the JSON of `resume score --json` on standard input")
+    print(json.dumps({"spent": resumescore.spend(store, args.entry, data)}))
+
+
 def cmd_resume_score(args, cfg, store):
     """`resume-score KEY`: score the job's built resume against its posting (minutes), or --record one made already
     (the JSON of `resume score --json`, or the text of `resume score --brief`; "-" reads standard input). Several
@@ -4754,6 +4777,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scored-at", metavar="TIME",
                    help="with --record: when it was made, as ISO (default: the file's time)")
     p.set_defaults(func=cmd_resume_score)
+
+    p = sub.add_parser("resume-credit", help="what resume-kit's own `resume score` asks with a monthly Claude credit: "
+                                             "which scorers to try while the caps allow (plan), and put what Claude "
+                                             "used in the ledger (spend)")
+    p.add_argument("action", choices=("plan", "spend"))
+    p.add_argument("--backend", default="", help="with plan: the scorers asked for, in order")
+    p.add_argument("--entry", default="", help="with spend: the credit entry the plan named")
+    p.set_defaults(func=cmd_resume_credit)
 
     p = sub.add_parser("ats", help="which of a job's posting keywords its resume lacks, read the way an applicant "
                                    "tracking system's parser reads the built PDF's text (nothing leaves this "
