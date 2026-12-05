@@ -58,6 +58,8 @@ _DEGREE_CLAUSE = re.compile(
 # What may stand between the names of a list ("A, B, or C"; "A or B"): any one of them answers it.
 _LIST_GAP = re.compile(r"\s*,?\s*(?:(?:and/)?or\s+)?")
 _ACRONYM = re.compile(r"\b[A-Z][A-Z0-9]{1,5}\b")
+# A name and its acronym in parentheses after it: "Agent Development Kit (ADK)".
+_DEFINED = re.compile(r"((?:[A-Z][A-Za-z]+\s+){2,8})\(([A-Z][A-Z0-9]{1,5})\)")
 _TOOLISH = re.compile(r"(?<![\w.])(?:[A-Za-z][A-Za-z0-9]*(?:\+\+|#)|\.NET|[A-Za-z][A-Za-z0-9]*\.(?:js|JS|NET))(?![\w])")
 _CAMEL = re.compile(r"\b[A-Z][a-z]+[A-Z][A-Za-z0-9]*\b")
 # Capitalized words in mid-sentence; neighbours are one name ("Widget Forge"), not a keyword each. Not the first part
@@ -186,6 +188,18 @@ def _extra_terms(text: str, known: str, skip: set[str], plain: int) -> dict[str,
         for term, n in counts.items():
             if n >= floor and not taken(term):
                 found[term] = max(found.get(term, 0), n)
+    # A name spelled out before its acronym ("Agent Development Kit (ADK)") is one term: the acronym. A piece of the
+    # name left over after a split ("Development Kit") would count it twice, and as a gap would hit any other kit.
+    for m in _DEFINED.finditer(text):
+        words, acronym = m.group(1).split(), m.group(2)
+        if acronym not in found:
+            continue
+        for k in range(len(words), 1, -1):
+            if "".join(w[0] for w in words[-k:]) == acronym:
+                spelled, phrase = " ".join(words[-k:]), " ".join(words)
+                for term in [t for t in found if t != acronym and (t in phrase or spelled in t)]:
+                    del found[term]
+                break
     return found
 
 

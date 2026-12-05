@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: `jobwatch ats` counted a name spelled out before its acronym twice ("Agent Development Kit (ADK)" gave "ADK"
+  and a bare "Development Kit", which as a gap then matched any other kit). The acronym is the one keyword now.
 - New: **must-haves you'd answer No to are flagged and left out of the picks**. A posting that requires what your own
   files say you lack (years managing people against `leadership.direct_reports: false`, a tool you have 0 years of,
   more years of a topic than you have, a degree above yours, an active clearance) shows the posting's line on its

@@ -153,6 +153,14 @@ def test_a_tool_also_asked_for_by_itself_stays_its_own_keyword():
     assert "Quillon" in kws and "Zorb Studio / Fenwick" in kws
 
 
+@pytest.mark.parametrize("named", ["Initech Widget Assembly Kit (WAK)", "Google Agent Development Kit (ADK)"])
+def test_a_name_spelled_out_before_its_acronym_is_one_keyword(named):
+    text = f"Requirements:\n- 2+ years with frameworks such as Zorblat, {named}, or similar\n"
+    terms = set(by_term(ats.keywords("Platform Lead", "Initech", text)))
+    acronym = named[-4:-1]
+    assert any(acronym in t for t in terms) and not any("Kit" in t for t in terms)
+
+
 def test_a_list_of_things_all_wanted_is_not_made_one():
     text = "Requirements:\n- Fluent in tools including Quillon, Fenwick, and Zorblat\n"
     assert {"Quillon", "Fenwick", "Zorblat"} <= set(by_term(ats.keywords("Platform Lead", "Initech", text)))
