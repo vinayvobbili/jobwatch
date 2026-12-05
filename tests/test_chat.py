@@ -130,9 +130,10 @@ def test_job_chat_sees_the_posting_as_data(watchlist, web, fake_model):
     app.post_fetch({})
     (watchlist.parent / "cv.md").write_text("Built RAG systems.")
     app.post_settings({"resume": "cv.md"})
-    _, pieces = app.chat({"key": "c1", "messages": [{"role": "user", "content": "Do I fit?"}]})
+    info, pieces = app.chat({"key": "c1", "messages": [{"role": "user", "content": "Do I fit?"}]})
     list(pieces)
     system = fake_model["system"]
+    assert info["links"] and info["links"][0] in system  # the job's own link: one a reply may make clickable
     assert "<posting>\n# Staff Data Engineer" in system and "Today's matching jobs" not in system
     assert "<resume>\nBuilt RAG systems.\n</resume>" in system and "Not scored" in system
     with pytest.raises(KeyError):

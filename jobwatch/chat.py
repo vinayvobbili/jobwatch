@@ -26,6 +26,7 @@ from contextlib import contextmanager
 from datetime import date
 
 from . import learn, report
+from .boardfirst import alert_link
 from .config import Chat, Config
 from .filters import excluded_company
 from .models import Job
@@ -245,11 +246,23 @@ def job_context(cfg: Config, store: Store, key: str, posting: int = 24000) -> st
                       "<posting>", job.to_text()[:posting], "</posting>"] + (["", sent] if sent else []))
 
 
+_ADDRESS = re.compile(r"https?://[^\s<>\"'`()\[\]|]+")
+
+
+def context_links(context: str, own=()) -> list[str]:
+    """The addresses a reply may make clickable: `own` (the job's own links) and those in jobwatch's data, whole.
+    Not the ones in a posting's text: anyone can write a posting, and could talk the model into a link that carries
+    your notes off in its address."""
+    mine = re.sub(r"<posting>.*</posting>", " ", context, flags=re.S)
+    found = (u.rstrip(".,;:!?*_") for u in _ADDRESS.findall(mine))
+    return list(dict.fromkeys([*filter(None, own), *found]))
+
+
 def start(cfg: Config, store: Store, messages: list[dict], key: str | None = None,
           company: str = "") -> tuple[dict, Iterator[str]]:
-    """({where the reply comes from}, the reply in pieces), about one job or, without a key, the whole search
-    (company: asked from that company's page). The context is read now, so the store can close while the reply
-    streams. The model on this computer gets less (see topics) and writes less."""
+    """({where the reply comes from, and `links`: see context_links}, the reply in pieces), about one job or, without
+    a key, the whole search (company: asked from that company's page). The context is read now, so the store can
+    close while the reply streams. The model on this computer gets less (see topics) and writes less."""
     c = cfg.chat
     check(c.backend, c.keychain, c.key_command)
     local = c.backend == "local"
@@ -265,6 +278,11 @@ def start(cfg: Config, store: Store, messages: list[dict], key: str | None = Non
         resume = resume_text(cfg.resume)
         context += ("\n\n## The user's resume\n" + (f"<resume>\n{resume[:most]}\n</resume>" if resume else
                     "Not added yet (Settings > Resume). Say so if a question needs it."))
+    own = ()
+    if key:
+        job, rec = store.find(key)
+        own = (job.url, alert_link(rec))
+    links = context_links(context, own)
     max_tokens, more = c.max_tokens, {}
     if local:
         context = f"{BRIEF}\n\n{context}"
@@ -273,7 +291,8 @@ def start(cfg: Config, store: Store, messages: list[dict], key: str | None = Non
     system = system_prompt(context, template=c.prompt)
     if local:
         more["say"] = f"reading about {round(len(system.split()), -2):,} words of your data"
-    return where(c.backend, c.model), reply(c.backend, system, messages, model=c.model, max_tokens=max_tokens, **more)
+    info = {**where(c.backend, c.model), "links": links}
+    return info, reply(c.backend, system, messages, model=c.model, max_tokens=max_tokens, **more)
 
 
 def reply(backend: str, system: str, messages: list[dict], model: str = "",

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: **a link in a chat reply can't carry your data off unseen.** Words planted in a posting could talk a model
+  into a link whose address held your notes, hidden behind its label. A reply's link is now clickable only when its
+  address is one jobwatch's own data held (the job's links, ones in your notes or resume; never one from a posting's
+  text) or the page's own; any other shows as text, the whole address in sight. Images are never loaded.
+  `scripts/agy_isolation.py --links` checks that agy, locked down, can't fetch an address.
 - Fixed: **two quick picks in Settings → UI no longer undo each other.** A second pick made while the first was still
   saving was saved without it, so a switch went back on. Picks now count at once and are saved one at a time.
 - **Waiting for Ask Pip** now shows the same loading panel as elsewhere, where the answer will appear: one job-hunt

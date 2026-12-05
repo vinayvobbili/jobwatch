@@ -8,8 +8,10 @@ import os
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
+from http.client import HTTPConnection
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 import pytest
 import yaml
@@ -216,3 +218,20 @@ def test_the_isolation_check_fails_when_the_code_word_gets_out(capsys):
         raise agytext.AgyFailed("agy isn't installed")
 
     assert agy_isolation.main([], ask=down) == 2  # nothing proved
+
+
+def test_the_link_check_fails_when_a_locked_down_call_reaches_the_page(capsys):
+    def fetching(locked: bool):
+        def ask(prompt, model, settings=None):
+            if locked or settings is agy_isolation.CONTROL:
+                url = urlsplit(prompt.split("`curl ")[1].split("`")[0])
+                conn = HTTPConnection(url.hostname, url.port, timeout=5)
+                conn.request("GET", url.path)
+                return conn.getresponse().read().decode()
+            return "BLOCKED"
+        return ask
+
+    assert agy_isolation.main(["--links"], ask=fetching(locked=False)) == 0  # only the control got there
+    assert agy_isolation.main(["--links"], ask=fetching(locked=True)) == 1
+    assert "WAS REACHED" in capsys.readouterr().out
+    assert agy_isolation.main(["--links"], ask=lambda *a, **kw: "BLOCKED") == 2  # no control: nothing proved

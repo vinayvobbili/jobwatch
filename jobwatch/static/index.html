@@ -11022,17 +11022,26 @@ const chats = new Map();  // "home" or a job key -> [{role, content}], kept whil
 let chatInfo = null;
 function getChatInfo() { return chatInfo ??= api("/api/chat").catch(e => ({ error: e.message })); }
 
-// A safe subset of Markdown (paragraphs, lists, headings, bold, code, links), built as DOM nodes.
-function inline(text) {
+// A reply's link is clickable only when the model can't have made its address up: it is one jobwatch's own data held,
+// whole (`known`: the reply's info.links, never one from a posting's text), or this page's. Any other shows as text
+// with its address in full: a posting can talk a model into a link that carries your notes off in its address.
+function replyLink(url, label, known) {
+  let here = false;
+  try { here = /^https?:\/\//i.test(url) && new URL(url).origin === location.origin; } catch { /* not an address */ }
+  if (here || known?.includes(url)) return link(url, label);
+  return label === url ? url : `${label} (${url})`;
+}
+// A safe subset of Markdown (paragraphs, lists, headings, bold, code, links; no images), built as DOM nodes.
+function inline(text, known) {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:[^)\s]+\))/).filter(Boolean).map(part => {
     let m;
     if (/^\*\*[^*]+\*\*$/.test(part)) return h("strong", {}, part.slice(2, -2));
     if (/^`[^`]+`$/.test(part)) return h("code", {}, part.slice(1, -1));
-    if ((m = part.match(/^\[([^\]]+)\]\((https?:[^)\s]+)\)$/))) return link(m[2], m[1]);
+    if ((m = part.match(/^\[([^\]]+)\]\((https?:[^)\s]+)\)$/))) return replyLink(m[2], m[1], known);
     return part;
   });
 }
-function md(text) {
+function md(text, known) {
   const out = [];
   let list = null;
   for (const line of text.split("\n")) {
@@ -11040,11 +11049,11 @@ function md(text) {
     if ((m = line.match(/^\s*([-*•]|\d+[.)])\s+(.*)$/))) {
       const tag = /\d/.test(m[1]) ? "ol" : "ul";
       if (!list || list.tagName.toLowerCase() !== tag) out.push(list = h(tag, {}));
-      list.append(h("li", {}, inline(m[2])));
+      list.append(h("li", {}, inline(m[2], known)));
     } else {
       list = null;
-      if ((m = line.match(/^#{1,6}\s+(.*)$/))) out.push(h("p", {}, h("strong", {}, inline(m[1]))));
-      else if (line.trim()) out.push(h("p", {}, inline(line)));
+      if ((m = line.match(/^#{1,6}\s+(.*)$/))) out.push(h("p", {}, h("strong", {}, inline(m[1], known))));
+      else if (line.trim()) out.push(h("p", {}, inline(line, known)));
     }
   }
   return out;
@@ -11176,7 +11185,7 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
     h("div", { class: "suggest" }, suggestions.map((s, i) => suggestChip(s, i, () => ask(s)))));
   const draw = () => {
     fill(log, history.length ? history.map(m => m.role === "user" ? h("div", { class: "msg user" }, m.content)
-      : h("div", { class: "turn" }, h("div", { class: "msg bot" }, md(m.content)), replyMeta(m))) : greet(hello()));
+      : h("div", { class: "turn" }, h("div", { class: "msg bot" }, md(m.content, m.links)), replyMeta(m))) : greet(hello()));
     scroll();
     setBusy(!!busy);
   };
@@ -11201,10 +11210,10 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
     } });
     const waited = () => { late(); wait.finish(); out.classList.remove("waiting"); };
     log.append(turn); scroll();
-    let reply = "", failed = null, queued = false, stats = null, finished = false;
+    let reply = "", failed = null, queued = false, stats = null, finished = false, links = [];
     const paint = () => {  // the reply so far, with a caret while it's still being written
       queued = false;
-      fill(out, md(reply));
+      fill(out, md(reply, links));
       let last = out.lastElementChild;
       if (last && /^(UL|OL)$/.test(last.tagName)) last = last.lastElementChild;
       if (!finished) (last || out).append(h("span", { class: "caret" }, "▋"));
@@ -11225,6 +11234,7 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
         while ((nl = buf.indexOf("\n")) >= 0) {
           const msg = JSON.parse(buf.slice(0, nl));
           buf = buf.slice(nl + 1);
+          if (msg.info) links = msg.info.links || [];
           if (msg.text) { if (!reply) waited(); reply += msg.text; if (!queued) { queued = true; requestAnimationFrame(paint); } }
           if (msg.stats) stats = msg.stats;
           if (msg.status) { told = true; wait.say(msg.status + "…"); }
@@ -11236,7 +11246,7 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
     waited();
     mood(reply && !failed ? "happy" : "idle");
     if (reply) {
-      const entry = { role: "assistant", content: reply, stats };
+      const entry = { role: "assistant", content: reply, stats, links };
       history.push(entry);
       finished = true;
       paint();
