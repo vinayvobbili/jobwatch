@@ -607,16 +607,15 @@ console.log(JSON.stringify([
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_saving_settings_gives_back_every_list_as_it_was(tmp_path):
     """Each filter box shows its list one per line and saving reads it back: every list in the guide's example
-    watchlist, and patterns with commas of their own, come back unchanged (a place keeps its ", CO")."""
+    watchlist, and a place with a comma of its own, come back unchanged (a place keeps its ", CO"). The title and text
+    filters aren't boxes any more: plainrules hands their patterns back untouched (test_plainrules)."""
     import yaml
     readme = (Path(__file__).resolve().parent.parent / "docs" / "guide" / "watchlist.md").read_text(encoding="utf-8")
-    keys = {"titles": "unlines", "exclude_titles": "unlines", "exclude_text": "unlines",
-            "exclude_departments": "unlines", "locations": "placeLines"}
+    keys = {"exclude_departments": "unlines", "locations": "placeLines"}
     cases = [{"key": k, "list": yaml.safe_load(v)}
              for k, v in re.findall(rf"^\s+({'|'.join(keys)}): (\[.*?\])\s*(?:#.*)?$", readme, re.M)]
-    assert {c["key"] for c in cases} >= {"exclude_text", "locations"}, "the guide's example watchlist moved"
-    cases += [{"key": "exclude_text", "list": [r"citizen\b(?![^.\n]{0,40}\bgreen card)", r"\b0\s*[-–]\s*2 years\b"]},
-              {"key": "locations", "list": ["remote", "Boulder, CO", "Austin, TX"]}]
+    assert {c["key"] for c in cases} >= {"locations"}, "the guide's example watchlist moved"
+    cases += [{"key": "locations", "list": ["remote", "Boulder, CO", "Austin, TX"]}]
     js = tmp_path / "roundtrip.js"
     js.write_text("\n".join([page_function("lines"), page_function("unlines"), page_function("placeLines")]) + f"""
 const split = {{ unlines, placeLines }}, keys = {json.dumps(keys)};
@@ -665,10 +664,13 @@ def test_saving_settings_keeps_a_company_name_with_a_comma_whole(tmp_path):
     """Left-out companies and companies with an office near you are names, one per line: saving once split
     "Initech, Inc." into "Initech" and "Inc." (and the stray "Inc." matched nothing, or every Inc.)."""
     js = tmp_path / "companies.js"
-    js.write_text("\n".join([page_function("unlines"), page_function("placeLines"), page_function("filterValues")])
+    js.write_text("\n".join([page_function("unlines"), page_function("placeLines"), page_function("ruleLabels"),
+                             page_function("filterValues")])
                   + r"""
-const box = value => ({ value }), names = "Initech, Inc.\nGlobex\nUmbrella, LLC";
-const inp = { titles: box("engineer"), exclude: box(""), excludeText: box(""), excludeCompanies: box(names),
+const box = value => ({ value }), names = "Initech, Inc.\nGlobex\nUmbrella, LLC", settings = {};
+const rules = list => ({ values: () => list, labels: () => null });
+const inp = { titles: rules(["engineer"]), exclude: rules([]), excludeText: rules([]), labels0: {},
+  excludeCompanies: box(names),
   locations: box("remote"), country: box(""), home: box(""), nearOffices: box(names), minPay: box(""),
   requirePay: { checked: false }, maxAge: box(""), minFit: box("") };
 const f = filterValues(inp);

@@ -95,6 +95,7 @@ from . import (
     origin,
     outreach,
     paysources,
+    plainrules,
     prep,
     prepare,
     prepedit,
@@ -831,6 +832,7 @@ class App:
         # strip across the top that says which it is (see strip); note: the dev page's words for it.
         self.role, self.note = role, note
         self._used_at = 0.0  # when the page was last marked used (mark_used)
+        self._saved_jobs: tuple[float, tuple] | None = None  # (when, plainrules.saved()): a rule's examples read them
         self._deploy_proc: subprocess.Popen | None = None  # the deploy the page started, and where its output begins
         self._deploy_log_from = 0
         self._deploy_seen: tuple[float, dict] | None = None  # (when, status) of the last look at prod's checkout
@@ -1061,6 +1063,8 @@ class App:
         return {"path": str(self.path), "exists": self.path.is_file(), "version": __version__,
                 "file_version": self._file_version(),
                 "companies": companies, "filters": raw.get("filters") or {}, "keywords": raw.get("keywords") or {},
+                # the title and text filters in words (plainrules.py): Settings, the Filters dialog, first run
+                "rules": plainrules.views(raw["filters"] if isinstance(raw.get("filters"), dict) else {}),
                 # the sources whose boards take search_words, and how many one may have
                 "word_search": [n for n, s in sources.SOURCES.items() if s.word_search],
                 "max_search_words": config.MAX_SEARCH_WORDS,
@@ -1115,6 +1119,55 @@ class App:
             file_version = self._file_version()
         self.score_in_background()  # new filters, resume or scoring setting: maybe more to score
         return {"saved": str(cfg.path), "companies": len(cfg.boards), "file_version": file_version}
+
+    # -- the title and text filters in plain words (plainrules.py): read, added to, tried. None of these writes the
+    # watchlist; Settings saves the patterns they give back with the rest of the filters.
+
+    @staticmethod
+    def _rule_kind(body) -> str:
+        kind = str(body.get("kind") or "")
+        if kind not in plainrules.KINDS:
+            raise ApiError(f"kind must be one of {', '.join(plainrules.KINDS)}")
+        return kind
+
+    def post_rules_view(self, body) -> dict:
+        """{kind, patterns: [...]} -> {rules: [view]}: each pattern read in plain words, as it is (never changed)."""
+        kind = self._rule_kind(body)
+        return {"rules": [plainrules.view(str(p), kind) for p in body.get("patterns") or []]}
+
+    def post_rules_add(self, body) -> dict:
+        """{kind, text} -> {pattern, rule}: words typed in plain words as a new pattern that matches them literally;
+        {kind, pattern, at, text}: the pattern with them added beside the words of one of its parts."""
+        kind = self._rule_kind(body)
+        try:
+            if body.get("pattern") is not None:
+                pattern = plainrules.insert(str(body["pattern"]), kind, int(body.get("at", -1)),
+                                            str(body.get("text") or ""))
+            else:
+                pattern = plainrules.add(kind, str(body.get("text") or ""))
+        except (ValueError, TypeError) as e:
+            raise ApiError(str(e)) from None
+        return {"pattern": pattern, "rule": plainrules.view(pattern, kind)}
+
+    def post_rules_examples(self, body) -> dict:
+        """{kind, pattern} -> what the rule finds among the saved jobs (plainrules.examples)."""
+        kind = self._rule_kind(body)
+        try:
+            now = time.monotonic()
+            if not self._saved_jobs or now - self._saved_jobs[0] > 300:
+                self._saved_jobs = (now, self._with_store(lambda cfg, store: plainrules.saved(store)))
+            titles, postings = self._saved_jobs[1]
+            return plainrules.examples(str(body.get("pattern") or ""), kind, titles, postings)
+        except (ValueError, ConfigError) as e:
+            raise ApiError(str(e)) from None
+
+    def post_rules_try(self, body) -> dict:
+        """{title, filters: {titles, exclude_titles, exclude_text}} -> whether a job with that title shows, and why."""
+        filters = body.get("filters") if isinstance(body.get("filters"), dict) else {}
+        try:
+            return plainrules.try_title(filters, str(body.get("title") or ""))
+        except (ValueError, re.error) as e:
+            raise ApiError(str(e)) from None
 
     def _keychain(self, setting: str = "keychain") -> str:
         raw = (yaml.safe_load(self.path.read_text()) or {}) if self.path.is_file() else {}
@@ -3523,6 +3576,10 @@ class App:
 ROUTES = {
     ("GET", "/api/settings"): App.get_settings,
     ("POST", "/api/settings"): App.post_settings,
+    ("POST", "/api/rules/view"): App.post_rules_view,
+    ("POST", "/api/rules/add"): App.post_rules_add,
+    ("POST", "/api/rules/examples"): App.post_rules_examples,
+    ("POST", "/api/rules/try"): App.post_rules_try,
     ("GET", "/api/deploy"): App.get_deploy,
     ("POST", "/api/deploy"): App.post_deploy,
     ("POST", "/api/used"): App.post_used,

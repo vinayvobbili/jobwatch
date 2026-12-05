@@ -46,6 +46,8 @@ filters:
   flags:                                  # not filters: a warning on queued jobs whose posting says this
     "active (TS|top secret)": clearance
     "on-?site 5 days": on-site
+  labels:                                 # optional names the page shows for a title or text rule (Settings names them)
+    '^(?!.*\bsales\b).*\bengineer\b': Engineers, not sales
 
 staffing_firms: [Acme Tech Group]         # companies you mark as staffing firms (`jobwatch company NAME --staffing`)
 
@@ -125,6 +127,18 @@ engineer"'`) to match it only as written, or write a regex (`\bsre\b`, `^(?!.*in
 matches as written. `exclude_titles` match as written, never in any order. `jobwatch title-order` shows, on the
 jobs already stored, which roles the any-order rule adds for your titles (`--titles` tries others first); it
 changes nothing.
+
+**The rules in words.** The page never shows these patterns unless you ask. In Settings > Your search (and the
+Filters dialog on Today, and the first run) each list reads as words: a chip per word or phrase (`×` takes one out),
+`recruit…` for a word that may go on (recruiter, recruiting), `(maybe relevant)` for an optional word, and a card for
+a rule with conditions ("Has director · and one of manager · unless it has engineer…"). Type words in the box under a
+list to add them: they are matched exactly as typed (`C++`, `Sr.` and `(contract)` need no escaping), as whole words
+(`intern` leaves out Intern, not Internal Tools); end one with `…` (or `...`) to take its endings. A pattern that
+can't be put in words faithfully is shown as an advanced rule, by what it finds among your saved jobs, never by a guess
+at what it means; give it a name (`labels` above) so it reads well. **Advanced** under each list opens the patterns
+themselves, and **Try a job title** says whether a title would show and which rule decides it. A rule you don't
+edit is saved exactly as it was written. `jobwatch rules` prints the same reading in the terminal (`--counts` for
+how each list reads, `--try "Senior Data Engineer"`, `--examples` for what each rule finds in your saved jobs).
 
 Relative paths are resolved from the watchlist's folder. State (which jobs you've seen, applied to or
 skipped, and their scores) lives in one SQLite file, by default `~/.local/share/jobwatch/state.db`. Settings

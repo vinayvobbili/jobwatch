@@ -292,14 +292,78 @@ h1.hero-title { font-size: 40px; letter-spacing: -.035em; }
 .fs-edit { padding: 2px 10px; font-size: 13px; }
 .fs-row + .fs-row { margin-top: 10px; }
 .fs-k { font-size: 12px; font-weight: 650; color: var(--muted); margin-bottom: 3px; }
-.fs-pats { display: flex; flex-direction: column; gap: 6px; max-height: 9.5em; overflow-y: auto; }
 .fs-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; }
-.fs-without { color: var(--muted); font-size: 12.5px; font-style: italic; margin: 0 2px; }
 .chip.pw { font-size: 12.5px; padding: 0 9px; }
-.chip.pw.no { background: color-mix(in srgb, var(--warn) 13%, transparent); color: var(--warn); }
-.pcode { display: block; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; background: var(--chip);
-  color: var(--chip-text); border-radius: 8px; padding: 3px 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.fs-card .rl.ro { max-height: 15em; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+/* the titles' three lists read side by side across the dialog, so the cards beside them aren't stretched tall */
+.fs-card[data-part=titles] { grid-column: 1 / -1; }
+.fs-card[data-part=titles]:not(.editing) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 0 18px; align-content: start; }
+.fs-card[data-part=titles]:not(.editing) > .fs-head { grid-column: 1 / -1; }
+.fs-card[data-part=titles]:not(.editing) > .fs-row + .fs-row { margin-top: 0; }
 .fs-form textarea { min-height: 88px; }
+/* the title and text filters in words (ruleList): chips, cards for rules with conditions or a name, and the add box */
+.rl { display: grid; gap: 8px; min-width: 0; }
+.rl-chips { display: flex; flex-wrap: wrap; gap: 5px 6px; align-items: center; }
+.rchip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 2px 4px 2px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 550; color: var(--chip-text); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--accent) 7%, var(--panel-solid)); transition: box-shadow .2s, transform .2s; }
+.rl.ro .rchip { padding-right: 10px; }
+.rchip .rc-t { overflow-wrap: anywhere; }
+.rchip:hover { transform: translateY(-1px); box-shadow: 0 4px 10px -6px color-mix(in srgb, var(--accent) 60%, transparent); }
+.rc-x, .rc-act, .rc-plus { display: inline-grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer;
+  width: 20px; height: 20px; padding: 0; border-radius: 999px; flex: none; }
+.rc-x:hover, .rc-act:hover, .rc-plus:hover { color: var(--accent); background: var(--accent-soft); }
+.rc-act[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.rc-plus { border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--line)); width: 24px; height: 24px; }
+.rc-plus-in { width: 140px; padding: 2px 8px; font-size: 13px; border-radius: 999px; }
+.rs-more, .rs-gap { color: var(--accent); font-weight: 750; cursor: help; }
+.rs-gap.s { font-weight: 600; font-size: 11.5px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); }
+.rs-or { color: var(--accent-2, var(--accent)); cursor: help; }
+.rs-opt { color: var(--muted); font-style: italic; font-weight: 500; cursor: help; }
+.rs-sep { text-decoration: underline dotted color-mix(in srgb, var(--accent) 60%, transparent); text-underline-offset: 3px; cursor: help; }
+.rl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px; }
+.rl-cards:empty { display: none; }
+.rcard { min-width: 0; padding: 8px 10px 9px; border-radius: 12px; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  background: var(--gloss-sheen-panel, none), var(--panel-solid); display: grid; gap: 6px; align-content: start; }
+.rcard.advanced { border-left-color: var(--warn); }
+.rcard.bad { border-left-color: var(--bad); }
+.rc-head { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.rcard.advanced .rc-head { color: var(--warn); }
+.rc-head .rc-name { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 650; color: var(--text); }
+.rc-head input.rc-name { padding: 3px 8px; font-weight: 600; background: transparent; border-color: transparent; }
+.rc-head input.rc-name:hover, .rc-head input.rc-name:focus { border-color: var(--line); background: var(--panel-solid); }
+.rc-part { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; }
+.rc-role { font-size: 12px; font-weight: 650; color: var(--muted); min-width: 4.6em; }
+.rc-part.not .rchip { border-color: color-mix(in srgb, var(--warn) 35%, var(--line));
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--warn) 9%, var(--panel-solid)); }
+.rc-adv p { margin: 0; line-height: 1.45; }
+.rc-about { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+.rc-ex { display: grid; gap: 6px; border-top: 1px dashed var(--line); padding-top: 6px; }
+.rx-h { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; color: var(--good); }
+.rx.out .rx-h { color: var(--warn); }
+.rx ul { margin: 3px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.4; }
+.rx li b { font-weight: 550; }
+.rl-add { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.rl-add input { flex: 1; min-width: 0; }
+.rl-add .btn { flex: none; }
+.rl-adv { color: var(--muted); }
+.rl-msg:empty { display: none; }
+@keyframes rflash { 0%, 60% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.rchip.flash, .rcard.flash { animation: rflash 1.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .rchip.flash, .rcard.flash { animation: none; outline: 2px solid var(--accent); } .rchip:hover { transform: none; } }
+.rtry { display: grid; gap: 4px; }
+.rt-in { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.rt-in input { flex: 1; min-width: 0; }
+.rt-out { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-height: 1.5em; }
+.rt-v { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 999px; font-weight: 700; font-size: 12px; color: #fff; }
+.rt-v.yes { background: var(--gloss-sheen-chip), var(--good); } .rt-v.no { background: var(--gloss-sheen-chip), var(--warn); }
+.rcode-rows { display: grid; gap: 10px; margin: 12px 0; }
+.rcode-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: start; }
+.rcode-row .rcode-said { grid-column: 1 / -1; }
+.rcode-p { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; min-height: 0; resize: vertical;
+  field-sizing: content; }
+.rcode-foot { gap: 8px; }
 .fs-form .foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .fs-form .foot .msg { flex: 1; font-size: 13px; }
 .fs-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px;
@@ -3516,7 +3580,6 @@ div.act.backfill { border-style: dashed; }
 .field .stack { display: grid; gap: 6px; }
 label.check { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 13.5px; margin: 10px 0 0; }
 label.check input { flex: none; width: auto; margin: 0; }
-.kw.flag { grid-template-columns: 1.4fr 1fr auto; }
 .code.path, code.path { display: block; font-size: 12.5px; padding: 7px 10px; border-radius: 10px; background: var(--chip);
   overflow-wrap: anywhere; }
 .row.between { justify-content: space-between; flex-wrap: wrap; margin: 12px 0 8px; }
@@ -11565,9 +11628,11 @@ function watchChecked(first, el, told) {  // told(status): each time it is read
 // The inputs for each filter, filled from the saved ones.
 function filterInputs(f) {
   const area = (v, placeholder) => { const t = h("textarea", { placeholder }); t.value = lines(v); return t; };
+  // the title and text filters as words (ruleList), read from the patterns settings.rules has for them
+  const rules = settings.rules || {}, list = kind => ruleList(kind, f[kind] || [], rules[kind], { labels: f.labels || {} });
   const inp = {
-    titles: area(f.titles, "engineer\ndeveloper"), exclude: area(f.exclude_titles, "intern\nmanager"),
-    excludeText: area(f.exclude_text, "red team\nGPU kernels?"),
+    titles: list("titles"), exclude: list("exclude_titles"), excludeText: list("exclude_text"),
+    labels0: f.labels || {},
     excludeCompanies: area(f.exclude_companies, "Initech\nGlobex"),
     locations: area(f.locations, "remote\nNew York"),
     nearOffices: area(f.nearby_offices, "Initech\nGlobex"),
@@ -11589,11 +11654,24 @@ function filterInputs(f) {
   inp.maxAge.value = f.max_age_days ?? "";
   inp.minFit.value = f.min_fit || 0;
   showFit();
+  inp.tryBox = ruleTry(() => ({ titles: inp.titles.values(), exclude_titles: inp.exclude.values(),
+    exclude_text: inp.excludeText.values() }), { titles: inp.titles, exclude_titles: inp.exclude, exclude_text: inp.excludeText });
   return inp;
 }
+// Words typed in a list's add box and not added yet are added before a save.
+const flushRules = inp => Promise.all([inp.titles.flush(), inp.exclude.flush(), inp.excludeText.flush()]);
+// The rules' names (filters.labels): the three lists' own, and any the file has for other patterns, kept.
+function ruleLabels(inp) {
+  const lists = [inp.titles, inp.exclude, inp.excludeText];
+  const mine = new Set(lists.flatMap(l => l.values()));
+  const out = Object.fromEntries(Object.entries(inp.labels0).filter(([p]) => !mine.has(p) &&
+    !["titles", "exclude_titles", "exclude_text"].some(k => ((settings.filters || {})[k] || []).includes(p))));
+  for (const l of lists) Object.assign(out, l.labels() || {});
+  return Object.keys(out).length ? out : null;
+}
 function filterValues(inp) {
-  return { titles: unlines(inp.titles.value), exclude_titles: unlines(inp.exclude.value),
-    exclude_text: unlines(inp.excludeText.value), exclude_companies: placeLines(inp.excludeCompanies.value),
+  return { titles: inp.titles.values(), exclude_titles: inp.exclude.values(), labels: ruleLabels(inp),
+    exclude_text: inp.excludeText.values(), exclude_companies: placeLines(inp.excludeCompanies.value),
     locations: placeLines(inp.locations.value), remote_country: inp.country.value,
     home_state: inp.home.value.trim() || null, nearby_offices: placeLines(inp.nearOffices.value),
     min_salary: inp.minPay.value ? Number(inp.minPay.value) : null, require_salary: inp.requirePay.checked || null,
@@ -11629,10 +11707,11 @@ function fitField(inp) {
 
 // What each part of the bar edits: [label, hint] and input pairs, and the filter keys it saves.
 const FILTER_GROUPS = {
-  titles: { keys: ["titles", "exclude_titles", "exclude_text"], fields: inp => [
-    filterLabel("Job titles", "one per line; a title must have one's words, in any order (in \"quotes\": as written)"), inp.titles,
-    filterLabel("Leave out titles with", "one per line"), inp.exclude,
-    filterLabel("Leave out postings that mention", "one per line; matched in the whole posting"), inp.excludeText] },
+  titles: { keys: ["titles", "exclude_titles", "exclude_text", "labels"], fields: inp => [
+    filterLabel("Job titles", "a title must have one's words, in any order (in “quotes”: as written)"), inp.titles.el,
+    filterLabel("Leave out titles with", "whole words; end one with … for its endings"), inp.exclude.el,
+    filterLabel("Leave out postings that mention", "matched in the whole posting"), inp.excludeText.el,
+    filterLabel("Try a job title"), inp.tryBox] },
   companies: { keys: ["exclude_companies"], fields: inp => [
     filterLabel("Leave out companies", "one per line, by name: never shown, scored or in digests; delete a line to bring its jobs back"),
     inp.excludeCompanies] },
@@ -11647,113 +11726,295 @@ const FILTER_GROUPS = {
 };
 
 function money(n) { return n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : `$${Math.round(n / 1000)}K`; }
-// One filter pattern read as words. The title and text filters are regular expressions: "\b(intern|new grad)\b" says
-// intern, new grad; "^(?!.*(?:product|program)).*\b(?:engineer|architect)\b" says engineer, architect, but not with
-// product or program. Returns {words, without, odd}: what it looks for, what a title must not contain (a negative
-// lookahead), and odd, true when it uses more than words, alternations, anchors and a lookahead (a character class like
-// \d, a count like {2,4}, a lookbehind): then the caller shows the pattern itself, whole, in a code chip.
-function plainPattern(p) {
-  let i = 0, odd = false;
-  const without = [];
-  const cross = (a, b) => {
-    const out = a.flatMap(x => b.map(y => x + y));
-    if (out.length > 60) { odd = true; return out.slice(0, 60); }  // (a|b|c)(d|e|f)...: too many to read as words
-    return out;
-  };
-  // the alternatives from here to the closing ")" (or the end): each a list of the texts it can spell
-  const alts = depth => {
-    const all = [];
-    let seq = [""];
-    const literal = ch => {  // a letter with its count: "s?" and "s*" are left out, "s+" is one
-      const q = p[i];
-      if (q === "?" || q === "*") i++;
-      else if (q === "+") { i++; seq = cross(seq, [ch]); }
-      else if (q === "{") odd = true;
-      else seq = cross(seq, [ch]);
-    };
-    while (i < p.length) {
-      const c = p[i];
-      if (c === ")") { if (!depth) odd = true; break; }
-      i++;
-      if (c === "|") { all.push(...seq); seq = [""]; }
-      else if (c === "(") {
-        let kind = "";
-        if (p.startsWith("?:", i)) i += 2;
-        else if (p.startsWith("?!", i)) { i += 2; kind = "not"; }
-        else if (p.startsWith("?i)", i)) { i += 3; continue; }
-        else if (p[i] === "?") { odd = true; kind = "skip"; i++; }  // a lookbehind, positive lookahead or named group
-        const inner = alts(depth + 1);
-        if (p[i] !== ")") odd = true;  // never closed
-        i++;  // the ")"
-        const q = p[i];
-        if (kind === "not") without.push(...inner);
-        else {
-          let sub = inner;
-          if (q === "?" || q === "*") { sub = ["", ...inner]; i++; }
-          else if (q === "+") i++;
-          else if (q === "{") odd = true;
-          if (kind !== "skip") seq = cross(seq, sub);
-        }
-      } else if (c === "\\") {
-        const n = p[i++] || "";
-        if (n === "b" || n === "B") continue;
-        if (n === "s") { if ("*+?".includes(p[i] || "x")) i++; seq = cross(seq, [" "]); }
-        else if (n === "w" && "*+".includes(p[i] || "x")) { i++; seq = cross(seq, ["…"]); }
-        else if (/[A-Za-z0-9]/.test(n)) odd = true;  // \d, \w, \1 ...
-        else literal(n);
-      } else if (c === "[") {
-        let j = i;
-        while (j < p.length && p[j] !== "]") j += p[j] === "\\" ? 2 : 1;
-        if (/^(?:\\s| |-|_|\.)+$/.test(p.slice(i, j))) seq = cross(seq, [" "]);  // "full[ -]stack": a gap
-        else odd = true;
-        i = j + 1;
-        if ("*+?".includes(p[i] || "x")) i++;
-      } else if (c === "^" || c === "$") continue;
-      else if (c === ".") {
-        const q = p[i];
-        if (q === "*" || q === "+" || q === "?") {
-          i++;
-          const edge = i >= p.length || "|)".includes(p[i]);
-          if (!edge) seq = cross(seq, [" … "]);  // "senior.*engineer": anything between, at the edges nothing
-        } else if (q === "{") odd = true;
-        else seq = cross(seq, ["."]);
-      } else if ("?*+{}]".includes(c)) odd = true;
-      else literal(c);
-    }
-    all.push(...seq);
-    return all;
-  };
-  const tidy = list => [...new Set(list.map(s => s.replace(/\s+/g, " ").trim().replace(/^…\s+|\s+…$/g, "")).filter(Boolean))];
-  const words = tidy(alts(0));
-  if (i < p.length) odd = true;
-  const not = tidy(without);
-  return { words, without: not, odd: odd || (!words.length && !not.length) };
-}
-// A list of patterns as words: those that share the same "without" make one group; the ones that are more than words
-// are kept whole in odd. => {groups: [{words, without}], odd: [pattern]}
-function readableGroups(patterns) {
-  const groups = new Map(), odd = [];
-  for (const p of patterns || []) {
-    const r = plainPattern(p);
-    if (r.odd) { odd.push(p); continue; }
-    const key = [...r.without].sort().join("\u0000");
-    if (!groups.has(key)) groups.set(key, { words: [], without: r.without });
-    const g = groups.get(key);
-    for (const w of r.words) if (!g.words.includes(w)) g.words.push(w);
-  }
-  return { groups: [...groups.values()], odd };
-}
 function some(list, most = 3) {
   return list.slice(0, most).join(", ") + (list.length > most ? ` +${list.length - most} more` : "");
 }
-const quoted = words => words.map(w => `“${w}”`);
-// A list of patterns as one line, for the summary and tooltips: 'engineer, architect, developer +9 more, without
-// “product”, “program”'. A pattern that is more than words counts as "a custom pattern" (the Filters dialog shows it whole).
-function readable(patterns, most = 3) {
-  const { groups, odd } = readableGroups(patterns);
-  const words = [...new Set(groups.flatMap(g => g.words))], not = [...new Set(groups.flatMap(g => g.without))];
-  return [words.length ? some(words, most) : "", not.length ? `without ${some(quoted(not), most)}` : "",
-    odd.length ? `${odd.length} custom pattern${odd.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
+// A list of title or text rules as one line, for the summary and tooltips, from their plain reading (settings.rules,
+// plainrules.py): "engineer, architect, developer +9 more, 2 with conditions, 1 advanced". A rule with a name says it.
+function readable(views, most = 3, labels = {}) {
+  const vs = views || [], named = v => labels[v.pattern];
+  const words = vs.filter(v => v.kind === "words" && !named(v)).flatMap(v => v.parts[0].chips.map(c => c.text));
+  const cond = vs.filter(v => v.kind === "sentence" && !named(v)), adv = vs.filter(v => v.kind === "advanced" && !named(v));
+  const names = vs.filter(named).map(v => `“${named(v)}”`);
+  return [words.length ? some(words, most) : "", names.length ? some(names, most) : "",
+    cond.length ? (cond.length === 1 ? `${some(cond[0].parts[0].chips.map(c => c.text), 2)} with conditions`
+      : `${cond.length} rules with conditions`) : "",
+    adv.length ? `${adv.length} advanced rule${adv.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
+}
+
+// -- the title and text filters in words. The watchlist keeps them as regular expressions; plainrules.py reads each one
+// for the page (settings.rules and /api/rules/*): word chips, a sentence ("Has engineer… · but none of product"), or,
+// when it can't be put in words faithfully, an advanced rule shown by what it finds among the saved jobs. The patterns
+// themselves show only under Advanced, and a rule no one edits is saved exactly as it was written.
+const RULE_KINDS = {
+  titles: { add: "Add a job title", eg: "e.g. Data Engineer",
+    roles: { has: "Has", also: "and one of", not: "but none of" }, out: false,
+    found: "Shows these", near: "Not these, though they share a word", none: "None of your saved jobs' titles match it yet." },
+  exclude_titles: { add: "Add a word to leave out", eg: "e.g. intern, or recruit… for recruiter and recruiting",
+    roles: { has: "Has", also: "and one of", not: "unless it has" }, out: true,
+    found: "Leaves these out", near: "Lets these through, though they share a word", none: "None of your saved jobs' titles have it yet." },
+  exclude_text: { add: "Add words to leave out", eg: "e.g. security clearance",
+    roles: { has: "Mentions", also: "and one of", not: "unless it mentions" }, out: true,
+    found: "Leaves these out", none: "None of your newest saved postings mention it." },
+  flags: { add: "Add words to warn about", eg: "e.g. on-call rotation",
+    roles: { has: "Mentions", also: "and one of", not: "unless it mentions" }, out: false, flag: true,
+    found: "Warns on these", none: "None of your newest saved postings mention it." },
+};
+const RULE_GAPS = { any: "Anything may come between", line: "Anything may come between, on the same line",
+  sentence: "In the same sentence: no full stop between" };
+// A chip's reading as spans: "recruit…" (the word may go on), "senior … engineer" (anything between), "(maybe hands-on)",
+// "(front-end / frontend)" (any one of these); each odd bit says what it means on hover.
+function ruleSegs(segs) {
+  return segs.map(s => {
+    if (s.k === "w") return s.sep ? h("span", { class: "rs-sep", title: "Spaces, dashes or dots here may differ" }, s.v) : s.v;
+    if (s.k === "more") return h("span", { class: "rs-more", title: s.need ? "At least one more letter goes here"
+      : "The word may go on (or start earlier) here: recruit… finds recruiter and recruiting" }, "…");
+    if (s.k === "gap") return s.within === "sentence"
+      ? [" ", h("span", { class: "rs-gap s", title: RULE_GAPS.sentence }, s.v), " "]
+      : [s.left === "spaced" ? " " : "", h("span", { class: "rs-gap", title: RULE_GAPS[s.within] || RULE_GAPS.any }, "…"),
+        s.right === "spaced" ? " " : ""];
+    if (s.k === "or") return h("span", { class: "rs-or", title: "Any one of these" }, segs.length === 1 ? s.v : `(${s.v})`);
+    const v = s.v;  // "opt": "(relevant )?" keeps its space outside the brackets
+    return [v[0] === " " ? " " : "", h("span", { class: "rs-opt", title: "This may be there or not" }, `(maybe ${v.trim()})`),
+      v[v.length - 1] === " " ? " " : ""];
+  });
+}
+function ruleChip(c, onDrop) {
+  return h("span", { class: "rchip", title: c.note || null }, h("span", { class: "rc-t" }, ruleSegs(c.segments)),
+    onDrop ? h("button", { class: "rc-x", type: "button", "aria-label": `Remove ${c.text}`, title: "Remove", onclick: onDrop },
+      icon("x", 11)) : null);
+}
+
+// One of the lists as words: plain words-rules as chips (× takes one out), sentences, named and advanced rules as cards,
+// and a box to add words, matched as written (no escaping). Advanced opens the patterns themselves. kind: a RULE_KINDS
+// key; views: plainrules' readings of the patterns, where the page has them (any missing are asked for). labels: a
+// name for a rule (filters.labels), warnings: a flag's why (filters.flags). Edits report in with a bubbling "change".
+// => {el, values(), labels(), warnings(), add(text), flush(), flash(i)}
+function ruleList(kind, patterns, views, { labels = {}, warnings = {}, readonly = false, code = true } = {}) {
+  const K = RULE_KINDS[kind];
+  const items = (patterns || []).map((p, i) => ({ pattern: p, view: views && views[i] && views[i].pattern === p ? views[i] : null,
+    label: labels[p] || "", warning: warnings[p] || "", open: false }));
+  const el = h("div", { class: "rl" + (readonly ? " ro" : ""), "data-list": kind });
+  const cloud = h("div", { class: "rl-chips" }), cards = h("div", { class: "rl-cards" });
+  const msg = h("div", { class: "rl-msg small", role: "status" });
+  const say = (text, bad) => { msg.textContent = text || ""; msg.className = "rl-msg small" + (bad ? " error" : " muted"); };
+  const told = () => el.dispatchEvent(new Event("change", { bubbles: true }));
+  const quiet = node => { for (const t of ["input", "change"]) node.addEventListener(t, e => e.stopPropagation()); return node; };
+  const reread = async its => {
+    if (!its.length) return;
+    try {
+      const r = await api("/api/rules/view", { kind, patterns: its.map(it => it.pattern) });
+      its.forEach((it, i) => { if (r.rules[i].pattern === it.pattern) it.view = r.rules[i]; });
+    } catch (e) { say(e.message, true); }
+    draw();
+  };
+  const edit = (it, pattern) => {  // one rule changed by a chip: its name goes with it
+    if (pattern === null) items.splice(items.indexOf(it), 1);
+    else { it.pattern = pattern; it.view = null; reread([it]); }
+    draw(); told();
+  };
+  const examples = async (it, box) => {
+    const ex = (head, list, out) => h("div", { class: "rx " + (out ? "out" : "in") },
+      h("div", { class: "rx-h" }, icon(K.flag ? "flag" : out ? "x" : "check", 12), head),
+      h("ul", {}, list.map(x => h("li", {}, h("b", {}, x.title), x.said ? h("div", { class: "muted small" }, x.said) : null))));
+    fill(box, h("div", { class: "muted small" }, busyNote("Looking through your saved jobs…")));
+    try {
+      const r = await api("/api/rules/examples", { kind, pattern: it.pattern });
+      fill(box, r.found.length ? ex(`${K.found} (${r.found_n.toLocaleString()} of ${r.scanned.toLocaleString()})`, r.found, K.out)
+        : h("p", { class: "muted small" }, r.scanned ? K.none : "No saved jobs to look through yet."),
+        r.near && r.near.length && K.near ? ex(K.near, r.near, !K.out) : null);
+    } catch (e) { fill(box, h("p", { class: "error small" }, e.message)); }
+  };
+  // a word added beside a part's words ("+" on a sentence card)
+  const plus = (it, part) => {
+    const box = quiet(h("input", { type: "text", class: "rc-plus-in", placeholder: "a word", "aria-label": "Add a word here" }));
+    const btn = h("button", { class: "rc-plus", type: "button", title: "Add a word here", "aria-label": "Add a word here",
+      onclick: () => { btn.replaceWith(box); box.focus(); } }, icon("plus", 11));
+    box.addEventListener("keydown", async e => {
+      if (e.key === "Escape") { e.stopPropagation(); box.replaceWith(btn); btn.focus(); return; }
+      if (e.key !== "Enter") return;
+      e.preventDefault(); e.stopPropagation();
+      try {
+        const r = await api("/api/rules/add", { kind, pattern: it.pattern, at: part.add_at, text: box.value });
+        it.pattern = r.pattern; it.view = r.rule; draw(); told();
+      } catch (x) { say(x.message, true); }
+    });
+    return btn;
+  };
+  const card = (it, i) => {
+    const v = it.view, adv = v && v.kind === "advanced";
+    const c = h("div", { class: "rcard " + (v ? v.kind : "wait") + (v && v.error ? " bad" : ""), "data-rule": i });
+    const name = K.flag ? "warning" : "label";
+    const head = readonly && !it[name] && !adv ? null : h("div", { class: "rc-head" },
+      icon(K.flag ? "flag" : adv ? "sliders" : v && v.kind === "sentence" ? "layers" : "note", 14),
+      readonly ? h("b", { class: "rc-name" }, it[name] || "An advanced rule")
+      : h("input", { class: "rc-name", type: "text", value: it[name], maxlength: 80,
+        placeholder: K.flag ? "Why it matters, e.g. clearance" : adv ? "Name it, e.g. what it's for" : "Name it (optional)",
+        "aria-label": K.flag ? "Why it matters" : "The rule's name", oninput: e => { it[name] = e.target.value; } }),
+      readonly ? null : h("button", { class: "rc-act", type: "button", title: "Examples from your saved jobs", "aria-label": "Examples",
+        "aria-pressed": String(it.open), onclick: () => { it.open = !it.open; draw(); } }, icon("eye", 13)),
+      readonly ? null : h("button", { class: "rc-act", type: "button", title: "Remove this rule", "aria-label": "Remove this rule",
+        onclick: () => { items.splice(items.indexOf(it), 1); draw(); told(); } }, icon("x", 13)));
+    let body;
+    if (!v) body = h("div", { class: "muted small" }, busyNote("Reading…"));
+    else if (v.error) body = h("p", { class: "small error" }, `This pattern doesn't work: ${v.error}. Fix it under Advanced.`);
+    else if (adv) body = h("div", { class: "rc-adv" }, h("p", { class: "small" }, `More than words can say faithfully: it ${v.why}. `,
+      readonly ? "" : "What it does to your saved jobs is below; change it under Advanced."),
+      v.words && v.words.length ? h("div", { class: "rc-about" }, h("span", { class: "muted small" }, "Written with"),
+        v.words.slice(0, 10).map(w => h("span", { class: "chip pw" }, w))) : null);
+    else body = v.parts.map(p => h("div", { class: "rc-part " + p.role },
+      v.parts.length > 1 || kind !== "titles" ? h("span", { class: "rc-role" }, K.roles[p.role]) : null,
+      p.chips.map(ch => ruleChip(ch, readonly ? null : () => edit(it, ch.drop))),
+      !readonly && p.add_at !== null && p.add_at !== undefined ? plus(it, p) : null));
+    const show = it.open || (adv && !readonly);
+    if (show && it.exFor !== it.pattern) {  // asked once a pattern: a redraw shows the same ones
+      it.exFor = it.pattern; it.ex = h("div", { class: "rc-ex" });
+      examples(it, it.ex);
+    }
+    fill(c, head, body, show ? it.ex : null);
+    return c;
+  };
+  const draw = () => {
+    const chips = [], other = [];
+    items.forEach((it, i) => (it.view && it.view.kind === "words" && !it.label && !K.flag ? chips : other).push(i));
+    fill(cloud, chips.flatMap(i => items[i].view.parts[0].chips.map(ch => {
+      const chip = ruleChip(ch, readonly ? null : () => edit(items[i], ch.drop));
+      chip.dataset.rule = i;
+      return chip;
+    })), readonly && !items.length ? h("span", { class: "muted small" }, "none") : null);
+    cloud.hidden = !cloud.childElementCount && !readonly;
+    fill(cards, other.map(i => card(items[i], i)));
+  };
+  const addBox = quiet(h("input", { type: "text", placeholder: K.eg, "aria-label": K.add }));
+  const add = async text => {
+    text = String(text || "").trim();
+    if (!text) return false;
+    try {
+      const r = await api("/api/rules/add", { kind, text });
+      const at = items.findIndex(x => x.pattern === r.pattern);
+      if (at >= 0) { flash(at, true); say("Already in the list."); return false; }
+      items.push({ pattern: r.pattern, view: r.rule, label: "", warning: K.flag ? text : "", open: false });
+      draw(); told(); flash(items.length - 1, true); say("");
+      return true;
+    } catch (e) { say(e.message, true); return false; }
+  };
+  const addNow = async () => { if (await add(addBox.value)) { addBox.value = ""; addBox.focus(); } };
+  addBox.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); e.stopPropagation(); addNow(); }
+  });
+  const flash = (i, scroll = false) => {  // lights a rule's chips or card for a moment
+    for (const n of el.querySelectorAll(`[data-rule="${i}"]`)) {
+      n.classList.remove("flash"); void n.offsetWidth; n.classList.add("flash");
+      if (scroll) n.scrollIntoView({ block: "nearest" });
+    }
+  };
+  draw();
+  reread(items.filter(it => !it.view));
+  fill(el, cloud, cards, readonly ? null : h("div", { class: "rl-add" }, icon("plus", 14), addBox,
+    h("button", { class: "btn", type: "button", onclick: addNow }, "Add"),
+    code && h("button", { class: "btn ghost rl-adv", type: "button", title: "The rules as regular expressions, for the technically minded",
+      onclick: e => openRuleCode(kind, items, e.currentTarget, next => { items.splice(0, items.length, ...next); draw(); told(); }) },
+      icon("sliders", 13), "Advanced")), readonly ? null : msg);
+  const named = key => {
+    const out = Object.fromEntries(items.filter(it => it[key].trim()).map(it => [it.pattern, it[key].trim()]));
+    return Object.keys(out).length ? out : null;
+  };
+  return { el, values: () => items.map(it => it.pattern), labels: () => named("label"),
+    warnings: () => {
+      const out = Object.fromEntries(items.map(it => [it.pattern, it.warning.trim() || "check this"]));
+      return Object.keys(out).length ? out : null;
+    },
+    add, flash,
+    // words typed in the add box but not added yet are added now (a save picks them up)
+    flush: async () => { if (addBox.value.trim() && await add(addBox.value)) addBox.value = ""; } };
+}
+
+// Advanced: a list's rules as the regular expressions the watchlist keeps, each with its reading beside it, in a large
+// dialog. A row left as it was keeps the pattern exactly as written; a changed one is checked before it's taken.
+function openRuleCode(kind, items, from, apply) {
+  const shade = h("div", { class: "overlay story-shade", style: "display:flex", onclick: e => { if (e.target === shade) close(); } });
+  const box = h("div", { class: "dialog story-dialog rcode-dialog", role: "dialog", "aria-modal": "true", tabindex: "-1",
+    "aria-label": "Rules as patterns" });
+  const close = () => {
+    shade.remove(); document.removeEventListener("keydown", keys, true);
+    if (from && from.isConnected) from.focus({ preventScroll: true });
+  };
+  const keys = e => {
+    if (topDialog() !== shade) return;
+    if (e.key === "Escape") { e.stopImmediatePropagation(); close(); } else if (e.key === "Tab") trapTab(box, e);
+  };
+  const rows = h("div", { class: "rcode-rows" }), err = h("p", { class: "small error", role: "alert" });
+  const row = it => {
+    const area = h("textarea", { class: "rcode-p", rows: 1, spellcheck: "false", "aria-label": "Pattern" });
+    area.value = it ? it.pattern : "";
+    const said = h("div", { class: "rcode-said small muted" }, it && it.view ? it.view.text : "a new rule");
+    const r = h("div", { class: "rcode-row" }, area,
+      h("button", { class: "rc-act", type: "button", title: "Remove", "aria-label": "Remove this pattern",
+        onclick: () => r.remove() }, icon("x", 13)), said);
+    r.item = it; r.area = area; r.said = said;
+    return r;
+  };
+  fill(rows, items.map(row));
+  const done = async () => {
+    const list = [...rows.children].filter(r => r.area.value.trim());
+    const fresh = list.filter(r => !r.item || r.area.value !== r.item.pattern);
+    fill(err);
+    try {
+      const r = fresh.length ? await api("/api/rules/view", { kind, patterns: fresh.map(x => x.area.value.trim()) }) : { rules: [] };
+      let bad = false;
+      fresh.forEach((x, i) => {
+        const v = r.rules[i];
+        x.said.textContent = v.error ? `Doesn't work: ${v.error}` : v.text;
+        x.said.className = "rcode-said small " + (v.error ? "error" : "muted");
+        x.view = v; bad = bad || !!v.error;
+      });
+      if (bad) { err.textContent = "Fix the patterns marked in red first."; return; }
+      apply(list.map(x => fresh.includes(x)
+        ? { pattern: x.area.value.trim(), view: x.view, label: x.item ? x.item.label : "", warning: x.item ? x.item.warning : "", open: false }
+        : x.item));
+      close();
+    } catch (e) { err.textContent = e.message; }
+  };
+  box.append(h("div", { class: "sd-head" }, icon("sliders", 18), h("h2", {}, `Advanced: ${RULE_KINDS[kind].add.replace(/^Add (a |an )?/, "")} as patterns`),
+    closeButton(close)),
+    h("div", { class: "sd-body" },
+      h("p", { class: "small muted" }, "Each rule is a regular expression, matched ignoring case. A row you don't touch is " +
+        "kept exactly as it is written; the plain reading under each one is what the page shows."),
+      rows, err,
+      h("div", { class: "row rcode-foot" },
+        h("button", { class: "btn", type: "button", onclick: () => { const r = row(null); rows.append(r); r.area.focus(); } },
+          icon("plus", 13), "Add a pattern"),
+        h("span", { style: "flex:1" }),
+        h("button", { class: "btn ghost", type: "button", onclick: close }, "Cancel"),
+        h("button", { class: "btn primary", type: "button", onclick: done }, icon("check", 13), "Use these"))));
+  document.addEventListener("keydown", keys, true);
+  shade.append(box);
+  document.body.append(shade);
+  box.focus();
+}
+
+// "Try a job title": whether a job with that title shows, with the plain reason, and the rule that decides it lit up.
+// getFilters() gives the titles and words to leave out as they stand in the editors, saved or not.
+function ruleTry(getFilters, lists) {
+  const input = h("input", { type: "text", placeholder: "Try a job title, e.g. Senior Data Engineer", "aria-label": "Try a job title" });
+  const out = h("div", { class: "rt-out small", role: "status", "aria-live": "polite" });
+  let timer = 0, seq = 0;
+  const run = async () => {
+    const title = input.value.trim(), n = ++seq;
+    if (!title) return fill(out);
+    try {
+      const r = await api("/api/rules/try", { title, filters: getFilters() });
+      if (n !== seq) return;
+      fill(out, h("span", { class: "rt-v " + (r.shown ? "yes" : "no") }, icon(r.shown ? "check" : "x", 12), r.shown ? "Shown" : "Left out"),
+        h("span", {}, r.why.replace(/^(Shown|Left out): /, "")));
+      if (r.rule && lists[r.rule.list]) lists[r.rule.list].flash(r.rule.index);
+    } catch (e) { if (n === seq) fill(out, h("span", { class: "error" }, e.message)); }
+  };
+  input.addEventListener("input", e => { e.stopPropagation(); clearTimeout(timer); timer = setTimeout(run, 350); });
+  input.addEventListener("change", e => e.stopPropagation());
+  input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); clearTimeout(timer); run(); } });
+  return h("div", { class: "rtry" }, h("div", { class: "rt-in" }, icon("search", 14), input), out,
+    h("div", { class: "help" }, "Checks the title alone; on Today a posting's text is checked against what it mustn't mention too."));
 }
 
 // Why a job was hidden, as rejection() in filters.py names it, and which part of the bar changes that filter.
@@ -11812,11 +12073,12 @@ function filterBar(hidden) {
     return bar;
   }
   const pays = payWords(f), places = placeWords(f);
-  const part = (patterns, most) => ({ v: readable(patterns, most), full: readable(patterns, Infinity) });
+  const rules = settings.rules || {}, labels = f.labels || {};
+  const part = (kind, most) => ({ v: readable(rules[kind], most, labels), full: readable(rules[kind], Infinity, labels) });
   const parts = [
-    ["titles", "Titles", (f.titles || []).length ? part(f.titles, 3) : { v: "any title" }],
-    (f.exclude_titles || []).length ? ["exclude", "Not", part(f.exclude_titles, 4)] : null,
-    (f.exclude_text || []).length ? ["exclude_text", "Not in text", part(f.exclude_text, 3)] : null,
+    ["titles", "Titles", (f.titles || []).length ? part("titles", 3) : { v: "any title" }],
+    (f.exclude_titles || []).length ? ["exclude", "Not", part("exclude_titles", 4)] : null,
+    (f.exclude_text || []).length ? ["exclude_text", "Not in text", part("exclude_text", 3)] : null,
     (f.exclude_companies || []).length
       ? ["companies", "Not from", { v: some(f.exclude_companies, 3), full: f.exclude_companies.join(", ") }] : null,
     ["places", "Places", places.length ? { v: some(places, 4), full: places.join(", ") } : { v: "anywhere" }],
@@ -11836,23 +12098,19 @@ function redrawFilterBar() {
   if (fbarBar && fbarBar.isConnected) fbarBar.replaceWith(filterBar(fbarHidden));
 }
 
-// A filter's patterns as words, for the dialog: each group of patterns that share a "without" is a row of word chips
-// ("engineer", "architect"), then "without" and its chips; a pattern that is more than words stays whole in a code chip.
-function patternView(patterns) {
-  const { groups, odd } = readableGroups(patterns);
-  return h("div", { class: "fs-pats" }, groups.map(g => h("div", { class: "fs-group" },
-    g.words.map(w => h("span", { class: "chip pw" }, w)),
-    g.without.length ? [h("span", { class: "fs-without" }, "without"), g.without.map(w => h("span", { class: "chip pw no" }, w))] : null)),
-    odd.map(p => h("code", { class: "pcode", title: "A pattern that is more than words: shown as it is written" }, p)));
+// A title or text filter list as words, for the dialog: the same chips and cards as the editors, without their controls.
+function patternView(kind) {
+  const f = settings.filters || {};
+  return ruleList(kind, f[kind] || [], (settings.rules || {})[kind], { labels: f.labels || {}, readonly: true }).el;
 }
 const listView = items => h("div", { class: "fs-group" }, items.map(w => h("span", { class: "chip pw" }, w)));
 
 // What one part of the filters says, in plain words, for the dialog: [label, element] rows.
 const FILTER_PARTS = [
   ["titles", "Titles", "briefcase", f => [
-    ["Looks for", (f.titles || []).length ? patternView(f.titles) : h("span", { class: "muted" }, "any title")],
-    (f.exclude_titles || []).length ? ["Leaves out titles with", patternView(f.exclude_titles)] : null,
-    (f.exclude_text || []).length ? ["Leaves out postings that mention", patternView(f.exclude_text)] : null]],
+    ["Looks for", (f.titles || []).length ? patternView("titles") : h("span", { class: "muted" }, "any title")],
+    (f.exclude_titles || []).length ? ["Leaves out titles with", patternView("exclude_titles")] : null,
+    (f.exclude_text || []).length ? ["Leaves out postings that mention", patternView("exclude_text")] : null]],
   ["companies", "Companies left out", "building", f => [
     [null, (f.exclude_companies || []).length ? listView(f.exclude_companies) : h("span", { class: "muted" }, "none")]]],
   ["places", "Places", "pin", f => [
@@ -11868,6 +12126,7 @@ const FILTER_PART_OF = { exclude: "titles", exclude_text: "titles" };
 // with them. The same settings, and the same save, as Settings > Your search.
 async function saveFilterPart(group, inp) {
   const before = settings.filters || {};
+  if (group === "titles") await flushRules(inp);
   await api("/api/settings", { filters: mergeFilters(before, filterValues(inp), FILTER_GROUPS[group].keys) });
   settings = await api("/api/settings");
   toast("Filters saved. Today shows what they match now.", async () => {
@@ -11945,8 +12204,10 @@ function openFilters(which) {
   shade.append(box);
   document.body.append(shade);
   draw();
-  const fields = editing ? [...box.querySelectorAll(`[data-part=${editing}] textarea, [data-part=${editing}] input`)] : [];
-  (fields[{ exclude: 1, exclude_text: 2 }[which] || 0] || box).focus();
+  const list = { exclude: "exclude_titles", exclude_text: "exclude_text" }[which] || "titles";
+  const field = editing && (box.querySelector(`[data-part=${editing}] [data-list=${list}] .rl-add input`) ||
+    box.querySelector(`[data-part=${editing}] textarea, [data-part=${editing}] input`));
+  (field || box).focus();
 }
 
 // "38 roles hidden by your filters: 20 title · 9 place · 5 pay", each a way to peek at those jobs.
@@ -13032,8 +13293,7 @@ function onboardAbout(ctx) {
 // only when a model can run (/api/onboarding); the suggestions are clearly marked and nothing is added until clicked.
 function onboardJobs(ctx) {
   const s = settings, f = s.filters || {}, places0 = f.locations || [], pal = obPal(1);
-  const titles = areaInput(f.titles, "Registered Nurse\nProduct Manager");
-  titles.rows = 4;
+  const titles = ruleList("titles", f.titles || [], (s.rules || {}).titles, { labels: f.labels || {}, code: false });
   const places = areaInput(places0.filter(l => l.toLowerCase() !== "remote"), "Boulder, CO\nDenver");
   places.rows = 3;
   places.setAttribute("aria-label", "Where: a city or state a line");
@@ -13055,10 +13315,7 @@ function onboardJobs(ctx) {
   const chips = (title, list, add) => h("div", { class: "ob-sub" }, h("span", { class: "ob-sub-label" }, icon("sparkle", 13), title),
     h("div", { class: "ob-chips" }, list.map(t => h("button", { class: "ob-chip", type: "button", "aria-pressed": "false",
       onclick: e => { add(t); e.currentTarget.setAttribute("aria-pressed", "true"); } }, h("span", {}, t)))));
-  const addTitle = t => {
-    if (!unlines(titles.value).includes(t)) titles.value = lines([...unlines(titles.value), t]);
-    changed(titles);
-  };
+  const addTitle = t => titles.add(t);
   const draw = o => {
     if (!o.ready) return fill(ideas, o.why ? h("p", { class: "ob-note" }, `Title ideas need a model: ${o.why}`) : null);
     const ask = h("button", { class: "btn", type: "button" }, icon("sparkle", 14), "Suggest titles from my resume");
@@ -13083,8 +13340,8 @@ function onboardJobs(ctx) {
     obIntro("The jobs you want", "What should jobwatch look for? Rough is fine: you can sharpen it any time."),
     h("div", { class: "ob-grid" },
       obCard(pal, { ic: "target", ac: "var(--accent)", title: "Job titles",
-        why: "One a line. A job matches when its title has the words, in any order.", cheer: "Good. I'll look for those." },
-        h("div", { class: "ob-stack" }, titles, ideas), () => !!titles.value.trim()),
+        why: "Type one and press Enter. A job matches when its title has the words, in any order.", cheer: "Good. I'll look for those." },
+        h("div", { class: "ob-stack" }, titles.el, ideas), () => titles.values().length > 0),
       obCard(pal, { ic: "pin", ac: "var(--good)", title: "How do you want to work?",
         why: "Remote, near you, or either.", cheer: "Okay. I'll keep to that." },
         h("div", { class: "ob-stack" }, howCtl.el, placesBox, countryBox), () => howSaid),
@@ -13093,7 +13350,8 @@ function onboardJobs(ctx) {
         cheer: "Noted. A guide, not a rule." }, target, () => !!target.value.trim())),
     onboardActions(ctx, async () => {
       const locations = workLocations(how, placeLines(places.value));
-      const body = { filters: mergeFilters(f, { titles: unlines(titles.value), locations, remote_country: country.value() }),
+      await titles.flush();
+      const body = { filters: mergeFilters(f, { titles: titles.values(), locations, remote_country: country.value() }),
         pay: merged(s.pay, targetValues(target.value)) };
       if (keywords.size) body.keywords = { ...(s.keywords || {}), ...Object.fromEntries([...keywords].map(k => [k, 1])) };
       await api("/api/settings", body);
@@ -18578,25 +18836,11 @@ function renderSettings() {
     (hit, typed) => { companies.push({ source: hit.source, board: hit.board, name: hit.name || typed }); drawCompanies(); });
 
   const inp = filterInputs(f);
-  const { titles, exclude, locations, country, minPay, requirePay, maxAge } = inp;
+  const { locations, country, minPay, requirePay, maxAge } = inp;
   const departments = areaInput(f.exclude_departments, "sales\nrecruiting");
 
-  // filters.flags: not filters, warnings on queued jobs whose posting says this (a pattern and why it matters)
-  const flagRows = h("div", {});
-  const addFlag = (pattern = "", why = "") => {
-    const p = textInput(pattern, "e.g. active (TS|top secret)"), w = textInput(why, "e.g. clearance");
-    const row = h("div", { class: "kw flag" }, p, w, h("button", { class: "btn", onclick: () => row.remove() }, "✕"));
-    flagRows.append(row);
-  };
-  Object.entries(f.flags || {}).forEach(([p, w]) => addFlag(p, w));
-  const flagValues = () => {
-    const out = {};
-    for (const row of flagRows.children) {
-      const [p, w] = row.querySelectorAll("input");
-      if (p.value.trim()) out[p.value.trim()] = w.value.trim() || "check this";
-    }
-    return Object.keys(out).length ? out : null;
-  };
+  // filters.flags: not filters, warnings on queued jobs whose posting says this (words, and why it matters)
+  const flags = ruleList("flags", Object.keys(f.flags || {}), (s.rules || {}).flags, { warnings: f.flags || {} });
 
   // Keywords, several to a row: the word, how much it matters (kwWeight) and ✕. Enter in a word starts the next one.
   const kwRows = h("div", { class: "kws" });
@@ -18707,8 +18951,9 @@ function renderSettings() {
       const word = row.querySelector("input");
       if (word.value.trim()) keywords[word.value.trim()] = Number(row.querySelector(".kww").dataset.value);
     }
+    await Promise.all([flushRules(inp), flags.flush()]);
     const filters = mergeFilters(f, { ...filterValues(inp), exclude_departments: unlines(departments.value),
-      flags: flagValues() });
+      flags: flags.warnings() });
     // theme and width save on their own
     const shown = settings.display || {};
     const display = merged(settings.display, {
@@ -18745,10 +18990,13 @@ function renderSettings() {
 
   const filtersCard = setCard("filters", "What you're looking for", "a job must pass these to show",
     h("div", { class: "fields" },
-      field("Job titles", titles, "One per line; a title must have one's words, in any order (in \"quotes\": as written)."),
-      field("Leave out titles with", exclude, "One per line."),
-      field("Leave out postings that mention", inp.excludeText,
-        "One per line, matched in the whole posting; jobs listed without their text still show."),
+      field("Job titles", inp.titles.el, "A job shows when its title has one of these. Plain words match in any order; " +
+        "“quotes” keep them in order. A card is a rule with conditions; Advanced shows the rules as patterns.", "wide"),
+      field("Leave out titles with", inp.exclude.el, "Whole words: “intern” leaves out Intern, not Internal Tools. " +
+        "End a word with … for its endings (recruit… is recruiter and recruiting).", "wide"),
+      field("Leave out postings that mention", inp.excludeText.el,
+        "Matched in the whole posting, as whole words; jobs listed without their text still show.", "wide"),
+      field("Try a job title", inp.tryBox, "Whether a job with this title would show, and the rule that decides it.", "wide"),
       field("Leave out companies", inp.excludeCompanies,
         "One per line, by name. A lasting rule for companies you never want: their jobs aren't shown, scored, notified " +
         "or put in digests (their boards are still checked). To only hide one from Today, untick it in Today's Companies list."),
@@ -18764,8 +19012,8 @@ function renderSettings() {
       field("Posted within (days)", maxAge, "Older postings are left out."),
       field("Minimum fit score", h("div", { class: "fitrange" }, inp.minFit, inp.fitOut),
         "Hides jobs scored below it; jobs not scored yet still show."),
-      field("Warnings", h("div", {}, flagRows, h("button", { class: "btn", onclick: () => addFlag() }, "Add warning")),
-        "Not filters: a queued job whose posting says this (a pattern) is flagged, with why it matters.", "wide")));
+      field("Warnings", flags.el,
+        "Not filters: a queued job whose posting says this is flagged, with why it matters (the name on each card).", "wide")));
   filtersCard.classList.add("full");
 
   const cards = [

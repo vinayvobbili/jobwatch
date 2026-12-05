@@ -20,7 +20,8 @@ at 2x, named for the slides that use them (today.png, chat.png, prep.png, ...).
 sheet for each size, and reports a header whose headline runs into the bubble or whose mascot is out of place.
 
 --onboarding takes the first run's four steps (point -c at `scripts/demo/seed.py --fresh`'s watchlist), --width wide
-and --width full at those page widths too.
+and --width full at those page widths too. --filters takes the title and text filters in words (Settings' card and
+Today's Filters dialog), with --width the same way.
 
 --brief presses Play brief on Today and takes it being read, by the voice this computer gives it.
 
@@ -418,6 +419,47 @@ def onboarding(config: Path, out: Path, themes=("light", "dark"), sizes=("deskto
     print(f"Wrote the first run's screenshots to {out}")
 
 
+LOOK_JS = "([t, w]) => { document.documentElement.dataset.theme = t; document.documentElement.dataset.width = w; }"
+
+
+def filters(config: Path, out: Path, themes=("light", "dark"), sizes=("desktop",), widths=("standard",)):
+    """The title and text filters in words: Settings' "What you're looking for" card (filters-settings-...png, with a
+    title tried and an advanced rule's examples in) and Today's Filters dialog (filters-dialog-...png), in each theme,
+    size and page width. A script error is printed."""
+    out.mkdir(parents=True, exist_ok=True)
+    folder = config.expanduser().resolve().parent
+    with serving(config) as url, sync_playwright() as p:
+        browser = p.chromium.launch()
+        for theme in themes:
+            for size in sizes:
+                w, h = SIZES[size]
+                page = browser.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
+                errors = []
+                page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+                for width in widths:
+                    tail = f"{theme}-{size}" + ("" if width == "standard" else f"-{width}")
+                    page.set_viewport_size({"width": w, "height": 2800})  # the card whole, under the sticky header
+                    open_tab(page, url, "settings/search")
+                    page.evaluate(LOOK_JS, [theme, width])
+                    card = page.locator("#set-filters")
+                    card.get_by_label("Try a job title").fill("Platform Engineer Intern")
+                    page.wait_for_load_state("networkidle")
+                    page.wait_for_timeout(900)
+                    hide_folder(page, folder)
+                    card.screenshot(path=out / f"filters-settings-{tail}.png")
+                    page.set_viewport_size({"width": w, "height": h})
+                    open_tab(page, url, "today")
+                    page.evaluate(LOOK_JS, [theme, width])
+                    page.locator(".fbar .fbtn").click()
+                    page.wait_for_timeout(600)
+                    page.locator(".filters-dialog").screenshot(path=out / f"filters-dialog-{tail}.png")
+                for e in errors:
+                    print(f"{theme}/{size}: page error: {e}")
+                page.close()
+        browser.close()
+    print(f"Wrote the filters' screenshots to {out}")
+
+
 BRIEF = ".card.brief"
 HEARD_WITHIN = 200_000  # ms: the voice being made (a first download included), then the brief read to its end
 
@@ -639,8 +681,10 @@ def main():
                     "computer's voice (brief-THEME.png), the first one played to its end")
     ap.add_argument("--onboarding", action="store_true", help="the first run's four steps, whole pages "
                     "(onboarding-STEP-THEME-SIZE.png; sizes: desktop unless given), from a --fresh demo watchlist")
+    ap.add_argument("--filters", action="store_true", help="the title and text filters in words: Settings' card and "
+                    "Today's Filters dialog (filters-*-THEME-SIZE.png; sizes: desktop unless given)")
     ap.add_argument("--width", choices=["standard", "wide", "full"], action="append",
-                    help="with --onboarding: the page-width setting to take it at (standard unless given)")
+                    help="with --onboarding or --filters: the page-width setting to take it at (standard unless given)")
     ap.add_argument("--styles", action="store_true", help="Today (or --tab) in each of Settings → UI's styles "
                     "(style-TAB-STYLE-THEME-SIZE.png; sizes: desktop unless given)")
     ap.add_argument("--chat", action="store_true", help="the floating chat panel: greeting, thinking, replied, "
@@ -665,6 +709,9 @@ def main():
     if args.chat:
         return chat_panel(args.config, args.out, tuple(args.theme or ("light", "dark")),
                           tuple(args.size or ("desktop",)), reply)
+    if args.filters:
+        return filters(args.config, args.out, tuple(args.theme or ("light", "dark")),
+                       tuple(args.size or ("desktop",)), tuple(args.width or ("standard",)))
     if args.demo:
         return demo(args.config, args.out, reply)
     sizes = tuple(args.size or ("wide", "desktop"))  # ultrawide and phone only when asked for

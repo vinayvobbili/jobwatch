@@ -1947,6 +1947,8 @@ filters:
   #   Initech: "downgraded 11/1: no new applications or referral asks"
   # flags:                                   # not filters: warnings on queued jobs whose posting says this
   #   "active (TS|top secret)": clearance
+  # labels:                                  # a name for a pattern, shown on its card in Settings
+  #   "^(?!.*sales).*engineer": engineers, not sales
 
 # Companies you say are staffing firms (agencies, a job board that reposts other companies' jobs): by name, case,
 # punctuation and "Inc." aside. Their jobs get a "Staffing firm" tag and the warning to ask for the client's name, rank

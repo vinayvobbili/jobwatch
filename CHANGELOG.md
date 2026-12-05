@@ -20,6 +20,15 @@
   the computer for a Python of its own. A new CI workflow does this on each system.
 - New: the [Claude Desktop guide](docs/guide/claude-desktop.md) says what you need, gives the app's current install
   steps with a drawing of them, and says what the extension doesn't do.
+- New: **the title and text filters read as words, not regular expressions**. Settings > Your search, the Filters
+  dialog, Today's summary and the first run show each rule as word chips (`×` takes one out; `recruit…` for a word that
+  may go on, `(maybe relevant)` for an optional one), and a rule with conditions as a card ("Has director · and one of
+  manager · unless it has engineer…"). Words typed in the box under a list are matched exactly as typed (`C++`, `Sr.`
+  need no escaping) and as whole words. A pattern that can't be put in words faithfully is an advanced rule, shown by
+  what it finds and lets through among your saved jobs, with a name you can give it (`filters.labels`). Try a job
+  title says whether it would show and which rule decides; Advanced opens the patterns themselves in a large dialog.
+  A rule nobody edits is saved exactly as written. The Warnings list works the same way. `jobwatch rules` prints the
+  same reading (`--counts`, `--try`, `--examples`).
 - Fixed: **unticking a company in Today's Companies list only hides it from Today.** It used to add the company to
   **Leave out companies** (`filters.exclude_companies`), so its jobs were no longer scored, notified or put in
   digests. The ticks are now `display.today_hidden`; a line above the list says what is hidden, with **Show all**.

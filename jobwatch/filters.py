@@ -90,6 +90,9 @@ class Filters:
     # regex -> why it matters, found in a posting's text: a warning on queued jobs, not a filter (boilerplate
     # can say "clearance" too). e.g. {"active (?:TS|top secret)": "clearance", "on-?site 5 days": "on-site"}
     flags: dict[str, str] = field(default_factory=dict)
+    # pattern -> a name for it, shown on its card in Settings ("Senior security titles"): for a rule too intricate to
+    # read as words (plainrules.py). Names only: matching never reads them.
+    labels: dict[str, str] = field(default_factory=dict)
     # company -> a note shown as a warning on its jobs, by name like exclude_companies:
     # {"Initech": "downgraded 11/1: no new applications or referral asks"}
     company_notes: dict[str, str] = field(default_factory=dict)
@@ -117,6 +120,9 @@ class Filters:
         d = _unbool(d)
         if not isinstance(d.get("flags") or {}, dict):
             raise ValueError("filters.flags maps a pattern to why it matters, e.g. {'TS/SCI': clearance}")
+        if not isinstance(d.get("labels") or {}, dict):
+            raise ValueError("filters.labels maps a pattern to a name for it, e.g. {'^(?!.*sales).*engineer': "
+                             "'engineers, not sales'}")
         if not isinstance(d.get("company_notes") or {}, dict):
             raise ValueError("filters.company_notes maps a company to a note, e.g. {'Initech': 'no referral asks'}")
         # A pattern that doesn't compile ("c++") is refused when saved, rather than breaking every digest later.

@@ -81,6 +81,7 @@ from . import (
     pagecard,
     pagetrim,
     paysources,
+    plainrules,
     portals,
     posteddates,
     prep,
@@ -1002,6 +1003,58 @@ def cmd_title_order(args, cfg, store):
     c = titleorder.compare(cfg, store.iter_jobs(tuple(args.status) if args.status else None), titles=args.titles,
                            skip=tuple(args.skip or ()))
     print(json.dumps(c.to_dict(), indent=2) if args.format == "json" else titleorder.text(c, args.shown))
+
+
+RULE_LISTS = {"titles": "Job titles", "exclude_titles": "Leave out titles with",
+              "exclude_text": "Leave out postings that mention", "flags": "Warnings"}
+
+
+def cmd_rules(args):
+    """`rules`: the title and text filters in plain words, as Settings shows them (plainrules.py). --counts says only
+    how each list reads, --try puts a title through them, --examples adds what each rule finds in the saved jobs.
+    Read-only."""
+    cfg = config.load(args.config)
+    f = cfg.filters
+    filters = {"titles": f.titles, "exclude_titles": f.exclude_titles, "exclude_text": f.exclude_text,
+               "flags": f.flags}
+    if args.try_title:
+        r = plainrules.try_title(filters, args.try_title)
+        print(json.dumps(r, indent=2, ensure_ascii=False) if args.format == "json" else r["why"])
+        return
+    if args.counts:
+        c = plainrules.counts(filters)
+        if args.format == "json":
+            print(json.dumps(c, indent=2))
+            return
+        for k, n in c.items():
+            print(f"{RULE_LISTS[k]}: {n['rules']} rules; {n['chips']} words as chips, {n['sentences']} sentences, "
+                  f"{n['advanced']} advanced")
+        return
+    views = plainrules.views(filters)
+    if args.examples:
+        if not Path(cfg.state).expanduser().is_file():
+            raise ValueError(f"no jobs tracked yet: {cfg.state} doesn't exist")
+        store = Store(cfg.state, read_only=True)
+        try:
+            titles, postings = plainrules.saved(store)
+        finally:
+            store.close()
+        for k, vs in views.items():
+            for v in vs:
+                v["examples"] = plainrules.examples(v["pattern"], k, titles, postings)
+    if args.format == "json":
+        print(json.dumps(views, indent=2, ensure_ascii=False))
+        return
+    for k, vs in views.items():
+        print(f"{RULE_LISTS[k]}:" + ("" if vs else " none"))
+        for v in vs:
+            name = f"{v['warning']}: " if k == "flags" else f"“{f.labels[v['pattern']]}”: " \
+                if v["pattern"] in f.labels else ""
+            print(f"  - {name}" + (f"advanced rule ({v['why']}): {v['pattern']}" if v["kind"] == "advanced"
+                                   else v["text"]))
+            if ex := v.get("examples"):
+                said = "; ".join(e["title"] for e in ex["found"])
+                print(f"      finds {ex['found_n']} of {ex['scanned']}" + (f": {said}" if said else ""))
 
 
 def cmd_posted_dates(args, cfg, store):
@@ -3810,6 +3863,15 @@ def build_parser() -> argparse.ArgumentParser:
                    "place gaps are never changed")
     p.add_argument("--format", choices=["text", "json"], default="text")
     p.set_defaults(func=cmd_text_gaps)
+
+    p = sub.add_parser("rules", help="the title and text filters in plain words, as Settings shows them: words, "
+                       "sentences, and the advanced rules it can't put in words. Read-only")
+    p.add_argument("--counts", action="store_true", help="only how each list reads: how many words, sentences and "
+                   "advanced rules (says nothing of what they are)")
+    p.add_argument("--try", dest="try_title", metavar="TITLE", help="whether a job with this title would show, and why")
+    p.add_argument("--examples", action="store_true", help="add what each rule finds in the saved jobs")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.set_defaults(func=cmd_rules, needs_config=False)
 
     p = sub.add_parser("title-order", help="compare title matching as written with matching a title's words in any "
                        "order, on the open jobs already stored: how many roles it adds or drops, with their titles. "
