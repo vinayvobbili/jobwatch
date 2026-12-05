@@ -949,7 +949,7 @@ class App:
         bottom = advice.verdict(e, history, said)
         return {"advice": said.to_dict((bottom or {}).get("text", "")) if said else None, "verdict": bottom,
                 # what the score rests on: the Why row shows it when the advice adds nothing to the bottom line
-                "fit_why": ((e.fit or {}).get("summary") or "").strip() or None}
+                "fit_why": advice.fit_why(e.fit, (bottom or {}).get("text", ""))}
 
     # -- endpoints
 

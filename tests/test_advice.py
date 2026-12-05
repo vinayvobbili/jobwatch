@@ -8,7 +8,7 @@ import pytest
 from jobwatch import cli, config
 from jobwatch.advice import Advice, History, advise, explain, verdict
 from jobwatch.models import Job
-from jobwatch.score import resume_id
+from jobwatch.score import brief, resume_id
 from jobwatch.store import Store
 from jobwatch.watch import Entry, save_job
 from jobwatch.web import App
@@ -39,8 +39,10 @@ def test_good_pay_a_strong_fit_and_someone_you_know_say_queue(watchlist):
     store = Store(cfg.state)
     said = advise(cfg, entry(job(low=190000, high=260000, days=1), fit(82), [{"name": "Pat Lee"}]), History(store))
     assert said.action == "queue"
-    assert said.reasons == ["the posted pay goes up to $260K, above your $170K–$240K target", "a strong fit (82/100)",
-                            "you know Pat Lee there: ask for a referral first", "posted yesterday, so it's read early"]
+    # (a strong fit counts, with nothing said for it: the score kept no requirements or summary to say why)
+    assert said.codes == ["pay", "strong_fit", "contact", "fresh"]
+    assert said.said == ["the posted pay goes up to $260K, above your $170K–$240K target",
+                         "you know Pat Lee there: ask for a referral first", "posted yesterday, so it's read early"]
     assert said.line.startswith("Queue: the posted pay goes up to $260K")
     store.close()
 
@@ -63,8 +65,7 @@ def test_two_applications_there_this_week_say_skip_whatever_the_pay(watchlist):
                  applied=(today - timedelta(days=ago)).isoformat())
     said = advise(cfg, entry(job(high=260000), fit(80)), History(store))
     assert said == Advice("skip", ["you've applied to 2 roles at Globex this past week"],
-                          ["the posted pay goes up to $260K, above your $170K–$240K target", "a strong fit (80/100)"],
-                          ["busy"])
+                          ["the posted pay goes up to $260K, above your $170K–$240K target"], ["busy"])
     assert said.line.endswith("this past week (though the posted pay goes up to $260K, above your $170K–$240K target)")
     assert advise(cfg, entry(job(company="Initech", high=260000), fit(70)), History(store)).action == "queue"
     store.close()
@@ -120,19 +121,18 @@ def test_the_bottom_line_says_apply_stretch_hold_or_skip(watchlist):
         "call": "apply", "text": "Queue it: the posted pay goes up to $260K, above your $170K–$240K target."}
     assert call(entry(job(**paid), fit(88, 4, 4), status="queued"))["text"].startswith("Apply: the posted pay")
     assert call(entry(job(**paid), fit(80, 1, 4))) == {  # most must-haves missing: advise says skip
-        "call": "skip", "text": "Skip it: it meets 1 of 4 must-haves."}
+        "call": "skip", "text": "Skip it: most of its must-haves are missing."}
     # Missing must-haves with a strong score: a caveat that agrees with the score, not "a stretch" against it.
     assert call(entry(job(**paid), fit(80, 5, 7))) == {
-        "call": "stretch", "text": "Queue it: a strong score (80/100), but only 5 of 7 must-haves are met, so "
-                                   "check the gaps first."}
+        "call": "stretch", "text": "Queue it, but some must-haves aren't met, so check the gaps first."}
     assert call(entry(job(**paid), fit(84, 7, 10), status="queued"))["text"] == \
-        "Apply: a strong score (84/100), but only 7 of 10 must-haves are met, so check the gaps first."
+        "Apply, but some must-haves aren't met, so check the gaps first."
     # A fair score with missing must-haves: the stretch wording doesn't contradict anything.
     assert call(entry(job(**paid), fit(68, 7, 10))) == {
-        "call": "stretch", "text": "Queue it, but it's a stretch: it meets 7 of 10 must-haves."}
+        "call": "stretch", "text": "Queue it, but it's a stretch: some must-haves aren't met, so check the gaps first."}
     assert call(entry(job(**paid), fit(68, 4, 4), status="queued"))["text"] == \
-        "Apply, but it's a stretch: a fair fit (68/100)."
-    assert call(entry(job(**paid), fit(55, 4, 4)))["text"] == "Skip it: not a close match (55/100)."
+        "Apply, but it's a stretch: check the gaps first."
+    assert call(entry(job(**paid), fit(55, 4, 4)))["text"] == "Skip it: not a close match."
     assert call(entry(job(low=100000, high=150000), fit(90, 4, 4)))["text"] == \
         "Skip it: the posted pay tops out at $150K, under your floor."
     assert call(entry(job())) is None  # no score and nothing to go on
@@ -172,7 +172,7 @@ def test_pay_alone_is_no_reason_to_queue_a_poor_fit(watchlist):
     # The bottom line agrees: a poor fit is a skip however much the job pays.
     e = entry(job(**rich), fit(59, 0, 0))
     assert verdict(e, history, advise(cfg, e, history)) == {
-        "call": "skip", "text": "Skip it: not a close match (59/100)."}
+        "call": "skip", "text": "Skip it: not a close match."}
     store.close()
 
 
@@ -258,8 +258,7 @@ def test_pay_under_the_floor_and_missing_must_haves_say_skip(watchlist):
     assert advise(cfg, entry(job(low=180000, high=230000)), History(store)).reasons == [
         "the posted pay goes up to $230K, within your $170K–$240K target"]
     assert advise(cfg, entry(job()), History(store), {"pending": True}) is None
-    assert advise(cfg, entry(job(), fit(70, met=1, total=4)), History(store)).reasons == [
-        "it meets 1 of 4 must-haves"]
+    assert advise(cfg, entry(job(), fit(70, met=1, total=4)), History(store)).codes == ["must_haves"]
     store.close()
 
 
@@ -336,7 +335,7 @@ def test_a_job_on_site_only_outside_your_places_never_says_queue_whatever_the_pa
         assert fit_ or not call["text"].startswith("Queue it")
     poor = entry(abroad(), fit(40))
     assert verdict(poor, history, advise(cfg, poor, history)) == {
-        "call": "skip", "text": "Skip it: not a close match (40/100)."}
+        "call": "skip", "text": "Skip it: not a close match."}
     store.close()
 
 
@@ -385,7 +384,7 @@ def test_a_stretch_for_the_place_says_the_fit_is_about_skills(watchlist):
     e = entry(abroad(), fit(100, 4, 4))  # on-site over four other cities, office time in the text
     call = verdict(e, history, advise(cfg, e, history))
     assert call["call"] == "stretch"
-    assert call["text"].startswith("Queue it, but the place is the stretch, not the fit (100/100 is about skills): "
+    assert call["text"].startswith("Queue it, but the place is the stretch, not the fit (the score is about skills): "
                                    "on-site in Austin, Texas;")
     fair = entry(abroad(), fit(68, 4, 4))  # a fair fit is itself part of the stretch: no claim that the fit is fine
     said = verdict(fair, history, advise(cfg, fair, history))["text"]
@@ -397,17 +396,35 @@ def test_a_stretch_for_the_place_says_the_fit_is_about_skills(watchlist):
     store.close()
 
 
-def test_a_score_of_100_on_a_posting_with_no_must_haves_is_not_a_perfect_match(watchlist):
-    """A posting whose requirements were all nice-to-haves has 0 must-haves; a 100 there rests on nice-to-haves."""
+def req(text, verdict_="met", kind="must_have", core=False):
+    return {"id": text, "requirement": text, "kind": kind, "core": core, "verdict": verdict_, "evidence": []}
+
+
+def test_a_strong_fit_says_what_it_rests_on_never_the_score_again(watchlist):
+    """The card: Why "A strong fit (96/100)" beside a ring that said 96 already. The line names what the score found
+    met (core requirements first, each cut to its subject), else the scorer's summary, else nothing at all."""
     cfg = cfg_with(watchlist)
     store = Store(cfg.state)
     history = History(store)
-    e = entry(job(days=1), fit(100, 0, 0))
-    said = advise(cfg, e, history)
-    assert said.reasons[0] == ("a high score (100/100), but the posting lists no must-haves, so it rests on "
-                               "nice-to-haves")
-    assert verdict(e, history, said)["text"].startswith("Queue it: a high score (100/100), but the posting lists no")
-    assert "a strong fit (100/100)" in advise(cfg, entry(job(days=1), fit(100, 4, 4)), history).reasons
+    rows = [req("Bachelor's degree in Computer Science"), req("Kubernetes", "not_met", core=True),
+            req("5+ years of experience building Python services, ideally on AWS"),
+            req("Excellent written communication across distributed product and research teams worldwide"),
+            req("Proficiency in Rust or Go", core=True), req("Kafka", kind="nice_to_have")]
+    for total in (4, 0):  # scored by a model that found must-haves, or one that found none
+        scored = brief({**fit(96, 3, total), "summary": "Platform work lines up. Kubernetes isn't shown.",
+                        "requirements": rows})
+        e = entry(job(days=1), scored)
+        said = advise(cfg, e, history)
+        assert said.said[0] == "your resume shows Rust or Go and Python services"
+        assert verdict(e, history, said)["text"] == "Queue it: your resume shows Rust or Go and Python services."
+        assert not any("96" in r or "strong fit" in r or "must-have" in r for r in said.said)
+    summed = entry(job(days=1), brief({**fit(96), "summary": "Platform work lines up. Kubernetes isn't shown."}))
+    assert advise(cfg, summed, history).said == ["Platform work lines up", "posted yesterday, so it's read early"]
+    bare = entry(job(days=1), fit(96))  # nothing kept to say why: the call stands, with no line for it
+    said = advise(cfg, bare, history)
+    assert said.action == "queue" and said.said == ["posted yesterday, so it's read early"]
+    assert verdict(bare, history, said)["text"] == "Queue it: posted yesterday, so it's read early."
+    assert verdict(entry(job(), fit(96)), history, advise(cfg, entry(job(), fit(96)), history))["text"] == "Queue it."
     store.close()
 
 
@@ -430,27 +447,21 @@ def test_a_score_that_comes_in_changes_the_cards_advice_and_bottom_line(watchlis
     now = app.post_advice({"keys": [key, "no:such:key"]})["advice"]
     assert list(now) == [key]
     assert now[key]["advice"] is None  # pay alone is no reason under a fit of 60
-    assert now[key]["verdict"] == {"call": "skip", "text": "Skip it: not a close match (40/100)."}
+    assert now[key]["verdict"] == {"call": "skip", "text": "Skip it: not a close match."}
     store = Store(cfg.state)
     store.set_status([key], "applied")
     store.close()
     assert app.post_advice({"keys": [key]})["advice"][key] == {"advice": None, "verdict": None, "fit_why": None}
 
 
-def test_a_stale_score_advises_like_any_score_and_says_it_is_stale(watchlist):
-    """A score made under an older resume still decides the suggestion and the bottom line; the words add "stale"."""
+def test_a_stale_score_advises_like_any_score(watchlist):
+    """A score made under an older resume still decides the suggestion and the bottom line (its ring says stale)."""
     cfg = cfg_with(watchlist)
     store = Store(cfg.state)
     stale = {**fit(82), "stale": True, "stale_why": "older_resume"}
     said = advise(cfg, entry(job(low=190000, high=260000, days=1), stale), History(store))
-    assert said.action == "queue" and "a strong fit (82/100, stale score)" in said.reasons
-    e = entry(job(days=1), stale)  # no pay to lead with
-    assert verdict(e, History(store), advise(cfg, e, History(store)))["text"] == \
-        "Queue it: a strong fit (82/100, stale score)."
-    skip = "Skip it: not a close match ({})."
-    assert verdict(entry(job(), {**fit(45), "stale": True}), History(store), None)["text"] == \
-        skip.format("45/100, stale score")
-    assert verdict(entry(job(), fit(45)), History(store), None)["text"] == skip.format("45/100")
+    assert said.action == "queue" and "strong_fit" in said.codes
+    assert verdict(entry(job(), {**fit(45), "stale": True}), History(store), None)["call"] == "skip"
     store.close()
 
 
@@ -492,7 +503,7 @@ def test_a_nearby_office_job_on_site_elsewhere_says_why_it_shows_and_to_ask_firs
                                    "Texas: ask if the Denver office is an option.",
         "link": {"city": "Denver", "url": "https://www.linkedin.com/jobs/search/?keywords=Initech&location=Denver"}}
     poor = entry(hybrid, fit(40))  # a poor match is skipped for that, as before
-    assert verdict(poor, history, advise(cfg, poor, history))["text"] == "Skip it: not a close match (40/100)."
+    assert verdict(poor, history, advise(cfg, poor, history))["text"] == "Skip it: not a close match."
     # in one of your places, or at a company without a nearby office elsewhere: nothing to ask
     here = abroad(["Denver, Colorado"], remote=None, description="Python.", company="Initech")
     assert advise(cfg, entry(here, fit(85)), history).action == "queue"
@@ -534,15 +545,21 @@ def test_the_why_row_never_repeats_what_the_bottom_line_says(watchlist):
 
     # a bottom line that doesn't give the reason (a fair fit is a stretch): the Why row keeps it, nothing is lost
     c = card(cfg, entry(job(n=3, company="Umbrella", low=300000, high=390000), fit(70)), history)
-    assert c["verdict"]["text"] == "Queue it, but it's a stretch: a fair fit (70/100)."
+    assert c["verdict"]["text"] == "Queue it, but it's a stretch: check the gaps first."
     assert c["advice"]["rest"]["reasons"] == c["advice"]["reasons"] == [pay]
 
     # one reason in the bottom line, another beside it: only the second is left
-    c = card(cfg, entry(job(n=4, company="Hooli", low=300000, high=390000, days=1), fit(88, 4, 4),
+    c = card(cfg, entry(job(n=4, company="Hooli", low=300000, high=390000, days=1),
+                        {**fit(88, 4, 4), "summary": "Python and RAG line up with the resume."},
                         [{"name": "Pat Lee"}]), history)
     assert c["verdict"]["text"] == f"Queue it: {pay}."
-    assert c["advice"]["rest"]["reasons"][0].startswith("a strong fit (88/100)")
+    assert c["advice"]["rest"]["reasons"][0] == "Python and RAG line up with the resume"
     assert pay not in c["advice"]["rest"]["reasons"]
+
+    # the bottom line gives the summary: the Why row doesn't give it again
+    c = card(cfg, entry(job(n=5, company="Vandelay"), {**fit(88, 4, 4), "summary": "Python lines up. Go doesn't."}),
+             history)
+    assert c["verdict"]["text"] == "Queue it: Python lines up." and c["fit_why"] is None
     store.close()
 
 
@@ -632,7 +649,7 @@ def test_a_remote_tag_the_text_ties_to_offices_says_ask_first_never_a_plain_appl
     note = "tagged remote, but its text ties it to offices in Boulder, Tempe or Madison: confirm Denver works first"
     assert said.reasons == [note]
     assert verdict(e, history, said) == {
-        "call": "stretch", "text": f"Apply, ask first: {note}. The 90/100 is about skills, not the place."}
+        "call": "stretch", "text": f"Apply, ask first: {note}. The score is about skills, not the place."}
     # the text naming one of your places (an office may be yours), or a plain remote posting: no flag
     near = abroad(["Remote"], remote=True, description=TIED.replace("Madison", "Denver"), company="Initech")
     plain = abroad(["Remote"], remote=True, description="Fully remote. We have offices in Boulder and Tempe.")

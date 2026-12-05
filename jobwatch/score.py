@@ -288,14 +288,57 @@ def soft_gaps(fit: dict | None) -> list[str]:
     return out[:SOFT_GAPS]
 
 
+STRENGTHS = 2      # the most strengths a card's line names
+STRENGTH_WORDS = 6  # a requirement still longer than this once cut to its subject isn't named: it wouldn't read short
+# Where a requirement's subject ends ("Python services, ideally on AWS"), and the words around a subject that say
+# nothing of it ("5+ years of experience building ...", "Strong proficiency in ...", "... experience").
+_STRENGTH_END = re.compile(r"[,;:(]|\s(?:such as|including|e\.g\.|ideally|preferably|or equivalent|or similar)\b", re.I)
+_STRENGTH_LEAD = re.compile(
+    r"^(?:\d+\s*\+?\s*(?:-\s*\d+\s*)?(?:years?|yrs?)\s+(?:of\s+)?|(?:a\s+)?(?:demonstrated|proven|strong|deep|solid|"
+    r"extensive|hands-on|excellent|practical|working|professional|industry)\s+|(?:experience|expertise|proficiency|"
+    r"knowledge|familiarity|background|fluency)\s+(?:with|in|of|using|on)?\s*|"
+    r"(?:building|designing|developing|working with|shipping|owning)\s+)", re.I)
+_STRENGTH_TAIL = re.compile(r"\s+(?:experience|expertise|skills?|knowledge|background)\.?$", re.I)
+
+
+def _subject(requirement: str) -> str:
+    """A requirement cut to what it asks for: "5+ years of experience building Python services, ideally on AWS" ->
+    "Python services". "" when that is still long, or names a degree (a credential, not what the work rests on)."""
+    text = _STRENGTH_END.split(requirement, maxsplit=1)[0].strip()
+    while (cut := _STRENGTH_LEAD.sub("", text, count=1).strip()) != text:
+        text = cut
+    text = _STRENGTH_TAIL.sub("", text).strip(" .")
+    if not text or len(text.split()) > STRENGTH_WORDS or re.search(r"\bdegree\b|\bbachelor|\bmaster'?s\b", text, re.I):
+        return ""
+    return text  # (as written: "Python services" isn't "python services")
+
+
+def strengths(fit: dict | None) -> list[str]:
+    """What a fit score found the resume shows, a few words each, for the line saying why a job fits: the requirements
+    met, core ones first, then the other must-haves, then the nice-to-haves, each cut to its subject (see _subject);
+    the first STRENGTHS that read short. Empty for a score that kept no requirements, or met none that do."""
+    rows = [r for r in (fit or {}).get("requirements") or [] if r.get("verdict") == "met"]
+    rows.sort(key=lambda r: (not r.get("core"), r.get("kind") != "must_have"))
+    out = []
+    for r in rows:
+        if (s := _subject(str(r.get("requirement") or ""))) and s.lower() not in {o.lower() for o in out}:
+            out.append(s)
+        if len(out) == STRENGTHS:
+            break
+    return out
+
+
 def brief(fit: dict | None) -> dict | None:
     """A fit score without its per-requirement detail, for lists of jobs (one job's view keeps it all). With no
-    gaps of its own it carries soft_gaps (see above), so its card can say why the number is low."""
+    gaps of its own it carries soft_gaps (see above), so its card can say why the number is low; with requirements
+    met, `strengths` (see above), so it can say why the number is high."""
     if not fit:
         return fit
     out = {k: v for k, v in fit.items() if k != "requirements"}
     if extra := soft_gaps(fit):
         out["soft_gaps"] = extra
+    if good := strengths(fit):
+        out["strengths"] = good
     return out
 
 

@@ -2,6 +2,7 @@
 "you've applied to 2 roles at Globex this past week"). Advice only: the person decides, and nothing is hidden
 or marked for it."""
 
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
@@ -35,24 +36,38 @@ def past_advice(record: dict | None) -> bool:
     return (record or {}).get("status") in DECIDED
 
 
-def _shown(fit: dict) -> str:
-    """A fit score as the advice says it: "82/100", with ", stale score" after it when the score is stale (made under
-    an older resume, or marked: see scorestate). A stale score counts as any other here; the words say so."""
-    return f"{round(fit['score'])}/100" + (", stale score" if fit.get("stale") else "")
+def _first_sentence(text: str) -> str:
+    """A summary's lead: its first sentence up to a turn to what's missing ("Python work lines up; no Kubernetes
+    shown", "..., but ..."), as written, capital and all (a lowercased "python" reads worse than a capital mid-line)."""
+    first = re.split(r"(?<=[.!?])\s", (text or "").strip(), maxsplit=1)[0]
+    return re.split(r";|,?\s+(?:but|though|however|while|although)\b", first, maxsplit=1)[0].strip().rstrip(".!?, ")
 
 
-def _strong(fit: dict) -> str:
-    """A strong score as the advice says it: "a strong fit (82/100)". A posting that lists no must-haves (its
-    requirements were all nice-to-haves, so the score rests on those alone) is not a perfect match whatever the
-    number: "a high score (100/100), but the posting lists no must-haves"."""
-    if fit.get("must_haves_total") == 0:
-        return f"a high score ({_shown(fit)}), but the posting lists no must-haves, so it rests on nice-to-haves"
-    return f"a strong fit ({_shown(fit)})"
+def why_fit(fit: dict | None) -> str:
+    """What makes a job a fit, in words its card doesn't already show (the ring has the score and its word, the line
+    under it the must-haves): the requirements the score found met ("your resume shows Python services and Kafka",
+    see score.strengths), else the first sentence of the scorer's own summary. "" when the score kept neither: a
+    line that would only say the score again is left out."""
+    if not fit:
+        return ""
+    if good := fit.get("strengths"):
+        return "your resume shows " + " and ".join(good)
+    return _first_sentence(fit.get("summary") or "")
+
+
+def fit_why(fit: dict | None, said: str) -> str | None:
+    """The scorer's summary for the Why row when the advice adds nothing to the bottom line `said`; None when there
+    is none, or when the bottom line already gives its first sentence (see why_fit)."""
+    summary = ((fit or {}).get("summary") or "").strip()
+    first = _first_sentence(summary)
+    return summary if summary and not (first and first.lower() in said.lower()) else None
 
 
 @dataclass
 class Advice:
     action: str                                     # "queue", "skip", "ask" (queue it, but ask first) or "score"
+    # One per code: "" for a rule with nothing to say beyond what the card shows (a strong fit whose score kept no
+    # requirements met and no summary, see why_fit), which counts for the call but is never written out.
     reasons: list[str]
     though: list[str] = field(default_factory=list)  # for a skip: what speaks for it anyway
     codes: list[str] = field(default_factory=list)   # the rule behind each reason (REASONS)
@@ -60,15 +75,20 @@ class Advice:
     link: dict = field(default_factory=dict)         # for "ask": {"city", "url"}: the reason's city, its jobs there
 
     @property
+    def said(self) -> list[str]:
+        """The reasons with words to them (see reasons)."""
+        return [r for r in self.reasons if r]
+
+    @property
     def line(self) -> str:
         """ "Skip: you've applied to 2 roles at Globex this past week (though the posted pay goes up to $260K)" """
         label = {"ask": "Ask first", "score": "Score first"}.get(self.action, self.action.capitalize())
-        return f"{label}: {'; '.join(self.reasons)}" + (f" (though {self.though[0]})" if self.though else "")
+        return f"{label}: {'; '.join(self.said)}" + (f" (though {self.though[0]})" if self.though else "")
 
     def beyond(self, said: str) -> tuple[list[str], list[str]]:
         """(reasons, though) that the sentence `said` (the card's bottom line) doesn't already say: the bottom line
         carries the call and its reason, so the Why row only adds what it left out."""
-        return [r for r in self.reasons if r not in said], [t for t in self.though if t not in said]
+        return [r for r in self.said if r not in said], [t for t in self.though if t and t not in said]
 
     def line_beyond(self, said: str) -> str:
         """The line, less what `said` already says; "" when nothing is left."""
@@ -81,8 +101,9 @@ class Advice:
         """`said`: the card's bottom line (verdict text). "rest" is what the Why row shows beside that bottom line:
         the reasons it doesn't repeat. The full reasons stay for a card whose bottom line is hidden."""
         reasons, though = self.beyond(said)
-        return {"action": self.action, "reasons": self.reasons, "though": self.though, "codes": self.codes,
-                "line": self.line, "rest": {"reasons": reasons, "though": though}, "link": self.link or None}
+        return {"action": self.action, "reasons": self.said, "though": [t for t in self.though if t],
+                "codes": self.codes, "line": self.line, "rest": {"reasons": reasons, "though": though},
+                "link": self.link or None}
 
 
 class History:
@@ -207,8 +228,7 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
         what = what[:1].lower() + what[1:] if what[1:2].islower() else what
         skip.append(("knockout", f"it asks a must-have you'd answer No to ({what})"))
     if fit and fit.get("must_haves_total") and fit.get("must_haves_met", 0) * 2 < fit["must_haves_total"]:
-        skip.append(("must_haves", f"it meets {fit.get('must_haves_met', 0)} of {fit['must_haves_total']} "
-                                   "must-haves"))
+        skip.append(("must_haves", "most of its must-haves are missing"))  # (the card has the count)
     places = cfg.filters_for(job)
     if there := onsite_elsewhere(job, places):
         skip.append(("place", there))
@@ -232,7 +252,7 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     if pay and score is not None and score >= CLOSE:
         go.append(pay)
     if score is not None and score >= STRONG_FIT:
-        go.append(("strong_fit", _strong(fit)))
+        go.append(("strong_fit", why_fit(fit)))  # what makes it one, never the score again: "" when nothing is kept
     if entry.contacts:
         who = entry.contacts[0]
         go.append(("contact", f"you know {who['name']} there: ask for a referral first"
@@ -242,11 +262,11 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
                                "so it's read early"))
 
     if skip:
-        return Advice("skip", [r for _, r in skip], [r for _, r in unscored + go], [c for c, _ in skip])
+        return Advice("skip", [r for _, r in skip], [r for _, r in unscored + go if r], [c for c, _ in skip])
     if shown:
         return Advice("ask", [shown], codes=["place_office"], link=link)
     if tied := remote_tied(job, places):  # a "Remote" tag the text takes back: confirm first, whatever the fit
-        return Advice("ask", [tied], [r for _, r in go + unscored], codes=["place_tied"])
+        return Advice("ask", [tied], [r for _, r in go + unscored if r], codes=["place_tied"])
     if go:  # a contact: queue it, the pay fact after it
         return Advice("queue", [r for _, r in go + unscored + extra], codes=[c for c, _ in go + unscored + extra])
     if unscored:
@@ -274,8 +294,10 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
     if hard:
         return {"call": "skip", "text": f"Skip it: {why[hard[0]]}."}
     score = round(fit["score"]) if fit and fit.get("score") is not None else None
+    # (the ring beside the line has the score and the must-haves: the line never says them again)
+    good = why_fit(fit) if score is not None else ""
     if score is not None and score < CLOSE:
-        return {"call": "skip", "text": f"Skip it: not a close match ({_shown(fit)})."}
+        return {"call": "skip", "text": "Skip it: not a close match."}
     # The next step: queue it from Today, apply once it's queued.
     go = "Apply" if (entry.record or {}).get("status") == "queued" else "Queue it"
     # Holding off isn't skipping: the job stays, and this turns once one of the others there is settled.
@@ -293,7 +315,7 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
             return {"call": "skip", "text": f"Skip it: {why['place']}."}
         # The fit ring is about skills, the place is a separate check: with a score on the card, say that, so
         # "stretch" never reads as a second opinion on a 100.
-        lead = f"the place is the stretch, not the fit ({score}/100 is about skills)" \
+        lead = "the place is the stretch, not the fit (the score is about skills)" \
             if score is not None and score >= STRONG_FIT else "it's a stretch"
         return {"call": "stretch", "text": f"{go}, but {lead}: {why['place']}. Ask the recruiter about your "
                                            "area or remote first."}
@@ -301,22 +323,23 @@ def verdict(entry: Entry, history: History, said: Advice | None) -> dict | None:
         return {"call": "stretch", "text": f"{go}, ask first: {why['place_office']}.",
                 **({"link": said.link} if said.link else {})}
     if "place_tied" in why:  # tagged remote, tied to offices in the text: never a plain go-ahead, however strong
-        about = f" The {score}/100 is about skills, not the place." if score is not None and score >= STRONG_FIT else ""
+        about = " The score is about skills, not the place." if score is not None and score >= STRONG_FIT else ""
         return {"call": "stretch", "text": f"{go}, ask first: {why['place_tied']}.{about}"}
     if said and said.action == "score":  # never scored, pay the only fact: the score comes first
         return {"call": "score", "text": f"Score it first{f' ({said.how})' if said.how else ''}: {said.reasons[0]}."}
     met, total = (fit.get("must_haves_met", 0), fit.get("must_haves_total", 0)) if fit else (0, 0)
+    gaps = "some must-haves aren't met, so check the gaps first"
     if total and met * 4 < total * 3:
         if score is not None and score >= STRONG_FIT:  # a caveat that agrees with the score, not a contradiction
-            return {"call": "stretch", "text": f"{go}: a strong score ({_shown(fit)}), but only {met} of {total} "
-                                               "must-haves are met, so check the gaps first."}
-        return {"call": "stretch", "text": f"{go}, but it's a stretch: it meets {met} of {total} must-haves."}
+            return {"call": "stretch", "text": f"{go}: {good}, but {gaps}." if good else f"{go}, but {gaps}."}
+        return {"call": "stretch", "text": f"{go}, but it's a stretch: {gaps}."}
     if score is not None and score < STRONG_FIT:
-        return {"call": "stretch", "text": f"{go}, but it's a stretch: a fair fit ({_shown(fit)})."}
-    if said and said.action == "queue":
-        return {"call": "apply", "text": f"{go}: {said.reasons[0]}."}
+        return {"call": "stretch", "text": f"{go}, but it's a stretch: {good}; check the gaps first." if good
+                else f"{go}, but it's a stretch: check the gaps first."}
+    if said and said.action == "queue" and said.said:
+        return {"call": "apply", "text": f"{go}: {said.said[0]}."}
     if score is not None:
-        return {"call": "apply", "text": f"{go}: {_strong(fit)}."}
+        return {"call": "apply", "text": f"{go}: {good}." if good else f"{go}."}
     return None
 
 

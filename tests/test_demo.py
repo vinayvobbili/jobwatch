@@ -137,6 +137,16 @@ def test_card_progress_demo_has_every_dot_state_and_keeps_to_its_own_folder(tmp_
     assert (mine / "state.db").read_text() == "someone's history"
 
 
+def test_why_row_demo_puts_its_four_scored_cards_on_today(tmp_path, web):
+    from jobwatch.web import App
+
+    demo = load("why_row")
+    demo.build(tmp_path / "why")
+    jobs = App(demo.build(tmp_path / "why")).get_digest({})["jobs"]  # again: replaced, not doubled
+    assert sorted(j["company"] for j in jobs) == ["Globex", "Hooli", "Soylent", "Umbrella"]
+    assert {j["company"]: j["verdict"]["call"] for j in jobs}["Globex"] == "hold" and all(j["fit"] for j in jobs)
+
+
 def test_seeding_again_only_replaces_a_demo_folder(tmp_path):
     seed = load("seed").seed
     seed(tmp_path / "demo")

@@ -68,16 +68,17 @@ def test_the_reason_the_bottom_line_gives_is_not_in_the_why_row_too(browser, ser
 def test_a_card_scored_below_a_close_match_shows_what_the_score_rests_on(browser, server, jobs, watchlist):
     score(watchlist, 40, SUMMARY)
     page, card = open_today(browser, server)
-    expect(card.locator(".verdict .vtext")).to_have_text("Skip it: not a close match (40/100).")
+    expect(card.locator(".verdict .vtext")).to_have_text("Skip it: not a close match.")
     expect(card.locator('[data-row="why"] .kv')).to_have_text(SUMMARY)
     page.close()
 
 
 def test_a_reason_the_bottom_line_does_not_give_stays_in_the_why_row(browser, server, jobs, watchlist):
-    """A strong fit with the pay above target: the bottom line gives the pay, the Why row the strong fit."""
+    """A strong fit with the pay above target: the bottom line gives the pay, the Why row what the fit rests on (never
+    the score again: the ring beside it has that)."""
     score(watchlist, 88, SUMMARY)
     page, card = open_today(browser, server)
     expect(card.locator(".verdict .vtext")).to_have_text(f"Queue it: {PAY}.")
-    expect(card.locator('[data-row="why"] .kv')).to_have_text("A strong fit (88/100)")
+    expect(card.locator('[data-row="why"] .kv')).to_have_text(SUMMARY.split(";")[0])
     assert card.inner_text().count(f"goes up to ${TOP}K") == 1
     page.close()

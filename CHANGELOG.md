@@ -8,6 +8,10 @@
 - Fixed: degree abbreviations. "MS Office" and "MS SQL" are no longer a master's; "BA in History", "B.A", "MS,
   Computer Science", "M.Eng in ..." and "B.Tech in ..." are read as degrees.
 
+- Changed: **a card's Why row and bottom line say what makes a job a fit, never the score again.** "A strong fit
+  (96/100)" beside a ring that says 96 is now "Your resume shows Python services and Kubernetes operations": the
+  requirements the score found met, core ones first, else the scorer's own summary. A score that kept neither says
+  nothing for the fit ("Queue it."). No line repeats the score or the must-haves count the card already shows.
 - Fixed: **a company unticked in Today's Companies kept cards on screen** until the fresh list came, seconds on a big
   watchlist and never when it timed out. Its cards now go at once, and it shows unticked under Hidden straight away.
 - Fixed: **a LinkedIn job read in your browser lost the pay and posted age its page shows**, so it said "pay unknown"
