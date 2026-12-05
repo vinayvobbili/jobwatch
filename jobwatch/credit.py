@@ -140,6 +140,21 @@ def _midnight(day: date) -> datetime:
     return datetime.combine(day, datetime.min.time(), EASTERN)
 
 
+def next_midnight(now: datetime | None = None) -> datetime:
+    """The next midnight Eastern, when a daily cap starts over."""
+    return _midnight(today_eastern(now) + timedelta(days=1))
+
+
+def renewal(entry: str, now: datetime | None = None) -> datetime | None:
+    """When a monthly credit entry's money comes back (midnight Eastern of its renewal day), or None: a dated entry,
+    or a monthly one that ends first."""
+    today = today_eastern(now)
+    day, until = renews_day(entry), entry_until(entry)
+    if day is None or (until and until <= cycle(day, today)[1]):
+        return None
+    return _midnight(cycle(day, today)[1])
+
+
 def cap_pause(cfg: Config, store: Store, entry: str, now: datetime | None = None) -> tuple[str, datetime] | None:
     """The pause a reached cap puts on the entry's chain step (Store.set_scorer_down), so Settings and `jobwatch
     scorers` show it paused and no run calls it: the daily cap until the next midnight Eastern, a monthly cap until
@@ -153,7 +168,7 @@ def cap_pause(cfg: Config, store: Store, entry: str, now: datetime | None = None
                 f"it renews", _midnight(money.ends))
     if money.day_spent >= money.day_cap:
         return (f"daily cap ${money.day_cap:.2f} reached (${money.day_spent:.2f} today): back at midnight Eastern",
-                _midnight(today_eastern(now) + timedelta(days=1)))
+                next_midnight(now))
     return None
 
 

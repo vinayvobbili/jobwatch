@@ -206,7 +206,8 @@ def mark_stale(cfg: Config, store: Store, reason: str = "", min_score: float | N
     return len(keys)
 
 
-def mark_text_changed(cfg: Config, store: Store, keys: list[str], reason: str, now: str | None = None) -> int:
+def mark_text_changed(cfg: Config, store: Store, keys: list[str], reason: str, now: str | None = None,
+                      scope: str = "jobs whose posting text changed") -> int:
     """Mark stale the scores of these jobs, whose posting text just changed: each is scored again by the page's
     background scoring, the Score button or `jobwatch score --rescore`, never here. Only a job that has a score is
     marked (an unscored one has nothing stale). Returns how many were marked."""
@@ -220,7 +221,7 @@ def mark_text_changed(cfg: Config, store: Store, keys: list[str], reason: str, n
     with store.db:
         store.db.executemany("INSERT OR REPLACE INTO score_stale (key, marked_at, reason) VALUES (?, ?, ?)",
                              [(k, at, reason) for k in keys])
-        _log(store.db, at, "stale", reason, _current(cfg), "jobs whose posting text changed", len(keys))
+        _log(store.db, at, "stale", reason, _current(cfg), scope, len(keys))
     return len(keys)
 
 

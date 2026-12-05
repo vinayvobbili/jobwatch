@@ -413,6 +413,12 @@ CREATE TABLE IF NOT EXISTS knockout_kept (
     key TEXT PRIMARY KEY,
     kept_at TEXT NOT NULL
 );
+-- What jobwatch remembers about itself, each under a name, as JSON: are_cloud_model_credits_available
+-- (cloudcredits.py).
+CREATE TABLE IF NOT EXISTS flags (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 FETCHES_KEPT = 200  # the checks for new jobs remembered (when, and what they found)
 ACTIVITY_KEPT = 1000  # the things done in the background remembered, of each kind (see Store.log)
@@ -2363,6 +2369,15 @@ class Store:
             self.db.execute("INSERT INTO scorer_down (scorer, reason, since, until) VALUES (?, ?, ?, ?) ON CONFLICT "
                             "(scorer) DO UPDATE SET reason = excluded.reason, until = excluded.until",
                             (scorer, reason, now, until.astimezone(UTC).isoformat(timespec="seconds")))
+
+    def flag(self, name: str):
+        """What was kept under this name (set_flag), or None."""
+        row = self.db.execute("SELECT value FROM flags WHERE name=?", (name,)).fetchone()
+        return json.loads(row["value"]) if row else None
+
+    def set_flag(self, name: str, value):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO flags (name, value) VALUES (?, ?)", (name, json.dumps(value)))
 
     def clear_scorer_down(self, scorer: str):
         with self.db:

@@ -62,6 +62,7 @@ from . import (
     chat,
     cichecks,
     closed_notice,
+    cloudcredits,
     company,
     comps,
     config,
@@ -585,7 +586,24 @@ class Refresher:
             except Exception as e:  # the same: the next read is a while off, and the next check reads it too
                 uilog.say(f"jobwatch: reading job-alert emails failed: {type(e).__name__}: {e}")
             self.refresh_lca()
+            try:
+                self.check_cloud()
+            except Exception as e:  # claimed before any call, so a failure here waits for tomorrow's
+                uilog.say(f"jobwatch: checking the cloud models failed: {type(e).__name__}: {e}")
             self._stop.wait(self.tick)
+
+    def check_cloud(self, now: datetime | None = None) -> bool:
+        """The daily check of whether llm.order's cloud models are back, when it's due (cloudcredits.due: only while
+        they're out; one slept through runs at the next start). Whether it ran."""
+        if not self.app.path.is_file():
+            return False
+        try:
+            if not self.app._with_store(lambda cfg, store: cloudcredits.due(cfg, store, now)):
+                return False
+        except (ApiError, ConfigError):  # the page says what's wrong with the watchlist
+            return False
+        self.app.cloud_check("schedule", now)
+        return True
 
     LCA_RETRY = timedelta(days=1)
 
@@ -917,6 +935,7 @@ class App:
         self.rescore_failed: dict[str, str] = {}  # why a job's last Score again got no score, until the next one
         self._rescore_again: set[str] = set()  # a posting's text replaced while its job was being scored: once more
         self._rescoring_lock = threading.Lock()
+        self._cloud_lock = threading.Lock()  # one check of the cloud models at a time (cloud_check)
         self.awaiting: dict[str, float] = {}  # job key -> until when a card waits for its posting (post_posting_await)
         self.scorer = Scorer(self)
         self.pay = PayLookup(self)
@@ -3534,6 +3553,52 @@ class App:
         scorestats.summary)."""
         return self._with_store(lambda cfg, store: scorestats.summary(cfg, store, self.get_scoring({})))
 
+    def get_cloud(self, q) -> dict:
+        """Whether llm.order's cloud models are available (cloudcredits.status), for Ask Pip, Settings and a score
+        the local model made; with `offer`, and once available, `local_scored`: how many jobs that model stood in for.
+        Calls no model. {"ordered": false} without a watchlist or an order."""
+        if not self.path.is_file():
+            return {"ordered": False}
+
+        def run(cfg, store):
+            out = cloudcredits.status(cfg, store)
+            if (q.get("offer") or [""])[0] and out["ordered"] and out["available"]:
+                out["local_scored"] = len(cloudcredits.local_scored(cfg, store))
+            return {**out, "checking": self._cloud_lock.locked()}
+        return self._with_store(run)
+
+    def cloud_check(self, by: str, now: datetime | None = None) -> dict:
+        """Ask the cloud models now (cloudcredits.check), one check at a time; a back one is used by the next score
+        and reply, and the background scorer is woken."""
+        if not self._cloud_lock.acquire(blocking=False):
+            raise ApiError("A check is running already.", HTTPStatus.CONFLICT)
+        try:
+            out = self._with_store(lambda cfg, store: cloudcredits.check(cfg, store, by=by, now=now))
+        finally:
+            self._cloud_lock.release()
+        if any(r["state"] == "back" for r in out["steps"]):
+            self.score_in_background()
+        return out
+
+    def post_cloud_check(self, body) -> dict:
+        """Check now: ask each cloud model a tiny made-up question, whatever pause a run left on it; then get_cloud
+        with what it learned of each."""
+        if not self.get_cloud({}).get("ordered"):
+            raise ApiError("llm.order in the watchlist names no cloud model.")
+        self.cloud_check("page")
+        return self.get_cloud({"offer": ["1"]})
+
+    def post_cloud_rescore(self, body) -> dict:
+        """Mark the scores the local model stood in for, to be made again: only ever when asked."""
+        def run(cfg, store):
+            if not (cfg.llm.order and cloudcredits.read(store)["value"]):
+                raise ApiError("The cloud models are still out.", HTTPStatus.CONFLICT)
+            return {"marked": cloudcredits.mark_local_scored(cfg, store),
+                    "background": self.background and cfg.auto_score}
+        out = self._with_store(run)
+        self.score_in_background()
+        return out
+
     def get_chat(self, q) -> dict:
         return llmorder.here(self._cfg())
 
@@ -3842,6 +3907,9 @@ ROUTES = {
     ("POST", "/api/scores/keep"): App.post_scores_keep,
     ("POST", "/api/scores/unmark"): App.post_scores_unmark,
     ("GET", "/api/chat"): App.get_chat,
+    ("GET", "/api/cloud"): App.get_cloud,
+    ("POST", "/api/cloud/check"): App.post_cloud_check,
+    ("POST", "/api/cloud/rescore"): App.post_cloud_rescore,
     ("GET", "/api/skills"): App.get_skills,
     ("GET", "/api/insights"): App.get_insights,
     ("POST", "/api/insights/check"): App.post_insights_check,

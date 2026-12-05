@@ -200,7 +200,8 @@ score, not a score. The postings and your resume go to that provider.
 it), without a page or a model call. Hold a step you know is out, such as agy's Sonnet until its weekly reset, so
 no batch of jobs fails against it first: `jobwatch scorers --pause agy:claude-sonnet-5-5-high --until "2026-12-01
 22:00" --reason "weekly quota"` (your local time); the chain skips it like one a run found out of quota.
-`jobwatch scorers --resume STEP` ends the pause.
+`jobwatch scorers --resume STEP` ends the pause. With `llm.order`, jobwatch also notices when every cloud model is
+out and asks again daily or when you say ([When cloud credits run out](chat.md#when-cloud-credits-run-out)).
 
 A run pauses a whole quota pool, not one step, since the steps on one account run out together: `claude_api`
 (Claude's API, also paused by the credit's daily cap until midnight Eastern and by its total cap until you resume

@@ -18,6 +18,8 @@ the first words arrive.
 
 Whatever goes to claude or agy passes neversend.redact first: no password, key, token, ID or account number, and no
 line the never-send file matches. If that file can't be read, nothing is sent and only `local` can answer.
+
+When every cloud step is out of credit or quota, requests go straight to local until one is back: see cloudcredits.py.
 """
 
 from __future__ import annotations
@@ -25,12 +27,14 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
+from datetime import datetime
 from pathlib import Path
 
-from . import agytext, chat, credit, followup, neversend, watch
+from . import agytext, chat, cloudcredits, credit, followup, neversend, watch
 from .config import Config, fallback_entry
 from .models import Job
 from .resume import resume_text
+from .score import UNTIL_RESUMED
 from .scorestats import PRICES
 from .store import Store
 
@@ -104,20 +108,32 @@ def note(got: dict) -> str:
     return " ".join(out)
 
 
-def claude_blocked(cfg: Config, store: Store, model: str, now=None) -> str:
-    """Why Claude isn't asked now, or "": the credit's dates and caps, no list price to cap it by, or a pause."""
+def claude_caps(cfg: Config, store: Store, model: str, now=None) -> tuple[str, datetime | None]:
+    """(why jobwatch's own limits keep Claude from being asked, when that lifts by itself): the credit's dates and
+    caps, or no list price to cap it by. ("", None) when they allow it."""
     entry = followup.credit_entry(cfg)
     if entry:
         if why := credit.skip_reason(cfg, store, entry, now):
-            return why
+            pause = credit.cap_pause(cfg, store, entry, now)
+            lifts = pause and pause[1] < UNTIL_RESUMED and not why.startswith(("credit window", "no list price"))
+            return why, pause[1] if lifts else None
     else:
         today, total = store.credit_spent(credit.today_eastern(now))
         if total >= cfg.score_credit_total:
-            return f"the Claude cap of ${cfg.score_credit_total:.2f} (scoring.credit.total_usd) is spent"
+            return f"the Claude cap of ${cfg.score_credit_total:.2f} (scoring.credit.total_usd) is spent", None
         if today >= cfg.score_credit_daily:
-            return f"today's Claude cap of ${cfg.score_credit_daily:.2f} (scoring.credit.daily_usd) is spent"
+            return (f"today's Claude cap of ${cfg.score_credit_daily:.2f} (scoring.credit.daily_usd) is spent",
+                    credit.next_midnight(now))
     if model not in PRICES:
-        return f"no list price for {model}, so its spend can't be capped"
+        return f"no list price for {model}, so its spend can't be capped", None
+    return "", None
+
+
+def claude_blocked(cfg: Config, store: Store, model: str, now=None) -> str:
+    """Why Claude isn't asked now, or "": the credit's dates and caps, no list price to cap it by, or a pause."""
+    if why := claude_caps(cfg, store, model, now)[0]:
+        return why
+    entry = followup.credit_entry(cfg)
     step = watch.scorer_id(*fallback_entry(entry)) if entry else watch.scorer_id("claude", model)
     if pause := watch.step_pause(store.scorers_down(), step):
         return f"paused until {watch.pause_end(pause['until'])}: {pause['reason']}"
@@ -198,17 +214,19 @@ def _flat(prompt: Prompt) -> str:
     return "\n\n".join(parts)
 
 
-def _ask_claude(cfg: Config, model: str, prompt: Prompt) -> Iterator[str | dict]:
-    if why := _with_store(cfg, lambda store: claude_blocked(cfg, store, model)):
+def _ask_claude(cfg: Config, model: str, prompt: Prompt, pauses: bool = True) -> Iterator[str | dict]:
+    """pauses=False: only jobwatch's own limits keep it from being asked (a check of whether it's back)."""
+    gate = claude_blocked if pauses else lambda *a: claude_caps(*a)[0]
+    if why := _with_store(cfg, lambda store: gate(cfg, store, model)):
         raise Skip(why)
     chat.check("claude", cfg.chat.keychain or followup.KEYCHAIN, cfg.chat.key_command)
     return chat._claude(prompt.system, prompt.messages, model, prompt.max_tokens,
                         used=lambda usage, wrote: _record(cfg, model, usage, wrote))
 
 
-def _ask_agy(cfg: Config, model: str, prompt: Prompt) -> Iterator[str]:
+def _ask_agy(cfg: Config, model: str, prompt: Prompt, pauses: bool = True) -> Iterator[str]:
     step = watch.scorer_id("agy", model)
-    if pause := _with_store(cfg, lambda store: watch.step_pause(store.scorers_down(), step)):
+    if pauses and (pause := _with_store(cfg, lambda store: watch.step_pause(store.scorers_down(), step))):
         raise Skip(f"paused until {watch.pause_end(pause['until'])}: {pause['reason']}")
 
     def answer():
@@ -222,7 +240,19 @@ def _ask_local(prompt: Prompt) -> Iterator[str | dict]:
                       **({"say": prompt.say} if prompt.say else {}))
 
 
-def _plain(e: Exception) -> str:
+PROBE = Prompt("This is a connection check.", [{"role": "user", "content": "Reply with the one word: ready"}], 16)
+
+
+def probe(cfg: Config, backend: str, model: str):
+    """One tiny made-up question to a cloud step, whatever pause is on it (cloudcredits.check): nothing of yours is
+    sent, and Claude's cost goes in the ledger. Raises when no answer comes."""
+    prompt, _ = gated(cfg, PROBE)
+    pieces = (_ask_claude if backend == "claude" else _ask_agy)(cfg, model, prompt, pauses=False)
+    if not [p for p in pieces if isinstance(p, str) and p]:  # read to its end, so its cost is counted
+        raise RuntimeError("it gave no answer")
+
+
+def plain(e: Exception) -> str:
     """Why a step didn't answer, in plain words."""
     kind, said = type(e).__name__, followup._scrub(str(e)).strip().rstrip(".")
     if isinstance(e, (Skip, chat.ChatUnavailable)):
@@ -237,6 +267,23 @@ def _plain(e: Exception) -> str:
     return known.get(kind) or (said[:160] if kind == "AgyFailed" else f"{kind}: {said[:160]}")
 
 
+def _held(cfg: Config, backend: str, model: str) -> str:
+    return _with_store(cfg, lambda store: cloudcredits.held(store, backend, model))
+
+
+def _learn_answered(cfg: Config, backend: str, seen: dict):
+    """What an answer says of the cloud models: a cloud one's that they are back; the local one's, maybe, that they
+    are all out (cloudcredits.local_answered)."""
+    _with_store(cfg, lambda store: cloudcredits.local_answered(cfg, store, seen, by="llm") if backend == "local"
+                else cloudcredits.succeeded(store, by="llm"))
+
+
+def _learn_failed(cfg: Config, backend: str, model: str, e: Exception, seen: dict):
+    said = f"{type(e).__name__}: {e}"
+    cloudcredits.note(seen, backend, model, _with_store(
+        cfg, lambda store: cloudcredits.failed(cfg, store, backend, model, said)))
+
+
 def stream(cfg: Config, cloud: Prompt, local: Callable[[], Prompt] | None = None) -> Iterator[str | dict]:
     """The reply from the first step of llm.order that answers, in pieces as chat.reply gives them. Before the
     first words comes {"answered": who, "backend", "model", "local", "skipped": why each earlier step didn't,
@@ -244,8 +291,13 @@ def stream(cfg: Config, cloud: Prompt, local: Callable[[], Prompt] | None = None
     (gated here); `local`: the one for the model on this computer, when it should get something shorter.
     chat.ChatUnavailable when no step answers."""
     skipped: list[str] = []
+    flagged = cloudcredits.applies(cfg)  # the flag of whether the cloud models have credit (cloudcredits.py)
+    seen: dict[str, dict | None] = {}    # and what this request learned of each
     for backend, model in steps(cfg):
         who = name(backend, model)
+        if flagged and backend != "local" and (why := _held(cfg, backend, model)):
+            skipped.append(f"{who[0].upper()}{who[1:]} didn't answer: {why}")
+            continue
         so_far = "".join(f"{s}. " for s in skipped)
         yield {"status": f"{so_far}Asking {who}"}
         answered = False
@@ -263,6 +315,8 @@ def stream(cfg: Config, cloud: Prompt, local: Callable[[], Prompt] | None = None
                         continue
                     if not answered:
                         answered = True
+                        if flagged:
+                            _learn_answered(cfg, backend, seen)
                         yield {"answered": who, "backend": backend, "model": model or "local model",
                                "local": backend == "local", "skipped": list(skipped), "removed": removed}
                     yield piece
@@ -273,7 +327,9 @@ def stream(cfg: Config, cloud: Prompt, local: Callable[[], Prompt] | None = None
         except Exception as e:
             if answered:
                 raise
-            skipped.append(f"{who[0].upper()}{who[1:]} didn't answer: {_plain(e)}")
+            skipped.append(f"{who[0].upper()}{who[1:]} didn't answer: {plain(e)}")
+            if flagged and backend != "local":
+                _learn_failed(cfg, backend, model, e, seen)
             continue
         finally:
             if close := getattr(pieces, "close", None):
@@ -281,6 +337,8 @@ def stream(cfg: Config, cloud: Prompt, local: Callable[[], Prompt] | None = None
         if answered:
             return
         skipped.append(f"{who[0].upper()}{who[1:]} gave no answer")
+        if flagged and backend != "local":
+            cloudcredits.note(seen, backend, model, None)
     raise chat.ChatUnavailable("No model in llm.order could answer. " + " ".join(f"{s}." for s in skipped))
 
 

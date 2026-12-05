@@ -1014,6 +1014,24 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .scorer { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px;
   white-space: nowrap; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .scorer.local { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+/* llm.order's cloud models (cloudPanel): the chip under a local score, and the panel that says how they stand */
+.cloud-go { display: none; align-items: center; gap: 4px; margin: 4px 0 0; padding: 1px 8px; border-radius: 999px; font-size: 10.5px;
+  font-weight: 700; white-space: nowrap; cursor: pointer; color: var(--accent); background: var(--panel-solid);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+:root[data-cloud] .cloud-go { display: inline-flex; }
+.cloud-go:hover { background: var(--accent-soft); }
+.fallback-note .cloud-go { margin: 0 0 0 8px; }
+.cloud-panel { display: flex; flex-direction: column; gap: 6px; flex: none; margin: 6px 0; padding: 10px 12px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--good) 40%, var(--line)); background: color-mix(in srgb, var(--good) 8%, var(--panel-solid)); }
+.cloud-panel.out { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); background: color-mix(in srgb, var(--warn) 9%, var(--panel-solid)); }
+.cloud-panel[hidden] { display: none; }
+.cloud-head { display: flex; align-items: center; gap: 8px; }
+.cloud-head b { flex: 1; min-width: 0; font-size: 13px; }
+.cloud-row { display: flex; gap: 7px; align-items: flex-start; line-height: 1.4; overflow-wrap: anywhere; }
+.cloud-row > .ico { flex: none; margin-top: 2px; }
+.cloud-row.back > .ico { color: var(--good); } .cloud-row.out > .ico, .cloud-row.held > .ico { color: var(--warn); }
+.cloud-rescore { align-self: flex-start; }
+.chat > .cloud-panel { margin: 6px 12px 0; max-height: 40%; overflow-y: auto; }
 /* Rescore: a small round button on the ring's edge, shown on hover; a ring being scored again spins its rim */
 .ring { position: relative; }
 .rescore-btn { position: absolute; right: -6px; top: -6px; width: 22px; height: 22px; border-radius: 50%;
@@ -6791,7 +6809,7 @@ function fitBox(fit, key, stay = 0, worth = null, docs = null) {
         fit.stale ? h("i", { class: "stale-badge" + (fit.stale_why === "marked" ? " marked" : ""), title: staleNote(fit),
                              role: "img", "aria-label": staleNote(fit) }, icon("clock", 12)) : null,
         key ? rescoreButton(key) : null),
-      scorerTag(fit)),
+      scorerTag(fit), localCheck(fit)),
     h("div", { class: "fitstats" },
       stay ? stayChip(s, stay) : null,
       h("small", { class: fit.reconciled || fit.soft_traits ? "reconciled" : null, "data-reconciled": fit.reconciled ? "1" : null,
@@ -7073,7 +7091,8 @@ function fallbackNote(fit, key) {
   const seen = `fallback-seen.${key}`, said = `${fit.scored_by}|${fit.fallback}`;
   if (remembered(seen, "") === said) return null;
   const note = h("div", { class: "small fallback-note", role: "note" }, icon("info", 13),
-    h("span", {}, h("b", {}, `${scorerName(fit.scored_by)} stood in.`), ` The scorer before it couldn't: ${fit.fallback}`),
+    h("span", {}, h("b", {}, `${scorerName(fit.scored_by)} stood in.`), ` The scorer before it couldn't: ${fit.fallback}`,
+      localCheck(fit)),
     h("button", { type: "button", class: "note-x", title: "Dismiss", "aria-label": "Dismiss this note",
       onclick: () => { remember(seen, said); note.remove(); } }, icon("x", 11)));
   return note;
@@ -7286,6 +7305,83 @@ function scorerTag(fit) {
   const where = backend === "claude" ? "API" : backend;
   return h("span", { class: "scorer" + (backend === "claude" ? "" : " local"), title: `Scored by ${scorerLabel(fit.scored_by)}` },
     model ? `${shortModel(model)} · ${where}` : backend === "claude" ? "Claude API" : backend);
+}
+// -- llm.order's cloud models (GET /api/cloud, cloudcredits.py): whether they are out and the model here answers,
+// "Check now" (a tiny made-up question to each, whatever pause a run left), what each said, and once they're back the
+// offer to rescore what the local model stood in for. In Ask Pip (`quiet`: only while they're out), Settings, and a
+// dialog on any score the local model made (`run`: checks at once). Nothing at all without llm.order.
+function cloudPanel({ quiet = false, offer = false, run = false } = {}) {
+  const el = h("div", { class: "cloud-panel", hidden: true });
+  let asked = false, busy = false;
+  const ICONS = { back: "check", out: "alert", held: "pause" };
+  const draw = (c, error) => {
+    el.hidden = !c.ordered || (quiet && c.available && !asked);
+    el.classList.toggle("out", !c.available);
+    const status = h("span", { class: "small muted", role: "status" });
+    const go = h("button", { type: "button", class: "btn small cloud-now", onclick: () => check(c, go, status) },
+      icon("refresh", 12), "Check now");
+    const when = [c.next_check ? `Next daily check ${backAt(c.next_check)}` : null,
+      c.checked ? `Last checked ${backAt(c.checked)}` : null].filter(Boolean).join(" · ");
+    const rescore = c.local_scored ? h("button", { type: "button", class: "btn small primary cloud-rescore" },
+      icon("refresh", 12), `Rescore ${plural(c.local_scored, "job")} scored on this computer`) : null;
+    if (rescore) rescore.onclick = async () => {
+      rescore.disabled = true;
+      try {
+        const r = await api("/api/cloud/rescore", {});
+        rescore.replaceWith(h("span", { class: "small", role: "status" }, `Marked ${plural(r.marked, "score")} to be made again` +
+          (r.background ? ": the background scorer is on them." : ". Press Score on a job, or run jobwatch score --rescore.")));
+      } catch (e) { rescore.disabled = false; fill(status, e.message); status.className = "small error"; }
+    };
+    fill(el, h("div", { class: "cloud-head" }, icon("cloud", 15),
+        h("b", {}, c.available ? "Cloud models are available" : "Cloud credits are out: this computer answers"), go),
+      when ? h("div", { class: "small muted" }, when) : null,
+      !quiet || asked ? (c.result || []).map(r => h("div", { class: `small cloud-row ${r.state}` }, icon(ICONS[r.state] || "info", 13),
+        h("span", {}, r.line))) : null,
+      rescore, status, error ? h("div", { class: "small error", role: "alert" }, error) : null);
+  };
+  async function check(was, go, status) {
+    if (busy) return;
+    busy = true; if (go) go.disabled = true;
+    if (status) fill(status, busyNote("Asking each cloud model…"));
+    try { const c = await api("/api/cloud/check", {}); asked = true; draw(c); }
+    catch (e) { draw(was, e.message); }
+    busy = false;
+  }
+  el.load = async () => {
+    if (busy) return;
+    try { draw(await api("/api/cloud" + (offer ? "?offer=1" : ""))); }
+    catch (e) { if (!quiet) { el.hidden = false; fill(el, h("div", { class: "small error" }, e.message)); } }
+  };
+  el.load().then(() => {
+    if (!run || el.hidden) return;
+    check({ ordered: true, available: true, result: [] }, el.querySelector(".cloud-now"), el.querySelector("[role=status]"));
+  });
+  return el;
+}
+function openCloudCheck(from) {
+  const shade = h("div", { class: "overlay rescore-shade cloud-shade", style: "display:flex" });
+  const close = () => { shade.remove(); document.removeEventListener("keydown", esc, true); from?.focus(); };
+  const esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  shade.onclick = e => { e.stopPropagation(); if (e.target === shade) close(); };
+  document.addEventListener("keydown", esc, true);
+  const x = closeButton(close, true);
+  shade.append(h("div", { class: "dialog rescore-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Cloud models" },
+    h("div", { class: "row", style: "align-items:center" }, h("h2", { style: "flex:1;margin:0" }, "Are the cloud models back?"), x),
+    h("p", { class: "small muted" }, "Each cloud model of your order gets one tiny made-up question. Nothing of yours is sent."),
+    cloudPanel({ offer: true, run: true })));
+  document.body.append(shade);
+  x.focus();
+}
+// On a score the local model made: "Check now", shown only with an llm.order (asked once, when the first one is drawn).
+let cloudAsked = null;
+function localCheck(fit) {
+  if (!String(fit?.scored_by || "").startsWith("local:")) return null;
+  cloudAsked ??= api("/api/cloud").then(c => { if (c.ordered) document.documentElement.dataset.cloud = "1"; })
+    .catch(() => { cloudAsked = null; });
+  const b = h("button", { type: "button", class: "cloud-go", title: "Scored on this computer. Check now whether the cloud " +
+    "models are back" }, icon("cloud", 11), "Check now");
+  b.onclick = e => { e.stopPropagation(); openCloudCheck(b); };
+  return b;
 }
 // A model id as people say it: claude-sonnet-5-5-medium is "Sonnet 5.5", gemini-3.8-flash-medium "Gemini 3.8 Flash",
 // mlx-community/Qwen3.5-9B-MLX-4bit "Qwen3.5-9B"; anything else as it is.
@@ -11364,8 +11460,10 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
       scroll();
     }
     setBusy(false);
+    cloud.load();  // a reply from this computer may be what showed the cloud models are out
   }
 
+  const cloud = cloudPanel({ quiet: true });
   input.oninput = () => { grow(); setBusy(!!busy); };
   input.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(input.value); } };
   const form = h("form", { class: "chat-input", onsubmit: e => { e.preventDefault(); busy ? busy.abort() : ask(input.value); } },
@@ -11375,7 +11473,7 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
       h("div", { class: "t" }, h("b", { title: askTip() }, askName(about)), h("span", { class: "chat-sub" }, where, now)),
       save, fresh, buttons,  // (the first two are blank until there is a conversation: their room is at the title's end)
       onclose ? h("button", { class: "icon-btn", title: "Close", "aria-label": "Close", onclick: onclose }, icon("x", 16)) : null),
-    log, form);
+    cloud, log, form);
   draw();
   box.rehello = () => { if (!history.length) draw(); };
   box.latest = scroll;
@@ -16307,7 +16405,8 @@ function writerCredit(c) {
 }
 function writersCard() {
   const body = h("div", {}, h("p", { class: "small muted lead" }, busyNote("Loading…")));
-  const el = setCard("writers", "Which model writes what", "In the order tried, and what leaves this computer", body);
+  const el = setCard("writers", "Which model writes what", "In the order tried, and what leaves this computer",
+    cloudPanel({ offer: true }), body);
   el.classList.add("full");
   api("/api/writers").then(w => fill(body,
     w.credit.map(writerCredit),

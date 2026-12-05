@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New (with `llm.order`): **jobwatch notices when cloud credits run out, and when they come back.** Once the local
+  model is answering because every cloud step is out (credit, quota, cap or key; not a network blip), calls go straight
+  to it. The page checks daily at 8:00, and **Check now** (beside a locally made score, in Ask Pip and in Settings) or
+  `jobwatch cloud-check` checks at once with a tiny made-up question, says per model what holds it back, and offers to
+  rescore what the local model scored. See [One order of AIs](docs/guide/chat.md#when-cloud-credits-run-out).
 - New: **a monthly Claude credit covers resume-kit's own scores.** `resume score` (and its `score_version` tool) asks
   the new `jobwatch resume-credit` command whether Claude may score and reports what it used, so the caps and the
   ledger count it. Needs the matching resume-kit.

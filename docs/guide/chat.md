@@ -60,6 +60,31 @@ names, say: one phrase per line, any case, or `re:` and a regular expression). T
 labels, which can miss one written some other way, so put anything you know in the file. Keep that file out of any
 repository. If it is named but can't be read, nothing is sent and only `local` can answer.
 
+### When cloud credits run out
+
+jobwatch keeps one flag in its state, `are_cloud_model_credits_available`, on by default. It turns off when the local
+model answers because every cloud step of the order was out for credit, a quota, one of jobwatch's caps or a key.
+A network blip or a provider's server error alone leaves it on.
+
+While it is off, calls go straight to `local` and the cloud steps are left alone. A step whose return time is known
+(a quota reset the error named, the daily cap at midnight Eastern, a monthly credit's renewal) is tried again once
+that time passes. Any cloud answer turns the flag back on.
+
+To find out whether they are back:
+
+- **Once a day, at 8:00 local time**, the page (`jobwatch ui`) checks; if the computer was asleep, it checks when it
+  next runs.
+- **Check now**: beside a score the local model made, in Ask Pip, and in Settings under AI & fit scores. Use it right
+  after you buy credit.
+- **`jobwatch cloud-check`**: the same from the terminal. `--status` shows what is kept and asks nothing.
+
+A check sends each cloud step one tiny made-up question and nothing of yours, and its cost goes in the credit ledger.
+It asks even when a run has paused a step, but not past jobwatch's own caps, a credit entry's end date or a pause you
+made by hand. For each model it says whether it is back, still out and why, or held, naming the setting: credit you
+buy on the account doesn't raise `scoring.credit` or move the date in `scoring.fallback`. Once the cloud is back, the
+check offers to rescore the jobs the local model stood in for (**Rescore**, or `--rescore-local`). Nothing is
+rescored by itself.
+
 ## The panel
 
 Its button is on every tab once your watchlist is set up. The suggested questions fit the tab you're on, and the

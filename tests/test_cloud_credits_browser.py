@@ -1,0 +1,48 @@
+"""A score the local model made while the cloud models were out has a Check now beside it: the check runs at once, says
+per model how it went, and offers the rescore. Fake models; skipped where Playwright or its browser isn't installed."""
+
+# ruff: noqa: F811  (a test's `page` argument is the fixture imported from test_browser)
+import os
+
+from jobwatch import config, watch
+from jobwatch.score import resume_id
+from jobwatch.store import Store
+
+from .test_browser import browser, jobs, page, sync_api, watchlist  # noqa: F401 (fixtures)
+from .test_cloud_credits import AGY_OUT, NO_CREDIT, state
+from .test_llm_order import CREDIT, ORDER, Fakes, ask
+
+
+def test_check_now_beside_a_local_score_brings_the_cloud_back_and_offers_the_rescore(jobs, page, watchlist,
+                                                                                     monkeypatch):
+    cv = watchlist.parent / "cv.md"
+    cv.write_text("# Jane Doe")
+    watchlist.write_text(watchlist.read_text() + CREDIT + ORDER)
+    config.save(watchlist, {"resume": str(cv)})
+    cfg = config.load(watchlist)
+    store = Store(cfg.state)
+    store.save_score("greenhouse:acme:101", resume_id(cfg.resume), {
+        "score": 74.0, "must_haves_met": 2, "must_haves_total": 3, "gaps": [], "summary": "Good.", "flags": [],
+        "scored_by": "local:made-up-model"})
+    store.close()
+    Fakes(monkeypatch, claude=NO_CREDIT, agy=AGY_OUT)
+    ask(cfg)
+    assert state(cfg)["value"] is False
+    monkeypatch.setattr(watch, "score_jobs", lambda *a, **k: ({}, {}))
+    Fakes(monkeypatch)  # credit bought
+
+    expect = sync_api.expect
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    page.locator(".cloud-go").first.click()
+    dialog = page.get_by_role("dialog", name="Cloud models")
+    expect(dialog).to_contain_text("back: it answered", timeout=15000)
+    if shot := os.environ.get("CLOUD_SHOTS"):  # for looking at it while building
+        page.screenshot(path=f"{shot}/dialog.png")
+    dialog.get_by_role("button", name="Rescore").click()
+    expect(dialog).to_contain_text("to be made again")
+    if shot:
+        page.screenshot(path=f"{shot}/rescored.png")
+    page.keyboard.press("Escape")
+    expect(dialog).to_have_count(0)
+    assert state(cfg)["value"] is True and page.errors == []

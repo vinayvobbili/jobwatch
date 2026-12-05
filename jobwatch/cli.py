@@ -45,6 +45,7 @@ from . import (
     chat,
     client,
     closed_notice,
+    cloudcredits,
     company,
     comps,
     config,
@@ -193,6 +194,7 @@ from .watch import (
     hold_step,
     load_contacts,
     pace,
+    pause_end,
     paused_steps,
     plural,
     pool_id,
@@ -928,6 +930,36 @@ def _paused(pause: dict, lead: str = "paused until") -> str:
         if datetime.fromisoformat(pause["until"]) >= UNTIL_RESUMED else f"{lead} {local(pause['until'])}"
     return (end + (f": {why}" if why else "")
             + f" ({HELD if by_hand else 'set by a scoring run'}, since {local(pause['since'])})")
+
+
+def cmd_cloud_check(args, cfg, store):
+    """`cloud-check`: ask each cloud step of llm.order a tiny made-up question now and say of each whether it's back,
+    still out or held by jobwatch's own limits (cloudcredits.check). --status: only what is kept, with no call.
+    --rescore-local: mark the scores the local model stood in for, to be made again."""
+    if not (cfg.llm.order and cloudcredits.cloud_steps(cfg)):
+        raise SystemExit("cloud-check follows llm.order in the watchlist, and it names no cloud model here")
+    if not args.status:
+        cloudcredits.check(cfg, store, by="cli")
+    s = cloudcredits.status(cfg, store)
+    for row in [] if args.status else s["result"]:
+        print(row["line"])
+    if s["available"]:
+        print("Cloud models: available.")
+    else:
+        print("Cloud models: out. The model on this computer answers.")
+        for p in s["out"] if args.status else []:
+            print(f"  {p['name']}: {p['why']}" + (f", tried again {pause_end(p['until'])}" if p["until"] else ""))
+        if s["next_check"]:
+            print(f"Next daily check (by the page): {pause_end(s['next_check'])}.")
+    if args.rescore_local:
+        if not s["available"]:
+            raise SystemExit("Nothing marked: the cloud models are still out.")
+        n = cloudcredits.mark_local_scored(cfg, store)
+        print(f"Marked {n} score{'s' * (n != 1)} to be made again (`jobwatch score --rescore`, or the page's "
+              "background scoring).")
+    elif s["available"] and (n := len(cloudcredits.local_scored(cfg, store))):
+        print(f"Scored by the local model standing in: {n} job{'s' * (n != 1)}. `jobwatch cloud-check --rescore-local` "
+              "marks them to be scored again (billed as any score).")
 
 
 def cmd_unscored(args, cfg, store):
@@ -3941,6 +3973,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pool", default=None, metavar="NAME",
                    help="with --pause or --resume: act on this quota pool (as listed) instead of one step")
     p.set_defaults(func=cmd_scorers)
+
+    p = sub.add_parser("cloud-check", help="with llm.order: ask each cloud model a tiny made-up question now, and say "
+                       "whether it's back, still out, or held by jobwatch's own cap or end date. A back one is used "
+                       "again at once")
+    p.add_argument("--status", action="store_true", help="only what jobwatch last learned; calls no model")
+    p.add_argument("--rescore-local", action="store_true",
+                   help="once back, mark the scores the local model stood in for, to be scored again")
+    p.set_defaults(func=cmd_cloud_check)
 
     p = sub.add_parser("unscored", help="Today's jobs with no fit score yet, and why (in line, no posting text...)")
     p.add_argument("--no-text", action="store_true", help="only the jobs waiting for their posting's text, each with "

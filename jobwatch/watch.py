@@ -1649,8 +1649,9 @@ def score_with_fallback(cfg: Config, store: Store, jobs: list[Job], progress: Ca
     dated = [e for e in cfg.score_fallback if credit.is_dated(e)]
     chain = [e for e in cfg.score_fallback if not credit.is_dated(e)]
     results, errors = {}, {}
+    seen: dict = {}  # with llm.order, what this run learned of the cloud models (cloudcredits.note)
     for entry in dated:  # an API credit that ends scores first (see credit.py); what it can't, the chain takes
-        results, errors = _credit_step(cfg, store, jobs, entry, results, errors, progress, batch=batch)
+        results, errors = _credit_step(cfg, store, jobs, entry, results, errors, progress, batch=batch, seen=seen)
     if credit_only:
         return results, errors
     todo = [j for j in jobs if j.key not in results]
@@ -1660,7 +1661,7 @@ def score_with_fallback(cfg: Config, store: Store, jobs: list[Job], progress: Ca
         try:
             more, more_errors = _step(cfg, store, first, cfg.backend, cfg.score_model, progress=progress,
                                       batch=batch and cfg.backend == "claude",  # only Claude takes a batch
-                                      on_usage=on_usage)
+                                      on_usage=on_usage, seen=seen)
         except ScoringUnavailable as e:
             if not chain:
                 raise
@@ -1678,9 +1679,13 @@ def score_with_fallback(cfg: Config, store: Store, jobs: list[Job], progress: Ca
     for entry in chain:  # in order; a backend that can't score (or fails a job) leaves it to the next
         name = fallback_entry(entry)[0]
         try:
-            more, more_errors = _step(cfg, store, rest, name, fallback_model(cfg, entry), progress=progress)
+            more, more_errors = _step(cfg, store, rest, name, fallback_model(cfg, entry), progress=progress,
+                                      seen=seen)
         except ScoringUnavailable as e:
             more, more_errors = {}, {j.key: str(e) for j in rest}
+        if more and name == "local" and _flagged(cfg):
+            from . import cloudcredits  # it imports this module
+            cloudcredits.local_answered(cfg, store, seen, by="score")
         for key, r in more.items():
             results[key] = {**r, "fallback": errors.pop(key, f"{cfg.backend} didn't score it")}
         errors.update({k: f"{errors[k]}; {entry}: {v}" if k in errors else v for k, v in more_errors.items()})
@@ -1701,7 +1706,8 @@ def _credit_said(store: Store, entry: str, why: str):
 
 
 def _credit_step(cfg: Config, store: Store, jobs: list[Job], entry: str, results: dict, errors: dict, progress=None,
-                 now: datetime | None = None, batch: bool = False) -> tuple[dict, dict]:
+                 now: datetime | None = None, batch: bool = False,
+                 seen: dict | None = None) -> tuple[dict, dict]:
     """One dated Claude entry (see credit.py) over the jobs that have no score yet in `results`: a few at a time,
     each time after checking the end day and the spend caps. A step that is skipped, paused or refused by the account
     (no credit, a key refused, rate limited) just stops: the jobs go on to the next scorer, none marked failed, and
@@ -1722,7 +1728,7 @@ def _credit_step(cfg: Config, store: Store, jobs: list[Job], entry: str, results
             break
         try:
             more, more_errors = _step(cfg, store, chunk, backend, model, progress=progress, batch=batch,
-                                      on_usage=lambda u: credit.record(store, u, now))
+                                      on_usage=lambda u: credit.record(store, u, now), seen=seen)
         except ScoringUnavailable as e:
             _credit_said(store, entry, f"can't score now ({e}): the next scorer takes the jobs")
             break
@@ -1752,11 +1758,24 @@ def claude_scores_first(cfg: Config, store: Store, now: datetime | None = None) 
     score (its end day not come, no cap reached, not paused, as credit.skip_reason and the pool pauses say) goes
     ahead of scoring.backend, else scoring.backend is Claude. A job that falls to another scorer is never batched."""
     down = store.scorers_down()
+    if _flagged(cfg):
+        from . import cloudcredits  # it imports this module
+        if cloudcredits.held(store, "claude", cfg.score_model, now):
+            return False
     for entry in cfg.score_fallback:
         if credit.is_dated(entry) and not credit.skip_reason(cfg, store, entry, now) \
                 and not step_pause(down, scorer_id(*fallback_entry(entry))):
             return True
     return cfg.backend == "claude" and not step_pause(down, scorer_id(cfg.backend, cfg.score_model))
+
+
+def _flagged(cfg: Config) -> bool:
+    """Whether this chain follows the cloud-credits flag (cloudcredits.py): llm.order, with the local model in the
+    chain to go to. A Score again on one picked model has none, so the pick is asked."""
+    if not cfg.llm.order:
+        return False
+    from . import cloudcredits  # it imports this module
+    return cloudcredits.applies(cfg) and "local" in (cfg.backend, *(fallback_entry(e)[0] for e in cfg.score_fallback))
 
 
 def scorer_id(backend: str, model: str) -> str:
@@ -1786,15 +1805,28 @@ def hold_step(store: Store, step: str, until: datetime, reason: str = ""):
 
 
 def _step(cfg: Config, store: Store, jobs: list[Job], backend: str, model: str, progress=None, batch: bool = False,
-          on_usage: Callable[[dict], None] | None = None):
+          on_usage: Callable[[dict], None] | None = None, seen: dict | None = None):
     """One step of the scoring chain: skipped, with no call, while it's paused (out of credit or quota: see
     score.paused_until), else tried; a run where any job failed for such a reason pauses it (one that scored some
     jobs and then hit the limit too: the time the error names, the latest if several do), and one that scores
-    with no such failure ends a pause. ScoringUnavailable when it can't score at all."""
+    with no such failure ends a pause. ScoringUnavailable when it can't score at all. With llm.order, a cloud step
+    is also skipped while the cloud models are out (cloudcredits.held), and `seen` collects what its failure says
+    of them."""
     sid = scorer_id(backend, model)
     if pause := step_pause(store.scorers_down(), sid):
         pool = f" ({pause['pool']})" if pause.get("pool") else ""
         raise ScoringUnavailable(f"{backend} {pause['reason']}{pool}, paused until {pause_end(pause['until'])}")
+    flagged = backend != "local" and bool(cfg.llm.order)
+    if flagged:
+        from . import cloudcredits  # it imports this module
+        if _flagged(cfg) and (why := cloudcredits.held(store, backend, model)):
+            raise ScoringUnavailable(f"{backend}: {why}")
+
+    def told(text: str):
+        if flagged:
+            cloudcredits.note({} if seen is None else seen, backend, model,
+                              cloudcredits.failed(cfg, store, backend, model, text))
+
     jobs, resume, sent = _scoring_inputs(cfg, backend, jobs, cfg.prompts)
     if cfg.llm.order and backend == "claude" and on_usage is None:  # not the credit's step: its caps all the same
         on_usage = _capped_claude(cfg, store, model)
@@ -1806,12 +1838,18 @@ def _step(cfg: Config, store: Store, jobs: list[Job], backend: str, model: str, 
     except ScoringUnavailable as e:
         if found := paused_until(str(e)):
             _pause(store, sid, *found)
+        told(str(e))
         raise
     if found := [p for err in errors.values() if (p := paused_until(err))]:
         _pause(store, sid, *max(found, key=lambda p: p[1]))
+        told(next(err for err in errors.values() if paused_until(err)))
     elif results:  # it scored: its pool is up (a pause set too long heals here)
         store.clear_scorer_down(sid)
         store.clear_scorer_down(pool_id(pool_of(sid)))
+        if flagged:
+            cloudcredits.succeeded(store, by="score")
+    elif errors:
+        told(next(iter(errors.values())))
     return results, errors
 
 

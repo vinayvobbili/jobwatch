@@ -51,6 +51,7 @@ BASE = {
     "story_evidence": "key result checked_at",
     "place_by_hand": "key locations remote set_at",
     "knockout_kept": "key kept_at",
+    "flags": "name value",
     "merged_keys": "old new at",
     "score_stale": "key marked_at reason",
     "score_kept": "family adopted kept_at",
