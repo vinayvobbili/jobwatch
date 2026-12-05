@@ -29,12 +29,24 @@ LEVELS = {1: "bachelor's", 2: "master's", 3: "doctorate"}
 _DOCTORATE = re.compile(r"ph\.?\s?d\b|doctor(?:ate|al)?\b", re.I)
 _MASTER_WORD = re.compile(r"\bmaster(?:'?s)?\b|\bgraduate degree\b", re.I)
 _BACHELOR_WORD = re.compile(r"\bbachelor(?:'?s)?\b|\bundergraduate\b", re.I)
-_MASTER_ABBR = re.compile(r"(?<![A-Za-z])(?:M\.?S\.?c?|M\.?Tech|M\.?Eng|MBA)(?![A-Za-z])")
-_BACHELOR_ABBR = re.compile(r"(?<![A-Za-z])(?:B\.?S\.?c?|B\.?Tech|B\.?E\.|B\.?Eng|B\.?A\.)(?![A-Za-z])")
-# What makes a gap a degree requirement: a word, or an abbreviation followed by its subject ("BS in Physics").
+# "MS" before a software product's name is its vendor, not a degree ("MS Project Management" is one).
+_MS_PRODUCT = (r"(?!M\.?S\.?[\s-]+(?i:office|sql|excel|word|outlook|power ?point|power ?bi|power ?shell|access|teams|"
+               r"windows|azure|visio|project(?!\s+management)|exchange|share ?point|dynamics|active directory|intune|"
+               r"sentinel|defender|365|server|visual studio)\b)")
+# BA and BE without dots are words too (a business analyst, a heading in capitals): in running text they count only
+# before their subject ("BA in History", "BE in Electrical Engineering").
+_BARE_BA_BE = r"BA(?=\s+in\s)|BE(?=\s+in\s+[A-Z][a-z])"
+_MASTER_ABBR = re.compile(r"(?<![A-Za-z])" + _MS_PRODUCT + r"(?:M\.?S\.?c?|M\.?Tech|M\.?Eng|MBA)(?![A-Za-z])")
+_BACHELOR_ABBR = re.compile(r"(?<![A-Za-z])(?:B\.?S\.?c?|B\.?Tech|B\.[AE]\.?|B\.?Eng|" + _BARE_BA_BE + r")(?![A-Za-z])")
+# A profile's degree line is no running text: one that starts "BA" or "BE" names the degree.
+_LEADING_BA_BE = re.compile(r"\s*(?:BA|BE)(?![A-Za-z])")
+# What makes a gap a degree requirement: a word, or an abbreviation followed by its subject ("BS in Physics",
+# "MS, Computer Science"). A comma counts only before a technical subject: "Jackson, MS, with travel" is a place.
 _DEGREE_WORD = re.compile(r"\bdegrees?\b|\bbachelor|\bmaster(?:'?s)?\b|\bundergraduate\b|ph\.?\s?d\b|\bdoctorate\b",
                           re.I)
-_ABBR_IN = re.compile(r"(?<![A-Za-z])(?:B\.?S\.?c?|B\.?A\.|M\.?S\.?c?|MBA)\s+in\b")
+_ABBR_IN = re.compile(r"(?<![A-Za-z])(?:(?:B\.?S\.?c?|B\.[AE]|B\.?Tech|B\.?Eng|M\.?S\.?c?|M\.?Tech|M\.?Eng|MBA)\.?"
+                      r"(?:\s+in\b|,\s*(?=(?:Comput|Software|Information|Cyber|Engineering|Electrical|Mathematics|"
+                      r"Statistics|Data Science|Physics)))|" + _BARE_BA_BE + r")")
 _EXPERIENCE_ALTERNATIVE = re.compile(r"\b(?:or\s+)?(?:equivalent|related|relevant|practical|work|professional)"
                                      r"(?:\s+work)?\s+experience\b", re.I)
 # What else a line asks for makes it more than a degree: dropping it would hide the rest.
@@ -84,7 +96,8 @@ def level_in(text: str) -> set[int]:
 def parse_degree(text: str) -> Degree | None:
     """One degree line from the profile ("MS in Computer Science, Cybersecurity concentration"); None when it
     names no level jobwatch knows."""
-    if not (levels := level_in(text)):
+    levels = level_in(text) | ({1} if _LEADING_BA_BE.match(text) else set())
+    if not levels:
         return None
     return Degree(max(levels), " ".join(text.split()), _families(text))
 

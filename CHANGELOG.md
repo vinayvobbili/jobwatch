@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: **a "Remote" job whose only office is remote in another country passed a US remote filter** ("Remote" with
+  the office "Remote Canada"). A bare "Remote" whose other places all name another country is remote there.
+  `scripts/remote_abroad.py` counts the stored jobs this changes.
+- Fixed: degree abbreviations. "MS Office" and "MS SQL" are no longer a master's; "BA in History", "B.A", "MS,
+  Computer Science", "M.Eng in ..." and "B.Tech in ..." are read as degrees.
+
 - Fixed: **a company unticked in Today's Companies kept cards on screen** until the fresh list came, seconds on a big
   watchlist and never when it timed out. Its cards now go at once, and it shows unticked under Hidden straight away.
 - Fixed: **a LinkedIn job read in your browser lost the pay and posted age its page shows**, so it said "pay unknown"

@@ -6,7 +6,16 @@ import pytest
 import yaml
 
 from jobwatch import advice, cli, config, report
-from jobwatch.degrees import SEPARATOR, load, meets, parse_degree, profile_file, reconcile, required_level
+from jobwatch.degrees import (
+    SEPARATOR,
+    level_in,
+    load,
+    meets,
+    parse_degree,
+    profile_file,
+    reconcile,
+    required_level,
+)
 from jobwatch.models import Job
 from jobwatch.score import resume_id
 from jobwatch.store import Store
@@ -86,6 +95,40 @@ def test_the_profile_is_found_next_to_the_watchlist_else_in_resume_kits_folder(t
     (DISTRIBUTED, None),
 ])
 def test_what_level_a_requirement_asks_for(text, level):
+    assert required_level(text) == level
+
+
+@pytest.mark.parametrize("text, levels", [
+    ("Advanced MS Office and MS SQL Server skills", set()),
+    ("MS-Excel, MS Project and MS Access", set()),
+    ("You will be on call; ba careful. YOU MUST BE IN THE OFFICE", set()),
+    ("MS Project Management", {2}),
+    ("MS, Computer Science", {2}),
+    ("BA in History", {1}),
+    ("B.A in History", {1}),
+    ("BE in Electrical Engineering", {1}),
+    ("BA History", set()),                  # in running text, a bare BA may be a business analyst
+])
+def test_abbreviations_that_name_a_level(text, levels):
+    assert level_in(text) == levels
+
+
+@pytest.mark.parametrize("line", ["BA in Economics", "BA History", "BE, Computer Science"])
+def test_a_profile_degree_written_without_dots_is_read(line):
+    assert parse_degree(line).level == 1
+
+
+@pytest.mark.parametrize("text, level", [
+    ("MS, Computer Science", 2),
+    ("M.Eng in Software Engineering", 2),
+    ("M.Tech. in Computer Science", 2),
+    ("B.Tech in Computer Science", 1),
+    ("B.E. in Electrical Engineering", 1),
+    ("BA in Economics", 1),
+    ("Based in Jackson, MS, with travel", None),
+    ("Must BE in the office", None),
+])
+def test_an_abbreviation_with_its_subject_is_a_degree_requirement(text, level):
     assert required_level(text) == level
 
 
