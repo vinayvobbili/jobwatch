@@ -78,8 +78,11 @@ def parse_ext(text: str) -> dict | None:
 
 
 def backend_for(endpoint: str, cfg) -> str:
-    """Who writes the call's draft: `local`, or `claude:MODEL`. The answer to a form question is the chat's;
-    a reply and a cover letter are the shared local model's unless reply.backend is chat (see writer.complete)."""
+    """Who writes the call's draft: `local`, `claude:MODEL`, or `order` (llm.order decides). The answer to a form
+    question is the chat's; a reply and a cover letter are the shared local model's unless reply.backend is chat
+    (see writer.complete)."""
+    if cfg.llm.order:
+        return "order"
     c = cfg.chat
     chat_writes = endpoint == "/ext/draft" or cfg.reply.backend == "chat"
     return f"claude:{c.model}" if chat_writes and c.backend == "claude" else "local"

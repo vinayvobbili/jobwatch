@@ -331,10 +331,11 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
         raise ValueError("jobwatch never drafts a password or private number: type it yourself")
     words = words if isinstance(words, int) and not isinstance(words, bool) and 20 <= words <= 600 else WORDS
     c = cfg.chat
-    try:
-        chat.check(c.backend, c.keychain, c.key_command)
-    except chat.ChatUnavailable as e:
-        raise ValueError(str(e)) from None
+    if not cfg.llm.order:  # llm.order finds out step by step
+        try:
+            chat.check(c.backend, c.keychain, c.key_command)
+        except chat.ChatUnavailable as e:
+            raise ValueError(str(e)) from None
     found = job_for(store, url, company, title)
     job = found[0] if found else None
     parts = []
@@ -351,14 +352,22 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
                   "<answers>", *kept, "</answers>"]
     system = DRAFT.format(words=words, context="\n".join(parts))
     messages = [{"role": "user", "content": f"The form's question: {question}"}]
+    from . import llmorder  # here: it reaches back to this module through followup
+    most, got = max(300, words * 3), {}
     try:
-        text = "".join(p for p in chat.reply(c.backend, system, messages, model=c.model,
-                                             max_tokens=max(300, words * 3)) if isinstance(p, str))
+        if cfg.llm.order:
+            text, got = llmorder.complete(cfg, llmorder.Prompt(system, messages, most))
+        else:
+            text = "".join(p for p in chat.reply(c.backend, system, messages, model=c.model, max_tokens=most)
+                           if isinstance(p, str))
+    except chat.ChatUnavailable as e:
+        raise ValueError(str(e)) from None
     except Exception as e:  # the model or its API failed
         raise ValueError(f"The model couldn't answer: {type(e).__name__}: {str(e).rstrip('.')}.") from None
     if not text.strip():
         raise ValueError("The model gave no answer. Try again, or another model.")
-    return {"answer": text.strip(), "model": chat.where(c.backend, c.model).get("model")}
+    model = llmorder.who(got) if cfg.llm.order else chat.where(c.backend, c.model).get("model")
+    return {"answer": text.strip(), "model": model}
 
 
 def submitted(cfg: Config, store: Store, body: dict) -> dict:

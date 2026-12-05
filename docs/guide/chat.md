@@ -31,8 +31,16 @@ llm:
   never_send: ~/Documents/never-send.txt
 ```
 
-Unset (the default), nothing changes: `chat.backend` decides, as above. Set, each question goes to the first step
-that can answer. The panel says who it is asking, and under each reply who answered. When an earlier step didn't, a
+Unset (the default), nothing changes: each feature keeps its own setting. Set, every model call goes to the first
+step that can answer: Ask Pip, follow-up, thank-you and contact-note drafts, application answers, prep sheet drafts,
+mock interviews, the story finder, story checks, title suggestions, cover letters, replies to recruiters, a tailored
+resume's headline and fit scores. (Resume scores keep resume-kit's own chain.) It takes the place of `chat.backend`,
+`reply.backend`, `reply.followup` and `scoring.backend`, and the page and each draft say who wrote it.
+
+For fit scores, the order's agy and local steps become the scoring chain, and a `claude` step uses the claude entry
+of `scoring.fallback` with its dates and caps (with no such entry, it is capped by `scoring.credit`).
+
+In Ask Pip, the panel says who it is asking, and under each reply who answered. When an earlier step didn't, a
 second line says why in plain words (the cap is spent, the quota is used up, no network); it also says when private
 items were left out. The next step is tried only before the first words arrive.
 
@@ -43,8 +51,10 @@ items were left out. The next step is tried only before the first words arrive.
   call, because the data it reads holds other people's words (postings, notes).
 - `local`: the model server on this computer, with the shorter data it can read (below).
 
-**What a cloud step receives:** your question, the conversation, your resume, your applications with their notes, and
-the postings the question is about, in full. **Never sent:** passwords, API keys and tokens, social security, ID,
+**What a cloud step receives:** what the feature needs, in full: your question and the conversation, your resume,
+your stories, your applications with their notes, recruiter threads, your answers, and the postings it is about. The
+allowlist and local-only rules the other guide pages describe apply only while `llm.order` is unset. That includes
+your private pay floor (`pay.floor`), which goes with drafted answers. **Never sent:** passwords, API keys and tokens, social security, ID,
 passport, bank account and card numbers, and any line that matches your `never_send` file (an employer's internal
 names, say: one phrase per line, any case, or `re:` and a regular expression). These are found by their shape and
 labels, which can miss one written some other way, so put anything you know in the file. Keep that file out of any

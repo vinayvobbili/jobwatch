@@ -33,7 +33,7 @@ anything else that wants them (such as a mock interview).
 behavioral and why-us questions, most likely first for the stage you are at (a first call leans to why-us and
 behavioral, interviews to technical), each marked with the line of the posting it probes. It is written by the
 local model only, never Claude, whatever the chat is set to, and from the posting's asks alone, so nothing leaves
-your computer. As with the questions above, a question with a number the posting doesn't contain, a repeat, or one
+your computer (with [`llm.order`](chat.md#one-order-of-ais-llmorder) set, its first step that answers writes them). As with the questions above, a question with a number the posting doesn't contain, a repeat, or one
 of no kind is dropped, and the order is the code's, from the model's 1 to 5 likelihood for each. They are kept per
 posting, so the next open of the sheet shows them without asking again. To practise them out loud:
 

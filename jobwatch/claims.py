@@ -9,7 +9,8 @@ Two passes, both on this computer:
   line doesn't carry it, or draws on two separate lines as one piece of work.
 - The local model's (verify): each claim sentence with its closest lines, asked whether the lines say it, or the
   sentence overstates, merges or adds to them. It runs on the shared local model only (writer.complete local=True),
-  whatever reply.backend says, because a letter and your resume are what it reads.
+  whatever reply.backend says, because a letter and your resume are what it reads (llm.order, when set, decides
+  instead).
 
 check() changes nothing: each flagged sentence comes back with what the lines say. A draft (cover.py) then has the
 local model write each flagged sentence again from its closest line (rewrite), and cuts the ones that still fail.

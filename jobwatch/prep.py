@@ -247,7 +247,7 @@ def pay_info(cfg: Config, job: Job) -> dict:
     return {"posted": job.pay(), "posted_min": low, "posted_max": high, "target": target,
             "target_max": cfg.pay.target_max,
             "target_text": _money(target) + (f"–{_money(cfg.pay.target_max)}" if cfg.pay.target_max else ""),
-            "floor": floor, "floor_withheld": False, **notes}
+            "floor": floor, "floor_withheld": False, **({"floor_ordered": True} if cfg.llm.order else {}), **notes}
 
 
 def without_floor(s: Sheet) -> Sheet:
@@ -365,15 +365,17 @@ _KIND = {"need": "They ask for", "do": "You'd be doing", "nice": "Nice to have"}
 
 
 def _pay_lines(pay: dict) -> list[tuple[str, str]]:
-    """(label, text) for the pay section. The floor is labelled private: it stays on this computer."""
+    """(label, text) for the pay section. The floor is labelled private: it stays on this computer, unless
+    llm.order is set (drafted answers send it)."""
     out = [("Posted range", pay["posted"] + " (from the posting)" if pay.get("posted") else
             "not in the posting")]
     if pay.get("target"):
         out.append(("Your target", (pay.get("target_text") or _money(pay["target"])) +
                     (f", {pay['target_note']}" if pay.get("target_note") else "")))
     if pay.get("floor"):
+        sent = "Goes to your llm.order with drafted answers" if pay.get("floor_ordered") else "Never sent to Claude"
         out.append(("Your floor (private)", _money(pay["floor"]) + (f", {pay['floor_note']}" if pay.get("floor_note")
-                                                                  else "") + ". Never sent to Claude"))
+                                                                  else "") + f". {sent}"))
     elif pay.get("floor_withheld"):
         out.append(("Your floor (private)", "set, and left out of this copy"))
     return out

@@ -18,7 +18,8 @@ The same number rule applies to the report as to a tightened answer. A session i
 choose.
 
 It runs with the chat's backend and model: on this computer, or Claude when chosen (the posting, your resume and
-your stories then go to Anthropic). The instructions are PROMPT and REPORT.
+your stories then go to Anthropic). `llm.order`, when set, takes its place (see llmorder). The instructions are
+PROMPT and REPORT.
 """
 
 from __future__ import annotations
@@ -120,6 +121,7 @@ class Mock:
     bank: list = field(default_factory=list)  # the stories, for the details they say not to use
     context: str = ""           # the posting, resume and stories as the model reads them (the report's too)
     sheet: str = ""             # the prep sheet you wrote that the questions come from, if any
+    order: Config | None = None  # the watchlist, when its llm.order decides who answers
 
 
 def role_questions(matches: list) -> list[dict]:
@@ -165,7 +167,13 @@ def start(cfg: Config, store: Store, key: str) -> Mock:
     """A session for one job (KeyError when it's unknown). Raises chat.ChatUnavailable when the chat's backend
     can't run, before anything is asked."""
     c = cfg.chat
-    chat.check(c.backend, c.keychain)
+    backend, model = c.backend, c.model
+    if cfg.llm.order:  # it finds out step by step, as it answers
+        from . import llmorder  # it imports followup, which reaches back to prep and this module
+        backend, model, where = "order", "", llmorder.where(cfg)
+    else:
+        chat.check(backend, c.keychain)
+        where = chat.where(backend, model)
     sheet = prep.build(cfg, store, key)
     bank = stories.load(cfg.stories)
     sent = store.package(sheet.key).resume()
@@ -174,10 +182,18 @@ def start(cfg: Config, store: Store, key: str) -> Mock:
                              resume, bank, sheet.posting)
     written, name = sheet_questions(cfg, store, sheet.key)
     questions = written or [{**q, "reference": ""} for q in pick(sheet)]
-    return Mock(key=sheet.key, backend=c.backend, model=c.model, max_tokens=c.max_tokens,
+    return Mock(key=sheet.key, backend=backend, model=model, max_tokens=c.max_tokens,
                 system=PROMPT.format(context=context),
                 questions=questions, evidence="\n".join([resume, *(s.text() for s in bank)]),
-                where=chat.where(c.backend, c.model), bank=bank, context=context, sheet=name)
+                where=where, bank=bank, context=context, sheet=name, order=cfg if cfg.llm.order else None)
+
+
+def _reply(mock: Mock, system: str, sent: list[dict]) -> Iterator[str | dict]:
+    """The model's reply: the session's backend, or the next step of llm.order that answers."""
+    if mock.order is None:
+        return chat.reply(mock.backend, system, sent, model=mock.model, max_tokens=mock.max_tokens)
+    from . import llmorder
+    return llmorder.stream(mock.order, llmorder.Prompt(system, sent, mock.max_tokens))
 
 
 def next_question(mock: Mock, asked: list[dict], among: list[str] | None = None) -> dict | None:
@@ -238,7 +254,7 @@ def feedback(mock: Mock, question: str, answer: str) -> Iterator[str | dict]:
 
     def pieces():
         reply = ""
-        for piece in chat.reply(mock.backend, mock.system, sent, model=mock.model, max_tokens=mock.max_tokens):
+        for piece in _reply(mock, mock.system, sent):
             if isinstance(piece, str):
                 reply += piece
             yield piece
@@ -408,7 +424,7 @@ def report(mock: Mock, answers: list[dict]) -> Iterator[str | dict]:
 
     def pieces():
         reply = ""
-        for piece in chat.reply(mock.backend, system, sent, model=mock.model, max_tokens=mock.max_tokens):
+        for piece in _reply(mock, system, sent):
             if isinstance(piece, str):
                 reply += piece
             else:

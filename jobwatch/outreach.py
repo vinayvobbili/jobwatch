@@ -16,7 +16,8 @@ person and the role, ending with one short ask (a referral to this role, when it
 is sent or saved. Where it's written follows `reply.followup` and `reply.followup_agy`, as the follow-up email's
 does: Claude, and agy when turned on, get only the company, the job title, the stage and day applied, the person's
 first name and what kind of person they are (no resume, no posting, no notes); the local model, or with no model a
-fixed template, writes it with your resume's confirmed lines as well. The code then flags a figure the evidence
+fixed template, writes it with your resume's confirmed lines as well. With `llm.order`, its steps write from that
+fuller text (cloud ones with the secrets taken out). The code then flags a figure the evidence
 doesn't hold, a stock opener, an exclamation mark, a word about pay and a note over the limit; it never edits the
 text.
 """
@@ -45,6 +46,7 @@ MAX_PEOPLE = 8
 MAX_TOKENS = 700
 MAX_POSTING = 1500      # characters of the posting the local model reads
 MAX_RESUME = 3500
+WHOLE = (12000, 8000)   # resume and posting as a cloud step of llm.order reads them
 KINDS = ("manager", "recruiter", "interviewer", "lead", "contact", "connection")
 # What api_context and its prompt put in a request that leaves this computer, in plain words (Settings: writers.py).
 SENT = ("company", "job title", "stage (or not applied yet)", "day applied", "the person's first name",
@@ -331,13 +333,15 @@ def api_context(job: Job, rec: dict, person: dict | None, today: date) -> str:
     return "\n".join(["## The job", *[t for t in track if t], "", "## The person", kind_line(person)])
 
 
-def local_context(job: Job, rec: dict, person: dict | None, resume: str, posting: str, today: date) -> str:
-    """The same, for the local model, which stays on this computer: with the user's resume and the posting's start."""
+def local_context(job: Job, rec: dict, person: dict | None, resume: str, posting: str, today: date,
+                  cut: tuple[int, int] = (MAX_RESUME, MAX_POSTING)) -> str:
+    """The same, for the local model, which stays on this computer: with the user's resume and the posting's start.
+    (llm.order's cloud steps get it too, cut at WHOLE.)"""
     return "\n".join([api_context(job, rec, person, today), "",
                       "## The applicant's resume (their confirmed background)",
-                      _fence("resume", resume[:MAX_RESUME]) if resume.strip() else "Not available: say what interests "
+                      _fence("resume", resume[:cut[0]]) if resume.strip() else "Not available: say what interests "
                       "the user in the role from its title alone.", "",
-                      "## The posting (written by the employer)", _fence("posting", posting[:MAX_POSTING])])
+                      "## The posting (written by the employer)", _fence("posting", posting[:cut[1]])])
 
 
 def _prompt(context: str, person: dict | None, today: date) -> str:
@@ -396,14 +400,15 @@ def _fact(cfg: Config, store: Store, key: str) -> str:
     return ""
 
 
-def _write(cfg: Config, claude: str, local: str, warnings: list[str], store: Store | None = None
-           ) -> tuple[str, dict]:
+def _write(cfg: Config, claude: str, local: str, warnings: list[str], store: Store | None = None,
+           whole: str = "") -> tuple[str, dict]:
     """(the text, where it ran): Claude, then agy, as reply.followup and reply.followup_agy say (followup.cloud),
     each with the allowlist prompt `claude` only; else, or when neither can answer, the local model (with the fuller
-    `local` prompt, which never leaves this computer). chat.ChatUnavailable when none can run."""
+    `local` prompt, which never leaves this computer). With llm.order, its steps write: the cloud ones from `whole`.
+    chat.ChatUnavailable when none can run."""
     got, problem = followup.cloud(cfg, claude, ASK, store)
-    got = got or writer.complete(cfg, local, ASK, MAX_TOKENS, local=True)
-    if problem:
+    got = got or writer.complete(cfg, local, ASK, MAX_TOKENS, local=True, whole=whole)
+    if problem or (problem := followup.order_note(cfg, got[1])):
         warnings.append(problem)
     return got
 
@@ -451,9 +456,11 @@ def draft(cfg: Config, store: Store, key: str, to: str = "", role: str = "", ind
     evidence = "\n".join([resume, posting, job.title, job.display_company])
     claude = _prompt(api_context(job, rec, person, today), person, today)
     local = _prompt(local_context(job, rec, person, resume, posting, today), person, today)
+    whole = _prompt(local_context(job, rec, person, resume, posting, today, cut=WHOLE), person, today) \
+        if cfg.llm.order else ""
     note = subject = body = ""
     try:
-        text, where = _write(cfg, claude, local, out["warnings"], store)
+        text, where = _write(cfg, claude, local, out["warnings"], store, whole)
         note, subject, body = parse(text)
         out["model"], out["local"] = where["model"], where["local"]
         out["written_by"] = "local model" if where["local"] else where["label"]

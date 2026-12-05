@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
+from pathlib import Path
 from urllib.parse import urlparse
 
 from . import (
@@ -68,6 +69,7 @@ from .score import (
     score_jobs,
 )
 from .scorestate import marked
+from .scorestats import default_model
 from .store import CONFIRM_AFTER, ENDED, MANUAL, STAGES, Store, closed_state
 from .text import local_salary, names_one_role
 
@@ -1793,11 +1795,14 @@ def _step(cfg: Config, store: Store, jobs: list[Job], backend: str, model: str, 
     if pause := step_pause(store.scorers_down(), sid):
         pool = f" ({pause['pool']})" if pause.get("pool") else ""
         raise ScoringUnavailable(f"{backend} {pause['reason']}{pool}, paused until {pause_end(pause['until'])}")
+    jobs, resume, sent = _scoring_inputs(cfg, backend, jobs, cfg.prompts)
+    if cfg.llm.order and backend == "claude" and on_usage is None:  # not the credit's step: its caps all the same
+        on_usage = _capped_claude(cfg, store, model)
     try:
-        results, errors = _score_jobs(store, jobs, cfg.resume, backend, cfg.cache, workers=cfg.score_workers,
-                                      progress=progress, prompts=cfg.prompts, model=model, keychain=cfg.api_keychain,
+        results, errors = _score_jobs(store, jobs, resume, backend, cfg.cache, workers=cfg.score_workers,
+                                      progress=progress, model=model, keychain=cfg.api_keychain,
                                       batch=batch, key_command=cfg.api_key_command, on_usage=on_usage,
-                                      **_provider_kwarg(cfg, backend), **context_kwargs(cfg))
+                                      **_provider_kwarg(cfg, backend), **sent)
     except ScoringUnavailable as e:
         if found := paused_until(str(e)):
             _pause(store, sid, *found)
@@ -1874,6 +1879,28 @@ def pause_end(until: str) -> str:
     clock ends (the credit's total cap)."""
     end = datetime.fromisoformat(until)
     return "resumed" if end >= UNTIL_RESUMED else end.astimezone().strftime("%a %b %-d %-I:%M %p")
+
+
+def _scoring_inputs(cfg: Config, backend: str, jobs: list[Job], prompts) -> tuple[list[Job], Path, dict]:
+    """(the jobs, the resume, score_jobs' prompts and context), with llm.order's secrets taken out of what leaves
+    this computer (llmorder.scoring_inputs)."""
+    sent = {"prompts": prompts, **context_kwargs(cfg)}
+    if not cfg.llm.order:
+        return jobs, cfg.resume, sent
+    from . import llmorder  # it imports this module
+    try:
+        return llmorder.scoring_inputs(cfg, backend, jobs, sent)
+    except llmorder.Skip as e:
+        raise ScoringUnavailable(f"{backend} isn't sent anything: {e}") from None
+
+
+def _capped_claude(cfg: Config, store: Store, model: str) -> Callable[[dict], None]:
+    """With llm.order, a Claude run outside the credit's own step: held to its caps (ScoringUnavailable), and the
+    function that keeps its spend in the ledger."""
+    from . import llmorder
+    if why := llmorder.claude_blocked(cfg, store, model or default_model("claude")):
+        raise ScoringUnavailable(f"claude {why}")
+    return lambda usage: credit.record(store, usage)
 
 
 def context_kwargs(cfg: Config) -> dict:
@@ -2087,10 +2114,17 @@ def compare_scores(cfg: Config, picks: list[tuple[Job, dict]], backend: str, mod
     """These jobs scored again with another backend or model (or prompts to try in place of the watchlist's), to
     see how its scores line up with the stored ones before trusting them side by side (filters.min_fit is one
     cut-off for both). Nothing is stored. batch: Claude through the Message Batches API, at half price."""
-    return score_jobs([job for job, _ in picks], cfg.resume, backend, cfg.cache, workers=cfg.score_workers,
-                      progress=progress, prompts=cfg.prompts if prompts is None else prompts, model=model,
-                      keychain=cfg.api_keychain, batch=batch, key_command=cfg.api_key_command,
-                      **_provider_kwarg(cfg, backend), **context_kwargs(cfg))
+    jobs, resume, sent = _scoring_inputs(cfg, backend, [job for job, _ in picks],
+                                         cfg.prompts if prompts is None else prompts)
+    args = dict(workers=cfg.score_workers, progress=progress, model=model, keychain=cfg.api_keychain, batch=batch,
+                key_command=cfg.api_key_command, **_provider_kwarg(cfg, backend), **sent)
+    if not (cfg.llm.order and backend == "claude"):
+        return score_jobs(jobs, resume, backend, cfg.cache, **args)
+    store = Store(cfg.state)  # for the credit's caps and ledger
+    try:
+        return _score_jobs(store, jobs, resume, backend, cfg.cache, on_usage=_capped_claude(cfg, store, model), **args)
+    finally:
+        store.close()
 
 
 def build_digest(cfg: Config, store: Store, include_seen: bool = False, score_top: int | None = None,

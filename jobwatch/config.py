@@ -9,7 +9,7 @@ import os
 import re
 import shutil
 import threading
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, time, timedelta
 from pathlib import Path
 from string import Formatter
@@ -529,6 +529,31 @@ def _llm(raw, path: Path) -> Llm:
     if not isinstance(never, str):
         raise ConfigError(f"{path}: llm.never_send is a file, got {never!r:.80}")
     return Llm(order=tuple(steps), never_send=_path(never, path.parent) if never else None)
+
+
+def _scoring_by_order(cfg: Config) -> Config:
+    """llm.order as the fit scorer's chain. Claude scores only through scoring.fallback's credit entry, which goes
+    first as it always does (its end day and caps apply). The other steps score in order: the first as
+    scoring.backend (scoring.daily applies to it), the rest as its fallback. With Claude the only step, it is
+    scoring.backend, under scoring.credit's caps (watch._step checks them)."""
+    credits = [e for e in cfg.score_fallback if is_credit_entry(e)]
+    steps, claude = [], ""
+    for entry in cfg.llm.order:
+        backend, model = fallback_entry(entry)
+        if backend == "claude":
+            claude = model or cfg.chat.claude_model
+            continue
+        if not model and backend == cfg.backend:
+            model = cfg.score_model
+        if not model and backend == "agy":
+            model = cfg.agy_model
+        steps.append((backend, model))
+    fallback = credits if claude else []
+    if not steps:
+        steps = [("claude", fallback_entry(credits[0])[1] if credits else claude)]
+    (backend, model), rest = steps[0], steps[1:]
+    fallback += [":".join(p for p in step if p) for step in rest]
+    return replace(cfg, backend=backend, score_model=model, score_fallback=tuple(fallback))
 
 
 @dataclass(frozen=True)
@@ -1955,7 +1980,7 @@ def load(explicit: str | Path | None = None) -> Config:
         f.staffing_firms = list(staffing)
         f.not_staffing_firms = list(not_staffing)
         f.returning = goals.returning
-    return Config(
+    cfg = Config(
         path=path, boards=boards, unknown=[b for b in listed if b.source not in SOURCES], filters=filters,
         board_filters=own, tracks=tracks,
         keywords={str(k): float(v) for k, v in (raw.get("keywords") or {}).items()},
@@ -2010,6 +2035,7 @@ def load(explicit: str | Path | None = None) -> Config:
         fetch_every=None if (at := _at(raw.get("fetch_every"), path)) else _every(raw.get("fetch_every"), path),
         fetch_at=at,
     )
+    return _scoring_by_order(cfg) if cfg.llm.order else cfg
 
 
 def defaults() -> dict:
@@ -2221,10 +2247,11 @@ scoring:
 #   max_turns: 24                                   # the latest messages sent with each question
 #   # prompt: |                                     # its instructions (Settings > Chat); keep {today} and {context}
 
-# One order of AIs, tried first to last (docs/guide/chat.md); unset, each feature keeps its own setting. Set, Ask Pip
-# sends your question, resume, applications, notes and postings to the first that can answer. claude keeps to the
-# API credit's dates and caps (scoring.fallback, scoring.credit); agy runs with every tool denied. Passwords, keys,
-# ID and account numbers are taken out first, and so is any line matching the never_send file.
+# One order of AIs, tried first to last, for every model call (docs/guide/chat.md); unset, each feature keeps its own
+# setting. Set, Ask Pip, drafts, answers, stories, letters, prep and fit scores send what they need (your resume,
+# notes and stories in full, postings) to the first that can answer. claude keeps to the API credit's dates and caps
+# (scoring.fallback, scoring.credit); agy runs with every tool denied. Passwords, keys, ID and account numbers are
+# taken out first, and so is any line matching the never_send file.
 # llm:
 #   order: [claude, "agy:claude-sonnet-5-5-high", "agy:gemini-4-hydrogen-high", local]
 #   # never_send: ~/Documents/never-send.txt        # one phrase (or re:pattern) per line; keep it out of any repo
@@ -2271,7 +2298,8 @@ scoring:
 #   # target: 180000-210000  # or a range (or target_max: 210000 beside target: 180000)
 #   # target_total: 196000   # optional: the total a year (base + bonus + equity) you'd like; Comps shows how a job's
 #   #                        # total compares, never scores on it (a range works too: 186000-196000)
-#   floor: 150000          # your private floor: on your own sheet only, never sent to Claude
+#   floor: 150000          # your private floor: on your own sheet only, never sent to Claude (unless llm.order
+#                          # is set: drafted answers then send it)
 
 # What you want next: the Comps tab's career part scores jobs against it. Best first; "any" cares about none.
 # Leave company_kinds and roles out and the career part keeps its fixed rules (tech 80, consulting 55,

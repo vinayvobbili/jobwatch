@@ -7,7 +7,8 @@ import types
 
 import pytest
 
-from jobwatch import agytext, chat, config, llmorder, neversend, writers
+from jobwatch import agytext, chat, config, followup, llmorder, neversend, watch, writers
+from jobwatch.models import Job
 from jobwatch.store import Store
 
 from .conftest import TOKEN, request
@@ -182,6 +183,79 @@ def test_the_page_and_settings_say_the_order(watchlist, server, monkeypatch):
     row = next(t for t in writers.overview(cfg, store)["tasks"] if t["id"] == "chat")
     store.close()
     assert [s["kind"] for s in row["steps"]] == ["claude", "agy", "local"] and "llm.order" in row["setting"]
+
+
+def test_a_follow_up_is_written_from_the_whole_note_without_the_secrets_and_says_so(tmp_path, monkeypatch):
+    cfg = ordered(tmp_path)
+    key = tracked(cfg)
+    fakes = Fakes(monkeypatch)
+    store = Store(cfg.state)
+    got = followup.draft(cfg, store, key)
+    spent = store.credit_spent(llmorder.credit.today_eastern())[1]
+    store.close()
+    assert got["drafted"] and not got["local"] and "From Claude." in got["body"]
+    assert "the team ships weekly" in fakes.sent["claude"] and [s for s in SECRETS if s in fakes.sent["claude"]] == []
+    assert any("left out of what was sent" in w for w in got["warnings"]) and spent > 0
+
+
+def scorer(monkeypatch, fail=()):
+    """Stands in for shortlist-ai's scorer: records what each backend was handed; those in `fail` can't score."""
+    sent = {}
+
+    def fake(jobs, resume, backend, cache_dir, **kwargs):
+        sent[backend] = resume.read_text() + "".join(j.description for j in jobs)
+        if backend in fail:
+            raise watch.ScoringUnavailable(f"{backend} is down")
+        return {j.key: {"score": 70, "scored_by": backend} for j in jobs}, {}
+    monkeypatch.setattr(watch, "score_jobs", fake)
+    return sent
+
+
+def postings(tmp_path, cfg):
+    cfg.resume = tmp_path / "cv.md"
+    cfg.resume.write_text(f"Platform engineer.\nSSN {SSN}\nLed Project Bluefin.\n")
+    return [Job("greenhouse", "initech", "1", "Platform Engineer", "https://jobs.example.com/1",
+                description=f"Ship weekly.\napi_key: {KEY}")]
+
+
+def test_fit_scores_follow_the_order_and_hand_a_cloud_scorer_no_secret(tmp_path, monkeypatch):
+    cfg = ordered(tmp_path)
+    assert (cfg.backend, cfg.score_model) == ("agy", "claude-sonnet-5-5-high")
+    assert cfg.score_fallback == ("claude:claude-sonnet-5-5 until 2099-01-01", "local")
+    jobs = postings(tmp_path, cfg)
+    sent = scorer(monkeypatch, fail=("claude", "agy"))
+    store = Store(cfg.state)
+    results, errors = watch.score_with_fallback(cfg, store, jobs)
+    store.close()
+    assert list(sent) == ["claude", "agy", "local"] and results and not errors
+    assert [s for s in SECRETS if s in sent["claude"] + sent["agy"]] == []
+    assert "Ship weekly" in sent["agy"] and SSN in sent["local"]  # nothing leaves from there
+
+
+def test_scoring_stays_here_without_the_never_send_file(tmp_path, monkeypatch):
+    cfg = ordered(tmp_path)
+    jobs = postings(tmp_path, cfg)
+    (tmp_path / "never.txt").unlink()
+    sent = scorer(monkeypatch)
+    store = Store(cfg.state)
+    results, _ = watch.score_with_fallback(cfg, store, jobs)
+    store.close()
+    assert list(sent) == ["local"] and results
+
+
+def test_claude_scoring_without_a_credit_entry_stops_at_the_cap(tmp_path, monkeypatch):
+    path = tmp_path / "jobwatch.yaml"
+    path.write_text(f"state: {tmp_path / 'state.db'}\ncompanies: []\n"
+                    "scoring:\n  credit: {daily_usd: 5, total_usd: 50}\nllm:\n  order: [claude]\n")
+    cfg = config.load(path)
+    jobs = postings(tmp_path, cfg)
+    sent = scorer(monkeypatch)
+    store = Store(cfg.state)
+    llmorder.credit.record(store, {"model": "claude-sonnet-5-5", "input_tokens": 3_000_000})
+    with pytest.raises(watch.ScoringUnavailable, match="daily"):
+        watch.score_with_fallback(cfg, store, jobs)
+    store.close()
+    assert sent == {}
 
 
 def test_a_claude_reply_cut_short_still_counts(monkeypatch):

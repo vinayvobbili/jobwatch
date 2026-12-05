@@ -7,7 +7,9 @@ shared local model and returns it for the person to read and send themselves. No
 The thread is private: by default it only goes to the local model server (chat.py's `local` backend, whatever the
 chat is set to) and isn't saved anywhere. `reply.backend: chat` in the watchlist is the opt-in to the chat's backend
 and model instead (claude: the thread, your resume and the tracker's lines for that company go to Anthropic through
-the API key the chat already uses; nothing new is wired). The result says which ran (`model`, `local`).
+the API key the chat already uses; nothing new is wired). `llm.order` takes the place of both: its steps write, the
+cloud ones from the same text with the secrets taken out (see llmorder). The result says which ran (`model`,
+`local`).
 
 The rules are fixed text (RULES), not left to the model, and the code checks what it can:
 - a thread that says not to use AI gets no draft at all, only a warning (decided before the model is asked);
@@ -34,6 +36,7 @@ MAX_NOTES = 3
 MAX_TEXT = 200       # one note
 MAX_TOKENS = 700
 MAX_STORIES = 6000    # characters of stories sent: the local model loses the thread past about 10K tokens in all
+WHOLE_BANK = 10**7    # ...a cloud step of llm.order gets them all
 
 RULES = """Reply rules (fixed; follow every one):
 - Write as the user, in the first person: plain, short, professional, two to five sentences. Greet the sender by \
@@ -203,7 +206,7 @@ def pick_stories(bank: list, thread: str, budget: int = MAX_STORIES) -> list:
 
 
 def context(sender: str, thread: str, resume: str, bank: list, name: str | None, lines: list[str],
-            pay: list[str], mine: bool = False) -> str:
+            pay: list[str], mine: bool = False, budget: int = MAX_STORIES) -> str:
     """What the model reads: the tracker's facts, the user's resume and stories, and the thread (as data), and who
     wrote its last message."""
     out = ["## The tracker, for " + (name or "this sender's company")]
@@ -212,7 +215,7 @@ def context(sender: str, thread: str, resume: str, bank: list, name: str | None,
     out += pay or ["None. Give no figure."]
     out += ["", "## The user's resume (their confirmed facts)", _fence("resume", resume) if resume.strip() else
             "Not added yet: say nothing about their background."]
-    if bank := pick_stories(bank, thread):
+    if bank := pick_stories(bank, thread, budget):
         out += ["", "## The user's stories (their confirmed facts)",
                 _fence("stories", "\n\n".join(s.text() for s in bank))]
     out += ["", "## Who wrote the last message: " + ("the user (the other side has not answered it yet)" if mine
@@ -258,6 +261,36 @@ FOLLOWUP = ("The user wrote the last message in the thread and the other side ha
             "what the other side said or did.")
 
 
+def _one(cfg: Config, system: str, ask: str, out: dict) -> str:
+    """The draft from the one model reply.backend names, noted in `out`."""
+    c = cfg.chat
+    backend, model = (c.backend, c.model) if cfg.reply.backend == "chat" else ("local", "")
+    where = chat.where(backend, model)
+    out["model"], out["local"] = where["model"], where["local"]
+    if backend == "claude":
+        chat.check(backend, c.keychain, c.key_command)
+    else:
+        chat.check(backend)
+    if backend == "local":
+        # No system role: with the instructions there, the local model (Gemma) answers "REPLY:" and then writes
+        # empty thought blocks until it runs out of tokens. As one user message it writes the reply.
+        system, ask = "", f"{system}\n\n{ask}"
+    return "".join(p for p in chat.reply(backend, system, [{"role": "user", "content": ask}], model=model,
+                                         max_tokens=MAX_TOKENS) if isinstance(p, str))
+
+
+def _ordered(cfg: Config, prompt, ask: str, out: dict) -> str:
+    """The draft from llm.order: a cloud step reads every story, the model here the few that fit it."""
+    from . import llmorder, writer  # they import this module
+    where = llmorder.here(cfg)
+    out["model"], out["local"] = where["model"], where["local"]
+    text, got = writer.complete(cfg, prompt(MAX_STORIES), ask, MAX_TOKENS, whole=prompt(WHOLE_BANK))
+    out["model"], out["local"] = got["model"], got["local"]
+    if why := llmorder.note(got):
+        out["warnings"].append(why)
+    return text
+
+
 def draft(cfg: Config, store: Store, thread: str, sender: str = "", company_name: str = "",
           today: date | None = None, last: str = "", followup: bool = False) -> dict:
     """The reply to a thread: {reply, notes, warnings, company, model, drafted, waiting, followup}. `reply` is ""
@@ -287,25 +320,16 @@ def draft(cfg: Config, store: Store, thread: str, sender: str = "", company_name
         bank = stories.load(cfg.stories)
     except Exception:  # a story file with a mistake in it shouldn't stop a reply
         bank = []
-    system = PROMPT.format(rules=RULES, today=(today or date.today()).isoformat(),
-                           context=context(sender, thread, resume_text(cfg.resume), bank, name, lines, pay, mine))
-    c = cfg.chat
-    backend, model = (c.backend, c.model) if cfg.reply.backend == "chat" else ("local", "")
-    where = chat.where(backend, model)
-    out["model"], out["local"] = where["model"], where["local"]
+    day, resume = (today or date.today()).isoformat(), resume_text(cfg.resume)
+
+    def prompt(budget: int) -> str:
+        return PROMPT.format(rules=RULES, today=day, context=context(sender, thread, resume, bank, name, lines, pay,
+                                                                     mine, budget))
     try:
-        if backend == "claude":
-            chat.check(backend, c.keychain, c.key_command)
+        if cfg.llm.order:
+            text = _ordered(cfg, prompt, FOLLOWUP if mine else ASK, out)
         else:
-            chat.check(backend)
-        if backend == "local":
-            # No system role: with the instructions there, the local model (Gemma) answers "REPLY:" and then writes
-            # empty thought blocks until it runs out of tokens. As one user message it writes the reply.
-            system, ask = "", f"{system}\n\n{FOLLOWUP if mine else ASK}"
-        else:
-            ask = FOLLOWUP if mine else ASK
-        text = "".join(p for p in chat.reply(backend, system, [{"role": "user", "content": ask}], model=model,
-                                             max_tokens=MAX_TOKENS) if isinstance(p, str))
+            text = _one(cfg, prompt(MAX_STORIES), FOLLOWUP if mine else ASK, out)
     except chat.ChatUnavailable as e:
         out["warnings"].append(f"No draft: {str(e).rstrip('.')}.")
         return out

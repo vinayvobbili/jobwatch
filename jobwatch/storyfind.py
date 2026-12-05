@@ -16,7 +16,8 @@ What it holds to, because a story is what you'll say on a call:
   it says so and suggests one honest line instead of a story.
 
 It runs with the chat's backend and model: on this computer, or Claude when chosen (the posting, your resume, your
-stories and what you type then go to Anthropic). The instructions are PROMPT.
+stories and what you type then go to Anthropic). `llm.order`, when set, takes its place (see llmorder). The
+instructions are PROMPT.
 """
 
 from __future__ import annotations
@@ -88,6 +89,7 @@ class Session:
     turns: int = chat.Chat.max_turns
     bank: list = field(default_factory=list)
     where: dict = field(default_factory=dict)
+    order: Config | None = None  # the watchlist, when its llm.order decides who answers
 
 
 def gaps(sheet: prep.Sheet) -> list[dict]:
@@ -124,14 +126,19 @@ def start(cfg: Config, store: Store, key: str, gap: str) -> Session:
     if not gap:
         raise ValueError("say what to find a story for (one of the sheet's gaps, or your own words)")
     c = cfg.chat
-    chat.check(c.backend, c.keychain, c.key_command)
+    backend, model = c.backend, c.model
+    if cfg.llm.order:  # it finds out step by step, as it answers
+        from . import llmorder  # it imports followup, which reaches back to prep
+        backend, model, where = "order", "", llmorder.where(cfg)
+    else:
+        chat.check(backend, c.keychain, c.key_command)
+        where = chat.where(backend, model)
     sheet = prep.build(cfg, store, key)
     bank = stories.load(cfg.stories)
     resume = resume_text(store.package(sheet.key).resume()) or resume_text(cfg.resume)
-    return Session(key=sheet.key, gap=gap, backend=c.backend, model=c.model, max_tokens=c.max_tokens,
+    return Session(key=sheet.key, gap=gap, backend=backend, model=model, max_tokens=c.max_tokens,
                    system=PROMPT.format(gap=gap, context=_context(resume, bank, sheet.posting)),
-                   turns=c.max_turns, bank=bank,
-                   where=chat.where(c.backend, c.model))
+                   turns=c.max_turns, bank=bank, where=where, order=cfg if cfg.llm.order else None)
 
 
 def conversation(session: Session, messages) -> list[dict]:
@@ -175,10 +182,16 @@ def talk(session: Session, messages) -> Iterator[str | dict]:
     whole = conversation(session, messages)
     sent = chat.clean(whole, session.turns)
 
+    def replies():
+        if session.order is None:
+            return chat.reply(session.backend, session.system, sent, model=session.model,
+                              max_tokens=session.max_tokens)
+        from . import llmorder
+        return llmorder.stream(session.order, llmorder.Prompt(session.system, sent, session.max_tokens))
+
     def pieces():
         reply = ""
-        for piece in chat.reply(session.backend, session.system, sent, model=session.model,
-                                max_tokens=session.max_tokens):
+        for piece in replies():
             if isinstance(piece, str):
                 reply += piece
             yield piece

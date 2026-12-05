@@ -4,11 +4,11 @@ another job's, see resume-kit's `resume wording`).
 
 The model is one of the writers your resume scores already send your resume to (resume-kit's chain: agy with
 nothing in its reach, see agytext.py, then the local model); a Claude entry is not used here, so nothing goes
-anywhere a resume score wouldn't send it. It reads the posting, the drafted resume's own text and the titles you have
-held or already use, and answers with JSON. resume-kit then holds what it wrote to your facts (`resume wording --set
---by`): every claim traced to a fact, a headline that leads with a title you held or use, no rank no fact shows, no
-guardrail broken. What fails goes back once with the reasons; when nothing passes, the general wording stays and the
-Prepare dialog asks you to approve or edit it.
+anywhere a resume score wouldn't send it (`llm.order`, when set, takes the chain's place). It reads the posting, the
+drafted resume's own text and the titles you have held or already use, and answers with JSON. resume-kit then holds
+what it wrote to your facts (`resume wording --set --by`): every claim traced to a fact, a headline that leads with a
+title you held or use, no rank no fact shows, no guardrail broken. What fails goes back once with the reasons; when
+nothing passes, the general wording stays and the Prepare dialog asks you to approve or edit it.
 """
 
 from __future__ import annotations
@@ -55,7 +55,10 @@ ASK = 'Answer with JSON only: {"headline": "...", "summary": "..."}'
 
 
 def chain(cfg: Config) -> list[str]:
-    """The writers to try, as `backend[:model]` entries: resume-kit's scoring chain without its Claude entries."""
+    """The writers to try, as `backend[:model]` entries: resume-kit's scoring chain without its Claude entries.
+    ["order"] with llm.order set, which takes its place."""
+    if cfg.llm.order:
+        return ["order"]
     listed = resumechain.asked(resumechain.content_dir(), os.environ.get(resumechain.ENV, ""))
     entries = resumechain.as_resume_kit(listed) or list(DEFAULT_CHAIN)
     return [e for e in entries if fallback_entry(e)[0] in ("agy", "local")]
@@ -73,7 +76,10 @@ def _parse(text: str) -> dict | None:
 
 
 def _ask(cfg: Config, store: Store | None, entry: str, prompt: str, ask: str) -> tuple[str, str]:
-    """(the model's text, who wrote it: "agy:<model>" or "local")."""
+    """(the model's text, who wrote it: "agy:<model>" or "local"; "claude:<model>" only through llm.order)."""
+    if entry == "order":
+        text, where = writer.complete(cfg, prompt, ask, MAX_TOKENS)
+        return text, "local" if where["local"] else f"{where['backend']}:{where['model']}"
     backend, model = fallback_entry(entry)
     if backend == "agy":
         from .followup import agy_model

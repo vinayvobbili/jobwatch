@@ -13,6 +13,9 @@ Claude, agy writes it when `reply.followup_agy` turns that on, from the very sam
 in its reach (agytext.py); else, and when agy can't either, the local model (writer.py) does. `reply.followup:
 local` keeps it there. The API key is read from the environment or the macOS keychain, as the chat's is, and never
 printed or logged.
+`llm.order` replaces all of that: the request holds every line of the job's note, goes to the order's steps, and the
+cloud ones get it with only passwords, keys, ID and account numbers and the never-send file's lines taken out (see
+llmorder).
 When fit scores run on an API credit that ends (a dated Claude entry in scoring.fallback, see credit.py), Claude
 writes only while that credit's window is open and under its caps, and what it spends goes in the credit's ledger,
 so a draft never bills past the credit; after that the next writer takes it.
@@ -44,6 +47,10 @@ KINDS = ("followup", "thanks")
 # What api_context puts in a request that leaves this computer, in plain words (Settings shows it: writers.py).
 SENT = ("company", "job title", "stage and round", "day applied and days since", "the person's first name",
         "dated note lines without pay, employer, immigration, health or contact details", "today's date")
+# ...and with llm.order set, which sends the note whole
+SENT_IN_FULL = ("company", "job title", "stage and round", "day applied and days since", "the person's first name",
+                "every line of your note on the job", "today's date")
+MAX_WHOLE_NOTE = 12000  # characters of a note sent with llm.order
 CLAUDE_MODEL = "claude-haiku-5-5"  # short, plain emails: the small fast model is plenty
 # Claude Haiku 5.5 takes no temperature other than its default (a 400): `effort: low` keeps the draft short and plain.
 EFFORT = "low"
@@ -201,17 +208,30 @@ def first_name(names: list[str]) -> str:
     return re.sub(r"[^A-Za-z'’-]", "", names[0].split()[0]) if names and names[0].split() else ""
 
 
-def api_context(job, rec: dict, name: str, thanks: bool, today: date, deny: tuple[str, ...] = ()) -> str:
+def all_notes(note: str) -> list[str]:
+    """Every line of a note, newest first, for llm.order (which sends it whole)."""
+    out, left = [], MAX_WHOLE_NOTE
+    for day, text in prep.note_entries(note):
+        if left <= 0:
+            break
+        line = _clip(f"{day}: {text}" if day else text, left)  # a line each: the never-send file drops whole lines
+        out.append(line)
+        left -= len(line)
+    return out
+
+
+def api_context(job, rec: dict, name: str, thanks: bool, today: date, deny: tuple[str, ...] = (),
+                full: bool = False) -> str:
     """The whole prompt that goes to Claude (or, as a fallback, the local model), built here and nowhere else from
     named fields only (the allowlist): the company, the job title, the stage and round, the day applied and the
     days since, the first name `name` and the note lines safe_notes lets through (`deny`: reply.deny's words).
     Nothing else of the tracker is read: not the next step, the follow-up day, the resume, the form answers, the
-    cover letter or the stories."""
+    cover letter or the stories. `full` (llm.order is set): the note lines are all of them."""
     where = rounds.label(rec.get("round"))
     track = [f"Company: {_clip(job.display_company, 80)}", f"Role: {_clip(job.title, 120)}",
              f"Stage: {rec['status']}" + (f" ({where})" if where else ""),
              f"Applied: {_ago(rec.get('applied_at'), today)}" if rec.get("applied_at") else ""]
-    notes = safe_notes(rec.get("note") or "", deny)
+    notes = all_notes(rec.get("note") or "") if full else safe_notes(rec.get("note") or "", deny)
     ctx = "\n".join(["## The tracker", *[t for t in track if t], "",
                      "## The notes (the user's own, newest first)", *(notes or ["None."]), "",
                      "## The person named",
@@ -295,8 +315,9 @@ def cloud(cfg: Config, prompt: str, ask: str, store: Store | None = None) -> tup
     """((the text, where it ran) or None, the warning to show) from the writers off this computer, in order, each
     given the allowlist prompt and no more: Claude (reply.followup: claude; with an API credit that ends, only while
     it is open: see _claude_text), then agy when reply.followup_agy turns it on. None: the local model writes it,
-    and the warning ("" with reply.followup: local) says why."""
-    if cfg.reply.followup != "claude":
+    and the warning ("" with reply.followup: local) says why. With llm.order none of these: writer.complete follows
+    the order."""
+    if cfg.llm.order or cfg.reply.followup != "claude":
         return None, ""
     try:
         return _claude_text(cfg, prompt, store, ask), ""
@@ -316,9 +337,17 @@ def write(cfg: Config, prompt: str, warnings: list[str], store: Store | None = N
     none can run."""
     got, problem = cloud(cfg, prompt, ASK, store)
     got = got or writer.complete(cfg, prompt, ASK, MAX_TOKENS, local=True)
-    if problem:
+    if problem or (problem := order_note(cfg, got[1])):
         warnings.append(problem)
     return got
+
+
+def order_note(cfg: Config, where: dict) -> str:
+    """With llm.order, the draft's warning about who wrote it and what was kept back (llmorder.note), else ""."""
+    if not cfg.llm.order:
+        return ""
+    from . import llmorder  # it imports this module
+    return llmorder.note(where)
 
 
 def parse(text: str, fallback: str) -> tuple[str, str]:
@@ -356,7 +385,8 @@ def draft(cfg: Config, store: Store, key: str, thanks: bool = False, interviewer
     if not names:  # nobody to write to: a letter to "Hello," would be addressed to no one (or to the user himself)
         out["warnings"].append(NO_CONTACT)
         return out
-    prompt = api_context(job, rec, first_name(names), thanks, today, (*cfg.employer, *cfg.reply.deny))
+    prompt = api_context(job, rec, first_name(names), thanks, today, (*cfg.employer, *cfg.reply.deny),
+                         full=bool(cfg.llm.order))
     try:
         text, where = write(cfg, prompt, out["warnings"], store)
     except chat.ChatUnavailable as e:

@@ -47,6 +47,8 @@ def ready(cfg: Config) -> str:
     """"" when titles can be suggested, else why not (no resume, or the model can't run here)."""
     if not resume_text(cfg.resume):
         return "Add your resume first."
+    if cfg.llm.order:  # llm.order finds out step by step, when asked
+        return ""
     try:
         chat.check(cfg.chat.backend, cfg.chat.keychain, cfg.chat.key_command)
     except chat.ChatUnavailable as e:
@@ -84,11 +86,18 @@ def suggest(cfg: Config) -> dict:
     c = cfg.chat
     system = SYSTEM.format(wants=wants(cfg), resume=resume_text(cfg.resume))
     messages = [{"role": "user", "content": "Suggest titles and keywords."}]
+    where = None
     try:
-        reply = "".join(p for p in chat.reply(c.backend, system, messages, model=c.model, max_tokens=600)
-                        if isinstance(p, str))
+        if cfg.llm.order:
+            from . import llmorder
+            reply, where = llmorder.complete(cfg, llmorder.Prompt(system, messages, 600))
+        else:
+            reply = "".join(p for p in chat.reply(c.backend, system, messages, model=c.model, max_tokens=600)
+                            if isinstance(p, str))
+    except chat.ChatUnavailable as e:
+        raise ValueError(str(e)) from None
     except Exception as e:  # the model or its API failed
         raise ValueError(f"The model couldn't answer: {type(e).__name__}: {str(e).rstrip('.')}.") from None
     if not (got := parse(reply)):
         raise ValueError("The model's reply wasn't the titles asked for. Try again, or another model.")
-    return {**got, "where": chat.where(c.backend, c.model)}
+    return {**got, "where": where or chat.where(c.backend, c.model)}

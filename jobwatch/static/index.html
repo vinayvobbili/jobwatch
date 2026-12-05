@@ -7455,7 +7455,8 @@ function storyFor(fit, gap, kind) {
   return (fit?.story?.[kind] || []).find(r => { const q = normGap(r.requirement); return g === q || g.startsWith(q + " ("); }) || null;
 }
 function openGaps(fit) { return fitGaps(fit).filter(g => !storyFor(fit, g, "covered")); }
-const storyHow = s => s.by === "local" ? "checked by the local model" : "checked by tags only";
+const storyHow = s => ({ local: "checked by the local model", order: "checked by a model of your llm.order" })[s.by]
+  || "checked by tags only";
 // bare: the title alone, on the "Covered by your stories" line that already says what it is
 // A requirement that asks for years (r.years) is never covered: the chip says what a story can show, the title under it.
 const YEARS_NOTE = "a story shows the work, not the years";
@@ -7513,7 +7514,7 @@ async function openStory(r) {
   document.addEventListener("keydown", keys, true);
   const head = h("div", { class: "sd-head" }, icon("award", 18), h("h2", {}, r.title), closeButton(close));
   const why = h("div", { class: "sd-why" }, h("b", {}, r.verdict === "partly" ? "Partly shows: " : "Shows: "), r.requirement,
-    h("div", { class: "small muted" }, `Why: ${r.reason} (${r.how === "local" ? "the local model" : "by tags"}).`),
+    h("div", { class: "small muted" }, `Why: ${r.reason} (${{ local: "the local model", order: "a model of your llm.order" }[r.how] || "by tags"}).`),
     r.years ? h("div", { class: "small muted" }, "Partly, not covered: " + YEARS_NOTE + ".") : null);
   const body = h("div", { class: "sd-body" }, why, h("p", { class: "muted" }, busyNote("Loading the story…")));
   box.append(head, body);
@@ -8948,7 +8949,9 @@ const PREP_USUAL = { tailor: "a few seconds", ats: "a few seconds", cover: "a mi
   score: "10 minutes or more, in the background" };
 function prepTakes(step) {
   const s = step === "score" ? null : usualSeconds(`prep-${step}`);
-  return s == null ? `Takes ${PREP_USUAL[step]}.` : `Usually about ${elapsedWords(Math.max(s, 1))}.`;
+  if (s != null) return `Usually about ${elapsedWords(Math.max(s, 1))}.`;
+  const usual = `Takes ${PREP_USUAL[step]}.`;
+  return step === "cover" ? orderText(usual, () => "Takes a minute or two.") : usual;
 }
 const firstSentence = t => {
   const s = String(t || "").replace(/\s+/g, " ").trim(), m = s.match(/^.*?[.!?](?=\s|$)/);
@@ -9180,7 +9183,9 @@ function openPrepare(ctl) {
           sc || old ? openButton("score", "What it says is missing", "Open the job's details",
             () => { close(false); openDetails(key); }) : null]),
       row("cover", "note", "Cover letter",
-        "A draft from the posting, your resume and stories, written by the local model. Nothing is sent.",
+        orderText("A draft from the posting, your resume and stories, written by the local model. Nothing is sent.",
+          i => `A draft from the posting, your resume and stories, written by the first of your llm.order that answers (${i.label}). ` +
+            "No letter is sent."),
         c ? ["ok", `v${c.version} · ${c.tone || "letter"} · ${c.words} words${c.edited ? " · edited by you" : ""}`] : ["none", "No draft"],
         [!c ? "Replaces nothing." : `A new draft is added as a new version and becomes the one shown; v${c.version}` +
           `${c.edited ? ", with your edits," : ""} stays saved as it is.`,
@@ -9304,9 +9309,16 @@ function coverCompare(c) {
       c.rows.map(r => r.left || r.right ? [cell(r.left, r.tag, "l"), cell(r.right, r.tag, "r")] : [h("div"), h("div")])));
 }
 
+// "Written by ...", with where it was written (and, with llm.order, what was kept back) on hover.
+function writtenBy(r) {
+  const el = h("span", { class: "small muted", title: r.local ? "Written on this computer" :
+    `Written by ${r.model} from an allowlist of fields` }, "Written by " + r.written_by);
+  getChatInfo().then(i => { if (isOrder(i) && !r.local) el.title = `Written by ${r.written_by}, ${ORDER_KEPT}`; });
+  return el;
+}
 // "Draft follow-up" on an application: the email to send a week after applying, or (for a stage with a call
 // behind it) a thank-you, written by Claude (or agy) from a few allowed fields of the tracker, or by the local model
-// when neither can answer (see followup.py). A draft to edit and copy:
+// when neither can answer, or with llm.order by its first step that answers (see followup.py). A draft to edit and copy:
 // nothing is sent or saved. Returns [button, panel].
 function followupButton(a) {
   const out = h("div", { class: "tailor followup", hidden: true });
@@ -9314,6 +9326,10 @@ function followupButton(a) {
     "(written by Claude, or agy if you turned it on, from the company, title, stage, day applied, a first name and " +
     "safe note lines; pay, employer, visa, health and contact lines stay on this computer; Settings → AI & fit " +
     "scores shows the order; no email is sent)" }, icon("pencil", 13), "Draft follow-up");
+  getChatInfo().then(i => {
+    if (isOrder(i)) b.title = "Draft a follow-up or thank-you email from what's tracked, with your notes (written by the " +
+      `first of your llm.order that answers: ${i.label}; ${ORDER_KEPT}; no email is sent)`;
+  });
   const kind = h("select", { "aria-label": "Kind of email" },
     h("option", { value: "followup" }, "Follow-up"), h("option", { value: "thanks" }, "Thank-you"));
   kind.value = ["screening", "interviewing"].includes(a.status) ? "thanks" : "followup";
@@ -9330,8 +9346,7 @@ function followupButton(a) {
       fill(out,
         h("div", { class: "fu-head" }, kind,
           r.to.length ? h("span", { class: "small" }, "To: " + r.to.join(", ")) : null,
-          r.written_by ? h("span", { class: "small muted", title: r.local ? "Written on this computer" :
-            `Written by ${r.model} from an allowlist of fields` }, "Written by " + r.written_by) : null),
+          r.written_by ? writtenBy(r) : null),
         r.drafted ? [subject, body,
           h("div", { class: "row" },
             h("button", { class: "btn", onclick: async () => {
@@ -10351,7 +10366,8 @@ async function openPrep(key, draft = false, questions = false) {
         h("li", {}, h("b", {}, "Posted range: "), p.pay.posted ? p.pay.posted + " (from the posting)" : "not in the posting"),
         p.pay.target ? h("li", {}, h("b", {}, "Your target: "), (p.pay.target_text || money(p.pay.target)) + (p.pay.target_note ? ", " + p.pay.target_note : "")) : null,
         p.pay.floor ? h("li", {}, h("b", {}, "Your floor (private): "), money(p.pay.floor) +
-          (p.pay.floor_note ? ", " + p.pay.floor_note : "") + ". Never sent to Claude") : null)] : null,
+          (p.pay.floor_note ? ", " + p.pay.floor_note : "") + ". ",
+          p.pay.floor_ordered ? "Goes to your llm.order with drafted answers" : "Never sent to Claude") : null)] : null,
       sent ? [h("h3", {}, "What you sent"), p.sent.files.length ? h("div", { class: "small" }, "Files: " + p.sent.files.join(", ")) : null,
         p.sent.answers.length ? list(p.sent.answers.map(a => h("span", {}, h("b", {}, a.question + " "), a.answer))) : null,
         p.sent.note ? h("div", { class: "posting", style: "max-height:none" }, p.sent.note) : null] : null,
@@ -10409,7 +10425,7 @@ async function openMock(key, voice = false) {
       if (!answer) return toast("Type an answer first");
       busy = new AbortController();
       go.disabled = box.disabled = skip.disabled = true;
-      let reply = "", improved = "", note = "", failed = null;
+      let reply = "", improved = "", note = "", stats = null, failed = null;
       fill(out, h("div", { class: "muted" }, busyNote(`Thinking… (${m.where.label}: ${m.where.model})`)));
       try {
         const r = await fetch("/api/mock/feedback", { method: "POST", signal: busy.signal,
@@ -10427,7 +10443,7 @@ async function openMock(key, voice = false) {
             const msg = JSON.parse(buf.slice(0, nl));
             buf = buf.slice(nl + 1);
             if (msg.text) { reply += msg.text; fill(out, h("div", { class: "msg bot" }, md(cut(reply)))); }
-            if (msg.stats) { improved = msg.stats.improved || ""; note = msg.stats.note || ""; }
+            if (msg.stats) { stats = msg.stats; improved = stats.improved || ""; note = stats.note || ""; }
             if (msg.error) failed = msg.error;
           }
         }
@@ -10442,7 +10458,7 @@ async function openMock(key, voice = false) {
           kept++; save.disabled = true; save.textContent = "Saved"; toast("Saved to the prep sheet");
         } catch (e) { toast(e.message); }
       };
-      fill(out, h("div", { class: "msg bot" }, md(cut(reply))),
+      fill(out, h("div", { class: "msg bot" }, md(cut(reply))), answeredBy(stats, true),
         failed ? h("p", { class: "stopped" }, `Cut off: ${failed}`) : null,
         note ? h("div", { class: "small muted", style: "margin-top:6px" }, note) : null,
         improved ? h("div", { class: "ask", style: "margin-top:10px" }, h("div", { class: "kind" }, "Tightened answer"),
@@ -10454,7 +10470,8 @@ async function openMock(key, voice = false) {
     fill(dialog, h("div", { class: "prep" }, top(h("button", { class: "btn", onclick: () => openVoice(key, m),
         title: "Hear the questions and answer out loud" }, icon("mic", 14), " Voice mode"), h("button", { class: "btn", onclick: done }, "End")),
       h("h2", {}, "Mock interview"),
-      h("div", { class: "small muted" }, `Question ${n + 1} of ${m.questions.length} · ${m.where.local ? "private, runs on this computer" : m.where.label + " (cloud)"}`),
+      h("div", { class: "small muted" }, `Question ${n + 1} of ${m.questions.length} · ${m.where.local ? "private, runs on this computer"
+        : isOrder(m.where) ? `answered by the first of your llm.order that can: ${m.where.label}` : m.where.label + " (cloud)"}`),
       q.probes ? h("div", { class: "kind", style: "margin-top:10px" }, "Probes: " + q.probes) : null,
       h("div", { class: "mock-q" }, q.question), box,
       h("div", { class: "row", style: "margin-top:8px" }, go, skip), out));
@@ -10637,7 +10654,9 @@ async function openVoice(key, m, among = null) {
     h("div", { class: "row no-print" }, back, h("span", { style: "flex:1" }), typedMode, speaker, finish),
     h("h2", {}, "Voice interview"),
     h("div", { class: "small muted" }, (m.sheet ? `Questions from your prep sheet ${m.sheet} · ` : "") +
-      (m.where.local ? "private, runs on this computer" : `speech runs on this computer; the report goes to ${m.where.label} (cloud)`)),
+      (m.where.local ? "private, runs on this computer"
+        : isOrder(m.where) ? `speech runs on this computer; the report is written by the first of your llm.order that can: ${m.where.label}`
+        : `speech runs on this computer; the report goes to ${m.where.label} (cloud)`)),
     log,
     h("div", { class: "vm-dock" }, mic, time, h("div", { class: "vm-meter", "aria-hidden": "true" }, levels), hint),
     h("div", { class: "row", style: "margin-top:10px" }, replay, typed, skip, h("span", { style: "flex:1" }), count)));
@@ -10651,7 +10670,7 @@ async function openVoice(key, m, among = null) {
 // after. Saving it with the job is a choice.
 async function voiceReport(key, m, answers) {
   const dialog = document.getElementById("dialog");
-  let d = null, content = null, why = "", failed = "", saved = false;
+  let d = null, content = null, wrote = null, why = "", failed = "", saved = false;
   const out = h("div", {});
   const top = (...more) => h("div", { class: "row no-print" }, h("button", { class: "btn ghost", onclick: () => openPrep(key) }, "← Prep sheet"),
     h("span", { style: "flex:1" }), ...more, closeButton(closeDetails));
@@ -10695,7 +10714,7 @@ async function voiceReport(key, m, answers) {
         h("h3", {}, "Gaps"), list(content.gaps.length ? content.gaps : ["–"]),
         h("h3", {}, "Top opportunities to improve"),
         h("ol", { class: "vr-ops" }, content.opportunities.map((t, i) => h("li", { style: `animation-delay:${i * 60}ms` }, t))),
-        why ? h("div", { class: "small muted" }, why) : null]
+        why ? h("div", { class: "small muted" }, why) : null, answeredBy(wrote, true)]
         : h("div", { class: "vr-glow" }, waiting ? [h("span", { class: "vb" }, h("span", { class: "dots" }, h("span"), h("span"), h("span"))), " ", busyNote(`Reading your answers (${m.where.label}: ${m.where.model})…`, { key: "vr-feedback" })]
           : `The written feedback isn't available: ${failed}. The delivery numbers below are still yours.`),
       h("h3", {}, "How you delivered each answer"), d.answers.map(row),
@@ -10722,7 +10741,7 @@ async function voiceReport(key, m, answers) {
         const msg = JSON.parse(buf.slice(0, nl));
         buf = buf.slice(nl + 1);
         if (msg.info && msg.info.delivery) { d = msg.info.delivery; draw(); }
-        if (msg.stats && msg.stats.report) { content = msg.stats.report; why = msg.stats.note || ""; }
+        if (msg.stats && msg.stats.report) { content = msg.stats.report; why = msg.stats.note || ""; wrote = msg.stats; }
         if (msg.error) failed = msg.error;
       }
     }
@@ -10752,7 +10771,9 @@ async function openStoryFind(key, gap = null) {
   catch (e) { return showError(dialog, e); }
   const top = (...more) => h("div", { class: "row no-print" }, h("button", { class: "btn ghost", onclick: () => openPrep(key) }, "← Prep sheet"),
     h("span", { style: "flex:1" }), ...more, closeButton(closeDetails));
-  const where = s.where.local ? "private, runs on this computer" : `${s.where.label} (cloud): what you type goes to Anthropic`;
+  const where = s.where.local ? "private, runs on this computer"
+    : isOrder(s.where) ? `what you type goes to the first of your llm.order that can answer (${s.where.label}), ${ORDER_KEPT}`
+    : `${s.where.label} (cloud): what you type goes to Anthropic`;
   if (!gap) {
     const own = h("input", { type: "text", placeholder: "Or in your own words: e.g. running a migration", "aria-label": "What the story should show" });
     const start = () => own.value.trim() ? openStoryFind(key, own.value.trim()) : toast("Type what the story should show");
@@ -10833,7 +10854,7 @@ async function openStoryFind(key, gap = null) {
     }
     messages.push(bot);
     show();
-    fill(out, failed ? h("p", { class: "stopped" }, `Cut off: ${failed}`) : null,
+    fill(out, answeredBy(stats, true), failed ? h("p", { class: "stopped" }, `Cut off: ${failed}`) : null,
       stats.note ? h("div", { class: "small muted", style: "margin-top:6px" }, stats.note) : null,
       stats.story ? card(stats.story) : null);
     box.focus();
@@ -11029,6 +11050,14 @@ function sentSection(j) {
 const chats = new Map();  // "home" or a job key -> [{role, content}], kept while the page is open
 let chatInfo = null;
 function getChatInfo() { return chatInfo ??= api("/api/chat").catch(e => ({ error: e.message })); }
+// With llm.order the page's words about where text goes come from it: `usual` until /api/chat says so.
+const isOrder = w => w?.backend === "order";
+const ORDER_KEPT = "with passwords, keys, ID and account numbers taken out";
+function orderText(usual, ordered) {
+  const s = h("span", {}, usual);
+  getChatInfo().then(i => { if (isOrder(i)) s.textContent = ordered(i); });
+  return s;
+}
 
 // A reply's link is clickable only when the model can't have made its address up: it is one jobwatch's own data held,
 // whole (`known`: the reply's info.links, never one from a posting's text), or this page's. Any other shows as text
@@ -11111,9 +11140,9 @@ function replyMeta(m) {
   answeredBy(m.stats)];
 }
 // With llm.order, when there's more to say than the stats line's model name: what was kept back from the model
-// that answered, and why each one before it didn't.
-function answeredBy(s) {
-  if (!s?.answered || !(s.removed || s.skipped?.length)) return null;
+// that answered, and why each one before it didn't. `always`: where no stats line names the model (mock, stories).
+function answeredBy(s, always = false) {
+  if (!s?.answered || !(always || s.removed || s.skipped?.length)) return null;
   const kept = s.removed ? ` · ${s.removed} private ${s.removed === 1 ? "item" : "items"} left out` : "";
   return h("div", { class: "msg-by" }, "Answered by ", h("b", {}, s.answered),
     s.local ? ", nothing left this computer" : kept,
@@ -13583,6 +13612,8 @@ function onboardJobs(ctx) {
     const ask = h("button", { class: "btn", type: "button" }, icon("sparkle", 14), "Suggest titles from my resume");
     const note = h("p", { class: "ob-note" }, o.where.local
       ? "Optional. Your resume and what you told me go to the model on this computer, only when you press this."
+      : isOrder(o.where) ? "Optional. Only when you press this, your resume and what you told me go to the first of your " +
+        `llm.order that can answer (${o.where.label}), ${ORDER_KEPT}.`
       : `Optional. Your resume and what you told me go to ${o.where.label} (not this computer) only when you press this.`);
     const out = h("div", {});
     ask.onclick = async () => {
@@ -16582,6 +16613,19 @@ function mattersOrder(s) {
   return MATTERS.map(([k]) => k).sort((a, b) => (saved[b] ?? 0) - (saved[a] ?? 0));
 }
 
+// The pay floor's field. With llm.order the floor does go out (with drafted answers), and its help says so.
+function floorField(input) {
+  const f = field("Lowest you'd accept (private)", input, "Private: kept in your watchlist file, never shown anywhere else " +
+    "on the page and never sent to Claude.");
+  getChatInfo().then(i => {
+    if (!isOrder(i)) return;
+    const help = "Kept in your watchlist file and on your prep sheets. With llm.order set, it goes to those models when " +
+      "you ask for drafted answers.";
+    f.querySelector(".qm").title = help;
+    f.querySelector(".help").textContent = help;
+  });
+  return f;
+}
 // Settings' first card: goals, pay target and floor, and the Comps weights.
 function goalsCard(s) {
   const p = s.pay || {}, form = goalsForm(s), weights = weightSliders(s);
@@ -16590,8 +16634,7 @@ function goalsCard(s) {
     form.aboutField, form.returning, form.questions,
     h("div", { class: "fields" },
       field("Pay target (per year)", target, "What you'd like to be offered: a number, or a range like 170000-190000. Comps scores pay against it."),
-      field("Lowest you'd accept (private)", floor, "Private: kept in your watchlist file, never shown anywhere else on the page " +
-        "and never sent to Claude.")),
+      floorField(floor)),
     h("h3", { style: "margin-top:18px" }, "How Comps weighs a job", " ", h("span", { class: "hint" }, "each share of the whole")),
     weights.el);
   el.classList.add("full");

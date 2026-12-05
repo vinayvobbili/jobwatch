@@ -1,4 +1,5 @@
-"""One order of AIs for what jobwatch asks a model, `llm.order` in the watchlist:
+"""One order of AIs for what jobwatch asks a model, `llm.order` in the watchlist (fit scores follow it too, through
+config._scoring_by_order and scoring_inputs):
 
     llm:
       order: [claude, "agy:claude-sonnet-5-5-high", "agy:gemini-4-hydrogen-high", local]
@@ -21,11 +22,15 @@ line the never-send file matches. If that file can't be read, nothing is sent an
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 from . import agytext, chat, credit, followup, neversend, watch
 from .config import Config, fallback_entry
+from .models import Job
+from .resume import resume_text
 from .scorestats import PRICES
 from .store import Store
 
@@ -78,6 +83,27 @@ def where(cfg: Config) -> dict:
     return {"backend": "order", "model": describe(cfg), "label": ", ".join(labels), "local": False}  # short: a header
 
 
+def here(cfg: Config) -> dict:
+    """where() with llm.order set, else the chat's own backend (chat.where)."""
+    return where(cfg) if cfg.llm.order else chat.where(cfg.chat.backend, cfg.chat.model)
+
+
+def who(got: dict) -> str:
+    """Who wrote something, from complete()'s dict; one saved earlier has none."""
+    return got.get("label") or "an AI of your order (llm.order)"
+
+
+def note(got: dict) -> str:
+    """Why earlier steps didn't write it and what was kept back, as sentences for a draft's warnings; "" when the
+    first step wrote it from the whole request."""
+    out = [f"{why}." for why in got.get("skipped") or ()]
+    if out:
+        out.append(f"Written by {who(got)}.")
+    if n := got.get("removed"):
+        out.append(f"{n} private {'item was' if n == 1 else 'items were'} left out of what was sent.")
+    return " ".join(out)
+
+
 def claude_blocked(cfg: Config, store: Store, model: str, now=None) -> str:
     """Why Claude isn't asked now, or "": the credit's dates and caps, no list price to cap it by, or a pause."""
     entry = followup.credit_entry(cfg)
@@ -118,10 +144,7 @@ def _record(cfg: Config, model: str, usage, wrote: int):
 
 def gated(cfg: Config, prompt: Prompt) -> tuple[Prompt, int]:
     """(the request as it may leave this computer, how many things were taken out)."""
-    try:
-        never = neversend.load(cfg.llm.never_send)
-    except neversend.Unreadable as e:
-        raise Skip(str(e)) from None
+    never = _never(cfg)
     system, count = neversend.redact(prompt.system, never)
     messages = []
     for m in prompt.messages:
@@ -129,6 +152,38 @@ def gated(cfg: Config, prompt: Prompt) -> tuple[Prompt, int]:
         count += n
         messages.append({**m, "content": text})
     return replace(prompt, system=system, messages=messages), count
+
+
+def scoring_inputs(cfg: Config, backend: str, jobs: list[Job], kwargs: dict) -> tuple[list[Job], Path | None, dict]:
+    """What the fit scorer reads, as it may leave this computer: (the jobs, the resume's file, score_jobs' context
+    and prompts). The same as given without llm.order or for the local model. A resume with something to take out is
+    scored from a cleaned copy in the cache. Skip when the never-send file or the resume can't be read."""
+    if not cfg.llm.order or backend == "local":
+        return jobs, cfg.resume, kwargs
+    never = _never(cfg)
+    jobs = [replace(j, description=neversend.redact(j.description, never)[0]) for j in jobs]
+    resume = cfg.resume
+    if resume and resume.is_file():
+        if not (text := resume_text(resume)):
+            raise Skip(f"{resume.name} can't be read here to check it for secrets (is shortlist-ai installed?)")
+        clean, count = neversend.redact(text, never)
+        if count:
+            resume = cfg.cache / "redacted" / f"resume-{hashlib.sha256(clean.encode()).hexdigest()[:12]}.md"
+            resume.parent.mkdir(parents=True, exist_ok=True)
+            resume.write_text(clean, encoding="utf-8")
+    kwargs = dict(kwargs)
+    if kwargs.get("context"):
+        kwargs["context"] = neversend.redact(kwargs["context"], never)[0]
+    if kwargs.get("prompts"):
+        kwargs["prompts"] = {k: neversend.redact(v, never)[0] for k, v in kwargs["prompts"].items()}
+    return jobs, resume, kwargs
+
+
+def _never(cfg: Config) -> tuple:
+    try:
+        return neversend.load(cfg.llm.never_send)
+    except neversend.Unreadable as e:
+        raise Skip(str(e)) from None
 
 
 def _flat(prompt: Prompt) -> str:

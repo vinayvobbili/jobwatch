@@ -72,6 +72,7 @@ from . import (
     leftback,
     legalanswers,
     levels,
+    llmorder,
     logos,
     mock,
     morning,
@@ -1299,9 +1300,14 @@ def _story_check(args, cfg, store):
     fits = store.scores(resume_id(cfg.resume, cfg.prompts, cfg.context_id))
     keys = [store.find(k)[0].key for k in args.keys] if args.keys else sorted(fits)
     model = args.by == "local" or (args.by == "auto" and bool(args.keys))
+    ask, who, judge = None, "local", "the local model"
+    if cfg.llm.order:
+        who, judge = "order", f"a model of your llm.order ({llmorder.describe(cfg)})"
+        ask = lambda system, messages: llmorder.complete(  # noqa: E731
+            cfg, llmorder.Prompt(system, messages, storyfit.MAX_TOKENS))[0]
     run = storyfit.run(store, keys, {k: fits[k] for k in keys if k in fits}, bank, model=model,
-                       progress=lambda msg: print(msg, file=sys.stderr))
-    how = "your stories' skills and words and the local model" if model else "your stories' skills and words"
+                       progress=lambda msg: print(msg, file=sys.stderr), ask=ask, who=who)
+    how = f"your stories' skills and words and {judge}" if model else "your stories' skills and words"
     told = f"{len(bank)} stor{'y' if len(bank) == 1 else 'ies'}"
     print(f"Checked {plural(run.checked, 'scored job')} against your {told} by {how}.")
     notes = {ev["note"] for _, ev, *_ in run.found if ev.get("note")}
@@ -2918,16 +2924,32 @@ def cmd_ask(args, cfg, store):
     _stream(pieces)
 
 
-def _club(cards, judged: bool):
-    """The review before a drill is rendered: questions that share an answer are asked together over it, said once."""
+def _club(cards, judged: bool, cfg=None):
+    """The review before a drill is rendered: questions that share an answer are asked together over it, said once.
+    With llm.order in cfg, its steps judge instead of the local model."""
+    ordered = cfg is not None and bool(cfg.llm.order)
     try:
-        out = drillclub.club(cards, drillclub.local_judge() if judged else None)
+        judge = None
+        if judged:
+            judge = drillclub.local_judge(_order_judge(cfg) if ordered else None)
+        out = drillclub.club(cards, judge)
     except drillclub.JudgeUnavailable as e:
-        print(f"reworded answers not judged, only near-copies are put together (the local model: {e})", file=sys.stderr)
+        who = "llm.order" if ordered else "the local model"
+        print(f"reworded answers not judged, only near-copies are put together ({who}: {e})", file=sys.stderr)
         out = drillclub.club(cards)
     for line in drillclub.report(out):
         print(line, file=sys.stderr)
     return out
+
+
+def _order_judge(cfg):
+    """drillclub's judge asked through llm.order."""
+    def ask(system: str, prompt: str) -> str:
+        try:
+            return llmorder.complete(cfg, llmorder.Prompt(system, [{"role": "user", "content": prompt}], 200))[0]
+        except chat.ChatUnavailable as e:
+            raise drillclub.JudgeUnavailable(str(e)) from None
+    return ask
 
 
 def cmd_drill(args, cfg, store):
@@ -2947,7 +2969,7 @@ def cmd_drill(args, cfg, store):
           "Kokoro speaks on this computer)", file=sys.stderr)
     theme = drill.resolve_theme(args.theme)
     if not args.no_club:
-        cards = _club(cards, args.club_judge)
+        cards = _club(cards, args.club_judge, cfg)
     out = drill.render(drillclub.segments(cards, title, pause, theme), args.drill)
     print(f"wrote {out}", file=sys.stderr)
 
@@ -4649,7 +4671,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-club", action="store_true", help="with --drill: read every question's answer, even a repeat "
                    "(by default questions that share an answer are asked together and it is read once)")
     p.add_argument("--club-judge", action="store_true", help="with --drill: also ask the local model server on this "
-                   "computer which answers are one answer reworded (without it only near-copies are put together)")
+                   "computer (llm.order's, when set) which answers are one answer reworded (without it only "
+                   "near-copies are put together)")
     p.add_argument("--theme", choices=("light", "dark", "system"), default="dark",
                    help="with --drill: slide theme (default dark); system follows this Mac's Light/Dark setting")
     p.set_defaults(func=cmd_prep)

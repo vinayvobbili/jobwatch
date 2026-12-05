@@ -9,11 +9,13 @@
 - Fixed: **Ask Pip comes back as you left it**: the large view is remembered too, not only where the small panel sits
   and its size (closing it or reloading never opens it by itself). Double-clicking its header no longer sends it back
   to the corner and forgets your place; **Back to the corner** and Home still do. The resize handle is easier to see.
-- New: **one order of AIs for Ask Pip** (`llm.order` in the watchlist; unset, nothing changes). Each question goes to
-  the first that can answer, for example Claude, then agy, then the model on your computer, and each reply says who
-  answered and why an earlier one didn't. Claude keeps to the API credit's dates and caps, and Ask Pip's spend now
-  goes in the same ledger; agy runs with every tool denied. Passwords, keys, ID and account numbers, and lines
-  matching your private `llm.never_send` file, are never sent to either.
+- New: **one order of AIs** (`llm.order` in the watchlist; unset, nothing changes). Ask Pip, follow-up and contact
+  drafts, application answers, prep sheet drafts, mock interviews, the story finder and checks, title suggestions,
+  cover letters, recruiter replies, resume headlines and fit scores all go to the first that can answer, for example
+  Claude, then agy, then the model on your computer, and each says who answered and why an earlier one didn't. Cloud
+  steps get your notes and stories in full, not an allowlist. Claude keeps to the API credit's dates and caps, and all
+  its spend goes in the same ledger; agy runs with every tool denied. Passwords, keys, ID and account numbers, and
+  lines matching your private `llm.never_send` file, are never sent to either.
 - Fixed: **a link in a chat reply can't carry your data off unseen.** Words planted in a posting could talk a model
   into a link whose address held your notes, hidden behind its label. A reply's link is now clickable only when its
   address is one jobwatch's own data held (the job's links, ones in your notes or resume; never one from a posting's

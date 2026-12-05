@@ -16,7 +16,9 @@ again from its line, and it is cut if it still fails. A draft that lost too much
 reworded is listed beside the letter and kept with its version. `jobwatch cover KEY --check [FILE]` runs the checks
 on a saved version or on a letter you edited by hand, and changes nothing.
 
-A letter and the resume behind it go only to the shared local model, whatever reply.backend says.
+A letter and the resume behind it go only to the shared local model, whatever reply.backend says. The one exception
+is `llm.order`: set, its steps draft, check and rewrite the letter, and the cloud ones get that text with the secrets
+taken out (see llmorder); the draft's warnings say who wrote it when it wasn't the first step.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ from datetime import date
 from itertools import zip_longest
 from pathlib import Path
 
-from . import chat, claims, coverfix, stories, writer
+from . import chat, claims, coverfix, followup, stories, writer
 from .autofill import resume_for
 from .config import Config
 from .drafts import _clip, _fence, _numbers
@@ -423,6 +425,8 @@ def draft(cfg: Config, store: Store, key: str, tone: str = DEFAULT_TONE, emphasi
     letter = got["letter"]
     out.update(letter=letter, drafted=True, claims=got["claims"], flags=sum(map(claims.flagged, got["claims"])),
                verified=got["verified"])
+    if why := followup.order_note(cfg, where):
+        out["warnings"].append(why)
     out["warnings"] += _changed(got) + review(letter, job.display_company, evidence, bank)
     if not got["signed"]:
         out["warnings"].append("No name was found in your resume or the applicant section: add yours under the "

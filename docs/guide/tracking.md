@@ -341,6 +341,10 @@ from the very same lines, and the card and the command say which one wrote it ("
 or "Written by local model"). A line naming your current employer (`employer:` in the watchlist) or a word of
 `reply: {deny: [...]}` stays home too. To keep drafts on this computer always, set `reply: {followup: local}`.
 
+With [`llm.order`](chat.md#one-order-of-ais-llmorder) set, it decides instead: the draft is written from every note
+line, with only what the order never sends taken out, and the draft says who wrote it. Contact notes follow it too,
+and then read your resume and the posting's start.
+
 While fit scores run on [an API credit that ends](fit-scores.md), Claude
 writes these drafts only while that credit is open and under its caps, and their cost goes in its ledger.
 

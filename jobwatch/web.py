@@ -1713,7 +1713,7 @@ class App:
         except ConfigError as e:
             return {"ready": False, "why": str(e), "where": None}
         why = onboard.ready(cfg)
-        return {"ready": not why, "why": why, "where": chat.where(cfg.chat.backend, cfg.chat.model)}
+        return {"ready": not why, "why": why, "where": llmorder.here(cfg)}
 
     def get_videos(self, q) -> dict:
         """The tutorial videos for the "About this tab" dialog (see videos.py): nothing is fetched from them here."""
@@ -3509,8 +3509,7 @@ class App:
         return self._with_store(lambda cfg, store: scorestats.summary(cfg, store, self.get_scoring({})))
 
     def get_chat(self, q) -> dict:
-        cfg = self._cfg()
-        return llmorder.where(cfg) if cfg.llm.order else chat.where(cfg.chat.backend, cfg.chat.model)
+        return llmorder.here(self._cfg())
 
     def chat(self, body) -> tuple[dict, object]:
         """({where replies come from}, the reply in pieces), about one job (`key`) or today's jobs, your queue and
@@ -3641,9 +3640,8 @@ class App:
 
         def run(cfg, store):
             sheet = prep.build(cfg, store, key)
-            c = cfg.chat
             return {"key": sheet.key, "title": sheet.title, "company": sheet.company, "gaps": storyfind.gaps(sheet),
-                    "nothing": storyfind.NOTHING, "where": chat.where(c.backend, c.model),
+                    "nothing": storyfind.NOTHING, "where": llmorder.here(cfg),
                     "file": str(storyfind.story_file(cfg)), "stories": len(stories.load(cfg.stories))}
         return self._with_store(run)
 

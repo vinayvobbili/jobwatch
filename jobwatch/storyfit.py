@@ -6,7 +6,7 @@ checks each requirement a score judged missing or partly met against your storie
 the score, as story evidence: the requirement, covered or partly, the story and a one-line reason. The fit score, its
 verdicts and its quotes are never changed, and nothing is scored again.
 
-Two passes, neither of them in the cloud:
+Two passes, neither of them in the cloud (unless `llm.order` is set: its steps then stand in for the local model):
 - by tags: the story's skills, title and words against the requirement's (stemmed, common job-ad words left out).
   Covered needs one of the story's skills named whole in the requirement and most of the requirement's words in
   the story.
@@ -289,6 +289,7 @@ def parse(reply: str, items: list[dict], bank: list[Story]) -> dict[int, tuple[s
 
 
 Ask = Callable[[str, list[dict]], str]
+HOW = {"local": "checked by the local model", "order": "checked by a model of your llm.order"}
 
 
 def _ask_local(system: str, messages: list[dict]) -> str:
@@ -303,10 +304,11 @@ def _ask_local(system: str, messages: list[dict]) -> str:
     return "".join(p for p in chat.reply("local", system, messages, max_tokens=MAX_TOKENS) if isinstance(p, str))
 
 
-def by_model(store, key: str, items: list[dict], bank: list[Story], ask: Ask | None = None
-             ) -> tuple[dict[int, tuple[str, Story | None, str]], str]:
-    """The local model's verdicts on a job's gaps, and "" or why there are none. Kept like drafts (store.draft),
-    so the same gaps and stories are asked once."""
+def by_model(store, key: str, items: list[dict], bank: list[Story], ask: Ask | None = None,
+             who: str = "local") -> tuple[dict[int, tuple[str, Story | None, str]], str]:
+    """The model's verdicts on a job's gaps, and "" or why there are none. Kept like drafts (store.draft),
+    so the same gaps and stories are asked once. who: "local", or "order" when `ask` goes through llm.order."""
+    model = "local model" if who == "local" else "model of llm.order"
     from . import chat, drafts
     picked: list[Story] = []
     for it in items:
@@ -319,7 +321,7 @@ def by_model(store, key: str, items: list[dict], bank: list[Story], ask: Ask | N
     system = PROMPT.format(requirements="\n".join(f"R{n}. {it['requirement']}" for n, it in enumerate(items, 1)),
                            stories=drafts._fence("stories", "\n\n".join(_story_text(s) for s in picked)))
     messages = [{"role": "user", "content": ASK}]
-    inputs = drafts.inputs_id("local", "story-check", system, messages)
+    inputs = drafts.inputs_id(who, "story-check", system, messages)
     reply = store.draft(key, inputs) if store else None
     if reply is None:
         try:
@@ -327,9 +329,9 @@ def by_model(store, key: str, items: list[dict], bank: list[Story], ask: Ask | N
         except NotLocal as e:
             return {}, str(e)
         except chat.ChatUnavailable as e:
-            return {}, f"no local model ({str(e).rstrip('.')}): checked by tags only"
+            return {}, f"no {model} ({str(e).rstrip('.')}): checked by tags only"
         except Exception as e:  # the model failed: the tags pass stands
-            return {}, f"the local model failed ({type(e).__name__}): checked by tags only"
+            return {}, f"the {model} failed ({type(e).__name__}): checked by tags only"
         if store:
             try:
                 store.save_draft(key, inputs, reply)
@@ -344,21 +346,22 @@ def bank_id(bank: list[Story]) -> str:
 
 
 def check(fit: dict | None, bank: list[Story], store=None, key: str = "", model: bool = True,
-          ask: Ask | None = None) -> dict | None:
+          ask: Ask | None = None, who: str = "local") -> dict | None:
     """The story evidence for one job's fit: {by, note, at, stories, items: [{id, requirement, kind, was,
     verdict, story, title, reason, how}]}, only the gaps a story covers or partly covers; None with no fit, no
-    gaps or no stories. model: ask the local model too (when it answers; else tags only, and note says why)."""
+    gaps or no stories. model: ask a model too (when it answers; else tags only, and note says why): the local one,
+    or through `ask` with who="order", llm.order's."""
     items = gaps(fit)[:MOST_GAPS]
     if not items or not bank:
         return None
     found: dict[int, Found | None] = {n: by_tags(it["requirement"], bank) for n, it in enumerate(items)}
     by, note = "tags", ""
     if model:
-        verdicts, note = by_model(store, key, items, bank, ask)
+        verdicts, note = by_model(store, key, items, bank, ask, who)
         if verdicts:
-            by = "local"
+            by = who
         for n, (verdict, story, reason) in verdicts.items():
-            found[n] = None if verdict == "no" else Found(verdict, story, reason or "the local model says so", "local")
+            found[n] = None if verdict == "no" else Found(verdict, story, reason or "the model says so", who)
     out = []
     for n, it in enumerate(items):
         f = found.get(n)
@@ -461,7 +464,7 @@ def lines(fit: dict) -> list[str]:
     s = fit.get("story")
     if not s:
         return []
-    how = "checked by the local model" if s["by"] == "local" else "checked by tags only"
+    how = HOW.get(s["by"], "checked by tags only")
     head = (f"With your stories ({how}): must-haves {fit.get('must_haves_met', 0)}/{s['must_total']} from the "
             f"resume · {s['must_met']}/{s['must_total']} with your stories")
     out = [head + (f"; fit {fit['score']:.0f} · {s['score']:.0f} with stories" if s.get("score") else "")]
@@ -509,14 +512,14 @@ class Run:
 
 
 def run(store, keys: list[str], fits: dict[str, dict], bank: list[Story], model: bool = True,
-        progress: Callable[[str], None] | None = None, ask: Ask | None = None) -> Run:
+        progress: Callable[[str], None] | None = None, ask: Ask | None = None, who: str = "local") -> Run:
     """Check each job's fit against the stories (see check). Nothing is saved here: --apply saves (store)."""
     found = []
     for n, key in enumerate(keys, 1):
         fit = fits.get(key)
         if progress and n % 50 == 0:
             progress(f"checked {n} of {len(keys)}")
-        ev = check(fit, bank, store, key, model, ask)
+        ev = check(fit, bank, store, key, model, ask, who)
         if not ev or not ev["items"]:
             continue
         shown = annotate(fit, ev, count=True)

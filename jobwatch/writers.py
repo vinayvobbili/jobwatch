@@ -25,6 +25,7 @@ CHAT_SENDS = {
     "titles": ["your resume", "your goals"],
 }
 SCORE_SENDS = ["the posting's text", "your resume"]
+ORDER_SETTING = "llm.order, llm.never_send"
 CONTEXT_SENDS = {"resume_facts": ["your profile's confirmed facts"],
                  "resume_facts_stories": ["your profile's confirmed facts", "a cleaned digest of your stories"]}
 
@@ -65,7 +66,8 @@ def _fit(cfg: Config, store: Store, now: datetime | None) -> dict:
             {"claude": "billed per job", "agy": "your subscription's quota"}.get(backend, "that API's limits")
         steps.append(_scorer(backend, model, note, unavailable_now(cfg, store, backend, model)))
     sends = SCORE_SENDS + CONTEXT_SENDS.get(cfg.score_context, [])
-    return _task("fit", "scores", "Fit scores", "target", steps, sends, "scoring.backend, scoring.fallback")
+    setting = f"{ORDER_SETTING}; scoring.credit" if cfg.llm.order else "scoring.backend, scoring.fallback"
+    return _task("fit", "scores", "Fit scores", "target", steps, sends, setting)
 
 
 def _resume(cfg: Config, store: Store, now: datetime | None) -> dict:
@@ -91,14 +93,17 @@ def _resume(cfg: Config, store: Store, now: datetime | None) -> dict:
 
 
 def _headline(cfg: Config, store: Store, now: datetime | None) -> dict:
-    """A tailored resume's headline and summary: the resume scores' writers without Claude (fitwording.py), then your
-    general resume's wording for you to approve or edit."""
+    """A tailored resume's headline and summary: the resume scores' writers without Claude (fitwording.py), or
+    llm.order's, then your general resume's wording for you to approve or edit."""
     scores = _resume(cfg, store, now)
     steps = [s for s in scores["steps"] if s["kind"] in ("agy", "local", "template")]
+    setting = scores["setting"]
+    if cfg.llm.order and tailor.ready(cfg.resume_kit):
+        steps, setting = _order_steps(cfg, store, now), ORDER_SETTING
     if tailor.ready(cfg.resume_kit):
         steps.append(_step("template", "Your general resume's", "", "you approve or edit it in Prepare"))
     return _task("headline", "scores", "Tailored resume headline and summary", "file", steps,
-                 ["the drafted resume", "the posting's text"], scores["setting"])
+                 ["the drafted resume", "the posting's text"], setting)
 
 
 def _draft_steps(cfg: Config, store: Store, now: datetime | None) -> list[dict]:
@@ -119,10 +124,14 @@ def _draft_steps(cfg: Config, store: Store, now: datetime | None) -> list[dict]:
 def _drafts(cfg: Config, store: Store, now: datetime | None) -> list[dict]:
     setting = "reply.followup, reply.followup_agy, reply.deny"
     steps = _draft_steps(cfg, store, now)
+    emails, notes = list(followup.SENT), list(outreach.SENT)
+    if cfg.llm.order:
+        steps, setting = _order_steps(cfg, store, now), ORDER_SETTING
+        emails, notes = list(followup.SENT_IN_FULL), [*notes, "your resume", "the posting's start"]
     return [
-        _task("followup", "drafts", "Follow-up and thank-you emails", "send", steps, list(followup.SENT), setting),
-        _task("contact", "drafts", "Contact notes", "users",[*steps, _step("template", "Fixed template")],
-              list(outreach.SENT), setting),
+        _task("followup", "drafts", "Follow-up and thank-you emails", "send", steps, emails, setting),
+        _task("contact", "drafts", "Contact notes", "users", [*steps, _step("template", "Fixed template")], notes,
+              setting),
     ]
 
 
@@ -154,22 +163,26 @@ def _chatty(cfg: Config, store: Store, now: datetime | None) -> list[dict]:
     rows = [("chat", "Chat assistant", "chat"), ("prep", "Prep sheet drafts", "calendar"),
             ("mock", "Mock interviews and story finder", "mic"), ("answers", "Application form answers", "pencil"),
             ("titles", "Job title suggestions", "sparkle")]
-    tasks = [_task(i, "chat", name, icon, step, CHAT_SENDS[i], "chat.backend") for i, name, icon in rows]
+    setting = "chat.backend"
     if cfg.llm.order:
-        tasks[0] = _task("chat", "chat", "Chat assistant", "chat", _order_steps(cfg, store, now), CHAT_SENDS["chat"],
-                         "llm.order, llm.never_send")
-    return tasks
+        step, setting = _order_steps(cfg, store, now), ORDER_SETTING
+    return [_task(i, "chat", name, icon, step, CHAT_SENDS[i], setting) for i, name, icon in rows]
 
 
-def _letters(cfg: Config) -> list[dict]:
+def _letters(cfg: Config, store: Store, now: datetime | None) -> list[dict]:
     step = [_chat_step(cfg) if cfg.reply.backend == "chat" else _here()]
     setting = "reply.backend (chat: follow chat.backend)"
+    stories, local_only = [_here()], "always local"
+    if cfg.llm.order:
+        step = stories = _order_steps(cfg, store, now)
+        setting = local_only = ORDER_SETTING
     return [
         _task("cover", "private", "Cover letters", "note", step,
               ["the posting", "your resume", "your stories", "what you ask it to stress"], setting),
         _task("reply", "private", "Replies to recruiters", "inbox", step,
               ["the recruiter's thread", "your resume", "your stories", "your notes"], setting),
-        _task("stories", "private", "Likely questions and story checks", "lock", [_here()], [], "always local"),
+        _task("stories", "private", "Likely questions and story checks", "lock", stories,
+              ["the posting's asks", "your stories"], local_only),
     ]
 
 
@@ -184,5 +197,5 @@ def overview(cfg: Config, store: Store, now: datetime | None = None) -> dict:
         c["since"] = _day(date.fromisoformat(c["since"])) if c["since"] else ""
         c["days_left"] = max((date.fromisoformat(c["until"]) - credit.today_eastern(now)).days, 0)
     tasks = [_fit(cfg, store, now), _resume(cfg, store, now), _headline(cfg, store, now), *_drafts(cfg, store, now),
-             *_chatty(cfg, store, now), *_letters(cfg)]
+             *_chatty(cfg, store, now), *_letters(cfg, store, now)]
     return {"tasks": tasks, "credit": money}
