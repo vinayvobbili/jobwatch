@@ -74,29 +74,24 @@ def test_the_skills_only_plugin_has_only_what_the_directory_takes_from_anyone(tm
     full = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
     full.pop("userConfig")
     assert json.loads((out / ".claude-plugin" / "plugin.json").read_text()) == full  # same name, version, listing
-    assert (out / "skills/jobwatch/SKILL.md").read_bytes() == (PLUGIN / "skills/jobwatch/SKILL.md").read_bytes()
-    assert "claude mcp add jobwatch" in (out / "README.md").read_text()  # how to add the tools
+    # the skill is the full plugin's, but for its setup section
+    skill, full_skill = ((p / "skills/jobwatch/SKILL.md").read_text() for p in (out, PLUGIN))
+    assert skill[skill.index("## A new watchlist"):] == full_skill[full_skill.index("## A new watchlist"):]
     # the full plugin would be refused: its server and its lock
     assert {"an MCP server", "pyproject.toml (file type)", "uv.lock (file type)"} <= set(skill_plugin.refused(
         full_plugin))
     assert "skill_plugin.py" in (ROOT / "scripts" / "directory-branch").read_text()
 
 
-def test_the_directory_plugin_has_no_command_that_runs_a_package(tmp_path):
-    """The directory refused v0.13 for a command that downloads and runs a package: its plugin/ (built from the
-    shared skill and plugin-skill/README.md) says to install jobwatch first, then add the installed server."""
+def test_the_directory_plugin_has_nothing_the_directory_refuses(tmp_path):
+    """The directory refused v0.13 for a command that runs a package, and v0.14.0 for text telling the person to add
+    a server the plugin doesn't declare: its plugin/ only names the full plugin."""
     skill_plugin = _skill_plugin()
     full_plugin = shutil.copytree(PLUGIN, tmp_path / "plugin-full")
     out = skill_plugin.build(full_plugin, ROOT / "plugin-skill" / "README.md", tmp_path / "plugin")
     folders = [out] + ([ROOT / "plugin"] if PLUGIN.name == "plugin-full" else [])  # the directory branch's own copy
     for folder in folders:
         assert skill_plugin.refused(folder) == []
-        for doc in (folder / "README.md", folder / "skills" / "jobwatch" / "SKILL.md"):
-            text = doc.read_text()
-            assert "uv tool install jobwatch" in text and "pipx install jobwatch" in text
-            assert re.search(r"^claude mcp add jobwatch .* -- jobwatch-mcp$", text, re.M)
-    scripts = (ROOT / "pyproject.toml").read_text().split("[project.scripts]\n", 1)[1].split("\n[", 1)[0]
-    assert re.search(r"^jobwatch-mcp = ", scripts, re.M)  # installing jobwatch provides the command added
 
 
 @pytest.mark.parametrize("command", [
@@ -111,6 +106,17 @@ def test_a_package_launcher_anywhere_in_the_directory_plugin_fails_it(tmp_path, 
     with (out / file).open("a", encoding="utf-8") as f:
         f.write(f"\n{command}\n")
     assert [bad for bad in skill_plugin.refused(out) if bad.startswith(f"{file} (runs a package: ")]
+
+
+@pytest.mark.parametrize("step", [
+    "claude mcp add initech -- initech-server", "uv tool install jobwatch", "pipx install jobwatch",
+    "/plugin install jobwatch@jobwatch", "get jobwatch.mcpb", "run `jobwatch-mcp`", "then add the installed server"])
+def test_a_step_that_adds_a_server_fails_the_directory_plugin(tmp_path, step):
+    skill_plugin = _skill_plugin()
+    out = skill_plugin.build(PLUGIN, ROOT / "plugin-skill" / "README.md", tmp_path / "plugin")
+    with (out / "README.md").open("a", encoding="utf-8") as f:
+        f.write(f"\n{step}\n")
+    assert [bad for bad in skill_plugin.refused(out) if bad.startswith("README.md (adds an undeclared server: ")]
 
 
 def test_the_directory_branch_moves_only_with_a_release():

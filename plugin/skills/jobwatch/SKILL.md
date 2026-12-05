@@ -12,8 +12,7 @@ on the user's computer. Nothing is sent anywhere except the job boards it reads.
 ## Setup (once)
 
 The jobwatch plugin from the `vinayvobbili/jobwatch` marketplace starts the server for you in Claude Code (the
-Claude app's Code tab too) and Cowork. The jobwatch plugin in the Claude directory is this skill alone: there,
-the server is added once (below). A
+Claude app's Code tab too) and Cowork. With only the skill, the server is added once (below). A
 chat whose plugins run in the cloud has this skill but not the tools, because jobwatch's data is on the
 person's computer: say so, and suggest the Code tab, or the jobwatch desktop extension (a `.mcpb` file on
 github.com/vinayvobbili/jobwatch/releases) in a Claude Desktop with Settings → Extensions.
@@ -36,6 +35,8 @@ claude mcp add jobwatch -s user -e JOBWATCH_CONFIG=~/.config/jobwatch/config.yam
 If `jobwatch-mcp` isn't found, `uv tool update-shell` (or `pipx ensurepath`) adds its folder to the PATH; then
 they open a new terminal. Other agents take the same command (`jobwatch-mcp`) with `JOBWATCH_CONFIG` pointing at
 the watchlist.
+
+## A new watchlist
 
 A new user has no watchlist yet. jobwatch works for any line of work (nursing, teaching, trades, software): ask
 what job titles and places they're after, the least pay they'd take, and which employers they'd like to watch.

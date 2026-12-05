@@ -8,6 +8,9 @@
   disc and a weak one dashed, errors carry a warning sign, tags to look at get a heavier or dashed edge, and Insights'
   bars are solid, striped, dotted and outlined. It applies at once, in light and dark, and leaves your other UI
   switches as saved, so Vivid or Calm brings the art back (`display: {style: calm}` in the watchlist).
+- Changed: **the Claude directory's copy of the plugin no longer says how to add a server**, which the directory
+  refuses: its README and skill name the full jobwatch plugin, which has the tools, and give no install commands.
+  `python3 scripts/skill_plugin.py --check FOLDER` lists what the directory would refuse.
 - New: **a gentler first run**. The setup questions are no longer one long grey form: each is a small card with its
   own icon, marked Optional until it's answered. Preferences are chips you tap in order (1st, 2nd, 3rd; tap again to
   take one out, "I don't mind" is a chip of its own) instead of rows of dropdowns, the resume has a drop zone with

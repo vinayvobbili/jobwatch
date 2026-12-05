@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -51,11 +52,19 @@ def cases(suite: Path = SUITE) -> dict[str, str]:
 
 
 def build(variant: str, names: list[str], dest: Path, data_root: Path, python: str = sys.executable) -> Path:
-    """The plugin under test for one variant, in `dest`: the skills and manifest of plugin/, the eval's server in
-    place of the released one (none for skill-only), and that variant's cases in evals/."""
-    (dest / ".claude-plugin").mkdir(parents=True)
-    shutil.copytree(PLUGIN / "skills", dest / "skills")
-    manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    """The plugin under test for one variant, in `dest`: the skills and manifest of plugin/ (for skill-only, of the
+    copy scripts/skill_plugin.py builds for the Claude directory), the eval's server in place of the released one
+    (none for skill-only), and that variant's cases in evals/."""
+    source = PLUGIN
+    if variant == "skill-only":
+        spec = importlib.util.spec_from_file_location("skill_plugin", ROOT / "scripts" / "skill_plugin.py")
+        skill_plugin = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(skill_plugin)
+        source = skill_plugin.build(PLUGIN, ROOT / "plugin-skill" / "README.md", dest)
+    else:
+        (dest / ".claude-plugin").mkdir(parents=True)
+        shutil.copytree(PLUGIN / "skills", dest / "skills")
+    manifest = json.loads((source / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     manifest.pop("userConfig", None)  # it names the person's own watchlist
     manifest.pop("icon", None)
     (dest / ".claude-plugin" / "plugin.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
