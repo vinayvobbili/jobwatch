@@ -90,7 +90,7 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   The **Companies** list beside Today has a checkbox on each company: untick one to hide its postings from Today
   (it waits unticked at the bottom of the list, and each change has Undo). Its box filters the list as you type,
   and **All** and **None** tick or untick every company shown, or just the ones that match what you typed. It is a
-  choice of view only, saved in the watchlist (`display: {today_hidden: [Initech]}`): a hidden company's jobs are
+  choice of view only, kept in your browser, as the Roles ticks are: a hidden company's jobs are
   still checked, scored, notified and put in digests, and `jobwatch show` and MCP list them as before. While any
   company is hidden, a line above the list says which and how many jobs that keeps off, with **Show all**. For a
   company you never want, use **Leave out companies** (`filters.exclude_companies`) in Settings → Your search or in

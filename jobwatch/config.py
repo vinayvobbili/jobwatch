@@ -1170,10 +1170,6 @@ class Config:
     today_pay: int = 0         # display.today_defaults.pay: the top-pay chip Today loads on (0: Any)
     today_posted: int = 7      # display.today_defaults.posted: the Posted within chip Today loads on, in days (0: Any)
     age_decay: AgeDecay = field(default_factory=AgeDecay)  # display.age_decay: how age lowers Best fit's order
-    # display.today_hidden: companies unticked in Today's Companies list. A view only: the page leaves their cards off
-    # Today, and nothing else reads it (they're checked, scored, notified and in digests as ever;
-    # filters.exclude_companies is the rule that leaves a company out of all that)
-    today_hidden: tuple[str, ...] = ()
     list_view: str = "cards"   # display.list: Today's and the Queue's jobs as cards or a table (LIST_VIEWS)
     company_view: str = "matches"  # display.company: which open roles a company's page lists (COMPANY_VIEWS)
     story_fit: bool = False    # display.story_fit: count your stories' evidence toward the fit minimum (storyfit.py)
@@ -1887,11 +1883,6 @@ def load(explicit: str | Path | None = None) -> Config:
                           "0 starts on Any")
     today_fit = _whole(chips.get("fit", 0), "display.today_defaults.fit", path, "0 starts on Any")
     today_pay = _whole(chips.get("pay", 0), "display.today_defaults.pay", path, "0 starts on Any")
-    unticked = display.get("today_hidden") or []
-    if not isinstance(unticked, list):
-        raise ConfigError(f"{path}: display.today_hidden is a list of company names, such as [Initech], "
-                          f"got {unticked!r:.80}")
-    today_hidden = tuple(s for e in _texts(unticked, "display.today_hidden", path) if (s := e.strip()))
     story_fit = display.get("story_fit", False)
     if not isinstance(story_fit, bool):
         raise ConfigError(f"{path}: display.story_fit is true (count your stories toward must-haves and the fit "
@@ -1967,7 +1958,7 @@ def load(explicit: str | Path | None = None) -> Config:
         incoming=_incoming(raw.get("incoming"), path),
         theme=theme, width=width, style=style, today=today, today_fit=today_fit, today_pay=today_pay,
         today_posted=today_posted, age_decay=_age_decay(display.get("age_decay"), path), company_view=company_view,
-        today_hidden=today_hidden, list_view=list_view,
+        list_view=list_view,
         story_fit=story_fit, **look,
         pace=_pace(raw.get("pace"), path), calendar=_calendar(raw.get("calendar"), path),
         morning=_morning(raw.get("morning"), path),
@@ -2073,7 +2064,6 @@ filters:
 #   company: matches     # a company's page lists the open roles your filters pass; all lists every one
 #   list: table          # Today and the Queue as a plain table (sort, pick columns, download CSV); cards is the default
 #   today_defaults: {fit: 80, pay: 250000}   # the Fit score and Top pay chips Today opens on (0: Any)
-#   today_hidden: [Initech]   # unticked in Today's Companies list: off that view only, still scored and in digests
 #   story_fit: true      # count your stories (`jobwatch scores --story-check --apply`) toward the fit minimum
 #   style: calm          # calm: soft and muted. mono: black and white, no Pip or pictures. vivid: full colour
 #   mascot: false        # a quiet page: no Pip, the little bird at the top right of each tab and on empty pages

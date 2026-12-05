@@ -98,13 +98,11 @@ def test_display_settings(app, watchlist):
 
 def test_a_company_unticked_on_today_is_a_view_only(app, watchlist, web):
     """Unticking a company in Today's Companies list used to add it to filters.exclude_companies, so its jobs were no
-    longer scored, notified or in digests. display.today_hidden changes nothing but what the page draws."""
+    longer scored, notified or in digests. The unticked names, which the page keeps and sends as `hidden`, change
+    nothing but what it draws."""
     app.post_fetch({})
     before = app.get_digest({"part": ["extra"]}), watch.hidden(*_open(watchlist))
-    app.post_settings({"display": {"today_hidden": ["acme"]}})
-    cfg = config.load(watchlist)
-    assert cfg.today_hidden == ("acme",) and cfg.filters.exclude_companies == []
-    d = app.get_digest({})
+    d = app.get_digest({"hidden": ["acme"]})
     assert "Acme" in {j["company"] for j in d["jobs"]}  # still matching: only the page leaves its cards off
     assert set(before[0]["jobs"]) == {j["key"] for j in d["jobs"]} and watch.hidden(*_open(watchlist)) == before[1]
     on_today = {j["key"] for j in d["jobs"]}

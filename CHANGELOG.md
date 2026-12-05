@@ -127,8 +127,9 @@
   Counts only: no job, company or figure is printed.
 - Fixed: **unticking a company in Today's Companies list only hides it from Today.** It used to add the company to
   **Leave out companies** (`filters.exclude_companies`), so its jobs were no longer scored, notified or put in
-  digests. The ticks are now `display.today_hidden`; a line above the list says what is hidden, with **Show all**.
-  Names already under Leave out companies stay there: to only hide one, delete its line there, save, and untick it
+  digests. The ticks are now kept in your browser and never write the watchlist (a `display.today_hidden` list an
+  earlier build saved there moves to the browser and is taken out); a line above the list says what is hidden, with
+  **Show all**. Names already under Leave out companies stay there: to only hide one, delete its line there, save, and untick it
   on Today.
 - New: `jobwatch hidden --without NAME` says what taking a company off Leave out companies would bring back, and how
   many fit scores would then be waiting, without changing anything.

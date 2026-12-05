@@ -2171,9 +2171,9 @@ class App:
                    "defaults": {"fit": cfg.today_fit, "pay": cfg.today_pay, "posted": cfg.today_posted},
                    "pay_floor": cfg.filters.min_salary,  # what the Top pay chips step up from
                    "role_kinds": rolekinds.labels()}  # Today's Roles checkboxes; each job's "roles" are its kinds
-            # "New" shows once: the next visit lists these as seen. Not the companies unticked on Today
-            # (display.today_hidden): the page leaves their cards off, so they're still new to you and the next digest.
-            unticked = {n.casefold() for n in cfg.today_hidden}
+            # "New" shows once: the next visit lists these as seen. Not the companies unticked on Today (the page sends
+            # them as `hidden`): it leaves their cards off, so they're still new to you and the next digest.
+            unticked = {n.casefold() for n in q.get("hidden") or []}
             jobpass.set_status(store, [k for e in shown if e.record.get("status") == "new"
                                        and e.job.display_company.casefold() not in unticked for k in e.keys], "shown")
             return out

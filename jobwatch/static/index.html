@@ -3416,13 +3416,11 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .facet.row.off { cursor: pointer; animation: rise .25s ease-out; }
 .facet.row.off .fname { color: var(--muted); text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent); }
-.facet-status { margin: 0 8px 6px; }
 .view-hidden { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 9px 14px;
   border-radius: 14px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
 .view-hidden .vh-say { flex: 1; min-width: 220px; }
 .view-hidden .vh-eye { font-size: 18px; }
 .view-hidden .btn { flex: none; }
-.facet-saving { animation: fade .2s ease-out both; }  /* (its delay, inline: shown once the save takes a moment) */
 .facet-sep { display: flex; align-items: center; gap: 8px; margin: 10px 8px 4px; font-size: 11px; font-weight: 700;
   letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .facet-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -6168,8 +6166,9 @@ function loadCtx() {
       return place;
     },
     // Runs `draw(data)` for the last answer (if any), then for the fresh one unless it's the same. A failed refresh
-    // leaves what's shown and offers Retry; with nothing shown it throws, for the caller to say so inline.
-    async swr(path, draw) {
+    // leaves what's shown and offers Retry; with nothing shown it throws, for the caller to say so inline. url: what
+    // to ask for, when it says more than the path the answer is kept under.
+    async swr(path, draw, url = path) {
       const hit = memo.get(path);
       // (a tab refreshing itself, as Activity does, stays quiet: the pill is for opening a tab on its last data)
       const counted = !!hit && !main.classList.contains("quiet");
@@ -6180,7 +6179,7 @@ function loadCtx() {
         refreshing--; refreshFailed ||= failed; showUpdating();
       };
       let data;
-      try { data = await ctx.get(path); }
+      try { data = await ctx.get(url); }
       catch (e) {
         if (isAbort(e)) throw e;
         if (!hit) { await ctx.hold(); throw e; }  // (the panel stays its minimum time before the error replaces it)
@@ -11505,15 +11504,13 @@ function facetList(counts, active, onpick, most = 12, toggle = null) {
     const search = h("input", { type: "search", class: "facet-search", placeholder: "Filter companies", "aria-label": "Filter companies" });
     search.oninput = () => { q = search.value.trim().toLowerCase(); draw(); };
     const names = on => Object.keys(on ? counts : toggle.hidden()).filter(matches);
-    const btn = (label, title, on) => h("button", { class: "btn ghost", title, onclick: e => {
+    const btn = (label, title, on) => h("button", { class: "btn ghost", title, onclick: () => {
       const pick = names(on);
-      if (!pick.length) return;
-      e.currentTarget.disabled = true;
-      (on ? toggle.onhideall : toggle.onshowall)(pick);
+      if (pick.length) (on ? toggle.onhideall : toggle.onshowall)(pick);
     } }, label);
     return h("div", { class: "facet-tools" }, search,
       btn("All", "Tick every company listed (the filter's matches when you've typed one)", false),
-      btn("None", "Hide every company listed from this view (the filter's matches when you've typed one): saved, like " +
+      btn("None", "Hide every company listed from this view (the filter's matches when you've typed one), like " +
         "unticking each, until you tick them again. They're still checked and scored", true));
   })() : null;
   const el = h("div", {}, bulk, list);
@@ -11522,13 +11519,13 @@ function facetList(counts, active, onpick, most = 12, toggle = null) {
     const c = h("input", { type: "checkbox", title: on ? `Untick to hide ${name}'s jobs from this view` : `Tick to show ${name}'s jobs again`,
       "aria-label": `Show ${name}'s jobs` });
     c.checked = on;
-    c.onchange = () => { c.disabled = true; (on ? toggle.onhide : toggle.onshow)(name); };
+    c.onchange = () => (on ? toggle.onhide : toggle.onshow)(name);
     return c;
   };
   const draw = () => {
     const rows = Object.entries(counts).filter(([name]) => matches(name)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     const off = toggle ? Object.entries(toggle.hidden()).filter(([name]) => matches(name)).sort((a, b) => a[0].localeCompare(b[0])) : [];
-    fill_(toggle?.status?.(), (open || q ? rows : rows.slice(0, most)).map(([name, n]) => !toggle
+    fill_((open || q ? rows : rows.slice(0, most)).map(([name, n]) => !toggle
       ? h("button", { class: "facet" + (name === active() ? " on" : ""), onclick: () => { onpick(name === active() ? "" : name); draw(); } },
         h("span", {}, name), h("span", { class: "c" }, n))
       : h("div", { class: "facet row" + (name === active() ? " on" : "") }, box(name, true),
@@ -12676,20 +12673,52 @@ function rolesList(kinds, jobs, v, changed) {
   return el;
 }
 
-// The checkboxes in Today's Companies list are a view: unticking one hides its cards from Today (display.today_hidden,
-// kept across reloads) and nothing else. Its board is still read and its jobs scored, notified and in digests;
-// "Leave out companies" in Settings (filters.exclude_companies) is the rule for a company never wanted. Ticking it
-// again shows them, each change with Undo. A change shows at once: the cards go before the save returns (viewHidden
-// counts the changes on their way). Saves go one at a time, oldest first, each sending the list as saved plus its own
-// change. One that takes more than a moment says so with its seconds; one that fails takes its change back (the cards
-// return) and says why above the list until the next change.
-const HIDE_CHANGES = [];  // {names, hide (false: show again), since (ms)}: on their way to the watchlist, oldest first
-let hideSaves = Promise.resolve(), hideError = "";
-const HIDE_WAIT = 60;  // seconds a save may take before the page says it failed (a check never holds one up)
+// The checkboxes in Today's Companies list are a view: unticking one hides its cards from Today and nothing else. Its
+// board is still read and its jobs scored, notified and in digests; "Leave out companies" in Settings
+// (filters.exclude_companies) is the rule for a company never wanted. Ticking it again shows them, each change with
+// Undo. The unticked names are kept in this browser, as the Roles ticks are: a tick never writes the watchlist.
+let settingsSaves = Promise.resolve();  // the page's own watchlist saves, one at a time
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
-const withChange = (list, c) => [...list.filter(n => !c.names.some(m => sameName(m, n))), ...(c.hide ? c.names : [])];
-const savedHidden = () => (settings.display || {}).today_hidden || [];
-const viewHidden = () => HIDE_CHANGES.reduce(withChange, savedHidden());
+let hiddenNames = null;  // read once; held here too, so a browser that keeps nothing has them until the page is reloaded
+function keptHidden() {
+  try {
+    const kept = JSON.parse(remembered("today.hidden", "[]"));
+    return Array.isArray(kept) ? kept.filter(n => typeof n === "string") : [];
+  } catch { return []; }
+}
+const viewHidden = () => hiddenNames ??= keptHidden();
+function keepHidden(names, hide) {
+  hiddenNames = [...viewHidden().filter(n => !names.some(m => sameName(m, n))), ...(hide ? names : [])];
+  remember("today.hidden", JSON.stringify(hiddenNames));
+}
+// A list an earlier jobwatch saved in the watchlist (display.today_hidden) moves to this browser, and the key goes
+// from the watchlist, only once the browser has kept it. A list taken over before isn't taken again: a removal that
+// failed doesn't hide a company that has been ticked back since.
+function adoptSavedHidden() {
+  const saved = (settings.display || {}).today_hidden;
+  if (!saved?.length) return;
+  const list = JSON.stringify(saved);
+  if (remembered("today.hidden-from-watchlist", "") !== list) {
+    keepHidden(saved, true);
+    if (JSON.stringify(keptHidden()) !== JSON.stringify(viewHidden())) return;  // not kept: it stays in the watchlist
+    remember("today.hidden-from-watchlist", list);
+  }
+  const display = merged(settings.display, { today_hidden: [] });
+  settings.display = display;
+  settingsSaves = settingsSaves.then(() => api("/api/settings", { display }))
+    .catch(() => { settings.display = { ...settings.display, today_hidden: saved }; });  // tried again next visit
+}
+// What Today's list asks for: the unticked companies' jobs aren't shown, so the server leaves them new to you. (As many
+// names as fit a request line.)
+function unseenQuery() {
+  let q = "";
+  for (const name of viewHidden()) {
+    const next = `${q}&hidden=${encodeURIComponent(name)}`;
+    if (next.length > 60000) break;
+    q = next;
+  }
+  return q;
+}
 // [the jobs Today shows, the ones set aside because their company is unticked]
 function splitHidden(jobs) {
   const gone = new Set(viewHidden().map(n => n.toLowerCase())), shown = [], aside = [];
@@ -12697,42 +12726,10 @@ function splitHidden(jobs) {
   return [shown, aside];
 }
 const companiesWord = names => names.length === 1 ? names[0] : `${names.length} companies`;
-// Hides `names` from Today (hide) or shows them again; resolves true once saved, false when the save failed (said inline).
+// Hides `names` from Today (hide) or shows them again, at once (the page keeps every job: nothing to fetch).
 function changeViewHidden(names, hide) {
-  const change = { names, hide, since: Date.now() };
-  HIDE_CHANGES.push(change);
-  hideError = "";
-  if (tab === "today") drawToday({ keepStaying: true });  // the cards go (or come back) now, not with the save
-  const done = hideSaves.then(async () => {
-    let saved = false;
-    try {
-      const display = merged(settings.display, { today_hidden: withChange(savedHidden(), change) });
-      await api("/api/settings", { display }, undefined, undefined, HIDE_WAIT);
-      settings = { ...settings, display: display || {} };
-      saved = true;
-    } catch (e) {
-      const why = e instanceof TypeError ? "jobwatch didn't answer (it may have restarted). Try again." : e.message;
-      hideError = `Couldn't ${hide ? "hide" : "show"} ${companiesWord(names)}: ${why}` +
-        (hide ? ` ${names.length === 1 ? "Its" : "Their"} jobs are back on Today.` : "");
-    }
-    HIDE_CHANGES.splice(HIDE_CHANGES.indexOf(change), 1);
-    if (!HIDE_CHANGES.length) {  // the last one: the settings as saved
-      try { settings = await api("/api/settings"); } catch { /* the next render reads them */ }
-    }
-    if (tab === "today") drawToday({ keepStaying: true });  // (the page keeps every job: nothing to fetch again)
-    return saved;
-  });
-  hideSaves = done.catch(() => false);  // (a draw that threw doesn't stop the next save)
-  return done;
-}
-// Above the Companies list: the save on its way, after a moment, with its seconds; or why the last one failed.
-function hideStatus() {
-  if (hideError) return h("p", { class: "small error facet-status", role: "alert" }, hideError);
-  const c = HIDE_CHANGES[0];
-  if (!c) return null;
-  const wait = Math.max(0, 900 - (Date.now() - c.since));  // (a save that returns at once never shows it)
-  return h("div", { class: "small muted facet-status facet-saving", style: `animation-delay:${wait}ms` },
-    busyNote(`${c.hide ? "Hiding" : "Showing"} ${companiesWord(c.names)}…`, { since: c.since }));
+  keepHidden(names, hide);
+  if (tab === "today") drawToday({ keepStaying: true });
 }
 // Over Today's cards while any company is unticked: which, how many jobs that keeps off the page, and all of them back.
 function viewHiddenNote(names, n) {
@@ -12744,25 +12741,25 @@ function viewHiddenNote(names, n) {
       h("span", { class: "small muted" }, " Still checked, scored and in your digests.")),
     h("button", { class: "btn", onclick: () => showCompanies(names) }, "Show all"));
 }
-async function hideCompany(name) {
+function hideCompany(name) {
   if (todayView.company === name) todayView.company = "";
-  if (await changeViewHidden([name], true))
-    toast(`🙈 Hid ${name} from Today: it waits unticked at the bottom of Companies.`, () => changeViewHidden([name], false));
+  changeViewHidden([name], true);
+  toast(`🙈 Hid ${name} from Today: it waits unticked at the bottom of Companies.`, () => changeViewHidden([name], false));
 }
-async function hideCompanies(names) {
+function hideCompanies(names) {
   if (names.includes(todayView.company)) todayView.company = "";
   const added = names.filter(n => !viewHidden().some(m => sameName(m, n)));
-  if (await changeViewHidden(names, true))
-    toast(`🙈 Hid ${names.length} compan${names.length === 1 ? "y" : "ies"} from Today: tick the ones you want back.`,
-      () => changeViewHidden(added, false));
+  changeViewHidden(names, true);
+  toast(`🙈 Hid ${names.length} compan${names.length === 1 ? "y" : "ies"} from Today: tick the ones you want back.`,
+    () => changeViewHidden(added, false));
 }
-async function showCompanies(names) {
-  if (await changeViewHidden(names, false))
-    toast(`👀 ${names.length} compan${names.length === 1 ? "y is" : "ies are"} back on Today.`, () => changeViewHidden(names, true), "win");
+function showCompanies(names) {
+  changeViewHidden(names, false);
+  toast(`👀 ${names.length} compan${names.length === 1 ? "y is" : "ies are"} back on Today.`, () => changeViewHidden(names, true), "win");
 }
-async function showCompany(name) {
-  if (await changeViewHidden([name], false))
-    toast(`👀 ${name}'s jobs are back on Today.`, () => changeViewHidden([name], true), "win");
+function showCompany(name) {
+  changeViewHidden([name], false);
+  toast(`👀 ${name}'s jobs are back on Today.`, () => changeViewHidden([name], true), "win");
 }
 
 // Today opens on its head, its filters and placeholders, and fills in as three calls come back, none waiting for another:
@@ -12771,6 +12768,7 @@ async function showCompany(name) {
 async function renderToday() {
   stayClear(STAYING, staying.keep);  // opening Today (again) is a refresh: the cards kept after a score go
   if (!settings.companies.length) return renderWelcome();
+  adoptSavedHidden();
   const ctx = loadCtx();
   const listPath = "/api/digest?part=list", extraPath = "/api/digest?part=extra";
   let built = null, extra = null, hidden = null;  // built: what the page drawn from the list answers to (see drawTodayPage)
@@ -12805,7 +12803,7 @@ async function renderToday() {
     });
   };
   await Promise.all([
-    ctx.swr(listPath, onList).then(() => stageDone("list"), e => {
+    ctx.swr(listPath, onList, listPath + unseenQuery()).then(() => stageDone("list"), e => {
       wait?.finish(false);
       if (isAbort(e)) throw e;
       place();
@@ -12861,7 +12859,7 @@ function drawTodayPage(d, state) {
   search.value = v.q;
   search.oninput = () => { v.q = search.value; drawToday(); };
   const companies = facetList(byCompany, () => v.company, name => { v.company = name; drawToday(); }, 12, {
-    onhide: hideCompany, onshow: showCompany, onhideall: hideCompanies, onshowall: showCompanies, status: hideStatus,
+    onhide: hideCompany, onshow: showCompany, onhideall: hideCompanies, onshowall: showCompanies,
     // (the unticked names, each with the jobs ticking it would show under the other filters)
     hidden: () => {
       const n = companyCounts(aside, { ...v, company: "" });
@@ -14710,7 +14708,7 @@ function setListView(v, redraw) {
   settings.display = { ...(settings.display || {}), list: v };
   listError = "";
   redraw();
-  hideSaves = hideSaves.then(async () => {  // one watchlist save at a time (see changeViewHidden)
+  settingsSaves = settingsSaves.then(async () => {  // one watchlist save at a time
     const display = { ...(settings.display || {}), list: v };
     try { await api("/api/settings", { display }); settings.display = display; }
     catch (e) {
@@ -16574,7 +16572,7 @@ function displaySetter(msg) {
     applyDisplay(settings.display);
     waiting++;
     msg.textContent = "Saving…"; msg.className = "small muted";
-    return hideSaves = hideSaves.then(async () => {  // one watchlist save at a time (see changeViewHidden)
+    return settingsSaves = settingsSaves.then(async () => {  // one watchlist save at a time
       try {
         await api("/api/settings", { display: { ...settings.display } });
         if (waiting === 1) { msg.textContent = "Saved."; msg.className = "small muted"; }

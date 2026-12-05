@@ -178,34 +178,25 @@ def test_a_revisit_shows_the_last_data_at_once_and_refreshes_behind_it(opened):
     assert page.errors == []
 
 
-def test_a_company_unticked_leaves_today_at_once_while_its_save_is_on_its_way(opened, watchlist):  # noqa: F811
-    # (the cards stayed, and the box sat unticked and greyed, while the save waited minutes behind a mailbox read)
+def test_a_company_unticked_on_today_is_kept_in_the_browser_not_the_watchlist(opened, watchlist):  # noqa: F811
+    watchlist.write_text(watchlist.read_text() + "\ndisplay: {today_hidden: [Initech]}\n")  # as saved before
     page = opened("today")
-    expect(page.locator("main .card.job", has_text="Acme").first).to_be_visible(timeout=10000)
-    held = Held(page, "/api/settings", method="POST")
+    expect(page.locator("main .view-hidden")).to_contain_text("Initech is hidden from this view", timeout=10000)
+    deadline = time.monotonic() + 10  # carried into the browser, and the key taken out
+    while "today_hidden" in watchlist.read_text() and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    before = watchlist.read_text()
+    assert "today_hidden" not in before
     page.get_by_label("Show Acme's jobs").uncheck()
-    held.seen(page)
     expect(page.locator("main .facet.row.off", has_text="Acme")).to_be_visible()
     expect(page.locator("main .card.job", has_text="Acme")).to_have_count(0)
-    expect(page.locator("main .facet-saving .spin-clock")).to_be_visible()  # a slow save shows its seconds
-    held.fail("disk full")
-    expect(page.locator("main .facet-status.error", has_text="disk full")).to_be_visible(timeout=10000)
-    expect(page.locator("main .card.job", has_text="Acme").first).to_be_visible(timeout=10000)  # put back
-    page.get_by_label("Show Acme's jobs").uncheck()  # the next try
-    held.seen(page)
-    expect(page.locator("main .facet-status.error")).to_have_count(0)
-    held.release()
-    expect(page.locator("main .facet-status")).to_have_count(0, timeout=10000)
-    expect(page.locator("main .card.job", has_text="Acme")).to_have_count(0)
-    cfg = config.load(watchlist)  # a choice of view, never a rule of the search
-    assert cfg.today_hidden == ("Acme",) and cfg.filters.exclude_companies == []
     page.reload()
-    expect(page.locator("main .view-hidden")).to_contain_text("Acme is hidden from this view", timeout=10000)
+    expect(page.locator("main .view-hidden")).to_contain_text("2 companies are hidden from this view", timeout=10000)
     expect(page.locator("main .card.job", has_text="Acme")).to_have_count(0)
     page.locator("main .view-hidden button", has_text="Show all").click()
     expect(page.locator("main .card.job", has_text="Acme").first).to_be_visible(timeout=10000)
     expect(page.locator("main .view-hidden")).to_be_hidden()
-    assert page.errors == []
+    assert watchlist.read_text() == before and page.errors == []  # a tick never writes the watchlist
 
 
 def test_a_part_that_fails_says_so_where_it_goes_with_retry_and_the_rest_stays(opened):
