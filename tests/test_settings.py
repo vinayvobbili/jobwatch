@@ -21,7 +21,7 @@ def fake_model(monkeypatch):
     """Stands in for the chat's model: records what it was sent."""
     seen = {}
 
-    def reply(backend, system, messages, model="", max_tokens=0):
+    def reply(backend, system, messages, model="", max_tokens=0, say=""):
         seen.update(backend=backend, system=system, messages=messages, model=model, max_tokens=max_tokens)
         yield "Fine."
     monkeypatch.setattr(chat, "check", lambda backend, keychain="", key_command="": None)
