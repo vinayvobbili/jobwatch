@@ -20,6 +20,7 @@ kinds:
     patterns:
       - '(?:decided|chosen|elected|determined) to (?:move|proceed|go) forward with (?:other|another|different|more \w+) (?:candidates?|applicants?)'
       - '(?:move|moving|proceed|proceeding) forward with (?:other|another) (?:candidates?|applicants?)'
+      - '(?:decided|chosen|elected|determined) not to (?:(?:move|proceed|go) forward|proceed|continue) with (?:your (?:application|candidacy)|you\b)'
       - '(?:will|would|do|does) not be (?:moving|proceeding|going) forward with your (?:application|candidacy)'
       - 'not (?:be )?(?:moving|proceeding) forward with your (?:application|candidacy)'
       - 'unfortunately,? we (?:will not|won''t|are unable|have decided|cannot)\b[^.]{0,60}'

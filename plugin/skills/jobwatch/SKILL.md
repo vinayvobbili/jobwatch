@@ -38,7 +38,9 @@ they open a new terminal. Other agents take the same command (`jobwatch-mcp`) wi
 the watchlist.
 
 A new user has no watchlist yet: ask which companies they'd like to watch and what roles and places they're
-after, then `find_board` and `add_board` for each company, which creates the file.
+after, then `find_board` and `add_board` for each company, which creates the file. No tool sets the roles and
+places: they go under `filters:` (`titles`, `locations`) and `keywords:` in that file, which you edit with their OK
+if you can edit files, or they set them in Settings in `jobwatch ui`. Never say a filter is set when it isn't.
 
 ## The daily loop
 
@@ -78,8 +80,11 @@ after, then `find_board` and `add_board` for each company, which creates the fil
 ## Status emails
 
 Search the user's mail for their applications' companies and phrases like "thank you for applying" or
-"interview", and pass the messages to `read_status_emails`. It only proposes changes: show the proposals and
-call `mark_job` only for the ones the user confirms.
+"interview", and pass the messages to `read_status_emails` (an email the user pastes too). It only proposes
+changes: show the proposals and end your turn asking, and call `mark_job` only for the ones the user then confirms.
+"Here's an email, update my tracker" asks for the proposal, not for the change: don't call `mark_job` in that turn.
+The same holds when you read an email differently from what it proposes (a note only, or nothing): say what you
+would change and wait for their yes.
 
 ## Before an interview
 
@@ -111,7 +116,9 @@ exactly what was sent.
   only from what the user told you: never invent a round, a person or an outcome.
 - `get_comps`: the live opportunities (or any jobs and companies you name) side by side, with a rule-based
   suggestion (value only: the interview stage never changes it); explain its reasons and say what is missing. Its
-  `timing` says when two live processes decide more than 14 days apart: pass it on. `set_comp` takes the user's own
+  `timing` says when two live processes decide more than 14 days apart: pass it on. An opportunity's `rounds` says
+  which round is next and whether it is the last: without that, don't guess how close an offer is. A follow-up day
+  is the user's reminder, not a company's deadline. `set_comp` takes the user's own
   `likelihood` (low, medium, high) of an offer only when they say it: never guess one. It keeps what a recruiter said about pay
   (base, bonus, equity, asked, offered) as the user tells you, and the job's `role` (`product` builds the company's
   own product, `customer` is forward-deployed or customer-facing, `internal` builds internal tools) with a

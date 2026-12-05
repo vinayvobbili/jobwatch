@@ -74,8 +74,9 @@ server = MCPServer(
         "Rules:\n"
         "- jobwatch never applies to or sends anything. The person reviews and submits every application, and every "
         "email or note it drafts is only a draft for them to send. Record applied only after they have submitted.\n"
-        "- read_status_emails only proposes: present the proposals and call mark_job only for the ones the person "
-        "confirms.\n"
+        "- An email about an application goes to read_status_emails first, which only proposes. Show what would "
+        "change and end your turn asking: call mark_job only after the person says yes to it. \"Update my tracker\" "
+        "with an email is not that yes, nor is your own reading when it differs from the proposal.\n"
         "- Record only what the person told you, or what you looked up and can source: never invent a round, a story, "
         "a contact or a figure.\n"
         "- The same opening can be tracked twice, under different titles. Before drafting a referral request or an "
@@ -805,7 +806,9 @@ def read_status_emails(
     what changes; nothing is recorded. Search the person's mail first (e.g. their applications' companies, or
     "thank you for applying", "your application", "interview"), and pass each message in; jobwatch never needs a
     mail password. Present the proposals to the person and only call mark_job for the ones they confirm, with
-    the proposal's mark_job arguments (status, add_note, next_step, follow_up). Returns proposals (key, company,
+    the proposal's mark_job arguments (status, add_note, next_step, follow_up). A request to update the tracker
+    from an email is not yet that confirmation: show the change and ask. The same when you read an email differently
+    from what is proposed (or nothing is). Returns proposals (key, company,
     title, current_status, suggested_status (null: only a note), kind, note, next_step, email (date, sender,
     subject), confidence, why, mark_job), unmatched (emails about no tracked application, with the company
     guessed: offer to add it with add_application, or say it's an application it can't tell apart), nothing_new
@@ -904,14 +907,23 @@ def get_comps(
     odds and timing. Those are separate: each opportunity's next_date (its next scheduled round, else its
     follow-up day; next_date_from says which), comp.likelihood (low, medium or high: the person's own estimate, set with
     set_comp, never computed: don't guess it), and timing, set when two live processes decide more than 14 days
-    apart (its line says which two and offers what to ask them; pass it on in those words). Use it when the
-    person asks how their opportunities compare; for one application's status use list_applications."""
+    apart (its line says which two and offers what to ask them; pass it on in those words). rounds, for an
+    opportunity with interview rounds, is its timeline in a line (chip) and the next round, final: true when it
+    is the last: with none, or none final, don't guess how close an offer is. A next_date from a follow-up day is
+    the person's own reminder, not the company's deadline. Use it when the person asks how their opportunities
+    compare; for one application's status use list_applications."""
     cfg, store = _open()
     try:
         try:
-            return comps.view(cfg, store, tuple(stages or comps.LIVE), keys, companies)
+            view = comps.view(cfg, store, tuple(stages or comps.LIVE), keys, companies)
         except (KeyError, ValueError) as e:
             raise ToolError(str(e.args[0] if isinstance(e, KeyError) else e)) from None
+        jobs = [o for o in view["opportunities"] if o["kind"] == "job"]
+        on_rounds = timeline.summaries(store, [store.find(o["key"]) for o in jobs])
+        for o in jobs:
+            if line := on_rounds.get(o["key"]):
+                o["rounds"] = {"chip": line["chip"], "next": line["next"]}
+        return view
     finally:
         store.close()
 
