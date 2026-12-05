@@ -13,30 +13,39 @@ feeders:
   - name: Hacker News Who is hiring
     board: hn:whoishiring
     kinds: [tech]
+    verified: 2026-12-05
   - name: Andreessen Horowitz portfolio
     board: vc:jobs.a16z.com
     kinds: [tech, healthcare]
+    verified: 2026-12-05
   - name: Sequoia portfolio
     board: vc:jobs.sequoiacap.com
     kinds: [tech]
+    verified: 2026-12-05
   - name: General Catalyst portfolio
     board: vc:jobs.generalcatalyst.com
     kinds: [tech, healthcare]
+    verified: 2026-12-05
   - name: Accel portfolio
     board: vc:jobs.accel.com
     kinds: [tech]
+    verified: 2026-12-05
   - name: Kleiner Perkins portfolio
     board: vc:jobs.kleinerperkins.com
     kinds: [tech]
+    verified: 2026-12-05
   - name: Lightspeed portfolio
     board: vc:jobs.lsvp.com
     kinds: [tech]
+    verified: 2026-12-05
   - name: Bessemer portfolio
     board: vc:jobs.bvp.com
     kinds: [tech]
+    verified: 2026-12-05
   - name: Oak HC/FT portfolio
     board: vc:jobs.oakhcft.com
     kinds: [healthcare, finance]
+    verified: 2026-12-05
 companies:
   # healthcare: hospitals, clinics, dialysis, rehabilitation, behavioral health and insurers
   - name: HCA Healthcare
@@ -55,6 +64,7 @@ companies:
     board: workday:freseniusmedicalcare.wd3/fme
     look: jobs.fmcna.com
     kinds: [healthcare]
+    verified: 2026-12-05
   - name: Walgreens
     look: jobs.walgreens.com
     kinds: [healthcare, retail]
@@ -65,6 +75,7 @@ companies:
     board: oracle:ibpcjb.fa.ocs/CX_1004
     look: jobs.ascension.org
     kinds: [healthcare]
+    verified: 2026-12-05
   - name: Providence
     look: providence.jobs
     kinds: [healthcare]
@@ -90,12 +101,14 @@ companies:
     board: oracle:ibwsjb.fa.ocs/CX
     look: jobs.encompasshealth.com
     kinds: [healthcare]
+    verified: 2026-12-05
   - name: Select Medical
     look: www.selectmedical.com/careers
     kinds: [healthcare]
   - name: Concentra
     board: icims:concentrainc
     kinds: [healthcare]
+    verified: 2026-12-05
   - name: Quest Diagnostics
     look: careers.questdiagnostics.com
     kinds: [healthcare]
@@ -104,9 +117,11 @@ companies:
   - name: Universal Health Services
     board: icims:universalhealthservices
     kinds: [healthcare]
+    verified: 2026-12-05
   - name: Acadia Healthcare
     board: icims:acadiahealthcare
     kinds: [healthcare]
+    verified: 2026-12-05
   - name: LifePoint Health
     kinds: [healthcare]
   - name: Option Care Health
@@ -118,11 +133,14 @@ companies:
     board: workday:centene.wd5/centene_external
     look: jobs.centene.com
     kinds: [healthcare]
+    verified: 2026-12-05
   - name: Molina Healthcare
     look: careers.molinahealthcare.com
     kinds: [healthcare]
   - name: ChenMed
+    board: workday:chenmed.wd1/chenmed
     kinds: [healthcare]
+    verified: 2026-12-05
   # retail, hospitality and logistics
   - name: Lowe's
     look: talent.lowes.com
@@ -134,15 +152,19 @@ companies:
     look: www.krogerfamilycareers.com
     kinds: [retail]
   - name: Albertsons
+    board: oracle:eofd.fa.us6/CX_1001
     look: www.albertsonscompanies.com/careers
     kinds: [retail]
+    verified: 2026-12-05
   - name: Best Buy
     look: jobs.bestbuy.com
     kinds: [retail]
   - name: REI
     kinds: [retail]
   - name: Nordstrom
+    board: workday:nordstrom.wd501/Nordstrom_Careers
     kinds: [retail]
+    verified: 2026-12-05
   - name: Ulta Beauty
     kinds: [retail]
   - name: Petco
@@ -168,6 +190,7 @@ companies:
   - name: Amazon
     board: amazon:amazon
     kinds: [retail, logistics, tech]
+    verified: 2026-12-05
   # banks, insurers and payments
   - name: JPMorganChase
     look: careers.jpmorgan.com
@@ -177,7 +200,9 @@ companies:
   - name: Vanguard
     kinds: [finance]
   - name: State Farm
+    board: sitemap:jobs.statefarm.com
     kinds: [finance]
+    verified: 2026-12-05
   - name: Progressive
     kinds: [finance]
   - name: USAA
@@ -187,10 +212,18 @@ companies:
   - name: American Express
     kinds: [finance]
   - name: U.S. Bank
+    board: workday:usbank.wd1/US_Bank_Careers
     kinds: [finance]
+    verified: 2026-12-05
   - name: PNC
+    board: workday:pnc.wd5/External
     kinds: [finance]
+    verified: 2026-12-05
   - name: Visa
+    board: workday:visa.wd5/visa
     kinds: [finance]
+    verified: 2026-12-05
   - name: Mastercard
+    board: sitemap:careers.mastercard.com
     kinds: [finance]
+    verified: 2026-12-05

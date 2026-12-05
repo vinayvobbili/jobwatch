@@ -4,9 +4,9 @@ and watched without a name typed.
 
 Each board is listed the way a check lists it, searched for the watchlist's titles, but nothing is read in full: a
 big employer's board is asked for each title near each place the person named (on a source whose search matches the
-place too: PLACE_SEARCHED), a few pages at most. Its roles are judged by the watchlist's own filters (title, place, pay, age), the ones
-Today uses. A clinical title (nurse, therapist...) reads only the healthcare employers' boards; any other reads
-them all. A board already watched isn't read.
+place too: PLACE_SEARCHED), a few pages at most. Its roles are judged by the watchlist's own filters (title, place,
+pay, age), the ones Today uses. A clinical title (nurse, therapist...) reads only the healthcare employers' boards;
+any other reads them all. A board already watched isn't read.
 
 With add, each board with a matching role joins the watchlist as it's found (add_board: the file rewritten, the old
 one kept as .bak), and the roles it listed are kept in the store, so Today shows them at once; the next check reads
@@ -147,11 +147,12 @@ class Progress:
     found: list[dict] = field(default_factory=list)  # {"company", "jobs", "board"}, in the order found
     finished: bool = False
     skipped: int = 0           # left unread at the deadline
+    listed: int = 0            # roles the boards read listed, matching or not
 
     def to_dict(self) -> dict:
         return {"total": self.total, "done": self.done, "companies": self.companies, "matching": self.matching,
                 "watching": self.watching, "failed": self.failed, "found": self.found[-SHOWN:],
-                "finished": self.finished, "skipped": self.skipped}
+                "finished": self.finished, "skipped": self.skipped, "listed": self.listed}
 
 
 def _keep(cfg: Config, store: Store, f: Found) -> Config:
@@ -194,6 +195,7 @@ def run(cfg: Config, store: Store, add: bool = False, progress: Callable[[Progre
                 else:
                     out.append(f)
                     p.failed += bool(f.error)
+                    p.listed += len(f.jobs)
                     if f.matching:
                         if add:
                             try:
@@ -232,8 +234,10 @@ def _found_line(p: Progress) -> str:
 
 
 def progress_line(p: Progress, seconds: float) -> str:
-    """One line a board, for the command: "[12/40] 14s: 5 companies, 9 matching jobs"."""
-    return f"[{p.done}/{p.total}] {seconds:.0f}s: {_found_line(p)}" + (" (done)" if p.finished else "")
+    """One line a board, for the command: "[12/40] 14s: 5 companies with 9 matching jobs, from 12 boards read (840
+    roles listed, 1 couldn't be read)"."""
+    return (f"[{p.done}/{p.total}] {seconds:.0f}s: {_found_line(p)} ({p.listed} roles listed"
+            + (f", {p.failed} couldn't be read" if p.failed else "") + ")" + (" (done)" if p.finished else ""))
 
 
 def text(found: list[Found], add: bool) -> str:

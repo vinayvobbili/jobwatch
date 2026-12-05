@@ -436,8 +436,9 @@ It reads a starter directory that ships with jobwatch (`jobwatch/data/directory.
 
 - **Feeders.** HN's Who is hiring and eight venture funds' portfolio boards, each one board of many companies.
   Startups and tech companies come in through these.
-- **Large employers.** About 60 big employers in healthcare, retail, logistics, hospitality and finance, each
-  with its own careers board.
+- **Large employers.** About 60 big employers in healthcare, retail, logistics, hospitality and finance. Those
+  whose careers board jobwatch can read (about 16 today) are read. The rest wait in the list until `--resolve`
+  finds their board.
 
 Each board is listed for your titles, never read in full:
 
@@ -469,7 +470,10 @@ The directory is a list of public careers boards only:
 
 - `jobwatch directory` lists it.
 - `--check` peeks at every board, and `--mark` records the date each one answered.
-- `--resolve` looks up the board for each company that has none yet, from its name or its careers page (`look:`).
+- `--resolve` looks up the board for each company that has none yet, from its careers page (`look:`) or its name,
+  and writes each one as it's found. A board guessed from a name can be another company's, so check a few roles
+  on each before committing it. It skips a board named by a generic word (`careers`), and one already listed for
+  another company.
 
 ## Hacker News' Who is hiring
 
