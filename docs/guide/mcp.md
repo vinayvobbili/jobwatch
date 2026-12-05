@@ -6,7 +6,8 @@
 
 - **Watchlist:** `find_board`, `list_boards`, `add_board` (with `search_words` for a board that has
   [more roles than one read takes](watchlist.md#search-words-for-a-big-board)), `remove_board`,
-  `list_suggested_boards`, `dismiss_suggested_board`
+  `list_suggested_boards`, `dismiss_suggested_board`, `set_search` (the job titles, places, least pay, keywords and
+  resume text you're looking with, from plain words, so nobody has to edit the watchlist)
 - **New jobs:** `fetch_jobs`, `import_job_alerts`, `import_job_list`, `list_unplaced_jobs` (the list jobs not found on
   their company's board, with why), `get_digest`, `get_job`, `list_jobs`, `list_skill_gaps`
 - **Applying:** `mark_job`, `mark_company_jobs` (a status for every job at one company), `list_queued_jobs`, `check_postings`, `add_application`, `list_applications`,
@@ -83,7 +84,11 @@ reach your computer, so the tools aren't there.
 Claude Desktop versions with Settings → Extensions take the desktop extension instead:
 [download `jobwatch.mcpb`](https://github.com/vinayvobbili/jobwatch/releases/latest/download/jobwatch.mcpb)
 (always the latest release), open it and choose Install; Claude Desktop sets up Python through uv, so nothing else needs installing.
-`scripts/build-mcpb` builds it from [desktop/](../../desktop).
+[The plain-words guide](claude-desktop.md) is the page to send someone who doesn't write software.
+`scripts/build-mcpb` builds it from [desktop/](../../desktop), and `scripts/clean_install.py` installs that file as
+a machine with no developer tools would (empty home and cache, only uv, as Claude Desktop brings its own) and makes
+a first run's calls; `--from-checkout` tries unreleased code in it, `--platforms` checks that Windows, macOS and
+Linux need no compiler.
 
 With a resume tool alongside it (for example [resume-kit](https://github.com/vinayvobbili/resume-kit), whose
 `resume draft` starts a tailored version from a posting), an assistant can work through your queue: read

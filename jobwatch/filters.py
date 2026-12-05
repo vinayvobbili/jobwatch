@@ -219,10 +219,12 @@ def title_ok(title: str, f: Filters) -> bool:
 
 
 def search_terms(f: Filters) -> list[str]:
-    """What to search a big board for: the title filters that are plain words ("engineer", "data platform").
+    """What to search a big board for: the title filters that are plain words ("engineer", "data platform"), a word
+    matched whole (r"\\bRN\\b") among them.
 
-    A title written as a regex can't be searched for; with none plain, the whole board is listed (capped)."""
-    return [t for t in f.titles if not re.search(r"[\\^$.*+?()\[\]{}|]", t)]
+    A title written as any other regex can't be searched for; with none plain, the whole board is listed (capped)."""
+    words = (re.sub(r"^\\b([\w ]+)\\b$", r"\1", t) for t in f.titles)
+    return [t for t in words if not re.search(r"[\\^$.*+?()\[\]{}|]", t)]
 
 
 # Sources whose keyword search also matches where a posting is (an Avature portal's search reads the whole posting,

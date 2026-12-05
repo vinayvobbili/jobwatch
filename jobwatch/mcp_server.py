@@ -44,6 +44,7 @@ from . import (
     referrals,
     reminders,
     report,
+    searchsettings,
     sources,
     stories,
     storyfind,
@@ -87,7 +88,8 @@ server = MCPServer(
         "- Privacy: jobwatch never fetches linkedin.com and never needs a mail password. Read mail with a mail "
         "connector, and LinkedIn pages in the person's own browser, and pass in what you read.\n\n"
         "Workflow:\n"
-        "- Boards: find_board, then add_board; list_suggested_boards for companies worth adding.\n"
+        "- Setup: set_search (the job titles, places, pay and resume the person wants), then find_board and add_board "
+        "for each employer; list_suggested_boards for more.\n"
         "- Find jobs: fetch_jobs, then get_digest; get_job for one posting in full. Jobs from elsewhere: "
         "add_application (a link or pasted text), import_job_alerts (alert emails), import_job_list (a job list page "
         "open in the browser).\n"
@@ -161,8 +163,9 @@ def _config() -> config.Config:
                         "the old code: restart the server (in Claude Code: /mcp, jobwatch, Reconnect)")
     explicit = os.environ.get("JOBWATCH_CONFIG")
     if not config.locate(explicit).is_file():  # a first run (the desktop extension has no `jobwatch init` to run)
-        raise ToolError(f"there's no watchlist yet ({config.locate(explicit)}): ask which companies the person "
-                        "wants to watch, then find_board and add_board for each, which creates it")
+        raise ToolError(f"there's no watchlist yet ({config.locate(explicit)}): ask what job titles and places the "
+                        "person wants and which employers to watch, then set_search, and find_board and add_board "
+                        "for each employer (either creates the file)")
     return config.load(explicit)
 
 
@@ -242,10 +245,46 @@ def find_board(
 @server.tool(annotations=READ)
 def list_boards() -> dict:
     """The boards on the watchlist (entry, display name, careers: the board's own page, careers_link: the
-    company's own careers site when the watchlist gives one, search_words when it has them) and where the
-    watchlist file is. Use it to see what fetch_jobs checks; add_board and remove_board change it."""
+    company's own careers site when the watchlist gives one, search_words when it has them), search (the titles,
+    places, pay and keywords jobs are filtered and ranked by, and the resume) and where the watchlist file is.
+    Use it to see what fetch_jobs checks; add_board, remove_board and set_search change it."""
     cfg = _config()
-    return {"watchlist": str(cfg.path), "boards": _boards(cfg)}
+    return {"watchlist": str(cfg.path), "boards": _boards(cfg), "search": searchsettings.view(cfg)}
+
+
+@server.tool(annotations=_hints(destructive=True, idempotent=True))
+def set_search(
+    titles: Annotated[list[str] | None, Field(description=(
+        "Job titles to look for, as employers write them, e.g. [\"registered nurse\", \"RN\"]; a job's title must "
+        "hold one of them. Replaces the list; [] means any title; omit to leave it."))] = None,
+    exclude_titles: Annotated[list[str] | None, Field(description=(
+        "Words that rule a title out, e.g. [\"travel\", \"manager\"]. Replaces the list; [] clears it; omit to "
+        "leave it."))] = None,
+    locations: Annotated[list[str] | None, Field(description=(
+        "Where the person will work: \"remote\" and/or towns or states as postings write them, e.g. "
+        "[\"remote\", \"Portland\"]. Replaces the list; [] means anywhere; omit to leave it."))] = None,
+    remote_country: Annotated[str | None, Field(description=(
+        "Where a remote job must be open: \"US\" (the default) or \"any\". Omit to leave it."))] = None,
+    min_salary: Annotated[int | None, Field(ge=0, description=(
+        "The least pay a year (an hourly rate times 2080); jobs that list no pay still pass. 0 means any pay; omit "
+        "to leave it."))] = None,
+    keywords: Annotated[list[str] | None, Field(description=(
+        "Skills, licenses or topics that rank a job higher, e.g. [\"ICU\", \"BLS\", \"charting\"]. Replaces the "
+        "list; [] clears it; omit to leave it."))] = None,
+    resume_text: Annotated[str | None, Field(description=(
+        "The person's resume as plain text, when they paste or attach it and want it kept: their own words, nothing "
+        "rewritten or added. Saved on their computer beside the watchlist; omit to leave it."))] = None,
+) -> dict:
+    """Set what the person is looking for: job titles, places, pay, keywords and their resume. Give only what they
+    told you, and only what changes; what you omit stays. Use it during setup, and when they say the digest shows
+    the wrong jobs; add_board adds the employers to watch. Plain words are fine. Creates the watchlist when there
+    is none yet. Returns the search as it now stands (with nothing given, as it is)."""
+    try:
+        cfg = searchsettings.update(config.locate(os.environ.get("JOBWATCH_CONFIG")), titles, exclude_titles,
+                                    locations, remote_country, min_salary, keywords, resume_text)
+    except config.ConfigError as e:
+        raise ToolError(str(e)) from None
+    return {"watchlist": str(cfg.path), "boards": len(cfg.boards), "search": searchsettings.view(cfg)}
 
 
 @server.tool(annotations=_hints(idempotent=True))

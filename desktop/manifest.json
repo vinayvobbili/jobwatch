@@ -4,7 +4,7 @@
   "display_name": "jobwatch",
   "version": "0.14.0",
   "description": "Watch the job boards of companies you name, rank new roles into a daily digest, track every application and prep for interviews. Your data stays on your computer.",
-  "long_description": "Name the companies you'd like to work for and jobwatch watches their job boards (Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Rippling, Google Careers, Amazon, Oracle, SmartRecruiters, Avature, iCIMS, Jobvite, careers sites with a job sitemap and Hacker News' monthly \"Who is hiring?\"). Ask Claude \"what's new today?\" for the best few matches, queue the ones to apply to, and keep track of every application from the day you apply to the offer, including recruiter emails you ask Claude to read. Before an interview, Claude puts the posting, your resume and what you sent on one sheet. jobwatch never applies for you. Everything it keeps (your watchlist, tracker and notes) stays in files on your computer; it only fetches the public job boards of the companies you watch.",
+  "long_description": "For any line of work, nursing and teaching as much as software, and nothing else to install. To start, tell Claude what job you want, where, and which employers you'd like to work for, for example: \"I'm a registered nurse looking around Portland or remote; watch these hospitals.\" jobwatch then checks those employers' own careers pages (Workday, iCIMS, Greenhouse, Oracle and many others). Ask \"what's new today?\" for the best few matches, save the ones to apply to, and keep track of every application from the day you apply to the offer, including recruiter emails you ask Claude to read. Before an interview, Claude puts the posting, your resume and what you sent on one sheet. jobwatch never applies for you or sends anything. Your search, applications and notes are kept in files on your computer.",
   "author": {
     "name": "Vinay Vobbilichetty",
     "url": "https://github.com/vinayvobbili"
@@ -14,7 +14,7 @@
     "url": "https://github.com/vinayvobbili/jobwatch"
   },
   "homepage": "https://github.com/vinayvobbili/jobwatch",
-  "documentation": "https://github.com/vinayvobbili/jobwatch/tree/main/docs/guide",
+  "documentation": "https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/claude-desktop.md",
   "support": "https://github.com/vinayvobbili/jobwatch/issues",
   "icon": "icon.png",
   "server": {
@@ -32,7 +32,7 @@
     "watchlist": {
       "type": "string",
       "title": "Watchlist file",
-      "description": "The file that lists the companies to watch. It's created the first time you ask Claude to watch a company; change it only to keep using one you already have.",
+      "description": "Where your search is saved. Leave it as it is: the file is made for you the first time you tell Claude what you're looking for. Change it only to keep using one you already have.",
       "default": "${HOME}/.config/jobwatch/config.yaml",
       "required": false
     }

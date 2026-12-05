@@ -37,10 +37,11 @@ If `jobwatch-mcp` isn't found, `uv tool update-shell` (or `pipx ensurepath`) add
 they open a new terminal. Other agents take the same command (`jobwatch-mcp`) with `JOBWATCH_CONFIG` pointing at
 the watchlist.
 
-A new user has no watchlist yet: ask which companies they'd like to watch and what roles and places they're
-after, then `find_board` and `add_board` for each company, which creates the file. No tool sets the roles and
-places: they go under `filters:` (`titles`, `locations`) and `keywords:` in that file, which you edit with their OK
-if you can edit files, or they set them in Settings in `jobwatch ui`. Never say a filter is set when it isn't.
+A new user has no watchlist yet. jobwatch works for any line of work (nursing, teaching, trades, software): ask
+what job titles and places they're after, the least pay they'd take, and which employers they'd like to watch.
+Save the first three with `set_search` (plain words; their resume's text too if they share it), then `find_board`
+and `add_board` for each employer. Either call creates the file. Never say a filter is set unless `set_search` (or
+the person, in the file or in Settings in `jobwatch ui`) set it.
 
 ## The daily loop
 
@@ -148,7 +149,8 @@ exactly what was sent.
   `jobwatch client KEY "Client name"` (`--clear` undoes it), which makes the client the company, keeps the firm as
   "via" in the title and the Staffing firm tag, and keeps the key and everything on the job.
 - `list_skill_gaps`: what the matching jobs ask for that the resume doesn't show, with courses to close it.
-- `list_boards`, `remove_board`, `dismiss_suggested_board`: manage the watchlist.
+- `list_boards`, `remove_board`, `dismiss_suggested_board`: manage the watchlist. `set_search` changes the titles,
+  places, pay, keywords or resume when the user says the digest shows the wrong jobs; `list_boards` says what they are.
 
 ## Rules
 
