@@ -31,7 +31,7 @@ def pattern(word: str, kept: list[str] | tuple[str, ...] = ()) -> str:
         except re.error:
             pass
     if word.isalpha() and len(word) <= _SHORT and word.lower() != "remote":
-        return rf"\b{word}\b"
+        return rf"\b(?:{word})\b"  # filters.WHOLE_WORD: a big board is still searched for it
     return _SPECIAL.sub(r"\\\1", word)
 
 

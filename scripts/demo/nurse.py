@@ -36,7 +36,7 @@ companies:
   - {source: greenhouse, board: pemberlane, name: Pemberlane Home Health}
   - {source: lever, board: tansycreek, name: Tansy Creek Clinics}
 filters:
-  titles: ["nurse", "\\\\bRN\\\\b"]
+  titles: ["nurse", "\\\\b(?:RN)\\\\b"]
   exclude_titles: ["travel", "director", "assistant"]
   locations: ["remote", "Maplewick"]
   remote_country: US
