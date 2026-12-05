@@ -1399,7 +1399,7 @@ const h = (tag, attrs, ...kids) =>
 const icon = name => ({ svg: name });
 const RESCORING = new Set(), fitClass = () => "hi", fitWord = () => "Strong fit", worthLine = () => null,
   resumeBadge = () => null;
-const scorerTag = () => null, scorerLabel = x => x;
+const scorerTag = () => null, scorerLabel = x => x, localCheck = () => null;
 const rescoreButton = () => null;
 // the ring is in the .fitring column, the box's first part
 const ring = f => fitBox({ score: 85, must_haves_met: 3, must_haves_total: 4, ...f }, "k").kids[0].kids[0];
