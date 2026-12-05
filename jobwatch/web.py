@@ -408,7 +408,8 @@ class Refresher:
             return current.result()
         self.mail_read = datetime.now(UTC)  # a check reads the mailbox too
         try:
-            with self.app.lock:
+            # (not the watchlist's lock: a save goes ahead meanwhile, and a board the check adds reads the file afresh)
+            with self.app.checking:
                 out = self.app._with_store(lambda cfg, store: self._fetch(cfg, store, by))
             current.set_result(out)
         except BaseException as e:
@@ -442,7 +443,7 @@ class Refresher:
     def read_mail(self, now: datetime | None = None, by: str = "schedule") -> int:
         """Read the mailbox alone, for the jobs that came in by email since; how many are new. Their scores follow."""
         self.mail_read = now or datetime.now(UTC)
-        with self.app.lock:
+        with self.app.checking:
             found = self.app._with_store(lambda cfg, store: read_mail(cfg, store, by=by))
         self.app.score_in_background()
         return len(found.new)
@@ -764,7 +765,10 @@ class App:
         self._deploy_log_from = 0
         self._deploy_seen: tuple[float, dict] | None = None  # (when, status) of the last look at prod's checkout
         self._fetched_at = 0.0
-        self.lock = threading.Lock()  # one fetch or save at a time
+        # A watchlist read-modify-write (and its file_version check) at a time: held for a file's read and write only,
+        # so a save never waits on a check (config.WRITING, shared with a check's own writes: see suggest.auto_watch)
+        self.lock = config.WRITING
+        self.checking = threading.Lock()  # one check for new jobs or mailbox read at a time: minutes, network and all
         self.looking = threading.Lock()  # one look for suggested companies' boards at a time
         self.events = Events()
         self.lookups: list[threading.Thread] = []  # looks for a job on its company's own board (ext_posting)
@@ -1581,14 +1585,15 @@ class App:
             raise ApiError("Say which company.")
 
         def run(cfg, store):
-            with self.lock:
-                try:
-                    cfg, s = suggest.accept(cfg, store, body.get("company") or "", create=True)
-                except suggest.BoardNotFound as e:
-                    raise ApiError(str(e), code=e.code) from None
-                except suggest.AlreadyWatched as e:  # under another spelling: nothing added, nothing to undo
-                    return {"added": e.entry, "name": e.company, "already": True, "watched_as": e.watched_as,
-                            "companies": len(cfg.boards)}
+            # (not under the watchlist's lock: the look for the board is network work, and add_board takes the lock
+            # for its own read and write)
+            try:
+                cfg, s = suggest.accept(cfg, store, body.get("company") or "", create=True)
+            except suggest.BoardNotFound as e:
+                raise ApiError(str(e), code=e.code) from None
+            except suggest.AlreadyWatched as e:  # under another spelling: nothing added, nothing to undo
+                return {"added": e.entry, "name": e.company, "already": True, "watched_as": e.watched_as,
+                        "companies": len(cfg.boards)}
             return {"added": s.entry, "name": s.name, "companies": len(cfg.boards)}
         return self._with_store(run)
 

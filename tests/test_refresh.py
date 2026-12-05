@@ -128,6 +128,37 @@ def test_a_click_while_a_check_runs_waits_for_it(watchlist, web, monkeypatch):
     assert not app.refresher.running
 
 
+def test_a_save_goes_ahead_while_a_mail_read_runs_and_neither_loses_the_others_change(watchlist, web, monkeypatch):
+    """A mailbox read (minutes on a big mailbox: IMAP, then its look for postings) held the save of an unticked
+    company until it ended. The read's own write, a board auto_watch adds, keeps the save's filter."""
+    started, release = threading.Event(), threading.Event()
+
+    def slow(cfg, store, **kw):
+        started.set()
+        release.wait(10)
+        config.add_board(cfg.path, "lever:umbrella", "Umbrella")  # what suggest.auto_watch does at a check's end
+        return watch.FetchReport()
+
+    monkeypatch.setattr(ui, "read_mail", slow)
+    app = App(watchlist)
+    reading = threading.Thread(target=app.refresher.read_mail)
+    reading.start()
+    try:
+        assert started.wait(10)
+        saved = {}
+        save = threading.Thread(target=lambda: saved.update(app.post_settings(
+            {"filters": {"exclude_companies": ["Initech"]}, "file_version": app._file_version()})))
+        save.start()
+        save.join(5)
+        assert saved, "the save waited for the mail read"
+        assert config.load(watchlist).filters.exclude_companies == ["Initech"]
+    finally:
+        release.set()
+        reading.join(10)
+    cfg = config.load(watchlist)
+    assert cfg.filters.exclude_companies == ["Initech"] and "lever:umbrella" in [b.entry for b in cfg.boards]
+
+
 def test_the_schedule_checks_at_start_and_new_jobs_get_scored(watchlist, web, monkeypatch):
     (watchlist.parent / "cv.md").write_text("Python, LLMs, RAG")
     setting(watchlist, resume="cv.md")

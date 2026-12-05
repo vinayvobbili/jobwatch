@@ -3121,6 +3121,8 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .facet.row.off { cursor: pointer; animation: rise .25s ease-out; }
 .facet.row.off .fname { color: var(--muted); text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent); }
+.facet-status { margin: 0 8px 6px; }
+.facet-saving { animation: fade .2s ease-out both; }  /* (its delay, inline: shown once the save takes a moment) */
 .facet-sep { display: flex; align-items: center; gap: 8px; margin: 10px 8px 4px; font-size: 11px; font-weight: 700;
   letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .facet-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -10507,7 +10509,7 @@ function facetList(counts, active, onpick, most = 12, toggle = null) {
   const draw = () => {
     const rows = Object.entries(counts).filter(([name]) => matches(name)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     const off = toggle ? Object.entries(toggle.hidden()).filter(([name]) => matches(name)).sort((a, b) => a[0].localeCompare(b[0])) : [];
-    fill_((open || q ? rows : rows.slice(0, most)).map(([name, n]) => !toggle
+    fill_(toggle?.status?.(), (open || q ? rows : rows.slice(0, most)).map(([name, n]) => !toggle
       ? h("button", { class: "facet" + (name === active() ? " on" : ""), onclick: () => { onpick(name === active() ? "" : name); draw(); } },
         h("span", {}, name), h("span", { class: "c" }, n))
       : h("div", { class: "facet row" + (name === active() ? " on" : "") }, box(name, true),
@@ -11431,48 +11433,81 @@ function rolesList(kinds, jobs, v, changed) {
 }
 
 // The checkboxes in Today's Companies list: unticking one leaves its jobs out from now on
-// (filters.exclude_companies), ticking it again brings them back, each with Undo.
-const leftOut = () => (settings.filters || {}).exclude_companies || [];
+// (filters.exclude_companies), ticking it again brings them back, each with Undo. A change shows at once: its cards go
+// before the save returns (leftOut counts the changes on their way). Saves go one at a time, oldest first, each sending
+// the list as saved plus its own change. One that takes more than a moment says so with its seconds; one that fails
+// takes its change back (the cards return) and says why above the list until the next change.
+const LEFT_OUT_CHANGES = [];  // {names, out (true: left out), since (ms)}: on their way to the watchlist, oldest first
+let leftOutSaves = Promise.resolve(), leftOutError = "";
+const LEFT_OUT_WAIT = 60;  // seconds a save may take before the page says it failed (a check never holds one up)
+const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+const withChange = (list, c) => [...list.filter(n => !c.names.some(m => sameName(m, n))), ...(c.out ? c.names : [])];
+const leftOut = () => LEFT_OUT_CHANGES.reduce(withChange, (settings.filters || {}).exclude_companies || []);
 // The jobs of companies not left out. The server leaves them out too, but its fresh list (the whole table judged again
 // after the change) can take seconds or not come, and the cards on screen are kept until it does.
 function leftIn(jobs) {
   const gone = new Set(leftOut().map(n => n.toLowerCase()));
   return gone.size ? jobs.filter(j => !gone.has((j.company || "").toLowerCase())) : jobs;
 }
-async function saveLeftOut(list) {
-  await api("/api/settings", { filters: mergeFilters(settings.filters || {}, { exclude_companies: list }) });
-  settings = await api("/api/settings");
-  if (tab === "today") drawToday({ keepStaying: true });  // the cards of a company left out go now, not with the fresh list
-  await render();
+const companiesWord = names => names.length === 1 ? names[0] : `${names.length} companies`;
+// Leaves `names` out (out) or brings them back; resolves true once saved, false when the save failed (said inline).
+function changeLeftOut(names, out) {
+  const change = { names, out, since: Date.now() };
+  LEFT_OUT_CHANGES.push(change);
+  leftOutError = "";
+  if (tab === "today") drawToday({ keepStaying: true });  // the cards of a company left out go now, not with the save
+  const done = leftOutSaves.then(async () => {
+    const list = withChange((settings.filters || {}).exclude_companies || [], change);
+    let saved = false;
+    try {
+      await api("/api/settings", { filters: mergeFilters(settings.filters || {}, { exclude_companies: list }) },
+        undefined, undefined, LEFT_OUT_WAIT);
+      settings = { ...settings, filters: { ...(settings.filters || {}), exclude_companies: list } };
+      saved = true;
+    } catch (e) {
+      const why = e instanceof TypeError ? "jobwatch didn't answer (it may have restarted). Try again." : e.message;
+      leftOutError = `Couldn't ${out ? "hide" : "bring back"} ${companiesWord(names)}: ${why}` +
+        (out ? ` ${names.length === 1 ? "Its" : "Their"} jobs are back on Today.` : "");
+    }
+    LEFT_OUT_CHANGES.splice(LEFT_OUT_CHANGES.indexOf(change), 1);
+    if (!LEFT_OUT_CHANGES.length) {  // the last one: the settings as saved, and Today's fresh list
+      try { settings = await api("/api/settings"); } catch { /* the next render reads them */ }
+    }
+    // Today drawn again from its list: a failed hide's cards come back (the list the page kept still has them)
+    if (!saved || !LEFT_OUT_CHANGES.length) await render();
+    else if (tab === "today") drawToday({ keepStaying: true });
+    return saved;
+  });
+  leftOutSaves = done.catch(() => false);  // (a draw that threw doesn't stop the next save)
+  return done;
 }
-const leftOutBut = name => leftOut().filter(n => n.toLowerCase() !== name.toLowerCase());
+// Above the Companies list: the save on its way, after a moment, with its seconds; or why the last one failed.
+function leftOutStatus() {
+  if (leftOutError) return h("p", { class: "small error facet-status", role: "alert" }, leftOutError);
+  const c = LEFT_OUT_CHANGES[0];
+  if (!c) return null;
+  const wait = Math.max(0, 900 - (Date.now() - c.since));  // (a save that returns at once never shows it)
+  return h("div", { class: "small muted facet-status facet-saving", style: `animation-delay:${wait}ms` },
+    busyNote(`${c.out ? "Hiding" : "Bringing back"} ${companiesWord(c.names)}…`, { since: c.since }));
+}
 async function hideCompany(name) {
   if (todayView.company === name) todayView.company = "";
-  try {
-    await saveLeftOut([...leftOutBut(name), name]);
-    toast(`🙈 Hid ${name}: it waits unticked at the bottom of Companies.`, () => saveLeftOut(leftOutBut(name)));
-  } catch (e) { toast(`Couldn't hide ${name}: ${e.message}`); await render(); }
+  if (await changeLeftOut([name], true))
+    toast(`🙈 Hid ${name}: it waits unticked at the bottom of Companies.`, () => changeLeftOut([name], false));
 }
 async function hideCompanies(names) {
   if (names.includes(todayView.company)) todayView.company = "";
-  const before = leftOut();
-  try {
-    await saveLeftOut([...new Set([...before, ...names])]);
-    toast(`🙈 Hid ${names.length} compan${names.length === 1 ? "y" : "ies"}: tick the ones you want back.`, () => saveLeftOut(before));
-  } catch (e) { toast(`Couldn't hide them: ${e.message}`); await render(); }
+  const added = names.filter(n => !leftOut().some(m => sameName(m, n)));
+  if (await changeLeftOut(names, true))
+    toast(`🙈 Hid ${names.length} compan${names.length === 1 ? "y" : "ies"}: tick the ones you want back.`, () => changeLeftOut(added, false));
 }
 async function showCompanies(names) {
-  const before = leftOut(), back = new Set(names.map(n => n.toLowerCase()));
-  try {
-    await saveLeftOut(before.filter(n => !back.has(n.toLowerCase())));
-    toast(`👀 ${names.length} compan${names.length === 1 ? "y is" : "ies are"} back on Today.`, () => saveLeftOut(before), "win");
-  } catch (e) { toast(`Couldn't show them: ${e.message}`); await render(); }
+  if (await changeLeftOut(names, false))
+    toast(`👀 ${names.length} compan${names.length === 1 ? "y is" : "ies are"} back on Today.`, () => changeLeftOut(names, true), "win");
 }
 async function showCompany(name) {
-  try {
-    await saveLeftOut(leftOutBut(name));
-    toast(`👀 ${name}'s jobs are back on Today.`, () => saveLeftOut([...leftOutBut(name), name]), "win");
-  } catch (e) { toast(`Couldn't show ${name}: ${e.message}`); await render(); }
+  if (await changeLeftOut([name], false))
+    toast(`👀 ${name}'s jobs are back on Today.`, () => changeLeftOut([name], true), "win");
 }
 
 // Today opens on its head, its filters and placeholders, and fills in as three calls come back, none waiting for another:
@@ -11554,7 +11589,7 @@ function drawTodayPage(d, state) {
   search.value = v.q;
   search.oninput = () => { v.q = search.value; drawToday(); };
   const companies = facetList(byCompany, () => v.company, name => { v.company = name; drawToday(); }, 12, {
-    onhide: hideCompany, onshow: showCompany, onhideall: hideCompanies, onshowall: showCompanies,
+    onhide: hideCompany, onshow: showCompany, onhideall: hideCompanies, onshowall: showCompanies, status: leftOutStatus,
     // (the names saved as left out, so a change shows at once; their counts once the hidden call has caught up)
     hidden: () => Object.fromEntries(leftOut().map(n => [n, (hidden && hidden.companies || {})[n] || 0])) });
   const narrow = h("div", {});

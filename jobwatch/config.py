@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import functools
 import io
 import os
 import re
+import threading
 from dataclasses import asdict, dataclass, field
 from datetime import date, time, timedelta
 from pathlib import Path
@@ -1548,6 +1550,22 @@ def _splice(rt, old_text: str, new_text: str) -> str:
     return head + "".join(s if s.endswith("\n") else s + "\n" for s in kept)
 
 
+# One read-modify-write of a watchlist at a time in this process: a save, or a board added by a check for new jobs
+# (suggest.auto_watch) while the page saves a setting. Each reads the file afresh under it, so neither writes back
+# what the other changed. Held only around the file's read and write, never over network work; reentrant, so a caller
+# can hold it around its own check and a save (the page's file_version check, see web.App.post_settings).
+WRITING = threading.RLock()
+
+
+def _one_writer(fn):
+    @functools.wraps(fn)
+    def held(*args, **kwargs):
+        with WRITING:
+            return fn(*args, **kwargs)
+    return held
+
+
+@_one_writer
 def save(path: Path, settings: dict) -> Config:
     """Update the watchlist's settings (other keys, such as state, are kept) and write it.
 
@@ -1598,6 +1616,7 @@ def _same(entry, board: Board, path: Path) -> bool:
     return (b.source, b.board) == (board.source, board.board)
 
 
+@_one_writer
 def add_board(path: Path, entry: str, name: str = "", careers: str = "",
               search_words: list[str] | None = None) -> Config:
     """Add a board ("greenhouse:stripe", as find_board gives it) to the watchlist, creating the file if needed.
@@ -1617,6 +1636,7 @@ def add_board(path: Path, entry: str, name: str = "", careers: str = "",
     return save(path, {"companies": companies})
 
 
+@_one_writer
 def set_search_words(path: Path, entry: str, words: list[str]) -> Config:
     """Replace a watched board's search_words ([]: take them off); the rest of its entry is kept."""
     wanted = _board(entry, path, strict=False)
@@ -1625,6 +1645,7 @@ def set_search_words(path: Path, entry: str, words: list[str]) -> Config:
     return add_board(path, entry, search_words=list(words))
 
 
+@_one_writer
 def remove_board(path: Path, entry: str) -> Config:
     """Take a board ("greenhouse:stripe") off the watchlist. Jobs already recorded from it are kept.
     One from a source this version doesn't know can be taken off too."""
@@ -1636,6 +1657,7 @@ def remove_board(path: Path, entry: str) -> Config:
     return save(path, {"companies": kept})
 
 
+@_one_writer
 def mark_staffing(path: Path, name: str, on: bool | None = True) -> tuple[Config, bool]:
     """Say a company is a staffing firm (on: the watchlist's staffing_firms list) or isn't one (False: the
     not_staffing_firms list, which turns jobwatch's guess off for it), or neither (None: off both, so only the guess

@@ -23,11 +23,13 @@ expect = sync_api.expect
 
 
 class Held:
-    """The calls of a page that match `wanted` are kept, not answered, until `release()`."""
+    """The calls of a page that match `wanted` (and `method`, when given) are kept, not answered, until `release()`."""
 
-    def __init__(self, page, wanted):
+    def __init__(self, page, wanted, method=""):
         self.routes = []
-        page.route(lambda url: wanted in url, lambda route: self.routes.append(route))
+        page.route(lambda url: wanted in url,
+                   lambda route: route.continue_() if method and route.request.method != method
+                   else self.routes.append(route))
 
     def seen(self, page):
         deadline = time.monotonic() + 10
@@ -176,17 +178,24 @@ def test_a_revisit_shows_the_last_data_at_once_and_refreshes_behind_it(opened):
     assert page.errors == []
 
 
-def test_a_company_unticked_leaves_today_at_once_while_the_fresh_list_is_on_its_way(opened):
-    # (the cards on screen stayed until the server's fresh list landed: seconds on a big table after the change)
+def test_a_company_unticked_leaves_today_at_once_while_its_save_is_on_its_way(opened):
+    # (the cards stayed, and the box sat unticked and greyed, while the save waited minutes behind a mailbox read)
     page = opened("today")
     expect(page.locator("main .card.job", has_text="Acme").first).to_be_visible(timeout=10000)
-    held = Held(page, "part=list")
+    held = Held(page, "/api/settings", method="POST")
     page.get_by_label("Show Acme's jobs").uncheck()
     held.seen(page)
     expect(page.locator("main .facet.row.off", has_text="Acme")).to_be_visible()
     expect(page.locator("main .card.job", has_text="Acme")).to_have_count(0)
+    expect(page.locator("main .facet-saving .spin-clock")).to_be_visible()  # a slow save shows its seconds
+    held.fail("disk full")
+    expect(page.locator("main .facet-status.error", has_text="disk full")).to_be_visible(timeout=10000)
+    expect(page.locator("main .card.job", has_text="Acme").first).to_be_visible(timeout=10000)  # put back
+    page.get_by_label("Show Acme's jobs").uncheck()  # the next try
+    held.seen(page)
+    expect(page.locator("main .facet-status.error")).to_have_count(0)
     held.release()
-    expect(page.locator("#updating")).to_be_hidden(timeout=10000)
+    expect(page.locator("main .facet-status")).to_have_count(0, timeout=10000)
     expect(page.locator("main .card.job", has_text="Acme")).to_have_count(0)
     assert page.errors == []
 

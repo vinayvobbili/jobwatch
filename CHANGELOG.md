@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: **unticking a company in Today's Companies could do nothing for minutes**: the save waited behind a mailbox
+  read or a board check, which held the same lock over their network work (and a restart lost it). A save now waits
+  only for another write of the watchlist, and a check or mail read that adds a board reads the file afresh, so
+  neither overwrites the other. The company's cards go at once; a save that takes a moment shows its seconds above
+  the list, and one that fails puts the cards back and says why there. Adding a suggested company no longer holds
+  every other save while its board is looked for.
 - New: **an eval of what the plugin promises**: `scripts/plugin_eval.py` runs `claude plugin eval` cases (never
   applies, status emails only propose, no invented proof or contacts, and more) against the real MCP server on
   made-up records, with no network.
