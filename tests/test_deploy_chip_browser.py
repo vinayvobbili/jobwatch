@@ -115,10 +115,13 @@ def test_the_pill_installs_only_what_passed_and_settings_keeps_the_rest(open_pag
                if route.request.method == "POST" else route.continue_())
     chip = page.locator("#deployChip")
     sync_api.expect(chip.locator(".deploy-what")).to_have_text("1 update available")
-    chip.get_by_role("button", name="Deploy").click()  # starts at once, in the dialog that shows its progress
+    chip.get_by_role("button", name="Deploy").click()  # only opens the window: nothing starts until its Deploy
     dialog = page.get_by_role("dialog", name="Updates available")
-    sync_api.expect(dialog.get_by_text("stopped by the test")).to_be_visible()
     sync_api.expect(dialog.locator(".deploy-list li .deploy-title")).to_have_text(CHANGES[:1])
+    page.wait_for_timeout(300)
+    assert asked == []
+    dialog.get_by_role("button", name="Deploy").click()
+    sync_api.expect(dialog.get_by_text("stopped by the test")).to_be_visible()
     sync_api.expect(dialog.get_by_role("button", name="Update anyway")).to_have_count(0)
     shots(page, "deploy-failed")
     page.keyboard.press("Escape")

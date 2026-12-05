@@ -131,10 +131,10 @@ an open tab asks on its own (notices, polls) and what scripts read from its API 
 overnight doesn't hold the deploy back.
 
 **From the page.** When changes on origin/main have passed their tests, the prod page's header shows "3 updates
-available" with a **Deploy** button. The count, and what Deploy installs, stop at the newest commit that passed: the
-same deploy, gate first, with its seconds counting; the page reloads when prod is back. Pressing the count instead
-lists what those updates are, with Deploy and Later. While nothing has passed, the header shows nothing, whatever is
-waiting.
+available" with a **Deploy** button. Pressing it, or the count, opens a window that lists what those updates are, with
+Deploy and Later; nothing starts until you press Deploy there. The count, and what is installed, stop at the newest
+commit that passed: the same deploy, gate first, with its seconds counting; the page reloads when prod is back. While
+nothing has passed, the header shows nothing, whatever is waiting.
 
 What isn't verified is only in **Settings → UI → Updates to this page**: the newer changes, folded away, each with its
 test state and time, and **Update anyway** under plain words on what that installs. Dev, and a page not run as prod,

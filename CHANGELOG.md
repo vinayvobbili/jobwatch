@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: **Deploy on the header's update pill opens the window first.** It started the deploy on that one click; now it
+  shows what is changing, and nothing starts until you press Deploy there.
 - Changed: **Ask Pip's answers are much shorter**: the answer first, about 120 words, at most a few one-line bullets,
   no headings or general advice. Ask for more to get the fuller answer; drafts and question lists still come whole.
 - Changed: **the line under a chat reply is shorter and names who answered** (such as "Sonnet 5.5 · Claude API"), with

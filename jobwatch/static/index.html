@@ -20436,10 +20436,10 @@ if (ROLE === "prod") for (const type of ["pointerdown", "pointermove", "keydown"
   addEventListener(type, sayUsed, { capture: true, passive: true });
 
 // -- prod: the updates waiting on origin/main (docs/guide/prod-and-dev.md). Only those whose tests passed are offered:
-// the header gets a pill, "2 updates available" with Deploy, which runs `jobwatch deploy` (the safety gate first) up to
-// the newest change that passed; the page reloads when prod is back. While nothing has passed there is no pill, whatever
-// is waiting. What isn't verified shows only in Settings > UI > Updates, with "Update anyway" under plain words. Every
-// other page (dev, or one not run as prod) shows nothing of this.
+// the header gets a pill, "2 updates available" with Deploy, both opening a window of the changes whose Deploy runs
+// `jobwatch deploy` (the safety gate first) up to the newest one that passed. While nothing has passed there is no pill,
+// whatever is waiting. What isn't verified shows only in Settings > UI > Updates, with "Update anyway" under plain
+// words. Every other page (dev, or one not run as prod) shows nothing of this.
 let deployInfo = null, deployAsked = 0, deployTimer = 0, deployRepaint = null, deployCard = null;
 const DEPLOY_RECHECK_MS = 10 * 60 * 1000;
 async function checkDeploy() {
@@ -20493,8 +20493,8 @@ function drawDeployChip() {
   if (!n) { if (chip) chip.remove(); return; }
   if (!chip) {
     const what = h("button", { class: "deploy-what", type: "button", title: "See what they change", onclick: () => openDeploy(what) });
-    const go = h("button", { class: "btn primary deploy-go", type: "button", onclick: () => openDeploy(go, { start: true }) },
-      icon("zap", 12), "Deploy");
+    const go = h("button", { class: "btn primary deploy-go", type: "button", title: "See what changes, then confirm",
+      onclick: () => openDeploy(go) }, icon("zap", 12), "Deploy");
     chip = h("div", { id: "deployChip", class: "deploy-chip", role: "group", "aria-label": "Updates" }, what, go);
     document.querySelector("header .bar").append(chip);
   }
@@ -20538,8 +20538,8 @@ async function runDeploy(btn, body, msg, out, buttons, stopped) {
   try { await api("/api/deploy", body); } catch (e) { return failed(e.message); }
   await deployWait(stop, failed);
 }
-// The dialog of the updates that can be installed (their tests passed); `start`: the pill's Deploy, which begins at once.
-function openDeploy(from, { start = false } = {}) {
+// The dialog of the updates that can be installed (their tests passed). Opening it starts nothing: its own Deploy does.
+function openDeploy(from) {
   const shade = h("div", { class: "overlay deploy-shade", style: "display:flex" });
   let busy = false, trouble = null;  // deploying: the dialog stays until the page reloads or the deploy fails
   const close = () => {
@@ -20589,7 +20589,6 @@ function openDeploy(from, { start = false } = {}) {
   document.body.append(shade);
   paint();
   deployRepaint = paint;
-  if (start) box.querySelector('[data-act="go"]:not(:disabled)')?.click();
   checkDeploy();
 }
 // Settings > UI > Updates (prod only): what this page runs, and the changes that aren't verified (their tests failed,
