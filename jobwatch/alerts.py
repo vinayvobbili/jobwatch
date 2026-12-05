@@ -742,7 +742,7 @@ class Robots:
 
 job_posting_data = sources.job_posting_data
 
-UNREAD_SITES = ("linkedin.com", "indeed.com", "theladders.com")  # never read, whatever their robots.txt says
+UNREAD_SITES = sources.UNREAD_SITES
 
 
 def _past(stamp) -> bool:

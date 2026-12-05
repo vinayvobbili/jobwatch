@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **jobwatch no longer requests a LinkedIn, Indeed or TheLadders page you hand it.** Some ways in checked the
+  site and others didn't: the assistant's `find_board` (and `jobwatch find`, the page's board search) with a LinkedIn
+  company page's link read that page. The refusal is now in the one place every page is read from. Indeed alert
+  emails' tracking links are still followed to the job's address.
+- The Claude Desktop guide explains **the warning Claude shows on install**: what jobwatch reads, writes and sends,
+  what it doesn't do, and how to switch it off or remove it. The download links point to it, and the extension's
+  short description no longer says only "your data stays on your computer".
 - Fixed: **a new watchlist no longer reads and writes another one's data.** `jobwatch -c new/jobwatch.yaml ui` (or
   `init PATH`, `find --add`, `$JOBWATCH_CONFIG` with the MCP server) with no file there yet used the default database.
   When that database already exists, a watchlist created anywhere but `~/.config/jobwatch/config.yaml` now gets

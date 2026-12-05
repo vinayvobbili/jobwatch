@@ -64,6 +64,8 @@ from .text import (
 
 USER_AGENT = f"jobwatch/{__version__} (+https://github.com/vinayvobbili/jobwatch)"
 
+UNREAD_SITES = ("linkedin.com", "indeed.com", "theladders.com")  # never read, whatever their robots.txt says
+
 
 class SourceError(RuntimeError):
     """A board or page couldn't be read. `kind` says how, in a word failures.py puts in plain words ("slow",
@@ -332,9 +334,19 @@ def _not_home(asked: str, answered: str):
         raise Unavailable(f"{asked}: redirected to the site's home page")
 
 
+def _never_read(url: str):
+    """Raise SourceError for a page on one of UNREAD_SITES: jobwatch doesn't read those, however the link got here
+    (a lookup of a pasted link included)."""
+    host = (urlparse(url).hostname or "").rstrip(".")
+    if site := next((s for s in UNREAD_SITES if host == s or host.endswith(f".{s}")), None):
+        raise SourceError(f"{url}: jobwatch never reads {site}: give the employer's name or its own careers page, or "
+                          "paste the text")
+
+
 def _read(url: str, timeout: float, body: dict | None, accept: str, headers: dict | None = None,
           cookies: dict | None = None) -> bytes:
     """`cookies`, when given, are sent with the request and take the ones the answer sets (see _Visit)."""
+    _never_read(url)
     headers = {"User-Agent": USER_AGENT, "Accept": accept, **(headers or {})}
     data = None
     if body is not None:
@@ -357,7 +369,9 @@ def _read(url: str, timeout: float, body: dict | None, accept: str, headers: dic
                     for c in resp.headers.get_all("Set-Cookie") or []:
                         name, _, value = c.split(";", 1)[0].partition("=")
                         cookies[name.strip()] = value.strip()
-                _not_home(url, getattr(resp, "geturl", lambda: url)())
+                answered = getattr(resp, "geturl", lambda: url)()
+                _never_read(answered)  # another site's redirect there: what came back isn't read either
+                _not_home(url, answered)
                 if _challenged(getattr(resp, "headers", None)):  # a challenge page often arrives as HTTP 200 or 202
                     raise Refused(f"{url}: {CHALLENGED}")
                 return _unzipped(resp.read(), url)
@@ -413,7 +427,7 @@ def get_json(url: str, timeout: float = 30, body: dict | None = None, headers: d
 
 
 def get_text(url: str, timeout: float = 30) -> str:
-    """A web page, as text (a careers page to look for job-board links in, a LinkedIn posting). Raises Unavailable
+    """A web page, as text (a careers page to look for job-board links in, say). Raises Unavailable
     for a maintenance, outage or challenge page (see unavailable_page): that isn't the page."""
     text = _read(url, timeout, None, "text/html,application/xhtml+xml,*/*").decode("utf-8", "replace")
     if challenge_page(text):

@@ -27,9 +27,56 @@ then talk to Claude. The example below is a nurse; teachers, electricians and ac
 4. Leave the one setting, **Watchlist file**, as it is.
 5. Start a new chat and say what job you're looking for.
 
-Claude may remind you that the extension doesn't come from its own directory: it comes from jobwatch's page on
-GitHub, where all of its code can be read. The first start can take a minute. If the first chat doesn't offer
-jobwatch's tools, quit Claude Desktop, open it again and try once more.
+Claude shows a [warning before you install](#the-warning-when-you-install), explained below. The first start can
+take a minute. If the first chat doesn't offer jobwatch's tools, quit Claude Desktop, open it again and try once
+more.
+
+## The warning when you install
+
+Claude's notice reads: "Installing will grant this extension access to everything on your computer. Any developer
+information shown has not been verified by Anthropic..." Both points are true, so here is what you're agreeing to.
+
+- **Access to everything.** jobwatch is a program on your computer that runs with your account's permissions, as
+  [any desktop extension does](https://claude.com/docs/connectors/custom/add-unlisted). It could reach whatever you
+  can. What follows is what its code does. Claude doesn't restrict it to that.
+- **Not verified.** Anthropic hasn't checked who made it. All the code is open at
+  [github.com/vinayvobbili/jobwatch](https://github.com/vinayvobbili/jobwatch) (MIT license). The file you download
+  is small: it names the jobwatch release to fetch from [PyPI](https://pypi.org/project/jobwatch/), which also
+  brings in open-source libraries written by others. Download it only from the link above.
+
+**On your computer** it reads your search settings, your resume, its own record of your applications, and files you
+point it to (what you sent with an application, or a LinkedIn connections export). It keeps its files in the
+`.config/jobwatch` and `.local/share/jobwatch` folders of your home folder. If you turn on its Reminders setting on
+a Mac, it also adds your follow-ups to Apple Reminders.
+
+**Online:**
+
+- The first start downloads Python, jobwatch and those libraries.
+- To find jobs it reads employers' job boards and careers pages, and types your job titles into the search of boards
+  too big to read whole. To find an employer's board it tries job-board services and the company's own website. It
+  also opens job links you give it, and links in job alert emails you ask it to import. Those sites see your internet
+  address and that jobwatch is asking. It doesn't send them your resume or your notes.
+- Only if you turn them on in its settings file: pay lookups on Levels.fyi, and reading job alerts from your mailbox.
+
+**AI services:**
+
+- Claude is one. What you type, and what jobwatch's tools answer (which can include lines of your resume, your
+  notes, pay and contacts' names), is part of your chat and goes to Anthropic.
+- As installed, jobwatch calls no other online AI. When it writes a draft itself, it asks an AI model running on your
+  computer (or at an address you set), if you have one.
+- Extras you add yourself can use Google's `agy` tool: the `reply.followup_agy` setting for follow-up drafts, and
+  the separate resume-kit add-on for tailored resumes.
+
+**What it doesn't do:**
+
+- It never applies, submits or sends anything. You press Submit, and you send every email.
+- It has no account and reports nothing about your use to its author.
+- It doesn't open LinkedIn or Indeed pages. The exception is the tracking links in Indeed's alert emails, which it
+  follows to learn a job's real address. (Version 0.14.0 and older could still open such a page in a few cases where
+  you gave it the link.)
+- It works only when Claude uses one of its tools, and Claude asks you first unless you've chosen to always allow it.
+
+You can [switch it off or remove it](#updating-turning-off-and-removing) at any time.
 
 ## Your first chat
 
@@ -49,9 +96,6 @@ pay and your resume from the chat needs a version newer than 0.14.0.) Then ask, 
 - "I have an interview on Tuesday. Help me get ready."
 - "The list has too many manager jobs. Leave those out."
 
-Claude asks your permission before it uses a jobwatch tool. jobwatch never applies for you and never sends
-anything: you press Submit, and you send every email.
-
 ## If an employer isn't found
 
 Not every careers site can be watched. Open one of the employer's job postings in your browser, copy its address
@@ -70,17 +114,16 @@ checks the boards when you ask, not on a timer.
 jobwatch compares pay by the year. If you think in hourly pay, say so: Claude can work out the yearly figure (an
 hourly rate times 2,080 for full time). Jobs that list no pay are still shown.
 
-## Where your information is kept
+## Updating, turning off and removing
 
-- Your search, your resume (when you share it) and your list of applications are files on your computer, in the
-  `.config/jobwatch` and `.local/share/jobwatch` folders of your home folder.
-- jobwatch itself only reads the public job boards of the employers you watch, and looks up the ones you name.
-- What you type in the chat, and what jobwatch's tools answer, is part of your conversation with Claude.
-
-## Updating and removing
-
-The file you installed doesn't update itself: to get a newer version, download it again and open it. Removing the
-extension in **Settings → Extensions** leaves your files where they are.
+- **Update:** the file you installed doesn't update itself. Download it again and open it.
+- **Off for one chat:** click **+** in the chat, find jobwatch under **Connectors** or **Plugins**, and switch it off.
+- **Off for good:** on the **Extensions** page you [installed it from](#install-once), switch jobwatch off or remove
+  it.
+- **Your files** stay after you remove it. To delete them too, delete the `.config/jobwatch`, `.local/share/jobwatch`
+  and (if there) `.cache/jobwatch` folders in your home folder. On Windows that is your folder under `C:\Users`; on
+  a Mac, press Command-Shift-period in Finder to see these folders. If you also use jobwatch's page in your browser,
+  these are its files too.
 
 ## More
 

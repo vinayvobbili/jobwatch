@@ -238,6 +238,18 @@ def test_a_lookup_of_a_very_long_company_name_finds_no_board_instead_of_crashing
     assert sources.probe("Initech " * 12) == []
 
 
+def test_a_pasted_linkedin_or_indeed_link_is_never_requested(monkeypatch):
+    # MCP find_board with a LinkedIn company page's link read the page: only some of the ways in checked the site
+    asked = []
+    monkeypatch.setattr(sources.urllib.request, "urlopen", lambda req, timeout: asked.append(req.full_url))
+    with pytest.raises(sources.SourceError, match=r"never reads linkedin\.com"):
+        sources.probe("https://www.linkedin.com/company/initech/jobs/")
+    assert sources.posting("https://www.theladders.com/job/senior-nurse-initech_12345678") is None
+    with pytest.raises(sources.SourceError, match=r"never reads indeed\.com"):
+        sources.get_text("https://www.indeed.com/cmp/Initech/jobs")
+    assert asked == []
+
+
 def test_a_board_that_stays_rate_limited_fails(monkeypatch):
     def urlopen(req, timeout):
         raise _http_error(429, "999")

@@ -45,7 +45,8 @@ jobs**. Install the page as an app from Chrome's address bar to keep it in its o
   the daily routine, and runs jobwatch with uv. Then ask Claude "watch Stripe for product designer roles".
 - **Claude Desktop with Settings → Extensions**: [download the extension](https://github.com/vinayvobbili/jobwatch/releases/latest/download/jobwatch.mcpb)
   (`jobwatch.mcpb`, always the latest release), open it and press Install.
-  [Plain-words guide](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/claude-desktop.md).
+  [Plain-words guide](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/claude-desktop.md), with
+  [what Claude's install warning means](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/claude-desktop.md#the-warning-when-you-install).
 
 A chat on claude.ai, or in an app whose plugins run in the cloud, can't reach jobwatch on your computer.
 

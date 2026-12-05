@@ -84,7 +84,8 @@ reach your computer, so the tools aren't there.
 Claude Desktop versions with Settings → Extensions take the desktop extension instead:
 [download `jobwatch.mcpb`](https://github.com/vinayvobbili/jobwatch/releases/latest/download/jobwatch.mcpb)
 (always the latest release), open it and choose Install; Claude Desktop sets up Python through uv, so nothing else needs installing.
-[The plain-words guide](claude-desktop.md) is the page to send someone who doesn't write software.
+[The plain-words guide](claude-desktop.md) is the page to send someone who doesn't write software; it explains
+[the warning Claude shows on install](claude-desktop.md#the-warning-when-you-install).
 
 ### Building the desktop extension
 
