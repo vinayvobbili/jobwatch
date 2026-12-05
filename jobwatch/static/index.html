@@ -11646,6 +11646,24 @@ function watchChecked(first, el, told) {  // told(status): each time it is read
 // -- filters: the watchlist's filters, edited from Settings or in place from Today's filter bar. Both save the
 // whole `filters` setting through /api/settings, so the watchlist file stays the one place they live.
 
+// Where a remote job must be open (filters.remote_country): the US, anywhere, or a country /api/settings lists
+// (homecountry.py). A value written another way in the file ("DE", "USA") is kept as it is, so a save never changes it.
+const US_NAMES = new Set(["", "us", "usa", "u.s.", "u.s.a.", "united states", "united states of america"]);
+// others: only the other countries (the first run's "Another country" has chips for the US and anywhere).
+function countrySelect(value, others = false) {
+  const v = String(value || "US").trim(), low = v.toLowerCase(), names = (settings && settings.countries) || [];
+  const sel = h("select", { "aria-label": "Where remote jobs must be open" },
+    others ? null : [h("option", { value: "US" }, "Remote jobs open in the US"), h("option", { value: "any" }, "Remote jobs anywhere")],
+    names.map(n => h("option", { value: n }, `Remote jobs open in ${n}`)));
+  if (others && (low === "any" || US_NAMES.has(low))) return sel;
+  const own = low === "any" ? "any" : US_NAMES.has(low) ? "US" : names.find(n => n.toLowerCase() === low) || v;
+  if (![...sel.options].some(o => o.value === own)) sel.append(h("option", { value: own }, `Remote jobs open in ${own}`));
+  sel.value = own;
+  return sel;
+}
+// The currency the pay filter is in, said only when it isn't the dollar: " (in EUR)".
+const payIn = () => settings && settings.pay_currency && settings.pay_currency !== "USD" ? ` (in ${settings.pay_currency})` : "";
+
 // The inputs for each filter, filled from the saved ones.
 function filterInputs(f) {
   const area = (v, placeholder) => { const t = h("textarea", { placeholder }); t.value = lines(v); return t; };
@@ -11657,8 +11675,7 @@ function filterInputs(f) {
     excludeCompanies: area(f.exclude_companies, "Initech\nGlobex"),
     locations: area(f.locations, "remote\nNew York"),
     nearOffices: area(f.nearby_offices, "Initech\nGlobex"),
-    country: h("select", {}, h("option", { value: "US" }, "Remote jobs open in the US"),
-      h("option", { value: "any" }, "Remote jobs anywhere")),
+    country: countrySelect(f.remote_country),
     home: h("input", { type: "text", placeholder: "e.g. NC", maxlength: 30 }),
     minPay: h("input", { type: "number", min: 0, step: 5000, placeholder: "e.g. 150000" }),
     requirePay: h("input", { type: "checkbox" }),
@@ -11668,7 +11685,6 @@ function filterInputs(f) {
   };
   const showFit = () => { inp.fitOut.textContent = Number(inp.minFit.value) ? `≥ ${inp.minFit.value}` : "off"; };
   inp.minFit.addEventListener("input", showFit);
-  inp.country.value = (f.remote_country || "US").toLowerCase() === "any" ? "any" : "US";
   inp.home.value = f.home_state || "";
   inp.minPay.value = f.min_salary ?? "";
   inp.requirePay.checked = !!f.require_salary;
@@ -11710,7 +11726,7 @@ function mergeFilters(f, values, keys = Object.keys(values)) {
 function filterLabel(text, hint) { return h("label", {}, text, hint ? [" ", h("span", { class: "hint" }, hint)] : null); }
 // The state you live in: leaves out remote jobs open only in other states ("remote in CA, NV, OR or WA").
 function homeField(inp) {
-  return h("div", {}, filterLabel("Your state", "remote jobs open only in other states are left out"), inp.home);
+  return h("div", {}, filterLabel("Your state", "US only: remote jobs open only in other states are left out"), inp.home);
 }
 // Companies with an office in your places: their jobs anywhere show, to ask the recruiter about that office.
 const NEAR_OFFICES_HINT = "one per line; their jobs anywhere show, to ask the recruiter about working from that " +
@@ -11740,7 +11756,7 @@ const FILTER_GROUPS = {
     filterLabel("Places", "“remote”, or a city or state, one per line"), inp.locations,
     h("div", { style: "margin-top:6px" }, inp.country), homeField(inp), nearOfficesField(inp)] },
   pay: { keys: ["min_salary", "require_salary"], fields: inp => [
-    filterLabel("Minimum pay per year", "jobs that don't list pay still show"), inp.minPay,
+    filterLabel("Minimum pay per year" + payIn(), "jobs that don't list pay still show"), inp.minPay,
     h("label", { class: "row" }, inp.requirePay, h("span", { class: "hint" }, "Only show jobs that list pay"))] },
   age: { keys: ["max_age_days"], fields: inp => [filterLabel("Posted within (days)", "blank: any time"), inp.maxAge] },
   fit: { keys: ["min_fit"], fields: inp => [fitField(inp)] },
@@ -12058,12 +12074,18 @@ const HIDDEN = {
 
 // The places as the bar and the dialog say them: "remote" with its country and your state.
 function placeWords(f) {
-  const remote = ((f.remote_country || "US").toLowerCase() === "any" ? "Remote (anywhere" : "Remote (US") +
+  const country = String(f.remote_country || "US").trim(), low = country.toLowerCase();
+  const remote = (low === "any" ? "Remote (anywhere" : US_NAMES.has(low) ? "Remote (US" : `Remote (${country}`) +
     (f.home_state ? `, open to ${f.home_state})` : ")");
   return (f.locations || []).map(p => p.toLowerCase() === "remote" ? remote : p);
 }
+// A pay floor in the currency the filter is in: "$180K", or "120K EUR" for another.
+function floorWords(n) {
+  const cur = (settings && settings.pay_currency) || "USD";
+  return cur === "USD" ? money(n) : `${n >= 1e6 ? +(n / 1e6).toFixed(2) + "M" : Math.round(n / 1000) + "K"} ${cur}`;
+}
 function payWords(f) {
-  return [f.min_salary ? `≥ ${money(f.min_salary)}` : f.require_salary ? "" : "any", f.require_salary ? "listed only" : ""]
+  return [f.min_salary ? `≥ ${floorWords(f.min_salary)}` : f.require_salary ? "" : "any", f.require_salary ? "listed only" : ""]
     .filter(Boolean).join(", ");
 }
 // How many of the filters are doing something: the number on the Filters button.
@@ -13319,11 +13341,17 @@ function onboardJobs(ctx) {
   places.rows = 3;
   places.setAttribute("aria-label", "Where: a city or state a line");
   let how = workStyle(places0), howSaid = places0.length > 0;
-  const country = chipPick([["US", "Open in the US"], ["any", "Anywhere"]],
-    (f.remote_country || "US").toLowerCase() === "any" ? "any" : "US", { US: "flag", any: "cloud" });
+  const saidCountry = String(f.remote_country || "US").trim().toLowerCase();
+  const elsewhere = countrySelect(f.remote_country, true);
+  const country = chipPick([["US", "Open in the US"], ["any", "Anywhere"], ["other", "Another country"]],
+    saidCountry === "any" ? "any" : US_NAMES.has(saidCountry) ? "US" : "other", { US: "flag", any: "cloud", other: "pin" },
+    v => { elsewhere.hidden = v !== "other"; });
+  elsewhere.hidden = country.value() !== "other";
+  const remoteCountry = () => country.value() === "other" ? elsewhere.value : country.value();
   const placesBox = h("div", { class: "ob-sub" }, h("label", { class: "ob-sub-label" }, icon("pin", 13), "Where? A city or state a line"),
     places, h("p", { class: "ob-note" }, "Hybrid jobs count as jobs in their city: most boards don't say which are hybrid."));
-  const countryBox = h("div", { class: "ob-sub" }, h("span", { class: "ob-sub-label" }, icon("cloud", 13), "Remote jobs"), country.el);
+  const countryBox = h("div", { class: "ob-sub" }, h("span", { class: "ob-sub-label" }, icon("cloud", 13), "Remote jobs"), country.el,
+    elsewhere);
   const sync = () => {
     placesBox.hidden = how === "remote";
     countryBox.hidden = how === "near";
@@ -13372,7 +13400,7 @@ function onboardJobs(ctx) {
     onboardActions(ctx, async () => {
       const locations = workLocations(how, placeLines(places.value));
       await titles.flush();
-      const body = { filters: mergeFilters(f, { titles: titles.values(), locations, remote_country: country.value() }),
+      const body = { filters: mergeFilters(f, { titles: titles.values(), locations, remote_country: remoteCountry() }),
         pay: merged(s.pay, targetValues(target.value)) };
       if (keywords.size) body.keywords = { ...(s.keywords || {}), ...Object.fromEntries([...keywords].map(k => [k, 1])) };
       await api("/api/settings", body);
@@ -19023,11 +19051,11 @@ function renderSettings() {
         "or put in digests (their boards are still checked). To only hide one from Today, untick it in Today's Companies list."),
       field("Places", h("div", { class: "stack" }, locations, country), "“remote”, or a city or state, one per line."),
       field("Leave out departments", departments, "One per line, for boards that list a department."),
-      field("Your state", inp.home, "Remote jobs open only in other states are left out."),
+      field("Your state", inp.home, "US only: remote jobs open only in other states are left out."),
       field("Companies with an office near you", inp.nearOffices,
         "One per line. Their jobs anywhere show, to ask the recruiter about working from that office; " +
         "`jobwatch offices` finds the ones that have posted jobs in your places."),
-      field("Minimum pay per year", h("div", { class: "stack" }, minPay,
+      field("Minimum pay per year" + payIn(), h("div", { class: "stack" }, minPay,
         h("label", { class: "check" }, requirePay, h("span", {}, "Only jobs that list pay"))),
         "Jobs that don't list pay still show, unless ticked."),
       field("Posted within (days)", maxAge, "Older postings are left out."),

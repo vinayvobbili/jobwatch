@@ -33,9 +33,12 @@ filters:
                                           # listed without its description passes: only text that's there counts)
   exclude_departments: ["sales"]
   locations: ["remote", "Denver", "Boulder, CO"]
-  remote_country: US                      # remote roles must be open in the US ("any" to allow all)
+  remote_country: US                      # remote roles must be open in the US ("any" to allow all; or a country
+                                          # or region: Canada, UK, IN, EU; see Outside the US below)
   home_state: CO                          # leave out remote roles open only in other states (or "Colorado")
   min_salary: 190000                      # the top of a listed range must reach this
+  currency: USD                           # what min_salary is in (default: remote_country's own; USD for the US)
+  fx_rates: {EUR: 1.08}                   # your own exchange rates into that currency (default: bundled ones)
   require_salary: false                   # true: drop postings without pay
   max_age_days: 30                        # for jobs added by hand, from alerts, HN or a VC board: a board's are open while listed
                                           # (one with no posting date counts from the day jobwatch first saw it)
@@ -477,3 +480,34 @@ is checked:
   locations: California, USA; Nevada, USA", "remote in CA, NV, OR or WA", "must reside in one of the
   following states: ..."). Peeking at the jobs Today's "hidden by your filters" line counts says why: "remote only in CA, NV, OR, WA".
 - Any other entry matches as text, so `Denver` matches `Denver, CO, United States`.
+
+## Outside the US
+
+jobwatch started as a US job hunter's tool, and US rules stay the default: `remote_country: US`, pay floors in
+dollars. Someone job hunting elsewhere sets two things, in the watchlist or in Settings → Filters (or on the first
+run's "How do you want to work?" card):
+
+- `remote_country`: the country (or region) you can work remotely from, by name or code: `Canada`, `CA`, `UK`,
+  `Germany`, `DE`, `India`, `IN`, `EU`. A remote place then counts when it names that country ("Remote - Canada",
+  "Toronto, ON" with the board's remote flag), a region it is in ("Remote - EMEA" for Germany, "Remote - APAC" for
+  India, "Remote - North America" for Canada) or the whole world ("Remote - Worldwide"). "Remote - US" doesn't. A
+  bare "Remote" takes its country from the posting's other places, and when nothing says where, the job shows:
+  jobwatch never hides a job on a guess about its country. `nearby_offices` and remote-by-arrangement wording count
+  in your country, as they do in the US for a US watchlist. `home_state` is for US states only.
+- `min_salary` is then in your country's currency (CAD for Canada, EUR for Germany, INR for India), unless you set
+  `currency`. A posting paid in another currency is converted at an approximate rate before it's compared: the
+  rates ship with jobwatch (the European Central Bank's reference rates of one day; nothing is looked up when the
+  filters run), so a job is hidden only when its pay is more than 10% under your floor once converted, and the
+  reason says "about": `pay €60K–€70K, about $70K–$82K`. Set `fx_rates` to use your own rates instead (what one
+  unit of a currency is worth in yours: `{EUR: 1.6}` with CAD as yours); those are taken as given. A currency with
+  no rate (bundled or yours) is never compared, so its jobs are never hidden for their pay.
+
+Pay shows in its own currency everywhere: `€80K–€95K`, `£65K`, `₹25L–₹30L` (lakhs; crores as `Cr`), and other
+dollars as before (`$150K–$196K CAD`). A posting with no currency stated is read as US dollars, as it always was.
+
+Some things stay US-only: `home_state` and "remote only in CA, NV" (US states), the H-1B pay estimates (US
+Department of Labor filings) and the Google and Amazon boards' default of US roles (watch `google:google/any` or
+`amazon:amazon/any` for all of them).
+
+`scripts/intl_compare.py` shows what these rules change on your own stored jobs, against the code before them,
+as counts only.

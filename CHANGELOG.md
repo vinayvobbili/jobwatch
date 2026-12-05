@@ -42,6 +42,25 @@
   title says whether it would show and which rule decides; Advanced opens the patterns themselves in a large dialog.
   A rule nobody edits is saved exactly as written. The Warnings list works the same way. `jobwatch rules` prints the
   same reading (`--counts`, `--try`, `--examples`).
+- New: **job hunting outside the US.** `filters.remote_country` takes any country or region, by name or code
+  (`Canada`, `UK`, `IN`, `DE`, `EU`), not only US or any: a remote job then counts when it's open there, in a region
+  that takes it in ("Remote - EMEA" for Germany, "Remote - APAC" for India) or worldwide, and "Remote - US" no longer
+  passes for someone in Toronto. When nothing says where a remote job is, it shows: no job is hidden on a guess
+  about its country. Settings → Filters lists the countries, and the first run's "How do you want to work?" card has
+  an "Another country" chip. Companies with an office near you and remote-by-arrangement wording count in your
+  country. See the guide's Outside the US.
+- Fixed: **the pay floor compared figures across currencies as if they were dollars.** A posting paid ₹30L passed a
+  $150K floor, and one paid €140K was hidden under it. `min_salary` is now in your country's currency (or
+  `filters.currency`), and a posting in another one is converted at an approximate rate that ships with jobwatch
+  (the ECB's reference rates of one day; nothing is looked up when the filters run). It is hidden only when more than
+  10% under once converted, its reason says "about" (`pay €60K–€70K, about $70K–$82K`), and a currency with no rate
+  is never hidden for its pay. `filters.fx_rates` sets your own rates, taken as given. US-dollar pay is compared
+  exactly as before. `scripts/fx_rates.py` refreshes the bundled rates.
+- Changed: **pay shows in its own currency**: `€80K–€95K`, `£65K`, `₹25L–₹30L` (lakhs; crores as Cr), instead of a
+  dollar sign with the code after (`$80K–$95K EUR`). Dollars read as before, other dollars too (`$150K–$196K CAD`).
+- New: `scripts/intl_compare.py` counts what these rules change on your own stored jobs, against the code before
+  them (each job judged under both, as stored and with its pay read again from its text), by what its pay is in.
+  Counts only: no job, company or figure is printed.
 - Fixed: **unticking a company in Today's Companies list only hides it from Today.** It used to add the company to
   **Leave out companies** (`filters.exclude_companies`), so its jobs were no longer scored, notified or put in
   digests. The ticks are now `display.today_hidden`; a line above the list says what is hidden, with **Show all**.

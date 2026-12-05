@@ -129,7 +129,8 @@ from . import (
     writers,
 )
 from .config import ConfigError
-from .filters import KINDS
+from .filters import KINDS, Filters
+from .homecountry import choices as country_choices
 from .package import Package
 from .rounds import ROUNDS, length_of
 from .score import (
@@ -1066,7 +1067,13 @@ class App:
         scoring = raw.get("scoring") or {}
         talk = raw.get("chat") if isinstance(raw.get("chat"), dict) else {}
         applicant = raw.get("applicant") if isinstance(raw.get("applicant"), dict) else {}
+        try:  # the currency min_salary is in (filters.pay_currency): a filter the file refuses says USD
+            pay_currency = Filters.from_dict(raw.get("filters") or {}).pay_currency
+        except (TypeError, ValueError):
+            pay_currency = "USD"
         return {"path": str(self.path), "exists": self.path.is_file(), "version": __version__,
+                # the countries remote_country can name, and the currency the pay filter is in (homecountry.py)
+                "countries": country_choices(), "pay_currency": pay_currency,
                 "file_version": self._file_version(),
                 "companies": companies, "filters": raw.get("filters") or {}, "keywords": raw.get("keywords") or {},
                 # the title and text filters in words (plainrules.py): Settings, the Filters dialog, first run

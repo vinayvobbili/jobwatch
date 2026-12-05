@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import functools
 import re
 from dataclasses import dataclass, field
 
-from . import returnship, sources, titlematch
+from . import homecountry, money, returnship, sources, titlematch
 from .dupes import companies, company_key
 from .models import Job
 from .text import (
@@ -68,7 +69,9 @@ class Filters:
     # patterns: Today's Companies list hides one in a click.
     exclude_companies: list[str] = field(default_factory=list)
     locations: list[str] = field(default_factory=list)       # "remote", or text to find in a location (none: anywhere)
-    remote_country: str = "US"                               # where a remote job must be open: "US" or "any"
+    # Where a remote job must be open: "US", "any", or another country or region by name or code ("Canada", "UK",
+    # "IN", "EU"): see homecountry.py.
+    remote_country: str = "US"
     # The US state the person lives in ("CO" or "Colorado"): a remote job open only in some states is left
     # out unless it's one of them. Empty: any US remote job passes.
     home_state: str = ""
@@ -81,6 +84,11 @@ class Filters:
     known_offices: list[str] = field(default_factory=list)
     min_salary: int | None = None                           # a listed range must reach this; unlisted pay passes
     require_salary: bool = False                             # reject jobs that don't list pay
+    # The currency min_salary is in ("EUR"); empty: remote_country's own (CAD for Canada), USD for the US or any.
+    currency: str = ""
+    # Your own exchange rates, used instead of the bundled ones: what one unit of a currency is worth in yours
+    # ({"EUR": 1.6} with CAD as yours). See money.py.
+    fx_rates: dict[str, float] = field(default_factory=dict)
     # Hide jobs posted longer ago than this, among the ones jobwatch can't tell are still up (added by hand, from an
     # alert's link, HN posts): a job on a company's board is open while it shows (kept_open).
     max_age_days: int | None = None
@@ -142,6 +150,20 @@ class Filters:
                 raise ValueError(f"filters.home_state: {self.home_state!r} isn't a US state "
                                  "(e.g. CO or Colorado)")
             self.home_state = code
+        homecountry.parse(self.remote_country)  # refused here when it names no country
+        if self.currency:
+            if not money.is_code(self.currency):
+                raise ValueError(f"filters.currency: {self.currency!r} isn't a currency code (e.g. EUR, GBP, INR)")
+            self.currency = self.currency.strip().upper()
+        if not isinstance(self.fx_rates or {}, dict):
+            raise ValueError("filters.fx_rates maps a currency to what one of it is worth in yours, e.g. {EUR: 1.6}")
+        rates = {}
+        for code, rate in (self.fx_rates or {}).items():
+            if not money.is_code(code) or isinstance(rate, bool) or not isinstance(rate, (int, float)) or rate <= 0:
+                raise ValueError(f"filters.fx_rates: {code!r}: {rate!r} isn't a currency code and a rate above 0 "
+                                 "(e.g. EUR: 1.6)")
+            rates[code.strip().upper()] = float(rate)
+        self.fx_rates = rates
         try:
             fit = int(self.min_fit or 0)
         except (TypeError, ValueError):
@@ -149,6 +171,21 @@ class Filters:
         if not 0 <= fit <= 100:
             raise ValueError(f"filters.min_fit: {self.min_fit!r} isn't a fit score from 0 to 100")
         self.min_fit = fit
+
+    @property
+    def country(self) -> str:
+        """remote_country as the place rules read it: "US", "any", or a country's name ("canada"): homecountry.parse."""
+        return _country(self.remote_country)
+
+    @property
+    def pay_currency(self) -> str:
+        """The currency min_salary is in: `currency`, else the country's own, else USD."""
+        return self.currency or money.country_currency(self.country)
+
+
+@functools.cache
+def _country(value: str) -> str:
+    return homecountry.parse(value)
 
 
 def _any(patterns: list[str], text: str) -> str | None:
@@ -173,7 +210,10 @@ def _any_text(patterns: list[str], text: str) -> str | None:
 
 
 def _remote_ok(job: Job, country: str) -> bool:
-    anywhere = country.lower() == "any"
+    home = _country(country)
+    if home not in (homecountry.US, homecountry.ANY):
+        return _remote_ok_in(job, home)
+    anywhere = home == homecountry.ANY
     others = [loc for loc in job.locations if not is_remote(loc)]
     remote_places = [loc for loc in job.locations if is_remote(loc)]
     # A bare "Remote" takes its country from the posting's other places: "India; Remote" is remote in India, and
@@ -196,6 +236,34 @@ def _remote_ok(job: Job, country: str) -> bool:
 def _in_the_us(job: Job) -> bool:
     """A job placed in the US, by one of its places or the posting's own country; or one with no place given."""
     return not job.locations or any(in_us(loc) for loc in job.locations) or in_us(job.country or "")
+
+
+def _remote_ok_in(job: Job, home: str) -> bool:
+    """_remote_ok for a person in another country than the US (homecountry.parse's name for it): a remote place in
+    it (or a region it's in, or worldwide) is theirs; a bare "Remote", or the board's remote flag, takes its country
+    from the posting's other places, and passes unless every one of them is elsewhere (or there are none to go
+    by). "Remote - US" is not theirs."""
+    remote_places = [loc for loc in job.locations if is_remote(loc)]
+    found = [homecountry.where(loc, home) for loc in remote_places]
+    if "here" in found:
+        return True
+    flagged = bool(job.remote) or remote_title(job.listed_title)
+    if "unknown" not in found and not (flagged and not remote_places):
+        return False  # remote only elsewhere ("Remote - US"), or not remote at all
+    around = [homecountry.where(loc, home) for loc in job.locations if not is_remote(loc)]
+    around += [homecountry.where(job.country, home)] if job.country else []
+    return "here" in around or "elsewhere" not in around
+
+
+def _in_home(job: Job, f: Filters) -> bool:
+    """A job placed in the person's country (_in_the_us for the US, every job for "any"); for another country, one
+    with a place there or none placed elsewhere."""
+    if f.country == homecountry.ANY:
+        return True
+    if f.country == homecountry.US:
+        return _in_the_us(job)
+    found = [homecountry.where(p, f.country) for p in [*job.locations, job.country or ""] if p]
+    return "here" in found or "elsewhere" not in found
 
 
 def remote_states(job: Job) -> list[str]:
@@ -323,11 +391,12 @@ def place_rejection(job: Job, f: Filters) -> str | None:
 
 
 def _office_company(job: Job, f: Filters) -> str | None:
-    """The name in nearby_offices the job's company goes by, when the job is in the person's country (the US,
-    unless remote_country is "any"): a recruiter may move a role to another office, rarely to another country."""
+    """The name in nearby_offices the job's company goes by, when the job is in the person's country (remote_country:
+    the US by default; any country for "any"): a recruiter may move a role to another office, rarely to another
+    country."""
     if not (name := excluded_company(job, f.nearby_offices)):
         return None
-    return name if f.remote_country.lower() == "any" or _in_the_us(job) else None
+    return name if _in_home(job, f) else None
 
 
 def office_nearby(job: Job, f: Filters) -> str | None:
@@ -343,8 +412,7 @@ def remote_offered(job: Job, f: Filters) -> str | None:
     says to ask about it. None otherwise."""
     if not any(w.lower() == "remote" for w in f.locations) or not place_rejection(job, f):
         return None
-    here = f.remote_country.lower() == "any" or _in_the_us(job)
-    return remote_offer(job.description) if here else None
+    return remote_offer(job.description) if _in_home(job, f) else None
 
 
 def onsite_elsewhere(job: Job, f: Filters) -> str | None:
@@ -441,6 +509,31 @@ def kept_open(job: Job) -> bool:
     return bool(src) and not src.many_companies
 
 
+# How far under the floor a pay converted at a bundled rate must be to hide its job: a rate of one day drifts, and a
+# job is never hidden on a comparison that drift could turn. A rate of your own (filters.fx_rates) is taken as given.
+FX_MARGIN = 0.10
+
+
+def pay_below(job: Job, f: Filters) -> str | None:
+    """Why the job's listed pay is under min_salary ("pay $120K–$160K"; in another currency, "pay €60K–€70K, about
+    $70K–$82K"), or None when it reaches it, lists none, or can't be compared: a posting in another currency is
+    converted (money.convert) and, at a bundled rate, hidden only when more than FX_MARGIN under; with no rate for
+    its currency it is never hidden. A posting with no currency is in US dollars, as jobwatch has always read it."""
+    if not f.min_salary or job.salary_min is None:
+        return None
+    top, mine, theirs = job.salary_max or job.salary_min, f.pay_currency, (job.currency or "USD").upper()
+    if theirs == mine:
+        return f"pay {job.pay()}" if top < f.min_salary else None
+    if not (got := money.convert(top, theirs, mine, f.fx_rates)):
+        return None
+    value, own = got
+    if value * (1 if own else 1 + FX_MARGIN) >= f.min_salary:
+        return None
+    low = money.convert(job.salary_min, theirs, mine, f.fx_rates)[0] if job.salary_min else 0
+    about = money.pay_span(low, value, mine)
+    return f"pay {job.pay()}, about {about}"
+
+
 def rejection(job: Job, f: Filters, fit: dict | None = None, client: bool = True,
               first_seen: str | None = None) -> tuple[str, str] | None:
     """(which filter, why) for a job that fails the filters, or None if it passes. client=False leaves out the
@@ -470,8 +563,8 @@ def rejection(job: Job, f: Filters, fit: dict | None = None, client: bool = True
     if job.salary_min is None:
         if f.require_salary:
             return "pay", "pay not listed"
-    elif f.min_salary and (job.salary_max or job.salary_min) < f.min_salary:
-        return "pay", f"pay {job.pay()}"
+    elif f.min_salary and (why := pay_below(job, f)):
+        return "pay", why
     if f.max_age_days is not None and not kept_open(job) and (age := job.least_age_days(first_seen)) is not None \
             and age > f.max_age_days:
         return "age", f"posted {age} days ago" if job.posted else \

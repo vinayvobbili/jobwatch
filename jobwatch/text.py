@@ -7,6 +7,7 @@ import html
 import re
 from html.parser import HTMLParser
 
+from . import money
 from .countries import countries_in
 
 _BLOCK = {"p", "div", "br", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "tr", "section", "article"}
@@ -209,15 +210,15 @@ RATE_UNITS = {"hour": "hr", "day": "day", "week": "wk", "month": "mo"}  # a rate
 
 
 def pay_label(low: int, high: int, per: str = "", currency: str = "") -> str:
-    """A yearly pay range as the page shows it: "$150K–$196K". One that came from a rate says so, with the rate
-    first: "$40–$80/hr, about $83K–$166K a year". A posting with only a top (low 0) reads "up to $415K"."""
-    cur = "" if currency in ("", "USD") else f" {currency}"
-    year = (f"up to ${high / 1000:.0f}K{cur}" if not low else
-            f"${low / 1000:.0f}K–${high / 1000:.0f}K{cur}" if high != low else f"${low / 1000:.0f}K{cur}")
+    """A yearly pay range as the page shows it: "$150K–$196K", in its own currency's sign ("€80K–€95K", "₹25L–₹30L";
+    another dollar keeps its code after: "$150K–$196K CAD"). One that came from a rate says so, with the rate first:
+    "$40–$80/hr, about $83K–$166K a year". A posting with only a top (low 0) reads "up to $415K"."""
+    cur = currency or "USD"
+    year = money.pay_span(low, high, cur)
     if per not in RATE_UNITS or not low:
         return year
     lo, hi = (f"{x / PER_YEAR[per]:,.2f}".removesuffix(".00") for x in (low, high))
-    return f"${lo}{f'–${hi}' if hi != lo else ''}/{RATE_UNITS[per]}, about {year} a year"
+    return f"{money.span([lo, hi] if hi != lo else [lo], cur, code=False)}/{RATE_UNITS[per]}, about {year} a year"
 
 
 STATES = {

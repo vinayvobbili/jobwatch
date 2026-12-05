@@ -266,10 +266,12 @@ def set_search(
         "Where the person will work: \"remote\" and/or towns or states as postings write them, e.g. "
         "[\"remote\", \"Portland\"]. Replaces the list; [] means anywhere; omit to leave it."))] = None,
     remote_country: Annotated[str | None, Field(description=(
-        "Where a remote job must be open: \"US\" (the default) or \"any\". Omit to leave it."))] = None,
+        "Where a remote job must be open: \"US\" (the default), \"any\", or the country the person lives in, by "
+        "name or code (\"Canada\", \"UK\", \"IN\", \"EU\"). Omit to leave it."))] = None,
     min_salary: Annotated[int | None, Field(ge=0, description=(
-        "The least pay a year (an hourly rate times 2080); jobs that list no pay still pass. 0 means any pay; omit "
-        "to leave it."))] = None,
+        "The least pay a year (an hourly rate times 2080), in the currency of remote_country's country (USD for "
+        "the US or any, CAD for Canada, EUR for Germany...); a posting in another currency is converted at an "
+        "approximate rate. Jobs that list no pay still pass. 0 means any pay; omit to leave it."))] = None,
     keywords: Annotated[list[str] | None, Field(description=(
         "Skills, licenses or topics that rank a job higher, e.g. [\"ICU\", \"BLS\", \"charting\"]. Replaces the "
         "list; [] clears it; omit to leave it."))] = None,

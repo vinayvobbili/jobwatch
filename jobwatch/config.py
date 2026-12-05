@@ -1993,7 +1993,8 @@ filters:
   # exclude_text: ["red team|offensive security"]  # regexes on the posting's text; a match rejects the job
   # exclude_companies: ["Initech"]             # companies whose jobs you never want: not shown, scored or in digests
   locations: ["remote", "New York"]            # "remote" = remote in remote_country; other text is matched
-  remote_country: US                           # or "any"
+  remote_country: US                           # or "any", or your country: Canada, UK, IN, DE... (pay is then in
+                                               # its currency: CAD, GBP, INR, EUR...; or set currency: EUR)
   # home_state: NY                             # leave out remote jobs open only in other states
   # nearby_offices: ["Initech"]                # companies with an office near you: their jobs anywhere show, to
   #                                            # ask the recruiter about that office (`jobwatch offices` finds them)
