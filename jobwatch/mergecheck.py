@@ -204,21 +204,47 @@ def _content(row: dict) -> str:
     return json.dumps(row, sort_keys=True, default=str)
 
 
+def _took_over(before: State, after: State, key: str) -> str | None:
+    """The key of an entry folded into the job at `key` whose tracking that job now has, or None."""
+    return next((old for old in after.merged if old != key and old in before.jobs and before.acted(old)
+                 and after.survivor(old) == key
+                 and all(before.jobs[old][k] == after.jobs[key][k] for k in TRACKING)), None)
+
+
+def _dropped(table: str, rows: list[dict]) -> str:
+    """The rows of a table that a merge dropped, said so they can be put back: a place set by hand in full."""
+    if table != "place_by_hand":
+        return ""
+    return " (" + "; ".join(f"places {r.get('locations')}, remote {r.get('remote')}, set {r.get('set_at')}"
+                            for r in rows) + ")"
+
+
 def losses(before: State, after: State, key: str) -> list[str]:
-    """What the job at `key` before has that its job after (the same, or the one it was merged into) doesn't."""
+    """What the job at `key` before has that its job after (the same, or the one it was merged into) doesn't. A line
+    starting "info:" is no loss of yours."""
     to = after.survivor(key)
     if to is None:
         return ["the job is gone and no merged key leads to another"]
     was, now = before.jobs[key], after.jobs[to]
     out = []
-    if before.acted(key):
-        out += [f"{k}: {was[k]!r} before, {now[k]!r} after" for k in TRACKING if was[k] != now[k]]
+    if before.acted(key) and (changed := [k for k in TRACKING if was[k] != now[k]]):
+        if to == key and (old := _took_over(before, after, key)):
+            out.append(f"info: was {was['status']}; now has the tracking of {old}, merged into it")
+        else:
+            out += [f"{k}: {was[k]!r} before, {now[k]!r} after" for k in changed]
     if was["note"] and was["note"] not in (now["note"] or ""):
         out.append("its note is not in the note after")
     for table in KEPT:
-        have = Counter(map(_content, after.rows.get(table, {}).get(to, [])))
-        if missing := Counter(map(_content, before.rows.get(table, {}).get(key, []))) - have:
-            out.append(f"{table}: {sum(missing.values())} row(s) missing or changed")
+        have = after.rows.get(table, {}).get(to, [])
+        mine = before.rows.get(table, {}).get(key, [])
+        left = Counter(map(_content, mine)) - Counter(map(_content, have))
+        if not left:
+            continue
+        if table == "story_evidence" and have:  # a cached check of your stories against the posting: one a job
+            out.append("info: story_evidence: the surviving job's own cached check stands")
+            continue
+        gone = [r for r in mine if _content(r) in left]
+        out.append(f"{table}: {len(gone)} row(s) missing or changed{_dropped(table, gone)}")
     scores = {r["resume"]: r["scored_at"] for r in after.rows.get("scores", {}).get(to, [])}
     if gone := [r for r in before.rows.get("scores", {}).get(key, []) if scores.get(r["resume"], "") < r["scored_at"]]:
         out.append(f"scores: {len(gone)} missing")
@@ -295,8 +321,10 @@ def compare(before: State, after: State, companies: tuple[str, ...] = ()) -> tup
                "tracking of the entry folded in)")
     out += [f"  {k}: {before.jobs[k]['status']} -> {after.jobs[k]['status']}"
             f"{'' if k in set(map(after.survivor, moved)) else '  (NOT a merge survivor)'}" for k in changed]
-    out.append(f"links no longer on the surviving job: {len(info)}")
-    out += [f"  {k}: {'; '.join(v)}" for k, v in list(info.items())[:30]]
+    kinds = Counter("took a merged entry's tracking" if "tracking" in f else "cached story check dropped"
+                    if "story_evidence" in f else "link" for found in info.values() for f in found)
+    out.append(f"notes that lose nothing of yours: {len(info)} job(s): {dict(kinds)}")
+    out += [f"  {k}: {'; '.join(v)}" for k, v in info.items() if any("link" in f or "tracking" in f for f in v)]
     out += ["", "tracked jobs that were merged:"]
     for key in moved:
         out += _show(before, after, key)

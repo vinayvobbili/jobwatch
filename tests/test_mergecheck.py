@@ -44,7 +44,20 @@ def test_a_merge_that_keeps_everything_compares_clean(applied, tmp_path, capsys)
         boardmerge.apply(cfg, store, match)
     assert mergecheck.main(["compare", str(archive), str(cfg.state.parent), "--into", str(tmp_path),
                             "--company", "umbrella"]) == 0
-    assert "jobs that lost something: 0" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "jobs that lost something: 0" in said
+    assert f"was new; now has the tracking of {MINE.key}" not in said  # an unseen posting had nothing to lose
+
+
+def test_a_posting_you_had_skipped_takes_your_applications_tracking_without_counting_as_lost(applied, tmp_path):
+    cfg, store = applied
+    store.set_status([BOARD.key], "skipped")
+    before = mergecheck.State(mergecheck.unpack(backup.backup(cfg, tmp_path / "kept")[0], tmp_path))
+    for match in boardmerge.plan(cfg, store).matches:
+        boardmerge.apply(cfg, store, match)
+    text, lost = mergecheck.compare(before, mergecheck.State(cfg.state.parent))
+    assert lost == 0
+    assert f"was skipped; now has the tracking of {MINE.key}" in text
 
 
 def test_a_lost_round_file_and_orphaned_letter_are_reported(applied, tmp_path):
