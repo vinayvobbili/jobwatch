@@ -109,13 +109,13 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   moment after you leave, or at once on Esc. It comes out by itself, briefly, only for news: a list just cleared,
   new jobs a check found, or a save done or failed. The line comes from what that tab already shows, so it asks for
   nothing more, changes when the page does, and moves nothing as it comes and goes. With reduced motion, Pip stands
-  still and the bubble simply shows and hides. For a quieter page, **Settings → Today & display → Mascot → Hide** (or
+  still and the bubble simply shows and hides. For a quieter page, **Settings → UI → Mascot → Hide** (or
   `display: {mascot: false}` in the watchlist) takes it away everywhere, the browser extension's panel and options page
   included (its toolbar icon stays).
 - **Click Pip** (or focus it and press Enter) for a trick with a cheerful line, and a soft chirp, coo or trill that
   goes with it. Quick clicks go from a giggle to dizzy to "back to work", and one new sound cuts the last, so they
   never pile up. The sounds are made in your browser as they play (no files, nothing fetched), and only ever on a
-  click or key press on Pip. The small speaker in Pip's bubble, or **Settings → Today & display → Mascot sounds**,
+  click or key press on Pip. The small speaker in Pip's bubble, or **Settings → UI → Mascot sounds**,
   mutes them (remembered in that browser); a hidden mascot makes no sound.
 - **The morning brief:** **Play brief** on Today reads about 45 seconds of what matters: today's interviews and
   calls (or the next one in the week ahead), the follow-ups due, the best new matches of the last day and how many
@@ -203,9 +203,12 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   computer for the drafts, and what the ledger says an ending API credit has spent against its caps); your resume,
   where fit scores run, their model and the [prompt that scores fit](fit-scores.md#the-fit-score-prompt); your LinkedIn connections; the [chat](chat.md)'s model,
   reply length and instructions; [expected pay](watchlist.md); [job-alert emails](applying.md#job-alert-emails) from
-  a mailbox; [Companies to watch](applying.md#companies-to-watch) and [Skills to build](skills.md); and the
-  page's theme (system, light or dark), width (standard, wide or full, for a big monitor), **Mascot** (Show or
-  Hide Pip) and **Mascot sounds** (On or Off). Each setting
+  a mailbox; [Companies to watch](applying.md#companies-to-watch) and [Skills to build](skills.md); and, on the
+  **UI** tab, how the page looks: theme (system, light or dark), width (standard, wide or full, for a big monitor),
+  **Mascot** (Show or Hide Pip), **Mascot sounds** (On or Off), **Gloss** (the shine on buttons and cards),
+  **Animations** (Off for a still page; your computer's reduce-motion setting stills it either way) and **Loading
+  tips** (the rotating tips on loading panels). These change the page at once and are saved right away
+  (`display: {gloss: false, animations: false, tips: false}` in the watchlist). Each setting
   says in a line what it does, a blank one shows its default, and a bad value is refused with why, leaving
   the file as it was.
 - **About this tab:** every tab has a small **i** at the top right of the page. It opens a large dialog that says,

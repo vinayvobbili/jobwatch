@@ -1078,6 +1078,9 @@ class Config:
     company_view: str = "matches"  # display.company: which open roles a company's page lists (COMPANY_VIEWS)
     story_fit: bool = False    # display.story_fit: count your stories' evidence toward the fit minimum (storyfit.py)
     mascot: bool = True        # display.mascot: Pip at the top right of tabs and on empty pages (false: a quiet page)
+    gloss: bool = True         # display.gloss: the shine on buttons, chips, tiles and cards (false: flat surfaces)
+    animations: bool = True    # display.animations: motion on the page (false: still; reduced motion is always still)
+    tips: bool = True          # display.tips: the rotating tips on loading panels (false: the bar and seconds only)
     pace: Pace = field(default_factory=Pace)
     calendar: Calendar = field(default_factory=Calendar)
     morning: Morning = field(default_factory=Morning)
@@ -1406,6 +1409,10 @@ SETTINGS = ("companies", "filters", "staffing_firms", "not_staffing_firms", "key
 TIMELINES = ("week", "month", "quarter", "any")  # this week, this month, the next few months, no rush
 THEMES = ("system", "light", "dark")          # the page's colors; system follows the computer's setting
 WIDTHS = ("standard", "wide", "full")         # how wide the page grows on a big monitor
+# The page's look (Settings → UI), each on by default: display.<name>, true or false, and what it turns on.
+# display.mascot is the one the Chrome extension reads too (/ext/ping's look).
+LOOK = {"mascot": "Pip, the page's mascot", "gloss": "the shine on buttons, chips and cards",
+        "animations": "motion on the page", "tips": "the rotating tips on loading panels"}
 # A company's page lists the open roles you haven't acted on that pass every filter Today uses (matches), or all
 # of them (all). Postings you queued, applied to or skipped are listed either way.
 COMPANY_VIEWS = ("matches", "all")
@@ -1735,9 +1742,10 @@ def load(explicit: str | Path | None = None) -> Config:
     if not isinstance(story_fit, bool):
         raise ConfigError(f"{path}: display.story_fit is true (count your stories toward must-haves and the fit "
                           f"minimum) or false, got {story_fit!r}")
-    mascot = display.get("mascot", True)
-    if not isinstance(mascot, bool):
-        raise ConfigError(f"{path}: display.mascot is true (Pip, the page's mascot) or false, got {mascot!r}")
+    look = {k: display.get(k, True) for k in LOOK}  # each on unless set to false
+    for k, v in look.items():
+        if not isinstance(v, bool):
+            raise ConfigError(f"{path}: display.{k} is true ({LOOK[k]}) or false, got {v!r}")
     company_view = str(display.get("company", "matches"))
     if company_view not in COMPANY_VIEWS:
         raise ConfigError(f"{path}: display.company must be one of {', '.join(COMPANY_VIEWS)}, got {company_view!r}")
@@ -1802,7 +1810,7 @@ def load(explicit: str | Path | None = None) -> Config:
         incoming=_incoming(raw.get("incoming"), path),
         theme=theme, width=width, today=today, today_fit=today_fit, today_pay=today_pay,
         today_posted=today_posted, age_decay=_age_decay(display.get("age_decay"), path), company_view=company_view,
-        story_fit=story_fit, mascot=mascot,
+        story_fit=story_fit, **look,
         pace=_pace(raw.get("pace"), path), calendar=_calendar(raw.get("calendar"), path),
         morning=_morning(raw.get("morning"), path),
         quiet=_quiet(raw.get("quiet"), path), apply_next=_apply_next(raw.get("apply_next"), path),
@@ -1828,8 +1836,8 @@ def defaults() -> dict:
                      if k not in ("backend", "prompt", "keychain", "key_command")},
             "learning": {"timeline": "quarter", "jobs": Config.learn_jobs},
             "display": {"theme": "system", "width": "standard", "today": Config.today, "company": "matches",
-                        "story_fit": False, "mascot": Config.mascot, "today_defaults": {"posted": Config.today_posted},
-                        "age_decay": asdict(AgeDecay())},
+                        "story_fit": False, **dict.fromkeys(LOOK, True),
+                        "today_defaults": {"posted": Config.today_posted}, "age_decay": asdict(AgeDecay())},
             "pace": asdict(Pace()),
             "autoread": asdict(AutoRead()),
             "calendar": asdict(Calendar()),
@@ -1905,6 +1913,9 @@ filters:
 #   today_defaults: {fit: 80, pay: 250000}   # the Fit score and Top pay chips Today opens on (0: Any)
 #   story_fit: true      # count your stories (`jobwatch scores --story-check --apply`) toward the fit minimum
 #   mascot: false        # a quiet page: no Pip, the little bird at the top right of each tab and on empty pages
+#   gloss: false         # flat surfaces: no shine on buttons, chips, tiles and cards
+#   animations: false    # a still page (your computer's reduce-motion setting stills it anyway)
+#   tips: false          # loading panels show the bar and seconds, without the rotating tips
 
 # How many applications to send a day: a few good ones beat a burst. Today and the queue say how many went
 # out today. Nothing is ever blocked. daily: 0 turns it off (when looking for work is your full-time job).

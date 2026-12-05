@@ -155,8 +155,8 @@ def test_the_speaker_in_the_bubble_mutes_pip_and_it_is_remembered(opened):
 
 def test_settings_mute_it_beside_the_mascot_setting(opened):
     page = opened("settings")
-    page.locator("#set-tab-today").click()
-    field = page.locator("#set-display .sounds-ctl")
+    page.locator("#set-tab-ui").click()
+    field = page.locator("#set-ui .sounds-ctl")
     expect(field).to_be_visible()
     expect(field.locator("button.on")).to_have_text("On")
     field.get_by_role("button", name="Off").click()

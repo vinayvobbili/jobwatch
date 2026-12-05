@@ -3922,6 +3922,23 @@ ol.vr-ops li::before { content: counter(op); position: absolute; left: 10px; top
   @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: auto; scrollbar-color: var(--sb-solid-thumb) var(--sb-solid-track); } }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* Settings → UI: the look each user picks (applyDisplay sets data-gloss, data-animations and data-tips on <html>;
+   data-mascot is with Pip's rules). Gloss off: the highlights, sheens and sweep go, the shadows and the fills' shade (their
+   text contrast) stay. Animations off: as still as reduced motion. Tips off: the loading panel keeps its bar and seconds. */
+:root[data-gloss="off"] {
+  --gloss-edge: 0 0 transparent; --gloss-edge-panel: 0 0 transparent; --gloss-sheen: none; --gloss-sheen-panel: none;
+  --gloss-sheen-chip: none; --gloss-fill: linear-gradient(var(--gloss-shade), var(--gloss-shade)); --gloss-sweep: none;
+  --sb-sheen: none; --sb-sheen-h: none;
+}
+:root[data-gloss="off"] .pip-say { --pip-gloss: none; }
+:root[data-gloss="off"] :is(button.btn, a.btn, button.primary, .stat:not(.lead))::after { display: none; }
+:root[data-animations="off"] *, :root[data-animations="off"] *::before, :root[data-animations="off"] *::after { animation: none !important; transition: none !important; }
+:root[data-animations="off"] { scroll-behavior: auto; }
+:root[data-animations="off"] .skel::after { display: none; }
+:root[data-animations="off"] .wait-screen.indet .wait-fill { width: 100%; opacity: .5; }
+:root[data-tips="off"] .wait-tip { display: none; }
+:root[data-tips="off"] .wait-bar { margin-top: 0; }
 @media (max-width: 760px) {
   .bar { flex-wrap: wrap; padding: 10px 16px; } main { padding: 20px 16px 60px; }
   .hero { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr; }
@@ -4054,18 +4071,25 @@ const TOKEN = "__JOBWATCH_TOKEN__";
 // See docs/guide/prod-and-dev.md.
 const ROLE = "__JOBWATCH_ROLE__";
 
-// Theme and page width from the watchlist's display settings. The last ones used are kept in this browser too,
-// so the page opens in the right colors before the settings arrive.
-const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+// Theme, page width and the look (Settings → UI) from the watchlist's display settings. The last ones used are kept
+// in this browser too, so the page opens in the right colors before the settings arrive. Each look setting (LOOK) is
+// on unless set to false, and lands on <html> as data-<name>="on" or "off" for the CSS: mascot off hides Pip and its
+// bubbles, gloss off flattens the shine, animations off stills the page, tips off drops the loading panels' tips.
+const darkQuery = matchMedia("(prefers-color-scheme: dark)"), stillQuery = matchMedia("(prefers-reduced-motion: reduce)");
+const LOOK = ["mascot", "gloss", "animations", "tips"];
+// Whether the page stays still: the computer's reduced-motion setting, or Animations off in Settings → UI.
+let REDUCED = stillQuery.matches;
 function applyDisplay(d) {
-  const theme = (d && d.theme) || "system", width = (d && d.width) || "standard", pip = !(d && d.mascot === false);
+  const theme = (d && d.theme) || "system", width = (d && d.width) || "standard";
+  const look = Object.fromEntries(LOOK.map(k => [k, !(d && d[k] === false)]));
   document.documentElement.dataset.theme = theme === "system" ? (darkQuery.matches ? "dark" : "light") : theme;
   document.documentElement.dataset.width = width;
-  document.documentElement.dataset.mascot = pip ? "on" : "off";  // (off: the CSS hides Pip and its bubbles)
-  remember("display", JSON.stringify({ theme, width, mascot: pip }));
+  for (const k of LOOK) document.documentElement.dataset[k] = look[k] ? "on" : "off";
+  REDUCED = stillQuery.matches || !look.animations;
+  remember("display", JSON.stringify({ theme, width, ...look }));
 }
 function lastDisplay() { try { return JSON.parse(remembered("display", "{}")); } catch { return {}; } }
-darkQuery.addEventListener("change", () => applyDisplay((settings && settings.display) || lastDisplay()));
+for (const q of [darkQuery, stillQuery]) q.addEventListener("change", () => applyDisplay((settings && settings.display) || lastDisplay()));
 applyDisplay(lastDisplay());
 const main = document.getElementById("main");
 let tab = "today";
@@ -4672,7 +4696,7 @@ const PIP_ACTS = {
   party: { ...PIP_JOY, art: PIP_JOY.art + PIP_PARTY_HAT, bits: ["confetti", 30] },
 };
 const pipTricks = { last: null, line: "", at: -Infinity, streak: 0, live: null };  // live: the act on show
-const pipStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const pipStill = () => REDUCED;
 // Pip as a button: mascot() inside, the same size, with a hover tilt and eyes that look at the pointer.
 function pipButton(mood, width, box) {
   const b = h("button", { class: "pip-btn", type: "button", "aria-label": "Pip, the mascot: press for a trick",
@@ -5795,7 +5819,6 @@ function toast(text, undo, tone, label = "Undo", ms = 6000) {
 
 // -- delight: small celebrations for real progress. All of it stays still under "reduce motion".
 
-const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CONFETTI = ["#5a5cf2", "#a24af0", "#10b981", "#f59e0b", "#3b82f6", "#ec4899", "#22d3ee"];
 
 // Paper confetti from an element (or the top of the screen), drawn on a throwaway canvas.
@@ -5968,7 +5991,7 @@ function originLine(job) {
     icon("clock", 12), `Ingested ${/^\d{4}-\d{2}-\d{2}$/.test(job.ingested) ? when : ago(job.ingested)}`) : null);
 }
 // "a", "a and b", "a, b and c".
-function listed(items) { return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`; }
+function listed(items, word = "and") { return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${word} ${items.at(-1)}`; }
 
 // A job whose board's hosted job pages are offline: where to apply instead (the server's link_note).
 function linkNote(job) {
@@ -8584,7 +8607,12 @@ function todayCard(job, canScore, i) {
 // Undo; nothing is applied, submitted or sent. Pip cheers along. Closing it draws Today again, without the decided ones.
 let todayOrder = null, triageLive = null;  // triageLive: the open triage's redraw, when Today's pay and advice land
 const TRIAGE_STAMP = { queued: ["bookmark", "Queued"], skipped: ["x", "Skipped"] };
-const TRIAGE_WHERE = { remote: "Remote", onsite: "On-site or hybrid" };
+// How the job can be done, as one phrase: ["remote", "onsite"] reads "Remote, on-site or hybrid".
+const TRIAGE_WHERE = { remote: ["remote"], onsite: ["on-site", "hybrid"] };
+function triageWays(where) {
+  const s = listed((where || []).flatMap(w => TRIAGE_WHERE[w] || []), "or");
+  return s && s[0].toUpperCase() + s.slice(1);
+}
 function triageButton() {
   return h("button", { class: "btn tri-open", type: "button", onclick: e => openTriage(e.currentTarget),
     title: "Go through these jobs one at a time, large: Q queues, S skips, U takes the last call back and the arrows " +
@@ -8660,7 +8688,7 @@ function openTriage(opener) {
     if (info === undefined || info === null) return h("div", { class: "skel late-skel why", "aria-hidden": "true" });
     if (info.error) return h("div", { class: "error small" }, `Couldn't read them: ${info.error}`);
     const rows = info.must.filter(r => (r.what === "Location") === where);
-    return rows.length ? rows.map(mustRow) : where ? null : h("span", { class: "muted" }, "None the posting states");
+    return rows.length ? rows.map(mustRow) : where ? null : h("span", { class: "muted" }, "The posting lists none");
   };
   const fitTile = job => {
     if (!job.fit) return h("span", { class: "muted" }, job.unscored?.text || "No fit score yet");
@@ -8675,7 +8703,7 @@ function openTriage(opener) {
       age(job.age_days) ? h("span", { class: "posted" }, age(job.age_days, job.posted_approx).replace(/^posted /, "")) : undated(job)].filter(Boolean);
     const tags = [job.status === "new" ? h("span", { class: "badge new" }, "new") : null, closedBadge(job),
       dupeBadge(job.duplicate_of), staffingBadge(job)].filter(Boolean);
-    const ways = (job.where || []).map(w => TRIAGE_WHERE[w]).filter(Boolean);
+    const ways = triageWays(job.where);
     const [ic, word] = TRIAGE_STAMP[done] || [];
     return h("article", { class: `tri-card fit-${job.fit ? fitClass(job.fit.score) : "none"}`, "data-key": job.key, "data-done": done || null },
       h("div", { class: "tri-id" }, monogram(job.company),
@@ -8689,7 +8717,7 @@ function openTriage(opener) {
       st.error && !done ? h("div", { class: "error tri-error", role: "alert" }, st.error) : null,
       h("div", { class: "tri-grid" },
         tile("pay", "dollar", "Pay", job.extraPending && !job.pay ? lateSkel("pay") : paySources(job)),
-        tile("where", "pin", "Where", ways.length ? h("div", { class: "tri-ways" }, ways.join(" or ")) : null,
+        tile("where", "pin", "Where", ways ? h("div", { class: "tri-ways" }, ways) : null,
           job.locations.length ? h("div", {}, job.locations.slice(0, 4).join(" · ") + (job.locations.length > 4 ? ` +${job.locations.length - 4} more` : "")) : null,
           musts(info, true)),
         tile("fit", "target", "Fit and gaps", fitTile(job)),
@@ -12835,6 +12863,7 @@ function remember(key, value) {
 const SET_GROUPS = [
   { id: "search", label: "Your search", cards: ["goals", "companies", "filters", "keywords"] },
   { id: "today", label: "Today & display", cards: ["today", "display"] },
+  { id: "ui", label: "UI", cards: ["ui"] },
   { id: "ai", label: "AI & fit scores", cards: ["writers", "resume", "stale", "providers", "prompts", "chat"] },
   { id: "people", label: "People & pay", cards: ["people", "pay"] },
   { id: "alerts", label: "Alerts & skills", cards: ["alerts", "incoming", "suggestions", "skills"] },
@@ -14068,7 +14097,7 @@ const SET_LOOK = {
   chat: ["send", 30, "Ask jobwatch"], pay: ["dollar", -60, "Expected pay"], alerts: ["inbox", 10, "Job-alert emails"],
   incoming: ["inbox", 80, "Texts, WhatsApp, Gmail and LinkedIn"],
   suggestions: ["plus", -10, "Companies worth watching"], skills: ["arrow", 55, "What to learn next"],
-  display: ["refresh", -40, "Theme, width and files"],
+  display: ["refresh", -40, "Company pages, stories and files"], ui: ["sparkle", -90, "How the page looks and moves"],
   applicant: ["users", 70, "Your details for application forms"],
   extension: ["send", -70, "Fill application forms from jobwatch"],
 };
@@ -14445,34 +14474,53 @@ function goalsCard(s) {
   return el;
 }
 
-// Theme and page width: they change the page at once and are saved right away, apart from "Save settings".
-// Where the history and cache are kept is shown, not edited: a new path would start an empty history.
-function displayCard(s) {
-  const d = { theme: "system", width: "standard", company: "matches", ...(settings.display || {}) };
-  const msg = h("span", { class: "small muted" });
-  const set = async (k, v) => {
-    d[k] = v;
-    applyDisplay(d);
+// The display settings on the UI and Display cards change the page at once and are saved right away, apart from
+// "Save settings" (display.today is saved with the rest of Settings: what's saved now is kept). msg says how it went.
+function displaySetter(msg) {
+  return async (k, v) => {
+    const display = { ...(settings.display || {}), [k]: v };
+    applyDisplay(display);
     try {
-      // display.today is saved with the rest of Settings: keep what's saved now
-      const display = { ...(settings.display || {}), theme: d.theme, width: d.width, company: d.company,
-        ...(d.story_fit !== undefined ? { story_fit: d.story_fit } : {}), ...(d.mascot !== undefined ? { mascot: d.mascot } : {}) };
       await api("/api/settings", { display });
       settings.display = display;
       msg.textContent = "Saved."; msg.className = "small muted";
     } catch (e) { msg.textContent = e.message; msg.className = "small error"; }
   };
-  const path = (v, dflt) => h("code", { class: "path" }, v || dflt);
-  const c = h("div", { class: "card full", id: "set-display" }, setHead("display", "Display and files", null, msg),
+}
+
+// Settings → UI: how the page looks and moves, each user's own pick. Theme and width, then the look (LOOK: Pip,
+// gloss, animations, loading tips), all on by default. The computer's reduced-motion setting stills the page whatever
+// Animations says. display.mascot is the one the Chrome extension reads too (/ext/ping's look).
+function uiCard() {
+  const d = { theme: "system", width: "standard", ...(settings.display || {}) };
+  const msg = h("span", { class: "small muted" }), set = displaySetter(msg);
+  const onOff = (k, on = "On", off = "Off") => segmented([["on", on], ["off", off]], d[k] === false ? "off" : "on", v => set(k, v === "on"));
+  const c = h("div", { class: "card full", id: "set-ui" }, setHead("ui", "Look and feel", null, msg),
     h("div", { class: "fields" },
       field("Theme", segmented([["system", "System"], ["light", "Light"], ["dark", "Dark"]], d.theme, v => set("theme", v)),
         "System follows your computer. Saved at once."),
       field("Page width", segmented([["standard", "Standard"], ["wide", "Wide"], ["full", "Full"]], d.width, v => set("width", v)),
         "Wider fits more on a big monitor."),
-      field("Mascot", segmented([["show", "Show"], ["hide", "Hide"]], d.mascot === false ? "hide" : "show", v => set("mascot", v === "show")),
+      field("Mascot", onOff("mascot", "Show", "Hide"),
         "Pip, the little bird at the top right of each tab and on empty pages. Click it for a trick, or hide it for a quieter page."),
       field("Mascot sounds", soundsControl(),
         "Soft chirps and coos when you click Pip. Remembered in this browser. A hidden mascot makes no sound."),
+      field("Gloss", onOff("gloss"), "The soft shine on buttons, chips, tiles and cards. Off: flat surfaces."),
+      field("Animations", onOff("animations"), "Cards rising in, Pip's tricks, confetti and the shine sweeping a button. " +
+        "Off: a still page. " + (stillQuery.matches ? "Your computer asks for reduced motion, so the page stays still either way."
+          : "Your computer's reduce-motion setting stills it too.")),
+      field("Loading tips", onOff("tips"), "The job-hunt tips that rotate while a tab loads. Off: the bar and seconds only.")));
+  return c;
+}
+
+// Which roles a company's page lists and whether stories count: saved at once, like the UI card.
+// Where the history and cache are kept is shown, not edited: a new path would start an empty history.
+function displayCard(s) {
+  const d = { company: "matches", ...(settings.display || {}) };
+  const msg = h("span", { class: "small muted" }), set = displaySetter(msg);
+  const path = (v, dflt) => h("code", { class: "path" }, v || dflt);
+  const c = h("div", { class: "card full", id: "set-display" }, setHead("display", "Display and files", null, msg),
+    h("div", { class: "fields" },
       field("Company page", segmented([["matches", "Your matches"], ["all", "Every role"]], d.company, v => set("company", v)),
         "Which open roles a company's page lists: the ones your filters pass (place, pay, title, text), or all of them."),
       storyFitField(d, set),
@@ -17500,6 +17548,7 @@ function renderSettings() {
         field("Programs near", near, "A city, for certificate programs nearby. Blank: your first place."),
         field("Example jobs", exampleJobs, "Jobs listed with each skill."))),
     displayCard(s),
+    uiCard(),
     applicantC,
     tailorC,
     extensionC,
@@ -17538,7 +17587,7 @@ function renderSettings() {
   showGroup(wanted && wanted.tab === "settings" && wanted.sub ? wanted.sub : remembered("settings.tab", SET_GROUPS[0].id),
     { card: wanted && wanted.card });
   const dirty = e => {
-    if (e.target.closest("#set-display")) return;  // theme and width save at once
+    if (e.target.closest("#set-display, #set-ui")) return;  // these save at once
     saveMsg.textContent = "Unsaved changes"; saveMsg.className = "small unsaved";
     pipNote({ dirty: true });
   };

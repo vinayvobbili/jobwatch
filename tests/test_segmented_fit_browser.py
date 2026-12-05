@@ -105,7 +105,7 @@ def test_the_pay_control_wraps_into_even_rows_when_one_row_is_too_tight(jobs, pa
     assert pay.locator(".seg-row").count() == 1
 
 
-@pytest.mark.parametrize("tab", ["skills", "activity", "settings/today", "applied"])
+@pytest.mark.parametrize("tab", ["skills", "activity", "settings/ui", "applied"])
 def test_controls_on_the_other_tabs_fit_too(jobs, page, tab):
     for setting, width, height in [("standard", 1440, 900), ("standard", 900, 800)]:
         open_at(page, setting, width, height, "dark")

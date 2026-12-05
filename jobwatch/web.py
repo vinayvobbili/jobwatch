@@ -1195,13 +1195,12 @@ class App:
         return autofill.token(self._state())
 
     def ext_ping(self) -> dict:
-        """What the extension asks first: this jobwatch's version, what it offers, and whether Pip, the mascot, is
-        shown (display.mascot; shown when there is no watchlist yet or it can't be read)."""
-        try:
-            mascot = self._cfg().mascot
-        except Exception:  # no watchlist, or a mistake in it (a YAML one too): pairing must still test fine
-            mascot = True
-        return {"ok": True, "version": __version__, "features": list(EXT_FEATURES), "mascot": mascot}
+        """What the extension asks first: this jobwatch's version, what it offers, and the page's look (ext_look:
+        whether Pip, the mascot, is shown, and the rest of Settings → UI). `mascot` on its own is look.mascot, for
+        the extension versions that read it there."""
+        look = self.ext_look()
+        return {"ok": True, "version": __version__, "features": list(EXT_FEATURES), "mascot": look["mascot"],
+                "look": look}
 
     def get_extension(self, q) -> dict:
         """The token to paste into the extension, and the address it calls."""
@@ -1210,6 +1209,17 @@ class App:
     def post_extension_token(self, body) -> dict:
         """A new token: the extension stops working until the new one is pasted in."""
         return {"token": autofill.token(self._state(), renew=True)}
+
+    def ext_look(self) -> dict:
+        """The page's look from Settings → UI, for the extension to match ({mascot, gloss, animations, tips}, each
+        true or false): every one on when there is no watchlist yet or it doesn't load."""
+        try:
+            if self.path.is_file():
+                cfg = config.load(self.path)
+                return {k: getattr(cfg, k) for k in config.LOOK}
+        except (ConfigError, yaml.YAMLError, OSError):  # a mistake in the file: pairing must still test fine
+            pass
+        return dict.fromkeys(config.LOOK, True)
 
     def ext_context(self, url: str, company: str = "", title: str = "") -> dict:
         return self._with_store(lambda cfg, store: autofill.context(cfg, store, url, company, title))

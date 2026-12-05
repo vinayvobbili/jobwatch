@@ -427,11 +427,11 @@ def seen_pips(page):
 
 def test_settings_hides_the_mascot_and_remembers_it(opened, watchlist):
     page = opened("settings")
-    page.locator("#set-tab-today").click()
-    field = page.locator("#set-display .field").filter(has_text="Mascot")
+    page.locator("#set-tab-ui").click()
+    field = page.locator("#set-ui .field").filter(has_text="Mascot")
     expect(field.get_by_role("button", name="Show")).to_have_class(re.compile(r"\bon\b"))  # shown by default
     field.get_by_role("button", name="Hide").click()
-    expect(page.locator("#set-display")).to_contain_text("Saved.")
+    expect(page.locator("#set-ui")).to_contain_text("Saved.")
     assert page.evaluate("document.documentElement.dataset.mascot") == "off"
     assert seen_pips(page) == 0
     assert yaml.safe_load(watchlist.read_text())["display"]["mascot"] is False
@@ -454,13 +454,32 @@ def test_settings_hides_the_mascot_and_remembers_it(opened, watchlist):
     assert seen_pips(page) == 0
     go_ = page.locator('#tabs button[data-tab="settings"]')
     go_.click()
-    page.locator("#set-tab-today").click()
+    page.locator("#set-tab-ui").click()
     field.get_by_role("button", name="Show").click()
     expect(page.locator(PIP)).to_be_visible()
     page.locator(PIP).hover()
     expect(page.locator(SAY)).to_be_visible()
-    expect(page.locator("#set-display")).to_contain_text("Saved.")
+    expect(page.locator("#set-ui")).to_contain_text("Saved.")
     assert yaml.safe_load(watchlist.read_text())["display"]["mascot"] is True
+
+
+def test_settings_ui_turns_gloss_animations_and_tips_off_at_once(opened, watchlist):
+    page = opened("settings")
+    page.locator("#set-tab-ui").click()
+    for label in ("Gloss", "Animations", "Loading tips"):
+        page.locator("#set-ui .field").filter(has_text=label).get_by_role("button", name="Off").click()
+        expect(page.locator("#set-ui")).to_contain_text("Saved.")
+    html = "document.documentElement.dataset"
+    assert page.evaluate(f"[{html}.gloss, {html}.animations, {html}.tips, REDUCED]") == ["off", "off", "off", True]
+    panel = page.evaluate_handle("(() => { const w = waitScreen(null, { inline: true }); document.body.append(w.node); "
+                                 "w.node.querySelector('.wait-screen').hidden = false; return w.node; })()")
+    assert panel.evaluate("n => getComputedStyle(n.querySelector('.wait-tip')).display") == "none"
+    assert page.evaluate(RUNNING_ANIMATIONS_JS) == 0
+    display = yaml.safe_load(watchlist.read_text())["display"]
+    assert (display["gloss"], display["animations"], display["tips"]) == (False, False, False)
+    page.reload()                                                    # the browser remembers them before settings land
+    assert page.evaluate(f"[{html}.gloss, {html}.animations, {html}.tips]") == ["off", "off", "off"]
+    assert page.errors == []
 
 
 def test_the_browser_opens_quiet_before_the_settings_arrive(opened):

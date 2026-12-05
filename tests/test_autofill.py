@@ -217,6 +217,15 @@ def test_draft_says_what_to_set_up(app, monkeypatch):
         app.ext_draft({"url": FORM, "question": "Why us?"})
 
 
+def test_ping_tells_the_extension_the_pages_look(server, watchlist):
+    token = json.loads(request(server, "GET", "/api/extension", headers={"X-Jobwatch-Token": TOKEN})[1])["token"]
+    ok = {"X-Jobwatch-Extension": token}
+    assert json.loads(request(server, "GET", "/ext/ping", headers=ok)[1])["look"] == dict.fromkeys(config.LOOK, True)
+    raw = yaml.safe_load(watchlist.read_text())
+    watchlist.write_text(yaml.safe_dump({**raw, "display": {"mascot": False}}))  # Settings → UI hid Pip
+    assert json.loads(request(server, "GET", "/ext/ping", headers=ok)[1])["look"]["mascot"] is False
+
+
 def test_extension_calls_need_its_token(server, watchlist):
     status, data = request(server, "GET", "/api/extension", headers={"X-Jobwatch-Token": TOKEN})
     token = json.loads(data)["token"]
