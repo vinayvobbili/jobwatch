@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **Ask Pip comes back as you left it**: the large view is remembered too, not only where the small panel sits
+  and its size (closing it or reloading never opens it by itself). Double-clicking its header no longer sends it back
+  to the corner and forgets your place; **Back to the corner** and Home still do. The resize handle is easier to see.
 - New: **one order of AIs for Ask Pip** (`llm.order` in the watchlist; unset, nothing changes). Each question goes to
   the first that can answer, for example Claude, then agy, then the model on your computer, and each reply says who
   answered and why an earlier one didn't. Claude keeps to the API credit's dates and caps, and Ask Pip's spend now

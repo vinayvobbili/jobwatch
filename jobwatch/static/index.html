@@ -3916,11 +3916,13 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
   background: linear-gradient(var(--panel-solid), var(--panel-solid)) padding-box, var(--grad) border-box; }
 .chat-pop .chat-head { cursor: grab; touch-action: none; user-select: none; padding-left: 18px; }
 .chat-pop .chat-head:active { cursor: grabbing; }
-.chat-grip { position: absolute; left: 0; top: 0; z-index: 2; width: 22px; height: 22px; padding: 0; border: 0; background: none;
-  border-radius: 16px 6px 6px; cursor: nwse-resize; touch-action: none; }
-.chat-grip::before { content: ""; position: absolute; left: 6px; top: 6px; width: 9px; height: 9px; border: solid #fff;
-  border-width: 2px 0 0 2px; border-top-left-radius: 7px; opacity: .85; }
-.chat-grip:hover::before { opacity: 1; width: 11px; height: 11px; }
+.chat-grip { position: absolute; left: 0; top: 0; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0;
+  background: rgba(255, 255, 255, .28); box-shadow: 0 1px 4px rgba(0, 0, 0, .28); border-radius: 17px 4px 14px 4px;
+  cursor: nwse-resize; touch-action: none; }
+.chat-grip::before { content: ""; position: absolute; left: 6px; top: 6px; width: 10px; height: 10px; border: solid #fff;
+  border-width: 3px 0 0 3px; border-top-left-radius: 7px; }
+.chat-grip:hover { background: rgba(255, 255, 255, .5); }
+.chat-grip:hover::before { width: 12px; height: 12px; }
 .chat-grip:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 .chat-zoom { align-items: center; padding: 16px; }
 .chat-big { width: 86vw; height: 86vh; border-radius: 18px; box-shadow: 0 40px 100px -24px rgba(0, 0, 0, .6);
@@ -11333,7 +11335,8 @@ function chatHello() {
 // The floating "Ask" button, on every tab once the watchlist is set up, and the panel it opens. A job's details have
 // their own chat, and their backdrop covers this one. The panel is made once and then only hidden, so the conversation
 // and what's typed stay through tabs and closing. It can be dragged by its header, resized from its top left corner
-// (both kept in this browser, always on screen) and expanded into a large dialog to read in.
+// and expanded into a large dialog to read in: place, size and large or small are kept in this browser (and it is
+// always on screen).
 const chatFab = h("button", { class: "chat-fab", style: "display:none", onclick: () => homeChat(true) },
   askFace(32), h("span", { class: "no-pip" }, icon("sparkle", 18)), askName());
 chatFab.onpointerenter = chatFab.onfocus = () => { chatFab.title = askTip(); };
@@ -11401,8 +11404,10 @@ function dragChat(handle, resize) {
     addEventListener("pointermove", move); addEventListener("pointerup", done); addEventListener("pointercancel", done);
   });
 }
-function zoomChat(on) {
+// `keep`: your own choice of small or large, which the next opening goes by; closing the panel isn't one.
+function zoomChat(on, keep = true) {
   if (on === !!chatZoom) return;
+  if (keep) remember("chat.big", on ? "1" : "0");
   const { box, grow } = chatPop;
   fill(grow, icon(on ? "shrink" : "expand", 15));
   grow.title = on ? "Back to the small panel" : "Expand to a large view";
@@ -11435,7 +11440,6 @@ function makeChatPop() {
   const head = box.querySelector(".chat-head"), title = head.querySelector(".t");
   Object.assign(title, { tabIndex: 0, onkeydown: nudgeChat,
     title: "Drag to move (or use the arrow keys here; Home goes back to the corner)" });
-  head.addEventListener("dblclick", e => { if (!chatZoom && !e.target.closest("button")) setChatPlace(null); });
   dragChat(head, false);
   dragChat(grip, true);
   return pop;
@@ -11443,7 +11447,7 @@ function makeChatPop() {
 function homeChat(open) {
   if (!open) {
     if (!chatPop || chatPop.hidden) return;
-    zoomChat(false);
+    zoomChat(false, false);
     const had = chatPop.contains(document.activeElement);
     chatPop.hidden = true;
     chatFab.style.visibility = "";
@@ -11457,6 +11461,7 @@ function homeChat(open) {
   chatPop.box.rehello();
   chatPop.box.latest();
   chatPop.box.querySelector("textarea").focus();
+  zoomChat(remembered("chat.big", "0") === "1", false);
 }
 
 // -- tabs

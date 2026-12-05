@@ -111,12 +111,32 @@ def test_ask_pip_stays_across_tabs_and_its_panel_moves_and_expands(jobs, page):
     page.keyboard.press("Escape")
     expect(big).to_have_count(0)
     expect(words).to_have_value("half a question")
-    page.locator('nav [data-tab="settings"]').click()
+    grip = pop.locator(".chat-grip").bounding_box()
+    page.mouse.move(grip["x"] + 5, grip["y"] + 5)
+    page.mouse.down()
+    page.mouse.move(grip["x"] + 65, grip["y"] + 45, steps=4)  # resized: smaller by 60 by 40
+    page.mouse.up()
+    left = pop.bounding_box()
+    page.locator('nav [data-tab="settings"]').click()  # a tab with a height of its own for the panel in its corner
+    assert pop.bounding_box() == left
+    pop.locator(".chat-head .t").dblclick()  # no accidental way back to the corner
     pop.get_by_role("button", name="Close").click()
     expect(pop).to_be_hidden()
     page.reload()
-    page.locator(".chat-fab").click()  # on Settings too, where it was left
-    assert (pop.bounding_box()["x"], pop.bounding_box()["y"]) == (8, 8)
+    page.locator(".chat-fab").click()  # on Settings too, where and as large as it was left
+    assert pop.bounding_box() == left
+    page.get_by_role("button", name="Expand to a large view").click()
+    big.get_by_role("button", name="Close").click()  # closed while large
+    page.reload()
+    expect(page.locator(".chat-fab")).to_be_visible()
+    expect(big).to_have_count(0)  # never opened by itself
+    page.locator(".chat-fab").click()
+    expect(big).to_be_visible()
+    page.keyboard.press("Escape")  # small by choice, and it stays small
+    page.reload()
+    page.locator(".chat-fab").click()
+    assert pop.bounding_box() == left
+    expect(big).to_have_count(0)
     pop.get_by_role("button", name="Back to the corner").click()
     assert pop.bounding_box()["x"] > 8
     assert page.errors == []

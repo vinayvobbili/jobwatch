@@ -55,14 +55,15 @@ repository. If it is named but can't be read, nothing is sent and only `local` c
 Its button is on every tab once your watchlist is set up. The suggested questions fit the tab you're on, and the
 conversation and what you've typed stay as you change tabs or close it (until the page is reloaded).
 
-- **Move it:** drag its header (double-click the header, or **Back to the corner**, to put it back).
-- **Resize it:** drag its top left corner.
+- **Move it:** drag its header (**Back to the corner** puts it back).
+- **Resize it:** drag the handle on its top left corner.
 - **Read large:** the expand button opens the conversation over most of the window; Esc, a click outside or the same
   button brings the small panel back.
 - With the keyboard, the arrow keys move it when its title has the focus and resize it from the corner handle
   (Shift for bigger steps, Home for the corner).
 
-Where you put it and its size are kept in the browser, and it is never left off screen.
+Where you put it, its size and whether you left it large are kept in the browser: it opens that way next time (never
+by itself), and is never left off screen.
 
 ## What it reads
 
