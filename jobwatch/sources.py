@@ -3067,7 +3067,7 @@ def fetch_hn(board: str, get=None, search=(), wanted=None, known=None, cap=SEARC
 # that check), else kept as listed. robots.txt is read first.
 
 VC_PAGES = 10        # pages of a list read newest first, at most a check
-VC_NEW_DAYS = 14     # store.REPOST_DAYS: a role new to the store and older than that would be taken as reposted today
+VC_NEW_DAYS = 14     # a role new to the store and older than this isn't a new one: left out
 VC_SLACK = timedelta(days=2)  # a list read newest first isn't strictly in order: featured roles come first
 VC_READS = 40        # new roles read in full from their own postings a check; the rest wait for the next
 VC_WORKERS = 2

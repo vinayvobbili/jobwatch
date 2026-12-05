@@ -492,9 +492,15 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="microseconds")  # orders actions within a second
 
 
-# A role that first shows up on a board already read before, dated more than this many days back, was reposted:
-# some boards (Avature's) keep a reopened req's first posting date, which would read it as months old.
+# A role that first shows up on a board listing every role, already read before, dated more than this many days back,
+# was reposted: it is new there, so it counts as posted that day. Not on a searched board (see `searched`).
 REPOST_DAYS = 14
+
+
+def searched(source: str) -> bool:
+    """A source read by its own fetch (Source.search), not as one list of every role: an old role new to the store
+    there may only now match the search, so its date is the board's, or unknown, and never the day it was read."""
+    return bool((s := SOURCES.get(source)) and s.search)
 
 
 def day(value: str | date | None, today: date | None = None) -> str | None:
@@ -921,8 +927,9 @@ class Store:
             # a job that came in by your link or an alert before the board was ever read doesn't make this a later read
             read_before = any('"via": "board"' in r["seen_from"] if r["seen_from"] else not r["via"] for r in rows)
             own = self._own_titles([j.key for j in jobs])
+            reposts = read_before and not searched(source)
             for job in jobs:
-                if read_before and job.key not in known and job.posted and \
+                if reposts and job.key not in known and job.posted and \
                         (datetime.now(UTC) - job.posted).days > REPOST_DAYS:
                     job.posted = datetime.now(UTC)  # reposted: new to the board today, not months old
                 job.retitle(own.get(job.key, ""))  # the job as kept: a title the person gave it stays theirs
@@ -1788,7 +1795,8 @@ class Store:
     def posted_rows(self) -> list[sqlite3.Row]:
         """Every job's posting date and how it came in, no posting's text read: what posteddates.py looks through."""
         return self.db.execute("SELECT key, source, company, json_extract(data, '$.posted') AS posted, "
-                               "json_extract(data, '$.posted_approx') AS posted_approx, first_seen, closed, status, "
+                               "json_extract(data, '$.posted_approx') AS posted_approx, first_seen, last_seen, "
+                               "coalesce(json_extract(data, '$.description'), '') <> '' AS has_text, closed, status, "
                                "via, seen_from, alert_url FROM jobs").fetchall()
 
     def reset_posted(self, key: str, was: str, posted: datetime | None) -> bool:

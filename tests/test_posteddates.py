@@ -17,6 +17,7 @@ OLD = (NOW - timedelta(days=90)).replace(microsecond=0)
 @pytest.fixture(autouse=True)
 def bug_since(monkeypatch):
     monkeypatch.setattr(posteddates, "BUG_SINCE", NOW - timedelta(days=1))
+    monkeypatch.setattr(posteddates, "REPOST_SINCE", NOW - timedelta(days=1))
 
 
 def _job(n, source="workday", board="initech.wd1/jobs", posted=OLD, **kw):
@@ -42,8 +43,9 @@ def stocked(watchlist):
     keys = [f"workday:initech.wd1/jobs:R{n}" for n in (2, 3, 4)]
     _break(store, *keys)
     store.set_status([keys[0]], "applied", "sent it")
-    # a later read: the repost rule gives this one that day's date, and it stays so
+    # a later read: the repost rule, as it was on searched boards, gave this one that day's date
     store.sync("workday", "initech.wd1/jobs", [_job("R1"), _job("R9")], close_missing=False)
+    _break(store, "workday:initech.wd1/jobs:R9")
     store.close()
     return watchlist
 
@@ -118,6 +120,35 @@ def test_a_closed_job_that_cant_be_read_becomes_unknown():
                           NOW.isoformat(), NOW.isoformat())
     assert _reader({"R5": sources.Refused("HTTP 403")}).read(row).verdict == "unknown"
     assert _reader({"R5": sources.Busy("HTTP 429")}).read(row).verdict == "unread"  # passes: another run reads it
+
+
+def test_a_searched_board_never_dates_a_role_by_the_read_and_old_such_dates_become_unknown(stocked, tmp_path, capsys):
+    store = _open(stocked)
+    store.sync("workday", "initech.wd1/jobs", [_job("R10"), _job("R11", posted=None)], close_missing=False)
+    assert store.find("workday:initech.wd1/jobs:R10")[0].posted == OLD  # the board's own date
+    assert store.find("workday:initech.wd1/jobs:R11")[0].posted is None
+    # "Posted 3 Days Ago" at a later listing of a role kept without its text: the board's date, though it lands just
+    # after the job was first seen
+    key = "workday:initech.wd1/jobs:R12"
+    listed = _job("R12", posted=None)
+    listed.description = ""
+    store.sync("workday", "initech.wd1/jobs", [listed], close_missing=False)
+    first = datetime.fromisoformat(store.find(key)[1]["first_seen"])
+    worded = first + timedelta(minutes=2)
+    store.db.execute("UPDATE jobs SET last_seen=? WHERE key=?", ((worded + timedelta(days=3, seconds=20)).isoformat(),
+                                                                  key))
+    assert store.reset_posted(key, None, worded)
+    assert posteddates.stamped(store).boards_own == 1
+    store.close()
+    saved = tmp_path / "old.json"
+    cli.main(["-c", str(stocked), "posted-dates", "--reposts", "--apply", "--save", str(saved)])
+    assert "Written: 1 rows" in capsys.readouterr().out
+    assert [bool(r.wrong) for r in posteddates.load(saved).rows] == [True]  # the old value, to put back
+    store = _open(stocked, read_only=True)
+    assert store.find("workday:initech.wd1/jobs:R9")[0].posted is None
+    assert store.find("workday:initech.wd1/jobs:R10")[0].posted == OLD
+    assert len(posteddates.find(store).rows) == 3  # the first read's rows are the other command's
+    store.close()
 
 
 def test_a_job_kept_by_link_does_not_make_the_first_board_read_a_repost(watchlist):

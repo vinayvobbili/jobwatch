@@ -991,7 +991,19 @@ def cmd_text_gaps(args, cfg, store):
 
 def cmd_posted_dates(args, cfg, store):
     """`posted-dates`: the jobs a board's first read stored as posted that day though they were older (posteddates.py),
-    each read again from its board for the true date. Read-only unless --apply, which writes only posting dates."""
+    each read again from its board for the true date. --reposts: those a later read of a searched board gave that
+    day's date, set to unknown without reading anything. Read-only unless --apply, which writes only posting dates."""
+    if args.reposts:
+        if args.from_file or args.date or args.reread or args.check_pages or args.later_sample:
+            raise ValueError("--reposts reads no board: it goes with --apply, --save, --skip, --shown and --format")
+        found = posteddates.stamped(store, skip=args.skip or ())
+        if args.save:  # before any write: the file holds every old value
+            posteddates.save(found, args.save.expanduser())
+        if args.apply:
+            posteddates.apply(store, found)
+        print(json.dumps(asdict(found), indent=2) if args.format == "json"
+              else posteddates.stamped_text(found, args.apply, args.shown))
+        return
     if args.from_file:
         found = posteddates.load(args.from_file.expanduser())
         found.rows = [r for r in found.rows if not any(s in r.key for s in args.skip or ())]
@@ -3773,7 +3785,9 @@ def build_parser() -> argparse.ArgumentParser:
                        "posting dates only: the true one, or unknown)")
     p.add_argument("--offline", action="store_true", help="only list and count them: read no board")
     p.add_argument("--apply", action="store_true", help="write the dates (take a backup first: jobwatch backup)")
-    p.add_argument("--later", action="store_true", help="also count, by board, the roles given that day's date at a "
+    p.add_argument("--reposts", action="store_true", help="instead: the roles a later read of a searched board gave "
+                   "that day's date; --apply sets them to unknown, reading no board (--save keeps the old values)")
+    p.add_argument("--later",action="store_true", help="also count, by board, the roles given that day's date at a "
                    "later read (the repost rule: left as they are)")
     p.add_argument("--later-sample", type=int, default=0, metavar="N", help="read N of those from their boards (the "
                    "ones queued or acted on first) to see how old they really are; never written")

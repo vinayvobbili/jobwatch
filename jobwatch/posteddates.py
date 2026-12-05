@@ -5,6 +5,9 @@ posted more than REPOST_DAYS back was given the time of the read, as if it had b
 role first seen on a board read before). A board that lists every role gives its real date back at the next read; a
 searched board keeps the job it stored, and a role that closed in between is never read again, so those rows kept it.
 
+--reposts is the other half: until the rule stopped applying to searched boards, a role newly matching such a search
+was given the read's time at later reads too. Those rows are set to unknown, with no board read.
+
 Which rows: a date taken from the read itself falls after the read began, which a board's own date, fetched before,
 never does. So a row is affected when its posted time is within SLACK after its board's first read (the earliest
 time the board's own listing is on record). The same shape at a later read is the repost rule at work, and is left.
@@ -28,12 +31,16 @@ from pathlib import Path
 
 from . import alerts, origin, sources
 from .models import Job
-from .store import REPOST_DAYS, Store
+from .store import REPOST_DAYS, Store, searched
 
 # The commit that made a board's first read count its own earlier roles as "read before" (11/21/2026 13:19 -05:00):
 # no first read before it rewrote a date.
 BUG_SINCE = datetime(2026, 11, 21, 18, 19, tzinfo=UTC)
+# The commit that brought in the repost rule (10/30/2026 13:19 -04:00): no read before it dated a role by the read.
+REPOST_SINCE = datetime(2026, 10, 30, 17, 19, tzinfo=UTC)
+STAMPED = "the stored date was the time jobwatch read it (the repost rule, no longer used on searched boards)"
 SLACK = timedelta(minutes=15)  # from a read's start to the last role it recorded, a big board's included
+STAMP = timedelta(minutes=1)  # --reposts: a stamp is written as the read records the job, within this of first_seen
 # Boards read whole in one request or one listing: asked once, however many of their rows are affected.
 LISTED = ("greenhouse", "lever", "ashby", "workable", "gem", "recruitee", "jibe", "comeet", "google", "hn")
 GAP = 1.0  # seconds between requests to one system, at least (sources.PACE asks for more where a site minds)
@@ -75,6 +82,7 @@ class Found:
     later_acted: list[str] = field(default_factory=list)  # of those, the ones queued or acted on
     applied: int = 0
     changed_meanwhile: int = 0                         # a row whose date was no longer the one read: left
+    boards_own: int = 0                                # --reposts: of that shape, worded by the board since: left
 
 
 def _when(text: str | None) -> datetime | None:
@@ -122,7 +130,7 @@ def find(store: Store, skip: Iterable[str] = ()) -> Found:
         if at and seen and at >= BUG_SINCE and seen <= at <= posted <= at + SLACK:
             hit[r["key"]] = r
             continue
-        if seen and seen >= BUG_SINCE and seen <= posted <= seen + SLACK:
+        if seen and seen >= REPOST_SINCE and seen <= posted <= seen + SLACK:
             again.setdefault((r["source"], r["company"]), []).append(r)
     for board, rows in again.items():
         start = min(r["first_seen"] for r in rows)
@@ -142,6 +150,72 @@ def find(store: Store, skip: Iterable[str] = ()) -> Found:
                              if r["status"] not in ("new", "shown") and not any(s in r["key"] for s in skip))
     out.rows = _rows(store, [k for k in [*hit, *copies] if not any(s in k for s in skip)], copies)
     return out
+
+
+def _from_a_later_listing(r: dict) -> bool:
+    """A role listed without its text, on a board that words its dates "Posted N Days Ago", takes the date of its
+    latest listing: that many days before the read. Such a date falls whole days before the last read, give or take
+    the read itself, and can land just after the job was first seen when reads run at the same hour every day. It is
+    the board's date, not a stamp."""
+    if r["source"] != "workday" or r["has_text"]:
+        return False
+    return (_when(r["last_seen"]) - _when(r["posted"])) % timedelta(days=1) <= SLACK
+
+
+def stamped(store: Store, skip: Iterable[str] = ()) -> Found:
+    """The rows the repost rule gave a read's time on a searched board, each proposed as unknown: the board's own date
+    was written over, and nothing is read. A job that copied such a date goes with it. Rows of boards that list every
+    role are left to the rule (counted in `reposts`), and a date the board itself worded since stays (`boards_own`)."""
+    skip = [s for s in skip if s]
+    found = find(store, skip)
+    records = [dict(r) for r in store.posted_rows()]
+    later = set(found.later_keys)
+    shaped = [r for r in records if r["key"] in later and searched(r["source"])]
+    hit = {r["key"]: r for r in shaped
+           if _when(r["posted"]) - _when(r["first_seen"]) <= STAMP and not _from_a_later_listing(r)}
+    wrong = {r["posted"]: key for key, r in hit.items()}
+    taken = later | {r.key for r in found.rows}
+    copies = {r["key"]: wrong[r["posted"]] for r in records
+              if r["key"] not in taken and r["posted"] in wrong and not r["posted_approx"]
+              and not any(s in r["key"] for s in skip)}
+    rows = _rows(store, [*hit, *copies], copies)
+    for row in rows:
+        row.verdict, row.why = UNKNOWN, STAMPED
+    return Found(looked=found.looked, rows=rows, boards=found.boards, reposts=len(later) - len(shaped),
+                 boards_own=len(shaped) - len(hit))
+
+
+def _after(r: Row) -> float:
+    """Seconds from the job being first seen to its stored posting time."""
+    return (_when(r.wrong) - _when(r.first_seen)).total_seconds()
+
+
+def stamped_text(found: Found, applied: bool, shown: int = 20) -> str:
+    rows = found.rows
+    lines = [f"{found.looked:,} jobs have a posting date.",
+             f"Dated by the time of a later read on a searched board, to read as unknown: {len(rows):,}"
+             f" ({sum(r.closed for r in rows):,} closed, {sum(r.status not in ('new', 'shown') for r in rows):,} "
+             f"queued or acted on, {sum(bool(r.copy_of) for r in rows):,} copies)",
+             f"The same shape on boards that list every role (the repost rule, left): {found.reposts:,}",
+             f"The same shape, but the board's own wording at a later listing (left): {found.boards_own:,}"]
+    by: dict[str, int] = {}
+    for r in rows:
+        by[r.source] = by.get(r.source, 0) + 1
+    if rows:
+        lines.append("By system: " + ", ".join(f"{s} {n:,}" for s, n in sorted(by.items(), key=lambda kv: -kv[1])))
+        furthest = max((_after(r) for r in rows if not r.copy_of), default=0)
+        lines.append(f"First seen {min(r.first_seen for r in rows)[:10]} to {max(r.first_seen for r in rows)[:10]}; "
+                     f"each stored date is after the job was first seen, by {furthest:.1f}s at most.")
+    order = sorted(rows, key=lambda r: r.status in ("new", "shown"))
+    lines += [_change(r) for r in order[:shown or len(order)]]
+    if shown and len(rows) > shown:
+        lines.append(f"  ... and {len(rows) - shown:,} more (--shown 0 lists all)")
+    if applied:
+        lines.append(f"Written: {found.applied:,} rows" + (f"; {found.changed_meanwhile:,} had changed since and were "
+                                                           "left" if found.changed_meanwhile else "") + ".")
+    else:
+        lines.append("Nothing changed: add --apply to write these.")
+    return "\n".join(lines)
 
 
 def _rows(store: Store, keys: list[str], copies: dict[str, str]) -> list[Row]:
@@ -390,6 +464,10 @@ def text(found: Found, applied: bool, shown: int = 20, later: bool = False) -> s
         n = {v: sum(r.verdict == v for r in rows) for v in (DATE, UNKNOWN, UNREAD)}
         lines.append(f"Read: {n[DATE]:,} get their true date, {n[UNKNOWN]:,} become unknown, {n[UNREAD]:,} couldn't "
                      "be read now and stay as they are.")
+    slow = [r for r in rows if not r.copy_of and _after(r) > STAMP.total_seconds()]
+    if slow:  # a read stamps a job as it records it: these may be a board's own wording of a later day
+        lines.append(f"Stored more than a minute after the job was first seen: {len(slow):,}")
+        lines += [f"  {_after(r):.0f}s  {r.verdict or 'not read'}  {r.key}" for r in slow]
     order = sorted(rows, key=lambda r: r.status in ("new", "shown"))
     lines += [_change(r) for r in order[:shown or len(order)]]
     if shown and len(rows) > shown:
