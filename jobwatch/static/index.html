@@ -786,8 +786,6 @@ a.paylink { color: inherit; text-decoration: underline dotted; text-underline-of
 a.paylink:hover { text-decoration: underline; color: var(--accent); }
 a.paylink .ico { vertical-align: -1px; margin-left: 3px; opacity: .65; }
 @media (prefers-reduced-motion: reduce) { a.psrc { transition: none; } a.psrc:hover, a.psrc:focus-visible { transform: none; } }
-.kv .advice { margin: 0; }
-.kv .advice .atext { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kv .warns { margin: 0; }
 .kv .chips { margin: 0; max-height: 50px; overflow: hidden; }
 .kv .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1096,12 +1094,6 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
 .fallback-note > .ico { flex: none; margin-top: 2px; }
 .fallback-note > span { flex: 1; min-width: 0; }
 .fallback-note b { color: var(--text); font-weight: 600; }
-.advice { font-size: 13px; margin-top: 6px; display: flex; gap: 6px; align-items: baseline; }
-.advice svg { flex: none; align-self: center; }
-.advice.queue b, .advice.queue svg { color: var(--good); } .advice.skip b, .advice.skip svg { color: var(--bad); }
-.advice.ask b, .advice.ask svg, .advice.score b, .advice.score svg { color: #d97706; }
-.advice b { white-space: nowrap; }
-.advice.fitwhy { color: var(--muted); }
 /* the people you know (peopleList): a card's slim rows, or Details' and the Company tab's full ones, one person to a line */
 .know { color: var(--good); font-size: 13.5px; margin-top: 4px; min-width: 0; }
 .kv .know { margin-top: 0; }
@@ -1860,6 +1852,16 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 .gaplist li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 5px; height: 5px; border-radius: 50%;
   background: var(--rc, #e11d48); }
 .gaps.full .gaps-head { display: block; margin-bottom: 2px; }
+/* The Why row's bullets (whyBullets): the Gaps list, a green dot for what speaks for the job, a muted one for the
+   score's own words, and a mark in its colour for what speaks against it or asks first. A long point keeps two lines. */
+.whybox { font-size: 13.5px; color: var(--muted); }
+.gaplist.whylist li { --wc: var(--good); }
+.gaplist.whylist li::before { background: var(--wc); }
+.gaplist.whylist li.why-note { --wc: var(--muted); }
+.gaplist.whylist li.why-skip { --wc: var(--bad); } .gaplist.whylist li:is(.why-ask, .why-score) { --wc: var(--warn); }
+.gaplist.whylist li:is(.why-skip, .why-ask, .why-score)::before { display: none; }
+.whylist li > .ico { position: absolute; left: -1px; top: .25em; color: var(--wc); stroke-width: 3; }
+.whylist .wtext { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* A tiered gap (gaptier.py): its bullet and tag take the tier's color, hard red, soft amber, close green. */
 .gaplist li.gap-hard { --gc: var(--bad); } .gaplist li.gap-soft { --gc: var(--warn); } .gaplist li.gap-close { --gc: var(--good); }
 .gaplist li[class*="gap-"]::before { background: var(--gc); }
@@ -7397,37 +7399,39 @@ function cityLinked(text, link) {
   return parts.flatMap((part, i) => i ? [h("a", { class: "citylink", href: link.url, target: "_blank", rel: "noopener noreferrer",
     title: `${link.city} jobs at this company, in a new tab` }, link.city), part] : [part]);
 }
-// A job card's Why row: the reasons for and against, ticked or crossed; the card's bottom line (verdictLine) makes
-// the call and says its own reason, so with that line showing the Why row leaves out what it already says (advice.rest,
-// from the server) and says what is left, or nothing (whyRow then falls back to the fit's own reason). With the bottom
-// line hidden (a snoozed job) it keeps every reason. A skipped job is past advice (advice.past_advice): none, even on a
-// card drawn before it was skipped.
+// A job card's Why row, one bullet a point in the Gaps row's style. The server writes them (advice.why_points): what
+// speaks against the job or says ask first, then what the fit rests on, then the rest in its favor, pay among them.
+// Beside the card's bottom line (verdictLine) they leave out what it says (why_points.beside); with that line hidden (a
+// snoozed job) they are all there (.alone). A skipped job is past advice (advice.past_advice): none, even on a card
+// drawn before it was skipped.
 const NO_BOTTOM_LINE = ["snoozed", "skipped"];  // already decided: the card's bottom line is hidden
-function adviceLine(job) {
-  const a = job.advice;
-  if (!a || job.status === "skipped" || (job.status === "queued" && a.action === "queue")) return null;
-  const s = job.verdict && job.status !== "snoozed" && a.rest ? a.rest : a;
-  if (!s.reasons.length && !s.though.length) return null;
-  const why = s.reasons.length ? s.reasons.join("; ") + (s.though.length ? ` (though ${s.though[0]})` : "")
-    : `in its favor: ${s.though[0]}`;
-  // The icon and colour follow the sign of what the line leads with: a reason to skip is crossed, to queue ticked, to ask
-  // first or score first amber; a line that is only "in its favor" (a skip's `though`, once the bottom line has the reason)
-  // is ticked and green, never the crossed red of the skip it sits under.
-  const favor = !s.reasons.length;
-  return h("div", { class: `advice ${favor ? "queue" : a.action}`, "data-advice": job.key, "data-sign": favor ? "favor" : a.action },
-    icon(favor ? "check" : { queue: "check", ask: "alert", score: "gauge" }[a.action] || "x", 14),
-    h("span", { class: "atext", title: why }, cityLinked(why.charAt(0).toUpperCase() + why.slice(1), a.link)));
+// Each sign's mark (none: the dot) and the words its hover starts with.
+const WHY_SIGNS = { favor: ["", "In its favor"], note: ["", "From the score"], skip: ["x", "Against"],
+  ask: ["alert", "Ask first"], score: ["gauge", "Score first"] };
+function whyBullets(points, link) {
+  return h("ul", { class: "gaplist whylist" }, points.map(p => {
+    const [mark, says] = WHY_SIGNS[p.sign];
+    return h("li", { class: "why-" + p.sign, title: `${says}: ${p.title || p.text}` },
+      mark ? [icon(mark, 11), h("span", { class: "sr-only" }, `${says}: `)] : null,
+      h("span", { class: "wtext" }, cityLinked(p.text, link)));
+  }));
 }
-// What the fit score rests on (the scorer's own summary, advice's fit_why), when the advice has nothing to add to the
-// bottom line: a reason of its own, never the one the bottom line gives.
-function fitWhyLine(job) {
-  return job.fit_why ? h("div", { class: "advice fitwhy", "data-advice": job.key },
-    h("span", { class: "atext", title: job.fit_why }, job.fit_why)) : null;
+// The row's bullets; a long list folds as Gaps does, to its first few and a "+N more" that opens Details.
+function whyList(job, points) {
+  if (!points.length) return null;
+  const fold = job.key && points.length > GAPS_FOLD_AT;
+  return h("div", { class: "whybox", "data-advice": job.key },
+    whyBullets(fold ? points.slice(0, GAPS_SHOWN) : points, job.advice?.link),
+    fold ? h("button", { type: "button", class: "gaps-more", title: "Open the details to read every reason",
+      onclick: e => { e.stopPropagation(); openDetails(job.key); } }, `+${points.length - GAPS_SHOWN} more`) : null);
 }
-// The Why row: the advice's reasons beyond the bottom line, else what the fit rests on, else a dash.
-const whyRow = job => adviceLine(job) || fitWhyLine(job) || noAdvice(job);
+function whyPoints(job) {
+  if (!job.why_points || job.status === "skipped") return [];
+  return job.why_points[job.verdict && job.status !== "snoozed" ? "beside" : "alone"];
+}
+const whyRow = job => whyList(job, whyPoints(job)) || noAdvice(job);
 // A score that comes in changes the suggestion and the bottom line (a job judged on pay alone, then scored 40, is no
-// "Queue it"): ask for them again, as {key: {advice, verdict}} ({} when the page can't be reached: the next render
+// "Queue it"): ask for them again, as {key: {advice, verdict, why_points}} ({} when the page can't be reached: the next render
 // has them).
 async function fetchAdvice(keys) {
   try { return (await api("/api/advice", { keys })).advice || {}; } catch { return {}; }
@@ -8034,11 +8038,17 @@ const scoredWhileClosed = job => job.fit && closedState(job) === "closed"
 // drawn under the rows (the "Who to contact" panel its action row opens).
 // The quiet placeholder a card keeps for a part still to come (`kind`: pay, why, verdict).
 const lateSkel = kind => h("div", { class: "skel late-skel " + kind, "aria-hidden": "true" });
-// The Why row before the second call lands: what the fit rests on (the scorer's own summary, which comes with the job in
-// the first call), where there is one, so the card has a real line at once. The advice replaces it when the advice has a
-// reason of its own; otherwise it is the line the advice would show anyway (whyRow), so the row doesn't change. A job with
-// no score has none: its place is held.
-const earlyWhy = job => fitWhyLine({ key: job.key, fit_why: ((job.fit || {}).summary || "").trim() }) || lateSkel("why");
+// The Why row before the second call lands: what the fit rests on (the requirements the resume shows, else the lead of
+// the scorer's summary, both of which come with the job in the first call), so the card has real bullets at once; the
+// server's own replace them (whyRow). A job with neither has its place held.
+function earlyWhy(job) {
+  const fit = job.fit || {}, summary = (fit.summary || "").trim();
+  const lead = summary.split(/(?<=[.!?])\s|;|,?\s+(?:but|though|however|while|although)\b/)[0].replace(/[.!?, ]+$/, "");
+  const points = fit.score >= 60 && fit.strengths?.length  // advice.CLOSE
+    ? fit.strengths.map(s => ({ sign: "favor", text: `Resume shows ${s}` }))
+    : lead ? [{ sign: "note", text: lead, title: summary }] : [];
+  return whyList({ key: job.key }, points) || lateSkel("why");
+}
 // A tab whose cards come first and their pay and advice after draws them again when those land: `drawLate(list, draw)`
 // runs `draw` for that, with no rise-in, the new values fading in, and what was typed in a card (a note) kept.
 let fadeLate = false;
@@ -10308,6 +10318,8 @@ async function openDetails(key) {
         j.duplicate_of ? h("div", { class: "warns" }, dupeBadge(j.duplicate_of), " ", dupeNote(j.duplicate_of)) : null,
         payRow(j),
         payWhy(j),
+        j.why_points?.length ? h("div", { class: "gaps full whybox" }, h("b", { class: "gaps-head" }, "Why"),
+          whyBullets(j.why_points)) : null,
         gapsLine(j.fit),
         storyNote(j.fit),
         whyScore(j.fit),

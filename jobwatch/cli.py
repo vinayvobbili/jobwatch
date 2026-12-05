@@ -1817,7 +1817,7 @@ def cmd_advice(args, cfg, store):
                 raise SystemExit(e.args[0]) from None
         print(json.dumps(rows, indent=2) if args.format == "json" else "\n\n".join(
             f"{r['title']} ({r['key']})\n  places:  {'; '.join(r['places']) or 'none listed'}\n"
-            f"  fit:     {r['fit'] if r['fit'] is not None else 'not scored'}\n  advice:  {r['advice'] or 'none'}\n"
+            f"  fit:     {r['fit'] if r['fit'] is not None else 'not scored'}\n{advice.why_text(r['why'])}\n"
             f"  verdict: {r['verdict'] or 'none'}"
             + (f"\n  jobs in {r['link']['city']}:\n  {r['link']['url']}" if r["link"] else "") for r in rows))
         return

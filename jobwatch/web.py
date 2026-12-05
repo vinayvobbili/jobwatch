@@ -209,7 +209,7 @@ EVENT_PING = 15  # seconds between keep-alive comments on /events
 GZIP_MIN = 1024  # a smaller reply isn't worth compressing
 GZIP_TYPES = ("text/html", "application/json", "text/calendar")  # what compresses well; images and video don't
 IN_LINE = ("queued", "new", "shown")  # the statuses of the jobs the background scorer works through
-NO_ADVICE = {"advice": None, "verdict": None, "fit_why": None}  # a card with no advice yet, or past it
+NO_ADVICE = {"advice": None, "verdict": None, "why_points": None}  # a card with no advice yet, or past it
 UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", ".zip")}
 # What the extension may offer beyond filling forms, named in /ext/ping: an extension paired with an older jobwatch
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
@@ -1114,15 +1114,17 @@ class App:
     @staticmethod
     def _advice(cfg, e, history, pay: dict[str, dict]) -> dict:
         """Queue or skip this job, and why (advice.py), with its expected pay from `pay` (see _pay) when known;
-        and the card's bottom line (advice.verdict). The advice's "rest" is what the Why row adds to that line. A job
-        applied to or skipped is past advice (advice.past_advice): none of it."""
+        the card's bottom line (advice.verdict); and the Why row's bullets (advice.why_points), "beside" that line and
+        "alone" for a card whose line is hidden. A job applied to or skipped is past advice (advice.past_advice): none
+        of it."""
         if advice.past_advice(e.record):
             return dict(NO_ADVICE)
         said = advice.advise(cfg, e, history, (pay.get(e.job.key) or {}).get("expected_pay"))
         bottom = advice.verdict(e, history, said)
-        return {"advice": said.to_dict((bottom or {}).get("text", "")) if said else None, "verdict": bottom,
-                # what the score rests on: the Why row shows it when the advice adds nothing to the bottom line
-                "fit_why": advice.fit_why(e.fit, (bottom or {}).get("text", ""))}
+        queued = (e.record or {}).get("status") == "queued"
+        why = {name: advice.why_points(said, e.fit, line, queued)
+               for name, line in (("beside", (bottom or {}).get("text", "")), ("alone", ""))}
+        return {"advice": said.to_dict() if said else None, "verdict": bottom, "why_points": why}
 
     # -- endpoints
 
@@ -2741,6 +2743,7 @@ class App:
             resume = bool(cfg.resume and cfg.resume.is_file())
             fit = store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id)) if resume else None
             tl = timeline.for_job(store, job, rec)
+            pay = self._pay(cfg, store, [(job, None)])
             return {"key": job.key, "title": job.title, "posted_as": job.posted_as or None,
                     "company": job.display_company, "url": job.url,
                     "link_note": job.link_note or None, "staffing": cfg.staffing(job),
@@ -2773,11 +2776,14 @@ class App:
                     "meeting": None if rec.get("status") in ENDED else interviews.with_booked_round(
                         interviews.meeting_dict(rec.get("next_step"), round_id=rec.get("round"), length=length_of(rec),
                                                 stored=store.rounds_for([job.key]).get(job.key, [])), tl["items"]),
-                    **self._pay(cfg, store, [(job, None)]).get(job.key, {}),
+                    **pay.get(job.key, {}),
                     "rounds": roundsheets.round_sheets(cfg.prep.sheets, job, rec, timeline.payload(store, job, rec)),
                     "follow": appstatus.follow_for(store, job, rec),
                     "closed_state": closed_state(rec),
                     "closed_how": store.closed_how(job.key) if closed_state(rec) == "closed" else None,
+                    # every Why bullet: a card folds a long list, and Details is where the rest is read
+                    "why_points": (self._advice_now(cfg, store, [(job, rec)], pay)[job.key]["why_points"] or {}).get(
+                        "alone", []),
                     **{k: rec.get(k) for k in ("status", "status_at", "note", "closed", "first_seen", "next_step",
                                                "round", "follow_up", "applied_at")},
                     "length": length_of(rec)}
@@ -2907,10 +2913,10 @@ class App:
 
     def _advice_now(self, cfg, store, found: list[tuple], pay: dict[str, dict], wait_for_pay: bool = False
                     ) -> dict[str, dict]:
-        """{key: {"advice", "verdict"}} for these (job, record) pairs as their cards should read now, from the fit the
-        cards show: the job's newest score, flagged when it's stale (see scorestate). A job applied to or further is
-        past advice (both null). wait_for_pay: leave out a job whose expected pay is still being looked up (asked
-        again then)."""
+        """{key: {"advice", "verdict", "why_points"}} for these (job, record) pairs as their cards should read now, from
+        the fit the cards show: the job's newest score, flagged when it's stale (see scorestate). A job applied to or
+        further is past advice (all null). wait_for_pay: leave out a job whose expected pay is still being looked up
+        (asked again then)."""
         rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if cfg.resume and cfg.resume.is_file() else None
         known, index, history = load_contacts(cfg), dupes.Index(store), advice.History(store, quiet=cfg.quiet)
         fits = _fits(store, rid) if rid else {}

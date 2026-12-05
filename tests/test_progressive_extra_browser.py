@@ -85,10 +85,10 @@ def test_a_scored_card_shows_what_its_score_rests_on_while_its_advice_is_coming(
       const fit = { score: 82, must_haves_met: 1, must_haves_total: 1 };
       return [{ ...job, fit: { ...fit, summary: "Covers the services work." } }, { ...job, fit }, job].map(j => {
         const row = jobCard(j, []).querySelector(".krow[data-row='why'] .kv");
-        return [row.querySelector(".advice.fitwhy")?.innerText ?? null, row.querySelectorAll(".late-skel.why").length];
+        return [row.querySelector(".whylist .wtext")?.innerText ?? null, row.querySelectorAll(".late-skel.why").length];
       });
     }""")
-    assert rows == [["Covers the services work.", 0], [None, 1], [None, 1]]
+    assert rows == [["Covers the services work", 0], [None, 1], [None, 1]]
     assert page.errors == []
 
 

@@ -6,6 +6,11 @@
   required to start: None", "Telework: ...", when the board sends them), and a final clearance other than None is a
   clearance knockout. Jobs already stored get them with `jobwatch fetch --reread BOARD`, which now also keeps a
   stored posting's text when that read can't read it again.
+- Fixed: **a card's Why no longer reads as if pay were the only reason to apply.** Where the bottom line already gave
+  the advice's reason, the Why row showed just "In its favor: the posted pay ..." and never what the fit rests on.
+- Changed: **a card's Why is now a list, like its Gaps**: one point per bullet, what your resume shows first, then
+  extras such as pay, with reasons against or to ask first marked. The details dialog has the list too, and
+  `jobwatch advice KEY` prints the same points.
 - Changed: **the Ask Pip button rests as just Pip's face.** Hover it, or reach it with the keyboard, and "Ask Pip"
   rolls out to the left (it simply appears with reduced motion). With Pip hidden, the plain icon does the same.
 - Changed: **the header's update pill reads just "2 new updates"**, and **the update window is easier to read**: each

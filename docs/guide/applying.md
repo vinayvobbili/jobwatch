@@ -20,6 +20,9 @@ jobwatch list --status applied
 ```
 
 Each card on the page suggests queuing or skipping a job, and why, from a few fixed rules (no model call).
+The bottom line carries the call; the **Why** row lists what is behind it as one bullet per point, leading with what
+the fit rests on (each requirement your resume shows, else the score's summary), with extras such as pay after it.
+A reason against, or to ask first, has its own mark. Nothing the bottom line already says is repeated.
 Skip wins: the same opening already applied to, two or more applications at that company in the past
 week, pay under `pay.floor`, fewer than half the must-haves met, or a job that's on-site only outside your
 `filters.locations` ("on-site in Austin, Chicago, not Denver or remote": a board's remote flag over one place is remote

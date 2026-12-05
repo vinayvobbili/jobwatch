@@ -1254,42 +1254,35 @@ console.log(JSON.stringify(out));
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
-def test_the_why_row_says_only_what_the_bottom_line_does_not(tmp_path):
-    """With the bottom line showing, the Why row is the advice's "rest" (what the line left out), else what the fit
-    rests on, else the dash. With no bottom line (none yet, or a snoozed job) it keeps every reason."""
+def test_the_why_row_draws_the_points_for_a_card_with_or_without_its_bottom_line(tmp_path):
+    """With the bottom line showing, the Why row is the points beside it; with none (not yet, or a snoozed job) all of
+    them; a skipped job, or no points, the dash. A long list folds to its first three and "+N more"."""
     js = tmp_path / "whyrow.js"
-    js.write_text(page_function("cityLinked") + page_function("adviceLine") + page_function("fitWhyLine")
-                  + page_const("whyRow") + """
-const h = (tag, attrs, ...kids) => ({ tag, cls: attrs?.class, kids: kids.flat(Infinity) });
+    js.write_text(page_function("cityLinked") + page_function("whyBullets") + page_function("whyList")
+                  + page_function("whyPoints") + page_const("WHY_SIGNS") + "\n" + page_const("whyRow") + """
+const GAPS_FOLD_AT = 4, GAPS_SHOWN = 3;
+const h = (tag, attrs, ...kids) => ({ tag, cls: attrs?.class, kids: kids.flat(Infinity).filter(Boolean) });
 const icon = name => ({ svg: name });
-const noAdvice = job => ({ tag: "span", cls: "kv-none", key: job.key });
-const text = el => el.cls === "kv-none" ? "—" : el.kids.at(-1).kids[0];
-const pay = "the posted pay goes up to $390K";
-const turned = "Globex has turned you down 2 times";
-const advice = { action: "skip", reasons: [turned], though: [pay], codes: ["turned_down"],
-  rest: { reasons: [], though: [pay] } };
-const verdict = { call: "skip", text: `Skip it: ${turned}.` };
-const covered = { action: "score", reasons: [pay], though: [], codes: ["pay"], rest: { reasons: [], though: [] } };
-const row = j => text(whyRow({ key: "k", status: "new", ...j }));
+const noAdvice = () => ({ cls: "kv-none" });
+const words = el => el.cls === "wtext" ? el.kids : (el.kids || []).flatMap(k => typeof k === "string" ? [] : words(k));
+const more = el => el.kids?.find(k => k.cls === "gaps-more")?.kids[0];
+const points = (...texts) => texts.map(text => ({ sign: "favor", text }));
+const why_points = { beside: points("B"), alone: points("A", "B") };
+const row = j => { const el = whyRow({ key: "k", status: "new", why_points, ...j });
+  return el.cls === "kv-none" ? "—" : [...words(el), ...(more(el) ? [more(el)] : [])]; };
 console.log(JSON.stringify({
-  beside: row({ advice, verdict }),
-  alone: row({ advice }),
-  snoozed: row({ advice, verdict, status: "snoozed" }),
-  covered: row({ advice: covered, verdict: { call: "score", text: `Score it first: ${pay}.` } }),
-  fitReason: row({ advice: covered, verdict: { call: "score", text: "x" }, fit_why: "Python lines up." }),
-  noAdviceAtAll: row({ advice: null, fit_why: "Python lines up." }),
-  nothing: row({ advice: null }),
-  older: row({ advice: { action: "skip", reasons: [turned], though: [], codes: [] }, verdict }),
+  beside: row({ verdict: { call: "apply" } }),
+  alone: row({}),
+  snoozed: row({ verdict: { call: "apply" }, status: "snoozed" }),
+  skipped: row({ status: "skipped" }),
+  nothing: row({ why_points: null }),
+  long: row({ why_points: { alone: points("1", "2", "3", "4", "5") } }),
 }));
 """, encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout) == {
-        "beside": "In its favor: the posted pay goes up to $390K",
-        "alone": "Globex has turned you down 2 times (though the posted pay goes up to $390K)",
-        "snoozed": "Globex has turned you down 2 times (though the posted pay goes up to $390K)",
-        "covered": "—", "fitReason": "Python lines up.", "noAdviceAtAll": "Python lines up.", "nothing": "—",
-        "older": "Globex has turned you down 2 times"}
+    assert json.loads(r.stdout) == {"beside": ["B"], "alone": ["A", "B"], "snoozed": ["A", "B"], "skipped": "—",
+                                    "nothing": "—", "long": ["1", "2", "3", "+2 more"]}
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
@@ -1297,9 +1290,10 @@ def test_the_city_in_an_ask_first_line_links_to_the_companys_jobs_there(tmp_path
     """The bottom line and the Why row set the advice's link on the city they name, each time it appears, in a new tab;
     the words are unchanged, and a line without the city (or with no link) is plain text."""
     js = tmp_path / "citylink.js"
-    js.write_text(page_function("cityLinked") + page_function("adviceLine") + page_const("VERDICT_ICON")
-                  + page_const("NO_BOTTOM_LINE") + "\n" + page_function("verdictLine") + """
-const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity) });
+    js.write_text(page_function("cityLinked") + page_function("whyBullets") + page_const("WHY_SIGNS") + "\n"
+                  + page_const("VERDICT_ICON") + page_const("NO_BOTTOM_LINE") + "\n"
+                  + page_function("verdictLine") + """
+const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(Boolean) });
 const icon = name => ({ svg: name });
 const text = "Queue it, ask first: Initech has an office near Denver; role is on-site Austin, TX: " +
   "ask if the Denver office is an option.";
@@ -1307,10 +1301,9 @@ const link = { city: "Denver", url: "https://www.linkedin.com/jobs/search/?keywo
 const shape = el => el.kids.map(k => typeof k === "string" ? k :
   { a: k.attrs.href, text: k.kids[0], target: k.attrs.target, rel: k.attrs.rel });
 const line = verdictLine({ key: "k", verdict: { call: "stretch", text, link } }).kids[1];
-const advice = { action: "ask", reasons: [text], though: [], codes: ["place_office"], link };
 console.log(JSON.stringify({
   verdict: shape(line),
-  why: shape(adviceLine({ key: "k", status: "new", advice }).kids[1]),
+  why: shape(whyBullets([{ sign: "ask", text }], link).kids[0].kids.at(-1)),
   plain: shape(verdictLine({ key: "k", verdict: { call: "stretch", text } }).kids[1]),
   elsewhere: shape(h("span", {}, cityLinked("In its favor: the posted pay goes up to $195K", link))),
 }));
@@ -1330,27 +1323,25 @@ console.log(JSON.stringify({
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_a_score_it_first_card_draws_in_amber_with_the_gauge(tmp_path):
-    """advice "score" / verdict "score" (a job never scored, with only its pay): the Why row and the bottom line
-    each get a class of their own and the gauge icon; a queued job still shows the Why row."""
+    """advice "score" / verdict "score" (a job never scored, with only its pay): the Why bullet and the bottom line
+    each get a class of their own and the gauge icon."""
     js = tmp_path / "scorefirst.js"
-    js.write_text(page_function("cityLinked") + page_function("adviceLine") + page_const("VERDICT_ICON")
-                  + page_const("NO_BOTTOM_LINE") + "\n" + page_function("verdictLine") + """
+    js.write_text(page_function("cityLinked") + page_function("whyBullets") + page_const("WHY_SIGNS") + "\n"
+                  + page_const("VERDICT_ICON") + page_const("NO_BOTTOM_LINE") + "\n"
+                  + page_function("verdictLine") + """
 const h = (tag, attrs, ...kids) => ({ tag, cls: attrs?.class, title: attrs?.title, kids: kids.flat(Infinity) });
 const icon = name => ({ svg: name });
-const advice = { action: "score", reasons: ["the posted pay goes up to $195K"], though: [], codes: ["pay"] };
 const verdict = { call: "score", text: "Score it first (press Score on the card): the posted pay goes up to $195K." };
-const why = adviceLine({ key: "k1", status: "new", advice }), line = verdictLine({ key: "k1", verdict });
-console.log(JSON.stringify({ whyCls: why.cls, whyIcon: why.kids[0].svg, whyText: why.kids[1].kids[0],
-  lineCls: line.cls, lineIcon: line.kids[0].kids[0].svg,
-  queued: adviceLine({ key: "k1", status: "queued", advice })?.cls }));
+const why = whyBullets([{ sign: "score", text: "The posted pay goes up to $195K" }]).kids[0];
+const line = verdictLine({ key: "k1", verdict });
+console.log(JSON.stringify({ whyCls: why.cls, whyIcon: why.kids[0].svg, whyText: why.kids.at(-1).kids[0],
+  lineCls: line.cls, lineIcon: line.kids[0].kids[0].svg }));
 """, encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == {
-        "whyCls": "advice score", "whyIcon": "gauge", "whyText": "The posted pay goes up to $195K",
-        "lineCls": "verdict score", "lineIcon": "gauge", "queued": "advice score"}
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
-    assert ".verdict.stretch, .verdict.score" in page and ".advice.score b" in page
+        "whyCls": "why-score", "whyIcon": "gauge", "whyText": "The posted pay goes up to $195K",
+        "lineCls": "verdict score", "lineIcon": "gauge"}
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")

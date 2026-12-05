@@ -279,7 +279,7 @@ def test_the_same_opening_already_applied_to_has_nothing_to_queue_or_skip(watchl
     bottom = verdict(e, History(store), said)
     assert bottom == {"call": "applied",
                       "text": "Nothing to send here: you already applied to this opening on 2026-01-05."}
-    assert said.line_beyond(bottom["text"]) == ""
+    assert said.beyond(bottom["text"]) == ([], [])
     e.duplicate.reposted = True  # posted again under a new req: the person decides, so the line stays a caution
     assert verdict(e, History(store), advise(cfg, e, History(store)))["call"] == "skip"
     e.duplicate.strong = False  # the same title only: maybe another opening
@@ -462,7 +462,7 @@ def test_a_score_that_comes_in_changes_the_cards_advice_and_bottom_line(watchlis
     store = Store(cfg.state)
     store.set_status([key], "applied")
     store.close()
-    assert app.post_advice({"keys": [key]})["advice"][key] == {"advice": None, "verdict": None, "fit_why": None}
+    assert app.post_advice({"keys": [key]})["advice"][key] == {"advice": None, "verdict": None, "why_points": None}
 
 
 def test_a_stale_score_advises_like_any_score(watchlist):
@@ -486,8 +486,8 @@ def test_the_cli_explains_one_jobs_card(watchlist, capsys):
     cli.main(["-c", str(watchlist), "advice", key])
     out = capsys.readouterr().out
     assert "fit:     not scored" in out and "verdict: Skip it: on-site in Austin, Texas;" in out
-    # the verdict says the place reason, so the advice line only adds what it left out (the pay)
-    assert "advice:  In its favor: the posted pay goes up to $170K" in out and out.count("on-site in Austin") == 1
+    # the verdict says the place reason, so the Why bullets only add what it left out (the pay)
+    assert "+ The posted pay goes up to $170K" in out and out.count("on-site in Austin") == 1
     cli.main(["-c", str(watchlist), "advice", key, "--format", "json"])
     row = json.loads(capsys.readouterr().out)[0]
     assert row["key"] == key and row["fit"] is None and row["places"][0] == "Austin, Texas (Remote)"
@@ -524,13 +524,31 @@ def test_a_nearby_office_job_on_site_elsewhere_says_why_it_shows_and_to_ask_firs
 
 
 def card(cfg, e, history):
-    """What the page gets for one card: {"advice", "verdict", "fit_why"}."""
+    """What the page gets for one card: {"advice", "verdict", "why_points"}."""
     return App._advice(cfg, e, history, {})
 
 
+def bullets(c, shown="beside"):
+    return [(p["sign"], p["text"]) for p in c["why_points"][shown]]
+
+
+def test_the_why_row_leads_with_the_fit_and_pay_follows_it(watchlist):
+    """A strong fit whose bottom line is about the place showed one Why line, "In its favor: the posted pay ...", as if
+    pay were the reason to apply: the fit's own reasons were behind it and never drawn."""
+    cfg = cfg_with(watchlist, BIG_PAY)
+    store = Store(cfg.state)
+    j = abroad()
+    j.salary_max = 200000
+    c = card(cfg, entry(j, {**fit(98, 7, 7), "strengths": ["Python services", "Kafka"]}), History(store))
+    assert "the place is the stretch" in c["verdict"]["text"]
+    assert bullets(c) == [("favor", "Resume shows Python services"), ("favor", "Resume shows Kafka"),
+                          ("favor", "The posted pay goes up to $200K, above your $150K–$170K target")]
+    store.close()
+
+
 def test_the_why_row_never_repeats_what_the_bottom_line_says(watchlist):
-    """The bottom line carries the call and its reason; the advice's "rest" is what its Why row adds beside it. The
-    sentence the bottom line already says is not said twice (the full reasons stay, for a card without the line)."""
+    """The bottom line carries the call and its reason; the Why row's bullets beside it are what it left out (all of
+    them "alone", for a card without the line)."""
     cfg = cfg_with(watchlist)
     store = Store(cfg.state)
     long_ago = (date.today() - timedelta(days=60)).isoformat()
@@ -540,47 +558,39 @@ def test_the_why_row_never_repeats_what_the_bottom_line_says(watchlist):
     pay = "the posted pay goes up to $390K, above your $170K–$240K target"
     turned = "Globex has turned you down 2 times: this application does more good at a company that hasn't said no"
 
+    high = ("favor", "T" + pay[1:])
+    line = "Python and RAG line up with the resume"
+
     # skipped for a hard reason: the bottom line says it, so the Why row keeps only what speaks for the job anyway
-    e = entry(job(low=300000, high=390000), {**fit(85), "summary": "Python and RAG line up with the resume."})
+    e = entry(job(low=300000, high=390000), {**fit(85), "summary": f"{line}."})
     c = card(cfg, e, history)
     assert c["verdict"]["text"] == f"Skip it: {turned}."
     assert c["advice"]["reasons"] == [turned] and c["advice"]["though"][0] == pay  # the full advice is kept
-    assert c["advice"]["rest"] == {"reasons": [], "though": c["advice"]["though"]}
     assert c["advice"]["line"].startswith(f"Skip: {turned} (though {pay}")
-    assert c["fit_why"] == "Python and RAG line up with the resume."  # the Why row's own reason, when it has no more
+    assert bullets(c) == [("favor", line), high]
+    assert bullets(c, "alone") == [("skip", turned), ("favor", line), high]  # a card without the line
 
     # never scored, pay the only fact: "Score it first: <the pay>" says all of it, nothing is left for the Why row
     c = card(cfg, entry(job(n=2, company="Initech", low=300000, high=390000)), history)
     assert c["verdict"]["text"] == f"Score it first: {pay}."
-    assert c["advice"]["rest"] == {"reasons": [], "though": []} and c["fit_why"] is None
+    assert bullets(c) == [] and bullets(c, "alone") == [("score", high[1])]
 
-    # a bottom line that doesn't give the reason (a fair fit is a stretch): the Why row keeps it, nothing is lost
+    # the score kept nothing to say: pay is all there is
     c = card(cfg, entry(job(n=3, company="Umbrella", low=300000, high=390000), fit(70)), history)
     assert c["verdict"]["text"] == "Queue it, but it's a stretch: check the gaps first."
-    assert c["advice"]["rest"]["reasons"] == c["advice"]["reasons"] == [pay]
+    assert bullets(c) == [high]
 
-    # one reason in the bottom line, another beside it: only the second is left
+    # pay in the bottom line: the Why row has the fit and the contact
     c = card(cfg, entry(job(n=4, company="Hooli", low=300000, high=390000, days=1),
-                        {**fit(88, 4, 4), "summary": "Python and RAG line up with the resume."},
-                        [{"name": "Pat Lee"}]), history)
+                        {**fit(88, 4, 4), "summary": f"{line}."}, [{"name": "Pat Lee"}]), history)
     assert c["verdict"]["text"] == f"Queue it: {pay}."
-    assert c["advice"]["rest"]["reasons"][0] == "Python and RAG line up with the resume"
-    assert pay not in c["advice"]["rest"]["reasons"]
+    assert [t for _, t in bullets(c)][:2] == [line, "You know Pat Lee there: ask for a referral first"]
 
     # the bottom line gives the summary: the Why row doesn't give it again
     c = card(cfg, entry(job(n=5, company="Vandelay"), {**fit(88, 4, 4), "summary": "Python lines up. Go doesn't."}),
              history)
-    assert c["verdict"]["text"] == "Queue it: Python lines up." and c["fit_why"] is None
+    assert c["verdict"]["text"] == "Queue it: Python lines up." and bullets(c) == []
     store.close()
-
-
-def test_a_card_with_no_bottom_line_keeps_every_reason():
-    again = "you already applied to this opening on 2030-01-01"
-    said = Advice("skip", [again], ["the pay is high"], ["applied_before"])
-    assert said.to_dict("")["rest"] == {"reasons": said.reasons, "though": said.though}
-    assert said.line_beyond("") == said.line
-    assert said.line_beyond(f"Skip it: {again}.") == "In its favor: the pay is high"
-    assert said.line_beyond(f"Skip it: {again}; the pay is high.") == ""
 
 
 def test_the_ask_says_unconfirmed_when_few_tech_jobs_were_seen_at_the_nearby_office(watchlist):
@@ -619,12 +629,12 @@ def test_a_skipped_job_gets_no_queue_it_however_it_is_judged(watchlist):
     for status in ("skipped", "applied", "rejected"):
         e = entry(abroad(), fit(85), status=status)
         assert verdict(e, history, advise(cfg, e, history)) is None
-        assert App._advice(cfg, e, history, {}) == {"advice": None, "verdict": None, "fit_why": None}
+        assert App._advice(cfg, e, history, {}) == {"advice": None, "verdict": None, "why_points": None}
     j = abroad()
     store.sync(j.source, j.company, [j])
     store.set_status([j.key], "skipped")
     shown = explain(cfg, store, j.key)
-    assert (shown["advice"], shown["verdict"]) == (None, None)
+    assert (shown["why"], shown["verdict"]) == ([], None)
     store.close()
 
 

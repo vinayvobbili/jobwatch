@@ -4,7 +4,7 @@ or marked for it."""
 
 import re
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from . import knockout, offices
@@ -56,12 +56,37 @@ def why_fit(fit: dict | None) -> str:
     return _first_sentence(fit.get("summary") or "")
 
 
-def fit_why(fit: dict | None, said: str) -> str | None:
-    """The scorer's summary for the Why row when the advice adds nothing to the bottom line `said`; None when there
-    is none, or when the bottom line already gives its first sentence (see why_fit)."""
-    summary = ((fit or {}).get("summary") or "").strip()
-    first = _first_sentence(summary)
-    return summary if summary and not (first and first.lower() in said.lower()) else None
+def fit_points(fit: dict | None, said: str = "") -> list[dict]:
+    """What the fit rests on, as Why bullets: each requirement the resume shows ("resume shows Kafka"), else the lead
+    of the scorer's summary (for a job that isn't a close match, its whole first sentence: the turn is the reason).
+    Nothing the bottom line `said` already gives; the summary's own words are the hover (`title`)."""
+    if not fit:
+        return []
+    score = fit.get("score")
+    close = score is not None and score >= CLOSE
+    if close and (good := fit.get("strengths")) and why_fit(fit).lower() not in said.lower():
+        return [{"sign": "favor", "text": f"resume shows {g}"} for g in good]
+    summary = (fit.get("summary") or "").strip()
+    first = _first_sentence(summary) if close \
+        else re.split(r"(?<=[.!?])\s", summary, maxsplit=1)[0].rstrip(".!?, ")
+    if not first or first.lower() in said.lower():
+        return []
+    sign = "favor" if score is not None and score >= STRONG_FIT else "note"
+    return [{"sign": sign, "text": first, "title": summary}]
+
+
+def why_points(advice: "Advice | None", fit: dict | None, said: str = "", queued: bool = False) -> list[dict]:
+    """The Why row's bullets, [{"sign", "text", "title"?}], beside the bottom line `said` ("" where none shows): what
+    speaks against it or says ask first ("skip", "ask", "score": the advice's action), then what the fit rests on
+    (fit_points), then the rest in its favor ("favor"), pay among them, so pay stands alone only when the score kept
+    nothing to say. Nothing `said` already says is said again. `queued`: a queued job's reasons to queue it are moot."""
+    reasons, though = advice.beyond(said) if advice and not (queued and advice.action == "queue") else ([], [])
+    fitting = why_fit(fit)  # the strong fit's reason: fit_points says it, a bullet for each part
+    reasons, though = [r for r in reasons if r != fitting], [t for t in though if t != fitting]
+    favors = reasons + though if advice and advice.action == "queue" else though
+    against = [] if not advice or advice.action == "queue" else [{"sign": advice.action, "text": r} for r in reasons]
+    points = against + fit_points(fit, said) + [{"sign": "favor", "text": t} for t in favors]
+    return [{**p, "text": p["text"][:1].upper() + p["text"][1:]} for p in points]
 
 
 @dataclass
@@ -91,20 +116,9 @@ class Advice:
         carries the call and its reason, so the Why row only adds what it left out."""
         return [r for r in self.said if r not in said], [t for t in self.though if t and t not in said]
 
-    def line_beyond(self, said: str) -> str:
-        """The line, less what `said` already says; "" when nothing is left."""
-        reasons, though = self.beyond(said)
-        if reasons:
-            return replace(self, reasons=reasons, though=though).line
-        return f"In its favor: {though[0]}" if though else ""
-
-    def to_dict(self, said: str = "") -> dict:
-        """`said`: the card's bottom line (verdict text). "rest" is what the Why row shows beside that bottom line:
-        the reasons it doesn't repeat. The full reasons stay for a card whose bottom line is hidden."""
-        reasons, though = self.beyond(said)
+    def to_dict(self) -> dict:
         return {"action": self.action, "reasons": self.said, "though": [t for t in self.though if t],
-                "codes": self.codes, "line": self.line, "rest": {"reasons": reasons, "though": though},
-                "link": self.link or None}
+                "codes": self.codes, "line": self.line, "link": self.link or None}
 
 
 class History:
@@ -391,9 +405,9 @@ REASONS = {
 
 def explain(cfg: Config, store: Store, key: str) -> dict:
     """One job's suggestion as its card would show it now: {"key", "title", "places", "fit" (the score the card
-    shows, None when unscored), "advice" (the line), "verdict" (the bottom line), "link" ({"city", "url"} when the
-    line names a nearby office's city, else None)}, with no expected pay (that's looked up in the background).
-    KeyError for a key that names no job."""
+    shows, None when unscored), "why" (the Why row's bullets beside that bottom line, see why_points), "verdict" (the
+    bottom line), "link" ({"city", "url"} when the advice names a nearby office's city, else None)}, with no expected
+    pay (that's looked up in the background). KeyError for a key that names no job."""
     job, record = store.find(key)
     known = load_contacts(cfg)
     e = Entry(job, record, 0, [], fit=brief(job_fit(cfg, store, job.key)), duplicate=Index(store).match(job, record),
@@ -403,9 +417,19 @@ def explain(cfg: Config, store: Store, key: str) -> dict:
     said = None if past_advice(record) else advise(cfg, e, history)
     fit = e.fit.get("score") if e.fit else None
     bottom = (verdict(e, history, said) or {}).get("text")
+    why = [] if past_advice(record) else why_points(said, e.fit, bottom or "",
+                                                    queued=(record or {}).get("status") == "queued")
     return {"key": job.key, "title": job.title, "places": job.places, "fit": None if fit is None else round(fit),
-            "advice": (said.line_beyond(bottom or "") or None) if said else None, "verdict": bottom,
-            "link": (said.link or None) if said else None}
+            "why": why, "verdict": bottom, "link": (said.link or None) if said else None}
+
+
+def why_text(points: list[dict]) -> str:
+    """The Why bullets as `jobwatch advice KEY` prints them: + in its favor, · from the score, x against, ! ask first,
+    ? score first."""
+    if not points:
+        return "  why:     none"
+    marks = {"favor": "+", "note": "·", "skip": "x", "ask": "!", "score": "?"}
+    return "  why:\n" + "\n".join(f"    {marks[p['sign']]} {p['text']}" for p in points)
 
 
 def summary(cfg: Config, store: Store, entries: list[Entry]) -> dict:
