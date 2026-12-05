@@ -56,7 +56,7 @@ def test_each_card_says_what_it_said_before_the_shared_work_was_kept(app):
         "greenhouse:globex1:1": ("skip", "skip", "In line to score · 2nd of 21", None),
         "greenhouse:umbrella2:2": ("skip", "skip", "In line to score · 3rd of 21", None),
         "greenhouse:globex:3": ("ask", "hold", None, "Covers the services work in posting 3."),
-        "greenhouse:globex4:4": (None, "stretch", None, "Covers the services work in posting 4."),
+        "greenhouse:globex4:4": (None, "stretch", None, None),  # its bottom line gives the summary already
         "greenhouse:umbrella:5": ("skip", "stretch", None, "Covers the services work in posting 5."),
         "greenhouse:globex:6": ("ask", "hold", None, "Covers the services work in posting 6."),
         "greenhouse:globex7:7": ("skip", "stretch", None, "Covers the services work in posting 7.")}

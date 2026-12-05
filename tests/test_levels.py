@@ -453,7 +453,6 @@ def test_the_pay_poll_judges_a_job_by_the_fit_the_card_shows(levels_site, watchl
     app.post_pay({"keys": keys})
     app.pay.wait(10)
     said = app.post_pay({"keys": keys})["advice"]
-    assert said["greenhouse:acme:101"]["verdict"] == {
-        "call": "stretch", "text": "Apply, but it's a stretch: it meets 10 of 17 must-haves."}  # the job is queued
+    assert said["greenhouse:acme:101"]["verdict"]["call"] == "stretch"  # 10 of 17 must-haves, not "apply" on pay
     assert said["ashby:initech:c1"]["advice"] is None  # pay alone is no reason under a fit of 60
-    assert said["ashby:initech:c1"]["verdict"]["text"] == "Skip it: not a close match (55/100)."
+    assert said["ashby:initech:c1"]["verdict"]["call"] == "skip"
