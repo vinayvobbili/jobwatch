@@ -193,11 +193,12 @@ def test_the_window_installs_says_so_and_reloads(open_page):
         shots(page, "deploy-nothing")
         page.evaluate("deployInfo = window.kept; deployRepaint()")
     state = {"running": True}
+    # a saved copy: a stub that asked the server could still be asking when the page reloads or closes
+    real = page.evaluate("deployInfo")
 
     def deploying(route):  # no deploy really starts: the page is told one is running, then that it went in
         if route.request.method == "POST":
             return route.fulfill(json={"started": True, "running": True})
-        real = route.fetch().json()
         route.fulfill(json={**real, "running": state["running"], "exit": None if state["running"] else 0})
 
     page.route("**/api/deploy*", deploying)
@@ -209,6 +210,7 @@ def test_the_window_installs_says_so_and_reloads(open_page):
     sync_api.expect(dialog.get_by_text(f"{len(NOTES)} new updates installed")).to_be_visible()
     shots(page, "deploy-done")
     page.wait_for_function("window.before === undefined")  # reloaded
+    page.unroute_all(behavior="ignoreErrors")
     assert page.errors == []
 
 
