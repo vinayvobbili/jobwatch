@@ -11244,7 +11244,7 @@ function setFit(v, k) {
 }
 // all: every matching job, paged, rather than today's picks (the top display.today in the order picked).
 // where, fit, pay: the quick narrowing (see quickNarrow); "any" and 0 mean off.
-const todayView = { q: "", sort: remembered("today.sort", "fit"), company: "", kws: new Set(), where: "any", source: "any", fit: 0, pay: 0, posted: 0, page: 1, all: false,
+const todayView = { q: "", sort: remembered("today.sort", "fit"), company: "", where: "any", source: "any", fit: 0, pay: 0, posted: 0, page: 1, all: false,
   noScore: keptNoScore(),  // jobs with no fit score yet, while a fit chip is on (Hide whenever one is chosen: setFit)
   noClue: remembered("today.noclue", "hide") === "show" ? "show" : "hide",  // jobs with no pay clue, while a pay chip is on: Hide until chosen
   rolesOff: rolesOffKept() };
@@ -11318,14 +11318,14 @@ function quickNarrow(j, v) {
     payShown(j, v) &&
     (old === null || old <= v.posted);
 }
-// Jobs per company among the ones the other filters (search, keywords, quick narrowing) let through: a company's
-// count is what picking it shows. `into` is refilled in place, since the Companies list keeps reading it.
+// Jobs per company among the ones the other filters (search, quick narrowing) let through: a company's count is what
+// picking it shows. `into` is refilled in place, since the Companies list keeps reading it.
 function companyCounts(jobs, v, into = {}) {
   const q = v.q.trim().toLowerCase();
   for (const k of Object.keys(into)) delete into[k];
   for (const j of jobs)
-    if ((!q || `${j.title} ${j.posted_as || ""} ${j.company}`.toLowerCase().includes(q)) && [...v.kws].every(k => j.keywords.includes(k)) &&
-        quickNarrow(j, v)) into[j.company] = (into[j.company] || 0) + 1;
+    if ((!q || `${j.title} ${j.posted_as || ""} ${j.company}`.toLowerCase().includes(q)) && quickNarrow(j, v))
+      into[j.company] = (into[j.company] || 0) + 1;
   if (v.company && !(v.company in into)) into[v.company] = 0;  // the picked one stays listed, to unpick
   return into;
 }
@@ -11470,8 +11470,7 @@ function drawTodayPage(d, state) {
   const out = Object.values(d.rejected).reduce((a, b) => a + b, 0);
   const fresh = d.jobs.filter(j => j.status === "new").length, strong = d.jobs.filter(j => j.fit && j.fit.score >= 75).length;
   const picks = d.picks && d.jobs.length > d.picks ? d.picks : 0;  // Today's picks lead when there are more matches
-  const byCompany = companyCounts(todayJobs, todayView), byKw = {};
-  for (const j of d.jobs) for (const k of j.keywords) byKw[k] = (byKw[k] || 0) + 1;
+  const byCompany = companyCounts(todayJobs, todayView);
   const v = todayView;
   const list = h("div", { class: "cards grid-cards" }), showing = h("div", { class: "showing" }), pager = h("div", {});
   const scoring = h("div", { class: "scoring" }), checked = h("div", { class: "scoring checked" });
@@ -11479,14 +11478,6 @@ function drawTodayPage(d, state) {
   const search = h("input", { type: "search", placeholder: "Search titles and companies" });
   search.value = v.q;
   search.oninput = () => { v.q = search.value; drawToday(); };
-  const kwChips = h("div", { class: "chips" });
-  const drawKws = () => {
-    const kept = document.activeElement?.closest?.(".chips") === kwChips ? document.activeElement.dataset.kw : null;  // a keyboard flip keeps its place
-    fill(kwChips, Object.entries(byKw).sort((a, b) => b[1] - a[1]).map(([k, n]) =>
-      toggleChip(k, v.kws.has(k), `${n} jobs`, () => { v.kws.has(k) ? v.kws.delete(k) : v.kws.add(k); drawKws(); drawToday(); }, { "data-kw": k })));
-    if (kept !== null) [...kwChips.children].find(c => c.dataset.kw === kept)?.focus();
-  };
-  drawKws();
   const companies = facetList(byCompany, () => v.company, name => { v.company = name; drawToday(); }, 12, {
     onhide: hideCompany, onshow: showCompany, onhideall: hideCompanies, onshowall: showCompanies,
     hidden: () => (hidden && hidden.companies) || Object.fromEntries(leftOut().map(n => [n, 0])) });
@@ -11544,7 +11535,7 @@ function drawTodayPage(d, state) {
     Object.assign(v, { q: "", company: "", where: "any", source: "any", pay: 0, posted: postedDefault });
     setFit(v, 0);
     remember("today.posted", "");  // forget the choice: back to the watchlist's default
-    v.kws.clear(); search.value = ""; drawKws(); drawNarrow(); companies.redraw(); drawToday();
+    search.value = ""; drawNarrow(); companies.redraw(); drawToday();
   };
 
   // A call from a filter, search, sort or page is a refresh: the cards kept after a score go. The page's own draws
@@ -11569,8 +11560,7 @@ function drawTodayPage(d, state) {
     }
     const q = v.q.trim().toLowerCase();
     const through = (j, posted) => (!q || `${j.title} ${j.posted_as || ""} ${j.company}`.toLowerCase().includes(q)) &&
-      (!v.company || j.company === v.company) && [...v.kws].every(k => j.keywords.includes(k)) &&
-      quickNarrow(j, { ...v, posted });
+      (!v.company || j.company === v.company) && quickNarrow(j, { ...v, posted });
     let jobs = todayJobs.filter(j => through(j, v.posted));
     // How many only Posted within hides: every other filter lets them through.
     const older = v.posted ? todayJobs.filter(j => through(j, 0)).length - jobs.length : 0;
@@ -11587,9 +11577,9 @@ function drawTodayPage(d, state) {
     todayOrder = jobs;  // what Quick triage goes through
     triageLive?.();
     // Posted within at the watchlist's default isn't narrowing: the picks still lead (a changed one, Any too, is).
-    const narrowed = v.q || v.company || v.kws.size || v.where !== "any" || v.source !== "any" || v.fit || v.pay ||
+    const narrowed = v.q || v.company || v.where !== "any" || v.source !== "any" || v.fit || v.pay ||
       v.posted !== postedDefault;
-    // Today's picks: the top few in this order. A search, company, keyword or quick narrowing looks through every match.
+    // Today's picks: the top few in this order. A search, company or quick narrowing looks through every match.
     const top = d.picks && jobs.length > d.picks;
     asPicks = !!(top && !narrowed && !v.all);
     inView = asPicks ? stayInsert(spreadPicks(jobs.filter(j => !j.knockout?.out), d.picks), STAYING) : jobs;
@@ -11601,7 +11591,7 @@ function drawTodayPage(d, state) {
       sayPip();
       return;
     }
-    const pg = paged(jobs, v, JSON.stringify([v.q, v.company, [...v.kws], v.where, v.source, v.fit, v.pay, v.posted,
+    const pg = paged(jobs, v, JSON.stringify([v.q, v.company, v.where, v.source, v.fit, v.pay, v.posted,
       v.sort, v.noClue, v.noScore, [...v.rolesOff]]), drawToday);
     const back = top && !narrowed ? h("button", { class: "btn ghost", onclick: () => {
       v.all = false; drawToday(); scrollTo({ top: 0, behavior: REDUCED ? "auto" : "smooth" }); } }, `Back to today's ${d.picks} picks`) : null;
@@ -11638,7 +11628,6 @@ function drawTodayPage(d, state) {
       panel("Narrow down", narrow),
       (d.role_kinds || []).length ? panel("Roles", roles) : null,
       panel("Companies", companies),
-      Object.keys(byKw).length ? panel("Keywords", kwChips) : null,
       toWatchPanel(),
     ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, triageButton()), list, pager]));
   drawToday({ keepStaying: true });

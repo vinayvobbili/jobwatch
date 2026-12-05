@@ -360,10 +360,10 @@ def test_company_counts_follow_the_other_filters(tmp_path):
         {"company": "Initech", "title": "Data Engineer", "keywords": [], "fit": None, "where": []},
         {"company": "Globex", "title": "SRE", "keywords": ["python"], "fit": None, "where": []},
     ]
-    base = {"q": "", "kws": [], "company": "", "where": "any", "fit": 0, "pay": 0, "posted": 0}
+    base = {"q": "", "company": "", "where": "any", "fit": 0, "pay": 0, "posted": 0}
     hide = {**base, "fit": 80, "noScore": "hide"}
     views = {"off": base, "fit80": hide, "fit80show": {**base, "fit": 80}, "picked": {**hide, "company": "Globex"},
-             "search": {**base, "q": "data"}, "python": {**base, "kws": ["python"]}}
+             "search": {**base, "q": "data"}}
     js = tmp_path / "counts.js"
     js.write_text(page_const("roleShown") + "\n" + page_const("payShown") + "\n" + page_function("payTop") + "\n"
                   + page_const("SOURCE_KINDS") + "\n" + page_const("fromSource") + "\n"
@@ -371,8 +371,8 @@ def test_company_counts_follow_the_other_filters(tmp_path):
                   + page_function("companyCounts") + f"""
 const jobs = {json.dumps(jobs)}, views = {json.dumps(views)};
 const out = {{}}, kept = {{Umbrella: 4}};
-for (const [n, v] of Object.entries(views)) out[n] = companyCounts(jobs, {{...v, kws: new Set(v.kws)}});
-out.kept = companyCounts(jobs, {{...views.fit80, kws: new Set()}}, kept);
+for (const [n, v] of Object.entries(views)) out[n] = companyCounts(jobs, v);
+out.kept = companyCounts(jobs, views.fit80, kept);
 console.log(JSON.stringify(out));
 """, encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
@@ -383,7 +383,6 @@ console.log(JSON.stringify(out));
         "fit80show": {"Initech": 2, "Globex": 1},  # not scored yet counts unless hidden
         "picked": {"Initech": 1, "Globex": 0},
         "search": {"Initech": 1},
-        "python": {"Initech": 1, "Globex": 1},
         "kept": {"Initech": 1},  # refilled in place: old names go
     }
 

@@ -1,6 +1,6 @@
 # ruff: noqa: F811, E501  (the fixtures come from test_referrals_page and test_browser by name)
 """On/off filters read as switches (static/index.html, toggleChip): the Referrals tab's filter row (Ask first, Working a job,
-Hide companies with no good fits) and Today's keyword chips each hold a small track and knob that shows the state without
+Hide companies with no good fits) each hold a small track and knob that shows the state without
 colour (the knob's side, and a tick in it when on), keep aria-pressed correct, work from the keyboard with a visible focus,
 do not move the row when flipped, and look different from the one-of-many choices (the sort select, the "Not suggested"
 link). In light and dark. Screenshots go to JOBWATCH_SHOTS when it is set. All data is made up."""
@@ -120,20 +120,3 @@ def test_on_and_off_differ_in_light_and_dark_and_the_track_stands_off_its_chip(r
     page.keyboard.press("Shift+Tab")
     page.keyboard.press("Tab")
     snap(page, f"toggles-row-focus-{scheme}")
-
-
-def test_todays_keyword_chips_are_switches_too_with_aria_pressed_and_keep_their_focus(jobs, page):
-    kws = page.locator(".chips .chip.sw")
-    expect(kws.first).to_be_visible()
-    first = kws.first
-    label = first.inner_text().strip()
-    expect(first).to_have_attribute("aria-pressed", "false")
-    expect(first.locator(".sw-track .sw-knob")).to_have_count(1)
-    first.focus()
-    page.keyboard.press("Space")
-    on = page.locator(".chips .chip.sw", has_text=label)
-    expect(on).to_have_attribute("aria-pressed", "true")
-    expect(on).to_be_focused()  # the chips are redrawn after a flip; the keyboard user keeps their place
-    page.keyboard.press("Enter")
-    expect(page.locator(".chips .chip.sw", has_text=label)).to_have_attribute("aria-pressed", "false")
-    snap(page, "toggles-today-keywords")
