@@ -3791,8 +3791,8 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 .chat-head .icon-btn[hidden] { display: none; }
 .chat-head .icon-btn:focus-visible { outline: 2px solid #fff; }
 .chat-head .ask-face { width: 44px; height: 44px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .75), 0 6px 14px -6px rgba(0, 0, 0, .5); }
-.chat-head .ask-face[data-how="thinking"] { animation: chat-ponder 1.4s ease-in-out infinite; }
-.chat-head .ask-face[data-how="happy"] { animation: ob-pop .45s cubic-bezier(.2, .8, .2, 1.4) both; }
+.chat-head .ask-face[data-face="thinking"] { animation: chat-ponder 1.4s ease-in-out infinite; }
+.chat-head .ask-face[data-face="happy"] { animation: ob-pop .45s cubic-bezier(.2, .8, .2, 1.4) both; }
 @keyframes chat-ponder { 50% { box-shadow: 0 0 0 5px rgba(255, 255, 255, .35), 0 6px 14px -6px rgba(0, 0, 0, .5); } }
 .icon-btn { border: 0; background: none; color: var(--muted); border-radius: 9px; padding: 7px; cursor: pointer;
   display: grid; place-items: center; transition: background .15s, color .15s; }
@@ -11046,7 +11046,7 @@ function askFace(size) {  // the face is decoration here: the words beside it na
     face.setAttribute("aria-hidden", "true");
     face.removeAttribute("role");
     face.removeAttribute("aria-label");
-    el.dataset.how = how;
+    el.dataset.face = how;
     fill(el, face);
   };
   el.react("idle");
