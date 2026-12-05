@@ -16,6 +16,7 @@ from .text import (
     office_tie,
     office_time,
     offices_named,
+    remote_abroad,
     remote_in_listed_countries,
     remote_offer,
     remote_states_in_text,
@@ -161,11 +162,16 @@ def _any_text(patterns: list[str], text: str) -> str | None:
 def _remote_ok(job: Job, country: str) -> bool:
     anywhere = country.lower() == "any"
     others = [loc for loc in job.locations if not is_remote(loc)]
-    # A bare "Remote" takes its country from the posting's other places: "India; Remote" is remote in India.
-    bare_ok = not others or any(in_us(loc) for loc in others)
     remote_places = [loc for loc in job.locations if is_remote(loc)]
+    # A bare "Remote" takes its country from the posting's other places: "India; Remote" is remote in India, and
+    # "Remote; Remote Canada" (a board's location and its one office) in Canada.
+    abroad = [loc for loc in remote_places if remote_abroad(loc)]
+    here = others + [loc for loc in remote_places if abroad and in_us(loc)]
+    bare_ok = not (others or abroad) or any(in_us(loc) for loc in here)
+    # "Remote, ON, Canada" reads like a list with a bare "Remote" in it, but names its own country.
+    bare = [loc for loc in remote_places if bare_remote(loc) and loc not in abroad]
     # "Remote - Washington D.C." is remote for people there: it counts only as a place (a wanted one or not).
-    if any(anywhere or remote_us_wide(loc) or (bare_remote(loc) and bare_ok) for loc in remote_places):
+    if any(anywhere or remote_us_wide(loc) or (loc in bare and bare_ok) for loc in remote_places):
         return True
     # "Remote - Canada: Select locations; Canada; US": open in each listed country, the US among them.
     if remote_in_listed_countries(job.locations):

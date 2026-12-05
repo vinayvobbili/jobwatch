@@ -7,6 +7,8 @@ import html
 import re
 from html.parser import HTMLParser
 
+from .countries import countries_in
+
 _BLOCK = {"p", "div", "br", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "tr", "section", "article"}
 
 
@@ -407,6 +409,12 @@ def names_a_region(location: str) -> bool:
 def remote_us_wide(location: str) -> bool:
     """Remote anywhere in the US: "Remote - US", or one choice in a list ("Seattle, Chicago, US-Remote")."""
     return any(is_remote(p) and in_us(p) and not names_a_region(p) for p in [location, *location.split(",")])
+
+
+def remote_abroad(location: str) -> bool:
+    """Remote in a named country or region outside the US: "Remote Canada", "Remote - EMEA"."""
+    return is_remote(location) and not in_us(location) and \
+        any(c != "united states" for c in countries_in(location))
 
 
 _SELECT_LOCATIONS = re.compile(r":\s*select locations\s*$", re.I)

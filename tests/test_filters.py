@@ -81,6 +81,14 @@ def test_where_a_job_is_worked(locations, remote, where):
     (["Austin, TX"], None, False),           # on-site in Austin is not remote
     (["India", "Remote"], None, False),      # a bare "Remote" is remote where the posting's other places are
     (["Austin, TX", "Remote"], None, True),
+    # A board's location "Remote" with an office "Remote Canada": remote in Canada, not anywhere.
+    (["Remote", "Remote Canada"], None, False),
+    (["Remote", "Remote - Germany", "Remote UK"], None, False),
+    (["Remote - US", "Remote Canada"], None, True),
+    (["Remote", "Remote Canada", "United States"], None, True),
+    (["Remote, ON, Canada"], None, False),                   # reads like a list with a bare "Remote": still Canada
+    (["Toronto, London, Remote"], None, True),
+    (["Remote", "Remote - Global"], None, True),             # names no country
     # Remote in one state or city is remote for people there, not anywhere in the US.
     (["Maryland", "Virginia", "Remote - Washington D.C."], None, False),
     (["United States", "Remote - California"], None, False),
