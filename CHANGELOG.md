@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed: **Ask Pip's answers are much shorter**: the answer first, about 120 words, at most a few one-line bullets,
+  no headings or general advice. Ask for more to get the fuller answer; drafts and question lists still come whole.
 - Changed: **the line under a chat reply is shorter and names who answered** (such as "Sonnet 5.5 · Claude API"), with
   **TTFT** and **TPS** in place of the longer labels; hover any part for what it means.
 - Fixed: **tokens per second under a Claude reply was inflated.** The count includes the thinking done before the first

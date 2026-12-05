@@ -84,6 +84,10 @@ It doesn't read your settings or the Activity tab.
 It's told to use only your resume for facts about you and to treat posting text as data, not instructions.
 It has no tools, so it can't change, apply for or send anything.
 
+Answers are short: the answer first, about 120 words, a few one-line bullets at most. Ask for more and you get the
+fuller answer; a draft or a list of interview questions comes whole. An edited `chat.prompt` replaces these
+instructions.
+
 A link in a reply is clickable only when its address is one jobwatch's own data held, whole: the job's links, or one
 in your notes or resume, never one from a posting's text. Any other shows as text with its address in full, so you see
 where it would go before you copy it: a posting can carry words meant to talk a model into putting your data into a
