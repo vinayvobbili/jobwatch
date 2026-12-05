@@ -34,7 +34,7 @@ from .filters import (
 from .localday import local_day, local_when
 from .models import Job
 from .package import Package
-from .store import CLOSED_HOW, ENDED, MANUAL, STAGES, STATUSES, Store, _letters, closed_state
+from .store import CLOSED_HOW, ENDED, MANUAL, STAGES, STATUSES, Store, _letters, _name_words, closed_state
 from .watch import job_fits, load_contacts
 
 MIN_KEY = 2     # a shorter search ("a") would match nearly everything
@@ -67,18 +67,26 @@ def on_a_board(store: Store, name: str) -> bool:
     return any(source != MANUAL for source, _ in _groups(store).get(dupes.name_key(name), {}).get("boards", ()))
 
 
-def _rank(query: str, keys: set[str]) -> int | None:
-    """0 for the same name, 1 for a name that starts with the search, 2 for one that contains it, else None.
+def _rank(query: str, spellings: set[tuple[str, ...]]) -> int | None:
+    """0 for the same name, 1 for a name that starts with the search, 2 for one that holds it, else None. Each
+    spelling is a name's words, compared run together; a part of a name counts only inside one word or from the start
+    of one, so a short search doesn't match the end of one word run into the next. Of two spellings with the same
+    letters ("Dune Pilot" and its board's "dunepilot") the one in more words says where they start.
     (search ranks a company known by its board's name only after these.)"""
-    if query in keys:
+    names: dict[str, tuple[str, ...]] = {}
+    for words in sorted(spellings, key=len):
+        names["".join(words)] = words
+    if query in names:
         return 0
-    if any(k.startswith(query) for k in keys):
+    if any(k.startswith(query) for k in names):
         return 1
-    return 2 if any(query in k for k in keys) else None
+    held = any(query in word or "".join(words[i:]).startswith(query)
+               for words in names.values() for i, word in enumerate(words))
+    return 2 if held else None
 
 
 def _groups(store: Store) -> dict[str, dict]:
-    """Every company the jobs name, by its key: name, the keys it goes by, its boards and its jobs counted by
+    """Every company the jobs name, by its key: name, the spellings it goes by, its boards and its jobs counted by
     status. A name with the company's initials beside it ("Initech Data Systems / IDS", from a job alert) is the same
     company as the name alone or with a "The" ("The Initech Data Systems", its board's): dupes.name_key. Grouping the
     table takes most of a second, and the page's search box asks on every keystroke, so it is kept until something is
@@ -93,29 +101,32 @@ def _group_companies(store: Store) -> dict[str, dict]:
         key = dupes.name_key(probe.display_company)
         if not key:
             continue
-        g = out.setdefault(key, {"names": Counter(), "keys": set(), "status": Counter(), "open": 0,
+        g = out.setdefault(key, {"names": Counter(), "own": set(), "board": set(), "status": Counter(), "open": 0,
                                  "boards": set()})
         g["boards"].add((r["source"], r["company"]))
         g["names"][probe.display_company] += r["n"]
-        g["keys"] |= dupes.companies(probe)
+        g["own"].add(tuple(dupes.company_words(dupes.without_alias(probe.display_company))))
+        g["board"] |= dupes.board_words(probe.source, probe.company, probe.company_name)
         g["status"][r["status"]] += r["n"]
         g["open"] += r["n"] * (not r["closed"] and r["status"] in ("new", "shown"))
     return out
 
 
 def search(store: Store, text: str, limit: int = 8) -> list[dict]:
-    """The companies a name, part of one, or a domain matches, best first: name, key, applications (applied or
-    a later stage), queued, skipped, open (new roles on a board), jobs (all of them) and exact (the same
-    name). Names are also compared by their letters alone, as Store.find does: "Pied Piper" finds "Pied & Piper",
-    whose key reads "piedandpiper", and as the same name as it."""
+    """The companies a name, part of one (see _rank), or a domain matches, best first: name, key, applications
+    (applied or a later stage), queued, skipped, open (new roles on a board), jobs (all of them) and exact (the
+    same name). Names are also compared by their letters alone, as Store.find does: "Pied Piper" finds "Pied &
+    Piper", whose key reads "piedandpiper", and as the same name as it."""
     query = query_key(text)
     if len(query) < MIN_KEY:
         return []
     groups = _groups(store)
     bare = _letters(text) if query == dupes.name_key(text) else query  # a domain's name is already bare
-    found = _ranked(groups, lambda key, g: _rank(query, {key}), lambda key, g: _rank(query, g["keys"]))
+    found = _ranked(groups, lambda key, g: _rank(query, g["own"]),
+                    lambda key, g: _rank(query, g["own"] | g["board"]))
     if len(bare) >= MIN_KEY:
-        loose = _ranked(groups, lambda key, g: _rank(bare, {_letters(n) for n in g["names"]}), lambda key, g: None)
+        loose = _ranked(groups, lambda key, g: _rank(bare, {tuple(_name_words(n)) for n in g["names"]}),
+                        lambda key, g: None)
         best = {f["key"]: (r, f) for r, f in loose}
         for r, f in found:  # the better of the two ranks
             if f["key"] not in best or r < best[f["key"]][0]:

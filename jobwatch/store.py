@@ -424,10 +424,15 @@ def slimmed(data: dict) -> dict:
     return {**data, "description": "", "boards": []}
 
 
+def _name_words(text: str | None) -> list[str]:
+    """A company's name as its words of letters and digits, in lower case; "&" and the word "and" are left out."""
+    return re.findall(r"[^\W_]+", re.sub(r"&|\band\b", " ", (text or "").lower()))
+
+
 def _letters(text: str | None) -> str:
     """A company's name with only its letters and digits, in lower case, to match it however it's punctuated.
     "&" and the word "and" are left out, so "Pied & Piper", "Pied and Piper" and "Pied Piper" read the same."""
-    return re.sub(r"[\W_]+", "", re.sub(r"&|\band\b", " ", (text or "").lower()))
+    return "".join(_name_words(text))
 
 
 # A job's record carries closed_confirmed: 1 when its closed mark was seen again by a later check (the second look

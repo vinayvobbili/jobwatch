@@ -388,6 +388,14 @@ def test_a_company_is_read_from_its_boards_not_the_whole_table(store, cfg):
     assert not [s for s in seen if "WHERE 1=1" in s and "status IN" not in s]
 
 
+def test_part_of_a_name_stays_inside_a_word_or_starts_at_one(store):
+    store.sync("lever", "dunepilot", [board_job("d1", "Role", "Dune Pilot", board="dunepilot")])
+    store.add("Nepwell", "Analyst", status="applied", applied="2026-09-01")
+    assert [c["name"] for c in company.search(store, "nep")] == ["Nepwell"]  # not "duNE Pilot"
+    for asked in ("pil", "ilo", "dune pi", "dunepi"):  # a word's start, inside it, and on from a start
+        assert [c["name"] for c in company.search(store, asked)] == ["Dune Pilot"], asked
+
+
 def test_the_company_groups_are_kept_until_a_write(store):
     store.sync("lever", "globex", [board_job("1", "Role")])
     seen = []

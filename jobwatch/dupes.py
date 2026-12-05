@@ -147,6 +147,14 @@ def company_names(source: str, board: str, name: str = "") -> set[str]:
     return {n for n in names if n}
 
 
+def board_words(source: str, board: str, name: str = "") -> set[tuple[str, ...]]:
+    """company_names, each as its words (company_words) instead of run together."""
+    spelled = {tuple(company_words(name or board))}
+    if source in _NAMED_BOARDS:
+        spelled.add(tuple(company_words(board.replace("-", " "))))
+    return {w for w in spelled if w}
+
+
 def companies(job: Job) -> set[str]:
     """The names a job's company goes by: its display name, and its board's name when that's the company's."""
     return company_names(job.source, job.company, job.company_name)
