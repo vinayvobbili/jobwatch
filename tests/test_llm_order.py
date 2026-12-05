@@ -7,7 +7,7 @@ import types
 
 import pytest
 
-from jobwatch import agytext, chat, config, followup, llmorder, neversend, watch, writers
+from jobwatch import agytext, ai, chat, config, followup, llmorder, neversend, scorestats, watch, writers
 from jobwatch.models import Job
 from jobwatch.store import Store
 
@@ -256,6 +256,24 @@ def test_claude_scoring_without_a_credit_entry_stops_at_the_cap(tmp_path, monkey
         watch.score_with_fallback(cfg, store, jobs)
     store.close()
     assert sent == {}
+
+
+def test_score_again_offers_the_order_and_holds_claude_to_the_caps(watchlist, server, monkeypatch):
+    """What toolbelt's jw-rescore reads: the order as choices the page offers, Claude paused once the cap is spent."""
+    watchlist.write_text(watchlist.read_text() + CREDIT + ORDER)
+    cfg = config.load(watchlist)
+    monkeypatch.setattr(ai, "status", lambda *a, **k: {b: {"ready": True} for b in cfg.backends})
+    monkeypatch.setattr(scorestats, "default_model",
+                        lambda b: {"claude": "claude-sonnet-5-5", "local": "local-model"}.get(b, ""))
+    store = Store(cfg.state)
+    key = store.add("Initech", "Platform Engineer", "https://jobs.example.com/1").key
+    llmorder.credit.record(store, {"model": "claude-sonnet-5-5", "input_tokens": 3_000_000})
+    store.close()
+    got = json.loads(request(server, "GET", f"/api/rescore?key={key}", headers={"X-Jobwatch-Token": TOKEN})[1])
+    assert [s["backend"] for s in got["order"]] == ["claude", "agy", "local"] and got["failed"] == ""
+    offered = {(c["backend"], c["model"]): c for c in got["choices"]}
+    assert all((s["backend"], s["model"]) in offered for s in got["order"])
+    assert "daily cap" in offered["claude", got["order"][0]["model"]]["paused"]
 
 
 def test_a_claude_reply_cut_short_still_counts(monkeypatch):

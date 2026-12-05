@@ -15,7 +15,8 @@
   Claude, then agy, then the model on your computer, and each says who answered and why an earlier one didn't. Cloud
   steps get your notes and stories in full, not an allowlist. Claude keeps to the API credit's dates and caps, and all
   its spend goes in the same ledger; agy runs with every tool denied. Passwords, keys, ID and account numbers, and
-  lines matching your private `llm.never_send` file, are never sent to either.
+  lines matching your private `llm.never_send` file, are never sent to either. Score again holds a Claude pick to the
+  credit's dates and caps, and `/api/rescore` names the order and why the last run got no score, for other tools.
 - Fixed: **a link in a chat reply can't carry your data off unseen.** Words planted in a posting could talk a model
   into a link whose address held your notes, hidden behind its label. A reply's link is now clickable only when its
   address is one jobwatch's own data held (the job's links, ones in your notes or resume; never one from a posting's

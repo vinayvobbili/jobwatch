@@ -914,6 +914,7 @@ class App:
         self.lookups: list[threading.Thread] = []  # looks for a job on its company's own board (ext_posting)
         self.rescoring: set[str] = set()  # jobs being scored when asked (post_rescore, a posting just read), one each
         self.rescore_runs: dict[str, dict] = {}  # a Score again running: {key: {backend, model, since}}, for its dialog
+        self.rescore_failed: dict[str, str] = {}  # why a job's last Score again got no score, until the next one
         self._rescore_again: set[str] = set()  # a posting's text replaced while its job was being scored: once more
         self._rescoring_lock = threading.Lock()
         self.awaiting: dict[str, float] = {}  # job key -> until when a card waits for its posting (post_posting_await)
@@ -3252,19 +3253,40 @@ class App:
         out = ai.choices(chain, {b: s["ready"] for b, s in st.items()}, defaults)
         for c in out:
             c["paused"] = unavailable_now(cfg, store, c["backend"], c["model"]) if c["ready"] else ""
+            if cfg.llm.order and c["backend"] == "claude" and c["ready"] and not c["paused"]:
+                c["paused"] = llmorder.claude_blocked(cfg, store, c["model"])  # the credit's dates and caps
+        return out
+
+    @staticmethod
+    def _order(cfg, choices: list[dict]) -> list[dict]:
+        """llm.order's steps as the choices that stand for them, {backend, model}, in turn: what jw-rescore follows.
+        Claude's is the credit entry's model when there is one; the local server picks its own."""
+        credits = [config.fallback_entry(e)[1] for e in cfg.score_fallback if config.is_credit_entry(e)]
+        out = []
+        for backend, model in llmorder.steps(cfg):
+            if backend == "claude" and credits:
+                model = credits[0]
+            offered = [c["model"] for c in choices if c["backend"] == backend]
+            if model not in offered and offered and backend != "agy":
+                model = offered[0]
+            out.append({"backend": backend, "model": model or (cfg.agy_model if backend == "agy" else "")})
         return out
 
     def get_rescore(self, q) -> dict:
         """The Rescore dialog for one job: who made its score, the models it can be scored again with (see
         ai.choices), the scoring chain first, and the Score again running for it (`run`: backend, model and since,
-        epoch seconds), if one is."""
+        epoch seconds), if one is. `failed`: why the last Score again got no score, "" once one starts or works.
+        `order`: llm.order's choices in turn (_order), [] without one."""
         def run(cfg, store):
             job, _ = store.find((q.get("key") or [""])[0])
             fit = job_fit(cfg, store, job.key) or {}
+            choices = self._choices(cfg, store)
             return {"key": job.key, "scored_by": fit.get("scored_by", ""), "stale": bool(fit.get("stale")),
                     "stale_note": scorestate.wording(fit) if fit.get("stale") else "",
                     "running": job.key in self.rescoring, "run": self.rescore_runs.get(job.key),
-                    "choices": self._choices(cfg, store), "timeout": RESCORE_CALL_TIMEOUT}
+                    "failed": self.rescore_failed.get(job.key, ""),
+                    "order": self._order(cfg, choices) if cfg.llm.order else [],
+                    "choices": choices, "timeout": RESCORE_CALL_TIMEOUT}
         return self._with_store(run)
 
     def post_rescore(self, body) -> dict:
@@ -3291,6 +3313,7 @@ class App:
                 if job.key in self.rescoring:
                     raise ApiError("It's being scored again already.", HTTPStatus.CONFLICT)
                 self.rescoring.add(job.key)
+                self.rescore_failed.pop(job.key, None)
                 self.rescore_runs[job.key] = {"backend": pick["backend"], "model": pick["model"],
                                               "since": round(time.time(), 3)}
             threading.Thread(target=self._rescore, args=(job.key, pick["backend"], pick["model"]),
@@ -3324,8 +3347,11 @@ class App:
                     return entry, why
                 return entry, failure_reason(error, RESCORE_CALL_TIMEOUT) if error else ""
             entry, why = self._with_store(run)
+            if why:  # before the run ends (below), so whoever sees it ended sees this
+                self.rescore_failed[key] = f"{asked} failed: {why}"
             self._publish_score(key, entry, f"{asked} failed: {why}" if why else None, asked=asked, why=why)
         except Exception as e:  # never lose a rescore silently: the page is waiting to hear
+            self.rescore_failed[key] = f"{asked} failed: {error_text(e)}"
             self._publish_score_failure(key, e, asked)
         finally:
             with self._rescoring_lock:
