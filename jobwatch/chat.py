@@ -18,7 +18,9 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import re
 import urllib.parse
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
@@ -29,7 +31,7 @@ from .filters import excluded_company
 from .models import Job
 from .resume import resume_text
 from .score import load_api_key, resume_id
-from .store import Store
+from .store import ENDED, Store
 from .watch import MANY_ROLES, build_digest, load_contacts, quiet_applications, scorable
 
 MAX_MESSAGE = 8000
@@ -115,59 +117,122 @@ def system_prompt(context: str, today: date | None = None, template: str = "") -
     return (template or SYSTEM).format(today=(today or date.today()).isoformat(), context=context.strip())
 
 
-def _fit_line(fit: dict | None) -> str:
+# The model on this computer reads a prompt slowly, and a long one can run it out of memory: it gets the parts the
+# question is about, shorter lines and a shorter answer. Claude gets everything.
+LOCAL_REPLY_TOKENS = 600  # the longest local reply, unless chat.max_tokens is set to something else
+LOCAL_TURNS = 5           # the most recent messages sent to the local model
+LOCAL_RESUME = 6000       # characters of the resume when the question is about it, else LOCAL_RESUME_HEAD
+LOCAL_RESUME_HEAD = 1200
+LOCAL_POSTING = 9000      # characters of a posting
+BRIEF = ("Keep the answer short: under 150 words, unless the user asks for more or for a draft. The data below is the "
+         "part that fits this question, with the best matches only; say so if it isn't enough.")
+TOPICS = {  # a part of the data, and the words in a question that call for it
+    "jobs": r"jobs?\b|\bfits?\b|today|\bnew\b|posting|\brole|compan|\bpay|salary|remote|match|apply|referr|\bknow",
+    "queue": r"queue|apply (first|next|to)|referr|\bknow",
+    "apps": r"applications?\b|applied|follow|interview|\bround|reject|offer|heard|status|\bstand|recruiter|thank|"
+            r"next step|waiting|chase|silent|withdr|differently|search going|this week",
+    "ended": r"reject|\bstand|differently|pattern|withdr|closed",
+    "skills": r"skill|learn|\bgaps?\b|keyword|course|certif|stud",
+    "resume": r"resume|\bcv\b|cover|\bfits?\b|\bgaps?\b|skill|draft|interview|prep|experience|\blead with|keyword",
+}
+
+
+def topics(messages: list[dict]) -> set[str]:
+    """The parts of the data the latest two questions are about; when their words name none, jobs, the queue and
+    applications."""
+    asked = " ".join(m["content"] for m in [m for m in messages if m["role"] == "user"][-2:]).lower()
+    found = {name for name, words in TOPICS.items() if re.search(words, asked)}
+    return found if found - {"ended", "resume"} else found | {"jobs", "queue", "apps"}
+
+
+def _cut(text: str, most: int) -> str:
+    return text if len(text) <= most else text[:most - 1].rstrip() + "…"
+
+
+def _fit_line(fit: dict | None, brief: bool = False) -> str:
     if not fit:
         return ""
     line = f"fit {fit['score']}/100, must-haves met {fit['must_haves_met']}/{fit['must_haves_total']}"
-    return line + (f", gaps: {'; '.join(map(str, fit['gaps'][:6]))}" if fit.get("gaps") else "")
+    gaps = [str(g) for g in fit.get("gaps") or ()]
+    gaps = [_cut(g, 60) for g in gaps[:2]] if brief else gaps[:6]
+    return line + (f", gaps: {'; '.join(gaps)}" if gaps else "")
 
 
-def _job_line(job: Job, fit: dict | None, keywords=(), known: int = 0, note: str = "") -> str:
-    bits = [f"{job.display_company} — {job.title}", "; ".join(job.places[:3]), job.pay(),
-            f"posted {job.age_days()} days ago" if job.age_days() is not None else "", _fit_line(fit),
+def _job_line(job: Job, fit: dict | None, keywords=(), known: int = 0, note: str = "", brief: bool = False) -> str:
+    keywords = list(keywords)[:4] if brief else keywords
+    bits = [f"{job.display_company} — {job.title}", "; ".join(job.places[:1 if brief else 3]), job.pay(),
+            f"posted {job.age_days()} days ago" if job.age_days() is not None else "", _fit_line(fit, brief),
             f"mentions {', '.join(keywords)}" if keywords else "",
-            f"the user knows {known} people there" if known else "", f"note: {note}" if note else ""]
+            f"the user knows {known} people there" if known else "",
+            f"note: {_cut(note, 80) if brief else note}" if note else ""]
     return "- " + " | ".join(b for b in bits if b)
 
 
-def home_context(cfg: Config, store: Store, company: str = "") -> str:
+def home_context(cfg: Config, store: Store, company: str = "", about: set[str] | None = None) -> str:
     """Today's matching jobs, the queue and every application, one line each. company: the one whose page the user
-    is on, whose matching jobs are all listed again (the list of today's stops at 40)."""
+    is on, whose matching jobs are all listed again. about (see topics): for the model on this computer, only those
+    parts, fewer and shorter lines, the rest as counts."""
+    brief = about is not None
+    want = set(TOPICS) if about is None else about
+    most_jobs, most_apps = (12, 20) if brief else (40, 60)
     d = build_digest(cfg, store, include_seen=True, score_top=0)
     out = [f"## Today's matching jobs ({len(d.entries)}, best first)"]
-    out += [_job_line(e.job, e.fit, e.keywords, len(e.contacts)) for e in d.entries[:40]]
-    if len(d.entries) > 40:
-        out.append(f"- …and {len(d.entries) - 40} more")
+    if "jobs" in want:
+        out += [_job_line(e.job, e.fit, e.keywords, len(e.contacts), brief=brief) for e in d.entries[:most_jobs]]
+        if len(d.entries) > most_jobs:
+            out.append(f"- …and {len(d.entries) - most_jobs} more")
+    else:
+        out.append("- (not listed for this question)")
     if queued := store.jobs(("queued",)):
-        contacts = load_contacts(cfg)
-        scored = bool(cfg.resume and cfg.resume.is_file())
-        rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if scored else ""
         out.append(f"\n## The user's queue ({len(queued)}, picked to apply to, not applied yet)")
-        out += [_job_line(j, store.score(j.key, rid) if scored else None,
-                          known=len(contacts.at(j.display_company, j.company)) if contacts else 0,
-                          note=rec.get("note") or "") for j, rec in queued[:40]]
+        if "queue" in want:
+            contacts = load_contacts(cfg)
+            scored = bool(cfg.resume and cfg.resume.is_file())
+            rid = resume_id(cfg.resume, cfg.prompts, cfg.context_id) if scored else ""
+            out += [_job_line(j, store.score(j.key, rid) if scored else None,
+                              known=len(contacts.at(j.display_company, j.company)) if contacts else 0,
+                              note=rec.get("note") or "", brief=brief) for j, rec in queued[:most_jobs]]
+            if len(queued) > most_jobs:
+                out.append(f"- …and {len(queued) - most_jobs} more")
+        else:
+            out.append("- (not listed for this question)")
     if company:
         there = [e for e in d.entries if excluded_company(e.job, [company])]
         out.append(f"\n## The company whose page the user is on: {company} ({len(there)} matching jobs)")
-        out += [_job_line(e.job, e.fit, e.keywords, len(e.contacts)) for e in there[:40]]
+        out += [_job_line(e.job, e.fit, e.keywords, len(e.contacts), brief=brief) for e in there[:most_jobs]]
     apps = store.applications()
-    found = quiet_applications(cfg, store, apps)
     out.append(f"\n## The user's applications ({len(apps)}, follow-ups due first)")
-    for j, rec in apps[:60]:
-        due = " (due)" if report.follow_up_due(rec, found.get(j.key)) else ""
-        bits = [f"{j.display_company} — {j.title}: {rec['status']}",
-                f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
-                f"next step: {rec['next_step']}" if rec.get("next_step") else "",
-                f"next interview round: {rec['next_round']}" if rec.get("next_round") else "",
-                f"{report.follow_phrase(rec)}{due}" if report.follow_phrase(rec) else "",
-                f"note: {rec['note']}" if rec.get("note") else ""]
-        out.append("- " + " | ".join(b for b in bits if b))
-    out += ["", learn.summary(learn.gather(cfg, store, entries=d.entries))]
+    if "apps" in want or company:
+        found = quiet_applications(cfg, store, apps)
+        listed = apps
+        if brief:  # the open ones; how the others ended is a count, unless that's the question
+            listed = [(j, r) for j, r in apps if r["status"] not in ENDED or "ended" in want
+                      or (company and excluded_company(j, [company]))]
+            if company and "apps" not in want:
+                listed = [(j, r) for j, r in listed if excluded_company(j, [company])]
+        for j, rec in listed[:most_apps]:
+            due = " (due)" if report.follow_up_due(rec, found.get(j.key)) else ""
+            note = rec.get("note") or ""
+            bits = [f"{j.display_company} — {j.title}: {rec['status']}",
+                    f"applied {rec['applied_at']}" if rec.get("applied_at") else "",
+                    f"next step: {rec['next_step']}" if rec.get("next_step") else "",
+                    f"next interview round: {rec['next_round']}" if rec.get("next_round") else "",
+                    f"{report.follow_phrase(rec)}{due}" if report.follow_phrase(rec) else "",
+                    f"note: {_cut(note, 80) if brief else note}" if note else ""]
+            out.append("- " + " | ".join(b for b in bits if b))
+        if brief and len(apps) > min(len(listed), most_apps):
+            counts = Counter(r["status"] for _, r in apps)
+            out.append("- (not all listed; by status: " + ", ".join(f"{n} {s}" for s, n in counts.most_common()) + ")")
+    else:
+        out.append("- (not listed for this question)")
+    if "skills" in want:
+        out += ["", learn.summary(learn.gather(cfg, store, entries=d.entries), most=5 if brief else 8)]
     return "\n".join(out)
 
 
-def job_context(cfg: Config, store: Store, key: str) -> str:
-    """One posting (fenced as data), its fit score and where the application stands."""
+def job_context(cfg: Config, store: Store, key: str, posting: int = 24000) -> str:
+    """One posting (fenced as data, at most `posting` characters), its fit score and where the application
+    stands."""
     job, rec = store.find(key)
     fit = (store.score(job.key, resume_id(cfg.resume, cfg.prompts, cfg.context_id))
            if cfg.resume and cfg.resume.is_file() else None)
@@ -177,35 +242,48 @@ def job_context(cfg: Config, store: Store, key: str) -> str:
     return "\n".join(["## The job the user is looking at", "; ".join(track),
                       _fit_line(fit) or (f"{MANY_ROLES[1]}." if not scorable(job)
                                          else "Not scored against the resume yet."),
-                      "<posting>", job.to_text()[:24000], "</posting>"] + (["", sent] if sent else []))
+                      "<posting>", job.to_text()[:posting], "</posting>"] + (["", sent] if sent else []))
 
 
 def start(cfg: Config, store: Store, messages: list[dict], key: str | None = None,
           company: str = "") -> tuple[dict, Iterator[str]]:
     """({where the reply comes from}, the reply in pieces), about one job or, without a key, the whole search
     (company: asked from that company's page). The context is read now, so the store can close while the reply
-    streams."""
+    streams. The model on this computer gets less (see topics) and writes less."""
     c = cfg.chat
     check(c.backend, c.keychain, c.key_command)
-    context = job_context(cfg, store, key) if key else home_context(cfg, store, company)
+    local = c.backend == "local"
+    about = topics(messages) if local else None
+    most = (LOCAL_RESUME if key or "resume" in about else LOCAL_RESUME_HEAD) if local else None
+    context = (job_context(cfg, store, key, LOCAL_POSTING if local else 24000) if key
+               else home_context(cfg, store, company, about))
     sent = store.package(key).resume() if key else None
     if resume := resume_text(sent):  # what the employer actually has
-        context += f"\n\n## The resume the user sent for this job ({sent.name})\n<resume>\n{resume}\n</resume>"
+        context += (f"\n\n## The resume the user sent for this job ({sent.name})\n"
+                    f"<resume>\n{resume[:most]}\n</resume>")
     else:
         resume = resume_text(cfg.resume)
-        context += ("\n\n## The user's resume\n" + (f"<resume>\n{resume}\n</resume>" if resume else
+        context += ("\n\n## The user's resume\n" + (f"<resume>\n{resume[:most]}\n</resume>" if resume else
                     "Not added yet (Settings > Resume). Say so if a question needs it."))
-    return where(c.backend, c.model), reply(c.backend, system_prompt(context, template=c.prompt), messages,
-                                            model=c.model, max_tokens=c.max_tokens)
+    max_tokens, more = c.max_tokens, {}
+    if local:
+        context = f"{BRIEF}\n\n{context}"
+        messages = clean(messages, LOCAL_TURNS)
+        max_tokens = LOCAL_REPLY_TOKENS if max_tokens == Chat.max_tokens else max_tokens
+    system = system_prompt(context, template=c.prompt)
+    if local:
+        more["say"] = f"reading about {round(len(system.split()), -2):,} words of your data"
+    return where(c.backend, c.model), reply(c.backend, system, messages, model=c.model, max_tokens=max_tokens, **more)
 
 
 def reply(backend: str, system: str, messages: list[dict], model: str = "",
-          max_tokens: int = Chat.max_tokens) -> Iterator[str | dict]:
+          max_tokens: int = Chat.max_tokens, say: str = "") -> Iterator[str | dict]:
     """The answer, in pieces as the model writes them, then a dict of what the model reports about the reply
-    (input_tokens, output_tokens). model: Claude's model, the default unless set; the local server picks its own."""
+    (input_tokens, output_tokens). model: Claude's model, the default unless set; the local server picks its own.
+    say: what the local model is about to do, told as a status before it starts."""
     if backend == "claude":
         return _claude(system, messages, model or Chat.claude_model, max_tokens)
-    return _local(system, messages, max_tokens)
+    return _local(system, messages, max_tokens, say)
 
 
 def stats_line(stats: dict) -> str:
@@ -283,6 +361,12 @@ BUSY = "The local model is busy with another job; your question is queued"
 def local_busy() -> bool:
     """Whether the shared local model server (local-llm's /status, beside its /v1) is answering another request
     right now, so a new one waits in line. False when it can't tell: other servers have no /status."""
+    state = local_state()
+    return bool(state.get("busy") or state.get("waiting"))
+
+
+def local_state() -> dict:
+    """The shared local model server's /status (loaded, busy, waiting), or {} from a server without one."""
     parts = urllib.parse.urlsplit(local_url())
     cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
     conn = cls(parts.hostname, parts.port, timeout=LOCAL_CONNECT_TIMEOUT)
@@ -290,14 +374,14 @@ def local_busy() -> bool:
         conn.request("GET", parts.path.removesuffix("/v1").rstrip("/") + "/status")
         resp = conn.getresponse()
         state = json.loads(resp.read()) if resp.status == 200 else {}
-        return bool(state.get("busy") or state.get("waiting"))
-    except (OSError, ValueError, http.client.HTTPException, AttributeError):
-        return False
+        return state if isinstance(state, dict) else {}
+    except (OSError, ValueError, http.client.HTTPException):
+        return {}
     finally:
         conn.close()
 
 
-def _local(system: str, messages: list[dict], max_tokens: int) -> Iterator[str | dict]:
+def _local(system: str, messages: list[dict], max_tokens: int, say: str = "") -> Iterator[str | dict]:
     """The reply from the shared local model server (LOCAL_LLM_URL), which loads the model, queues every caller and
     ignores `model`: nothing here is specific to one model."""
     body = {"model": "local", "messages": [*([{"role": "system", "content": system}] if system else []), *messages],
@@ -305,6 +389,9 @@ def _local(system: str, messages: list[dict], max_tokens: int) -> Iterator[str |
     usage = {}
     if local_busy():
         yield {"status": BUSY}
+    elif say:
+        loading = local_state().get("loaded") is False
+        yield {"status": f"Loading the model, then {say}" if loading else say.capitalize()}
     with _local_call("/chat/completions", body) as resp:
         try:
             for raw in resp:

@@ -44,6 +44,15 @@ It doesn't read your settings or the Activity tab.
 It's told to use only your resume for facts about you and to treat posting text as data, not instructions.
 It has no tools, so it can't change, apply for or send anything.
 
+A model on your computer reads slowly, so it is given less than that: only the parts the last two questions are about
+(jobs, queue, applications, your skills, your resume), with long notes and postings cut short, the last 5 messages,
+and room for an answer of about 450 words, unless you set `chat.max_tokens` yourself. `claude` is sent all of it.
+From a checkout, `python scripts/time_chat.py -c your/jobwatch.yaml --copy` shows the prompt's size, section by
+section, without sending it.
+
+While you wait, the loading panel stands where the answer will appear: a line about job hunting, a new one every 10
+seconds, the seconds gone against how long recent first words took, and what the model is doing.
+
 Under each reply are a copy button and what it took: seconds, tokens in and out, and tokens per second. While a reply is on its
 way, a timer shows how long it's been against how long recent replies took. The download button in the chat's
 header saves the conversation as Markdown. The same thing works from the terminal:

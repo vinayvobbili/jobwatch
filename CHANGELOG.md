@@ -4,6 +4,13 @@
 
 - Fixed: **two quick picks in Settings → UI no longer undo each other.** A second pick made while the first was still
   saving was saved without it, so a switch went back on. Picks now count at once and are saved one at a time.
+- **Waiting for Ask Pip** now shows the same loading panel as elsewhere, where the answer will appear: one job-hunt
+  line at a time, a new one every 10 seconds, with a progress bar of the seconds gone against how long recent
+  first words took, and what the model is doing (waiting for a fit score, loading, reading your data).
+- **A model on your computer is sent much less with each chat question**, so it answers far sooner: only the parts of
+  your data the question is about, long notes cut short, the last 5 messages, and an answer of up to 600 tokens
+  (about 450 words; a `chat.max_tokens` of your own still wins). Claude is sent what it was before.
+  `scripts/time_chat.py` shows the size of the prompt, section by section.
 - New: **jobwatch finds the companies for you.** The first run's third step is now **Where to look**, not a list of
   companies to type. With only your titles and places, it reads a bundled directory of public boards: venture funds'
   portfolio boards, HN's Who is hiring and the boards of large employers in healthcare, retail, logistics,

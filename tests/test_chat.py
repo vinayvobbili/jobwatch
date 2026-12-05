@@ -15,8 +15,8 @@ def fake_model(monkeypatch):
     """Stands in for Claude or the local model: records what it was sent, answers in two pieces."""
     seen = {}
 
-    def reply(backend, system, messages, model="", max_tokens=0):
-        seen.update(backend=backend, system=system, messages=messages, model=model, max_tokens=max_tokens)
+    def reply(backend, system, messages, model="", max_tokens=0, say=""):
+        seen.update(backend=backend, system=system, messages=messages, model=model, max_tokens=max_tokens, say=say)
         yield {"status": "Waiting for a fit score to finish"}
         yield "Hello"
         yield ", there."
@@ -107,6 +107,22 @@ def test_the_chat_on_other_tabs_sees_the_queue_and_the_company_shown(watchlist, 
     queue = system.split("## The user's queue (1,")[1].split("##")[0]
     assert "Staff Data Engineer" in queue and "note: referral first" in queue
     assert "## The company whose page the user is on: Acme (" in system
+
+
+def test_the_model_on_this_computer_gets_only_what_the_question_is_about_and_writes_less(watchlist, web, fake_model):
+    watchlist.write_text(watchlist.read_text() + "\nchat: {backend: local}\n")
+    app = App(watchlist)  # a prompt of every job and every note ran the local model out of room and minutes
+    app.post_fetch({})
+    app.post_track({"key": "c1", "status": "applied", "note": "x" * 5000})
+    ask = {"messages": [{"role": "user", "content": "What follow-ups are due this week?"}]}
+    list(app.chat(ask)[1])
+    system = fake_model["system"]
+    assert "Staff Data Engineer: applied" in system and len(system) < 4000  # the long note is cut short
+    assert "## Today's matching jobs" in system and "- (not listed for this question)" in system
+    assert fake_model["max_tokens"] == chat.LOCAL_REPLY_TOKENS and "words of your data" in fake_model["say"]
+    watchlist.write_text(watchlist.read_text().replace("backend: local}", "backend: claude}"))
+    list(app.chat(ask)[1])
+    assert "x" * 5000 in fake_model["system"] and fake_model["max_tokens"] == 1500  # Claude gets it all
 
 
 def test_job_chat_sees_the_posting_as_data(watchlist, web, fake_model):

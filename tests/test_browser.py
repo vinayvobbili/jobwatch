@@ -4,11 +4,12 @@ browser isn't installed (`pip install -e ".[browser]"` then `playwright install 
 
 import os
 import re
+import threading
 
 import pytest
 import yaml
 
-from jobwatch import config
+from jobwatch import chat, config
 from jobwatch.store import Store
 from jobwatch.watch import fetch_all
 
@@ -118,6 +119,28 @@ def test_ask_pip_stays_across_tabs_and_its_panel_moves_and_expands(jobs, page):
     assert (pop.bounding_box()["x"], pop.bounding_box()["y"]) == (8, 8)
     pop.get_by_role("button", name="Back to the corner").click()
     assert pop.bounding_box()["x"] > 8
+    assert page.errors == []
+
+
+def test_a_chat_reply_waits_in_the_loading_panel_and_takes_its_place(jobs, page, monkeypatch):
+    expect, go = sync_api.expect, threading.Event()
+
+    def reply(backend, system, messages, model="", max_tokens=0, say=""):
+        yield {"status": "Reading about 900 words of your data"}
+        go.wait(30)
+        yield "Acme first."
+    monkeypatch.setattr(chat, "check", lambda backend, keychain="", key_command="": None)
+    monkeypatch.setattr(chat, "reply", reply)
+    page.locator(".chat-fab").click()
+    page.locator(".chat textarea").fill("Which job first?")
+    page.keyboard.press("Enter")
+    panel = page.locator(".chat-log .wait-screen")
+    expect(panel.locator(".wait-title")).to_have_text("Reading about 900 words of your data…")
+    expect(panel.locator(".wait-tip .wait-text strong")).to_be_visible()
+    expect(panel.get_by_role("progressbar")).to_be_visible()
+    go.set()
+    expect(page.locator(".chat-log .msg.bot")).to_contain_text("Acme first.")
+    expect(panel).to_have_count(0)
     assert page.errors == []
 
 

@@ -3856,12 +3856,18 @@ details.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; p
 .msg-meta .icon-btn { padding: 4px; }
 .msg-meta .copied { color: var(--good); }
 .caret { display: inline-block; margin-left: 2px; animation: caret 1s steps(2, start) infinite; }
-.thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .msg.err { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
 .msg .stopped { color: var(--muted); font-size: 12.5px; font-style: italic; }
-.dots { display: inline-flex; gap: 4px; padding: 5px 2px; }
-.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite both; }
-.dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+/* a reply still to come: the loading panel in its place, without Pip (the header has the face) or the page's dim */
+.msg.bot.waiting { align-self: stretch; max-width: 100%; padding: 0; border: 0; background: none; box-shadow: none; }
+.msg.waiting .wait-wrap.inline .wait-screen { width: min(560px, 100%); margin: 0 auto; padding: 14px 18px 12px;
+  box-shadow: 0 8px 20px -12px rgba(20, 26, 46, .45); }
+.msg.waiting .wait-title { margin-bottom: 6px; text-wrap: balance; }
+.msg.waiting .wait-tip { height: 10rem; gap: 10px; }
+.msg.waiting .wait-ico { width: 38px; height: 38px; }
+.msg.waiting .wait-text { font-size: 1.05rem; }
+.msg.waiting .wait-bar { margin-top: 8px; }
+:root[data-tips="off"] .msg.waiting .wait-bar { margin-top: 8px; }
 .chat-hello { margin: auto 0; text-align: center; color: var(--muted); padding: 6px 4px; font-size: 14px; }
 .chat-hello .spark { width: 46px; height: 46px; border-radius: 15px; margin: 0 auto 12px; animation: float 3.2s ease-in-out infinite; }
 .suggest { display: flex; flex-direction: column; gap: 7px; margin-top: 16px; }
@@ -6324,10 +6330,13 @@ function nextWaitLine(prev, mix = waitMix) {
 //    never back, instead of leaving it to the clock.
 //  - finish(ok): the panel goes now, wherever the page has put it; ok keeps the seconds the load took.
 //  - since: when the work began (ms), for a wait drawn again after it started (a dialog opened on a run going on).
+//  - chat: the panel in the place of a chat's reply: it shows at once, without Pip (the chat's header has the face), and
+//    say(title) changes its title to what is being waited for.
 // A tab's panels (not `inline`) are the open tab's: leaving the tab ends them (abortWaits), so there is one at a time.
 const tabWaits = new Set();
 let lastWaitLine = -1;  // the tip a panel showed last: the next panel doesn't start on it
-function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAULT_S, inline = false, note = null, since = null } = {}) {
+function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAULT_S, inline = false, note = null, since = null,
+    chat = false } = {}) {
   const saved = kind ? Math.round(Number(remembered(`${kind}-first-load`, ""))) : 0;
   const expected = saved >= 5 && saved <= 900 ? saved : byDefault;
   const fillEl = h("div", { class: "wait-fill" });
@@ -6336,14 +6345,15 @@ function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAUL
   const tick = h("span", { hidden: true });  // the spinner clock's own ticker, never seen: onTick draws the panel
   // the tip is the panel's focal point, right under the title; the bar and its seconds sit below it, quieter. Pip holds
   // on to the top edge, to the side, and reads along.
+  const heading = h("p", { class: "wait-title" }, title);
   const el = h("div", { class: "wait-screen", role: "group", "aria-label": title, hidden: true },
-    pipButton("peeking", 92), h("p", { class: "wait-title" }, title), line, bar, count, note ? h("p", { class: "wait-note" }, note) : null, tick);
-  const lead = inline ? h("div", { class: "muted wait-lead" }, busyNote(`${title}…`, { since })) : null;
+    chat ? null : pipButton("peeking", 92), heading, line, bar, count, note ? h("p", { class: "wait-note" }, note) : null, tick);
+  const lead = inline && !chat ? h("div", { class: "muted wait-lead" }, busyNote(`${title}…`, { since })) : null;
   const started = since && since < Date.now() ? since : Date.now();
   let slot = -1, shown = lastWaitLine, seconds = 0, total = 0, done = 0, shownAt = 0, over = false;
   const paint = s => {
     seconds = s;
-    if (s >= WAIT_SHOW_AFTER_S && el.hidden) {  // a load that is over in a second never flashes a panel
+    if ((chat || s >= WAIT_SHOW_AFTER_S) && el.hidden) {  // a load that is over in a second never flashes a panel
       el.hidden = false; shownAt = Date.now();
       if (lead) lead.hidden = true;
     }
@@ -6368,8 +6378,10 @@ function waitScreen(kind, { title = "Loading", expected: byDefault = WAIT_DEFAUL
   };
   const stop = spinnerClock(tick, { say: title, onTick: paint, since });
   const node = h("div", { class: "wait-wrap" + (inline ? " inline" : "") }, lead, el);
+  if (chat) paint(0);
   const panel = {
     node,
+    say(text) { heading.textContent = text; el.setAttribute("aria-label", text); },
     parts(n) { total = n; },
     part() { if (!over) { done = Math.min(done + 1, total); paint(seconds); } },
     settle() {
@@ -11177,17 +11189,17 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
     busy = new AbortController();
     draw();
     mood("thinking");
-    const expect = expectedSeconds(), clock = h("span", {});
-    const status = h("span", {}, expect ? `~${expect}s expected` : "");
-    const out = h("div", { class: "msg bot" }, h("div", { class: "thinking" },
-      h("span", { class: "dots", "aria-label": "Thinking" }, h("i"), h("i"), h("i")), clock, status));
+    // Until the first words: the loading panel, its bar against how long the first words took lately.
+    const expect = usualSeconds("chat-first");
+    const wait = waitScreen(null, { title: `${askWho()} is thinking…`, expected: expect || WAIT_DEFAULT_S, inline: true, chat: true });
+    const out = h("div", { class: "msg bot waiting" }, wait.node);
     const turn = h("div", { class: "turn" }, out);
     let told = false;  // the server said what it waits for
-    // The shared spinner clock counts; the estimate is worded here, with what the shared local model is likely doing.
-    const stopClock = spinnerClock(clock, { say: "Thinking", onTick: s => {
+    const late = spinnerClock(h("span", {}), { say: "Thinking", onTick: s => {
       // Well past the estimate with no word from the server: the shared local model is likely on another job.
-      if (expect && !told && s > 2 * expect) status.textContent = "taking longer than expected; the local model may be busy with another job, so your question is queued";
+      if (expect && !told && s > 2 * expect) wait.say("Taking longer than expected: the model may be busy with another job…");
     } });
+    const waited = () => { late(); wait.finish(); out.classList.remove("waiting"); };
     log.append(turn); scroll();
     let reply = "", failed = null, queued = false, stats = null, finished = false;
     const paint = () => {  // the reply so far, with a caret while it's still being written
@@ -11213,15 +11225,15 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
         while ((nl = buf.indexOf("\n")) >= 0) {
           const msg = JSON.parse(buf.slice(0, nl));
           buf = buf.slice(nl + 1);
-          if (msg.text) { stopClock(); reply += msg.text; if (!queued) { queued = true; requestAnimationFrame(paint); } }
+          if (msg.text) { if (!reply) waited(); reply += msg.text; if (!queued) { queued = true; requestAnimationFrame(paint); } }
           if (msg.stats) stats = msg.stats;
-          if (msg.status) { told = true; status.textContent = msg.status + "…"; }
+          if (msg.status) { told = true; wait.say(msg.status + "…"); }
           if (msg.error) failed = msg.error;
         }
       }
     } catch (e) { failed = e.name === "AbortError" ? "stopped" : e.message; }
     busy = null;
-    stopClock();
+    waited();
     mood(reply && !failed ? "happy" : "idle");
     if (reply) {
       const entry = { role: "assistant", content: reply, stats };
@@ -11231,6 +11243,7 @@ function chatBox({ key = null, about = "", intro, suggestions, hello = () => ({ 
       if (failed) out.append(h("p", { class: "stopped" }, failed === "stopped" ? "Stopped." : `Cut off: ${failed}`));
       turn.append(replyMeta(entry));
       if (stats?.seconds && !failed) rememberSeconds(Math.round(stats.seconds - (stats.waited_seconds || 0)));  // the reply alone
+      if (stats?.first_seconds && !failed) rememberUsual("chat-first", Math.round(stats.first_seconds));
     } else {
       history.pop();  // nothing came back: give the question back to edit or resend
       if (failed !== "stopped") { input.value = text; grow(); }
