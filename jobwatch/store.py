@@ -920,7 +920,7 @@ class Store:
             slim = {r["key"] for r in rows if r["slim"] and r["status"] == "new"}  # not acted on: text stays dropped
             own = self._own_titles([j.key for j in jobs])
             for job in jobs:
-                if known and job.key not in known and job.posted and \
+                if rows and job.key not in known and job.posted and \
                         (datetime.now(UTC) - job.posted).days > REPOST_DAYS:
                     job.posted = datetime.now(UTC)  # reposted: new to the board today, not months old
                 job.retitle(own.get(job.key, ""))  # the job as kept: a title the person gave it stays theirs
