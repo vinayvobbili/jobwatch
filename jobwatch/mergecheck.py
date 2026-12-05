@@ -148,7 +148,8 @@ class State:
     """A jobwatch data folder, read without changing it."""
 
     def __init__(self, home: Path, covers: Path | None = None):
-        """covers: the covers folder to count for this state, when `home` came from an archive, which holds none."""
+        """covers: the covers folder to count for this state, when `home` came from an older archive, which holds
+        none."""
         self.home = home
         self.covers = covers or home / "covers"
         if not (home / "state.db").is_file():
@@ -360,7 +361,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("before", type=Path)
     p.add_argument("after", type=Path)
     p.add_argument("--into", type=Path, help="where archives are unpacked, each in a new folder")
-    p.add_argument("--covers", type=Path, help="the covers folder of BEFORE, when it's an archive (which holds none)")
+    p.add_argument("--covers", type=Path, help="the covers folder of BEFORE, when it's an older archive with none")
     p.add_argument("--company", action="append", default=[], help="also show every application at this company")
     args = ap.parse_args(argv)
     if args.command == "review":

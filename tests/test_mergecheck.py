@@ -5,7 +5,7 @@ import shutil
 import pytest
 import yaml
 
-from jobwatch import backup, boardmerge, config, mergecheck
+from jobwatch import backup, boardmerge, config, cover, mergecheck
 from jobwatch.models import Job
 from jobwatch.package import Package
 from jobwatch.store import MANUAL, Store
@@ -74,6 +74,7 @@ def test_a_lost_round_file_and_orphaned_letter_are_reported(applied, tmp_path):
     with store.db:
         store.db.execute("DELETE FROM interview_rounds")
     (Package(store.packages, BOARD.key).dir / "resume.pdf").unlink()
+    cover.folder_of(store, BOARD.key).rename(letters)  # as an earlier jobwatch's merge left them
     text, lost = mergecheck.compare(was, mergecheck.State(cfg.state.parent))
     assert lost == 1
     assert "interview_rounds: 1 row(s) missing" in text
