@@ -488,9 +488,9 @@ def test_settings_ui_turns_gloss_animations_and_tips_off_at_once(opened, watchli
     page.locator("#set-tab-ui").click()
     page.locator("#set-ui .field").filter(has_text="Style").get_by_role("button", name="Mono").click()
     expect(page.locator("#set-ui")).to_contain_text("Saved.")
-    for label in ("Gloss", "Animations", "Loading tips"):
+    for label in ("Gloss", "Animations", "Loading tips"):  # one after another, not waiting: no pick undoes another
         page.locator("#set-ui .field").filter(has_text=label).get_by_role("button", name="Off").click()
-        expect(page.locator("#set-ui")).to_contain_text("Saved.")
+    expect(page.locator("#set-ui")).to_contain_text("Saved.")  # said once the last of them is saved
     html = "document.documentElement.dataset"
     assert page.evaluate(f"[{html}.gloss, {html}.animations, {html}.tips, REDUCED]") == ["off", "off", "off", True]
     panel = page.evaluate_handle("(() => { const w = waitScreen(null, { inline: true }); document.body.append(w.node); "

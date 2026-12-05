@@ -16542,15 +16542,25 @@ function goalsCard(s) {
 
 // The display settings on the UI and Display cards change the page at once and are saved right away, apart from
 // "Save settings" (display.today is saved with the rest of Settings: what's saved now is kept). msg says how it went.
+// A pick counts at once, so a second one made while the first is still saving keeps it; the saves go one at a time.
 function displaySetter(msg) {
-  return async (k, v) => {
-    const display = { ...(settings.display || {}), [k]: v };
-    applyDisplay(display);
-    try {
-      await api("/api/settings", { display });
-      settings.display = display;
-      msg.textContent = "Saved."; msg.className = "small muted";
-    } catch (e) { msg.textContent = e.message; msg.className = "small error"; }
+  let waiting = 0;
+  return (k, v) => {
+    const before = (settings.display || {})[k];
+    settings.display = { ...(settings.display || {}), [k]: v };
+    applyDisplay(settings.display);
+    waiting++;
+    msg.textContent = "Saving…"; msg.className = "small muted";
+    return hideSaves = hideSaves.then(async () => {  // one watchlist save at a time (see changeViewHidden)
+      try {
+        await api("/api/settings", { display: { ...settings.display } });
+        if (waiting === 1) { msg.textContent = "Saved."; msg.className = "small muted"; }
+      } catch (e) {
+        if (settings.display[k] === v) settings.display = { ...settings.display, [k]: before };  // not sent again
+        msg.textContent = e.message; msg.className = "small error";
+      }
+      waiting--;
+    }).catch(() => {});
   };
 }
 
