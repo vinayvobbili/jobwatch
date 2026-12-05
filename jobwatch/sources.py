@@ -35,18 +35,20 @@ import re
 import socket
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 import zlib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlparse
 
 from . import __version__
+from .countries import COUNTRY_FORMS, normalize
 from .models import Job
 from .text import (
     annual,
@@ -398,9 +400,9 @@ def _unzipped(raw: bytes, url: str) -> bytes:
     return out
 
 
-def get_json(url: str, timeout: float = 30, body: dict | None = None):
+def get_json(url: str, timeout: float = 30, body: dict | None = None, headers: dict | None = None):
     """GET a JSON document, or POST `body` as JSON and read the reply."""
-    raw = _read(url, timeout, body, "application/json")
+    raw = _read(url, timeout, body, "application/json", headers)
     try:
         return json.loads(raw)
     except json.JSONDecodeError as e:
@@ -708,7 +710,7 @@ def search_totals(source: str, board: str, terms: list[str], get=None) -> dict[s
     """How many postings the board says it lists for each search term ("" is the whole board), one request a term,
     to set against how many a read takes (SEARCH_CAP a term); None for a source whose list doesn't say. A Jibe site
     has no search: only the whole board ("") is counted."""
-    get = get or get_json
+    get = get or default_get(source)
     if source == "workday":
         api = _workday_parts(board)[0]
 
@@ -725,6 +727,11 @@ def search_totals(source: str, board: str, terms: list[str], get=None) -> dict[s
 
         def total(term):
             return _oracle_page(get, api, site, term, 0).get("TotalJobsCount")
+    elif source == "taleo":
+        portal = _taleo_portal(board, get)
+
+        def total(term):
+            return (_taleo_page(get, board, portal, term, 1).get("pagingData") or {}).get("totalCount")
     elif source == "amazon":
         anywhere = _amazon_anywhere(board)
 
@@ -1943,6 +1950,241 @@ def _jobvite_read(j: Job, get) -> Job:
     return j
 
 
+# -- Taleo Enterprise: board "<tenant>/<career section>", from
+# https://<tenant>.taleo.net/careersection/<section>/jobsearch.ftl. The search page names its portal number; the list
+# comes from the JSON search the page itself calls (25 roles or so a page, newest first, searched like Workday), and
+# a new posting whose title matches is read from its own page, which carries its fields as data in a script. The
+# columns of a list and the fields of a posting are each company's own choice, so both are found by what they are.
+# taleo.net serves no robots.txt. Taleo Business Edition (*.tbe.taleo.net) is another product and isn't read.
+
+TALEO_SECTION = "https://{tenant}.taleo.net/careersection/{section}"
+TALEO_API = "https://{tenant}.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal={portal}"
+TALEO_HEADERS = {"tz": "GMT+00:00", "tzname": "UTC"}  # the search answers HTTP 500 without a time zone
+TALEO_WORKERS = 2
+TALEO_GAP = 0.5  # seconds between requests
+TALEO_SECTIONS = ("ex", "external", "2", "1")  # common names of a public career section, tried by a lookup by name
+_TALEO_HOST = re.compile(r"([\w-]+)\.taleo\.net")
+_TALEO_NOT_TENANTS = {"www"}
+_TALEO_NOT_SECTIONS = {"rest", "theme"}
+_TALEO_PORTAL = re.compile(r"""portalNo\s*[:=]\s*['"](\d+)|[?&;]portal=(\d+)""")
+_TALEO_GONE_JOB = "requisitionUnavailableInterface"
+_TALEO_FIELDS = re.compile(r"descRequisition:\s*\{.*?_hlid:\s*\[([^\]]*)\]", re.S)
+_TALEO_VALUES = re.compile(r"api\.fillList\(\s*'requisitionDescriptionInterface'\s*,\s*'descRequisition'\s*,\s*\[")
+_TALEO_VALUE = re.compile(r"\s*'((?:[^'\\]|\\.)*)'\s*(,?)", re.S)
+_TALEO_AMOUNT = re.compile(r"[$€£]?\s?\d[\d,]*(?:\.\d+)?")
+_TALEO_DATES = ("%b %d, %Y", "%B %d, %Y", "%m/%d/%Y", "%d/%m/%Y", "%d-%b-%Y", "%Y-%m-%d")
+_TALEO_DATE = re.compile(r"[A-Z][a-z]+\.? \d{1,2}, \d{4}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-[A-Z][a-z]{2}-\d{4}|"
+                         r"\d{4}-\d{2}-\d{2}")
+
+
+def _taleo_parts(board: str) -> tuple[str, str]:
+    """(tenant, career section) for a board like "acme/ex"."""
+    tenant, _, section = board.partition("/")
+    if not (re.fullmatch(r"[\w-]+", tenant) and re.fullmatch(r"[\w-]+", section)):
+        raise SourceError(f"a Taleo board looks like company/section, as in "
+                          f"company.taleo.net/careersection/section, got {board!r}")
+    return tenant, section
+
+
+def _taleo_board(url: str) -> str | None:
+    """The board from a link into a company's Taleo career section."""
+    parsed = urlparse(url if "//" in url else f"https://{url}")
+    m = _TALEO_HOST.fullmatch(parsed.netloc.lower())
+    parts = [p for p in parsed.path.split("/") if p]
+    if not m or m.group(1) in _TALEO_NOT_TENANTS or len(parts) < 2 or parts[0] != "careersection" \
+            or parts[1] in _TALEO_NOT_SECTIONS or not re.fullmatch(r"[\w-]+", parts[1]):
+        return None
+    return f"{m.group(1)}/{parts[1]}"
+
+
+def _taleo_url(board: str, pid: str) -> str:
+    tenant, section = _taleo_parts(board)
+    return f"{TALEO_SECTION.format(tenant=tenant, section=section)}/jobdetail.ftl?job={quote(pid, safe='')}&lang=en"
+
+
+def _taleo_get(url: str, timeout: float = 30, body: dict | None = None):
+    """A Taleo career section's pages as text; with `body`, its search, answered in JSON."""
+    if body is None:
+        return get_text(url, timeout=timeout)
+    return get_json(url, timeout=timeout, body=body, headers=TALEO_HEADERS)
+
+
+def _taleo_portal(board: str, get) -> str:
+    """The portal number a career section's search page names, which its search asks for."""
+    tenant, section = _taleo_parts(board)
+    url = f"{TALEO_SECTION.format(tenant=tenant, section=section)}/jobsearch.ftl?lang=en"
+    try:
+        page = get(url) or ""
+    except Unavailable as e:  # "Career Section Unavailable": a name that isn't a section, or one switched off
+        raise Unavailable(f"{e} (is {section!r} the career section in the company's link?)") from None
+    if not (m := _TALEO_PORTAL.search(page)):
+        raise Unreadable(f"{url}: couldn't read that Taleo career section (no portal number on its search page)")
+    return m.group(1) or m.group(2)
+
+
+def _taleo_page(get, board: str, portal: str, term: str, number: int) -> dict:
+    """One page (from 1) of the roles a keyword finds ("": all of them), newest first, with how many there are."""
+    url = TALEO_API.format(tenant=_taleo_parts(board)[0], portal=portal)
+    data = get(url, body={
+        "multilineEnabled": False,
+        "sortingSelection": {"sortBySelectionParam": "3", "ascendingSortingOrder": "false"},
+        "fieldData": {"fields": {"KEYWORD": " ".join(term.split()), "LOCATION": ""}, "valid": True},
+        "filterSelectionParam": {"searchFilterSelections": []},
+        "advancedSearchFiltersSelectionParam": {"searchFilterSelections": []},
+        "pageNo": number})
+    if not isinstance(data, dict) or not isinstance(data.get("requisitionList"), list) \
+            or data.get("careerSectionUnAvailable"):
+        raise Unreadable(f"{url}: that Taleo search didn't answer with a list of roles")
+    return data
+
+
+def _taleo_place(text: str) -> str:
+    """A place as Taleo writes it, broadest first ("US-Colorado-Boulder", "Germany-Bonn"), as "Boulder, Colorado,
+    US". Anything that doesn't start with a country stays as it is; a count ("Multiple Locations") is no place."""
+    text = " ".join(str(text).split())
+    if re.fullmatch(r"(?:multiple|various|\d+) locations?", text, re.I):
+        return ""
+    parts = [p.strip() for p in text.split("-")]
+    plain = unicodedata.normalize("NFKD", parts[0]).encode("ascii", "ignore").decode()
+    if len(parts) < 2 or not (re.fullmatch(r"[A-Z]{2}", parts[0]) or normalize(plain) in COUNTRY_FORMS):
+        return text
+    rest = [parts[1], "-".join(parts[2:])] if len(parts) > 2 else parts[1:]
+    return ", ".join(p for p in (*reversed(rest), parts[0]) if p)
+
+
+def _taleo_date(text: str) -> datetime | None:
+    """A date as a career section shows it ("Mar 2, 2026", "03/02/2026, 7:06:12 PM"): month first unless that can't
+    be, or would put a posting in the future."""
+    if not (m := _TALEO_DATE.search(str(text))):
+        return None
+    found = []
+    for form in _TALEO_DATES:
+        try:
+            found.append(datetime.strptime(m.group(0).replace(".", ""), form).replace(tzinfo=UTC))
+        except ValueError:
+            continue
+    soon = datetime.now(UTC) + timedelta(days=1)
+    return next((d for d in found if d <= soon), found[0] if found else None)
+
+
+def _taleo_listed(board: str, r: dict) -> Job | None:
+    """One role of a search's list: its columns are the section's own choice, so the title is the linked one, the
+    places are the ones named as such, and the posting date is the earliest date that has come (a closing date is
+    ahead)."""
+    columns = r.get("column") or []
+    pid = str(r.get("contestNo") or r.get("jobId") or "").strip()
+    linked = r.get("linkedColumn")
+    if not pid or not isinstance(linked, int) or not 0 <= linked < len(columns):
+        return None
+    places, where = [], set(r.get("locationsColumns") or [])
+    for i in sorted(where):
+        if isinstance(i, int) and 0 <= i < len(columns):
+            try:
+                named = json.loads(columns[i])
+            except (ValueError, TypeError):
+                named = columns[i]
+            places += [_taleo_place(p) for p in _as_list(named)]
+    places = split_locations(*places)
+    now = datetime.now(UTC) + timedelta(days=1)
+    dates = [d for i, c in enumerate(columns) if i != linked and i not in where
+             and _TALEO_DATE.match(str(c).strip()) and (d := _taleo_date(c)) and d <= now]
+    return Job(source="taleo", company=board, id=pid, title=" ".join(str(columns[linked]).split()),
+               url=_taleo_url(board, pid), company_name=_taleo_parts(board)[0], locations=places,
+               remote=True if any(is_remote(p) for p in places) else None, posted=min(dates) if dates else None)
+
+
+def fetch_taleo(board: str, get=None, search=(), wanted=None, known=None, cap=SEARCH_CAP) -> list[Job]:
+    get = _paced(get or _taleo_get, TALEO_GAP)
+    portal = _taleo_portal(board, get)
+    first = (search or [""])[0]
+    start = _taleo_page(get, board, portal, first, 1)
+    size = (start.get("pagingData") or {}).get("pageSize") or len(start["requisitionList"]) or 1
+
+    def page(term, offset):
+        number = offset // size + 1
+        d = start if (term, number) == (first, 1) else _taleo_page(get, board, portal, term, number)
+        return d["requisitionList"], (d.get("pagingData") or {}).get("totalCount") or 0
+    results, cut, stopped = _searched(search, page, size, cap, TALEO_WORKERS)
+    listed = {}
+    for r in results:
+        if j := _taleo_listed(board, r):
+            listed.setdefault(j.id, j)
+
+    def job(j: Job) -> Job:
+        stored = known.get(j.key) if known else None
+        if stored and stored.description:
+            return stored
+        if wanted and not wanted(j.title):
+            return j
+        return _unread_if_refused(lambda: _taleo_read(replace(j), get), j)
+    return _read_so_far(_details(list(listed.values()), job, TALEO_WORKERS), cut, stopped)
+
+
+def _taleo_data(page: str) -> list[tuple[str, str]]:
+    """(field, value) pairs of the posting a Taleo page carries, in the page's order: its script names the fields
+    ("reqlistitem.title") and fills them from a list of percent-encoded strings, rich text marked with a "!*!"."""
+    fields, values = _TALEO_FIELDS.search(page), _TALEO_VALUES.search(page)
+    if not fields or not values:
+        return []
+    found, at = [], values.end()
+    while m := _TALEO_VALUE.match(page, at):
+        found.append(unquote(_js_string(m.group(1))).replace("\\:", ":"))
+        at = m.end()
+        if not m.group(2):
+            break
+    return list(zip((f.rpartition(".")[2] for f in re.findall(r"'([^']*)'", fields.group(1))), found, strict=False))
+
+
+def _taleo_text(pairs: list[tuple[str, str]]) -> str:
+    """The posting's text: its description and qualifications, then the section's own fields that hold prose (a pay
+    range, benefits), whose names are codes. A sentence left open there ("the pay range is") is finished by the bare
+    amounts in the fields right after it: one, or the low and the high of a range."""
+    blocks: list[str] = []
+    amounts: int | None = None  # None: no sentence is open; else how many amounts finish it so far
+    for name, value in pairs:
+        own = bool(re.fullmatch(r"G\d+", name))
+        if name not in ("description", "qualification") and not own:
+            continue
+        rich = value.startswith("!*!")
+        text = html_to_text(value[3:]) if rich else " ".join(value.split())
+        if own and amounts is not None and _TALEO_AMOUNT.fullmatch(text):
+            blocks[-1] += f" - {text}" if amounts else f" {text}"
+            amounts = None if amounts else 1
+        elif text and (not own or rich or len(text) >= 60) and text not in blocks:
+            blocks.append(text)
+            amounts = 0 if own and not rich and not text.endswith((".", "!", "?")) else None
+    return "\n\n".join(blocks)
+
+
+def _taleo_read(j: Job, get) -> Job:
+    """Fill a Taleo job from its page. Raises NotFound when the job has closed (the page says it is no longer
+    available), SourceError when the page carries no posting."""
+    url = _taleo_url(j.company, j.id)
+    page = get(url) or ""
+    pairs = _taleo_data(page)
+    if not pairs:
+        if _TALEO_GONE_JOB in page:
+            raise NotFound(f"that Taleo posting ({j.id}) has closed")
+        raise SourceError(f"{url}: couldn't read that Taleo posting's page (no posting found on it)")
+
+    def values(*names) -> list[str]:
+        """The fields' values, without the flags that sit beside them ("true", "false")."""
+        return [" ".join(v.split()) for n, v in pairs
+                if n in names and v.strip() not in ("", "true", "false") and not v.startswith("!*!")]
+    j.title = next(iter(values("title")), j.title)
+    places = [_taleo_place(p) for v in values("primarylocation", "otherlocations", "location")
+              for p in re.split(r",\s*(?=[^,]*-)", v)]
+    j.locations = split_locations(*places) or j.locations
+    j.remote = True if any(is_remote(p) for p in j.locations) else None
+    j.department = next(iter(values("jobfield") or values("organization")), j.department)
+    j.posted = j.posted or next((d for v in values("postingdate") if (d := _taleo_date(v))), None)
+    j.description = _taleo_text(pairs)
+    if not j.description:
+        raise SourceError(f"{url}: couldn't read that Taleo posting's page (no posting text found on it)")
+    _salary(j, j.description)
+    return j
+
+
 def parse_gem(data: list, board: str) -> list[Job]:
     jobs = []
     for j in data:
@@ -3152,6 +3394,7 @@ SOURCES = {
                       options=("places", "max_pages")),
     "icims": Source("icims", "", None, "https://{host}/jobs/search", fetch_icims),
     "jobvite": Source("jobvite", "", None, JOBVITE_LIST, fetch_jobvite),
+    "taleo": Source("taleo", "", None, TALEO_SECTION + "/jobsearch.ftl", fetch_taleo, word_search=True),
     "gem": Source("gem", "https://api.gem.com/job_board/v0/{board}/job_posts/", parse_gem, "https://jobs.gem.com/{board}"),
     "recruitee": Source("recruitee", RECRUITEE_API, parse_recruitee, "https://{board}.recruitee.com/"),
     "comeet": Source("comeet", "", None, COMEET_PAGE, fetch_comeet),
@@ -3188,6 +3431,9 @@ def careers_url(source: str, board: str) -> str:
         return SOURCES[source].careers.format(pod=pod, site=site)
     if source == "icims":
         return SOURCES[source].careers.format(host=_icims_host(board))
+    if source == "taleo":
+        tenant, section = _taleo_parts(board)
+        return SOURCES[source].careers.format(tenant=tenant, section=section)
     if source == "vc":
         return _vc_board(board)[1]
     return SOURCES[source].careers.format(board=board)
@@ -3223,13 +3469,16 @@ def candidate_home(url: str) -> str | None:
 
 
 _PAGE_READ = ("smartrecruiters", "avature", "jobvite", "comeet", "sitemap")  # read as web pages, not JSON
-PACE = {"eightfold": EIGHTFOLD_GAP, "amazon": 1.0}  # seconds between a dry run's requests, for sites that mind
+PACE = {"eightfold": EIGHTFOLD_GAP, "amazon": 1.0,  # seconds between a dry run's requests, for sites that mind
+        "taleo": TALEO_GAP}
 
 
 def default_get(source: str) -> Callable:
     """The reader a source's fetch and posting use when none is given: JSON, or web pages."""
     if source == "icims":
         return lambda url, timeout=ICIMS_TIMEOUT: get_text(url, timeout=timeout)
+    if source == "taleo":
+        return _taleo_get
     return get_text if source in _PAGE_READ else get_json
 
 
@@ -3328,6 +3577,8 @@ def detect(url: str) -> tuple[str, str] | None:
         return ("comeet", board) if _COMEET_BOARD.fullmatch(board) else None
     if board := _icims_board(url):  # any link on careers-<slug>.icims.com (or another iCIMS host)
         return "icims", board
+    if board := _taleo_board(url):  # <tenant>.taleo.net/careersection/<section>/...
+        return "taleo", board
     # Avature: acme.avature.net/<portal>, or a portal on the company's own domain, known by its page names
     portal = [p for p in parts if not _AVATURE_LOCALE.match(p)]
     if (host.endswith(".avature.net") and portal) or (portal[1:2] and portal[1] in ("JobDetail", "SearchJobs")):
@@ -3385,6 +3636,9 @@ def _posting_id(source: str, url: str) -> str | None:
     if source == "jobvite":  # /<company>/job/<id>, with /apply after it for the apply form
         rest = parts[1:] if parts[:1] == ["careers"] else parts
         return rest[2] if len(rest) > 2 and rest[1] == "job" else None
+    if source == "taleo":  # .../<section>/jobdetail.ftl?job=<number>, or jobapply.ftl for the apply form
+        page = parts[-1] if parts else ""
+        return parse_qs(parsed.query).get("job", [None])[0] if page in ("jobdetail.ftl", "jobapply.ftl") else None
     if source == "gem":  # jobs.gem.com/<board>/<job id>
         return parts[1] if len(parts) > 1 and parsed.netloc.lower() == "jobs.gem.com" else None
     if source == "recruitee":  # /o/<slug>, with /c/new after it for the apply form
@@ -3455,6 +3709,10 @@ def posting(url: str, get=None, hosts=()) -> Job | None:
         return _jobvite_read(Job(source="jobvite", company=board, id=pid, title="",
                                  url=JOBVITE_JOB.format(board=board, id=pid), company_name=board),
                              get or get_text) if pid else None
+    if source == "taleo":  # read from its own page; the section's search isn't asked for one job
+        pid = _posting_id(source, url)
+        return _taleo_read(Job(source="taleo", company=board, id=pid, title="", url=_taleo_url(board, pid),
+                               company_name=_taleo_parts(board)[0]), get or _taleo_get) if pid else None
     if source == "smartrecruiters":  # read from its own page (a web page): the board's list names only the title
         pid = _posting_id(source, url)
         return _sr_read(Job(source="smartrecruiters", company=board, id=pid, title="",
@@ -3674,6 +3932,20 @@ def probe_avature(name: str, get=None) -> list[tuple[str, list[Job]]]:
     return [(board, jobs)] if jobs else []
 
 
+def probe_taleo(name: str, get=None) -> list[tuple[str, list[Job]]]:
+    """A company's Taleo career section by its likely name, name.taleo.net and a common section name: the first with
+    open roles, (board, open roles), else nothing. A section named otherwise is found from a link to it."""
+    for section in dict.fromkeys((*TALEO_SECTIONS, name)):
+        try:
+            if jobs := _peek("taleo", f"{name}/{section}", get):
+                return [(f"{name}/{section}", jobs)]
+        except (NotFound, Unreadable, Unavailable):
+            continue  # no such section
+        except SourceError:
+            break  # no such site, or it won't answer: asking for other sections won't help
+    return []
+
+
 _LINK = re.compile(r"(?:https?://)?[\w-]+(?:\.[\w-]+)+/")
 _HREF = re.compile(r"https?://[\w.-]+\.[a-z]{2,}(?:/[^\s\"'<>\\]*)?", re.I)
 
@@ -3787,7 +4059,9 @@ def probe(company: str, get=None, page=None, limited: set[str] | None = None,
     # sitemap: a careers site's host, found from a link to its careers page or a job
     # comeet: a board is <company>/<uid>, and the uid is only in a careers link; vc: a fund's portfolio board
     # workable: guessed last, once (see WORKABLE_TURNS)
-    skip = ("workday", "jibe", "google", "amazon", "oracle", "avature", "sitemap", "hn", "comeet", "vc", "workable")
+    # taleo: tried below as name.taleo.net and a common career section
+    skip = ("workday", "jibe", "google", "amazon", "oracle", "avature", "taleo", "sitemap", "hn", "comeet", "vc",
+            "workable")
     guessable = [s for s in SOURCES if s not in skip]
     tries = [(s, n) for n in names for s in guessable]
     tries += [(s, v) for v in board_variants(company) for s in guessable]
@@ -3830,6 +4104,8 @@ def probe(company: str, get=None, page=None, limited: set[str] | None = None,
             hits += [("workday", board, jobs) for board, jobs in found]
         for found in pool.map(_impatient(lambda n: probe_avature(n, get)), [n for n in names if "-" not in n]):
             hits += [("avature", board, jobs) for board, jobs in found]
+        for found in pool.map(_impatient(lambda n: probe_taleo(n, get)), [n for n in names if "-" not in n]):
+            hits += [("taleo", board, jobs) for board, jobs in found]
     if hits or not names:
         return hits
     # a test hands one fake web for boards and pages alike
@@ -3885,7 +4161,7 @@ def _careers_boards(company: str, read, guess) -> tuple[list[tuple[str, str, lis
 
 # What a lookup by name looks for, by name: every source with a board name to guess, and the company's own site
 GUESSED = ("Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Rippling, SmartRecruiters, Avature, iCIMS, "
-           "Jobvite, Gem or Recruitee board")
+           "Jobvite, Taleo, Gem or Recruitee board")
 _SHOWN = {"smartrecruiters": "SmartRecruiters", "icims": "iCIMS"}
 
 

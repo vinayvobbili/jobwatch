@@ -34,7 +34,8 @@ def test_find(web, capsys):
             "    e.g. Machine Learning Engineer") in out
     assert "Acme: greenhouse:acme  (2 open roles, Acme)" in run(capsys, "find", "Acme").out
     assert "Nobody: no Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Rippling, SmartRecruiters, Avature, " \
-        "iCIMS, Jobvite, Gem or Recruitee board found, nor one linked from a careers page on their site. Give" in out
+        "iCIMS, Jobvite, Taleo, Gem or Recruitee board found, nor one linked from a careers page on their site. Give" \
+        in out
 
 
 def test_find_add_watches_the_one_board_found(web, watchlist, capsys):

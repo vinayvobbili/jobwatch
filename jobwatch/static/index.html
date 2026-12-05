@@ -13980,7 +13980,7 @@ function addForm(d) {
   const url = h("input", { type: "text", placeholder: "https://…" });
   const company = h("input", { type: "text", placeholder: "Company" });
   const title = h("input", { type: "text", placeholder: "Job title" });
-  const text = h("textarea", { rows: 5, placeholder: "Paste the posting here to score it and prep for it (not needed for a Greenhouse, Lever, Ashby, Workable, Workday, Rippling, Amazon, Oracle, SmartRecruiters, Avature, iCIMS or Jobvite job link; a LinkedIn link needs it, since LinkedIn doesn't allow reading its postings)" });
+  const text = h("textarea", { rows: 5, placeholder: "Paste the posting here to score it and prep for it (not needed for a Greenhouse, Lever, Ashby, Workable, Workday, Rippling, Amazon, Oracle, SmartRecruiters, Avature, iCIMS, Jobvite or Taleo job link; a LinkedIn link needs it, since LinkedIn doesn't allow reading its postings)" });
   const stage = queued ? null : stageSelect("applied", d.stages);
   const f = queued ? null : trackFields({ applied_at: d.today });
   const msg = h("span", { class: "small error" });
@@ -14322,7 +14322,7 @@ function companyFinder(has, add) {
               try { await add(hit, input.value.trim()); b.replaceWith(h("span", { class: "muted small" }, "added")); }
               catch (err) { b.disabled = false; b.replaceWith(h("span", { class: "error small" }, err.message)); }
             } }, "Add")))
-        : [h("div", { class: "muted small" }, "No Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Rippling, SmartRecruiters, Avature, iCIMS, Jobvite, Gem or Recruitee board found, nor one linked from their own careers page. Try a link to their " +
+        : [h("div", { class: "muted small" }, "No Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Rippling, SmartRecruiters, Avature, iCIMS, Jobvite, Taleo, Gem or Recruitee board found, nor one linked from their own careers page. Try a link to their " +
             "careers page or one of their job postings. Some companies use other systems that jobwatch can't read yet.")]));
     } catch (e) { out.replaceChildren(h("div", { class: "error small" }, e.message)); }
     button.disabled = false;

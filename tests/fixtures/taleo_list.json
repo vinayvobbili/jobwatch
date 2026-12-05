@@ -1,0 +1,15 @@
+{
+ "requisitionList": [
+  {"jobId": "700101", "contestNo": "240011", "hotJob": false,
+   "column": ["Senior Platform Engineer ", "[\"Multiple Locations\"]", "Mar 2, 2026", "Dec 30, 2099"],
+   "linkedColumn": 0, "locationsColumns": [1]},
+  {"jobId": "700102", "contestNo": "240012", "hotJob": true,
+   "column": ["Billing Analyst", "[\"US-Colorado-Boulder\",\"Germany-Bonn\"]", "03/01/2026, 4:18:42 AM"],
+   "linkedColumn": 0, "locationsColumns": [1]},
+  {"jobId": "700103", "contestNo": "", "hotJob": false,
+   "column": ["24/02/2026", "Field Technician", "[\"Winston-Salem\"]"],
+   "linkedColumn": 1, "locationsColumns": [2]}
+ ],
+ "careerSectionUnAvailable": false,
+ "pagingData": {"currentPageNo": 1, "pageSize": 25, "totalCount": 3}
+}

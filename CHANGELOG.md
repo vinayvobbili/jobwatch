@@ -22,6 +22,13 @@
   where it reads, waits, dozes while jobwatch isn't running, worries and celebrates. Hiding the mascot in jobwatch
   hides it there too (`/ext/ping` says so).
 - Fixed: a YAML mistake in the watchlist left every call from the extension without an answer.
+- Added: **Taleo career sections** (`taleo:<company>/<section>`, from
+  `<company>.taleo.net/careersection/<section>`). Searched by your title words, newest first; matching postings are
+  read from their own pages, with pay where the text states it, and a posting that says it is no longer available
+  is closed. A link to one job is read too, and a lookup by name tries the common section names. Taleo Business
+  Edition isn't covered.
+- Fixed: **on a board's first read, every role but one that was posted more than 14 days earlier read as "posted
+  today"** (all sources). A first read now keeps the board's own dates. Roles already stored keep the date they got.
 - Fixed: **a "Remote" job whose only office is remote in another country passed a US remote filter** ("Remote" with
   the office "Remote Canada"). A bare "Remote" whose other places all name another country is remote there.
   `scripts/remote_abroad.py` counts the stored jobs this changes.

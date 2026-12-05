@@ -18,7 +18,7 @@ from .text import local_salary
 
 # The sources whose lists say how many roles a search found, so a cut is seen in one request a term; the others that
 # can be cut are listed through, the way a check lists them.
-COUNTED = ("workday", "eightfold", "oracle", "amazon", "jibe")
+COUNTED = ("workday", "eightfold", "oracle", "taleo", "amazon", "jibe")
 LISTED = ("smartrecruiters", "icims")
 READ_MOST = 300  # postings a dry run reads in full at most (--read)
 BOARD_LIMIT = 600  # seconds a dry run, or the look for cut boards, spends on one board at most

@@ -880,7 +880,8 @@ def _guarded(read):
 
 
 # The boards whose postings still_open reads one by one, by their link; the rest of the watched boards are read whole.
-BY_PAGE = ("workday", "rippling", "amazon", "oracle", "smartrecruiters", "avature", "icims", "jobvite", "sitemap")
+BY_PAGE = ("workday", "rippling", "amazon", "oracle", "smartrecruiters", "avature", "icims", "jobvite", "taleo",
+           "sitemap")
 
 
 def still_open(job: Job, get=None, page=None, boards: dict | None = None,
@@ -1049,7 +1050,8 @@ def save_job(store: Store, link: str = "", company: str = "", title: str = "", t
     kept as the job's source (origin.py).
 
     A link to one job on a supported board (Greenhouse, Lever, Ashby, Workable, Workday, Rippling, Google,
-    Amazon, Oracle, SmartRecruiters, Avature, iCIMS, Jobvite, or a careers site's job page with JobPosting markup)
+    Amazon, Oracle, SmartRecruiters, Avature, iCIMS, Jobvite, Taleo, or a careers site's job page with JobPosting
+    markup)
     is read in full, so the job can be scored and prepped like any other; its board needn't be watched.
     A LinkedIn job link isn't read (LinkedIn's robots.txt disallows its job pages), so it needs the company and
     the title too; the same job is looked for on the company's own board (a watched one in `boards` under the

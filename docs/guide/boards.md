@@ -9,7 +9,8 @@ no API key or scraping; Google publishes its own (with YouTube's and DeepMind's)
 Amazon's careers site (amazon.jobs, with AWS) answers its own search in JSON, and Avature careers portals
 (company career sites on Avature) list every posting in a sitemap for search engines, iCIMS careers sites
 (careers-<company>.icims.com) list theirs in plain pages, and Jobvite careers sites (jobs.jobvite.com/<company>)
-list every open role on one page; and a careers site on its own domain that links every posting in its sitemap,
+list every open role on one page, and Taleo career sections (<company>.taleo.net) answer the search their own
+page makes in JSON; and a careers site on its own domain that links every posting in its sitemap,
 with schema.org JobPosting markup (JSON-LD, or microdata as SAP SuccessFactors sites write it) on each job page,
 is a `sitemap:` board; a lookup by name tries `jobs.<name>.com` and `careers.<name>.com` for one when nothing else
 turns up. HTTPS is verified against your operating system's trust store, as your browser does, and `SSL_CERT_FILE`
@@ -44,7 +45,9 @@ jobwatch reads those feeds for the companies on your watchlist:
   total says so ("read 180 of 10+ results ... raise this board's max_pages in the watchlist, or narrow its location
   filter") and is never taken as the whole board: nothing unread is closed. `max_pages: 60` on the board's entry
   raises the limit. `jobwatch discard BOARD` lists the jobs such a read saved that your filters would not keep, and
-  `--apply` drops them. An iCIMS site's list is a page of 50 roles a request, and its postings are read the same way. A Jobvite site's whole list is one request. A sitemap board's sitemap is one request a run (a few, when it's an
+  `--apply` drops them. An iCIMS site's list is a page of 50 roles a request, and its postings are read the same way. A Jobvite site's whole list is one request. A Taleo career section is searched like a Workday board, newest
+  roles first, about 25 a request, two requests at a time and half a second apart; a new posting whose title passes
+  your title filters is read from its page, once. A sitemap board's sitemap is one request a run (a few, when it's an
   index of sitemaps), and its postings are read like an Avature portal's. HN's Who is hiring is one request to find the thread and one to read it whole.
   `jobwatch fetch --reread <board>` reads a searched board's stored postings again, as after an update that
   reads its pages better.
@@ -56,15 +59,17 @@ jobwatch reads those feeds for the companies on your watchlist:
 - **Search words reach past the 1,000.** A title filter that is a regex is applied after the read, so on a very big
   board it only ever sees the newest roles. `search_words` on the board's entry asks the company's own search for
   each word as well, and the results are merged, each role once (see
-  [search words](watchlist.md#search-words-for-a-big-board)). Workday, Eightfold, Oracle, Amazon and
+  [search words](watchlist.md#search-words-for-a-big-board)). Workday, Eightfold, Oracle, Taleo, Amazon and
   SmartRecruiters boards take them.
 - **Within the rules:** it reads public APIs meant for this, and follows robots.txt. SmartRecruiters' own API
   host asks crawlers to stay away, so jobwatch doesn't use it: it reads the company's public careers site
   (careers.smartrecruiters.com, and each posting's page on jobs.smartrecruiters.com), which robots.txt leaves
   open. On an Avature portal it reads only the public pages its robots.txt lets robots read (never a link with
   `qtvc=`, never anything behind a sign-in); on iCIMS, the list and job pages, never its sign-in, referral or
-  candidate pages; on Jobvite, the list and job pages, never the apply form; on a sitemap board, its robots.txt, the
+  candidate pages; on Jobvite, the list and job pages, never the apply form; on Taleo (which serves no robots.txt),
+  a career section's search and job pages, never anything behind its sign-in; on a sitemap board, its robots.txt, the
   sitemap it names and the job pages robots.txt allows. It doesn't scrape LinkedIn or Indeed, which forbid it.
+  Taleo Business Edition sites (`*.tbe.taleo.net`) are another product and aren't read.
   A board whose site asks visitors to prove they are human is Blocked, and jobwatch never answers that check itself:
   with **Solve in browser** (`jobwatch solve BOARD`) you pass it in a browser window of jobwatch's own, and the same
   pages are then read in that window, and in later checks while the site's clearance lasts (see

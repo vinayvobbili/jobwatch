@@ -309,7 +309,8 @@ def accept(cfg: Config, store: Store, which: str, page=None, create: bool = Fals
 
 _BOARD_WORDS = {"jibe": "Jibe careers site", "oracle": "Oracle Recruiting Cloud board",
                 "smartrecruiters": "SmartRecruiters board", "avature": "Avature careers portal",
-                "icims": "iCIMS careers site", "google": "Google Careers board", "sitemap": "careers site",
+                "icims": "iCIMS careers site", "taleo": "Taleo career section", "google": "Google Careers board",
+                "sitemap": "careers site",
                 "hn": "Hacker News hiring thread", "vc": "venture fund's portfolio board"}
 
 

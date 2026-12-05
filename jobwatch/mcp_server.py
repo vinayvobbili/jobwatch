@@ -68,7 +68,8 @@ server = MCPServer(
     instructions=(
         "Finds jobs and tracks applications. Its watchlist file names the boards it checks: company job boards "
         "(Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Jibe, Rippling, Google Careers, Amazon, Oracle "
-        "Recruiting Cloud, SmartRecruiters, Avature, iCIMS, Jobvite, careers sites with a job sitemap and others), "
+        "Recruiting Cloud, SmartRecruiters, Avature, iCIMS, Jobvite, Taleo, careers sites with a job sitemap and "
+        "others), "
         "Hacker News' monthly \"Ask HN: Who is hiring?\" thread (one job per company's post) and VC funds' portfolio "
         "job boards (each job under its own company).\n\n"
         "Rules:\n"
@@ -211,6 +212,8 @@ def find_board(
     An iCIMS careers site is icims:<company> (careers-<company>.icims.com), or the whole host for another
     (icims:jobs-acme.icims.com); a name finds one at careers-<name>.icims.com.
     A Jobvite careers site is jobvite:<company> (jobs.jobvite.com/<company>); a name finds one there.
+    A Taleo career section is taleo:<company>/<section> (<company>.taleo.net/careersection/<section>); a name finds
+    one only under a common section name, so give a link from any other.
     A Gem job board is gem:<company> (jobs.gem.com/<company>); a name finds one there.
     A Recruitee careers site is recruitee:<company> (<company>.recruitee.com); a name finds one there.
     A name that fits no board is looked up on the company's own site (<name>.com, .ai, .io at /careers or /jobs),
@@ -650,7 +653,7 @@ def add_application(
     = "",
     url: Annotated[str, Field(description=(
         "A link to the job: Greenhouse, Lever, Ashby, Workable, Workday, Rippling, Google Careers, amazon.jobs, "
-        "Oracle Recruiting Cloud, SmartRecruiters, Avature, iCIMS, Jobvite, "
+        "Oracle Recruiting Cloud, SmartRecruiters, Avature, iCIMS, Jobvite, Taleo, "
         "a careers site's job page (JobPosting markup) or LinkedIn are read in full; "
         "any other link is just kept."))] = "",
     status: Annotated[str, Field(description=(
@@ -671,7 +674,8 @@ def add_application(
     .../jobs/results/<id> link), amazon.jobs (a .../jobs/<id> link), Oracle Recruiting Cloud (an
     ...oraclecloud.com/.../sites/<site>/job/<id> link), SmartRecruiters (a jobs.smartrecruiters.com/<company>/<id>
     link), an Avature portal (a .../JobDetail/<title>/<id> link) or
-    iCIMS (a .../jobs/<id>/<title>/job link) or Jobvite (a jobs.jobvite.com/<company>/job/<id> link) or a careers
+    iCIMS (a .../jobs/<id>/<title>/job link), Jobvite (a jobs.jobvite.com/<company>/job/<id> link), Taleo (a
+    .../careersection/<section>/jobdetail.ftl?job=<number> link) or a careers
     site's job page (a .../jobs/<id>/<title> link whose page has JobPosting markup) is read in full (company and
     title may be left out). A LinkedIn job link is never read (LinkedIn's robots.txt disallows it): give company
     and title with it (and text to score it), and it's tracked on the company's own board when the same job is
