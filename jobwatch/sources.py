@@ -129,7 +129,8 @@ _SHORT_PAGE = 3000  # characters of visible text: longer than this and the page 
 _CHALLENGE_HEADERS = (("x-amzn-waf-action", ("challenge", "captcha")), ("cf-mitigated", ("challenge",)))
 _CHALLENGE_MARKUP = re.compile(
     r"AwsWafIntegration|awswaf\.com|challenge-container|_cf_chl_opt|cdn-cgi/challenge-platform|"
-    r"captcha-delivery\.com|px-captcha|Incapsula incident", re.I)
+    r"captcha-delivery\.com|px-captcha|Incapsula incident|<title>\s*Radware Page\s*</title>|validate\.perfdrive\.com",
+    re.I)
 CHALLENGED = "the site asks visitors to prove they are human (a bot challenge), so jobwatch can't read it"
 
 

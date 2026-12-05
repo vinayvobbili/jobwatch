@@ -34,6 +34,10 @@
   for them too. Every such posting gets a green **Returnship** badge, from its title or its opening paragraphs; look-
   alikes such as "return on investment", "returns processing" or a workers' compensation "return to work coordinator"
   don't.
+- Added: **a list of return-to-work programs**, beside that choice (See return-to-work programs) and as
+  `jobwatch returnships`: real programs, each with its official page and the day it was last read.
+  `jobwatch returnships --check` reads the pages again and says which are gone or changed; `--mark` dates the rest.
+- Fixed: a Radware "Verifying your browser" page counts as a bot check, not as the page asked for.
 - Fixed: **a "Remote" job whose only office is remote in another country passed a US remote filter** ("Remote" with
   the office "Remote Canada"). A bare "Remote" whose other places all name another country is remote there.
   `scripts/remote_abroad.py` counts the stored jobs this changes.

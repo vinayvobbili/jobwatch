@@ -237,6 +237,13 @@ look-alikes: return on investment, a store's returns, a tax return, a workers' c
 coordinator", a reentry program for people leaving prison, and a spacecraft's reentry. Big boards that jobwatch searches by
 title words are also searched for "returnship", "return to work" and "reentry". No score changes.
 
+**See return-to-work programs** (beside the choice) lists real programs, each with who it is for, how long it runs,
+where, a link to the company's own page and the day that page was last read. `jobwatch returnships` prints the same
+list. `jobwatch returnships --check` reads every page again: `ok` (it still describes the program), `gone` (the link
+is dead), `changed` (it no longer mentions a return-to-work program) or `unchecked` (the site turned the check away or
+is down: open it yourself). `--mark` with it puts today's date on the ones that passed. The list is
+`jobwatch/data/returnships.yaml`; a program goes on it only once its official page has been read.
+
 `company_kinds` and `roles` are in order of preference: a kind scores 90, 65 or 40 (first choice best) and a role
 adds +10, 0 or -10; one you leave off the list ranks last, and `any` is neutral (65 and 0). Name only one of the
 two and the other keeps its fixed rule. Without either, nothing changes from the numbers above. `stages` adds +10,

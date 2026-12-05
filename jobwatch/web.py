@@ -108,6 +108,7 @@ from . import (
     reply,
     report,
     resumescore,
+    returnprograms,
     returnship,
     rolekinds,
     roundsheets,
@@ -1471,6 +1472,11 @@ class App:
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
             raise ApiError("send the missing applications as a list")
         return self._with_store(lambda cfg, store: mygreenhouse.add_missing(cfg, store, rows))
+
+    def get_returnships(self, q) -> dict:
+        """The return-to-work programs jobwatch knows (data/returnships.yaml): each with its official page and the day
+        it was last read. Needs no watchlist: a first run's setup shows them."""
+        return {"programs": [p.to_dict() for p in returnprograms.load()]}
 
     def get_onboarding(self, q) -> dict:
         """Whether first-run onboarding can offer "Suggest titles from my resume": ready, or why not, and where the
@@ -3394,6 +3400,7 @@ ROUTES = {
     ("GET", "/api/extension"): App.get_extension,
     ("POST", "/api/extension/token"): App.post_extension_token,
     ("GET", "/api/onboarding"): App.get_onboarding,
+    ("GET", "/api/returnships"): App.get_returnships,
     ("GET", "/api/videos"): App.get_videos,
     ("GET", "/api/apply-next/rules"): App.get_apply_next_rules,
     ("POST", "/api/onboarding/titles"): App.post_onboarding_titles,

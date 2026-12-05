@@ -1,0 +1,57 @@
+# Return-to-work programs (returnships): paid roles for people coming back after a career break.
+# Only real programs, each with its official page, read on the day in `verified`. `jobwatch returnships --check`
+# reads every link again and says which still describe a program; `--mark` puts today's date on the ones that do.
+# A program whose page is gone or no longer describes it is taken off the list, never kept on memory.
+#
+# company, program, url: the employer, the program's own name, its official page
+# who: who it is for, as the page says;  length: how long it runs;  where: where it runs (as the page lists it)
+programs:
+  - company: JPMorganChase
+    program: ReEntry Program
+    url: https://www.jpmorganchase.com/careers/explore-opportunities/programs/reentry-program
+    who: Experienced professionals on a career break of at least two years (Associate and VP level)
+    length: 15 weeks, paid
+    where: North America, Europe, Asia Pacific and South America
+    verified: 2026-12-04
+  - company: Goldman Sachs
+    program: Returnship
+    url: https://www.goldmansachs.com/careers/programs-for-professionals/returnship
+    who: Three or more years of full-time work, then out of the workforce for two or more years
+    length: 12 weeks, paid
+    where: Americas
+    verified: 2026-12-04
+  - company: Morgan Stanley
+    program: Return to Work
+    url: https://www.morganstanley.com/people-opportunities/return-to-work.html
+    who: Experienced professionals coming back after a career break
+    length: About 16 weeks
+    where: US, UK, Hungary and India, among others
+    verified: 2026-12-04
+  - company: BlackRock
+    program: Career Returnship Program
+    url: https://careers.blackrock.com/career-returnship-programs
+    who: People back after a career break of 18 months or more
+    length: ""
+    where: New York, Atlanta and Wilmington (US); a UK Returner Programme too
+    verified: 2026-12-04
+  - company: Chevron
+    program: Welcome Back Program
+    url: https://careers.chevron.com/learning-and-development
+    who: Experienced professionals who left the workforce for family or other personal reasons
+    length: 12 to 16 weeks
+    where: US
+    verified: 2026-12-04
+  - company: NYCEDC
+    program: Rebuilding Futures Program
+    url: https://edc.nyc/program/rebuilding-futures-program
+    who: People coming back after a career break
+    length: Six months, paid
+    where: New York City
+    verified: 2026-12-04
+  - company: National Highways
+    program: Career returners
+    url: https://nationalhighways.co.uk/work-with-us/careers/career-programmes/returning-to-work/
+    who: A career break of two or more years
+    length: Six months
+    where: England
+    verified: 2026-12-04

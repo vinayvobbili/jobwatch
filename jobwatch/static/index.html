@@ -865,6 +865,24 @@ button.mono-link:active { transform: translateY(0) scale(.98); }
   color: var(--good); border: 1px solid color-mix(in srgb, var(--good) 55%, transparent);
   background: linear-gradient(180deg, color-mix(in srgb, #fff 18%, transparent), transparent 55%),
     color-mix(in srgb, var(--good) 14%, transparent); }
+/* Return-to-work programs: the toggle and its button on one line, and the dialog's cards (the good colour as the accent) */
+.rtw-row { align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+.dialog.rank-dialog.rtw-dialog { height: auto; max-width: 1500px; }
+.rtw-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; flex: none; color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .28), transparent 55%), var(--good); }
+.rtw-body { padding: 16px 22px 24px; overscroll-behavior: contain; }
+.rtw-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.rtw-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--panel-solid);
+  border: 1px solid var(--line); border-top: 3px solid var(--good); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
+  animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i) * 40ms); transition: transform .15s, box-shadow .15s; }
+.rtw-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px color-mix(in srgb, var(--good) 18%, transparent); }
+.rtw-card p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.rtw-name { display: flex; flex-direction: column; gap: 1px; } .rtw-name b { font-size: 15.5px; }
+.rtw-facts { display: flex; flex-wrap: wrap; gap: 6px; } .rtw-facts .chip { display: inline-flex; align-items: center; gap: 4px; }
+.rtw-foot { margin-top: auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rtw-foot a { display: inline-flex; align-items: center; gap: 4px; color: var(--good); font-weight: 600; text-decoration: none; }
+.rtw-foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .rtw-card { animation: none; transition: none; } .rtw-card:hover { transform: none; } }
 .co-sub .badge.staffing { flex: none; }
 .cmp-who .badge.staffing { align-self: flex-start; margin-top: 3px; }
 .btn.staff-toggle { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
@@ -14391,7 +14409,9 @@ function goalsForm(s) {
   const back = checkLine(g.returning, "Yes, I'm coming back after a career break");
   return {
     // coming back after a break (goals.returning): return-to-work programs show whatever their title
-    returning: field("Coming back after time away?", back.el, "Time off to raise a family, care for someone, study or get well? " +
+    returning: field("Coming back after time away?", h("div", { class: "row rtw-row" }, back.el,
+      h("button", { class: "btn small", type: "button", onclick: openReturnships }, icon("refresh", 14), "See return-to-work programs")),
+      "Time off to raise a family, care for someone, study or get well? " +
       "Turn this on and return-to-work programs (returnships: paid roles for people coming back) show up with a " +
       "Returnship badge, even when their title isn't one of yours."),
     // the free-text box, and the questions after it (onboarding puts the resume between them)
@@ -14410,6 +14430,48 @@ function goalsForm(s) {
     values: () => merged(g, { about: textOf(about), company_kinds: kinds.value(), roles: roles.value(), stages: stages.value(),
       track: track === "either" ? null : track, horizon: textOf(horizon), returning: back.box.checked || null }),
   };
+}
+
+// Return-to-work programs (/api/returnships, from data/returnships.yaml): real programs, each a card with who it is for,
+// how long it runs, where, a link to the company's own page and the day that page was last read. A large dialog on the
+// stack (Esc and the backdrop close it, focus goes back to the button).
+function openReturnships() {
+  const opener = document.activeElement;
+  const shade = h("div", { class: "overlay rank-shade", style: "display:flex", onclick: e => { if (e.target === shade) close(); } });
+  const box = h("div", { class: "dialog rank-dialog rtw-dialog", role: "dialog", "aria-modal": "true",
+    "aria-label": "Return-to-work programs", tabindex: "-1" });
+  const close = () => {
+    shade.remove(); document.removeEventListener("keydown", keys, true);
+    if (opener?.isConnected && opener !== document.body) opener.focus();
+  };
+  const keys = e => {
+    if (topDialog() !== shade) return;
+    if (e.key === "Escape") { e.stopImmediatePropagation(); close(); }
+    else if (e.key === "Tab") trapTab(box, e);
+  };
+  const body = h("div", { class: "rtw-body" }, h("div", { class: "muted small" }, busyNote("Loading…")));
+  box.append(h("div", { class: "rk-head" }, h("span", { class: "rtw-mark" }, icon("refresh", 20)),
+      h("div", { class: "rk-title" }, h("h2", {}, "Return-to-work programs"),
+        h("div", { class: "small muted" }, "Paid programs for people coming back after a career break, often with a mentor and a " +
+          "cohort. Each link opens the company's own page: dates and rules change, so check there before you apply.")),
+      closeButton(close)),
+    body);
+  document.addEventListener("keydown", keys, true);
+  shade.append(box);
+  document.body.append(shade);
+  box.focus();
+  api("/api/returnships").then(r => fill(body, r.programs.length ? h("ul", { class: "rtw-grid" }, r.programs.map((p, i) =>
+    h("li", { class: "rtw-card", style: `--i:${i}` },
+      h("div", { class: "rtw-name" }, h("b", {}, p.program), h("span", { class: "muted" }, p.company)),
+      p.who ? h("p", {}, p.who) : null,
+      h("div", { class: "rtw-facts" }, p.length ? h("span", { class: "chip" }, icon("clock", 12), p.length) : null,
+        p.where ? h("span", { class: "chip" }, icon("pin", 12), p.where) : null),
+      h("div", { class: "rtw-foot" },
+        h("a", { href: p.url, target: "_blank", rel: "noopener" }, "Open the program's page", icon("external", 12)),
+        p.verified ? h("span", { class: "small muted", title: "The day jobwatch last read this page and it still described the program" },
+          `Checked ${fmtDay(p.verified, todayIso())}`) : null))))
+    : emptyState("No programs listed yet.")))
+    .catch(e => fill(body, h("div", { class: "error" }, `Couldn't load the programs: ${e.message}`)));
 }
 
 // The four parts of the Comps suggestion as sliders, each showing its share of the whole. values() is

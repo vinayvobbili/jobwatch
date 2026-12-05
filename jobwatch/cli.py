@@ -100,6 +100,7 @@ from . import (
     report,
     resolve,
     resumescore,
+    returnprograms,
     rolekinds,
     roundsheets,
     scan,
@@ -231,6 +232,25 @@ def cmd_init(args):
     print(f"Wrote {path}. Add companies with `jobwatch find \"Company\"`, then run `jobwatch run`.")
     if hint := addon_hint():
         print(hint)
+
+
+def cmd_returnships(args):
+    programs = returnprograms.load()
+    if not args.check:
+        if args.mark:
+            raise SystemExit("--mark goes with --check: only a page read today gets today's date")
+        for p in programs:
+            print(f"{p.company}: {p.program}" + (f" ({p.length})" if p.length else "") + f"\n  {p.who}"
+                  + (f"\n  Where: {p.where}" if p.where else "") + f"\n  {p.url}\n  Checked {p.verified}")
+        return
+    results = returnprograms.check(programs)
+    for c in results:
+        print(returnprograms.line(c))
+    if args.mark:
+        n = returnprograms.mark(results)
+        print(f"Marked {n} as checked today in {returnprograms.path()}")
+    if any(c.result in (returnprograms.GONE, returnprograms.CHANGED) for c in results):
+        raise SystemExit(1)
 
 
 def cmd_find(args):
@@ -3471,6 +3491,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--add", action="store_true", help="watch the board found (the watchlist is rewritten, the old "
                    "one kept as .bak); with several found, give the one to add as source:board")
     p.set_defaults(func=cmd_find, needs_config=False)
+
+    p = sub.add_parser("returnships", help="return-to-work programs (returnships) for people coming back after a "
+                                           "career break: each with its official page and the day it was last read")
+    p.add_argument("--check", action="store_true", help="read every program's page again and say which still "
+                   "describe a program, which are gone and which couldn't be read; exits 1 when one is gone or changed")
+    p.add_argument("--mark", action="store_true", help="with --check: put today's date on the programs that passed, "
+                   "in the list's file (a jobwatch checkout's jobwatch/data/returnships.yaml)")
+    p.set_defaults(func=cmd_returnships, needs_config=False)
 
     p = sub.add_parser("scan", help="check a list of companies (a post naming who's hiring, an investor's "
                        "portfolio) against your filters: each one's board, its jobs that pass, and with --add, "
