@@ -10,6 +10,9 @@
 - Fixed: **Claude recorded a pasted status email without asking** when told "update my tracker". The server's
   instructions, the tool and the skill now say to show the change and wait for your yes.
 - The `get_comps` tool now gives each process's next interview round, and whether it is the last.
+- Fixed: **a plain install (no `jobwatch[score]`) left fit scores blank without saying why**, and a digest with
+  `scoring.top` set stopped with an error instead of listing the jobs. Today, the digest, `jobwatch unscored` and
+  `jobwatch init` now say how to add the scoring add-on, with pip or uv.
 - New: **a drill video reads a repeated answer once**. Before rendering, `jobwatch prep ... --drill` finds the
   questions whose answers are the same or near-copies (one inside the other, a sentence split or lightly reworded),
   asks them together ("Or asked as ...") over that answer, keeps a sentence only one of them had, and prints what it

@@ -133,6 +133,7 @@ from .score import (
     INSTALL_HINT,
     UNTIL_RESUMED,
     ScoringUnavailable,
+    addon_hint,
     calls_at_once,
     check_prompts,
     paused_until,
@@ -228,6 +229,8 @@ def cmd_init(args):
         raise SystemExit(f"{path} exists (use --force to overwrite)")
     path.write_text(config.EXAMPLE)
     print(f"Wrote {path}. Add companies with `jobwatch find \"Company\"`, then run `jobwatch run`.")
+    if hint := addon_hint():
+        print(hint)
 
 
 def cmd_find(args):

@@ -48,6 +48,25 @@ class ScoringUnavailable(RuntimeError):
     pass
 
 
+# A plain `jobwatch` install has no scorer, so every fit score is blank: the page, the digest and `init` say how to
+# add it. pip doesn't reach a uv tool's environment, so the uv command is named too.
+NO_ADDON = ("Fit scores are blank: the scoring add-on isn't installed. Run pip install 'jobwatch[score]' "
+            "(installed with uv? uv tool install 'jobwatch[score]'), then restart jobwatch.")
+
+
+def installed() -> bool:
+    """Whether shortlist-ai is here to score with (found, not imported)."""
+    try:
+        return importlib.util.find_spec("shortlist_ai") is not None
+    except (ImportError, ValueError):  # ValueError: a module put in sys.modules by hand has no spec
+        return True
+
+
+def addon_hint() -> str:
+    """NO_ADDON when the scoring add-on is missing, else ""."""
+    return "" if installed() else NO_ADDON
+
+
 AGY_WORKERS = 3  # agy starts a CLI process per call, on the subscription's quota: a few at once, no more
 
 

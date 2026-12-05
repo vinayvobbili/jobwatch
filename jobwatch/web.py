@@ -131,6 +131,7 @@ from .rounds import ROUNDS, length_of
 from .score import (
     Provider,
     ScoringUnavailable,
+    addon_hint,
     brief,
     error_text,
     failure_reason,
@@ -317,7 +318,7 @@ class Scorer:
         one batch (half price; it waits minutes to hours, which a background thread can). How many it tried: 0
         when there's nothing to do."""
         cfg = self.app._cfg()
-        if not cfg.auto_score:
+        if not cfg.auto_score or addon_hint():
             return 0
         store = Store(cfg.state)
         try:
@@ -3115,8 +3116,9 @@ class App:
         return {"started": True, "running": True}
 
     def get_scoring(self, q) -> dict:
-        """Background fit scoring: running, how many done and left, the job being scored, the last error."""
-        return {**self.scorer.status(), "enabled": self.background}
+        """Background fit scoring: running, how many done and left, the job being scored, the last error. `hint`: how
+        to add the scoring add-on when it's missing, else ""."""
+        return {**self.scorer.status(), "enabled": self.background, "hint": addon_hint()}
 
     def get_scores(self, q) -> dict:
         """The resume against the scores (see scorestate.status), with the last few decisions: Settings' note and

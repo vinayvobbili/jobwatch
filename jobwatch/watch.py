@@ -56,7 +56,16 @@ from .filters import (
 )
 from .localday import local_day
 from .models import Job
-from .score import UNTIL_RESUMED, ScoringUnavailable, brief, collecting_usage, paused_until, resume_id, score_jobs
+from .score import (
+    UNTIL_RESUMED,
+    ScoringUnavailable,
+    addon_hint,
+    brief,
+    collecting_usage,
+    paused_until,
+    resume_id,
+    score_jobs,
+)
 from .scorestate import marked
 from .store import CONFIRM_AFTER, ENDED, MANUAL, STAGES, Store, closed_state
 from .text import local_salary, names_one_role
@@ -1197,6 +1206,7 @@ NO_RESUME = ("no_resume", "No resume to score against: add it in Settings (resum
 NO_TEXT = filltext.NO_TEXT  # a job from LinkedIn or Indeed gets filltext.no_text_why's more specific line
 MANY_ROLES = ("many_roles", "Not scored: a post listing several roles; watch the company's board to score each one")
 STALE = ("stale", "Marked stale: press ↻ or run `jobwatch score --rescore` to score it again")
+NO_SCORER = ("no_addon", "No scoring add-on: pip install 'jobwatch[score]'")
 
 
 def scorable(job: Job) -> bool:
@@ -1238,7 +1248,8 @@ def unscored_reasons(cfg: Config, store: Store, failed: dict[str, str] | None = 
                      stopped: str = "") -> dict[str, dict]:
     """Why each queued and Today's job has no fit score: {job key: {"code", "text"}}. Codes: no_resume, no_text (a job
     from an alert email may have only its title), failed (with the error), scoring (now), queued (in the
-    background scorer's line: "3rd of 4"), stopped (background scoring stopped, and why), manual (background
+    background scorer's line: "3rd of 4"), no_addon (the scoring add-on isn't installed), stopped (background
+    scoring stopped, and why), manual (background
     scoring is off), company_cap (its company is at scoring.per_company for today: press Score, or tomorrow),
     same_role (another posting of the same role was scored before this one came in),
     many_roles (a post listing several roles, never scored: see scorable). A job that has a score, stale or not,
@@ -1281,6 +1292,8 @@ def _why_unscored(e: Entry, has_resume: bool, auto: bool, failed: dict[str, str]
         return filltext.no_text_why(e.job)
     if closed := closed_why(e.record):
         return closed["code"], closed["text"]
+    if addon_hint():
+        return NO_SCORER
     if e.job.key in failed:
         return "failed", f"Scoring failed: {failed[e.job.key]}"
     if e.job.key == current:
@@ -1313,6 +1326,7 @@ def unscored_reason(cfg: Config, store: Store, job: Job, reasons: dict[str, dict
     code, text = (MANY_ROLES if not scorable(job) else NO_RESUME if not has_resume
                   else filltext.no_text_why(job) if not job.description.strip()
                   else (closed["code"], closed["text"]) if closed
+                  else NO_SCORER if addon_hint()
                   else ("manual", "Only queued and Today's jobs are scored in the background: press Score"))
     return {"code": code, "text": text}
 
@@ -2058,7 +2072,10 @@ def build_digest(cfg: Config, store: Store, include_seen: bool = False, score_to
         for e in entries:
             e.contacts = contacts.at(e.job.display_company, e.job.company)
     top = cfg.score_top if score_top is None else score_top
-    if top:
+    if hint := addon_hint():  # said whether or not this digest scores: its scores are blank without it
+        if any(e.fit is None for e in entries):
+            digest.note = hint
+    elif top:
         if not (cfg.resume and cfg.resume.is_file()):
             digest.note = "scoring skipped: set `resume:` in the config to a resume file"
         else:

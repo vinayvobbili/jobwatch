@@ -29,6 +29,9 @@ jobwatch ui
 
 Already have Python? `pipx install jobwatch` works too.
 
+Fit scores need [shortlist-ai](https://github.com/vinayvobbili/shortlist-ai#readme):
+`uv tool install "jobwatch[score]"` (or pip).
+
 A page opens on your computer and walks you through four short steps: about you and your resume, the jobs you
 want, the companies to watch, and (optionally) fit scores and job-alert emails. Then press **Check for new
 jobs**. Install the page as an app from Chrome's address bar to keep it in its own window, or run
@@ -46,8 +49,8 @@ jobs**. Install the page as an app from Chrome's address bar to keep it in its o
 
 A chat on claude.ai, or in an app whose plugins run in the cloud, can't reach jobwatch on your computer.
 
-Extras: `jobwatch[score]` (fit scores with the Claude API), `jobwatch[local]` (fit scores with a local model on any
-OpenAI-compatible server, `LOCAL_LLM_URL` if it isn't at `http://127.0.0.1:8010/v1`), `jobwatch[mcp]` (an MCP server),
+Extras: `jobwatch[local]` (fit scores with a local model on any
+OpenAI-compatible server, `LOCAL_LLM_URL` if it isn't at `http://127.0.0.1:8010/v1`),
 `jobwatch[video]` (drill videos) and `jobwatch[lca]` (H-1B wage filings as a second pay source). Prefer a terminal?
 `jobwatch init`, `jobwatch find "Globex"`, then `jobwatch run` daily.
 [More on the page and the command line →](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/the-page.md)

@@ -7557,7 +7557,7 @@ function detailsButton(job) { return actButton("details", { onclick: () => openD
 
 // Why a job has no fit score yet (the server's `unscored`: in line, no posting text, failed...).
 // No Score button while it's being scored, or for a post listing several roles (never scored).
-const NO_SCORE_BUTTON = ["scoring", "many_roles"];
+const NO_SCORE_BUTTON = ["scoring", "many_roles", "no_addon"];
 const SCORING_WORD = "Scoring…";
 const scoringNow = job => job.unscored?.code === "scoring";
 function unscoredNote(job) {
@@ -10506,8 +10506,9 @@ function watchScoring(first, el, told) {  // told(status): each time it is read
     const fresh = s.done - seen;
     const show = fresh > 0 ? h("button", { class: "btn ghost", onclick: () => renderToday() },
       `Show ${fresh} new score${fresh === 1 ? "" : "s"}`) : null;
-    el.classList.toggle("spin", s.running);
-    if (s.running) fill(el, icon("refresh", 14), `Scoring fit in the background: ${s.left} to go`,
+    el.classList.toggle("spin", s.running && !s.hint);
+    if (s.hint) fill(el, h("span", {}, s.hint));  // no scoring add-on: why every score is blank, and the fix
+    else if (s.running) fill(el, icon("refresh", 14), `Scoring fit in the background: ${s.left} to go`,
       s.current ? h("span", { class: "hint", title: s.current }, ` · now ${s.current}`) : null, show);
     else if (s.error) fill(el, h("span", { title: s.error }, "Background scoring stopped: " + s.error), show);
     else fill(el, show);
