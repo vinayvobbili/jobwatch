@@ -5,17 +5,31 @@
 For anyone who is looking for work and doesn't write software. No terminal, no code: you install one file and
 then talk to Claude. The example below is a nurse; teachers, electricians and accountants use the same steps.
 
+![Three steps: download one file, drag it onto Claude Desktop's Extensions page, install and say what job you want](images/claude-desktop-install.svg)
+
+## What you need
+
+- The **Claude desktop app** on a Mac or a Windows PC, up to date and signed in. The website and the phone app
+  can't run this extension.
+- The internet the first time it starts: Claude Desktop then fetches what the extension runs on (including its own
+  copy of Python). You install nothing else, and never open a terminal.
+- At work, on a Team or Enterprise plan, your organization may have extensions turned off. If you see no
+  **Extensions** in the app's settings, ask whoever manages Claude there.
+
 ## Install (once)
 
 1. Download
    [jobwatch.mcpb](https://github.com/vinayvobbili/jobwatch/releases/latest/download/jobwatch.mcpb).
-2. Open the file. Claude Desktop shows what it is; choose **Install**. If opening it does nothing, drag it onto
-   Claude Desktop's **Settings → Extensions** page.
-3. Leave the one setting, **Watchlist file**, as it is.
-4. Start a new chat.
+2. In the Claude desktop app, open **Settings → Extensions**. (If Settings has no Extensions row, open
+   **Settings → Desktop app** and choose **Manage** beside Extensions.)
+3. Drag the downloaded file onto that page. Claude shows what it is; choose **Install**, and confirm.
+   Double-clicking the file usually opens the same window.
+4. Leave the one setting, **Watchlist file**, as it is.
+5. Start a new chat and say what job you're looking for.
 
-You don't need to install anything else: Claude Desktop sets up what the extension runs on by itself. The first
-start needs the internet and can take a minute.
+Claude may remind you that the extension doesn't come from its own directory: it comes from jobwatch's page on
+GitHub, where all of its code can be read. The first start can take a minute. If the first chat doesn't offer
+jobwatch's tools, quit Claude Desktop, open it again and try once more.
 
 ## Your first chat
 
@@ -44,6 +58,12 @@ Not every careers site can be watched. Open one of the employer's job postings i
 and paste it into the chat: that is often enough to find the right board. If it still isn't, you can track any job
 you apply to by pasting its link or its text. [Why company boards](boards.md) lists the careers systems jobwatch
 reads.
+
+## What the extension doesn't do
+
+It ranks jobs by your titles, places, pay and keywords, without the numbered fit scores jobwatch can add with more
+setup. Ask Claude to read a posting beside your resume instead. It doesn't fill in application forms, and it
+checks the boards when you ask, not on a timer.
 
 ## Pay
 

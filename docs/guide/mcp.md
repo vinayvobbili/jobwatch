@@ -85,10 +85,27 @@ Claude Desktop versions with Settings → Extensions take the desktop extension 
 [download `jobwatch.mcpb`](https://github.com/vinayvobbili/jobwatch/releases/latest/download/jobwatch.mcpb)
 (always the latest release), open it and choose Install; Claude Desktop sets up Python through uv, so nothing else needs installing.
 [The plain-words guide](claude-desktop.md) is the page to send someone who doesn't write software.
-`scripts/build-mcpb` builds it from [desktop/](../../desktop), and `scripts/clean_install.py` installs that file as
-a machine with no developer tools would (empty home and cache, only uv, as Claude Desktop brings its own) and makes
-a first run's calls; `--from-checkout` tries unreleased code in it, `--platforms` checks that Windows, macOS and
-Linux need no compiler.
+
+### Building the desktop extension
+
+`scripts/build-mcpb` builds `dist/jobwatch-<version>.mcpb` from [desktop/](../../desktop); it needs uv, git, Node
+(`npx`) and the network. As the release does it, the bundle installs the pinned release from PyPI.
+`scripts/build-mcpb --from-checkout` instead puts a wheel of this checkout inside the bundle, so unreleased work
+installs like any release; its version names the commit (`0.14.0+1a2b3c4`, with `.dirty` for uncommitted changes),
+and only files git tracks go into the wheel.
+
+Either way, only the bundle's own files are packed; the dependencies are locked (`uv.lock`, starting from the
+repo's lock, resolved against PyPI whatever index your machine uses); every file is checked for keys, tokens and
+your home folder's path; the same commit packs to the same bytes; and the official MCPB CLI validates the manifest.
+Then the build installs the result as a machine with no developer tools would (empty home and cache, only uv, as
+Claude Desktop brings its own), makes a first run's calls, and checks that Apple silicon and Intel Macs, Windows on
+x64 and Arm, and Linux need no compiler. A bundle that fails any of this isn't kept. `--walk` adds a search, a
+public board, a fetch and a digest to the trial; `scripts/clean_install.py <file>` runs the trial on a file you
+already have. CI's [Desktop extension workflow](../../.github/workflows/desktop.yml) does the `--from-checkout`
+build on each of those systems when what goes into the bundle changes, and keeps the Linux job's file as an
+artifact (the one file runs on all of them).
+
+## Working through your queue
 
 With a resume tool alongside it (for example [resume-kit](https://github.com/vinayvobbili/resume-kit), whose
 `resume draft` starts a tailored version from a posting), an assistant can work through your queue: read

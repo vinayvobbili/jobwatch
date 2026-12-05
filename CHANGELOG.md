@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Fixed: **Intel Macs couldn't install jobwatch without Rust**: the newest `cryptography` (it comes with `mcp`)
+  ships no wheel for them, so pip, uv and the Claude Desktop extension tried to build it. On Intel Macs jobwatch now
+  keeps to `cryptography<49`.
+- Changed: **the Claude Desktop extension builds into a checked, self-contained file.** `scripts/build-mcpb
+  --from-checkout` puts this checkout's jobwatch inside the `.mcpb`, so it installs before a release. Every bundle
+  now carries locked dependencies and its Python version (3.13, fetched by uv), packs only its own files after a
+  check for keys, tokens and local paths, builds to the same bytes from the same commit, and is installed with an
+  empty home and only uv, with every Mac, Windows and Linux kind checked for ready-built wheels. It no longer asks
+  the computer for a Python of its own. A new CI workflow does this on each system.
+- New: the [Claude Desktop guide](docs/guide/claude-desktop.md) says what you need, gives the app's current install
+  steps with a drawing of them, and says what the extension doesn't do.
 - Fixed: **unticking a company in Today's Companies list only hides it from Today.** It used to add the company to
   **Leave out companies** (`filters.exclude_companies`), so its jobs were no longer scored, notified or put in
   digests. The ticks are now `display.today_hidden`; a line above the list says what is hidden, with **Show all**.

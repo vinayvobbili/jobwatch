@@ -1,0 +1,52 @@
+name: Desktop extension
+
+# Builds the Claude Desktop extension from this commit and installs it as a computer with no developer tools would
+# (empty home and cache, only uv), on each kind of computer Claude Desktop runs on, and on Linux. Only when
+# something that goes into the bundle changes; run it by hand any time. The Linux job keeps the built file as an
+# artifact. Nothing is released here (release.yml does that).
+on:
+  push:
+    branches: [main]
+    paths: &bundle
+      - desktop/**
+      - scripts/build_mcpb.py
+      - scripts/build-mcpb
+      - scripts/clean_install.py
+      - pyproject.toml
+      - uv.lock
+      - jobwatch/mcp_server.py
+      - jobwatch/searchsettings.py
+      - .github/workflows/desktop.yml
+  pull_request:
+    paths: *bundle
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Apple silicon and Intel Macs, Windows on x64 and Arm, and Linux
+        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest, windows-11-arm]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install uv
+      - name: Build it, and install it with nothing but uv
+        run: python scripts/build_mcpb.py --from-checkout
+      - uses: actions/upload-artifact@v7
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: jobwatch-desktop-extension
+          path: dist/*.mcpb

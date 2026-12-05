@@ -38,10 +38,7 @@
     }
   },
   "compatibility": {
-    "platforms": ["darwin", "win32", "linux"],
-    "runtimes": {
-      "python": ">=3.11"
-    }
+    "platforms": ["darwin", "win32", "linux"]
   },
   "keywords": ["jobs", "job-search", "job-tracker", "applications", "interview-prep"],
   "license": "MIT"

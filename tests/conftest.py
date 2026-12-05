@@ -37,6 +37,8 @@ SMOKE = {
     "tests/test_mcp_smoke.py": "the MCP server's stdio handshake",
     "tests/test_mcp_tools.py": "every MCP tool describes itself",
     "tests/test_check.py": "the MCP tools run",
+    "tests/test_build_mcpb.py::test_the_packed_extension_starts_and_takes_a_first_search":
+        "the Claude Desktop extension packs, starts and takes a first search",
     "tests/test_deploy.py": "prod moves only after the gate; rollback; the CI status line",
     "tests/test_check_script.py": "this check itself (the privacy audit stays in every mode)",
     "tests/test_sdist.py": "the package builds and stays small",

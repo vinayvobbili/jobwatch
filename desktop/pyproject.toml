@@ -1,8 +1,20 @@
 # The desktop extension's environment: Claude Desktop runs `uv run server.py` here, and uv installs this
-# pinned jobwatch from PyPI. scripts/release.py keeps both versions on the release.
+# pinned jobwatch from PyPI, on the Python in .python-version (uv downloads it, so the computer needs none).
+# scripts/release.py keeps both versions on the release; scripts/build-mcpb locks the dependencies (uv.lock)
+# and, with --from-checkout, swaps the PyPI release for a wheel inside the bundle.
 [project]
 name = "jobwatch-desktop"
 version = "0.14.0"
 description = "jobwatch's MCP server, packaged as a Claude Desktop extension"
 requires-python = ">=3.11"
 dependencies = ["jobwatch==0.14.0"]
+
+# A computer Claude Desktop runs on has no compiler, so every dependency needs a ready-built wheel there. Where a
+# newer version ships none, hold that computer to one that does (scripts/build-mcpb fails on any such gap).
+# cryptography (it comes with mcp): 49 dropped Intel Macs; 46.0.4 to 50 had nothing for Windows on Arm. The two
+# markers cover every computer between them, or uv would settle on the Intel Macs' old version for all.
+[tool.uv]
+constraint-dependencies = [
+    "cryptography<49 ; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "cryptography>=51 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+]

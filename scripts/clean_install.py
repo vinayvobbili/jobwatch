@@ -2,16 +2,17 @@
 """Install the Claude Desktop extension as a machine with no developer tools would, and start it.
 
     scripts/clean_install.py                      # the newest dist/*.mcpb (scripts/build-mcpb makes it)
-    scripts/clean_install.py --from-checkout      # run this checkout's jobwatch in it, not the pinned release
     scripts/clean_install.py --platforms          # also: every dependency has a ready-built wheel on each system
     scripts/clean_install.py --walk               # also: a search, find and add a public board, fetch, a digest
 
 Claude Desktop brings its own uv for an extension of type "uv": it unpacks the bundle, runs `uv sync`, then
 `uv run server.py`. This does the same with an empty home folder, an empty cache, a PATH holding uv alone (no
-Python, git or compiler), a Python that uv downloads itself and no building from source. It then makes a first
-run's calls over stdio: the server lists its tools, says there's no watchlist yet, and (where the release has it)
-saves a made-up nurse's search. Everything is in a temporary folder that is removed; your own watchlist is never
-read. Needs uv and the network (PyPI, and the Python uv downloads). Standard library only.
+Python, git or compiler), a Python that uv downloads itself, no building from source and, where the bundle has a
+uv.lock, exactly the versions in it. It then makes a first run's calls over stdio: the server lists its tools, says
+there's no watchlist yet, and (where the release has it) saves a made-up nurse's search. Everything is in a
+temporary folder that is removed; your own watchlist is never read. scripts/build-mcpb runs this on what it builds
+(its --from-checkout tries unreleased code). Needs uv and the network (PyPI, and the Python uv downloads).
+Standard library only.
 """
 
 from __future__ import annotations
@@ -47,24 +48,22 @@ def clean_env(home: Path, bin_dir: Path, base: dict[str, str] | None = None) -> 
     """The environment of a fresh account: an empty home, a PATH holding only bin_dir, and uv told to use a Python
     it downloads itself. Nothing of the caller's is carried over but what a system needs to run at all."""
     base = dict(os.environ) if base is None else base
-    keep = {k: v for k, v in base.items() if k.upper() in ("SYSTEMROOT", "TEMP", "TMP", "TMPDIR", "LANG")}
+    system = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "TMPDIR", "LANG")
+    keep = {k: v for k, v in base.items() if k.upper() in system}
     return {**keep, "HOME": str(home), "USERPROFILE": str(home), "PATH": str(bin_dir),
+            "APPDATA": str(home / "AppData" / "Roaming"), "LOCALAPPDATA": str(home / "AppData" / "Local"),
             "UV_CACHE_DIR": str(home / "uv-cache"), "UV_PYTHON_INSTALL_DIR": str(home / "uv-python"),
             "UV_PYTHON_PREFERENCE": "only-managed", "UV_LINK_MODE": "copy",
             "JOBWATCH_CONFIG": str(home / ".config" / "jobwatch" / "config.yaml")}
-
-
-def point_at(pyproject: str, wheel: Path) -> str:
-    """The bundle's pyproject.toml, taking jobwatch from a wheel on disk instead of PyPI."""
-    return pyproject.rstrip("\n") + f'\n\n[tool.uv.sources]\njobwatch = {{ path = "{wheel.as_posix()}" }}\n'
 
 
 def session(cmd: list[str], env: dict[str, str], calls: list[tuple[str, dict]], timeout: float = 120) -> list[dict]:
     """Start an MCP server over stdio, initialize, list its tools and make `calls` one after another: the replies,
     in order (initialize's, tools/list's, then each call's). A call to a tool the server doesn't list is skipped
     (its reply is {})."""
-    err = tempfile.TemporaryFile(mode="w+")
-    proc = subprocess.Popen(cmd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True)
+    err = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
+    proc = subprocess.Popen(cmd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True,
+                            encoding="utf-8")  # MCP is UTF-8, whatever this system's own encoding is
     watchdog = threading.Timer(timeout, proc.kill)
     watchdog.start()
 
@@ -159,57 +158,81 @@ def run(cmd: list[str], env: dict[str, str] | None = None) -> None:
         raise SystemExit(f"clean_install: {' '.join(cmd[:3])} failed\n{tail}")
 
 
-def install(bundle: Path, work: Path, uv: str, from_checkout: bool, walk: bool = False) -> list[str]:
+def sync_args(ext: Path) -> list[str]:
+    """`uv sync` for the unpacked bundle: no building from source (a fresh machine has no compiler, so every
+    dependency must come ready-built), and the lock's versions where the bundle has one (it must still fit)."""
+    return ["sync", "--directory", str(ext), "--no-build", *(["--locked"] if (ext / "uv.lock").is_file() else [])]
+
+
+def python_of(ext: Path) -> str:
+    """The version of the Python in the bundle's environment, followed by a space; "" when it doesn't say."""
+    cfg = ext / ".venv" / "pyvenv.cfg"
+    found = re.search(r"^version_info\s*=\s*(\d+\.\d+\.\d+)", cfg.read_text(), re.M) if cfg.is_file() else None
+    return f"{found.group(1)} " if found else ""
+
+
+def install(bundle: Path, work: Path, uv: str, walk: bool = False) -> list[str]:
     ext, home, bin_dir = work / "extension", work / "home", work / "bin"
     for d in (ext, home, bin_dir):
         d.mkdir()
     with zipfile.ZipFile(bundle) as z:
         z.extractall(ext)
-    (bin_dir / Path(uv).name).symlink_to(uv)
-    build = []
-    if from_checkout:
-        run([uv, "build", "--wheel", "--quiet", "-o", str(work / "wheel"), str(ROOT)])
-        wheel = next((work / "wheel").glob("*.whl"))
-        pyproject = ext / "pyproject.toml"
-        pyproject.write_text(point_at(pyproject.read_text(), wheel))
-    else:
-        build = ["--no-build"]  # a fresh machine has no compiler: every dependency must come ready-built
+    command = bin_dir / Path(uv).name
+    try:
+        command.symlink_to(uv)
+    except OSError:  # Windows without the right to make links
+        shutil.copy2(uv, command)
     env = clean_env(home, bin_dir)
-    command = str(bin_dir / Path(uv).name)
+    command = str(command)
     began = time.monotonic()
-    run([command, "sync", "--directory", str(ext), *build], env)
+    run([command, *sync_args(ext)], env)
     synced = time.monotonic() - began
     began = time.monotonic()
     replies = session([command, "run", "--directory", str(ext), "server.py"], env,
                       [("list_boards", {}), ("set_search", SEARCH), ("list_boards", {}), *(WALK if walk else [])])
-    return [f"installed with an empty home, cache and PATH in {synced:.0f}s (a Python downloaded by uv)",
+    return [f"installed with an empty home, cache and PATH in {synced:.0f}s "
+            f"(Python {python_of(ext)}downloaded by uv)",
             *first_run(replies[:5]), *(walk_lines(replies[5:]) if walk else []),
             f"started and answered in {time.monotonic() - began:.1f}s"]
 
 
 def check_platforms(bundle: Path, work: Path, uv: str, platforms: tuple[str, ...] = PLATFORMS) -> list[str]:
+    ext = work / "platforms"
     with zipfile.ZipFile(bundle) as z:
-        pyproject = z.read("pyproject.toml").decode()
-    floor = re.search(r'requires-python\s*=\s*">=(\d+\.\d+)"', pyproject).group(1)
-    req = work / "pyproject.toml"
-    req.write_text(pyproject)
+        z.extractall(ext)  # the whole bundle: its pyproject may point at a wheel inside it
+    pyproject = (ext / "pyproject.toml").read_text(encoding="utf-8")
+    pinned = ext / ".python-version"
+    if pinned.is_file():  # the one Python the bundle runs on
+        pythons = [pinned.read_text().strip()]
+    else:
+        pythons = [re.search(r'requires-python\s*=\s*">=(\d+\.\d+)"', pyproject).group(1), "3.13", "3.14"]
+    locked = []
+    if (ext / "uv.lock").is_file():  # check the versions the bundle installs, not whatever is newest
+        name = re.search(r'dependencies\s*=\s*\["([\w-]+)==', pyproject).group(1)
+        run([uv, "export", "--quiet", "--frozen", "--no-hashes", "--no-emit-project", "--no-emit-package", name,
+             "--directory", str(ext), "-o", str(work / "locked.txt")])
+        locked = ["--constraints", str(work / "locked.txt")]
     out = []
     for platform in platforms:
-        for python in (floor, "3.13", "3.14"):
+        for python in pythons:
             done = subprocess.run([uv, "pip", "compile", "--quiet", "--no-header", "--only-binary", ":all:",
-                                   "--python-platform", platform, "--python-version", python, str(req),
-                                   "-o", str(work / "lock.txt")], capture_output=True, text=True)
+                                   "--python-platform", platform, "--python-version", python, *locked,
+                                   str(ext / "pyproject.toml"), "-o", str(work / "lock.txt")],
+                                  capture_output=True, text=True)
             why = next((line.strip() for line in done.stderr.splitlines() if "usable wheels" in line), "")
             out.append(f"{platform}, Python {python}: " + ("every dependency has a wheel" if not done.returncode
                                                           else f"needs a build: {why or done.stderr.strip()[:300]}"))
     return out
 
 
+def gaps(lines: list[str]) -> list[str]:
+    """The check_platforms lines for a system the bundle couldn't be installed on."""
+    return [line for line in lines if "needs a build" in line]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("bundle", nargs="?", type=Path, help="the .mcpb (default: the newest in dist/)")
-    ap.add_argument("--from-checkout", action="store_true",
-                    help="build this checkout's jobwatch and run that in the bundle, to try changes before a release")
     ap.add_argument("--walk", action="store_true",
                     help="then a first conversation's next calls: a search, find and add a public board, fetch, digest")
     ap.add_argument("--platforms", action="store_true",
@@ -220,14 +243,16 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("clean_install: needs uv (https://docs.astral.sh/uv/)")
     bundle = (args.bundle or newest_bundle(ROOT / "dist")).resolve()
     print(f"bundle: {bundle.name} ({bundle.stat().st_size // 1024} kB)")
-    with tempfile.TemporaryDirectory() as tmp:
-        for line in install(bundle, Path(tmp), uv, args.from_checkout, args.walk):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        for line in install(bundle, Path(tmp), uv, args.walk):
             print(line)
+        missing = []
         if args.platforms:
-            for line in check_platforms(bundle, Path(tmp), uv):
-                print(line)
-    print("OK")
-    return 0
+            lines = check_platforms(bundle, Path(tmp), uv)
+            print("\n".join(lines))
+            missing = gaps(lines)
+    print(f"FAILED: {len(missing)} system(s) would need a compiler" if missing else "OK")
+    return 1 if missing else 0
 
 
 if __name__ == "__main__":

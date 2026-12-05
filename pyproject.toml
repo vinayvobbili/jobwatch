@@ -10,7 +10,9 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["pyyaml>=6", "mcp>=2.2", "ruamel.yaml>=0.18", "truststore>=0.10"]
+# cryptography comes in with mcp; 49 stopped shipping wheels for Intel Macs, where building it needs Rust. The two
+# markers cover every computer between them, or a uv lock would settle on the Intel Macs' old version for all.
+dependencies = ["pyyaml>=6", "mcp>=2.2", "ruamel.yaml>=0.18", "truststore>=0.10", "cryptography<49; sys_platform == 'darwin' and platform_machine == 'x86_64'", "cryptography>=49; sys_platform != 'darwin' or platform_machine != 'x86_64'"]
 keywords = ["jobs", "job-search", "job-tracker", "greenhouse", "lever", "ashby", "workable", "workday", "eightfold", "mcp", "resume", "llm"]
 classifiers = [
     "Programming Language :: Python :: 3",
