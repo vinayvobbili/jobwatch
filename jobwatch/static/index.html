@@ -3154,6 +3154,7 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 /* the pace, board check, scoring and "Showing" lines share one row above the cards, wrapping when it's narrow */
 .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin: 0 0 12px; }
 .status-row > .pace, .status-row > .scoring, .status-row > .showing { margin: 0; }
+.status-row > .tri-open { margin-left: auto; }  /* Quick triage: at the row's right end, over the cards it goes through */
 .pace.met span { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); font-weight: 600; }
 /* the day's pace reached: a sparkle and a sheen across the pill */
 .pace.met span { position: relative; overflow: hidden; }
@@ -5121,7 +5122,7 @@ function pipHead(name, el, state) {
 function todayHead() {
   const head = heroHead("Today", "Your best-fit roles, ", "ranked and ready",
     todayLine(greeting(new Date().getHours()), settings.companies.length));
-  head.append(briefButton(), triageButton());
+  head.append(briefButton());
   const el = pipHead("today", head);
   return { el, say: el.pipSay };
 }
@@ -11492,7 +11493,7 @@ function drawTodayPage(d, state) {
       panel("Companies", companies),
       Object.keys(byKw).length ? panel("Keywords", kwChips) : null,
       toWatchPanel(),
-    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing), list, pager]));
+    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, triageButton()), list, pager]));
   drawToday({ keepStaying: true });
   if (d.checked) watchChecked(d.checked, checked, c => {
     checks = c; arrived = c.at !== d.checked.at && !c.running ? c.new || 0 : 0; sayPip();
