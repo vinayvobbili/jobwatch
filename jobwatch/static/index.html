@@ -4520,6 +4520,8 @@ button.btn.datebar-csv:hover { color: #fff; border-color: transparent; transform
 /* the check's line takes two rows at most, no taller than the button, so a check never grows the bar */
 #fetchStatus:not(:empty) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   min-width: 130px; line-height: 1.3; font-size: 12.5px; text-align: right; }
+/* while it counts, one line with room for its longest seconds ("Checking every company… 1m 40s of about 1m 30s"), so it never wraps or moves */
+#fetchStatus:has(.busy-note) { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 38ch; }
 #fetchStatus[hidden] { display: none; }
 @media (min-width: 761px) and (max-width: 1380px) { .bar { padding-inline: 20px; gap: 12px; } nav#tabs button { padding-inline: 9px; } }
 @media (min-width: 1541px) and (max-width: 1700px) { nav#tabs button { padding-inline: 7px; gap: 5px; } }
@@ -11209,8 +11211,27 @@ function sentSection(j) {
 
 // -- chat: ask the model from scoring.backend (Claude, or the one on this computer) about the search or one job
 
-let chatInfo = null;
-function getChatInfo() { return chatInfo ??= api("/api/chat").catch(e => ({ error: e.message })); }
+// Read again after a few seconds, so a key or resume added in Settings shows up; the open chat is greeted again when
+// what it can do changes (chatNow: the last answer, for the greeting that is drawn without waiting).
+let chatInfo = null, chatInfoAt = 0, chatNow = null;
+function getChatInfo() {
+  if (chatInfo && Date.now() - chatInfoAt < CHAT_INFO_MS) return chatInfo;
+  chatInfoAt = Date.now();
+  return chatInfo = api("/api/chat").catch(e => ({ error: e.message })).then(i => {
+    const moved = chatNow?.ready !== i.ready || chatNow?.resume !== i.resume;
+    chatNow = i;
+    if (moved) pipDock.box?.rehello();
+    return i;
+  });
+}
+const CHAT_INFO_MS = 15000;
+// Offers only what can work: with no model to ask, why; with no resume, no question about it.
+const RESUME_ASK = /resume|\bgaps?\b|skills?\b|keyword|\bfit\b/i;
+function chatHonest({ intro, suggestions = [] }) {
+  if (chatNow?.ready === false) return { intro: `I can't answer questions yet. ${chatNow.problem}.`, suggestions: [] };
+  if (chatNow?.resume === false) return { intro, suggestions: suggestions.filter(s => !RESUME_ASK.test(s)) };
+  return { intro, suggestions };
+}
 // With llm.order the page's words about where text goes come from it: `usual` until /api/chat says so.
 const isOrder = w => w?.backend === "order";
 const ORDER_KEPT = "with passwords, keys, ID and account numbers taken out";
@@ -11279,6 +11300,11 @@ function chatWhere(where) {
   where.textContent = "…";
   getChatInfo().then(i => {
     if (i.error) return fill(where, i.error);
+    if (i.ready === false) {
+      where.classList.remove("private");
+      where.title = i.problem;
+      return fill(where, icon("alert", 12), "Not set up yet");
+    }
     where.classList.toggle("private", i.local);
     where.title = i.local ? `${i.model} runs on this computer. Nothing you ask leaves it.`
       : i.backend === "order" ? `Each question goes to the first that can answer: ${i.model}. Claude (Anthropic) and ` +
@@ -11309,7 +11335,7 @@ function pipChat(o = {}) {
 }
 // A job's own chat, beside its posting in the details.
 function chatBox({ key, about = "", intro, suggestions }) {
-  return ChatDock.box(pipChat({ key, about, hello: () => ({ intro, suggestions }) }));
+  return ChatDock.box(pipChat({ key, about, hello: () => chatHonest({ intro, suggestions }) }));
 }
 
 // What the floating chat greets you with on each tab. Every question is one its data answers (chat.home_context):
@@ -11343,7 +11369,8 @@ function chatHello() {
   const [intro, suggestions] = company ? [`Ask about ${company}: its roles, your applications there and how you fit.`,
     [`Which roles at ${company} fit me best?`, `Where do I stand with ${company}?`,
       `What should my resume lead with for ${company}?`]] : CHAT_TABS[tab] || CHAT_TABS.today;
-  return { intro: `${intro} I can read your resume, but I can't apply or send anything.`, suggestions };
+  return chatHonest({ intro: `${intro} ${chatNow?.resume === false ? "I can't apply or send anything. Add your resume in Settings and I can read it too."
+    : "I can read your resume, but I can't apply or send anything."}`, suggestions });
 }
 
 // The floating "Ask" button, on every tab once the watchlist is set up, and the panel it opens (the shared chatdock
@@ -13187,7 +13214,7 @@ function rankTap(order, key) {
   return rest.includes(key) ? rest.filter(k => k !== key) : [...rest, key];
 }
 // Chips tapped in order of preference, each showing its place (1st, 2nd...), and "I don't mind" as a chip of its own.
-// value() is the list as the watchlist keeps it, as rankPicker's: ["any"] for no preference, [] for none said.
+// value() is the list as the watchlist keeps it:["any"] for no preference, [] for none said.
 function chipRank(options, saved, icons = {}) {
   let order = saved.filter(k => k === "any" || options.some(([v]) => v === k));
   if (order.includes("any")) order = ["any"];
@@ -16432,20 +16459,6 @@ const GOAL_ROLES = [["product", "Building the product"], ["customer", "Working w
 const GOAL_STAGES = [["startup", "A startup (seed to Series B)"], ["growth", "Growth stage (Series C and later)"], ["public", "A large or public company"]];
 const CHOICES = ["1st", "2nd", "3rd", "4th"];
 
-// A few choices in order of preference, best first, or "I don't mind". value() is the list as the watchlist keeps it
-// (["any"] for no preference, [] for none said).
-function rankPicker(options, saved) {
-  const any = checkLine(saved.length === 1 && saved[0] === "any", "I don't mind");
-  const picks = options.map((_, n) => choice([["", "—"], ...options], saved[n] && saved[n] !== "any" ? saved[n] : ""));
-  const sync = () => picks.forEach(p => { p.disabled = any.box.checked; });
-  any.box.addEventListener("change", sync);
-  sync();
-  return {
-    el: h("div", {}, h("div", { class: "fields" }, picks.map((p, n) => field(`${CHOICES[n]} choice`, p))), any.el),
-    value: () => any.box.checked ? ["any"] : [...new Set(picks.map(p => p.value).filter(Boolean))],
-  };
-}
-
 // The pay target as written ("180000" or "170000-190000"), and back: {target, target_max} for the watchlist.
 function targetText(p) { return p.target_max ? `${p.target}-${p.target_max}` : String(p.target ?? ""); }
 function targetValues(text) {
@@ -16460,8 +16473,8 @@ function goalsForm(s) {
   const about = h("textarea", { rows: 5, placeholder: "e.g. Staff engineer, ten years in security tooling. I want to build a product again, " +
     "and I'd rather join a company that sells software than one that uses it." });
   about.value = g.about || "";
-  const kinds = rankPicker(GOAL_KINDS, g.company_kinds || []), roles = rankPicker(GOAL_ROLES, g.roles || []);
-  const stages = rankPicker(GOAL_STAGES, g.stages || []);
+  const kinds = chipRank(GOAL_KINDS, g.company_kinds || [], GOAL_ICONS), roles = chipRank(GOAL_ROLES, g.roles || [], GOAL_ICONS);
+  const stages = chipRank(GOAL_STAGES, g.stages || [], GOAL_ICONS);
   let track = g.track || "either";
   const trackCtl = segmented([["ic", "Individual contributor"], ["manager", "Manager"], ["either", "Either"]], track, v => {
     track = v;
@@ -16481,11 +16494,11 @@ function goalsForm(s) {
       "it goes to a model only if you ask for title suggestions."),
     questions: [
       h("div", { class: "field" }, h("label", {}, "What kind of company do you want to work for?"),
-        h("div", { class: "help" }, "Best first. The Comps tab scores a job's career value from this."), kinds.el),
+        h("div", { class: "help" }, "Tap them best first. The Comps tab scores a job's career value from this."), kinds.el),
       h("div", { class: "field" }, h("label", {}, "What would you rather be doing?"),
-        h("div", { class: "help" }, "What the job builds, best first."), roles.el),
+        h("div", { class: "help" }, "What the job builds. Tap them best first."), roles.el),
       h("div", { class: "field" }, h("label", {}, "A startup or an established company?"),
-        h("div", { class: "help" }, "Best first. Comps counts it for a company whose stage it knows (from its Company health)."),
+        h("div", { class: "help" }, "Tap them best first. Comps counts it for a company whose stage it knows (from its Company health)."),
         stages.el),
       field("Which track?", trackCtl, "Individual contributor, people manager, or either."),
       field("How far ahead are you thinking?", horizon, "In your own words: how much risk you will take, and for how long.")],

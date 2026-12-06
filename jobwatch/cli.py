@@ -3482,6 +3482,8 @@ def cmd_timing(args):
     from . import timing
 
     server = copied = None
+    if args.load and (args.cold or args.url):
+        raise ValueError("--load runs in the server started here: not with --cold or --url")
     if args.cold and (args.url or not args.copy):
         raise ValueError("--cold starts a server of its own and builds indexes in the store: use it with --copy, "
                          "not --url")
@@ -3513,7 +3515,8 @@ def cmd_timing(args):
             client = timing.Client(host, port, token, gzip=not args.no_gzip)
             company = args.company or ("" if args.tab and "company" not in {t.lower() for t in args.tab}
                                        else timing.pick_company(client))
-            rows = timing.measure(client.get, timing.calls(args.tab, company, args.combined), args.runs)
+            with timing.busy(args.load):
+                rows = timing.measure(client.get, timing.calls(args.tab, company, args.combined), args.runs)
             for path in args.profile if server else ():
                 print(f"-- where {path} spends its time\n{timing.profile(server.app, path)}", file=sys.stderr)
         finally:
@@ -5155,6 +5158,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--after-write", action="store_true", help="with --cold --profile: the call made again after a "
                    "write (a score, a check of the boards) dropped what the server remembered, in a server that "
                    "has run for a while")
+    p.add_argument("--load", type=int, default=0, metavar="N", help="time the calls while N threads parse postings "
+                   "as a check of the boards does (not with --cold or --url)")
     p.add_argument("--json", action="store_true", help="print JSON instead of the table")
     p.set_defaults(func=cmd_timing, needs_config=False)
 

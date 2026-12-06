@@ -906,6 +906,7 @@ class App:
     With `background`, fit scores are worked out behind the scenes (see Scorer), and so is expected pay (PayLookup).
     The boards are checked on a schedule once `refresher.start()` is called (serve does)."""
 
+    QUEUE_KEPT_FOR = 30 * 60  # seconds the queue's last answer may stand in for a new one during a check
     copy = False    # the page over a temporary copy of the store (timing.copy_app)
     banded = True   # False only when asked: public screenshots and recordings (`jobwatch ui --no-band`)
 
@@ -923,6 +924,8 @@ class App:
         self._fetched_at = 0.0
         self._tests_seen: tuple[float, tuple[str, str], object] | None = None  # (when, (prod, target), cichecks.Checks)
         self._tests_reading = False
+        self.posts = 0  # calls that changed something, counted: what get_queue's kept answers were made before
+        self._queue_kept: dict[str, tuple[int, float, object]] = {}  # part -> (posts, when, the answer), see get_queue
         # A watchlist read-modify-write (and its file_version check) at a time: held for a file's read and write only,
         # so a save never waits on a check (config.WRITING, shared with a check's own writes: see suggest.auto_watch)
         self.lock = config.WRITING
@@ -2331,8 +2334,16 @@ class App:
         """The queue, each job with what a card shows. `part=list`: the cards without pay, advice and the other slow
         parts; `part=extra`: those parts alone, by job key (see _cards). Each card in the list also has `apply_next`:
         where the job stands in the order to apply in, and why (applynext.py): rank (null when not now), not_now,
-        line, reasons and flags."""
+        line, reasons and flags.
+        While a check of the boards runs, its threads share this process, so building the answer takes many times as
+        long (seconds, not a fraction of one). The last answer is given then instead, if nothing was changed through
+        the page since (QUEUE_KEPT_FOR at most): the page draws it at once, and the tab is drawn again when the
+        check ends."""
         part = _part(q)
+        kept = self._queue_kept.get(part)
+        if (kept and self.refresher.running and kept[0] == self.posts
+                and time.monotonic() - kept[1] < self.QUEUE_KEPT_FOR):
+            return kept[2]
 
         def run(cfg, store):
             entries = queue(cfg, store)
@@ -2341,7 +2352,10 @@ class App:
                 return cards
             said = applynext.order(cfg, store, entries).by_key()
             return [{**c, "apply_next": said[c["key"]].to_dict()} for c in cards]
-        return self._with_store(run)
+        posts = self.posts
+        out = self._with_store(run)
+        self._queue_kept[part] = (posts, time.monotonic(), out)
+        return out
 
     def get_counts(self, q) -> dict:
         """The numbers on the tab bar, cheaply: how many jobs are queued (what /api/queue lists), how many
@@ -3644,7 +3658,7 @@ class App:
         return out
 
     def get_chat(self, q) -> dict:
-        return llmorder.here(self._cfg())
+        return llmorder.state(self._cfg())
 
     def chat(self, body) -> tuple[dict, object]:
         """({where replies come from}, the reply in pieces), about one job (`key`) or today's jobs, your queue and
@@ -4413,7 +4427,11 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):
                         raise ApiError("send a JSON object")
-                    data = route(app, body)
+                    try:
+                        data = route(app, body)
+                    finally:
+                        if url.path != "/api/fetch":  # the check itself is what the kept answers cover
+                            app.posts += 1
                 else:
                     data = route(app, q)
                 self._json(HTTPStatus.OK, data)

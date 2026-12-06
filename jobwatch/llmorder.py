@@ -92,6 +92,20 @@ def here(cfg: Config) -> dict:
     return where(cfg) if cfg.llm.order else chat.where(cfg.chat.backend, cfg.chat.model)
 
 
+def state(cfg: Config) -> dict:
+    """here() plus whether a question can be answered now (ready, else problem in plain words) and whether there is a
+    resume to read (resume), so the page offers only what can work. With llm.order its steps decide when asked."""
+    info = dict(here(cfg))
+    info["resume"] = bool(cfg.resume and cfg.resume.is_file())
+    info["ready"], info["problem"] = True, ""
+    if not cfg.llm.order:
+        try:
+            chat.check(cfg.chat.backend, cfg.chat.keychain, cfg.chat.key_command)
+        except chat.ChatUnavailable as e:
+            info["ready"], info["problem"] = False, str(e)
+    return info
+
+
 def who(got: dict) -> str:
     """Who wrote something, from complete()'s dict; one saved earlier has none."""
     return got.get("label") or "an AI of your order (llm.order)"

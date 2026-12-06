@@ -168,6 +168,15 @@ def test_chat_streams_lines(server, fake_model):
     assert status == 200 and "label" in json.loads(data)
 
 
+def test_the_chat_says_when_it_cannot_answer(server, monkeypatch):
+    """With no key the page must not show the chat as ready: it says why, and whether there is a resume to read."""
+    def no_key(backend, keychain="", key_command=""):
+        raise chat.ChatUnavailable("Pip needs an Anthropic API key to chat")
+    monkeypatch.setattr(chat, "check", no_key)
+    got = json.loads(request(server, "GET", "/api/chat", headers={"X-Jobwatch-Token": TOKEN})[1])
+    assert got["ready"] is False and "API key" in got["problem"] and isinstance(got["resume"], bool)
+
+
 def test_a_failed_reply_ends_with_an_error_line(server, monkeypatch):
     def broken(backend, system, messages, **kw):
         yield "Partial"

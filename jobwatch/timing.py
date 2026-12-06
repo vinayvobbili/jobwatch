@@ -247,6 +247,29 @@ def copy_store(source: Path, dest: Path) -> Path:
 
 
 @contextlib.contextmanager
+def busy(threads: int) -> Iterator[None]:
+    """`threads` threads reading and parsing postings as fast as they can while it lasts: what a check of the boards
+    does in this process, to time a tab as it loads during one (`jobwatch timing --load N`). They share the
+    interpreter with the page's server, so each call it makes waits its turn."""
+    stop = threading.Event()
+    sample = json.dumps([{"title": f"Role {n}", "text": "word " * 80, "places": ["Boulder, CO"]} for n in range(200)])
+
+    def work():
+        while not stop.is_set():
+            json.loads(sample)
+
+    pool = [threading.Thread(target=work, daemon=True) for _ in range(threads)]
+    for t in pool:
+        t.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        for t in pool:
+            t.join()
+
+
+@contextlib.contextmanager
 def scratch(kind: str) -> Iterator[Path]:
     """A temporary folder for a copy of the store, removed afterwards. Its name holds this process's id, so the next
     one can clear what a process that was killed outright (which nothing can catch) left behind."""
