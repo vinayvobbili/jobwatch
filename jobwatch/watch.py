@@ -1253,7 +1253,7 @@ def read_text(store: Store, key: str, url: str, get=None) -> str:
     return (f"Read {len(posting.description.strip()):,} characters from {host}; the job's link stays the board's")
 
 
-NO_RESUME = ("no_resume", "No resume to score against: add it in Settings (resume: in the watchlist)")
+NO_RESUME = ("no_resume", "No resume to score against: add yours in Settings")
 NO_TEXT = filltext.NO_TEXT  # a job from LinkedIn or Indeed gets filltext.no_text_why's more specific line
 MANY_ROLES = ("many_roles", "Not scored: a post listing several roles; watch the company's board to score each one")
 STALE = ("stale", "Marked stale: press ↻ or run `jobwatch score --rescore` to score it again")

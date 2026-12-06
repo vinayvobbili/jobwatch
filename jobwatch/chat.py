@@ -27,6 +27,7 @@ from contextlib import contextmanager
 from datetime import date
 
 from . import learn, report
+from .ai import INSTALL_SCORE
 from .boardfirst import alert_link
 from .config import Chat, Config
 from .filters import excluded_company
@@ -87,12 +88,12 @@ def check(backend: str, keychain: str = "", key_command: str = ""):
         try:
             import anthropic  # noqa: F401
         except ImportError:
-            raise ChatUnavailable("chat with Claude needs: pip install 'jobwatch[score]'") from None
+            raise ChatUnavailable(f"chat with Claude needs: {INSTALL_SCORE}") from None
         if problem := load_api_key(keychain, key_command):
             raise ChatUnavailable(problem)
         if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
-            raise ChatUnavailable("set ANTHROPIC_API_KEY before `jobwatch ui` to chat with Claude, "
-                                  "or switch the chat to the local model (Settings > Chat)")
+            raise ChatUnavailable("Pip needs an Anthropic API key to chat: paste one in Settings, AI & fit scores "
+                                  "(it stays in your keychain), or switch the chat to the model on this computer there")
     elif backend == "local":
         with _local_call("/models", read_timeout=LOCAL_CHECK_TIMEOUT):  # never loads the model
             pass
