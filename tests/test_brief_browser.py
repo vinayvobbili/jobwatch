@@ -313,7 +313,9 @@ def test_the_rehearsal_page_reads_only_with_a_voice_that_runs_here(browser, tmp_
         page.add_init_script(speech(voices))
         page.goto(sheet.as_uri())
         assert page.evaluate("__said.length") == 0
+        expect(page.locator("#doing")).to_have_text("Asking")        # the interviewer asks, then listens
         page.evaluate("startAnswer()")
+        expect(page.locator("#doing")).to_have_text("Listening")
         if name:
             page.wait_for_function("__said.length === 1")
             assert page.evaluate(SAID)[0][1:] == [name, True]

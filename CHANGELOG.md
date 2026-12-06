@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: **the rehearse page has an interviewer.** Director Imara Vale, an original character, sits beside the
+  questions: she asks while the question is up, listens while you answer and nods when you're done. **Show the
+  interviewer** hides her, and the page remembers it.
 - Fixed: **`show`, `mark` and the other commands no longer take a few trailing digits for a job.** A bare number such as
   `4567` used to open whichever job's posting id merely ended in it, even at another company. It now has to be a whole
   posting id (or a full key); otherwise nothing matches and you are asked for the full key.

@@ -228,7 +228,7 @@ def test_the_browser_preflight_is_answered_for_the_file_page(server, speech_on):
 FAKE_DOM = """
 const els = {};
 const mk = () => ({ innerHTML: "", textContent: "", children: [], dataset: {}, style: {}, checked: false, value: "",
-  classList: { toggle() {} }, addEventListener() {}, querySelectorAll: () => [],
+  classList: { toggle() {}, add() {}, remove() {} }, addEventListener() {}, querySelectorAll: () => [],
   querySelector: () => ({ style: {} }) });
 globalThis.window = globalThis;
 globalThis.addEventListener = () => {};

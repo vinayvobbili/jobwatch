@@ -16,3 +16,5 @@ jobwatch.yaml
 evals/plugin/results/
 # The demo video's seeded data, screenshots, slides and renders (scripts/demo/make-video).
 scripts/demo/out/
+# The rehearse interviewer's full-size PNGs (scripts/interviewer_portraits.py); only the WebP portraits are kept.
+.interviewer-raw/

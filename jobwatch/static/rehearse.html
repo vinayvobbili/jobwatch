@@ -122,6 +122,36 @@ h1.title { font: 800 clamp(28px, 3.4vw, 44px)/1.15 var(--display); letter-spacin
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-2) 25%, transparent); animation: glow 2s ease-in-out infinite; }
 .pct { font: 700 13px/1 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
 
+/* the interviewer: a portrait per state stacked in one frame (the shown one fades in over the others), her name and a
+   line about her, and a chip saying what she's doing. Hidden (the setting), a plain line says it instead. */
+.room { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; align-items: start; }
+:root[data-width="wide"] .room, :root[data-width="full"] .room { grid-template-columns: 260px minmax(0, 1fr); }
+.room.solo { grid-template-columns: minmax(0, 1fr); }
+.who { position: sticky; top: 76px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 12px 12px 14px; animation: rise .5s cubic-bezier(.2, .7, .2, 1) both; }
+.frame { position: relative; aspect-ratio: 4 / 5; border-radius: 16px; overflow: hidden; padding: 2px;
+  background: var(--grad-fill); box-shadow: 0 16px 34px -18px color-mix(in srgb, var(--accent-2) 80%, transparent); }
+.frame .face { position: absolute; inset: 2px; border-radius: 14px; overflow: hidden; background: #10121f;
+  animation: breathe 6s ease-in-out infinite; transform-origin: 50% 85%; }
+.frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0;
+  transform: scale(1.14); transform-origin: 50% 24%; transition: opacity .6s ease; }   /* closer on her face */
+.frame img.on { opacity: 1; }
+.frame::after { content: ""; position: absolute; inset: 2px; border-radius: 14px; pointer-events: none;   /* gloss */
+  background: linear-gradient(160deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 32%); }
+.frame.nod .face { animation: nod .9s cubic-bezier(.3, .6, .3, 1) 1, breathe 6s ease-in-out .9s infinite; }
+.who .name { font: 800 16px/1.25 var(--display); letter-spacing: -.01em; margin: 12px 2px 2px; }
+.who .intro { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 0 2px 10px; }
+.doing { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 750; letter-spacing: .06em;
+  text-transform: uppercase; padding: 4px 11px 4px 9px; border-radius: 99px; color: var(--c);
+  background: color-mix(in srgb, var(--c) 13%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
+.doing::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.doing.asking { --c: var(--accent-2); } .doing.listening { --c: #ef4444; } .doing.nodding { --c: var(--good); }
+.doing.listening::before { animation: beat 1s ease-in-out infinite; }
+.whoplain { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+.whoplain b { color: var(--text); }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.014) translateY(-1px); } }
+@keyframes nod { 0%, 100% { transform: none; } 35% { transform: translateY(5px) rotate(.4deg); } 65% { transform: translateY(-1px); } }
+
 .card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow); padding: 28px 30px; transition: box-shadow .25s, transform .25s;
   animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; }
@@ -208,6 +238,7 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
   font-size: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 18px;
   box-shadow: var(--shadow); }
 .opts label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.opts label[hidden] { display: none; }
 .opts input[type=checkbox] { accent-color: var(--accent-2); width: 16px; height: 16px; }
 .opts input[type=number] { width: 70px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--panel-solid); }
@@ -327,7 +358,15 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
   <section class="hero"><div class="eyebrow">Rehearse out loud</div><h1 class="title" id="sheet"></h1><p class="lede" id="lede"></p></section>
   <div class="stats" id="stats"></div>
   <div class="progress" id="progress"></div>
-  <div id="view"></div>
+  <div class="room" id="room">
+    <aside class="who" id="who" hidden aria-label="Your interviewer">
+      <div class="frame" id="frame"><div class="face" id="faces"></div></div>
+      <div class="name">Director Imara Vale</div>
+      <p class="intro">She's assembling a new team for the mission. Convince her you belong on it.</p>
+      <span class="doing asking" id="doing" role="status">Asking</span>
+    </aside>
+    <div><p class="whoplain" id="whoplain" hidden></p><div id="view"></div></div>
+  </div>
   <div class="opts">
     <label>Seconds to answer <input type="number" id="secs" min="10" max="600" step="10"></label>
     <label><input type="checkbox" id="speak"> Read the question aloud</label>
@@ -335,6 +374,7 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
     <label><input type="checkbox" id="record"> Record me</label>
     <label><input type="checkbox" id="shuffle"> Shuffle</label>
     <label><input type="checkbox" id="shaky"> Shaky first</label>
+    <label id="showwho"><input type="checkbox" id="interviewer"> Show the interviewer</label>
   </div>
   <div class="hint"><kbd>Space</kbd> starts and stops the answer, <kbd>M</kbd> says it out loud for feedback, <kbd>1</kbd> Smooth, <kbd>2</kbd> OK, <kbd>3</kbd> Shaky, <kbd>&rarr;</kbd> for the next card. The voice is one of your browser's that runs on this computer (never an online one), and a recording stays in memory until you move on. Only <b>Say it</b> sends anything: the recording goes to jobwatch ui on this computer, which passes it to your speech-to-text endpoint alone and keeps nothing; each try's numbers stay in this browser.</div>
 </main>
@@ -370,7 +410,7 @@ for (const group of ["theme", "width"])
   $(group).addEventListener("click", e => { if (e.target.dataset.v) { display[group] = e.target.dataset.v; applyDisplay(); } });
 applyDisplay();
 
-const prefs = Object.assign({ secs: DEFAULT_SECONDS, speak: true, record: false, shuffle: false, shaky: false },
+const prefs = Object.assign({ secs: DEFAULT_SECONDS, speak: true, record: false, shuffle: false, shaky: false, interviewer: true },
   recall("jobwatch-rehearse:prefs", {}));
 const ratings = recall(KEY, {});   // question text -> "s" | "o" | "x", from this and earlier runs
 const MARK = { s: "Smooth", o: "OK", x: "Shaky" };
@@ -675,8 +715,30 @@ function renderStats() {
   $("progress").innerHTML = `<div class="track"><i style="width:${pct}%"></i></div>` +
     (dots ? `<div class="pdots">${dots}</div>` : "") + `<span class="pct">${pct}%</span>`;
 }
+// The interviewer: asking while the question is up (and read aloud), listening while you answer, a nod once you're done.
+const FACES = __FACES__;   // state -> a portrait as a data URI; empty when the page was built without them
+const DOING = { asking: ["Asking", "is asking"], listening: ["Listening", "is listening"], nodding: ["Nods", "nods"] };
+let mood = "";
+function setWho() {
+  const now = pos >= queue.length || phase === "shown" ? "nodding" : phase === "answering" ? "listening" : "asking";
+  const show = prefs.interviewer && Object.keys(FACES).length > 0;
+  $("who").hidden = !show; $("room").classList.toggle("solo", !show);
+  $("whoplain").hidden = show;
+  $("whoplain").innerHTML = `<b>Director Imara Vale</b> ${DOING[now][1]}.`;
+  if (now === mood) return;
+  mood = now;
+  for (const img of $("faces").children) img.classList.toggle("on", img.dataset.state === now);
+  $("doing").className = "doing " + now; $("doing").textContent = DOING[now][0];
+  const frame = $("frame");
+  frame.classList.remove("nod");
+  if (now === "nodding") { void frame.offsetWidth; frame.classList.add("nod"); }   // restart the nod
+}
+$("faces").innerHTML = Object.entries(FACES).map(([state, src]) =>
+  `<img alt="Director Imara Vale, ${DOING[state][1]}" data-state="${state}" src="${src}">`).join("");
+
 function render() {
   renderStats();
+  setWho();
   const view = $("view");
   if (pos >= queue.length) {
     const shaky = CARDS.map((_, i) => i).filter(i => ratings[CARDS[i].q] === "x");
@@ -748,10 +810,13 @@ document.addEventListener("keydown", e => {
 
 $("sheet").textContent = TITLE;
 $("lede").textContent = `${CARDS.length} question${CARDS.length === 1 ? "" : "s"}. Say each answer out loud, then check it against the sheet.`;
-for (const [id, key] of [["speak", "speak"], ["record", "record"], ["shuffle", "shuffle"], ["shaky", "shaky"]]) {
+for (const [id, key] of [["speak", "speak"], ["record", "record"], ["shuffle", "shuffle"], ["shaky", "shaky"],
+                         ["interviewer", "interviewer"]]) {
   $(id).checked = !!prefs[key];
   $(id).onchange = () => { prefs[key] = $(id).checked; remember("jobwatch-rehearse:prefs", prefs); };
 }
+$("showwho").hidden = !Object.keys(FACES).length;
+$("interviewer").addEventListener("change", setWho);
 $("secs").value = prefs.secs;
 $("secs").onchange = () => {
   prefs.secs = Math.max(10, Math.min(600, parseInt($("secs").value, 10) || DEFAULT_SECONDS));

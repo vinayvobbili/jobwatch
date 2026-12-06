@@ -11,10 +11,15 @@ Its mic ("Say it") is the one exception to staying on the page: when `jobwatch u
 nothing is kept. How it sounded is counted here, in code (feedback): pace, filler words, length against the target,
 whether the first sentence is a headline, the sheet answer's key terms said or missed, and long pauses. Each try's
 numbers stay in the browser, so a card shows the trend.
+
+An interviewer sits beside the questions, so it feels like a real interview: Director Imara Vale, an original character
+in three small portraits (asking while the question is read, listening while you answer, a nod once you're done). A
+setting hides her, and the page remembers it.
 """
 
 from __future__ import annotations
 
+import base64
 import html as _html
 import json
 import re
@@ -23,6 +28,10 @@ from pathlib import Path
 from . import APP_HOST, drill, mock
 
 TEMPLATE = Path(__file__).parent / "static" / "rehearse.html"
+# The interviewer, Director Imara Vale (original art, scripts/interviewer_portraits.py): one small WebP per state,
+# embedded in the page as data URIs, so it still loads nothing.
+PORTRAITS = Path(__file__).parent / "static" / "interviewer"
+STATES = ("asking", "listening", "nodding")
 SECONDS = 90   # the answer countdown's default; the page lets you change it
 UI = f"http://{APP_HOST}:8765"  # where `jobwatch ui` listens by default; the page's mic posts to it
 
@@ -52,11 +61,21 @@ def _json(title: str, cards: list[drill.Card]) -> str:
     return json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
 
 
+def portraits(folder: Path = PORTRAITS) -> dict[str, str]:
+    """{state: data URI} for the interviewer's portraits; empty unless every state's WebP is there (the page then
+    shows no interviewer)."""
+    files = [folder / f"{s}.webp" for s in STATES]
+    if not all(f.is_file() for f in files):
+        return {}
+    return {s: "data:image/webp;base64," + base64.b64encode(f.read_bytes()).decode("ascii")
+            for s, f in zip(STATES, files, strict=True)}
+
+
 def build(title: str, cards: list[drill.Card], ui: str = UI) -> str:
-    """The page's HTML, with the title and cards filled into the template. ui is `jobwatch ui`'s address, which the
-    mic sends recordings to."""
+    """The page's HTML, with the title, cards and interviewer filled into the template. ui is `jobwatch ui`'s
+    address, which the mic sends recordings to."""
     fill = {"__TITLE__": _html.escape(title), "__SECONDS__": str(SECONDS), "__CARDS__": _json(title, cards),
-            "__UI__": json.dumps(ui.rstrip("/")).replace("<", "\\u003c")}
+            "__UI__": json.dumps(ui.rstrip("/")).replace("<", "\\u003c"), "__FACES__": json.dumps(portraits())}
     # One pass, so text in a card that looks like a placeholder is never filled in itself.
     return re.sub("|".join(fill), lambda m: fill[m.group()], TEMPLATE.read_text(encoding="utf-8"))
 
