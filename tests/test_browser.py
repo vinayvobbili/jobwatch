@@ -89,7 +89,9 @@ def test_every_tab_opens_without_a_script_error(page):
     assert page.errors == []
 
 
-def test_ask_pip_stays_across_tabs_and_its_panel_moves_and_expands(jobs, page):
+def test_ask_pip_stays_across_tabs_and_its_panel_moves_and_expands(jobs, page, monkeypatch):
+    monkeypatch.setattr(chat, "check", lambda *a, **k: None)  # a model that can answer: no key needed
+    page.evaluate("chatInfoAt = 0")  # (the page asked before this: ask again)
     expect, pop = sync_api.expect, page.locator(".cd-pop")
     page.emulate_media(reduced_motion="reduce")  # the panel's entrance doesn't scale it while it is measured
     page.locator(".cd-fab").click()
