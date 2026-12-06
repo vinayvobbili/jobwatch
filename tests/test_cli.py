@@ -23,7 +23,7 @@ def test_init_writes_a_loadable_example_where_the_page_looks(tmp_path, capsys, m
     run(capsys, "init")
     assert config.find_config() == config.locate() == home and not here.exists()
     cfg = config.load(home)
-    assert cfg.boards and cfg.filters.locations
+    assert cfg.boards and not cfg.filters.locations
     with pytest.raises(SystemExit, match="exists"):
         cli.main(["init"])
     here.write_text(home.read_text())  # a watchlist already in this folder stays the one used: no second one

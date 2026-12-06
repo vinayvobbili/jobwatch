@@ -2104,19 +2104,20 @@ companies:
 fetch_every: 6h
 
 filters:
-  titles: ["engineer", "developer"]            # the title must match one: plain words in any order ("backend
+  # titles: ["data analyst"]                   # the title must match one: plain words in any order ("backend
                                                # engineer" finds "Engineer, Backend"), "in quotes" or a regex as written
-  exclude_titles: ["intern", "manager"]
+                                               # (none: any title; the page's first questions ask for yours)
+  # exclude_titles: ["intern"]
   # exclude_text: ["red team|offensive security"]  # regexes on the posting's text; a match rejects the job
   # exclude_companies: ["Initech"]             # companies whose jobs you never want: not shown, scored or in digests
-  locations: ["remote", "New York"]            # "remote" = remote in remote_country; other text is matched
+  # locations: ["remote", "Boulder, CO"]       # "remote" = remote in remote_country; other text is matched
   remote_country: US                           # or "any", or your country: Canada, UK, IN, DE... (pay is then in
                                                # its currency: CAD, GBP, INR, EUR...; or set currency: EUR)
   # home_state: NY                             # leave out remote jobs open only in other states
   # nearby_offices: ["Initech"]                # companies with an office near you: their jobs anywhere show, to
   #                                            # ask the recruiter about that office (`jobwatch offices` finds them)
   # known_offices: ["Initech"]                 # ones you know have a tech office near you: never doubted
-  min_salary: 150000                          # listed pay must reach this; jobs without pay still pass
+  # min_salary: 150000                        # listed pay must reach this; jobs without pay still pass
   max_age_days: 30
   # min_fit: 70                                # hide jobs whose fit score is below this; unscored ones still show
   # company_notes:                             # a note shown on a company's jobs

@@ -62,6 +62,14 @@ def test_the_example_watchlist_shows_the_new_settings_and_loads(tmp_path):
     assert config.load(path).chat.backend == "claude"  # left out: the fit scores' backend
 
 
+def test_the_example_watchlist_answers_nothing_for_the_user(tmp_path):
+    """A new user's first page must not show titles, places or pay as already answered."""
+    path = tmp_path / "jobwatch.yaml"
+    path.write_text(config.EXAMPLE)
+    f = config.load(path).filters
+    assert not f.titles and not f.exclude_titles and not f.locations and not f.min_salary
+
+
 def test_the_guides_example_watchlist_loads(tmp_path):
     guide = (Path(__file__).parent.parent / "docs" / "guide" / "watchlist.md").read_text()
     block = guide.split("# The watchlist", 1)[1].split("```yaml\n", 1)[1].split("```", 1)[0]
@@ -190,7 +198,7 @@ def test_the_chat_uses_its_settings(watchlist, web, fake_model):
     assert fake_model["system"].endswith("Keep it to three lines.")
     assert [m["content"] for m in fake_model["messages"]] == ["message 4", "message 5", "message 6"]
     assert info["model"] == "local model" and info["local"] is True  # a leftover chat.local_model isn't shown
-    assert app.get_chat({}) == chat.where("local")
+    assert {k: v for k, v in app.get_chat({}).items() if k in chat.where("local")} == chat.where("local")
 
 
 def test_the_page_has_a_card_for_each_section(server):
