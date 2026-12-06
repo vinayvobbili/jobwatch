@@ -118,7 +118,7 @@ def test_claude_needs_a_key_step_when_there_is_no_key(monkeypatch):
     s = ai.status("mine")
     assert not s["claude"]["ready"]
     assert [st["link"] for st in s["claude"]["steps"]] == [ai.KEYS_PAGE]
-    assert "keychain" in s["claude"]["steps"][0]["text"]
+    assert "paste" in s["claude"]["steps"][0]["text"]
     assert s["claude"]["keychain"] == "mine"
     assert s["agy"]["ready"] and s["local"]["ready"]
 

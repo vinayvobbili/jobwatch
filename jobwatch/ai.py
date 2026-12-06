@@ -137,8 +137,7 @@ def status(keychain: str = "", key_command: str = "", providers=()) -> dict:
         agy_steps.append(_step("Install the scoring add-on", INSTALL_SCORE))
     key = key_source(keychain, key_command)
     if not key:
-        claude_steps.append(_step("Create an API key on Anthropic's console, then paste it below: jobwatch keeps it "
-                                  "in your macOS keychain, never in the settings file", link=KEYS_PAGE)
+        claude_steps.append(_step("Create an API key on Anthropic's console, then paste it below", link=KEYS_PAGE)
                             if sys.platform == "darwin" else
                             _step("Create an API key on Anthropic's console and set ANTHROPIC_API_KEY before "
                                   "starting jobwatch", link=KEYS_PAGE))
