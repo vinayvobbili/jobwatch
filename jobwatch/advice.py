@@ -58,8 +58,9 @@ def why_fit(fit: dict | None) -> str:
 
 def fit_points(fit: dict | None, said: str = "") -> list[dict]:
     """What the fit rests on, as Why bullets: each requirement the resume shows ("resume shows Kafka"), else the lead
-    of the scorer's summary (for a job that isn't a close match, its whole first sentence: the turn is the reason).
-    Nothing the bottom line `said` already gives; the summary's own words are the hover (`title`)."""
+    of the scorer's summary (for a job that isn't a close match, its whole first sentence, the turn being the reason:
+    a bullet for each side of a ";"). Nothing the bottom line `said` already gives; the summary's own words are the
+    hover (`title`)."""
     if not fit:
         return []
     score = fit.get("score")
@@ -69,10 +70,9 @@ def fit_points(fit: dict | None, said: str = "") -> list[dict]:
     summary = (fit.get("summary") or "").strip()
     first = _first_sentence(summary) if close \
         else re.split(r"(?<=[.!?])\s", summary, maxsplit=1)[0].rstrip(".!?, ")
-    if not first or first.lower() in said.lower():
-        return []
     sign = "favor" if score is not None and score >= STRONG_FIT else "note"
-    return [{"sign": sign, "text": first, "title": summary}]
+    return [{"sign": sign, "text": part, "title": summary}
+            for part in first.split("; ") if part and part.lower() not in said.lower()]
 
 
 def why_points(advice: "Advice | None", fit: dict | None, said: str = "", queued: bool = False) -> list[dict]:

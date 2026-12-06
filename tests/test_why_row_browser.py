@@ -69,7 +69,8 @@ def test_a_card_scored_below_a_close_match_shows_what_the_score_rests_on(browser
     score(watchlist, 40, SUMMARY)
     page, card = open_today(browser, server)
     expect(card.locator(".verdict .vtext")).to_have_text("Skip it: not a close match.")
-    expect(card.locator('[data-row="why"] .kv')).to_have_text(SUMMARY)
+    expect(card.locator('[data-row="why"] .wtext')).to_have_text(
+        ["Python and platform work line up", "No Kubernetes operations shown"])
     page.close()
 
 
