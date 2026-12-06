@@ -1159,6 +1159,7 @@ class App:
         except (TypeError, ValueError):
             pay_currency = "USD"
         return {"path": str(self.path), "exists": self.path.is_file(), "version": __version__,
+                "install_score": ai.INSTALL_SCORE,  # the command that adds the scoring add-on to this install
                 # the countries remote_country can name, and the currency the pay filter is in (homecountry.py)
                 "countries": country_choices(), "pay_currency": pay_currency,
                 "file_version": self._file_version(),

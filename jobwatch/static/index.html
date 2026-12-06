@@ -13248,7 +13248,7 @@ function resumeDrop(current) {
   } }, "Use this text");
   return h("div", { class: "ob-resume" }, zone,
     h("details", { class: "ob-paste" }, h("summary", {}, icon("clip", 13), "Paste the text instead"), pasted, h("div", { class: "row" }, use)),
-    h("p", { class: "ob-note" }, "PDF and Word files need: pip install 'jobwatch[score]'. Text always works."));
+    h("p", { class: "ob-note" }, `PDF and Word files need: ${settings.install_score || "pip install 'jobwatch[score]'"}. Text always works.`));
 }
 
 // The step's opening lines, over its cards
@@ -13469,7 +13469,9 @@ function onboardJobs(ctx) {
     onboardActions(ctx, async () => {
       const locations = workLocations(how, placeLines(places.value));
       await titles.flush();
-      const body = { filters: mergeFilters(f, { titles: titles.values(), locations, remote_country: remoteCountry() }),
+      // The example watchlist's $150K floor is no answer of theirs: with the pay card empty it would hide jobs unseen.
+      const floor = f.min_salary === 150000 && !target.value.trim() ? { min_salary: null } : {};
+      const body = { filters: mergeFilters(f, { titles: titles.values(), locations, remote_country: remoteCountry(), ...floor }),
         pay: merged(s.pay, targetValues(target.value)) };
       if (keywords.size) body.keywords = { ...(s.keywords || {}), ...Object.fromEntries([...keywords].map(k => [k, 1])) };
       await api("/api/settings", body);
@@ -14883,8 +14885,9 @@ function drawInterviews(d) {
   put(pipHead("interviews", pagehead("Interviews", [today.length ? `${today.length} today` : "Nothing today",
     later.length ? `${later.length} more in the next two weeks` : null].filter(Boolean).join(" · ")),
     interviewsState(timed, today, unset)),
-    d.interviews.length ? null : emptyState("No interviews or calls coming up. Put one in an application's next step, " +
-      "like “Interview with Sam Tue 3/10 2:00 PM ET”, and it shows here."),
+    d.interviews.length ? null : livelyEmpty("waiting", "No interviews or calls coming up", "Put one in an application's next " +
+      "step, like “Interview with Sam Tue 3/10 2:00 PM ET”, and it shows here.",
+      h("button", { class: "btn primary", type: "button", onclick: () => go("applied") }, icon("briefcase", 14), "Open Applications")),
     group("Today", today), group("Coming up", later),
     group("Not scheduled yet", unset, "muted"),
     d.sheets_folder ? null : h("p", { class: "small muted", style: "margin-top:16px" },
@@ -15107,11 +15110,11 @@ function drawApplied(d) {
       (pg.range ? ` · ${pg.range}` : ""),
       apps.length !== all.length || appView.top || appView.status ? h("button", { class: "btn ghost", onclick: () => {
         appView.q = ""; search.value = ""; setTop(""); } }, "Clear filters") : null,
-      h("span", { class: "spacer" }), orderSel,
-      segmented(LIST_VIEWS, appView.view || jobsView(), v => { appView.view = v; remember("apps.view", v); draw(); }));
+      h("span", { class: "spacer" }), all.length ? [orderSel,  // (nothing to order or switch with no applications)
+        segmented(LIST_VIEWS, appView.view || jobsView(), v => { appView.view = v; remember("apps.view", v); draw(); })] : null);
     const sheet = table && apps.length ? appSheet(ordered, draw) : null;
-    fill(body, all.length ? null : emptyState("No applications yet. Mark a queued job “I applied”, or add one you " +
-        "applied to somewhere else. The first one is the hardest."),
+    fill(body, all.length ? null : livelyEmpty("waiting", "No applications yet", "Mark a queued job “I applied”, or add " +
+        "one you applied to somewhere else. The first one is the hardest.", findJobsButton()),
       all.length && !apps.length ? emptyState("No applications match.", appView.q.trim() ? elsewhere(appView.q) : null) : null,
       !apps.length || !interviewed ? null
         : appView.sub === "none" ? h("p", { class: "small muted reached-note" }, "Nothing is recorded for these: no interview " +
@@ -19599,7 +19602,7 @@ function renderSettings() {
     writersCard(),
     setCard("resume", "Your resume and fit scores", "optional",
       uploadField("resume", ".pdf,.docx,.txt,.md", s.resume, "Fit scores compare a posting's requirements with your resume. " +
-        "They need the scoring add-on: pip install 'jobwatch[score]'."),
+        `They need the scoring add-on: ${s.install_score || "pip install 'jobwatch[score]'"}.`),
       aiS.el,
       h("div", { class: "fields" },
         contextField(s),
