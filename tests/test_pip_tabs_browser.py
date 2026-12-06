@@ -154,7 +154,9 @@ def test_every_tab_has_pip_in_the_same_spot_at_the_same_size(opened, name, optio
         two = tab in ("comps", "referrals", "activity", "applied", "skills", "settings")  # (a longer second line)
         assert head["height"] <= (130 if two else 112), (tab, head)                 # and the page isn't pushed far down
         snap(page, f"pip-tabs-{tab}-{name}")
-    assert len({tuple(v) for v in seen.values()}) == 1, seen
+    assert len({tuple(v[:5]) for v in seen.values()}) == 1, seen
+    tops = [v[5] for v in seen.values()]
+    assert max(tops) - min(tops) <= 1, seen                  # the title, within a pixel of font rounding
     assert len({tuple(v) for v in bubbles.values()}) == 1, bubbles                  # the bubble's spot and height too
     assert len(set(moods.values())) >= 8, moods                                     # each tab its own feeling
 
