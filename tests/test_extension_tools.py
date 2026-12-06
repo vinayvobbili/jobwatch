@@ -182,3 +182,10 @@ def test_the_e2e_tests_wait_with_functions_not_expression_strings():
     source = (EXT.parent / "tests" / "test_extension_e2e.py").read_text(encoding="utf-8")
     calls = re.findall(r"wait_for_function\(\s*(.{0,8})", source)
     assert calls and not [c for c in calls if not c.startswith(('"() =>', "f\"() =>"))], calls
+
+
+def test_prod_check_reads_the_token_file_without_its_newline(tmp_path):
+    import prod_check
+
+    (tmp_path / "extension-token").write_text("abc123\n", encoding="utf-8")
+    assert prod_check.served_token(tmp_path) == "abc123"
