@@ -1493,6 +1493,18 @@ class App:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
         return self._with_store(run)
 
+    def ext_cover_pdf(self, body) -> dict:
+        """The cover letter the person reviewed, as a PDF to attach to the form (see autofill.cover_pdf)."""
+        def run(cfg, store):
+            try:
+                return autofill.cover_pdf(cfg, store, str(body.get("url") or ""), str(body.get("company") or ""),
+                                          str(body.get("title") or ""), str(body.get("letter") or ""))
+            except KeyError as e:
+                raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
+            except tailor.TailorError as e:
+                raise ApiError(str(e)) from None
+        return self._with_store(run)
+
     def ext_reply(self, body) -> dict:
         """A drafted reply to the recruiter thread the extension read (see reply.draft)."""
         return self._with_store(lambda cfg, store: reply.draft(
@@ -4457,7 +4469,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 elif method == "POST" and url.path in ("/ext/draft", "/ext/submitted", "/ext/answers", "/ext/posting",
                                                        "/ext/tailor", "/ext/import-list", "/ext/reply", "/ext/ats",
                                                        "/ext/cover", "/ext/read-report", "/ext/add-applications",
-                                                       "/ext/resume-score"):
+                                                       "/ext/resume-score", "/ext/cover-pdf"):
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):
                         raise ApiError("send a JSON object")
@@ -4468,7 +4480,8 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                             "/ext/ats": app.ext_ats, "/ext/cover": app.ext_cover,
                             "/ext/read-report": app.ext_read_report,
                             "/ext/add-applications": app.ext_add_applications,
-                            "/ext/resume-score": app.ext_resume_score}[url.path](body)
+                            "/ext/resume-score": app.ext_resume_score,
+                            "/ext/cover-pdf": app.ext_cover_pdf}[url.path](body)
                 else:
                     raise ApiError("not found", HTTPStatus.NOT_FOUND)
                 if call:

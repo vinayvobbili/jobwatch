@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New: **the extension attaches the cover letter as a PDF** on a form whose cover letter box is a file upload. Press
+  Cover letter, edit the draft, then Attach as a PDF (made by resume-kit with your resume's letterhead). Fixed: a
+  location box that spells the state out ("Springfield, North Carolina, United States") now matches "Springfield, NC" and the
+  row reads Filled; the extension's wordmark is "job" in the text colour and "watch" in the gradient.
 - New: **employers near you.** The first run's Where to look step, `jobwatch discover` and the new `jobwatch nearby`
   look up employers near your places from public lists, starting with Medicare's list of hospitals. Each is a chip
   with the board it resolved to, or the reason jobwatch can't read it yet. A new list is a small plug-in

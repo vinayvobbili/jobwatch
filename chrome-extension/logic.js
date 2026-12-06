@@ -321,6 +321,9 @@
     for (const [code, name] of STATES) {
       if (v === code) out.add(name);
       if (v === name) out.add(code);
+      // "springfield nc" reads "Springfield, North Carolina, United States" on the page: city plus the state, either way written
+      if (v.endsWith(` ${code}`) && v.length > code.length + 1) out.add(`${v.slice(0, -code.length)}${name}`);
+      if (v.endsWith(` ${name}`)) out.add(`${v.slice(0, -name.length)}${code}`);
     }
     return [...out];
   }
@@ -625,7 +628,8 @@
     const boxes = (fields || []).filter((f) => f.kind === 'textarea' && asks(f));
     boxes.sort((a, b) => (a.filled ? 1 : 0) - (b.filled ? 1 : 0));
     if (boxes.length) return { field: boxes[0] };
-    return (fields || []).some((f) => f.kind === 'file' && asks(f)) ? { file: true } : null;
+    const upload = (fields || []).find((f) => f.kind === 'file' && asks(f));
+    return upload ? { file: true, fileField: upload } : null;
   }
 
   /**
@@ -751,10 +755,15 @@
     return s.error ? `No resume score: ${s.error}` : 'No resume score yet.';
   }
 
+  /** A choice field that already shows the option our value picks (Fill chose it, or you did): nothing is left to fill. */
+  function holdsValue(item) {
+    return (item.kind === 'combobox' || item.kind === 'select') && !!item.current && !!item.value && optionIndex(item.value, [item.current]) >= 0;
+  }
+
   /** Whether Fill fills the row now: it has a value, isn't skipped, held (a resume still being built) or filled already,
    *  and is sure or accepted (typed in, or Use pressed). */
   function willFill(item) {
-    if (item.skipped || item.hold || (item.result && item.result.ok) || !String(item.value == null ? '' : item.value).trim()) return false;
+    if (item.skipped || item.hold || (item.result && item.result.ok) || holdsValue(item) || !String(item.value == null ? '' : item.value).trim()) return false;
     if (item.kind === 'file' && item.source !== 'resume') return false;
     return !!(item.checked || item.accepted);
   }
@@ -1062,7 +1071,7 @@
     return bounds;
   }
 
-  const JW = { isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

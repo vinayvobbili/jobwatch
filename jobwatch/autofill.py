@@ -7,9 +7,11 @@ Browser extension). The token is kept beside jobwatch's history, so it outlives 
 
 from __future__ import annotations
 
+import base64
 import mimetypes
 import re
 import secrets
+import tempfile
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -275,6 +277,26 @@ def cover_letter(cfg: Config, store: Store, url: str, company: str = "", title: 
                              "posting to jobwatch on the job's page, then draft again.") from None
         raise
     return {**got, "matched_by": how}
+
+
+def cover_pdf(cfg: Config, store: Store, url: str, company: str, title: str, letter: str) -> dict:
+    """The (possibly edited) cover letter as a PDF with the resume's letterhead, for a form's cover letter file box:
+    what POST /ext/cover-pdf answers ({name, type, b64}), built by resume-kit's `resume cover` in a scratch folder.
+    KeyError when jobwatch doesn't track the job; ValueError for an empty letter; TailorError when resume-kit refuses
+    it (a claim its guardrails forbid) or isn't set up."""
+    job, _, _ = _tracked(store, url, company, title)
+    if not letter.strip():
+        raise ValueError("the letter is empty")
+    argv = tailor.command(cfg.resume_kit)
+    stem = f"cover-letter-{tailor.version_name(job)}"
+    with tempfile.TemporaryDirectory(prefix="jobwatch-cover-") as scratch:
+        md = Path(scratch) / f"{stem}.md"
+        md.write_text(letter.strip() + "\n", encoding="utf-8")
+        done = tailor._run([*argv, "cover", str(md), "--name", stem, "--out", scratch], tailor.BUILD_TIMEOUT)
+        pdf = Path(scratch) / f"{stem}.pdf"
+        if done.returncode != 0 or not pdf.is_file():
+            raise tailor._fail("cover", done)
+        return {"name": pdf.name, "type": "application/pdf", "b64": base64.b64encode(pdf.read_bytes()).decode()}
 
 
 def resume_file(cfg: Config, store: Store, url: str, company: str = "", title: str = "",

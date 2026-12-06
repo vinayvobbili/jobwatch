@@ -253,6 +253,10 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
 
+### What's new (0.15.1)
+
+New: a form whose cover letter box takes a file gets the letter as a PDF. Press Cover letter, edit the draft, then Attach as a PDF: your own jobwatch makes the PDF (resume-kit, with your resume's letterhead; new local call `POST /ext/cover-pdf`) and the extension attaches it to the empty box the way it attaches the resume. You read it before you submit; the extension never presses Submit. Fixed: a location box that lists "City, State name, Country" matches a stored "City, ST", and its row reads Filled once the box holds it. The wordmark reads "job" in the text colour and "watch" in the gradient, as in jobwatch. No new permission, host permission, content script or data type; the letter goes only to your own jobwatch, as the drafts do.
+
 ### What's new (0.15.0)
 
 Fixed: Read posting reads a LinkedIn or Indeed job page only in a tab your own jobwatch opened (or the extension opened for it). A job page opened any other way is left alone, and nothing is sent to jobwatch from it. No new permission or site access, and nothing new is sent.

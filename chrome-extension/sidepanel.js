@@ -445,9 +445,10 @@
     const lean = h('input', { id: 'cover-emphasis', type: 'text', class: 'val', maxLength: 300, placeholder: 'Lean on... (optional)', value: emphasis || r.emphasis || '' });
     const replace = h('button', { id: 'cover-replace', class: 'ghost', textContent: 'Replace what is in the box', hidden: true, onclick: () => putCover(text, replace, true) });
     const put = box.found ? h('button', { id: 'cover-fill', class: 'go', textContent: 'Fill the cover letter box', onclick: () => putCover(text, replace, false) }) : null;
+    const attach = box.file ? h('button', { id: 'cover-attach', class: 'go', textContent: 'Attach as a PDF', title: 'jobwatch makes a PDF of this letter with your resume letterhead and attaches it to the form', onclick: () => attachCover(text, attach) }) : null;
     const copy = h('button', { id: 'cover-copy', class: 'ghost', textContent: 'Copy', onclick: () => navigator.clipboard.writeText(text.value).then(() => toast('Copied.', true), () => toast("Couldn't copy. Select the text and copy it.", false)) });
     const where = box.found ? (box.filled ? 'The form has a cover letter box with text in it already: it is left alone unless you replace it.' : 'The form has a cover letter box. It is filled only when you press the button.')
-      : box.file ? 'This form takes the cover letter as a file: copy the letter and attach it yourself.'
+      : box.file ? 'This form takes the cover letter as a file. Edit the letter, then press Attach as a PDF: it is made with your resume letterhead and attached, and you read it before you submit.'
         : box.unreadable ? "This page can't be read for a cover letter box. Copy the letter instead." : 'No cover letter box on this page. Copy the letter instead.';
     view(
       h('div', { class: 'scroll' },
@@ -461,7 +462,21 @@
           h('div', { class: 'row' }, h('div', { class: 'q', textContent: 'Draft again' }), toneBox, lean))),
       h('footer', {}, h('span', { class: 'count', textContent: r.drafted ? 'Edit it, then use it.' : 'No draft for this one.' }),
         h('button', { id: 'cover-again', class: 'ghost', textContent: 'Draft again', onclick: () => draftCover(toneBox.value, lean.value) }),
-        r.drafted ? [copy, replace, put] : null));
+        r.drafted ? [copy, replace, put, attach] : null));
+  }
+
+  /** The letter as a PDF in the form's cover letter file box (jobwatch makes it with resume-kit): a minute at most. */
+  async function attachCover(text, button) {
+    const letter = text.value.trim();
+    if (!letter) return toast('The letter is empty.', false);
+    button.disabled = true;
+    button.textContent = 'Making the PDF...';
+    const r = await send({ type: 'fillCoverFile', tabId, text: letter });
+    button.disabled = false;
+    button.textContent = 'Attach as a PDF';
+    if (!r.ok) return toast(r.error, false);
+    if (r.attached) return toast(`Attached ${r.name}. Open it, read it, then submit the form yourself.`, true);
+    toast(r.reason === 'has-file' ? 'The cover letter box already has a file. Remove it on the form, then try again.' : r.error || "Couldn't attach the letter. Copy it instead.", false);
   }
 
   async function putCover(text, replaceButton, replace) {
@@ -544,7 +559,7 @@
   };
 
   function resultLine(item) {
-    if (!item.result) return null;
+    if (!item.result || (!item.result.ok && JW.holdsValue(item))) return null;
     return h('div', { class: `meta ${item.result.ok ? 'good' : 'bad'}`, textContent: item.result.ok ? `Filled${item.result.picked ? `: ${item.result.picked}` : ''}` : item.result.error });
   }
 
@@ -567,7 +582,8 @@
       meta.className = `meta${p === null ? ' bad' : ''}`;
       meta.textContent = p === null ? 'No option on the page reads like this.'
         : p ? `Will pick: ${p}` : item.kind === 'combobox' && item.value ? `Will pick the option that reads "${item.value}"` : '';
-      will.textContent = item.skipped ? 'Skipped' : JW.willFill(item) ? 'Will fill' : '';
+      if (JW.holdsValue(item) && !item.skipped) { meta.className = 'meta'; meta.textContent = ''; }
+      will.textContent = item.skipped ? 'Skipped' : JW.holdsValue(item) ? 'Filled' : JW.willFill(item) ? 'Will fill' : '';
     };
     edit.addEventListener('input', () => {
       item.value = edit.value;
@@ -595,7 +611,7 @@
       h('div', { class: 'top' }, h('div', { class: 'q', textContent: (item.question || '(no label)') + (item.required ? ' *' : '') }), will),
       h('span', { class: `badge ${item.source}`, textContent: SOURCE[item.source] }),
       item.filled ? h('div', { class: 'meta', textContent: `On the page now${item.current ? `: ${item.current.slice(0, 60)}` : ''}` }) : null,
-      item.kind === 'file' ? h('div', { class: 'meta', textContent: 'Attach this file yourself.' }) : edit,
+      item.kind === 'file' ? h('div', { class: 'meta', textContent: !item.resumeField && JW.coverField([{ ...item, hint: '' }]) ? 'Press Cover letter above: jobwatch drafts it, you edit it, then Attach as a PDF puts it here.' : 'Attach this file yourself.' }) : edit,
       item.entry ? h('div', { class: 'meta', textContent: `Work experience ${item.entry}${item.note ? `: ${item.note}` : ', from your profile'}` }) : null,
       item.why ? h('div', { class: 'meta why', textContent: item.why }) : null,
       item.legal && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,

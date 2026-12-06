@@ -3,12 +3,13 @@ that job: the job's own board page, a LinkedIn or Indeed page of a job that came
 careers page for such a job (another host than the one jobwatch keeps). The model is faked; nothing leaves the test."""
 
 import json
+from pathlib import Path
 from urllib.parse import quote
 
 import pytest
 import yaml
 
-from jobwatch import autofill, chat, config, cover
+from jobwatch import autofill, chat, config, cover, tailor
 from jobwatch.store import Store
 from jobwatch.web import App
 
@@ -218,6 +219,30 @@ def test_the_cover_letter_is_drafted_for_the_matched_job_and_kept_with_it(app, c
         autofill.cover_letter(cfg, store, GLOBEX_SITE)
     with pytest.raises(ValueError, match="tone must be one of"):
         autofill.cover_letter(cfg, store, LI_BOARD, tone="rude")
+
+
+def test_the_reviewed_cover_letter_comes_back_as_a_pdf_resume_kit_made(app, ctx, monkeypatch):
+    import base64
+    import subprocess
+    cfg, store = ctx
+    seen = {}
+
+    def kit(argv, timeout, stdin=None):  # resume-kit's `cover <letter.md> --name <stem> --out <dir>`
+        seen["argv"] = argv
+        letter = Path(argv[argv.index("cover") + 1])
+        seen["letter"] = letter.read_text(encoding="utf-8")
+        (Path(argv[argv.index("--out") + 1]) / f"{argv[argv.index('--name') + 1]}.pdf").write_bytes(b"%PDF-1.4 fake")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(tailor, "command", lambda setting: ["resume"])
+    monkeypatch.setattr(tailor, "_run", kit)
+    role = (GLOBEX_SITE, "Globex", "Machine Learning Engineer")
+    got = autofill.cover_pdf(cfg, store, *role, "Hello Globex team,\n\nEdited.")
+    assert got["name"].startswith("cover-letter-globex") and got["name"].endswith(".pdf")
+    assert got["type"] == "application/pdf"
+    assert base64.b64decode(got["b64"]) == b"%PDF-1.4 fake" and seen["letter"] == "Hello Globex team,\n\nEdited.\n"
+    with pytest.raises(ValueError, match="empty"):
+        autofill.cover_pdf(cfg, store, *role, "  ")
 
 
 def test_a_cover_letter_without_a_model_comes_back_with_the_why_and_no_version(app, ctx, monkeypatch):

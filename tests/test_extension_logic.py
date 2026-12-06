@@ -116,9 +116,14 @@ def test_the_option_that_says_it_is_picked(tmp_path):
         ["United States", ["Canada", "United States of America"]], ["CO", ["Choose...", "Colorado", "Texas"]],
         ["Colorado", ["CO", "TX"]], ["Boulder, CO", ["Denver, CO", "Boulder, CO"]], ["Male", ["Female", "Male"]],
         ["Remote", ["Onsite", "Hybrid"]],
+        # a location box lists the city with the state spelled out and the country after it
+        ["Springfield, NC", ["Springfield, Ohio, United States", "Springfield, North Carolina, United States"]],
+        ["Springfield, North Carolina", ["Springfield, NC, USA"]], ["Springfield, NC", ["Shelbyville, North Carolina, United States"]],
     ]
     got = run_js(tmp_path, f"const c = {json.dumps(cases)};console.log(JSON.stringify(c.map(([v, o]) => JW.optionIndex(v, o))));")
-    assert got == [1, 1, -1, 2, 1, 2, 2, -1, 1, 1, 0, 1, 1, -1]
+    assert got == [1, 1, -1, 2, 1, 2, 2, -1, 1, 1, 0, 1, 1, -1, 1, 0, -1]
+    held = run_js(tmp_path, "console.log(JSON.stringify([JW.holdsValue({kind: 'combobox', value: 'Springfield, NC', current: 'Springfield, North Carolina, United States'}), JW.holdsValue({kind: 'combobox', value: 'Springfield, NC', current: ''})]));")
+    assert held == [True, False]
 
 
 @needs_node

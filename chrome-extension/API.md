@@ -199,6 +199,15 @@ minute or two, so the extension waits up to 120 seconds. Only shown when `/ext/p
 extension puts the letter in the form's cover letter box only when the person presses **Fill the cover letter box** (an
 empty textarea; replacing text is a separate press) and never presses Submit.
 
+### `POST /ext/cover-pdf`
+
+`{"url": "<the page's address>", "company": "", "title": "", "letter": "<the letter as the person edited it>"}`: for a
+form whose cover letter box takes a file. Renders the letter with resume-kit's `resume cover` (the resume's letterhead,
+its fact guardrails) and answers `{"name": "cover-letter-initech-platform-engineer.pdf", "type": "application/pdf",
+"b64": "…"}`. The extension attaches it to the empty cover letter file box, the way it attaches the resume. `404` when
+jobwatch doesn't track the job (or an older jobwatch without this call); `400 {"error": "…"}` for an empty letter,
+resume-kit not set up, or a claim its guardrails refuse.
+
 ### `POST /ext/reply`
 
 ```json

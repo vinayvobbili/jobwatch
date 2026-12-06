@@ -922,12 +922,13 @@ def test_cover_letter_leaves_what_the_person_typed_until_asked_to_replace_it(sta
         page.close()
 
 
-def test_a_form_that_takes_the_cover_letter_as_a_file_gets_no_fill_button(stack, ext, panels):
+def test_a_form_that_takes_the_cover_letter_as_a_file_offers_attach_as_a_pdf_not_fill(stack, ext, panels):
     page, panel, _url = careers_panel(stack, ext, panels, "/openings/file")
     try:
         panel.click("#cover")
         panel.wait_for_selector("#cover-text", timeout=30000)
         assert panel.locator("#cover-fill").count() == 0 and panel.locator("#cover-copy").count() == 1
+        assert panel.locator("#cover-attach").count() == 1
         assert "as a file" in panel.inner_text("#cover-box")
         assert page.evaluate("document.getElementById('cl').files.length") == 0
     finally:

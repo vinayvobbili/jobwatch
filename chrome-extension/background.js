@@ -159,6 +159,7 @@ async function handle(msg, tabId, sender) {
     case 'ats': return ats(tabId);
     case 'cover': return cover(tabId, msg.tone, msg.emphasis);
     case 'fillCover': return fillCover(tabId, msg.text, msg.replace);
+    case 'fillCoverFile': return fillCoverFile(tabId, msg.text);
     case 'captured': return captured(tabId, msg, sender);
     case 'looksSubmitted': return record(tabId);
     case 'formChanged': return {}; // for the side panel, which hears it straight from the content script
@@ -420,6 +421,35 @@ async function fillCover(tabId, text, replace) {
   if (box.unreadable) throw new Expected("This page can't be written to. Click the jobwatch icon on the application's tab, and try again.");
   if (!box.found) return { filled: false, reason: 'none', error: box.file ? 'This form takes the cover letter as a file: copy the letter and attach it yourself.' : 'No cover letter box on this page. Copy the letter instead.' };
   return { filled: false, reason: box.reason || 'failed', error: box.error || '' };
+}
+
+/**
+ * For a form whose cover letter box takes a file: the (possibly edited) letter as a PDF made by jobwatch's resume-kit
+ * (POST /ext/cover-pdf), attached to that box the way the resume is. Only an empty box; never presses Submit or Next.
+ * Answers { attached, name } or { attached: false, reason, error }.
+ */
+async function fillCoverFile(tabId, text) {
+  let pdf;
+  try {
+    pdf = await api('/ext/cover-pdf', { method: 'POST', body: { ...(await where(tabId)), letter: text }, timeout: TAILOR_TIMEOUT_MS });
+  } catch (e) {
+    throw oldJobwatch(e, 'the cover letter file');
+  }
+  let results;
+  try {
+    const t = { tabId, allFrames: true };
+    await chrome.scripting.executeScript({ target: t, files: ['logic.js', 'page.js'] });
+    results = await chrome.scripting.executeScript({ target: t, args: [pdf], func: async (file) => {
+      const got = globalThis.JWPage && globalThis.JW.coverField(globalThis.JWPage.gather());
+      if (!got || !got.fileField) return null;
+      if (got.fileField.filled) return { attached: false, reason: 'has-file' };
+      const [done] = await globalThis.JWPage.fill([{ id: got.fileField.id, kind: 'file', resume: file }]);
+      return { attached: !!done.ok, name: file.name, error: done.ok ? '' : done.error };
+    } });
+  } catch {
+    throw new Expected("This page can't be written to. Click the jobwatch icon on the application's tab, and try again.");
+  }
+  return results.map((r) => r.result).find(Boolean) || { attached: false, reason: 'none', error: 'No cover letter file box on this page. Copy the letter instead.' };
 }
 
 // --- a LinkedIn conversation -------------------------------------------------------------------------
