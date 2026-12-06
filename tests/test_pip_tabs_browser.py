@@ -147,8 +147,8 @@ def test_every_tab_has_pip_in_the_same_spot_at_the_same_size(opened, name, optio
         head, say, bird = box(page, HEAD), box(page, f"{HEAD} .pip-say"), box(page, SPOT)
         title, info = box(page, f"{HEAD} h1"), box(page, "#tabInfoBtn")
         assert say["x"] + say["width"] <= bird["x"], tab                            # the bubble, left of Pip
-        assert bird["x"] + bird["width"] <= info["x"], tab                          # Pip top right, before the "i"
-        assert title["x"] + title["width"] <= say["x"] and abs(title["x"] - head["x"]) <= 1, tab  # flush left, clear
+        assert info["x"] + info["width"] <= say["x"], tab                           # the "i" with the title, clear
+        assert title["x"] + title["width"] <= info["x"] and abs(title["x"] - head["x"]) <= 1, tab  # flush left, clear
         bubbles[tab] = [round(say["x"] + say["width"]), round(say["y"] - bird["y"]), round(say["height"])]
         assert seen[tab][2] >= 76, tab                                              # clearly visible
         two = tab in ("comps", "referrals", "activity", "applied", "skills", "settings")  # (a longer second line)
@@ -172,8 +172,8 @@ def test_a_long_headline_wraps_beside_the_corner_never_under_it(opened, width):
     title, say, acts = box(page, f"{HEAD} h1"), box(page, f"{HEAD} .pip-say"), box(page, f"{HEAD} .pip-acts")
     assert title["x"] + title["width"] <= min(say["x"], acts["x"]), (title, say, acts)
     assert box(page, SPOT) == bird                                                  # Pip hasn't budged
-    main, info = box(page, "main"), box(page, "#tabInfoBtn")
-    assert abs((info["x"] + info["width"]) - (main["x"] + main["width"] - 32)) <= 1  # right-aligned with the content
+    main = box(page, "main")
+    assert abs((bird["x"] + bird["width"]) - (main["x"] + main["width"] - 32)) <= 1  # right-aligned with the content
     no_sideways_scroll(page)
     snap(page, f"pip-tabs-long-headline-{width}")
 

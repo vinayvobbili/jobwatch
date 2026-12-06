@@ -121,8 +121,11 @@ def test_the_button_clears_the_heading_row_on_every_tab(opened):
     for tab in TITLES:
         go(page, tab)
         b = edges(page, BUTTON)
-        for sel in ("main > .pagehead > *", "main > .pagehead h1", "main > .pagehead .btn"):
-            for other in page.eval_on_selector_all(sel, f"els => els.map({EDGES})"):
+        assert page.eval_on_selector(BUTTON, "b => b.previousElementSibling?.tagName") == "H1", tab  # by the title
+        others = ("main > .pagehead > :not(.pip-text)", "main > .pagehead h1", "main > .pagehead .btn:not(.tab-info)")
+        for sel in others:                      # line by line: a title that wraps has the button after its last word
+            for other in page.eval_on_selector_all(sel, "els => els.flatMap(e => [...e.getClientRects()].map("
+                                                        "r => [r.left, r.top, r.right, r.bottom]))"):
                 assert apart(b, other), f"{tab}: the button sits over {sel}"
 
 

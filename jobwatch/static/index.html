@@ -197,13 +197,18 @@ main { padding: 28px 32px 80px; }
 :root[data-width="full"] .mainwrap, :root[data-width="full"] .bar { max-width: none; }
 .pagehead { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
 .pagehead > div:first-child { flex: 1; }
-/* The "i" of every tab: one button at the pane's top right corner, outside the tab's own drawing so it is there on every
-   tab and in every state (loading, welcome, empty); the heading row leaves room for it. */
-button.btn.tab-info { position: absolute; top: 28px; right: 32px; z-index: 3; width: 36px; height: 36px; padding: 0;
-  justify-content: center; border-radius: 50%; color: var(--accent); }
+/* The "i" of every tab: one button, kept just right of the page title, on its line (homeTabInfo). A page with no title
+   (the welcome card, a part that couldn't load) has it at the pane's top right corner, before main. */
+button.btn.tab-info { z-index: 3; width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%;
+  color: var(--accent); }
 button.btn.tab-info .ico { width: 18px; height: 18px; stroke-width: 2.2; }
-main > .pagehead, main > .card.welcome:first-child { margin-right: 48px; }
-@media (max-width: 760px) { button.btn.tab-info { top: 20px; right: 16px; } }
+.mainwrap > button.btn.tab-info { position: absolute; top: 28px; right: 32px; }
+button.btn.tab-info + main > :first-child { margin-right: 48px; }
+/* inline, so the button follows the title's last word however it wraps */
+.pagehead h1:has(+ .tab-info) { display: inline; }
+.pagehead h1 + button.btn.tab-info { display: inline-flex; width: 30px; height: 30px; margin: 2px 0 0 10px; vertical-align: top; }
+.pagehead h1.hero-title + button.btn.tab-info { margin-top: 8px; }
+@media (max-width: 760px) { .mainwrap > button.btn.tab-info { top: 20px; right: 16px; } }
 h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.025em; margin: 0; font-weight: 800; }
 .sub { color: var(--muted); margin: 6px 0 0; }
 h2 { font-size: 20px; letter-spacing: -.01em; margin: 8px 0 4px; }
@@ -2810,14 +2815,14 @@ label.check.off { opacity: .55; cursor: not-allowed; }
 @media (max-width: 480px) { .wait-screen button.pip-btn { right: 16px; } .wait-screen .mascot { width: 80px; }
   .wait-wrap .wait-screen, .wait-wrap.inline .wait-screen { margin-top: 58px; } }
 /* Pip at the top right of every tab's header (pipHead), one unit: its line in a speech bubble to its left (rolled up
-   until asked for: pipBubble), the header's buttons under the bubble, the "i" past it; the headline
+   until asked for: pipBubble), the header's buttons under the bubble; the headline (the "i" after it)
    and subtitle are flush left, in line with what is under them. Pip and the bubble are anchored to the right, the same
    spot and size on every tab, and the bubble's room is a fixed width, kept while it is rolled up, so nothing moves as it
    comes and goes or as the data arrives (tests/test_pip_browser.py, tests/test_pip_tabs_browser.py,
    tests/test_pip_bubble_browser.py). A long headline wraps beside the unit, never under it. The page starts a little
    higher with Pip there, so the content isn't pushed far down. */
 :root:not([data-mascot="off"]) main { padding-top: 18px; }
-:root:not([data-mascot="off"]) button.btn.tab-info { top: 18px; }
+:root:not([data-mascot="off"]) .mainwrap > button.btn.tab-info { top: 18px; }
 main > .pagehead.pip-head { --pip-room: clamp(260px, 29vw, 320px); display: grid; grid-template-columns: minmax(0, 1fr) auto 80px;
   grid-template-areas: "text say pip" "text acts pip"; grid-template-rows: 48px minmax(37px, 1fr); column-gap: 12px;
   align-items: start; margin-bottom: 14px; }
@@ -2902,7 +2907,7 @@ main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
   /* a phone: Pip and its bubble on the first row (clear of the "i" button), the headline under them at full width and
      the header's buttons under that */
   :root:not([data-mascot="off"]) main { padding-top: 14px; }
-  :root:not([data-mascot="off"]) button.btn.tab-info { top: 14px; }
+  :root:not([data-mascot="off"]) .mainwrap > button.btn.tab-info { top: 14px; }
   main > .pagehead.pip-head { margin-right: 0; grid-template-columns: 64px minmax(0, 1fr); grid-template-rows: auto;
     grid-template-areas: "pip say" "text text" "acts acts"; column-gap: 12px; }
   main > .pagehead.pip-head > .pip-spot { width: 64px; height: 68px; }
@@ -2921,7 +2926,7 @@ main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
 /* Settings → Today & display → Mascot: Hide (display.mascot: false): no Pip and no bubbles anywhere, the headers as
    they were without them (Today keeps its plain eyebrow) */
 :root[data-mascot="off"] :is(.mascot, .pip-btn, .pip-spot, .pip-top, .pip-line, .pip-mute, .pip-hello, .pip-fx) { display: none !important; }
-:root[data-mascot="off"] main > .pagehead.pip-head { display: flex; align-items: center; gap: 16px; margin: 0 48px 18px 0; }
+:root[data-mascot="off"] main > .pagehead.pip-head { display: flex; align-items: center; gap: 16px; margin: 0 0 18px; }
 :root[data-mascot="off"] .pip-head .pip-text { flex: 1; padding-right: 0; }
 :root[data-mascot="off"] .pip-head h1 { margin-top: 0; }
 :root[data-mascot="off"] .pip-head .sub { margin-top: 6px; }
@@ -4491,6 +4496,10 @@ button.btn.datebar-csv:hover { color: #fff; border-color: transparent; transform
 /* The top bar keeps its shape while a tab's ring and seconds widen it: "Check for new jobs" stays on one line, a laptop
    draws the tabs a little closer, and a window too narrow for one row gives them a row of their own. */
 .brand, #fetchBtn { flex: none; white-space: nowrap; }
+/* the check's line takes two rows at most, no taller than the button, so a check never grows the bar */
+#fetchStatus:not(:empty) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  min-width: 130px; line-height: 1.3; font-size: 12.5px; text-align: right; }
+#fetchStatus[hidden] { display: none; }
 @media (min-width: 761px) and (max-width: 1380px) { .bar { padding-inline: 20px; gap: 12px; } nav#tabs button { padding-inline: 9px; } }
 @media (min-width: 1541px) and (max-width: 1700px) { nav#tabs button { padding-inline: 7px; gap: 5px; } }
 @media (min-width: 1441px) and (max-width: 1540px) { nav#tabs button { padding-inline: 5px; gap: 4px; font-size: 13.5px; } }
@@ -4510,15 +4519,20 @@ button.btn.datebar-csv:hover { color: #fff; border-color: transparent; transform
   box-shadow: var(--gloss-edge); letter-spacing: .1em; font-size: 12px; }
 .devstrip span { overflow: hidden; text-overflow: ellipsis; }
 :root[data-role="dev"] header { top: 30px; border-bottom-color: #f59f00; }
-/* it hangs from the header's bottom edge, under the "Check for new jobs" button, so it takes no room from the tabs */
+/* "N new updates": a button in the bar, the last one: right of "Check for new jobs", and at the bar's end where that
+   one is hidden */
 .bar { position: relative; }
-.deploy-chip { position: absolute; right: 32px; top: 100%; transform: translateY(-50%); z-index: 1; white-space: nowrap; }
-@media (max-width: 760px) { .deploy-chip { right: 16px; } }
-body:has(#deployChip) .snav { top: calc(var(--head, 64px) + 18px); }  /* its Save stays clear of the pill */
-.deploy-what { display: inline-flex; align-items: center; gap: 7px; padding: 5px 15px; border: 0; border-radius: 999px;
-  font: inherit; font-size: 12.5px; font-weight: 700; color: #fff; cursor: pointer;
-  background: var(--gloss-fill), var(--grad); box-shadow: var(--gloss-edge), var(--gloss-glow);
-  transition: transform .15s, box-shadow .15s; }
+.deploy-chip { flex: none; display: flex; white-space: nowrap; }
+.deploy-what { display: inline-flex; align-items: center; gap: 7px; height: 35px; padding: 0 15px; border: 0;
+  border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; color: #fff; cursor: pointer;
+  font-variant-numeric: tabular-nums; background: var(--gloss-fill), linear-gradient(135deg, #7c3aed, #db2777);
+  box-shadow: var(--gloss-edge), var(--gloss-glow); transition: transform .15s, box-shadow .15s; }
+/* with it there, a bar too narrow for everything in one row gives the tabs their own row a little sooner */
+@media (min-width: 1441px) and (max-width: 1660px) {
+  body:has(#deployChip) .bar { flex-wrap: wrap; row-gap: 8px; }
+  body:has(#deployChip) nav#tabs { order: 3; flex-basis: 100%; }
+  body:has(#deployChip) nav#tabs button { flex: 1 0 auto; justify-content: center; }
+}
 .deploy-what:hover { transform: translateY(-1px); box-shadow: var(--gloss-edge), var(--gloss-glow-hover); }
 .deploy-what .ico { color: #fde047; filter: drop-shadow(0 0 4px #fde047); }
 .deploy-card p { margin: 0 0 8px; }
@@ -5963,7 +5977,7 @@ const PIP_TABS = {
     : s.companies === 1 ? "1 company with a friendly face!" : `You know people at ${s.companies} companies!`] },
   // jobs (matching), resume (one is set), gaps (skills it doesn't show)
   skills: { mood: "studying", loading: "Reading what the jobs ask for…", what: "your skills", says: s =>
-    !s.jobs ? ["studying", "Check for new jobs and I'll study up."]
+    !s.jobs ? ["studying", "Run a check below and I'll study up."]
     : !s.resume ? ["studying", "Add your resume and I'll compare."]
     : s.gaps ? ["studying", `${pipCount(s.gaps, "skill")} worth a look. Let's learn!`]
     : ["cheering", "Your resume covers them. Nice!"] },
@@ -6333,7 +6347,7 @@ const WAIT_LINES = [
   { icon: "award", accent: "amber", kind: "usage", text: "In Why this rank on Comps, the left and right arrow keys step through the ranking.", em: "Why this rank", control: "Why this rank" },
   { icon: "users", accent: "rose", kind: "usage", text: "On Referrals, tab to a person's pill and press U, S or N: Ask first, Skip or no preference.", em: "U, S or N" },
   { icon: "bulb", accent: "green", kind: "usage", text: "A card's Why row gives the reasons to queue or skip it; Gaps lists what your resume doesn't show.", em: "Why row", control: "Why" },
-  { icon: "download", accent: "blue", kind: "usage", text: "Press Check for new jobs to look now; while the page runs it checks the boards every few hours.", em: "Check for new jobs", control: "Check for new jobs" },
+  { icon: "download", accent: "blue", kind: "usage", text: "Today's Check for new jobs looks now; while the page runs it checks every few hours.", em: "Check for new jobs", control: "Check for new jobs" },
   { icon: "filter", accent: "amber", kind: "usage", text: "Short Today list? Widen Posted within: older postings stay hidden until you do.", em: "Posted within", control: "Posted within" },
   { icon: "pause", accent: "teal", kind: "usage", text: "Snooze a job while an application at the same company is live; it returns to your Queue after.", em: "Snooze", control: "Snooze" },
   { icon: "bell", accent: "rose", kind: "usage", text: "Something on Today look off? The Activity tab says what ran, and when.", em: "Activity", control: "Activity" },
@@ -12976,7 +12990,7 @@ function toWatchPanel() {
       await api("/api/suggestions/" + what, { company: s.company });
       if (what === "add") {
         settings = await api("/api/settings");
-        toast(`Watching ${s.company}. Press “Check for new jobs” to see its roles.`);
+        toast(`Watching ${s.company}. Check to see its roles.`, startCheck, null, "Check now", 8000);
       } else toast(`${s.company} won't be suggested again.`);
       draw(await load(false));
     } catch (e) {
@@ -16134,15 +16148,17 @@ function boardWatch(company, { label = "Watch its board", title = "", ghost = fa
       return onWatched();
     }
     fill(root, h("div", { class: "bw-note", role: "status" },
-      `Watching ${company}${what ? `'s ${what}` : ""}. Press “Check for new jobs” to see its roles.`));
-    toast(`Watching ${company}. Press “Check for new jobs” to see its roles.`, r.added === false ? null : async () => {
+      `Watching ${company}${what ? `'s ${what}` : ""}. Its roles come with the next check. `, checkNowButton()));
+    const undo = async () => {
       try {
         await api("/api/boards/unwatch", { entry: r.entry });
         settings = await api("/api/settings");
         home();
         onWatched();
       } catch (e) { toast(e.message); }
-    }, null, "Undo", 8000);
+    };
+    if (r.added === false) toast(`Watching ${company}.`, startCheck, null, "Check now", 8000);
+    else toast(`Watching ${company}. “Check for new jobs” on Today shows its roles.`, undo, null, "Undo", 8000);
     onWatched();
   };
   const hitBox = (hit, drop) => {
@@ -17555,8 +17571,9 @@ function refFirstRun() {
 function refNoCompany() {
   return h("div", { class: "empty ref-first" }, icon("inbox", 30),
     h("p", {}, "None of the people you know works at a company with a job you are tracking yet."),
-    h("p", { class: "small muted" }, "Add the companies you are interested in and check for new jobs: ",
-      h("a", { href: "#settings/search" }, "Settings → Your search"), ". Their cards appear here as soon as a tracked job is at a company where you know someone."));
+    h("p", { class: "small muted" }, "Add the companies you are interested in (",
+      h("a", { href: "#settings/search" }, "Settings → Your search"), "), then check for new jobs. Their cards appear here as soon as a tracked job is at a company where you know someone."),
+    h("div", { class: "row", style: "justify-content:center" }, checkNowButton()));
 }
 const REF_HEAD = state => pipHead("referrals", pagehead("Referrals", "People you know (your LinkedIn connections, and anyone you add by hand) at the companies you're tracking: a referral gets read before " +
   "an application does. Set each person to Ask first or Skip with the pill beside their name."), state);
@@ -18086,7 +18103,7 @@ function trapTab(box, e) {
   else if (!e.shiftKey && (on === last || !box.contains(on))) { e.preventDefault(); first.focus(); }
 }
 
-// -- About this tab: the "i" at the top right of every tab opens a large dialog that says, in plain words, what the tab is
+// -- About this tab: the "i" beside every tab's title opens a large dialog that says, in plain words, what the tab is
 // for, what you can do on it, a tip or two, and where the guide goes deeper, with the matching tutorial video when there is
 // one. The words live here, in TAB_INFO (one entry per tab, the keys of the nav buttons' data-tab; a tab names its videos by
 // key, and a test keeps both in step). The videos themselves (title, length, YouTube id, GitHub address) are one list,
@@ -18333,7 +18350,7 @@ async function openTabInfo(name) {
     "aria-label": `About ${info.title}`, "data-info": name });
   const close = () => {
     shade.remove(); document.removeEventListener("keydown", keys, true);
-    const back = opener && opener.isConnected && opener !== document.body ? opener : document.getElementById("tabInfoBtn");
+    const back = opener && opener.isConnected && opener !== document.body ? opener : tabInfoBtn;
     if (back) back.focus();
   };
   const keys = e => {
@@ -18416,8 +18433,23 @@ async function openTabInfo(name) {
   document.body.append(shade);
   box.focus();
 }
-document.getElementById("tabInfoBtn").append(icon("info", 18));
-document.getElementById("tabInfoBtn").addEventListener("click", () => openTabInfo(tab));
+// One button for every tab, so a dialog's way back to it survives a redraw: it moves to just after the title of the
+// header main holds, and where there is none it waits in the corner before main. A redraw that moved it while it had
+// the keyboard gives it the focus back.
+const tabInfoBtn = document.getElementById("tabInfoBtn");
+let tabInfoHadFocus = false;
+tabInfoBtn.append(icon("info", 18));
+tabInfoBtn.addEventListener("click", () => openTabInfo(tab));
+document.addEventListener("focusin", e => { tabInfoHadFocus = e.target === tabInfoBtn; });
+document.addEventListener("pointerdown", e => { if (!tabInfoBtn.contains(e.target)) tabInfoHadFocus = false; }, true);
+function homeTabInfo() {
+  const title = main.querySelector(".pagehead h1");
+  if (title ? title.nextElementSibling === tabInfoBtn : tabInfoBtn.nextElementSibling === main) return;
+  if (title) title.after(tabInfoBtn); else main.before(tabInfoBtn);
+  if (tabInfoHadFocus && document.activeElement === document.body) tabInfoBtn.focus({ preventScroll: true });
+}
+new MutationObserver(homeTabInfo).observe(main, { childList: true, subtree: true });
+homeTabInfo();
 
 // "Why this rank": a large dialog over the page (Esc, the backdrop and the Close chip shut it; the arrow keys step through
 // the ranked jobs; focus goes back to the card's button). ctx: {s, byKey, scale, buttons} from suggestionPanel.
@@ -18952,7 +18984,8 @@ function drawSkills(d) {
       { jobs: d.jobs, resume: d.has_resume, gaps: gaps.length }),
     layout(side, h("div", {},
       h("div", { class: "cards grid-cards" }, shown.length ? shown.map(card)
-        : emptyState(d.jobs ? plain("Your resume covers what your matching jobs ask for. 💪") : "No matching jobs yet: check for new jobs first.")),
+        : d.jobs ? emptyState(plain("Your resume covers what your matching jobs ask for. 💪"))
+        : emptyState("No matching jobs yet.", h("div", { class: "row", style: "justify-content:center;margin-top:10px" }, checkNowButton()))),
       other, blockers)));
 }
 
@@ -18967,7 +19000,7 @@ const ACT_ICON = { boards: "refresh", mail: "inbox", score: "sparkle", pay: "dol
 // what started it, said only when it was you: the schedule and the background are what jobwatch always does
 // A backfill's rows (resumescore.BACKFILL*) are about applications already sent: each says nothing was reopened, and
 // looks apart from what happened today (a stack for an icon, a dashed edge).
-const ACT_BY = { page: "You pressed Check for new jobs",
+const ACT_BY = { page: "You asked for a check",
   "resume-backfill": "Past application, for analysis only. Nothing was reopened.",
   "resume-backfill-skipped": "Past applications, left as they were sent. Nothing was reopened; nothing to do." };
 const actBackfill = e => (e.by || "").startsWith("resume-backfill");
@@ -19390,7 +19423,7 @@ function renderSettings() {
   // shows as itself, and is kept.
   const EVERY = [["1h", "every hour"], ["3h", "every 3 hours"], ["6h", "every 6 hours"], ["12h", "every 12 hours"],
     ["1d", "once a day"], ["8am, 2pm, 8pm", "at 8 AM, 2 PM and 8 PM"],
-    ["off", "only when I press “Check for new jobs”"]];
+    ["off", "only when I ask for a check"]];
   const everyNow = s.fetch_every === null || s.fetch_every === undefined ? "6h"
     : ["0", "false", "no", "never"].includes(String(s.fetch_every).toLowerCase()) ? "off" : String(s.fetch_every);
   const every = h("select", {}, EVERY.some(([v]) => v === everyNow) ? null : h("option", { value: everyNow }, everyNow),
@@ -19501,7 +19534,7 @@ function renderSettings() {
       settings = await api("/api/settings");
       saveMsg.textContent = "Saved."; saveMsg.className = "small muted";
       pipNote({ saved: true });
-      if (companies.length) toast("Saved. Press “Check for new jobs” to look now.");
+      if (companies.length) toast("Saved. Look at the boards now?", startCheck, null, "Check now", 8000);
     } catch (e) { saveMsg.textContent = e.message; saveMsg.className = "small error"; pipNote({ error: true }); }
   };
 
@@ -19509,7 +19542,8 @@ function renderSettings() {
     h("div", { class: "row find" }, h("div", { style: "flex:1" }, finder.input), finder.button),
     finder.out,
     h("div", { class: "row between" }, watching,
-      h("div", { class: "row every" }, h("span", { class: "small muted" }, "Check for new jobs"), every)),
+      h("div", { class: "row every" }, h("span", { class: "small muted" }, "Check for new jobs"), every,
+        checkNowButton("Check boards now", "btn ghost"))),
     companyList);
   companiesCard.classList.add("full");
 
@@ -20065,7 +20099,7 @@ async function render() {
   abortTab();  // the tab before this one stops waiting: a late answer of its can't draw over this one
   if (tab !== "today") briefClose();  // its text and Pip leave with Today: so does its voice
   for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.tab === tab);
-  document.getElementById("fetchBtn").style.display = settings.companies.length ? "" : "none";
+  syncCheckBar();
   const ready = !!settings.exists && settings.companies.length > 0;  // not during the first run
   pipDock.show(ready);
   document.documentElement.classList.toggle("has-fab", ready);
@@ -20164,8 +20198,24 @@ window.addEventListener("hashchange", () => {
 
 const fetchLabel = () => [icon("refresh", 14), "Check for new jobs"];
 fill(document.getElementById("fetchBtn"), fetchLabel());
-document.getElementById("fetchBtn").onclick = async () => {
-  const btn = document.getElementById("fetchBtn"), status = document.getElementById("fetchStatus");
+// The top bar's button and the line beside it belong to Today; while a check runs they stay on every tab. Hidden, the
+// button keeps its room, so nothing in the bar moves from tab to tab. Elsewhere a Check now (checkNowButton) starts one.
+let checkRunning = false;
+function syncCheckBar() {
+  const btn = document.getElementById("fetchBtn"), shown = tab === "today" || checkRunning;
+  btn.style.display = settings.companies.length ? "" : "none";
+  btn.style.visibility = shown ? "" : "hidden";
+  document.getElementById("fetchStatus").hidden = !shown;
+}
+function checkNowButton(label = "Check now", cls = "btn") {
+  return h("button", { type: "button", class: `${cls} check-now`, title: "Check every board for new jobs now",
+    onclick: () => startCheck() }, icon("refresh", 13), label);
+}
+async function startCheck() {
+  if (checkRunning) return toast("A check is already running. The top bar shows how far along it is.");
+  const btn = document.getElementById("fetchBtn"), status = document.getElementById("fetchStatus"), from = tab;
+  checkRunning = true;
+  syncCheckBar();
   btn.disabled = true; btn.classList.add("spin");
   // The button's icon turns and its label counts ("Checking… 12s"); the line beside it says what's happening and
   // how long a check usually takes in this browser. The button holds its width while its words change.
@@ -20182,13 +20232,23 @@ document.getElementById("fetchBtn").onclick = async () => {
       (warned ? ` · ${warned} to look at` : "");
     status.title = [...Object.entries(r.errors), ...Object.entries(r.warnings || {}), ...Object.entries(r.cut || {})]
       .map(([b, e]) => `${b}: ${e}`).join("\n");
-    tab = "today"; lastTab = null; await render();
-    if (r.new) { toast(`✨ ${r.new} new job${r.new === 1 ? "" : "s"} to look at`, null, "win"); confetti(btn, { count: 40, power: .6 }); }
+    // Drawn again: Today, or the tab that asked for the check. Whoever has moved on is left where they are, and Settings
+    // is never redrawn under what is being typed.
+    const here = tab === "today" || (tab === from && tab !== "settings");
+    done();
+    if (here) { lastTab = null; await render(); }
+    else syncCheckBar();
+    const see = tab === "today" ? [null] : [() => go("today"), "See Today"];
+    if (r.new) { toast(`✨ ${r.new} new job${r.new === 1 ? "" : "s"} to look at`, see[0], "win", see[1]); confetti(btn, { count: 40, power: .6 }); }
     else toast("No new jobs since the last check. Fresh ones land every day.", null, "onward");
-  } catch (e) { stopBtn(); status.textContent = e.message; }
-  fill(btn, fetchLabel());
-  btn.disabled = false; btn.classList.remove("spin"); btn.style.minWidth = "";
-};
+  } catch (e) { stopBtn(); status.textContent = e.message; done(); }  // (the error stays in the bar until the next tab)
+  function done() {
+    checkRunning = false;
+    fill(btn, fetchLabel());
+    btn.disabled = false; btn.classList.remove("spin"); btn.style.minWidth = "";
+  }
+}
+document.getElementById("fetchBtn").onclick = () => startCheck();
 
 // -- prod: whether you are here. Only your own input (mouse, keys, wheel, touch) says the page is in use, so that the
 // daily `jobwatch deploy --if-idle` waits for tomorrow. What the page asks on its own (the notices every minute, the

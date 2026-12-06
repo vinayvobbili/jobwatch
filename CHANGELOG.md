@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Changed: **the page's i (About this tab) sits just right of each page's title**, and **the top bar's Check for new
+  jobs shows on Today only** (a running check stays in view on every tab). Elsewhere, Settings, Skills, Referrals and
+  the notes after watching a company or saving have their own Check now, and a check that ends after you've moved on
+  leaves you where you are.
+- Changed: **"2 new updates" is a button in the top bar**, right of Check for new jobs (at the bar's end on other
+  tabs), instead of a pill hanging under the header. It still only opens the update window.
+- Fixed: the top bar's line about a check takes two rows at most, so it no longer makes the bar taller.
 - Fixed: **one state's or city's pay range no longer replaces the US-wide one.** A range written "$90,000/year -
   $140,000/year" is now read, and when a posting gives one place's range ahead of the country's, the country's is the
   posted pay (your home state's own tier still wins at a board check). A board's jobs are corrected at its next check.

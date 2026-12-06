@@ -1,5 +1,6 @@
 """In a real browser: the prod page's header has "N new updates" when changes on origin/main have passed their tests,
-opening a window with their notes and a Deploy; with nothing verified waiting, or on the dev page, there is no pill.
+a button in the bar opening a window with their notes and a Deploy; with nothing verified waiting, or on the dev page,
+there is none.
 What isn't verified, with "Update anyway", is in Settings. The dev page says DEV in its tab title and in an amber strip
 that stays in view.
 Skipped where Playwright or its browser isn't installed."""
@@ -83,21 +84,22 @@ def test_the_prod_page_offers_the_waiting_updates_and_later_closes(open_page):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("width", [1280, 900])
-def test_the_chip_takes_no_room_from_the_header(open_page, width):
-    """It hangs from the header's bottom edge: the tabs and the check button stay where they are, the page is no wider
-    with it, and it is inside the window."""
+@pytest.mark.parametrize("width", [900, 1280, 1440, 1512, 1920])
+def test_the_updates_button_sits_in_the_bar_after_the_check_button(open_page, width):
+    """On the check button's row, to its right, inside the window; still at the bar's end on a tab without that
+    button."""
     page = open_page("prod", CHANGES)
     page.set_viewport_size({"width": width, "height": 800})
-    sync_api.expect(page.locator("#deployChip")).to_be_visible()
-    button = page.locator("#fetchBtn").bounding_box()
-    wide = page.evaluate("document.documentElement.scrollWidth")
-    page.evaluate("document.getElementById('deployChip').style.display = 'none'")
-    assert page.locator("#fetchBtn").bounding_box() == button
-    assert page.evaluate("document.documentElement.scrollWidth") == wide
-    page.evaluate("document.getElementById('deployChip').style.display = ''")
-    chip = page.locator("#deployChip").bounding_box()
-    assert chip["x"] >= 0 and chip["x"] + chip["width"] <= width
+    chip = page.locator("header .bar #deployChip")
+    sync_api.expect(chip).to_be_visible()
+    for tab in ("today", "queue"):
+        page.locator(f'#tabs button[data-tab="{tab}"]').click()
+        button, at = page.locator("#fetchBtn").bounding_box(), chip.bounding_box()
+        assert button["x"] + button["width"] <= at["x"] and at["x"] + at["width"] <= width, (tab, button, at)
+        assert abs((at["y"] + at["height"] / 2) - (button["y"] + button["height"] / 2)) <= 2, (tab, button, at)
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.locator('#tabs button[data-tab="today"]').click()
+    shots(page, f"deploy-bar-{width}")
 
 
 def some_untested() -> cichecks.Checks:

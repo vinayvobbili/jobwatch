@@ -130,7 +130,7 @@ touches `page-used` beside the store while you use it. Use means your own mouse,
 an open tab asks on its own (notices, polls) and what scripts read from its API don't count, so a tab left open
 overnight doesn't hold the deploy back.
 
-**From the page.** When changes on origin/main have passed their tests, the prod page's header shows a pill, "3 new
+**From the page.** When changes on origin/main have passed their tests, the prod page's top bar shows a button, "3 new
 updates". Pressing it opens a window with what those updates are, newest first, and **Deploy** and **Later**; nothing
 starts until you press Deploy there. The count, and what is installed, stop at the newest commit that passed. It is the
 same deploy, gate first, and the window counts its seconds against how long the last one took; when prod is back it

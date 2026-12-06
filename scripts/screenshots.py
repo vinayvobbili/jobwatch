@@ -336,8 +336,9 @@ HEAD_CHECK_JS = """() => {
   const wrong = [];
   if (title.right > say.left + 1) wrong.push('the headline runs into the bubble');
   if (say.right > pip.left + 1) wrong.push('the bubble is not left of the mascot');
-  if (pip.right > info.left + 1) wrong.push('the mascot is not left of the "i" button');
-  if (info.right > document.documentElement.clientWidth) wrong.push('the corner runs past the window');
+  const end = [...document.querySelector(head + 'h1').getClientRects()].at(-1);  // the title's last line
+  if (end.right > info.left + 1 || info.right > say.left + 1) wrong.push('the "i" is not between title and bubble');
+  if (pip.right > document.documentElement.clientWidth) wrong.push('the corner runs past the window');
   return wrong;
 }"""
 

@@ -193,13 +193,12 @@ def test_pip_sits_at_the_top_right_and_nothing_moves_as_the_data_arrives(today, 
     assert head["height"] <= 112, head                               # and the cards are not pushed down far
     bubble, info, bar = box(page, f"{HEAD} .pip-say"), box(page, "#tabInfoBtn"), box(page, "main .fbar")
     assert bubble["x"] + bubble["width"] <= pip["x"]                 # the line is Pip's, to its left
-    assert pip["x"] + pip["width"] <= info["x"]                      # Pip at the top right, the "i" past it
-    assert info["x"] - (pip["x"] + pip["width"]) <= 24
+    assert info["x"] + info["width"] <= bubble["x"]                  # the "i" with the title, clear of Pip's side
     assert abs(title["x"] - bar["x"]) <= 1                           # the headline flush with what is under it
-    assert title["x"] + title["width"] <= bubble["x"]                # and never under the bubble
-    assert abs((info["x"] + info["width"]) - (bar["x"] + bar["width"])) <= 1  # the unit ends where the page does
+    assert title["x"] + title["width"] <= info["x"]                  # and the "i" right after it
+    assert abs((pip["x"] + pip["width"]) - (bar["x"] + bar["width"])) <= 1  # the unit ends where the page does
     pressable = page.eval_on_selector_all(f"{HEAD} button, {HEAD} a", "all => all.map(b => b.className)")
-    assert sorted(pressable) == sorted(["pip-mute", "pip-btn"])
+    assert sorted(pressable) == sorted(["pip-mute", "pip-btn", "btn tab-info"])
     expect(page.locator(f"{HEAD} h1")).to_have_text("Your best-fit roles, ranked and ready")
     assert say["height"] > 0 and fits(page, SAY)
     inside_the_width(page, HEAD)

@@ -38,7 +38,7 @@ four short steps, each saved as you go and each skippable:
    optional extra: type a name or paste a link to one of their jobs.
 4. **The rest:** fit scoring and job-alert emails, both optional ("Later" leaves them for Settings).
 
-It ends on Today; press **Check for new jobs** to look. Everything it asks is also in Settings. To keep it in
+It ends on Today; press **Check for new jobs** (at the top, on Today only) to look. Everything it asks is also in Settings. To keep it in
 its own window with its own icon in the dock or taskbar, install it as an app: in Chrome or Edge, the install
 icon at the end of the address bar (or ⋮ → Cast, save and share → Install page as app). From there:
 
@@ -240,7 +240,7 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   (`display: {style: calm, gloss: false, animations: false, tips: false}` in the watchlist). Each setting
   says in a line what it does, a blank one shows its default, and a bad value is refused with why, leaving
   the file as it was.
-- **About this tab:** every tab has a small **i** at the top right of the page. It opens a large dialog that says,
+- **About this tab:** every tab has a small **i** just right of its title. It opens a large dialog that says,
   in plain words, what the tab is for, what you can do on it, a few tips, a link to the matching guide page, and the
   tutorial video for it where there is one (Company, Skills and Activity have none yet). A video is never loaded just
   because the dialog is open: **Watch the video** loads it (from YouTube, in a `youtube-nocookie.com` frame, or from

@@ -30,3 +30,23 @@ def test_the_top_bar_keeps_its_shape_while_a_tab_loads(today, width):
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     button = box(page, "#fetchBtn")
     assert button["x"] + button["width"] <= width
+
+
+def test_the_check_button_is_todays_alone_but_a_running_check_stays_in_view_and_leaves_you_where_you_are(today):
+    page = today()
+    held = []
+    page.route("**/api/fetch", lambda route: held.append(route))
+    button = page.locator("#fetchBtn")
+    expect(button).to_be_visible()
+    page.locator('#tabs button[data-tab="skills"]').click()
+    expect(button).to_be_hidden()
+    page.evaluate("() => { startCheck(); }")  # what every Check now does (not awaited: the answer is held)
+    expect(button).to_contain_text("Checking…")
+    page.locator('#tabs button[data-tab="queue"]').click()
+    expect(page.locator("main h1")).to_have_text("Apply queue")
+    expect(button).to_be_visible()
+    expect(page.locator("#fetchStatus")).to_contain_text("Checking every company…")
+    held[0].fulfill(json={"new": 0, "jobs": 0, "errors": {}, "warnings": {}})
+    expect(button).to_be_hidden()
+    expect(page.locator("main h1")).to_have_text("Apply queue")
+    assert page.errors == []
