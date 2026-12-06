@@ -34,7 +34,7 @@ from pathlib import Path
 
 from . import chat, claims, coverfix, followup, stories, writer
 from .autofill import resume_for
-from .config import Config
+from .config import Config, ConfigError
 from .drafts import _clip, _fence, _numbers
 from .followup import _PAY
 from .package import _safe
@@ -253,7 +253,10 @@ def check_letter(cfg: Config, store: Store, key: str, letter: str | None = None,
         if not (saved := versions(store, job.key)):
             raise ValueError(f"{job.display_company}: {job.title} has no saved letter: draft one or give a file")
         letter, version = saved[-1]["letter"], saved[-1]["version"]
-    bank = stories.load(cfg.stories)
+    try:
+        bank = stories.load(cfg.stories)
+    except ConfigError:  # a mistake in the stories file leaves them out of the check
+        bank = []
     resume = resume_text(resume_for(cfg, store, job))
     out = {"key": job.key, "company": job.display_company, "title": job.title, "version": version,
            "letter": letter.strip(), "warnings": []}
@@ -373,7 +376,11 @@ def draft(cfg: Config, store: Store, key: str, tone: str = DEFAULT_TONE, emphasi
     if not posting.description.strip():
         raise ValueError(f"{job.display_company}: {job.title} has no posting text to write to: add it first")
     emphasis = " ".join(emphasis.split())[:MAX_EMPHASIS]
-    bank = stories.load(cfg.stories)
+    stories_note = ""
+    try:
+        bank = stories.load(cfg.stories)
+    except ConfigError as e:  # a mistake in the stories file must not stop a letter from the resume
+        bank, stories_note = [], f"The stories were left out of the letter: {e}"
     ids = {s.id for s in bank}
     if unknown := [i for i in prefer or [] if i not in ids]:
         raise ValueError(f"no such story: {', '.join(unknown)} (you have: {', '.join(sorted(ids)) or 'none'})")
@@ -427,6 +434,8 @@ def draft(cfg: Config, store: Store, key: str, tone: str = DEFAULT_TONE, emphasi
                verified=got["verified"])
     if why := followup.order_note(cfg, where):
         out["warnings"].append(why)
+    if stories_note:
+        out["warnings"].append(stories_note)
     out["warnings"] += _changed(got) + review(letter, job.display_company, evidence, bank)
     if not got["signed"]:
         out["warnings"].append("No name was found in your resume or the applicant section: add yours under the "

@@ -135,7 +135,8 @@ def demo_site() -> Iterator[tuple[int, int]]:
 
 @contextmanager
 def browser_with_extension(playwright, headless: bool = True, map_hosts: bool = True, expose_panel: bool = False,
-                           fast_lists: bool = False, **context_options) -> Iterator[tuple]:
+                           fast_lists: bool = False, ext_source: Path | None = None,
+                           **context_options) -> Iterator[tuple]:
     """Chromium with the extension loaded. Yields (context, extension_id).
 
     activeTab is granted by a person clicking the toolbar button, which automation can't do, so the loaded
@@ -146,7 +147,7 @@ def browser_with_extension(playwright, headless: bool = True, map_hosts: bool = 
     """
     with tempfile.TemporaryDirectory() as tmp:
         ext = Path(tmp) / "jobwatch-extension"
-        shutil.copytree(EXTENSION_DIR, ext, ignore=shutil.ignore_patterns("demo", "tools", "__pycache__"))
+        shutil.copytree(ext_source or EXTENSION_DIR, ext, ignore=shutil.ignore_patterns("demo", "tools", "__pycache__"))
         if fast_lists:
             with (ext / "job-lists.js").open("a", encoding="utf-8") as f:
                 f.write(FAST_PACING)

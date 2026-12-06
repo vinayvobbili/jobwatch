@@ -240,6 +240,13 @@ def test_a_clean_letter_has_no_warnings(cfg, store, job, model):
     assert cover.draft(cfg, store, job.key)["warnings"] == []
 
 
+def test_a_mistake_in_the_stories_file_leaves_them_out_and_the_letter_is_still_drafted(cfg, store, job, model):
+    bad = [{**STORIES[0], "did": "word " * 300}]
+    (cfg.stories).write_text(yaml.safe_dump(bad))
+    got = cover.draft(cfg, store, job.key)
+    assert got["drafted"] and any("stories were left out" in w and "keep it under" in w for w in got["warnings"])
+
+
 def test_a_model_that_cant_run_is_a_warning_not_an_error(cfg, store, job, monkeypatch):
     def down(*a):
         raise chat.ChatUnavailable("the local model server isn't running")
