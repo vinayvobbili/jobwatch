@@ -326,24 +326,42 @@ _LISTING_SITES = ("ziprecruiter.com", "glassdoor.com", "simplyhired.com", "built
                   "lensa.com", "workatastartup.com", "ycombinator.com")
 
 
-def watch_offer(cfg: Config, job: Job, link: str | None) -> dict | None:
-    """What the page offers after a job was added from a link: to watch the company's board, using that link. None
-    when the link says nothing about a board (none given; LinkedIn, Indeed or a listing site's) or the company's
-    board is watched. entry: the board, when the link names it outright (a Greenhouse or Workday job link: the job
-    was read from it) so a click adds it; None when the board has to be found from the link first (a company's own
-    careers site). Never watches anything itself: boards join by suggestions.auto_watch's rule, or by the person's
-    click."""
+def watch_offer(cfg: Config, job: Job, link: str | None, declined: set[str] = frozenset(),
+                by_name: bool = True) -> dict | None:
+    """What the page offers after a job was added by hand: to watch the company's board, so its future roles come in
+    on their own. link: the job's link when it can lead to the board, "" when the board is looked for by the
+    company's name (no link given, or LinkedIn, Indeed or a listing site's). entry: the board, when the link names it
+    outright (a Greenhouse or Workday job link: the job was read from it) so a click adds it; None when it has to be
+    found first. None when the company's board is watched, or the person said no to watching it (`declined`, see
+    decline), or when the link can't lead to the board and by_name is off. Never watches anything itself: boards join
+    by suggestions.auto_watch's rule, or by the person's click."""
     from .alerts import UNREAD_SITES  # alerts imports this module
 
+    name = job.display_company
+    if not company_id(name) or company_id(name) in declined \
+            or any(watched(cfg.boards, name, e) for e in posted_on(job) or [""]):
+        return None
     link = (link or "").strip()
     host = urlparse(link if "//" in link else f"https://{link}").netloc.lower()
     if not link or not host or any(host == u or host.endswith(f".{u}") for u in (*UNREAD_SITES, *_LISTING_SITES)):
-        return None
-    name = job.display_company
-    if not company_id(name) or any(watched(cfg.boards, name, e) for e in posted_on(job) or [""]):
-        return None
+        return {"company": name, "link": "", "entry": None} if by_name else None
     found = sources.detect(link)
     return {"company": name, "link": link, "entry": f"{found[0]}:{found[1]}" if found else None}
+
+
+def decline(store: Store, name: str) -> str:
+    """The person said no to watching a company's board: it isn't offered again (watch_offer), nor suggested.
+    Returns the company's id."""
+    cid = company_id(name)
+    if cid:
+        store.note_company(cid, name)
+        store.dismiss_unwatched(cid)
+    return cid
+
+
+def declined(store: Store) -> set[str]:
+    """The companies whose boards the person said no to (decline), or stopped being suggested."""
+    return {r["company"] for r in store.unwatched(dismissed=True) if r["dismissed_at"]}
 
 
 def dismiss(store: Store, which: str) -> Suggestion:

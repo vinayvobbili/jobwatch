@@ -1794,6 +1794,22 @@ def add_board(path: Path, entry: str, name: str = "", careers: str = "",
 
 
 @_one_writer
+def keep_looking(path: Path, name: str) -> Config:
+    """Name a company on suggestions.watch_always: one whose board jobwatch couldn't find or can't read yet. Its jobs
+    are added by link or pasted text meanwhile, and each check looks for its board again (suggest.auto_watch), from
+    its name and from the links of the jobs added. Naming one that's there already changes nothing."""
+    name = " ".join(name.split())
+    if not name:
+        raise ConfigError("Say which company.")
+    raw = (yaml.safe_load(path.read_text()) or {}) if path.is_file() else {}
+    sug = dict(raw.get("suggestions") or {})
+    always = list(sug.get("watch_always") or [])
+    if any(str(n).casefold() == name.casefold() for n in always):
+        return load(path)
+    return save(path, {"suggestions": {**sug, "watch_always": [*always, name]}})
+
+
+@_one_writer
 def set_search_words(path: Path, entry: str, words: list[str]) -> Config:
     """Replace a watched board's search_words ([]: take them off); the rest of its entry is kept."""
     wanted = _board(entry, path, strict=False)

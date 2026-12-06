@@ -6,7 +6,9 @@ Each board is listed the way a check lists it, searched for the watchlist's titl
 big employer's board is asked for each title near each place the person named (on a source whose search matches the
 place too: PLACE_SEARCHED), a few pages at most. Its roles are judged by the watchlist's own filters (title, place,
 pay, age), the ones Today uses. A clinical title (nurse, therapist...) reads only the healthcare employers' boards;
-any other reads them all. A board already watched isn't read.
+any other reads them all. A board already watched isn't read. First come the employers near the places named, from
+the public registries whose employers hire for the titles (nearby.py: its plug-ins, hospitals.py the first), each
+one's board looked up as `jobwatch find` looks one up.
 
 With add, each board with a matching role joins the watchlist as it's found (add_board: the file rewritten, the old
 one kept as .bak), and the roles it listed are kept in the store, so Today shows them at once; the next check reads
@@ -15,8 +17,9 @@ their own company, which becomes a company to watch (suggest.py), and suggestion
 companies whose jobs keep coming in, there or from alert emails, are watched by its rules.
 
 What's sent anywhere is what a check sends: requests for public boards' job lists, with jobwatch's user agent and
-each source's own pace. Nothing about the person beyond the titles and places searched for. LinkedIn and Indeed are
-never read: alert emails (Settings → Alerts) are how their jobs come in.
+each source's own pace, and to a registry what its plug-in says (hospitals: the state's code). Nothing about the
+person beyond the titles and places searched for. LinkedIn and Indeed are never read: alert emails (Settings →
+Alerts) are how their jobs come in.
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
-from . import config, directory, sources, suggest
+from . import config, directory, nearby, sources, suggest
 from .config import Config
 from .directory import Listed
 from .filters import reject_reason, search_terms
@@ -137,7 +140,8 @@ def read_one(cfg: Config, item: Listed, get=None) -> Found:
 @dataclass
 class Progress:
     """How a run goes, for the page and the command: boards read of all, the companies with a matching role and those
-    roles, and the latest companies found."""
+    roles, and the latest companies found. First, the employers near the places named (nearby.py), each with its
+    board or why it has none."""
     total: int = 0
     done: int = 0
     companies: int = 0
@@ -148,11 +152,14 @@ class Progress:
     finished: bool = False
     skipped: int = 0           # left unread at the deadline
     listed: int = 0            # roles the boards read listed, matching or not
+    phase: str = ""            # "nearby" while the employers near the places are looked up, then "boards"
+    near: dict | None = None   # nearby.Nearby.to_dict(): the place, the employers, a note
 
     def to_dict(self) -> dict:
         return {"total": self.total, "done": self.done, "companies": self.companies, "matching": self.matching,
                 "watching": self.watching, "failed": self.failed, "found": self.found[-SHOWN:],
-                "finished": self.finished, "skipped": self.skipped, "listed": self.listed}
+                "finished": self.finished, "skipped": self.skipped, "listed": self.listed, "phase": self.phase,
+                "near": self.near}
 
 
 def _keep(cfg: Config, store: Store, f: Found) -> Config:
@@ -169,13 +176,48 @@ def _keep(cfg: Config, store: Store, f: Found) -> Config:
     return cfg
 
 
+def near_items(cfg: Config, p: Progress, progress: Callable[[Progress], None] | None = None,
+               probe=None, plugins=None) -> list[Listed]:
+    """The boards of the employers near the places named (nearby.py), for the run to read first; p.near says what
+    was found as each one is looked up. Nothing when no registry could be read (p.near's note says why)."""
+    p.phase = "nearby"
+    try:
+        found = nearby.look(cfg.filters.titles, cfg.filters.locations, cfg.cache, plugins)
+    except Exception as e:  # employers near you are a bonus: never the end of a run
+        found = nearby.Nearby(note=f"Couldn't look for employers near you just now ({type(e).__name__}).")
+    p.near = found.to_dict()
+    if progress:
+        progress(p)
+
+    def heard(_):
+        p.near = found.to_dict()
+        if progress:
+            progress(p)
+    if found.employers:
+        nearby.find_boards(found.employers, cfg.cache, plugins, probe=probe, heard=heard)
+        p.near = found.to_dict()
+    return nearby.listed(found.employers)
+
+
 def run(cfg: Config, store: Store, add: bool = False, progress: Callable[[Progress], None] | None = None,
-        get=None, items: list[Listed] | None = None, deadline: float = DEADLINE, by: str = "") -> list[Found]:
+        get=None, items: list[Listed] | None = None, deadline: float = DEADLINE, by: str = "",
+        near: bool = True, probe=None, plugins=None) -> list[Found]:
     """Read the picked boards (see picked), WORKERS at once, and with add keep each one with a matching role as it
     comes in (see the module's docstring). progress(Progress) hears after each board. Boards not started within
-    `deadline` seconds are skipped. Returns every board read, in the order they finished."""
+    `deadline` seconds are skipped. Returns every board read, in the order they finished.
+
+    With the starter directory (no `items`), the employers near the places named (nearby.py, its plug-ins or
+    `plugins`) are looked up first (near_items; `near` False skips them, `probe` looks up a board) and their boards
+    read before the directory's."""
+    p = Progress()
+    if items is None:
+        items = directory.load()
+        if near and nearby.wanted(cfg.filters.titles, cfg.filters.locations, plugins):
+            local = near_items(cfg, p, progress, probe, plugins)
+            seen = {i.board for i in local}
+            items = local + [i for i in items if i.board not in seen]
     todo = picked(cfg, items)
-    p = Progress(total=len(todo))
+    p.total, p.phase = len(todo), "boards"
     started, lock, out = time.monotonic(), threading.Lock(), []
 
     def one(item: Listed) -> Found | None:
@@ -240,8 +282,24 @@ def progress_line(p: Progress, seconds: float) -> str:
             + (f", {p.failed} couldn't be read" if p.failed else "") + ")" + (" (done)" if p.finished else ""))
 
 
-def text(found: list[Found], add: bool) -> str:
-    """The report: the boards with matching roles, most first, then a line on the rest."""
+def near_text(near: dict | None) -> list[str]:
+    """The employers near the places named, for the report: each with its board, or why it isn't read."""
+    if not near:
+        return []
+    found = near.get("employers") or []
+    head = (f"Employers near {near['place']}: {len(found)}, {sum(bool(e['board']) for e in found)} with a "
+            "board jobwatch reads" + (f" ({near['more']} more not looked up)" if near.get("more") else "")
+            if found else f"Employers near {near.get('place') or 'you'}: none found")
+    out = [head] + ([f"    {near['note']}"] if near.get("note") else [])
+    for e in found:
+        n = e["sites"]
+        out.append(f"    {e['name']} ({n} {e['unit']}{'' if n == 1 else 's'}): {e['board'] or e['why'] or 'looking'}")
+    return [*out, ""]
+
+
+def text(found: list[Found], add: bool, near: dict | None = None) -> str:
+    """The report: the employers near the places named (near: Progress.near), the boards with matching roles,
+    most first, then a line on the rest."""
     hits = sorted((f for f in found if f.matching), key=lambda f: -len(f.matching))
     out = []
     for f in hits:
@@ -255,4 +313,4 @@ def text(found: list[Found], add: bool) -> str:
             f"{_plural(sum(len(f.matching) for f in hits), 'matching job', 'matching jobs')}"
             + (f"; {len(failed)} couldn't be read" if failed else "")
             + ("" if add else "; `--add` watches them"))
-    return "\n".join([head, "", *out])
+    return "\n".join([*near_text(near), head, "", *out])

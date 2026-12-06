@@ -135,7 +135,7 @@ def test_a_job_added_from_the_companys_own_site_offers_to_find_its_board_from_th
     assert got["board_offer"] == {"company": "Globex Careers", "link": OWN_SITE_JOB, "entry": None}
 
 
-def test_no_offer_when_it_would_not_work_or_is_already_so(web, watchlist):
+def test_a_job_without_a_board_link_offers_a_look_by_name_never_for_a_watched_or_declined_company(web, watchlist):
     app = App(watchlist)
     cfg = config.load(watchlist)
     store = Store(cfg.state)
@@ -144,12 +144,37 @@ def test_no_offer_when_it_would_not_work_or_is_already_so(web, watchlist):
         watched = save_job(store, company="Initech", title="Field Engineer", status="queued", boards=cfg.boards)[0]
     finally:
         store.close()
+    # no link, or a listing site's: the board is looked for by the company's name
     for link in ("", None, "   ", "https://www.linkedin.com/jobs/view/4000000001/", "https://www.indeed.com/viewjob?jk=1",
                  "https://www.ziprecruiter.com/jobs/hooli-1", "https://jobs.theladders.com/job/1"):
-        assert suggest.watch_offer(cfg, job, link) is None
+        assert suggest.watch_offer(cfg, job, link) == {"company": "Hooli", "link": "", "entry": None}
+        assert suggest.watch_offer(cfg, job, link, by_name=False) is None
     assert suggest.watch_offer(cfg, watched, OWN_SITE_JOB) is None  # Initech's board is on the list
+    assert suggest.watch_offer(cfg, watched, "") is None
     assert suggest.watch_offer(cfg, job, OWN_SITE_JOB)["entry"] is None
-    assert "board_offer" not in app.post_add({"company": "Hooli", "title": "Staff Engineer", "status": "queued"})
+    got = app.post_add({"company": "Hooli", "title": "Staff Engineer", "status": "queued"})
+    assert got["board_offer"]["link"] == ""
+    # No thanks is remembered: the company isn't offered again
+    assert app.post_board_decline({"company": "Hooli"})["declined"]
+    assert "board_offer" not in app.post_add({"company": "Hooli", "title": "SRE", "status": "queued"})
+    assert "board_offer" not in app.post_add({"url": "https://hooli.example/careers/1", "company": "Hooli",
+                                               "title": "Data Engineer", "status": "queued"})
+
+
+def test_a_pasted_link_finds_its_board_and_an_unreadable_one_can_be_kept_to_add_jobs_by_link(server, web, watchlist):
+    umbrella_board(web)
+    status, hits = post(server, "/api/find", {"company": UMBRELLA_JOB})
+    assert status == 200 and [h["entry"] for h in hits] == ["greenhouse:umbrella"]
+    # a link that doesn't open: said in words, with a code the page offers to keep the company on
+    status, got = post(server, "/api/find", {"company": OWN_SITE_JOB})
+    assert status == 400 and got["code"] == "link_unreadable" and OWN_SITE_JOB not in got["error"]
+    boards = config.load(watchlist).boards
+    status, got = post(server, "/api/companies/keep", {"company": "Globex Careers"})
+    assert status == 200 and got["kept"] == ["Globex Careers"]
+    assert post(server, "/api/companies/keep", {"company": "globex careers"})[1]["kept"] == ["Globex Careers"]
+    assert config.load(watchlist).suggest.watch_always == ("Globex Careers",)
+    assert config.load(watchlist).boards == boards  # kept to look for, not watched: no board was added
+    assert post(server, "/api/companies/keep", {"company": " "})[0] == 400
 
 
 def test_a_link_given_to_a_job_added_by_hand_offers_the_board_too(web, watchlist):

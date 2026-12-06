@@ -3934,13 +3934,13 @@ CAREERS_TIMEOUT = 10  # seconds: a guessed host can be a parked domain that neve
 _DOMAIN = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}")
 
 
-def careers_hosts(company: str) -> list[str]:
+def careers_hosts(company: str, tlds: tuple[str, ...] = CAREERS_TLDS) -> list[str]:
     """Where a company's own site may be, to look for its careers page on: a name that is a domain ("acme.dev")
-    as it is, then the whole name at .com, .ai and .io."""
+    as it is, then the whole name at .com, .ai and .io (or `tlds`: a hospital's is often .org)."""
     name = company.strip().lower()
     words = re.findall(r"[a-z0-9]+", name)
     hosts = [name] if _DOMAIN.fullmatch(name) else []
-    hosts += [f"{''.join(words)}{tld}" for tld in CAREERS_TLDS] if words else []
+    hosts += [f"{''.join(words)}{tld}" for tld in tlds] if words else []
     return list(dict.fromkeys(hosts))
 
 
@@ -4084,14 +4084,35 @@ _LINK = re.compile(r"(?:https?://)?[\w-]+(?:\.[\w-]+)+/")
 _HREF = re.compile(r"https?://[\w.-]+\.[a-z]{2,}(?:/[^\s\"'<>\\]*)?", re.I)
 
 
-def boards_on_page(url: str, page=None) -> list[tuple[str, str]]:
+# Applicant tracking systems jobwatch doesn't read, by a host their job links are on: a careers page that links one
+# says why no board was found for that employer
+UNREAD_ATS = {"ultipro.com": "UKG", "ukg.net": "UKG", "dayforcehcm.com": "Dayforce", "paycomonline.net": "Paycom",
+              "brassring.com": "BrassRing", "csod.com": "Cornerstone", "applicantpro.com": "ApplicantPro",
+              "healthcaresource.com": "HealthcareSource", "silkroad.com": "SilkRoad", "pageuppeople.com": "PageUp",
+              "paylocity.com": "Paylocity", "workforcenow.adp.com": "ADP", "myjobs.adp.com": "ADP",
+              "applytojob.com": "JazzHR", "bamboohr.com": "BambooHR", "governmentjobs.com": "NEOGOV",
+              "usajobs.gov": "USAJOBS", "hirebridge.com": "Hirebridge", "paradox.ai": "Paradox",
+              "inforcloudsuite.com": "Infor", "cloud.infor.com": "Infor"}
+
+
+def unread_ats(links: list[str]) -> set[str]:
+    """The ATSs jobwatch doesn't read (UNREAD_ATS) that these links go to: {"UKG"}."""
+    hosts = {urlparse(link).netloc.lower() for link in links}
+    return {name for host in hosts for end, name in UNREAD_ATS.items() if host == end or host.endswith("." + end)}
+
+
+def boards_on_page(url: str, page=None, unread: set[str] | None = None) -> list[tuple[str, str]]:
     """The supported boards a web page links to: a company's careers page often hands off to its ATS
-    ("Open roles" → ats.rippling.com/acme/jobs, or a Greenhouse embed), under a board name nobody would guess."""
+    ("Open roles" → ats.rippling.com/acme/jobs, or a Greenhouse embed), under a board name nobody would guess.
+    `unread`, when given, gets the ATSs jobwatch doesn't read that the page links to (see unread_ats)."""
     text = html.unescape((page or get_text)(url if "//" in url else f"https://{url}")).replace("\\/", "/")  # JSON
     found: list[tuple[str, str]] = []
-    for link in _HREF.findall(text):
+    links = _HREF.findall(text)
+    for link in links:
         if (board := detect(link)) and board not in found:
             found.append(board)
+    if unread is not None:
+        unread |= unread_ats(links)
     return found
 
 
@@ -4138,7 +4159,8 @@ def another_companys(company: str, source: str, jobs: list[Job]) -> bool:
 
 
 def probe(company: str, get=None, page=None, limited: set[str] | None = None,
-          untested: set[str] | None = None) -> list[tuple[str, str, list[Job]]]:
+          untested: set[str] | None = None, unread: set[str] | None = None,
+          tlds: tuple[str, ...] = CAREERS_TLDS) -> list[tuple[str, str, list[Job]]]:
     """Find a company's boards by trying likely board names on every source: (source, board, open roles).
     A link to the company's own careers page is read for links to a board instead (`page` fetches it). With no board
     under its name, the company's own careers page is looked for (see careers_hosts) and read for links to a board;
@@ -4147,7 +4169,9 @@ def probe(company: str, get=None, page=None, limited: set[str] | None = None,
     `limited`, when given, gets the sources that said "slow down" to a guess, and a source already in it isn't asked:
     share one set across a list of companies, since every further guess at a source that said slow down keeps it
     saying so. `untested`, when given, gets the sources this company's guesses got no answer from (they said slow
-    down, or were asked too often already): "no board found" isn't a no there (see untested_note).
+    down, or were asked too often already): "no board found" isn't a no there (see untested_note). `unread`, when
+    given, gets the ATSs jobwatch doesn't read that the company's careers page links to (see unread_ats); `tlds` are
+    the endings its own site is looked for at (see careers_hosts).
 
     A guessed name can belong to a different company: a board that names another as its owner is left out (see
     another_companys), but not every board says, so check a role or two before adding one. Roles on
@@ -4244,7 +4268,7 @@ def probe(company: str, get=None, page=None, limited: set[str] | None = None,
         return hits
     # a test hands one fake web for boards and pages alike
     read = page or get or (lambda url: get_text(url, CAREERS_TIMEOUT))
-    hits, linked = _careers_boards(company, read, guess)
+    hits, linked = _careers_boards(company, read, guess, unread, tlds)
     if hits or "workable" in linked:
         return hits
     if hits := _careers_sitemap(company, read):
@@ -4268,12 +4292,14 @@ def _careers_sitemap(company: str, read) -> list[tuple[str, str, list[Job]]]:
     return []
 
 
-def _careers_boards(company: str, read, guess) -> tuple[list[tuple[str, str, list[Job]]], set[str]]:
+def _careers_boards(company: str, read, guess, unread: set[str] | None = None,
+                    tlds: tuple[str, ...] = CAREERS_TLDS) -> tuple[list[tuple[str, str, list[Job]]], set[str]]:
     """The boards with open roles that the company's own careers page links to (see careers_hosts): the first
     page, /careers or /jobs, that links one, where robots.txt allows reading it. `read` fetches a page; `guess`
-    reads a board. Also the sources of every board those pages linked, open roles or none."""
+    reads a board. Also the sources of every board those pages linked, open roles or none. `unread` gets the ATSs
+    jobwatch doesn't read that they link to."""
     linked: set[str] = set()
-    for host in careers_hosts(company):
+    for host in careers_hosts(company, tlds):
         try:
             allows = _site_robots(host, read)[1]
         except SourceError:  # no site there; or its robots.txt can't be read, which allows nothing
@@ -4283,7 +4309,7 @@ def _careers_boards(company: str, read, guess) -> tuple[list[tuple[str, str, lis
             if not allows(url):
                 continue
             try:
-                boards = [(s, b) for s, b in boards_on_page(url, read) if not SOURCES[s].many_companies
+                boards = [(s, b) for s, b in boards_on_page(url, read, unread) if not SOURCES[s].many_companies
                           and s not in ("google", "amazon")]  # a link to a big employer's jobs isn't theirs
             except SourceError:
                 continue

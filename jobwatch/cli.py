@@ -8,6 +8,7 @@ import json
 import mimetypes
 import os
 import re
+import shlex
 import signal
 import sys
 import tempfile
@@ -78,6 +79,7 @@ from . import (
     mock,
     morning,
     mygreenhouse,
+    nearby,
     notes,
     offices,
     origin,
@@ -314,12 +316,38 @@ def cmd_directory(args):
 def cmd_discover(args, cfg, store):
     """`discover`: find companies hiring for the watchlist's titles and places, with nothing named (see
     discover.py)."""
-    started = time.monotonic()
+    started, last = time.monotonic(), {}
 
     def said(p: discover.Progress):
+        last["near"] = p.near
+        if p.phase == "nearby":
+            found = (p.near or {}).get("employers") or []
+            looked = sum(bool(e["board"] or e["why"]) for e in found)
+            print(f"{time.monotonic() - started:.0f}s: employers near you looked up: {looked} of {len(found)}",
+                  file=sys.stderr, flush=True)
+            return
         print(discover.progress_line(p, time.monotonic() - started), file=sys.stderr, flush=True)
-    result = discover.run(cfg, store, add=args.add, progress=said)
-    print(discover.text(result, args.add))
+    result = discover.run(cfg, store, add=args.add, progress=said, near=not args.no_nearby)
+    print(discover.text(result, args.add, last.get("near")))
+
+
+def cmd_nearby(args, cfg, store):
+    """`nearby`: the employers near the watchlist's places, or --place, from the public registries whose employers
+    hire for its titles (see nearby.py); --boards looks up each one's job board."""
+    near = nearby.look(cfg.filters.titles, args.place or cfg.filters.locations, cfg.cache)
+    if near.note:
+        print(near.note)
+    if not near.employers:
+        if not near.note:
+            print("No employers near you for these titles: name a town and state (jobwatch nearby --place "
+                  "\"Millbrook, OH\"); for now the registries jobwatch reads are hospitals, for clinical titles.")
+        return
+    print(f"Employers near {near.place}" + (f" ({near.more} more past the nearest {nearby.MOST})" if near.more else ""))
+    if args.boards:
+        nearby.find_boards(near.employers, cfg.cache, heard=lambda e: print(nearby.line(e), flush=True))
+    else:
+        for e in near.employers:
+            print(nearby.line(e))
 
 
 def cmd_find(args):
@@ -1754,6 +1782,10 @@ def cmd_add(args, cfg, store):
     print(f"{job.key}: {args.status}" + (f" ({job.display_company}, {job.title}; {how})" if how else ""))
     if same := dupes.check(store, job.key):
         print(f"  Check: {same.line}")
+    if offer := suggest.watch_offer(cfg, job, link, suggest.declined(store)):
+        name = shlex.quote(offer["company"])
+        print(f"  Watch {offer['company']} for new roles? jobwatch suggest --add {name} "
+              f"(or --dismiss {name}, and it isn't asked again)")
 
 
 def cmd_dupes(args, cfg, store):
@@ -3833,7 +3865,18 @@ def build_parser() -> argparse.ArgumentParser:
                        "jobs; --add watches them")
     p.add_argument("--add", action="store_true", help="watch the boards with a matching job, keep the jobs found, "
                    "and turn on suggestions.auto_watch (the watchlist is rewritten, the old one kept as .bak)")
+    p.add_argument("--no-nearby", action="store_true", help="skip the employers near your places (see `jobwatch "
+                   "nearby`)")
     p.set_defaults(func=cmd_discover)
+
+    p = sub.add_parser("nearby", help="employers near your places that hire for your titles, from public registries "
+                       "(hospitals and health systems, from Medicare's hospital list, for clinical titles); discover "
+                       "reads their boards first")
+    p.add_argument("--place", action="append", metavar="PLACE", help="look near this place instead (\"Millbrook, "
+                   "OH\", or a state); give it more than once for more places")
+    p.add_argument("--boards", action="store_true", help="look up each employer's job board, as `find` does, and say "
+                   "which have none jobwatch reads and why (kept in the cache for a month)")
+    p.set_defaults(func=cmd_nearby)
 
     p = sub.add_parser("scan", help="check a list of companies (a post naming who's hiring, an investor's "
                        "portfolio) against your filters: each one's board, its jobs that pass, and with --add, "

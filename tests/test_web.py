@@ -269,7 +269,8 @@ def test_track_applications(app, web):
     added = app.post_add({"company": "Umbrella", "title": "Principal Engineer", "applied_at": applied,
                           "next_step": "check in with the recruiter", "follow_up": "2000-01-01"})
     assert added == {"key": "manual:umbrella:principal-engineer", "company": "Umbrella",
-                     "title": "Principal Engineer", "read": False}
+                     "title": "Principal Engineer", "read": False,
+                     "board_offer": {"company": "Umbrella", "link": "", "entry": None}}  # looked for by its name
     app.post_track({"key": "c1", "status": "interviewing", "note": "panel next week", "follow_up": ""})
     d = app.get_applications({})
     rows = {a["key"]: a for a in d["applications"]}

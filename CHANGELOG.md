@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- New: **employers near you.** The first run's Where to look step, `jobwatch discover` and the new `jobwatch nearby`
+  look up employers near your places from public lists, starting with Medicare's list of hospitals. Each is a chip
+  with the board it resolved to, or the reason jobwatch can't read it yet. A new list is a small plug-in
+  (`jobwatch/nearby.py`).
+- New: **Add one yourself.** The Where to look step and Settings take a careers link or a name. A company whose board
+  can't be read can be kept, link only, and jobwatch keeps looking for its board.
+- New: **Watch {company} for new roles?** after you add a job by hand, found from its link or the company's name.
+  No thanks is remembered.
+- Fixed: a pasted link that doesn't open now says so in words when looking for a board, instead of showing the link.
 - New: **the rehearse page has an interviewer.** An original character sits beside the questions: asking while the
   question is up, listening while you answer, nodding when you're done. Pick a **Mood** in the options: Stern
   (Director Imara Vale, the default), Jovial, Warm, Skeptical or Calm, each with its own face and lines. **Show the

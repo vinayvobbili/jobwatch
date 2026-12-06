@@ -734,9 +734,12 @@ def add_application(
         store.track(job.key, next_step=next_step, follow_up=follow_up)
         reminders.refresh(cfg, store, [job.key])
         same = dupes.check(store, job.key)
+        offer = suggest.watch_offer(cfg, job, url, suggest.declined(store))
         return f"{job.key}: {status} ({job.display_company}, {job.title}; " \
                f"{'read from the link' if read else 'text given' if text.strip() else 'title only'})" + \
-               (f". Check: {same.line}" if same else "")
+               (f". Check: {same.line}" if same else "") + \
+               (f". Its board isn't watched: ask the person whether to watch {offer['company']} for new roles "
+                "(find_board, then add_board)" if offer else "")
     finally:
         store.close()
 

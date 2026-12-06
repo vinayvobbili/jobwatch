@@ -76,17 +76,18 @@ GENERIC = {"careers", "career", "jobs", "job", "apply", "join", "joinus", "work"
 
 
 def resolve_one(item: Listed, probe=sources.probe, limited: set[str] | None = None,
-                taken: set[str] = frozenset()) -> str:
+                taken: set[str] = frozenset(), keep=None) -> str:
     """The board for a company with none yet: of what its careers page (`look`) or its name finds, the one listing
     the most open roles that doesn't name another company as its owner, isn't named by a generic word (GENERIC) and
-    isn't another listed company's (`taken`). "" when none is found."""
+    isn't another listed company's (`taken`); with `keep(source, board, roles)`, one it passes (a hospital's board is
+    named for it and lists clinical roles). "" when none is found."""
     try:
         hits = probe(item.look or item.name, limited=limited)
     except sources.SourceError:
         return ""
     hits = [(s, b, jobs) for s, b, jobs in hits if jobs and not sources.SOURCES[s].many_companies
             and not sources.another_companys(item.name, s, jobs) and f"{s}:{b}" not in taken
-            and b.split("/", 1)[0].lower() not in GENERIC]
+            and b.split("/", 1)[0].lower() not in GENERIC and (keep is None or keep(s, b, jobs))]
     return max(((f"{s}:{b}", len(jobs)) for s, b, jobs in hits), key=lambda h: h[1], default=("", 0))[0]
 
 

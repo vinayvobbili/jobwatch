@@ -466,6 +466,34 @@ What it reads and what it doesn't:
 - Coverage is best for tech and for large employers. A small local employer (a clinic, a school district, a city)
   comes in through alert emails, or name it yourself.
 
+### Employers near you
+
+Before the directory, the run looks up employers near the places you named, from public lists of local employers.
+Each one is a chip in the **Where to look** step: tap to watch it or stop. Those jobwatch can't read are listed with
+the reason, in plain words. `jobwatch nearby` shows the same list (`--boards` looks up each board), and
+`jobwatch discover --no-nearby` skips it.
+
+- The first list is Medicare's public list of hospitals (data.cms.gov), for clinical titles. It's read once a month
+  per state and kept in the cache. Hospitals are grouped into health systems by name.
+- A town with no hospital on the list gets the state's largest systems, said as such.
+- Offline, an older copy is used, with its date; with none, it says so and the run goes on.
+- Recall is modest: a board is found from the employer's name only, and many health systems use Workday sites whose
+  address the name doesn't give, or a system jobwatch can't read yet (UKG, Infor and others).
+
+**Add one yourself**, beside the chips (and in Settings → Companies you watch), takes a careers link or a name. A board
+found is watched. A company whose board can't be found or read can be kept, link only: its jobs are added with a link
+or pasted text, and each check looks for its board again (`suggestions.watch_always`).
+
+A new list is a small plug-in in `jobwatch/nearby.py`: a class with `name`, `tlds`, `wanted(titles)`,
+`find(places, cache)` and `keep(name, source, board, roles)`, added to `sources_list()`. The board finder does the
+rest. `tests/test_nearby.py` shows the contract with a made-up schools list.
+
+### After you add a job
+
+When you add a job by hand (a link or pasted text), jobwatch offers **Watch {company} for new roles?** once. It finds
+the board from the job's link or the company's name. **No thanks** is remembered. A company already watched, or a job
+from a watched board, gets no offer. `jobwatch add` prints the same offer as a command.
+
 The directory is a list of public careers boards only:
 
 - `jobwatch directory` lists it.

@@ -3131,6 +3131,27 @@ main:has(.empty.lively) .pip-head .pip-spot * { animation-play-state: paused; }
 .ob-co .mono { width: 28px; height: 28px; font-size: 11px; border-radius: 50%; }
 .ob-co-n { min-width: 22px; padding: 1px 7px; border-radius: 999px; text-align: center; font-size: 11px; font-weight: 800;
   font-variant-numeric: tabular-nums; color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+/* Employers near you (onboardWhere): each employer a chip to tap, watched (filled, ticked) or not; how many sites it
+   has after its name; the ones jobwatch can't read grouped in one quiet list under them. A company kept to add jobs
+   by link (link only) is a chip with a dashed edge. */
+.ob-nears { display: flex; flex-wrap: wrap; gap: 8px; }
+.ob-nears:empty { display: none; }
+button.ob-co.ob-near { font: inherit; font-size: 13.5px; font-weight: 600; color: var(--text); cursor: pointer;
+  background: var(--gloss-sheen-panel), var(--panel-solid); transition: border-color .2s, background-color .2s, translate .2s; }
+button.ob-near:hover { translate: 0 -1px; border-color: color-mix(in srgb, var(--ac) 55%, var(--line)); }
+button.ob-near:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+button.ob-near[aria-pressed="true"] { border-color: color-mix(in srgb, var(--good) 60%, var(--line));
+  background: var(--gloss-sheen-panel), color-mix(in srgb, var(--good) 11%, var(--panel-solid)); }
+.ob-near-n { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 12px; font-weight: 700;
+  font-variant-numeric: tabular-nums; }
+.ob-near-mark { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--panel-solid);
+  background: var(--good); }
+.ob-near-mark.off { color: var(--muted); background: none; border: 1.5px dashed color-mix(in srgb, var(--muted) 60%, transparent); }
+.ob-near .busy-spin { color: var(--ac); }
+.ob-near-rest { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.ob-near-rest b { color: var(--text); font-weight: 600; }
+.ob-co.ob-linkonly { border-style: dashed; }
+@media (prefers-reduced-motion: reduce) { button.ob-near:hover { translate: none; } }
 /* Where to look (discoverLive): what it's doing and the seconds, a bar of the boards read, three counts, the companies as
    they're found and a job-hunt tip while it looks. The counts and seconds never move anything: tabular, a set width. */
 .ob-find { display: grid; gap: 14px; min-width: 0; }
@@ -8423,10 +8444,7 @@ function postingControls(job, done) {
       }
       if (!r.board_offer) return void setTimeout(() => finish(r), SAVED_SHOWN_MS);
       // The link names the company's unwatched board: offer to watch it here, and change the card when they're done
-      const o = r.board_offer;
-      fill(offerBox, h("div", { class: "small muted" }, `${o.company}'s board isn't on your watchlist, so new roles there aren't checked.`),
-        boardWatch(o.company, { label: `Watch ${o.company}'s board`, link: o.link, entry: o.entry || "" }),
-        h("div", {}, h("button", { class: "btn", onclick: () => finish(r) }, "Done")));
+      fill(offerBox, ...watchOffer(r.board_offer, () => finish(r)));
     } catch (e) {
       POSTING_HELD.delete(job.key);
       stop();
@@ -13495,7 +13513,8 @@ function workLocations(how, places) {
 // companies as they come in, and a job-hunt tip that changes every 10 seconds. The run is the server's: leaving the page
 // leaves it going, and coming back shows it where it is. start: begin a run when none has been made (the step's first
 // visit); else one that isn't running shows only once it has a result. back: a way to the titles, when there are none.
-// on.found(n, latest) hears each time the count of companies grows; on.done(state) once, at the end.
+// on.found(n, latest) hears each time the count of companies grows; on.done(state) once, at the end; on.near(near,
+// looking) the health systems near the places named (a clinical title's run), while they're looked up and after.
 const DISCOVER_POLL_MS = 1500, DISCOVER_SHOWN = 12;
 function discoverLive({ start = true, back = null, on = {} } = {}) {
   const status = h("div", { class: "ob-find-top", role: "status" });
@@ -13529,9 +13548,14 @@ function discoverLive({ start = true, back = null, on = {} } = {}) {
     fill(found, p.found.slice(-DISCOVER_SHOWN).map(f => h("span", { class: "ob-co", title: `${plural(f.jobs, "matching job")}` },
       monogram(f.company), f.company, h("span", { class: "ob-co-n" }, String(f.jobs)))),
       p.companies > Math.min(p.found.length, DISCOVER_SHOWN) ? h("span", { class: "ob-find-more" }, `and ${p.companies - Math.min(p.found.length, DISCOVER_SHOWN)} more`) : null);
+    if (p.near) on.near?.(p.near, p.phase === "nearby" && st.running);
     if (st.running) {
-      if (!busy) {
-        busy = busyNote("Looking for companies hiring for your titles…", { since: Date.now() - (st.seconds || 0) * 1000, onTick: rotate });
+      // the first part: the employers near the places named (nearby.py), from the registries for these titles
+      const doing = p.phase === "nearby" ? `Looking up employers near ${p.near?.place || "you"}…` : "Looking for companies hiring for your titles…";
+      if (!busy || busy.doing !== doing) {
+        busy?.stop();
+        busy = busyNote(doing, { since: Date.now() - (st.seconds || 0) * 1000, onTick: rotate });
+        busy.doing = doing;
         fill(status, busy);
         tip.hidden = false;
       }
@@ -13588,16 +13612,92 @@ function discoverLive({ start = true, back = null, on = {} } = {}) {
   return el;
 }
 
+// Employers near you (nearby.py's registries, such as Medicare's list of hospitals, through discoverLive's on.near):
+// the employers near the places named, for the titles given, each a chip to tap. One whose board has a matching job is
+// watched already (filled, ticked); a tap stops watching it, with Undo, and a tap on one not watched watches it. Those
+// jobwatch can't read (no board found, a system it doesn't read, USAJOBS) are grouped in one quiet list, each with why:
+// nothing to tap there. show(near, looking) draws what the run says; redraw() after the watchlist changes. onChange
+// hears each tap's change. extra: what goes at the card's foot (the "Add one yourself" box).
+function employersNear(pal, onChange, extra = null) {
+  const note = h("p", { class: "ob-note" }), chips = h("div", { class: "ob-nears", "aria-label": "Employers near you" });
+  const rest = h("ul", { class: "ob-near-rest" }), err = h("p", { class: "error small", role: "alert", hidden: true });
+  const restWrap = h("div", { class: "ob-sub" }, h("span", { class: "ob-sub-label" }, icon("info", 13), "Can't read these yet"), rest);
+  const card = obCard(pal, { ic: "building", ac: "var(--tip-rose)", span: true, label: "Near you", title: "Employers near you",
+    why: "From public lists of local employers (such as Medicare's list of hospitals), for the titles you gave. jobwatch " +
+      "looks up each one's job board and watches the ones with jobs for your titles. Tap one to watch it or stop." },
+    h("div", { class: "ob-stack" }, note, chips, restWrap, err, extra), null);
+  const empty = h("p", { class: "ob-note" }, "No public list of employers near you covers these titles yet. Add any you know below.");
+  card.querySelector(".ob-stack").prepend(empty);
+  let near = null, looking = false, greeted = false;
+  const parts = b => { const i = b.indexOf(":"); return [b.slice(0, i), b.slice(i + 1)]; };
+  const sites = s => plural(s.sites, s.unit || "site");
+  const watched = s => { const [source, board] = parts(s.board); return settings.companies.some(c => c.source === source && c.board === board); };
+  const toggle = async (s, on) => {
+    const [source, board] = parts(s.board);
+    err.hidden = true;
+    try {
+      const keep = settings.companies.filter(c => !(c.source === source && c.board === board)).map(c => ({ ...c }));
+      await api("/api/settings", { companies: on ? [...keep, { source, board, name: s.name }] : keep });
+      settings = await api("/api/settings");
+      draw(); onChange?.();
+      if (on) pal.say(`Watching ${s.name} too.`, "cheering");
+      else toast(`Stopped watching ${s.name}.`, () => toggle(s, true));
+    } catch (e) { err.textContent = e.message; err.hidden = false; }
+  };
+  const chip = s => {
+    const on = watched(s);
+    return h("button", { class: "ob-co ob-near", type: "button", "aria-pressed": String(on),
+      title: on ? `Watching ${s.name} (${s.board}): tap to stop` : `Not watched yet (no jobs for your titles there today): tap to watch ${s.name}`,
+      onclick: () => toggle(s, !on) },
+      monogram(s.name), s.name, h("span", { class: "ob-near-n" }, sites(s)),
+      h("span", { class: "ob-near-mark" + (on ? "" : " off"), "aria-hidden": "true" }, on ? icon("check", 11) : null));
+  };
+  const lookingChip = s => h("span", { class: "ob-co ob-near", title: "Looking up its job board…" },
+    monogram(s.name), s.name, h("span", { class: "ob-near-n" }, sites(s)),
+    h("span", { class: "busy-spin", "aria-hidden": "true" }));
+  const draw = () => {
+    const all = near?.employers || [];
+    empty.hidden = !!(all.length || near?.note || looking);
+    card.querySelector("h3").textContent = near?.place ? `Employers near ${near.place}` : "Employers near you";
+    note.textContent = near?.note || "";
+    note.hidden = !near?.note;
+    fill(chips, ...all.filter(s => s.board).map(chip),
+      ...(looking ? all.filter(s => !s.board && !s.why).map(lookingChip) : []),
+      near?.more ? h("span", { class: "ob-find-more" }, `and ${near.more} more further out`) : null);
+    const out = all.filter(s => !s.board && s.why);
+    fill(rest, ...out.map(s => h("li", {}, h("b", {}, s.name), ` (${sites(s)}): ${s.why}`)));
+    restWrap.hidden = !out.length;
+  };
+  draw();
+  return {
+    card,
+    redraw: draw,
+    show: (n, isLooking) => {
+      near = n; looking = isLooking;
+      if (!greeted && (n.employers || []).length) {
+        greeted = true;
+        pal.say(`${plural(n.employers.length, "employer")} near you. Let's see who's hiring.`, "hopeful");
+      }
+      draw();
+    },
+  };
+}
+
 // Step 3: where to look. jobwatch finds the companies itself (discoverLive, discover.py): the look starts as the step
 // opens and shows as it goes, and never holds the person up (it carries on when they move on; Today fills as companies
-// are found). The words say what it reads and what it can't, and how the rest comes in (alert emails). A company of
-// their own is a small extra, and none at all is fine.
+// are found). The words say what it reads and what it can't, and how the rest comes in (alert emails). Employers near
+// the person (employersNear) come as chips, and "Add one yourself" takes a careers link or a name: a board found is
+// watched, and one jobwatch can't read can be kept, link only. None at all is fine.
 function onboardWhere(ctx) {
   const pal = obPal(2), watching = h("div", { class: "ob-watching" });
   const mine = () => settings.companies.filter(c => !["hn", "vc"].includes(c.source));
+  const kept = () => (settings.suggestions || {}).watch_always || [];
   const drawWatching = () => {
     const n = settings.companies.length;
-    fill(watching, mine().length ? mine().map(c => h("span", { class: "ob-co" }, monogram(c.name || c.board), c.name || c.board))
+    fill(watching, mine().length || kept().length
+      ? [...mine().map(c => h("span", { class: "ob-co", title: `${c.source}:${c.board}` }, monogram(c.name || c.board), c.name || c.board)),
+        ...kept().map(name => h("span", { class: "ob-co ob-linkonly", title: "Link only: add its jobs with a link or the pasted text. jobwatch keeps looking for its board." },
+          monogram(name), name, h("span", { class: "ob-near-n" }, "link only")))]
       : h("p", { class: "ob-note" }, "None named. That's fine: jobwatch finds them for you."));
     pal.tally(n ? `Watching ${plural(n, "board")}` : "");
   };
@@ -13606,8 +13706,9 @@ function onboardWhere(ctx) {
   const live = discoverLive({ back: ctx.back, on: {
     found: (n, latest) => {
       pal.say(n === 1 ? `Found one: ${latest.company}!` : `${n} companies so far. ${latest.company} too!`, "cheering");
-      api("/api/settings").then(s => { settings = s; drawWatching(); }).catch(() => {});
+      api("/api/settings").then(s => { settings = s; drawWatching(); nearby.redraw(); }).catch(() => {});
     },
+    near: (n, looking) => nearby.show(n, looking),  // (nearby is made below, with the box it holds; the run answers later)
     done: st => pal.say(st.progress.companies ? "All done. They're on Today." : "Nothing yet. Alerts can fill the gaps.",
       st.progress.companies ? "cheering" : "hopeful"),
   } });
@@ -13618,11 +13719,20 @@ function onboardWhere(ctx) {
         { source: hit.source, board: hit.board, name: hit.name || typed }] });
       settings = await api("/api/settings");
       added(hit.name || typed);
+    },
+    async name => {
+      await api("/api/companies/keep", { company: name });
+      settings = await api("/api/settings");
+      drawWatching();
+      pal.say(`Kept ${name}. Add its jobs by link, and I'll keep looking for its board.`, "hopeful");
     });
   const dream = h("details", { class: "ob-open" },
-    h("summary", {}, icon("plus", 14), h("span", { class: "when-shut" }, "Add a company"), h("span", { class: "when-open" }, "Done adding")),
-    h("div", { class: "ob-stack" }, h("div", { class: "row find" }, h("div", { style: "flex:1" }, finder.input), finder.button),
+    h("summary", {}, icon("plus", 14), h("span", { class: "when-shut" }, "Add one yourself"), h("span", { class: "when-open" }, "Done adding")),
+    h("div", { class: "ob-stack" },
+      h("p", { class: "ob-note" }, "Paste a link to a careers page or a job, or type the employer's name."),
+      h("div", { class: "row find" }, h("div", { style: "flex:1" }, finder.input), finder.button),
       finder.out, h("span", { class: "ob-sub-label" }, icon("building", 13), "Named by you"), watching));
+  const nearby = employersNear(pal, drawWatching, dream);
   return h("div", { class: "card" },
     obIntro("Where should jobwatch look?", "Leave it to jobwatch: it finds companies hiring for your titles and places, " +
       "and keeps watching them. Go on whenever you like; it carries on."),
@@ -13631,12 +13741,11 @@ function onboardWhere(ctx) {
         why: "It reads public job boards, large employers' careers pages and investors' portfolio boards, for your " +
           "titles and places. It never reads LinkedIn or Indeed, and nothing about you is sent beyond those searches." },
         h("div", { class: "ob-stack" }, live, h("div", { class: "row" }, again)), null),
-      obCard(pal, { ic: "inbox", ac: "var(--tip-sky)", label: "Next step", title: "The rest come by email",
+      nearby.card,
+      obCard(pal, { ic: "inbox", ac: "var(--tip-sky)", span: true, label: "Next step", title: "The rest come by email",
         why: "Jobs posted only on LinkedIn or Indeed reach jobwatch through your job-alert emails, and their companies " +
           "are watched too." },
-        h("p", { class: "ob-note" }, "The next step sets that up, or Settings → Alerts & skills any time."), null),
-      obCard(pal, { ic: "heart", ac: "var(--tip-rose)", title: "A company you'd love to join?",
-        why: "Optional. Name one and it's watched too, whatever it's hiring for today." }, dream, null)),
+        h("p", { class: "ob-note" }, "The next step sets that up, or Settings → Alerts & skills any time."), null)),
     onboardActions(ctx, async () => {}, pal));  // nothing to save: what's found, or named, is saved as it comes
 }
 
@@ -15932,12 +16041,8 @@ function addForm(d) {
       const said = `${queued ? "📌 Queued" : "🎉 Added"} ${r.company}: ${r.title}${r.read ? " (read from the link)" : ""}`;
       toast(said);
       if (!r.board_offer) return render();
-      // Its company's board isn't watched, and the link just given points at it: offer to watch it, here, until Done
-      const o = r.board_offer;
-      fill(card, h("h3", {}, said),
-        h("p", { class: "small muted" }, `${o.company}'s board isn't on your watchlist, so new roles there aren't checked. Watch it to catch new roles, and a repost of this one.`),
-        boardWatch(o.company, { label: `Watch ${o.company}'s board`, link: o.link, entry: o.entry || "" }),
-        h("div", { class: "row actions" }, h("button", { class: "btn primary", onclick: () => render() }, "Done")));
+      // Its company's board isn't watched: offer to watch it, here, until Done or No thanks
+      fill(card, h("h3", {}, said), ...watchOffer(r.board_offer, () => render()));
     } catch (e) { msg.textContent = e.message; add.disabled = false; }
   };
   const card = h("div", { class: "card" },
@@ -16245,13 +16350,51 @@ function boardWatch(company, { label = "Watch its board", title = "", ghost = fa
   return root;
 }
 
+// After a job was added by hand: "Watch {company} for new roles?" (o: the board_offer the server sent, see
+// suggest.watch_offer). One button finds the board from the job's link, or by the company's name, and watches it; No
+// thanks remembers the answer, so the company isn't offered again. done(): close the offer.
+function watchOffer(o, done) {
+  const no = h("button", { class: "btn ghost" }, "No thanks");
+  no.onclick = async () => {
+    no.disabled = true;
+    try { await api("/api/boards/decline", { company: o.company }); } catch { /* asked again next time: no harm */ }
+    done();
+  };
+  return [h("p", {}, h("b", {}, `Watch ${o.company} for new roles?`), " ",
+      h("span", { class: "small muted" }, "jobwatch would check its job board with yours, so its next openings, and a repost of this one, come in on their own.")),
+    boardWatch(o.company, { label: "Watch for new roles", link: o.link, entry: o.entry || "" }),
+    h("div", { class: "row actions" }, no, h("button", { class: "btn primary", onclick: () => done() }, "Done"))];
+}
+
 // Looking up a company's board by name or job link (/api/find), with an Add button on each board found. has(hit):
 // already added; add(hit, typed): add it (may be async; if it throws, the error shows in place of the button).
-// {input, button, out} for the caller to lay out.
-function companyFinder(has, add) {
-  const input = h("input", { type: "text", placeholder: "Company name, or paste a link to one of their jobs" });
+// keep(name), when given: on a miss, the company can be kept anyway, its jobs added by link or pasted text while jobwatch
+// keeps looking for its board (config.keep_looking). {input, button, out} for the caller to lay out.
+function companyFinder(has, add, keep = null) {
+  const input = h("input", { type: "text", placeholder: "Company name, or paste a link to its careers page or a job" });
   const out = h("div", {});
   const button = h("button", { class: "btn" }, "Find");
+  // a miss: what couldn't be read, in words, and the offer to keep the company as link-only
+  const missed = said => {
+    if (!keep) return [h("div", { class: "muted small" }, said)];
+    const typed = input.value.trim();
+    let guess = typed;
+    try { if (/^https?:\/\//.test(typed)) guess = new URL(typed).hostname.replace(/^(www|careers|jobs)\./, "").split(".")[0]; } catch { /* as typed */ }
+    const name = h("input", { type: "text", "aria-label": "Company name", placeholder: "Company name" });
+    name.value = /[:/]/.test(guess) ? "" : guess.replace(/^./, c => c.toUpperCase());
+    const go = h("button", { class: "btn" }, "Keep it, link only");
+    const err = h("div", { class: "error small", role: "alert", hidden: true });
+    go.onclick = async () => {
+      if (!name.value.trim()) { name.focus(); return; }
+      go.disabled = true; err.hidden = true;
+      try {
+        await keep(name.value.trim());
+        out.replaceChildren(h("div", { class: "muted small", role: "status" }, `Kept ${name.value.trim()}. Add its jobs with “Add a job” (a link or the pasted text), and jobwatch keeps looking for a board it can read.`));
+      } catch (e) { go.disabled = false; err.textContent = e.message; err.hidden = false; }
+    };
+    return [h("div", { class: "muted small" }, said),
+      h("div", { class: "row find" }, h("div", { style: "flex:1" }, name), go), err];
+  };
   const find = async () => {
     button.disabled = true; out.replaceChildren(h("div", { class: "muted small" }, busyNote("Looking…")));
     try {
@@ -16269,9 +16412,11 @@ function companyFinder(has, add) {
               try { await add(hit, /[:/]/.test(typed) ? "" : typed); b.replaceWith(h("span", { class: "muted small" }, "added")); }
               catch (err) { b.disabled = false; b.replaceWith(h("span", { class: "error small" }, err.message)); }
             } }, "Add")))
-        : [h("div", { class: "muted small" }, "No Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Rippling, SmartRecruiters, Avature, iCIMS, Jobvite, Taleo, Gem or Recruitee board found, nor one linked from their own careers page. Try a link to their " +
-            "careers page or one of their job postings. Some companies use other systems that jobwatch can't read yet.")]));
-    } catch (e) { out.replaceChildren(h("div", { class: "error small" }, e.message)); }
+        : missed("No Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Rippling, SmartRecruiters, Avature, iCIMS, Jobvite, Taleo, Gem or Recruitee board found, nor one linked from their own careers page. Try a link to their " +
+            "careers page or one of their job postings. Some companies use other systems that jobwatch can't read yet.")));
+    } catch (e) {
+      out.replaceChildren(...(e.code === "link_unreadable" ? missed(e.message) : [h("div", { class: "error small" }, e.message)]));
+    }
     button.disabled = false;
   };
   button.onclick = find;
@@ -19394,7 +19539,9 @@ function renderSettings() {
   drawCompanies();
 
   const finder = companyFinder(hit => companies.some(c => c.source === hit.source && c.board === hit.board),
-    (hit, typed) => { companies.push({ source: hit.source, board: hit.board, name: hit.name || typed }); drawCompanies(); });
+    (hit, typed) => { companies.push({ source: hit.source, board: hit.board, name: hit.name || typed }); drawCompanies(); },
+    // kept at once (the file's version comes back with it), and in what Save sends, so Save doesn't take it off
+    async name => { sug.watch_always = (await api("/api/companies/keep", { company: name })).kept; });
 
   const inp = filterInputs(f);
   const { locations, country, minPay, requirePay, maxAge } = inp;

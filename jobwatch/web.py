@@ -1768,11 +1768,16 @@ class App:
         query = (body.get("company") or "").strip()
         if not query:
             raise ApiError("Type a company name or paste a job link.")
+        try:
+            found = sources.probe(query)
+        except sources.SourceError:  # a pasted link that doesn't open: said in words, not as the bare link
+            raise ApiError("I couldn't open that link to see which job board it's on. Check that it opens in your "
+                           "browser, or paste the company's careers page instead.", code="link_unreadable") from None
         return [{"source": s, "board": b, "entry": f"{s}:{b}", "what": suggest.board_words(s),
                  "name": next((j.company_name for j in jobs if j.company_name), ""),
                  "open_roles": sources.open_roles(jobs), "careers": sources.careers_url(s, b),
                  "sample_titles": list(dict.fromkeys(j.title for j in jobs))[:5]}
-                for s, b, jobs in sources.probe(query)]
+                for s, b, jobs in found]
 
     def post_board_watch(self, body) -> dict:
         """Put a board on the watchlist (as add_board does: the file is rewritten, the old one kept as .bak, its
@@ -1804,6 +1809,25 @@ class App:
             except ValueError as e:
                 raise ApiError(str(e)) from None
             return {**got, "file_version": self._file_version()}
+
+    def post_company_keep(self, body) -> dict:
+        """Keep a company whose board couldn't be found or read (`company`, its name): its jobs are added by link or
+        pasted text, and each check looks for its board again (config.keep_looking)."""
+        with self.lock:
+            try:
+                cfg = config.keep_looking(self._cfg().path, body.get("company") or "")
+            except ConfigError as e:
+                raise ApiError(str(e)) from None
+        return {"company": " ".join((body.get("company") or "").split()), "kept": list(cfg.suggest.watch_always),
+                "file_version": self._file_version()}
+
+    def post_board_decline(self, body) -> dict:
+        """The person said no thanks to watching a company's board (`company`, its name), offered after a job of
+        theirs was added: it isn't offered again (suggest.decline)."""
+        name = (body.get("company") or "").strip()
+        if not name:
+            raise ApiError("Say which company.")
+        return self._with_store(lambda cfg, store: {"company": name, "declined": bool(suggest.decline(store, name))})
 
     def post_board_unwatch(self, body) -> dict:
         """Take a board off the watchlist: Undo of post_board_watch. Jobs already recorded from it are kept."""
@@ -2581,7 +2605,8 @@ class App:
             store.track(job.key, next_step=body.get("next_step"), follow_up=body.get("follow_up"),
                         round=body.get("round"))
             reminders.refresh(cfg, store, [job.key])
-            offer = suggest.watch_offer(cfg, job, link)  # only when there is one: the answer is as it was otherwise
+            # only when there is one: the answer is as it was otherwise
+            offer = suggest.watch_offer(cfg, job, link, suggest.declined(store))
             return {"key": job.key, "company": job.display_company, "title": job.title, "read": read,
                     **({"board_offer": offer} if offer else {})}
         return self._with_store(run)
@@ -2861,7 +2886,7 @@ class App:
                 raise ApiError("send a link to the posting, or its text")
             job, _ = store.find(key)
             self.score_in_background()  # it may have text to score now (a closed job is left out of the line)
-            offer = suggest.watch_offer(cfg, job, body.get("url"))
+            offer = suggest.watch_offer(cfg, job, body.get("url"), suggest.declined(store), by_name=False)
             # the link was kept but its site answered with a bot check: the page offers to get past it
             checked = not job.description.strip() and sources.CHALLENGED in "; ".join(said)
             return autofill.not_scored(store, {"key": key, "said": "; ".join(said),
@@ -3842,6 +3867,8 @@ ROUTES = {
     ("POST", "/api/suggestions/add"): App.post_suggestion_add,
     ("POST", "/api/boards/watch"): App.post_board_watch,
     ("POST", "/api/boards/unwatch"): App.post_board_unwatch,
+    ("POST", "/api/boards/decline"): App.post_board_decline,
+    ("POST", "/api/companies/keep"): App.post_company_keep,
     ("POST", "/api/suggestions/dismiss"): App.post_suggestion_dismiss,
     ("GET", "/api/referrals"): App.get_referrals,
     ("POST", "/api/referrals/rate"): App.post_referral_rate,
