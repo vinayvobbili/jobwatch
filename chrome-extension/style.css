@@ -32,9 +32,11 @@ body {
   background-attachment: fixed; -webkit-font-smoothing: antialiased;
 }
 a { color: var(--accent); }
-.brand {
-  font-weight: 800; letter-spacing: -.02em; background: linear-gradient(120deg, var(--accent), var(--accent-2));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
+/* the wordmark, as on the page and the site: "job" in the text colour, "watch" in the gradient */
+.brand { font-weight: 800; letter-spacing: -.02em; color: var(--text); }
+.brand b {
+  background: linear-gradient(120deg, var(--accent), var(--accent-2)); -webkit-background-clip: text;
+  background-clip: text; color: transparent;
 }
 button { font: inherit; cursor: pointer; }
 /* Pip (pip.js, coloured by pip.css): the head by the wordmark, and a pose in the empty and success states */
