@@ -136,7 +136,7 @@ class State:
         self.know_every_page = False  # live_check.py: every page is a known job, with a resume
         # /ext/ping's features (web.EXT_FEATURES); an older jobwatch has none
         self.features = ["posting", "reply", "import-list", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
-                         "list-mygreenhouse", "resume-score"]
+                         "list-mygreenhouse", "resume-score", "cover-pdf"]
         self.mascot = True  # /ext/ping's look.mascot: the watchlist's display.mascot (Pip shown)
         self.added_applications: list[dict] = []  # /ext/add-applications: the rows the panel sent back
         self.replies: list[dict] = []  # /ext/reply: what the extension sent from a conversation

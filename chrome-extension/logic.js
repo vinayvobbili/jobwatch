@@ -655,6 +655,7 @@
         parts: f.parts || null, note: '', entry: null };
       if (f.kind === 'file') {
         item.resumeField = isResume(f);
+        if (!item.resumeField && !String(f.question || '').trim()) item.leave = true; // an unlabeled upload (the page's own "Autofill from resume" box): left alone
         if (item.resumeField && opts && opts.resume) Object.assign(item, { source: 'resume', value: opts.resume, checked: !f.filled && !opts.resumeHeld });
         return item;
       }

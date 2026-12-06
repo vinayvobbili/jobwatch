@@ -104,6 +104,16 @@ console.log(JSON.stringify(['full_name', 'location', 'work_authorized', 'needs_s
 
 
 @needs_node
+def test_an_unlabeled_upload_is_left_alone_not_listed_as_needing_you(tmp_path):
+    fields = [{"id": "1", "kind": "file", "question": "", "hint": "", "type": "file", "autocomplete": ""},
+              {"id": "2", "kind": "file", "question": "Portfolio", "hint": "", "type": "file", "autocomplete": ""}]
+    rows = run_js(tmp_path, f"""
+const rows = JW.buildPlan({json.dumps(fields)}, {{}}, [], {{}});
+console.log(JSON.stringify(rows.map(r => [r.id, r.tier])));""")
+    assert rows == [["1", "left"], ["2", "need"]]
+
+
+@needs_node
 def test_the_option_that_says_it_is_picked(tmp_path):
     cases = [
         ["Yes", ["Select...", "Yes", "No"]], ["No", ["Yes, I am", "No, I am not"]],

@@ -214,7 +214,7 @@ UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", "
 # What the extension may offer beyond filling forms, named in /ext/ping: an extension paired with an older jobwatch
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
 EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
-                "list-mygreenhouse", "resume-score")
+                "list-mygreenhouse", "resume-score", "cover-pdf")
 
 
 # What the "posting-saved" event carries: the fields of a read's answer the page's card uses (afterRead)

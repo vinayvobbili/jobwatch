@@ -445,9 +445,11 @@
     const lean = h('input', { id: 'cover-emphasis', type: 'text', class: 'val', maxLength: 300, placeholder: 'Lean on... (optional)', value: emphasis || r.emphasis || '' });
     const replace = h('button', { id: 'cover-replace', class: 'ghost', textContent: 'Replace what is in the box', hidden: true, onclick: () => putCover(text, replace, true) });
     const put = box.found ? h('button', { id: 'cover-fill', class: 'go', textContent: 'Fill the cover letter box', onclick: () => putCover(text, replace, false) }) : null;
-    const attach = box.file ? h('button', { id: 'cover-attach', class: 'go', textContent: 'Attach as a PDF', title: 'jobwatch makes a PDF of this letter with your resume letterhead and attaches it to the form', onclick: () => attachCover(text, attach) }) : null;
+    const canPdf = features.includes('cover-pdf');
+    const attach = box.file && canPdf ? h('button', { id: 'cover-attach', class: 'go', textContent: 'Attach as a PDF', title: 'jobwatch makes a PDF of this letter with your resume letterhead and attaches it to the form', onclick: () => attachCover(text, attach) }) : null;
     const copy = h('button', { id: 'cover-copy', class: 'ghost', textContent: 'Copy', onclick: () => navigator.clipboard.writeText(text.value).then(() => toast('Copied.', true), () => toast("Couldn't copy. Select the text and copy it.", false)) });
     const where = box.found ? (box.filled ? 'The form has a cover letter box with text in it already: it is left alone unless you replace it.' : 'The form has a cover letter box. It is filled only when you press the button.')
+      : box.file && !canPdf ? 'This form takes the cover letter as a file, and jobwatch on this Mac needs updating (pip install -U jobwatch) to make the PDF. Copy the letter and attach it yourself.'
       : box.file ? 'This form takes the cover letter as a file. Edit the letter, then press Attach as a PDF: it is made with your resume letterhead and attached, and you read it before you submit.'
         : box.unreadable ? "This page can't be read for a cover letter box. Copy the letter instead." : 'No cover letter box on this page. Copy the letter instead.';
     view(
@@ -461,6 +463,7 @@
           r.drafted ? h('div', { id: 'cover-box', class: 'meta', textContent: where }) : null,
           h('div', { class: 'row' }, h('div', { class: 'q', textContent: 'Draft again' }), toneBox, lean))),
       h('footer', {}, h('span', { class: 'count', textContent: r.drafted ? 'Edit it, then use it.' : 'No draft for this one.' }),
+        state ? h('button', { id: 'cover-back', class: 'ghost', textContent: 'Back to the form', title: 'Back to the list of fields to fill', onclick: () => render() }) : null,
         h('button', { id: 'cover-again', class: 'ghost', textContent: 'Draft again', onclick: () => draftCover(toneBox.value, lean.value) }),
         r.drafted ? [copy, replace, put, attach] : null));
   }
@@ -570,6 +573,17 @@
     count();
   }
 
+  /** What a file row says: the cover letter's way in (a button when this jobwatch and job allow it, else why not), an
+   * unlabeled upload left alone, else the person's own to attach. */
+  function fileNote(item) {
+    if (item.resumeField) return h('div', { class: 'meta', textContent: 'Attach this file yourself.' });
+    if (!String(item.question || '').trim()) return h('div', { class: 'meta', textContent: "Not needed: an upload with no label (the page's own autofill box), left alone." });
+    if (!JW.coverField([{ ...item, hint: '' }])) return h('div', { class: 'meta', textContent: 'Attach this file yourself.' });
+    if (!features.includes('cover')) return h('div', { class: 'meta warnline', textContent: 'jobwatch on this Mac needs updating to draft a cover letter. Update it (pip install -U jobwatch), or attach one yourself.' });
+    if (!state || !state.job) return h('div', { class: 'meta warnline', textContent: "No matching job in jobwatch, so no letter can be drafted. Save this posting to jobwatch first, or attach one yourself." });
+    return h('div', { class: 'acts' }, h('button', { id: 'row-cover', class: 'small go', textContent: 'Draft the cover letter', title: 'jobwatch drafts it, you edit it, then Attach as a PDF puts it in this box', onclick: () => draftCover() }));
+  }
+
   function row(item, i = 0) {
     const t = item.tier;
     const long = item.kind === 'textarea' || item.value.length > 70;
@@ -611,7 +625,7 @@
       h('div', { class: 'top' }, h('div', { class: 'q', textContent: (item.question || '(no label)') + (item.required ? ' *' : '') }), will),
       h('span', { class: `badge ${item.source}`, textContent: SOURCE[item.source] }),
       item.filled ? h('div', { class: 'meta', textContent: `On the page now${item.current ? `: ${item.current.slice(0, 60)}` : ''}` }) : null,
-      item.kind === 'file' ? h('div', { class: 'meta', textContent: !item.resumeField && JW.coverField([{ ...item, hint: '' }]) ? 'Press Cover letter above: jobwatch drafts it, you edit it, then Attach as a PDF puts it here.' : 'Attach this file yourself.' }) : edit,
+      item.kind === 'file' ? fileNote(item) : edit,
       item.entry ? h('div', { class: 'meta', textContent: `Work experience ${item.entry}${item.note ? `: ${item.note}` : ', from your profile'}` }) : null,
       item.why ? h('div', { class: 'meta why', textContent: item.why }) : null,
       item.legal && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,
