@@ -12,9 +12,10 @@ nothing is kept. How it sounded is counted here, in code (feedback): pace, fille
 whether the first sentence is a headline, the sheet answer's key terms said or missed, and long pauses. Each try's
 numbers stay in the browser, so a card shows the trend.
 
-An interviewer sits beside the questions, so it feels like a real interview: Director Imara Vale, an original character
-in three small portraits (asking while the question is read, listening while you answer, a nod once you're done). A
-setting hides her, and the page remembers it.
+An interviewer sits beside the questions, so it feels like a real interview: one of five original characters, picked
+by mood (stern Director Imara Vale by default, jovial, warm, skeptical or calm), each in three small portraits (asking
+while the question is read, listening while you answer, a nod once you're done). The page remembers the pick, and a
+setting hides the interviewer.
 """
 
 from __future__ import annotations
@@ -28,10 +29,33 @@ from pathlib import Path
 from . import APP_HOST, drill, mock
 
 TEMPLATE = Path(__file__).parent / "static" / "rehearse.html"
-# The interviewer, Director Imara Vale (original art, scripts/interviewer_portraits.py): one small WebP per state,
-# embedded in the page as data URIs, so it still loads nothing.
+# The interviewers, one per mood (original art, scripts/interviewer_portraits.py, keyed the same way): one small WebP
+# per state in static/interviewer/<key>/, embedded in the page as data URIs, so it still loads nothing. doing is each
+# state's chip and the plain line said when the portraits are hidden. The first is the default.
 PORTRAITS = Path(__file__).parent / "static" / "interviewer"
 STATES = ("asking", "listening", "nodding")
+PERSONAS = (
+    {"key": "stern", "mood": "Stern", "icon": "\U0001F3AF", "name": "Director Imara Vale",
+     "intro": "I'm assembling a team for the mission. Convince me you belong on it.",
+     "doing": {"asking": ["Asking", "is asking"], "listening": ["Listening", "is listening"],
+               "nodding": ["Nods", "nods"]}},
+    {"key": "jovial", "mood": "Jovial", "icon": "\U0001F604", "name": "Gus Abernathy",
+     "intro": "Relax, it's just a chat! Tell me the good stuff.",
+     "doing": {"asking": ["Asking", "is asking"], "listening": ["Listening", "is listening, amused"],
+               "nodding": ["Grins", "grins"]}},
+    {"key": "warm", "mood": "Warm", "icon": "\U0001F331", "name": "Meera Lindqvist",
+     "intro": "Take your time. I want to see you at your best.",
+     "doing": {"asking": ["Asking", "is asking"], "listening": ["Listening", "is listening"],
+               "nodding": ["Smiles", "smiles and nods"]}},
+    {"key": "skeptical", "mood": "Skeptical", "icon": "\U0001F928", "name": "Victor Brandt",
+     "intro": "Convince me. Numbers, not adjectives.",
+     "doing": {"asking": ["Asking", "is asking"], "listening": ["Weighing it", "is weighing it"],
+               "nodding": ["Fair enough", "nods slowly"]}},
+    {"key": "calm", "mood": "Calm", "icon": "\U0001F9D8", "name": "Jonah Adair",
+     "intro": "Let's take these one at a time.",
+     "doing": {"asking": ["Asking", "is asking"], "listening": ["Listening", "is listening"],
+               "nodding": ["Notes it", "notes it"]}},
+)
 SECONDS = 90   # the answer countdown's default; the page lets you change it
 UI = f"http://{APP_HOST}:8765"  # where `jobwatch ui` listens by default; the page's mic posts to it
 
@@ -62,8 +86,7 @@ def _json(title: str, cards: list[drill.Card]) -> str:
 
 
 def portraits(folder: Path = PORTRAITS) -> dict[str, str]:
-    """{state: data URI} for the interviewer's portraits; empty unless every state's WebP is there (the page then
-    shows no interviewer)."""
+    """{state: data URI} for one interviewer's portraits; empty unless every state's WebP is there."""
     files = [folder / f"{s}.webp" for s in STATES]
     if not all(f.is_file() for f in files):
         return {}
@@ -71,11 +94,23 @@ def portraits(folder: Path = PORTRAITS) -> dict[str, str]:
             for s, f in zip(STATES, files, strict=True)}
 
 
+def interviewers(folder: Path = PORTRAITS) -> list[dict]:
+    """The personas whose portraits are all there, each with its faces ({state: data URI}); none, and the page
+    shows no interviewer."""
+    out = []
+    for p in PERSONAS:
+        faces = portraits(folder / p["key"])
+        if faces:
+            out.append({**p, "faces": faces})
+    return out
+
+
 def build(title: str, cards: list[drill.Card], ui: str = UI) -> str:
     """The page's HTML, with the title, cards and interviewer filled into the template. ui is `jobwatch ui`'s
     address, which the mic sends recordings to."""
     fill = {"__TITLE__": _html.escape(title), "__SECONDS__": str(SECONDS), "__CARDS__": _json(title, cards),
-            "__UI__": json.dumps(ui.rstrip("/")).replace("<", "\\u003c"), "__FACES__": json.dumps(portraits())}
+            "__UI__": json.dumps(ui.rstrip("/")).replace("<", "\\u003c"),
+            "__PEOPLE__": json.dumps(interviewers()).replace("<", "\\u003c")}
     # One pass, so text in a card that looks like a placeholder is never filled in itself.
     return re.sub("|".join(fill), lambda m: fill[m.group()], TEMPLATE.read_text(encoding="utf-8"))
 

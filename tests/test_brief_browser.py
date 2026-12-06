@@ -316,6 +316,9 @@ def test_the_rehearsal_page_reads_only_with_a_voice_that_runs_here(browser, tmp_
         expect(page.locator("#doing")).to_have_text("Asking")        # the interviewer asks, then listens
         page.evaluate("startAnswer()")
         expect(page.locator("#doing")).to_have_text("Listening")
+        page.get_by_role("radio", name="Skeptical").click()                # another mood: its own face and lines
+        expect(page.locator("#whoname")).to_have_text("Victor Brandt")
+        expect(page.locator("#doing")).to_have_text("Weighing it")
         if name:
             page.wait_for_function("__said.length === 1")
             assert page.evaluate(SAID)[0][1:] == [name, True]

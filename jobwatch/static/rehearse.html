@@ -239,6 +239,20 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
   box-shadow: var(--shadow); }
 .opts label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
 .opts label[hidden] { display: none; }
+/* the interviewer's mood: tappable glossy chips, the chosen one filled with the page's gradient */
+.moods { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.moods[hidden] { display: none; }
+.moods::before { content: "Mood"; font-weight: 650; margin-right: 2px; }
+.moods button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); cursor: pointer;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel-solid) 100%, transparent), var(--chip));
+  color: var(--text); border-radius: 999px; padding: 4px 12px 4px 9px; font-size: 13px; font-weight: 650;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 2px 6px -3px rgba(25, 26, 44, .25);
+  transition: transform .15s, box-shadow .15s, border-color .15s; }
+.moods button span { font-size: 15px; line-height: 1; }
+.moods button:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-hover); }
+.moods button:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent-2) 45%, transparent); outline-offset: 2px; }
+.moods button.on { color: #fff; border-color: transparent; background: var(--grad-fill);
+  box-shadow: var(--gloss-edge, none), 0 6px 14px -6px color-mix(in srgb, var(--accent-2) 70%, transparent); }
 .opts input[type=checkbox] { accent-color: var(--accent-2); width: 16px; height: 16px; }
 .opts input[type=number] { width: 70px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--panel-solid); }
@@ -343,7 +357,7 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .card:hover, .btn:hover, .btn.mic:hover, .stat:hover, .tile:hover, .pane:hover, .try:hover, .points li:hover { transform: none; }
+  .card:hover, .btn:hover, .btn.mic:hover, .stat:hover, .tile:hover, .pane:hover, .try:hover, .points li:hover, .moods button:hover { transform: none; }
 }
 </style>
 </head>
@@ -361,8 +375,8 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
   <div class="room" id="room">
     <aside class="who" id="who" hidden aria-label="Your interviewer">
       <div class="frame" id="frame"><div class="face" id="faces"></div></div>
-      <div class="name">Director Imara Vale</div>
-      <p class="intro">She's assembling a new team for the mission. Convince her you belong on it.</p>
+      <div class="name" id="whoname"></div>
+      <p class="intro" id="whointro"></p>
       <span class="doing asking" id="doing" role="status">Asking</span>
     </aside>
     <div><p class="whoplain" id="whoplain" hidden></p><div id="view"></div></div>
@@ -375,6 +389,7 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
     <label><input type="checkbox" id="shuffle"> Shuffle</label>
     <label><input type="checkbox" id="shaky"> Shaky first</label>
     <label id="showwho"><input type="checkbox" id="interviewer"> Show the interviewer</label>
+    <div class="moods" id="moods" role="radiogroup" aria-label="Interviewer's mood" hidden></div>
   </div>
   <div class="hint"><kbd>Space</kbd> starts and stops the answer, <kbd>M</kbd> says it out loud for feedback, <kbd>1</kbd> Smooth, <kbd>2</kbd> OK, <kbd>3</kbd> Shaky, <kbd>&rarr;</kbd> for the next card. The voice is one of your browser's that runs on this computer (never an online one), and a recording stays in memory until you move on. Only <b>Say it</b> sends anything: the recording goes to jobwatch ui on this computer, which passes it to your speech-to-text endpoint alone and keeps nothing; each try's numbers stay in this browser.</div>
 </main>
@@ -716,25 +731,45 @@ function renderStats() {
     (dots ? `<div class="pdots">${dots}</div>` : "") + `<span class="pct">${pct}%</span>`;
 }
 // The interviewer: asking while the question is up (and read aloud), listening while you answer, a nod once you're done.
-const FACES = __FACES__;   // state -> a portrait as a data URI; empty when the page was built without them
-const DOING = { asking: ["Asking", "is asking"], listening: ["Listening", "is listening"], nodding: ["Nods", "nods"] };
-let mood = "";
+// One persona per mood ({key, mood, icon, name, intro, doing: {state: [chip, plain line]}, faces: {state: data URI}}),
+// the first the default; none when the page was built without portraits.
+const PEOPLE = __PEOPLE__;
+let who = null, mood = "";
+function pickWho(key) {
+  who = PEOPLE.find(p => p.key === key) || PEOPLE[0] || null;
+  mood = "";
+  if (!who) return;
+  $("whoname").textContent = who.name; $("whointro").textContent = who.intro;
+  $("faces").innerHTML = Object.entries(who.faces).map(([state, src]) =>
+    `<img alt="${esc(who.name)}, ${esc(who.doing[state][1])}" data-state="${state}" src="${src}">`).join("");
+  for (const b of $("moods").children) {
+    b.classList.toggle("on", b.dataset.k === who.key); b.setAttribute("aria-checked", b.dataset.k === who.key);
+  }
+}
 function setWho() {
   const now = pos >= queue.length || phase === "shown" ? "nodding" : phase === "answering" ? "listening" : "asking";
-  const show = prefs.interviewer && Object.keys(FACES).length > 0;
+  const show = prefs.interviewer && !!who;
   $("who").hidden = !show; $("room").classList.toggle("solo", !show);
-  $("whoplain").hidden = show;
-  $("whoplain").innerHTML = `<b>Director Imara Vale</b> ${DOING[now][1]}.`;
+  $("whoplain").hidden = show || !who;
+  if (!who) return;
+  $("whoplain").innerHTML = `<b>${esc(who.name)}</b> ${esc(who.doing[now][1])}.`;
   if (now === mood) return;
   mood = now;
   for (const img of $("faces").children) img.classList.toggle("on", img.dataset.state === now);
-  $("doing").className = "doing " + now; $("doing").textContent = DOING[now][0];
+  $("doing").className = "doing " + now; $("doing").textContent = who.doing[now][0];
   const frame = $("frame");
   frame.classList.remove("nod");
   if (now === "nodding") { void frame.offsetWidth; frame.classList.add("nod"); }   // restart the nod
 }
-$("faces").innerHTML = Object.entries(FACES).map(([state, src]) =>
-  `<img alt="Director Imara Vale, ${DOING[state][1]}" data-state="${state}" src="${src}">`).join("");
+$("moods").innerHTML = PEOPLE.map(p => `<button type="button" role="radio" data-k="${p.key}" title="${esc(p.name)}">` +
+  `<span aria-hidden="true">${p.icon}</span>${esc(p.mood)}</button>`).join("");
+$("moods").hidden = !PEOPLE.length;
+$("moods").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  prefs.who = b.dataset.k; remember("jobwatch-rehearse:prefs", prefs);
+  pickWho(prefs.who); setWho();
+});
 
 function render() {
   renderStats();
@@ -815,8 +850,9 @@ for (const [id, key] of [["speak", "speak"], ["record", "record"], ["shuffle", "
   $(id).checked = !!prefs[key];
   $(id).onchange = () => { prefs[key] = $(id).checked; remember("jobwatch-rehearse:prefs", prefs); };
 }
-$("showwho").hidden = !Object.keys(FACES).length;
+$("showwho").hidden = !PEOPLE.length;
 $("interviewer").addEventListener("change", setWho);
+pickWho(prefs.who);
 $("secs").value = prefs.secs;
 $("secs").onchange = () => {
   prefs.secs = Math.max(10, Math.min(600, parseInt($("secs").value, 10) || DEFAULT_SECONDS));

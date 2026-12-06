@@ -100,22 +100,26 @@ def test_page_has_theme_and_width_controls_and_respects_reduced_motion():
     assert 'id="progress"' in page and 'class="title" id="sheet"' in page
 
 
-def test_the_interviewer_is_embedded_so_the_page_still_loads_nothing(tmp_path):
+def test_every_interviewer_is_embedded_so_the_page_still_loads_nothing(tmp_path):
     page = rehearse.build("Initech", [drill.Card("Why?", "Because. Latency.")])
-    faces = json.loads(re.search(r"const FACES = (\{.*?\});", page).group(1))
-    assert list(faces) == ["asking", "listening", "nodding"]
-    assert all(src.startswith("data:image/webp;base64,") for src in faces.values())
-    assert rehearse.portraits(tmp_path) == {}   # without the portraits the page shows no interviewer
+    people = json.loads(re.search(r"const PEOPLE = (\[.*?\]);\n", page).group(1))
+    assert [p["key"] for p in people] == ["stern", "jovial", "warm", "skeptical", "calm"]   # stern is the default
+    for p in people:
+        assert list(p["faces"]) == list(rehearse.STATES) == list(p["doing"])
+        assert all(src.startswith("data:image/webp;base64,") for src in p["faces"].values())
+    assert rehearse.interviewers(tmp_path) == []   # without the portraits the page shows no interviewer
 
 
 def test_the_interviewer_portraits_fit_the_download_budget():
     sys.path.insert(0, str(Path(rehearse.__file__).parent.parent / "scripts"))
     import interviewer_portraits as ip
-    assert ip.STATES.keys() == set(rehearse.STATES)
+    assert ip.STATES == rehearse.STATES
+    assert [p.key for p in ip.PERSONAS] == [p["key"] for p in rehearse.PERSONAS]
     assert 0 < ip.total_bytes(rehearse.PORTRAITS) <= ip.BUDGET
-    asking, *others = ip.generate_commands()
-    assert "--image" not in asking   # the others start from the asking portrait, so all three are one face
-    assert all(cmd[cmd.index("--image") + 1].endswith("asking.png") for cmd in others)
+    for persona in ip.PERSONAS:
+        asking, *others = ip.generate_commands(persona)
+        assert "--image" not in asking   # the others start from its asking portrait, so all three are one face
+        assert all(cmd[cmd.index("--image") + 1].endswith(f"{persona.key}/asking.png") for cmd in others)
 
 
 def test_page_script_parses(tmp_path):
