@@ -946,9 +946,10 @@ def get_comps(
     title, not their part in this hiring), pay_estimate (only a guess: say so and give its basis) and
     not_recorded: what the records don't hold for it. not_kept says what jobwatch never keeps. Say each
     not-recorded thing is not recorded; never fill one in from the stage, a note or what is usual.
-    versus_offer: each one's total a year against each offer's, the difference worked out: quote it rather than
-    redo the sums. health_versus_offer: each company's kept health set against each offer's company, fact by fact
-    (and which facts only one has): compare companies on these alone. best: the highest in posted pay, base,
+    versus_offer: each one's total a year against each offer's, the difference worked out, with what the sum can't
+    count (a posted base, an unrecorded bonus or equity, each side's sign-on): quote it rather than redo the sums.
+    health_versus_offer: each company's kept health set against each offer's company, where they differ, where they
+    are the same, and which facts only one has: compare companies on these alone. best: the highest in posted pay, base,
     offered, total a year and fit. suggestion ranks them by rules (career value, pay against the base target, fit,
     company health; never the stage) with each part and a reason; a part in assumed was scored by the default 50
     ("not found, default 50 assumed") and fill says what would replace it.

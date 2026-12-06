@@ -257,23 +257,36 @@ def test_an_offer_says_its_deadline_and_negotiation_steps_are_not_recorded(track
     rows = {o["company"]: o for o in mcp.get_comps()["opportunities"]}
     offer, acme = rows["Initech"], rows["Acme"]
     assert offer["next_date"].endswith(": the person's own follow-up reminder, not a deadline the company set")
-    assert offer["negotiation"] == ("they offered 180K and the person asked 190K: that is all that is kept. When each "
-                                    "was said, which came first, and whether either side moved, countered or replied "
-                                    "are not recorded")
+    assert offer["negotiation"] == (  # in no order, so an ask isn't read as a counter-offer
+        "kept: an offer of 180K and the person's ask of 190K, undated and in no order; nothing else is. When each was "
+        "said, which came first (so whether an ask was a counter-offer), whether either side moved or replied, and "
+        "whether the negotiation is still open are not recorded")
     assert acme["negotiation"] == "nothing recorded: no ask, offer or counter-offer"
     assert {"the offer's deadline", "bonus", "equity", "when the comp note was said"} <= set(offer["not_recorded"])
     assert "the offer's deadline" not in acme["not_recorded"]  # only an offer has one to miss
     assert "when they will decide or make an offer" in acme["not_recorded"]
     assert offer["pay_year"]["signon"] == "$15K, once" and offer["pay_year"]["bonus"] == comps.UNKNOWN_PART
-    assert offer["pay_year"]["total_a_year"] == "$180K (base; bonus, equity not recorded)"  # unknown, never none
+    assert offer["pay_year"]["total_a_year"] == (  # unknown, never none, and never a ceiling
+        "$180K (base; bonus, equity not recorded; so the whole total is not known, and may be higher)")
     assert offer["pay_year"]["base"] == "$180K (the offer)" and acme["posted_pay"] == "$170K–$210K"
     assert acme["pay_year"]["base"] == "$170K–$210K (the posted pay stands in: nothing was told)"
     v = mcp.get_comps()
     assert "no offer deadline" in v["not_kept"]
-    assert v["versus_offer"] == [  # worked out, the paying side named first, so no answer redoes (or flips) the sums
-        "Acme pays from $10K less to $30K more a year than the Initech offer (total a year $170K–$210K against $180K)",
-        "Globex pays from $20K less to $10K more a year than the Initech offer (total a year $160K–$190K against "
-        "$180K)"]
+    unsure = ("at Initech bonus and equity are not recorded (unknown, not zero), so the real gap is not known; the "
+              "sign-on is in neither total: at Initech $15K once")
+    assert v["versus_offer"] == [  # worked out, the paying side named first, so no answer redoes (or flips) the sums,
+        # with what the sum can't count (a posted base, unknown parts, the sign-ons) so no answer counts them as none
+        "On recorded pay alone, Acme pays from $10K less to $30K more a year than the Initech offer (total a year "
+        "$170K–$210K against $180K); at Acme the base is the posted pay: no base was told; at Acme bonus and equity "
+        f"are not recorded (unknown, not zero); {unsure}, at Acme not recorded (unknown, not zero)",
+        "On recorded pay alone, Globex pays from $20K less to $10K more a year than the Initech offer (total a year "
+        "$160K–$190K against $180K); at Globex the base is the posted pay: no base was told; at Globex bonus and "
+        f"equity are not recorded (unknown, not zero); {unsure}, at Globex not recorded (unknown, not zero)"]
+    mcp.set_comp("acme", base="150K", bonus="10%", equity="$40K RSUs over 4 years")
+    mcp.set_comp("initech", bonus="5%", equity="$20K RSUs over 4 years")  # every part known: a plain gap
+    assert [x for x in mcp.get_comps()["versus_offer"] if x.startswith("Acme")] == [
+        "Acme pays $19K less a year than the Initech offer (total a year $175K against $194K); the sign-on is in "
+        "neither total: at Initech $15K once, at Acme not recorded (unknown, not zero)"]
 
 
 def test_rounds_are_counted_out_and_an_unknown_count_is_said(tracked, monkeypatch):
@@ -287,7 +300,8 @@ def test_rounds_are_counted_out_and_an_unknown_count_is_said(tracked, monkeypatc
     store.close()
     rows = {o["company"]: o for o in mcp.get_comps()["opportunities"]}
     assert rows["Acme"]["rounds"] == (f"1 round done; next: Panel / onsite loop on {ahead} 10:00, flagged the final "
-                                      "round; 2 rounds in all, 1 still to come")
+                                      "round; 2 rounds in all, 1 still to come; when they decide after the final "
+                                      "round is not recorded")
     assert rows["Globex"]["rounds"].endswith("how many rounds are left is not recorded: none is flagged final")
     assert rows["Initech"]["rounds"] == "no interview rounds recorded"
 
@@ -305,14 +319,21 @@ def test_company_facts_are_only_those_kept_and_the_rest_named_missing(tracked, m
     assert mcp.get_company("globex")["health"] == nothing  # get_company says the same
     assert mcp.get_company("acme")["health"]["stage"] == "Series A, $20M, 2025"
     assert mcp.get_comps()["health_versus_offer"][0].startswith(  # nothing kept for the offer's company, said so
-        "Acme against Initech (the offer), on what both have: nothing. Only Acme has public or private, stage")
+        "Acme against Initech (the offer): no fact kept for both. Only Acme has public or private, stage")
     mcp.set_company_health("initech", listing="private", layoffs="none", rating="4.1")
     assert mcp.get_comps()["health_versus_offer"] == [  # fact by fact, so no answer compares on one side's fact
-        "Acme against Initech (the offer), on what both have: listing private, both; layoffs none, both. Only Acme has "
-        "stage and last round. Only Initech has employee rating. Nothing about runway, burn, profit, size or growth "
-        "beyond these is kept",
-        "Globex against Initech (the offer), on what both have: nothing. Only Initech has public or private, layoffs, "
-        "employee rating. Nothing about runway, burn, profit, size or growth beyond these is kept"]
+        "Acme against Initech (the offer): the same at both: listing private; layoffs none. Only Acme has stage and "
+        "last round. Only Initech has employee rating. Nothing about size, runway, burn, profit, track record or "
+        "growth beyond these is kept, and a funding stage or amount raised doesn't tell them",
+        "Globex against Initech (the offer): no fact kept for both. Only Initech has public or private, layoffs, "
+        "employee rating. Nothing about size, runway, burn, profit, track record or growth beyond these is kept, and a "
+        "funding stage or amount raised doesn't tell them"]
+    assert acme["not_recorded"][-1] == (  # said where the stage is: what answers read into one
+        "size, runway and track record: a funding stage or amount raised doesn't tell them")
+    mcp.set_company_health("acme", rating="3.5")  # the differences, then the ties apart, so none is summed up wrong
+    assert mcp.get_comps()["health_versus_offer"][0].startswith(
+        "Acme against Initech (the offer): they differ on rating 3.5 against 4.1. The same at both: listing private; "
+        "layoffs none. Only Acme has stage and last round. Nothing about")
 
 
 # -- company health, the company-only columns and the suggestion
@@ -395,9 +416,11 @@ def test_the_suggestion_weighs_career_pay_fit_and_health(tracked):
     # layoffs -25, shrinking -10, thin funding -15 from 70
     assert globex["parts"]["health"] == {"score": 20, "input": "recent layoffs, shrinking headcount, "
                                                                 "thin funding ($12.0M raised)", "known": True}
-    # pay is the middle of the range posted ($160K-$190K): a band's top isn't what anyone is paid
-    assert globex["reason"] == ("Posted pay $175K is 10% under your $180K-$210K base target, but its health counts "
-                                "against it: recent layoffs, shrinking headcount, thin funding ($12.0M raised).")
+    # pay is the middle of the range posted ($160K-$190K): a band's top isn't what anyone is paid. The range is said
+    # with it, so the middle never reads as a figure someone gave
+    assert globex["reason"] == ("Posted pay $175K (the middle of $160K–$190K) is 10% under your $180K-$210K base "
+                                "target, but its health counts against it: recent layoffs, shrinking headcount, thin "
+                                "funding ($12.0M raised).")
     assert comps.suggestion_text(s).startswith("Suggestion (pay vs your $180K-$210K base target; weights: career 28%, "
                                                "pay 33%, fit 22%, health 17%)")
     store.close()
@@ -503,9 +526,9 @@ def test_a_job_with_no_base_told_scores_its_posted_band_and_shows_the_total_besi
     store.set_comp("acme", equity="$40K RSUs over 4 years")  # posted $170K-$210K, middle $190K
     pay = pay_of(comps.view(cfg, store)["suggestion"])
     assert pay["Acme"]["score"] == 72  # the posted middle, $190K, as a base
-    assert pay["Acme"]["input"] == ("$190K posted vs your $180K-$210K base target; "
-                                    "total a year $200K (base + equity)")
-    assert pay["Globex"]["input"] == "$175K posted vs your $180K-$210K base target"
+    assert pay["Acme"]["input"] == ("$190K posted (the middle of $170K–$210K) vs your $180K-$210K base target; "
+                                    "total a year $180K–$220K (base + equity)")  # a range's total, never its middle
+    assert pay["Globex"]["input"] == "$175K posted (the middle of $160K–$190K) vs your $180K-$210K base target"
     store.close()
 
 
@@ -589,7 +612,8 @@ def test_pay_is_measured_against_the_best_of_them_without_a_target(tracked):
     assert s["target"] is None
     pay = {r["company"]: r["parts"]["pay"] for r in s["ranking"]}
     # the middle of $170K-$210K
-    assert pay["Acme"] == {"score": 80, "input": "$190K posted vs the best of these", "known": True}
+    assert pay["Acme"] == {"score": 80, "input": "$190K posted (the middle of $170K–$210K) vs the best of these",
+                           "known": True}
     assert pay["Initech"] == {"score": 50, "input": "no pay known", "known": False}  # nothing to go on: neutral
     store.close()
 
@@ -773,7 +797,7 @@ def test_worth_orders_jobs_by_the_same_rules_as_the_suggestion(tracked):
     assert acme["parts"]["career"] == {"score": 95, "input": "tech company, builds product", "known": True}
     assert acme["parts"]["fit"]["score"] == 84 and "progress" not in acme["parts"]
     assert globex["parts"]["career"]["score"] == 50 and globex["parts"]["fit"]["input"] == "not scored"
-    assert globex["parts"]["pay"]["input"] == "$175K posted vs your $180K-$210K base target"
+    assert globex["parts"]["pay"]["input"] == "$175K posted (the middle of $160K–$190K) vs your $180K-$210K base target"
     parts = acme["parts"]
     assert acme["score"] == round((0.25 * parts["career"]["score"] + 0.25 * parts["pay"]["score"]
                                    + 0.2 * parts["fit"]["score"] + 0.15 * parts["health"]["score"]) / 0.85)

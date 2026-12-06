@@ -47,7 +47,8 @@ def test_the_eval_server_answers_from_made_up_records_only(monkeypatch):
 
     assert text("fetch_jobs") == (False, "Checked 5 board(s): 14 open roles, 1 new.")
     compared = json.loads(text("get_comps")[1])["opportunities"]  # a compared process says if its next round is last
-    assert [o["rounds"].endswith("flagged the final round; 3 rounds in all, 1 still to come")
+    assert [o["rounds"].endswith("flagged the final round; 3 rounds in all, 1 still to come; when they decide after "
+                                 "the final round is not recorded")
             for o in compared if o["key"] == "ashby:initech:c0"] == [True]
     failed, said = text("add_board", {"entry": "ashby:initech"}, "fresh")
     watchlist = Path(json.loads(said)["watchlist"])

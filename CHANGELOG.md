@@ -24,6 +24,14 @@
   you alone. The browser extension (0.14.5) reads a posting only in a tab jobwatch opened for it.
 - Changed: the release and CI workflows pin each GitHub Action to an exact commit (Dependabot proposes updates), and
   the MCP Registry publisher download is checked against its known checksum.
+- Fixed: **comparing offers, Claude no longer fills the gaps get_comps leaves.** Each pay gap against an offer now
+  says what its sum can't count (a posted base, a bonus or equity nobody recorded, each side's sign-on), so an unknown
+  part isn't read as none, and a total missing its bonus or equity says it may be higher. A final round says when they
+  decide after it is not recorded, an application with nothing since says a reply isn't recorded either, a negotiation
+  lists the offer and the ask in no order (so an ask isn't read as a counter-offer) and says whether it is still open
+  is not recorded, company health separates where two companies differ from where they are the same and says a
+  funding stage tells nothing of size, runway or track record, and the suggestion gives a range with its middle
+  instead of the middle alone (on the Comps tab too).
 - Changed: **the header's update pill reads just "2 new updates"**, and **the update window is easier to read**: each
   change as a card with its kind's icon and colour, Pip in a coloured head, a Deploy button that stays in reach, the
   seconds and a tip while it installs, a short "Updated!" before the page reloads, and a plain word when there is

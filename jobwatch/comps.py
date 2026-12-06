@@ -260,13 +260,22 @@ def _total_clause(row: dict, total_target: tuple[float, str] | None) -> str:
     if not year or not year["adds"]:
         return ""
     total = year["total"]
-    clause = f"total a year {_k(total['mid'])} ({' + '.join(total['includes'])})"
+    # the range itself, never its middle alone: "$170K" for $160K-$180K reads as a figure someone gave
+    clause = f"total a year {total['label']} ({' + '.join(total['includes'])})"
     if total_target:
         ratio = total["mid"] / total_target[0]
         gap = abs(ratio - 1)
         where = "about at" if gap < 0.03 else f"{gap:.0%} {'over' if ratio > 1 else 'under'}"
-        clause += f" is {where} your {total_target[1]} total target"
+        clause += f"{', its middle,' if total['low'] != total['high'] else ''} is {where} your {total_target[1]} " \
+                  "total target"
     return clause
+
+
+def _middle_of(row: dict, kind: str) -> str:
+    """" (the middle of $150K–$190K)" when the pay figure is a range's middle, else "": a middle said alone reads as
+    a figure someone gave."""
+    got = amount(row.get("pay") if kind == "posted" else (row.get("comp") or {}).get(kind))
+    return f" (the middle of {payyear.span(*got)})" if got and got[0] != got[1] else ""
 
 
 def _pay(row: dict, target: tuple[float, str] | None, top: float,
@@ -294,8 +303,9 @@ def _pay(row: dict, target: tuple[float, str] | None, top: float,
         return (part, f"{yearly} {what} vs {against}" + (f"; {total}" if total else ""),
                 f"{what} pay {yearly} (at {HOURS} hours; a contract rate has no benefits or paid time off) "
                 f"is {where} {against}" + (f", with {total}" if total else ""))
-    return (part, f"{_k(figure)} {what} vs {against}" + (f"; {total}" if total else ""),
-            f"{what} pay {_k(figure)} is {where} {against}" + (f", with {total}" if total else ""))
+    middle = _middle_of(row, kind)
+    return (part, f"{_k(figure)} {what}{middle} vs {against}" + (f"; {total}" if total else ""),
+            f"{what} pay {_k(figure)}{middle} is {where} {against}" + (f", with {total}" if total else ""))
 
 
 def _fit(row: dict) -> tuple[int, str, str]:
@@ -455,7 +465,7 @@ def worth(cfg: Config, store: Store, jobs: list[tuple]) -> dict[str, dict]:
         comp = kept.get(job.key) or {}
         read = {k: amount(comp.get(k)) for k in ("base", "offered")}
         posted = [p for p in (job.salary_min, job.salary_max) if p]
-        rows.append({"key": job.key, "status": "", "health": aged_by[company], "comp": comp,
+        rows.append({"key": job.key, "status": "", "health": aged_by[company], "comp": comp, "pay": job.pay(),
                      "fit": {"score": fit["score"], "met": fit.get("must_haves_met"),
                              "total": fit.get("must_haves_total")} if fit else None,
                      "pay_year": payyear.breakdown(comp, (job.salary_min, job.salary_max)) if comp else None,
@@ -658,7 +668,10 @@ def _pay_said(r: dict) -> dict | None:
            "equity": said(equity) + (f" ({equity['detail']})" if equity["state"] == payyear.VALUED else ""),
            "signon": said(y["signon"]) + (", once" if y["signon"]["state"] == payyear.VALUED else ""),
            "total_a_year": f"{y['total']['label']} ({y['total']['note']}"
-                           + (f"; {', '.join(unknown)} not recorded" if unknown else "") + ")"
+                           + (f"; {', '.join(unknown)} not recorded" if unknown else "")
+                           # an unknown bonus or equity is left out of the sum: a ceiling it is not
+                           + ("; so the whole total is not known, and may be higher" if
+                              {"bonus", "equity"} & set(unknown) else "") + ")"
            if y["total"] else "unknown: no base recorded"}
     if y["first_year"] and y["signon"]["state"] == payyear.VALUED:
         out["first_year"] = f"{y['first_year']['label']} ({y['first_year']['note']})"
@@ -669,9 +682,11 @@ def _negotiation(comp: dict) -> str:
     asked, offered = comp.get("asked"), comp.get("offered")
     if not (asked or offered):
         return "nothing recorded: no ask, offer or counter-offer"
-    got = " and ".join(x for x in (offered and f"they offered {offered}", asked and f"the person asked {asked}") if x)
-    return (f"{got}: that is all that is kept. When each was said, which came first, and whether either side moved, "
-            "countered or replied are not recorded")
+    # in no order: "they offered X and the person asked Y" read as a counter-offer the person made
+    got = " and ".join(x for x in (offered and f"an offer of {offered}", asked and f"the person's ask of {asked}") if x)
+    return (f"kept: {got}, undated and in no order; nothing else is. When each was said, which came first (so whether "
+            "an ask was a counter-offer), whether either side moved or replied, and whether the negotiation is still "
+            "open are not recorded")
 
 
 def _versus(r: dict, offer: dict) -> str | None:
@@ -692,28 +707,72 @@ def _versus(r: dict, offer: dict) -> str | None:
         return "the same" if not d else f"{payyear.money(abs(d))} {'more' if d > 0 else 'less'}"
 
     gap = words(low) if low == high else f"from {words(low)} to {words(high)}"
-    return (f"{r['company']} pays {gap} a year than the {offer['company']} offer (total a year {mine['label']} "
-            f"against {theirs['label']})")
+    unknown = [*_gap_unknowns(r), *_gap_unknowns(offer)]
+    partial = any("not recorded" in c for c in unknown)
+    if partial:
+        unknown[-1] += ", so the real gap is not known"
+    # said first when a part is missing: a bare "pays $35K less" was quoted as "at least $35K below"
+    said = (f"{'On recorded pay alone, ' if partial else ''}{r['company']} pays {gap} a year than the "
+            f"{offer['company']} offer (total a year {mine['label']} against {theirs['label']})")
+    return said + "".join(f"; {c}" for c in (*unknown, _signons(r, offer)) if c)
+
+
+def _gap_unknowns(r: dict) -> list[str]:
+    """Why a versus_offer gap may be off on one side: a base that is only the posted pay, a bonus or equity nobody
+    typed (unknown, which a sum would otherwise count as nothing)."""
+    y, out = r["pay_year"], []
+    if y["base"].get("from") == "posted":
+        out.append(f"at {r['company']} the base is the posted pay: no base was told")
+    if gone := [k for k in ("bonus", "equity") if y[k]["state"] == payyear.NOT_GIVEN]:
+        out.append(f"at {r['company']} {' and '.join(gone)} {'are' if len(gone) > 1 else 'is'} not recorded (unknown, "
+                   "not zero)")
+    return out
+
+
+def _signons(r: dict, offer: dict) -> str | None:
+    """The sign-on, which neither total holds, side by side when either has one: so an unknown one isn't read as
+    none."""
+    def one(x: dict) -> str:
+        s = x["pay_year"]["signon"]
+        if s["state"] == payyear.VALUED:
+            return f"at {x['company']} {s['label']} once"
+        if s["state"] == payyear.NOT_VALUED:
+            return f"at {x['company']} {s['text']}, not valued"
+        return f"at {x['company']} not recorded (unknown, not zero)"
+
+    if not any(x["pay_year"]["signon"]["state"] == payyear.VALUED for x in (r, offer)):
+        return None
+    return f"the sign-on is in neither total: {one(offer)}, {one(r)}"
 
 
 def _health_versus(r: dict, offer: dict) -> str | None:
     """One company's kept health facts set against the offer's company, fact by fact, so a comparison quotes only
-    what both have: "Initech against Vandelay Industries (the offer), on what both have: raised $180M against $25M;
-    headcount growing, both; ... Only Initech has revenue. Nothing about runway, burn, profit or size is kept."
-    None when it's the same company or neither has a fact."""
+    what both have: "Initech against Vandelay Industries (the offer): they differ on raised $180M against $25M; ...
+    The same at both: headcount growing; ... Only Initech has revenue. Nothing about runway, burn, profit, size or
+    growth beyond these is kept." None when it's the same company or neither has a fact."""
     mine, theirs = r["health"] or {}, offer["health"] or {}
     if r["company"] == offer["company"] or not any(mine.get(k) or theirs.get(k) for k in HEALTH_SAID):
         return None
-    both, only = [], {r["company"]: [], offer["company"]: []}
+    differ, same, only = [], [], {r["company"]: [], offer["company"]: []}
     for k in HEALTH_SAID:
         a, b = mine.get(k), theirs.get(k)
         if a and b:
-            both.append(f"{k} {a}, both" if a == b else f"{k} {a} against {b}")
+            (same if a == b else differ).append(f"{k} {a}" if a == b else f"{k} {a} against {b}")
         elif a or b:
             only[r["company"] if a else offer["company"]].append(HEALTH_WORDS[k])
-    said = f"{r['company']} against {offer['company']} (the offer), on what both have: {'; '.join(both) or 'nothing'}"
-    return said +"".join(f". Only {name} has {', '.join(ks)}" for name, ks in only.items() if ks) + (
-        ". Nothing about runway, burn, profit, size or growth beyond these is kept")
+    # the ties apart from the differences, and no "on what both have" to echo: answers summed it up as "stronger on
+    # every fact both have" over ties
+    said = f"{r['company']} against {offer['company']} (the offer): " + (
+        ". ".join(x for x in (differ and "they differ on " + "; ".join(differ),
+                              same and ("The" if differ else "the") + " same at both: " + "; ".join(same)) if x)
+        or "no fact kept for both")
+    return said + "".join(f". Only {name} has {', '.join(ks)}" for name, ks in only.items() if ks) + (
+        ". Nothing about size, runway, burn, profit, track record or growth beyond these is kept, and "
+        + UNSAID_BY_STAGE)
+
+
+# What answers read into a funding stage ("a smaller Series A", "less runway"): said where the stage is
+UNSAID_BY_STAGE = "a funding stage or amount raised doesn't tell them"
 
 
 def health_said(h: dict | None) -> dict | str:
@@ -724,7 +783,10 @@ def health_said(h: dict | None) -> dict | str:
     out = {k: h[k] for k in (*HEALTH_SAID, "sources", "as_of") if h.get(k)}
     if h.get("stale"):
         out["stale"] = f"{h['age_days']} days old: research it again" if h.get("age_days") else "no date given"
-    if gaps := [HEALTH_WORDS[k] for k in HEALTH_SAID if not h.get(k)]:
+    gaps = [HEALTH_WORDS[k] for k in HEALTH_SAID if not h.get(k)]
+    if h.get("stage") or h.get("raised"):
+        gaps.append(f"size, runway and track record: {UNSAID_BY_STAGE}")
+    if gaps:
         out["not_recorded"] = gaps
     return out
 
@@ -736,6 +798,8 @@ def _missing(r: dict) -> list[str]:
         gone.append("the offer's deadline")
     elif r["status"] in ("screening", "interviewing"):
         gone.append("when they will decide or make an offer")
+    elif r["status"] == "applied":  # a quiet record is not a company that never answered
+        gone.append("any reply from the company since applying (none recorded doesn't mean none came)")
     if not r["pay"] and not c.get("base") and not c.get("offered"):
         gone.append("any pay figure: none posted or told" + (" (pay_estimate is only a guess)"
                                                              if r.get("pay_estimate") else ""))

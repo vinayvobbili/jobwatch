@@ -265,6 +265,8 @@ def in_words(line: dict | None) -> str:
     else:
         typical = f" (the posting says about {line['typical']}: typical, not confirmed)" if line.get("typical") else ""
         said.append(f"how many rounds are left is not recorded: none is flagged final{typical}")
+    if nxt and nxt.get("final"):  # a last round says nothing of when they decide: left unsaid, it gets made up
+        said.append("when they decide after the final round is not recorded")
     return "; ".join(said)
 
 

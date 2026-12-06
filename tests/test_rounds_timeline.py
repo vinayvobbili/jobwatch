@@ -861,7 +861,8 @@ def test_get_and_set_round(watchlist, monkeypatch):
     assert listed["rounds"]["said"].startswith("1 round done; next: Recruiter screen on ")
     assert listed["rounds"]["said"].endswith(unknown) and mcp.get_rounds("initech")["said"] == listed["rounds"]["said"]
     mcp.set_round("initech", "edit", done["items"][1]["id"], final=True)
-    assert mcp.get_rounds("initech")["said"].endswith(", flagged the final round; 2 rounds in all, 1 still to come")
+    assert mcp.get_rounds("initech")["said"].endswith(", flagged the final round; 2 rounds in all, 1 still to come; "
+                                                      "when they decide after the final round is not recorded")
     with pytest.raises(mcp.ToolError, match="needs the round's id"):
         mcp.set_round("initech", "delete")
     with pytest.raises(mcp.ToolError, match="round must be"):
