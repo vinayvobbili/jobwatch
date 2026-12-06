@@ -477,8 +477,8 @@ the reason, in plain words. `jobwatch nearby` shows the same list (`--boards` lo
   per state and kept in the cache. Hospitals are grouped into health systems by name.
 - A town with no hospital on the list gets the state's largest systems, said as such.
 - Offline, an older copy is used, with its date; with none, it says so and the run goes on.
-- Recall is modest: a board is found from the employer's name only, and many health systems use Workday sites whose
-  address the name doesn't give, or a system jobwatch can't read yet (UKG, Infor and others).
+- Recall is modest: a board is found from the employer's name only, and many health systems use hosted careers sites
+  whose address the name doesn't give, or a system jobwatch can't read yet (UKG, Infor and others).
 
 **Add one yourself**, beside the chips (and in Settings → Companies you watch), takes a careers link or a name. A board
 found is watched. A company whose board can't be found or read can be kept, link only: its jobs are added with a link

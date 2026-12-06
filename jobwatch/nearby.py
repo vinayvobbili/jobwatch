@@ -149,7 +149,7 @@ def _words(name: str) -> list[str]:
 
 
 def board_token(board: str) -> str:
-    """The name a board goes by: a Workday tenant, a board's slug, a careers host's own label
+    """The name a board goes by: a hosted tenant's name, a board's slug, a careers host's own label
     ("careers-riverbend.icims.com" -> riverbend)."""
     b = board.lower().removeprefix("www.")
     first = re.split(r"[./]", b, maxsplit=1)[0]
