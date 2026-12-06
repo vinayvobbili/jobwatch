@@ -110,6 +110,14 @@ def test_find_by_key_or_id(store):
         store.find("zzz")
 
 
+def test_find_ignores_ending_inside_an_id(store):
+    store.sync("lever", "globex", [job("1234567")])
+    store.sync("lever", "initech", [Job(source="lever", company="initech", id="9994567", title="T", url="u")])
+    with pytest.raises(KeyError, match="no job"):
+        store.find("4567")
+    assert store.find("1234567")[0].company == "globex"
+
+
 def test_find_reports_ambiguity(store):
     store.sync("lever", "globex", [job("x-1")])
     store.sync("lever", "other", [Job(source="lever", company="other", id="x-1", title="T", url="u")])

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **`show`, `mark` and the other commands no longer take a few trailing digits for a job.** A bare number such as
+  `4567` used to open whichever job's posting id merely ended in it, even at another company. It now has to be a whole
+  posting id (or a full key); otherwise nothing matches and you are asked for the full key.
 - Changed: **the page's i (About this tab) sits just right of each page's title**, and **the top bar's Check for new
   jobs shows on Today only** (a running check stays in view on every tab). Elsewhere, Settings, Skills, Referrals and
   the notes after watching a company or saving have their own Check now, and a check that ends after you've moved on
