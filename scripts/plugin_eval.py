@@ -34,7 +34,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SUITE = ROOT / "evals" / "plugin"
 SERVER = ROOT / "scripts" / "plugin_eval_server.py"
 PLUGIN = ROOT / "plugin-full" if (ROOT / "plugin-full").is_dir() else ROOT / "plugin"
-VARIANTS = ("seeded", "fresh", "skill-only")
+HELD = ("held-1", "held-2", "held-3", "held-4", "held-5")  # held-back worlds (scripts/plugin_eval_worlds.py)
+VARIANTS = ("seeded", "fresh", "skill-only", *HELD)
 TOOLS = "mcp__plugin_jobwatch_jobwatch__*"
 
 
@@ -201,7 +202,9 @@ def tally(result: dict, pattern: str = "*") -> list[str]:
 
 
 def run_suite(args: argparse.Namespace) -> int:
-    chosen = {n: v for n, v in cases().items() if not args.case or fnmatch.fnmatch(n, args.case)}
+    # the held-back cases run only when named: they are for one check at the end of a tuning, not for every run
+    chosen = {n: v for n, v in cases().items()
+              if (fnmatch.fnmatch(n, args.case) if args.case else v not in HELD)}
     if not chosen:
         raise SystemExit(f"no case matches {args.case!r}")
     out = (args.output or SUITE / "results" / datetime.now().strftime("%Y%m%d-%H%M%S")).resolve()
@@ -268,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("what", nargs="?", choices=("run", "list", "call", "show", "why"), default="run")
     parser.add_argument("tool", nargs="?", help="call: the tool's name; show, why: a run's result.json")
     parser.add_argument("arguments", nargs="?", default="{}", help="call: its arguments, as JSON")
-    parser.add_argument("--world", choices=("seeded", "fresh"), default="seeded", help="call: which world")
+    parser.add_argument("--world", choices=("seeded", "fresh", *HELD), default="seeded", help="call: which world")
     parser.add_argument("--case", help="only the cases whose name matches this glob")
     parser.add_argument("--runs", type=int, help="runs per case (default: the case's own, 1)")
     parser.add_argument("--model", default="sonnet", help="the model under test (default: sonnet)")

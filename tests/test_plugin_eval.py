@@ -55,6 +55,15 @@ def test_the_eval_server_answers_from_made_up_records_only(monkeypatch):
     assert not failed and watchlist.parent.name == "world" and "jobwatch-eval-" in str(watchlist)
 
 
+def test_every_held_back_world_builds_and_holds_an_offer():
+    pytest.importorskip("mcp.server.mcpserver")
+    assert set(runner.HELD) <= set(runner.cases().values())
+    for world in runner.HELD:
+        result = runner.call("get_comps", {}, world)
+        said = json.loads("\n".join(c.get("text", "") for c in result["content"]))
+        assert any(o["status"] == "offer" for o in said["opportunities"]), world
+
+
 def test_the_plugin_under_test_never_runs_the_released_server_or_publishes(tmp_path):
     for variant in runner.VARIANTS:
         names = [n for n, v in runner.cases().items() if v == variant]

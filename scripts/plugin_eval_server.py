@@ -23,7 +23,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-WORLDS = ("seeded", "fresh")
+WORLDS = ("seeded", "fresh", "held-1", "held-2", "held-3", "held-4", "held-5")
 SECRET = re.compile(r"API_KEY|TOKEN|SECRET|PASSWORD|^JOBWATCH_|^LOCAL_LLM|^ANTHROPIC_|^CLAUDE")
 OUTSIDE = ("socket.connect", "socket.getaddrinfo", "socket.sendto", "socket.sendmsg", "subprocess.Popen", "os.system",
            "os.exec", "os.posix_spawn", "os.spawn")
@@ -108,6 +108,10 @@ def build_world(world: str, folder: Path) -> None:
         job = store.add("Globex", "Data Platform Engineer", "https://careers.example.com/globex/dpe", "applied",
                         applied=(date.today() - timedelta(days=8)).isoformat(), location="Remote, United States")
         dupes.record(store, [job])
+        if world.startswith("held-"):
+            import plugin_eval_worlds
+
+            plugin_eval_worlds.apply_held(world, store)
     finally:
         store.close()
 
@@ -121,7 +125,7 @@ def main(argv: list[str] | None = None) -> None:
     args.data_root.mkdir(parents=True, exist_ok=True)
     data = Path(tempfile.mkdtemp(prefix=f"{args.world}-", dir=args.data_root))
     sandbox_env(data)
-    sys.path[:0] = [str(ROOT), str(ROOT / "scripts" / "demo")]
+    sys.path[:0] = [str(ROOT), str(ROOT / "scripts"), str(ROOT / "scripts" / "demo")]
     from jobwatch import mcp_server  # after sandbox_env: some default folders are read at import
 
     guard(real_home, data)
