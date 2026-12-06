@@ -564,6 +564,10 @@ def read_posting(cfg: Config, key: str, wait: float = WAIT, tick: Tick | None = 
     host = urlparse(url).netloc.lower()
     if not host:
         return Outcome(key, False, f"{who} has no link to open: paste its text instead.", seconds=since())
+    try:  # the window opens only what a check would read: a page on the internet
+        sources.public_page(url)
+    except sources.NotPublic as e:
+        return Outcome(key, False, f"Didn't open the window: {str(e).removeprefix(f'{url}: ')}", seconds=since())
     stop = cancel or threading.Event()
 
     def ticking(stage: str, seconds: float):

@@ -3954,6 +3954,10 @@ APP_FILES = {
 }
 # The names a request may give as its Host (see _host_ok): this machine's, the page's own, and the dev page's.
 HOSTS = ("127.0.0.1", "localhost", APP_HOST, DEV_HOST)
+# The page holds its token: another site may not show it in a frame of its own and steer your clicks there.
+PAGE_POLICY = "frame-ancestors 'none'"
+# The morning digest page (morning.py) has no script and loads nothing: it may run none, nor be framed.
+DIGEST_POLICY = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"
 
 
 def _stat(path: Path) -> os.stat_result | None:
@@ -4002,18 +4006,21 @@ def make_handler(app: App, token: str, port_ref: list[int]):
         _call: uilog.Call | None = None  # the draft request being logged (see _extension)
         _gone = False  # the caller hung up before the answer was written
 
-        def _send(self, status: int, body: bytes, ctype: str, filename: str | None = None):
+        def _send(self, status: int, body: bytes, ctype: str, filename: str | None = None, policy: str = ""):
             try:
-                self._send_now(status, body, ctype, filename)
+                self._send_now(status, body, ctype, filename, policy)
             except uilog.CLIENT_GONE:  # the caller gave up waiting (the extension does after DRAFT_TIMEOUT_MS)
                 self.close_connection = True
                 self._gone = True
                 if self._call is None:  # a logged draft request says so in its own line
                     uilog.say(f"jobwatch ui: client gone after {time.monotonic() - self._started:.1f} s")
 
-        def _send_now(self, status: int, body: bytes, ctype: str, filename: str | None = None):
+        def _send_now(self, status: int, body: bytes, ctype: str, filename: str | None = None, policy: str = ""):
             self.send_response(status)
             self.send_header("Content-Type", ctype)
+            if policy:  # a page of this server's own (see PAGE_POLICY): never inside another site's frame
+                self.send_header("Content-Security-Policy", policy)
+                self.send_header("X-Frame-Options", "DENY")
             if filename:  # a stored file: named for saving, and sandboxed so it can't script this page's origin
                 inline = ctype.startswith(("application/pdf", "image/", "text/plain"))
                 self.send_header("Content-Disposition", f"{'inline' if inline else 'attachment'}; "
@@ -4261,7 +4268,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             url = urlparse(self.path)
             if method == "GET" and url.path in ("/", "/index.html"):
                 return self._send(HTTPStatus.OK, page(token, app.role, app.strip(port_ref[0])),
-                                  "text/html; charset=utf-8")
+                                  "text/html; charset=utf-8", policy=PAGE_POLICY)
             if method == "GET" and url.path.startswith("/calendar/") and url.path.endswith(".ics"):
                 # A calendar app can't send the token header: the secret in the address stands in for it.
                 feed = app.calendar_feed(url.path[len("/calendar/"):-len(".ics")])
@@ -4273,7 +4280,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 digest = app.digest_page(url.path[len("/digest/"):])
                 if digest is None:
                     return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
-                return self._send(HTTPStatus.OK, digest, "text/html; charset=utf-8")
+                return self._send(HTTPStatus.OK, digest, "text/html; charset=utf-8", policy=DIGEST_POLICY)
             if method == "GET" and url.path.startswith("/prep/"):
                 # A prep sheet opened in its own tab, or the stylesheet or video beside it: the secret in the
                 # address stands in for the token, which a tab can't send.

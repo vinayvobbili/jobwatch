@@ -553,6 +553,9 @@ _CSS = _CSS.replace("PICKED", ",".join(f":root:has(#{group}-{v}:checked) label[f
                                        for group, opts in (("theme", _THEMES), ("width", _WIDTHS)) for v, _ in opts))
 
 
+NO_SCRIPT = "default-src 'none'; style-src 'unsafe-inline'"  # the standalone sheet's policy: styles, nothing else
+
+
 def _e(text) -> str:
     """Posting text is written by employers: nothing from it reaches the page unescaped."""
     return _html.escape(str(text), quote=True)
@@ -718,7 +721,9 @@ def html(s: Sheet, theme: str = "system", width: str = "standard") -> str:
          if h else f'<section class="wide">{b}</section>') for h, b in parts)
     picks, segs = _switches(theme if theme in dict(_THEMES) else "system",
                             width if width in dict(_WIDTHS) else "standard")
+    # The page opens from the app as a blob, in the app's own origin: it runs no script whatever its text says.
     return ('<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
+            f'<meta http-equiv="Content-Security-Policy" content="{NO_SCRIPT}">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             f"<title>{_e('Prep: ' + s.title + ', ' + s.company)}</title><style>{_CSS}</style></head>\n"
             f'<body>\n{picks}\n<div class="bar"><div class="brand">job<b>watch</b> <span>· prep sheet</span></div>'

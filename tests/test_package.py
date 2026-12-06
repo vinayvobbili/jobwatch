@@ -189,6 +189,21 @@ def test_mcp_tools(watchlist, web, tmp_path, monkeypatch):
     assert empty["files"] == [] and empty["answers"] == [] and empty["note"] == ""
 
 
+def test_the_mcp_tool_keeps_only_a_document_that_was_sent(watchlist, web, tmp_path, monkeypatch):
+    """A model names the files to keep: a key in a hidden folder, a hidden file, a folder or a device is refused
+    before anything is read, and nothing is kept."""
+    mcp = pytest.importorskip("jobwatch.mcp_server")
+    monkeypatch.setenv("JOBWATCH_CONFIG", str(watchlist))
+    cli.main(["-c", str(watchlist), "fetch"])
+    (tmp_path / ".ssh").mkdir()
+    (tmp_path / ".ssh" / "id_ed25519").write_text("made-up key")
+    (tmp_path / ".env").write_text("made-up")
+    for path in (tmp_path / ".ssh" / "id_ed25519", tmp_path / ".env", tmp_path, "/dev/zero"):
+        with pytest.raises(mcp.ToolError):
+            mcp.save_application_package("c1", files=[str(path)])
+    assert mcp.get_application_package("c1")["files"] == []
+
+
 def test_mcp_get_job_and_notes(watchlist, web, monkeypatch, capsys):
     mcp = pytest.importorskip("jobwatch.mcp_server")
     monkeypatch.setenv("JOBWATCH_CONFIG", str(watchlist))

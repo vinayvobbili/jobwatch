@@ -282,11 +282,10 @@ def test_a_refusal_stops_asking_for_a_day_and_says_so(store):
 
 def test_a_403_is_a_refusal(monkeypatch):
     import urllib.error
-    import urllib.request
 
     def refuse(req, timeout):
         raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", None, None)
-    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(sources, "_urlopen", refuse)
     with pytest.raises(sources.Refused):
         sources.get_text("https://example.test/x.md")
 

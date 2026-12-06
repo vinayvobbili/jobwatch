@@ -29,6 +29,7 @@ from __future__ import annotations
 import contextvars
 import html
 import http.client
+import ipaddress
 import json
 import random
 import re
@@ -110,6 +111,12 @@ class Unreachable(SourceError):
 class Unreadable(SourceError):
     """The site answered, but what it sent can't be read as the job list it should be (a malformed file)."""
     kind = "unreadable"
+
+
+class NotPublic(SourceError):
+    """A link to a file, to this computer or to its local network, not to a page on the internet. Links come from
+    postings, emails and other sites' pages, so none of them, nor a redirect, may make jobwatch open a router's page,
+    a local service or a file (see _public)."""
 
 
 # Pages that stand in for the real one while a site is down or wary of us. Read from the page's title and, when the
@@ -342,6 +349,48 @@ def _never_read(url: str):
                           "paste the text")
 
 
+def public_page(url: str) -> None:
+    """Raise NotPublic unless `url` is an http(s) page on a host the internet reaches: not a file, this computer, the
+    local network or a link-local address (a cloud's metadata server). A name that doesn't resolve is let through,
+    for the connection to say so as before."""
+    parts = urlparse(url)
+    if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
+        raise NotPublic(f"{url}: jobwatch reads only web pages (http or https)")
+    try:
+        found = socket.getaddrinfo(parts.hostname, parts.port, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError, ValueError):
+        return
+    for *_, address in found:
+        ip = ipaddress.ip_address(str(address[0]).split("%", 1)[0])
+        if not (getattr(ip, "ipv4_mapped", None) or ip).is_global:
+            raise NotPublic(f"{url}: {parts.hostname} is this computer or on its local network: jobwatch reads only "
+                            "pages on the internet")
+
+
+class _PublicOnly(urllib.request.BaseHandler):
+    """Every request _read makes, each redirect's included, is checked by public_page before it is sent."""
+    handler_order = 100
+
+    def http_request(self, req):
+        public_page(req.full_url)
+        return req
+
+    https_request = http_request
+
+    def _other(self, req):
+        raise NotPublic(f"{req.full_url}: jobwatch reads only web pages (http or https)")
+
+    file_request = ftp_request = data_request = _other
+
+
+_OPENER = urllib.request.build_opener(_PublicOnly)
+
+
+def _urlopen(req: urllib.request.Request, timeout: float):
+    """urllib's urlopen, through _OPENER (see _PublicOnly). The tests put a fake web in its place."""
+    return _OPENER.open(req, timeout=timeout)
+
+
 def _read(url: str, timeout: float, body: dict | None, accept: str, headers: dict | None = None,
           cookies: dict | None = None) -> bytes:
     """`cookies`, when given, are sent with the request and take the ones the answer sets (see _Visit)."""
@@ -363,7 +412,7 @@ def _read(url: str, timeout: float, body: dict | None, accept: str, headers: dic
                 raise OutOfTime(f"{url}: stopped reading: the time limit ran out")
             patience = min(timeout, max(left, 1.0))
         try:
-            with urllib.request.urlopen(req, timeout=patience) as resp:
+            with _urlopen(req, timeout=patience) as resp:
                 if cookies is not None:
                     for c in resp.headers.get_all("Set-Cookie") or []:
                         name, _, value = c.split(";", 1)[0].partition("=")

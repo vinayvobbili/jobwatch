@@ -71,7 +71,7 @@ class Clock:
 
     def __init__(self, monkeypatch, replies, jitter=1.0):
         self.replies, self.waits, self.calls = list(replies), [], 0
-        monkeypatch.setattr(sources.urllib.request, "urlopen", self.urlopen)
+        monkeypatch.setattr(sources, "_urlopen", self.urlopen)
         monkeypatch.setattr(sources.time, "sleep", self.waits.append)
         monkeypatch.setattr(sources.random, "uniform", lambda a, b: jitter)
 

@@ -8503,7 +8503,7 @@ function botCheckPass(job, box, done, say, given = "") {
     releasePosting(job.key, () => done(r, how));
   };
   mine.onclick = () => {
-    window.open(url, "_blank", "noopener");
+    window.open(safeUrl(url), "_blank", "noopener");
     if (!bridge) return say(`Opened ${host} in a new tab. Copy the posting's text from there into Paste the text instead.`, "ok");
     holdPosting(job.key);
     let timer = 0;
@@ -8621,7 +8621,7 @@ function readButton(job, done) {
       "The jobwatch browser extension reads its text, gives it to jobwatch and closes the tab." }, "Read posting ↗");
   // The way every extension version reads: the tab opens in front, reads itself and closes; coming back redraws in place.
   const openInFront = (hint = false) => {
-    window.open(job.url.split("#")[0] + "#jobwatch-read", "_blank", "noopener");
+    window.open(safeUrl(job.url.split("#")[0] + "#jobwatch-read"), "_blank", "noopener");
     toast(`Opened on ${site}. The extension reads the posting and closes the tab: come back here.` + (hint ? extensionHintOnce() : ""));
     window.addEventListener("focus", () => setTimeout(() => readCardAfterFocus(job), 1500), { once: true });
   };
@@ -9700,7 +9700,7 @@ function openTriage(opener) {
     for (const b of [skip, queue, details]) b.disabled = !job || st.busy;
     back.disabled = at === 0; next.disabled = !job; undoBtn.disabled = !st.log.length || st.busy;
     posting.hidden = !job?.url;
-    if (job?.url) posting.href = job.url;
+    if (job?.url) posting.href = safeUrl(job.url);
     showActs(job);
     if (job) { learn(jobs[at]); learn(jobs[at + 1]); }
   }

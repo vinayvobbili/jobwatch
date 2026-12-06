@@ -1,13 +1,14 @@
 # Chrome Web Store Listing: jobwatch: Application Filler
 
-> Last Updated: 2026-12-04
+> Last Updated: 2026-12-05
 
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; **published: 0.13.0**, the listing updated 2026-11-26)
 
-**Nothing is in review.** Every version after 0.13.0 is built but not submitted. **Prepared to submit next: 0.14.4**
-(`dist/jobwatch-extension-0.14.4.zip`: 0.14.3 plus "What's new (0.14.4)", Pip the mascot as the icon and in the panel;
-it replaces 0.14.3, 0.14.2, 0.14.1 and 0.14.0, which should not be submitted). 0.14.3 was 0.14.2 plus "What's new
+**Nothing is in review.** Every version after 0.13.0 is built but not submitted. **Prepared to submit next: 0.14.5**
+(`dist/jobwatch-extension-0.14.5.zip`, to build with `tools/package.py`: 0.14.4 plus "What's new (0.14.5)", Read posting
+reading only a tab jobwatch opened; it replaces 0.14.4, 0.14.3, 0.14.2, 0.14.1 and 0.14.0, which should not be
+submitted). 0.14.4 was 0.14.3 plus "What's new (0.14.4)", Pip the mascot as the icon and in the panel. 0.14.3 was 0.14.2 plus "What's new
 (0.14.3)", Read posting keeping the pay and posted age a LinkedIn job page shows above the description.
 0.14.2 was 0.14.1 plus "What's new (0.14.2)", yes/no boxes drawn around hidden radio buttons
 filled, legal questions answered only on a plain wording, and a recorded application keeping what was sent. 0.14.1 was 0.14.0 plus "What's new (0.14.1)", password and
@@ -22,7 +23,7 @@ spinner with the seconds on the panel's busy buttons, 0.13.6's removed postings 
 can't be found is an answer, not a stop for the day) and the stop's list of pages with why each had no posting, on jobwatch's
 page too, and 0.13.7's quiet end for the scripts a reload or update leaves on open pages and the pay an Indeed page shows only
 in its header: no new permission, no new host, no new content script). **Not submitted: the developer approves that.** Its
-paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.14.4" below (with "What's new (0.14.4)"), and
+paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.14.5" below (with "What's new (0.14.5)" and "(0.14.4)"), and
 the developer's manual-test checklists in "Manual test checklist for 0.14.4", "Manual test checklist for 0.13.7", "Manual test checklist for 0.13.6", "Manual test
 checklist for 0.13.5" (MyGreenhouse) and "Manual test checklist for 0.13.4".
 
@@ -144,7 +145,11 @@ lead card with the Apply / Messages / Jobs tiles, (b) the LinkedIn conversation 
 card with Pages to read, Note jobs while I browse and the seen-while-browsing badge, (d) the dark theme. All data is made
 up (Jordan Rivera, Initech, Dana Whitfield).
 
-## Paste blocks for 0.14.4
+## Paste blocks for 0.14.5
+
+0.14.5 changes no dashboard text block or image: it is 0.14.4 plus one fix ("What's new (0.14.5)"), with no new
+permission, host permission, content script or data type. It makes the existing words true: a job page is read only
+when the user's own jobwatch opened it.
 
 0.14.4 changes no dashboard text block: it is 0.14.3 plus Pip, jobwatch's mascot ("What's new (0.14.4)"), with no new
 permission, host permission, content script or data type. What changes in the dashboard is the images: the store icon,
@@ -247,6 +252,10 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 ### Justification: idle
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
+
+### What's new (0.14.5)
+
+Fixed: Read posting reads a LinkedIn or Indeed job page only in a tab your own jobwatch opened (or the extension opened for it). A job page opened any other way is left alone, and nothing is sent to jobwatch from it. No new permission or site access, and nothing new is sent.
 
 ### What's new (0.14.4)
 

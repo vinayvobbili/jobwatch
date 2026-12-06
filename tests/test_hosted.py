@@ -75,7 +75,7 @@ def test_the_page_is_read_with_jobwatchs_own_user_agent(monkeypatch):
         seen.append((req.full_url, req.get_header("User-agent")))
         return io.BytesIO(OFFLINE.encode())
 
-    monkeypatch.setattr(sources.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(sources, "_urlopen", urlopen)
     assert sources.hosted_up("ashby", "initech") is False
     assert seen == [(BOARD, sources.USER_AGENT)] and sources.USER_AGENT.startswith("jobwatch/")
 
@@ -85,7 +85,7 @@ def test_a_missing_page_says_so(monkeypatch):
     def urlopen(req: urllib.request.Request, timeout):
         raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
 
-    monkeypatch.setattr(sources.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(sources, "_urlopen", urlopen)
     with pytest.raises(sources.NotFound, match=r"^https://jobs\.initech\.example/job/1: HTTP 404$"):
         sources.get_text("https://jobs.initech.example/job/1")
 

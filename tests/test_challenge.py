@@ -573,6 +573,15 @@ def test_a_cancelled_posting_solve_reads_nothing(cfg, site, chromium, web):
     assert description(cfg, key) == ""
 
 
+def test_the_window_opens_only_a_page_on_the_internet(cfg, monkeypatch):
+    key = posting_job(cfg)
+    monkeypatch.setattr(challenge, "Browser", lambda *a, **k: pytest.fail("the window was opened"))
+    for url in ("http://127.0.0.1:8765/settings", "ftp://files.initech.example/job", "http://192.168.1.1/"):
+        out = challenge.read_posting(cfg, key, url=url)
+        assert not out.ok and "Didn't open the window" in out.said
+    assert description(cfg, key) == ""
+
+
 def test_the_page_starts_a_posting_solve_cancels_it_and_hears_the_read(cfg, monkeypatch):
     """The solve state machine for one posting: opening, waiting (with the seconds), a Cancel reaching the work, done
     with what Read posting answers; and one window at a time, whatever it is for."""

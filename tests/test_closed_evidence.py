@@ -119,17 +119,17 @@ def test_the_real_reader_turns_a_503_and_a_redirect_home_into_errors(monkeypatch
 
     def error(*a, **k):
         raise urllib.error.HTTPError(LINK, 503, "Service Unavailable", {}, None)
-    monkeypatch.setattr(sources.urllib.request, "urlopen", error)
+    monkeypatch.setattr(sources, "_urlopen",error)
     with pytest.raises(sources.SourceError) as e:
         sources.get_text(LINK)
     assert not isinstance(e.value, sources.NotFound)
 
-    monkeypatch.setattr(sources.urllib.request, "urlopen", lambda *a, **k: Reply(f"https://{BOARD}/"))
+    monkeypatch.setattr(sources, "_urlopen",lambda *a, **k: Reply(f"https://{BOARD}/"))
     with pytest.raises(sources.Unavailable, match="home page"):
         sources.get_text(LINK)
-    monkeypatch.setattr(sources.urllib.request, "urlopen", lambda *a, **k: Reply(LINK))
+    monkeypatch.setattr(sources, "_urlopen",lambda *a, **k: Reply(LINK))
     assert sources.get_text(LINK) == "<html>ok</html>"
-    monkeypatch.setattr(sources.urllib.request, "urlopen", lambda *a, **k: Reply(f"https://{BOARD}/careers/Search"))
+    monkeypatch.setattr(sources, "_urlopen",lambda *a, **k: Reply(f"https://{BOARD}/careers/Search"))
     assert sources.get_text(LINK) == "<html>ok</html>"  # another page, not the home page: for the page to say
 
 

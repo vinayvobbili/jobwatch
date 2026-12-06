@@ -16,6 +16,14 @@
   `jobwatch advice KEY` prints the same points.
 - Changed: **the Ask Pip button rests as just Pip's face.** Hover it, or reach it with the keyboard, and "Ask Pip"
   rolls out to the left (it simply appears with reduced motion). With Pip hidden, the plain icon does the same.
+- Fixed: **safer by default ahead of wider use.** The page and the digest can't be shown inside another site's frame,
+  and a prep sheet or digest opened from the page runs no scripts. A job's link must be a web address (https://...),
+  also when it comes from an alert email. Reading boards and postings, and the Solve in browser window, open only
+  pages on the internet, never this computer, its local network or a file, redirects included. The MCP tool that
+  saves an application package keeps only a document file, never a hidden one or a folder. Backups are readable by
+  you alone. The browser extension (0.14.5) reads a posting only in a tab jobwatch opened for it.
+- Changed: the release and CI workflows pin each GitHub Action to an exact commit (Dependabot proposes updates), and
+  the MCP Registry publisher download is checked against its known checksum.
 - Changed: **the header's update pill reads just "2 new updates"**, and **the update window is easier to read**: each
   change as a card with its kind's icon and colour, Pip in a coloured head, a Deploy button that stays in reach, the
   seconds and a tip while it installs, a short "Updated!" before the page reloads, and a plain word when there is

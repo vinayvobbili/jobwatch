@@ -10,6 +10,7 @@ import re
 import subprocess
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
@@ -115,6 +116,9 @@ def test_which_links_are_jobs():
                       "https://www.linkedin.com/comm/jobs/search-results/?keywords=x", "mailto:you@example.com",
                       "https://www.indeed.com/pagead/clk/dl?mo=r&ad=SPONSORED", "https://jobs.example.org/preferences"):
         assert alerts.job_link(not_a_job) is None, not_a_job
+    # a tracker's wrapper around something other than a web page: never a job's link
+    for wrapped in ("javascript://jobs.example.net/jobs/1", "file:///Users/jobs/1", "vbscript://jobs.example.net/jobs/1"):
+        assert alerts.job_link(f"https://www.google.com/url?q={quote(wrapped, safe='')}") is None, wrapped
 
 
 # -- Parsing each sender

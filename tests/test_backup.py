@@ -43,6 +43,13 @@ def test_an_archive_holds_the_database_packages_and_watchlist_but_no_secret(cfg,
     assert not any("extension-token" in n or "lca.db" in n for n in held)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no owner-only file mode")
+def test_an_archive_is_readable_by_its_owner_only(cfg, tmp_path):
+    """It lands in a synced folder, often shared with others on the computer: only you may read it."""
+    archive, _ = backup.backup(cfg, tmp_path / "out", day=date(2030, 1, 15))
+    assert archive.stat().st_mode & 0o777 == 0o600
+
+
 def test_only_the_newest_are_kept_and_nothing_else_in_the_folder_is_touched(cfg, tmp_path):
     out = tmp_path / "out"
     out.mkdir()

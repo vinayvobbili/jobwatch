@@ -159,6 +159,8 @@ def job_link(url: str) -> tuple[str, str] | None:
         return None
     clean = clean_link(url)
     p = urlparse(clean)
+    if p.scheme.lower() not in ("http", "https"):  # a tracker's wrapper can hold any link: only a web page is a job's
+        return None
     host = p.netloc.lower().removeprefix("www.")
     if linkedin.job_id(clean):
         return "linkedin", clean

@@ -227,6 +227,19 @@ def test_add_an_application_found_elsewhere(store):
     assert store.find(a.key)[1]["closed"] is None
 
 
+def test_a_jobs_link_is_a_web_address(store):
+    """A link that would run a script or open a local file when clicked is refused, as given or as set later; a link
+    without its https:// stays as it is."""
+    for bad in ("javascript:alert(1)", " JavaScript:void(0)", "java\nscript:x", "data:text/html,x", "file:///etc/hosts"):
+        with pytest.raises(ValueError, match="web address"):
+            store.add("Initech", "Engineer", url=bad)
+    job = store.add("Initech", "Engineer", url="initech.example/jobs/7")
+    assert job.url == "initech.example/jobs/7"
+    with pytest.raises(ValueError, match="web address"):
+        store.set_url(job.key, "javascript:alert(1)")
+    assert store.find(job.key)[0].url == "initech.example/jobs/7"
+
+
 def test_applications_follow_ups_first_ended_last(store):
     store.add("A", "Old", applied="2026-01-01")
     store.add("B", "Recent", applied="2026-09-01")

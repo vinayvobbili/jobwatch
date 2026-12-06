@@ -126,6 +126,7 @@ def backup(cfg: Config, dest: Path, keep: int = KEEP, day: date | None = None,
                 tar.add(db, arcname="state.db")
                 for path, name in parts(cfg, also):
                     tar.add(path, arcname=name)
+        os.chmod(partial, 0o600)  # your applications, contacts and the page's link secrets: yours alone to read
         os.replace(partial, target)
     finally:
         partial.unlink(missing_ok=True)

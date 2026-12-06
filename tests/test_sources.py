@@ -201,7 +201,7 @@ def test_a_rate_limited_board_is_asked_again(monkeypatch):
         return reply
 
     waits = []
-    monkeypatch.setattr(sources.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(sources, "_urlopen", urlopen)
     monkeypatch.setattr(sources.time, "sleep", waits.append)
     assert sources.get_json("https://x.test/api") == {"ok": True}
     assert waits == [5.0, 4]  # the server's Retry-After, then backing off
@@ -220,7 +220,7 @@ def _resolving_urlopen(monkeypatch):
             pass
         raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
 
-    monkeypatch.setattr(sources.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(sources, "_urlopen", urlopen)
 
 
 def test_a_host_with_a_label_too_long_is_no_such_site_not_a_crash(monkeypatch):
@@ -241,7 +241,7 @@ def test_a_lookup_of_a_very_long_company_name_finds_no_board_instead_of_crashing
 def test_a_pasted_linkedin_or_indeed_link_is_never_requested(monkeypatch):
     # MCP find_board with a LinkedIn company page's link read the page: only some of the ways in checked the site
     asked = []
-    monkeypatch.setattr(sources.urllib.request, "urlopen", lambda req, timeout: asked.append(req.full_url))
+    monkeypatch.setattr(sources, "_urlopen", lambda req, timeout: asked.append(req.full_url))
     with pytest.raises(sources.SourceError, match=r"never reads linkedin\.com"):
         sources.probe("https://www.linkedin.com/company/initech/jobs/")
     assert sources.posting("https://www.theladders.com/job/senior-nurse-initech_12345678") is None
@@ -250,12 +250,47 @@ def test_a_pasted_linkedin_or_indeed_link_is_never_requested(monkeypatch):
     assert asked == []
 
 
+def test_a_link_to_this_computer_its_network_or_a_file_is_never_opened(monkeypatch):
+    """Links come from postings, emails and other sites' pages: none may make jobwatch open a local service, a router's
+    page, a cloud's metadata address or a file. The check runs on every request urllib makes, each redirect's too."""
+    import threading
+    import urllib.request
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    asked = []
+
+    class Local(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    monkeypatch.setattr(sources, "_urlopen", lambda req, timeout: sources._OPENER.open(req, timeout=timeout))
+    srv = HTTPServer(("127.0.0.1", 0), Local)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = srv.server_address[1]
+    try:
+        for url in (f"http://127.0.0.1:{port}/jobs", f"http://localhost:{port}/jobs", "http://169.254.169.254/latest",
+                    "http://192.168.1.1/", "http://[::1]/", "file:///etc/hosts", "data:text/plain,jobs"):
+            with pytest.raises(sources.NotPublic):
+                sources.get_text(url)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert asked == []
+    with pytest.raises(sources.NotPublic):  # a redirect's next hop is a request of its own, checked the same way
+        sources._PublicOnly().http_request(urllib.request.Request("http://10.0.0.7/admin"))
+
+
 def test_a_board_that_stays_rate_limited_fails(monkeypatch):
     def urlopen(req, timeout):
         raise _http_error(429, "999")
 
     waits = []
-    monkeypatch.setattr(sources.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(sources, "_urlopen", urlopen)
     monkeypatch.setattr(sources.time, "sleep", waits.append)
     with pytest.raises(sources.SourceError, match="HTTP 429"):
         sources.get_json("https://x.test/api")
@@ -268,7 +303,7 @@ def test_a_lookup_by_name_does_not_wait_out_a_rate_limited_guess(monkeypatch):
         raise _http_error(429, "999")
 
     waits = []
-    monkeypatch.setattr(sources.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(sources, "_urlopen", urlopen)
     monkeypatch.setattr(sources.time, "sleep", waits.append)
     guess = sources._impatient(lambda: sources.get_json("https://x.test/api"))
     with pytest.raises(sources.SourceError, match="HTTP 429"):

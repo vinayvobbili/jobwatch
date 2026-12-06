@@ -37,6 +37,7 @@ from . import (
     levels,
     origin,
     outreach,
+    package,
     paysources,
     prep,
     profile,
@@ -1314,8 +1315,10 @@ def save_application_package(
     try:
         pkg = store.package(key)
         for f in files or []:
-            path = Path(f).expanduser()
-            pkg.attach(path.name, path.read_bytes())
+            try:
+                pkg.attach(Path(f).name, package.read_sent(Path(f)))
+            except ValueError as e:
+                raise ToolError(str(e)) from None
         dropped = pkg.write(answers=answers, note=note)
         return {**pkg.data(), **({"not_kept": dropped} if dropped else {})}
     finally:

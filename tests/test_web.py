@@ -180,6 +180,13 @@ def test_page_carries_the_token(server):
     assert status == 200 and f'const TOKEN = "{TOKEN}"' in html.decode()
 
 
+def test_the_page_is_never_shown_in_another_sites_frame(server):
+    """The page holds the token: a site that framed it could steer clicks on its buttons."""
+    status, _, headers = request(server, "GET", "/", with_headers=True)
+    assert status == 200 and headers["Content-Security-Policy"] == "frame-ancestors 'none'"
+    assert headers["X-Frame-Options"] == "DENY"
+
+
 def test_page_has_a_skills_tab(server):
     """Skills to build, with where to learn them, is a tab of its own, and a job's gap chips link to it."""
     page = request(server, "GET", "/")[1].decode()

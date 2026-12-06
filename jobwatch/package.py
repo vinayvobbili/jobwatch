@@ -35,6 +35,20 @@ def _safe(text: str) -> str:
     return re.sub(r"[^\w.-]+", "_", text).strip("._") or "file"
 
 
+def read_sent(path: Path) -> bytes:
+    """A file named as sent with an application (by a model, through MCP's save_application_package): one ordinary
+    file of MAX_FILE at most, never one inside a hidden folder such as ~/.ssh or ~/.aws, nor a hidden file, since a
+    document sent with an application is never there. ValueError otherwise."""
+    path = Path(path).expanduser().absolute()
+    if any(part.startswith(".") for part in path.parts):
+        raise ValueError(f"{path.name}: a hidden file or one in a hidden folder is never kept")
+    if not path.is_file():
+        raise ValueError(f"{path}: not a file")
+    if path.stat().st_size > MAX_FILE:
+        raise ValueError(f"{path.name}: that file is too large (20 MB at most)")
+    return path.read_bytes()
+
+
 def kind_of(name: str) -> str:
     """resume, letter or other, from the file name."""
     n = name.lower()

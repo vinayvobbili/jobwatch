@@ -266,6 +266,9 @@ def background_case(tmp_path, body: str):
     (tmp_path / "package.json").write_text('{"type": "module"}', encoding="utf-8")
     (tmp_path / "case.mjs").write_text(f"""const kept = {{}};
 const closed = [];
+const fetched = [];  // the addresses the worker sent to jobwatch
+// the tabs a posting tab can have been opened from: the person's jobwatch page (each tab's opener unless a case says) and another site
+const openers = {{ 1: {{ id: 1, url: 'http://127.0.0.1:8765/' }}, 2: {{ id: 2, url: 'https://elsewhere.example/jobs' }} }};
 const installed = [];
 let onMessage;
 let jobwatchAnswers = {{ ok: true, status: 200, body: {{ where: 'queue', closed: false }} }};
@@ -275,7 +278,8 @@ globalThis.chrome = {{
   runtime: {{ onMessage: {{ addListener: (f) => {{ onMessage = f; }} }}, onInstalled: {{ addListener: (f) => installed.push(f) }}, onStartup: none, getURL: (p) => `chrome-extension://x/${{p}}` }},
   action: {{ onClicked: none }}, sidePanel: {{ setOptions: async () => {{}} }}, windows: {{ onRemoved: none }},
   alarms: {{ onAlarm: none, get: async () => ({{}}), create() {{}} }}, idle: {{ onStateChanged: none, setDetectionInterval() {{}} }},
-  tabs: {{ onRemoved: none, onCreated: none, onUpdated: none, onActivated: none, remove: async (id) => {{ closed.push(id); }}, sendMessage: async () => {{}} }},
+  tabs: {{ onRemoved: none, onCreated: none, onUpdated: none, onActivated: none, remove: async (id) => {{ closed.push(id); }}, sendMessage: async () => {{}},
+    get: async (id) => {{ const t = openers[id]; if (!t) throw new Error('No tab with id: ' + id); return t; }} }},
   storage: {{
     local: {{ get: async (k) => (k === 'settings' ? {{ settings: {{ serverUrl: 'http://127.0.0.1:8765', token: 'secret' }} }} : {{}}), set: async () => {{}} }},
     session: {{
@@ -289,11 +293,12 @@ const timeouts = [];  // the delays of every setTimeout: api() sets one to give 
 const realSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (f, ms, ...rest) => {{ timeouts.push(ms); return realSetTimeout(f, ms >= 60000 ? 30 : ms, ...rest); }};  // a minute and a half takes 30 ms
 globalThis.fetch = async (url, {{ signal }}) => {{
+  fetched.push(String(url));
   if (jobwatchAnswers.hang) return new Promise((_, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), {{ name: 'AbortError' }}))));
   return {{ ok: jobwatchAnswers.ok, status: jobwatchAnswers.status, json: async () => jobwatchAnswers.body }};
 }};
 await import('./background.js');
-const send = (msg, tab) => new Promise((resolve) => onMessage(msg, {{ tab }}, resolve));
+const send = (msg, tab) => new Promise((resolve) => onMessage(msg, {{ tab: tab && 'openerTabId' in tab ? tab : tab && {{ ...tab, openerTabId: 1 }} }}, resolve));
 const text = 'We are hiring a Platform Engineer. '.repeat(10);
 const read = (tab) => send({{ type: 'readPosting', text, title: 'Platform Engineer', company: 'Initech', closed: false }}, tab);
 {body}""", encoding="utf-8")
@@ -384,6 +389,22 @@ const results = [
 const own = await send({{ type: 'closeReadTab' }}, tab);
 console.log(JSON.stringify({{ refused: results.map((r) => r.ok), own: own.ok, closed }}));""")
     assert got == {"refused": [False] * 6, "own": True, "closed": [5]}
+
+
+@needs_node
+def test_a_posting_is_read_only_in_a_tab_jobwatch_asked_for(tmp_path):
+    """#jobwatch-read on a link from another site, or typed in, reads nothing: the tab has to come from the person's own
+    jobwatch page or have been opened by the extension for it (readInBackground)."""
+    got = background_case(tmp_path, """const from = (openerTabId, id) => ({ id, url: `https://www.linkedin.com/jobs/view/400000000${id}/`, openerTabId });
+const refused = [await read(from(2, 3)), await read(from(undefined, 4)), await read(from(99, 5))];  // another site, none, gone
+const before = fetched.length;
+await chrome.storage.session.set({ 'readTab:6': { from: 1, key: 'k' } });
+const ours = await read(from(undefined, 6));
+const page = await read(from(1, 7));
+console.log(JSON.stringify({ refused: refused.map((r) => r.ok), before, ours: ours.ok, page: page.ok, error: refused[0].error }));""")
+    assert got["refused"] == [False, False, False] and got["before"] == 0  # nothing reached jobwatch
+    assert "didn't open this tab" in got["error"]
+    assert got["ours"] is True and got["page"] is True
 
 
 @needs_node

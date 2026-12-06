@@ -556,6 +556,18 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60] or "job"
 
 
+# A job's link opens in the browser, from the page, the digest and the extension: never a script or a local file.
+_NOT_WEB = re.compile(r"(?:javascript|vbscript|data|file|blob):", re.I)
+
+
+def _web_link(url: str) -> str:
+    """The link as given, stripped; ValueError for one that isn't a web page's address. "java\\nscript:" counts too."""
+    url = url.strip()
+    if _NOT_WEB.match(re.sub(r"[\x00-\x20\x7f]+", "", url)):
+        raise ValueError("a job's link must be a web address (https://...)")
+    return url
+
+
 class Scores(Mapping):
     """Fit scores by job key, kept as the stored JSON text and read when a key is asked for: a list of a hundred
     thousand jobs asks for a few hundred, and parsed they'd take several times the text's size in memory.
@@ -1761,7 +1773,7 @@ class Store:
         if job.source != MANUAL:
             raise ValueError(f"{job.display_company}: {job.title} comes from its board, which sets its link, so "
                              "jobwatch keeps the board's link (a page you give for it is only read for its text)")
-        job.url = url.strip()
+        job.url = _web_link(url)
         with self.db:
             self.db.execute("UPDATE jobs SET data=? WHERE key=?", (json.dumps(job.to_dict()), job.key))
 
@@ -2157,7 +2169,7 @@ class Store:
         """Track a job found somewhere jobwatch doesn't read (a referral, a recruiter, LinkedIn...): an application,
         or one to consider (status queued). description: the posting's text, pasted, so it can be scored. came: where
         it was found, when something more is known than that you added it by a link, a paste or by hand."""
-        company, title, url = company.strip(), title.strip(), url.strip()
+        company, title, url = company.strip(), title.strip(), _web_link(url)
         if not company or not title:
             raise ValueError("an application needs a company and a job title")
         self._titles.clear()

@@ -207,6 +207,7 @@ def no_network(request, monkeypatch):
         raise AssertionError("tests must not use the network; use the `web` fixture")
 
     monkeypatch.setattr(sources.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(sources, "_urlopen", refuse)  # what every board, page and logo read goes through
     # Workable's turns last the whole process: each test gets its own, without the wait between guesses
     monkeypatch.setattr(sources, "WORKABLE_TURNS", sources._Turns(gap=0, pause=60, most=30))
 

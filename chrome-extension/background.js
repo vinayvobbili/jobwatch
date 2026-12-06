@@ -600,6 +600,9 @@ async function readPosting(msg, sender) {
   const site = JWRead.siteOf(url);
   const id = site && JWRead.jobId(site, url);
   if (!id) throw new Expected("This isn't a LinkedIn or Indeed job page.");
+  if (!(await openedByJobwatch(sender.tab, settings))) {
+    throw new Expected("jobwatch didn't open this tab, so it reads nothing here. Press Read posting on jobwatch's page.");
+  }
   const text = String(msg.text || '');
   if (text.length < 200) throw new Expected("This page doesn't show a job posting's text.");
   const body = { [site]: id, company: msg.company, title: msg.title, text, closed: !!msg.closed, closed_text: String(msg.closed_text || '').slice(0, 200), ...JWRead.cardFields(msg) };
@@ -613,6 +616,22 @@ async function readPosting(msg, sender) {
   await chrome.storage.session.set({ [readDoneKey(sender.tab.id)]: true });
   await readTabEnded(sender.tab.id, '', { ...r, closed: !!(r.closed || msg.closed) });
   return { ...r, link: `${settings.serverUrl}/#${r.where}` };
+}
+
+/**
+ * Whether jobwatch asked for this tab to be read: this extension opened it for jobwatch's page (readInBackground), or
+ * the person's own jobwatch page opened it (Read posting in front). The #jobwatch-read on a link from any other site
+ * reads nothing, so another site can't have a posting of its choosing added to jobwatch and scored.
+ */
+async function openedByJobwatch(tab, settings) {
+  if (!tab) return false;
+  if ((await chrome.storage.session.get(readTabKey(tab.id)))[readTabKey(tab.id)]) return true;
+  if (tab.openerTabId === undefined) return false;
+  try {
+    return JWRead.sameJobwatch((await chrome.tabs.get(tab.openerTabId)).url, settings.serverUrl);
+  } catch {
+    return false; // the tab that opened it is gone
+  }
 }
 
 /**

@@ -96,7 +96,7 @@ def test_a_dropped_connection_counts_as_unreachable(monkeypatch):
     def hang_up(*args, **kwargs):
         raise http.client.RemoteDisconnected("Remote end closed connection without response")
 
-    monkeypatch.setattr(sources.urllib.request, "urlopen", hang_up)
+    monkeypatch.setattr(sources, "_urlopen", hang_up)
     waits = []  # each hang-up is retried after a few seconds' wait: count the waits, don't sleep them
     monkeypatch.setattr(sources, "_pause", lambda seconds: waits.append(seconds) or True)
     with pytest.raises(sources.SourceError):

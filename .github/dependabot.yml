@@ -1,0 +1,10 @@
+# The workflows' actions are pinned to commits (a tag can be moved); this proposes each new release as a pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

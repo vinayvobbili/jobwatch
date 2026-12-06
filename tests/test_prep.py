@@ -1,5 +1,7 @@
 """Prep sheets: the posting's asks next to the resume's closest lines, found even for applications added by hand."""
 
+import re
+
 import pytest
 
 from jobwatch import cli, config, prep
@@ -159,7 +161,10 @@ def test_html_has_the_sections_and_the_resume_lines(setup):
     job = store.add("Initech", "Staff Detection Engineer (R0123456)", status="screening")
     store.package(job.key).write(answers=[{"question": "Why us?", "answer": "Detection at scale."}])
     page = prep.html(prep.build(cfg, store, job.key))
-    assert page.startswith("<!DOCTYPE html>") and "<script" not in page and "http" not in page.split("</style>")[0]
+    head = page.split("</style>")[0]
+    assert page.startswith("<!DOCTYPE html>") and "<script" not in page and not re.search(r"https?:", head)
+    # it opens in the app's own origin: no script runs there
+    assert f'<meta http-equiv="Content-Security-Policy" content="{prep.NO_SCRIPT}">' in head
     for text in ("<h1>Prep: Staff Detection Engineer (R0123456), Initech</h1>", "Their asks and your closest line",
                  "Built Python detection services", "Be ready to be honest about", "What you sent",
                  "<b>Why us?</b> Detection at scale.", "They&#x27;ll likely ask", "Ask them",

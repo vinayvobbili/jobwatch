@@ -108,7 +108,7 @@ def test_no_new_try_is_waited_for_past_the_limit(clock, monkeypatch):
     def refuse(request, timeout):
         timeouts.append(timeout)
         raise urllib.error.HTTPError(request.full_url, 429, "slow down", {}, io.BytesIO())
-    monkeypatch.setattr(sources.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(sources, "_urlopen", refuse)
     with pytest.raises(sources.Busy):
         sources.Meter(sources.get_json, 5)("https://jobs.initech.example/api")
     assert clock.slept == [2] and timeouts == [5, 3]  # the next wait, 4 s, would run past it; no timeout outlasts it
