@@ -127,6 +127,22 @@ def is_extension(path: Path) -> bool:
     return any(path.as_posix().endswith(f"/{f}") for f in EXTENSION_FILES)
 
 
+STORE_NOTES = "chrome-extension/CHROMEWEBSTORE.md"
+
+
+def store_notes(root: Path, manifest: Path, new: str) -> tuple[Path, str] | None:
+    """The store notes with the version they are prepared for moved up with the extension's manifest, so the notes
+    keep naming the zip that is built (a test reads both). None when there are no notes or they name another version."""
+    notes = root / STORE_NOTES
+    if manifest != root / EXTENSION_FILES[0] or not notes.exists():
+        return None
+    old = EXTENSION_VERSION.search(manifest.read_text()).group(1)
+    text = notes.read_text()
+    out = text.replace(f"Paste blocks for {old}", f"Paste blocks for {new}")
+    out = out.replace(f"dist/jobwatch-extension-{old}.zip", f"dist/jobwatch-extension-{new}.zip")
+    return (notes, out) if out != text else None
+
+
 def extension_ahead(root: Path, path: Path, version: str) -> str | None:
     """The version of the browser extension's manifest at `path`, when it is already at `version` or past it: the
     store review takes days, so the extension is submitted at the next release's version (and its fixes at later ones)
@@ -308,6 +324,10 @@ def main(argv=None) -> int:
     files = version_files(root, name)
     ahead = {f: v for f in files if (v := extension_ahead(root, f, args.version))}
     bumped = {} if as_is else {f: bump(f.read_text(), f, old, args.version, name) for f in files if f not in ahead}
+    if not as_is:
+        for f in files:
+            if f not in ahead and (moved_notes := store_notes(root, f, args.version)):
+                bumped[moved_notes[0]] = moved_notes[1]
     for f, v in ahead.items():
         print(f"note: {f.relative_to(root)} already says {v} (submitted to the store ahead of this release)")
     for line in drift(files, old):

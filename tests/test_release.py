@@ -98,6 +98,21 @@ def test_an_extension_submitted_ahead_of_its_release_is_left_at_that_version(rel
     assert "chrome-extension/manifest.json" in capsys.readouterr().out.split("->")[1]
 
 
+def test_the_store_notes_move_up_with_the_extension_the_release_bumps(release, tmp_path):
+    root = make_project(tmp_path, server=False)
+    (root / "chrome-extension").mkdir()
+    manifest = root / "chrome-extension" / "manifest.json"
+    manifest.write_text('{"manifest_version": 3, "name": "Acme", "version": "1.2.3"}')
+    notes = root / "chrome-extension" / "CHROMEWEBSTORE.md"
+    notes.write_text("Build dist/jobwatch-extension-1.2.3.zip\n## Paste blocks for 1.2.3\n"
+                     "old dist/jobwatch-extension-1.2.0.zip\n")
+    path, text = release.store_notes(root, manifest, "1.3.0")
+    assert path == notes
+    assert text.splitlines() == ["Build dist/jobwatch-extension-1.3.0.zip", "## Paste blocks for 1.3.0",
+                                 "old dist/jobwatch-extension-1.2.0.zip"]
+    assert release.store_notes(root, root / "pyproject.toml", "1.3.0") is None
+
+
 def test_an_extension_that_moved_on_its_own_does_not_stop_the_release(release, tmp_path, capsys):
     """Store fixes give the extension versions of its own between releases: one past the release is left there, one
     that is still behind it moves up to it."""

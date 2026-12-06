@@ -28,7 +28,7 @@
   also when it comes from an alert email. Reading boards and postings, and the Solve in browser window, open only
   pages on the internet, never this computer, its local network or a file, redirects included. The MCP tool that
   saves an application package keeps only a document file, never a hidden one or a folder. Backups are readable by
-  you alone. The browser extension (0.15.0) reads a posting only in a tab jobwatch opened for it.
+  you alone. The browser extension (0.15.1) reads a posting only in a tab jobwatch opened for it.
 - Changed: the release and CI workflows pin each GitHub Action to an exact commit (Dependabot proposes updates), and
   the MCP Registry publisher download is checked against its known checksum.
 - Fixed: **comparing offers, Claude no longer fills the gaps get_comps leaves.** Each pay gap against an offer now
