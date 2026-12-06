@@ -42,7 +42,7 @@ def test_backends_say_what_is_missing(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     # Whether or not the SDK is installed here: first as if it were, then as if it weren't.
     monkeypatch.setitem(sys.modules, "anthropic", types.ModuleType("anthropic"))
-    with pytest.raises(chat.ChatUnavailable, match="API key.*Settings"):
+    with pytest.raises(chat.ChatUnavailable, match=r"API key.*Settings"):
         chat.check("claude")
     monkeypatch.setitem(sys.modules, "anthropic", None)
     with pytest.raises(chat.ChatUnavailable, match=r"jobwatch\[score\]"):
