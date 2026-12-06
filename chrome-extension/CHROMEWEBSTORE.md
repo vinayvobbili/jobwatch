@@ -6,7 +6,7 @@ Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmp
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; **published: 0.13.0**, the listing updated 2026-11-26)
 
 **Nothing is in review.** Every version after 0.13.0 is built but not submitted. **Prepared to submit next: 0.15.0**
-(`dist/jobwatch-extension-0.15.0.zip`, to build with `tools/package.py`: 0.14.4 plus "What's new (0.15.0)", Read posting
+(`dist/jobwatch-extension-0.15.1.zip`, to build with `tools/package.py`: 0.14.4 plus "What's new (0.15.0)", Read posting
 reading only a tab jobwatch opened; it replaces 0.14.4, 0.14.3, 0.14.2, 0.14.1 and 0.14.0, which should not be
 submitted). 0.14.4 was 0.14.3 plus "What's new (0.14.4)", Pip the mascot as the icon and in the panel. 0.14.3 was 0.14.2 plus "What's new
 (0.14.3)", Read posting keeping the pay and posted age a LinkedIn job page shows above the description.
@@ -23,7 +23,7 @@ spinner with the seconds on the panel's busy buttons, 0.13.6's removed postings 
 can't be found is an answer, not a stop for the day) and the stop's list of pages with why each had no posting, on jobwatch's
 page too, and 0.13.7's quiet end for the scripts a reload or update leaves on open pages and the pay an Indeed page shows only
 in its header: no new permission, no new host, no new content script). **Not submitted: the developer approves that.** Its
-paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.15.0" below (with "What's new (0.15.0)" and "(0.14.4)"), and
+paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.15.1" below (with "What's new (0.15.0)" and "(0.14.4)"), and
 the developer's manual-test checklists in "Manual test checklist for 0.14.4", "Manual test checklist for 0.13.7", "Manual test checklist for 0.13.6", "Manual test
 checklist for 0.13.5" (MyGreenhouse) and "Manual test checklist for 0.13.4".
 
@@ -145,7 +145,7 @@ lead card with the Apply / Messages / Jobs tiles, (b) the LinkedIn conversation 
 card with Pages to read, Note jobs while I browse and the seen-while-browsing badge, (d) the dark theme. All data is made
 up (Jordan Rivera, Initech, Dana Whitfield).
 
-## Paste blocks for 0.15.0
+## Paste blocks for 0.15.1
 
 0.15.0 changes no dashboard text block or image: it is 0.14.4 plus one fix ("What's new (0.15.0)"), with no new
 permission, host permission, content script or data type. It makes the existing words true: a job page is read only
