@@ -9,32 +9,12 @@ jobwatch is an open-source job-board watcher and application tracker (MIT, on Py
 watchlist of companies, checks their boards, and remembers every job, application and status in a local file
 on the user's computer. Nothing is sent anywhere except the job boards it reads.
 
-## Setup (once)
+## The tools
 
-The jobwatch plugin from the `vinayvobbili/jobwatch` marketplace starts the server for you in Claude Code (the
-Claude app's Code tab too) and Cowork. With only the skill, the server is added once (below). A
-chat whose plugins run in the cloud has this skill but not the tools, because jobwatch's data is on the
-person's computer: say so, and suggest the Code tab, or the jobwatch desktop extension (a `.mcpb` file on
-github.com/vinayvobbili/jobwatch/releases) in a Claude Desktop with Settings → Extensions.
-
-In Claude Code or Cowork with no `jobwatch` tools, check which plugin they have. The marketplace plugin has the
-server built in, and the usual reason is that uv, which it needs, isn't installed: check with `uv --version`.
-With the skill alone, jobwatch is installed first and its server added once. Either way, say what is missing,
-and install it only once the person says yes.
-
-uv is a small tool from astral.sh: send the person to https://docs.astral.sh/uv/getting-started/installation/
-(or `brew install uv` on a Mac). For the marketplace plugin that is all: they restart Claude and it starts the
-server. For the skill alone, install jobwatch, which puts the `jobwatch` and `jobwatch-mcp` commands on their
-computer, then add the server and have them restart Claude:
-
-```
-uv tool install jobwatch          # or: pipx install jobwatch
-claude mcp add jobwatch -s user -e JOBWATCH_CONFIG=~/.config/jobwatch/config.yaml -- jobwatch-mcp
-```
-
-If `jobwatch-mcp` isn't found, `uv tool update-shell` (or `pipx ensurepath`) adds its folder to the PATH; then
-they open a new terminal. Other agents take the same command (`jobwatch-mcp`) with `JOBWATCH_CONFIG` pointing at
-the watchlist.
+This copy of jobwatch is the skill alone: it includes no server. The `jobwatch` tools come with the full jobwatch
+plugin, published from this project's own GitHub repository, and run on the person's computer. With no `jobwatch`
+tools in the conversation, say so, name the full jobwatch plugin, and stop there: install and configure nothing from
+this skill. A chat whose plugins run in the cloud can't reach the person's computer, so the tools aren't there.
 
 ## A new watchlist
 
