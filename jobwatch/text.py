@@ -82,7 +82,10 @@ _AMOUNT = r"\$\s?" + _NUMBER + r"\s*([kK])?"
 # "USD $120,000.00 - USD $180,000.00" as well as "$180K - $220K", and another dollar's mark on the second figure
 # ("CA$120,000 - CA$150,000", "A$140k – A$170k": see _which_dollar)
 _SECOND = r"(?:USD\s*|(?:US|CA|C|AU|A|NZ|SG|S|HK|MX)(?=\$))?"
-_RANGE = re.compile(_AMOUNT + r"\s*(?:USD)?\s*(?:-|–|—|to)\s*" + _SECOND + r"\$?\s?" + _NUMBER + r"\s*([kK])?")
+# "$90,000/year - $140,000/year": the first figure may say it is a year's too
+_A_YEAR = r"(?:\s*(?:/|per\s+|a\s+)\s*(?:year|yr|annum)\b\.?|\s+annually\b)?"
+_RANGE = re.compile(_AMOUNT + r"\s*(?:USD)?" + _A_YEAR + r"\s*(?:-|–|—|to)\s*" + _SECOND + r"\$?\s?" + _NUMBER
+                    + r"\s*([kK])?")
 _NOT_ANNUAL = re.compile(r"\s*(?:USD\s*)?(?:/|per\s+|an?\s+)(hour|hr|month|mo|week|wk|day)\b", re.I)
 # "$75 an hour", "$70/hr": one amount, an hourly wage
 _HOURLY = re.compile(_AMOUNT + r"(?=\s*(?:USD\s*)?(?:/|per\s+|an?\s+)(?:hour|hr)\b)", re.I)
@@ -207,9 +210,43 @@ def parse_pay(text: str) -> tuple[int, int, str] | None:
     return found[:3] if found else None
 
 
+# What introduces a range as the whole country's ("across the U.S.", "nationwide", "the US base salary range"), or
+# as one state's or city's ("For Oregon", "NYC pay range"). "All other states" is neither: a tier (local_salary).
+_US_WIDE_PAY = re.compile(r"(?i:\b(?:across|throughout)\s+(?:the\s+)?(?:US|USA|united states|country)\b"
+                          r"|\bnationwide\b|\bUS[- ]wide\b|\bnational\s+(?:base\s+)?(?:salary|pay|range)\b)"
+                          r"|\b(?:US|USA|United States)\s+(?:(?:base|annual)\s+)?(?:salary|pay|compensation)\b")
+_PAY_CITY = re.compile(r"\b(?:NYC|New York City|San Francisco|Bay Area|Los Angeles|San Diego|San Jose|Seattle|Boston"
+                       r"|Chicago|Denver|Boulder|Austin|Jersey City|(?i:metro(?:politan)?\s+area))\b")
+_US_DOTS = re.compile(r"\bU\.\s?S\.(?:\s?A\.)?")
+_SENTENCE_END = re.compile(r"(?<=[.;!?])\s+")
+
+
+def _range_label(text: str, start: int, end: int) -> str:
+    """What introduces the range at `end`: the last sentence since `start` (the text's start, or the range before)."""
+    lines = [line.strip() for line in _US_DOTS.sub("US", text[start:end]).splitlines() if line.strip()]
+    return _SENTENCE_END.split(lines[-1])[-1] if lines else ""
+
+
+def _us_wide_range(text: str, first: re.Match) -> tuple[re.Match, int, int] | None:
+    """When the first yearly range is introduced as one state's or city's, a later one introduced as the whole
+    country's: that is the posting's general pay, whichever it states first. (match, low, high), else None. The
+    tier for the person's own state is local_salary's to pick."""
+    label = _range_label(text, 0, first.start())
+    if _US_WIDE_PAY.search(label) or not (us_states(label) or _PAY_CITY.search(label)):
+        return None
+    end = first.end()
+    for m in _RANGE.finditer(text, end):
+        label, end = _range_label(text, end, m.start()), m.end()
+        low, high = _dollars(m.group(1), m.group(2)), _dollars(m.group(3), m.group(4) or m.group(2))
+        if _LOWEST <= low <= high and not _NOT_ANNUAL.match(text, end) and _US_WIDE_PAY.search(label):
+            return m, low, high
+    return None
+
+
 def dollar_pay(text: str) -> tuple[int, int, str, str] | None:
     """parse_pay's (low, high, per) and the dollar it is in: USD, or CAD, AUD... when the text marks it ("CA$",
-    "A$", "$120,000 - $150,000 CAD"; see _which_dollar)."""
+    "A$", "$120,000 - $150,000 CAD"; see _which_dollar). Of several yearly ranges the first, unless it is one
+    state's or city's and another is the whole country's (_us_wide_range)."""
     text, hourly = text or "", None
     for m in _RANGE.finditer(text):
         low, high = _dollars(m.group(1), m.group(2)), _dollars(m.group(3), m.group(4) or m.group(2))
@@ -220,6 +257,7 @@ def dollar_pay(text: str) -> tuple[int, int, str, str] | None:
                 hourly = hourly or (annual(low, "hour"), annual(high, "hour"),
                                     _which_dollar(text, m.start(), per.end()))
         elif low >= _LOWEST:
+            m, low, high = _us_wide_range(text, m) or (m, low, high)
             return low, high, "", _which_dollar(text, m.start(), m.end())
     for m in _USD_AFTER.finditer(text):
         low, high = _dollars(m.group(1), None), _dollars(m.group(2), None)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: **one state's or city's pay range no longer replaces the US-wide one.** A range written "$90,000/year -
+  $140,000/year" is now read, and when a posting gives one place's range ahead of the country's, the country's is the
+  posted pay (your home state's own tier still wins at a board check). A board's jobs are corrected at its next check.
 - Fixed: **an Eightfold job's clearance fields are kept in its text** ("Final clearance: Top Secret", "Clearance
   required to start: None", "Telework: ...", when the board sends them), and a final clearance other than None is a
   clearance knockout. Jobs already stored get them with `jobwatch fetch --reread BOARD`, which now also keeps a

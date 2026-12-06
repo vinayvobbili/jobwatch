@@ -103,6 +103,18 @@ def test_parse_salary_still_reads_the_first_tier():
     assert parse_salary(TIERS) == (150_000, 190_000)
 
 
+@pytest.mark.parametrize("text", [
+    # "/year" after the first figure hid the country's range, so the one state's was read
+    "The base pay range across the U.S. is: $90,000/year -$140,000/year + bonus. Some places differ. "
+    "For Oregon, the salary range is: $100,000 - $120,000 + bonus.",
+    "For Oregon, the salary range is $100,000 - $120,000. The US base salary range is $90,000 - $140,000.",
+    "Boston pay range: $100K - $120K\nNationwide pay range: $90K per year to $140K per year",
+])
+def test_one_places_range_does_not_replace_the_country_wide_one(text):
+    assert parse_salary(text) == (90_000, 140_000)
+    assert local_salary(text, "OH") is None             # not their state: the country's range stands
+
+
 @pytest.mark.parametrize("text, expected", [
     ("$45 - $60 per hour", (93_600, 124_800)),
     ("$40–$55/hr", (83_200, 114_400)),
