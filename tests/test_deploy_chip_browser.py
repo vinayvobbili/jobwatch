@@ -94,6 +94,11 @@ def test_the_updates_button_sits_in_the_bar_after_the_check_button(open_page, wi
     sync_api.expect(chip).to_be_visible()
     for tab in ("today", "queue"):
         page.locator(f'#tabs button[data-tab="{tab}"]').click()
+        # Both rects in one frame, retried until the bar stops moving: two separate reads straddled a relayout on CI.
+        page.wait_for_function("""width => {
+            const r = id => document.getElementById(id).getBoundingClientRect(), b = r("fetchBtn"), c = r("deployChip");
+            return b.right <= c.left && c.right <= width && Math.abs((c.top + c.bottom - b.top - b.bottom) / 2) <= 2;
+        }""", arg=width)
         button, at = page.locator("#fetchBtn").bounding_box(), chip.bounding_box()
         assert button["x"] + button["width"] <= at["x"] and at["x"] + at["width"] <= width, (tab, button, at)
         assert abs((at["y"] + at["height"] / 2) - (button["y"] + button["height"] / 2)) <= 2, (tab, button, at)
