@@ -812,7 +812,7 @@
       h('h3', {}, h('span', { textContent: 'Left blank: yours to answer' }), h('span', { class: 'n', textContent: String(list.length) })),
       h('ul', {}, list.map((it) => h('li', {}, h('button', { class: 'blank', title: 'Show this question', onclick: () => goTo(it) },
         h('span', { class: 'bq', textContent: it.question || '(no label)' }),
-        h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : ''].filter(Boolean).join(', ') }))))),
+        h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }))))),
     ] : []));
   }
 

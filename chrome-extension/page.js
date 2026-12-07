@@ -449,7 +449,7 @@
     for (const g of document.querySelectorAll('[role="radiogroup"]')) {
       if (g.querySelector('input[type="radio"]')) continue;
       const radios = [...g.querySelectorAll('[role="radio"]')].filter(visible);
-      if (radios.length < 2 || radios.some((n) => n.tagName === 'BUTTON' && n.type === 'submit' && n.form)) continue;
+      if (radios.length < 2 || radios.some((n) => submitsByName(n) && n.form)) continue;
       radios.forEach((n) => done.add(n.parentElement));
       const on = radios.find((n) => n.getAttribute('aria-checked') === 'true');
       add({ kind: 'buttons', type: '', autocomplete: '', hint: '', required: markedRequired(radios[0]), question: groupQuestion(radios[0]),
@@ -461,7 +461,7 @@
       if (!p || done.has(p)) continue;
       const btns = [...p.children].filter((n) => n.tagName === 'BUTTON');
       const texts = btns.map((n) => JW.normalize(n.textContent));
-      if (btns.length !== 2 || !(texts.includes('yes') && texts.includes('no')) || btns.some((n) => n.type === 'submit')) continue;
+      if (btns.length !== 2 || !(texts.includes('yes') && texts.includes('no')) || btns.some(submitsByName)) continue;
       done.add(p);
       const on = btns.find((n) => n.getAttribute('aria-pressed') === 'true' || /active|selected|checked/i.test(n.className));
       add({ kind: 'buttons', type: '', autocomplete: '', hint: '', required: markedRequired(btns[0]), question: nearby(btns[0]) || groupQuestion(btns[0]),
@@ -571,8 +571,12 @@
     return { ok: true, picked: want.join('/') };
   }
 
+  /** A button written type="submit". A button with no type is one too by default, but Ashby's Yes and No are that and
+   * only choose, so only the written word counts. */
+  const submitsByName = (el) => el.tagName === 'BUTTON' && el.getAttribute('type') === 'submit';
+
   const press = (el) => {
-    if (el.tagName === 'BUTTON' && el.type === 'submit') throw new Error('refusing to click a submit button');
+    if (submitsByName(el)) throw new Error('refusing to click a submit button');
     ['mousedown', 'mouseup'].forEach((t) => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })));
     el.click();
   };
@@ -850,7 +854,7 @@
   function isSubmitControl(el) {
     const label = el.value && el.tagName === 'INPUT' ? el.value : el.textContent;
     if (JW.isSubmitLabel(label)) return true;
-    return el.type === 'submit' && !/\b(next|continue|back|previous|upload|add|attach|save)\b/i.test(label);
+    return (el.type === 'submit' && (el.tagName !== 'BUTTON' || el.hasAttribute('type'))) && !/\b(next|continue|back|previous|upload|add|attach|save)\b/i.test(label);
   }
 
   function onClick(e) {

@@ -27,9 +27,11 @@
     <div class="select__control"><div class="select__value-container"><div class="select__placeholder">Start typing...</div>
       <input id="loc" class="select__input" role="combobox" aria-expanded="false" data-options="Boulder, CO|Denver, CO|Austin, TX"></div></div></div>
   <div class="ashby-application-form-field-entry"><div class="ashby-application-form-question-title">Are you legally authorized to work in the United States?</div>
-    <div class="_yesno_" data-name="auth"><button type="button">Yes</button><button type="button">No</button></div></div>
-  <div class="ashby-application-form-field-entry"><div class="ashby-application-form-question-title">Will you now or in the future require sponsorship?</div>
-    <div class="_yesno_" data-name="sponsor"><button type="button">Yes</button><button type="button">No</button></div></div>
+    <div class="_yesno_" data-name="auth"><button aria-pressed="false">Yes</button><button aria-pressed="false">No</button></div></div>
+  <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="sponsor-box">Will you now or in the future require sponsorship?</label>
+    <div class="_yesno_" data-name="sponsor"><button aria-pressed="false">Yes</button><button aria-pressed="false">No</button><input type="checkbox" id="sponsor-box" name="sponsor" tabindex="-1" style="position:absolute;opacity:0;width:0;height:0"></div></div>
+  <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title _required_">Do you have 12+ years of experience with Initech's flux capacitors?</label>
+    <div class="_yesno_" data-name="flux"><button aria-pressed="false">Yes</button><button aria-pressed="false">No</button></div></div>
   <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="notice">How much notice do you need before starting?</label>
     <input type="text" id="notice" name="notice"></div>
   <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="gender">Gender</label>

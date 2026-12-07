@@ -347,6 +347,9 @@ def test_ashby_fills_buttons_dropdowns_and_records(stack, ext, panels):
     assert page.input_value("#_systemfield_name") == "Jordan Rivera" and state(page)["_systemfield_name"] == "Jordan Rivera"
     assert state(page)["auth"] == "Yes" and state(page)["sponsor"] == "No"
     assert page.locator("._yesno_[data-name=auth] button._active_").inner_text() == "Yes"
+    # Ashby's Yes and No carry no type and a hidden checkbox: pressing them is not a submit, and a claim nobody confirmed stays blank
+    assert "flux" not in state(page) and page.locator("._yesno_[data-name=flux] [aria-pressed=true]").count() == 0
+    assert "Yes / No" in panel.locator("#blanks").inner_text() and "flux capacitors" in panel.locator("#blanks").inner_text()
     assert state(page)["loc"] == "Boulder, CO"
     assert page.input_value("#gender") == "Prefer not to say"
     assert page.input_value("#notice") == "2 weeks"

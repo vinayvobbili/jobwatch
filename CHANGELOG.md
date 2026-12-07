@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: **Ashby's Yes/No questions are read and filled by the extension.** Their buttons carry no type, which the
+  browser reads as "submit", so the extension skipped them and would have taken a press on one for Submit. They are
+  filled from your settings (visa sponsorship, work authorization) or a close earlier answer, and otherwise listed under
+  "Left blank: yours to answer" with their Yes / No choices.
+
 - New: **the extension attaches the cover letter as a PDF** on a form whose cover letter box is a file upload. Press
   Cover letter, edit the draft, then Attach as a PDF (made by resume-kit with your resume's letterhead). Fixed: a
   location box that spells the state out ("Springfield, North Carolina, United States") now matches "Springfield, NC" and the

@@ -48,7 +48,7 @@ class Timer:
         return round(time.time() - self.start, 1)
 
 
-def run(ext_dir: Path, url: str, out: Path, server: str, show: bool, draft_wait: float = 300) -> int:
+def run(ext_dir: Path, url: str, out: Path, server: str, show: bool, draft_wait: float = 300, fill_only: bool = False) -> int:
     from playwright.sync_api import sync_playwright
 
     out.mkdir(parents=True, exist_ok=True)
@@ -89,6 +89,11 @@ def run(ext_dir: Path, url: str, out: Path, server: str, show: bool, draft_wait:
             print("after fill:", panel_text(panel)[:2500])
             shot(panel, out, "3-filled")
             form.screenshot(path=str(out / "3-form-filled.png"), full_page=True)
+            if fill_only:  # no personal values printed, no cover letter: just which Yes/No buttons are pressed
+                print("pressed:", form.evaluate("""() => [...document.querySelectorAll('button[aria-pressed="true"]')].map(
+                    (b) => b.textContent.trim() + ' <- ' + (b.closest('[data-field-path]') || b.parentElement).textContent.slice(0, 70))"""))
+                print("console errors:", errors or "none")
+                return 0
             print("form values:", form.evaluate("""() => [...document.querySelectorAll('input,textarea')].filter(
                 (i) => i.type !== 'file' && i.value).map((i) => (i.name || i.id) + '=' + i.value.slice(0, 40))"""))
             print("form files:", form.evaluate("""() => [...document.querySelectorAll('input[type=file]')].map(
@@ -133,8 +138,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--server", default=DEFAULT_SERVER)
     parser.add_argument("--show", action="store_true", help="show the browser window")
     parser.add_argument("--draft-wait", type=float, default=300, help="seconds to wait for the cover letter draft")
+    parser.add_argument("--fill-only", action="store_true", help="stop after Fill (no cover letter draft), printing only the pressed Yes/No buttons")
     args = parser.parse_args(argv)
-    return run(args.extension, args.url, args.out, args.server, args.show, args.draft_wait)
+    return run(args.extension, args.url, args.out, args.server, args.show, args.draft_wait, args.fill_only)
 
 
 if __name__ == "__main__":

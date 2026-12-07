@@ -73,9 +73,12 @@ document.querySelectorAll('.select__control').forEach((control) => {
 
 // Ashby's Yes/No buttons
 document.querySelectorAll('._yesno_').forEach((box) => {
-  box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
-    box.querySelectorAll('button').forEach((n) => n.classList.remove('_active_'));
+  // like Ashby's, they carry no type (so a form would submit them) and the page stops that itself
+  box.querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => {
+    e.preventDefault();
+    box.querySelectorAll('button').forEach((n) => { n.classList.remove('_active_'); n.setAttribute('aria-pressed', 'false'); });
     b.classList.add('_active_');
+    b.setAttribute('aria-pressed', 'true');
     window.__state[box.dataset.name] = b.textContent.trim();
   }));
 });
