@@ -79,6 +79,8 @@
 
       /* the review, by how sure each answer is: ready (filled by Fill), check (waits for Use), need you, left as is */
       .tier { margin: 12px 0 0; --k: var(--accent); }
+      .tier.t-drafted { --k: var(--accent-2); } .row.t-drafted { border-left: 3px solid var(--accent-2); }
+      .meta.fact { white-space: pre-line; padding: 4px 8px; border-radius: 8px; background: var(--soft); }
       .tier.t-check { --k: var(--warn); } .tier.t-need { --k: var(--g-msg); } .tier.t-left { --k: var(--muted); }
       .tier > h3, .tier > summary {
         display: flex; align-items: center; gap: 8px; margin: 0 14px; padding: 6px 2px; font-size: 10.5px; font-weight: 800;

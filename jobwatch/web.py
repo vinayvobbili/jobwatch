@@ -216,7 +216,7 @@ UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", "
 # What the extension may offer beyond filling forms, named in /ext/ping: an extension paired with an older jobwatch
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
 EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
-                "list-mygreenhouse", "resume-score", "cover-pdf")
+                "list-mygreenhouse", "resume-score", "cover-pdf", "draft-choices")
 
 
 # What the "posting-saved" event carries: the fields of a read's answer the page's card uses (afterRead)
@@ -1474,7 +1474,8 @@ class App:
     def ext_draft(self, body) -> dict:
         return self._with_store(lambda cfg, store: autofill.draft(
             cfg, store, str(body.get("url") or ""), body.get("question") or "", body.get("words") or autofill.WORDS,
-            body.get("others"), str(body.get("company") or ""), str(body.get("title") or "")))
+            body.get("others"), str(body.get("company") or ""), str(body.get("title") or ""), body.get("options"),
+            body.get("many") is True, body.get("short") is True))
 
     def ext_ats(self, body) -> dict:
         """The ATS check of the resume kept for the job on the extension's page (see autofill.ats_check)."""

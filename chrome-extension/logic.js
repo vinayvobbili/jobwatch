@@ -561,11 +561,18 @@
     return i < 0 ? [] : [i];
   }
 
-  /** A written question the panel may draft by itself (when the person turned that on): an empty essay box with no
-   * answer from anywhere, never a legal question, a cover letter, a self-identification one or a work entry. */
-  function autoDraftable(item) {
-    return item.kind === 'textarea' && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value &&
-      !!String(item.question || '').trim() && !COVER.test(normalize(item.question)) && !isVoluntary(item);
+  // Answered from the person's own stored answers or not at all, never by a model (jobwatch's autofill.py keeps the
+  // same list for choices and one-line facts).
+  const OFF_LIMITS = /\b(age|how old|years old|date of birth|birth|pronouns?|gender|sex|sexual|transgender|race|ethnic\w*|veteran|military|disabilit\w*|neurodiver\w*|communities|salary|compensation|pay|authori[sz]ed|authori[sz]ation to work|work authori[sz]ation|sponsor\w*|visa|citizen\w*|work permit|eligible to work|right to work|clearance|relocat\w*|consent|agree|acknowledge|certify|attest|privacy (?:policy|notice)|terms|signature|background check|drug|convicted|criminal|felony|non ?compete|referred|how did you hear|identify)\b/;
+
+  /** A question the panel may draft by itself (when the person turned that on): empty, with no answer from anywhere,
+   * never a legal one, a cover letter, a self-identification one or a work entry. Essay boxes always; with `facts` (a
+   * jobwatch that proposes from your resume), one-line questions and choices too. */
+  function autoDraftable(item, facts) {
+    const kinds = facts ? ['textarea', 'text', 'radio', 'checkboxes', 'buttons', 'select'] : ['textarea'];
+    const question = normalize(item.question);
+    return kinds.includes(item.kind) && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value &&
+      !!question && !COVER.test(question) && !isVoluntary(item) && (item.kind === 'textarea' || !OFF_LIMITS.test(question));
   }
 
   // An upload that is for something else, whatever section it sits in.

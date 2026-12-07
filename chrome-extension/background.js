@@ -137,7 +137,7 @@ async function handle(msg, tabId, sender) {
     case 'test': return { ...(await ping(msg.settings)) };
     case 'analyze': return analyze(tabId);
     case 'fill': return fill(tabId, msg.items);
-    case 'draft': return draft(tabId, msg.question, msg.words, msg.others);
+    case 'draft': return draft(tabId, msg.question, msg.words, msg.others, msg.facts);
     case 'draftReply': return draftReply(tabId, msg.followup);
     case 'fillReply': return fillReply(tabId, msg.text, msg.fingerprint, msg.replace);
     case 'posting': return posting(tabId);
@@ -340,9 +340,9 @@ async function fetchResume(url, tabId, general) {
   return { name, type: (!general && kept.type) || got.type, b64: toBase64(got.bytes) };
 }
 
-async function draft(tabId, question, words, others) {
-  const r = await api('/ext/draft', { method: 'POST', body: { ...(await where(tabId)), question, words: words || 150, others: others || [] } });
-  return { answer: r.answer, model: r.model };
+async function draft(tabId, question, words, others, facts) {
+  const r = await api('/ext/draft', { method: 'POST', body: { ...(await where(tabId)), question, words: words || 150, others: others || [], ...(facts || {}) } });
+  return { answer: r.answer, fact: r.fact || '', model: r.model };
 }
 
 // --- the job on this page: ATS check and cover letter --------------------------------------------------

@@ -193,7 +193,7 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     r.get_by_text("Draft with jobwatch").click()
     panel.wait_for_selector(".badge.draft")
     assert badge(panel, "How did you hear") == "Draft" and not ticked(panel, "How did you hear")
-    assert tier(panel, "How did you hear") == "check"
+    assert tier(panel, "How did you hear") == "drafted"
     assert stack.server.drafts[0]["question"] == "How did you hear about this job?"
     assert stack.server.drafts[0]["url"] == url
 
@@ -380,11 +380,16 @@ def test_written_answers_are_drafted_by_themselves_only_when_turned_on(stack, ex
         panel = start_panel(stack, panels, url)
         harness.wait_until(lambda: row(panel, "Why Initech").locator(".badge").inner_text() == "Draft", 15, "the draft")
         assert not ticked(panel, "Why Initech") and page.input_value("#why") == ""  # it waits in the panel
-        assert [d["question"] for d in stack.server.drafts] == ["Why Initech?"]
+        # a choice the resume shows is ticked in the panel with the fact behind it; stored answers are never asked for
+        ops = row(panel, "Which have you run")
+        harness.wait_until(lambda: "Based on: ran the on-call rotation" in ops.inner_text(), 15, "the pick")
+        assert ops.get_by_label("On-call rotations.").is_checked() and tier(panel, "Which have you run") == "drafted"
+        asked = [d["question"] for d in stack.server.drafts]
+        assert not [q for q in asked if "authorized" in q or "sponsorship" in q or q == "Gender"]
         row(panel, "Why Initech").locator(".val").fill("My own words.")
         panel.click("#rescan")
         harness.wait_until(lambda: row(panel, "Why Initech").locator(".val").input_value() == "My own words.", 15, "it back")
-        assert len(stack.server.drafts) == 1  # an unchanged question isn't drafted twice
+        assert len(stack.server.drafts) == len(asked)  # an unchanged question isn't drafted twice
     finally:
         ext.evaluate("() => chrome.storage.local.remove('autoDraft')")
         page.close()

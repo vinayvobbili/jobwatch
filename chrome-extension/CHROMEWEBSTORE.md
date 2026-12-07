@@ -255,7 +255,7 @@ Tells the extension whether the user is at the computer, so automatic reading of
 
 ### What's new (unreleased)
 
-New, off by default: Settings > Written answers > "Draft written answers automatically". When on, each empty essay question is drafted by your own jobwatch as the form is read, one at a time; the draft waits in the panel, only Fill puts it on the page, and nothing is submitted. Fixed: on Ashby forms, the boxes of a "select all that apply" question are one question again, and radio and checkbox questions show their choices in the panel. No new permission, host permission, content script or data type: the drafts go to your own jobwatch, as a pressed Draft does.
+New, off by default: Settings > Written answers > "Draft written answers automatically". When on, your own jobwatch proposes answers as the form is read, one at a time: essays, and choices or short facts your resume or stories show, with the line behind each, under "Drafted: check these". Self-identification, work authorization, sponsorship, pay and consents are never drafted. A draft waits for Use, only Fill puts it on the page, and nothing is submitted. Fixed: on Ashby forms, the boxes of a "select all that apply" question are one question again, and radio and checkbox questions show their choices in the panel. No new permission, host permission, content script or data type: the drafts go to your own jobwatch, as a pressed Draft does.
 
 ### What's new (0.15.1)
 

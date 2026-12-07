@@ -5,7 +5,9 @@
 - Fixed (browser extension): **an Ashby "select all that apply" question is one question**, not one per choice, and
   radio and checkbox questions show their choices in the panel. A stored "Man/Male" or "Female" picks "Man" or
   "Woman".
-- New (browser extension): **Draft written answers automatically**, a setting that is off until you turn it on.
+- New (browser extension): **Draft written answers automatically**, a setting that is off until you turn it on. It
+  also proposes choices and one-line facts, only where words quoted from your resume or stories support them, under
+  "Drafted: check these". Self-identification, work authorization, sponsorship, pay and consents are never drafted.
 
 - Fixed: **a chip's "SoC" is no longer a security SOC.** A job titled for system-on-chip work (spelled "SoC", or with
   words like silicon, RTL, verification or modeling) isn't matched by the "soc" in a wanted title or pattern, while

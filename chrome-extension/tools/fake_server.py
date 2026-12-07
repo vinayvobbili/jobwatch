@@ -136,7 +136,7 @@ class State:
         self.know_every_page = False  # live_check.py: every page is a known job, with a resume
         # /ext/ping's features (web.EXT_FEATURES); an older jobwatch has none
         self.features = ["posting", "reply", "import-list", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
-                         "list-mygreenhouse", "resume-score", "cover-pdf"]
+                         "list-mygreenhouse", "resume-score", "cover-pdf", "draft-choices"]
         self.mascot = True  # /ext/ping's look.mascot: the watchlist's display.mascot (Pip shown)
         self.added_applications: list[dict] = []  # /ext/add-applications: the rows the panel sent back
         self.replies: list[dict] = []  # /ext/reply: what the extension sent from a conversation
@@ -220,7 +220,11 @@ def _handler(state: State):
                 # posting; here a canned answer stands in for it, one that quotes demo/resume.html.
                 canned = next((a for q, a in DRAFTS.items() if q in body["question"].lower()), None)
                 answer = state.draft_answer or canned or f"A drafted answer to: {body['question']}"
-                self._json(200, {"answer": answer, "model": "fake-model"})
+                fact = ""
+                if "options" in body or body.get("short"):  # a choice or a fact: only what the resume shows
+                    shown = [o for o in body.get("options") or [] if "On-call" in o]
+                    answer, fact = (shown[0], "ran the on-call rotation") if shown else ("", "")
+                self._json(200, {"answer": answer, "fact": fact, "model": "fake-model"})
             elif self.path in ("/ext/ats", "/ext/cover", "/ext/tailor"):
                 feature = {"/ext/ats": "ats", "/ext/cover": "cover"}.get(self.path)
                 if feature and feature not in state.features:  # an older jobwatch has no such call

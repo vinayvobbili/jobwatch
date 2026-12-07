@@ -154,6 +154,12 @@ are the form's other written answers so far (drafted, past or typed): the draft 
 isn't set up answers `400 {"error": "..."}` saying what to set up. Drafts are for the person to review: the
 extension never ticks one by default.
 
+With `/ext/ping`'s `draft-choices` feature, the extension (when drafting by itself) also sends `"options": ["…"],
+"many": true` for a choice question, or `"short": true` for a one-line box. The answer is then
+`{"answer": "…", "fact": "…", "model": "…"}`: only what words quoted from the resume or a story support (picks one per
+line), `""` when nothing does. Self-identification, work authorization, sponsorship, pay and consent questions are
+never sent to a model.
+
 ### `POST /ext/ats`
 
 `{"url": "<the page's address>", "company": "", "title": ""}`: the ATS check of the job's resume (the tailored one

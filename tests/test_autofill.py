@@ -209,6 +209,25 @@ def test_a_draft_sees_the_forms_other_answers(app, monkeypatch):
     assert "Empty" not in seen["system"]
 
 
+def test_a_choice_is_proposed_only_when_a_quoted_fact_supports_it(app, monkeypatch):
+    calls = []
+
+    def reply(backend, system, messages, model="", max_tokens=0):
+        calls.append(system)
+        yield ('{"picks": [{"option": 1, "fact": "Kubernetes"}, '
+               '{"option": 2, "fact": "ran the payroll migration for Globex"}]}')
+
+    monkeypatch.setattr(chat, "check", lambda *a: None)
+    monkeypatch.setattr(chat, "reply", reply)
+    asked = {"url": FORM, "question": "Which have you run?", "options": ["Clusters", "Payroll"], "many": True}
+    got = app.ext_draft(asked)
+    assert (got["answer"], got["fact"]) == ("Clusters", "Clusters: Kubernetes")  # the made-up quote ticks nothing
+    # self-identification, work authorization and the like never reach a model
+    for question in ("What is your current age?", "Are you authorized to work here?", "Do you consent to this?"):
+        assert app.ext_draft({**asked, "question": question})["answer"] == ""
+    assert len(calls) == 1
+
+
 def test_draft_says_what_to_set_up(app, monkeypatch):
     def unavailable(*a):
         raise chat.ChatUnavailable("Add an Anthropic API key in Settings > AI")
