@@ -5,8 +5,10 @@ rating that brings the shaky ones back.
 The cards come from drill.from_page, so a hand-written sheet works the same as it does for a drill video, except that
 only what an interviewer would ask becomes a card, said as one would say it (see split). A sheet marks a row or
 question heading class="study" when it is a prompt for you, and gives data-ask="..." for the spoken wording. The page
-is one self-contained file (static/rehearse.html with the cards embedded): it speaks with a voice of the browser's that
-runs on this computer, never an online one, and keeps any recording in memory.
+is one self-contained file (static/rehearse.html with the cards embedded): each question plays as speech rendered when
+the page was built (rehearse_clips: the local Kokoro voice the drills use, a man's for a male interviewer and a
+woman's for a female one), else a voice of the browser's of that gender that runs on this computer, never an online
+one; it keeps any recording in memory.
 
 Its mic ("Say it") is the one exception to staying on the page: when `jobwatch ui` runs, the recording goes to it
 (/rehearse/transcribe), and from it only to the speech-to-text endpoint (the watchlist's speech.url, see speech.py);
@@ -32,7 +34,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import APP_HOST, drill, mock
+from . import APP_HOST, drill, mock, rehearse_clips
 
 TEMPLATE = Path(__file__).parent / "static" / "rehearse.html"
 # The interviewers, one per mood (original art, scripts/interviewer_portraits.py, keyed the same way): one small WebP
@@ -41,27 +43,28 @@ TEMPLATE = Path(__file__).parent / "static" / "rehearse.html"
 PORTRAITS = Path(__file__).parent / "static" / "interviewer"
 STATES = ("asking", "listening", "nodding")
 PERSONAS = (
-    {"key": "stern", "mood": "Stern", "icon": "\U0001F3AF", "name": "Director Imara Vale",
+    {"key": "stern", "mood": "Stern", "icon": "\U0001F3AF", "name": "Director Imara Vale", "gender": "female",
      "intro": "I'm assembling a team for the mission. Convince me you belong on it.",
      "doing": {"asking": ["Asking", "is asking"], "listening": ["Listening", "is listening"],
                "nodding": ["Nods", "nods"]}},
-    {"key": "jovial", "mood": "Jovial", "icon": "\U0001F604", "name": "Gus Abernathy",
+    {"key": "jovial", "mood": "Jovial", "icon": "\U0001F604", "name": "Gus Abernathy", "gender": "male",
      "intro": "Relax, it's just a chat! Tell me the good stuff.",
      "doing": {"asking": ["Asking", "is asking"], "listening": ["Listening", "is listening, amused"],
                "nodding": ["Grins", "grins"]}},
-    {"key": "warm", "mood": "Warm", "icon": "\U0001F331", "name": "Meera Lindqvist",
+    {"key": "warm", "mood": "Warm", "icon": "\U0001F331", "name": "Meera Lindqvist", "gender": "female",
      "intro": "Take your time. I want to see you at your best.",
      "doing": {"asking": ["Asking", "is asking"], "listening": ["Listening", "is listening"],
                "nodding": ["Smiles", "smiles and nods"]}},
-    {"key": "skeptical", "mood": "Skeptical", "icon": "\U0001F928", "name": "Victor Brandt",
+    {"key": "skeptical", "mood": "Skeptical", "icon": "\U0001F928", "name": "Victor Brandt", "gender": "male",
      "intro": "Convince me. Numbers, not adjectives.",
      "doing": {"asking": ["Asking", "is asking"], "listening": ["Weighing it", "is weighing it"],
                "nodding": ["Fair enough", "nods slowly"]}},
-    {"key": "calm", "mood": "Calm", "icon": "\U0001F9D8", "name": "Jonah Adair",
+    {"key": "calm", "mood": "Calm", "icon": "\U0001F9D8", "name": "Jonah Adair", "gender": "male",
      "intro": "Let's take these one at a time.",
      "doing": {"asking": ["Asking", "is asking"], "listening": ["Listening", "is listening"],
                "nodding": ["Notes it", "notes it"]}},
 )
+GENDERS = ("male", "female")   # the voice that asks: the page picks a voice of that gender
 _IMAGES = {".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 SECONDS = 90   # the answer countdown's default; the page lets you change it
 UI = f"http://{APP_HOST}:8765"  # where `jobwatch ui` listens by default; the page's mic posts to it
@@ -153,8 +156,9 @@ def fixed_interviewer(sheet: Path) -> dict | None:
     """The interviewer a sheet names for its own page, or None when it names none. The sidecar is JSON:
     {"name": ..., "role": ..., "voice": one line about how they ask, "portrait": a WebP, PNG or JPEG next to it,
     "lines": {"asking": ..., "listening": ..., "nodding": ...}}. name and portrait are required; the rest is
-    optional. The one portrait shows in every state, and the state chips are the personas'. Raises ValueError when the
-    file is not usable."""
+    optional ("voice" is the description, so the spoken voice is "gender": "male" or "female", which picks the voice
+    that asks; none, and the browser's default is used). The one portrait shows in every state, and the state chips
+    are the personas'. Raises ValueError when the file is not usable."""
     path = sidecar(sheet)
     if not path.is_file():
         return None
@@ -171,18 +175,25 @@ def fixed_interviewer(sheet: Path) -> dict | None:
     lines = spec.get("lines") or {}
     if not isinstance(lines, dict) or set(lines) - set(STATES):
         raise ValueError(f"{path.name}: \"lines\" takes {', '.join(STATES)}")
-    return {"key": "fixed", "fixed": True, "mood": "", "icon": "", "name": str(spec["name"]).strip(),
+    gender = str(spec.get("gender", "")).strip().lower()
+    if gender not in ("", *GENDERS):
+        raise ValueError(f"{path.name}: \"gender\" is \"male\" or \"female\"")
+    return {"key": "fixed", "fixed": True, "mood": "", "icon": "", "name": str(spec["name"]).strip(), "gender": gender,
             "role": str(spec.get("role", "")).strip(), "intro": str(spec.get("voice", "")).strip(),
             "says": {s: str(t).strip() for s, t in lines.items() if str(t).strip()}, "doing": PERSONAS[0]["doing"],
             "face": f"data:{kind};base64," + base64.b64encode(image.read_bytes()).decode("ascii")}
 
 
-def build(title: str, cards: list[drill.Card], ui: str = UI, interviewer: dict | None = None) -> str:
+def build(title: str, cards: list[drill.Card], ui: str = UI, interviewer: dict | None = None,
+          clips: dict[str, dict[str, str]] | None = None) -> str:
     """The page's HTML, with the title, cards and interviewer filled into the template. ui is `jobwatch ui`'s
-    address, which the mic sends recordings to. interviewer (fixed_interviewer) replaces the five personas."""
+    address, which the mic sends recordings to. interviewer (fixed_interviewer) replaces the five personas. clips is
+    {gender: {spoken question: audio data URI}} (rehearse_clips): a question with one is played, else said by the
+    browser's voice of that gender."""
     people = [interviewer] if interviewer else interviewers()
     fill = {"__TITLE__": _html.escape(title), "__SECONDS__": str(SECONDS), "__CARDS__": _json(title, cards),
             "__UI__": json.dumps(ui.rstrip("/")).replace("<", "\\u003c"),
+            "__AUDIO__": json.dumps(clips or {}).replace("<", "\\u003c"),
             "__PEOPLE__": json.dumps(people).replace("<", "\\u003c")}
     # One pass, so text in a card that looks like a placeholder is never filled in itself.
     return re.sub("|".join(fill), lambda m: fill[m.group()], TEMPLATE.read_text(encoding="utf-8"))
@@ -319,24 +330,34 @@ def listing(sheet: Path) -> str:
     return "\n".join(lines)
 
 
-def write(sheet: Path, out: Path | None = None, ui: str = UI) -> Path:
+def write(sheet: Path, out: Path | None = None, ui: str = UI, natural: bool = False) -> Path:
     """Write the rehearsal page for a hand-written prep sheet, next to it as <name>-rehearse.html unless out says
     where; its mic sends recordings to `jobwatch ui` at ui. Only what an interviewer would ask becomes a card (see
-    split). Raises ValueError when the sheet has no such question with an answer."""
+    split). With natural, each question is also rendered as speech in the interviewer's gender (rehearse_clips; a
+    note on stderr when that was not possible). Raises ValueError when the sheet has no such question with an
+    answer."""
     sheet = Path(sheet).expanduser()
     title, cards = _read(sheet)
     cards = split(cards)[0]
     if not cards:
         raise ValueError(f"no questions with answers in {sheet.name}: it needs a table with a Question and an "
                          "Answer column, or question headings (<h3 class=\"q\">) with a say block")
+    fixed = fixed_interviewer(sheet)
+    clips = {}
+    if natural:
+        genders = [fixed["gender"]] if fixed and fixed["gender"] else [] if fixed else list(GENDERS)
+        clips, note = rehearse_clips.for_sheet(sheet, [spoken(c) for c in cards], genders) if genders else ({}, None)
+        if note:
+            print(f"jobwatch: {note}", file=sys.stderr)
     return write_cards(title or sheet.stem, cards, Path(out).expanduser() if out else
-                       sheet.with_name(f"{sheet.stem}-rehearse.html"), ui, fixed_interviewer(sheet))
+                       sheet.with_name(f"{sheet.stem}-rehearse.html"), ui, fixed, clips)
 
 
-def write_cards(title: str, cards: list[drill.Card], out: Path, ui: str = UI, interviewer: dict | None = None) -> Path:
+def write_cards(title: str, cards: list[drill.Card], out: Path, ui: str = UI, interviewer: dict | None = None,
+                clips: dict[str, dict[str, str]] | None = None) -> Path:
     """Write the rehearsal page for cards made in code (`jobwatch prep KEY --ranked --rehearse`) to out."""
     out = Path(out)
-    out.write_text(build(title, cards, ui, interviewer), encoding="utf-8")
+    out.write_text(build(title, cards, ui, interviewer, clips), encoding="utf-8")
     return out
 
 

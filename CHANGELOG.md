@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New: **a rehearse page asks in a natural voice that matches the interviewer.** `jobwatch rehearse` renders each
+  question with the local Kokoro voice the drill videos use (a man's for a male interviewer, a woman's for a female
+  one; needs `slidecast[mlx]` and ffmpeg), embeds small Opus clips in the page and caches them under
+  `~/.cache/jobwatch/rehearse-clips`, so a rebuild renders only new questions. A question without a clip is said by
+  the browser's own local voice of the right gender, with one line saying so when none is installed. A sheet's
+  interviewer file takes `"gender": "male"` or `"female"`. `--browser-voice` skips the rendering.
+
 - New: **a rehearse page can have its own interviewer.** A `<sheet>.interviewer.json` beside the sheet names them (name,
   role, a line per state, a portrait file); the page shows that one person in every state, with no Mood chips.
   `jobwatch rehearse` also refreshes the sheet's round links when its repo has `scripts/round_links.py`.

@@ -3099,7 +3099,7 @@ def cmd_rehearse(args):
     if args.list:
         print(rehearse.listing(args.sheet))
         return
-    out = rehearse.write(args.sheet, args.out, args.ui)
+    out = rehearse.write(args.sheet, args.out, args.ui, natural=not args.browser_voice)
     print(f"wrote {out}", file=sys.stderr)
     if why := rehearse.refresh_round_links(args.sheet):
         print(f"jobwatch: {why}", file=sys.stderr)
@@ -4804,6 +4804,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ui", default=rehearse.UI, metavar="URL",
                    help=f"`jobwatch ui`'s address, which the page's mic sends recordings to for feedback "
                         f"(default {rehearse.UI})")
+    p.add_argument("--browser-voice", action="store_true", help="skip the natural voice: every question is said "
+                   "with the browser's own voice (default: each is rendered with the local Kokoro voice the drills "
+                   "use, one male and one female, and embedded in the page)")
     p.set_defaults(func=cmd_rehearse, needs_config=False)
 
     p = sub.add_parser("transcribe", help="a recorded practice answer as text, through the local speech-to-text "

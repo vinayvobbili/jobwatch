@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from jobwatch import cli, drill, rehearse
+from jobwatch import cli, drill, rehearse, rehearse_clips
 
 SHEET = """<!doctype html><html><head><title>Initech: interview prep</title></head><body>
 <table><tr><th>Question</th><th>Answer (say this)</th></tr>
@@ -297,3 +297,30 @@ def test_the_round_links_are_refreshed_by_the_repos_own_script_when_it_has_one(t
     assert rehearse.refresh_round_links(sheet) is None and (prep / "ran").read_text() == str(sheet.resolve())
     script.write_text("import sys\nprint('no such sheet', file=sys.stderr)\nsys.exit(2)\n")
     assert "no such sheet" in rehearse.refresh_round_links(sheet)
+
+
+class _Voice:
+    def __init__(self, voice, said):
+        self.voice, self.said = voice, said
+
+    def synthesize(self, text, wav):
+        self.said.append((self.voice, text))
+        wav.write_bytes(b"RIFF")
+
+
+def test_questions_are_rendered_once_per_gender_embedded_and_a_missing_clip_falls_back(sheet, tmp_path):
+    said = []
+    kw = {"make": lambda voice, rules, speed: _Voice(voice, said), "cache": tmp_path / "cache",
+          "encode": lambda wav, out: out.write_bytes(b"OggS" + wav.read_bytes())}
+    texts = ["Why one queue per region?", "What did Globex change?"]
+    clips, note = rehearse_clips.for_sheet(sheet, texts, ["male", "female"], **kw)
+    assert note is None and set(clips) == {"male", "female"} and set(clips["male"]) == set(texts)
+    assert {v for v, _ in said} == {"am_michael", "af_heart"} and len(said) == 4
+    rehearse_clips.for_sheet(sheet, texts, ["male"], **kw)
+    assert len(said) == 4   # cached: a rebuild renders nothing again
+    audio = json.loads(re.search(r"const AUDIO = (.*?);   //", rehearse.build("Initech", [], clips=clips)).group(1))
+    assert audio["female"][texts[0]].startswith("data:audio/ogg;base64,")
+    kw |= {"cache": tmp_path / "new", "make": lambda *a: 1 / 0}
+    broken = rehearse_clips.for_sheet(sheet, texts, ["male"], **kw)
+    assert broken[0] == {} and "no natural voice" in broken[1]   # the page then uses the browser's voice
+    assert "const AUDIO = {};" in rehearse.build("Initech", [])

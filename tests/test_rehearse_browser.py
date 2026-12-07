@@ -51,3 +51,23 @@ def test_a_sheets_own_interviewer_shows_in_every_state_with_no_mood_chips(tmp_pa
         assert page.locator("#doing").text_content() == "Listening" and page.locator("#whosays").is_hidden()
         assert page.locator("#faces img.on").get_attribute("src").startswith("data:image/png;base64,")
         browser.close()
+
+
+def test_a_male_interviewer_gets_a_local_male_voice_and_none_installed_falls_back(tmp_path):
+    page_file = tmp_path / "rehearse.html"
+    page_file.write_text(rehearse.build("Initech", [drill.Card("Why one queue per region?", "Latency.")]),
+                         encoding="utf-8")
+    voices = [{"name": "Samantha", "lang": "en-US", "localService": True},
+              {"name": "Google UK English Male", "lang": "en-GB", "localService": False},   # online: never used
+              {"name": "Daniel", "lang": "en-GB", "localService": True},
+              {"name": "Thomas", "lang": "fr-FR", "localService": True}]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.goto(page_file.as_uri())
+        pick = "([voices, gender]) => (pickVoice(voices, gender) || {}).name || null"
+        assert page.evaluate(pick, [voices, "male"]) == "Daniel"
+        assert page.evaluate(pick, [voices, "female"]) == "Samantha"
+        assert page.evaluate(pick, [voices[:1], "male"]) is None
+        assert page.evaluate(pick, [voices, ""]) is None
+        browser.close()

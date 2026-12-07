@@ -407,7 +407,7 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
     <label id="showwho"><input type="checkbox" id="interviewer"> Show the interviewer</label>
     <div class="moods" id="moods" role="radiogroup" aria-label="Interviewer's mood" hidden></div>
   </div>
-  <div class="hint"><kbd>Space</kbd> starts and stops the answer, <kbd>M</kbd> says it out loud for feedback, <kbd>1</kbd> Smooth, <kbd>2</kbd> OK, <kbd>3</kbd> Shaky, <kbd>&rarr;</kbd> for the next card. The voice is one of your browser's that runs on this computer (never an online one), and a recording stays in memory until you move on. Only <b>Say it</b> sends anything: the recording goes to jobwatch ui on this computer, which passes it to your speech-to-text endpoint alone and keeps nothing; each try's numbers stay in this browser.</div>
+  <div class="hint"><kbd>Space</kbd> starts and stops the answer, <kbd>M</kbd> says it out loud for feedback, <kbd>1</kbd> Smooth, <kbd>2</kbd> OK, <kbd>3</kbd> Shaky, <kbd>&rarr;</kbd> for the next card. Questions play from speech rendered on this computer when the page has it, else in a voice of your browser's that runs on this computer (never an online one), matched to the interviewer's gender when one is installed. A recording stays in memory until you move on. Only <b>Say it</b> sends anything: the recording goes to jobwatch ui on this computer, which passes it to your speech-to-text endpoint alone and keeps nothing; each try's numbers stay in this browser.</div>
 </main>
 <script>
 const DATA = __CARDS__;
@@ -482,18 +482,56 @@ function localVoice(voices) {
     + (/^en[-_]US$/i.test(v.lang) ? 2 : 0) + (v.default ? 1 : 0) - (NOVELTY_VOICE.test(v.name) ? 20 : 0);
   return [...voices].filter(v => v.localService === true && /^en([-_]|$)/i.test(v.lang)).sort((a, b) => rank(b) - rank(a))[0] || null;
 }
+// The Web Speech API says nothing of a voice's gender, so a gender is matched by the names of the voices known to be
+// one, among the local English ones. No such voice installed: the caller falls back to localVoice and says so.
+const VOICE_NAMES = {
+  male: /^(Daniel|Alex|Fred|Aaron|Arthur|Evan|Gordon|Nathan|Rishi|Oliver|Thomas|Google UK English Male|(Windows|\w+) (David|Mark|George|Guy|Ryan))\b/,   // Windows voices are named "<vendor> David - English (United States)"
+  female: /^(Samantha|Karen|Moira|Tessa|Serena|Allison|Ava|Susan|Victoria|Kate|Fiona|Zoe|Google UK English Female|Google US English|(Windows|\w+) (Zira|Hazel|Susan|Aria|Jenny))\b/,
+};
+function pickVoice(voices, gender) {
+  const names = VOICE_NAMES[gender];
+  if (!names) return null;
+  return localVoice([...voices].filter(v => names.test(v.name)));
+}
+const NOVOICE_TEXT = $("novoice").textContent;
+const MANAGE_VOICES = "Add one in System Settings > Accessibility > Spoken Content > System Voice > Manage Voices";
+// What said the last question, for anyone checking: "clip" (rendered speech), "browser" or "none".
+function spokenBy(source, name) { document.body.dataset.voiceSource = source; document.body.dataset.voiceName = name || ""; }
 let saying = 0;   // the question being asked for: a voice that comes late for an earlier one stays quiet
-function hush() { saying++; try { speechSynthesis.cancel(); } catch { /* no voice here */ } }
+let playing = null;  // the rendered clip being played
+const AUDIO = __AUDIO__;   // {gender: {spoken question: audio data URI}}, rendered when the page was built
+function hush() {
+  saying++;
+  try { speechSynthesis.cancel(); } catch { /* no voice here */ }
+  if (playing) { playing.pause(); playing = null; }
+}
 function say(text) {
   hush();
-  if (!prefs.speak || !("speechSynthesis" in window)) return;
+  if (!prefs.speak) return;
   const mine = saying;
+  const gender = (who && who.gender) || "";
+  const src = gender && AUDIO[gender] && AUDIO[gender][text];
+  if (src) {   // natural speech rendered for this question, in the interviewer's gender
+    const a = playing = new Audio(src);
+    const browser = () => { if (mine === saying) sayInBrowser(text, mine, gender); };
+    a.onerror = browser;
+    a.play().then(() => { if (mine === saying) { spokenBy("clip", gender); $("novoice").hidden = true; } }, browser);
+    return;
+  }
+  sayInBrowser(text, mine, gender);
+}
+function sayInBrowser(text, mine, gender) {
+  if (!("speechSynthesis" in window)) return spokenBy("none");
   const speak = () => {
     if (mine !== saying) return;
     try {
-      const voice = localVoice(speechSynthesis.getVoices());
-      $("novoice").hidden = !!voice;
-      if (!voice) return;
+      const voices = speechSynthesis.getVoices();
+      const matched = pickVoice(voices, gender), voice = matched || localVoice(voices);
+      const note = $("novoice");
+      note.textContent = gender && voice && !matched ? `No ${gender} voice installed: using the default. ${MANAGE_VOICES}` : NOVOICE_TEXT;
+      note.hidden = !!voice && (!gender || !!matched);
+      if (!voice) return spokenBy("none");
+      spokenBy("browser", voice.name);
       const u = new SpeechSynthesisUtterance(text);
       u.voice = voice; u.lang = voice.lang;
       speechSynthesis.speak(u);

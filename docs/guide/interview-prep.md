@@ -193,7 +193,10 @@ Space starts and stops, 1/2/3 rate, the right arrow moves on. An interviewer sit
 like the real thing: an original character drawn for jobwatch, who asks, listens while you answer and nods when
 you're done. The **Mood** chips pick who: Stern (Director Imara Vale, the default), Jovial, Warm, Skeptical or Calm,
 each with their own face and lines. **Show the interviewer** hides them (a plain line says what they're doing
-instead), and the page remembers both. It is one local file with no server, and nothing is
+instead), and the page remembers both. Each question is spoken in a natural voice that matches the interviewer's
+gender: the page is built with a clip per question from the same local Kokoro voices the drill videos use (needs
+`slidecast[mlx]` and ffmpeg; `--browser-voice` skips it), and without a clip the browser's own local voice of that
+gender says it. A sheet's interviewer file takes `"gender": "male"` or `"female"`. It is one local file with no server, and nothing is
 sent anywhere (it does not use the browser's speech recognition, which is a cloud service). The page opens only
 when you run the command at a terminal; from an agent, a script or a pipe it is written quietly, and `--open`
 opens it anyway. `--no-open` writes it without opening it even at a terminal, `-o PATH` says where.
