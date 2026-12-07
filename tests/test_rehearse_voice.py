@@ -8,7 +8,7 @@ import subprocess
 
 import pytest
 
-from jobwatch import config, drill, rehearse
+from jobwatch import REHEARSE_HOST, config, drill, rehearse
 from jobwatch.web import App
 
 from .conftest import request
@@ -271,7 +271,11 @@ def test_each_microphone_error_gets_its_own_message(tmp_path):
     script = re.search(r"<script>(.*)</script>", page, re.S).group(1)
     names = ["NotAllowedError", "NotFoundError", "NotReadableError", "AbortError", "SecurityError", "WeirdError"]
     probe = (f"for (const n of {json.dumps(names)}) console.log(n + '|' + micProblem({{ name: n }}));\n"
-             "console.log('none|' + micProblem(undefined));")
+             "console.log('none|' + micProblem(undefined));\n"
+             # a copy served sandboxed, like a sheet: an origin of "null" over http, whatever the error says
+             "globalThis.location = { protocol: 'http:', host: 'jobwatch.localhost:8765' };\n"
+             "globalThis.self = { origin: 'null' };\n"
+             "console.log('sandboxed|' + micProblem({ name: 'NotAllowedError' }));")
     js = tmp_path / "page.js"
     js.write_text(FAKE_DOM + script + probe, encoding="utf-8")
     done = subprocess.run(["node", str(js)], capture_output=True, text=True)
@@ -280,8 +284,9 @@ def test_each_microphone_error_gets_its_own_message(tmp_path):
     assert "blocked" in said["NotAllowedError"] and "reload" in said["NotAllowedError"]
     assert "can't find" in said["NotFoundError"]
     assert "Privacy & Security" in said["NotReadableError"] and said["AbortError"] == said["NotReadableError"]
-    assert "jobwatch.localhost" in said["SecurityError"]
+    assert "SecurityError" in said["SecurityError"]
     assert "WeirdError" in said["WeirdError"] and "unknown error" in said["none"]
+    assert "sandboxed" in said["sandboxed"] and REHEARSE_HOST in said["sandboxed"]
 
 
 def test_feedback_checks_what_it_is_sent(watchlist):

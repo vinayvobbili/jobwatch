@@ -6,7 +6,8 @@ exceptions are the calendar feed and the prep sheets folder, whose addresses hol
 app, or a sheet opened in a tab of its own, can't send the token), and company logos and the page's event stream
 (/events), whose addresses hold the token (an <img> or an EventSource can't send it as a header). The rehearsal
 page's mic (/rehearse/) takes no token either, since that page is a file: it only turns a recording into text and
-counts how it sounded, and answers no other site's page.
+counts how it sounded, and answers no other site's page. A rehearse page jobwatch built, opened from the page, moves to
+an address of its own (REHEARSE_HOST, see _rehearse_site), which answers that page and its mic and nothing else.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ from . import (
     APP_HOST,
     DEMO_MARK,
     DEV_HOST,
+    REHEARSE_HOST,
     __version__,
     actjobs,
     advice,
@@ -2523,6 +2525,12 @@ class App:
                 return None
         return self._with_store(run)
 
+    def rehearse_page(self, secret: str, name: str) -> dict | None:
+        """What a rehearse page jobwatch built holds (rehearse.page_data), for a <name>-rehearse.html in the prep
+        sheets folder when `secret` is this install's; None for any other file, or one that isn't such a page."""
+        found = self.prep_file(secret, name) if name.endswith("-rehearse.html") else None
+        return rehearse.page_data(found[0].read_text(encoding="utf-8", errors="replace")) if found else None
+
     def prep_save(self, secret: str, body: dict) -> dict:
         """Edits to a prep sheet from its own page (see prepedit.py): body is {sheet, edits: [{key, html}]}. The
         file is written with the old one kept as .bak; then the rehearse page is rebuilt, prep_blocks --check is
@@ -4012,6 +4020,12 @@ HOSTS = ("127.0.0.1", "localhost", APP_HOST, DEV_HOST)
 PAGE_POLICY = "frame-ancestors 'none'"
 # The morning digest page (morning.py) has no script and loads nothing: it may run none, nor be framed.
 DIGEST_POLICY = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"
+# A rehearse page on its own address (see _rehearse_site), which has the mic: only the template's one script runs (it
+# carries the nonce, so markup in a card can't add one), it loads nothing but its own data: and the recording's blob:,
+# it talks only to its own address, and no other site may frame it.
+REHEARSE_POLICY = ("default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; img-src data:; "
+                   "media-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+                   "frame-ancestors 'none'")
 
 
 def _stat(path: Path) -> os.stat_result | None:
@@ -4104,8 +4118,11 @@ def make_handler(app: App, token: str, port_ref: list[int]):
 
         def _rehearse_origin(self) -> str | None:
             """The origin a /rehearse/ call may come from: none (a program on this computer), "null" (the rehearsal
-            page, opened from a file) or this server's own page; None for any other site's page."""
+            page, opened from a file) or this server's own page; None for any other site's page. On the rehearse pages'
+            own address (see _rehearse_site): none, or that address only."""
             origin = self.headers.get("origin", "")  # the lookup ignores case
+            if self._on_rehearse_host():
+                return origin if origin in ("", self._rehearse_address()) else None
             own = {f"http://{h}:{port_ref[0]}" for h in HOSTS}
             return origin if origin in ("", "null") or origin in own else None
 
@@ -4315,8 +4332,41 @@ def make_handler(app: App, token: str, port_ref: list[int]):
             # the web.
             return self.headers.get("Host", "") in {f"{h}:{port_ref[0]}" for h in HOSTS}
 
+        def _on_rehearse_host(self) -> bool:
+            # Not one of HOSTS: this name answers only _rehearse_site, checked as strictly.
+            return self.headers.get("Host", "") == f"{REHEARSE_HOST}:{port_ref[0]}"
+
+        def _rehearse_address(self) -> str:
+            return f"http://{REHEARSE_HOST}:{port_ref[0]}"
+
+        def _rehearse_site(self, method: str, url):
+            """Everything the rehearse pages' own address answers: a rehearse page jobwatch built, under the prep
+            secret as on the page's address, and its mic (/rehearse/). A sheet is sandboxed (no origin, so no mic and
+            no storage) to keep its script from the page; this address is an origin of its own, apart from the page's
+            (no token, no API, no saving, no other file), and runs only rehearse.py's template, filled again with the
+            values read back from the file (rehearse.page_data) and held to its one script by REHEARSE_POLICY."""
+            if url.path.startswith("/rehearse/"):
+                return self._rehearse(method, url)
+            if method == "GET" and url.path.startswith("/prep/"):
+                secret, _, name = url.path[len("/prep/"):].partition("/")
+                if data := app.rehearse_page(secret, unquote(name)):
+                    nonce = secrets.token_urlsafe(18)
+                    return self._send(HTTPStatus.OK, rehearse.served(data, self._rehearse_address(), nonce).encode(),
+                                      "text/html; charset=utf-8", policy=REHEARSE_POLICY.format(nonce=nonce))
+            return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+
+        def _redirect(self, location: str):
+            self.send_response(HTTPStatus.FOUND)
+            self.send_header("Location", location)
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+
         def _handle(self, method: str):
             self._started = time.monotonic()
+            if self._on_rehearse_host():
+                return self._rehearse_site(method, urlparse(self.path))
             if not self._host_ok():
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "unexpected Host"})
             url = urlparse(self.path)
@@ -4342,6 +4392,11 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 found = app.prep_file(secret, unquote(name))
                 if found is None:
                     return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+                if found[1].startswith("text/html") and app.rehearse_page(secret, unquote(name)):
+                    # A rehearse page jobwatch built opens from its own address, where it has the mic and storage
+                    # (see _rehearse_site); any other page, or one whose values aren't what jobwatch writes, stays
+                    # sandboxed here.
+                    return self._redirect(self._rehearse_address() + url.path)
                 if found[1].startswith("text/html"):
                     return self._send_file(*found, policy=interviews.SHEET_POLICY, edit=interviews.new_tab_links)
                 return self._send_file(*found)

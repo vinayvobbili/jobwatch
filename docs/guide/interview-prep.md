@@ -220,6 +220,17 @@ headline (short, and it says the point), which key terms of the sheet's answer y
 try's numbers stay in your browser, so a card shows the trend across tries. If jobwatch ui or the speech server
 isn't running, the button says which to start before you speak.
 
+Opened from jobwatch's page (the Interviews tab, or a sheet's link), a rehearse page moves to an address of its own,
+`http://jobwatch-rehearse.localhost:8765/prep/<secret>/...`, so the microphone and your ratings work there (old links
+to it on jobwatch.localhost forward there). A sheet on jobwatch.localhost is sandboxed, which keeps its scripts away
+from jobwatch's page but also leaves it no microphone and no storage. The rehearse address answers nothing but the
+rehearse pages jobwatch built and their Say it calls: never jobwatch's page, its API or a sheet's saving. It doesn't
+serve the file as it is: jobwatch reads the questions, answers, clips and interviewer back from it, checks them, and
+fills its own page with them, so only jobwatch's script runs there. A page that doesn't read back that way (written or
+changed by hand) stays sandboxed on jobwatch.localhost; build it again with `jobwatch rehearse`. Every rehearse page
+shares that address, so once you allow the microphone there, Chrome allows it for each of them. Opened as a file, a
+page works as before.
+
 The endpoint is any OpenAI-style `/v1/audio/transcriptions` (the same one the voice mock interview uses). By
 default it is the local model server's (`LOCAL_LLM_URL`, or `LOCAL_STT_URL` for the endpoint itself); set it in the
 watchlist to name another:

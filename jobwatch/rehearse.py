@@ -14,7 +14,9 @@ Its mic ("Say it") is the one exception to staying on the page: when `jobwatch u
 (/rehearse/transcribe), and from it only to the speech-to-text endpoint (the watchlist's speech.url, see speech.py);
 nothing is kept. How it sounded is counted here, in code (feedback): pace, filler words, length against the target,
 whether the first sentence is a headline, the sheet answer's key terms said or missed, and long pauses. Each try's
-numbers stay in the browser, so a card shows the trend.
+numbers stay in the browser, so a card shows the trend. Opened from `jobwatch ui`'s page, the page is filled again
+from what it holds (page_data, served) on an address of its own, where it has the mic and storage a sandboxed sheet
+lacks.
 
 An interviewer sits centered above the question, like a video call, so it feels like a real interview: one of five
 original characters, picked by mood (stern Director Imara Vale by default, jovial, warm, skeptical or calm), each in
@@ -123,7 +125,10 @@ def _json(title: str, cards: list[drill.Card]) -> str:
     """The title and cards as JSON that is safe inside a <script> tag: no "<" survives, so "</script>" and "<!--"
     can't end or hide it. The question is the spoken form when the sheet words one (data-ask), as the interviewer
     reads it out."""
-    data = {"title": title, "cards": [{"q": spoken(c), "a": c.answer} for c in cards]}
+    return _data_json({"title": title, "cards": [{"q": spoken(c), "a": c.answer} for c in cards]})
+
+
+def _data_json(data: dict) -> str:
     return json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
 
 
@@ -191,12 +196,85 @@ def build(title: str, cards: list[drill.Card], ui: str = UI, interviewer: dict |
     {gender: {spoken question: audio data URI}} (rehearse_clips): a question with one is played, else said by the
     browser's voice of that gender."""
     people = [interviewer] if interviewer else interviewers()
-    fill = {"__TITLE__": _html.escape(title), "__SECONDS__": str(SECONDS), "__CARDS__": _json(title, cards),
+    return _fill(title, _json(title, cards), ui, clips or {}, people)
+
+
+def _fill(title: str, cards_json: str, ui: str, clips: dict, people: list[dict], nonce: str = "") -> str:
+    """The template with its placeholders filled in; nonce, when given, goes on its one script (see served)."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    if nonce:
+        template = template.replace("<script>", f'<script nonce="{nonce}">', 1)
+    fill = {"__TITLE__": _html.escape(title), "__SECONDS__": str(SECONDS), "__CARDS__": cards_json,
             "__UI__": json.dumps(ui.rstrip("/")).replace("<", "\\u003c"),
-            "__AUDIO__": json.dumps(clips or {}).replace("<", "\\u003c"),
+            "__AUDIO__": json.dumps(clips).replace("<", "\\u003c"),
             "__PEOPLE__": json.dumps(people).replace("<", "\\u003c")}
     # One pass, so text in a card that looks like a placeholder is never filled in itself.
-    return re.sub("|".join(fill), lambda m: fill[m.group()], TEMPLATE.read_text(encoding="utf-8"))
+    return re.sub("|".join(fill), lambda m: fill[m.group()], template)
+
+
+# -- a built page read back, for `jobwatch ui` to serve from the rehearse pages' own address (web.py: _rehearse_site).
+# That address has a real origin, with the mic and storage a sandboxed sheet lacks, so no page's own HTML or script
+# may run there: only this template, filled again with the values read back and checked to be what build writes.
+
+# A question rendered as speech (rehearse_clips) and a sheet's own interviewer's picture (fixed_interviewer).
+_CLIP = re.compile(re.escape(rehearse_clips.MIME) + r"[A-Za-z0-9+/]*={0,2}")
+_FACE = re.compile(r"data:image/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]*={0,2}")
+
+
+def _const(page: str, name: str):
+    """The JSON value of the page's `const NAME = ...;` (build writes each on a line of its own), else None."""
+    if not (m := re.search(rf"^const {name} = ", page, re.M)):
+        return None
+    try:
+        return json.JSONDecoder().raw_decode(page, m.end())[0]
+    except ValueError:
+        return None
+
+
+def _texts(d: dict, keys) -> bool:
+    return all(isinstance(d.get(k), str) for k in keys)
+
+
+def _own_interviewer(p) -> dict | None:
+    """A sheet's own interviewer as fixed_interviewer gives it, rebuilt from its checked fields; None if it isn't."""
+    if not (isinstance(p, dict) and p.get("key") == "fixed" and _texts(p, ("name", "role", "intro", "face"))
+            and p["name"] and p.get("gender") in ("", *GENDERS) and _FACE.fullmatch(p["face"])
+            and isinstance(says := p.get("says"), dict) and set(says) <= set(STATES) and _texts(says, says)):
+        return None
+    return {"key": "fixed", "fixed": True, "mood": "", "icon": "", "name": p["name"], "gender": p["gender"],
+            "role": p["role"], "intro": p["intro"], "says": dict(says), "doing": PERSONAS[0]["doing"],
+            "face": p["face"]}
+
+
+def page_data(page: str) -> dict | None:
+    """What a rehearse page built here holds, read back from its HTML: {title, cards [{q, a}], clips, people}. None
+    when it isn't one: a sheet, a page written by hand, or one whose values aren't what build writes. The personas
+    come from this install again (the file only says it had them), and a sheet's own interviewer is rebuilt from its
+    checked text and picture, so nothing of the file but text, clips and pictures reaches the page."""
+    data, clips, people = _const(page, "DATA"), _const(page, "AUDIO"), _const(page, "PEOPLE")
+    if not (isinstance(data, dict) and _texts(data, ("title",)) and isinstance(cards := data.get("cards"), list)
+            and cards and all(isinstance(c, dict) and set(c) == {"q", "a"} and _texts(c, "qa") for c in cards)):
+        return None
+    if not (isinstance(clips, dict) and set(clips) <= set(GENDERS) and all(
+            isinstance(by, dict) and all(isinstance(src, str) and _CLIP.fullmatch(src) for src in by.values())
+            for by in clips.values())):
+        return None
+    keys = {p["key"] for p in PERSONAS}
+    if isinstance(people, list) and all(isinstance(p, dict) and p.get("key") in keys for p in people):
+        people = interviewers() if people else []
+    elif isinstance(people, list) and len(people) == 1 and (own := _own_interviewer(people[0])):
+        people = [own]
+    else:
+        return None
+    return {"title": data["title"], "cards": [{"q": c["q"], "a": c["a"]} for c in cards], "clips": clips,
+            "people": people}
+
+
+def served(data: dict, ui: str, nonce: str) -> str:
+    """The page for page_data's values, its mic pointed at ui, and its one script carrying nonce: the only script
+    the rehearse address's policy lets run."""
+    return _fill(data["title"], _data_json({"title": data["title"], "cards": data["cards"]}), ui, data["clips"],
+                 data["people"], nonce)
 
 
 def _words(text: str) -> list[str]:

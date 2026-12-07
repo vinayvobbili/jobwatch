@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: **a rehearse page opened from jobwatch's page has its microphone and keeps your ratings.** It was served
+  sandboxed like any sheet, so Chrome gave it no microphone and no storage. It now moves to an address of its own,
+  `jobwatch-rehearse.localhost` on the same port (old links forward there), which serves only the rehearse pages
+  jobwatch built, filled into its own page from the values read back and checked, and their Say it calls; jobwatch's
+  page, API and sheet saving answer nothing there. A copy that is still sandboxed says so, and what to do, instead of
+  asking for jobwatch.localhost.
+
 - New: **a rehearse page asks in a natural voice that matches the interviewer.** `jobwatch rehearse` renders each
   question with the local Kokoro voice the drill videos use (a man's for a male interviewer, a woman's for a female
   one; needs `slidecast[mlx]` and ffmpeg), embeds small Opus clips in the page and caches them under
