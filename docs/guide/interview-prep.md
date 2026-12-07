@@ -189,7 +189,7 @@ none; you can turn reading off), then a countdown (90 seconds, changeable) to an
 **Record me** that plays your answer back and keeps it in memory only. **Show the answer**
 gives the sheet's answer as a few short key points to say in your own words (a toggle shows it in full). Rate each
 card Smooth, OK or Shaky: shaky ones come back a few cards later, and Round 2 goes through the ones still shaky.
-Space starts and stops, 1/2/3 rate, the right arrow moves on. An interviewer sits beside the questions so it feels
+Space starts and stops, 1/2/3 rate, the right arrow moves on. An interviewer sits centered above the question, like a video call, so it feels
 like the real thing: an original character drawn for jobwatch, who asks, listens while you answer and nods when
 you're done. The **Mood** chips pick who: Stern (Director Imara Vale, the default), Jovial, Warm, Skeptical or Calm,
 each with their own face and lines. **Show the interviewer** hides them (a plain line says what they're doing

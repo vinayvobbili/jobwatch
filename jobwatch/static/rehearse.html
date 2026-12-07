@@ -124,30 +124,32 @@ h1.title { font: 800 clamp(28px, 3.4vw, 44px)/1.15 var(--display); letter-spacin
 
 /* the interviewer: a portrait per state stacked in one frame (the shown one fades in over the others), her name and a
    line about her, and a chip saying what she's doing. Hidden (the setting), a plain line says it instead. */
-.room { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; align-items: start; }
-:root[data-width="wide"] .room, :root[data-width="full"] .room { grid-template-columns: 260px minmax(0, 1fr); }
-.room.solo { grid-template-columns: minmax(0, 1fr); }
-.who { position: sticky; top: 76px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
-  box-shadow: var(--shadow); padding: 12px 12px 14px; animation: rise .5s cubic-bezier(.2, .7, .2, 1) both; }
-.frame { position: relative; aspect-ratio: 4 / 5; border-radius: 16px; overflow: hidden; padding: 2px;
-  background: var(--grad-fill); box-shadow: 0 16px 34px -18px color-mix(in srgb, var(--accent-2) 80%, transparent); }
-.frame .face { position: absolute; inset: 2px; border-radius: 14px; overflow: hidden; background: #10121f;
+.room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; justify-items: center; }
+.room > * { width: 100%; }
+.room > div { max-width: 1040px; }
+.who { --tile: clamp(240px, 30vw, 320px); text-align: center; animation: rise .5s cubic-bezier(.2, .7, .2, 1) both; }
+:root[data-width="wide"] .who, :root[data-width="full"] .who { --tile: clamp(320px, 26vw, 420px); }
+.frame { position: relative; width: min(var(--tile), 38vh); aspect-ratio: 1; margin: 0 auto; border-radius: 28px;
+  overflow: hidden; padding: 3px; background: var(--grad-fill);
+  box-shadow: 0 26px 54px -26px color-mix(in srgb, var(--accent-2) 85%, transparent),
+    0 0 0 6px color-mix(in srgb, var(--accent-2) 10%, transparent); }
+.frame .face { position: absolute; inset: 3px; border-radius: 25px; overflow: hidden; background: #10121f;
   animation: breathe 6s ease-in-out infinite; transform-origin: 50% 85%; }
 .frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0;
-  transform: scale(1.14); transform-origin: 50% 24%; transition: opacity .6s ease; }   /* closer on her face */
+  object-position: 50% 18%; transform: scale(1.06); transform-origin: 50% 24%; transition: opacity .6s ease; }
 .frame img.on { opacity: 1; }
-.frame::after { content: ""; position: absolute; inset: 2px; border-radius: 14px; pointer-events: none;   /* gloss */
+.frame::after { content: ""; position: absolute; inset: 3px; border-radius: 25px; pointer-events: none;   /* gloss */
   background: linear-gradient(160deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 32%); }
 .frame.nod .face { animation: nod .9s cubic-bezier(.3, .6, .3, 1) 1, breathe 6s ease-in-out .9s infinite; }
-.who .name { font: 800 16px/1.25 var(--display); letter-spacing: -.01em; margin: 12px 2px 2px; }
-.who .intro { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 0 2px 10px; }
+.who .name { font: 800 22px/1.25 var(--display); letter-spacing: -.01em; margin: 16px 2px 2px; }
+.who .intro { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 0 auto 10px; max-width: 52ch; }
 .doing { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 750; letter-spacing: .06em;
   text-transform: uppercase; padding: 4px 11px 4px 9px; border-radius: 99px; color: var(--c);
   background: color-mix(in srgb, var(--c) 13%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
 .doing::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .doing.asking { --c: var(--accent-2); } .doing.listening { --c: #ef4444; } .doing.nodding { --c: var(--good); }
 .doing.listening::before { animation: beat 1s ease-in-out infinite; }
-.whoplain { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+.whoplain { color: var(--muted); font-size: 14px; margin: 0 0 10px; text-align: center; }
 .whoplain b { color: var(--text); }
 @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.014) translateY(-1px); } }
 @keyframes nod { 0%, 100% { transform: none; } 35% { transform: translateY(5px) rotate(.4deg); } 65% { transform: translateY(-1px); } }
@@ -163,7 +165,14 @@ h1.title { font: 800 clamp(28px, 3.4vw, 44px)/1.15 var(--display); letter-spacin
   box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--accent-2) 70%, transparent); }
 .badge.x { background: var(--grad-bad); } .badge.s { background: var(--grad-good); } .badge.o { background: var(--grad-ok); }
 .q { font: 750 clamp(24px, 3.6vw, 38px)/1.24 var(--display); letter-spacing: -.02em; margin: 14px 0 22px; }
-.stage { display: flex; align-items: center; gap: 26px; flex-wrap: wrap; }
+/* a video call: the question sits centered like a caption, then the ring, the buttons and the status line in one column */
+.card .ask { text-align: center; }
+.card .ask .q { margin: 14px auto 22px; max-width: 28em; }
+.stage { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.stage .controls { text-align: center; }
+.stage .actions, .stage .rec { justify-content: center; }
+.stage .note, .stage .fbnote, .stage .working { text-align: center; }
+.answer, .sound { text-align: left; }
 
 /* the countdown ring; while recording it turns red and sends out a pulsing ring */
 .ring { position: relative; width: 124px; height: 124px; flex: none; border-radius: 50%; }
@@ -802,9 +811,9 @@ function render() {
       <button class="btn" id="next">Next<kbd>&rarr;</kbd></button></div></div>`;
   }
   view.innerHTML = `<div class="card" id="card">
-    <span class="badge ${prior || ""}">${prior ? "Last time: " + MARK[prior] : "Question " + (i + 1)}</span>
-    <div class="q">${esc(c.q)}</div>
-    <div class="stage">${ring()}<div>
+    <div class="ask"><span class="badge ${prior || ""}">${prior ? "Last time: " + MARK[prior] : "Question " + (i + 1)}</span>
+    <div class="q">${esc(c.q)}</div></div>
+    <div class="stage">${ring()}<div class="controls">
       <div class="actions">
         ${phase === "ask" ? `<button class="btn mic" id="say" title="Answer out loud, then see your pace, filler words, length and the key terms you said">${MIC}Say it<kbd>M</kbd></button>
           <button class="btn go" id="start">Start answering<kbd>space</kbd></button>` : ""}
