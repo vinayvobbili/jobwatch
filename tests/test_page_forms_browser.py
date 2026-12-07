@@ -1,0 +1,203 @@
+"""The extension's page script (chrome-extension/page.js) on made-up forms shaped like the real boards' markup: one test
+per bug the 12/7 form audit found, at the level it broke (what a row reads, what Fill lands and says).
+
+Each form is served at its board's address (page.route), so the board's adapter is the one that runs. Skipped
+without Playwright's Chromium.
+"""
+
+# ruff: noqa: E501  (form markup)
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
+SCRIPTS = [(EXT / n).read_text(encoding="utf-8") for n in ("logic.js", "page.js")]
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except sync_api.Error as e:
+            pytest.skip(str(e))
+        yield b
+        b.close()
+
+
+@pytest.fixture
+def form(browser):
+    """open(url, html): the form at that address with the page script in it."""
+    pages = []
+
+    def open_(url: str, html: str):
+        page = browser.new_page()
+        pages.append(page)
+        page.route(url, lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=f"<!doctype html><html><body>{html}</body></html>"))
+        page.goto(url)
+        for s in SCRIPTS:
+            page.add_script_tag(content=s)
+        return page
+
+    yield open_
+    for p in pages:
+        p.close()
+
+
+def scan(page) -> dict:
+    return {f["question"]: f for f in page.evaluate("async () => (await JWPage.scan()).fields")}
+
+
+def fill(page, field: dict, value: str) -> dict:
+    return page.evaluate("async ([id, kind, value]) => (await JWPage.fill([{ id, kind, value }]))[0]", [field["id"], field["kind"], value])
+
+
+LEVER_LOCATION = """<form><ul><li class="application-question"><label><div class="application-label">Current location <span class="required">✱</span></div>
+<div class="application-field"><input class="location-input" id="location-input" type="text" name="location" required>
+<input id="selected-location" type="hidden" name="selectedLocation">
+<div class="dropdown-container"><div class="dropdown-results"></div></div></div></label></li></ul></form>
+<script>
+const box = document.getElementById('location-input'), results = document.querySelector('.dropdown-results');
+const PLACES = ['Boulder County, Colorado, United States', 'Boulder, Colorado, United States'];
+box.addEventListener('input', () => setTimeout(() => {
+  results.innerHTML = '';
+  for (const p of PLACES.filter((x) => box.value && x.toLowerCase().startsWith(box.value.slice(0, 3).toLowerCase()))) {
+    const d = document.createElement('div'); d.className = 'dropdown-location'; d.textContent = p;
+    d.addEventListener('click', () => { box.value = p; document.getElementById('selected-location').value = p; results.innerHTML = ''; });
+    results.appendChild(d);
+  }
+}, 50));
+box.addEventListener('blur', () => setTimeout(() => { if (!document.getElementById('selected-location').value) box.value = ''; }, 20));
+</script>"""
+
+
+def test_lever_location_is_picked_from_its_list_and_a_box_the_page_empties_is_not_called_filled(form):
+    page = form("https://jobs.lever.co/initech/1/apply", LEVER_LOCATION)
+    rows = scan(page)
+    assert "Current location" in rows, list(rows)
+    row = rows["Current location"]
+    assert row["required"]
+    assert fill(page, row, "Boulder, CO") == {"id": row["id"], "ok": True, "picked": "Boulder, Colorado, United States"}
+    assert page.input_value("#selected-location") == "Boulder, Colorado, United States"
+    # nothing on the list: the page empties the box on leaving, and the row says so
+    page.evaluate("() => { document.getElementById('selected-location').value = ''; document.getElementById('location-input').value = ''; }")
+    got = fill(page, scan(page)["Current location"], "Atlantis, XX")
+    assert not got["ok"] and "pick it yourself" in got["error"]
+    assert page.input_value("#location-input") == ""
+
+
+GREENHOUSE_FILES = """<form>
+<div class="field-wrapper"><div role="group" aria-labelledby="upload-label-resume" aria-required="true" class="file-upload">
+<div id="upload-label-resume" class="label upload-label">Resume/CV<span class="required">*</span></div>
+<button type="button">Attach</button><label class="visually-hidden" for="resume">Attach</label><input id="resume" type="file"></div></div>
+<div class="field-wrapper"><div role="group" aria-labelledby="upload-label-cover_letter" aria-required="false" class="file-upload">
+<div id="upload-label-cover_letter" class="label upload-label">Cover Letter</div>
+<button type="button">Attach</button><label class="visually-hidden" for="cover_letter">Attach</label><input id="cover_letter" type="file"></div></div>
+</form>"""
+
+RIPPLING_FILE = """<form><div data-testid="field"><div><span id="field-4-label">Résumé</span><span>*</span></div>
+<div><div id="file-input-6" style="position:absolute;width:1px;height:1px;overflow:hidden">Total 0 file selected</div>
+<label aria-labelledby="file-input-6 field-4-label"><input type="file"><button type="button"><span>Drop or select (.doc / .docx / .pdf)</span></button></label></div></div>
+<div data-testid="field"><span>Email</span><input type="email" name="email"></div></form>"""
+
+BREEZY = """<div class="header"><a class="brand" href="/"><h1>Globex Careers</h1></a></div>
+<div class="hero"><div class="banner"><h1>Platform Engineer</h1></div></div>
+<form><div class="section-header"><div class="file-input-container"><input id="main-attachment" name="cResume" type="file"></div></div>
+<input name="cName" placeholder="Full name"></form>"""
+
+
+def test_upload_rows_read_their_field_heading_and_required_mark_not_the_button_or_status(form):
+    page = form("https://job-boards.greenhouse.io/initech/jobs/1", GREENHOUSE_FILES)
+    rows = scan(page)
+    assert rows["Resume/CV"]["required"] and not rows["Cover Letter"]["required"]
+    page = form("https://ats.rippling.com/globex/jobs/1/apply", RIPPLING_FILE)
+    rows = scan(page)
+    assert "Résumé" in rows, list(rows)
+    assert rows["Résumé"]["required"]
+    page = form("https://globex.breezy.hr/p/1-platform-engineer/apply", BREEZY)
+    assert "Resume" in scan(page)
+    assert page.evaluate("() => JWPage.info()") == {"system": "breezy", "title": "Platform Engineer", "company": "Globex Careers"}
+
+
+ASHBY = """<form><div class="ashby-application-form-autofill-pane"><div class="ashby-application-form-autofill-input-root"><input type="file"></div></div>
+<div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="phone">Phone</label>
+<input id="phone" type="tel">
+<div><p>Check Yes or No to agree to text message updates from Umbrella about your application.</p></div>
+<ul><li><p>SMS</p><div><label><input type="radio" name="smsConsent" value="given">Yes - I consent</label><label><input type="radio" name="smsConsent" value="notGiven">No - I do not consent</label></div></li>
+<li><p>WhatsApp</p><div><label><input type="radio" name="waConsent" value="given">Yes - I consent</label><label><input type="radio" name="waConsent" value="notGiven">No - I do not consent</label></div></li></ul></div>
+<div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="r">Resume</label><input id="r" type="file" required></div></form>"""
+
+
+def test_ashby_names_consent_groups_by_their_own_words_and_shows_no_row_for_its_autofill_box(form):
+    page = form("https://jobs.ashbyhq.com/umbrella/1/application", ASHBY)
+    rows = scan(page)
+    assert [f["kind"] for f in rows.values()].count("file") == 1 and rows["Resume"]["required"]
+    groups = [q for q, f in rows.items() if f["kind"] == "radio"]
+    assert groups == ["SMS: Check Yes or No to agree to text message updates from Umbrella about your application.",
+                      "WhatsApp: Check Yes or No to agree to text message updates from Umbrella about your application."]
+
+
+WORKABLE_RADIOS = """<form><span id="q_label"><strong>Are you willing to relocate?</strong></span>
+<fieldset role="radiogroup" aria-labelledby="q_label">
+<div role="radio" aria-checked="false" tabindex="0"><label><input aria-hidden="true" tabindex="-1" type="radio" name="CA_1" value="true"><span>YES</span></label></div>
+<div role="radio" aria-checked="false" tabindex="-1"><label><input aria-hidden="true" tabindex="-1" type="radio" name="CA_1" value="false"><span>NO</span></label></div>
+</fieldset></form>
+<script>
+// like Workable: the choice lives in the drawn box's aria-checked, the hidden input's own checked lags behind (the
+// page puts its old value back), and a press on the drawn box itself does nothing
+for (const box of document.querySelectorAll('[role=radio]')) {
+  const input = box.querySelector('input');
+  input.addEventListener('change', () => {
+    for (const b of document.querySelectorAll('[role=radio]')) b.setAttribute('aria-checked', String(b === box));
+    setTimeout(() => { input.checked = false; }, 0);
+  });
+}
+</script>"""
+
+
+def test_workable_drawn_yes_no_is_chosen_through_its_label_and_read_from_its_drawn_box(form):
+    page = form("https://apply.workable.com/initech/j/1/apply", WORKABLE_RADIOS)
+    row = scan(page)["Are you willing to relocate?"]
+    assert fill(page, row, "Yes")["ok"]
+    assert page.evaluate("() => document.querySelector('[role=radio]').getAttribute('aria-checked')") == "true"
+
+
+RIPPLING_DROPDOWNS = """<form>
+<div data-testid="field"><span id="g-label">Gender</span><div><input id="g" role="combobox" aria-labelledby="g-label" aria-expanded="false" placeholder="Search"></div><div class="shown"></div></div>
+<div data-testid="field"><span id="v-label">Veteran Status</span><div><input id="v" role="combobox" aria-labelledby="v-label" aria-expanded="false" placeholder="Search"></div><div class="shown"></div></div>
+</form>
+<script>
+// like Rippling: each dropdown draws its own menu at the end of the page, opening one leaves another's open, and
+// Escape closes none (a press outside every field does)
+const OPTIONS = { g: ['Male', 'Female', 'Choose not to disclose'], v: ['I am a protected veteran', 'I am not a protected veteran', 'Choose not to disclose'] };
+const menus = {};
+const close = (id) => { if (menus[id]) { menus[id].remove(); delete menus[id]; document.getElementById(id).setAttribute('aria-expanded', 'false'); } };
+for (const input of document.querySelectorAll('[role=combobox]')) {
+  input.parentElement.addEventListener('mousedown', () => {
+    if (menus[input.id]) return;
+    const menu = document.createElement('div'); menu.setAttribute('role', 'listbox');
+    for (const o of OPTIONS[input.id]) {
+      const d = document.createElement('div'); d.setAttribute('role', 'option'); d.textContent = o;
+      d.addEventListener('click', () => { input.parentElement.nextElementSibling.textContent = o; close(input.id); });
+      menu.appendChild(d);
+    }
+    document.body.appendChild(menu); menus[input.id] = menu; input.setAttribute('aria-expanded', 'true');
+  });
+}
+document.addEventListener('mousedown', (e) => {
+  if (e.target.closest('[data-testid=field], [role=listbox]')) return;
+  Object.keys(menus).forEach(close);
+});
+</script>"""
+
+
+def test_each_dropdown_reads_and_fills_its_own_menu_when_another_was_left_open(form):
+    page = form("https://ats.rippling.com/globex/jobs/1/apply", RIPPLING_DROPDOWNS)
+    rows = scan(page)
+    assert rows["Veteran Status"]["options"] == ["I am a protected veteran", "I am not a protected veteran", "Choose not to disclose"]
+    assert fill(page, rows["Veteran Status"], "Choose not to disclose")["ok"]
+    assert page.evaluate("() => document.querySelectorAll('.shown')[1].textContent") == "Choose not to disclose"

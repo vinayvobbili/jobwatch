@@ -599,7 +599,8 @@
   function row(item, i = 0) {
     const t = item.tier;
     const long = item.kind === 'textarea' || item.value.length > 70;
-    const listed = (item.kind === 'radio' || item.kind === 'checkboxes') && item.options.length > 0;
+    // a Yes / No pair (kind 'buttons') is picked like any other group, never typed into a free-text box
+    const listed = (item.kind === 'radio' || item.kind === 'checkboxes' || item.kind === 'buttons') && item.options.length > 0;
     const edit = listed ? choices(item) : h(long ? 'textarea' : 'input', { class: 'val', value: item.value, rows: long && item.source === 'draft' ? 8 : 3, disabled: !!item.skipped,
       placeholder: item.kind === 'date' ? 'MM/YYYY' : 'Type an answer', 'aria-label': item.question || 'Answer' });
     const meta = h('div', { class: 'meta' });

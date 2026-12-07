@@ -712,3 +712,31 @@ console.log(JSON.stringify({ error }));
     r = subprocess.run(["node", str(js)], capture_output=True, text=True, timeout=20)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == {"error": "jobwatch took too long to answer. Look in Today."}
+
+
+FORM_DETAILS = {"city": "Boulder", "state": "CO", "country": "United States", "linkedin": "https://linkedin.example/in/jordan",
+                "phone": "555-0100", "notice_period": "2 weeks", "relocate": "yes"}
+
+
+@needs_node
+def test_a_lone_box_takes_only_a_yes_or_no_and_a_date_picker_no_notice_period(tmp_path):
+    """Form audit 12/7: a box named "LinkedIn" (one choice of "How did you hear about us?") got the profile link and a
+    phone consent box the number, and Fill said done with nothing ticked; a start-date picker got "2 weeks" and the page
+    emptied it."""
+    fields = [{"id": "f1", "kind": "checkbox", "question": "LinkedIn", "options": []},
+              {"id": "f2", "kind": "checkbox", "question": "Phone", "options": []},
+              {"id": "f3", "kind": "checkbox", "question": "Are you willing to relocate?", "options": []},
+              {"id": "f4", "kind": "text", "question": "When can you start a new role?", "datebox": True, "options": []},
+              {"id": "f5", "kind": "text", "question": "When can you start a new role?", "options": []}]
+    rows = run_js(tmp_path, f"console.log(JSON.stringify(JW.buildPlan({json.dumps(fields)}, {json.dumps(FORM_DETAILS)}, [], {{}})));")
+    assert [r["value"] for r in rows] == ["", "", "Yes", "", "2 weeks"]
+    assert rows[3]["note"] == "A date box: pick the date yourself."
+
+
+@needs_node
+def test_a_question_asking_for_city_and_country_gets_the_whole_place_and_a_place_list_its_city(tmp_path):
+    got = run_js(tmp_path, f"""const d = {json.dumps(FORM_DETAILS)};
+const q = ['Which city and country will you work from?', 'City and state', 'Country'].map((t) => JW.valueFor(JW.classify(t), d));
+const list = ['United States', 'Boulder County, Colorado', 'Boulder, Colorado, United States'];
+console.log(JSON.stringify({{ q, pick: JW.placeIndex('Boulder, CO', list), country: JW.placeIndex('United States', list) }}));""")
+    assert got == {"q": ["Boulder, CO, United States", "Boulder, CO", "United States"], "pick": 2, "country": -1}

@@ -48,6 +48,10 @@
       label: '.ashby-application-form-question-title, label, [class*="label" i]',
       title: () => (document.title.match(/^(.+?)\s+@\s+/) || [])[1] || pick('h1'),
       company: () => (document.title.match(/\s+@\s+(.+)$/) || [])[1] || '' },
+    // Breezy: the job in the hero banner, the company in the header's brand; no wrapper, its labels read the plain way
+    { name: 'breezy', match: (h) => /(^|\.)breezy\.hr$/.test(h),
+      title: () => pick('.banner h1, .hero h1'),
+      company: () => pick('.brand h1, a.brand') },
   ];
   const adapter = () => ADAPTERS.find((a) => a.match(location.hostname)) || {};
 
@@ -185,6 +189,40 @@
     return nearby(el) || precedingText(el);
   }
 
+  // What an upload box's own button or status line says: never the question ("Attach", "Total 0 file selected")
+  const FILE_JUNK = /^(attach|upload|browse|choose( a)? file|select( a)? file|drop or select\b.*|drag (and|&) drop\b.*|.*\b\d+ files? selected|no file (chosen|selected)|enter manually)$/i;
+
+  /** What an upload box asks for: the heading its box names itself by (Greenhouse's "Resume/CV", Rippling's "Résumé"),
+   * else its field's label (Lever's "Resume/CV" beside "ATTACH RESUME/CV"), else its own label, else its name made
+   * readable ("cResume" -> "Resume"). Never the button's word or a screen reader's file count. */
+  function fileQuestion(el) {
+    for (let box = el, i = 0; box && box !== document.body && i < 5; i++, box = box.parentElement) {
+      const ids = (box.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+      const parts = ids.map((id) => document.getElementById(id)).filter(Boolean).map(textOf).filter((t) => t && !FILE_JUNK.test(t));
+      if (parts.length) return clean(parts.join(' '));
+    }
+    if (adapter().wrapper && el.closest(adapter().wrapper)) {
+      const t = nearby(el);
+      if (t && !FILE_JUNK.test(t)) return t;
+    }
+    const own = questionOf(el);
+    if (own && !FILE_JUNK.test(own)) return own;
+    const hint = hintOf(el).replace(/([a-z])([A-Z])/g, '$1 $2');
+    return /\b(resume|cv)\b/i.test(hint) ? 'Resume' : /\bcover\b/i.test(hint) ? 'Cover letter' : '';
+  }
+
+  /** Whether an upload box is required: its own mark, its group's aria-required, or a visible star or "required" mark
+   * beside its heading, in a box that holds no other field. */
+  function fileRequired(el) {
+    if (el.required || el.closest('[aria-required="true"]')) return true;
+    for (let box = el.parentElement, i = 0; box && box !== document.body && i < 5; i++, box = box.parentElement) {
+      if ([...box.querySelectorAll('input, select, textarea')].some((n) => n !== el && n.type !== 'hidden' && (n.type === 'file' || onScreen(n)))) break;
+      if ([...box.querySelectorAll('.required, [class*="required" i], span, label, div')]
+        .some((n) => visible(n) && !n.querySelector('input') && (n.matches('.required, [class*="required" i]') || (!n.children.length && /^[*✱]$/.test(n.textContent.trim()))))) return true;
+    }
+    return false;
+  }
+
   /** Plain text just before the field, with no label element around it ("Your city<br><input>"), or in a box of
    * its own a few levels up (Rippling's custom questions: a paragraph beside the field's wrapper). Climbing stops
    * at a box that holds another field, so it never reads a neighbour's question. */
@@ -201,7 +239,7 @@
     return '';
   }
 
-  function groupQuestion(first) {
+  function groupQuestion(first, same = [first]) {
     const fs = first.closest('fieldset');
     const legend = fs && fs.querySelector('legend');
     if (legend && textOf(legend)) return textOf(legend);
@@ -210,7 +248,32 @@
       if (g.getAttribute('aria-labelledby') && byIds(g.getAttribute('aria-labelledby'))) return byIds(g.getAttribute('aria-labelledby'));
       if (g.getAttribute('aria-label')) return clean(g.getAttribute('aria-label'));
     }
-    return nearby(first);
+    // a wrapper shared with another field (Ashby's Phone, its texting consent radios under it): its label is that field's
+    const a = adapter();
+    const wrapper = a.wrapper && first.closest(a.wrapper);
+    const shared = !!wrapper && [...wrapper.querySelectorAll('input, select, textarea')]
+      .some((n) => !same.includes(n) && !['hidden', 'radio', 'checkbox'].includes(n.type) && onScreen(n));
+    return (!shared && nearby(first)) || groupLead(same) || (shared ? nearby(first) : '');
+  }
+
+  /** The text just before a group of choices, read upwards from the box that holds them all: "SMS", then the paragraph
+   * over it ("Check Yes or No to agree to text messages ..."), as "SMS: Check Yes or No ...". Climbing stops at a box
+   * that holds a field other than choices, so it never reads a neighbour's question. */
+  function groupLead(same) {
+    let box = same[0].parentElement;
+    while (box && !same.every((n) => box.contains(n))) box = box.parentElement;
+    const found = [];
+    for (let node = box, up = 0; node && node !== document.body && up < 5; up++, node = node.parentElement) {
+      for (let s = node.previousElementSibling; s; s = s.previousElementSibling) {
+        if (s.querySelector('input, select, textarea, button')) break;
+        const t = labelText(s);
+        if (t) { found.push(t.length > 200 ? `${t.slice(0, 200).replace(/\s+\S*$/, '')} …` : t); break; }
+      }
+      if (found.length && found[found.length - 1].split(' ').length > 3) break;
+      const up1 = node.parentElement;
+      if (!up1 || [...up1.querySelectorAll('input, select, textarea')].some((n) => !same.includes(n) && !['hidden', 'radio', 'checkbox'].includes(n.type) && onScreen(n))) break;
+    }
+    return found.join(': ');
   }
 
   // --- the headings a field sits under, and split dates ----------------------------------------------
@@ -305,17 +368,40 @@
   }
 
   function comboValue(el) {
-    const box = (el.parentElement && el.parentElement.closest('[class*="select" i], [class*="combobox" i]')) || el.parentElement;
-    const v = box && box.querySelector('[class*="single-value" i], [class*="singleValue" i], [class*="selected" i]');
-    if (v && textOf(v)) return textOf(v);
+    // the chosen option's text, a few levels up: react-select draws it beside its input's own box, not inside it
+    for (let box = el.parentElement, i = 0; box && i < 4; i++, box = box.parentElement) {
+      if (i && [...box.querySelectorAll('input, select, textarea')].some((n) => n !== el && n.type !== 'hidden' && !comboStandIn(n) && onScreen(n))) break;
+      const v = box.querySelector('[class*="single-value" i], [class*="singleValue" i], [class*="selected" i]');
+      if (v && textOf(v)) return textOf(v);
+    }
     return el.tagName === 'INPUT' ? el.value : textOf(el);
   }
 
+  const MENUS = '[role="listbox"], [class*="menu" i]';
+  // the dropdown menus on screen: a site's own navigation "menu" holds no options, so it isn't one
+  const menusShown = () => [...document.querySelectorAll(MENUS)].filter((m) => visible(m) && (m.getAttribute('role') === 'listbox' || m.querySelector('[role="option"], [class*="option" i]')));
+  const opened = new WeakMap(); // combobox -> the menu that appeared when it was opened
+
+  /** A dropdown's own menu: the one it names (aria-controls), else the one that appeared when it was opened, else, for
+   * one that says it is open, the menu nearest it. Never just the first menu on the page: a menu another dropdown left
+   * open (Rippling's) would give this one its options. */
   function comboListbox(el) {
     const id = el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
     const box = id && document.getElementById(id);
     if (box && box.isConnected) return box;
-    return [...document.querySelectorAll('[role="listbox"], [class*="menu" i]')].find(visible) || null;
+    const mine = opened.get(el);
+    if (mine && mine.isConnected && visible(mine)) return mine;
+    const shown = menusShown().filter((m) => !m.parentElement || !m.parentElement.closest(MENUS));
+    if (!shown.length) return null;
+    if (el.getAttribute('aria-expanded') === 'false') return null;
+    const depth = (m) => { // how deep the box holding both the menu and the dropdown sits: the nearest menu shares the deepest
+      let a = m;
+      while (a && !a.contains(el)) a = a.parentElement;
+      let d = 0;
+      for (; a; a = a.parentElement) d++;
+      return d;
+    };
+    return shown.map((m) => [depth(m), m]).sort((a, b) => b[0] - a[0])[0][1];
   }
 
   function comboOptions(el) {
@@ -328,33 +414,60 @@
   const key = (el, type, init) => el.dispatchEvent(new KeyboardEvent(type, { key: init, code: init, bubbles: true, cancelable: true }));
 
   async function openCombo(el) {
-    if (comboOptions(el).length) return;
+    if (el.getAttribute('aria-expanded') === 'true' && comboOptions(el).length) return;
+    if (menusShown().length) await clickAway(); // a menu another dropdown left open would be read as this one's
+    const before = new Set(menusShown());
+    const note = () => { // the menu that appeared for this dropdown is its own
+      const fresh = menusShown().filter((m) => !before.has(m) && (m.querySelector('[role="option"], [class*="option" i]')));
+      if (fresh.length && !opened.has(el)) opened.set(el, fresh[fresh.length - 1]);
+      return comboOptions(el).length;
+    };
+    opened.delete(el);
+    const seen = new MutationObserver(note);
+    seen.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'aria-expanded'] });
+    try {
+      await openComboNow(el, note);
+    } finally {
+      seen.disconnect();
+    }
+  }
+
+  async function openComboNow(el, note) {
     el.focus();
     const c = comboControl(el);
     const mouse = (t) => c.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, button: 0, view: window }));
     mouse('mousedown');
-    if (!(await waitFor(() => comboOptions(el).length, 150))) {
+    if (!(await waitFor(note, 150))) {
       mouse('mouseup');
       mouse('click');
     }
-    if (!(await waitFor(() => comboOptions(el).length, 150))) key(el, 'keydown', 'ArrowDown');
-    if (!(await waitFor(() => comboOptions(el).length, 300))) {
+    if (!(await waitFor(note, 150))) key(el, 'keydown', 'ArrowDown');
+    if (!(await waitFor(note, 300))) {
       // Greenhouse's boards open the menu from a plain div's React handler (job_app_filler's trick).
       const shell = el.closest('[class*="select-shell" i]');
       const trigger = (shell && [...shell.children].find((n) => !n.attributes.length)) || c;
       const props = reactProps(trigger) || reactProps(c);
       const ev = { defaultPrevented: false, button: 0, preventDefault() {}, stopPropagation() {} };
       if (props && props.onMouseDown) props.onMouseDown(ev);
-      if (props && props.onMouseUp && !comboOptions(el).length) props.onMouseUp(ev);
+      if (props && props.onMouseUp && !note()) props.onMouseUp(ev);
     }
-    await waitFor(() => comboOptions(el).length, 500);
+    await waitFor(note, 500);
   }
 
-  function closeCombo(el) {
+  /** A press on the page's empty margin, which closes a menu that ignores Escape (Rippling's), then a wait for it to go. */
+  async function clickAway() {
+    const at = { bubbles: true, cancelable: true, button: 0, view: window, clientX: 1, clientY: 1 };
+    for (const t of ['mousedown', 'mouseup', 'click']) document.body.dispatchEvent(new MouseEvent(t, at));
+    await waitFor(() => !menusShown().length, 300);
+  }
+
+  async function closeCombo(el) {
     key(el, 'keydown', 'Escape');
     el.blur();
     el.dispatchEvent(new Event('blur'));
     el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    const mine = opened.get(el);
+    if (mine && mine.isConnected && visible(mine)) await clickAway();
   }
 
   /** A password, one-time code, social security or card field (JW.isSecretField), told without looking at its value:
@@ -423,13 +536,15 @@
         }
         const labels = same.map(optionLabel);
         const checked = same.filter((n) => n.checked).map(optionLabel);
-        add({ ...base, kind: type === 'radio' ? 'radio' : 'checkboxes', question: groupQuestion(same[0]), options: labels,
+        add({ ...base, kind: type === 'radio' ? 'radio' : 'checkboxes', question: groupQuestion(same[0], same), options: labels,
           required: base.required || !!el.closest('[aria-required="true"]') || !!(set && set.querySelector('.ashby-application-form-question-title[class*="required" i]')),
           filled: checked.length > 0, current: checked.join(', '), hint: hintOf(same[0]) }, { els: same });
         continue;
       }
       if (type === 'file') {
-        add({ ...base, kind: 'file', question: questionOf(el) || hintOf(el), options: [], filled: !!(el.files && el.files.length),
+        // the page's own "Autofill from resume" drop zone (Ashby's) asks nothing of the form: no row for it
+        if (el.closest('[class*="autofill" i]') && !questionOf(el)) continue;
+        add({ ...base, kind: 'file', question: fileQuestion(el) || hintOf(el), required: fileRequired(el), options: [], filled: !!(el.files && el.files.length),
           current: el.files && el.files[0] ? el.files[0].name : '' }, { els: [el] });
         continue;
       }
@@ -445,7 +560,10 @@
         add({ ...base, kind: 'select', question: questionOf(el), options: opts, filled, current: filled ? clean(sel.textContent) : '' }, { els: [el] });
         continue;
       }
-      add({ ...base, kind: tag === 'TEXTAREA' ? 'textarea' : 'text', question: questionOf(el), options: [], filled: !!el.value.trim(), current: el.value }, { els: [el] });
+      // a text box that is a date picker (Ashby's "Pick date..."): it takes a date, never words like "2 weeks"
+      const datebox = tag === 'INPUT' && (/\bdate\b|datepicker|mm\s*\/\s*dd/i.test(`${el.className} ${el.getAttribute('placeholder') || ''}`) || !!el.closest('[class*="datepicker" i]'));
+      add({ ...base, kind: tag === 'TEXTAREA' ? 'textarea' : 'text', question: questionOf(el), options: [], filled: !!el.value.trim(), current: el.value,
+        ...(datebox ? { datebox: true } : {}) }, { els: [el] });
     }
     const done = new Set();
     // a radio group drawn with no input at all (role="radio" boxes): its choices are pressed like buttons
@@ -455,7 +573,7 @@
       if (radios.length < 2 || radios.some((n) => submitsByName(n) && n.form)) continue;
       radios.forEach((n) => done.add(n.parentElement));
       const on = radios.find((n) => n.getAttribute('aria-checked') === 'true');
-      add({ kind: 'buttons', type: '', autocomplete: '', hint: '', required: markedRequired(radios[0]), question: groupQuestion(radios[0]),
+      add({ kind: 'buttons', type: '', autocomplete: '', hint: '', required: markedRequired(radios[0]), question: groupQuestion(radios[0], radios),
         sections: sectionsOf(g), options: radios.map(choiceText), filled: !!on, current: on ? choiceText(on) : '' }, { els: radios });
     }
     // yes/no button pairs (Ashby's): two plain buttons reading Yes and No inside one wrapper
@@ -476,13 +594,22 @@
   /** gather(), plus the choices of each custom dropdown, read by opening it and closing it again. */
   async function scan() {
     const fields = gather();
+    // a field still marked keeps its mark under the id this scan gave it; one gone from the page loses it
+    const kept = [...marks];
+    marks.clear();
+    for (const [old, m] of kept) {
+      const now = [...registry].find(([, reg]) => reg.els.includes(m.els[0]));
+      if (now) { m.id = now[0]; marks.set(now[0], m); }
+      else { marks.set(old, m); unmark(old); }
+    }
+    for (const f of fields) f.suggested = marks.has(f.id);
     for (const f of fields) {
       if (f.kind !== 'combobox') continue;
       const el = registry.get(f.id).els[0];
       try {
         await openCombo(el);
         f.options = [...new Set(comboOptions(el).map(textOf))].slice(0, 300);
-        closeCombo(el);
+        await closeCombo(el);
       } catch {
         f.options = [];
       }
@@ -584,24 +711,85 @@
     el.click();
   };
 
+  /** Whether a box still holds a value a moment after Fill left it. */
+  async function stays(el) {
+    await wait(150);
+    return !!String(el.value || '').trim();
+  }
+
+  /** The list of places a typed-in box offers (Lever's "Current location"): the box is only filled once one of them is
+   * picked, and the page empties it on leaving otherwise. null for an ordinary box. */
+  function suggestBox(el) {
+    const field = el.parentElement;
+    return (field && field.querySelector(':scope > [class*="dropdown-container" i] [class*="dropdown-results" i]')) || null;
+  }
+
+  /** Type into a box that offers places, wait for its list and pick the entry that matches (else the first, the
+   * site's best guess for what was typed), then check it held. */
+  async function fillSuggested(el, value) {
+    const list = suggestBox(el);
+    const shown = () => [...list.children].filter(visible);
+    typeKeys(el, value);
+    if (!(await waitFor(() => shown().length, 4000))) {
+      settle(el); // left as the page leaves an unpicked place (Lever empties it), never looking filled
+      await stays(el);
+      return { ok: false, error: 'The page offered no place for it: type and pick it yourself' };
+    }
+    const opts = shown();
+    let i = JW.optionIndex(value, opts.map(textOf));
+    if (i < 0) i = Math.max(0, JW.placeIndex(value, opts.map(textOf)));
+    const picked = textOf(opts[i]);
+    press(opts[i]);
+    await wait(100);
+    settle(el);
+    if (!(await stays(el))) return { ok: false, error: 'The page emptied it again: type and pick it yourself' };
+    return { ok: true, picked };
+  }
+
+  /** Whether a dropdown now shows `picked`: in its own box (up to the level that holds another field), or, unless it
+   * was typed there to search, as the box's value. A row never says filled while the dropdown still shows nothing. */
+  function showsChoice(el, picked, typed, was) {
+    const want = JW.normalize(picked);
+    if (!want) return true;
+    // a dropdown that shows a short form of its choice (Greenhouse's phone country: "United States +1" shows "+1")
+    const now = JW.normalize(comboValue(el));
+    if (now && now !== JW.normalize(was) && !/^select/.test(now) && ` ${want} `.includes(` ${now} `)) return true;
+    // the box's own value counts unless it is only what was typed into it to search
+    if (JW.normalize(el.value || '').includes(want) && JW.normalize(el.value) !== JW.normalize(typed || '')) return true;
+    for (let box = el.parentElement, i = 0; box && box !== document.body && i < 5; i++, box = box.parentElement) {
+      if ([...box.querySelectorAll('input, select, textarea, [role="combobox"]')].some((n) => n !== el && n.type !== 'hidden' && !comboStandIn(n) && onScreen(n))) break;
+      const menu = comboListbox(el);
+      const text = menu && box.contains(menu) ? '' : box.innerText;
+      if (JW.normalize(text).includes(want) || [...box.querySelectorAll('input')].some((n) => n !== el && JW.normalize(n.value).includes(want))) return true;
+    }
+    return false;
+  }
+
   async function fillCombo(el, value) {
+    const was = comboValue(el);
     await openCombo(el);
     let opts = comboOptions(el);
     let i = JW.optionIndex(value, opts.map(textOf));
+    let typed = ''; // what was typed into the box to search its list
     if (i < 0 && el.tagName === 'INPUT') {
       typeInto(el, value);
+      typed = value;
       await waitFor(() => comboOptions(el).length, 700);
       opts = comboOptions(el);
       i = JW.optionIndex(value, opts.map(textOf));
+      if (i < 0) i = JW.placeIndex(value, opts.map(textOf));
     }
     if (i < 0) {
-      closeCombo(el);
+      await closeCombo(el);
       return { ok: false, error: 'No matching option' };
     }
     const picked = textOf(opts[i]);
     press(opts[i]);
     await wait(60);
-    if (comboOptions(el).length) closeCombo(el);
+    if (comboOptions(el).length) await closeCombo(el);
+    if (!(await waitFor(() => showsChoice(el, picked, typed, was), 400))) {
+      return { ok: false, error: `The page didn't take "${picked}": pick it yourself` };
+    }
     return { ok: true, picked };
   }
 
@@ -626,7 +814,148 @@
     }
   }
 
+  // --- suggested answers, marked on the page --------------------------------------------------------------
+  // A suggestion (an answer jobwatch drafted) goes into the form like any other, and the field is marked on the page
+  // itself: an outline and a small "jobwatch suggested: check" tag beside it, with the quoted fact on hover, Looks right,
+  // Undo, and Draft again for an essay. The mark lives outside the form (a shadow root on <body>, buttons that never
+  // submit) and only sets the field's outline, so it changes neither its value nor what is sent, nor the layout. It
+  // goes once the person edits the field or confirms it.
+
+  const marks = new Map(); // field id -> { target, outline, host, els, off }
+
+  /** Whether a field already holds an answer: a suggestion never goes over what the person typed or picked. */
+  function holds(reg, kind) {
+    const els = reg.els;
+    if (kind === 'radio' || kind === 'checkboxes') return els.some((n) => (drawnAs(n) ? drawnAs(n).getAttribute('aria-checked') === 'true' : n.checked));
+    if (kind === 'buttons') return els.some((n) => n.getAttribute('aria-checked') === 'true' || n.getAttribute('aria-pressed') === 'true' || /active|selected|checked/i.test(n.className));
+    if (kind === 'checkbox') return els[0].checked;
+    if (kind === 'combobox') { const v = comboValue(els[0]); return !!v && !/^(select|choose|start typing)/i.test(v); }
+    if (kind === 'select') return !!(els[0].selectedOptions[0] && els[0].selectedOptions[0].value);
+    return !!String(els[0].value || '').trim();
+  }
+
+  /** The box to outline: the field, a dropdown's control, or the box that holds a group's choices. */
+  function markTarget(els, kind) {
+    if (kind === 'combobox') return comboControl(els[0]);
+    if (els.length === 1) return drawnAs(els[0]) || els[0];
+    let box = els[0].parentElement;
+    while (box && !els.every((n) => box.contains(n))) box = box.parentElement;
+    return box || els[0];
+  }
+
+  const MARK_CSS = `:host{all:initial}.tag{position:absolute;z-index:2147483646;display:flex;gap:6px;align-items:center;
+font:600 11px/1.2 system-ui,-apple-system,sans-serif;color:#fff;background:linear-gradient(135deg,#7c5cff,#ff5ca8);
+padding:3px 4px 3px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(60,30,120,.35);white-space:nowrap;pointer-events:auto}
+button{all:unset;cursor:pointer;font:600 11px/1 system-ui,-apple-system,sans-serif;color:#3b2a7a;background:#fff;
+border-radius:999px;padding:3px 7px}button:hover{background:#f1ecff}button:focus-visible{outline:2px solid #fff;outline-offset:1px}`;
+
+  function placeTag(m) {
+    const r = m.target.getBoundingClientRect();
+    const tag = m.host.shadowRoot.firstElementChild;
+    tag.style.top = `${Math.max(0, r.top + window.scrollY - tag.offsetHeight - 4)}px`;
+    tag.style.left = `${Math.max(0, r.left + window.scrollX)}px`;
+    tag.style.display = r.width || r.height ? 'flex' : 'none';
+  }
+
+  let placing = 0;
+  const placeAll = () => {
+    if (placing) return;
+    placing = requestAnimationFrame(() => { placing = 0; for (const m of marks.values()) placeTag(m); });
+  };
+
+  /** Take a mark off (the field keeps its value) and tell the panel why: 'edited', 'confirmed', 'undone' or 'gone'. */
+  function unmark(id, how) {
+    const m = marks.get(id);
+    if (!m) return;
+    marks.delete(id);
+    m.target.style.outline = m.outline[0];
+    m.target.style.outlineOffset = m.outline[1];
+    m.host.remove();
+    m.off();
+    if (!marks.size) { window.removeEventListener('scroll', placeAll, true); window.removeEventListener('resize', placeAll); }
+    if (how) tell({ type: 'suggestion', id, how });
+  }
+
+  async function undo(id, reg, kind) {
+    const els = reg.els;
+    if (kind === 'checkboxes') for (const n of els) if (drawnAs(n) ? drawnAs(n).getAttribute('aria-checked') === 'true' : n.checked) (drawnAs(n) ? (n.closest('label') || n) : n).click();
+    else if (kind === 'checkbox') { if (els[0].checked) els[0].click(); }
+    else if (kind === 'select') { setNative(els[0], ''); settle(els[0]); }
+    else { typeInto(els[0], ''); settle(els[0]); }
+    unmark(id, 'undone');
+  }
+
+  /** Mark a field Fill just gave a suggestion: { fact, essay }. */
+  function mark(id, reg, kind, info) {
+    unmark(id);
+    const target = markTarget(reg.els, kind);
+    const m = { id, target, els: reg.els, outline: [target.style.outline, target.style.outlineOffset] }; // id: a rescan renumbers it
+    const host = document.createElement('jobwatch-suggested');
+    host.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0;';
+    const root = host.attachShadow({ mode: 'open' });
+    const btn = (text, title, on) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.title = title;
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); on(); });
+      return b;
+    };
+    const tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.setAttribute('role', 'note');
+    const words = document.createElement('span');
+    words.textContent = 'jobwatch suggested: check';
+    tag.title = info && info.fact ? `Based on: ${info.fact}` : 'Drafted by jobwatch from your resume and stories: read it before you submit.';
+    const style = document.createElement('style');
+    style.textContent = MARK_CSS;
+    // a radio, a Yes/No pair or a dropdown can't be emptied again: change the pick on the page instead
+    const undoable = ['text', 'textarea', 'checkbox', 'checkboxes', 'select'].includes(kind);
+    tag.append(...[words, btn('Looks right', 'Keep this answer and take the mark off', () => unmark(m.id, 'confirmed')),
+      undoable ? btn('Undo', 'Empty the field again', () => undo(m.id, reg, kind)) : null,
+      info && info.essay ? btn('Draft again', 'Ask jobwatch for another draft', () => tell({ type: 'suggestion', id: m.id, how: 'redraft' })) : null].filter(Boolean));
+    root.append(style, tag);
+    document.body.append(host);
+    // the person's own change (not a click into the box to read it; a Yes/No button has only its click)
+    const edited = (e) => { if (e.isTrusted) unmark(m.id, 'edited'); };
+    const on = [...new Set([target, ...reg.els])];
+    const types = kind === 'buttons' ? ['click'] : ['input', 'change'];
+    for (const n of on) for (const t of types) n.addEventListener(t, edited, true);
+    m.host = host;
+    m.off = () => { for (const n of on) for (const t of types) n.removeEventListener(t, edited, true); };
+    target.style.outline = '2px dashed #7c5cff';
+    target.style.outlineOffset = '2px';
+    marks.set(id, m);
+    if (marks.size === 1) { window.addEventListener('scroll', placeAll, true); window.addEventListener('resize', placeAll); }
+    placeTag(m);
+  }
+
+  /** Bring a field into view and flash its outline, for the panel's jump links. */
+  function reveal(id) {
+    const reg = registry.get(id);
+    if (!reg) return false;
+    const target = markTarget(reg.els, reg.els.length > 1 ? 'radio' : '');
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const was = [target.style.boxShadow, target.style.transition];
+    target.style.transition = 'box-shadow .3s';
+    target.style.boxShadow = '0 0 0 4px rgba(124,92,255,.45)';
+    setTimeout(() => { target.style.boxShadow = was[0]; target.style.transition = was[1]; }, 1600);
+    return true;
+  }
+
+  /** fillField, but a suggestion (`item.suggest`: { fact, essay, replace }) never goes over an answer already there
+   * (unless it replaces jobwatch's own suggestion, still marked), and is marked on the page once it is in. */
   async function fillOne(item) {
+    const reg = registry.get(item.id);
+    if (item.suggest && reg && holds(reg, item.kind) && !(item.suggest.replace && marks.has(item.id))) {
+      return { id: item.id, ok: false, kept: true, error: 'Answered on the page already: left as it is' };
+    }
+    const r = await fillField(item);
+    if (r.ok && item.suggest) mark(item.id, reg, item.kind, item.suggest);
+    return r;
+  }
+
+  async function fillField(item) {
     const reg = registry.get(item.id);
     if (!reg) return { id: item.id, ok: false, error: 'The page changed; scan again' };
     const els = reg.els;
@@ -660,10 +989,16 @@
         const picks = JW.pickedOptions(value, els.map(label), item.kind === 'checkboxes').map((i) => els[i]);
         if (!picks.length) return { id: item.id, ok: false, error: 'No matching option' };
         for (const el of picks) {
+          // Workable's: the input is hidden inside a drawn role="radio" box, which says what is chosen (aria-checked); its
+          // label takes the press the way a person's click does, and the input's own checked can lag behind
+          const drawn = item.kind !== 'buttons' && drawnAs(el);
           if (item.kind === 'buttons') press(el);
-          else if (!el.checked) el.click();
+          else if (drawn && drawn.getAttribute('aria-checked') !== 'true') (el.closest('label') || el).click();
+          else if (!drawn && !el.checked) el.click();
           await wait(60); // a page that redraws the choice itself may put the old one back
-          const took = item.kind !== 'buttons' ? el.checked : el.getAttribute('role') !== 'radio' || el.getAttribute('aria-checked') === 'true';
+          if (drawn) await waitFor(() => drawn.getAttribute('aria-checked') === 'true', 300);
+          const took = drawn ? drawn.getAttribute('aria-checked') === 'true'
+            : item.kind !== 'buttons' ? el.checked : el.getAttribute('role') !== 'radio' || el.getAttribute('aria-checked') === 'true';
           if (!took) return { id: item.id, ok: false, error: "The page didn't take the choice: click it yourself" };
         }
         return { id: item.id, ok: true, picked: picks.map(label).join(', ') };
@@ -671,12 +1006,23 @@
       if (item.kind === 'date') return { id: item.id, ...(await fillDate(reg, value)) };
       if (item.kind === 'checkbox') {
         const want = /^(yes|true|checked)/i.test(value);
-        if (want !== els[0].checked && (want || /^(no|false)/i.test(value))) els[0].click();
+        if (!want && !/^(no|false)/i.test(value)) return { id: item.id, ok: false, error: 'A box takes only a yes or no: tick it yourself' };
+        const drawn = drawnAs(els[0]);
+        const isOn = () => (drawn ? drawn.getAttribute('aria-checked') === 'true' : els[0].checked);
+        if (want !== isOn()) (drawn ? (els[0].closest('label') || els[0]) : els[0]).click();
+        await wait(60);
+        if (isOn() !== want) {
+          return { id: item.id, ok: false, error: "The page didn't take it: tick it yourself" };
+        }
         return { id: item.id, ok: true, picked: want ? 'Ticked' : 'Not ticked' };
       }
       if (item.kind === 'combobox') return { id: item.id, ...(await fillCombo(els[0], value)) };
-      typeInto(els[0], els[0].tagName === 'INPUT' ? JW.oneLine(value) : value);
+      const text = els[0].tagName === 'INPUT' ? JW.oneLine(value) : value;
+      if (suggestBox(els[0])) return { id: item.id, ...(await fillSuggested(els[0], text)) };
+      typeInto(els[0], text);
       settle(els[0]);
+      // a box the page empties again (a date picker given words, a place box nobody picked from) is not filled
+      if (!(await stays(els[0]))) return { id: item.id, ok: false, error: "The page emptied it again: type or pick it yourself" };
       return { id: item.id, ok: true };
     } catch (e) {
       return { id: item.id, ok: false, error: String((e && e.message) || e) };
@@ -883,6 +1229,7 @@
     for (const [type, on] of LISTENERS) document.removeEventListener(type, on, true);
     attached.clear();
     stopTracking();
+    for (const id of [...marks.keys()]) unmark(id); // a mark whose buttons nobody can hear goes too
   }
 
   // --- the job posting on screen (the side panel's "Save this posting to jobwatch"), on a company's page ---------
@@ -895,5 +1242,6 @@
     return { title, company, text: JW.tidyText(root.innerText) };
   }
 
-  globalThis.JWPage = { scan, fill, info, collect, sending, watch, gather, readPosting, alive, standDown };
+  const suggested = () => [...marks.keys()];
+  globalThis.JWPage = { scan, fill, info, collect, sending, watch, gather, readPosting, alive, standDown, reveal, unmark, suggested };
 })();

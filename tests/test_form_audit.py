@@ -64,6 +64,11 @@ def test_a_row_fill_called_done_whose_question_is_still_empty_is_reported():
     assert [x["question"] for x in stuck] == ["Country"]
 
 
+def test_a_saved_pages_file_is_named_by_its_host_and_path():
+    got = form_audit.html_name("https://jobs.example.com/globex/123/apply?x=1")
+    assert got == "jobs.example.com_globex_123_apply_x_1.html"
+
+
 @contextlib.contextmanager
 def fixture_site():
     class Quiet(SimpleHTTPRequestHandler):

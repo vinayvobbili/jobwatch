@@ -156,13 +156,16 @@ async function handle(msg, tabId, sender) {
     case 'resumeFile': return resumeFile(tabId, msg.general === true);
     case 'resumeScore': return resumeScore(tabId, msg.start);
     case 'clearFile': return clearFile(tabId, msg.id);
+    case 'reveal': return inField(tabId, msg.id, (id) => globalThis.JWPage.reveal(id));
+    case 'unmark': return inField(tabId, msg.id, (id) => globalThis.JWPage.unmark(id));
     case 'ats': return ats(tabId);
     case 'cover': return cover(tabId, msg.tone, msg.emphasis);
     case 'fillCover': return fillCover(tabId, msg.text, msg.replace);
     case 'fillCoverFile': return fillCoverFile(tabId, msg.text);
     case 'captured': return captured(tabId, msg, sender);
     case 'looksSubmitted': return record(tabId);
-    case 'formChanged': return {}; // for the side panel, which hears it straight from the content script
+    case 'formChanged': // for the side panel, which hears these straight from the content script
+    case 'suggestion': return {};
     default: throw new Error(`unknown message ${msg.type}`);
   }
 }
@@ -195,7 +198,7 @@ async function status() {
   if (!s.token) return { paired: false };
   try {
     const p = await ping(s, 4000);
-    return { paired: true, reachable: true, version: p.version, features: p.features || [] };
+    return { paired: true, reachable: true, version: p.version, features: p.features || [], drafts: p.drafts || null };
   } catch (e) {
     return { paired: true, reachable: false, error: e.message };
   }
@@ -297,6 +300,13 @@ async function clearFile(tabId, id) {
   return { result: (r && r.result && r.result[0]) || { ok: false, error: 'The page changed; scan again' } };
 }
 
+/** Run `func(fieldId)` in the frame that holds a scanned field ("frame:field"): the panel's jump links and marks. */
+async function inField(tabId, id, func) {
+  const [frame, field] = String(id).split(':');
+  const [r] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [+frame] }, func, args: [field] });
+  return { result: r ? r.result : null };
+}
+
 /** Tailor a resume to this page's job with resume-kit (in jobwatch), and attach that one from now on. */
 async function tailor(tabId) {
   const r = await api('/ext/tailor', { method: 'POST', body: await where(tabId), timeout: TAILOR_TIMEOUT_MS });
@@ -314,6 +324,7 @@ async function fill(tabId, items) {
   for (const it of items) {
     const [frame, id] = it.id.split(':');
     const out = { id, kind: it.kind, value: it.value };
+    if (it.suggest) out.suggest = it.suggest; // a drafted answer: never over one already there, marked on the page
     if (it.source === 'resume') {
       const which = it.which === 'general' ? 'general' : 'kept';
       if (!resumes[which]) resumes[which] = await fetchResume(url, tabId, which === 'general');

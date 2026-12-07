@@ -146,8 +146,26 @@ def page_census(page) -> list[dict]:
     return out
 
 
-def audit(stack: Stack, url: str, fill: bool = True, settle_ms: int = 1500) -> dict:
-    """Open `url`, count, scan and (with `fill`) fill it. Never presses a button."""
+def html_name(url: str) -> str:
+    """A file name for a page's saved HTML: its host and path, readable."""
+    return re.sub(r"[^A-Za-z0-9.-]+", "_", re.sub(r"^https?://", "", url)).strip("_")[:120] + ".html"
+
+
+def save_html(page, path: Path) -> None:
+    """The page as drawn now (every frame, one after another), to read a form's markup when a row reads wrong."""
+    parts = []
+    for frame in page.frames:
+        try:
+            parts.append(f"<!-- frame {frame.url} -->\n{frame.content()}")
+        except Exception:  # a frame that went away: nothing to save of it
+            continue
+    path.write_text("\n".join(parts), encoding="utf-8")
+
+
+def audit(stack: Stack, url: str, fill: bool = True, settle_ms: int = 1500, html_dir: Path | None = None,
+          only: str = "") -> dict:
+    """Open `url`, count, scan and (with `fill`) fill it. Never presses a button. With `html_dir`, the page's markup is
+    saved there before the scan, and its markup and a full-page screenshot after the fill."""
     page = stack.context.new_page()
     page.set_viewport_size({"width": 1300, "height": 1400})
     try:
@@ -159,6 +177,9 @@ def audit(stack: Stack, url: str, fill: bool = True, settle_ms: int = 1500) -> d
             return {"url": url, "error": f"HTTP {response.status}: the posting is likely gone"}
         page.wait_for_timeout(settle_ms)
         census = page_census(page)
+        if html_dir:
+            html_dir.mkdir(parents=True, exist_ok=True)
+            save_html(page, html_dir / html_name(url))
         ext = stack.extension_page()
         try:
             tab = tab_id_for(ext, page.url)
@@ -172,7 +193,8 @@ def audit(stack: Stack, url: str, fill: bool = True, settle_ms: int = 1500) -> d
             result = {"url": url, "info": reply.get("info"), "census": census, "items": items,
                       "compare": compare(census, items)}
             if fill:
-                chosen = to_fill(items)
+                chosen = [it for it in to_fill(items)
+                          if not only or re.search(only, str(it.get("question") or ""), re.I)]
                 sent = [{k: it.get(k) for k in ("id", "kind", "value", "source", "which")} for it in chosen]
                 done = ext.evaluate("([tabId, items]) => chrome.runtime.sendMessage({type: 'fill', tabId, items})",
                                     [tab, sent])
@@ -180,6 +202,9 @@ def audit(stack: Stack, url: str, fill: bool = True, settle_ms: int = 1500) -> d
                 result["filled"] = [{**r, "question": asked.get(r.get("id"))} for r in (done or {}).get("results", [])]
                 page.wait_for_timeout(500)
                 after = page_census(page)
+                if html_dir:
+                    page.screenshot(path=str(html_dir / html_name(url).replace(".html", ".after.png")), full_page=True)
+                    save_html(page, html_dir / html_name(url).replace(".html", ".after.html"))
                 result["landed"] = landed(census, after)
                 result["unstuck"] = did_not_stick(result["compare"]["matched"], result["filled"], after)
             return result
@@ -212,6 +237,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", type=Path, help="also write every result here")
     parser.add_argument("--no-fill", action="store_true", help="only count and scan")
     parser.add_argument("--show", action="store_true", help="show the browser window")
+    parser.add_argument("--html", type=Path, metavar="DIR",
+                        help="save each page's markup here, before the scan (and after the fill, with a screenshot)")
+    parser.add_argument("--only", default="", metavar="REGEX", help="fill only the rows whose question matches this")
     args = parser.parse_args(argv)
     urls = args.urls + (read_urls(args.file) if args.file else [])
     if not urls:
@@ -226,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         pair(stack, api_url, TOKEN)
         for url in urls:
             try:
-                result = audit(stack, url, fill=not args.no_fill)
+                result = audit(stack, url, fill=not args.no_fill, html_dir=args.html, only=args.only)
             except Exception as exc:  # one broken page shouldn't stop the run
                 result = {"url": url, "error": f"{type(exc).__name__}: {exc}"}
             results.append(result)

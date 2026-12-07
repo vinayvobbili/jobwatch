@@ -8218,10 +8218,14 @@ function staffingToggle(j, onChange) {
 // next and the digest, never hidden. The tag says so on the meta line; the Check row quotes the posting and your files,
 // with Apply anyway (back in the picks for good) or, once kept, Flag again.
 const koTip = k => k.hits.map(x => `${x.label}: “${x.quote}” (${x.you})`).join("\n");
+// The tag names what you'd fail ("Missing must-have: AWS"), never a bare "No" that reads as "there is no must-have".
 function knockoutBadge(job) {
   const k = job.knockout;
-  return k ? h("span", { class: "badge knockout" + (k.kept ? " kept" : ""), title: (k.kept ? "Kept in the picks anyway.\n" :
-    "Left out of the picks: a must-have you'd answer No to.\n") + koTip(k) }, k.kept ? "Must-have: kept" : "Must-have: No") : null;
+  if (!k) return null;
+  const x = k.hits[0] || {}, more = k.hits.length > 1 ? ` +${k.hits.length - 1}` : "";
+  const what = `Missing must-have: ${x.what || x.label || "see Check"}${more}`;
+  return h("span", { class: "badge knockout" + (k.kept ? " kept" : ""), title: (k.kept ? "Kept in the picks anyway.\n" :
+    "Left out of the picks: a must-have you'd answer No to.\n") + koTip(k) }, k.kept ? `${what} (kept)` : what);
 }
 function knockoutLine(job) {
   const k = job.knockout;

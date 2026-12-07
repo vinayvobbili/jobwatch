@@ -29,7 +29,7 @@
   // Who you are. A recorded application keeps these answers too (all but the voluntary ones), but an earlier one is
   // offered back only to the very same question: "Reference email" is not "Email".
   const IDENTITY = new Set(['first_name', 'last_name', 'preferred_name', 'full_name', 'email', 'phone', 'city', 'state',
-    'country', 'postal_code', 'location', 'linkedin', 'github', 'website']);
+    'country', 'postal_code', 'location', 'place', 'linkedin', 'github', 'website']);
   // Answered with the person's own legal standing, so never read off a guess.
   const LEGAL_KEYS = new Set(['work_authorized', 'needs_sponsorship']);
 
@@ -93,6 +93,9 @@
     { key: 'github', re: /\bgithub\b/ },
     { key: 'website', re: /\b(website|portfolio|personal (site|url)|blog)\b|\bother (url|link)s?\b/ },
     { key: 'postal_code', re: /\b(zip|postal|postcode)\b/ },
+    // one box for the whole place ("Which city and country will you work from?"): never the country alone
+    { key: 'place', re: /\b(city|town)\b.*\bcountry\b|\bcountry\b.*\b(city|town)\b/ },
+    { key: 'location', re: /\b(city|town)\b.*\b(state|province)\b|\b(state|province)\b.*\b(city|town)\b/ },
     { key: 'country', re: /\bcountry\b/ },
     { key: 'state', re: /\b(state|province)\b/ },
     { key: 'city', re: /\bcity\b|\btown\b/ },
@@ -295,6 +298,7 @@
     const get = (k) => String(d[k] || '').trim();
     if (key === 'full_name') return [get('first_name'), get('last_name')].filter(Boolean).join(' ');
     if (key === 'location') return [get('city'), get('state')].filter(Boolean).join(', ');
+    if (key === 'place') return get('city') ? [get('city'), get('state'), get('country')].filter(Boolean).join(', ') : '';
     const v = get(key);
     if (!v) return '';
     if (YESNO.has(key)) return /^y/i.test(v) ? 'Yes' : /^n/i.test(v) ? 'No' : '';
@@ -406,6 +410,7 @@
    * 'email', 'tel', 'url', 'isodate' (a date input), 'yearmonth' (a month input), or '' for any text. */
   function shapeOf(f) {
     if (f.kind === 'date') return 'date';
+    if (f.datebox) return 'datebox';
     const part = datePart(f.question, f.hint);
     if (part) return part;
     return { number: 'number', email: 'email', tel: 'tel', url: 'url', date: 'isodate', month: 'yearmonth' }[f.type] || '';
@@ -426,6 +431,7 @@
       case 'tel': return /^[+\d][\d\s().-]{5,}$/.test(v) && v.replace(/\D/g, '').length >= 7;
       case 'url': return /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(v);
       case 'isodate': return /^\d{4}-\d{2}-\d{2}$/.test(v);
+      case 'datebox': return /^\d{4}-\d{2}-\d{2}$/.test(v) || /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(v);
       case 'yearmonth': return /^\d{4}-\d{2}$/.test(v);
       default: return true;
     }
@@ -559,6 +565,17 @@
     }
     const i = optionIndex(text, options);
     return i < 0 ? [] : [i];
+  }
+
+  /** Which entry of a place search's list is the place typed ("Boulder, CO"): the first that starts with its city
+   * ("Boulder, Colorado, United States"), never a country or region entry that only shares a later part; -1 when none
+   * does. A place with no comma is no city and matches nothing here. */
+  function placeIndex(value, options) {
+    const parts = String(value || '').split(',').map(normalize).filter(Boolean);
+    if (parts.length < 2) return -1;
+    const opts = options || [];
+    const exact = opts.findIndex((o) => normalize(String(o).split(',')[0]) === parts[0]); // "Boulder, ...", not "Boulder County"
+    return exact >= 0 ? exact : opts.findIndex((o) => normalize(o).startsWith(`${parts[0]} `));
   }
 
   // Answered from the person's own stored answers or not at all, never by a model (jobwatch's autofill.py keeps the
@@ -720,7 +737,12 @@
       const { key, sure } = classifyField(f);
       // a right to work in another country than the settings' is the person's to answer: no setting, no earlier answer
       const away = readLegal(f.question) !== null ? legalElsewhere(f.question, details && details.country, opts && opts.jobCountry) : '';
-      const value = key && !away ? valueFor(key, details) : '';
+      // a lone box takes only a yes or no: a box named "LinkedIn" (one choice of "How did you hear about us?") or a
+      // phone consent never gets your profile link or number, and Fill would say done with nothing ticked
+      const given = key && !away && !(f.kind === 'checkbox' && !YESNO.has(key)) ? valueFor(key, details) : '';
+      // a date picker asking when you can start gets no notice period ("2 weeks"): the page would empty it
+      const value = given && fitsShape(f.datebox ? 'datebox' : '', given) ? given : '';
+      if (given && !value) item.note = 'A date box: pick the date yourself.';
       if (value && !(isChoice(f) && optionIndex(value, f.options) < 0)) {
         Object.assign(item, { key, source: 'details', value });
       } else if (!away && f.kind !== 'checkbox' && !(key && EEO.has(key))) {
@@ -784,7 +806,8 @@
   /** The resume score's line (POST /ext/resume-score): the score once it's in, else plainly not ready, with how long it has run. */
   function scoreLine(s, nowMs) {
     if (!s) return '';
-    if (s.score) return `Resume score ${s.score.score}/100, must-haves ${s.score.met} of ${s.score.total}`;
+    // a posting that names no must-haves gets no "must-haves 0 of 0"
+    if (s.score) return `Resume score ${s.score.score}/100${s.score.total ? `, must-haves ${s.score.met} of ${s.score.total}` : ''}`;
     if (s.running) {
       const since = s.since ? Date.parse(s.since) : NaN;
       return `Resume score not ready yet: scoring${Number.isNaN(since) ? '' : ` for ${elapsedLabel((nowMs - since) / 1000)}`} (often 10 minutes or more)`;
@@ -1109,7 +1132,7 @@
   }
 
   const JW = { holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
-    valueFor, optionIndex, pickedOptions, autoDraftable, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
+    valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
   root.JW = JW;

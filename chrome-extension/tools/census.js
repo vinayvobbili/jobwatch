@@ -90,7 +90,11 @@
     if (group.length === 1) question = question && question !== options[0] ? `${question}: ${options[0]}` : options[0] || labelOf(el);
     add({ question: question || options.join(' / '), kind: group.length === 1 ? 'checkbox' : el.type === 'radio' ? 'radio' : 'checkboxes',
       required: markedRequired(group, box, question), options: group.length > 1 ? options : [],
-      value: group.filter((n) => n.checked).map(choiceLabel).join(', ') });
+      // a drawn box (Workable's role="radio") says what is chosen; its hidden input's own checked can lag behind
+      value: group.filter((n) => {
+        const drawn = n.parentElement && n.parentElement.closest('[role=radio], [role=checkbox]');
+        return drawn ? drawn.getAttribute('aria-checked') === 'true' : n.checked;
+      }).map(choiceLabel).join(', ') });
   }
 
   // radio groups and yes/no pairs drawn without inputs
