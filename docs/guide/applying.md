@@ -522,8 +522,11 @@ then the extension fills the rest from what `jobwatch ui` knows:
 
 - **Answers you gave before.** A question asked on an earlier form ("Notice period?", "Why are you leaving?")
   gets the answer you sent then, with the question it came from beside it.
-- **Drafted answers.** A new question can be drafted by your chat model from your resume, your stories and the
-  posting. Drafts start unticked: read and edit them first.
+- **Drafted answers.** A new question can be drafted by your chat model from your resume, your stories, the
+  posting and up to three of your earlier answers to related questions (never pay, work authorization,
+  self-identification, consent or background ones). Earlier answers count for less than your resume and stories,
+  another company's name in one never carries into the draft, and a choice or short fact that rests on one quotes it.
+  Drafts start unticked: read and edit them first.
 - **The resume.** The one kept with that job's application, else the one in Settings.
 - **The application recorded.** When you submit, the job is marked applied and the answers you sent are kept
   with it, ready for interview prep.

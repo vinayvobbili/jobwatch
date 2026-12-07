@@ -107,7 +107,9 @@ stored or filled.
 
 **Where what it reads goes:** only to your own jobwatch, which runs on your computer (`http://127.0.0.1`, or
 `localhost`). The extension sends it the page's address, the text of a question you ask it to draft together with your
-other written answers on that form (so a draft doesn't repeat them; if you turn on **Draft written answers
+other written answers on that form (so a draft doesn't repeat them; jobwatch adds up to three of your earlier answers
+to related questions from its own records, never pay, work authorization, self-identification, consent or background
+ones, and sends that prompt to the model you set in jobwatch; if you turn on **Draft written answers
 automatically** in the extension's Settings, off by default, each empty essay, one-line or choice question, with its
 choices, is sent this way as the form is read, without a press; never a self-identification, work authorization,
 sponsorship, pay or consent choice), and, when you press the form's Submit (or its

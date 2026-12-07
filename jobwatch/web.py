@@ -1437,7 +1437,20 @@ class App:
     def ext_ping(self) -> dict:
         """What the extension asks first: this jobwatch's version, what it offers, and the page's look (ext_look:
         whether Pip, the mascot, is shown, and the rest of Settings → UI)."""
-        return {"ok": True, "version": __version__, "features": list(EXT_FEATURES), "look": self.ext_look()}
+        return {"ok": True, "version": __version__, "features": list(EXT_FEATURES), "look": self.ext_look(),
+                "drafts": self.ext_drafts()}
+
+    def ext_drafts(self) -> dict:
+        """Where a form draft is written ({label, local}), so the extension can say which AI the draft prompt goes to,
+        and suggest answers without asking when nothing leaves this computer. Not local when it can't be told."""
+        try:
+            if self.path.is_file():
+                from . import llmorder
+                w = llmorder.here(config.load(self.path))
+                return {"label": w.get("label") or "", "local": bool(w.get("local"))}
+        except (ConfigError, yaml.YAMLError, OSError):
+            pass
+        return {"label": "", "local": False}
 
     def get_extension(self, q) -> dict:
         """The token to paste into the extension, and the address it calls."""

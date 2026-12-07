@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (tables of form questions and answers)
 import json
 
 import pytest
@@ -226,6 +227,63 @@ def test_a_choice_is_proposed_only_when_a_quoted_fact_supports_it(app, monkeypat
     for question in ("What is your current age?", "Are you authorized to work here?", "Do you consent to this?"):
         assert app.ext_draft({**asked, "question": question})["answer"] == ""
     assert len(calls) == 1
+
+
+def _earlier(app, company: str, answers: list[dict]) -> None:
+    key = app.post_add({"company": company, "title": "SRE", "applied_at": "2026-09-14"})["key"]
+    store = _store(app)
+    try:
+        store.package(key).write(answers=answers)
+    finally:
+        store.close()
+
+
+EARLIER = [
+    {"question": "How many years have you run on-call rotations?", "answer": "Six years of on-call at Globex, paging for the payments API."},
+    {"question": "What are your salary expectations?", "answer": "190000"},
+    {"question": "Are you authorized to work in the United States?", "answer": "Yes"},
+    {"question": "Do you require visa sponsorship for on-call work?", "answer": "No"},
+    {"question": "What is your gender identity for on-call?", "answer": "Prefer not to say"},
+    {"question": "Do you consent to on-call background checks?", "answer": "Yes"},
+    {"question": "Have you been convicted of a felony during on-call?", "answer": "No"},
+    {"question": "Why do you want to work at Globex on-call?", "answer": "Globex's on-call culture is the best I have seen."},
+    {"question": "On-call password", "answer": "Plum-Teapot-0000"},
+]
+
+
+def test_earlier_answers_support_a_draft_but_never_pay_legal_self_id_consent_background_why_us_or_secrets(app, monkeypatch):
+    """Approved 12/7: an answer given once helps a differently worded question later, as weaker evidence than the
+    resume and stories, cut short, the few that read alike, with the employer it was written for taken out."""
+    seen = []
+
+    def reply(backend, system, messages, model="", max_tokens=0):
+        seen.append(system)
+        yield '{"answer": "Six years", "fact": "Six years of on-call at [the employer]"}'
+
+    monkeypatch.setattr(chat, "check", lambda *a: None)
+    monkeypatch.setattr(chat, "reply", reply)
+    _earlier(app, "Globex", EARLIER)
+    got = app.ext_draft({"url": FORM, "question": "Years of on-call rotation experience?", "short": True})
+    system = seen[0]
+    assert "Earlier answers on other applications" in system and "weaker than the resume" in system
+    assert "Six years of on-call at [the employer], paging for the payments API." in system
+    for never in ("190000", "authorized to work", "sponsorship", "gender", "consent", "felony", "culture", "Plum-Teapot",
+                  "Globex"):
+        assert never not in system, never
+    # the fact it stands on is named as that earlier answer
+    assert got["answer"] == "Six years"
+    assert got["fact"] == 'Your earlier answer to "How many years have you run on-call rotations?": "Six years of on-call at [the employer]"'
+
+
+def test_an_essay_draft_never_carries_another_employers_name(app, monkeypatch):
+    def reply(backend, system, messages, model="", max_tokens=0):
+        yield "Like my on-call years at Globex, I would page with care."
+
+    monkeypatch.setattr(chat, "check", lambda *a: None)
+    monkeypatch.setattr(chat, "reply", reply)
+    _earlier(app, "Globex", EARLIER[:1])
+    got = app.ext_draft({"url": FORM, "question": "Tell us about your on-call rotations."})
+    assert got["answer"] == "Like my on-call years at [the employer], I would page with care."
 
 
 def test_draft_says_what_to_set_up(app, monkeypatch):

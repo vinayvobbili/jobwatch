@@ -44,8 +44,10 @@ One flat object, as the watchlist's `applicant:` section keeps it. Every field i
 
 ### `GET /ext/ping`
 
-`{"ok": true, "version": "0.9.0", "features": ["posting", "import-list"], "look": {"mascot": true}}`. Used by the options
-page to test pairing. `look` is the page's look from jobwatch's settings, each `true` or `false`; the extension follows
+`{"ok": true, "version": "0.9.0", "features": ["posting", "import-list"], "look": {"mascot": true}, "drafts": {"label": "Claude", "local": false}}`. Used by the options
+page to test pairing. `drafts` says where a form draft is written: `label` names the AI for the panel's "Suggest
+answers?" card, and `local` (every step on this computer) lets the panel suggest answers without asking first. An older
+jobwatch sends none: the panel then asks. `look` is the page's look from jobwatch's settings, each `true` or `false`; the extension follows
 `look.mascot` (`false` hides Pip, the mascot, in the side panel and on the options page; the toolbar icon stays), and
 with an older jobwatch, which sends no `look`, Pip is shown. `features`
 names what jobwatch offers beyond filling: the side panel shows **Save this posting to jobwatch** only when it has
@@ -159,6 +161,12 @@ With `/ext/ping`'s `draft-choices` feature, the extension (when drafting by itse
 `{"answer": "…", "fact": "…", "model": "…"}`: only what words quoted from the resume or a story support (picks one per
 line), `""` when nothing does. Self-identification, work authorization, sponsorship, pay and consent questions are
 never sent to a model.
+
+Every draft also gets up to three answers from earlier applications whose questions read like this one (`pastfacts.py`):
+each cut short, with the employer it was written for taken out, marked as weaker than the resume and stories. Never
+one about pay, the right to work, sponsorship, self-identification, a consent or a background check, a "why us"
+answer, one that says a detail a story avoids, or a password or private number. A fact quoted only from an earlier
+answer comes back named as it: `Your earlier answer to "…": "…"`.
 
 ### `POST /ext/ats`
 

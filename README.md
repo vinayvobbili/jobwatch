@@ -132,7 +132,7 @@ Fit 78/100, must-haves 4/6 (scored by Qwen3.5-9B · local)
 | **Works with assistants** | An MCP server and an agent skill, so Claude can run your search with you. [MCP server](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/mcp.md) |
 
 Files stay on your computer. Fit scores and chat on the Claude API or Antigravity send them the posting and resume
-(and stories, for drafted answers). Used from Claude, tool answers go to Anthropic. On-device models send nothing.
+(drafts add stories, past answers). Used from Claude, tool answers go to Anthropic. On-device models send nothing.
 
 **Meet Pip**, the page's little bird, named for the first crack a hatching chick makes in its egg (it "pips").
 Fitting for breaking into a new job, and for something you can `pip install`.
