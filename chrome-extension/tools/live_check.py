@@ -52,7 +52,8 @@ def use_my_self_id() -> list[str]:
 
 def hidden(item: dict) -> dict:
     """A self-identification row with its answer replaced by whether there is one."""
-    return {**item, "value": "(your stored answer matches)"} if item.get("key") in SELF_ID and item.get("value") else item
+    mine = item.get("key") in SELF_ID and item.get("value")
+    return {**item, "value": "(your stored answer matches)"} if mine else item
 
 
 def report(url: str, reply: dict) -> str:
