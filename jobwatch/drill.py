@@ -22,7 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -53,10 +53,25 @@ _CHROME = ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 
 
 @dataclass(frozen=True)
+class Mark:
+    """What a sheet says about who a question is for: study (a prompt written for you) and ask (the spoken form)."""
+    study: bool = False
+    ask: str = ""
+
+
+def _mark(classes: list[str], attrs) -> Mark:
+    return Mark("study" in classes, re.sub(r"\s+", " ", dict(attrs).get("data-ask") or "").strip())
+
+
+@dataclass(frozen=True)
 class Card:
     question: str
     answer: str              # spoken in full by the second voice, and shown in full while it's spoken
     images: tuple[str, ...] = ()   # data: URIs of pictures shown beside the answer (a sheet's <img> in the answer)
+    _: KW_ONLY               # keyword only, so a subclass's positional fields (drillclub.Clubbed) keep their places
+    ask: str = ""            # how an interviewer would say the question out loud, when the sheet words it for study
+    study: bool = False      # a prompt written for the candidate, not something an interviewer asks (class="study")
+    heading: bool = False    # the question is the sheet's own question heading, not words quoted in it
 
 
 @dataclass(frozen=True)
@@ -115,13 +130,17 @@ class _Tables(HTMLParser):
     (<h3 class="q">) with the "say" block under it (<div class="say">), as its paragraphs. Text inside
     class="muted" is left out (on a hand-written sheet that's where sources and asides go, not what you'd
     say), and so is a spoken paragraph with a class="fill" blank in it (a detail only you know, not filled in).
-    The <img> sources in a body row come with it, one list a row, so the slide can show what the answer points at."""
+    The <img> sources in a body row come with it, one list a row, so the slide can show what the answer points at.
+    A row or question heading may say who the question is for: class="study" (a prompt for you, not something an
+    interviewer asks) and data-ask="..." (the way an interviewer would say it), kept beside the row as a Mark."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.tables: list[tuple[list[str], list[list[str]], list[list[str]]]] = []
+        self.tables: list[tuple[list[str], list[list[str]], list[list[str]], list[Mark]]] = []
         self._shots: list[str] = []         # the img sources in the row being read
-        self.spoken: list[tuple[str, list[str]]] = []
+        self._mark = Mark()                 # the study/data-ask marks of the row or heading being read
+        self.spoken: list[tuple[str, list[str], Mark]] = []
+        self._asked_mark = Mark()
         self._cell: list[str] | None = None
         self._row: list[str] = []
         self._head = False
@@ -142,7 +161,7 @@ class _Tables(HTMLParser):
         if tag in ("h1", "h2", "h3", "h4", "h5", "h6") and self._say is None:
             self._asked = ""  # a heading with no say block under it answers nothing that comes after
             if tag in ("h3", "h4") and "q" in classes:
-                self._q = []
+                self._q, self._asked_mark = [], _mark(classes, attrs)
         elif tag == "div" and "say" in classes and self._say is None and self._asked:
             self._say, self._paras = len(self._stack), []
         elif tag == "p" and self._say is not None:
@@ -150,9 +169,9 @@ class _Tables(HTMLParser):
         if "fill" in classes and self._para is not None:
             self._blank = True
         if tag == "table":
-            self.tables.append(([], [], []))
+            self.tables.append(([], [], [], []))
         elif tag == "tr":
-            self._row, self._head, self._shots = [], False, []
+            self._row, self._head, self._shots, self._mark = [], False, [], _mark(classes, attrs)
         elif tag == "img" and self._cell is not None and not any(m for _, m in self._stack):
             if src := dict(attrs).get("src"):
                 self._shots.append(src)
@@ -177,18 +196,19 @@ class _Tables(HTMLParser):
             self._para = None
         if self._say is not None and len(self._stack) < self._say:  # the say block is closed
             if self._paras:
-                self.spoken.append((self._asked, self._paras))
+                self.spoken.append((self._asked, self._paras, self._asked_mark))
             self._say, self._asked = None, ""
         if tag in ("td", "th") and self._cell is not None:
             self._row.append(re.sub(r"\s+", " ", "".join(self._cell)).strip())
             self._cell = None
         elif tag == "tr" and self.tables and self._row:
-            head, rows, shots = self.tables[-1]
+            head, rows, shots, marks = self.tables[-1]
             if self._head and not head:
                 head.extend(self._row)
             else:
                 rows.append(self._row)
                 shots.append(self._shots)
+                marks.append(self._mark)
         elif tag in ("title", "h1"):
             self._in_title = False
 
@@ -210,12 +230,12 @@ _NUMBERED = re.compile(r"^\d+[.)]\s*")
 _FOLLOW_UP = re.compile(r"^[^\"“]{3,80}:\s*[\"“]")
 
 
-def _spoken(question: str, paras: list[str]) -> Card | None:
+def _spoken(question: str, paras: list[str], mark: Mark = Mark()) -> Card | None:
     """A card from a question heading and its say block: the question as quoted in the heading (else the heading,
     unnumbered), the paragraphs that answer it with the quote marks dropped (they're for reading, not saying)."""
     q = m.group(1).strip() if (m := _QUOTED.search(question)) else _NUMBERED.sub("", question).strip()
     answer = re.sub(r"\s+", " ", re.sub(r"[\"“”]", "", " ".join(p for p in paras if not _FOLLOW_UP.match(p)))).strip()
-    return Card(q, answer) if q and answer else None
+    return Card(q, answer, ask=mark.ask, study=mark.study, heading=not m) if q and answer else None
 
 
 def _embed(src: str, base: Path) -> str:
@@ -241,22 +261,22 @@ def from_page(text: str, base: Path | None = None) -> tuple[str, list[Card]]:
     page.feed(text)
     base = base or Path.cwd()
     cards, seen = [], set()
-    for head, rows, shots in page.tables:
+    for head, rows, shots, marks in page.tables:
         low = [h.lower() for h in head]
         q = next((i for i, h in enumerate(low) if "question" in h), None)
         a = next((i for i, h in enumerate(low) if "answer" in h), None)
         if q is None or a is None:
             continue
-        for row, srcs in zip(rows, shots, strict=True):
+        for row, srcs, mark in zip(rows, shots, marks, strict=True):
             if max(q, a) >= len(row):
                 continue
             question, answer = row[q], row[a].strip().strip("\"“”").strip()
             if question and answer and question.lower() not in seen:
                 seen.add(question.lower())
                 images = tuple(img for s in srcs if (img := _embed(s, base)))
-                cards.append(Card(question, answer, images))
-    for question, paras in page.spoken:
-        if (card := _spoken(question, paras)) and card.question.lower() not in seen:
+                cards.append(Card(question, answer, images, ask=mark.ask, study=mark.study))
+    for question, paras, mark in page.spoken:
+        if (card := _spoken(question, paras, mark)) and card.question.lower() not in seen:
             seen.add(card.question.lower())
             cards.append(card)
     return page.title.strip(), cards

@@ -3096,6 +3096,9 @@ def cmd_cues(args, cfg, sheet):
 
 def cmd_rehearse(args):
     """A rehearsal page from a hand-written prep sheet, opened in the browser when a person runs it at a terminal."""
+    if args.list:
+        print(rehearse.listing(args.sheet))
+        return
     out = rehearse.write(args.sheet, args.out, args.ui)
     print(f"wrote {out}", file=sys.stderr)
     if _should_open(args):
@@ -4794,6 +4797,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--open", action="store_true", help="open the page even when not run at a terminal (by default "
                    "it opens only when a person runs this at one, never from an agent, script or pipe)")
     p.add_argument("--no-open", action="store_true", help="write the page without opening it")
+    p.add_argument("--list", action="store_true", help="instead of writing the page, list every card the sheet "
+                   "gives and which ones the page asks, rewords or leaves out")
     p.add_argument("--ui", default=rehearse.UI, metavar="URL",
                    help=f"`jobwatch ui`'s address, which the page's mic sends recordings to for feedback "
                         f"(default {rehearse.UI})")

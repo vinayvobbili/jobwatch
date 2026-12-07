@@ -52,6 +52,32 @@ def test_cards_come_through_from_the_sheet(sheet):
     assert data["cards"][0]["a"].startswith("Latency. Each region")
 
 
+def test_only_what_an_interviewer_would_ask_becomes_a_card_and_is_said_as_they_would(tmp_path):
+    """Card 1 of a real deck was "What is this position?": a study prompt, read out by the interviewer."""
+    page = tmp_path / "initech-round.html"
+    page.write_text("""<html><head><title>Initech: round</title></head><body>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr class="study"><td>Who is Dana Reyes?</td><td>The VP who runs the platform team.</td></tr>
+<tr><td>What is this position?</td><td>Staff engineer on the platform team.</td></tr>
+<tr><td>Why one queue per region?</td><td>Latency, and a slow region can't hold the rest back.</td></tr>
+<tr data-ask="What would you do in your first ninety days?"><td>First ninety days: what would you do?</td>
+<td>Listen first, then pick one narrow win.</td></tr>
+<tr><td>How do you test the queue?<br><span class="anc">anchor: replay</span></td>
+<td>A replay of a day's traffic.</td></tr>
+</table>
+<h3 class="q">1. The queue that sorted itself (SPEED)</h3>
+<div class="say"><p>"We cut the backlog to six hours."</p></div>
+<h3 class="q" data-ask="Tell me about a time you cut a backlog.">2. The backlog (SPEED)</h3>
+<div class="say"><p>"From forty hours to six."</p></div>
+<h3 class="q">"Walk me through the queue split."</h3><div class="say"><p>"One queue per region."</p></div>
+</body></html>""", encoding="utf-8")
+    cards = _cards(rehearse.write(page).read_text(encoding="utf-8"))["cards"]
+    assert [c["q"] for c in cards] == [
+        "Why one queue per region?", "What would you do in your first ninety days?", "How do you test the queue?",
+        "Tell me about a time you cut a backlog.", "Walk me through the queue split."]
+    assert cards[1]["a"].startswith("Listen first")   # the answer stays with the card it was written under
+
+
 def test_page_says_it_is_a_rehearse_page_for_the_interviews_tab(sheet):
     from jobwatch import interviews
     out = rehearse.write(sheet)

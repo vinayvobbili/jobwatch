@@ -2,7 +2,9 @@
 (optionally recorded and played back), then the sheet's answer as a few key points to say in your own words, and a
 rating that brings the shaky ones back.
 
-The cards come from drill.from_page, so a hand-written sheet works the same as it does for a drill video. The page
+The cards come from drill.from_page, so a hand-written sheet works the same as it does for a drill video, except that
+only what an interviewer would ask becomes a card, said as one would say it (see split). A sheet marks a row or
+question heading class="study" when it is a prompt for you, and gives data-ask="..." for the spoken wording. The page
 is one self-contained file (static/rehearse.html with the cards embedded): it speaks with a voice of the browser's that
 runs on this computer, never an online one, and keeps any recording in memory.
 
@@ -78,10 +80,42 @@ during through between out off down once one two three get got make made take to
 like know thing things lot lots kind sort way ways time times yes yeah okay ok um uh well right""".split())
 
 
+# The page's interviewer says each question out loud, so only what an interviewer would say may become a card. A sheet
+# marks a prompt written for you (class="study" on its row or question heading) and may word the question as a person
+# in that seat would (data-ask). The net below catches the ones a sheet left unmarked: a question about the round or
+# the interviewer from your side ("What is this position?"), a question about yourself ("What do I know about..."),
+# a checklist, and a heading of the sheet's own (not words in quotes) that is neither a question nor a request: a
+# section or story title.
+STUDY = re.compile(r"^(?:what(?:'s| is| are)|who(?:'s| is| are)) "
+                   r"(?:(?:this|my|our) (?:position|role|job|round|interview|company)|(?:the|this|my) interviewer)\b|"
+                   r"^what(?:'s| is) (?:going to|about to) happen\b|"
+                   r"\b(?:what|how) (?:do|should|can) I (?:know|say|answer|ask|prepare|study|learn)\b|"
+                   r"\bmy (?:answer|story|stories|pitch|notes)\b|\bwhat do you not say\b|\b(?:checklist|self-check)\b",
+                   re.I)
+_REQUEST = re.compile(r"\b(?:tell me|walk me|give me|describe|explain|talk me|take me|show me)\b", re.I)
+# A tag on a question cell, for the person answering ("anchor: wrong"), never part of what is asked.
+_ANCHOR = re.compile(r"\s*\banchor:\s*\S+\s*$", re.I)
+
+
+def spoken(card: drill.Card) -> str:
+    """The question as the interviewer says it: the sheet's data-ask, else the question without its anchor tag."""
+    return card.ask or _ANCHOR.sub("", card.question).strip()
+
+
+def split(cards: list[drill.Card]) -> tuple[list[drill.Card], list[drill.Card]]:
+    """(asked, left out): the cards an interviewer would ask, and the study prompts that are not."""
+    def study(c: drill.Card) -> bool:
+        q = spoken(c)
+        return c.study or bool(STUDY.search(q)) or (c.heading and not ("?" in q or _REQUEST.search(q)))
+    left = [c for c in cards if study(c)]
+    return [c for c in cards if c not in left], left
+
+
 def _json(title: str, cards: list[drill.Card]) -> str:
     """The title and cards as JSON that is safe inside a <script> tag: no "<" survives, so "</script>" and "<!--"
-    can't end or hide it."""
-    data = {"title": title, "cards": [{"q": c.question, "a": c.answer} for c in cards]}
+    can't end or hide it. The question is the spoken form when the sheet words one (data-ask), as the interviewer
+    reads it out."""
+    data = {"title": title, "cards": [{"q": spoken(c), "a": c.answer} for c in cards]}
     return json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
 
 
@@ -227,14 +261,32 @@ def feedback(transcript: str, answer: str, seconds: float = 0, segments: list | 
             "pauses": pauses, "timed_pauses": bool(timed), "tips": tips}
 
 
-def write(sheet: Path, out: Path | None = None, ui: str = UI) -> Path:
-    """Write the rehearsal page for a hand-written prep sheet, next to it as <name>-rehearse.html unless out says
-    where; its mic sends recordings to `jobwatch ui` at ui. Raises ValueError when the sheet has no question with an
-    answer."""
+def _read(sheet: Path) -> tuple[str, list[drill.Card]]:
     sheet = Path(sheet).expanduser()
     if not sheet.is_file():
         raise ValueError(f"no such prep sheet: {sheet}")
-    title, cards = drill.from_page(sheet.read_text(encoding="utf-8"), sheet.parent)  # pictures sit next to the sheet
+    return drill.from_page(sheet.read_text(encoding="utf-8"), sheet.parent)  # pictures sit next to the sheet
+
+
+def listing(sheet: Path) -> str:
+    """Every card a sheet gives, one line each, with what the page does with it: asked as written, asked as
+    reworded (the sheet's data-ask), or left out (class="study" on the sheet, or a study prompt by its wording)."""
+    cards = _read(sheet)[1]
+    left = split(cards)[1]
+    lines = []
+    for i, c in enumerate(cards, 1):
+        how = "left out" if c in left else "asked" if spoken(c) == c.question else f"asked as: {spoken(c)}"
+        lines.append(f"{i}. [{how}] {c.question}")
+    return "\n".join(lines)
+
+
+def write(sheet: Path, out: Path | None = None, ui: str = UI) -> Path:
+    """Write the rehearsal page for a hand-written prep sheet, next to it as <name>-rehearse.html unless out says
+    where; its mic sends recordings to `jobwatch ui` at ui. Only what an interviewer would ask becomes a card (see
+    split). Raises ValueError when the sheet has no such question with an answer."""
+    sheet = Path(sheet).expanduser()
+    title, cards = _read(sheet)
+    cards = split(cards)[0]
     if not cards:
         raise ValueError(f"no questions with answers in {sheet.name}: it needs a table with a Question and an "
                          "Answer column, or question headings (<h3 class=\"q\">) with a say block")
