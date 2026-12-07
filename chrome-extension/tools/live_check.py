@@ -34,6 +34,27 @@ def row(item: dict) -> str:
     return f"[{tick}] {source:<8} {kind:<10} {question:<{WIDTH}} {value}{options}{filled}"
 
 
+SELF_ID = ("gender", "race", "hispanic", "veteran", "disability")
+
+
+def use_my_self_id() -> list[str]:
+    """Match the voluntary self-identification questions against your own stored answers (in place of the made-up
+    person's). Returns the ones you have stored. `report` never prints what they are."""
+    import fake_server
+
+    from jobwatch import config
+
+    mine = config.load(None).applicant
+    for key in SELF_ID:
+        fake_server.APPLICANT[key] = getattr(mine, key, "")
+    return [key for key in SELF_ID if fake_server.APPLICANT[key]]
+
+
+def hidden(item: dict) -> dict:
+    """A self-identification row with its answer replaced by whether there is one."""
+    return {**item, "value": "(your stored answer matches)"} if item.get("key") in SELF_ID and item.get("value") else item
+
+
 def report(url: str, reply: dict) -> str:
     if not reply.get("ok"):
         return f"{url}\n  could not scan: {reply.get('error')}"
@@ -75,10 +96,13 @@ def stored_jobs():
         store.close()
 
 
-def scan(stack: Stack, url: str) -> dict:
+def scan(stack: Stack, url: str, markup: str = "") -> dict:
     page = stack.context.new_page()
     try:
         response = page.goto(url, wait_until="networkidle", timeout=45000)
+        if markup:  # what the board draws, for page.js to be taught: classes and structure, no styles
+            for html in page.locator(markup).evaluate_all("(els) => els.map((e) => e.outerHTML)"):
+                print(html[:3000], end="\n\n")
         if response and response.status >= 400:
             return {"ok": False, "error": f"the page answered HTTP {response.status}: the posting is likely gone"}
         ext = stack.extension_page()
@@ -99,6 +123,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("urls", nargs="*", help="application form links (the page with the form on it)")
     parser.add_argument("--sample", action="store_true",
                         help="also check one open job per kind of board, picked from your jobwatch")
+    parser.add_argument("--markup", default="", metavar="SELECTOR",
+                        help="also print the HTML of what matches (for example fieldset)")
+    parser.add_argument("--my-self-id", action="store_true",
+                        help="match self-identification questions with your stored answers, without printing them")
     parser.add_argument("--show", action="store_true", help="show the browser window")
     args = parser.parse_args(argv)
     if args.sample:
@@ -115,8 +143,13 @@ def main(argv: list[str] | None = None) -> int:
         stack = Stack(api_url=api_url, site_port=0, tls_port=0, server=server, context=context, extension_id=ext_id)
         server.know_every_page = True
         pair(stack, api_url, TOKEN)
+        if args.my_self_id:
+            print("self-identification answers stored:", ", ".join(use_my_self_id()) or "none")
         for url in args.urls:
-            print(report(url, scan(stack, url)), end="\n\n")
+            reply = scan(stack, url, args.markup)
+            if args.my_self_id:
+                reply["items"] = [hidden(it) for it in reply.get("items") or []]
+            print(report(url, reply), end="\n\n")
         if server.submitted:  # can't happen: nothing is filled or pressed
             print("warning: something was recorded as submitted", file=sys.stderr)
             return 1

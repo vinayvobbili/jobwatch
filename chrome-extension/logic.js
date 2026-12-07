@@ -306,7 +306,8 @@
 
   const DECLINE = /\b(decline|dont wish|do not wish|prefer not|rather not|choose not|not want to (answer|say|disclose|identify|state)|not to (answer|say|disclose|identify|state))\b/;
   const PLACEHOLDER = /^(select\b|please select|choose\b|pick\b|none selected|)$/;
-  const ALIAS = { us: 'united states', usa: 'united states', 'united states of america': 'united states', uk: 'united kingdom' };
+  const ALIAS = { us: 'united states', usa: 'united states', 'united states of america': 'united states', uk: 'united kingdom',
+    male: 'man', man: 'male', female: 'woman', woman: 'female' };
   const STATES = ('AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|FL Florida|' +
     'GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|' +
     'MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|' +
@@ -345,7 +346,8 @@
       }
       if (starting.length) return starting[0];
     }
-    for (const f of forms(v)) {
+    // "Man/Male" is one answer written two ways: an option that says either one is it
+    for (const f of [v, ...String(value).split('/').map(normalize)].flatMap((p) => (p ? forms(p) : []))) {
       const i = find((o) => o === f);
       if (i >= 0) return i;
     }
@@ -541,6 +543,31 @@
   const CHOICE = new Set(['select', 'radio', 'checkboxes', 'combobox', 'buttons']);
   const isChoice = (f) => CHOICE.has(f.kind) && f.options && f.options.length;
 
+  /** Which options `value` picks, as indexes. A multi-select takes several: one per line (what the panel writes), or
+   * the comma-joined list kept from an earlier application, where an option may hold commas of its own. */
+  function pickedOptions(value, options, many) {
+    const text = String(value || '');
+    if (many) {
+      const lines = text.split('\n').filter((l) => l.trim());
+      if (lines.length > 1) return lines.map((l) => optionIndex(l, options)).filter((i) => i >= 0);
+      let rest = ` ${normalize(text)} `;
+      const found = [];
+      options.map((o, i) => [normalize(o), i]).sort((a, b) => b[0].length - a[0].length).forEach(([o, i]) => {
+        if (o && rest.includes(` ${o} `)) { found.push(i); rest = rest.replace(` ${o} `, ' '); }
+      });
+      if (found.length && !rest.trim()) return found.sort((a, b) => a - b);
+    }
+    const i = optionIndex(text, options);
+    return i < 0 ? [] : [i];
+  }
+
+  /** A written question the panel may draft by itself (when the person turned that on): an empty essay box with no
+   * answer from anywhere, never a legal question, a cover letter, a self-identification one or a work entry. */
+  function autoDraftable(item) {
+    return item.kind === 'textarea' && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value &&
+      !!String(item.question || '').trim() && !COVER.test(normalize(item.question)) && !isVoluntary(item);
+  }
+
   // An upload that is for something else, whatever section it sits in.
   const NOT_RESUME = /\b(cover|transcript|portfolio|writing sample|work sample|certificat\w*|licen[cs]e|photo|picture|headshot|id|passport|visa|reference|letter|diploma|degree)\b/;
 
@@ -572,7 +599,9 @@
   function isVoluntary(f) {
     if (EEO.has(classifyField(f).key)) return true;
     if (/\b(sexual orientation|transgender)\b/.test(normalize(f.question))) return true;
-    return CHOSEN.has(f.kind) && [f.question, f.current].some((t) => EEO.has(classify(t)));
+    // a "which of these apply to you" list is one of these when any of its choices is ("Veteran")
+    const listed = f.kind === 'checkboxes' ? f.options || [] : [];
+    return CHOSEN.has(f.kind) && [f.question, f.current, ...listed].some((t) => EEO.has(classify(t)));
   }
 
   /** Whether two captures ({url, info}) are of one form: the same address, or the same site, company and role. */
@@ -689,7 +718,7 @@
         Object.assign(item, { key, source: 'details', value });
       } else if (!away && f.kind !== 'checkbox' && !(key && EEO.has(key))) {
         const m = matchPastAnswer(f.question, answers, shapeOf(f));
-        if (m && !(isChoice(f) && optionIndex(String(m.answer), f.options) < 0)) {
+        if (m && !(isChoice(f) && !pickedOptions(m.answer, f.options, f.kind === 'checkboxes').length)) {
           Object.assign(item, { source: 'past', value: String(m.answer).trim(),
             matched: { question: m.question, company: m.company || '', title: m.title || '',
               applied_at: m.applied_at || '', score: m.score } });
@@ -1073,7 +1102,7 @@
   }
 
   const JW = { holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
-    valueFor, optionIndex, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
+    valueFor, optionIndex, pickedOptions, autoDraftable, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
   root.JW = JW;

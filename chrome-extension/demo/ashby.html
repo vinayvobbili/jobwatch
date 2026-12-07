@@ -38,6 +38,11 @@
     <select id="gender" name="gender"><option value="">Select...</option><option>Man</option><option>Woman</option><option>Prefer not to say</option></select></div>
   <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="why">Why Initech?</label>
     <textarea id="why" name="why" rows="3"></textarea></div>
+  <!-- "select all that apply": each box is named after its own choice, and only the fieldset says they are one question -->
+  <fieldset class="_fieldEntry_ ashby-application-form-input-checkbox-group"><label class="ashby-application-form-question-title" for="ops">Which have you run? Select all that apply.</label>
+    <div><input type="checkbox" id="ops0" name="Build, test, or release pipelines."><label for="ops0">Build, test, or release pipelines.</label></div>
+    <div><input type="checkbox" id="ops1" name="On-call rotations."><label for="ops1">On-call rotations.</label></div>
+    <div><input type="checkbox" id="ops2" name="None of these."><label for="ops2">None of these.</label></div></fieldset>
   <button type="submit" class="ashby-application-form-submit-button">Submit Application</button>
 </form>
 <div class="confirmation" hidden>Your application has been successfully submitted. Thank you!</div>

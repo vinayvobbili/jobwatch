@@ -253,6 +253,10 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
 
+### What's new (unreleased)
+
+New, off by default: Settings > Written answers > "Draft written answers automatically". When on, each empty essay question is drafted by your own jobwatch as the form is read, one at a time; the draft waits in the panel, only Fill puts it on the page, and nothing is submitted. Fixed: on Ashby forms, the boxes of a "select all that apply" question are one question again, and radio and checkbox questions show their choices in the panel. No new permission, host permission, content script or data type: the drafts go to your own jobwatch, as a pressed Draft does.
+
 ### What's new (0.15.1)
 
 New: a form whose cover letter box takes a file gets the letter as a PDF. Press Cover letter, edit the draft, then Attach as a PDF: your own jobwatch makes the PDF (resume-kit, with your resume's letterhead; new local call `POST /ext/cover-pdf`) and the extension attaches it to the empty box the way it attaches the resume. You read it before you submit; the extension never presses Submit. Fixed: a location box that lists "City, State name, Country" matches a stored "City, ST", and its row reads Filled once the box holds it. The wordmark reads "job" in the text colour and "watch" in the gradient, as in jobwatch. No new permission, host permission, content script or data type; the letter goes only to your own jobwatch, as the drafts do.

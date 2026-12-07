@@ -30,6 +30,11 @@ chrome.storage.local.get('theme').then(({ theme: kept }) => {
 }, () => {});
 theme.addEventListener('change', () => chrome.storage.local.set({ theme: globalThis.JW.themeChoice(theme.value) }));
 
+// Drafting written answers by itself: off until ticked here (the side panel reads it)
+const autoDraft = document.getElementById('auto-draft');
+chrome.storage.local.get('autoDraft').then((s) => { autoDraft.checked = s.autoDraft === true; }, () => {});
+autoDraft.addEventListener('change', () => chrome.storage.local.set({ autoDraft: autoDraft.checked }));
+
 {
   const select = document.getElementById('width');
   const apply = (v) => (v === 'standard' ? root.removeAttribute('data-width') : root.setAttribute('data-width', v));

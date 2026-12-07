@@ -412,7 +412,10 @@
       }
 
       if (type === 'radio' || type === 'checkbox') {
-        const same = el.name ? [...document.querySelectorAll(`input[type="${type}"]`)].filter((n) => n.name === el.name && onScreen(n)) : [el];
+        // Ashby names each box of a "select all that apply" after its own choice: its fieldset is the group
+        const set = el.closest('.ashby-application-form-input-checkbox-group, .ashby-application-form-input-radio-group');
+        const same = set ? [...set.querySelectorAll(`input[type="${type}"]`)].filter(onScreen)
+          : el.name ? [...document.querySelectorAll(`input[type="${type}"]`)].filter((n) => n.name === el.name && onScreen(n)) : [el];
         same.forEach((n) => seen.add(n));
         if (type === 'checkbox' && same.length === 1) {
           add({ ...base, kind: 'checkbox', question: optionLabel(el) || questionOf(el), options: [], filled: false, current: el.checked ? 'Yes' : '' }, { els: [el] });
@@ -421,7 +424,7 @@
         const labels = same.map(optionLabel);
         const checked = same.filter((n) => n.checked).map(optionLabel);
         add({ ...base, kind: type === 'radio' ? 'radio' : 'checkboxes', question: groupQuestion(same[0]), options: labels,
-          required: base.required || !!el.closest('[aria-required="true"]'),
+          required: base.required || !!el.closest('[aria-required="true"]') || !!(set && set.querySelector('.ashby-application-form-question-title[class*="required" i]')),
           filled: checked.length > 0, current: checked.join(', '), hint: hintOf(same[0]) }, { els: same });
         continue;
       }
@@ -654,15 +657,16 @@
       }
       if (item.kind === 'radio' || item.kind === 'checkboxes' || item.kind === 'buttons') {
         const label = item.kind === 'buttons' ? choiceText : optionLabel;
-        const i = JW.optionIndex(value, els.map(label));
-        if (i < 0) return { id: item.id, ok: false, error: 'No matching option' };
-        const el = els[i];
-        if (item.kind === 'buttons') press(el);
-        else if (!el.checked) el.click();
-        await wait(60); // a page that redraws the choice itself may put the old one back
-        const took = item.kind !== 'buttons' ? el.checked : el.getAttribute('role') !== 'radio' || el.getAttribute('aria-checked') === 'true';
-        if (!took) return { id: item.id, ok: false, error: "The page didn't take the choice: click it yourself" };
-        return { id: item.id, ok: true, picked: label(el) };
+        const picks = JW.pickedOptions(value, els.map(label), item.kind === 'checkboxes').map((i) => els[i]);
+        if (!picks.length) return { id: item.id, ok: false, error: 'No matching option' };
+        for (const el of picks) {
+          if (item.kind === 'buttons') press(el);
+          else if (!el.checked) el.click();
+          await wait(60); // a page that redraws the choice itself may put the old one back
+          const took = item.kind !== 'buttons' ? el.checked : el.getAttribute('role') !== 'radio' || el.getAttribute('aria-checked') === 'true';
+          if (!took) return { id: item.id, ok: false, error: "The page didn't take the choice: click it yourself" };
+        }
+        return { id: item.id, ok: true, picked: picks.map(label).join(', ') };
       }
       if (item.kind === 'date') return { id: item.id, ...(await fillDate(reg, value)) };
       if (item.kind === 'checkbox') {

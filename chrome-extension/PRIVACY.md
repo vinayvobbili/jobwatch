@@ -107,7 +107,9 @@ stored or filled.
 
 **Where what it reads goes:** only to your own jobwatch, which runs on your computer (`http://127.0.0.1`, or
 `localhost`). The extension sends it the page's address, the text of a question you ask it to draft together with your
-other written answers on that form (so a draft doesn't repeat them), and, when you press the form's Submit (or its
+other written answers on that form (so a draft doesn't repeat them; if you turn on **Draft written answers
+automatically** in the extension's Settings, off by default, each empty essay question is sent this way as the form is
+read, without a press), and, when you press the form's Submit (or its
 Next or Continue, on a form in steps), every question the form has answered, with the answer as it stood (your
 contact details and a pay figure included; never the voluntary self-identification questions, a password or a private
 number), which jobwatch keeps in that job's application package; once the page shows it went through, also the
@@ -118,7 +120,8 @@ model it asks, is set in jobwatch, not in the extension. The extension's authors
 
 **What it stores:**
 - **In Chrome, on this computer:** the server address and token you enter in the options page; the number of pages
-  and the passive-mode choice you set in the panel; and the job cards passive mode noted, until you import them.
+  and the passive-mode choice you set in the panel; the automatic-drafting choice; the essay answers drafted or typed in
+  the panel (until the browser closes, so a rescan keeps them); and the job cards passive mode noted, until you import them.
 - **In the browser's session memory, until you close the tab or the browser:** the answers captured when you press
   Submit, and the copies of the resume and cover letter attached on the form, until the application is recorded; and
   the few lines that say what was recorded, which the side panel shows.

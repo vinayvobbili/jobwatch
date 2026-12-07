@@ -584,25 +584,39 @@
     return h('div', { class: 'acts' }, h('button', { id: 'row-cover', class: 'small go', textContent: 'Draft the cover letter', title: 'jobwatch drafts it, you edit it, then Attach as a PDF puts it in this box', onclick: () => draftCover() }));
   }
 
+  /** A radio or checkbox group's own choices, to pick one or several. */
+  function choices(item) {
+    const many = item.kind === 'checkboxes';
+    const on = new Set(JW.pickedOptions(item.value, item.options, many));
+    return h('fieldset', { class: 'choices', disabled: !!item.skipped, 'aria-label': item.question || 'Answer' },
+      h('div', { class: 'meta', textContent: many ? 'Pick all that apply' : 'Pick one' }),
+      item.options.map((o, i) => h('label', {},
+        h('input', { type: many ? 'checkbox' : 'radio', name: `pick-${item.id}`, value: o, checked: on.has(i) }),
+        h('span', { textContent: o }))));
+  }
+
   function row(item, i = 0) {
     const t = item.tier;
     const long = item.kind === 'textarea' || item.value.length > 70;
-    const edit = h(long ? 'textarea' : 'input', { class: 'val', value: item.value, rows: 3, disabled: !!item.skipped,
+    const listed = (item.kind === 'radio' || item.kind === 'checkboxes') && item.options.length > 0;
+    const edit = listed ? choices(item) : h(long ? 'textarea' : 'input', { class: 'val', value: item.value, rows: long && item.source === 'draft' ? 8 : 3, disabled: !!item.skipped,
       placeholder: item.kind === 'date' ? 'MM/YYYY' : 'Type an answer', 'aria-label': item.question || 'Answer' });
     const meta = h('div', { class: 'meta' });
     const will = h('span', { class: 'will' });
     const refresh = () => {
       const p = pick(item);
       meta.className = `meta${p === null ? ' bad' : ''}`;
-      meta.textContent = p === null ? 'No option on the page reads like this.'
+      if (listed) meta.className = 'meta';
+      meta.textContent = listed ? '' : p === null ? 'No option on the page reads like this.'
         : p ? `Will pick: ${p}` : item.kind === 'combobox' && item.value ? `Will pick the option that reads "${item.value}"` : '';
       if (JW.holdsValue(item) && !item.skipped) { meta.className = 'meta'; meta.textContent = ''; }
       will.textContent = item.skipped ? 'Skipped' : JW.holdsValue(item) ? 'Filled' : JW.willFill(item) ? 'Will fill' : '';
     };
     edit.addEventListener('input', () => {
-      item.value = edit.value;
+      item.value = listed ? [...edit.querySelectorAll('input:checked')].map((b) => b.value).join('\n') : edit.value;
       item.result = null;
-      if (t !== 'ready') item.accepted = !!edit.value.trim(); // typing an answer is choosing it
+      if (t !== 'ready') item.accepted = !!item.value.trim(); // typing or picking an answer is choosing it
+      if (item.kind === 'textarea') keepWritten(item, item.value);
       refresh();
       count();
     });
@@ -615,7 +629,7 @@
         actions.push(h('button', { class: `small use${item.accepted ? ' on' : ''}`, textContent: item.accepted ? 'Using it · Undo' : t === 'left' ? 'Use ours' : 'Use',
           title: item.accepted ? "Don't fill this one" : 'Fill this answer with the rest', onclick: () => { item.accepted = !item.accepted; redraw(item); } }));
       }
-      if (!item.key && !item.legal && (item.kind === 'text' || item.kind === 'textarea') && t !== 'ready') {
+      if (!item.key && !item.legal && (item.kind === 'text' || item.kind === 'textarea') && t !== 'ready' && !item.drafting) {
         actions.push(h('button', { class: 'small', textContent: item.source === 'draft' ? 'Draft again' : 'Draft with jobwatch', onclick: (e) => draft(item, e.currentTarget) }));
       }
       if (t !== 'left' && item.kind !== 'file') actions.push(h('button', { class: 'link skip', textContent: 'Skip', title: "Don't fill this one", onclick: () => { item.skipped = true; redraw(item); } }));
@@ -626,6 +640,9 @@
       h('span', { class: `badge ${item.source}`, textContent: SOURCE[item.source] }),
       item.filled ? h('div', { class: 'meta', textContent: `On the page now${item.current ? `: ${item.current.slice(0, 60)}` : ''}` }) : null,
       item.kind === 'file' ? fileNote(item) : edit,
+      item.drafting ? h('div', { class: 'meta working drafting', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }),
+        h('span', { textContent: item.drafting.since ? 'Drafting...' : 'Next to be drafted' }),
+        item.drafting.since ? h('span', { class: 'elapsed', 'data-since': String(item.drafting.since), textContent: JW.elapsedLabel((Date.now() - item.drafting.since) / 1000) }) : null) : null,
       item.entry ? h('div', { class: 'meta', textContent: `Work experience ${item.entry}${item.note ? `: ${item.note}` : ', from your profile'}` }) : null,
       item.why ? h('div', { class: 'meta why', textContent: item.why }) : null,
       item.legal && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,
@@ -887,10 +904,78 @@
     busy = false;
     if (scanId !== tabId) return; // the person moved on while it was reading; idle() already said so
     if (!r.ok) return failed(r.error);
+    const queue = await draftQueue(r.items, scanId);
+    if (scanId !== tabId) return;
     state = r;
     state.res = { build: null };
     render();
     settleResume();
+    autoDraft(queue);
+  }
+
+  // --- drafting written answers by itself (off unless turned on in Settings) --------------------------
+
+  // What each essay box of a form holds (a draft, or what was typed over it), kept for the browser session: a rescan
+  // of an unchanged question shows it again, with no second call to the model.
+  const pending = new Map(); // key -> the draft call under way
+  let written = {};
+  let writtenAt = ''; // `written`'s storage key: this tab's form
+  const keepWritten = (item, text) => {
+    if (!writtenAt) return;
+    written[item.question] = text;
+    chrome.storage.session.set({ [writtenAt]: written });
+  };
+
+  const drafted = (item, answer) => Object.assign(item, { value: answer, source: 'draft', matched: null, checked: false, accepted: false, result: null, skipped: false,
+    tier: 'check', why: 'A draft by jobwatch: read it and edit it, then press Use.' });
+
+  /** Before the rows are drawn: kept answers go back in, and the questions still to draft are marked and returned. */
+  async function draftQueue(items, id) {
+    const url = ((await chrome.tabs.get(id).catch(() => null)) || {}).url || '';
+    writtenAt = `written:${id}:${url.split('#')[0]}`;
+    written = (await chrome.storage.session.get(writtenAt))[writtenAt] || {};
+    if ((await chrome.storage.local.get('autoDraft')).autoDraft !== true) return [];
+    const queue = [];
+    for (const item of items.filter(JW.autoDraftable)) {
+      if (written[item.question]) drafted(item, written[item.question]);
+      else if (written[item.question] === undefined) queue.push(Object.assign(item, { tier: 'check', drafting: {} }));
+    }
+    return queue;
+  }
+
+  /** One at a time. What the person typed or skipped meanwhile stays; a failure stops the rest. */
+  async function autoDraft(queue) {
+    const mine = state;
+    let failure = '';
+    for (const item of queue) {
+      if (state !== mine) return;
+      if (!failure && !item.value && !item.skipped) {
+        item.drafting = { since: Date.now() };
+        redraw(item);
+        const key = `${writtenAt} ${item.question}`;
+        if (!pending.has(key)) pending.set(key, askDraft(item));
+        const r = await pending.get(key);
+        pending.delete(key);
+        if (state !== mine) return;
+        if (!r.ok) failure = r.error;
+        else if (!item.value && !item.skipped) {
+          drafted(item, r.answer);
+          keepWritten(item, r.answer);
+        }
+      }
+      delete item.drafting;
+      // a box the person is typing in is not replaced under them: only its spinner goes
+      if (item.value && item.source !== 'draft') document.querySelector(`[data-row="${CSS.escape(item.id)}"] .drafting`)?.remove();
+      else redraw(item);
+    }
+    if (failure) toast(failure, false);
+  }
+
+  /** Ask for one draft. The form's other written answers go along, so it doesn't retell a story one already tells. */
+  function askDraft(item) {
+    const others = state.items.filter((it) => it !== item && !it.key && (it.kind === 'text' || it.kind === 'textarea') && (it.value || '').trim())
+      .map((it) => ({ question: it.question, answer: it.value }));
+    return send({ type: 'draft', tabId, question: item.question, others });
   }
 
   async function draftReply(followup) {
@@ -1028,10 +1113,7 @@
   async function draft(item, btn) {
     const was = btn.textContent;
     const done = busyButton(btn, 'Drafting...');
-    // The form's other written answers go along, so the draft doesn't retell a story one of them already tells.
-    const others = state.items.filter((it) => it !== item && !it.key && (it.kind === 'text' || it.kind === 'textarea') && (it.value || '').trim())
-      .map((it) => ({ question: it.question, answer: it.value }));
-    const r = await send({ type: 'draft', tabId, question: item.question, others });
+    const r = await askDraft(item);
     done(was);
     if (!r.ok) {
       toast(r.error, false);
@@ -1039,8 +1121,8 @@
     }
     if (!state) return;
     // a draft is never filled unseen: it waits under Check these for Use or an edit
-    Object.assign(item, { value: r.answer, source: 'draft', matched: null, checked: false, accepted: false, result: null, skipped: false,
-      tier: 'check', why: 'A draft by jobwatch: read it and edit it, then press Use.' });
+    drafted(item, r.answer);
+    if (item.kind === 'textarea') keepWritten(item, r.answer);
     render();
     toast('Drafted. Read it, then press Use to fill it.', true);
   }

@@ -343,7 +343,14 @@ def test_ashby_fills_buttons_dropdowns_and_records(stack, ext, panels):
     page = open_form(stack, ext, url)
     panel = start_panel(stack, panels, url)
     assert "Will pick: Prefer not to say" in row(panel, "Gender").inner_text()
+    # boxes named after their own choices are one question, its choices ticked in the panel
+    assert panel.locator(".row").filter(has_text="On-call rotations").count() == 1
+    ops = row(panel, "Which have you run")
+    assert "Pick all that apply" in ops.inner_text() and ops.locator(".choices input").count() == 3
+    ops.get_by_label("Build, test, or release pipelines.").check()
+    ops.get_by_label("On-call rotations.").check()
     fill_selected(panel)
+    assert page.evaluate("[...document.querySelectorAll('fieldset input:checked')].map((i) => i.id)") == ["ops0", "ops1"]
     assert page.input_value("#_systemfield_name") == "Jordan Rivera" and state(page)["_systemfield_name"] == "Jordan Rivera"
     assert state(page)["auth"] == "Yes" and state(page)["sponsor"] == "No"
     assert page.locator("._yesno_[data-name=auth] button._active_").inner_text() == "Yes"
@@ -361,6 +368,26 @@ def test_ashby_fills_buttons_dropdowns_and_records(stack, ext, panels):
     assert sent["company"] == "Initech" and sent["title"] == "Platform Engineer"
     assert {"question": "Are you legally authorized to work in the United States?", "answer": "Yes"} in sent["answers"]
     page.close()
+
+
+def test_written_answers_are_drafted_by_themselves_only_when_turned_on(stack, ext, panels):
+    url = stack.url("jobs.ashbyhq.com", "/initech/7b2e/application")
+    page = open_form(stack, ext, url)
+    start_panel(stack, panels, url)
+    assert not stack.server.drafts  # off unless the person turns it on
+    ext.evaluate("() => chrome.storage.local.set({ autoDraft: true })")
+    try:
+        panel = start_panel(stack, panels, url)
+        harness.wait_until(lambda: row(panel, "Why Initech").locator(".badge").inner_text() == "Draft", 15, "the draft")
+        assert not ticked(panel, "Why Initech") and page.input_value("#why") == ""  # it waits in the panel
+        assert [d["question"] for d in stack.server.drafts] == ["Why Initech?"]
+        row(panel, "Why Initech").locator(".val").fill("My own words.")
+        panel.click("#rescan")
+        harness.wait_until(lambda: row(panel, "Why Initech").locator(".val").input_value() == "My own words.", 15, "it back")
+        assert len(stack.server.drafts) == 1  # an unchanged question isn't drafted twice
+    finally:
+        ext.evaluate("() => chrome.storage.local.remove('autoDraft')")
+        page.close()
 
 
 def test_a_generic_form_a_job_jobwatch_does_not_know(stack, ext, panels):
