@@ -231,6 +231,12 @@ Playwright or Chromium is missing.
 To see how a real board's form reads, `python chrome-extension/tools/live_check.py <application link>` prints one
 line per field: what it is, where its value would come from, and whether it starts ticked. It fills nothing.
 
+To measure it over many boards, `python chrome-extension/tools/form_audit.py --file links.txt` counts what each page
+asks on its own (tools/census.js: a group of choices is one question), matches it with the panel's rows, and lists the
+questions missed, the rows that match no question (a group's options read one by one), the required marks lost, and,
+after a Fill with the made-up applicant, what didn't land. It never attaches a file, ticks a consent box or presses a
+button. Keep the list of real links outside the repo.
+
 Add a system by adding an entry to `ADAPTERS` in `page.js` (how to match its host, where its field labels sit, how to
 read the job title and company) and a fixture in `demo/`. Anything custom about filling goes in `fillOne`. Workday
 would be the next one.

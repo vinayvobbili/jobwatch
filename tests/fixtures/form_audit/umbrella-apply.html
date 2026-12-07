@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Platform Engineer at Umbrella Corporation</title>
+</head>
+<body>
+<h1>Platform Engineer</h1>
+<form action="#" novalidate>
+  <p><label for="fn">First name *</label><br><input id="fn" name="fn" type="text" required></p>
+  <p><label for="em">Email *</label><br><input id="em" name="em" type="email" required></p>
+  <fieldset><legend>Do you need visa sponsorship? *</legend>
+    <label><input type="radio" name="sp" value="1"> Yes</label> <label><input type="radio" name="sp" value="0"> No</label></fieldset>
+  <!-- one question whose boxes each carry their own name, as some boards draw a "select all that apply" -->
+  <div class="question"><div class="title">Which teams interest you?</div>
+    <div><label><input type="checkbox" name="team-infra"> Infrastructure</label></div>
+    <div><label><input type="checkbox" name="team-sec"> Security</label></div>
+    <div><label><input type="checkbox" name="team-data"> Data</label></div></div>
+  <p><label for="why">Why Umbrella?</label><br><textarea id="why" name="why"></textarea></p>
+  <p><label>Resume <input type="file" name="resume"></label></p>
+  <p><label><input type="checkbox" name="consent"> I agree to the privacy policy</label></p>
+  <button type="submit">Submit</button>
+</form>
+</body>
+</html>
