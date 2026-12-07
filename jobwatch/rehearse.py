@@ -17,7 +17,9 @@ numbers stay in the browser, so a card shows the trend.
 An interviewer sits centered above the question, like a video call, so it feels like a real interview: one of five
 original characters, picked by mood (stern Director Imara Vale by default, jovial, warm, skeptical or calm), each in
 three small portraits (asking while the question is read, listening while you answer, a nod once you're done). The
-page remembers the pick, and a setting hides the interviewer.
+page remembers the pick, and a setting hides the interviewer. A sheet can name one interviewer of its own instead
+(fixed_interviewer: a sidecar <name>.interviewer.json with a name, role, a line per state and a portrait file): the
+page shows them in every state and has no mood chips.
 """
 
 from __future__ import annotations
@@ -26,6 +28,8 @@ import base64
 import html as _html
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 from . import APP_HOST, drill, mock
@@ -58,6 +62,7 @@ PERSONAS = (
      "doing": {"asking": ["Asking", "is asking"], "listening": ["Listening", "is listening"],
                "nodding": ["Notes it", "notes it"]}},
 )
+_IMAGES = {".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 SECONDS = 90   # the answer countdown's default; the page lets you change it
 UI = f"http://{APP_HOST}:8765"  # where `jobwatch ui` listens by default; the page's mic posts to it
 
@@ -139,12 +144,46 @@ def interviewers(folder: Path = PORTRAITS) -> list[dict]:
     return out
 
 
-def build(title: str, cards: list[drill.Card], ui: str = UI) -> str:
+def sidecar(sheet: Path) -> Path:
+    """Where a sheet names its own interviewer: <name>.interviewer.json, beside the sheet."""
+    return sheet.with_name(f"{sheet.stem}.interviewer.json")
+
+
+def fixed_interviewer(sheet: Path) -> dict | None:
+    """The interviewer a sheet names for its own page, or None when it names none. The sidecar is JSON:
+    {"name": ..., "role": ..., "voice": one line about how they ask, "portrait": a WebP, PNG or JPEG next to it,
+    "lines": {"asking": ..., "listening": ..., "nodding": ...}}. name and portrait are required; the rest is
+    optional. The one portrait shows in every state, and the state chips are the personas'. Raises ValueError when the
+    file is not usable."""
+    path = sidecar(sheet)
+    if not path.is_file():
+        return None
+    try:
+        spec = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ValueError(f"{path.name}: {e}") from None
+    if not isinstance(spec, dict) or not str(spec.get("name", "")).strip():
+        raise ValueError(f"{path.name}: needs a \"name\"")
+    image = path.parent / str(spec.get("portrait", ""))
+    kind = _IMAGES.get(image.suffix.lower())
+    if not spec.get("portrait") or not image.is_file() or not kind:
+        raise ValueError(f"{path.name}: \"portrait\" must name a .webp, .png or .jpg file beside it")
+    lines = spec.get("lines") or {}
+    if not isinstance(lines, dict) or set(lines) - set(STATES):
+        raise ValueError(f"{path.name}: \"lines\" takes {', '.join(STATES)}")
+    return {"key": "fixed", "fixed": True, "mood": "", "icon": "", "name": str(spec["name"]).strip(),
+            "role": str(spec.get("role", "")).strip(), "intro": str(spec.get("voice", "")).strip(),
+            "says": {s: str(t).strip() for s, t in lines.items() if str(t).strip()}, "doing": PERSONAS[0]["doing"],
+            "face": f"data:{kind};base64," + base64.b64encode(image.read_bytes()).decode("ascii")}
+
+
+def build(title: str, cards: list[drill.Card], ui: str = UI, interviewer: dict | None = None) -> str:
     """The page's HTML, with the title, cards and interviewer filled into the template. ui is `jobwatch ui`'s
-    address, which the mic sends recordings to."""
+    address, which the mic sends recordings to. interviewer (fixed_interviewer) replaces the five personas."""
+    people = [interviewer] if interviewer else interviewers()
     fill = {"__TITLE__": _html.escape(title), "__SECONDS__": str(SECONDS), "__CARDS__": _json(title, cards),
             "__UI__": json.dumps(ui.rstrip("/")).replace("<", "\\u003c"),
-            "__PEOPLE__": json.dumps(interviewers()).replace("<", "\\u003c")}
+            "__PEOPLE__": json.dumps(people).replace("<", "\\u003c")}
     # One pass, so text in a card that looks like a placeholder is never filled in itself.
     return re.sub("|".join(fill), lambda m: fill[m.group()], TEMPLATE.read_text(encoding="utf-8"))
 
@@ -291,11 +330,29 @@ def write(sheet: Path, out: Path | None = None, ui: str = UI) -> Path:
         raise ValueError(f"no questions with answers in {sheet.name}: it needs a table with a Question and an "
                          "Answer column, or question headings (<h3 class=\"q\">) with a say block")
     return write_cards(title or sheet.stem, cards, Path(out).expanduser() if out else
-                       sheet.with_name(f"{sheet.stem}-rehearse.html"), ui)
+                       sheet.with_name(f"{sheet.stem}-rehearse.html"), ui, fixed_interviewer(sheet))
 
 
-def write_cards(title: str, cards: list[drill.Card], out: Path, ui: str = UI) -> Path:
+def write_cards(title: str, cards: list[drill.Card], out: Path, ui: str = UI, interviewer: dict | None = None) -> Path:
     """Write the rehearsal page for cards made in code (`jobwatch prep KEY --ranked --rehearse`) to out."""
     out = Path(out)
-    out.write_text(build(title, cards, ui), encoding="utf-8")
+    out.write_text(build(title, cards, ui, interviewer), encoding="utf-8")
     return out
+
+
+def refresh_round_links(sheet: Path) -> str | None:
+    """Refresh the sheet's "Everything for this round" block after its rehearse page is built, when the repo the sheet
+    lives in has scripts/round_links.py (prep/ beside scripts/, the way prepedit.check_blocks finds its script). None
+    when done or there is no such script, else why not."""
+    sheet = Path(sheet).expanduser().resolve()
+    script = sheet.parent.parent / "scripts" / "round_links.py"
+    if not script.is_file():
+        return None
+    try:
+        done = subprocess.run([sys.executable, str(script), str(sheet)], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"the round links were not refreshed: {type(e).__name__}"
+    if done.returncode:
+        said = (done.stderr or done.stdout).strip() or f"exit {done.returncode}"
+        return f"the round links were not refreshed: {said}"
+    return None

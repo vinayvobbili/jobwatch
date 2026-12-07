@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New: **a rehearse page can have its own interviewer.** A `<sheet>.interviewer.json` beside the sheet names them (name,
+  role, a line per state, a portrait file); the page shows that one person in every state, with no Mood chips.
+  `jobwatch rehearse` also refreshes the sheet's round links when its repo has `scripts/round_links.py`.
+
 - Fixed: **Ashby's Yes/No questions are read and filled by the extension.** Their buttons carry no type, which the
   browser reads as "submit", so the extension skipped them and would have taken a press on one for Submit. They are
   filled from your settings (visa sponsorship, work authorization) or a close earlier answer, and otherwise listed under

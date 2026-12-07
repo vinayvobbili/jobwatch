@@ -1,8 +1,12 @@
 """The rehearsal page in a real browser: the interviewer is a video-call tile centered above the question."""
 
+import json
+
 import pytest
 
 from jobwatch import drill, rehearse
+
+from . import test_rehearse
 
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import sync_playwright
@@ -27,4 +31,23 @@ def test_the_interviewer_sits_centered_above_the_question(tmp_path):
         assert abs(_center(frame) - _center(question)) < 2 and abs(_center(stage) - _center(question)) < 2
         page.locator("#interviewer").uncheck()
         assert page.locator("#who").is_hidden() and page.locator("#whoplain").is_visible()
+        browser.close()
+
+
+def test_a_sheets_own_interviewer_shows_in_every_state_with_no_mood_chips(tmp_path):
+    (tmp_path / "dana.png").write_bytes(test_rehearse.PIXEL)
+    sheet = tmp_path / "initech.html"
+    sheet.write_text(test_rehearse.SHEET, encoding="utf-8")
+    rehearse.sidecar(sheet).write_text(json.dumps(test_rehearse.DANA), encoding="utf-8")
+    page_file = rehearse.write(sheet)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1400, "height": 1000})
+        page.goto(page_file.as_uri())
+        assert page.locator("#whoname").inner_text() == "Dana Whitfield" and page.locator("#whorole").is_visible()
+        assert page.locator("#moods").is_hidden()
+        assert page.locator("#whosays").inner_text() == "“What changed for the crew?”"
+        page.keyboard.press("Space")   # the countdown starts: listening, which has no line of its own here
+        assert page.locator("#doing").text_content() == "Listening" and page.locator("#whosays").is_hidden()
+        assert page.locator("#faces img.on").get_attribute("src").startswith("data:image/png;base64,")
         browser.close()

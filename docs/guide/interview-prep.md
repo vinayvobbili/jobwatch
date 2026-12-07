@@ -198,6 +198,15 @@ sent anywhere (it does not use the browser's speech recognition, which is a clou
 when you run the command at a terminal; from an agent, a script or a pipe it is written quietly, and `--open`
 opens it anyway. `--no-open` writes it without opening it even at a terminal, `-o PATH` says where.
 
+To rehearse with the person you will actually meet, put a file named `acme-sheet.interviewer.json` next to the sheet:
+`{"name": "Dana Whitfield", "role": "VP Operations", "voice": "Plain words, outcomes first.", "portrait":
+"dana.png", "lines": {"asking": "...", "listening": "...", "nodding": "..."}}`. Only `name` and `portrait` (a WebP,
+PNG or JPEG beside the file) are required. The page then shows that one interviewer, with that portrait in every
+state and the line for each state under the usual chip, and the Mood chips are hidden, since there is no mood to
+pick. Without the file the five characters stay as they are. If the repo the sheet lives in has
+`scripts/round_links.py` (the sheets' folder beside it), `jobwatch rehearse` runs it on the sheet afterwards, so the
+sheet's links to its rehearse page stay current.
+
 **Say it** (or M) records you answering out loud and shows how it sounded, so the answer flows instead of being
 recited. It needs `jobwatch ui` running: the recording goes to it (at `http://jobwatch.localhost:8765`, or the
 address `--ui URL` gives) and from it only to your speech-to-text endpoint, and neither keeps it. The feedback is

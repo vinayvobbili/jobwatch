@@ -3101,6 +3101,8 @@ def cmd_rehearse(args):
         return
     out = rehearse.write(args.sheet, args.out, args.ui)
     print(f"wrote {out}", file=sys.stderr)
+    if why := rehearse.refresh_round_links(args.sheet):
+        print(f"jobwatch: {why}", file=sys.stderr)
     if _should_open(args):
         webbrowser.open(out.resolve().as_uri())
 

@@ -143,6 +143,10 @@ h1.title { font: 800 clamp(28px, 3.4vw, 44px)/1.15 var(--display); letter-spacin
 .frame.nod .face { animation: nod .9s cubic-bezier(.3, .6, .3, 1) 1, breathe 6s ease-in-out .9s infinite; }
 .who .name { font: 800 22px/1.25 var(--display); letter-spacing: -.01em; margin: 16px 2px 2px; }
 .who .intro { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 0 auto 10px; max-width: 52ch; }
+.who .role { font-size: 12.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-2);
+  margin: 0 2px 8px; }
+.who .says { font-size: 16px; font-style: italic; line-height: 1.45; margin: 12px auto 0; max-width: 40ch; }
+.who .role[hidden], .who .says[hidden] { display: none; }
 .doing { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 750; letter-spacing: .06em;
   text-transform: uppercase; padding: 4px 11px 4px 9px; border-radius: 99px; color: var(--c);
   background: color-mix(in srgb, var(--c) 13%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
@@ -385,8 +389,10 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
     <aside class="who" id="who" hidden aria-label="Your interviewer">
       <div class="frame" id="frame"><div class="face" id="faces"></div></div>
       <div class="name" id="whoname"></div>
+      <div class="role" id="whorole" hidden></div>
       <p class="intro" id="whointro"></p>
       <span class="doing asking" id="doing" role="status">Asking</span>
+      <p class="says" id="whosays" hidden></p>
     </aside>
     <div><p class="whoplain" id="whoplain" hidden></p><div id="view"></div></div>
   </div>
@@ -741,14 +747,17 @@ function renderStats() {
 }
 // The interviewer: asking while the question is up (and read aloud), listening while you answer, a nod once you're done.
 // One persona per mood ({key, mood, icon, name, intro, doing: {state: [chip, plain line]}, faces: {state: data URI}}),
-// the first the default; none when the page was built without portraits.
+// the first the default; none when the page was built without portraits. A sheet's own interviewer is the only one,
+// with `fixed`, a `role`, a `says` line per state and one `face` for every state (no mood chips then).
 const PEOPLE = __PEOPLE__;
 let who = null, mood = "";
 function pickWho(key) {
   who = PEOPLE.find(p => p.key === key) || PEOPLE[0] || null;
   mood = "";
   if (!who) return;
+  if (who.face) who.faces = Object.fromEntries(Object.keys(who.doing).map(state => [state, who.face]));
   $("whoname").textContent = who.name; $("whointro").textContent = who.intro;
+  $("whorole").textContent = who.role || ""; $("whorole").hidden = !who.role;
   $("faces").innerHTML = Object.entries(who.faces).map(([state, src]) =>
     `<img alt="${esc(who.name)}, ${esc(who.doing[state][1])}" data-state="${state}" src="${src}">`).join("");
   for (const b of $("moods").children) {
@@ -766,13 +775,15 @@ function setWho() {
   mood = now;
   for (const img of $("faces").children) img.classList.toggle("on", img.dataset.state === now);
   $("doing").className = "doing " + now; $("doing").textContent = who.doing[now][0];
+  const says = (who.says || {})[now] || "";
+  $("whosays").textContent = says ? `“${says}”` : ""; $("whosays").hidden = !says;
   const frame = $("frame");
   frame.classList.remove("nod");
   if (now === "nodding") { void frame.offsetWidth; frame.classList.add("nod"); }   // restart the nod
 }
 $("moods").innerHTML = PEOPLE.map(p => `<button type="button" role="radio" data-k="${p.key}" title="${esc(p.name)}">` +
   `<span aria-hidden="true">${p.icon}</span>${esc(p.mood)}</button>`).join("");
-$("moods").hidden = !PEOPLE.length;
+$("moods").hidden = !PEOPLE.length || PEOPLE.some(p => p.fixed);   // one fixed interviewer: nothing to pick
 $("moods").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;

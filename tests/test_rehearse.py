@@ -148,6 +148,18 @@ def test_the_interviewer_portraits_fit_the_download_budget():
         assert all(cmd[cmd.index("--image") + 1].endswith(f"{persona.key}/asking.png") for cmd in others)
 
 
+def test_one_portrait_is_drawn_from_a_description_and_encoded_to_the_named_file(tmp_path):
+    sys.path.insert(0, str(Path(rehearse.__file__).parent.parent / "scripts"))
+    import interviewer_portraits as ip
+    ran = []
+    ip.main(["--look", "a calm woman in a grey blazer", "--seed", "5", "--portrait", str(tmp_path / "dana.webp")],
+            run=lambda cmd, check: ran.append(cmd))
+    draw, encode = ran
+    assert "a calm woman in a grey blazer" in draw[draw.index("--prompt") + 1]
+    assert draw[draw.index("--output") + 1] == str(tmp_path / "dana.png") and encode[-3:] == [
+        str(tmp_path / "dana.png"), "-o", str(tmp_path / "dana.webp")]
+
+
 def test_page_script_parses(tmp_path):
     node = shutil.which("node")
     if not node:
@@ -249,3 +261,39 @@ def test_command_reports_a_bad_sheet(tmp_path, monkeypatch):
     monkeypatch.setattr(cli.webbrowser, "open", lambda url: None)
     with pytest.raises(SystemExit, match="no such prep sheet"):
         cli.main(["rehearse", str(tmp_path / "nope.html"), "--no-open"])
+
+
+DANA = {"name": "Dana Whitfield", "role": "VP Operations", "voice": "Plain words, outcomes first.",
+        "portrait": "dana.png", "lines": {"asking": "What changed for the crew?", "nodding": "Good. Go on."}}
+PIXEL = b"\x89PNG\r\n\x1a\n"   # the page only embeds the file, so a signature is enough
+
+
+def _people(page: str) -> list[dict]:
+    return json.loads(re.search(r"const PEOPLE = (\[.*?\]);\n", page).group(1))
+
+
+def test_a_sheet_can_name_its_own_interviewer_and_without_one_the_personas_stay(sheet):
+    assert _people(rehearse.write(sheet).read_text(encoding="utf-8"))[0]["key"] == "stern"
+    (sheet.parent / "dana.png").write_bytes(PIXEL)
+    rehearse.sidecar(sheet).write_text(json.dumps(DANA), encoding="utf-8")
+    (dana,) = _people(rehearse.write(sheet).read_text(encoding="utf-8"))
+    assert (dana["name"], dana["role"]) == ("Dana Whitfield", "VP Operations")
+    assert dana["says"]["asking"] == DANA["lines"]["asking"] and dana["fixed"]
+    assert dana["face"].startswith("data:image/png;base64,")
+    rehearse.sidecar(sheet).write_text(json.dumps({**DANA, "portrait": "gone.png"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="portrait"):
+        rehearse.write(sheet)
+
+
+def test_the_round_links_are_refreshed_by_the_repos_own_script_when_it_has_one(tmp_path):
+    prep = tmp_path / "prep"
+    prep.mkdir()
+    (tmp_path / "scripts").mkdir()
+    sheet = prep / "initech.html"
+    sheet.write_text(SHEET, encoding="utf-8")
+    assert rehearse.refresh_round_links(sheet) is None   # no scripts/round_links.py: nothing to do
+    script = tmp_path / "scripts" / "round_links.py"
+    script.write_text("import pathlib, sys\npathlib.Path(sys.argv[1]).with_name('ran').write_text(sys.argv[1])\n")
+    assert rehearse.refresh_round_links(sheet) is None and (prep / "ran").read_text() == str(sheet.resolve())
+    script.write_text("import sys\nprint('no such sheet', file=sys.stderr)\nsys.exit(2)\n")
+    assert "no such sheet" in rehearse.refresh_round_links(sheet)

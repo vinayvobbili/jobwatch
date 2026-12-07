@@ -8,6 +8,11 @@ real person and no film or comic character.
     python scripts/interviewer_portraits.py --sheet sheet.png  # a contact sheet of every persona's asking portrait
     python scripts/interviewer_portraits.py --sheet all.png --all-states   # ... with all three states
     python scripts/interviewer_portraits.py --dry-run         # print the commands
+    python scripts/interviewer_portraits.py --look "a friendly, composed ..." --seed 11 --portrait dana.webp
+                                                              # one original portrait for a sheet's own interviewer
+
+The last form draws one anonymous character from your own description (the `portrait` of a
+<sheet>.interviewer.json, see docs/guide/interview-prep.md): the full-size PNG stays beside the WebP as <name>.png.
 
 Each persona's WebPs go to jobwatch/static/interviewer/<persona>/<state>.webp; the page's names, intros and chip
 lines for them live in jobwatch/rehearse.py (PERSONAS), keyed the same way.
@@ -138,6 +143,19 @@ def generate_commands(persona: Persona, raw: Path = RAW, model: str = MODEL) -> 
     return out
 
 
+def portrait_commands(look: str, seed: int, out: Path, model: str = MODEL, quality: int = QUALITY) -> list[list[str]]:
+    """mflux, then cwebp: one portrait of an original character from a description, to out (a .webp), with the
+    full-size PNG beside it."""
+    png = out.with_suffix(".png")
+    draw = ["mflux-generate-z-image-turbo", "--model", model, "--base-model", "z-image-turbo",
+            "--prompt", f"{FRAME}{look} {FINISH}", "--seed", str(seed), "--steps", str(STEPS),
+            "--width", str(SIZE[0]), "--height", str(SIZE[1]), "--mlx-cache-limit-gb", "4", "--no-exif",
+            "--output", str(png)]
+    shrink = ["cwebp", "-quiet", "-q", str(quality), "-m", "6", "-sharp_yuv", "-metadata", "none",
+              "-resize", str(WEB[0]), str(WEB[1]), str(png), "-o", str(out)]
+    return [draw, shrink]
+
+
 def encode_commands(persona: Persona, raw: Path = RAW, out: Path = OUT, quality: int = QUALITY) -> list[list[str]]:
     """One cwebp command per state: scaled to WEB, metadata dropped."""
     return [["cwebp", "-quiet", "-q", str(quality), "-m", "6", "-sharp_yuv", "-metadata", "none",
@@ -172,7 +190,22 @@ def main(argv: list[str] | None = None, run=subprocess.run) -> int:
     ap.add_argument("--sheet", type=Path, help="only write a contact sheet of the asking portraits to this file")
     ap.add_argument("--all-states", action="store_true", help="with --sheet: a row per state, not asking alone")
     ap.add_argument("--dry-run", action="store_true", help="print the commands, run nothing")
+    ap.add_argument("--look", help="with --portrait: who to draw, and the expression, in your own words")
+    ap.add_argument("--seed", type=int, default=1, help="with --portrait: a different seed draws a different person")
+    ap.add_argument("--portrait", type=Path, help="draw one original character from --look into this .webp file")
     args = ap.parse_args(argv)
+    if args.portrait:
+        if not args.look or args.portrait.suffix != ".webp":
+            ap.error("--portrait needs a .webp file name and --look")
+        cmds = portrait_commands(args.look, args.seed, args.portrait.resolve(), quality=args.quality)
+        if args.dry_run:
+            print("\n".join(shlex.join(c) for c in cmds))
+            return 0
+        args.portrait.parent.mkdir(parents=True, exist_ok=True)
+        for cmd in cmds:
+            print("+", shlex.join(cmd[:2]), "...", cmd[-1], flush=True)
+            run(cmd, check=True)
+        return 0
     if args.sheet:
         cmds = [sheet_command(args.sheet, args.out, STATES if args.all_states else ("asking",))]
     else:
