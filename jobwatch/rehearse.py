@@ -12,8 +12,8 @@ nothing is kept. How it sounded is counted here, in code (feedback): pace, fille
 whether the first sentence is a headline, the sheet answer's key terms said or missed, and long pauses. Each try's
 numbers stay in the browser, so a card shows the trend.
 
-An interviewer sits centered above the question, like a video call, so it feels like a real interview: one of five original characters, picked
-by mood (stern Director Imara Vale by default, jovial, warm, skeptical or calm), each in three small portraits (asking
+An interviewer sits centered above the question, like a video call, so it feels like a real interview: one of five
+original characters, picked by mood (stern Director Imara Vale by default, jovial, warm, skeptical or calm), each in three small portraits (asking
 while the question is read, listening while you answer, a nod once you're done). The page remembers the pick, and a
 setting hides the interviewer.
 """
