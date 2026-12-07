@@ -51,6 +51,18 @@ def test_what_matched_as_written_still_matches():
     assert titlematch.matches("engineer", "Engineering Manager")  # one word: found inside others, as always
 
 
+def test_a_chips_soc_is_not_a_security_soc():
+    wanted = [r"(?=.*(secur\w*|\bsoc\b)).*\bengineer", "SOC Engineer"]
+    for chip in ("AI SoC Modeling Engineer, Initech Machine Learning", "SOC Verification Engineer",
+                 "SoC Platform Engineer"):
+        assert titlematch.first(wanted, chip) is None, chip
+    for security in ("AI SOC Engineer", "SOC Automation Engineer", "SoC Engineer, Threat Detection"):
+        assert titlematch.first(wanted, security), security
+    assert titlematch.matches("SOC Analyst", "SOC Analyst")
+    for chips in ("SoC Engineer", r"\bsoc\b.*\bverification\b"):  # a search for chips still finds them
+        assert titlematch.matches(chips, "SoC Verification Engineer"), chips
+
+
 def test_filters_and_exclusions():
     f = filters.Filters(titles=["Backend Engineer"], exclude_titles=["manager", "Software Engineer"])
     assert filters.title_ok("Engineer, Backend Platform", f)

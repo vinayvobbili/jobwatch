@@ -53,7 +53,8 @@ def compare(cfg, jobs, titles: list[str] | None = None, skip: tuple[str, ...] = 
         before = any(titlematch.in_order(p, title) for p in f.titles)
         now = titlematch.first(f.titles, title) is not None
         if before != now:
-            r = rejection(job, f, first_seen=(rec or {}).get("first_seen"))
+            # a dropped title: what hid it already, the title rule aside
+            r = rejection(job, f if now else replace(f, titles=[]), first_seen=(rec or {}).get("first_seen"))
             (out.added if now else out.dropped).append((job, f"{r[0]}: {r[1]}" if r else None))
     return out
 
@@ -69,7 +70,7 @@ def text(c: Changes, most: int = SHOWN) -> str:
            "every other filter too (not counting the fit score)."]
     # the ones that would show first: they're what a person sees change
     out += listed(sorted(c.added, key=lambda a: a[1] is not None))
-    out.append(f"Dropped: {len(c.dropped):,}" + (" (none expected: a title found as written still matches)"
+    out.append(f"Dropped: {len(c.dropped):,}" + (" (expected only for a chip's \"SoC\", which isn't a security SOC)"
                                                   if c.dropped else ""))
     out += listed(c.dropped)
     return "\n".join(out)

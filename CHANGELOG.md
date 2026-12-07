@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **a chip's "SoC" is no longer a security SOC.** A job titled for system-on-chip work (spelled "SoC", or with
+  words like silicon, RTL, verification or modeling) isn't matched by the "soc" in a wanted title or pattern, while
+  "SOC Analyst" and "AI SOC Engineer" still match. Spell "SoC" or name the chip work in a title to search for chips.
+
 - Fixed: **a rehearse page opened from jobwatch's page has its microphone and keeps your ratings.** It was served
   sandboxed like any sheet, so Chrome gave it no microphone and no storage. It now moves to an address of its own,
   `jobwatch-rehearse.localhost` on the same port (old links forward there), which serves only the rehearse pages

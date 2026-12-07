@@ -12,6 +12,11 @@ ending in a role noun any kind of work goes before (Manager, Analyst, Director..
 work ("Event Manager, Product Showcases" for "Product Manager"). In quotes ("\"Backend Engineer\"") a title is
 matched only as written, words in that order.
 
+One word is two jobs: a chip's "SoC" (system on chip) isn't a security team's SOC (security operations center). A
+posting title that means the chip (spelled "SoC", or with chip words beside it, and no security-operations word) is
+not found by a wanted title's "soc", whatever its case. A wanted title that spells "SoC" or names chip work is a
+search for chips, matched as written.
+
 Exclusions (exclude_titles) are not touched: they match as written, so they rule out exactly what they did."""
 
 from __future__ import annotations
@@ -44,6 +49,26 @@ _GENERIC_HEAD = re.compile(r"managers?|directors?|leads?|heads?|officers?|owners
                            r"analysts?|administrators?|associates?|consultants?", re.I)
 _LEVEL = re.compile(r"senior|sr|staff|principal|lead|chief|associate|assistant|deputy|group|general|junior|jr|"
                     r"executive|vice|managing|head|[ivx]+|\d", re.I)
+
+
+_SOC = re.compile(r"(?<!\w)socs?(?!\w)", re.I)
+_SOC_CHIP_SPELLING = re.compile(r"(?<![A-Za-z])SoCs?(?![A-Za-z])")  # case matters
+_CHIP_WORK = re.compile(r"(?<![a-z])(?:silicon|asics?|rtl|fpga|vlsi|dft|verification|emulation|firmware|hardware|"
+                        r"chips?|physical design|micro-?architect\w*|model(?:l?ing)|annapurna)(?![a-z])", re.I)
+_SOC_SECURITY = re.compile(r"(?<![a-z])(?:analysts?|security operations|secops|cyber\w*|threat\w*|incident|"
+                           r"detection|soar|siem)(?![a-z])", re.I)
+_NOT_AHEAD = re.compile(r"\(\?!(?:[^()]|\([^()]*\))*\)")  # (?!...): words a pattern rules out, not ones it seeks
+_CLASS = re.compile(r"\\[bBsSwWdD]")
+
+
+def _seeks_chips(pattern: str) -> bool:
+    sought = _CLASS.sub(" ", _NOT_AHEAD.sub(" ", pattern))
+    return bool(_SOC_CHIP_SPELLING.search(sought) or _CHIP_WORK.search(sought))
+
+
+def _chip_title(title: str) -> bool:
+    return bool(_SOC.search(title) and (_SOC_CHIP_SPELLING.search(title) or _CHIP_WORK.search(title))
+                and not _SOC_SECURITY.search(title))
 
 
 def plain_words(pattern: str) -> list[str] | None:
@@ -110,6 +135,8 @@ def in_order(pattern: str, title: str) -> bool:
 def matches(pattern: str, title: str) -> bool:
     """Whether a posting's title is the wanted title `pattern` (see the module's docstring)."""
     r = _rule(pattern)
+    if _chip_title(title) and not _seeks_chips(pattern):
+        title = _SOC.sub("SystemOnChip", title)  # the pattern runs as written, with no SOC there to find
     if r.written.search(title):
         return True
     if not r.words or not all(w.search(title) for w in r.words):
