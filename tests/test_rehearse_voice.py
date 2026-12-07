@@ -264,6 +264,26 @@ def test_the_page_shows_how_it_sounded_beside_the_sheet_answer(tmp_path):
     assert "1:04" in html   # 64 seconds, against the 60 to 90 target
 
 
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_each_microphone_error_gets_its_own_message(tmp_path):
+    """getUserMedia fails for many reasons; the page's micProblem names the right fix for each (fake errors)."""
+    page = rehearse.build("Initech", [drill.Card("Why one queue per region?", ANSWER)])
+    script = re.search(r"<script>(.*)</script>", page, re.S).group(1)
+    names = ["NotAllowedError", "NotFoundError", "NotReadableError", "AbortError", "SecurityError", "WeirdError"]
+    probe = (f"for (const n of {json.dumps(names)}) console.log(n + '|' + micProblem({{ name: n }}));\n"
+             "console.log('none|' + micProblem(undefined));")
+    js = tmp_path / "page.js"
+    js.write_text(FAKE_DOM + script + probe, encoding="utf-8")
+    done = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    said = dict(line.split("|", 1) for line in done.stdout.splitlines() if "|" in line)
+    assert "blocked" in said["NotAllowedError"] and "reload" in said["NotAllowedError"]
+    assert "can't find" in said["NotFoundError"]
+    assert "Privacy & Security" in said["NotReadableError"] and said["AbortError"] == said["NotReadableError"]
+    assert "jobwatch.localhost" in said["SecurityError"]
+    assert "WeirdError" in said["WeirdError"] and "unknown error" in said["none"]
+
+
 def test_feedback_checks_what_it_is_sent(watchlist):
     app = App(watchlist)
     for bad in ({"transcript": 3, "answer": "a"}, {"transcript": "a"}, {"transcript": "a", "answer": "b",

@@ -556,6 +556,24 @@ function stopEverything() {
 }
 function dropClip() { if (clip) URL.revokeObjectURL(clip); clip = null; }
 
+// What went wrong with the microphone, in words that match the browser's error (its name), not one text for all.
+function micProblem(e) {
+  const name = (e && e.name) || "";
+  if (name === "SecurityError" || (typeof isSecureContext !== "undefined" && isSecureContext === false))
+    return "Chrome only allows the microphone on a secure page: this page must be opened from jobwatch.localhost or a file.";
+  if (name === "NotAllowedError" || name === "PermissionDeniedError")
+    return "Chrome has the microphone blocked for this page: click the icon at the left of the address bar, set " +
+      "Microphone to Allow, and reload. If you dismissed the prompt before, Chrome may keep it blocked until you " +
+      "reset this site's microphone setting there.";
+  if (name === "NotFoundError" || name === "OverconstrainedError")
+    return "Chrome can't find the microphone it is set to use: pick another in chrome://settings/content/microphone, " +
+      "or plug it in.";
+  if (name === "NotReadableError" || name === "AbortError")
+    return "The microphone is busy or unreadable. Another app (a call, Teams) may be using it, or macOS has not " +
+      "allowed Chrome the microphone: System Settings > Privacy & Security > Microphone.";
+  return "Couldn't use the microphone (" + (name || "unknown error") + ").";
+}
+
 async function startAnswer(asVoice = false) {
   if (phase !== "ask") return;
   voice = asVoice === true;
@@ -573,15 +591,15 @@ async function startAnswer(asVoice = false) {
         render();
       };
       rec.start(); recStart = performance.now();
-    } catch {
+    } catch (e) {
       recorder = null;
+      const why = micProblem(e);
       if (voice) {   // a try for feedback without the mic is nothing: back to the question
         phase = "ask"; voice = false;
-        fb = { state: "error", html: "Couldn't use the microphone. Allow it for this page (the icon at the left of " +
-          "the address bar), then click Say it again." };
+        fb = { state: "error", html: esc(why) + " Then click Say it again." };
         render(); return;
       }
-      recNote = "Couldn't use the microphone, so this answer isn't recorded.";
+      recNote = esc(why) + " This answer isn't recorded.";
     }
   }
   timer = setInterval(() => { left--; if (left <= 0) stopAnswer(); else tick(); }, 1000);
