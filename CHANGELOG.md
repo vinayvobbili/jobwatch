@@ -12,6 +12,11 @@
   figure is never offered for them, and a sent answer to one is never taken for "You asked".
 - Fixed (browser extension): **an og:title like "Software Engineer - Payments" no longer names the company
   "Payments"**: the company comes from the page's own title ("... at Initech") instead.
+- Fixed (browser extension): **an employer's or school's own boxes no longer get your details** (their website,
+  phone, city, zip, start date), and a phone extension box no longer gets your whole number.
+- Fixed (browser extension): **Paylocity forms read right**: the job and company, required marks, dropdown names and
+  the work history entries. A job search page (such as a closed iCIMS posting) is no longer read as a form, and
+  iCIMS's sign-in step names the job.
 - Fixed (browser extension): **the "jobwatch suggested: check" tag no longer covers the answer.** It sits beside the
   field or on its border, clear of the text and of other questions, and shrinks to "check" where space is tight.
 - Changed (browser extension): **the form review says your next step**: a big "Fill N answers" button on the top card
