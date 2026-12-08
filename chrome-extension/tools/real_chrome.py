@@ -19,6 +19,7 @@ import contextlib
 import json
 import math
 import subprocess
+import sys
 import tempfile
 import time
 from collections.abc import Iterator
@@ -78,6 +79,8 @@ def chrome_args(profile: Path, ext: Path, *, headless: bool, window: tuple = WIN
     ]
     if headless:
         args.append("--headless=new")
+    if sys.platform == "linux":  # as Playwright launches it: CI runners refuse Chrome's sandbox and it aborts
+        args.append("--no-sandbox")
     return args
 
 
