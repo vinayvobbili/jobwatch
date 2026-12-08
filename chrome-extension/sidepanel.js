@@ -866,7 +866,7 @@
     const need = JW.leftBlank(items).length;
     const run = state.run;
     const going = run && !run.end;
-    const line = [filled ? `${filled} filled` : '', toFill ? `${toFill} to fill` : '', marked.length ? `${marked.length} suggested to check` : '', need ? `${need} need you` : '']
+    const line = [filled ? `${filled} filled` : '', toFill ? `${toFill} to fill` : '', marked.length ? `${marked.length} suggested to check` : '', need ? `${need} need${need === 1 ? 's' : ''} you` : '']
       .filter(Boolean).join(', ');
     box.replaceChildren(...[
       h('div', { id: 'summary-line', class: 'sline' }, line || 'Nothing left to fill on this form.'),

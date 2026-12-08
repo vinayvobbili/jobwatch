@@ -843,7 +843,7 @@
     return box || els[0];
   }
 
-  const MARK_CSS = `:host{all:initial}.tag{position:absolute;z-index:2147483646;display:flex;transform:translate(-100%,-100%);gap:6px;align-items:center;
+  const MARK_CSS = `:host{all:initial}.tag{position:absolute;z-index:2147483646;display:flex;gap:6px;align-items:center;
 font:600 11px/1.2 system-ui,-apple-system,sans-serif;color:#fff;background:linear-gradient(135deg,#7c5cff,#ff5ca8);
 padding:3px 4px 3px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(60,30,120,.35);white-space:nowrap;pointer-events:auto}
 button{all:unset;cursor:pointer;font:600 11px/1 system-ui,-apple-system,sans-serif;color:#3b2a7a;background:#fff;
@@ -852,9 +852,13 @@ border-radius:999px;padding:3px 7px}button:hover{background:#f1ecff}button:focus
   function placeTag(m) {
     const r = m.target.getBoundingClientRect();
     const tag = m.tag; // not the shadow root's first child: that is its <style>
-    tag.style.top = `${Math.max(0, r.top + window.scrollY - 4)}px`; // its bottom edge: the CSS lifts it by its own height
-    tag.style.left = `${Math.max(0, r.right + window.scrollX)}px`; // its right edge, clear of a label on the left
     tag.style.display = r.width || r.height ? 'flex' : 'none';
+    // Beside the field, level with its top, so it can only be read as that field's (never straddling the gap to the
+    // one above or below); with no room on the right, inside the field's own bottom-right corner.
+    const room = document.documentElement.clientWidth - r.right - 8;
+    const beside = room >= tag.offsetWidth + 4;
+    tag.style.top = `${Math.max(0, (beside ? r.top : r.bottom - tag.offsetHeight - 4) + window.scrollY)}px`;
+    tag.style.left = `${Math.max(0, (beside ? r.right + 8 : r.right - tag.offsetWidth - 4) + window.scrollX)}px`;
   }
 
   let placing = 0;
@@ -882,7 +886,10 @@ border-radius:999px;padding:3px 7px}button:hover{background:#f1ecff}button:focus
     if (kind === 'checkboxes') {
       for (const n of els) if (drawnAs(n) ? drawnAs(n).getAttribute('aria-checked') === 'true' : n.checked) (drawnAs(n) ? (n.closest('label') || n) : n).click();
     } else if (kind === 'checkbox') { if (els[0].checked) els[0].click(); }
-    else if (kind === 'select') { setNative(els[0], ''); settle(els[0]); }
+    else if (kind === 'radio') { // no click unpicks a radio: the choice jobwatch made is cleared as the page would see it
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'checked').set;
+      for (const n of els) if (n.checked) { set.call(n, false); n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); }
+    } else if (kind === 'select') { setNative(els[0], ''); settle(els[0]); }
     else { typeInto(els[0], ''); settle(els[0]); }
     tell({ type: 'suggestion', id, how: 'undone' });
   }
@@ -911,8 +918,8 @@ border-radius:999px;padding:3px 7px}button:hover{background:#f1ecff}button:focus
     tag.title = info && info.fact ? `Based on: ${info.fact}` : 'Drafted by jobwatch from your resume and stories: read it before you submit.';
     const style = document.createElement('style');
     style.textContent = MARK_CSS;
-    // a radio, a Yes/No pair or a dropdown can't be emptied again: change the pick on the page instead
-    const undoable = ['text', 'textarea', 'checkbox', 'checkboxes', 'select'].includes(kind);
+    // a drawn radio, a Yes/No pair or a dropdown can't be emptied again: change the pick on the page instead
+    const undoable = ['text', 'textarea', 'checkbox', 'checkboxes', 'select'].includes(kind) || (kind === 'radio' && !reg.els.some(drawnAs));
     tag.append(...[words, btn('Looks right', 'Keep this answer and take the mark off', () => unmark(m.id, 'confirmed')),
       undoable ? btn('Undo', 'Empty the field again', () => undo(m.id, reg, kind)) : null,
       info && info.essay ? btn('Draft again', 'Ask jobwatch for another draft', () => tell({ type: 'suggestion', id: m.id, how: 'redraft' })) : null].filter(Boolean));

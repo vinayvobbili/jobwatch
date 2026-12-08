@@ -225,13 +225,38 @@ def test_a_suggestion_never_goes_over_what_the_person_typed_and_its_mark_goes_on
     assert page.input_value("#story") == "A drafted story." and page.locator("jobwatch-suggested").count() == 1
     assert page.evaluate("() => JWPage.suggested()") == [rows["Tell us about a hard problem you solved."]["id"]]
     assert page.locator("#story").evaluate("(el) => el.style.outlineStyle") == "dashed"
-    # the tag sits just above its field's right end (clear of the label), and its style sheet never shows as text
-    tag = page.evaluate("() => { const r = document.querySelector('jobwatch-suggested').shadowRoot; const t = r.querySelector('.tag').getBoundingClientRect();"
-                        " const f = document.getElementById('story').getBoundingClientRect(); return { gap: f.top - t.bottom, right: t.right - f.right,"
-                        " style: getComputedStyle(r.querySelector('style')).display, text: document.body.innerText.includes('all:initial') }; }")
-    assert 0 <= tag["gap"] <= 12 and abs(tag["right"]) <= 1 and tag["style"] == "none" and not tag["text"], tag
     page.locator("#story").press("End")
     page.keyboard.type(" Edited.")  # the person's own edit: the mark goes, the text stays theirs
     assert page.locator("jobwatch-suggested").count() == 0 and page.locator("#story").evaluate("(el) => el.style.outlineStyle") in ("", "none")
     assert page.input_value("#story") == "A drafted story. Edited." and page.evaluate("window.__submits") == 0
     assert {"type": "suggestion", "id": rows["Tell us about a hard problem you solved."]["id"], "how": "edited"} in page.evaluate("window.__told")
+
+
+PACKED = """<form style="max-width:420px;margin:0"><style>fieldset,textarea{margin:0;display:block;width:400px}</style>
+<label for="why">Why Globex?</label><textarea id="why"></textarea>
+<fieldset><legend>Which have you run? Select all that apply.</legend><label><input type="checkbox" name="ops" value="Pipelines">Pipelines</label><label><input type="checkbox" name="ops" value="On-call">On-call</label></fieldset>
+<fieldset><legend>Which way of working suits you best?</legend><label><input type="radio" name="way" value="Remote">Remote</label><label><input type="radio" name="way" value="Hybrid">Hybrid</label></fieldset></form>"""
+
+TAGS = """() => [...document.querySelectorAll('jobwatch-suggested')].map((h) => { const r = h.shadowRoot.querySelector('.tag').getBoundingClientRect();
+  return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, style: getComputedStyle(h.shadowRoot.querySelector('style')).display }; })"""
+BOXES = "() => ['#why', 'fieldset:nth-of-type(1)', 'fieldset:nth-of-type(2)'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; })"
+
+
+def test_each_tag_sits_by_its_own_field_when_fields_are_packed_tight_and_a_suggested_radio_can_be_undone(form):
+    page = form("https://jobs.ashbyhq.com/globex/1/application", PACKED, runtime=True)
+    page.set_viewport_size({"width": 1000, "height": 700})
+    rows = scan(page)
+    for q, value in (("Why Globex?", "A drafted answer."), ("Which have you run? Select all that apply.", "On-call"), ("Which way of working suits you best?", "Remote")):
+        assert suggest(page, rows[q], value)["ok"]
+    tags, boxes = page.evaluate(TAGS), page.evaluate(BOXES)
+    for i, (tag, box) in enumerate(zip(tags, boxes, strict=True)):
+        # level with its own field, beside it: inside that field's rows, clear of every field (and its label or choices)
+        assert box["top"] <= tag["top"] and tag["bottom"] <= box["bottom"] and tag["left"] >= box["right"] and tag["style"] == "none", (i, tag, box)
+    page.set_viewport_size({"width": 430, "height": 700})  # no room beside: inside its own field's bottom-right corner
+    page.wait_for_timeout(100)
+    for tag, box in zip(page.evaluate(TAGS), boxes, strict=True):
+        assert box["top"] <= tag["top"] and tag["bottom"] <= box["bottom"] and box["left"] <= tag["left"] and tag["right"] <= box["right"], (tag, box)
+    # a suggested radio has Undo too: the choice jobwatch made is cleared
+    page.get_by_role("button", name="Undo").nth(2).click()
+    assert page.evaluate("() => [...document.querySelectorAll('input[name=way]')].some((n) => n.checked)") is False
+    assert {"type": "suggestion", "id": rows["Which way of working suits you best?"]["id"], "how": "undone"} in page.evaluate("window.__told")
