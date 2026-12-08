@@ -70,7 +70,17 @@ class Package:
         path = self.dir / MANIFEST
         m = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
         return {"answers": m.get("answers") or [], "note": m.get("note") or "", "files": m.get("files") or {},
-                "practised": m.get("practised") or [], "sessions": m.get("sessions") or []}
+                "practised": m.get("practised") or [], "sessions": m.get("sessions") or [],
+                "asked_set": m.get("asked_set") or ""}
+
+    def asked_set(self) -> str:
+        """The pay figure jobwatch filled in from these answers (see askedpay.py), "" when none."""
+        return self._manifest()["asked_set"]
+
+    def keep_asked_set(self, figure: str):
+        m = self._manifest()
+        m["asked_set"] = figure
+        self._save(m)
 
     def data(self) -> dict:
         """Files (newest first), answers, note, and when the posting was saved."""

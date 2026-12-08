@@ -53,6 +53,7 @@ from . import (
     applynext,
     appscores,
     appstatus,
+    askedpay,
     ats,
     autofill,
     autoread,
@@ -2465,7 +2466,8 @@ class App:
                  "snoozed_until": quiet.snoozed_until(rec), "rounds": on_rounds.get(j.key),
                  "card": cardfields.build(rec, tls[j.key], places[j.key]["follow"], today_on,
                                           None if rec["status"] in ENDED else roundsheets.for_card(
-                                              cfg.prep.sheets, j, rec, tls[j.key]), kept.get(j.key),
+                                              cfg.prep.sheets, j, rec, tls[j.key]),
+                                          askedpay.shown(store, j, rec, kept.get(j.key)),
                                           (j.salary_min, j.salary_max, j.pay()), (j.display_company, j.company), known,
                                           links),
                  "note_entries": notelog.entries(rec.get("note")), "note_count": notelog.count(rec.get("note")),
@@ -2836,6 +2838,7 @@ class App:
                     "pay": job.pay(), "salary_max": job.salary_max, "pay_per": job.pay_per or None,
                     "told_pay": comps.told_pay(job.pay(), store.comp(job.key)),
                     "comp": store.comp(job.key),  # what a recruiter said about pay: the Pay details form's values
+                    "you_asked": askedpay.you_asked(store, job.key),
                     "locations": job.places, "text": job.to_text(),
                     "has_text": bool(job.description.strip()),  # the posting's own text, not just the lines above it
                     "contacts": known.at(job.display_company, job.company) if known else [],
@@ -3117,7 +3120,8 @@ class App:
         def run(cfg, store):
             pkg = store.package(body.get("key") or "")
             pkg.write(answers=body.get("answers"), note=body.get("note"))
-            return pkg.data()
+            askedpay.keep(store, pkg.key)
+            return {**pkg.data(), "you_asked": askedpay.you_asked(store, pkg.key)}
         return self._with_store(run)
 
     @staticmethod

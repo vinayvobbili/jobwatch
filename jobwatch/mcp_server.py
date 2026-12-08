@@ -21,6 +21,7 @@ from . import (
     answers,
     applynext,
     appstatus,
+    askedpay,
     ats,
     company,
     comps,
@@ -1324,6 +1325,7 @@ def save_application_package(
             except ValueError as e:
                 raise ToolError(str(e)) from None
         dropped = pkg.write(answers=answers, note=note)
+        askedpay.keep(store, pkg.key)
         return {**pkg.data(), **({"not_kept": dropped} if dropped else {})}
     finally:
         store.close()

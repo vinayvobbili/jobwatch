@@ -21,9 +21,28 @@ import re
 
 from . import legalanswers
 from .config import Config
+from .countries import normalize
 from .models import Job
 
 NUMBER = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*([kK])?")
+
+
+# --- which question asks what pay you want: logic.js's salary rule and payHeld, regex for regex ---------------------
+
+PAY_ASKED = re.compile(r"\b(salary|compensation|remuneration)\b")
+PAY_HELD = re.compile(r"\b(current|currently|present|previous|prior|last|most recent|existing|former)\b")
+PAY_RATE = re.compile(r"\b(hour|hourly|hr|per day|daily|day rate|week|weekly|month|monthly)\b")
+PAY_CURRENCY = re.compile(r"€|£|¥|₹|\b(eur|euros?|gbp|pounds?|cad|aud|inr|rupees?|lakhs?|lpa|chf|sek|nok|dkk|pln|jpy|"
+                          r"yen|sgd|nzd|mxn|brl|zar|ctc)\b")
+
+
+def asks_pay(question: str) -> bool:
+    """Whether a form's question asks for a yearly figure in dollars that you want: not the pay you have or had, a
+    rate, or another currency."""
+    q, raw = normalize(question), str(question or "").lower()
+    if not PAY_ASKED.search(q) or PAY_HELD.search(q) or PAY_RATE.search(q):
+        return False
+    return not PAY_CURRENCY.search(raw) or bool(re.search(r"\b(usd|us dollars?)\b|\$", raw))
 
 
 def money(n: int) -> str:

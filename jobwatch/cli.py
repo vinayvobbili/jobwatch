@@ -36,6 +36,7 @@ from . import (
     applynext,
     appscores,
     appstatus,
+    askedpay,
     ats,
     atsterms,
     autofill,
@@ -1715,6 +1716,7 @@ def cmd_attach(args, cfg, store):
     _attach(pkg, args.files, args.kind)
     dropped = pkg.write(answers=_answers(args.answers) if args.answers else None,
                         note=args.message.expanduser().read_text(encoding="utf-8") if args.message else None)
+    askedpay.keep(store, pkg.key)
     if dropped:
         print(f"Not kept (jobwatch never saves a password or private number): {'; '.join(dropped)}\n")
     cmd_package(args, cfg, store)

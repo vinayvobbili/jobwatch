@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlparse
 from . import (
     alerts,
     answers,
+    askedpay,
     chat,
     closed_phrases,
     degrees,
@@ -557,6 +558,7 @@ def submitted(cfg: Config, store: Store, body: dict) -> dict:
     if isinstance(answered, list) and (kept := secretfields.split(answered)[0]):  # nothing left to keep wipes nothing
         _keep(pkg, kept, was_sent)
     carried = sent.record(cfg, store, job, body)
+    askedpay.keep(store, job.key)
     _, rec = store.find(job.key)
     return {"key": job.key, "status": rec["status"], "added": added, **carried}
 
@@ -580,6 +582,7 @@ def keep_answers(store: Store, body: dict) -> dict:
     if not (kept := secretfields.split(sent)[0]):
         return {"saved": False, "why": "the form had only a password or private number, which jobwatch never keeps"}
     _keep(store.package(job.key), kept, rec["status"] in STAGES)
+    askedpay.keep(store, job.key)
     return {"saved": True, "key": job.key, "status": rec["status"], "count": len(kept)}
 
 

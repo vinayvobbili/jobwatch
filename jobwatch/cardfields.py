@@ -143,7 +143,8 @@ def pay_lines(comp: dict | None, posted: tuple | None) -> list[dict]:
     lines = []
     if posted and posted[2]:
         lines.append(_line("published", "Published", posted[2], "The pay range in the posting"))
-    for key, label, field in (("told", "Told", "base"), ("asked", "Asked", "asked"), ("offered", "Offered", "offered")):
+    named = (("told", "Told", "base"), ("asked", "You asked", "asked"), ("offered", "Offered", "offered"))
+    for key, label, field in named:
         if got := amount(comp.get(field)):
             lines.append(_line(key, label, payyear.span(*got), " ".join(comp[field].split())))
     year = payyear.breakdown(comp, posted) if comp else None

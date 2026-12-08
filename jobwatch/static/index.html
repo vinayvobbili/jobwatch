@@ -10640,6 +10640,9 @@ async function openDetails(key) {
 }
 // Every stage a job can be put at from its details, in the order a search goes.
 const DETAIL_STAGES = ["queued", "applied", "screening", "interviewing", "offer", "rejected", "withdrawn", "closed", "skipped", "snoozed"];
+// "You asked", among the details' facts: always there, hidden with nothing to say, so saving the answers can fill it.
+const askedFact = asked => h("div", { class: "d-fact you-asked", style: asked ? "" : "display:none" },
+  h("div", { class: "lbl" }, "💲 You asked"), h("div", { class: "val" }, asked || ""));
 // The details' top strip: the stage, as a picker (the one place to mark a job rejected, withdrawn...), then the days.
 function detailsFacts(j) {
   const names = { ...STAGE_NAMES, queued: "Queued", skipped: "Skipped", snoozed: "Snoozed", new: "Not acted on", shown: "Not acted on" };
@@ -10662,7 +10665,7 @@ function detailsFacts(j) {
   const tile = (lbl, val) => val ? h("div", { class: "d-fact" }, h("div", { class: "lbl" }, lbl), h("div", { class: "val" }, val)) : null;
   return h("div", { class: "d-facts" },
     h("div", { class: "d-fact stage", style: `--sc:var(--s-${j.status}, var(--accent))` }, h("div", { class: "lbl" }, "Stage"), sel),
-    tile("Applied", day(j.applied_at)), tile(closedState(j) === "checking" ? "Posting closed? (checking)" : "Posting closed",
+    tile("Applied", day(j.applied_at)), askedFact(j.you_asked), tile(closedState(j) === "checking" ? "Posting closed? (checking)" : "Posting closed",
       j.closed && CLOSED_HOW[j.closed_how] ? `${day(j.closed)} · ${CLOSED_HOW[j.closed_how]}` : day(j.closed)),
     tile("Ingested", exactTime(j.ingested || j.first_seen) || null),
     // every way it was seen, with when, and the link it came with
@@ -11439,6 +11442,7 @@ function sentSection(j) {
           try {
             pkg = await api("/api/package", { key: j.key, answers: [...rows.children].map(r => r.values()), note: note.value });
             editing = false; sentChanged = true; draw(); toast("Saved what you sent");
+            document.querySelector(".d-fact.you-asked")?.replaceWith(askedFact(pkg.you_asked));
           } catch (e) { toast(e.message); }
         } }, "Save"),
         h("button", { class: "btn", onclick: () => { editing = false; draw(); } }, "Cancel")));

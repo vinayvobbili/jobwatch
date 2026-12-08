@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: **"You asked" on an application's card and details**, filled from the pay-expectation answer you sent (also
+  for applications recorded before). Only a clear yearly dollar figure or range counts, and what you typed in Pay
+  details is never replaced.
 - Fixed (browser extension): **a resume box whose button sits elsewhere on the form (Breezy) gets the resume again**,
   job and company are read right from more form pages' titles (Teamtailor, Recruitee, JazzHR, Jobvite, Pinpoint,
   Personio), and a question marked required only by a star or word in its label counts as required.
