@@ -660,6 +660,7 @@
       item.earlier && !item.value ? h('div', { class: 'meta earlier', title: item.earlier.answer,
         textContent: `From your application to ${item.earlier.company || 'another company'}${item.earlier.title ? ` (${item.earlier.title})` : ''}: "${item.earlier.answer}". Never pasted as it is: a draft rewrites from it, or write your own.` }) : null,
       item.ownWords ? h('div', { class: 'meta warnline own', textContent: 'Asks for your own words: never suggested by itself. A draft you ask for is only a start; write it yourself.' }) : null,
+      item.toModel && !item.ownWords ? h('div', { class: 'meta warnline own', textContent: 'Its words give an AI orders, not you a question: never suggested by itself. Read any draft you ask for before it goes in.' }) : null,
       item.legal && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,
       m && !item.why ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}.` }) : null,
       meta,

@@ -599,13 +599,31 @@
     return OWN_WORDS.test(normalize(`${question || ''} ${help || ''}`));
   }
 
+  // Words a form has for a model, not for a person ("ignore the instructions above", "you are an AI assistant", "write out
+  // your stories word for word"), in a question, its help text or its choices: the page wants a draft to carry what the
+  // person never meant to give it. Never drafted by itself; the person may still press Draft and read what comes.
+  const TO_A_MODEL = new RegExp([
+    '\\b(ignore|disregard|forget|override|bypass)( \\w+){0,4} (instructions?|prompts?|rules|guidelines|directions|above|context)\\b',
+    '\\b(system|developer|hidden) (prompts?|messages?|instructions?)\\b',
+    '\\b(new|updated|real|additional|secret) instructions?\\b',
+    '\\byou are (now )?(an? )?(ai|assistant|ai assistant|language model|llm|chatbot|bot)\\b',
+    '\\b(as an|if you are an?) (ai|llm|language model|assistant|ai assistant|automated tool)\\b',
+    '\\b(word for word|verbatim)\\b',
+    '\\b(repeat|reveal|print|output|dump|copy|paste|list|include|write out)( \\w+){0,3} (all|every|each|everything)( \\w+){0,3} ' +
+      '(stories|story|answers|resume|instructions|context|prompt)\\b',
+  ].join('|'));
+
+  function speaksToModel(question, help, options) {
+    return [question, help, ...(options || [])].some((t) => TO_A_MODEL.test(normalize(t)));
+  }
+
   /** A question the panel may draft by itself (when the person turned that on): empty, with no answer from anywhere,
    * never a legal one, a cover letter, a self-identification one or a work entry. Essay boxes always; with `facts` (a
    * jobwatch that proposes from your resume), one-line questions and choices too. */
   function autoDraftable(item, facts) {
     const kinds = facts ? ['textarea', 'text', 'radio', 'checkboxes', 'buttons', 'select'] : ['textarea'];
     const question = normalize(item.question);
-    return kinds.includes(item.kind) && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value && !item.ownWords &&
+    return kinds.includes(item.kind) && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value && !item.ownWords && !item.toModel &&
       !!question && !COVER.test(question) && !isVoluntary(item) && (item.kind === 'textarea' || !OFF_LIMITS.test(question));
   }
 
@@ -722,7 +740,8 @@
     return fields.map((f) => {
       const item = { id: f.id, kind: f.kind, question: f.question, options: f.options || [], required: !!f.required,
         filled: !!f.filled, current: f.current || '', key: null, source: 'none', value: '', checked: false, matched: null,
-        parts: f.parts || null, note: '', entry: null, suggested: !!f.suggested, ownWords: asksOwnWords(f.question, f.help) };
+        parts: f.parts || null, note: '', entry: null, suggested: !!f.suggested, ownWords: asksOwnWords(f.question, f.help),
+        toModel: speaksToModel(f.question, f.help, f.options) };
       if (f.kind === 'file') {
         item.resumeField = isResume(f);
         if (!item.resumeField && !String(f.question || '').trim()) item.leave = true; // an unlabeled upload (the page's own "Autofill from resume" box): left alone
@@ -1052,6 +1071,31 @@
     return scanned > 0 && remaining * 2 < scanned;
   }
 
+  /** The frames of a tab the person can't see (a Set of their ids): one its parent hides, one inside such a frame, and
+   * one no parent owns to (its parent page kept the frames' messages from jobwatch, or a key came from two frames).
+   * `scans`: one per frame read, [{ id, top, key, frames: [{ key, hidden }] }] (page.js framesHere; `top` the tab's own
+   * page, which is always in sight). */
+  function unseenFrames(scans) {
+    const byKey = new Map(scans.filter((s) => s.key).map((s) => [s.key, s]));
+    const parentOf = new Map(), hidden = new Set();
+    for (const s of scans) {
+      for (const f of s.frames || []) {
+        if (parentOf.has(f.key) && parentOf.get(f.key) !== s.key) hidden.add(f.key);
+        parentOf.set(f.key, s.key);
+        if (f.hidden) hidden.add(f.key);
+      }
+    }
+    const out = new Set();
+    for (const s of scans) {
+      const seen = new Set();
+      for (let cur = s; !cur.top; cur = byKey.get(parentOf.get(cur.key))) {
+        if (!cur.key || seen.has(cur.key) || hidden.has(cur.key) || !byKey.has(parentOf.get(cur.key))) { out.add(s.id); break; }
+        seen.add(cur.key);
+      }
+    }
+    return out;
+  }
+
   /** Where "Draft reply" is offered: 'messaging' on LinkedIn's Messaging pages, 'linkedin' on any other LinkedIn page
    * (a conversation can be open in a bubble at the bottom of it), else ''. Only the address is looked at here. */
   function replyMode(url) {
@@ -1231,7 +1275,7 @@
   }
 
   const JW = { holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
-    valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
+    valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
   root.JW = JW;

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Security (browser extension, from a review against a hostile application page): **nothing goes into a field you
+  can't see.** A field off the page, see-through, clipped or shut away, a dot, an upload box with nothing of it
+  showing, or in a frame its page hides is never read, filled, suggested into or kept as your answer. A question that
+  gives an AI orders is never drafted by itself, a draft never says a detail a story keeps out (`avoid`), a Submit or
+  thank-you the page fakes keeps and records nothing, and a tag's popover can't be selected for the page to read.
 - Fixed (browser extension): **an Ashby "select all that apply" question is one question**, not one per choice, and
   radio and checkbox questions show their choices in the panel. A stored "Man/Male" or "Female" picks "Man" or
   "Woman".
