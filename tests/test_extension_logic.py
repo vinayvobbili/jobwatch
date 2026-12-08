@@ -788,6 +788,19 @@ def test_fields_in_a_frame_the_person_cannot_see_are_left_out(tmp_path):
 
 
 @needs_node
+def test_pay_waits_for_a_click_by_default_and_self_identification_only_when_chosen(tmp_path):
+    got = run_js(tmp_path, """const pay = { key: 'salary', value: '170000' }, eeo = { key: 'gender', value: 'Decline To Self Identify', checked: true };
+const both = JW.holdChoice({ pay: true, selfId: true });
+console.log(JSON.stringify([JW.holdChoice(undefined), JW.holdChoice({ pay: false }),
+  [pay, eeo].map((it) => JW.waitsForClick(it, JW.holdChoice(undefined))), [pay, eeo].map((it) => JW.waitsForClick(it, both)),
+  JW.waitsForClick({ ...pay, filled: true }, both), JW.waitsForClick({ key: 'salary', value: '' }, both),
+  JW.willFill({ ...eeo, waiting: true }), JW.willFill(eeo)]));""")
+    assert got == [{"pay": True, "selfId": False}, {"pay": False, "selfId": False}, [True, False], [True, True],
+                   False, False,  # already answered on the page, or nothing to put in: no card
+                   False, True]   # Fill never takes a waiting answer
+
+
+@needs_node
 def test_check_chips_say_a_few_words_and_text_size_falls_back_to_default(tmp_path):
     got = run_js(tmp_path, """console.log(JSON.stringify([
   JW.chipLabel('Why do you want to work at Initech?'), JW.chipLabel('Please describe a time you handled an outage.'),

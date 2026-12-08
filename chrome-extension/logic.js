@@ -924,7 +924,8 @@
   /** Whether Fill fills the row now: it has a value, isn't skipped, held (a resume still being built) or filled already,
    *  and is sure or accepted (typed in, or Use pressed). */
   function willFill(item) {
-    if (item.skipped || item.hold || (item.result && item.result.ok) || holdsValue(item) || !String(item.value == null ? '' : item.value).trim()) return false;
+    // waiting: held for the person's own click on the panel's card (Settings > Wait for my click), never by Fill
+    if (item.skipped || item.hold || item.waiting || (item.result && item.result.ok) || holdsValue(item) || !String(item.value == null ? '' : item.value).trim()) return false;
     if (item.kind === 'file' && item.source !== 'resume') return false;
     return !!(item.checked || item.accepted);
   }
@@ -932,7 +933,21 @@
   /** The rows the form will be sent without unless you answer them: required ones and legal questions with nothing
    * on the page and nothing Fill will put there. */
   function leftBlank(items) {
-    return (items || []).filter((it) => (it.required || it.legal) && !it.filled && !it.leave && !(it.result && it.result.ok) && !willFill(it));
+    return (items || []).filter((it) => (it.required || it.legal) && !it.filled && !it.leave && !it.waiting && !(it.result && it.result.ok) && !willFill(it));
+  }
+
+  /** Settings > Wait for my click: { pay, selfId }. Pay waits unless turned off; self-identification only when turned
+   * on (Fill is already the person's click). */
+  function holdChoice(stored) {
+    const s = stored && typeof stored === 'object' ? stored : {};
+    return { pay: s.pay !== false, selfId: s.selfId === true };
+  }
+
+  /** Whether a row waits for the person's click on the panel's card: never written to the page by a scan, a
+   * suggestion or Fill. Only an answer jobwatch has, for a field the page left empty. */
+  function waitsForClick(item, hold) {
+    if (!item || item.filled || !String(item.value == null ? '' : item.value).trim()) return false;
+    return (hold.pay && item.key === 'salary') || (hold.selfId && EEO.has(item.key));
   }
 
   // --- a finished submission -------------------------------------------------------------
@@ -1274,7 +1289,7 @@
     return bounds;
   }
 
-  const JW = { holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { holdChoice, waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

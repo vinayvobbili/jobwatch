@@ -221,6 +221,16 @@
         border-left: 4px solid var(--warn); animation: rise .3s both; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 24px -18px var(--warn);
         background: linear-gradient(135deg, color-mix(in srgb, var(--warn) 15%, var(--panel)), var(--panel) 70%);
       }
+      /* answers that wait for the person's click (Settings > Wait for my click): value, why, Put in form */
+      .waiting {
+        margin: 10px 14px 0; padding: 10px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+        border-left: 4px solid var(--accent); animation: rise .3s both; background: var(--panel);
+      }
+      .waiting h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+      .waiting h3 .n { min-width: 20px; padding: 1px 7px; border-radius: 99px; text-align: center; color: #fff; background: var(--accent); letter-spacing: 0; }
+      .waiting .wrow { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+      .waiting .wval { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+      .waiting .put { align-self: flex-start; margin-top: 0; padding: 5px 13px; font-size: 13.5px; }
       #blanks h3, #recorded ul { margin: 0; }
       #blanks h3 { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--warn); }
       #blanks h3 .n { min-width: 20px; padding: 1px 7px; border-radius: 99px; text-align: center; color: #fff; background: var(--warn); letter-spacing: 0; }

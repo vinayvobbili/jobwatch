@@ -30,6 +30,18 @@ chrome.storage.local.get('theme').then(({ theme: kept }) => {
 }, () => {});
 theme.addEventListener('change', () => chrome.storage.local.set({ theme: globalThis.JW.themeChoice(theme.value) }));
 
+// Wait for my click: pay waits unless turned off, self-identification only when turned on (the side panel reads it)
+const holdPay = document.getElementById('hold-pay');
+const holdSelfId = document.getElementById('hold-self-id');
+chrome.storage.local.get('hold').then(({ hold }) => {
+  const kept = globalThis.JW.holdChoice(hold);
+  holdPay.checked = kept.pay;
+  holdSelfId.checked = kept.selfId;
+}, () => {});
+for (const box of [holdPay, holdSelfId]) {
+  box.addEventListener('change', () => chrome.storage.local.set({ hold: { pay: holdPay.checked, selfId: holdSelfId.checked } }));
+}
+
 // Text size, for the side panel, this page (look.js) and the tags on a form (page.js)
 const textSize = document.getElementById('text-size');
 chrome.storage.local.get('textSize').then(({ textSize: kept }) => {

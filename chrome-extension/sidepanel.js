@@ -868,9 +868,11 @@
     const toFill = items.filter(JW.willFill).length;
     const marked = items.filter((it) => it.onPage);
     const need = JW.leftBlank(items).length;
+    const waiting = items.filter((it) => it.waiting).length;
     const run = state.run;
     const going = run && !run.end;
-    const line = [filled ? `${filled} filled` : '', toFill ? `${toFill} to fill` : '', marked.length ? `${marked.length} suggested to check` : '', need ? `${need} need${need === 1 ? 's' : ''} you` : '']
+    const line = [filled ? `${filled} filled` : '', toFill ? `${toFill} to fill` : '', marked.length ? `${marked.length} suggested to check` : '',
+      waiting ? `${waiting} waiting for you` : '', need ? `${need} need${need === 1 ? 's' : ''} you` : '']
       .filter(Boolean).join(', ');
     box.replaceChildren(...[
       h('div', { id: 'summary-line', class: 'sline' }, line || 'Nothing left to fill on this form.'),
@@ -933,7 +935,7 @@
     const top = kept ? kept.scrollTop : 0;
     const open = [...document.querySelectorAll('#view details.tier[open]')].map((d) => d.id);
     const card = resumeItem();
-    const rest = items.filter((it) => it !== card);
+    const rest = items.filter((it) => it !== card && !it.waiting); // a waiting answer is on its own card, not a row
     const of = (tier) => rest.filter((it) => it.tier === tier);
     const past = items.filter((it) => it.source === 'past').length;
     // a short top (what happened, what to check, what needs you), then every row behind Details
@@ -941,6 +943,7 @@
       h('div', { class: 'scroll' },
         askCard(),
         h('section', { id: 'summary', class: 'summary', 'aria-live': 'polite' }),
+        waitingCard(),
         h('section', { id: 'blanks', hidden: true }),
         card ? h('div', { class: 'rows rtight' }, resumeCard()) : null,
         h('details', { id: 'details', class: 'tier t-more' },
@@ -982,6 +985,7 @@
     busy = false;
     if (scanId !== tabId) return; // the person moved on while it was reading; idle() already said so
     if (!r.ok) return failed(r.error);
+    await holdWaiting(r.items);
     const { queue, ask, pay } = await draftQueue(r.items, scanId, fresh);
     if (scanId !== tabId) return;
     state = r;
@@ -1036,7 +1040,50 @@
   }
 
   // The pay figure (plain rules in jobwatch, no model) goes in with the suggestions, marked, its reason in the popover
-  const payToPlace = (it) => it.source === 'pay' && it.value && !it.filled && !it.onPage && !it.skipped && !it.accepted;
+  const payToPlace = (it) => it.source === 'pay' && it.value && !it.waiting && !it.filled && !it.onPage && !it.skipped && !it.accepted;
+
+  // --- Wait for my click (Settings): pay, and self-identification when chosen, never reach the page before the
+  // person presses Put in form on the panel's card (a site may save a box as soon as it changes) ---------------------
+  async function holdWaiting(items) {
+    const hold = JW.holdChoice((await chrome.storage.local.get('hold')).hold);
+    for (const it of items) if (JW.waitsForClick(it, hold)) Object.assign(it, { waiting: true, checked: false, accepted: false });
+  }
+
+  const waitingWhy = (item) => item.key === 'salary' ? (item.why || 'Your pay figure, from your jobwatch details.')
+    : 'A self-identification answer from your jobwatch details. It goes in only when you press Put in form.';
+
+  /** The card for the answers that wait for a click: each value (editable), why, and one Put in form. */
+  function waitingCard() {
+    const list = state.items.filter((it) => it.waiting);
+    if (!list.length) return null;
+    return h('section', { id: 'waiting', class: 'waiting' },
+      h('h3', {}, h('span', { textContent: 'Waiting for your click' }), h('span', { class: 'n', textContent: String(list.length) })),
+      list.map((item) => {
+        const choice = item.options && item.options.length && ['select', 'radio', 'buttons', 'combobox'].includes(item.kind);
+        const edit = choice
+          ? h('select', { class: 'wval', 'aria-label': item.question }, item.options.map((o) => h('option', { value: o, textContent: o, selected: o === item.value })))
+          : h('input', { class: 'wval', type: 'text', value: item.value, 'aria-label': item.question });
+        edit.addEventListener('input', () => { item.value = edit.value; });
+        edit.addEventListener('change', () => { item.value = edit.value; });
+        return h('div', { class: 'wrow', 'data-wait': item.id },
+          h('div', { class: 'q', textContent: item.question || '(no label)' }), edit,
+          h('div', { class: 'meta', textContent: waitingWhy(item) }),
+          h('button', { class: 'go small put', textContent: 'Put in form', onclick: () => putWaiting(item) }));
+      }));
+  }
+
+  /** The person's click: only now does the answer reach the page, marked there like a suggestion (with Undo). */
+  async function putWaiting(item) {
+    if (!String(item.value || '').trim()) return toast('Nothing to put in: type or pick an answer first.', false);
+    const r = await send({ type: 'fill', tabId, items: [{ id: item.id, kind: item.kind, value: item.value, source: 'held',
+      suggest: { why: item.key === 'salary' ? (item.payWhy || 'Your pay figure, put in when you pressed Put in form.') : 'From your jobwatch details, put in when you pressed Put in form.' } }] });
+    const got = r.ok ? r.results[0] : { ok: false, error: r.error };
+    item.result = got || null;
+    if (got && got.ok) Object.assign(item, { waiting: false, onPage: true });
+    else if (got && got.kept) Object.assign(item, { waiting: false, filled: true, tier: 'left', why: 'You answered this on the page first: jobwatch left it as it is.' });
+    else return toast(`The page didn't take it: ${(got && got.error) || 'no answer'}. Put it in yourself.`, false);
+    render();
+  }
   async function placePay(items) {
     for (const item of items.filter(payToPlace)) {
       await place(item);

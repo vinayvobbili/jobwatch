@@ -77,6 +77,10 @@ The rows come in groups, so the usual path needs no ticking:
 
 Any row has **Skip**, with Undo. For a dropdown or a group of radio buttons the row shows the option it will pick.
 
+**Wait for my click** (Settings): pay (on by default) and self-identification (off by default) never reach the page
+until you press **Put in form** on their own card above Details, since some sites save a box the moment it changes.
+The card shows the value to edit and why; Fill and suggestions leave those fields alone.
+
 **Work authorization and sponsorship** are answered only when the question is plainly worded ("Are you authorized to
 work in...", "Will you require sponsorship...", "Will you require work authorization..."). One asked another way round
 ("Can you work without sponsorship?"), two questions in one, or an earlier answer to one that only reads alike is never

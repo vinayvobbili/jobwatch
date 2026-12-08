@@ -116,7 +116,9 @@ automatically** in the extension's Settings, off by default, or answer **Yes, al
 panel first asks, each empty essay, one-line or choice question, with its choices, is sent this way as the form is
 read, without a press; never a self-identification, work authorization, sponsorship, pay or consent choice (a
 desired-pay box instead gets a figure jobwatch works out on your computer from the posting's range and your target,
-with no model call; your floor never goes on the page); when
+with no model call; your floor never goes on the page; with Settings > **Wait for my click** > Pay, on by default,
+that figure, and with Self-identification ticked those answers, are not written to the page at all until you press
+**Put in form** on the side panel's card, since some sites save a box as soon as it changes); when
 jobwatch's model runs on your computer, so nothing leaves it, this happens without asking. Each answer jobwatch
 drafts is put into that empty field on the form and marked there for you to check; it is not submitted), and, when you press the form's Submit (or its
 Next or Continue, on a form in steps), every question the form has answered, with the answer as it stood (your

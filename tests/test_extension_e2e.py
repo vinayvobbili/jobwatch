@@ -341,11 +341,14 @@ def test_lever_fills_and_records_after_the_thank_you_page(stack, ext, panels):
     # a label's hidden helper text (a "no results" note, an EEO definition) is not part of the question
     assert row(panel, "Current location").locator(".q").inner_text().strip() == "Current location"
     assert "Will pick: Decline to self-identify" in row(panel, "Race").inner_text()
-    # pay is offered but never filled for you: the person uses it on purpose
-    assert badge(panel, "salary expectations") == "Your details" and not ticked(panel, "salary expectations")
-    assert tier(panel, "salary expectations") == "check" and "Pay" in row(panel, "salary expectations").inner_text()
-    use(panel, "salary expectations")
+    # pay waits on its own card for the person's click (Settings > Wait for my click, on by default): Fill never takes it
+    card = panel.locator("#waiting [data-wait]").filter(has_text="salary expectations")
+    assert card.locator(".wval").input_value() == "180K-190K" and "1 waiting for you" in panel.inner_text("#summary-line")
+    assert row(panel, "salary expectations").count() == 0
     fill_selected(panel)
+    assert page.input_value("input[name='cards[3]']") == ""
+    card.get_by_text("Put in form").click()
+    harness.wait_until(lambda: page.input_value("input[name='cards[3]']") == "180K-190K", 10, "the pay after the click")
     assert page.input_value("input[name=name]") == "Jordan Rivera"
     assert page.input_value("input[name=email]") == "jordan@example.com"
     assert page.input_value("input[name=location]") == "Boulder, CO"
@@ -491,8 +494,9 @@ PAY_WHY = "The posting's range is $150K to $190K, so I chose the midpoint, $170K
 
 
 def test_the_pay_figure_goes_in_marked_with_its_reason_and_the_floor_stays_in_the_panel(stack, ext, panels):
+    """With Settings > Wait for my click > Pay unticked: the pay figure goes in with the suggestions."""
     stack.server.pay = {"value": 170000, "why": PAY_WHY, "panel": PAY_WHY + " It is at or over your floor of $140K."}
-    ext.evaluate("() => chrome.storage.local.set({ autoDraft: true })")
+    ext.evaluate("() => chrome.storage.local.set({ autoDraft: true, hold: { pay: false, selfId: false } })")
     url = f"http://127.0.0.1:{stack.site_port}/generic.html"
     page = open_form(stack, ext, url)
     try:
@@ -508,6 +512,42 @@ def test_the_pay_figure_goes_in_marked_with_its_reason_and_the_floor_stays_in_th
         # (no check for the tool's name here: this page is on 127.0.0.1, where jobwatch's own page bridge runs by design;
         # the Greenhouse test checks it on an employer's address)
         assert "within your target" not in html and "$140K" not in html
+    finally:
+        stack.server.pay = None
+        ext.evaluate("() => chrome.storage.local.remove(['autoDraft', 'hold'])")
+        page.close()
+
+
+# A script of the employer's page watching the pay box: every input, change or focus, and any value it takes
+WATCH_PAY = """() => { window.__seen = []; const box = document.getElementById('sal');
+  for (const t of ['input', 'change', 'keydown', 'focus']) box.addEventListener(t, () => window.__seen.push([t, box.value]), true);
+  setInterval(() => { if (box.value) window.__seen.push(['value', box.value]); }, 50); }"""
+
+
+def test_held_pay_never_reaches_the_page_before_the_persons_click(stack, ext, panels):
+    """Settings > Wait for my click > Pay (on by default): a site that saves a box as it changes sees nothing until Put
+    in form, whatever a scan, a suggestion or Fill does; the reason stays in the panel until then."""
+    stack.server.pay = {"value": 170000, "why": PAY_WHY, "panel": PAY_WHY + " It is at or over your floor of $140K."}
+    ext.evaluate("() => chrome.storage.local.set({ autoDraft: true })")
+    url = f"http://127.0.0.1:{stack.site_port}/generic.html"
+    page = open_form(stack, ext, url)
+    try:
+        page.evaluate(WATCH_PAY)
+        panel = start_panel(stack, panels, url)
+        card = panel.locator("#waiting [data-wait]").filter(has_text="Desired salary")
+        assert card.locator(".wval").input_value() == "170000" and "floor of $140K" in card.inner_text()
+        assert "1 waiting for you" in panel.inner_text("#summary-line") and row(panel, "Desired salary").count() == 0
+        harness.wait_until(lambda: not panel.locator("#suggest-progress").count(), 20, "the suggestions to end")
+        fill_selected(panel)
+        page.wait_for_timeout(300)
+        assert page.input_value("#sal") == "" and page.evaluate("window.__seen") == []
+        assert not [t for t in tag_info(ext, url) if PAY_WHY in t["why"]]  # no tag and no reason before the click
+        # the person's click, after changing the figure on the card
+        card.locator(".wval").fill("172000")
+        card.get_by_text("Put in form").click()
+        harness.wait_until(lambda: page.input_value("#sal") == "172000", 10, "the pay after the click")
+        harness.wait_until(lambda: PAY_WHY in [t["why"] for t in tag_info(ext, url)], 10, "the pay's mark and reason")
+        assert panel.locator("#waiting").count() == 0
     finally:
         stack.server.pay = None
         ext.evaluate("() => chrome.storage.local.remove('autoDraft')")
