@@ -535,21 +535,17 @@ def show_resume(rec: Recorder, stack) -> None:
 
 def draft_from_resume(rec: Recorder) -> None:
     """"Draft with jobwatch" on a question no earlier answer matches: the product has the chat's model write it from
-    the resume (autofill.draft, POST /ext/draft); the panel badges the row "Draft" and holds it under Check these, so
-    press Use and fill again to see it land in the form."""
+    the resume (autofill.draft, POST /ext/draft), and it goes straight into the form, marked there to check."""
     rec.step("draft", "Drafted from your resume",
-             "Drafted from your resume, with your real numbers. You read it and edit it before it is filled.",
+             "Drafted from your resume, with your real numbers. It is marked on the form for you to read and edit.",
              NARRATION["draft"])
     row = rec.panel.locator(".row", has_text="Kubernetes")
     rec.panel.evaluate("() => document.querySelectorAll('details.tier').forEach((d) => { d.open = true; })")  # Need you
     rec.glide(round(18 * SLOWER), *rec.essay_at("Kubernetes"))
     rec.hold(1.0)
     rec.click(row.get_by_text("Draft with jobwatch"))
-    rec.until(lambda: row.locator("textarea").input_value() != "", timeout=30)
-    rec.hold(2.5)  # the drafted answer sits in the panel, to be read
-    rec.click(row.locator("button.use"))
-    rec.click(rec.panel.locator("#fill"))
     rec.until(lambda: rec.form.locator("#question_11").input_value() != "", timeout=30)
+    rec.hold(2.5)  # the drafted answer sits in the form, to be read
     rec.glide(round(18 * SLOWER), rec.essay_at("Kubernetes")[0])
     rec.hold(max(0.0, rec.left() / FPS))
     rec.finish_step()
