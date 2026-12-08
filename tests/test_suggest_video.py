@@ -33,3 +33,11 @@ def test_without_screen_rec_nothing_is_filmed(monkeypatch, tmp_path):
 def test_the_window_zoom_is_stored_as_chromes_zoom_level():
     assert real_chrome.zoom_level(1.2) == pytest.approx(1.0)
     assert real_chrome.preferences(500, 1.0)["side_panel"]["side_panel_width"] == 500
+
+
+def test_linux_starts_chrome_without_the_sandbox_ci_blocks(monkeypatch, tmp_path):
+    # CI went red on 12/8: Chrome aborted at start (code -6) on the Ubuntu runner without --no-sandbox
+    monkeypatch.setattr(real_chrome.sys, "platform", "linux")
+    assert "--no-sandbox" in real_chrome.chrome_args(tmp_path, tmp_path, headless=True)
+    monkeypatch.setattr(real_chrome.sys, "platform", "darwin")
+    assert "--no-sandbox" not in real_chrome.chrome_args(tmp_path, tmp_path, headless=True)

@@ -90,7 +90,9 @@ def devtools_port(profile: Path, process: subprocess.Popen, timeout: float = 30)
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            raise RuntimeError(f"Chrome exited early with code {process.returncode}")
+            # a machine that can't start a real Chrome (no sandbox, no display) can't make these pictures: callers
+            # that only check sizes skip, like a missing Chromium
+            raise harness.BrowserUnavailable(f"Chrome exited early with code {process.returncode}")
         with contextlib.suppress(FileNotFoundError, ValueError, IndexError):
             return int(marker.read_text().split()[0])
         time.sleep(0.1)
