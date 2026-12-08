@@ -1,0 +1,647 @@
+"""The on-form suggestions video: a real Chrome window, the real unpacked extension and its real side panel.
+
+    python chrome-extension/tools/suggest_video.py rehearse        # headless, now: a still per beat and a preview video
+    chrome-extension/tools/record-suggestions-video                 # unattended, when nobody uses the Mac: the video
+
+The story: press Fill, and the sure answers and jobwatch's suggestions go into the application, each suggestion tagged
+on the form ("check"); hover a tag to see why (the pay figure explains the posted range and the target); Looks right
+and Undo; the slim panel's one-line summary; the person answers the last question and presses Submit, which jobwatch
+never does. Pip, jobwatch's mascot, carries the slides between the clips, with a prop for each idea.
+
+`record` opens a real, visible Chrome window (real_chrome.py: Playwright's Chromium with the extension loaded unpacked,
+its toolbar button pressed through Chrome's own Extensions.triggerAction) and films the window's part of the screen
+with toolbelt's `screen-rec`, moving the real pointer to what it presses. It needs the Screen Recording permission for
+the app it runs in, checked first without a prompt (`screen-rec check`); without it, it stops and says so. Each beat's
+start and end go to marks.json beside raw.mp4. `assemble` cuts the beats out of raw.mp4, narrates them (Kokoro, the
+house voice) between Pip's slides and writes the MP4. `rehearse` drives the same story headless, keeps a still per
+beat and assembles a preview from the stills: nothing appears on screen and nothing is recorded.
+
+Made-up data only: the fake jobwatch's Jordan Rivera, Initech, the demo form (demo/suggest.html), round pay figures.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import ctypes
+import json
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import harness
+import make_pip
+import real_chrome
+import store_assets
+from demo_video import make_tts, sentence_lines
+
+REPO_DIR = store_assets.REPO_DIR
+sys.path.insert(0, str(REPO_DIR / "scripts"))
+import pip_gallery  # noqa: E402
+
+FPS = 30
+SIZE = real_chrome.WINDOW  # the window in points, and the video in pixels
+FORM_PATH = ("jobs.ashbyhq.com", "/initech/5d1a/application")
+OUT = REPO_DIR / "dist" / "store" / "jobwatch-on-form-suggestions.mp4"
+STORE_URL = "https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi"
+REPO_URL = "github.com/vinayvobbili/jobwatch"
+TAIL_PAD = 0.5
+FORM_ZOOM = 1.5  # the application's tab, big enough to read in the video (the side panel stays at 100%)
+LOCK = "screen"  # toolbelt serial's line for anything that films the screen (the attestq video takes it too)
+
+# The pay figure and its reason, as jobwatch/paysuggest.py words them: the posting's range against the target.
+PAY = 170000
+PAY_WHY = "The posting's range is $150K to $190K, so I chose the midpoint, $170K, which is within your target."
+PAY_PANEL = PAY_WHY + " It is at or over your floor of $140K."
+ESSAY = ("Initech's platform team builds the road every product team ships on, and that is the work I like most. "
+         "At Globex I moved 40 services onto one deploy pipeline and cut release time from a day to an hour.")
+
+# What the voice says, beat by beat (spoken forms: the slides write "$150K", the voice says the words).
+NARRATION = {
+    "problem": "Every application asks the same things again. Your details. Your pay. Why this company.",
+    "turn": "The jobwatch Chrome extension answers them right on the form, and shows you what to check.",
+    "open": "Open the application and click the jobwatch icon. Its side panel opens beside the form.",
+    "fill": "Press Fill. Your sure answers go straight in.",
+    "suggest": ("For the rest, jobwatch suggests an answer, puts it in, and tags it on the form: check. "
+                "Even the essay."),
+    "hover": "Not sure about one? Hover over its tag.",
+    "why": ("The pay suggestion explains itself. The posted range is one hundred fifty to one hundred ninety "
+            "thousand dollars, so it picked the midpoint, one hundred seventy thousand, inside your target."),
+    "keep": "Looks right keeps an answer. Undo empties the field again.",
+    "summary": "The slim panel sums it up in one line: what is filled, what to check, and what needs you.",
+    "submit": "The last question is yours. Then you press Submit. jobwatch never does.",
+    "trust": "jobwatch is free, open source, and runs on your own computer.",
+}
+MIN_SECONDS = {"open": 7.0, "fill": 5.0, "suggest": 10.0, "why": 9.0, "keep": 7.0, "summary": 6.0, "submit": 8.0}
+CLIPS = ("open", "fill", "suggest", "why", "keep", "summary", "submit")
+
+
+# --- Pip's slides ---------------------------------------------------------------------------------------------------
+
+SLIDE_CSS = """
+  html, body { margin: 0; width: __W__px; height: __H__px; overflow: hidden; }
+  body { color: #f4f3ff; font: 15px/1.35 -apple-system, "SF Pro Display", system-ui, sans-serif;
+         background: radial-gradient(1100px 640px at 88% -12%, #4b2bb8 0%, transparent 60%),
+                     radial-gradient(900px 600px at -10% 112%, #1f3fb0 0%, transparent 55%), #0e0d1f;
+         display: flex; align-items: center; justify-content: center; gap: 90px; }
+  .glow { position: absolute; left: 18%; top: 50%; width: 760px; height: 560px; margin: -280px 0 0 -380px;
+          background: radial-gradient(closest-side, rgb(176 92 246 / 0.34), transparent); filter: blur(34px); }
+  .pip { position: relative; animation: pop .7s cubic-bezier(.2,1.4,.4,1) both; }
+  .pip .mascot { width: 520px; height: auto; filter: drop-shadow(0 24px 40px rgb(0 0 0 / .45)); }
+  .copy { position: relative; max-width: 900px; }
+  h1 { margin: 0; font-size: 104px; line-height: 1.04; font-weight: 800; letter-spacing: -0.03em;
+       animation: rise .7s .15s cubic-bezier(.2,.8,.2,1) both; }
+  h1 b, .name b { background: linear-gradient(90deg, #b9a8ff, #f08cff); -webkit-background-clip: text;
+                  color: transparent; }
+  p { margin: 26px 0 0; font-size: 46px; color: #cfcbe8; animation: rise .7s .45s cubic-bezier(.2,.8,.2,1) both; }
+  .chips { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 40px; }
+  .chips span { border: 2px solid rgb(185 168 255 / 0.5); color: #e6e0ff; border-radius: 999px; padding: 10px 26px;
+                font-size: 34px; font-weight: 600; background: rgb(109 92 255 / 0.18);
+                animation: rise .6s cubic-bezier(.2,.8,.2,1) both; }
+  .chips span:nth-child(1) { animation-delay: .8s } .chips span:nth-child(2) { animation-delay: 1.4s }
+  .chips span:nth-child(3) { animation-delay: 2.0s } .chips span:nth-child(4) { animation-delay: 2.6s }
+  .name { display: flex; align-items: center; gap: 22px; font-size: 64px; font-weight: 800; margin-bottom: 24px;
+          animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
+  .name img { width: 84px; height: 84px; border-radius: 22px; background: #fff; padding: 6px;
+              box-shadow: 0 0 50px rgb(176 92 246 / .55); }
+  code { display: inline-block; margin-top: 34px; font: 600 34px ui-monospace, Menlo, monospace; color: #7ee2a8;
+         background: rgb(0 0 0 / 0.35); border: 1px solid rgb(255 255 255 / 0.15); border-radius: 14px;
+         padding: 12px 28px;
+         animation: rise .7s .7s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.6) rotate(-6deg); } to { opacity: 1; transform: none; } }
+"""
+
+
+@dataclass
+class Slide:
+    key: str
+    pose: str  # one of Pip's poses (jobwatch/static/index.html's PIP_MOODS; the props are PIP_STAND_INS' poses)
+    headline: str  # HTML: <b> marks the key phrase, in the accent gradient
+    line: str = ""
+    chips: tuple = ()
+    seconds: float = 4.0  # how long its animation plays; the last frame holds while the voice finishes
+    name: bool = False  # the logo and the name above the headline
+    code: str = ""
+
+
+SLIDES = {
+    "title": Slide("title", "launching", "Answers on the form.", "You check them. You press Submit.", name=True,
+                   seconds=3.0),
+    "problem": Slide("problem", "drizzle", "Same questions.<br><b>Every form.</b>", "",
+                     ("Your details", "Your pay", "Why us?"), seconds=6.0),
+    "turn": Slide("turn", "letter", "<b>jobwatch</b> fills them in.", "Right on the form, tagged for you to check.",
+                  name=True, seconds=4.5),
+    "hover": Slide("hover", "peering", "Not sure?<br><b>Hover</b> to see why.", seconds=3.0),
+    "trust": Slide("trust", "trophy", "You press <b>Submit</b>.", "jobwatch never does.",
+                   ("Free", "Open source", "Runs on your computer"), seconds=5.0),
+    "end": Slide("end", "floating", "Less typing.<br><b>More applying.</b>", "", (), seconds=4.0, name=True,
+                 code=REPO_URL),
+}
+
+
+def slide_html(slide: Slide, size=SIZE) -> str:
+    """One of Pip's slides: Pip in a pose with a prop on the left, one idea in big type on the right."""
+    page = make_pip.PAGE.read_text(encoding="utf-8")
+    drawing = make_pip.script(page)
+    icon = store_assets.data_uri(harness.EXTENSION_DIR / "icons" / "icon128.png")
+    name = f'<div class="name"><img src="{icon}" alt=""><span><b>jobwatch</b></span></div>' if slide.name else ""
+    chips = "".join(f"<span>{c}</span>" for c in slide.chips)
+    css = SLIDE_CSS.replace("__W__", str(size[0])).replace("__H__", str(size[1]))
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{pip_gallery.tokens(page)}
+{make_pip.rules(page)}{css}</style></head><body class="dark"><div class="glow"></div>
+<div class="pip" id="pip"></div>
+<div class="copy">{name}<h1>{slide.headline}</h1>{f'<p>{slide.line}</p>' if slide.line else ''}
+{f'<div class="chips">{chips}</div>' if chips else ''}{f'<code>{slide.code}</code>' if slide.code else ''}</div>
+<script>{drawing}
+document.getElementById("pip").append(mascot({json.dumps(slide.pose)}, 520));</script></body></html>"""
+
+
+# --- the pointer on the real screen ---------------------------------------------------------------------------------
+
+class Pointer:
+    """Moves the real mouse pointer so the recording shows it gliding to what is pressed. Clicks and hovers themselves
+    go through Playwright."""
+
+    def __init__(self, enabled: bool):
+        self.cg = None
+        self.at = None
+        self.events = False
+        if enabled:
+            with contextlib.suppress(OSError):
+                self.cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+                self.cg.CGWarpMouseCursorPosition.argtypes = [Point]
+                self.cg.CGEventCreateMouseEvent.restype = ctypes.c_void_p
+                self.cg.CGEventCreateMouseEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, Point, ctypes.c_uint32]
+                self.cg.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+                self.cg.CFRelease.argtypes = [ctypes.c_void_p]
+                ax = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+                ax.AXIsProcessTrusted.restype = ctypes.c_bool
+                # with Accessibility, a real "mouse moved" event: Chrome then knows where the pointer is (a warp alone
+                # leaves a toolbar tooltip up long after the pointer moved on). Moves only, never a click.
+                self.events = bool(ax.AXIsProcessTrusted())
+
+    def _move(self, x: float, y: float) -> None:
+        if self.events:
+            event = self.cg.CGEventCreateMouseEvent(None, 5, Point(x, y), 0)  # kCGEventMouseMoved
+            if event:
+                self.cg.CGEventPost(0, event)  # kCGHIDEventTap
+                self.cg.CFRelease(event)
+                return
+        self.cg.CGWarpMouseCursorPosition(Point(x, y))
+
+    def glide(self, x: float, y: float, seconds: float = 0.7) -> None:
+        if self.cg is None:
+            return
+        x0, y0 = self.at or (x - 200, y + 120)
+        steps = max(1, round(seconds * 60))
+        for i in range(1, steps + 1):
+            t = i / steps
+            e = t * t * (3 - 2 * t)
+            self._move(x0 + (x - x0) * e, y0 + (y - y0) * e)
+            time.sleep(seconds / steps)
+        self.at = (x, y)
+
+
+class Point(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+
+# --- the story, driven in the real window ---------------------------------------------------------------------------
+
+@dataclass
+class Director:
+    """Drives the story and keeps time: `beat` starts a narrated piece, `end` holds it until its voice is done."""
+
+    win: object
+    form: object
+    durations: dict
+    live: bool
+    stills: Path | None = None
+    zoom: float = FORM_ZOOM  # the form's tab; the panel stays at 100%
+    panel: object = None
+    marks: list = field(default_factory=list)
+    t0: float = 0.0
+    pointer: Pointer = None
+    _beat: tuple = None
+
+    def now(self) -> float:
+        return time.monotonic() - self.t0
+
+    def beat(self, key: str) -> None:
+        self._beat = (key, self.now())
+
+    def hold(self, seconds: float) -> None:
+        if self.live:
+            time.sleep(seconds)
+        else:
+            self.form.wait_for_timeout(min(seconds, 0.3) * 1000)
+
+    def end(self) -> None:
+        key, start = self._beat
+        if self.live:
+            left = start + self.durations[key] - self.now()
+            if left > 0:
+                time.sleep(left)
+        self.marks.append({"key": key, "start": round(start, 3), "end": round(self.now(), 3)})
+        if self.stills is not None:
+            self.still(self.stills / f"{key}.png")
+
+    def still(self, path: Path) -> None:
+        """The form and the side panel side by side at the window's size: what the recording shows at this moment."""
+        from PIL import Image
+
+        shots = []
+        for page in (self.form, self.panel):
+            if page is not None:
+                target = path.with_suffix(f".{len(shots)}.png")
+                page.screenshot(path=str(target))
+                shots.append(target)
+        frame = Image.new("RGB", SIZE, "#dfe1ea")
+        x = 0
+        for i, shot in enumerate(shots):
+            with Image.open(shot) as im:
+                im = im.convert("RGB")  # in device pixels: screen points at 1x, whatever the tab's zoom
+                w = im.width
+                h = im.height
+                if i == 1:
+                    x = SIZE[0] - w
+                frame.paste(im, (x, SIZE[1] - h))
+            shot.unlink()
+        frame.save(path)
+
+    # where things are on the screen, in points
+    def _origin(self, page) -> tuple:
+        b = self.win.bounds(self.form)
+        z = self.zoom_of(page)
+        inner = page.evaluate("() => [innerWidth, innerHeight]")
+        left = b["left"] + (b["width"] - inner[0] * z if page is self.panel else 0)
+        return left, b["top"] + b["height"] - inner[1] * z
+
+    def zoom_of(self, page) -> float:
+        return self.zoom if page is self.form else 1.0
+
+    def point(self, page, box: dict, seconds: float = 0.7) -> tuple:
+        """Glide the real pointer to the middle of `box` (CSS pixels in `page`); returns the box's middle in CSS."""
+        cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        if self.live:
+            ox, oy = self._origin(page)
+            z = self.zoom_of(page)
+            self.pointer.glide(ox + cx * z, oy + cy * z, seconds)
+        return cx, cy
+
+    def click(self, page, selector: str, after: float = 0.6) -> None:
+        loc = page.locator(selector).first
+        loc.scroll_into_view_if_needed()
+        self.point(page, loc.bounding_box())
+        loc.click()
+        self.hold(after)
+
+    def tags(self) -> list:
+        return tags(self.win, self.form)
+
+    def tag(self, why: str) -> dict:
+        return tag(self.win, self.form, why)
+
+    def scroll_form(self, selector: str, block: str = "center", seconds: float = 0.9) -> None:
+        """Ease the form so `selector` is at `block`, as a person scrolls."""
+        target = self.form.locator(selector).first.evaluate(
+            "(e, block) => { const r = e.getBoundingClientRect(); const y = scrollY + r.top;"
+            " return block === 'start' ? y - 90 : y - innerHeight / 2 + r.height / 2; }", block)
+        start = self.form.evaluate("() => scrollY")
+        steps = max(1, round(seconds * 30))
+        for i in range(1, steps + 1):
+            t = i / steps
+            self.form.evaluate("(y) => scrollTo(0, y)", start + (target - start) * t * t * (3 - 2 * t))
+            if self.live:
+                time.sleep(seconds / steps)
+
+
+def wait_until(page, test, timeout: float = 30, what: str = "the page") -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if test():
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError(f"timed out waiting for {what}")
+
+
+def story(d: Director) -> None:
+    """The beats the clips are cut at, in order."""
+    form, win = d.form, d.win
+    d.beat("open")
+    d.hold(1.2)
+    if d.live:  # toward the toolbar's pinned icon, at its right end
+        b = win.bounds(form)
+        d.pointer.glide(b["left"] + b["width"] - 148, b["top"] + 62, 0.9)
+    d.panel = win.press_toolbar_button(form)
+    d.panel.emulate_media(color_scheme="light")
+    d.panel.wait_for_selector("#scan")
+    d.hold(1.4)
+    d.click(d.panel, "#scan")
+    d.panel.wait_for_selector(".row", state="attached", timeout=20000)
+    d.end()
+
+    d.beat("fill")
+    d.click(d.panel, "#fill", after=0.2)
+    wait_until(form, lambda: form.input_value("#_systemfield_email") != "", what="the sure answers")
+    d.hold(1.0)
+    d.end()
+
+    d.beat("suggest")
+    if d.panel.locator("#suggest-always").count():  # asked once, saying what goes to which AI
+        d.hold(1.2)
+        d.click(d.panel, "#suggest-always")
+    wait_until(form, lambda: len(d.tags()) >= 4, timeout=40, what="the suggestions on the form")
+    d.scroll_form("#sal", "start", 1.6)
+    d.hold(1.0)
+    d.end()
+
+    d.beat("why")
+    pay = d.tag("midpoint")
+    box = {"x": pay["left"], "y": pay["top"], "width": min(140, pay["right"] - pay["left"]),
+           "height": pay["bottom"] - pay["top"]}
+    x, y = d.point(form, box, 0.8)
+    form.mouse.move(x, y)  # the popover is the tag's :hover
+    d.hold(1.0)
+    d.end()
+
+    d.beat("keep")
+    form.mouse.move(5, 5)
+    d.scroll_form("#why", "start", 1.0)
+    def pick(says):  # the essay's tag quotes no fact; the others say what they are based on
+        return next(t for t in d.tags() if (says in t["why"] if says else
+                                            "Based on" not in t["why"] and "midpoint" not in t["why"]))
+
+    for label, says in (("Looks right", None), ("Undo", "on-call")):
+        tag = pick(says)
+        # over the tag first: a compact one shows its buttons only on hover
+        x, y = d.point(form, {"x": tag["left"], "y": tag["top"], "width": tag["right"] - tag["left"],
+                              "height": tag["bottom"] - tag["top"]}, 0.7)
+        form.mouse.move(x, y)
+        d.hold(0.7)
+        b = (pick(says).get("boxes") or {}).get(label)
+        if not b:
+            raise AssertionError(f"the tag's {label} button isn't showing")
+        x, y = d.point(form, b, 0.4)
+        form.mouse.move(x, y)
+        form.mouse.click(x, y)
+        d.hold(1.4)
+    d.end()
+
+    d.beat("summary")
+    line = d.panel.locator("#summary-line")
+    line.evaluate("(e) => { e.style.transition = 'box-shadow .5s'; e.style.borderRadius = '10px';"
+                  " e.style.boxShadow = '0 0 0 3px #8b5cf6, 0 0 28px 6px rgb(176 92 246 / .45)'; }")
+    d.point(d.panel, line.bounding_box(), 0.8)
+    d.hold(1.0)
+    d.end()
+
+    d.beat("submit")
+    line.evaluate("(e) => { e.style.boxShadow = ''; }")
+    d.scroll_form("button[type=submit]", "center", 1.0)
+    d.click(form, "._yesno_[data-name=flux] button:nth-child(2)", after=0.8)
+    form.evaluate("() => { window.__thanksDelay = 1500; }")
+    d.click(form, "button[type=submit]", after=0.4)
+    wait_until(form, lambda: form.evaluate("() => window.__submits") == 1, what="the person's Submit")
+    d.hold(1.6)
+    d.end()
+
+
+def in_page_world(win, form, call: str, *args):
+    """JWPage.<call>(...args) in page.js's own world on the form's tab (the tags' roots are closed to everything else),
+    through the extension's service worker (no tab opens), as the end-to-end tests do."""
+    return win.tab_call(form, "async (tab, call, args) => (await chrome.scripting.executeScript({"
+                              " target: { tabId: tab }, func: (c, a) => globalThis.JWPage[c](...a),"
+                              " args: [call, args] }))[0].result",
+                        call, list(args))
+
+
+def tags(win, form) -> list:
+    """The suggestion tags on the form, as drawn: where, why, and where each of their buttons is."""
+    return in_page_world(win, form, "tags") or []
+
+
+def tag(win, form, why: str) -> dict:
+    found = [t for t in tags(win, form) if why in t["why"]]
+    if not found:
+        raise AssertionError(f"no tag says {why!r}")
+    return found[0]
+
+
+def fill_and_suggest(win, form, panel, click) -> None:
+    """Fill this application, Fill, and (asked once) Yes, always: the sure answers and the suggestions go in."""
+    click(panel, "#scan")
+    panel.wait_for_selector(".row", state="attached", timeout=20000)
+    click(panel, "#fill")
+    wait_until(form, lambda: form.input_value("#_systemfield_email") != "", what="the sure answers")
+    if panel.locator("#suggest-always").count():
+        click(panel, "#suggest-always")
+    wait_until(form, lambda: len(tags(win, form)) >= 4, timeout=40, what="the suggestions on the form")
+
+
+def prepare(win) -> None:
+    """The fake jobwatch's answers for this story: the pay figure and its reason, a drafted essay that reads like one,
+    suggestions written by a model on this computer, and suggestions turned on."""
+    win.server.pay = {"value": PAY, "why": PAY_WHY, "panel": PAY_PANEL}
+    win.server.draft_answer = ESSAY
+    win.server.draft_delay = 0.6  # a model takes a moment: the progress line shows
+    win.worker.evaluate("() => chrome.storage.local.set({ autoDraft: true })")
+
+
+def measure(tts, work: Path) -> dict:
+    """Seconds each beat's voice takes, plus its tail: the live story holds each beat at least that long."""
+    seconds = {}
+    for key in CLIPS:
+        spoken = tts.synthesize(NARRATION[key], work / f"measure-{key}.wav")
+        seconds[key] = max((spoken or 0) + TAIL_PAD, MIN_SECONDS.get(key, 0))
+    return seconds
+
+
+def run_story(work: Path, *, live: bool, voice: str) -> dict:
+    """Open the window, (live: film it), play the story; writes marks.json (and stills when rehearsing)."""
+    from playwright.sync_api import sync_playwright
+
+    work.mkdir(parents=True, exist_ok=True)
+    tts = make_tts(voice)
+    durations = measure(tts, work)
+    stills = None if live else work / "stills"
+    if stills:
+        stills.mkdir(exist_ok=True)
+    with sync_playwright() as p, real_chrome.open_window(p, headless=not live) as win, contextlib.ExitStack() as scope:
+        prepare(win)
+        win.pin_icon()
+        form = win.context.pages[0]
+        form.emulate_media(color_scheme="light")
+        form.goto(win.url(*FORM_PATH))
+        form.bring_to_front()
+        win.set_zoom(form, FORM_ZOOM)
+        form.wait_for_timeout(3000)  # the zoom's bubble in the address bar goes away
+        d = Director(win, form, durations, live, stills=stills, pointer=Pointer(live))
+        if live:
+            recorder = scope.enter_context(screen_recording(win.bounds(form), work / "raw.mp4"))
+            d.t0 = recorder
+        else:
+            d.t0 = time.monotonic()
+        story(d)
+        d.hold(0.5)
+    marks = {"live": live, "beats": d.marks, "durations": durations}
+    (work / "marks.json").write_text(json.dumps(marks, indent=1))
+    return marks
+
+
+class NoScreenRecording(RuntimeError):
+    """screen-rec can't film the screen here (no permission, a locked screen, or no ffmpeg)."""
+
+
+@contextlib.contextmanager
+def screen_recording(bounds: dict, out: Path):
+    """toolbelt's `screen-rec record` on the window's rectangle, from its first frame until the block ends (stopped by
+    its PID). Yields the monotonic time its recording began."""
+    tool = shutil.which("screen-rec")
+    if not tool:
+        raise NoScreenRecording("toolbelt's screen-rec is not installed (uv tool install --editable toolbelt)")
+    rect = f"{bounds['left']},{bounds['top']},{bounds['width']},{bounds['height']}"
+    proc = subprocess.Popen([tool, "record", "--rect", rect, "--out", str(out), "--size", f"{SIZE[0]}x{SIZE[1]}",
+                             "--fps", str(FPS)], stdout=subprocess.PIPE, text=True)
+    try:
+        for line in proc.stdout:
+            if line.startswith("recording"):
+                break
+        else:
+            raise NoScreenRecording(f"screen-rec stopped with code {proc.wait()} before recording")
+        yield time.monotonic()
+    finally:
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGINT)
+        proc.wait(timeout=60)
+
+
+# --- assembling the video --------------------------------------------------------------------------------------------
+
+def cut(ffmpeg: str, raw: Path, start: float, end: float, out: Path) -> Path:
+    """One beat out of the screen recording, at the reel's size and frame rate."""
+    subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-ss", f"{max(0.0, start):.3f}", "-to", f"{end:.3f}",
+                    "-i", str(raw), "-vf", f"scale={SIZE[0]}:{SIZE[1]}:flags=lanczos,fps={FPS},format=yuv420p",
+                    "-an", "-c:v", "libx264", "-crf", "16", str(out)], check=True)
+    return out
+
+
+def hold_still(ffmpeg: str, still: Path, seconds: float, out: Path) -> Path:
+    """A rehearsal still held as a clip, standing in for the recording."""
+    subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(FPS), "-t", f"{seconds:.3f}",
+                    "-i", str(still), "-vf", f"scale={SIZE[0]}:{SIZE[1]},format=yuv420p", "-c:v", "libx264",
+                    "-tune", "stillimage", str(out)], check=True)
+    return out
+
+
+def frames(work: Path, at: tuple = (0.25, 0.95), video: Path | None = None, seconds: tuple = ()) -> list[Path]:
+    """Stills to check by eye: out of raw.mp4 for each beat (at these fractions of it), or out of `video` at
+    `seconds`."""
+    import slidecast
+
+    ffmpeg = slidecast.find_ffmpeg()
+    if video:
+        wanted = [(t, work / "frames" / f"{video.stem}-{t:06.2f}.jpg") for t in seconds]
+    else:
+        marks = json.loads((work / "marks.json").read_text())
+        video = work / "raw.mp4"
+        wanted = [(b["start"] + (b["end"] - b["start"]) * f, work / "frames" / f"{b['key']}-{round(f * 100):02d}.jpg")
+                  for b in marks["beats"] for f in at]
+    for t, path in wanted:
+        path.parent.mkdir(exist_ok=True)
+        subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-ss", f"{t:.2f}", "-i", str(video),
+                        "-frames:v", "1", "-vf", "scale=960:-2", str(path)], check=True)
+    return [path for _, path in wanted]
+
+
+def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
+    """Pip's slides and the beats, narrated, into `target`."""
+    import slidecast
+    from playwright.sync_api import sync_playwright
+
+    marks = json.loads((work / "marks.json").read_text())
+    ffmpeg = slidecast.find_ffmpeg()
+    clips = {}
+    for beat in marks["beats"]:
+        out = work / f"clip-{beat['key']}.mp4"
+        if marks["live"]:
+            clips[beat["key"]] = cut(ffmpeg, work / "raw.mp4", beat["start"], beat["end"], out)
+        else:
+            clips[beat["key"]] = hold_still(ffmpeg, work / "stills" / f"{beat['key']}.png",
+                                            marks["durations"][beat["key"]], out)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tts = make_tts(voice)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        try:
+            reel = slidecast.Reel(width=SIZE[0], height=SIZE[1], fps=FPS, tts=tts,
+                                  renderer=slidecast.PlaywrightRenderer(browser=browser),
+                                  music=slidecast.Music("compose", volume=0.3, fade_in=1.0, fade_out=3.0, duck=True,
+                                                        style="upbeat"),
+                                  intro=slidecast.Sting("compose", volume=0.5),
+                                  outro=slidecast.Sting("compose", volume=0.7), lead_in=0, loudness=-16,
+                                  close_on_title=False)
+            reel.add_animated(sentence_lines(slide_html(SLIDES["title"])), seconds=SLIDES["title"].seconds,
+                              min_duration=SLIDES["title"].seconds)
+            for key in ("problem", "turn"):
+                reel.add_animated(slide_html(SLIDES[key]), NARRATION[key], seconds=SLIDES[key].seconds,
+                                  tail_pad=0.4)
+            for key in CLIPS:
+                if key == "why":
+                    reel.add_animated(slide_html(SLIDES["hover"]), NARRATION["hover"],
+                                      seconds=SLIDES["hover"].seconds, tail_pad=0.3)
+                reel.add_clip(clips[key], NARRATION[key], tail_pad=TAIL_PAD, min_duration=MIN_SECONDS.get(key, 0))
+            reel.add_animated(slide_html(SLIDES["trust"]), NARRATION["trust"], seconds=SLIDES["trust"].seconds,
+                              tail_pad=0.6)
+            tile = slidecast.qr.qr_tile(STORE_URL, "Get it on the Chrome Web Store")
+            end = slide_html(SLIDES["end"]).replace("</body>", tile + "</body>", 1)
+            reel.add_animated(end, seconds=SLIDES["end"].seconds, min_duration=SLIDES["end"].seconds)
+            out = reel.render(target, ffmpeg=ffmpeg, make_poster=True)
+        finally:
+            browser.close()
+    return out
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    for name, text in (("rehearse", "headless: a still per beat and a preview video"),
+                       ("record", "a real, visible window filmed from the screen (only when nobody uses the Mac)"),
+                       ("assemble", "the video from a recorded (or rehearsed) work folder"),
+                       ("frames", "stills from raw.mp4 at each beat, to check the recording")):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("--work", type=Path, default=REPO_DIR / "dist" / "suggest-video",
+                       help="the work folder (raw.mp4, marks.json, stills; default dist/suggest-video)")
+        p.add_argument("--voice", default="kokoro", help="'kokoro' (the house voice), a macOS voice, or 'silent'")
+        p.add_argument("--out", type=Path, default=None, help=f"the video (default {OUT.relative_to(REPO_DIR)}, "
+                                                              "or preview.mp4 in the work folder when rehearsing)")
+        if name == "frames":
+            p.add_argument("--video", type=Path, help="stills from this video instead of raw.mp4")
+            p.add_argument("--at", default="", help="with --video: seconds, comma-separated")
+    args = parser.parse_args(argv)
+    work = args.work.expanduser().resolve()
+    if args.cmd == "frames":
+        seconds = tuple(float(s) for s in args.at.split(",") if s)
+        for path in frames(work, video=args.video, seconds=seconds):
+            print(path)
+        return 0
+    if args.cmd in ("rehearse", "record"):
+        try:
+            marks = run_story(work, live=args.cmd == "record", voice=args.voice)
+        except NoScreenRecording as exc:
+            print(f"Not recorded: {exc}", file=sys.stderr)
+            return 3
+        print(f"{len(marks['beats'])} beats in {work / 'marks.json'}")
+    if args.cmd in ("rehearse", "assemble"):
+        target = args.out or (work / "preview.mp4" if args.cmd == "rehearse" else OUT)
+        print(f"Wrote {assemble(work, target.expanduser().resolve(), voice=args.voice)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

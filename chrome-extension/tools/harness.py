@@ -42,6 +42,7 @@ ROUTES = [
     (r"^/openings/[^/]+$", "cover.html"),
     (r"^/[^/]+/[^/]+/apply$", "lever.html"),
     (r"^/[^/]+/[^/]+/thanks$", "lever-thanks.html"),
+    (r"^/initech/5d1a/application$", "suggest.html"),  # the on-form suggestions video and store shots
     (r"^/[^/]+/[^/]+/application$", "ashby.html"),
     (r"^/careers$", "greenhouse-embed.html"),
     (r"^/jobs/collections/[^/]+/?$", "linkedin-jobs.html"),
@@ -135,6 +136,34 @@ def demo_site() -> Iterator[tuple[int, int]]:
             secure.shutdown()
 
 
+def copy_extension(ext: Path, map_hosts: bool = True, expose_panel: bool = False, fast_lists: bool = False,
+                   ext_source: Path | None = None) -> Path:
+    """The copy Chromium loads (see browser_with_extension for what differs from what ships). Returns `ext`."""
+    shutil.copytree(ext_source or EXTENSION_DIR, ext, ignore=shutil.ignore_patterns("demo", "tools", "__pycache__"))
+    if fast_lists:
+        with (ext / "job-lists.js").open("a", encoding="utf-8") as f:
+            f.write(FAST_PACING)
+    manifest = json.loads((ext / "manifest.json").read_text())
+    manifest["host_permissions"] = ["<all_urls>"]
+    if map_hosts:  # the demo list page is plain http: let the list scripts run on it too
+        for script in manifest["content_scripts"]:
+            script["matches"] += ["http://www.linkedin.com/*"]
+    if expose_panel:  # the videos dock the side panel in an iframe beside the page: let a page frame it
+        manifest["web_accessible_resources"] = [{"resources": ["*.html", "*.js", "*.css", "icons/*"],
+                                                 "matches": ["<all_urls>"]}]
+    (ext / "manifest.json").write_text(json.dumps(manifest))
+    return ext
+
+
+def extension_args(ext: Path, map_hosts: bool = True) -> list[str]:
+    """Chromium's flags to load the copy, and to send the boards' addresses to the demo site."""
+    args = [f"--disable-extensions-except={ext}", f"--load-extension={ext}"]
+    if map_hosts:
+        rules = ", ".join(f"MAP {h} 127.0.0.1" for h in HOSTS)
+        args += [f"--host-resolver-rules={rules}", "--ignore-certificate-errors"]
+    return args
+
+
 @contextmanager
 def browser_with_extension(playwright, headless: bool = True, map_hosts: bool = True, expose_panel: bool = False,
                            fast_lists: bool = False, ext_source: Path | None = None,
@@ -148,24 +177,9 @@ def browser_with_extension(playwright, headless: bool = True, map_hosts: bool = 
     skims) so a test of reading a list takes a moment; the shipped file is untouched.
     """
     with tempfile.TemporaryDirectory() as tmp:
-        ext = Path(tmp) / "jobwatch-extension"
-        shutil.copytree(ext_source or EXTENSION_DIR, ext, ignore=shutil.ignore_patterns("demo", "tools", "__pycache__"))
-        if fast_lists:
-            with (ext / "job-lists.js").open("a", encoding="utf-8") as f:
-                f.write(FAST_PACING)
-        manifest = json.loads((ext / "manifest.json").read_text())
-        manifest["host_permissions"] = ["<all_urls>"]
-        if map_hosts:  # the demo list page is plain http: let the list scripts run on it too
-            for script in manifest["content_scripts"]:
-                script["matches"] += ["http://www.linkedin.com/*"]
-        if expose_panel:  # the videos dock the side panel in an iframe beside the page: let a page frame it
-            manifest["web_accessible_resources"] = [{"resources": ["*.html", "*.js", "*.css", "icons/*"],
-                                                     "matches": ["<all_urls>"]}]
-        (ext / "manifest.json").write_text(json.dumps(manifest))
-        args = [f"--disable-extensions-except={ext}", f"--load-extension={ext}"]
-        if map_hosts:
-            rules = ", ".join(f"MAP {h} 127.0.0.1" for h in HOSTS)
-            args += [f"--host-resolver-rules={rules}", "--ignore-certificate-errors"]
+        ext = copy_extension(Path(tmp) / "jobwatch-extension", map_hosts=map_hosts, expose_panel=expose_panel,
+                             fast_lists=fast_lists, ext_source=ext_source)
+        args = extension_args(ext, map_hosts)
         try:
             context = playwright.chromium.launch_persistent_context(
                 str(Path(tmp) / "profile"), channel="chromium", headless=headless, args=args, **context_options)

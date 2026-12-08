@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Platform Engineer @ Initech</title>
+<!-- The on-form suggestions video and store pictures (tools/suggest_video.py, tools/store_assets.py): an Ashby-style
+     application with sure answers, three questions jobwatch suggests an answer for (an essay, a choice the resume
+     shows, the pay), and one only the applicant can answer. Made-up company, place and figures. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; color: #1d2433; background: #f5f6fa; }
+  .top { background: #fff; border-bottom: 1px solid #e3e6ef; padding: 14px 32px; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #0f766e, #14b8a6); color: #fff;
+          font-weight: 800; display: grid; place-items: center; }
+  .top b { font-size: 18px; }
+  main { max-width: 680px; margin: 28px auto 60px; padding: 0 24px; }
+  h1 { margin: 0; font-size: 30px; letter-spacing: -0.01em; }
+  .meta { color: #5b6478; margin: 4px 0 22px; }
+  .meta span { display: inline-block; background: #e6f4f1; color: #0f5f58; border-radius: 999px; padding: 1px 10px; margin-right: 6px;
+               font-size: 14px; font-weight: 600; }
+  form { background: #fff; border: 1px solid #e3e6ef; border-radius: 14px; padding: 8px 26px 26px; }
+  .ashby-application-form-field-entry, fieldset { margin: 18px 0; border: 0; padding: 0; }
+  .ashby-application-form-question-title { font-weight: 600; display: block; margin-bottom: 6px; }
+  input[type=text], input[type=email], input[type=tel], textarea { width: 100%; padding: 9px 11px; font: inherit;
+         border: 1px solid #c9cfdc; border-radius: 8px; background: #fff; }
+  textarea { resize: vertical; }
+  ._yesno_ button { font: inherit; padding: 7px 22px; margin-right: 8px; border: 1px solid #c9cfdc; border-radius: 8px; background: #fff; cursor: pointer; }
+  ._yesno_ button._active_ { background: #0f766e; border-color: #0f766e; color: #fff; }
+  fieldset div { margin: 4px 0; }
+  .drop-zone { border: 1px dashed #b5bccb; border-radius: 8px; padding: 10px 12px; color: #5b6478; }
+  .drop-zone input { display: block; margin-bottom: 4px; }
+  .ashby-application-form-submit-button { margin-top: 10px; font: 600 17px/1 inherit; font-family: inherit; color: #fff; background: #0f766e;
+         border: 0; border-radius: 10px; padding: 14px 28px; cursor: pointer; }
+  .field-error { color: #b00020; }
+  .confirmation { background: #fff; border: 1px solid #b7e4d8; border-radius: 14px; padding: 40px 28px; text-align: center; font-size: 20px; }
+  .confirmation b { display: block; font-size: 26px; color: #0f5f58; margin-bottom: 6px; }
+  body:has(.confirmation:not([hidden])) form { display: none; }
+</style>
+</head>
+<body>
+<div class="top"><div class="logo">I</div><b>Initech</b></div>
+<main>
+<h1>Platform Engineer</h1>
+<div class="meta"><span>Boulder, CO or Remote</span><span>$150K to $190K a year</span></div>
+<form action="#" novalidate>
+  <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="_systemfield_name">Name</label>
+    <input type="text" id="_systemfield_name" name="_systemfield_name" required data-controlled></div>
+  <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="_systemfield_email">Email</label>
+    <input type="email" id="_systemfield_email" name="_systemfield_email" required data-controlled></div>
+  <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="phone">Phone</label>
+    <input type="tel" id="phone" name="phone"></div>
+  <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="_systemfield_resume">Resume</label>
+    <div class="drop-zone"><input type="file" id="_systemfield_resume" name="_systemfield_resume"><span class="file-name">Drop a file here</span></div></div>
+  <div class="ashby-application-form-field-entry"><div class="ashby-application-form-question-title">Are you legally authorized to work in the United States?</div>
+    <div class="_yesno_" data-name="auth"><button aria-pressed="false">Yes</button><button aria-pressed="false">No</button></div></div>
+  <div class="ashby-application-form-field-entry"><div class="ashby-application-form-question-title">Will you now or in the future require sponsorship?</div>
+    <div class="_yesno_" data-name="sponsor"><button aria-pressed="false">Yes</button><button aria-pressed="false">No</button></div></div>
+  <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="sal">Desired salary</label>
+    <input type="text" id="sal" name="sal"></div>
+  <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="why">Why Initech?</label>
+    <textarea id="why" name="why" rows="5"></textarea></div>
+  <fieldset class="_fieldEntry_ ashby-application-form-input-checkbox-group"><label class="ashby-application-form-question-title" for="ops">Which have you run? Select all that apply.</label>
+    <div><input type="checkbox" id="ops0" name="Build, test, or release pipelines."><label for="ops0">Build, test, or release pipelines.</label></div>
+    <div><input type="checkbox" id="ops1" name="On-call rotations."><label for="ops1">On-call rotations.</label></div>
+    <div><input type="checkbox" id="ops2" name="None of these."><label for="ops2">None of these.</label></div></fieldset>
+  <fieldset class="_fieldEntry_ ashby-application-form-input-radio-group"><label class="ashby-application-form-question-title">Which way of working suits you best?</label>
+    <div><input type="radio" id="way0" name="way" value="Remote"><label for="way0">Remote</label></div>
+    <div><input type="radio" id="way1" name="way" value="Hybrid"><label for="way1">Hybrid</label></div>
+    <div><input type="radio" id="way2" name="way" value="On-site"><label for="way2">On-site</label></div></fieldset>
+  <div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title _required_">Have you worked with Initech's flux capacitors?</label>
+    <div class="_yesno_" data-name="flux"><button aria-pressed="false">Yes</button><button aria-pressed="false">No</button></div></div>
+  <button type="submit" class="ashby-application-form-submit-button">Submit Application</button>
+</form>
+<div class="confirmation" hidden><b>Application sent</b>Thanks for applying to Initech. We'll be in touch.</div>
+</main>
+<script src="/fixture.js"></script>
+</body>
+</html>

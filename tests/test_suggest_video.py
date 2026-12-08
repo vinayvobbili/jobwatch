@@ -1,0 +1,35 @@
+"""The on-form suggestions video's tools (chrome-extension/tools/suggest_video.py, real_chrome.py): no browser here."""
+
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+EXT = Path(__file__).resolve().parent.parent / "chrome-extension"
+sys.path.insert(0, str(EXT / "tools"))
+real_chrome = pytest.importorskip("real_chrome")
+suggest_video = pytest.importorskip("suggest_video")
+
+
+def test_slides_write_figures_and_the_voice_says_them():
+    for key, text in suggest_video.NARRATION.items():
+        assert not re.search(r"[$\d]", text), key  # spoken forms only: "one hundred fifty thousand dollars"
+    assert "$150K to $190K" in suggest_video.PAY_WHY
+    page = suggest_video.make_pip.PAGE.read_text(encoding="utf-8")
+    for slide in suggest_video.SLIDES.values():
+        assert f"\n  {slide.pose}: {{" in page, slide.pose  # a pose Pip has
+        assert "thousand" not in slide.headline + slide.line
+
+
+@pytest.mark.smoke
+def test_without_screen_rec_nothing_is_filmed(monkeypatch, tmp_path):
+    monkeypatch.setattr(suggest_video.shutil, "which", lambda name: None)
+    with pytest.raises(suggest_video.NoScreenRecording):
+        with suggest_video.screen_recording({"left": 0, "top": 0, "width": 10, "height": 10}, tmp_path / "raw.mp4"):
+            pass
+
+
+def test_the_window_zoom_is_stored_as_chromes_zoom_level():
+    assert real_chrome.zoom_level(1.2) == pytest.approx(1.0)
+    assert real_chrome.preferences(500, 1.0)["side_panel"]["side_panel_width"] == 500

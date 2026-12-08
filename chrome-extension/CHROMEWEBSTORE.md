@@ -105,9 +105,9 @@ English
 | Asset | Dimensions | Status | Filename |
 |-------|-----------|--------|----------|
 | Store Icon | 128×128 PNG | ✅ Ready | `dist/store/icon128.png` |
-| Screenshot 1 | 1280×800 | ✅ Ready | `dist/store/screenshot-1-review.png` |
-| Screenshot 2 | 1280×800 | ✅ Ready | `dist/store/screenshot-2-filled.png` |
-| Screenshot 3 | 1280×800 | ✅ Ready | `dist/store/screenshot-3-draft.png` |
+| Screenshot 1 (on-form suggestions) | 1280×800 | ✅ Ready | `dist/store/screenshot-1-on-form.png` |
+| Screenshot 2 (a tag's why) | 1280×800 | ✅ Ready | `dist/store/screenshot-2-why.png` |
+| Screenshot 3 (Looks right / Undo) | 1280×800 | ✅ Ready | `dist/store/screenshot-3-check.png` |
 | Screenshot 4 | 1280×800 | ✅ Ready | `dist/store/screenshot-4-pairing.png` |
 | Screenshot 5 (0.10.0) | 1280×800 | ✅ Ready | `dist/store/screenshot-5-list-import.png` |
 | Screenshot 6 (0.10.0) | 1280×800 | ✅ Ready | `dist/store/screenshot-6-imported.png` |
@@ -115,6 +115,17 @@ English
 | Marquee Promo Tile (optional, shown only if the store features the item) | 1400×560 | ✅ Ready | `dist/store/promo-marquee.png` |
 
 YouTube promo: https://youtu.be/cILjM1IF4ZQ
+
+On-form suggestions video (new, 2026-12-07; not uploaded): `dist/store/jobwatch-on-form-suggestions.mp4`, about 80 s,
+1920×1200, filmed from a real Chrome window with the unpacked extension and its real side panel on the made-up demo form
+(`demo/suggest.html`: Jordan Rivera, Initech, a posted $150K to $190K). Make it with
+`chrome-extension/tools/record-suggestions-video` when nobody is using the Mac (it opens a visible window and films the
+screen; about 2 minutes of filming, then rendering). `python chrome-extension/tools/suggest_video.py rehearse` plays the
+same story headless and writes a preview from stills. A candidate for the listing's YouTube promo once uploaded.
+
+Screenshots 1 to 3 regenerated 2026-12-07 for the unreleased on-form suggestions: taken from a real Chrome with the real
+side panel opened by its toolbar button (`tools/real_chrome.py`), on the same demo form. They show features not yet in the
+version under review: upload them with the version that ships the suggestions, not before.
 
 Absolute paths: `/Users/vinayvobbili/PycharmProjects/jobwatch/dist/store/` (the files above). Regenerated
 2026-12-04 from 0.14.4: Pip, jobwatch's mascot, is the store icon, sits in each screenshot's caption band and on both
@@ -127,9 +138,12 @@ check them at 16px with `tools/icon_sheet.py`.
 
 ### Screenshot Notes
 
-1. The review: each field with its source badge, before anything is written.
-2. The same form after Fill.
-3. A drafted answer, waiting under Check these until the user presses Use.
+1. After Fill: the sure answers in the form, and jobwatch's suggestions (pay, an essay, two choices) in it too, each
+   outlined and tagged "jobwatch suggested: check" beside its field; the slim panel's one line ("N filled, N suggested
+   to check, N need you") on the right.
+2. Hovering the pay figure's tag: "The posting's range is $150K to $190K, so I chose the midpoint, $170K, which is
+   within your target." (made-up figures).
+3. Looks right and Undo on the tags; the panel's Details with each row's reason, the pay floor named only there.
 4. The pairing step on the options page (server address and token).
 5. (0.10.0) A LinkedIn list of made-up jobs (Initech, Globex, Umbrella), with Read the jobs on this list, the pages
    setting, the passive-mode checkbox and "Read the 8 jobs seen while browsing".

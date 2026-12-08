@@ -2,13 +2,14 @@
 
     python chrome-extension/tools/store_assets.py          # -> dist/store/
 
-Runs the demo stack (see harness.py): the fake jobwatch with its made-up details, the demo Greenhouse form served
-under the board's address, and Chromium with the extension loaded. It captures what a person sees and composes the
-images the store asks for:
+Screenshots 1 to 3 come from a real Chrome with the real side panel, opened by its toolbar button (real_chrome.py), on
+the suggestions demo form (demo/suggest.html). The rest run the demo stack (see harness.py): the fake jobwatch with its
+made-up details, the demo forms served under the boards' addresses, and Chromium with the extension loaded. It
+captures what a person sees and composes the images the store asks for:
 
-    screenshot-1-review.png    1280x800   the review rows after "Fill this application", form on the left
-    screenshot-2-filled.png    1280x800   the form after "Fill"
-    screenshot-3-draft.png     1280x800   a drafted answer, waiting for Use
+    screenshot-1-on-form.png   1280x800   sure answers and suggestions in the form, tagged to check; the slim panel
+    screenshot-2-why.png       1280x800   a tag's why on hover: the pay figure against the posted range and the target
+    screenshot-3-check.png     1280x800   Looks right / Undo on the form, the reasons under the panel's Details
     screenshot-4-pairing.png   1280x800   the options page, where the extension is paired
     screenshot-5-list-import.png 1280x800  a LinkedIn list of jobs, with the import button and passive mode
     screenshot-6-imported.png  1280x800   what the import did: coverage per site
@@ -169,66 +170,86 @@ def build(out_dir: Path, headless: bool = True, playwright=None) -> list:
         return _capture(playwright, out_dir, headless)
 
 
+def suggestion_shots(pw, tmp: Path, out_dir: Path, headless: bool) -> tuple[list, Path]:
+    """Screenshots 1 to 3, from a real Chrome with the real side panel (real_chrome.py) on the suggestions demo form:
+    the answers and their tags on the form, a tag's why on hover, and Looks right / Undo beside the panel's reasons.
+    Returns them and the panel's top, for the marquee."""
+    import real_chrome
+    import suggest_video as sv
+
+    written = []
+    # taller than the stage: the window's own toolbar takes about 100 px, and both pages must still fill BODY_H
+    with real_chrome.open_window(pw, headless=headless, window=(SCREEN[0], BODY_H + 200), panel_width=PANEL_W,
+                                 zoom=1.0) as win:
+        sv.prepare(win)
+        form = win.context.pages[0]
+        form.emulate_media(color_scheme="light")
+        form.goto(win.url(*sv.FORM_PATH))
+        panel = win.press_toolbar_button(form)
+        panel.emulate_media(color_scheme="light")
+        panel.wait_for_selector("#scan")
+        sv.fill_and_suggest(win, form, panel, lambda page, sel: page.locator(sel).first.click())
+
+        panel.evaluate("() => document.getElementById('toast')?.remove()")  # Fill's note, over the rows
+
+        def shot(page, name):
+            """The page, fitted to its side of the stage: the form FORM_W wide, the panel PANEL_W (Chrome draws the
+            real panel at its own width and scale)."""
+            from PIL import Image
+
+            page.wait_for_timeout(1500)  # rows rise in, tags settle beside their fields
+            page.screenshot(path=str(tmp / name))
+            width = PANEL_W if page is panel else FORM_W
+            with Image.open(tmp / name) as im:
+                if page is panel:
+                    im = im.resize((width, round(im.height * width / im.width)))
+                im.crop((0, 0, width, BODY_H)).save(tmp / name)
+            return tmp / name
+
+        # 1. sure answers filled, suggestions in the form and tagged; the panel's one line on top
+        scroll_to(form, "label", "Desired salary")
+        top = shot(panel, "panel-top.png")
+        written.append(compose(
+            win.context, "Answers go right into the application",
+            "Sure answers are filled. Suggestions go in too, each tagged on the form for you to check.",
+            [shot(form, "form-1.png"), top], out_dir / "screenshot-1-on-form.png"))
+
+        # 2. the pay figure's reason, on hover over its tag
+        pay = sv.tag(win, form, "midpoint")
+        form.mouse.move(pay["left"] + 30, (pay["top"] + pay["bottom"]) / 2)
+        written.append(compose(
+            win.context, "Hover a tag to see why",
+            "The pay figure weighs the posting's range against your target. You keep it, change it or undo it.",
+            [shot(form, "form-2.png"), shot(panel, "panel-2.png")], out_dir / "screenshot-2-why.png"))
+
+        # 3. Looks right and Undo on the form; every row's reason under Details in the panel
+        form.mouse.move(5, 5)
+        scroll_to(form, "label", "Why Initech")
+        panel.evaluate("() => document.querySelectorAll('#details, details.tier').forEach((d) => { d.open = true; })")
+        scroll_to(panel, ".row", "Desired salary")
+        written.append(compose(
+            win.context, "Looks right, or Undo",
+            "Check each suggestion where it sits. Your pay floor is named only here, never on the employer's page.",
+            [shot(form, "form-3.png"), shot(panel, "panel-3.png")], out_dir / "screenshot-3-check.png"))
+    return written, top
+
+
 def _capture(pw, out_dir: Path, headless: bool) -> list:
     out_dir.mkdir(parents=True, exist_ok=True)
-    written = []
-    with tempfile.TemporaryDirectory() as tmp, harness.demo_stack(pw, headless) as stack:
+    with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
+        written, top = suggestion_shots(pw, tmp, out_dir, headless)  # top: the marquee's panel, at the end
+        return _capture_rest(pw, tmp, out_dir, headless, written, top)
+
+
+def _capture_rest(pw, tmp: Path, out_dir: Path, headless: bool, written: list, top: Path) -> list:
+    with harness.demo_stack(pw, headless) as stack:
         ctx = stack.context
-        url = stack.url("job-boards.greenhouse.io", "/initech/jobs/4001")
-        form = ctx.new_page()
-        form.emulate_media(color_scheme="light")
-        form.set_viewport_size({"width": FORM_W, "height": BODY_H})
-        form.goto(url)
-        panel = harness.side_panel(stack, url)
-        panel.emulate_media(color_scheme="light")
-        panel.set_viewport_size({"width": PANEL_W, "height": BODY_H})
-        panel.click("#scan")
-        panel.wait_for_selector(".row", state="attached", timeout=20000)
-        panel.evaluate("document.getElementById('details').open = true")  # the rows sit behind Details
 
         def shot(page, name):
             page.wait_for_timeout(500)  # rows rise in; let them settle
             page.screenshot(path=str(tmp / name))
             return tmp / name
-
-        # 1. the review rows, with the form's matching fields beside them. The marquee wants the panel's top.
-        top = shot(panel, "panel-top.png")
-        panel.evaluate("document.body.style.zoom = 0.8")  # Chrome's 80% zoom, so every kind of row fits
-        scroll_to(panel, ".row", "Website")
-        scroll_to(form, "label", "Website")
-        written.append(compose(
-            ctx, "Sure answers ready, shaky ones set apart",
-            "Your details and answers from earlier applications, each marked with where it came from.",
-            [shot(form, "form-1.png"), shot(panel, "panel-1.png")], out_dir / "screenshot-1-review.png"))
-
-        # 2. after Fill: the form is filled, nothing is submitted
-        panel.evaluate("document.body.style.zoom = 1")
-        panel.locator("#fill").click()
-        panel.wait_for_selector("#toast", timeout=20000)
-        form.evaluate("window.scrollTo(0, 0)")
-        scroll_to(panel, ".rcard", "Resume/CV")
-        written.append(compose(
-            ctx, "One press fills every sure answer",
-            "Real events, so Greenhouse, Lever and Ashby see them. It never clicks Submit: that is yours to press.",
-            [shot(form, "form-2.png"), shot(panel, "panel-2.png")], out_dir / "screenshot-2-filled.png"))
-
-        # 3. a free-text question drafted for this job (made-up text that reads like a real draft), in the form, marked
-        # the question sits under Need you (an earlier essay is shown to start from, never pasted)
-        panel.evaluate("document.querySelectorAll('#details, #g-need').forEach((d) => { d.open = true; })")
-        stack.server.draft_answer = (
-            "Initech's platform team owns the paved road every product team ships on, and that is the work I like "
-            "most. At Globex I moved 40 services onto one deploy pipeline and cut release time from a day to an "
-            "hour, mostly by deleting steps nobody could explain.\n\nI'd bring the same habit here: measure where "
-            "engineers wait, then remove the wait.")
-        panel.locator(".row").filter(has_text="Why do you want").get_by_text("Draft with jobwatch").click()
-        panel.wait_for_selector(".badge.draft")
-        scroll_to(form, "label", "Why do you want")
-        scroll_to(panel, ".row", "Why do you want")
-        written.append(compose(
-            ctx, "Drafts the questions you have not answered before",
-            "Written by your own jobwatch from your resume and the posting, put in the form, marked to check.",
-            [shot(form, "form-3.png"), shot(panel, "panel-3.png")], out_dir / "screenshot-3-draft.png"))
 
         # 4. the options page: paired with the local jobwatch
         options = stack.extension_page("options.html")

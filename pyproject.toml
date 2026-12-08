@@ -37,8 +37,9 @@ local = ["shortlist-ai>=0.3.1"]
 # the MCP server comes with jobwatch now; the extra stays, empty, so `jobwatch[mcp]` installs keep working and the
 # docs' commands work on releases before and after the change
 mcp = []
-# the extension demo video needs slidecast 0.5.1 (Music(style=)) and checks its frames with Pillow
-video = ["slidecast[mlx]>=0.5.1", "pillow>=10.1"]
+# the extension demo video needs slidecast 0.5.1 (Music(style=)) and checks its frames with Pillow; websockets drives
+# Chrome's real side panel over the DevTools protocol (Playwright doesn't attach to it)
+video = ["slidecast[mlx]>=0.5.1", "pillow>=10.1", "websockets>=13"]
 lca = ["openpyxl>=3.1"]
 dev = ["pytest>=8", "pytest-xdist>=3.5", "ruff>=0.14", "openpyxl>=3.1", "playwright>=1.49", "time-machine>=2.14"]
 # dev: xdist runs the suite in parallel (scripts/check, CI); playwright is the page's browser tests; time-machine

@@ -1472,7 +1472,9 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag:hover .po
   const tags = () => [...marks.values()].map((m) => {
     const r = m.tag.getBoundingClientRect();
     return { id: m.id, top: r.top, bottom: r.bottom, left: r.left, right: r.right, why: m.pop.textContent, compact: m.tag.classList.contains('compact'),
-      buttons: [...m.tag.querySelectorAll('button')].map((b) => b.textContent), style: getComputedStyle(m.root.querySelector('style')).display };
+      buttons: [...m.tag.querySelectorAll('button')].map((b) => b.textContent), style: getComputedStyle(m.root.querySelector('style')).display,
+      // where each button is drawn, for the videos' pointer (a hidden one has no box)
+      boxes: Object.fromEntries([...m.tag.querySelectorAll('button')].map((b) => { const q = b.getBoundingClientRect(); return [b.textContent, q.width ? { x: q.left, y: q.top, width: q.width, height: q.height } : null]; })) };
   });
   const pressTag = (label, nth = 0) => {
     const b = [...marks.values()].flatMap((m) => [...m.tag.querySelectorAll('button')]).filter((x) => x.textContent === label)[nth];

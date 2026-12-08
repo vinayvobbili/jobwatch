@@ -1,0 +1,25 @@
+#!/bin/sh
+# The on-form suggestions video, unattended: film the real Chrome window, then assemble the narrated video.
+#
+#     chrome-extension/tools/record-suggestions-video          # -> dist/store/jobwatch-on-form-suggestions.mp4
+#
+# Run it only when nobody is using the Mac: a Chrome window opens at the screen's top left, the pointer moves by
+# itself for about 2 minutes, and that part of the screen is filmed (toolbelt's screen-rec). Leave the Mac unlocked;
+# the display is kept awake while it runs. Nothing plays aloud and nothing is uploaded.
+#
+# The filming waits its turn behind toolbelt's `serial screen` line (the attestq video uses it too), so two such
+# commands run one after the other; the rendering goes behind `serial heavy`. Exits 3 when this app may not record
+# the screen (checked without a prompt: System Settings > Privacy & Security > Screen Recording).
+set -eu
+cd "$(dirname "$0")/../.."
+PY=${PYTHON:-.venv/bin/python}
+WORK=${WORK:-dist/suggest-video}
+
+if ! screen-rec check; then
+  echo "Not recorded: this app may not record the screen. Nothing was opened." >&2
+  exit 3
+fi
+caffeinate -dims -w $$ &
+rm -f "$WORK/raw.mp4" "$WORK/marks.json"
+serial screen -- "$PY" chrome-extension/tools/suggest_video.py record --work "$WORK"
+serial heavy -- "$PY" chrome-extension/tools/suggest_video.py assemble --work "$WORK" "$@"
