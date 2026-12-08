@@ -1009,19 +1009,20 @@
     return box || els[0];
   }
 
-  // max-content: one line where it fits. Compact (no room beside the field): only its words, in the field's corner;
-  // its buttons and the why open on hover or focus. --s is the text size chosen in Settings (1, 1.15 or 1.3). Nothing in
+  // max-content: one line where it fits. Compact (no room beside the field): only its words, on the field's border;
+  // its buttons and the why open on hover or focus. Mini (no room for those either): just "check". --s is the text size chosen in Settings (1, 1.15 or 1.3). Nothing in
   // it can be selected: the page reads a selection's text (getSelection), closed root or not.
   const MARK_CSS = `:host{all:initial}.tag{--s:1;position:absolute;z-index:2147483646;display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;user-select:none;-webkit-user-select:none;
 width:max-content;box-sizing:border-box;font:600 calc(12px*var(--s))/1.25 system-ui,-apple-system,sans-serif;color:#fff;
 background:linear-gradient(135deg,#7c5cff,#ff5ca8);padding:3px 4px 3px 8px;border-radius:12px;box-shadow:0 2px 8px rgba(60,30,120,.35);
 pointer-events:auto;outline:none}.acts{display:flex;flex-wrap:wrap;gap:4px}.tag.compact .acts{display:none}
-.tag.compact:hover .acts,.tag.compact:focus-within .acts{display:flex}
+.tag.compact:hover .acts,.tag.compact:focus-within .acts{display:flex}.tag.compact.measure .acts{display:none}
+.tag.compact{padding:2px 7px}.tag.mini:not(:hover):not(:focus-within) .long,.tag.mini.measure .long{display:none}
 button{all:unset;cursor:pointer;font:600 calc(12px*var(--s))/1 system-ui,-apple-system,sans-serif;color:#3b2a7a;background:#fff;
 white-space:nowrap;border-radius:999px;padding:3px 8px}button:hover{background:#f1ecff}button:focus-visible{outline:2px solid #fff;outline-offset:1px}
 .pop{display:none;position:absolute;top:calc(100% + 6px);right:0;width:max-content;max-width:min(360px,90vw);white-space:normal;
 background:#fff;color:#1f1640;font:500 calc(13.5px*var(--s))/1.45 system-ui,-apple-system,sans-serif;padding:8px 11px;border-radius:10px;
-border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag:hover .pop,.tag:focus-within .pop{display:block}`;
+border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{top:auto;bottom:calc(100% + 6px)}.tag:hover .pop,.tag:focus-within .pop{display:block}`;
 
   // Settings > Appearance > Text size, for the tags too
   const SCALE = { default: 1, large: 1.15, larger: 1.3 };
@@ -1039,29 +1040,98 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag:hover .po
     }
   } catch { /* not in the extension (a test page): the default size */ }
 
-  function placeTag(m) {
+  /** What a tag must not cover: the drawn text (labels, help, choices: as wide as its glyphs, not its block) and the
+   * controls of a field's form. */
+  function inTheWay(root) {
+    const rects = [];
+    const range = document.createRange();
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.nodeValue.trim() || /^(STYLE|SCRIPT|OPTION|TEXTAREA|NOSCRIPT)$/.test(n.parentElement.tagName)) continue;
+      range.selectNodeContents(n);
+      rects.push(...range.getClientRects());
+    }
+    for (const n of root.querySelectorAll('input, textarea, select, button, img, [role="combobox"], [role="radio"], [role="checkbox"], [contenteditable="true"]')) {
+      rects.push(n.getBoundingClientRect());
+    }
+    return rects.filter((r) => r.width >= SMALLEST && r.height >= SMALLEST);
+  }
+
+  const covered = (box, rects) => rects.reduce((sum, r) => sum + Math.max(0, Math.min(box.right, r.right) - Math.max(box.left, r.left))
+    * Math.max(0, Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top)), 0);
+
+  const LIP = 3; // px a tag may lap over a field's border
+
+  /** Put a field's tag where it covers nothing: beside the field, level with its top; else on its top border at the
+   * right (or further left), in a group's own empty corner, or on its bottom border; else the same with only "check".
+   * With no clear spot at all, "check" goes where it covers least. `rects` gains the tag, so the next one avoids it. */
+  function placeTag(m, rects) {
     const r = m.target.getBoundingClientRect();
     const tag = m.tag; // not the shadow root's first child: that is its <style>
     tag.style.display = r.width || r.height ? 'flex' : 'none';
-    // Beside the field, level with its top, so it can only be read as that field's (never straddling the gap to the
-    // one above or below); with no room on the right, compact in the field's own bottom-right corner.
-    tag.style.maxWidth = '';
-    tag.classList.remove('compact');
-    const room = document.documentElement.clientWidth - r.right - 8;
-    const beside = room >= tag.offsetWidth + 4;
-    if (!beside) {
-      tag.classList.add('compact');
-      tag.style.maxWidth = `${Math.max(40, r.width - 8)}px`;
+    if (!r.width && !r.height) return;
+    const width = document.documentElement.clientWidth;
+    // a box's text is inside it; a group's box has empty room of its own, and its words are among `rects`
+    const own = m.els.length === 1 ? [{ left: r.left + LIP, top: r.top + LIP, right: r.right - LIP, bottom: r.bottom - LIP }] : [];
+    const itself = (q) => q.left === r.left && q.top === r.top && q.width === r.width && q.height === r.height;
+    const avoid = [...rects.filter((q) => !itself(q)), ...own]; // the field's whole box is in `rects`: only its inside counts
+    let best = null;
+    const attempt = (mode, w, h, x, y) => {
+      if (x < 0 || x + w > width || y + window.scrollY < 0) return false;
+      const over = covered({ left: x, top: y, right: x + w, bottom: y + h }, avoid);
+      if (!best || over < best.over) best = { mode, w, h, x, y, over };
+      return !over;
+    };
+    const shape = (mode) => {
+      tag.classList.toggle('compact', mode !== 'beside');
+      tag.classList.toggle('mini', mode === 'mini');
+      tag.style.maxWidth = mode === 'beside' ? '' : `${Math.max(40, r.width - 8)}px`;
+      return [tag.offsetWidth, tag.offsetHeight];
+    };
+    Object.assign(tag.style, { top: '0px', left: '0px', right: 'auto', bottom: 'auto' });
+    tag.classList.add('measure'); // its size at rest, even while the pointer is on it
+    const fits = ['beside', 'compact', 'mini'].some((mode) => {
+      const [w, h] = shape(mode);
+      if (attempt(mode, w, h, r.right + 8, r.top)) return true;
+      if (mode === 'beside') return false;
+      const xs = [0, 0.25, 0.5, 0.75].map((f) => r.right - w - f * Math.max(0, r.width - w));
+      return [r.top + LIP - h, r.top, r.bottom - LIP].some((y) => xs.some((x) => attempt(mode, w, h, x, y)));
+    });
+    if (!fits) { // packed all round: also try half over the top border
+      const [w, h] = shape('mini');
+      attempt('mini', w, h, r.right - w, r.top - h / 2);
     }
-    const top = beside ? r.top : Math.max(r.top + 2, r.bottom - tag.offsetHeight - 4);
-    tag.style.top = `${Math.max(0, top + window.scrollY)}px`;
-    tag.style.left = `${Math.max(0, (beside ? r.right + 8 : r.right - tag.offsetWidth - 4) + window.scrollX)}px`;
+    if (!best) best = { mode: 'mini', w: 0, h: 0, x: r.left, y: r.top }; // a field off the window's side
+    shape(best.mode);
+    tag.classList.remove('measure');
+    // Anchored by the edges nearest the field, so what opens on hover grows away from its text. Measured from the
+    // host, which a positioned <body> moves off the page's own corner.
+    const o = m.host.getBoundingClientRect();
+    const side = best.x >= r.right;
+    if (side && best.mode !== 'beside') tag.style.maxWidth = `${width - best.x - 4}px`; // opened, it wraps in the margin
+    const up = !side && best.y < r.top;
+    const fromRight = !side && best.x + best.w >= width / 2;
+    tag.style.left = fromRight ? 'auto' : `${best.x - o.left}px`;
+    tag.style.right = fromRight ? `${o.left - (best.x + best.w)}px` : 'auto';
+    tag.style.top = up ? 'auto' : `${best.y - o.top}px`;
+    tag.style.bottom = up ? `${o.top - (best.y + best.h)}px` : 'auto';
+    tag.classList.toggle('up', up && r.top > 180); // the why opens upward too, where the window has room for it
+    rects.push({ left: best.x, top: best.y, right: best.x + best.w, bottom: best.y + best.h });
   }
+
+  const placeMarks = () => {
+    const seen = new Map(); // one reading of each form, shared by its tags
+    for (const m of marks.values()) {
+      const root = m.target.closest('form') || document.body;
+      if (!seen.has(root)) seen.set(root, inTheWay(root));
+      placeTag(m, seen.get(root));
+    }
+  };
 
   let placing = 0;
   const placeAll = () => {
     if (placing) return;
-    placing = requestAnimationFrame(() => { placing = 0; for (const m of marks.values()) placeTag(m); });
+    placing = requestAnimationFrame(() => { placing = 0; placeMarks(); });
   };
 
   /** Take a mark off (the field keeps its value) and tell the panel why: 'edited', 'confirmed', 'undone' or 'gone'. */
@@ -1116,7 +1186,10 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag:hover .po
     tag.tabIndex = 0; // the keyboard opens its buttons and the why, as the pointer does
     tag.style.setProperty('--s', String(scale));
     const words = document.createElement('span');
-    words.textContent = 'jobwatch suggested: check';
+    const long = document.createElement('span');
+    long.className = 'long';
+    long.textContent = 'jobwatch suggested: ';
+    words.append(long, 'check');
     // the why, in a popover inside this closed root (not a title: slow to show, and tiny)
     const pop = document.createElement('div');
     pop.className = 'pop';
@@ -1148,7 +1221,8 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag:hover .po
     target.style.outlineOffset = '2px';
     marks.set(id, m);
     if (marks.size === 1) { window.addEventListener('scroll', placeAll, true); window.addEventListener('resize', placeAll); }
-    placeTag(m);
+    placeMarks();
+    placeAll(); // again once the page has settled (it may answer a fill by drawing more)
   }
 
   /** Bring a field into view and flash its outline, for the panel's jump links. */
