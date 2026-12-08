@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 
-from . import answers, claims, secretfields, stories
+from . import answers, claims, secretfields, stories, variants
 from .store import Store
 
 MOST = 3          # earlier answers that go with one question
@@ -39,11 +39,16 @@ def _alike(a: str, b: str) -> float:
 
 
 def _scrub(text: str, company: str, instead: str = "[the employer]") -> str:
-    """An earlier answer without the employer it was written for: `instead` where it named them."""
+    """An earlier answer without the employer it was written for: `instead` where it named them, by their name or by
+    it without a legal suffix ("Globex" for "Globex Corporation")."""
     name = " ".join(str(company or "").split())
     if len(name) < 2:
         return text
-    return re.sub(rf"(?i)\b{re.escape(name)}(?:'s)?\b", instead, text)
+    words = re.findall(r"[A-Za-z0-9&]+", name)
+    for short in [name, *(" ".join(w) for w in variants._without_suffixes(words))]:
+        if len(short) >= 2:
+            text = re.sub(rf"(?i)\b{re.escape(short)}(?:'s)?\b", instead, text)
+    return text
 
 
 def relevant(store: Store, question: str, bank: list[stories.Story] | None = None, skip_key: str = "",

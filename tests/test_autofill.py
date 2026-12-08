@@ -286,6 +286,22 @@ def test_an_essay_draft_never_carries_another_employers_name(app, monkeypatch):
     assert got["answer"] == "Like my on-call years at a previous employer, I would page with care."
 
 
+def test_another_employers_short_name_never_carries_over(app, monkeypatch):
+    # tracked as "Globex Corporation", written as plain "Globex" in the answer and the draft
+    seen = []
+
+    def reply(backend, system, messages, model="", max_tokens=0):
+        seen.append(system)
+        yield "Like my on-call years at Globex, I would page with care."
+
+    monkeypatch.setattr(chat, "check", lambda *a: None)
+    monkeypatch.setattr(chat, "reply", reply)
+    _earlier(app, "Globex Corporation", EARLIER[:1])
+    got = app.ext_draft({"url": FORM, "question": "Tell us about your on-call rotations."})
+    assert "Globex" not in seen[0]
+    assert got["answer"] == "Like my on-call years at a previous employer, I would page with care."
+
+
 def test_a_draft_never_holds_a_placeholder_and_gets_only_the_applicants_own_links(app, monkeypatch):
     seen = {}
 
