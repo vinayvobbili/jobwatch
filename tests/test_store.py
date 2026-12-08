@@ -118,6 +118,13 @@ def test_find_ignores_ending_inside_an_id(store):
     assert store.find("1234567")[0].company == "globex"
 
 
+def test_find_whole_key_in_another_case(store):
+    # LIKE ignores case, so the whole key in capitals reaches the ending check: it found the job before and must not
+    # raise IndexError now
+    store.sync("lever", "globex", [job("ab-12")])
+    assert store.find("LEVER:GLOBEX:AB-12")[0].id == "ab-12"
+
+
 def test_find_reports_ambiguity(store):
     store.sync("lever", "globex", [job("x-1")])
     store.sync("lever", "other", [Job(source="lever", company="other", id="x-1", title="T", url="u")])

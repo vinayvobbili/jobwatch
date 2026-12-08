@@ -1552,9 +1552,9 @@ class Store:
             rows = self.db.execute(f"{_ROW} WHERE key=(SELECT new FROM merged_keys WHERE old=?)", (key,)).fetchall()
         if not rows:
             # the ending must be a whole posting id: it starts right after a ":" or "/", so "567" never finds
-            # the job whose id is "1234567"
+            # the job whose id is "1234567"; LIKE ignores case, so the whole key in another case is found too
             rows = [r for r in self.db.execute(f"{_ROW} WHERE key LIKE ?", (f"%{key}",)).fetchall()
-                    if r["key"][-len(key) - 1] in ":/"]
+                    if len(r["key"]) == len(key) or r["key"][-len(key) - 1] in ":/"]
         by_company = not rows
         if by_company:
             rows = self._at_company(key)
