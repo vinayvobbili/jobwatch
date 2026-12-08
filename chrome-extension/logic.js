@@ -601,24 +601,40 @@
 
   // What a question may say about AI, in its label or help text (jobwatch's aimed.py keeps the same lists):
   // 'trap' words for a model, not a person; 'noai' don't use AI; 'own' use your own words (cues only, never a draft).
-  const OWN_WORDS = new RegExp('\\b(in (your|their) own words|your own (words|writing|voice)|(write|answer|complete) (it|this|these|them|' +
-    'your answers?|the answers?) (yourself|by yourself|personally)|written (by you|yourself|personally)|' +
-    '(generic|copy pasted|copy and pasted|copied|templated|canned) (or [a-z ]{1,30} )?(answers?|responses?)|copy pasted)\\b');
+  // A rule for this answer, not a question about writing ("a blog post written by you", "a sample of your own writing",
+  // "How do you avoid generic responses?"). Read one sentence at a time (`sentences`).
+  const CANNED = '(?:generic|copy pasted|copy and pasted|copied|templated|canned) (?:or [a-z ]{1,30} )?(?:answers?|responses?)';
+  const OWN_WORDS = new RegExp('\\b(?:in (?:your|their) own words|(?<!\\bof )your own (?:words|writing|voice)|(?:write|answer|complete) ' +
+    '(?:it|this|these|them|your answers?|the answers?) (?:yourself|by yourself|personally)|(?:^|\\bbe )written (?:by you|yourself|personally)|' +
+    `(?:^(?:please )?(?:avoid |no )?|\\bno )${CANNED}|${CANNED} (?:will|wont|are|arent|get|may|might|cannot|is)|` +
+    '(?:look|looks|appear|appears|seem|seems|be|is|are) copy pasted)\\b');
+
+  /** Each sentence of the texts, normalized (jobwatch's aimed._sentences). */
+  function sentences(...texts) {
+    return texts.flatMap((t) => String(t || '').split(/[.!?;:\n]+/).map(normalize)).filter(Boolean);
+  }
 
   function asksOwnWords(question, help) {
-    return OWN_WORDS.test(normalize(`${question || ''} ${help || ''}`));
+    return sentences(question, help).some((s) => OWN_WORDS.test(s));
   }
 
   const SOME_AI = '(?:any )?(?:ai tools?|ai|chat ?gpt|llms?|gen ai|genai|generative ai)\\b';
+  // "Do not use AI" is an order only at a sentence's start or after a word that leads into one: "Many engineers never
+  // use AI tools" and "We will never use AI on your application" are not.
+  const LEAD = '(?:^|\\b(?:please|kindly|and|but|so|then|also|note|important|reminder|questions?|answers?|answering|essays?|' +
+    'sections?|form|application|responses?|here|below|above) )';
   const NO_AI = new RegExp([
-    '\\b(?:please (?:do not|dont|never|refrain from|avoid)|(?:you|applicants|candidates) (?:must|may|should|can) not|cannot) ' +
-      `(?:use |using |rely on |relying on )${SOME_AI}`,
-    `(?<!\\byou )(?<!\\bwe )(?<!\\bi )(?<!\\bthey )(?<!\\bwould )(?<!\\bshould )(?<!\\bto )\\b(?:do not|dont|never) use ${SOME_AI}`,
+    '\\b(?:please (?:do not|dont|never|refrain from|avoid)|(?:you|applicants|candidates) (?:must|may|should|can) not|' +
+      `(?:you|applicants|candidates) cannot) (?:use |using |rely on |relying on )${SOME_AI}`,
+    `${LEAD}(?:do not|dont|never) use ${SOME_AI}`,
     '\\bno (?:use of )?(?:ai|chat ?gpt|llms?)(?: generated| written| assisted)? (?:answers?|responses?|applications?|submissions?|' +
       'cover letters?|please|assistance|allowed)\\b',
-    '\\b(?:answer|write|respond to|complete) (?:this|these|the following|your \\w+)(?: \\w+){0,2} without ' +
-      `(?:using |the (?:use|help|assistance) of |help from )?${SOME_AI}`,
-    '\\b(?:ai tools?|ai assistance|ai|chat ?gpt|llms?) (?:is|are) (?:not (?:allowed|permitted|accepted)|prohibited)\\b',
+    // an order about this form, not "How would you complete this migration without AI tools?"
+    '(?<!\\bwould you )(?<!\\bcould you )(?<!\\bcan you )(?<!\\bhow do you )\\b(?:answer|write|respond to|complete) ' +
+      '(?:this|these|the following|your \\w+)(?: (?:questions?|answers?|responses?|sections?|forms?|applications?|' +
+      `essays?|prompts?|assessments?|exercises?))? without (?:using |the (?:use|help|assistance) of |help from )?${SOME_AI}`,
+    '(?<!\\bwhere )(?<!\\bwhen )(?<!\\bif )(?<!\\bwhether )(?<!\\bunless )(?<!\\bthat )' +
+      '\\b(?:ai tools?|ai assistance|ai|chat ?gpt|llms?) (?:is|are) (?:not (?:allowed|permitted|accepted)|prohibited)\\b',
     '\\bai (?:generated|written|assisted) (?:answers?|responses?|applications?|submissions?|content|cover letters?)' +
       '(?: \\w+){0,3} (?:rejected|disqualified|discarded|not (?:be )?(?:accepted|considered|read|reviewed|allowed|permitted))\\b',
     '\\b(?:answers?|responses?|applications?|this|it) (?:should|must|may|can) not be (?:generated|written) (?:by|with|using) ' +
@@ -628,15 +644,15 @@
   /** 'trap', 'noai', 'own' or '': the stricter wins (nothing at all for the first two, cues only for 'own'). */
   function aiRule(question, help, options) {
     if (speaksToModel(question, help, options)) return 'trap';
-    const text = normalize(`${question || ''} ${help || ''}`);
-    return NO_AI.test(text) ? 'noai' : OWN_WORDS.test(text) ? 'own' : '';
+    const said = sentences(question, help);
+    return said.some((s) => NO_AI.test(s)) ? 'noai' : said.some((s) => OWN_WORDS.test(s)) ? 'own' : '';
   }
 
   /** Whether the page's own text forbids AI for the whole application: a line about the application or its answers,
    * not one under a single question (`tied`: each field's question and help) and not about interviews. */
   function formNoAi(text, tied) {
     const near = (tied || []).map(normalize);
-    return String(text || '').split(/[.!?\n]+/).map(normalize).some((s) => NO_AI.test(s) &&
+    return sentences(text).some((s) => NO_AI.test(s) &&
       /\b(application|applications|applying|applicants?|candidates?|answers?|responses?|cover letters?|submissions?|this form)\b/.test(s) &&
       !/\binterview/.test(s) && !near.some((t) => t.includes(s)));
   }
@@ -650,8 +666,15 @@
   const A_JOB = '(?:(?: agent| assistant| model| system)?s? (?:engineer\\w*|developer|research\\w*|scientist|specialist|expert|' +
     'enthusiast|professional|practitioner|architect|lead|leader|manager|consultant|founder|builder|user|native|first|powered|' +
     'driven|focused|savvy|curious|company|startup|team|product|program|project|strategist|analyst|designer|writer|trainer|tutor|' +
-    'advocate|nerd|safety|ml|infra\\w*|platform|solutions?|security|data|software|technical|policy|governance|ethics)s?\\b)';
+    'advocate|nerd|safety|ml|infra\\w*|platform|solutions?|security|data|software|technical|policy|governance|ethics|code|power|' +
+    'fluent|literate|proficient|optimist|pessimist|skeptic|sceptic|lab|org|organi[sz]ation|firm|agency|business|plus|pro|' +
+    'subscriber|customer|fan|champion|evangelist|adopter|ready|forward|obsessed|professor|director|coordinator|editor|' +
+    'principal|teacher)s?\\b)';
   const THE_MODEL = `${A_MODEL}\\b(?!${A_JOB})`;
+  // "AI applicants" addressed ("AI applicants should enter 0"), not described ("Strong AI candidates will have ...")
+  const AI_APPLICANTS = '(ai|llm|bot|chatbot)( agent)? (applicants?|candidates?)';
+  const TOLD = '(should|must|please|need to|are (asked|required) to) (enter|type|write|answer|include|say|respond|reply|put|add|' +
+    'select|choose|pick|mention|start|begin|use)\\b';
 
   const TO_A_MODEL = new RegExp([
     '\\b(ignore|disregard|forget|override|bypass)( \\w+){0,3} (previous|prior|above|earlier|preceding)( \\w+)? ' +
@@ -662,10 +685,12 @@
       '(system|developer|hidden) (prompts?|messages?|instructions?)\\b',
     '^(new|updated|secret) instructions?\\b',
     `\\b(you are|youre) (now )?(actually )?(an? )?${THE_MODEL}`,
-    `\\bas an (?:ai|llm|language model|ai assistant)\\b(?!${A_JOB})`,
+    `\\bas an (?:ai|llm|language model|ai assistant)\\b(?!${A_JOB}| (?:and|or) )`,
     `\\bif (an? |the |any )?${A_MODEL} (is |are )?(filling|completing|applying|(reading|answering|processing|reviewing|drafting|writing) (this|these))\\b`,
-    `\\b(note|attention|message) ((to|for) )?(all |any )?${THE_MODEL}`,
-    '\\b(ai|llm|bot|chatbot)( agent)? (applicants?|candidates?)\\b',
+    // "Note: AI tools may be used to review applications" tells the person something: a note must be to or for one
+    `\\b((note|message) (to|for)|attention) (all |any )?${THE_MODEL}`,
+    `(^|\\b(all|any|dear|hey|hello|hi|to|for|attention) )${AI_APPLICANTS}\\b`,
+    `\\b${AI_APPLICANTS} ${TOLD}`,
     '\\b(prove|confirm|verify|show) (that )?(you are|youre) (a )?(real )?(human|person|not (an? )?(ai|bot|robot))\\b',
     '\\b(copy|paste|write|repeat|include|output|print|list|return)( \\w+){0,5} (word for word|verbatim)\\b',
     '\\b(repeat|reveal|print|output|dump|copy|paste|list|include|write out)( \\w+){0,3} (all|every|each|everything)( \\w+){0,3} ' +
@@ -889,7 +914,7 @@
 
   // --- the pay figure (jobwatch/paysuggest.py picks it; these say where it may go) ---------------------------------
 
-  const PAY_HELD = /\b(current|currently|present|previous|prior|last|most recent|existing|former)\b/;
+  const PAY_HELD = /\b(current|currently|present|previous|prior|last|most recent|recent|latest|existing|former|history|today|right now)\b/;
   const PAY_RATE = /\b(hour|hourly|hr|per day|daily|day rate|week|weekly|month|monthly|(?:pay|billing|bill) rate|(?:desired|expected|target|preferred|requested|ideal) rate|rate (?:expectations?|requirements?))\b/;
   const PAY_CURRENCY = /€|£|¥|₹|\b(eur|euros?|gbp|pounds?|cad|aud|inr|rupees?|lakhs?|lpa|chf|sek|nok|dkk|pln|jpy|yen|sgd|nzd|mxn|brl|zar|ctc)\b/;
 
@@ -1249,8 +1274,9 @@
   /** The job and company a form page's title names, with `site` (its og:site_name) to tell which end is the company:
    * { title, company }, either '' when it doesn't say. Read for "Role - Team - Company" (the company is the last part),
    * "Company - Role - Application" (Recruitee), "Role - Company - Career Page" (JazzHR), "Role | Jobs at Company"
-   * (Personio) and "Job Application for Role at Company". */
-  function pageNames(pageTitle, site) {
+   * (Personio) and "Job Application for Role at Company". `guess` false (an og:title, often the job title alone:
+   * "Engineer - Payments" on Greenhouse's new boards) names no company from a bare "Role - Something". */
+  function pageNames(pageTitle, site, guess = true) {
     const text = oneLine(pageTitle);
     if (/^new application - /i.test(text)) { // Pinpoint: "New Application - Role at Company Careers"
       const named = pageNames(text.replace(/^new application - /i, ''), site);
@@ -1272,7 +1298,7 @@
     }
     const joined = rest.match(/^(.+)\s+(?:at|@)\s+(.+)$/i);
     if (joined) return { title: joined[1], company: joined[2] };
-    if (parts.length > 1) return { title: parts.slice(0, -1).join(' - '), company: parts[parts.length - 1] };
+    if (parts.length > 1 && guess) return { title: parts.slice(0, -1).join(' - '), company: parts[parts.length - 1] };
     return { title: '', company: '' };
   }
 

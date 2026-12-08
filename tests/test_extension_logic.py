@@ -692,6 +692,16 @@ def test_a_form_page_title_names_the_company_whichever_end_it_is_on(tmp_path):
 
 
 @needs_node
+def test_an_og_title_with_a_team_after_a_dash_names_no_company(tmp_path):
+    """Greenhouse's new boards: og:title is the job title alone, so "Engineer - Payments" was saved as the company
+    "Payments" before the page's own title ("... at Initech") was read."""
+    got = run_js(tmp_path, """console.log(JSON.stringify([JW.pageNames('Software Engineer - Payments', '', false),
+  JW.pageNames('Software Engineer - Payments - Initech', 'Initech', false), JW.pageNames('Engineer at Initech', '', false)]));""")
+    assert got == [{"title": "", "company": ""}, {"title": "Software Engineer - Payments", "company": "Initech"},
+                   {"title": "Engineer", "company": "Initech"}]
+
+
+@needs_node
 def test_the_theme_choice_defaults_to_the_system(tmp_path):
     got = run_js(tmp_path, "console.log(JSON.stringify(['light', 'dark', 'system', 'purple', '', null, undefined].map(JW.themeChoice)));")
     assert got == ["light", "dark", "system", "system", "system", "system", "system"]

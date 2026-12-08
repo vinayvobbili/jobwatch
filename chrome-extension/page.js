@@ -68,13 +68,14 @@
   function info() {
     const a = adapter();
     if (a.names) return { system: a.name, ...a.names() };
-    const og =(p) => (document.querySelector(`meta[property="${p}"]`) || {}).content || '';
+    const og = (p) => (document.querySelector(`meta[property="${p}"]`) || {}).content || '';
     let title = (a.title && a.title()) || '';
     let company = (a.company && a.company()) || '';
     // og:title is often the job title alone (Greenhouse's new boards); the page's own title names the company
-    for (const pageTitle of [clean(og('og:title')), clean(document.title)]) {
+    // an og:title's "Engineer - Payments" is a team, never the company: only the page's own title may be guessed from
+    for (const [pageTitle, guess] of [[clean(og('og:title')), false], [clean(document.title), true]]) {
       if (title && company) break;
-      const named = JW.pageNames(pageTitle, og('og:site_name'));
+      const named = JW.pageNames(pageTitle, og('og:site_name'), guess);
       title = title || named.title;
       company = company || named.company;
     }

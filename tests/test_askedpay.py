@@ -67,7 +67,9 @@ def test_the_pay_question_rule_is_the_extensions():
     wanted = ["What is your desired pay?", "Expected base pay", "Ideal pay", "Pay expectations",
               "What are you looking to make?", "How much are you hoping to earn in this role?"]
     rates = ["Rate expectations", "Desired hourly rate"]  # yours to give: nothing is converted
-    others = ["What is your current pay?", "Pay frequency", "Preferred pay schedule", "Are you able to pay for travel?",
+    # the pay you have or had, in other words: your desired figure never goes in ("Salary history" took it, 12/8)
+    others = ["Salary history", "Latest salary", "What is your base salary today?", "Recent compensation",
+              "What is your current pay?", "Pay frequency", "Preferred pay schedule", "Are you able to pay for travel?",
               "What are you looking to make of this role?", "Expected rate of growth"]
     questions += wanted + rates + others
     script = (f"const JW = require({json.dumps(str(LOGIC))});\n"

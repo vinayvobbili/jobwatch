@@ -38,7 +38,8 @@ PAY_ASKED_WORDS = [
     r"(?=$| (?:per|a year|an hour|annually|yearly|hourly|salary|base|for this|in this (?:role|position|job)))",
 ]
 PAY_ASKED = re.compile("|".join(PAY_ASKED_WORDS))
-PAY_HELD = re.compile(r"\b(current|currently|present|previous|prior|last|most recent|existing|former)\b")
+PAY_HELD = re.compile(r"\b(current|currently|present|previous|prior|last|most recent|recent|latest|existing|former|"
+                      r"history|today|right now)\b")
 PAY_RATE = re.compile(r"\b(hour|hourly|hr|per day|daily|day rate|week|weekly|month|monthly|(?:pay|billing|bill) rate|"
                       r"(?:desired|expected|target|preferred|requested|ideal) rate|"
                       r"rate (?:expectations?|requirements?))\b")

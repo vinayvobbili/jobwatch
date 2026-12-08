@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed: **ordinary questions about AI are no longer taken for AI rules.** "As an AI lab, ...", "If you're a Claude
+  Code power user, ...", "Many engineers never use AI tools", "How do you avoid generic responses?" or "a blog post
+  written by you" are drafted and filled as usual, and a help line like "Note: AI tools may be used to review
+  applications" no longer stops a question or its cover letter. An employer's own "We will never use AI to decide on
+  your application" no longer shuts the whole form's drafting, and a posting's "Strong AI candidates will have ..."
+  stays in what a draft is written from.
+- Fixed: **"Salary history", "Latest salary" or "base salary today" are read as the pay you have**, so your desired
+  figure is never offered for them, and a sent answer to one is never taken for "You asked".
+- Fixed (browser extension): **an og:title like "Software Engineer - Payments" no longer names the company
+  "Payments"**: the company comes from the page's own title ("... at Initech") instead.
 - Fixed (browser extension): **the "jobwatch suggested: check" tag no longer covers the answer.** It sits beside the
   field or on its border, clear of the text and of other questions, and shrinks to "check" where space is tight.
 - Changed (browser extension): **the form review says your next step**: a big "Fill N answers" button on the top card
