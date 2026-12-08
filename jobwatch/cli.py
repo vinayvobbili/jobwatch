@@ -3099,9 +3099,13 @@ def cmd_rehearse(args):
     if args.list:
         print(rehearse.listing(args.sheet))
         return
-    out = rehearse.write(args.sheet, args.out, args.ui, natural=not args.browser_voice)
+    try:  # the person's own helper scripts, only when the watchlist names their folder (prep.scripts)
+        scripts = config.load(args.config).prep.scripts
+    except (ConfigError, OSError, yaml.YAMLError):
+        scripts = None
+    out = rehearse.write(args.sheet, args.out, args.ui, natural=not args.browser_voice, scripts=scripts)
     print(f"wrote {out}", file=sys.stderr)
-    if why := rehearse.refresh_round_links(args.sheet):
+    if why := rehearse.refresh_round_links(args.sheet, scripts):
         print(f"jobwatch: {why}", file=sys.stderr)
     if _should_open(args):
         webbrowser.open(out.resolve().as_uri())

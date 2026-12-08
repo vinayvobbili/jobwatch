@@ -206,9 +206,11 @@ To rehearse with the person you will actually meet, put a file named `acme-sheet
 "dana.png", "lines": {"asking": "...", "listening": "...", "nodding": "..."}}`. Only `name` and `portrait` (a WebP,
 PNG or JPEG beside the file) are required. The page then shows that one interviewer, with that portrait in every
 state and the line for each state under the usual chip, and the Mood chips are hidden, since there is no mood to
-pick. Without the file the five characters stay as they are. If the repo the sheet lives in has
-`scripts/round_links.py` (the sheets' folder beside it), `jobwatch rehearse` runs it on the sheet afterwards, so the
-sheet's links to its rehearse page stay current.
+pick. Without the file the five characters stay as they are. If your watchlist names a folder of your own helper
+scripts (`prep: {scripts: ~/Documents/prep-scripts}`) and it has `round_links.py`, `jobwatch rehearse` runs it on the
+sheet afterwards, so the sheet's links to its rehearse page stay current; its `say_rules.py`, `say_scoped.py` and
+`drill_pace.py` set the natural voice's pronunciations and pace. Nothing that only sits beside a sheet is ever run, so
+a prep folder you downloaded can't run code of its own.
 
 **Say it** (or M) records you answering out loud and shows how it sounded, so the answer flows instead of being
 recited. It needs `jobwatch ui` running: the recording goes to it (at `http://jobwatch.localhost:8765`, or the
@@ -263,8 +265,7 @@ http, https or mailto link); scripts, event handlers, styles and every other tag
 After a save:
 
 - the sheet's `-rehearse.html` page is built again, if it has one;
-- `scripts/prep_blocks.py --check` runs when the sheet's folder has a `scripts/` beside it (the repo the sheets live in),
-  and anything it finds shows on the page as a toast; it never blocks the save;
+- `prep_blocks.py --check` runs when the folder your watchlist names as `prep.scripts` has it, and anything it finds shows on the page as a toast; it never blocks the save;
 - if the sheet has a `-drill.mp4`, a new one is rendered in the background: one at a time at `nice -n 15`, starting
   20 seconds after the last save, so a run of edits becomes one render (a save during a render queues one more). It is
   written beside the old video and replaces it when done, and slidecast reuses the clips of the cards that didn't change.

@@ -285,18 +285,20 @@ def test_a_sheet_can_name_its_own_interviewer_and_without_one_the_personas_stay(
         rehearse.write(sheet)
 
 
-def test_the_round_links_are_refreshed_by_the_repos_own_script_when_it_has_one(tmp_path):
-    prep = tmp_path / "prep"
+def test_the_round_links_are_refreshed_only_by_a_script_in_the_folder_the_watchlist_names(tmp_path):
+    prep, scripts = tmp_path / "prep", tmp_path / "scripts"
     prep.mkdir()
-    (tmp_path / "scripts").mkdir()
+    scripts.mkdir()
     sheet = prep / "initech.html"
     sheet.write_text(SHEET, encoding="utf-8")
-    assert rehearse.refresh_round_links(sheet) is None   # no scripts/round_links.py: nothing to do
-    script = tmp_path / "scripts" / "round_links.py"
+    assert rehearse.refresh_round_links(sheet, scripts) is None   # no round_links.py: nothing to do
+    script = scripts / "round_links.py"
     script.write_text("import pathlib, sys\npathlib.Path(sys.argv[1]).with_name('ran').write_text(sys.argv[1])\n")
-    assert rehearse.refresh_round_links(sheet) is None and (prep / "ran").read_text() == str(sheet.resolve())
+    # a script that only sits beside the sheet (a downloaded prep folder) is never run
+    assert rehearse.refresh_round_links(sheet) is None and not (prep / "ran").exists()
+    assert rehearse.refresh_round_links(sheet, scripts) is None and (prep / "ran").read_text() == str(sheet.resolve())
     script.write_text("import sys\nprint('no such sheet', file=sys.stderr)\nsys.exit(2)\n")
-    assert "no such sheet" in rehearse.refresh_round_links(sheet)
+    assert "no such sheet" in rehearse.refresh_round_links(sheet, scripts)
 
 
 class _Voice:

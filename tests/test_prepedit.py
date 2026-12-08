@@ -186,18 +186,20 @@ def test_the_rehearse_page_is_rebuilt_only_when_the_sheet_has_one(tmp_path):
     assert "was not rebuilt" in prepedit.rebuild_rehearse(sheet)
 
 
-def test_prep_blocks_check_is_run_from_the_sheets_repo_and_skipped_without_it(tmp_path):
+def test_prep_blocks_check_is_run_from_the_named_scripts_folder_and_skipped_without_it(tmp_path):
     folder = folder_with(tmp_path, **{"globex-call.html": QA})
     sheet = folder / "globex-call.html"
-    assert prepedit.check_blocks(sheet) == []  # no scripts/prep_blocks.py beside prep/
-    (tmp_path / "scripts").mkdir()
-    script = tmp_path / "scripts" / "prep_blocks.py"
+    scripts = tmp_path / "scripts"
+    assert prepedit.check_blocks(sheet, scripts) == []  # no prep_blocks.py there
+    scripts.mkdir()
+    script = scripts / "prep_blocks.py"
     script.write_text("import sys\nprint(sys.argv[1] + ': missing influence')\nsys.exit(1)\n")
-    assert prepedit.check_blocks(sheet) == [f"{sheet}: missing influence"]
+    assert prepedit.check_blocks(sheet) == []  # beside the sheet only: never run without prep.scripts
+    assert prepedit.check_blocks(sheet, scripts) == [f"{sheet}: missing influence"]
     script.write_text("import sys\nsys.exit(0)\n")
-    assert prepedit.check_blocks(sheet) == []
+    assert prepedit.check_blocks(sheet, scripts) == []
     script.write_text("import sys\nsys.exit(3)\n")
-    assert prepedit.check_blocks(sheet) == ["the sheet check failed (exit 3)"]
+    assert prepedit.check_blocks(sheet, scripts) == ["the sheet check failed (exit 3)"]
 
 
 def test_a_drill_is_queued_only_for_a_sheet_that_has_a_video(tmp_path):
@@ -389,6 +391,7 @@ def test_a_save_reports_what_follows_it(watchlist, sheets, monkeypatch):
     (tmp_path_scripts := sheets.parent / "scripts").mkdir()
     (tmp_path_scripts / "prep_blocks.py").write_text(
         "print('globex-call.html: missing influence')\nraise SystemExit(1)\n")
+    watchlist.write_text(watchlist.read_text().replace("  sheets: prep\n", "  sheets: prep\n  scripts: scripts\n"))
     app = App(watchlist)
     renders = []
     app.drills.run = lambda sheet, cap: renders.append((sheet.name, cap))

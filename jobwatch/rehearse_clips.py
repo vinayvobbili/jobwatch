@@ -4,9 +4,10 @@ interviewer gender, so a male persona asks in a male voice and a female one in a
 
 Clips are cached by (voice, speed, pronunciation rules, text) outside the repo, so a rebuild renders only the new or
 changed questions. Without slidecast or ffmpeg (or when a render fails) the page simply has fewer clips, and says a
-missing one with the browser's own voice of the same gender. A repo that keeps its own pronunciation rules and pace
-beside its prep sheets (scripts/say_rules.py VENDOR_SAY, scripts/say_scoped.py SCOPED_SAY, scripts/drill_pace.py
-VOICE_SPEED) has them applied on top of the drill's, so names and acronyms come out as its drill videos say them."""
+missing one with the browser's own voice of the same gender. A person who keeps their own pronunciation rules and pace
+(say_rules.py VENDOR_SAY, say_scoped.py SCOPED_SAY, drill_pace.py VOICE_SPEED) in the folder the watchlist names as
+prep.scripts has them applied on top of the drill's, so names and acronyms come out as their drill videos say them.
+Nothing is run from beside a sheet: a downloaded prep folder never runs its own code."""
 
 from __future__ import annotations
 
@@ -28,9 +29,11 @@ CACHE = Path.home() / ".cache" / "jobwatch" / "rehearse-clips"
 MIME = "data:audio/ogg;base64,"
 
 
-def _house(sheet: Path, script: str, name: str):
-    """The value `name` of scripts/<script>.py in the repo the sheet lives in (prep/ beside scripts/), or None."""
-    path = Path(sheet).expanduser().resolve().parent.parent / "scripts" / f"{script}.py"
+def _house(scripts: Path | None, script: str, name: str):
+    """The value `name` of <script>.py in the person's own scripts folder (prep.scripts), or None without one."""
+    if not scripts:
+        return None
+    path = Path(scripts).expanduser() / f"{script}.py"
     if not path.is_file():
         return None
     try:
@@ -42,11 +45,11 @@ def _house(sheet: Path, script: str, name: str):
         return None
 
 
-def house_rules(sheet: Path) -> tuple[dict[str, str], float | None]:
-    """(the pronunciation rules, the voice speed): the drill's, with the sheet's repo's own on top."""
-    rules = {**drill.SAY, **(_house(sheet, "say_rules", "VENDOR_SAY") or {}),
-             **(_house(sheet, "say_scoped", "SCOPED_SAY") or {})}
-    speed = _house(sheet, "drill_pace", "VOICE_SPEED")
+def house_rules(scripts: Path | None) -> tuple[dict[str, str], float | None]:
+    """(the pronunciation rules, the voice speed): the drill's, with the person's own (prep.scripts) on top."""
+    rules = {**drill.SAY, **(_house(scripts, "say_rules", "VENDOR_SAY") or {}),
+             **(_house(scripts, "say_scoped", "SCOPED_SAY") or {})}
+    speed = _house(scripts, "drill_pace", "VOICE_SPEED")
     return rules, float(speed) if speed else None
 
 
@@ -88,11 +91,13 @@ def render(texts: list[str], gender: str, rules: dict[str, str], speed: float | 
     return found
 
 
-def for_sheet(sheet: Path, texts: list[str], genders: list[str], **kw) -> tuple[dict[str, dict[str, str]], str | None]:
-    """({gender: {question: data URI}}, a note when none could be made): what the page embeds. Never raises."""
+def for_sheet(sheet: Path, texts: list[str], genders: list[str], scripts: Path | None = None,
+              **kw) -> tuple[dict[str, dict[str, str]], str | None]:
+    """({gender: {question: data URI}}, a note when none could be made): what the page embeds, with the person's own
+    rules from `scripts` (prep.scripts). Never raises."""
     if not shutil.which("ffmpeg") and "encode" not in kw:
         return {}, "no natural voice: ffmpeg is not installed, so the page uses the browser's voice"
-    rules, speed = house_rules(sheet)
+    rules, speed = house_rules(scripts)
     try:
         return {g: render(texts, g, rules, speed, **kw) for g in genders}, None
     except Exception as e:   # no slidecast or mlx, a failed render: the page still works with the browser's voice

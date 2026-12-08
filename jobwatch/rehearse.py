@@ -408,12 +408,13 @@ def listing(sheet: Path) -> str:
     return "\n".join(lines)
 
 
-def write(sheet: Path, out: Path | None = None, ui: str = UI, natural: bool = False) -> Path:
+def write(sheet: Path, out: Path | None = None, ui: str = UI, natural: bool = False,
+          scripts: Path | None = None) -> Path:
     """Write the rehearsal page for a hand-written prep sheet, next to it as <name>-rehearse.html unless out says
     where; its mic sends recordings to `jobwatch ui` at ui. Only what an interviewer would ask becomes a card (see
-    split). With natural, each question is also rendered as speech in the interviewer's gender (rehearse_clips; a
-    note on stderr when that was not possible). Raises ValueError when the sheet has no such question with an
-    answer."""
+    split). With natural, each question is also rendered as speech in the interviewer's gender (rehearse_clips, with
+    the person's own rules from `scripts`, prep.scripts; a note on stderr when that was not possible). Raises
+    ValueError when the sheet has no such question with an answer."""
     sheet = Path(sheet).expanduser()
     title, cards = _read(sheet)
     cards = split(cards)[0]
@@ -424,7 +425,8 @@ def write(sheet: Path, out: Path | None = None, ui: str = UI, natural: bool = Fa
     clips = {}
     if natural:
         genders = [fixed["gender"]] if fixed and fixed["gender"] else [] if fixed else list(GENDERS)
-        clips, note = rehearse_clips.for_sheet(sheet, [spoken(c) for c in cards], genders) if genders else ({}, None)
+        clips, note = (rehearse_clips.for_sheet(sheet, [spoken(c) for c in cards], genders, scripts) if genders
+                       else ({}, None))
         if note:
             print(f"jobwatch: {note}", file=sys.stderr)
     return write_cards(title or sheet.stem, cards, Path(out).expanduser() if out else
@@ -439,12 +441,14 @@ def write_cards(title: str, cards: list[drill.Card], out: Path, ui: str = UI, in
     return out
 
 
-def refresh_round_links(sheet: Path) -> str | None:
-    """Refresh the sheet's "Everything for this round" block after its rehearse page is built, when the repo the sheet
-    lives in has scripts/round_links.py (prep/ beside scripts/, the way prepedit.check_blocks finds its script). None
-    when done or there is no such script, else why not."""
+def refresh_round_links(sheet: Path, scripts: Path | None = None) -> str | None:
+    """Refresh the sheet's "Everything for this round" block after its rehearse page is built, when the person's own
+    scripts folder (`scripts`, prep.scripts) has round_links.py; nothing beside the sheet is ever run. None when done
+    or there is no such script, else why not."""
+    if not scripts:
+        return None
     sheet = Path(sheet).expanduser().resolve()
-    script = sheet.parent.parent / "scripts" / "round_links.py"
+    script = Path(scripts).expanduser() / "round_links.py"
     if not script.is_file():
         return None
     try:

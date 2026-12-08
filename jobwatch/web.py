@@ -1844,18 +1844,19 @@ class App:
     def post_company_keep(self, body) -> dict:
         """Keep a company whose board couldn't be found or read (`company`, its name): its jobs are added by link or
         pasted text, and each check looks for its board again (config.keep_looking)."""
+        name = body.get("company") if isinstance(body.get("company"), str) else ""
         with self.lock:
             try:
-                cfg = config.keep_looking(self._cfg().path, body.get("company") or "")
+                cfg = config.keep_looking(self._cfg().path, name)
             except ConfigError as e:
                 raise ApiError(str(e)) from None
-        return {"company": " ".join((body.get("company") or "").split()), "kept": list(cfg.suggest.watch_always),
+        return {"company": " ".join(name.split()), "kept": list(cfg.suggest.watch_always),
                 "file_version": self._file_version()}
 
     def post_board_decline(self, body) -> dict:
         """The person said no thanks to watching a company's board (`company`, its name), offered after a job of
         theirs was added: it isn't offered again (suggest.decline)."""
-        name = (body.get("company") or "").strip()
+        name = body.get("company").strip() if isinstance(body.get("company"), str) else ""
         if not name:
             raise ApiError("Say which company.")
         return self._with_store(lambda cfg, store: {"company": name, "declined": bool(suggest.decline(store, name))})
@@ -2564,7 +2565,7 @@ class App:
                 raise ApiError(str(e)) from None
             n = len(body["edits"])
             why = prepedit.rebuild_rehearse(path)
-            problems = prepedit.check_blocks(path)
+            problems = prepedit.check_blocks(path, cfg.prep.scripts)
             store.log("prep", f"Saved {plural(n, 'edit')} to {path.name}", detail=problems, by="page")
             if why:
                 store.log("prep", f"The rehearse page for {path.name} was not rebuilt", ok=False, detail=[why],

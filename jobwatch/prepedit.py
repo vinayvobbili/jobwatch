@@ -269,10 +269,12 @@ def rebuild_rehearse(sheet: Path) -> str | None:
     return None
 
 
-def check_blocks(sheet: Path) -> list[str]:
-    """Problems scripts/prep_blocks.py --check finds, from the repo the sheet lives in (prep/ beside scripts/);
-    none when the repo doesn't have it."""
-    script = sheet.parent.parent / "scripts" / "prep_blocks.py"
+def check_blocks(sheet: Path, scripts: Path | None = None) -> list[str]:
+    """Problems prep_blocks.py --check finds, from the person's own scripts folder (`scripts`, prep.scripts); none
+    without one or when it doesn't have it. Nothing beside the sheet is ever run."""
+    if not scripts:
+        return []
+    script = Path(scripts).expanduser() / "prep_blocks.py"
     if not script.is_file():
         return []
     try:
