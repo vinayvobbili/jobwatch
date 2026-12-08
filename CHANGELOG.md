@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed (browser extension): **the form review says your next step**: a big "Fill N answers" button on the top card
+  with a "Next:" line, which after filling names the page's own button (Save and Continue, Next, Submit).
+- Fixed (browser extension): **on Workday, a team after a dash in the job title is no longer taken for the company**.
 - Fixed: **"What is your desired pay?" and the like are read as pay questions** (expected or target pay, pay or rate
   expectations, "what are you looking to make"), so they get the suggestion, the "Wait for my click" hold and the
   "You asked" record. A rate is still never converted.

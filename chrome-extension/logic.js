@@ -1276,6 +1276,36 @@
     return { title: '', company: '' };
   }
 
+  /** A Workday page's job and company: { title, company }. A dash in a Workday job title names a team ("Platform
+   * Engineer – Finance"), never the company, so the company comes only from the page's branding (`site`, its
+   * og:site_name, or a "| Initech Careers" ending) and else the tenant in the address. `heading` is the posting's
+   * header when the page has one. */
+  function workdayNames(url, heading, pageTitle, site) {
+    const u = urlOf(url);
+    if (!u) return { title: oneLine(heading), company: '' };
+    const host = u.hostname.toLowerCase();
+    // wd5.myworkdaysite.com/recruiting/{tenant}/... names the tenant in the path
+    const tenant = /^wd\d+\./.test(host) ? (u.pathname.match(/\/recruiting\/([^/]+)/) || [])[1] || '' : host.split('.')[0];
+    const text = oneLine(pageTitle);
+    const branded = text.match(/^(.*?)\s*\|\s*(.+?)\s+careers$/i);
+    const brand = oneLine(site).replace(/\s*\bcareers\b\s*/i, ' ').trim();
+    const company = brand || (branded && branded[2]) || titleCase(tenant);
+    const rest = (branded ? branded[1] : text).replace(/\s+[-|–]\s+(careers|apply|application)$/i, '');
+    return { title: oneLine(heading) || (/^(careers|workday|apply)?$/i.test(rest) ? '' : rest), company };
+  }
+
+  /** Which of a form's button labels moves it on, for "then press ... on the page": the step's own button first, else
+   * one that submits, else ''. */
+  function stepButton(labels) {
+    const all = (labels || []).map(oneLine);
+    for (const want of [/^save (and|&) continue$/i, /^submit( (my )?application)?$/i, /^send (my )?application$/i,
+      /^(next|next step)$/i, /^(save (and|&) next|continue)$/i, /^review( and submit| application)?$/i]) {
+      const found = all.find((label) => want.test(label));
+      if (found) return found;
+    }
+    return '';
+  }
+
   /** The name on a LinkedIn conversation's tab title ("(2) Dana Whitfield | LinkedIn"), or '' when it only says "Messaging". */
   function threadName(title) {
     const name = oneLine(String(title || '').replace(/^\(\d+\+?\)\s*/, '').replace(/\s*[|–—-]\s*LinkedIn.*$/i, ''));
@@ -1382,7 +1412,7 @@
     return bounds;
   }
 
-  const JW = { holdChoice, waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { holdChoice, waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

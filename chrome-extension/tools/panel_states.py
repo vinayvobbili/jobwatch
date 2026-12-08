@@ -176,11 +176,62 @@ def suggestions(out_dir: Path, headless: bool = True, playwright=None, extension
     return written
 
 
+STEP_FORM = ("initech.wd5.myworkdayjobs.com",
+                "/en-US/Careers/job/Boulder/Platform-Engineer---Finance_R1/apply/applyManually")
+
+
+def next_step(out_dir: Path, headless: bool = True, playwright=None, extension: Path | None = None) -> list[Path]:
+    """The review of a made-up application step titled "Role – Team", on a tall panel: as read and after Fill, in
+    light and dark. With `extension` (an older checkout), also one image with its panel beside this one's."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if playwright is None:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as pw:
+            return next_step(out_dir, headless, pw, extension)
+    written: list[Path] = []
+    for tag, source in ([("before", extension)] if extension else []) + [("after", None)]:
+        with harness.demo_stack(playwright, headless, ext_source=source) as stack:
+            url = stack.url(*STEP_FORM)
+            form = stack.context.new_page()
+            form.goto(url)
+            form.evaluate("() => { document.title = 'Platform Engineer – Finance'; }")
+            panel = harness.side_panel(stack, url)
+            panel.set_viewport_size({"width": 400, "height": 900})
+            panel.click("#scan")
+            panel.wait_for_selector("#summary-line", timeout=20000)
+            for state in ("read", "filled"):
+                if state == "filled":
+                    panel.click("#fill")
+                    panel.wait_for_selector("#toast", timeout=20000)
+                    panel.evaluate("() => document.getElementById('toast')?.remove()")
+                for theme in THEMES:
+                    panel.emulate_media(color_scheme=theme)
+                    panel.wait_for_timeout(700)
+                    written.append(out_dir / f"{tag}-{state}-{theme}.png")
+                    panel.screenshot(path=str(written[-1]))
+    if extension:
+        sheet = out_dir / "next-step.html"
+        shots = (("before-read", "Before"), ("after-read", "After: read"), ("after-filled", "After: filled"))
+        sheet.write_text('<body style="margin:0;padding:12px;display:flex;gap:16px;background:#778;color:#fff;'
+                         'font:bold 18px sans-serif;width:max-content">' + "".join(
+                             f'<figure style="margin:0">{label}<br><img src="{name}-light.png"></figure>'
+                             for name, label in shots), encoding="utf-8")
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1260, "height": 940})
+        page.goto(sheet.resolve().as_uri())
+        written.append(out_dir / "before-after.png")
+        page.screenshot(path=str(written[-1]), full_page=True)
+        browser.close()
+    return written
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True, help="output directory")
     parser.add_argument("--headed", action="store_true", help="show the browser while capturing")
-    parser.add_argument("--only", choices=["suggested"], help="only this state: the review with suggested answers")
+    parser.add_argument("--only", choices=["suggested", "next-step"],
+                        help="only this state: the review with suggested answers, or a form step's next step")
     parser.add_argument("--extension", type=Path, help="with --only: another copy of the extension (an older checkout)")
     parser.add_argument("--tag", default="after", help="with --only: the files' name prefix (before, after)")
     parser.add_argument("--text-size", default="default", choices=["default", "large", "larger"],
@@ -189,6 +240,8 @@ def main(argv=None) -> int:
     if args.only == "suggested":
         paths = suggestions(args.out, not args.headed, extension=args.extension, tag=args.tag,
                             text_size=args.text_size)
+    elif args.only == "next-step":
+        paths = next_step(args.out, not args.headed, extension=args.extension)
     else:
         paths = capture(args.out, headless=not args.headed)
     for path in paths:

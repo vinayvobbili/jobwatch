@@ -159,8 +159,8 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     panel = start_panel(stack, panels, url)
 
     # the first line says what Fill does, and that the person submits
-    assert "Fill puts in every sure answer at once" in panel.inner_text("body")
-    assert "never presses Submit or Save and Continue" in panel.inner_text("body")
+    assert "Next: fill these in" in panel.inner_text("#summary")
+    assert "never presses the page's buttons" in panel.inner_text("body")
     # no checkboxes: sure answers are ready, shaky ones wait under Check these, the rest is folded away
     assert panel.locator(".row input[type=checkbox]").count() == 0
     assert panel.locator("#g-need").evaluate("(d) => d.tagName === 'DETAILS' && !d.open")
@@ -234,13 +234,13 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     assert row(panel, "Why do you want to work at Initech").locator(".will").inner_text() == "Skipped"
     row(panel, "Why do you want to work at Initech").get_by_text("Undo").click()
     # Fill puts it in; what was filled isn't filled twice
-    assert ticked(panel, "Why do you want to work at Initech") and panel.locator("#fill").inner_text() == "Fill 1"
+    assert ticked(panel, "Why do you want to work at Initech") and panel.locator("#fill").inner_text() == "Fill 1 answer"
     fill_selected(panel)
     assert page.input_value("#question_5") == "I like small teams that own what they run."
-    assert panel.locator("#fill").is_disabled()
+    assert panel.locator("#fill").count() == 0 and "then " in panel.inner_text("#next")
     # typing an answer where jobwatch had none includes it, with no box to tick
     row(panel, "Preferred pronouns").locator(".val").fill("they/them")
-    assert ticked(panel, "Preferred pronouns") and panel.locator("#fill").inner_text() == "Fill 1"
+    assert ticked(panel, "Preferred pronouns") and panel.locator("#fill").inner_text() == "Fill 1 answer"
 
     # submitting with a required field empty shows errors and records nothing
     page.fill("#question_4", "")
@@ -632,7 +632,7 @@ def test_a_job_with_no_resume_of_its_own_gets_one_built_labeled_auto_draft_with_
     # swap in the general resume, and Fill puts it in place of the draft
     panel.locator("#resume-swap").click()
     assert panel.locator("#resume-tag").inner_text() == "General" and "resume.pdf" in card.inner_text()
-    assert panel.locator("#fill").inner_text() == "Fill 1"
+    assert panel.locator("#fill").inner_text() == "Fill 1 answer"
     fill_selected(panel)
     assert state(page)["resume"] == "resume.pdf"
     # and take it out of the form altogether

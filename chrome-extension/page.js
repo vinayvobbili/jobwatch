@@ -52,6 +52,10 @@
     { name: 'breezy', match: (h) => /(^|\.)breezy\.hr$/.test(h),
       title: () => pick('.banner h1, .hero h1'),
       company: () => pick('.brand h1, a.brand') },
+    // Workday: a dash in the job title is a team, so neither name is split off the title (JW.workdayNames)
+    { name: 'workday', match: (h) => /(^|\.)myworkday(jobs|site)\.com$/.test(h), names: () => JW.workdayNames(location.href,
+      pick('[data-automation-id="jobPostingHeader"]'), clean(document.title),
+      (document.querySelector('meta[property="og:site_name"]') || {}).content || '') },
   ];
   const adapter = () => ADAPTERS.find((a) => a.match(location.hostname)) || {};
 
@@ -63,7 +67,8 @@
 
   function info() {
     const a = adapter();
-    const og = (p) => (document.querySelector(`meta[property="${p}"]`) || {}).content || '';
+    if (a.names) return { system: a.name, ...a.names() };
+    const og =(p) => (document.querySelector(`meta[property="${p}"]`) || {}).content || '';
     let title = (a.title && a.title()) || '';
     let company = (a.company && a.company()) || '';
     // og:title is often the job title alone (Greenhouse's new boards); the page's own title names the company
@@ -763,7 +768,13 @@
     for (const f of fields) f.weak = !f.question;
     for (const f of fields) f.question = f.question || clean(registry.get(f.id).els[0].getAttribute('placeholder') || f.hint);
     if (fields.length) trackForm();
-    return { info: info(), fields, noAi, frame: location.href, ...(await framesHere()) };
+    return { info: info(), fields, noAi, next: nextButton(), frame: location.href, ...(await framesHere()) };
+  }
+
+  /** The label of the page's own button that moves the form on, so the panel can name it. Read only, never pressed. */
+  function nextButton() {
+    const buttons = [...document.querySelectorAll('button, input[type="submit"], [role="button"]')].filter(visible);
+    return JW.stepButton(buttons.map((b) => clean(b.textContent || b.value)));
   }
 
   /** Gives each field its help text, and says whether the page forbids AI for the whole application. */

@@ -521,6 +521,18 @@ console.log(JSON.stringify(cases.map(c => { const r = JW.coverField(c); return r
 
 
 @needs_node
+def test_a_dash_in_a_workday_title_is_a_team_never_the_company(tmp_path):
+    got = run_js(tmp_path, """
+const url = 'https://initech.wd5.myworkdayjobs.com/en-US/Careers/job/Boulder/Platform-Engineer---Finance_R1/apply';
+console.log(JSON.stringify([
+  JW.workdayNames(url, '', 'Platform Engineer – Finance', ''),
+  JW.workdayNames(url, 'Platform Engineer - Finance', 'Workday', 'Initech Labs Careers'),
+]));""")
+    assert got == [{"title": "Platform Engineer – Finance", "company": "Initech"},
+                   {"title": "Platform Engineer - Finance", "company": "Initech Labs"}]
+
+
+@needs_node
 def test_elapsed_time_reads_as_seconds_then_minutes(tmp_path):
     got = run_js(tmp_path, """
 console.log(JSON.stringify([0, 12, 12.9, 59, 60, 65, 3725, -3, null, 'x'].map(JW.elapsedLabel)));""")

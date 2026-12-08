@@ -69,7 +69,8 @@ icon also shows a check mark). Each field of the form is a row:
 
 The rows come in groups, so the usual path needs no ticking:
 
-- **Ready to fill**: the sure answers. **Fill N** fills them all.
+- **Ready to fill**: the sure answers. **Fill N answers**, the big button on the top card, fills them all, and the
+  card's **Next:** line then says what to do on the page.
 - **Check these**: a shaky match (a past answer that reads only somewhat alike, a guess from the field's name, pay)
   says why, and is filled only after you press **Use** (Undo takes it back).
 - **Need you** (collapsed): nothing to fill. Type an answer and it is included.

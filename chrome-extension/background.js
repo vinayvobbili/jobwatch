@@ -255,8 +255,10 @@ async function analyze(tabId) {
   let info = { company: '', title: '' };
   const unseen = JW.unseenFrames(results.map((r) => ({ id: r.frameId, top: r.frameId === 0, key: r.result && r.result.key, frames: (r.result && r.result.frames) || [] })));
   const noAi = results.some((r) => r.result && r.result.noAi && !unseen.has(r.frameId));
+  let next = '';
   for (const r of results) {
     if (!r.result || !r.result.fields.length || unseen.has(r.frameId)) continue; // a frame the person can't see
+    next = next || r.result.next || '';
     for (const f of r.result.fields) fields.push({ ...f, id: `${r.frameId}:${f.id}`, frameId: r.frameId });
     info = { company: info.company || r.result.info.company, title: info.title || r.result.info.title };
   }
@@ -270,7 +272,7 @@ async function analyze(tabId) {
   items.forEach((it, i) => { it.frameId = fields[i].frameId; });
   await chrome.storage.session.set({ [ctxKey(tabId)]: { job: ctx.job, resume: resume || null, url, info } });
   return {
-    items, info, noAi,
+    items, info, noAi, next,
     job: ctx.job ? { title: ctx.job.title, company: ctx.job.company } : null,
     answers: (ctx.answers || []).length,
     resume: resume ? { name: resume.name, tailored: !!resume.tailored, auto_draft: !!resume.auto_draft, review: resume.review || '', general: resume.general || null } : null,

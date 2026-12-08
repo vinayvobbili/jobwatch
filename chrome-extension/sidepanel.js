@@ -875,9 +875,29 @@
     const line = [filled ? `${filled} filled` : '', toFill ? `${toFill} to fill` : '', marked.length ? `${marked.length} suggested to check` : '',
       waiting ? `${waiting} waiting for you` : '', need ? `${need} need${need === 1 ? 's' : ''} you` : '']
       .filter(Boolean).join(', ');
+    const press = state.next ? `press ${state.next} on the page` : 'send it with the page\'s own button';
+    const checked = marked.length ? 'check the tagged answers' : filled ? 'check the filled answers' : '';
+    // the one thing to do now, and the card's button for it (none when the next press is the page's own)
+    let step;
+    if (toFill) step = ['fill these in, then check them.', null];
+    else if (waiting) step = ['check the answer just below, then press Put in form.', null];
+    else if (going) step = ['wait a moment while answers are suggested.', null];
+    else if (need) {
+      step = [`answer what needs you${checked ? `, ${checked}` : ''}, then ${press}.`,
+        ['Show the first question', () => reveal(JW.leftBlank(state.items)[0])]];
+    } else if (marked.length) step = [`${checked}, then ${press}.`, ['Show the first to check', () => reveal(marked[0])]];
+    else step = [`${checked || 'check the page'}, then ${press}.`, null];
+    // kept across redraws while it is busy filling, so its seconds keep counting
+    let go = $('fill');
+    if (!go || !go.classList.contains('busy')) {
+      go = toFill ? h('button', { id: 'fill', class: 'go big', textContent: `Fill ${toFill} answer${toFill === 1 ? '' : 's'}`, disabled: busy, onclick: fill }) : null;
+    }
+    const act = !go && step[1] ? h('button', { id: 'next-act', class: 'go big', textContent: step[1][0], onclick: step[1][1] }) : null;
     box.replaceChildren(...[
       h('div', { id: 'summary-line', class: 'sline' }, line || 'Nothing left to fill on this form.'),
-      state.noAi ? h('div', { id: 'no-ai', class: 'meta warnline', textContent: 'This form says not to use AI, so no essay or cover letter is drafted. Contact and resume facts still fill.' }) : null,
+      h('div', { id: 'next', class: 'next' }, h('b', { textContent: 'Next: ' }), step[0]),
+      go || act,
+      state.noAi ? h('div', { id: 'no-ai', class: 'meta warnline', textContent: 'This form says no AI: no essays or letters are drafted.' }) : null,
       going ? h('div', { id: 'suggest-progress', class: 'meta working', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }),
         h('span', { textContent: `Suggesting answers: ${run.done} of ${run.total}` }),
         h('span', { class: 'elapsed', 'data-since': String(run.since), textContent: JW.elapsedLabel((Date.now() - run.since) / 1000) })) : null,
@@ -887,19 +907,30 @@
         textContent: `${run.unsupported} with nothing in your resume, stories or past answers to support an answer: yours to give.` }) : null,
       marked.length ? h('div', { id: 'jump-suggested', class: 'jumps' }, h('span', { class: 'jl', textContent: 'Check:' }),
         marked.map((it) => h('button', { class: 'jump', title: `Show on the form: ${short(it.question)}`, textContent: JW.chipLabel(it.question), onclick: () => reveal(it) }))) : null,
-      h('div', { class: 'hint', textContent: 'Fill puts in every sure answer at once. jobwatch never presses Submit or Save and Continue: you do.' }),
+      h('div', { class: 'hint', textContent: 'jobwatch never presses the page\'s buttons: you do.' }),
     ].filter(Boolean)); // replaceChildren would write a null as the text "null"
+    // one primary button at a time: Put in form leads only when there is nothing to fill
+    document.querySelectorAll('#waiting .put').forEach((b, i) => { b.className = !toFill && !i ? 'go small put' : 'small put'; });
+    followFill();
+  }
+
+  // The footer repeats Fill only while the card's own button is scrolled out of sight.
+  let fillWatch = null;
+  function followFill() {
+    if (fillWatch) fillWatch.disconnect();
+    const foot = $('fill-foot');
+    const go = $('fill');
+    if (!foot) return;
+    if (!go) { foot.hidden = true; return; }
+    foot.textContent = go.textContent;
+    foot.disabled = go.disabled;
+    fillWatch = new IntersectionObserver(([seen]) => { foot.hidden = seen.isIntersecting; }, { root: document.querySelector('#view .scroll') });
+    fillWatch.observe(go);
   }
 
   function count() {
-    const items = state.items;
     drawBlanks();
     drawSummary();
-    const n = items.filter(JW.willFill).length;
-    $('count').textContent = `${n} to fill`;
-    const go = $('fill');
-    if (!go.classList.contains('busy')) go.textContent = n ? `Fill ${n}` : 'Fill';
-    go.disabled = !n || busy;
   }
 
   /** The first time a form has questions jobwatch could draft and drafting was never turned on or off: ask once. */
@@ -943,18 +974,18 @@
     // a short top (what happened, what to check, what needs you), then every row behind Details
     view(
       h('div', { class: 'scroll' },
-        askCard(),
         h('section', { id: 'summary', class: 'summary', 'aria-live': 'polite' }),
         waitingCard(),
+        askCard(),
         h('section', { id: 'blanks', hidden: true }),
         card ? h('div', { class: 'rows rtight' }, resumeCard()) : null,
         h('details', { id: 'details', class: 'tier t-more' },
           h('summary', {}, h('span', { textContent: 'Details' }), h('span', { class: 'n', textContent: String(rest.length) })),
           past ? h('div', { class: 'gwhy', textContent: `${past} answer${past === 1 ? '' : 's'} came from earlier applications.` }) : null,
           group('drafted', of('drafted'), true), group('ready', of('ready'), true), group('check', of('check'), true), group('need', of('need'), false), group('left', of('left'), false))),
-      h('footer', {}, h('span', { id: 'count', class: 'count' }),
+      h('footer', {}, h('span', { class: 'count' }),
         h('button', { id: 'rescan', class: 'ghost', textContent: 'Rescan', onclick: () => scan(true) }),
-        h('button', { id: 'fill', class: 'go', textContent: 'Fill', onclick: fill })));
+        h('button', { id: 'fill-foot', class: 'go', hidden: true, onclick: fill })));
     const scroll = document.querySelector('#view .scroll');
     if (scroll) scroll.scrollTop = top;
     for (const id of open) if ($(id)) $(id).open = true;
@@ -1401,7 +1432,9 @@
   async function fill() {
     const chosen = state.items.filter(JW.willFill);
     const go = $('fill');
+    if (busy || !go) return;
     busy = true;
+    if ($('fill-foot')) $('fill-foot').disabled = true;
     const done = busyButton(go, 'Filling...');
     // a draft the person hasn't changed goes in marked, as a suggestion to check
     const marked = (it) => it.source === 'draft' && !it.mine;
@@ -1424,7 +1457,7 @@
     render();
     const list = document.querySelector('#view .scroll');
     if (list && chosen.length && ok === chosen.length) {
-      list.prepend(pipNote('cheering', 'Filled! Read the form through, then Submit is yours to press.'));
+      list.prepend(pipNote('cheering', 'Filled! Nicely done.'));
       list.scrollTop = 0;
     }
     const waiting = resumeItem() && state.res && state.res.build === 'running' ? ' The resume is still being built: press Fill again when it is ready.' : '';
