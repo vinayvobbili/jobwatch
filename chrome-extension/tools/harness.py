@@ -91,11 +91,12 @@ class Stack:
 
 
 @contextmanager
-def demo_site() -> Iterator[tuple[int, int]]:
+def demo_site(cert: tuple[Path, Path] | None = None) -> Iterator[tuple[int, int]]:
     """Serve demo/ with the routes of the boards it imitates. Yields (http port, https port).
 
     Chromium only reaches ashbyhq.com over https (it is on the HSTS preload list), so that host gets a
-    self-signed certificate, which the browser is told to accept.
+    self-signed certificate, which the browser is told to accept. cert: (certificate, key) to serve instead
+    (real_chrome.py's, which Chrome trusts by its key, so the address bar shows no warning).
     """
     class Handler(SimpleHTTPRequestHandler):
         def log_message(self, *args):
@@ -115,15 +116,18 @@ def demo_site() -> Iterator[tuple[int, int]]:
     plain = Server(("127.0.0.1", 0), handler)
     secure = Server(("127.0.0.1", 0), handler)
     with tempfile.TemporaryDirectory() as tmp:
-        cert, key = Path(tmp) / "cert.pem", Path(tmp) / "key.pem"
-        try:
-            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj",
-                            "/CN=jobs.ashbyhq.com", "-keyout", str(key), "-out", str(cert)],
-                           check=True, capture_output=True)
-        except (OSError, subprocess.CalledProcessError) as exc:
-            raise BrowserUnavailable(f"openssl is needed for the Ashby demo: {exc}") from exc
+        if cert:
+            pem, key = cert
+        else:
+            pem, key = Path(tmp) / "cert.pem", Path(tmp) / "key.pem"
+            try:
+                subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj",
+                                "/CN=jobs.ashbyhq.com", "-keyout", str(key), "-out", str(pem)],
+                               check=True, capture_output=True)
+            except (OSError, subprocess.CalledProcessError) as exc:
+                raise BrowserUnavailable(f"openssl is needed for the Ashby demo: {exc}") from exc
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.load_cert_chain(cert, key)
+        context.load_cert_chain(pem, key)
         # each connection shakes hands on its own thread: on the accepting one, a connection the browser opened ahead
         # and left silent would hold up every other
         secure.socket = context.wrap_socket(secure.socket, server_side=True, do_handshake_on_connect=False)

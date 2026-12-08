@@ -60,3 +60,12 @@ def test_linux_starts_chrome_without_the_sandbox_ci_blocks(monkeypatch, tmp_path
     assert "--no-sandbox" in real_chrome.chrome_args(tmp_path, tmp_path, headless=True)
     monkeypatch.setattr(real_chrome.sys, "platform", "darwin")
     assert "--no-sandbox" not in real_chrome.chrome_args(tmp_path, tmp_path, headless=True)
+
+
+def test_the_film_trusts_its_own_certificate_on_the_usual_port(tmp_path):
+    # 12/8: the take showed "Not Secure", a struck-through https and a port in the address bar
+    pem, _key, pin = real_chrome.trusted_cert(tmp_path)
+    assert pem.read_text().startswith("-----BEGIN CERTIFICATE-----") and len(pin) == 44
+    args = real_chrome.chrome_args(tmp_path, tmp_path, headless=True, hosts=real_chrome.host_args(4443, pin))
+    assert "--ignore-certificate-errors" not in args and f"--ignore-certificate-errors-spki-list={pin}" in args
+    assert "MAP jobs.ashbyhq.com:443 127.0.0.1:4443" in next(a for a in args if a.startswith("--host-resolver"))

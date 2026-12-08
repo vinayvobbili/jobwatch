@@ -56,12 +56,52 @@ def preferences(panel_width: int = PANEL_W, zoom: float = ZOOM) -> dict:
     }
 
 
-def chrome_args(profile: Path, ext: Path, *, headless: bool, window: tuple = WINDOW, position=(0, 0)) -> list:
-    """Chrome's command line: the extension and the demo hosts (harness), a DevTools port, the window, and none of
-    the first-run, sign-in and automation banners."""
+def trusted_cert(folder: Path, hosts=harness.TLS_HOSTS) -> tuple[Path, Path, str]:
+    """A certificate for the demo's https hosts, and the hash of its key Chrome is told to trust
+    (--ignore-certificate-errors-spki-list): the address bar then shows the page as secure, where accepting any
+    certificate shows "Not Secure" over a struck-through https. Returns (certificate, key, hash)."""
+    import base64
+    from datetime import UTC, datetime, timedelta
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, hosts[0])])
+    now = datetime.now(UTC)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(hours=1)).not_valid_after(now + timedelta(days=1))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName(h) for h in hosts]), critical=False)
+            .sign(key, hashes.SHA256()))
+    pem, key_pem = folder / "cert.pem", folder / "key.pem"
+    pem.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    key_pem.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                          serialization.NoEncryption()))
+    spki = cert.public_key().public_bytes(serialization.Encoding.DER,
+                                          serialization.PublicFormat.SubjectPublicKeyInfo)
+    digest = hashes.Hash(hashes.SHA256())
+    digest.update(spki)
+    return pem, key_pem, base64.b64encode(digest.finalize()).decode()
+
+
+def host_args(tls_port: int, pin: str) -> list:
+    """The demo boards' addresses sent to the demo site, an https one on its usual port (so the address bar shows
+    no port), with its certificate trusted by `pin` (trusted_cert)."""
+    rules = ", ".join(f"MAP {h}:443 127.0.0.1:{tls_port}" if h in harness.TLS_HOSTS else f"MAP {h} 127.0.0.1"
+                      for h in harness.HOSTS)
+    return [f"--host-resolver-rules={rules}", f"--ignore-certificate-errors-spki-list={pin}"]
+
+
+def chrome_args(profile: Path, ext: Path, *, headless: bool, window: tuple = WINDOW, position=(0, 0),
+                hosts: list | None = None) -> list:
+    """Chrome's command line: the extension and the demo hosts (host_args, or harness's), a DevTools port, the
+    window, and none of the first-run, sign-in and automation banners."""
     args = [
         f"--user-data-dir={profile}",
-        *harness.extension_args(ext),
+        *(harness.extension_args(ext, map_hosts=False) + hosts if hosts is not None else harness.extension_args(ext)),
         "--enable-unsafe-extension-debugging",  # lets DevTools press the extension's toolbar button
         "--remote-debugging-port=0",
         "--no-first-run",
@@ -158,10 +198,15 @@ class PanelPage:
     def emulate_media(self, color_scheme: str = "light") -> None:
         self.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": color_scheme}]})
 
-    def screenshot(self, path: str) -> None:
+    def screenshot(self, path: str, scale: float = 1) -> None:
+        """The panel as it shows; scale 2 draws it at twice the pixels (for a close-up)."""
         import base64
 
-        Path(path).write_bytes(base64.b64decode(self.send("Page.captureScreenshot", {"format": "png"})["data"]))
+        params = {"format": "png"}
+        if scale != 1:
+            w, h = self.evaluate("() => [innerWidth, innerHeight]")
+            params["clip"] = {"x": 0, "y": 0, "width": w, "height": h, "scale": scale}
+        Path(path).write_bytes(base64.b64decode(self.send("Page.captureScreenshot", params)["data"]))
 
     def close(self) -> None:
         with contextlib.suppress(Exception):
@@ -224,6 +269,8 @@ class Window:
         self.tab_call(page, "(tab, f) => chrome.tabs.setZoom(tab, f)", factor)
 
     def url(self, host: str, path: str) -> str:
+        if host in harness.TLS_HOSTS:  # on its usual port (host_args): no port in the address bar
+            return f"https://{host}{path}"
         return self.stack.url(host, path)
 
     def _target(self, page) -> str:
@@ -290,15 +337,16 @@ def open_window(playwright, *, headless: bool, window: tuple = WINDOW, panel_wid
         raise harness.BrowserUnavailable("the real side panel needs websockets: install jobwatch's video extra")
     with contextlib.ExitStack() as scope:
         api_url, server = scope.enter_context(fake_jobwatch())
-        port, tls_port = scope.enter_context(harness.demo_site())
         tmp = Path(scope.enter_context(tempfile.TemporaryDirectory(prefix="jobwatch-real-chrome-")))
+        pem, key, pin = trusted_cert(tmp)
+        port, tls_port = scope.enter_context(harness.demo_site(cert=(pem, key)))
         ext = harness.copy_extension(tmp / "jobwatch-extension")
         profile = tmp / "profile"
         (profile / "Default").mkdir(parents=True)
         (profile / "Default" / "Preferences").write_text(json.dumps(preferences(panel_width, zoom)))
-        process = subprocess.Popen(
-            [playwright.chromium.executable_path, *chrome_args(profile, ext, headless=headless, window=window),
-             "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        args = chrome_args(profile, ext, headless=headless, window=window, hosts=host_args(tls_port, pin))
+        process = subprocess.Popen([playwright.chromium.executable_path, *args, "about:blank"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         scope.callback(stop, process)
         devtools = devtools_port(profile, process)
         browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{devtools}")
@@ -347,11 +395,17 @@ def check(headless: bool = True) -> dict:
 
     with sync_playwright() as p, open_window(p, headless=headless) as win:
         form = win.context.pages[0]
+        security = form.context.new_cdp_session(form)
+        states = []
+        security.on("Security.visibleSecurityStateChanged", lambda e: states.append(e["visibleSecurityState"]))
+        security.send("Security.enable")
         form.goto(win.url("jobs.ashbyhq.com", "/initech/5d1a/application"))
+        form.wait_for_timeout(500)
         panel = win.press_toolbar_button(form)
         panel.click("#scan")
         panel.wait_for_selector(".row", state="attached", timeout=20000)
-        return {"panel": panel.url.split("/")[-1], "rows": panel.locator(".row").count(),
+        return {"address": form.url, "security": states[-1]["securityState"] if states else "unknown",
+                "panel": panel.url.split("/")[-1], "rows": panel.locator(".row").count(),
                 "zoom": panel.evaluate("() => window.devicePixelRatio"),
                 "panel_width": panel.evaluate("() => window.innerWidth"), "bounds": win.bounds(form)}
 

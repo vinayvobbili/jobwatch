@@ -67,6 +67,7 @@ NARRATION = {
     "problem": "Every application asks the same things again. Your details. Your pay. Why this company.",
     "turn": "The jobwatch Chrome extension answers them right on the form, and shows you what to check.",
     "open": "Open the application and click the jobwatch icon. Its side panel opens beside the form.",
+    "start": "Start with just one button: Fill this application.",
     "fill": "Press Fill. Your sure answers go straight in.",
     "suggest": "For the rest, jobwatch suggests an answer, puts it in, and tags it on the form: check.",
     "essay": "Long answers are drafted from your resume and stories, for you to check and edit.",
@@ -81,9 +82,9 @@ NARRATION = {
              "Look it up any time under What you sent."),
     "trust": "jobwatch is free, open source, and runs on your own computer.",
 }
-MIN_SECONDS = {"open": 7.0, "fill": 5.0, "suggest": 10.0, "pay": 7.0, "why": 9.0, "keep": 7.0, "summary": 6.0,
-               "submit": 8.0}
-CLIPS = ("open", "fill", "suggest", "pay", "why", "keep", "summary", "submit")
+MIN_SECONDS = {"open": 7.0, "start": 6.5, "fill": 5.0, "suggest": 10.0, "pay": 7.0, "why": 9.0, "keep": 7.0,
+               "summary": 6.0, "submit": 8.0}
+CLIPS = ("open", "start", "fill", "suggest", "pay", "why", "keep", "summary", "submit")
 
 
 # --- Pip's slides ---------------------------------------------------------------------------------------------------
@@ -323,7 +324,17 @@ class Director:
         loc.scroll_into_view_if_needed()
         self.point(page, loc.bounding_box())
         loc.click()
+        if page is self.panel:  # the panel redraws under a resting pointer: it would sit on text as an I-beam
+            self.park()
         self.hold(after)
+
+    def park(self, seconds: float = 0.6) -> None:
+        """Glide the pointer off what is being shown, to the empty margin between the form and the side panel."""
+        if not self.live:
+            return
+        b = self.win.bounds(self.form)
+        right = self._origin(self.panel)[0] if self.panel is not None else b["left"] + b["width"] - 400
+        self.pointer.glide(right - 150, b["top"] + b["height"] * 0.62, seconds)
 
     def tags(self) -> list:
         return tags(self.win, self.form)
@@ -345,6 +356,27 @@ class Director:
                 time.sleep(seconds / steps)
 
 
+# The filmed panel without the card about reading postings in the background, which this story doesn't use (it shows
+# whenever the panel is paired). Nothing else of the panel is changed.
+PANEL_CALM = """() => { const s = document.createElement('style'); s.id = 'film-calm';
+  s.textContent = '#auto-read { display: none !important; }'; document.head.append(s); }"""
+
+# A spotlight on one element of the panel: the rest dims, the element is ringed. "" takes it away.
+SPOTLIGHT = """(sel) => {
+  const old = document.getElementById('film-spot');
+  if (!sel) { if (old) { old.style.opacity = '0'; setTimeout(() => old.remove(), 500); } return; }
+  const r = document.querySelector(sel).getBoundingClientRect();
+  const spot = old || Object.assign(document.createElement('div'), { id: 'film-spot' });
+  Object.assign(spot.style, { position: 'fixed', left: `${r.left - 8}px`, top: `${r.top - 8}px`,
+    width: `${r.width + 16}px`, height: `${r.height + 16}px`, borderRadius: '14px', pointerEvents: 'none',
+    zIndex: 2147483647, outline: '3px solid #8b5cf6', outlineOffset: '0',
+    boxShadow: '0 0 0 9999px rgb(20 14 48 / .58), 0 0 32px 8px rgb(139 92 246 / .55)',
+    opacity: '0', transition: 'opacity .5s' });
+  document.body.append(spot);
+  requestAnimationFrame(() => { spot.style.opacity = '1'; });
+}"""
+
+
 def wait_until(page, test, timeout: float = 30, what: str = "the page") -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -359,14 +391,25 @@ def story(d: Director) -> None:
     form, win = d.form, d.win
     d.beat("open")
     d.hold(1.2)
-    if d.live:  # toward the toolbar's pinned icon, at its right end
+    if d.live:  # toward the toolbar's pinned icon, at its right end; pressed before its tooltip shows
         b = win.bounds(form)
-        d.pointer.glide(b["left"] + b["width"] - 148, b["top"] + 62, 0.9)
+        d.pointer.glide(b["left"] + b["width"] - 148, b["top"] + 62, 0.8)
     d.panel = win.press_toolbar_button(form)
+    d.park(0.5)  # off the icon at once: its tooltip ("Allowed to read and change...") would cover the panel
     d.panel.emulate_media(color_scheme="light")
-    d.panel.wait_for_selector("#scan")
-    d.hold(1.4)
-    d.click(d.panel, "#scan")
+    d.panel.evaluate(PANEL_CALM)
+    d.panel.wait_for_selector("#lead-go")
+    d.hold(1.0)
+    d.end()
+
+    d.beat("start")  # one button, in the spotlight, long enough to take in
+    d.panel.evaluate(SPOTLIGHT, "#lead-go")
+    d.hold(4.0)
+    if d.stills is not None:  # a rehearsal's look at the spotlight itself
+        d.still(d.stills / "start-spot.png")
+    d.panel.evaluate(SPOTLIGHT, "")
+    d.hold(0.4)
+    d.click(d.panel, "#lead-go")
     d.panel.wait_for_selector(".row", state="attached", timeout=20000)
     d.end()
 
@@ -430,7 +473,7 @@ def story(d: Director) -> None:
     line = d.panel.locator("#summary-line")
     line.evaluate("(e) => { e.style.transition = 'box-shadow .5s'; e.style.borderRadius = '10px';"
                   " e.style.boxShadow = '0 0 0 3px #8b5cf6, 0 0 28px 6px rgb(176 92 246 / .45)'; }")
-    d.point(d.panel, line.bounding_box(), 0.8)
+    d.park(0.6)  # the glow points; a pointer resting on the line would be an I-beam over it
     d.hold(1.0)
     d.end()
 
@@ -440,6 +483,7 @@ def story(d: Director) -> None:
     d.click(form, "._yesno_[data-name=flux] button:nth-child(2)", after=0.8)
     form.evaluate("() => { window.__thanksDelay = 1500; }")
     d.click(form, "button[type=submit]", after=0.4)
+    d.park(0.6)
     wait_until(form, lambda: form.evaluate("() => window.__submits") == 1, what="the person's Submit")
     d.hold(1.6)
     d.end()
@@ -468,8 +512,9 @@ def tag(win, form, why: str) -> dict:
 
 def fill_and_suggest(win, form, panel, click) -> None:
     """Fill this application, Fill, and (asked once) Yes, always: the sure answers and the suggestions go in."""
-    click(panel, "#scan")
-    panel.wait_for_selector(".row", state="attached", timeout=20000)
+    if not panel.locator(".row").count():  # not read yet
+        click(panel, "#scan")
+        panel.wait_for_selector(".row", state="attached", timeout=20000)
     click(panel, "#fill")
     wait_until(form, lambda: form.input_value("#_systemfield_email") != "", what="the sure answers")
     if panel.locator("#suggest-always").count():
@@ -496,7 +541,8 @@ def prepare(win, hold_pay: bool = False) -> None:
 def essay_stills(work: Path, playwright) -> list:
     """The essay question close up, from the real extension in a headless window on the demo form: empty, then
     with the answer drafted from the made-up person's resume and stories and its tag, then that tag hovered, saying
-    what the draft is. Three pictures at twice the pixels, for the essay's beat."""
+    what the draft is. Each moment twice, at twice the pixels: the form close up, and the side panel beside it (the
+    panel stays in frame while the answers land). Returns [(form, panel)] for the essay's beat."""
     names = ("essay-empty.png", "essay-drafted.png", "essay-why.png")
     with real_chrome.open_window(playwright, headless=True, window=SIZE, zoom=1.0) as win:
         prepare(win)
@@ -505,9 +551,19 @@ def essay_stills(work: Path, playwright) -> list:
         form.goto(win.url(*FORM_PATH))
         cdp = form.context.new_cdp_session(form)
         panel = win.press_toolbar_button(form)
+        panel.emulate_media(color_scheme="light")
+        panel.evaluate(PANEL_CALM)
         panel.wait_for_selector("#scan")
+        panel.locator("#scan").first.click()
+        panel.wait_for_selector(".row", state="attached", timeout=20000)
 
         def shot(name, wait=700):
+            pair = form_shot(name, wait)
+            side = work / name.replace(".png", "-panel.png")
+            panel.screenshot(str(side), scale=2)
+            return pair, side
+
+        def form_shot(name, wait):
             form.wait_for_timeout(wait)
             # the question, its box, and room below for the tag's line, drawn at twice the pixels (DevTools' own
             # capture: the layout, and so the tags, stay as they are)
@@ -537,9 +593,11 @@ def essay_stills(work: Path, playwright) -> list:
 
 ESSAY_CSS = """
   html, body { margin: 0; width: __W__px; height: __H__px; overflow: hidden; background: #0e0d1f;
-               display: grid; place-items: center; }
-  .stack { position: relative; width: 1760px; }
-  .stack img { display: block; width: 100%; border-radius: 22px; box-shadow: 0 30px 80px rgb(0 0 0 / .55); }
+               display: flex; align-items: center; justify-content: center; gap: 44px; }
+  .stack { position: relative; }
+  .form { width: 1340px; } .panel { height: 1100px; }
+  .stack img { display: block; border-radius: 22px; box-shadow: 0 30px 80px rgb(0 0 0 / .55); }
+  .form img { width: 100%; } .panel img { height: 100%; }
   .stack img + img { position: absolute; inset: 0; opacity: 0; animation: show .5s both; }
   .stack img:nth-child(2) { animation-delay: 1.4s; } .stack img:nth-child(3) { animation-delay: 3.2s; }
   @keyframes show { to { opacity: 1; } }
@@ -547,11 +605,16 @@ ESSAY_CSS = """
 
 
 def essay_html(stills: list, size=SIZE) -> str:
-    """The essay's beat: the question empty, the drafted answer coming in with its tag, then the tag's line."""
+    """The essay's beat: the question empty, the drafted answer coming in with its tag, then the tag's line, with
+    the side panel beside the form all the while."""
     css = ESSAY_CSS.replace("__W__", str(size[0])).replace("__H__", str(size[1]))
-    images = "".join(f'<img src="{store_assets.data_uri(p)}" alt="">' for p in stills)
-    return f'<!doctype html><html><head><meta charset="utf-8"><style>{css}</style></head><body>' \
-           f'<div class="stack">{images}</div></body></html>'
+
+    def stack(kind, paths):
+        return f'<div class="stack {kind}">' + "".join(
+            f'<img src="{store_assets.data_uri(p)}" alt="">' for p in paths) + "</div>"
+
+    return (f'<!doctype html><html><head><meta charset="utf-8"><style>{css}</style></head><body>'
+            f'{stack("form", [f for f, _ in stills])}{stack("panel", [p for _, p in stills])}</body></html>')
 
 
 SENT = [  # what the demo form carried when the person pressed Submit (the story's answers)
