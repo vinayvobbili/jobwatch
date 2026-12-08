@@ -122,6 +122,31 @@ def fill_selected(panel):
     panel.wait_for_selector("#toast", timeout=20000)
 
 
+def _in_page_world(ext, url: str, call: str, args: list):
+    """JWPage.<call>(...args) in page.js's own (isolated) world of the form's tab, through the extension: a test hook
+    the page's own scripts can't reach."""
+    tab = harness.tab_id_for(ext, url)
+    return ext.evaluate("async ([tab, call, args]) => (await chrome.scripting.executeScript({ target: { tabId: tab },"
+                        " func: (c, a) => globalThis.JWPage[c](...a), args: [call, args] }))[0].result", [tab, call, args])
+
+
+def press_tag(ext, url: str, label: str, nth: int = 0) -> bool:
+    """Press a button on a "jobwatch suggested: check" tag (its shadow root is closed to the page and to Playwright)."""
+    return _in_page_world(ext, url, "pressTag", [label, nth])
+
+
+def tag_info(ext, url: str) -> list[dict]:
+    return _in_page_world(ext, url, "tags", [])
+
+
+# What a script of the employer's page (main world) can find of the marks: an open root, the host's attributes, the
+# quoted fact anywhere in the DOM or its attributes, or the tag's words in the page's text.
+MAIN_WORLD_LOOK = """() => { const hosts = [...document.querySelectorAll('jobwatch-suggested')];
+  const attrs = [...document.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value)).join(' ');
+  return { open: hosts.some((h) => !!h.shadowRoot), hostAttrs: [...new Set(hosts.flatMap((h) => [...h.attributes].map((a) => a.name)))],
+    fact: (document.documentElement.outerHTML + attrs).includes('ran the on-call rotation'), text: document.body.innerText.includes('jobwatch suggested') }; }"""
+
+
 def state(page) -> dict:
     return page.evaluate("window.__state")
 
@@ -391,15 +416,19 @@ def test_suggestions_go_into_the_form_marked_once_turned_on(stack, ext, panels):
         assert page.locator("jobwatch-suggested").count() == 3 and not ask.count()
         assert "3 suggested to check" in panel.inner_text("#summary-line") and panel.locator("#jump-suggested .jump").count() == 3
         assert "Based on: ran the on-call rotation" in row(panel, "Which have you run").inner_text()
-        asked = [d["question"] for d in stack.server.drafts]
+        # the page's own scripts see none of it: the roots are closed, and nothing in the page's DOM quotes the fact
+        seen = page.evaluate(MAIN_WORLD_LOOK)
+        assert seen == {"open": False, "hostAttrs": ["style"], "fact": False, "text": False}, seen
+        assert any("ran the on-call rotation" in t["title"] for t in tag_info(ext, url))  # it is there, in page.js's world
+        asked =[d["question"] for d in stack.server.drafts]
         assert not [q for q in asked if "authorized" in q or "sponsorship" in q or q == "Gender"]
         # the person's own change takes the mark off; Undo on the page empties a field; Looks right keeps it
         page.fill("#why", "My own words.")
         harness.wait_until(lambda: row(panel, "Why Initech").locator(".will").inner_text() == "Checked", 15, "the edit")
-        page.get_by_role("button", name="Undo").first.click()  # the checkboxes' mark: Undo is not offered on a radio
+        assert press_tag(ext, url, "Undo")  # the checkboxes' mark (the essay's went with the edit)
         harness.wait_until(lambda: not page.is_checked("#ops1"), 15, "the undo")
         harness.wait_until(lambda: tier(panel, "Which have you run") == "need", 15, "the row to need you")
-        page.get_by_role("button", name="Looks right").click()
+        assert press_tag(ext, url, "Looks right")
         assert page.locator("jobwatch-suggested").count() == 0 and page.is_checked("#way0")
         assert page.evaluate("window.__submits") == 0
         # a rescan keeps what the person wrote and the undo: nothing is drafted twice or put back

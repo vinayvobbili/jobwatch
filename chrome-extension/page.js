@@ -926,7 +926,9 @@ white-space:nowrap;border-radius:999px;padding:3px 7px}button:hover{background:#
     const m = { id, target, els: reg.els, outline: [target.style.outline, target.style.outlineOffset] }; // id: a rescan renumbers it
     const host = document.createElement('jobwatch-suggested');
     host.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0;';
-    const root = host.attachShadow({ mode: 'open' });
+    // closed: the page's own scripts (and a session recorder) can't read the tag, whose hover quotes the resume, a story
+    // or an earlier answer. The host carries nothing but its position; only this script holds the root.
+    const root = host.attachShadow({ mode: 'closed' });
     const btn = (text, title, on) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -956,6 +958,7 @@ white-space:nowrap;border-radius:999px;padding:3px 7px}button:hover{background:#
     const types = kind === 'buttons' ? ['click'] : ['input', 'change'];
     for (const n of on) for (const t of types) n.addEventListener(t, edited, true);
     m.host = host;
+    m.root = root;
     m.tag = tag;
     m.off =() => { for (const n of on) for (const t of types) n.removeEventListener(t, edited, true); };
     target.style.outline = '2px dashed #7c5cff';
@@ -1278,5 +1281,17 @@ white-space:nowrap;border-radius:999px;padding:3px 7px}button:hover{background:#
   }
 
   const suggested = () => [...marks.keys()];
-  globalThis.JWPage = { scan, fill, info, collect, sending, watch, gather, readPosting, alive, standDown, reveal, unmark, suggested };
+  // For tests, through the extension (this script's own world, which the page can't reach): each tag as drawn, and a
+  // press of one of its buttons. The roots are closed, so nothing else can see inside them.
+  const tags = () => [...marks.values()].map((m) => {
+    const r = m.tag.getBoundingClientRect();
+    return { id: m.id, top: r.top, bottom: r.bottom, left: r.left, right: r.right, title: m.tag.title,
+      buttons: [...m.tag.querySelectorAll('button')].map((b) => b.textContent), style: getComputedStyle(m.root.querySelector('style')).display };
+  });
+  const pressTag = (label, nth = 0) => {
+    const b = [...marks.values()].flatMap((m) => [...m.tag.querySelectorAll('button')]).filter((x) => x.textContent === label)[nth];
+    if (b) b.click();
+    return !!b;
+  };
+  globalThis.JWPage = { scan, fill, info, collect, sending, watch, gather, readPosting, alive, standDown, reveal, unmark, suggested, tags, pressTag };
 })();
