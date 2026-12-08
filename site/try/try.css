@@ -164,6 +164,21 @@ del.cut { color: var(--bad); text-decoration-thickness: 2px; }
 .peek pre { margin: 4px 0 0; padding: 8px 10px; border-radius: 9px; background: var(--chip); font-size: 12px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .peek .small-print { font-size: 12.5px; color: var(--muted); }
 
+/* the notes under the window: what was sent, what was changed, what carried over */
+iframe.panel { border: 0; border-left: 1px solid var(--line); background: var(--bg); display: block; }
+.notes:empty { display: none; }
+.notes { margin-top: 16px; animation: rise .4s both; }
+.notes-title { margin: 0 0 10px; font-size: 20px; letter-spacing: -.01em; }
+.notegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.notegrid.three { grid-template-columns: repeat(3, 1fr); }
+.notes .card { padding: 14px 16px; box-shadow: var(--shadow); border: 1.5px solid color-mix(in srgb, var(--accent) 25%, var(--line)); }
+.notes .card h3 { font-size: 15px; }
+.notes .edit { margin-top: 8px; }
+.notes .edit .q { font-weight: 650; font-size: 13px; }
+.earlier.with { background: color-mix(in srgb, var(--accent) 10%, var(--panel-solid)); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.notes .go.big { margin-top: 12px; }
+#coach-text .small.put { margin: 0 4px; font-size: 13px; vertical-align: middle; }
+
 /* the end */
 .end { max-width: var(--wide); margin: 26px auto 0; padding: 0 28px; }
 .endcard { display: flex; gap: 22px; align-items: center; padding: 24px 28px; border-radius: 22px; border: 2px solid transparent;

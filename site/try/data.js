@@ -21,10 +21,13 @@
 
   const apps = {
     initech: {
-      company: 'Initech', title: 'Platform Engineer', page: 'initech.html',
+      // `url`: the address the window shows and the panel reads (a made-up job on a hosted form's usual address)
+      company: 'Initech', title: 'Platform Engineer', page: 'initech.html', url: 'https://jobs.lever.co/initech/4f2a9c1e/apply',
       // jobwatch/paysuggest.py's answer for a posting listing $140,000 to $160,000 and no target set
       pay: { value: 150000, why: "The posting's range is $140,000 to $160,000, so I chose the midpoint, $150,000." },
       drafts: {
+        // a one-line fact: only what a quoted line of the resume supports, the line on the tag's hover
+        'run production systems': { answer: '5 years', fact: 'Ran production systems for five years at Umbrella Corp.' },
         'proud of': {
           answer: 'At Umbrella Corp I moved 30 services from hand-run deploy scripts to one shared pipeline. ' +
             'I wrote the first version, then paired with each team to move their service over. ' +
@@ -41,9 +44,11 @@
       },
     },
     globex: {
-      company: 'Globex', title: 'Senior Site Reliability Engineer', page: 'globex.html',
+      company: 'Globex', title: 'Senior Site Reliability Engineer', page: 'globex.html', url: 'https://jobs.ashbyhq.com/globex/7c2e/application',
       pay: { value: 165000, why: "The posting's range is $150,000 to $180,000, so I chose the midpoint, $165,000." },
       drafts: {
+        // drafted from the earlier answer when it is the suggested edit (`from`); the tag names that answer
+        'running production systems': { answer: 'Six years; for the last two I have led the on-call rotation', from: 'Six years, the last two leading the on-call rotation' },
         'proud of': {
           answer: 'The project I am proudest of is the shared deploy pipeline at Umbrella Corp. ' +
             'I built the first version, then moved 30 services onto it one team at a time. ' +
@@ -62,5 +67,8 @@
       'job to fifteen minutes that nobody had to babysit, and I paired with each team so they owned their own move.',
   };
 
-  globalThis.TRY_DATA = Object.freeze({ details, resume, apps, samples });
+  // the edit the tour offers in one click on Initech's years answer (the visitor may type their own instead)
+  const edit = 'Six years, the last two leading the on-call rotation';
+
+  globalThis.TRY_DATA = Object.freeze({ details, resume, apps, samples, edit });
 })();

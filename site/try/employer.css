@@ -29,7 +29,7 @@ input[type=text], input[type=email], input[type=tel], input[type=url], textarea,
   width: 100%; max-width: 460px; padding: 8px 10px; border: 1px solid var(--e-line); border-radius: 6px; background: var(--e-field);
   color: var(--e-text); font: inherit; }
 textarea { min-height: 96px; resize: vertical; }
-.field.wide textarea { max-width: 520px; }
+.field.wide textarea { max-width: 520px; min-height: 176px; }
 input:focus, textarea:focus, select:focus { outline: 2px solid var(--e-brand); outline-offset: 1px; }
 fieldset { border: 0; padding: 0; margin: 0 0 16px; }
 fieldset label { display: inline-flex; align-items: center; gap: 6px; margin-right: 18px; font-weight: 500; }

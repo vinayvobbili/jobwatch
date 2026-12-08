@@ -23,12 +23,13 @@ needs_node = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 
 # The questions the demo carries from Initech's form to Globex's (site/try/initech.html, globex.html)
 ESSAY = ("Tell us about a project you're proud of.", "Describe a project you're most proud of, and your part in it.")
+YEARS = ("How many years have you run production systems?", "How long have you been running production systems?")
 ZONE = ("Which time zone do you prefer to work in?", "What time zone do you prefer to work in?")
 
 
 def test_the_copies_match_the_extension(tmp_path):
     assert try_demo.stale() == [], "run scripts/try_demo.py build"
-    assert set(try_demo.build(out=tmp_path)) == set(try_demo.COPIED)
+    assert set(try_demo.build(out=tmp_path)) == set(try_demo.wanted())
     assert try_demo.build(out=tmp_path) == []   # a second build changes nothing
     (tmp_path / "page.js").write_text("changed", encoding="utf-8")
     assert try_demo.stale(out=tmp_path) == ["page.js"]
@@ -68,34 +69,40 @@ def test_a_visitor_fills_edits_sends_and_sees_the_next_form_start_from_it():
     assert not errors
     assert asked and all(u.startswith(base) for u in asked), [u for u in asked if not u.startswith(base)]
     initech, globex = got["initech"], got["globex"]
-    assert got["marks"] == 2
-    assert got["counts"] == ("11", "2")   # every field filled, pay included; the visitor's two: time zone and project
+    assert got["marks"] == 3                 # the years draft, the essay draft and the pay, tagged on the form
+    assert got["counts"] == ("12", "3")      # every field filled, pay included; the visitor's: years, time zone, project
     assert "an empty box" in got["peek"] and "null" in got["peek"] and "anywhere in its page: no" in got["peek"]
     assert (initech["first_name"], initech["location"], initech["salary"]) == ("Jordan", "Boulder, CO", "150000")
-    assert initech["project"].endswith(try_demo.EDIT)
-    assert " ".join(got["added"]) == try_demo.EDIT.strip()          # the panel shows exactly what the visitor added
+    assert initech["years"] == try_demo.YEARS and initech["project"].endswith(try_demo.EDIT)
+    assert " ".join(got["added"]).endswith(try_demo.EDIT.strip())   # the notes mark what the visitor added
     assert "Veteran status: I am not a protected veteran (not kept: voluntary)" in got["sent"]
-    # the next form: the short answer comes back as it was typed, the pay from this posting, the essay never pasted
+    assert "Recorded in jobwatch as applied." in got["recorded"]    # the real panel's card, from page.js's capture
+    # the next form: a reworded question is drafted from the edit and names it, a same question comes back as typed,
+    # the pay is this posting's and waits, the essay is never pasted
+    assert globex["years"] == try_demo.NEXT_YEARS
+    assert f'Based on: Your earlier answer to "How many years have you run production systems?": "{try_demo.YEARS}"' in got["whys"]
     assert globex["timezone"] == try_demo.ZONE
-    assert globex["salary"] == ""                                    # pay waits for its own click
-    assert "Waiting for your click" in got["panel"] and "165,000" in got["panel"]   # Globex's own range, never Initech's
+    assert globex["salary"] == "" and "165,000" in got["view"]
     assert globex["project"] and try_demo.EDIT.strip() not in globex["project"]
-    assert "[the employer]" in got["panel"] and "Initech's form" in got["panel"]
+    assert "[the employer]" in got["notes"]
 
 
 @needs_node
 def test_the_extension_carries_the_demo_answers_over(tmp_path):
-    """The extension's own matcher offers the time zone answer back as sure, and the essay only to start from."""
+    """The extension's own matcher offers the time zone answer back as sure, the essay only to start from, and the
+    reworded years question nothing (so it is drafted, from the earlier answer: try.js's draft, as jobwatch would)."""
     js = tmp_path / "case.js"
     js.write_text(f"""const JW = require({json.dumps(str(ROOT / "chrome-extension" / "logic.js"))});
 const past = [{{question: {json.dumps(ZONE[0])}, answer: 'Mountain Time', company: 'Initech'}},
+  {{question: {json.dumps(YEARS[0])}, answer: 'Six years, the last two leading the on-call rotation', company: 'Initech'}},
   {{question: {json.dumps(ESSAY[0])}, answer: 'A long answer about a pipeline that I built with every team, one at a time, over a year, and how releases went from hours to minutes for all of them in the end.', company: 'Initech'}}];
 const plan = JW.buildPlan([
   {{id: 'a', kind: 'text', question: {json.dumps(ZONE[1])}, options: []}},
   {{id: 'b', kind: 'textarea', question: {json.dumps(ESSAY[1])}, options: []}},
-  {{id: 'c', kind: 'text', question: 'What salary are you expecting?', options: []}}], {{}}, past, {{pay: {{value: 165000, why: 'mid'}}}});
-console.log(JSON.stringify(plan.map((p) => [p.tier, p.source, p.value, !!p.earlier])));""", encoding="utf-8")
+  {{id: 'c', kind: 'text', question: 'What salary are you expecting?', options: []}},
+  {{id: 'd', kind: 'text', question: {json.dumps(YEARS[1])}, options: []}}], {{}}, past, {{pay: {{value: 165000, why: 'mid'}}}});
+console.log(JSON.stringify(plan.map((p) => [p.tier, p.source, p.value, !!p.earlier, JW.autoDraftable(p, true)])));""", encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout) == [["ready", "past", "Mountain Time", False], ["need", "none", "", True],
-                                    ["check", "pay", "165000", False]]
+    assert json.loads(r.stdout) == [["ready", "past", "Mountain Time", False, False], ["need", "none", "", True, True],
+                                    ["check", "pay", "165000", False, False], ["need", "none", "", False, True]]

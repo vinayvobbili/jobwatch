@@ -26,37 +26,63 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EXT = ROOT / "chrome-extension"
 SITE = ROOT / "site" / "try"
-COPIED = ("logic.js", "page.js", "pip.js", "pip.css", "style.css")
+COPIED = ("logic.js", "page.js", "pip.js", "pip.css", "style.css",                 # the form's scripts, Pip
+          "sidepanel.html", "sidepanel.js", "auto-read.js", "look.js")             # the side panel
 HOST = "jobwatch-try.localhost"
+# The side panel page as the extension has it, with two changes for the demo: the page's policy forbids requests,
+# and panel-bg.js (the stand-in for the extension's service worker and jobwatch) comes in before the panel's scripts.
+POLICY = ('<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; connect-src \'none\'; '
+          "img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'\">")
+LOGIC_TAG = '<script src="logic.js"></script>'
 
 
 def header(name: str) -> str:
     """The line each copy starts with, in the file's own comment style."""
     words = f"Copied from chrome-extension/{name} by scripts/try_demo.py build: don't edit here."
-    return f"/* {words} */\n"
+    return f"<!-- {words} -->\n" if name.endswith(".html") else f"/* {words} */\n"
+
+
+def demo_panel(html: str) -> str:
+    """sidepanel.html for the demo: its policy, and the stand-in service worker loaded right after logic.js."""
+    if LOGIC_TAG not in html or "<head>" not in html:
+        raise ValueError("sidepanel.html changed shape: update try_demo.demo_panel")
+    html = html.replace("<head>", f"<head>\n    {POLICY}", 1)
+    return html.replace(LOGIC_TAG, f'{LOGIC_TAG}\n    <script src="../panel-bg.js"></script>', 1)
 
 
 def expected(ext: Path = EXT) -> dict[str, str]:
     """Each copy's name and the text it should hold."""
-    return {name: header(name) + (ext / name).read_text(encoding="utf-8") for name in COPIED}
+    out = {}
+    for name in COPIED:
+        text = (ext / name).read_text(encoding="utf-8")
+        out[name] = header(name) + (demo_panel(text) if name == "sidepanel.html" else text)
+    return out
+
+
+IMAGES = ("icons/icon48.png",)  # the panel's Pip head, copied as it is
+
+
+def wanted(ext: Path = EXT) -> dict[str, bytes]:
+    """Every copy's name and the bytes it should hold."""
+    return {**{n: t.encode("utf-8") for n, t in expected(ext).items()}, **{n: (ext / n).read_bytes() for n in IMAGES}}
 
 
 def build(ext: Path = EXT, out: Path = SITE / "ext") -> list[str]:
     """Write the copies; the names of the ones that changed."""
-    out.mkdir(parents=True, exist_ok=True)
     changed = []
-    for name, text in expected(ext).items():
+    for name, data in wanted(ext).items():
         target = out / name
-        if not target.exists() or target.read_text(encoding="utf-8") != text:
-            target.write_text(text, encoding="utf-8")
+        if not target.exists() or target.read_bytes() != data:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
             changed.append(name)
     return changed
 
 
 def stale(ext: Path = EXT, out: Path = SITE / "ext") -> list[str]:
     """The copies missing or differing from their source."""
-    return [name for name, text in expected(ext).items()
-            if not (out / name).exists() or (out / name).read_text(encoding="utf-8") != text]
+    return [name for name, data in wanted(ext).items()
+            if not (out / name).exists() or (out / name).read_bytes() != data]
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -103,7 +129,10 @@ def serving():
         s.shutdown()
 
 
-# What a visitor types in the tour: a time zone, and a result added to the drafted essay
+# What a visitor does in the tour: the one-click edit of the years answer (site/try/data.js `edit`), a time zone typed,
+# and a result added to the drafted essay
+YEARS = "Six years, the last two leading the on-call rotation"
+NEXT_YEARS = "Six years; for the last two I have led the on-call rotation"
 ZONE = "Mountain Time"
 EDIT = " Releases went from two hours to fifteen minutes."
 
@@ -115,51 +144,64 @@ def tour(page, base: str, theme: str = "light", out: Path | None = None) -> dict
         if out:
             page.wait_for_timeout(700)   # the rise-in animations settle
             page.screenshot(path=str(out / f"{theme}-{name}.png"))
+    form = page.frame_locator("#form-frame")
+    panel = page.frame_locator("#panel-frame")
+    answers = lambda *names: {n: form.locator(f"[name={n}]").first.input_value() for n in names}  # noqa: E731
+
+    def read_and_fill(start: str):
+        """The panel's own buttons: read the form, let the drafts land, then Fill N answers."""
+        panel.locator(start).click()
+        panel.locator("#fill").wait_for(timeout=20000)
+        panel.locator("#suggest-progress").wait_for(state="detached", timeout=20000)
+
     page.goto(f"{base}/try/")
     page.click(f"[data-theme-choice={theme}]")
-    form = page.frame_locator("#form-frame")
-    page.wait_for_selector("#fill")
+    panel.locator("#lead-go").wait_for()
     shot("1-start")
-    page.click("#fill")
-    page.wait_for_selector("#waiting", timeout=20000)
-    page.wait_for_selector("#pbody .working", state="detached", timeout=20000)
-    frame =page.frame(url=lambda u: u.endswith("initech.html"))
-    tag = frame.evaluate("JWPage.tags()")[0]
+    read_and_fill("#lead-go")
+    panel.locator("#fill").click()
+    page.wait_for_selector("#try-edit")
+    frame = page.frame(url=lambda u: u.endswith("initech.html"))
+    tag = next(t for t in frame.evaluate("JWPage.tags()") if t["buttons"].count("Draft again"))   # the essay's
     box = page.locator("#form-frame").bounding_box()
     page.mouse.move(box["x"] + (tag["left"] + tag["right"]) / 2, box["y"] + (tag["top"] + tag["bottom"]) / 2)
     shot("2-filled")
-    page.click("#waiting .put")
-    page.wait_for_selector("#waiting", state="detached")
-    marks = frame.evaluate("JWPage.suggested().length")   # the draft and the pay, tagged on the form
+    panel.locator("#waiting .put").click()
+    panel.locator("#waiting").wait_for(state="detached")
+    marks = frame.evaluate("JWPage.suggested().length")   # the two drafts and the pay, tagged on the form
+    page.click("#try-edit")                               # the years answer, in the visitor's words
     form.locator("#tz").fill(ZONE)
     form.locator("#proud").click()
     frame.evaluate("const b = document.querySelector('#proud'); b.setSelectionRange(b.value.length, b.value.length)")
     page.keyboard.type(EDIT)   # at the end of the draft, as a person would add a line
-    answers = lambda *names: {n: form.locator(f"[name={n}]").first.input_value() for n in names}  # noqa: E731
-    initech = answers("first_name", "location", "salary", "project", "timezone")
+    initech = answers("first_name", "location", "salary", "years", "project", "timezone")
     page.click("#peek-btn")
     peek = page.locator("#peek").inner_text()
     counts = (page.locator("#n-filled").inner_text(), page.locator("#n-typed").inner_text())
     shot("3-edited")
     form.locator(".submit").click()
-    page.wait_for_selector("#next-app")
+    page.wait_for_selector("#next-app", timeout=20000)
     shot("4-sent")
-    sent = page.locator("#pbody").inner_text()
-    added = page.locator("#pbody mark.mine").all_inner_texts()
+    sent = page.locator("#notes").inner_text()
+    recorded = panel.locator("#recorded").inner_text()
+    added = page.locator("#notes mark.mine").all_inner_texts()
     page.click("#next-app")
     page.wait_for_function("document.querySelector('#form-frame').contentWindow.location.href.endsWith('globex.html')")
-    page.wait_for_selector("#fill")
-    page.click("#fill")
-    page.wait_for_selector("#pbody .earlier", timeout=20000)
-    page.wait_for_selector("#pbody .working", state="detached", timeout=20000)
+    page.wait_for_selector("#panel-frame[data-app=globex]")
+    read_and_fill("#lead-go")
+    panel.locator("#fill").click()
+    page.wait_for_selector(".notes-title", timeout=20000)
+    frame = page.frame(url=lambda u: u.endswith("globex.html"))
+    whys = [t["why"] for t in frame.evaluate("JWPage.tags()")]
     shot("5-next")
-    globex = answers("first_name", "salary", "project", "timezone")
-    panel = page.locator("#pbody").inner_text()
+    globex = answers("first_name", "salary", "years", "project", "timezone")
+    notes = page.locator("#notes").inner_text()
+    view = panel.locator("#view").inner_text()
     form.locator(".submit").click()
-    page.wait_for_selector("#end:not([hidden])")
+    page.wait_for_selector("#end:not([hidden])", timeout=20000)
     shot("6-end")
-    return {"marks": marks, "peek": peek, "counts": counts, "initech": initech, "sent": sent, "added": added,
-            "globex": globex, "panel": panel}
+    return {"marks": marks, "peek": peek, "counts": counts, "initech": initech, "sent": sent, "recorded": recorded,
+            "added": added, "globex": globex, "whys": whys, "notes": notes, "view": view}
 
 
 def shots(out: Path) -> list[Path]:
