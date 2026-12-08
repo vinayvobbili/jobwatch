@@ -145,6 +145,9 @@ class State:
         self.reply_delay = 0.0  # /ext/reply: seconds to take before answering, to see the panel's working view
         self.reply_status = 200  # /ext/reply: an error status, to see how the panel words it
         self.draft_answer = ""  # store_assets.py: a draft that reads like one; else it names the question
+        # /ext/draft for a question holding one of these words: (answer, fact), the fact as autofill.draft words it
+        # (a quote from the resume, or pastfacts.source's "Your earlier answer to ..."); the video's short facts
+        self.draft_rules: dict[str, tuple[str, str]] = {}
         self.drafts_at = {"label": "Claude", "local": False}  # /ext/ping's drafts: where a form draft is written
         self.pay: dict | None = None  # /ext/context's pay (jobwatch/paysuggest.py); None: a jobwatch without it
 
@@ -223,6 +226,8 @@ def _handler(state: State):
                 if "own words" in body["question"].lower():  # no model: only reminders from the stories
                     cues = ["Faster deploys: 40 minutes to 9."]
                     return self._json(200, {"answer": "", "blocked": "own", "cues": cues})
+                if rule := next((v for q, v in state.draft_rules.items() if q in body["question"].lower()), None):
+                    return self._json(200, {"answer": rule[0], "fact": rule[1], "model": "fake-model"})
                 # The real endpoint (autofill.draft) has the chat's model answer from the resume, stories and
                 # posting; here a canned answer stands in for it, one that quotes demo/resume.html.
                 canned = next((a for q, a in DRAFTS.items() if q in body["question"].lower()), None)

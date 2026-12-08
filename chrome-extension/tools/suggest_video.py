@@ -80,6 +80,9 @@ NARRATION = {
     # what autofill.submitted does: the form's answers kept with the job, the job marked applied
     "sent": ("Once it is sent, jobwatch keeps what you sent with the job: every answer, the pay you asked for too. "
              "Look it up any time under What you sent."),
+    # pastfacts: kept answers (edits included) back a later draft of a like question; never pay, legal or self-ID
+    "usp": ("Change anything before you submit. jobwatch keeps your version, "
+            "and uses it to draft your next application."),
     "trust": "jobwatch is free, open source, and runs on your own computer.",
 }
 MIN_SECONDS = {"open": 7.0, "start": 6.5, "fill": 5.0, "suggest": 10.0, "pay": 7.0, "why": 9.0, "keep": 7.0,
@@ -156,7 +159,8 @@ SLIDES = {
                   seconds=4.0, shot=True),
     "trust": Slide("trust", "trophy", "You press <b>Submit</b>.", "jobwatch never does.",
                    ("Free", "Open source", "Runs on your computer"), seconds=5.0),
-    "end": Slide("end", "floating", "Less typing.<br><b>More applying.</b>", "", (), seconds=4.0, name=True,
+    "end": Slide("end", "floating", "Less typing.<br><b>More applying.</b>", "Your edits teach the next draft.", (),
+                 seconds=4.0, name=True,
                  code=REPO_URL),
 }
 
@@ -533,6 +537,7 @@ def prepare(win, hold_pay: bool = False) -> None:
     untick it, so the figure goes in with Fill."""
     win.server.pay = {"value": PAY, "why": PAY_WHY, "panel": PAY_PANEL}
     win.server.draft_answer = ESSAY
+    win.server.draft_rules = {"how many years": YEARS_DRAFT}
     win.server.draft_delay = 0.6  # a model takes a moment: the progress line shows
     win.worker.evaluate("(pay) => chrome.storage.local.set({ autoDraft: true, hold: { pay, selfId: false } })",
                         hold_pay)
@@ -617,11 +622,113 @@ def essay_html(stills: list, size=SIZE) -> str:
             f'{stack("form", [f for f, _ in stills])}{stack("panel", [p for _, p in stills])}</body></html>')
 
 
+YEARS_Q = "How many years have you run production systems?"
+YEARS_DRAFT = ("5 years", "ran production systems for five years")  # drafted, with the resume's line behind it
+EDITED = "Six years, the last two leading the on-call rotation"  # the person's own version, before Submit
+NEXT_PATH = ("jobs.ashbyhq.com", "/globex/7c2e/application")  # the next application, a while later
+NEXT_DRAFT = "Six years; for the last two I have led the on-call rotation"  # drafted from the edit, not pasted
+
+
+def crop(form, cdp, selector: str, out: Path, below: int = 150, right: int = 460) -> Path:
+    """`selector`'s question close up (its label, the box, room for its tag and line), at twice the pixels, through
+    DevTools' own capture (the layout, and so the tags, stay as they are)."""
+    box = form.evaluate("""([sel, below, right]) => {
+        const f = document.querySelector(sel), r = f.getBoundingClientRect();
+        const top = (f.labels && f.labels[0] || f).getBoundingClientRect().top;
+        return {x: r.left - 28 + scrollX, y: top - 28 + scrollY, width: r.width + 56 + right,
+                height: r.bottom - top + below, scale: 2}; }""", [selector, below, right])
+    out.write_bytes(base64.b64decode(cdp.send("Page.captureScreenshot", {"format": "png", "clip": box})["data"]))
+    return out
+
+
+def edit_stills(work: Path, playwright) -> list:
+    """Your edit feeds the next draft, from the real extension in a headless window: a short answer drafted on the
+    Initech form, the person's own version typed over it before Submit, and, on a later application (Globex) asking
+    the same thing in other words, the draft taken from that version, its tag naming the earlier answer as
+    pastfacts.source does. Returns the three close-ups."""
+    with real_chrome.open_window(playwright, headless=True, window=SIZE, zoom=1.0) as win:
+        prepare(win)
+        form = win.context.pages[0]
+        form.emulate_media(color_scheme="light")
+        form.goto(win.url(*FORM_PATH))
+        cdp = form.context.new_cdp_session(form)
+        panel = win.press_toolbar_button(form)
+        panel.emulate_media(color_scheme="light")
+        panel.evaluate(PANEL_CALM)
+        panel.wait_for_selector("#scan")
+        fill_and_suggest(win, form, panel, lambda page, sel: page.locator(sel).first.click())
+        form.mouse.move(5, 5)
+        form.evaluate("() => document.getElementById('years').scrollIntoView({block: 'center'})")
+        form.wait_for_timeout(700)
+        shots = [crop(form, cdp, "#years", work / "edit-drafted.png")]
+        form.locator("#years").fill("")
+        form.locator("#years").press_sequentially(EDITED, delay=20)
+        form.mouse.move(5, 5)
+        form.wait_for_timeout(700)
+        shots.append(crop(form, cdp, "#years", work / "edit-yours.png"))
+
+        win.server.draft_rules = {"how long have you been running production":
+                                  (NEXT_DRAFT, f'Your earlier answer to "{YEARS_Q}": "{EDITED}"')}
+        form.goto(win.url(*NEXT_PATH))
+        panel.wait_for_selector("#scan", timeout=20000)
+        panel.locator("#scan").first.click()
+        panel.wait_for_selector(".row", state="attached", timeout=20000)
+        panel.locator("#fill").first.click()
+        wait_until(form, lambda: len(tags(win, form)) >= 1, timeout=40, what="the next application's draft")
+        form.evaluate("() => document.getElementById('prod').scrollIntoView({block: 'center'})")
+        form.wait_for_timeout(700)
+        tag_box = tags(win, form)[0]
+        form.mouse.move(tag_box["left"] + 40, (tag_box["top"] + tag_box["bottom"]) / 2)
+        form.wait_for_timeout(900)
+        shots.append(crop(form, cdp, "#prod", work / "edit-next.png", below=190))
+    return shots
+
+
+USP_CSS = """
+  html, body { margin: 0; width: __W__px; height: __H__px; overflow: hidden; color: #f4f3ff;
+               font: 15px/1.3 -apple-system, "SF Pro Display", system-ui, sans-serif;
+               background: radial-gradient(1100px 640px at 88% -12%, #4b2bb8 0%, transparent 60%),
+                           radial-gradient(900px 600px at -10% 112%, #1f3fb0 0%, transparent 55%), #0e0d1f; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; }
+  h1 { margin: 0 0 14px; font-size: 92px; font-weight: 800; letter-spacing: -0.03em;
+       animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
+  h1 b { background: __GRAD__; -webkit-background-clip: text; color: transparent; }
+  .step { display: flex; align-items: center; gap: 36px; animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
+  .step.next { animation-delay: 3.6s; }
+  .label { width: 360px; font-size: 40px; font-weight: 700; text-align: right; color: #e6e0ff; }
+  .label small { display: block; font-size: 28px; font-weight: 500; color: #b9b3dc; margin-top: 6px; }
+  .pics { position: relative; width: 1240px; }
+  .pics img { display: block; width: 100%; border-radius: 20px; box-shadow: 0 26px 70px rgb(0 0 0 / .55); }
+  .pics img + img { position: absolute; inset: 0; opacity: 0; animation: show .5s 1.8s both; }
+  .note { font-size: 28px; color: #b9b3dc; animation: rise .7s 5s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+  @keyframes show { to { opacity: 1; } }
+"""
+
+
+def usp_html(stills: list, size=SIZE) -> str:
+    """Your edit feeds the next draft, in big words: the drafted answer changed to the person's own before Submit,
+    then the later application's draft taken from that version, its line naming the earlier answer."""
+    drafted, yours, later = (store_assets.data_uri(p) for p in stills)
+    css = (USP_CSS.replace("__W__", str(size[0])).replace("__H__", str(size[1]))
+           .replace("__GRAD__", store_assets.NAME_GRAD))
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{css}</style></head><body>
+<h1>Your edits <b>teach the next draft.</b></h1>
+<div class="step"><div class="label">You change it<small>before you press Submit</small></div>
+  <div class="pics"><img src="{drafted}" alt=""><img src="{yours}" alt=""></div></div>
+<div class="step next"><div class="label">Next application<small>drafted from your version</small></div>
+  <div class="pics"><img src="{later}" alt=""></div></div>
+<div class="note">Kept from submits made with the extension. Never pay, work authorization, self-identification
+or consent answers.</div>
+</body></html>"""
+
+
 SENT = [  # what the demo form carried when the person pressed Submit (the story's answers)
     {"question": "Are you authorized to work in the US?", "answer": "Yes"},
     {"question": "Desired salary", "answer": str(PAY)},
     {"question": "Why Initech?", "answer": ESSAY},
     {"question": "Which way of working suits you best?", "answer": "Remote"},
+    {"question": YEARS_Q, "answer": EDITED},
     {"question": "Have you worked with Initech's flux capacitors?", "answer": "No"},
 ]
 
@@ -788,6 +895,7 @@ def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
     tts = make_tts(voice)
     with sync_playwright() as p:
         essay = essay_stills(work, p)  # the take never shows the essay come in close up: a headless window does
+        edits = edit_stills(work, p)  # nor an edit feeding a later draft
         browser = p.chromium.launch()
         try:
             reel = slidecast.Reel(width=SIZE[0], height=SIZE[1], fps=FPS, tts=tts,
@@ -812,6 +920,7 @@ def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
                                       tail_pad=0.6)
             reel.add_animated(slide_html(SLIDES["sent"], shot=sent_shot(work, browser)), NARRATION["sent"],
                               seconds=SLIDES["sent"].seconds, tail_pad=0.6)
+            reel.add_animated(usp_html(edits), NARRATION["usp"], seconds=6.0, min_duration=10.0, tail_pad=0.8)
             reel.add_animated(slide_html(SLIDES["trust"]), NARRATION["trust"], seconds=SLIDES["trust"].seconds,
                               tail_pad=0.6)
             tile = slidecast.qr.qr_tile(STORE_URL, "Get it on the Chrome Web Store")
@@ -834,7 +943,8 @@ def main(argv=None) -> int:
                        ("assemble", "the video from a recorded (or rehearsed) work folder"),
                        ("frames", "stills from raw.mp4 at each beat, to check the recording"),
                        ("sent", "only the \"What you sent\" picture (sent.png), from the demo's jobwatch page"),
-                       ("essay", "only the essay's three close-ups (essay-*.png), from a headless window")):
+                       ("essay", "only the essay's three close-ups (essay-*.png), from a headless window"),
+                       ("edit", "only the your-edit-feeds-the-next-draft close-ups (edit-*.png), headless")):
         p = sub.add_parser(name, help=text)
         p.add_argument("--work", type=Path, default=REPO_DIR / "dist" / "suggest-video",
                        help="the work folder (raw.mp4, marks.json, stills; default dist/suggest-video)")
@@ -862,12 +972,12 @@ def main(argv=None) -> int:
             finally:
                 browser.close()
         return 0
-    if args.cmd == "essay":
+    if args.cmd in ("essay", "edit"):
         from playwright.sync_api import sync_playwright
 
         work.mkdir(parents=True, exist_ok=True)
         with sync_playwright() as p:
-            for path in essay_stills(work, p):
+            for path in (essay_stills if args.cmd == "essay" else edit_stills)(work, p):
                 print(path)
         return 0
     if args.cmd in ("rehearse", "record"):

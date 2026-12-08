@@ -120,7 +120,9 @@ On-form suggestions video (new, 2026-12-07, refilmed 12-08; not uploaded): `dist
 about 110 s, 1920×1200, filmed from a real Chrome window with the unpacked extension and its real side panel on the
 made-up demo form (`demo/suggest.html`: Jordan Rivera, Initech, a posted $150K to $190K), with Wait for my click as it
 comes (pay waits for Put in form), the essay drafted close up, and the job's "What you sent" afterwards (the demo's
-jobwatch page). Screenshots 1 to 3 untick Wait for my click's Pay, so the figure shows on the form. Make it with
+jobwatch page). Then "Your edits teach the next draft": a drafted short answer changed before Submit, and a later
+made-up application (`demo/suggest-next.html`, Globex) whose draft comes from that version, its tag naming the earlier
+answer (headless close-ups; the fake jobwatch's `draft_rules` stands in for the model). Screenshots 1 to 3 untick Wait for my click's Pay, so the figure shows on the form. Make it with
 `chrome-extension/tools/record-suggestions-video` when nobody is using the Mac (it opens a visible window and films the
 screen; about 2 minutes of filming, then rendering). `python chrome-extension/tools/suggest_video.py rehearse` plays the
 same story headless and writes a preview from stills. A candidate for the listing's YouTube promo once uploaded.

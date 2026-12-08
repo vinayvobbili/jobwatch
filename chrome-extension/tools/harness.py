@@ -43,6 +43,7 @@ ROUTES = [
     (r"^/[^/]+/[^/]+/apply$", "lever.html"),
     (r"^/[^/]+/[^/]+/thanks$", "lever-thanks.html"),
     (r"^/initech/5d1a/application$", "suggest.html"),  # the on-form suggestions video and store shots
+    (r"^/globex/7c2e/application$", "suggest-next.html"),  # the video's next application
     (r"^/[^/]+/[^/]+/application$", "ashby.html"),
     (r"^/careers$", "greenhouse-embed.html"),
     (r"^/jobs/collections/[^/]+/?$", "linkedin-jobs.html"),
