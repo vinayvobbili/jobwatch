@@ -843,20 +843,23 @@
     return box || els[0];
   }
 
-  const MARK_CSS = `:host{all:initial}.tag{position:absolute;z-index:2147483646;display:flex;gap:6px;align-items:center;
-font:600 11px/1.2 system-ui,-apple-system,sans-serif;color:#fff;background:linear-gradient(135deg,#7c5cff,#ff5ca8);
-padding:3px 4px 3px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(60,30,120,.35);white-space:nowrap;pointer-events:auto}
-button{all:unset;cursor:pointer;font:600 11px/1 system-ui,-apple-system,sans-serif;color:#3b2a7a;background:#fff;
-border-radius:999px;padding:3px 7px}button:hover{background:#f1ecff}button:focus-visible{outline:2px solid #fff;outline-offset:1px}`;
+  // max-content: one line where it fits; given a max-width (a narrow field), its parts wrap inside it
+  const MARK_CSS = `:host{all:initial}.tag{position:absolute;z-index:2147483646;display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;
+width:max-content;box-sizing:border-box;font:600 11px/1.2 system-ui,-apple-system,sans-serif;color:#fff;
+background:linear-gradient(135deg,#7c5cff,#ff5ca8);padding:3px 4px 3px 8px;border-radius:12px;box-shadow:0 2px 8px rgba(60,30,120,.35);
+pointer-events:auto}button{all:unset;cursor:pointer;font:600 11px/1 system-ui,-apple-system,sans-serif;color:#3b2a7a;background:#fff;
+white-space:nowrap;border-radius:999px;padding:3px 7px}button:hover{background:#f1ecff}button:focus-visible{outline:2px solid #fff;outline-offset:1px}`;
 
   function placeTag(m) {
     const r = m.target.getBoundingClientRect();
     const tag = m.tag; // not the shadow root's first child: that is its <style>
     tag.style.display = r.width || r.height ? 'flex' : 'none';
     // Beside the field, level with its top, so it can only be read as that field's (never straddling the gap to the
-    // one above or below); with no room on the right, inside the field's own bottom-right corner.
+    // one above or below); with no room on the right, inside the field's own bottom-right corner, wrapped to fit it.
+    tag.style.maxWidth = '';
     const room = document.documentElement.clientWidth - r.right - 8;
     const beside = room >= tag.offsetWidth + 4;
+    if (!beside) tag.style.maxWidth = `${Math.max(40, r.width - 8)}px`;
     tag.style.top = `${Math.max(0, (beside ? r.top : r.bottom - tag.offsetHeight - 4) + window.scrollY)}px`;
     tag.style.left = `${Math.max(0, (beside ? r.right + 8 : r.right - tag.offsetWidth - 4) + window.scrollX)}px`;
   }
