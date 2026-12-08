@@ -59,6 +59,9 @@ class Mark:
     ask: str = ""
 
 
+NO_MARK = Mark()
+
+
 def _mark(classes: list[str], attrs) -> Mark:
     return Mark("study" in classes, re.sub(r"\s+", " ", dict(attrs).get("data-ask") or "").strip())
 
@@ -230,7 +233,7 @@ _NUMBERED = re.compile(r"^\d+[.)]\s*")
 _FOLLOW_UP = re.compile(r"^[^\"“]{3,80}:\s*[\"“]")
 
 
-def _spoken(question: str, paras: list[str], mark: Mark = Mark()) -> Card | None:
+def _spoken(question: str, paras: list[str], mark: Mark = NO_MARK) -> Card | None:
     """A card from a question heading and its say block: the question as quoted in the heading (else the heading,
     unnumbered), the paragraphs that answer it with the quote marks dropped (they're for reading, not saying)."""
     q = m.group(1).strip() if (m := _QUOTED.search(question)) else _NUMBERED.sub("", question).strip()
