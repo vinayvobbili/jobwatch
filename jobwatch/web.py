@@ -2353,13 +2353,19 @@ class App:
         line, reasons and flags.
         While a check of the boards runs, its threads share this process, so building the answer takes many times as
         long (seconds, not a fraction of one). The last answer is given then instead, if nothing was changed through
-        the page since (QUEUE_KEPT_FOR at most): the page draws it at once, and the tab is drawn again when the
-        check ends."""
+        the page since (QUEUE_KEPT_FOR at most), less any job that has left the queue since, by any way (the
+        extension, MCP, the command line): the page draws it at once, and the tab is drawn again when the check ends.
+        A job queued since makes a new answer."""
         part = _part(q)
         kept = self._queue_kept.get(part)
         if (kept and self.refresher.running and kept[0] == self.posts
                 and time.monotonic() - kept[1] < self.QUEUE_KEPT_FOR):
-            return kept[2]
+            queued = self._with_store(lambda cfg, store: {k for (k,) in store.db.execute(
+                "SELECT key FROM jobs WHERE status='queued'")})
+            shown = kept[2] if part == "extra" else {c["key"] for c in kept[2]}
+            if queued <= set(shown):
+                return ({k: v for k, v in kept[2].items() if k in queued} if part == "extra"
+                        else [c for c in kept[2] if c["key"] in queued])
 
         def run(cfg, store):
             entries = queue(cfg, store)
