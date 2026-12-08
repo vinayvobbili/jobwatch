@@ -586,6 +586,7 @@
     if (!JW.coverField([{ ...item, hint: '' }])) return h('div', { class: 'meta', textContent: 'Attach this file yourself.' });
     if (!features.includes('cover')) return h('div', { class: 'meta warnline', textContent: 'jobwatch on this Mac needs updating to draft a cover letter. Update it (pip install -U jobwatch), or attach one yourself.' });
     if (!state || !state.job) return h('div', { class: 'meta warnline', textContent: "No matching job in jobwatch, so no letter can be drafted. Save this posting to jobwatch first, or attach one yourself." });
+    if (item.aiRule || (state && state.noAi)) return h('div', { class: 'meta warnline', textContent: 'Write this letter yourself and attach it: the form rules out an AI-written one.' });
     return h('div', { class: 'acts' }, h('button', { id: 'row-cover', class: 'small go', textContent: 'Draft the cover letter', title: 'jobwatch drafts it, you edit it, then Attach as a PDF puts it in this box', onclick: () => draftCover() }));
   }
 
@@ -639,7 +640,7 @@
         actions.push(h('button', { class: `small use${item.accepted ? ' on' : ''}`, textContent: item.accepted ? 'Using it · Undo' : t === 'left' ? 'Use ours' : 'Use',
           title: item.accepted ? "Don't fill this one" : 'Fill this answer with the rest', onclick: () => { item.accepted = !item.accepted; redraw(item); } }));
       }
-      if (!item.key && !item.legal && (item.kind === 'text' || item.kind === 'textarea') && t !== 'ready' && !item.drafting) {
+      if (!item.key && !item.legal && !item.noDraft && (item.kind === 'text' || item.kind === 'textarea') && t !== 'ready' && !item.drafting) {
         actions.push(h('button', { class: 'small', textContent: item.source === 'draft' ? 'Draft again' : 'Draft with jobwatch', onclick: (e) => draft(item, e.currentTarget) }));
       }
       if (t !== 'left' && item.kind !== 'file') actions.push(h('button', { class: 'link skip', textContent: 'Skip', title: "Don't fill this one", onclick: () => { item.skipped = true; redraw(item); } }));
@@ -659,8 +660,8 @@
       item.draftError ? h('div', { class: 'meta bad', textContent: item.draftError }) : null,
       item.earlier && !item.value ? h('div', { class: 'meta earlier', title: item.earlier.answer,
         textContent: `From your application to ${item.earlier.company || 'another company'}${item.earlier.title ? ` (${item.earlier.title})` : ''}: "${item.earlier.answer}". Never pasted as it is: a draft rewrites from it, or write your own.` }) : null,
-      item.ownWords ? h('div', { class: 'meta warnline own', textContent: 'Asks for your own words: never suggested by itself. A draft you ask for is only a start; write it yourself.' }) : null,
-      item.toModel && !item.ownWords ? h('div', { class: 'meta warnline own', textContent: 'Its words give an AI orders, not you a question: never suggested by itself. Read any draft you ask for before it goes in.' }) : null,
+      aiLines(item),
+      item.postingNote ? h('div', { class: 'meta warnline own', textContent: item.postingNote }) : null,
       item.legal && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,
       m && !item.why ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}.` }) : null,
       meta,
@@ -876,6 +877,7 @@
       .filter(Boolean).join(', ');
     box.replaceChildren(...[
       h('div', { id: 'summary-line', class: 'sline' }, line || 'Nothing left to fill on this form.'),
+      state.noAi ? h('div', { id: 'no-ai', class: 'meta warnline', textContent: 'This form says not to use AI, so no essay or cover letter is drafted. Contact and resume facts still fill.' }) : null,
       going ? h('div', { id: 'suggest-progress', class: 'meta working', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }),
         h('span', { textContent: `Suggesting answers: ${run.done} of ${run.total}` }),
         h('span', { class: 'elapsed', 'data-since': String(run.since), textContent: JW.elapsedLabel((Date.now() - run.since) / 1000) })) : null,
@@ -994,6 +996,7 @@
     state.run = null;
     render();
     settleResume();
+    loadCues(state.items);
     if (pay && pay.length) await placePay(pay);
     if (queue.length) autoDraft(queue);
   }
@@ -1025,7 +1028,7 @@
     const url = ((await chrome.tabs.get(id).catch(() => null)) || {}).url || '';
     writtenAt = `written:${id}:${url.split('#')[0]}`;
     written = (await chrome.storage.session.get(writtenAt))[writtenAt] || {};
-    for (const it of items.filter((x) => x.suggested)) {
+    for (const it of items.filter((x) => x.suggested && !x.noDraft)) {
       if (it.key === 'salary') { Object.assign(it, { source: 'pay', onPage: true, value: it.current, result: { ok: true } }); continue; }
       const had = written[it.question];
       Object.assign(it, { source: 'draft', tier: 'drafted', onPage: true, value: (had && had.value) || it.current, fact: (had && had.fact) || '', why: ON_PAGE, result: { ok: true } });
@@ -1186,8 +1189,33 @@
     redraw(item);
   }
 
+  /** A question asking for your own words: what in your stories and resume reads like it, for this panel only (matched
+   * by jobwatch with no model, never put in the page). */
+  async function loadCues(items) {
+    const mine = state;
+    if (!features.includes('ai-rules')) return; // an older jobwatch would draft it instead
+    for (const item of items.filter((it) => it.aiRule === 'own' && !it.cues && !it.filled)) {
+      const r = await askDraft(item);
+      if (state !== mine) return;
+      item.cues = (r.ok && r.cues) || [];
+      redraw(item);
+    }
+  }
+
+  /** What a row says when the form's words rule jobwatch out of it. */
+  function aiLines(item) {
+    const said = (textContent) => h('div', { class: 'meta warnline own', textContent });
+    if (item.aiRule === 'trap') return said('Yours to answer: its words are aimed at an AI, so jobwatch does nothing with it.');
+    if (item.aiRule === 'noai') return said('Answer this one yourself.');
+    if (item.aiRule !== 'own') return null;
+    return h('div', { class: 'cues' }, said('Yours to write, in your own words.'),
+      item.cues && item.cues.length ? [h('div', { class: 'meta', textContent: 'From your stories and resume (shown only here):' }),
+        h('ul', { class: 'meta' }, item.cues.map((c) => h('li', { textContent: c })))] : null);
+  }
+
   /** Draft again, from the page's button: the new draft takes the place of jobwatch's own, still marked. */
   async function redraft(item) {
+    if (item.noDraft) return;
     item.drafting = { since: Date.now() };
     redraw(item);
     const mine = state;
@@ -1212,7 +1240,10 @@
     // drafted by itself, a choice or a one-line box gets only what the resume supports
     const facts = !auto || item.kind === 'textarea' ? null : item.options.length
       ? { options: item.options, many: item.kind === 'checkboxes' } : { short: true };
-    return send({ type: 'draft', tabId, question: item.question, others, facts });
+    return send({ type: 'draft', tabId, question: item.question, others, facts: { ...facts, help: item.help, no_ai: !!state.noAi } }).then((r) => {
+      if (r && r.note) item.postingNote = r.note; // the posting had a line aimed at AI: said on the row
+      return r;
+    });
   }
 
   async function draftReply(followup) {
@@ -1348,6 +1379,7 @@
   }
 
   async function draft(item, btn) {
+    if (item.noDraft) return;
     const was = btn.textContent;
     const done = busyButton(btn, 'Drafting...');
     const mine = state;

@@ -747,10 +747,8 @@
       if (now) { m.id = now[0]; marks.set(now[0], m); }
       else { marks.set(old, m); unmark(old); }
     }
-    for (const f of fields) {
-      f.suggested = marks.has(f.id);
-      if (['text', 'textarea', 'radio', 'checkboxes', 'buttons', 'select'].includes(f.kind)) f.help = helpOf(registry.get(f.id).els);
-    }
+    for (const f of fields) f.suggested = marks.has(f.id);
+    const noAi = aiNotice(fields);
     for (const f of fields) {
       if (f.kind !== 'combobox') continue;
       const el = registry.get(f.id).els[0];
@@ -765,7 +763,15 @@
     for (const f of fields) f.weak = !f.question;
     for (const f of fields) f.question = f.question || clean(registry.get(f.id).els[0].getAttribute('placeholder') || f.hint);
     if (fields.length) trackForm();
-    return { info: info(), fields, frame: location.href, ...(await framesHere()) };
+    return { info: info(), fields, noAi, frame: location.href, ...(await framesHere()) };
+  }
+
+  /** Gives each field its help text, and says whether the page forbids AI for the whole application. */
+  function aiNotice(fields) {
+    for (const f of fields) {
+      if (['text', 'textarea', 'radio', 'checkboxes', 'buttons', 'select', 'combobox', 'file'].includes(f.kind)) f.help = helpOf(registry.get(f.id).els);
+    }
+    return JW.formNoAi(document.body ? document.body.innerText : '', fields.map((f) => `${f.question} ${f.help || ''}`));
   }
 
   // --- filling -------------------------------------------------------------------------------
@@ -1481,5 +1487,5 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag:hover .po
     if (b) b.click();
     return !!b;
   };
-  globalThis.JWPage = { scan, fill, info, collect, sending, watch, gather, readPosting, alive, standDown, reveal, unmark, suggested, tags, pressTag };
+  globalThis.JWPage = { scan, fill, info, collect, sending, watch, gather, aiNotice, readPosting, alive, standDown, reveal, unmark, suggested, tags, pressTag };
 })();

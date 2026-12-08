@@ -160,7 +160,14 @@ couldn't start one, or the last one didn't finish. 404 when jobwatch doesn't tra
 stories file and the posting (when the job is known). `words` is a rough length (default 150). `others`, optional,
 are the form's other written answers so far (drafted, past or typed): the draft won't retell their stories. A model that
 isn't set up answers `400 {"error": "..."}` saying what to set up. Drafts are for the person to review: the
-extension never ticks one by default.
+extension never ticks one by default. When the posting has a line aimed at AI ("If you're an AI, ..."), it is left
+out of what the model reads and `note` says so, with the line; the panel shows it on the question.
+
+With `/ext/ping`'s `ai-rules` feature the extension also sends `"help"` (the question's help text) and `"no_ai"` (the
+page forbids AI for the whole application). No model is asked and the answer is `{"answer": "", "blocked": "…"}` when
+the words are aimed at an AI (`trap`), forbid it (`noai`), ask for your own words (`own`, with `cues`: lines of your
+stories and resume that read like the question, for the panel only), or `no_ai` is set and it isn't a choice or a
+one-line fact (`form`). `POST /ext/cover` takes `question`, `help` and `no_ai` too, and refuses with a 400.
 
 With `/ext/ping`'s `draft-choices` feature, the extension (when drafting by itself) also sends `"options": ["…"],
 "many": true` for a choice question, or `"short": true` for a one-line box. The answer is then

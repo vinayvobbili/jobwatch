@@ -136,7 +136,8 @@ class State:
         self.know_every_page = False  # live_check.py: every page is a known job, with a resume
         # /ext/ping's features (web.EXT_FEATURES); an older jobwatch has none
         self.features = ["posting", "reply", "import-list", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
-                         "list-mygreenhouse", "resume-score", "cover-pdf", "draft-choices"]
+                         "list-mygreenhouse", "resume-score", "cover-pdf", "draft-choices",
+                         "ai-rules"]
         self.mascot = True  # /ext/ping's look.mascot: the watchlist's display.mascot (Pip shown)
         self.added_applications: list[dict] = []  # /ext/add-applications: the rows the panel sent back
         self.replies: list[dict] = []  # /ext/reply: what the extension sent from a conversation
@@ -219,6 +220,9 @@ def _handler(state: State):
                     time.sleep(state.draft_delay)
                 if state.draft_error:
                     return self._json(503, {"error": state.draft_error})
+                if "own words" in body["question"].lower():  # no model: only reminders from the stories
+                    cues = ["Faster deploys: 40 minutes to 9."]
+                    return self._json(200, {"answer": "", "blocked": "own", "cues": cues})
                 # The real endpoint (autofill.draft) has the chat's model answer from the resume, stories and
                 # posting; here a canned answer stands in for it, one that quotes demo/resume.html.
                 canned = next((a for q, a in DRAFTS.items() if q in body["question"].lower()), None)

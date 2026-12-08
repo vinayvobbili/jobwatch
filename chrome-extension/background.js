@@ -254,6 +254,7 @@ async function analyze(tabId) {
   const fields = [];
   let info = { company: '', title: '' };
   const unseen = JW.unseenFrames(results.map((r) => ({ id: r.frameId, top: r.frameId === 0, key: r.result && r.result.key, frames: (r.result && r.result.frames) || [] })));
+  const noAi = results.some((r) => r.result && r.result.noAi && !unseen.has(r.frameId));
   for (const r of results) {
     if (!r.result || !r.result.fields.length || unseen.has(r.frameId)) continue; // a frame the person can't see
     for (const f of r.result.fields) fields.push({ ...f, id: `${r.frameId}:${f.id}`, frameId: r.frameId });
@@ -265,11 +266,11 @@ async function analyze(tabId) {
   const ctx = await api(`/ext/context?${new URLSearchParams({ url, company: info.company, title: info.title })}`, { settings });
   const details = ctx.applicant || {};
   const resume = ctx.resume;
-  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], jobCountry: (ctx.job && ctx.job.country) || '', pay: ctx.pay || null });
+  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], jobCountry: (ctx.job && ctx.job.country) || '', pay: ctx.pay || null, noAi });
   items.forEach((it, i) => { it.frameId = fields[i].frameId; });
   await chrome.storage.session.set({ [ctxKey(tabId)]: { job: ctx.job, resume: resume || null, url, info } });
   return {
-    items, info,
+    items, info, noAi,
     job: ctx.job ? { title: ctx.job.title, company: ctx.job.company } : null,
     answers: (ctx.answers || []).length,
     resume: resume ? { name: resume.name, tailored: !!resume.tailored, auto_draft: !!resume.auto_draft, review: resume.review || '', general: resume.general || null } : null,
@@ -355,7 +356,7 @@ async function fetchResume(url, tabId, general) {
 
 async function draft(tabId, question, words, others, facts) {
   const r = await api('/ext/draft', { method: 'POST', body: { ...(await where(tabId)), question, words: words || 150, others: others || [], ...(facts || {}) } });
-  return { answer: r.answer, fact: r.fact || '', model: r.model };
+  return { answer: r.answer, fact: r.fact || '', model: r.model, note: r.note || '', blocked: r.blocked || '', cues: r.cues || [] };
 }
 
 // --- the job on this page: ATS check and cover letter --------------------------------------------------
@@ -379,6 +380,8 @@ async function ats(tabId) {
   }
 }
 
+const NO_LETTER = "This form's own words rule out an AI-written cover letter: jobwatch drafts and puts in none. Write it yourself.";
+
 /**
  * Where the form's cover letter box is, and (with `text`) puts the letter in it. Runs in every frame with the page's
  * own script. Only a textarea is filled, only an empty one unless `replace`, and nothing is pressed or sent. Answers
@@ -392,7 +395,14 @@ async function coverBox(tabId, text, replace) {
     await chrome.scripting.executeScript({ target: t, files: ['logic.js', 'page.js'] });
     results = await chrome.scripting.executeScript({ target: t, args: [text == null ? null : text, !!replace], func: async (letter, again) => {
       const fields = globalThis.JWPage ? globalThis.JWPage.gather() : [];
+      const noAi = globalThis.JWPage ? globalThis.JWPage.aiNotice(fields) : false;
       const got = globalThis.JW.coverField(fields);
+      const box = got && (got.field || got.fileField);
+      // a page that says no AI, or a letter box with words of its own about AI, takes no letter from jobwatch
+      if (noAi || (box && globalThis.JW.aiRule(box.question, box.help))) {
+        return { found: !!(got && got.field), file: !!(got && got.file), filled: false, reason: 'no-ai', noAi,
+          question: box ? box.question : '', help: box ? box.help || '' : '' };
+      }
       if (!got || !got.field) return { found: false, file: !!(got && got.file), filled: false };
       const f = got.field;
       if (letter == null) return { found: true, file: false, filled: f.filled };
@@ -404,7 +414,7 @@ async function coverBox(tabId, text, replace) {
     return { found: false, file: false, filled: false, unreadable: true };
   }
   const got = results.map((r) => r.result).filter(Boolean);
-  return got.find((r) => r.found) || { found: false, file: got.some((r) => r.file), filled: false };
+  return got.find((r) => r.reason === 'no-ai') || got.find((r) => r.found) || { found: false, file: got.some((r) => r.file), filled: false };
 }
 
 /**
@@ -414,13 +424,15 @@ async function coverBox(tabId, text, replace) {
  */
 async function cover(tabId, tone, emphasis) {
   const settings = await pairedSettings();
+  const box = await coverBox(tabId, null, false);
+  if (box.reason === 'no-ai') throw new Expected(NO_LETTER);
   let r;
   try {
     r = await api('/ext/cover', { method: 'POST', body: { ...(await where(tabId)), tone: tone || '', emphasis: emphasis || '' }, settings });
   } catch (e) {
     throw oldJobwatch(e, 'Cover letter');
   }
-  return { ...r, box: await coverBox(tabId, null, false) };
+  return { ...r, box };
 }
 
 /**
@@ -430,7 +442,8 @@ async function cover(tabId, tone, emphasis) {
  */
 async function fillCover(tabId, text, replace) {
   const box = await coverBox(tabId, text, replace);
-  if (box.filled) return { filled: true };
+  if (box.filled && box.reason !== 'no-ai') return { filled: true };
+  if (box.reason === 'no-ai') return { filled: false, reason: 'no-ai', error: NO_LETTER };
   if (box.unreadable) throw new Expected("This page can't be written to. Click the jobwatch icon on the application's tab, and try again.");
   if (!box.found) return { filled: false, reason: 'none', error: box.file ? 'This form takes the cover letter as a file: copy the letter and attach it yourself.' : 'No cover letter box on this page. Copy the letter instead.' };
   return { filled: false, reason: box.reason || 'failed', error: box.error || '' };
@@ -442,6 +455,7 @@ async function fillCover(tabId, text, replace) {
  * Answers { attached, name } or { attached: false, reason, error }.
  */
 async function fillCoverFile(tabId, text) {
+  if ((await coverBox(tabId, null, false)).reason === 'no-ai') return { attached: false, reason: 'no-ai', error: NO_LETTER };
   let pdf;
   try {
     pdf = await api('/ext/cover-pdf', { method: 'POST', body: { ...(await where(tabId)), letter: text }, timeout: TAILOR_TIMEOUT_MS });

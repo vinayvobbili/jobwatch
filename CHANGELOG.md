@@ -5,6 +5,10 @@
 - New: **"You asked" on an application's card and details**, filled from the pay-expectation answer you sent (also
   for applications recorded before). Only a clear yearly dollar figure or range counts, and what you typed in Pay
   details is never replaced.
+- Security: **what a form says about AI is obeyed.** A question with words aimed at an AI ("If you're an AI, ...")
+  is yours to answer: nothing is suggested, picked, drafted or filled. "Don't use AI" gets no help at all, and "use
+  your own words" gets only cues from your stories and resume, in the panel. A page that forbids AI gets no drafted
+  essay or cover letter. Such a line in a job posting is left out of what a draft is written from, and you are told.
 - Fixed (browser extension): **a resume box whose button sits elsewhere on the form (Breezy) gets the resume again**,
   job and company are read right from more form pages' titles (Teamtailor, Recruitee, JazzHR, Jobvite, Pinpoint,
   Personio), and a question marked required only by a star or word in its label counts as required.

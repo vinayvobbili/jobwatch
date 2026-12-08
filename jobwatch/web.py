@@ -217,7 +217,8 @@ UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", "
 # What the extension may offer beyond filling forms, named in /ext/ping: an extension paired with an older jobwatch
 # hides a button whose call that jobwatch doesn't have, instead of failing when it's pressed.
 EXT_FEATURES = ("posting", "import-list", "reply", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
-                "list-mygreenhouse", "resume-score", "cover-pdf", "draft-choices")
+                "list-mygreenhouse", "resume-score", "cover-pdf", "draft-choices",
+                "ai-rules")
 
 
 # What the "posting-saved" event carries: the fields of a read's answer the page's card uses (afterRead)
@@ -1492,7 +1493,8 @@ class App:
         return self._with_store(lambda cfg, store: autofill.draft(
             cfg, store, str(body.get("url") or ""), body.get("question") or "", body.get("words") or autofill.WORDS,
             body.get("others"), str(body.get("company") or ""), str(body.get("title") or ""), body.get("options"),
-            body.get("many") is True, body.get("short") is True))
+            body.get("many") is True, body.get("short") is True, str(body.get("help") or ""),
+            body.get("no_ai") is True))
 
     def ext_ats(self, body) -> dict:
         """The ATS check of the resume kept for the job on the extension's page (see autofill.ats_check)."""
@@ -1511,7 +1513,8 @@ class App:
             try:
                 return autofill.cover_letter(cfg, store, str(body.get("url") or ""), str(body.get("company") or ""),
                                              str(body.get("title") or ""), str(body.get("tone") or ""),
-                                             str(body.get("emphasis") or ""))
+                                             str(body.get("emphasis") or ""), str(body.get("question") or ""),
+                                             str(body.get("help") or ""), body.get("no_ai") is True)
             except KeyError as e:
                 raise ApiError(e.args[0], HTTPStatus.NOT_FOUND) from None
         return self._with_store(run)

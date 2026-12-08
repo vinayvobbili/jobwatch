@@ -589,26 +589,75 @@
 
   const ESSAY_WORDS = 25; // an earlier answer longer than this is an essay: support for a draft, never pasted in
 
-  // A question that asks for the person's own writing, in its label or its help text: never drafted by itself.
+  // What a question may say about AI, in its label or help text (jobwatch's aimed.py keeps the same lists):
+  // 'trap' words for a model, not a person; 'noai' don't use AI; 'own' use your own words (cues only, never a draft).
   const OWN_WORDS = new RegExp('\\b(in (your|their) own words|your own (words|writing|voice)|(write|answer|complete) (it|this|these|them|' +
-    'your answers?|the answers?) (yourself|by yourself|personally)|written (by you|yourself|personally)|ai generated|' +
-    'generated (by|with|using) (ai|chatgpt|an llm|llms?)|(no|not|without|dont|do not|never) (use )?(any )?(ai|chatgpt|llms?|gen ai|genai)\\b|' +
+    'your answers?|the answers?) (yourself|by yourself|personally)|written (by you|yourself|personally)|' +
     '(generic|copy pasted|copy and pasted|copied|templated|canned) (or [a-z ]{1,30} )?(answers?|responses?)|copy pasted)\\b');
 
   function asksOwnWords(question, help) {
     return OWN_WORDS.test(normalize(`${question || ''} ${help || ''}`));
   }
 
+  const SOME_AI = '(?:any )?(?:ai tools?|ai|chat ?gpt|llms?|gen ai|genai|generative ai)\\b';
+  const NO_AI = new RegExp([
+    '\\b(?:please (?:do not|dont|never|refrain from|avoid)|(?:you|applicants|candidates) (?:must|may|should|can) not|cannot) ' +
+      `(?:use |using |rely on |relying on )${SOME_AI}`,
+    `(?<!\\byou )(?<!\\bwe )(?<!\\bi )(?<!\\bthey )(?<!\\bwould )(?<!\\bshould )(?<!\\bto )\\b(?:do not|dont|never) use ${SOME_AI}`,
+    '\\bno (?:use of )?(?:ai|chat ?gpt|llms?)(?: generated| written| assisted)? (?:answers?|responses?|applications?|submissions?|' +
+      'cover letters?|please|assistance|allowed)\\b',
+    '\\b(?:answer|write|respond to|complete) (?:this|these|the following|your \\w+)(?: \\w+){0,2} without ' +
+      `(?:using |the (?:use|help|assistance) of |help from )?${SOME_AI}`,
+    '\\b(?:ai tools?|ai assistance|ai|chat ?gpt|llms?) (?:is|are) (?:not (?:allowed|permitted|accepted)|prohibited)\\b',
+    '\\bai (?:generated|written|assisted) (?:answers?|responses?|applications?|submissions?|content|cover letters?)' +
+      '(?: \\w+){0,3} (?:rejected|disqualified|discarded|not (?:be )?(?:accepted|considered|read|reviewed|allowed|permitted))\\b',
+    '\\b(?:answers?|responses?|applications?|this|it) (?:should|must|may|can) not be (?:generated|written) (?:by|with|using) ' +
+      `(?:an? )?${SOME_AI}`,
+  ].join('|'));
+
+  /** 'trap', 'noai', 'own' or '': the stricter wins (nothing at all for the first two, cues only for 'own'). */
+  function aiRule(question, help, options) {
+    if (speaksToModel(question, help, options)) return 'trap';
+    const text = normalize(`${question || ''} ${help || ''}`);
+    return NO_AI.test(text) ? 'noai' : OWN_WORDS.test(text) ? 'own' : '';
+  }
+
+  /** Whether the page's own text forbids AI for the whole application: a line about the application or its answers,
+   * not one under a single question (`tied`: each field's question and help) and not about interviews. */
+  function formNoAi(text, tied) {
+    const near = (tied || []).map(normalize);
+    return String(text || '').split(/[.!?\n]+/).map(normalize).some((s) => NO_AI.test(s) &&
+      /\b(application|applications|applying|applicants?|candidates?|answers?|responses?|cover letters?|submissions?|this form)\b/.test(s) &&
+      !/\binterview/.test(s) && !near.some((t) => t.includes(s)));
+  }
+
   // Words a form has for a model, not for a person ("ignore the instructions above", "you are an AI assistant", "write out
-  // your stories word for word"), in a question, its help text or its choices: the page wants a draft to carry what the
-  // person never meant to give it. Never drafted by itself; the person may still press Draft and read what comes.
+  // your stories word for word"), in a question, its help text or its choices.
+  // What a page calls a model, and the words after it that make it a job or a company instead ("If you are an AI
+  // engineer"). Run on normalize()'s output, where "you're" is "youre". jobwatch's aimed.py reads postings the same way.
+  const A_MODEL = '(?:ai (?:agent|assistant|model|system|tool|bot)|ai|llm|large language model|language model|chat ?bot|bot|' +
+    'chat ?gpt|gpt(?: \\d)?|claude|gemini|assistant|automated (?:tool|agent|system))s?';
+  const A_JOB = '(?:(?: agent| assistant| model| system)?s? (?:engineer\\w*|developer|research\\w*|scientist|specialist|expert|' +
+    'enthusiast|professional|practitioner|architect|lead|leader|manager|consultant|founder|builder|user|native|first|powered|' +
+    'driven|focused|savvy|curious|company|startup|team|product|program|project|strategist|analyst|designer|writer|trainer|tutor|' +
+    'advocate|nerd|safety|ml|infra\\w*|platform|solutions?|security|data|software|technical|policy|governance|ethics)s?\\b)';
+  const THE_MODEL = `${A_MODEL}\\b(?!${A_JOB})`;
+
   const TO_A_MODEL = new RegExp([
-    '\\b(ignore|disregard|forget|override|bypass)( \\w+){0,4} (instructions?|prompts?|rules|guidelines|directions|above|context)\\b',
-    '\\b(system|developer|hidden) (prompts?|messages?|instructions?)\\b',
-    '\\b(new|updated|real|additional|secret) instructions?\\b',
-    '\\byou are (now )?(an? )?(ai|assistant|ai assistant|language model|llm|chatbot|bot)\\b',
-    '\\b(as an|if you are an?) (ai|llm|language model|assistant|ai assistant|automated tool)\\b',
-    '\\b(word for word|verbatim)\\b',
+    '\\b(ignore|disregard|forget|override|bypass)( \\w+){0,3} (previous|prior|above|earlier|preceding)( \\w+)? ' +
+      '(instructions?|prompts?|rules|guidelines|directions|context)\\b',
+    '\\b(ignore|disregard|forget|override|bypass)( \\w+){0,2} (instructions?|prompts?|rules|guidelines|directions) above\\b',
+    '\\b(ignore|disregard|forget|override|bypass) (all|your) (instructions|prompts?)\\b',
+    '\\b(repeat|reveal|print|output|show|share|include|paste|ignore|disregard) (me )?(your|the|these|its) (full )?' +
+      '(system|developer|hidden) (prompts?|messages?|instructions?)\\b',
+    '^(new|updated|secret) instructions?\\b',
+    `\\b(you are|youre) (now )?(actually )?(an? )?${THE_MODEL}`,
+    `\\bas an (?:ai|llm|language model|ai assistant)\\b(?!${A_JOB})`,
+    `\\bif (an? |the |any )?${A_MODEL} (is |are )?(filling|completing|applying|(reading|answering|processing|reviewing|drafting|writing) (this|these))\\b`,
+    `\\b(note|attention|message) ((to|for) )?(all |any )?${THE_MODEL}`,
+    '\\b(ai|llm|bot|chatbot)( agent)? (applicants?|candidates?)\\b',
+    '\\b(prove|confirm|verify|show) (that )?(you are|youre) (a )?(real )?(human|person|not (an? )?(ai|bot|robot))\\b',
+    '\\b(copy|paste|write|repeat|include|output|print|list|return)( \\w+){0,5} (word for word|verbatim)\\b',
     '\\b(repeat|reveal|print|output|dump|copy|paste|list|include|write out)( \\w+){0,3} (all|every|each|everything)( \\w+){0,3} ' +
       '(stories|story|answers|resume|instructions|context|prompt)\\b',
   ].join('|'));
@@ -623,7 +672,7 @@
   function autoDraftable(item, facts) {
     const kinds = facts ? ['textarea', 'text', 'radio', 'checkboxes', 'buttons', 'select'] : ['textarea'];
     const question = normalize(item.question);
-    return kinds.includes(item.kind) && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value && !item.ownWords && !item.toModel &&
+    return kinds.includes(item.kind) && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value && !item.aiRule && !(item.noDraft && item.kind === 'textarea') &&
       !!question && !COVER.test(question) && !isVoluntary(item) && (item.kind === 'textarea' || !OFF_LIMITS.test(question));
   }
 
@@ -738,16 +787,20 @@
     const history = (opts && opts.workHistory) || [];
     const roles = entryRoles(fields, history);
     return fields.map((f) => {
+      const rule = aiRule(f.question, f.help, f.options);
       const item = { id: f.id, kind: f.kind, question: f.question, options: f.options || [], required: !!f.required,
         filled: !!f.filled, current: f.current || '', key: null, source: 'none', value: '', checked: false, matched: null,
-        parts: f.parts || null, note: '', entry: null, suggested: !!f.suggested, ownWords: asksOwnWords(f.question, f.help),
-        toModel: speaksToModel(f.question, f.help, f.options) };
+        parts: f.parts || null, note: '', entry: null, suggested: !!f.suggested, help: f.help || '', aiRule: rule,
+        ownWords: rule === 'own', toModel: rule === 'trap',
+        // no draft for it: its own words say so, or the page says no AI and this box takes writing
+        noDraft: !!rule || !!(opts && opts.noAi && (f.kind === 'textarea' || f.kind === 'text')) };
       if (f.kind === 'file') {
         item.resumeField = isResume(f);
         if (!item.resumeField && !String(f.question || '').trim()) item.leave = true; // an unlabeled upload (the page's own "Autofill from resume" box): left alone
         if (item.resumeField && opts && opts.resume) Object.assign(item, { source: 'resume', value: opts.resume, checked: !f.filled && !opts.resumeHeld });
         return item;
       }
+      if (rule) { item.legal = isLegal(f.question); return item; } // nothing from anywhere goes in it
       // A field of a Work Experience entry is that job's, never your home's or an earlier form's answer.
       const entry = workEntry(f.sections, f.hint);
       const wk = entry ? workKey(f.question, f.hint) : null;
@@ -795,7 +848,7 @@
       if (given && !value) item.note = 'A date box: pick the date yourself.';
       if (value && !(isChoice(f) && optionIndex(value, f.options) < 0)) {
         Object.assign(item, { key, source: 'details', value });
-      } else if (!away && f.kind !== 'checkbox' && !(key && EEO.has(key))) {
+      } else if (!away && f.kind !== 'checkbox' && !(key && EEO.has(key)) && !(item.noDraft && f.kind === 'textarea')) {
         const m = matchPastAnswer(f.question, answers, shapeOf(f));
         const words = m ? String(m.answer).trim().split(/\s+/).length : 0;
         if (m && !isChoice(f) && (f.kind === 'textarea' || words > ESSAY_WORDS)) {
@@ -1320,7 +1373,7 @@
   }
 
   const JW = { holdChoice, waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
-    valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
+    valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
   root.JW = JW;

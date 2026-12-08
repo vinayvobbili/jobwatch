@@ -98,7 +98,8 @@ def _clip(text: str, most: int = MAX_TEXT) -> str:
 
 def _fence(tag: str, text: str) -> str:
     """Text inside <tag>...</tag>, with any closing tag of its own defused so it can't end the fence early."""
-    return f"<{tag}>\n{text.replace(f'</{tag}>', f'</ {tag}>').strip()}\n</{tag}>"
+    inside = re.sub(rf"<\s*/\s*(?={tag}\b)", "</ ", text, flags=re.I)
+    return f"<{tag}>\n{inside.strip()}\n</{tag}>"
 
 
 def _asks_block(ask_lines: list[tuple[str, str]], screen: bool) -> list[str]:

@@ -694,6 +694,20 @@ def test_a_resume_box_opened_by_a_button_across_the_form_still_gets_the_resume(s
     page.close()
 
 
+def test_what_a_form_says_about_ai_is_obeyed_and_cues_stay_in_the_panel(stack, ext, panels):
+    url = stack.url("careers.initech.example", "/ai-wording.html")
+    page = open_form(stack, ext, url)
+    panel = start_panel(stack, panels, url)
+    panel.wait_for_selector(".cues li", state="attached", timeout=20000)
+    assert panel.locator("#no-ai").count() == 1
+    for question in ("type banana", "own words", "launch you led"):
+        assert row(panel, question).get_by_role("button", name="Draft with jobwatch").count() == 0
+    fill_selected(panel)
+    assert page.input_value("#email") and [page.input_value(f"#{i}") for i in ("trap", "own", "plain")] == ["", "", ""]
+    assert [d["question"] for d in stack.server.drafts] == ["In your own words, why Initech?"]  # for its cues only
+    page.close()
+
+
 def test_a_star_or_required_in_the_label_alone_marks_the_question_required(stack, ext, panels):
     url = stack.url("careers.initech.example", "/far-upload.html")
     page = open_form(stack, ext, url)
