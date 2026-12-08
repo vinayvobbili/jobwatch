@@ -188,12 +188,13 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     assert page.evaluate("document.querySelector('#resume').files[0].size") > 10
     assert page.evaluate("window.__submits") == 0 and stack.server.submitted == []
 
-    # a draft for a question with no answer: never filled on its own, it waits under Check these
+    # a draft for a question with no answer goes into the form, marked there to check
     r = row(panel, "How did you hear")
     r.get_by_text("Draft with jobwatch").click()
     panel.wait_for_selector(".badge.draft")
-    assert badge(panel, "How did you hear") == "Draft" and not ticked(panel, "How did you hear")
-    assert tier(panel, "How did you hear") == "drafted"
+    harness.wait_until(lambda: row(panel, "How did you hear").locator(".will").inner_text() == "Suggested", 15, "the suggestion")
+    assert badge(panel, "How did you hear") == "Draft" and tier(panel, "How did you hear") == "drafted"
+    assert page.locator("jobwatch-suggested").count() == 1
     assert stack.server.drafts[0]["question"] == "How did you hear about this job?"
     assert stack.server.drafts[0]["url"] == url
 
@@ -372,28 +373,58 @@ def test_ashby_fills_buttons_dropdowns_and_records(stack, ext, panels):
     page.close()
 
 
-def test_written_answers_are_drafted_by_themselves_only_when_turned_on(stack, ext, panels):
+def test_suggestions_go_into_the_form_marked_once_turned_on(stack, ext, panels):
     url = stack.url("jobs.ashbyhq.com", "/initech/7b2e/application")
     page = open_form(stack, ext, url)
-    start_panel(stack, panels, url)
+    panel = start_panel(stack, panels, url)
     assert not stack.server.drafts  # off unless the person turns it on
-    ext.evaluate("() => chrome.storage.local.set({ autoDraft: true })")
+    # asked once, saying what goes to which AI
+    ask = panel.locator("#suggest-ask")
+    assert "Suggest answers for these" in ask.inner_text() and "past answers to Claude" in ask.inner_text()
+    ext.evaluate("() => chrome.storage.local.set({ autoDraft: true })")  # ticked in Settings with the form already read
     try:
-        panel = start_panel(stack, panels, url)
-        harness.wait_until(lambda: row(panel, "Why Initech").locator(".badge").inner_text() == "Draft", 15, "the draft")
-        assert not ticked(panel, "Why Initech") and page.input_value("#why") == ""  # it waits in the panel
-        # a choice the resume shows is ticked in the panel with the fact behind it; stored answers are never asked for
-        ops = row(panel, "Which have you run")
-        harness.wait_until(lambda: "Based on: ran the on-call rotation" in ops.inner_text(), 15, "the pick")
-        assert ops.get_by_label("On-call rotations.").is_checked() and tier(panel, "Which have you run") == "drafted"
+        # drafted at once, no Rescan: into the form, each marked there, with a progress line meanwhile
+        harness.wait_until(lambda: page.input_value("#why") != "", 15, "the essay in the form")
+        harness.wait_until(lambda: page.is_checked("#way0"), 15, "the radio pick in the form")
+        assert page.is_checked("#ops1") and not page.is_checked("#ops0")  # a choice the resume shows, with its fact
+        harness.wait_until(lambda: not panel.locator("#suggest-progress").count(), 15, "the drafting to end")
+        assert page.locator("jobwatch-suggested").count() == 3 and not ask.count()
+        assert "3 suggested to check" in panel.inner_text("#summary-line") and panel.locator("#jump-suggested .jump").count() == 3
+        assert "Based on: ran the on-call rotation" in row(panel, "Which have you run").inner_text()
         asked = [d["question"] for d in stack.server.drafts]
         assert not [q for q in asked if "authorized" in q or "sponsorship" in q or q == "Gender"]
-        row(panel, "Why Initech").locator(".val").fill("My own words.")
+        # the person's own change takes the mark off; Undo on the page empties a field; Looks right keeps it
+        page.fill("#why", "My own words.")
+        harness.wait_until(lambda: row(panel, "Why Initech").locator(".will").inner_text() == "Checked", 15, "the edit")
+        page.get_by_role("button", name="Undo").first.click()  # the checkboxes' mark: Undo is not offered on a radio
+        harness.wait_until(lambda: not page.is_checked("#ops1"), 15, "the undo")
+        harness.wait_until(lambda: tier(panel, "Which have you run") == "need", 15, "the row to need you")
+        page.get_by_role("button", name="Looks right").click()
+        assert page.locator("jobwatch-suggested").count() == 0 and page.is_checked("#way0")
+        assert page.evaluate("window.__submits") == 0
+        # a rescan keeps what the person wrote and the undo: nothing is drafted twice or put back
         panel.click("#rescan")
-        harness.wait_until(lambda: row(panel, "Why Initech").locator(".val").input_value() == "My own words.", 15, "it back")
-        assert len(stack.server.drafts) == len(asked)  # an unchanged question isn't drafted twice
+        panel.wait_for_selector(".row", state="attached", timeout=20000)
+        assert page.input_value("#why") == "My own words." and not page.is_checked("#ops1")
+        assert len([d for d in stack.server.drafts if d["question"] in ("Why Initech?", "Which have you run? Select all that apply.")]) == 2
     finally:
         ext.evaluate("() => chrome.storage.local.remove('autoDraft')")
+        page.close()
+
+
+def test_a_model_on_this_mac_suggests_without_asking_and_a_failure_shows_inline(stack, ext, panels):
+    stack.server.drafts_at, stack.server.draft_error = {"label": "On this computer", "local": True}, "the model is not running"
+    url = stack.url("jobs.ashbyhq.com", "/initech/9c3d/application")
+    page = open_form(stack, ext, url)
+    try:
+        panel = start_panel(stack, panels, url)
+        panel.wait_for_selector("#suggest-failed", timeout=15000)
+        assert not panel.locator("#suggest-ask").count()  # nothing leaves the Mac: no question
+        assert "Couldn't suggest answers: the model is not running" in panel.inner_text("#suggest-failed")
+        assert "Not suggested: the model is not running" in row(panel, "Why Initech").inner_text()
+        assert page.input_value("#why") == "" and page.locator("jobwatch-suggested").count() == 0
+    finally:
+        stack.server.drafts_at = {"label": "Claude", "local": False}
         page.close()
 
 
@@ -839,7 +870,7 @@ def test_the_page_company_and_title_go_to_jobwatch_so_it_can_tell_the_job(stack,
     page, panel, url = careers_panel(stack, ext, panels)
     try:
         panel.click("#scan")
-        panel.wait_for_selector(".row", timeout=20000)
+        panel.wait_for_selector(".row", state="attached", timeout=20000)
         assert stack.server.contexts[-1] == {"url": url, "company": "Initech", "title": "Platform Engineer"}
     finally:
         page.close()
@@ -1033,7 +1064,7 @@ def test_nothing_is_put_in_the_page_and_a_new_page_asks_for_a_rescan(stack, ext,
     panel.wait_for_selector("#scan")
     assert panel.locator(".row").count() == 0 and "changed" in panel.locator(".empty .msg").inner_text()
     panel.click("#scan")  # and scanning again reads the new page
-    panel.wait_for_selector(".row", timeout=20000)
+    panel.wait_for_selector(".row", state="attached", timeout=20000)
     assert badge(panel, "Full name") == "Your details"
     assert page.evaluate("window.__submits") == 0 and stack.server.submitted == []
     page.close()
@@ -1045,7 +1076,7 @@ def test_a_step_that_replaces_the_form_in_place_is_scanned_again(stack, ext, pan
     panel = start_panel(stack, panels, url)
     assert row(panel, "First name").count() == 1 and row(panel, "notice period").count() == 0
     page.click("#next")  # Save and Continue: the next step replaces the first, the address stays
-    panel.wait_for_selector(".row:has-text('notice period')", timeout=20000)  # no press of the button
+    panel.wait_for_selector(".row:has-text('notice period')", state="attached", timeout=20000)  # no press of the button
     assert row(panel, "First name").count() == 0
     assert page.url == url
     fill_selected(panel)  # and the rows fill this step, not "the page changed"
@@ -1061,7 +1092,7 @@ def test_the_panel_follows_the_active_tab(stack, ext, panels):
     page = open_form(stack, ext, url)
     page.bring_to_front()  # the form's tab becomes the active one; the panel follows without being told
     panel.click("#scan")  # it scans the tab it followed to, not a tab it was told about
-    panel.wait_for_selector(".row", timeout=20000)
+    panel.wait_for_selector(".row", state="attached", timeout=20000)
     assert "On the page now" in row(panel, "Your city").inner_text()
     page.close()
 
@@ -1097,7 +1128,7 @@ def test_the_panel_leads_with_the_page_and_dims_the_tiles_that_do_not_suit_it(st
         assert panel.inner_text("#lead h2") == "Application form" and "Initech" in panel.inner_text("#lead .detail")
         assert "dim" not in panel.get_attribute("#scan", "class") and "dim" in panel.get_attribute("#reply", "class")
         panel.click("#lead-go")  # the lead card's button does what the Fill tile does
-        panel.wait_for_selector(".row", timeout=20000)
+        panel.wait_for_selector(".row", state="attached", timeout=20000)
     finally:
         page.close()
 
@@ -1119,7 +1150,7 @@ def test_a_ladders_list_is_read_page_by_page_and_sent_with_its_pages_as_referenc
         assert panel.locator("#list-pages").count() == 1 and panel.locator("#passive-on").count() == 0
         assert "dim" not in panel.get_attribute("#import-list", "class") and "dim" in panel.get_attribute("#passive-import", "class")
         panel.click("#lead-go")
-        panel.wait_for_selector(".row .badge", timeout=60000)
+        panel.wait_for_selector(".row .badge", state="attached", timeout=60000)
         records = stack.server.imports[-1]["records"]
         assert [r["id"] for r in records] == ["90000001", "90000002", "90000003", "90000004", "90000006"]
         assert {r["source"] for r in records} == {"ladders"}
@@ -1178,7 +1209,7 @@ def test_the_mygreenhouse_recommended_jobs_are_read_with_their_boards(stack, ext
         panel.wait_for_selector("#lead.list")
         assert panel.inner_text("#lead h2") == "Job list" and panel.inner_text("#lead .detail") == "MyGreenhouse"
         panel.click("#lead-go")
-        panel.wait_for_selector(".row .badge", timeout=60000)
+        panel.wait_for_selector(".row .badge", state="attached", timeout=60000)
         records = stack.server.imports[-1]["records"]
         assert [(r["board"], r["id"]) for r in records] == [("initechinc", "4100001"), ("globex", "4100002"), ("hooli", "4100004")]
         assert records[0]["pay"] == "$150,000 - $190,000" and records[0]["posted"] == "2 weeks ago"
@@ -1255,6 +1286,8 @@ def test_panel_states_are_captured_for_every_kind_of_page(tmp_path, pw):
     assert {f"panel-{k}-{t}-narrow.png" for k in ("form", "thread", "list", "posting", "idle") for t in ("light", "dark")} <= written
     assert {"panel-list-light-wide.png", "panel-not-paired-light-narrow.png", "options-light.png"} <= written
     assert all((tmp_path / name).stat().st_size > 2000 for name in written)
+    shots = {p.name for p in panel_states.suggestions(tmp_path, playwright=pw)}
+    assert shots == {"after-panel-ask-light.png", "after-panel-light.png", "after-panel-dark.png", "after-form.png"}
 
 
 def test_demo_video_is_a_narrated_1280x800_mp4(tmp_path, pw):
@@ -1508,7 +1541,8 @@ def test_the_draft_button_shows_a_spinner_and_the_seconds_and_is_restored_after_
         panel.wait_for_selector(".row button.busy .spinner")
         assert button.is_disabled() and button.inner_text().startswith("Drafting...")
         panel.wait_for_function("() => /Drafting\\.\\.\\.\\s*[1-9]\\d*s/.test(document.querySelector('.row button.busy').textContent)", timeout=10000)
-        assert "not running" in toast_text(panel)
+        panel.wait_for_selector(".row .meta.bad", state="attached")
+        assert "Not drafted: jobwatch's model is not running" in row(panel, "Current company").inner_text()  # on the row, not a toast
         assert panel.locator(".row .spinner").count() == 0 and panel.locator(".row button.busy").count() == 0
         assert button.inner_text() == "Draft with jobwatch" and button.is_enabled()
         # a draft, with reduced motion asked for: the spinner stands still, the seconds still count
@@ -1521,6 +1555,6 @@ def test_the_draft_button_shows_a_spinner_and_the_seconds_and_is_restored_after_
         panel.wait_for_function("() => /Drafting\\.\\.\\.\\s*[1-9]\\d*s/.test(document.querySelector('.row button.busy').textContent)", timeout=10000)
         panel.wait_for_selector(".badge.draft")
         assert panel.locator(".row .spinner").count() == 0 and panel.locator(".row button.busy").count() == 0
-        assert row(panel, "Current company").locator("button.small:not(.use)").inner_text() == "Draft again"
+        assert row(panel, "Current company").get_by_role("button", name="Draft again").count() == 1
     finally:
         page.close()

@@ -10,9 +10,14 @@ The extension does what those tools don't, because it works with your jobwatch:
   role, a time you handled an incident: write it once.
 - **It drafts the new ones.** A question nothing matches gets a **Draft with jobwatch** button. The draft comes from
   your resume, your stories, the posting and a few of your earlier answers to related questions (never pay, work
-  authorization, self-identification, consent or background ones; another company's name never carries over), and it is never filled until you press **Use**. To have essay questions
-  drafted without pressing it, turn on **Draft written answers automatically** in the extension's Settings (off by
-  default, since it sends each question to jobwatch's model without a click).
+  authorization, self-identification, consent or background ones; another company's name never carries over). It goes
+  into the form, marked there "jobwatch suggested: check" (the fact behind it on hover, Looks right, Undo, and Draft
+  again for an essay) until you change it, and never over what you typed or picked. To have the empty questions
+  suggested as the form is read, say **Yes, always** when the panel first asks, or turn on **Draft written answers
+  automatically** in the extension's Settings (off by default, since it sends each question to jobwatch's model
+  without a click; with a model on this computer it suggests without asking).
+- **It keeps the panel short.** One line says what was filled, what is suggested to check and what needs you, with a
+  link to each on the form; every row is one press away under **Details**.
 - **It attaches the job's resume.** The one tailored for that job, built for you (labeled **Auto draft**) when there
   is none, with its ATS keyword score and resume score shown before you apply.
 - **It records the application when you submit.** After you press Submit and the page shows it went through,

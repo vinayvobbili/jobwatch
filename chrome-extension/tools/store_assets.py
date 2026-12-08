@@ -184,7 +184,8 @@ def _capture(pw, out_dir: Path, headless: bool) -> list:
         panel.emulate_media(color_scheme="light")
         panel.set_viewport_size({"width": PANEL_W, "height": BODY_H})
         panel.click("#scan")
-        panel.wait_for_selector(".row", timeout=20000)
+        panel.wait_for_selector(".row", state="attached", timeout=20000)
+        panel.evaluate("document.getElementById('details').open = true")  # the rows sit behind Details
 
         def shot(page, name):
             page.wait_for_timeout(500)  # rows rise in; let them settle
@@ -212,7 +213,8 @@ def _capture(pw, out_dir: Path, headless: bool) -> list:
             "Real events, so Greenhouse, Lever and Ashby see them. It never clicks Submit: that is yours to press.",
             [shot(form, "form-2.png"), shot(panel, "panel-2.png")], out_dir / "screenshot-2-filled.png"))
 
-        # 3. a free-text question drafted for this job (made-up text that reads like a real draft), waiting for Use
+        # 3. a free-text question drafted for this job (made-up text that reads like a real draft), in the form, marked
+        panel.evaluate("document.getElementById('details').open = true")
         stack.server.draft_answer = (
             "Initech's platform team owns the paved road every product team ships on, and that is the work I like "
             "most. At Globex I moved 40 services onto one deploy pipeline and cut release time from a day to an "
@@ -224,7 +226,7 @@ def _capture(pw, out_dir: Path, headless: bool) -> list:
         scroll_to(panel, ".row", "Why do you want")
         written.append(compose(
             ctx, "Drafts the questions you have not answered before",
-            "Written by your own jobwatch from your resume and the posting. Never filled until you press Use.",
+            "Written by your own jobwatch from your resume and the posting, put in the form, marked to check.",
             [shot(form, "form-3.png"), shot(panel, "panel-3.png")], out_dir / "screenshot-3-draft.png"))
 
         # 4. the options page: paired with the local jobwatch

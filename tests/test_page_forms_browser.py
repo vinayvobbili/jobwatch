@@ -34,11 +34,13 @@ def form(browser):
     """open(url, html): the form at that address with the page script in it."""
     pages = []
 
-    def open_(url: str, html: str):
+    def open_(url: str, html: str, runtime: bool = False):
         page = browser.new_page()
         pages.append(page)
         page.route(url, lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=f"<!doctype html><html><body>{html}</body></html>"))
         page.goto(url)
+        if runtime:  # the extension, reachable: what page.js tells it is kept in window.__told
+            page.add_script_tag(content="window.__told = []; globalThis.chrome = { runtime: { id: 'x', sendMessage: (m) => { window.__told.push(m); return Promise.resolve(); } } };")
         for s in SCRIPTS:
             page.add_script_tag(content=s)
         return page
@@ -201,3 +203,35 @@ def test_each_dropdown_reads_and_fills_its_own_menu_when_another_was_left_open(f
     assert rows["Veteran Status"]["options"] == ["I am a protected veteran", "I am not a protected veteran", "Choose not to disclose"]
     assert fill(page, rows["Veteran Status"], "Choose not to disclose")["ok"]
     assert page.evaluate("() => document.querySelectorAll('.shown')[1].textContent") == "Choose not to disclose"
+
+
+TWO_ESSAYS = """<form><label for="why">Why Umbrella?</label><textarea id="why"></textarea>
+<label for="story">Tell us about a hard problem you solved.</label><textarea id="story"></textarea>
+<button type="submit">Submit</button></form><script>window.__submits = 0; document.forms[0].addEventListener('submit', (e) => { e.preventDefault(); window.__submits++; });</script>"""
+
+
+def suggest(page, field: dict, value: str) -> dict:
+    return page.evaluate("async ([id, kind, value]) => (await JWPage.fill([{ id, kind, value, suggest: { fact: 'ran the on-call rotation', essay: true } }]))[0]",
+                         [field["id"], field["kind"], value])
+
+
+def test_a_suggestion_never_goes_over_what_the_person_typed_and_its_mark_goes_once_they_edit(form):
+    page = form("https://jobs.ashbyhq.com/umbrella/1/application", TWO_ESSAYS, runtime=True)
+    rows = scan(page)
+    page.fill("#why", "My own words.")  # typed after the form was read
+    kept = suggest(page, rows["Why Umbrella?"], "A drafted answer.")
+    assert not kept["ok"] and kept["kept"] and page.input_value("#why") == "My own words."
+    assert suggest(page, rows["Tell us about a hard problem you solved."], "A drafted story.")["ok"]
+    assert page.input_value("#story") == "A drafted story." and page.locator("jobwatch-suggested").count() == 1
+    assert page.evaluate("() => JWPage.suggested()") == [rows["Tell us about a hard problem you solved."]["id"]]
+    assert page.locator("#story").evaluate("(el) => el.style.outlineStyle") == "dashed"
+    # the tag sits just above its field's right end (clear of the label), and its style sheet never shows as text
+    tag = page.evaluate("() => { const r = document.querySelector('jobwatch-suggested').shadowRoot; const t = r.querySelector('.tag').getBoundingClientRect();"
+                        " const f = document.getElementById('story').getBoundingClientRect(); return { gap: f.top - t.bottom, right: t.right - f.right,"
+                        " style: getComputedStyle(r.querySelector('style')).display, text: document.body.innerText.includes('all:initial') }; }")
+    assert 0 <= tag["gap"] <= 12 and abs(tag["right"]) <= 1 and tag["style"] == "none" and not tag["text"], tag
+    page.locator("#story").press("End")
+    page.keyboard.type(" Edited.")  # the person's own edit: the mark goes, the text stays theirs
+    assert page.locator("jobwatch-suggested").count() == 0 and page.locator("#story").evaluate("(el) => el.style.outlineStyle") in ("", "none")
+    assert page.input_value("#story") == "A drafted story. Edited." and page.evaluate("window.__submits") == 0
+    assert {"type": "suggestion", "id": rows["Tell us about a hard problem you solved."]["id"], "how": "edited"} in page.evaluate("window.__told")

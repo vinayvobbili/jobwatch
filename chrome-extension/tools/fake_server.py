@@ -144,6 +144,7 @@ class State:
         self.reply_delay = 0.0  # /ext/reply: seconds to take before answering, to see the panel's working view
         self.reply_status = 200  # /ext/reply: an error status, to see how the panel words it
         self.draft_answer = ""  # store_assets.py: a draft that reads like one; else it names the question
+        self.drafts_at = {"label": "Claude", "local": False}  # /ext/ping's drafts: where a form draft is written
 
     def resume(self) -> dict:
         """/ext/context's resume: the general one until the job has its own (tailored, maybe an auto draft)."""
@@ -189,7 +190,7 @@ def _handler(state: State):
             known = state.know_every_page or "initech" in page
             if url.path == "/ext/ping":
                 self._json(200, {"ok": True, "version": JOBWATCH_VERSION, "features": state.features,
-                                 "look": {"mascot": state.mascot}})
+                                 "look": {"mascot": state.mascot}, "drafts": state.drafts_at})
             elif url.path == "/ext/context":
                 state.contexts.append({k: v[0] for k, v in parse_qs(url.query).items()})
                 job = {"key": "ashby:initech/4f1c", "title": "Platform Engineer", "company": "Initech",
@@ -223,7 +224,9 @@ def _handler(state: State):
                 fact = ""
                 if "options" in body or body.get("short"):  # a choice or a fact: only what the resume shows
                     shown = [o for o in body.get("options") or [] if "On-call" in o]
-                    answer, fact = (shown[0], "ran the on-call rotation") if shown else ("", "")
+                    remote = "Remote" in (body.get("options") or [])
+                    answer, fact = ((shown[0], "ran the on-call rotation") if shown
+                                    else ("Remote", "worked remotely for three years") if remote else ("", ""))
                 self._json(200, {"answer": answer, "fact": fact, "model": "fake-model"})
             elif self.path in ("/ext/ats", "/ext/cover", "/ext/tailor"):
                 feature = {"/ext/ats": "ats", "/ext/cover": "cover"}.get(self.path)

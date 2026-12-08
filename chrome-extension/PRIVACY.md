@@ -110,9 +110,11 @@ stored or filled.
 other written answers on that form (so a draft doesn't repeat them; jobwatch adds up to three of your earlier answers
 to related questions from its own records, never pay, work authorization, self-identification, consent or background
 ones, and sends that prompt to the model you set in jobwatch; if you turn on **Draft written answers
-automatically** in the extension's Settings, off by default, each empty essay, one-line or choice question, with its
-choices, is sent this way as the form is read, without a press; never a self-identification, work authorization,
-sponsorship, pay or consent choice), and, when you press the form's Submit (or its
+automatically** in the extension's Settings, off by default, or answer **Yes, always** or **Just this form** when the
+panel first asks, each empty essay, one-line or choice question, with its choices, is sent this way as the form is
+read, without a press; never a self-identification, work authorization, sponsorship, pay or consent choice; when
+jobwatch's model runs on your computer, so nothing leaves it, this happens without asking. Each answer jobwatch
+drafts is put into that empty field on the form and marked there for you to check; it is not submitted), and, when you press the form's Submit (or its
 Next or Continue, on a form in steps), every question the form has answered, with the answer as it stood (your
 contact details and a pay figure included; never the voluntary self-identification questions, a password or a private
 number), which jobwatch keeps in that job's application package; once the page shows it went through, also the

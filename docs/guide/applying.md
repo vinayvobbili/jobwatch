@@ -526,7 +526,8 @@ then the extension fills the rest from what `jobwatch ui` knows:
   posting and up to three of your earlier answers to related questions (never pay, work authorization,
   self-identification, consent or background ones). Earlier answers count for less than your resume and stories,
   another company's name in one never carries into the draft, and a choice or short fact that rests on one quotes it.
-  Drafts start unticked: read and edit them first.
+  A draft goes into its empty field, marked on the form "jobwatch suggested: check" (the fact behind it on hover,
+  Looks right, Undo, Draft again for an essay) until you change it; it never goes over what you typed or picked.
 - **The resume.** The one kept with that job's application, else the one in Settings.
 - **The application recorded.** When you submit, the job is marked applied and the answers you sent are kept
   with it, ready for interview prep.

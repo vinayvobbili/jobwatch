@@ -705,7 +705,7 @@
     return fields.map((f) => {
       const item = { id: f.id, kind: f.kind, question: f.question, options: f.options || [], required: !!f.required,
         filled: !!f.filled, current: f.current || '', key: null, source: 'none', value: '', checked: false, matched: null,
-        parts: f.parts || null, note: '', entry: null };
+        parts: f.parts || null, note: '', entry: null, suggested: !!f.suggested };
       if (f.kind === 'file') {
         item.resumeField = isResume(f);
         if (!item.resumeField && !String(f.question || '').trim()) item.leave = true; // an unlabeled upload (the page's own "Autofill from resume" box): left alone

@@ -122,12 +122,71 @@ def capture(out_dir: Path, headless: bool = True, playwright=None) -> list[Path]
     return written
 
 
+SUGGEST_FORM = ("jobs.ashbyhq.com", "/initech/7b2e/application")  # radios, checkboxes, Yes/No buttons and an essay
+
+
+def drafting_done(panel) -> bool:
+    """Whether the panel has stopped drafting: a draft shown, nothing still drafting, no progress line."""
+    return panel.evaluate("() => !!document.querySelector('.badge.draft')"
+                          " && !document.querySelector('.drafting, #suggest-progress')")
+
+
+def suggestions(out_dir: Path, headless: bool = True, playwright=None, extension: Path | None = None,
+                tag: str = "after") -> list[Path]:
+    """The review of a made-up form with suggested answers turned on: the panel (light and dark) and the form, full
+    page. Before that, the panel's first-time question, when the extension asks one. `extension` is another copy of
+    the extension (an older checkout, for a before and after); `tag` names the files."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if playwright is None:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as pw:
+            return suggestions(out_dir, headless, pw, extension, tag)
+    written: list[Path] = []
+    with harness.demo_stack(playwright, headless, ext_source=extension) as stack:
+        url = stack.url(*SUGGEST_FORM)
+        form = stack.context.new_page()
+        form.set_viewport_size({"width": 900, "height": HEIGHT})
+        form.goto(url)
+        panel = harness.side_panel(stack, url)
+        panel.set_viewport_size({"width": NARROW, "height": HEIGHT})
+        panel.click("#scan")
+        panel.wait_for_selector(".row", state="attached", timeout=20000)
+        panel.wait_for_timeout(700)
+        asked = panel.locator("#suggest-ask").count() > 0
+        if asked:
+            written.append(out_dir / f"{tag}-panel-ask-light.png")
+            panel.screenshot(path=str(written[-1]))
+        options = stack.extension_page("options.html")
+        options.evaluate("() => chrome.storage.local.set({ autoDraft: true })")
+        options.close()
+        if not asked:  # an extension that drafts only when the form is read
+            panel.click("#rescan")
+        harness.wait_until(lambda: drafting_done(panel), 30, "the drafts")
+        panel.wait_for_timeout(700)
+        for theme in THEMES:
+            panel.emulate_media(color_scheme=theme)
+            panel.wait_for_timeout(300)
+            written.append(out_dir / f"{tag}-panel-{theme}.png")
+            panel.screenshot(path=str(written[-1]))
+        written.append(out_dir / f"{tag}-form.png")
+        form.screenshot(path=str(written[-1]), full_page=True)
+    return written
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True, help="output directory")
     parser.add_argument("--headed", action="store_true", help="show the browser while capturing")
+    parser.add_argument("--only", choices=["suggested"], help="only this state: the review with suggested answers")
+    parser.add_argument("--extension", type=Path, help="with --only: another copy of the extension (an older checkout)")
+    parser.add_argument("--tag", default="after", help="with --only: the files' name prefix (before, after)")
     args = parser.parse_args(argv)
-    for path in capture(args.out, headless=not args.headed):
+    if args.only == "suggested":
+        paths = suggestions(args.out, not args.headed, extension=args.extension, tag=args.tag)
+    else:
+        paths = capture(args.out, headless=not args.headed)
+    for path in paths:
         print(path)
     return 0
 

@@ -24,6 +24,7 @@
   let tabId = pinned;
   let ready = false; // jobwatch is paired and answering
   let features = []; // what that jobwatch offers beyond filling (/ext/ping): an older one has no posting call
+  let drafts = null; // where that jobwatch writes form drafts (/ext/ping): { label, local }; an older one doesn't say
   let state = null; // the last scan: { items, info, job }
   let replyState = null; // the draft reply on show: jobwatch's answer with the conversation's fingerprint
   let resultState = null; // the ATS check or cover letter on show: { kind: 'ats' | 'cover', ...jobwatch's answer }
@@ -117,6 +118,7 @@
     const s = await send({ type: 'status' });
     ready = !!(s.paired && s.reachable);
     features = s.features || [];
+    drafts = s.drafts || null;
     if (ready) {
       pair.className = 'good';
       pair.textContent = `paired ${s.version}`;
@@ -554,9 +556,10 @@
 
   // The review: one Fill button fills every sure answer. Answers that may not fit wait for Use (or an edit), fields with
   // no answer sit folded under "Need you" (typing in one includes it), and any row can be skipped and brought back.
+  // Drafted answers go straight into the form, marked there for the person to check.
   const TIERS = {
     ready: ['Ready to fill', 'Filled when you press Fill.'],
-    drafted: ['Drafted: check these', 'Drafted by jobwatch. Not filled until you press Use or change the answer.'],
+    drafted: ['Suggested: check them on the form', 'Drafted by jobwatch and put in the form, marked "jobwatch suggested: check". Change any on the page; its Undo empties the field.'],
     check: ['Check these', 'Not filled unless you press Use or edit the answer.'],
     need: ['Need you', 'No answer in jobwatch. Type one and it is filled with the rest.'],
     left: ['Left as they are', 'The page has these already, or they stay empty. Nothing here is changed unless you press Use ours.'],
@@ -564,7 +567,8 @@
 
   function resultLine(item) {
     if (!item.result || (!item.result.ok && JW.holdsValue(item))) return null;
-    return h('div', { class: `meta ${item.result.ok ? 'good' : 'bad'}`, textContent: item.result.ok ? `Filled${item.result.picked ? `: ${item.result.picked}` : ''}` : item.result.error });
+    const done = item.onPage ? 'In the form, marked "jobwatch suggested: check"' : item.seen ? 'In the form: you checked it' : 'Filled';
+    return h('div', { class: `meta ${item.result.ok ? 'good' : 'bad'}`, textContent: item.result.ok ? `${done}${item.result.picked ? `: ${item.result.picked}` : ''}` : item.result.error });
   }
 
   /** Put a row back in place after a press, so the list keeps its scroll and nothing else moves. */
@@ -611,11 +615,14 @@
       if (listed) meta.className = 'meta';
       meta.textContent = listed ? '' : p === null ? 'No option on the page reads like this.'
         : p ? `Will pick: ${p}` : item.kind === 'combobox' && item.value ? `Will pick the option that reads "${item.value}"` : '';
-      if (JW.holdsValue(item) && !item.skipped) { meta.className = 'meta'; meta.textContent = ''; }
-      will.textContent = item.skipped ? 'Skipped' : JW.holdsValue(item) ? 'Filled' : JW.willFill(item) ? 'Will fill' : '';
+      if ((JW.holdsValue(item) || item.onPage) && !item.skipped) { meta.className = 'meta'; meta.textContent = ''; }
+      will.textContent = item.skipped ? 'Skipped' : item.onPage ? 'Suggested' : item.seen ? 'Checked' : JW.holdsValue(item) ? 'Filled' : JW.willFill(item) ? 'Will fill' : '';
     };
     edit.addEventListener('input', () => {
       item.value = listed ? [...edit.querySelectorAll('input:checked')].map((b) => b.value).join('\n') : edit.value;
+      // changed here, it is the person's own answer: the page's mark goes, and Fill puts this in
+      item.mine = true;
+      if (item.onPage) { item.onPage = false; send({ type: 'unmark', tabId, id: item.id }); drawSummary(); }
       item.result = null;
       if (t !== 'ready') item.accepted = !!item.value.trim(); // typing or picking an answer is choosing it
       if (item.kind !== 'file') keepWritten(item, item.value);
@@ -627,7 +634,8 @@
     if (item.skipped) {
       actions.push(h('button', { class: 'link', textContent: 'Undo', title: 'Fill this one again', onclick: () => { item.skipped = false; redraw(item); } }));
     } else {
-      if ((t === 'check' || t === 'drafted' || t === 'left') && item.value) {
+      if (item.onPage) actions.push(h('button', { class: 'small', textContent: 'Show on the form', onclick: () => reveal(item) }));
+      if ((t === 'check' || t === 'drafted' || t === 'left') && item.value && !item.onPage && !item.seen) {
         actions.push(h('button', { class: `small use${item.accepted ? ' on' : ''}`, textContent: item.accepted ? 'Using it · Undo' : t === 'left' ? 'Use ours' : 'Use',
           title: item.accepted ? "Don't fill this one" : 'Fill this answer with the rest', onclick: () => { item.accepted = !item.accepted; redraw(item); } }));
       }
@@ -648,6 +656,7 @@
       item.entry ? h('div', { class: 'meta', textContent: `Work experience ${item.entry}${item.note ? `: ${item.note}` : ', from your profile'}` }) : null,
       item.why ? h('div', { class: 'meta why', textContent: item.why }) : null,
       item.fact && item.source === 'draft' ? h('div', { class: 'meta fact', textContent: `Based on: ${item.fact}` }) : null,
+      item.draftError ? h('div', { class: 'meta bad', textContent: item.draftError }) : null,
       item.legal && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,
       m && !item.why ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}.` }) : null,
       meta,
@@ -692,13 +701,13 @@
     const ats = res.ats;
     const atsMissing = ats && !ats.error && (ats.missing || []).slice(0, 6).map((m) => m.term);
     const scored = res.score;
-    return h('div', { id: 'resume-card', class: `rcard ${tag[0]}` },
+    return h('div', { id: 'resume-card', class: `rcard compact ${tag[0]}` },
       h('div', { class: 'top' }, h('div', { class: 'q', textContent: item.question || 'Resume' }),
         h('span', { id: 'resume-tag', class: `tag ${tag[0]}`, textContent: tag[1] })),
-      building ? h('div', { id: 'resume-building', class: 'meta working' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }),
-        h('span', { textContent: 'Building a resume for this job from your confirmed facts ' }),
+      building ? h('div', { id: 'resume-building', class: 'meta working', title: 'resume-kit drafts it, checks every fact, then builds the PDF: a minute or two. Fill the rest meanwhile; Fill attaches it once it is ready.' },
+        h('span', { class: 'spinner', 'aria-hidden': 'true' }),
+        h('span', { textContent: 'Building a resume for this job from your confirmed facts (a minute or two) ' }),
         h('span', { class: 'elapsed', 'data-since': String(res.started || Date.now()), textContent: JW.elapsedLabel((Date.now() - (res.started || Date.now())) / 1000) })) : null,
-      building ? h('div', { class: 'meta', textContent: 'resume-kit drafts it, checks every fact, then builds the PDF: a minute or two. Fill the rest meanwhile; Fill attaches it once it is ready.' }) : null,
       res.build === 'failed' ? h('div', { id: 'resume-failed', class: 'meta bad', textContent: `Couldn't build a tailored resume: ${res.error}` }) : null,
       !building && fileName ? h('div', { id: 'resume-file', class: 'file', textContent: fileName }) : null,
       !building ? h('div', { id: 'resume-label', class: `meta${label.tag === 'tailored' ? '' : ' warnline'}`, textContent: label.text }) : null,
@@ -822,30 +831,83 @@
     el.classList.add('flash');
   }
 
-  /** The required and legal questions the form would go without, named at the top of the review. */
+  /** Show a field on the form itself (scrolled to and flashed), and its row here when the details are open. */
+  async function reveal(item) {
+    const r = await send({ type: 'reveal', tabId, id: item.id });
+    if ($('details') && $('details').open) goTo(item);
+    else if (!r.ok || !r.result) { if ($('details')) $('details').open = true; goTo(item); }
+  }
+
+  const short = (q) => String(q || '(no label)').replace(/\s+/g, ' ').trim(); // kept short on screen by the CSS (one or two lines)
+
+  /** The required and legal questions the form would go without: each a press away on the form. */
   function drawBlanks() {
     const box = $('blanks');
     if (!box) return;
     const list = JW.leftBlank(state.items);
     box.hidden = !list.length;
     box.replaceChildren(...(list.length ? [
-      h('h3', {}, h('span', { textContent: 'Left blank: yours to answer' }), h('span', { class: 'n', textContent: String(list.length) })),
-      h('ul', {}, list.map((it) => h('li', {}, h('button', { class: 'blank', title: 'Show this question', onclick: () => goTo(it) },
-        h('span', { class: 'bq', textContent: it.question || '(no label)' }),
+      h('h3', {}, h('span', { textContent: 'Need you' }), h('span', { class: 'n', textContent: String(list.length) })),
+      h('ul', {}, list.map((it) => h('li', {}, h('button', { class: 'blank', title: `Show on the form: ${it.question || '(no label)'}`, onclick: () => reveal(it) },
+        h('span', { class: 'bq', textContent: short(it.question) }),
         h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }))))),
     ] : []));
+  }
+
+  /** The one line at the top ("7 filled, 6 suggested to check, 2 need you"), the drafting progress or why it stopped, and
+   * the suggested answers to check, each a press away on the form. */
+  function drawSummary() {
+    const box = $('summary');
+    if (!box || !state) return;
+    const items = state.items;
+    const filled = items.filter((it) => it.result && it.result.ok && !it.onPage).length;
+    const toFill = items.filter(JW.willFill).length;
+    const marked = items.filter((it) => it.onPage);
+    const need = JW.leftBlank(items).length;
+    const run = state.run;
+    const going = run && !run.end;
+    const line = [filled ? `${filled} filled` : '', toFill ? `${toFill} to fill` : '', marked.length ? `${marked.length} suggested to check` : '', need ? `${need} need you` : '']
+      .filter(Boolean).join(', ');
+    box.replaceChildren(...[
+      h('div', { id: 'summary-line', class: 'sline' }, line || 'Nothing left to fill on this form.'),
+      going ? h('div', { id: 'suggest-progress', class: 'meta working', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }),
+        h('span', { textContent: `Suggesting answers: ${run.done} of ${run.total}` }),
+        h('span', { class: 'elapsed', 'data-since': String(run.since), textContent: JW.elapsedLabel((Date.now() - run.since) / 1000) })) : null,
+      run && run.failure ? h('div', { id: 'suggest-failed', class: 'meta bad' }, h('span', { textContent: `Couldn't suggest answers: ${run.failure} ` }),
+        h('button', { class: 'link', textContent: 'Try again', onclick: () => scan(true) })) : null,
+      run && run.end && !run.failure && run.unsupported ? h('div', { id: 'suggest-none', class: 'meta warnline',
+        textContent: `${run.unsupported} with nothing in your resume, stories or past answers to support an answer: yours to give.` }) : null,
+      marked.length ? h('div', { id: 'jump-suggested', class: 'jumps' }, h('span', { class: 'jl', textContent: 'Check:' }),
+        marked.map((it) => h('button', { class: 'jump', title: `Show on the form: ${it.question}`, textContent: short(it.question), onclick: () => reveal(it) }))) : null,
+      h('div', { class: 'hint', textContent: 'Fill puts in every sure answer at once. jobwatch never presses Submit or Save and Continue: you do.' }),
+    ].filter(Boolean)); // replaceChildren would write a null as the text "null"
   }
 
   function count() {
     const items = state.items;
     drawBlanks();
+    drawSummary();
     const n = items.filter(JW.willFill).length;
-    const check = items.filter((it) => (it.tier === 'check' || it.tier === 'drafted') && !it.accepted && !it.skipped).length;
-    const need = items.filter((it) => it.tier === 'need' && !it.accepted && !it.skipped).length;
-    $('count').textContent = [`${n} to fill`, check ? `${check} to check` : '', need ? `${need} need you` : ''].filter(Boolean).join(' · ');
+    $('count').textContent = `${n} to fill`;
     const go = $('fill');
     if (!go.classList.contains('busy')) go.textContent = n ? `Fill ${n}` : 'Fill';
     go.disabled = !n || busy;
+  }
+
+  /** The first time a form has questions jobwatch could draft and drafting was never turned on or off: ask once. */
+  function askCard() {
+    const list = state.ask;
+    if (!list || !list.length) return null;
+    const where = drafts && drafts.label ? drafts.label : 'the AI set in jobwatch';
+    const n = list.length;
+    return h('div', { id: 'suggest-ask', class: 'ask' }, pip('eager', 54),
+      h('div', { class: 'askbody' },
+        h('div', { class: 'q', textContent: `Suggest answers for these ${n}?` }),
+        h('div', { class: 'meta', textContent: `Sends ${n === 1 ? 'the question' : 'the questions'}, the posting, your resume, stories and a few past answers to ${where}. Answers go in the form marked for you to check; nothing is submitted.` }),
+        h('div', { class: 'acts' },
+          h('button', { id: 'suggest-always', class: 'go', textContent: 'Yes, always', onclick: () => { state.ask = null; suggestNow(); chrome.storage.local.set({ autoDraft: true }); } }),
+          h('button', { id: 'suggest-once', class: 'small', textContent: 'Just this form', onclick: () => { state.ask = null; chrome.storage.session.set({ [askedAt()]: 'yes' }); suggestNow(); } }),
+          h('button', { id: 'suggest-not', class: 'link', textContent: 'Not now', onclick: () => { state.ask = null; chrome.storage.session.set({ [askedAt()]: 'no' }); $('suggest-ask')?.remove(); } }))));
   }
 
   function group(tier, list, open) {
@@ -870,14 +932,19 @@
     const rest = items.filter((it) => it !== card);
     const of = (tier) => rest.filter((it) => it.tier === tier);
     const past = items.filter((it) => it.source === 'past').length;
+    // a short top (what happened, what to check, what needs you), then every row behind Details
     view(
       h('div', { class: 'scroll' },
-        h('div', { class: 'note', textContent: `Fill puts in every sure answer at once.${past ? ` ${past} came from earlier applications.` : ''} jobwatch never presses Submit or Save and Continue: you do.` }),
+        askCard(),
+        h('section', { id: 'summary', class: 'summary', 'aria-live': 'polite' }),
         h('section', { id: 'blanks', hidden: true }),
-        card ? h('div', { class: 'rows' }, resumeCard()) : null,
-        group('ready', of('ready'), true), group('drafted', of('drafted'), true), group('check', of('check'), true), group('need', of('need'), false), group('left', of('left'), false)),
+        card ? h('div', { class: 'rows rtight' }, resumeCard()) : null,
+        h('details', { id: 'details', class: 'tier t-more' },
+          h('summary', {}, h('span', { textContent: 'Details' }), h('span', { class: 'n', textContent: String(rest.length) })),
+          past ? h('div', { class: 'gwhy', textContent: `${past} answer${past === 1 ? '' : 's'} came from earlier applications.` }) : null,
+          group('drafted', of('drafted'), true), group('ready', of('ready'), true), group('check', of('check'), true), group('need', of('need'), false), group('left', of('left'), false))),
       h('footer', {}, h('span', { id: 'count', class: 'count' }),
-        h('button', { id: 'rescan', class: 'ghost', textContent: 'Rescan', onclick: scan }),
+        h('button', { id: 'rescan', class: 'ghost', textContent: 'Rescan', onclick: () => scan(true) }),
         h('button', { id: 'fill', class: 'go', textContent: 'Fill', onclick: fill })));
     const scroll = document.querySelector('#view .scroll');
     if (scroll) scroll.scrollTop = top;
@@ -894,7 +961,9 @@
 
   // --- actions -------------------------------------------------------------------------------------
 
-  async function scan() {
+  /** Read the form. `fresh` (Rescan pressed): questions nothing supported last time are asked about again. */
+  async function scan(fresh) {
+    fresh = fresh === true; // a tile's click passes its event
     if (busy) return;
     if (!tabId) {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -909,13 +978,15 @@
     busy = false;
     if (scanId !== tabId) return; // the person moved on while it was reading; idle() already said so
     if (!r.ok) return failed(r.error);
-    const queue = await draftQueue(r.items, scanId);
+    const { queue, ask } = await draftQueue(r.items, scanId, fresh);
     if (scanId !== tabId) return;
     state = r;
     state.res = { build: null };
+    state.ask = ask || null;
+    state.run = null;
     render();
     settleResume();
-    autoDraft(queue);
+    if (queue.length) autoDraft(queue);
   }
 
   // --- drafting answers by itself (off unless turned on in Settings) ----------------------------------
@@ -931,58 +1002,142 @@
     chrome.storage.session.set({ [writtenAt]: written });
   };
 
+  const ON_PAGE = 'Drafted by jobwatch and put in the form, marked there: read it on the page and change what is wrong.';
   const drafted = (item, answer, fact) => Object.assign(item, { value: answer, fact: fact || '', source: 'draft', matched: null, checked: false, accepted: false, result: null, skipped: false,
-    tier: 'drafted', why: 'A draft by jobwatch: read it and change what is wrong, then press Use.' });
-  const unsupported = (item) => Object.assign(item, { tier: 'need', why: 'Nothing in your resume or stories supports an answer: yours to give.' });
+    tier: 'drafted', why: ON_PAGE, draftError: '', seen: false, mine: false });
+  const NOTHING = 'Nothing in your resume, stories or past answers supports an answer: yours to give.';
+  const unsupported = (item) => Object.assign(item, { tier: 'need', why: NOTHING });
+  const askedAt = () => `suggest:${writtenAt}`; // "Just this form" or "Not now", for this tab's form
 
-  /** Before the rows are drawn: kept answers go back in, and the questions still to draft are marked and returned. */
-  async function draftQueue(items, id) {
+  /** Before the rows are drawn: fields still marked on the page are shown as suggestions, and the questions to draft
+   * are returned, or, when drafting was never turned on or off, offered (`ask`). A model on this computer sends
+   * nothing anywhere, so it suggests without asking. */
+  async function draftQueue(items, id, fresh) {
     const url = ((await chrome.tabs.get(id).catch(() => null)) || {}).url || '';
     writtenAt = `written:${id}:${url.split('#')[0]}`;
     written = (await chrome.storage.session.get(writtenAt))[writtenAt] || {};
-    if ((await chrome.storage.local.get('autoDraft')).autoDraft !== true) return [];
-    const queue = [];
-    for (const item of items.filter((it) => JW.autoDraftable(it, features.includes('draft-choices')))) {
-      const had = written[item.question];
-      if (had === undefined) queue.push(Object.assign(item, { tier: 'drafted', drafting: {} }));
-      else if (typeof had === 'string') { if (had) drafted(item, had); }
-      else if (had.value) drafted(item, had.value, had.fact);
-      else unsupported(item);
+    for (const it of items.filter((x) => x.suggested)) {
+      const had = written[it.question];
+      Object.assign(it, { source: 'draft', tier: 'drafted', onPage: true, value: (had && had.value) || it.current, fact: (had && had.fact) || '', why: ON_PAGE, result: { ok: true } });
     }
+    const can = items.filter((it) => JW.autoDraftable(it, features.includes('draft-choices')));
+    if (!can.length) return { queue: [] };
+    const choice = (await chrome.storage.local.get('autoDraft')).autoDraft;
+    const here = (await chrome.storage.session.get(askedAt()))[askedAt()];
+    if (choice === true || (choice === undefined && (here === 'yes' || (drafts && drafts.local)))) return { queue: lineUp(can, fresh) };
+    return { queue: [], ask: choice === undefined && here !== 'no' ? can : null };
+  }
+
+  /** Which of these to draft now. A draft kept from before goes back in with no second call to the model; what the
+   * person typed here comes back as theirs; one nothing supported is asked about again only on a Rescan. */
+  function lineUp(can, fresh) {
+    const queue = [];
+    for (const item of can) {
+      const had = written[item.question];
+      if (typeof had === 'string' && had.trim()) Object.assign(item, { value: had, accepted: true });
+      else if (had && had.undone) Object.assign(item, { tier: 'need', why: 'You took jobwatch\'s suggestion out: yours to answer.' });
+      else if (had && had.value) queue.push(Object.assign(item, { kept: had }));
+      else if (had && typeof had === 'object' && !fresh) unsupported(item);
+      else queue.push(item);
+    }
+    for (const item of queue) Object.assign(item, { tier: 'drafted', drafting: {} });
     return queue;
   }
 
-  /** One at a time. What the person typed or skipped meanwhile stays; a failure stops the rest. */
+  /** Start drafting this form now: from the first-time card, or when drafting is turned on in Settings meanwhile. */
+  function suggestNow() {
+    if (!state || (state.run && !state.run.end)) return;
+    const queue = lineUp(state.items.filter((it) => JW.autoDraftable(it, features.includes('draft-choices')) && !it.drafting), false);
+    render();
+    autoDraft(queue);
+  }
+
+  /** Put a draft into the form, marked there for the person to check. Never over an answer already on the page. */
+  async function place(item, replace) {
+    const r = await send({ type: 'fill', tabId, items: [{ id: item.id, kind: item.kind, value: item.value, source: 'draft',
+      suggest: { fact: item.fact || '', essay: item.kind === 'textarea', replace: !!replace } }] });
+    const got = r.ok ? r.results[0] : { ok: false, error: r.error };
+    item.result = got || null;
+    item.onPage = !!(got && got.ok);
+    if (got && got.kept) Object.assign(item, { filled: true, tier: 'left', why: 'You answered this on the page first: jobwatch left it as it is.' });
+    else if (got && !got.ok) item.accepted = true; // the page didn't take it: the row says why, and Fill tries again
+  }
+
+  /** One at a time, each put in the form as it comes. What the person typed or skipped meanwhile stays; a failure stops
+   * the rest and says so on the card and on the rows. */
   async function autoDraft(queue) {
     const mine = state;
-    let failure = '';
+    const run = state.run = { total: queue.length, done: 0, since: Date.now(), failure: '', unsupported: 0, end: 0 };
     let moved = false; // a row went back to Need you
+    drawSummary();
     for (const item of queue) {
       if (state !== mine) return;
-      if (!failure && !item.value && !item.skipped) {
-        item.drafting = { since: Date.now() };
-        redraw(item);
-        const key = `${writtenAt} ${item.question}`;
-        if (!pending.has(key)) pending.set(key, askDraft(item, true));
-        const r = await pending.get(key);
-        pending.delete(key);
-        if (state !== mine) return;
-        if (!r.ok) failure = r.error;
+      if (!run.failure && !item.value && !item.skipped) {
+        let r = item.kept ? { ok: true, answer: item.kept.value, fact: item.kept.fact } : null;
+        if (!r) {
+          item.drafting = { since: Date.now() };
+          redraw(item);
+          const key = `${writtenAt} ${item.question}`;
+          if (!pending.has(key)) pending.set(key, askDraft(item, true));
+          r = await pending.get(key);
+          pending.delete(key);
+          if (state !== mine) return;
+        }
+        if (!r.ok) run.failure = r.error || 'jobwatch gave no answer';
         else if (!item.value && !item.skipped) {
-          if (r.answer) drafted(item, r.answer, r.fact);
-          else { unsupported(item); moved = true; }
-          keepWritten(item, { value: r.answer, fact: r.fact });
+          if (!item.kept) keepWritten(item, { value: r.answer || '', fact: r.fact || '' });
+          if (r.answer) { drafted(item, r.answer, r.fact); await place(item); if (state !== mine) return; }
+          else { unsupported(item); run.unsupported += 1; moved = true; }
         }
       }
       delete item.drafting;
-      if (failure && !item.value) { item.tier = 'need'; moved = true; }
+      delete item.kept;
+      if (run.failure && !item.value) { Object.assign(item, { tier: 'need', draftError: `Not suggested: ${run.failure}` }); moved = true; }
+      run.done += 1;
       // a box the person is typing in is not replaced under them: only its spinner goes
       if (item.value && item.source !== 'draft') document.querySelector(`[data-row="${CSS.escape(item.id)}"] .drafting`)?.remove();
       else redraw(item);
     }
+    run.end = Date.now();
     // regrouped once at the end, and not under someone typing
     if (moved && !document.activeElement?.closest('#view .row')) render();
-    if (failure) toast(failure, false);
+    else count();
+  }
+
+  /** The page says what happened to a suggestion: looked at and kept ('confirmed'), changed there ('edited'), emptied
+   * ('undone'), or another draft wanted ('redraft'). */
+  async function suggestionChanged(id, how) {
+    const item = state && state.items.find((it) => it.id === id);
+    if (!item) return;
+    if (how === 'redraft') return redraft(item);
+    item.onPage = false;
+    if (how === 'undone') {
+      Object.assign(item, { value: '', result: null, accepted: false, tier: 'need', why: 'You took jobwatch\'s suggestion out: yours to answer.' });
+      keepWritten(item, { value: '', fact: '', undone: true });
+    } else {
+      item.seen = true;
+      if (how === 'edited') Object.assign(item, { filled: true, why: 'You changed it on the page.' });
+    }
+    redraw(item);
+  }
+
+  /** Draft again, from the page's button: the new draft takes the place of jobwatch's own, still marked. */
+  async function redraft(item) {
+    item.drafting = { since: Date.now() };
+    redraw(item);
+    const mine = state;
+    const r = await askDraft(item, true);
+    delete item.drafting;
+    if (state !== mine) return;
+    if (!r.ok || !r.answer) {
+      item.draftError = r.ok ? NOTHING : `Not drafted: ${r.error}`;
+      return redraw(item);
+    }
+    const wasOn = item.onPage;
+    drafted(item, r.answer, r.fact);
+    keepWritten(item, { value: r.answer, fact: r.fact || '' });
+    await place(item, wasOn);
+    if (state === mine) render();
   }
 
   /** Ask for one draft. The form's other written answers go along, so it doesn't retell a story one already tells. */
@@ -1130,18 +1285,20 @@
   async function draft(item, btn) {
     const was = btn.textContent;
     const done = busyButton(btn, 'Drafting...');
+    const mine = state;
     const r = await askDraft(item);
     done(was);
-    if (!r.ok) {
-      toast(r.error, false);
-      return;
+    if (state !== mine) return;
+    if (!r.ok || !r.answer) { // said on the row, not only in a toast that goes
+      item.draftError = r.ok ? NOTHING : `Not drafted: ${r.error}`;
+      return redraw(item);
     }
-    if (!state) return;
-    // a draft is never filled unseen: it waits under Check these for Use or an edit
-    drafted(item, r.answer);
-    keepWritten(item, r.answer);
-    render();
-    toast('Drafted. Read it, then press Use to fill it.', true);
+    // straight into the form, marked there for the person to check
+    const wasOn = item.onPage;
+    drafted(item, r.answer, r.fact);
+    keepWritten(item, { value: r.answer, fact: r.fact || '' });
+    await place(item, wasOn);
+    if (state === mine) render();
   }
 
   async function fill() {
@@ -1149,7 +1306,10 @@
     const go = $('fill');
     busy = true;
     const done = busyButton(go, 'Filling...');
-    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which }) => ({ id, kind, value, source, which })) });
+    // a draft the person hasn't changed goes in marked, as a suggestion to check
+    const marked = (it) => it.source === 'draft' && !it.mine;
+    const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact }, i) => ({ id, kind, value, source, which,
+      suggest: marked(chosen[i]) ? { fact: fact || '', essay: kind === 'textarea' } : undefined })) });
     busy = false;
     done('Fill');
     if (!state) return;
@@ -1159,7 +1319,10 @@
       return;
     }
     const byId = new Map(r.results.map((x) => [x.id, x]));
-    for (const it of chosen) it.result = byId.get(it.id) || null;
+    for (const it of chosen) {
+      it.result = byId.get(it.id) || null;
+      if (marked(it) && it.result && it.result.ok) it.onPage = true;
+    }
     const ok = r.results.filter((x) => x.ok).length;
     render();
     const list = document.querySelector('#view .scroll');
@@ -1238,6 +1401,7 @@
 
   chrome.runtime.onMessage.addListener((msg, sender) => {
     if (msg && msg.type === 'formChanged' && sender.tab && sender.tab.id === tabId) stepChanged();
+    if (msg && msg.type === 'suggestion' && sender.tab && sender.tab.id === tabId) suggestionChanged(`${sender.frameId}:${msg.id}`, msg.how);
     if (msg && msg.type === 'toast' && (!tabId || msg.tabId === tabId)) {
       toast(msg.text, msg.ok);
       if (msg.recorded) recordedCard(msg.recorded);
@@ -1246,6 +1410,8 @@
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.settings && !busy && !state) init();
+    // drafting turned on in Settings with a form already read: its questions are drafted now, no Rescan needed
+    if (area === 'local' && changes.autoDraft && changes.autoDraft.newValue === true && state && !busy) { state.ask = null; suggestNow(); }
     if (area === 'local' && changes.passiveSeen && !busy && !state && !replyState && !resultState && homeShown !== null) home(homeShown); // the badge
   });
 

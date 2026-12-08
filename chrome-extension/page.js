@@ -843,7 +843,7 @@
     return box || els[0];
   }
 
-  const MARK_CSS = `:host{all:initial}.tag{position:absolute;z-index:2147483646;display:flex;gap:6px;align-items:center;
+  const MARK_CSS = `:host{all:initial}.tag{position:absolute;z-index:2147483646;display:flex;transform:translate(-100%,-100%);gap:6px;align-items:center;
 font:600 11px/1.2 system-ui,-apple-system,sans-serif;color:#fff;background:linear-gradient(135deg,#7c5cff,#ff5ca8);
 padding:3px 4px 3px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(60,30,120,.35);white-space:nowrap;pointer-events:auto}
 button{all:unset;cursor:pointer;font:600 11px/1 system-ui,-apple-system,sans-serif;color:#3b2a7a;background:#fff;
@@ -851,9 +851,9 @@ border-radius:999px;padding:3px 7px}button:hover{background:#f1ecff}button:focus
 
   function placeTag(m) {
     const r = m.target.getBoundingClientRect();
-    const tag = m.host.shadowRoot.firstElementChild;
-    tag.style.top = `${Math.max(0, r.top + window.scrollY - tag.offsetHeight - 4)}px`;
-    tag.style.left = `${Math.max(0, r.left + window.scrollX)}px`;
+    const tag = m.tag; // not the shadow root's first child: that is its <style>
+    tag.style.top = `${Math.max(0, r.top + window.scrollY - 4)}px`; // its bottom edge: the CSS lifts it by its own height
+    tag.style.left = `${Math.max(0, r.right + window.scrollX)}px`; // its right edge, clear of a label on the left
     tag.style.display = r.width || r.height ? 'flex' : 'none';
   }
 
@@ -878,11 +878,13 @@ border-radius:999px;padding:3px 7px}button:hover{background:#f1ecff}button:focus
 
   async function undo(id, reg, kind) {
     const els = reg.els;
-    if (kind === 'checkboxes') for (const n of els) if (drawnAs(n) ? drawnAs(n).getAttribute('aria-checked') === 'true' : n.checked) (drawnAs(n) ? (n.closest('label') || n) : n).click();
-    else if (kind === 'checkbox') { if (els[0].checked) els[0].click(); }
+    unmark(id); // first: a box's click counts as a real change, which would read as the person's own edit
+    if (kind === 'checkboxes') {
+      for (const n of els) if (drawnAs(n) ? drawnAs(n).getAttribute('aria-checked') === 'true' : n.checked) (drawnAs(n) ? (n.closest('label') || n) : n).click();
+    } else if (kind === 'checkbox') { if (els[0].checked) els[0].click(); }
     else if (kind === 'select') { setNative(els[0], ''); settle(els[0]); }
     else { typeInto(els[0], ''); settle(els[0]); }
-    unmark(id, 'undone');
+    tell({ type: 'suggestion', id, how: 'undone' });
   }
 
   /** Mark a field Fill just gave a suggestion: { fact, essay }. */
@@ -922,7 +924,8 @@ border-radius:999px;padding:3px 7px}button:hover{background:#f1ecff}button:focus
     const types = kind === 'buttons' ? ['click'] : ['input', 'change'];
     for (const n of on) for (const t of types) n.addEventListener(t, edited, true);
     m.host = host;
-    m.off = () => { for (const n of on) for (const t of types) n.removeEventListener(t, edited, true); };
+    m.tag = tag;
+    m.off =() => { for (const n of on) for (const t of types) n.removeEventListener(t, edited, true); };
     target.style.outline = '2px dashed #7c5cff';
     target.style.outlineOffset = '2px';
     marks.set(id, m);
