@@ -103,6 +103,9 @@ def state(cfg: Config) -> dict:
             chat.check(cfg.chat.backend, cfg.chat.keychain, cfg.chat.key_command)
         except chat.ChatUnavailable as e:
             info["ready"], info["problem"] = False, str(e)
+            if info["problem"].startswith("no local model server"):  # in the page's words: no env var to set
+                info["problem"] = ("No model server is running on this computer. Start one, or switch the chat to "
+                                   "Claude in Settings, AI & fit scores.")
     return info
 
 

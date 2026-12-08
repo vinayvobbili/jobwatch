@@ -11238,7 +11238,7 @@ const CHAT_INFO_MS = 15000;
 // Offers only what can work: with no model to ask, why; with no resume, no question about it.
 const RESUME_ASK = /resume|\bgaps?\b|skills?\b|keyword|\bfit\b/i;
 function chatHonest({ intro, suggestions = [] }) {
-  if (chatNow?.ready === false) return { intro: `I can't answer questions yet. ${chatNow.problem}.`, suggestions: [] };
+  if (chatNow?.ready === false) return { intro: `I can't answer questions yet. ${chatNow.problem.replace(/[.!?]?$/, ".")}`, suggestions: [] };
   if (chatNow?.resume === false) return { intro, suggestions: suggestions.filter(s => !RESUME_ASK.test(s)) };
   return { intro, suggestions };
 }
