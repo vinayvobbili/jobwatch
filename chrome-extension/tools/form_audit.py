@@ -23,6 +23,21 @@ from harness import Stack, browser_with_extension, open_panel, pair, tab_id_for
 
 CENSUS_JS = (Path(__file__).with_name("census.js")).read_text(encoding="utf-8")
 CONSENT = re.compile(r"\b(agree|consent|terms|privacy|acknowledge|certify|attest|accept)\b", re.I)
+# The only presses --open makes: what shows a form or its first step, never what sends one
+OPENS = re.compile(r"^\s*(apply|apply now|apply for this (job|position)( online)?|apply for job|apply manually|"
+                   r"i'm interested)\s*$", re.I)
+
+
+def open_the_form(page) -> None:
+    """Press the page's "Apply" (then Workday's "Apply Manually"), when there is one outside any form."""
+    for _ in range(2):
+        for el in page.locator("button, a, [role=button]").filter(has_text=OPENS).all():
+            if el.is_visible() and el.evaluate("(n) => n.tagName === 'A' || !n.closest('form')"):
+                el.click(timeout=5000)
+                page.wait_for_timeout(3000)
+                break
+        else:
+            return
 
 
 def norm(text: str) -> str:
@@ -54,7 +69,17 @@ def compare(census: list[dict], items: list[dict]) -> dict:
     """
     free = list(range(len(items)))
     matched, missed = [], []
-    for q in census:
+    exact = {}  # the rows that ask it word for word go first: "Phone Number" is not the consent box that mentions it
+    for n, q in enumerate(census):
+        hit = next((i for i in free if norm(q["question"]) and norm(q["question"]) == norm(items[i].get("question"))
+                    and (q["kind"] == "file") == (items[i].get("kind") == "file")), None)
+        if hit is not None:
+            free.remove(hit)
+            exact[n] = hit
+    for n, q in enumerate(census):
+        if n in exact:
+            matched.append((q, items[exact[n]]))
+            continue
         hit = next((i for i in free if same_question(q["question"], items[i].get("question", ""))), None)
         if hit is None and q["kind"] == "checkbox":  # a lone box: the row may carry only the box's own label
             hit = next((i for i in free if items[i].get("kind") == "checkbox"
@@ -163,9 +188,10 @@ def save_html(page, path: Path) -> None:
 
 
 def audit(stack: Stack, url: str, fill: bool = True, settle_ms: int = 1500, html_dir: Path | None = None,
-          only: str = "") -> dict:
-    """Open `url`, count, scan and (with `fill`) fill it. Never presses a button. With `html_dir`, the page's markup is
-    saved there before the scan, and its markup and a full-page screenshot after the fill."""
+          only: str = "", press_apply: bool = False) -> dict:
+    """Open `url`, count, scan and (with `fill`) fill it. Presses nothing but, with `press_apply`, the page's "Apply".
+    With `html_dir`, the page's markup is saved there before the scan, and its markup and a full-page screenshot after
+    the fill."""
     page = stack.context.new_page()
     page.set_viewport_size({"width": 1300, "height": 1400})
     try:
@@ -176,6 +202,8 @@ def audit(stack: Stack, url: str, fill: bool = True, settle_ms: int = 1500, html
         if response and response.status >= 400:
             return {"url": url, "error": f"HTTP {response.status}: the posting is likely gone"}
         page.wait_for_timeout(settle_ms)
+        if press_apply:
+            open_the_form(page)
         census = page_census(page)
         if html_dir:
             html_dir.mkdir(parents=True, exist_ok=True)
@@ -214,6 +242,31 @@ def audit(stack: Stack, url: str, fill: bool = True, settle_ms: int = 1500, html
         page.close()
 
 
+def changes(old: list[dict], new: list[dict]) -> list[str]:
+    """What differs between two --json runs of the same links: rows gone, new, or in another panel group."""
+    def rows(result: dict) -> dict:
+        out: dict[tuple, str] = {}
+        for it in result.get("items") or []:
+            name = (str(it.get("kind")), short(it.get("question"), 60))
+            while name in out:  # two rows asking the same thing
+                name = (name[0], name[1] + " +")
+            out[name] = tier(it)
+        return out
+
+    before = {r["url"]: rows(r) for r in old}
+    lines = []
+    for result in new:
+        was, now = before.get(result["url"]), rows(result)
+        if was is None:
+            continue
+        found = [f"  gone    {k[0]:<10} {k[1]} (was {was[k]})" for k in was if k not in now]
+        found += [f"  new     {k[0]:<10} {k[1]} ({now[k]})" for k in now if k not in was]
+        found += [f"  moved   {k[0]:<10} {k[1]}: {was[k]} -> {now[k]}" for k in now if k in was and was[k] != now[k]]
+        if found:
+            lines += [result["url"], *found]
+    return lines
+
+
 def read_urls(path: Path) -> list[str]:
     return [line.split()[0] for line in path.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.lstrip().startswith("#")]
@@ -240,7 +293,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--html", type=Path, metavar="DIR",
                         help="save each page's markup here, before the scan (and after the fill, with a screenshot)")
     parser.add_argument("--only", default="", metavar="REGEX", help="fill only the rows whose question matches this")
+    parser.add_argument("--open", action="store_true", dest="press_apply",
+                        help='press the page\'s "Apply" first (never a submit button), to reach the form')
+    parser.add_argument("--diff",type=Path, nargs=2, metavar=("OLD", "NEW"),
+                        help="no browser: say which rows differ between two --json runs")
     args = parser.parse_args(argv)
+    if args.diff:
+        print("\n".join(changes(*(json.loads(p.read_text(encoding="utf-8")) for p in args.diff))))
+        return 0
     urls = args.urls + (read_urls(args.file) if args.file else [])
     if not urls:
         parser.error("give application links, or --file")
@@ -254,7 +314,8 @@ def main(argv: list[str] | None = None) -> int:
         pair(stack, api_url, TOKEN)
         for url in urls:
             try:
-                result = audit(stack, url, fill=not args.no_fill, html_dir=args.html, only=args.only)
+                result = audit(stack, url, fill=not args.no_fill, html_dir=args.html, only=args.only,
+                               press_apply=args.press_apply)
             except Exception as exc:  # one broken page shouldn't stop the run
                 result = {"url": url, "error": f"{type(exc).__name__}: {exc}"}
             results.append(result)

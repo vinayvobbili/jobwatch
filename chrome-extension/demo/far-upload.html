@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Platform Engineer at Initech</title></head>
+<body>
+<h1>Platform Engineer</h1>
+<!-- the upload button sits at the top of the form, its file input far below with nothing of its own to see -->
+<form onsubmit="return false">
+  <a href="#" onclick="document.getElementById('main-attachment').click(); return false">Upload Resume</a>
+  <div><h3>Full name</h3><input type="text" name="cName" placeholder="Full Name"></div>
+  <div><h3>Email address</h3><input type="email" name="cEmail" placeholder="Email Address"></div>
+  <div><input type="file" id="main-attachment" name="cResume" style="display:none"></div>
+  <div><input type="file" id="other" name="cPhoto" style="display:none"></div>
+  <!-- required said only by a mark in the label, with no attribute on the box -->
+  <div><label for="town">Town<i>*</i></label><input id="town" type="text"></div>
+  <fieldset><legend>Have you run on-call?<sup aria-hidden="true">*</sup><span>Required</span></legend>
+    <label><input type="radio" name="oc" value="y"> Yes</label><label><input type="radio" name="oc" value="n"> No</label></fieldset>
+  <button type="submit">Submit application</button>
+</form>
+</body>
+</html>

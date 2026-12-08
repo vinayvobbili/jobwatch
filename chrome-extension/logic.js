@@ -1183,6 +1183,36 @@
     return m ? { role: oneLine(m[1]), company: oneLine(m[2]) } : { role: '', company: '' };
   }
 
+  /** The job and company a form page's title names, with `site` (its og:site_name) to tell which end is the company:
+   * { title, company }, either '' when it doesn't say. Read for "Role - Team - Company" (the company is the last part),
+   * "Company - Role - Application" (Recruitee), "Role - Company - Career Page" (JazzHR), "Role | Jobs at Company"
+   * (Personio) and "Job Application for Role at Company". */
+  function pageNames(pageTitle, site) {
+    const text = oneLine(pageTitle);
+    if (/^new application - /i.test(text)) { // Pinpoint: "New Application - Role at Company Careers"
+      const named = pageNames(text.replace(/^new application - /i, ''), site);
+      return { title: named.title, company: named.company.replace(/ careers$/i, '') };
+    }
+    const asked = text.match(/^job application for (.+) at (.+)$/i);
+    if (asked) return { title: asked[1], company: asked[2] };
+    const careers = text.match(/^(.+?) Careers - (?:Apply for )?(.+)$/i); // Jobvite
+    if (careers) return { title: careers[2], company: careers[1] };
+    const jobsAt = text.match(/^(.+?)\s*\|\s*jobs at\s*(.*)$/i);
+    if (jobsAt) return { title: jobsAt[1], company: jobsAt[2] || oneLine(site) };
+    const rest = text.replace(/\s+[-|–]\s+(application|apply|career page|careers)$/i, '');
+    const parts = rest.split(/\s+[-|–]\s+/);
+    const name = normalize(site);
+    if (name && parts.length > 1) {
+      const at = parts.findIndex((p) => normalize(p) === name);
+      if (at === 0) return { title: parts.slice(1).join(' - '), company: parts[0] };
+      if (at === parts.length - 1) return { title: parts.slice(0, -1).join(' - '), company: parts[at] };
+    }
+    const joined = rest.match(/^(.+)\s+(?:at|@)\s+(.+)$/i);
+    if (joined) return { title: joined[1], company: joined[2] };
+    if (parts.length > 1) return { title: parts.slice(0, -1).join(' - '), company: parts[parts.length - 1] };
+    return { title: '', company: '' };
+  }
+
   /** The name on a LinkedIn conversation's tab title ("(2) Dana Whitfield | LinkedIn"), or '' when it only says "Messaging". */
   function threadName(title) {
     const name = oneLine(String(title || '').replace(/^\(\d+\+?\)\s*/, '').replace(/\s*[|–—-]\s*LinkedIn.*$/i, ''));
@@ -1289,7 +1319,7 @@
     return bounds;
   }
 
-  const JW = { holdChoice, waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { holdChoice, waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

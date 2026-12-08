@@ -19,6 +19,11 @@ def app(watchlist):
     return App(watchlist)
 
 
+def test_the_extension_before_setup_is_sent_to_the_jobwatch_page_not_its_own_settings(tmp_path):
+    with pytest.raises(ApiError, match="Open the jobwatch page"):
+        App(tmp_path / "new" / "config.yaml").ext_context("https://jobs.lever.co/initech/1/apply")
+
+
 def test_first_run_has_no_watchlist_until_saved(tmp_path, web):
     app = App(tmp_path / "new" / "config.yaml")
     assert app.get_settings({})["exists"] is False

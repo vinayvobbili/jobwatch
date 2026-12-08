@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed (browser extension): **a resume box whose button sits elsewhere on the form (Breezy) gets the resume again**,
+  job and company are read right from more form pages' titles (Teamtailor, Recruitee, JazzHR, Jobvite, Pinpoint,
+  Personio), and a question marked required only by a star or word in its label counts as required.
+- Fixed (browser extension, first run): with no resume, stories or earlier answers, **no model is asked to write about
+  you**, and before setup the panel sends you to the jobwatch page rather than "Settings".
 - Security (browser extension, from a review against a hostile application page): **nothing goes into a field you
   can't see.** A field off the page, see-through, clipped or shut away, a dot, an upload box with nothing of it
   showing, or in a frame its page hides is never read, filled, suggested into or kept as your answer. A question that

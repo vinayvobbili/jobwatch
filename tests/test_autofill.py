@@ -352,6 +352,15 @@ def test_draft_says_what_to_set_up(app, monkeypatch):
         app.ext_draft({"url": FORM, "question": "Why us?"})
 
 
+def test_with_no_resume_stories_or_earlier_answers_no_model_is_asked_to_write_you(app, monkeypatch):
+    monkeypatch.setattr(chat, "check", lambda *a: None)
+    monkeypatch.setattr(chat, "reply", lambda *a, **k: pytest.fail("the model was asked"))
+    monkeypatch.setattr(autofill, "resume_for", lambda *a: None)
+    monkeypatch.setattr(autofill.stories, "load", lambda *a: [])
+    with pytest.raises(ValueError, match="add your resume"):
+        app.ext_draft({"url": FORM, "question": "Why us?"})
+
+
 def test_ping_tells_the_extension_the_pages_look(server, watchlist):
     token = json.loads(request(server, "GET", "/api/extension", headers={"X-Jobwatch-Token": TOKEN})[1])["token"]
     ok = {"X-Jobwatch-Extension": token}

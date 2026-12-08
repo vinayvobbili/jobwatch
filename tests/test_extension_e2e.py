@@ -682,6 +682,29 @@ def test_a_question_in_its_own_box_above_the_field_is_read(stack, ext, panels):
     page.close()
 
 
+def test_a_resume_box_opened_by_a_button_across_the_form_still_gets_the_resume(stack, ext, panels):
+    """Breezy-style: "Upload Resume" at the top of the form, its file input far below with nothing of its own to see.
+    The hidden-field rule keeps the other unseen upload out."""
+    url = stack.url("careers.initech.example", "/far-upload.html")  # a job the fake jobwatch has a resume for
+    page = open_form(stack, ext, url)
+    panel = start_panel(stack, panels, url)
+    fill_selected(panel)
+    assert page.evaluate("document.getElementById('main-attachment').files.length") == 1
+    assert page.evaluate("document.getElementById('other').files.length") == 0
+    page.close()
+
+
+def test_a_star_or_required_in_the_label_alone_marks_the_question_required(stack, ext, panels):
+    url = stack.url("careers.initech.example", "/far-upload.html")
+    page = open_form(stack, ext, url)
+    start_panel(stack, panels, url)
+    items = ext.evaluate("(tabId) => chrome.runtime.sendMessage({type: 'analyze', tabId})",
+                         harness.tab_id_for(ext, url))["items"]
+    required = {i["question"]: i["required"] for i in items}
+    assert required["Town"] and required["Have you run on-call?"] and not required["Full name"]
+    page.close()
+
+
 def test_the_panel_says_when_jobwatch_is_missing(stack, ext, panels):
     url = f"http://127.0.0.1:{stack.site_port}/generic.html"
     page = open_form(stack, ext, url)

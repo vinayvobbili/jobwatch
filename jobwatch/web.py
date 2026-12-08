@@ -1472,6 +1472,9 @@ class App:
         return dict.fromkeys(config.LOOK, True)
 
     def ext_context(self, url: str, company: str = "", title: str = "") -> dict:
+        if not self.path.is_file():  # the panel has a Settings of its own: say which page to go to
+            raise ApiError("jobwatch isn't set up yet. Open the jobwatch page (not these extension settings), finish "
+                           "its setup with your companies and details, then press Fill again.", HTTPStatus.CONFLICT)
         return self._with_store(lambda cfg, store: autofill.context(cfg, store, url, company, title))
 
     def ext_resume(self, url: str, company: str = "", title: str = "", general: bool = False) -> tuple[bytes, str, str]:

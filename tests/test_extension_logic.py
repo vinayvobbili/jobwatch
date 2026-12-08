@@ -663,6 +663,21 @@ def test_a_job_site_title_names_the_role_and_company(tmp_path):
 
 
 @needs_node
+def test_a_form_page_title_names_the_company_whichever_end_it_is_on(tmp_path):
+    pages = [["Platform Engineer - Night Shift - Globex", "Globex"], ["Globex - Platform Engineer - Application", "Globex"],
+             ["Platform Engineer - Initech - Career Page", ""], ["Platform Engineer - Remote - Umbrella", ""],
+             ["Platform Engineer (m/f) | Jobs at Initech", ""],
+             ["Job Application for Engineer - Billing at Initech", ""], ["Apply", ""],
+             ["Globex Careers - Apply for Engineer - Billing", ""], ["New Application - Engineer | Initech Careers", ""]]
+    got = run_js(tmp_path, f"console.log(JSON.stringify({json.dumps(pages)}.map(p => JW.pageNames(...p))));")
+    assert [(g["title"], g["company"]) for g in got] == [
+        ("Platform Engineer - Night Shift", "Globex"), ("Platform Engineer", "Globex"),
+        ("Platform Engineer", "Initech"), ("Platform Engineer - Remote", "Umbrella"),
+        ("Platform Engineer (m/f)", "Initech"), ("Engineer - Billing", "Initech"), ("", ""),
+        ("Engineer - Billing", "Globex"), ("Engineer", "Initech")]
+
+
+@needs_node
 def test_the_theme_choice_defaults_to_the_system(tmp_path):
     got = run_js(tmp_path, "console.log(JSON.stringify(['light', 'dark', 'system', 'purple', '', null, undefined].map(JW.themeChoice)));")
     assert got == ["light", "dark", "system", "system", "system", "system", "system"]

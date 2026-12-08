@@ -69,8 +69,9 @@
     // og:title is often the job title alone (Greenhouse's new boards); the page's own title names the company
     for (const pageTitle of [clean(og('og:title')), clean(document.title)]) {
       if (title && company) break;
-      const m = pageTitle.replace(/^job application for\s+/i, '').match(/^(.+?)\s+(?:at|@|-|\||–)\s+(.+)$/i);
-      if (m) { title = title || m[1]; company = company || m[2]; }
+      const named = JW.pageNames(pageTitle, og('og:site_name'));
+      title = title || named.title;
+      company = company || named.company;
     }
     company = company || clean(og('og:site_name'));
     return { system: a.name || 'other', title, company };
@@ -78,7 +79,10 @@
 
   // --- reading the form ---------------------------------------------------------------------------
 
-  const clean = (s) => String(s || '').replace(/\s+/g, ' ').replace(/[*✱]/g, '').replace(/\s*\(?required\)?$/i, '').trim();
+  const clean = (s) => String(s || '').replace(/\s+/g, ' ').replace(/[*✱]/g, '').replace(/\s*\(?required\)?$/i, '').replace(/^\s*required\.\s*/i, '').trim();
+  /** Whether a label marks its field required in words or a star alone, with no attribute on the box (JazzHR's "First
+   * Name*", Teamtailor's "Email*Required" and "Required. By submitting ..."). */
+  const starred = (label) => !!label && /[*✱]\s*(required)?\s*$|\(required\)\s*$|^\s*required\./i.test(label.textContent.trim());
   const textOf = (el) => clean(el.textContent);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -151,14 +155,25 @@
     return false;
   }
 
+  const ASKS_RESUME = /\b(upload|attach|choose|select|add)\b.{0,20}(resume|résumé|\bcv\b)/i;
+
+  /** A resume box whose button sits away from it (Breezy's "Upload Resume" at the top of its form): an input named for
+   * the resume counts when its own form shows a button that says it uploads one. */
+  function openedFromAfar(el) {
+    if (!el.form || !/resume|(^|[^a-z])cv([^a-z]|$)/i.test(`${el.name} ${el.id}`)) return false;
+    return [...el.form.querySelectorAll('button, a, label, [role="button"]')]
+      .some((b) => ASKS_RESUME.test(b.textContent.replace(/\s+/g, ' ')) && visible(b) && !concealed(b));
+  }
+
   /** Whether the person can see an upload box: a file input is nearly always hidden under the page's own button or drop
-   * zone, so the box that holds it alone (a few levels up, before one that holds another field) or its label must show. */
+   * zone, so the box that holds it alone (a few levels up, before one that holds another field), its label or its
+   * form's button for it must show. */
   function fileInSight(el) {
     for (let box = el, i = 0; box && box !== document.body && i < 4; i++, box = box.parentElement) {
       if (i && [...box.querySelectorAll('input, select, textarea')].some((n) => n !== el && n.type !== 'hidden')) break;
       if (visible(box) && !concealed(box)) return true;
     }
-    return [...(el.labels || [])].some((l) => visible(l) && !concealed(l));
+    return [...(el.labels || [])].some((l) => visible(l) && !concealed(l)) || openedFromAfar(el);
   }
 
   // Which frame is which: a frame's document can't tell whether its parent shows it (an iframe see-through, a dot or off
@@ -633,7 +648,8 @@
       if (tag === 'INPUT' && el.readOnly && !combo && !sent) continue;
       if (!combo && type !== 'file' && comboStandIn(el)) continue;
       if (type !== 'file' && secretControl(el, type)) continue;
-      const base = { type, autocomplete: el.getAttribute('autocomplete') || '', hint: hintOf(el), required: el.required || el.getAttribute('aria-required') === 'true',
+      const base = { type, autocomplete: el.getAttribute('autocomplete') || '', hint: hintOf(el),
+        required: el.required || el.getAttribute('aria-required') === 'true' || (type !== 'radio' && [...(el.labels || [])].some(starred)),
         sections: sectionsOf(el) };
 
       // A split date (Workday's From: MM / YYYY) is one field, named by its group, never a "Month" and a "Year".
@@ -665,7 +681,8 @@
         const labels = same.map(optionLabel);
         const checked = same.filter((n) => n.checked).map(optionLabel);
         add({ ...base, kind: type === 'radio' ? 'radio' : 'checkboxes', question: groupQuestion(same[0], same), options: labels,
-          required: base.required || !!el.closest('[aria-required="true"]') || !!(set && set.querySelector('.ashby-application-form-question-title[class*="required" i]')),
+          // a group's own mark is on its heading; a choice's label marks only that choice
+          required: el.required || !!el.closest('[aria-required="true"]') || starred((el.closest('fieldset') || el).querySelector('legend')) ||!!(set && set.querySelector('.ashby-application-form-question-title[class*="required" i]')),
           filled: checked.length > 0, current: checked.join(', '), hint: hintOf(same[0]) }, { els: same });
         continue;
       }

@@ -189,3 +189,18 @@ def test_prod_check_reads_the_token_file_without_its_newline(tmp_path):
 
     (tmp_path / "extension-token").write_text("abc123\n", encoding="utf-8")
     assert prod_check.served_token(tmp_path) == "abc123"
+
+
+def test_the_first_run_walk_gives_jobwatch_nothing_of_the_person_running_it(tmp_path):
+    import first_run
+
+    env = first_run.fresh_env(tmp_path, {"ANTHROPIC_API_KEY": "x", "PATH": "/opt/mine", "JOBWATCH_CACHE": "/mine"})
+    assert env["PATH"] == "/usr/bin:/bin" and env["JOBWATCH_CONFIG"].startswith(str(tmp_path))
+    assert "ANTHROPIC_API_KEY" not in env and "JOBWATCH_CACHE" not in env
+
+
+def test_the_form_audit_presses_only_what_opens_a_form():
+    import form_audit
+
+    assert all(form_audit.OPENS.match(t) for t in ("Apply", "Apply for This Job", "Apply Manually", "I'm interested"))
+    assert not any(form_audit.OPENS.match(t) for t in ("Submit application", "Submit", "Apply with LinkedIn", "Next"))

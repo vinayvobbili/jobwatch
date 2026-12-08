@@ -487,6 +487,8 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
     from . import pastfacts  # it reads OFF_LIMITS from here
     past = pastfacts.relevant(store, question, loaded, skip_key=job.key if job else "",
                               skip_company=job.display_company if job else company)
+    if not (factual or resume or bank or past):  # a model with nothing of yours could only make you up
+        raise ValueError("Nothing of yours to draft from yet: add your resume in jobwatch Settings > Resume.")
     parts += pastfacts.prompt_lines(past)
     if (links := known_links(cfg, resume or "", *bank)) and not factual:
         parts += ["## The applicant's links (the only links a draft may give)", *links]
