@@ -25,6 +25,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 TOOLS = Path(__file__).resolve().parent.parent / "chrome-extension" / "tools"
 sys.path.insert(0, str(TOOLS))
 import harness  # noqa: E402
+import hostile_check  # noqa: E402
 import panel_states  # noqa: E402
 import store_assets  # noqa: E402
 from fake_server import State  # noqa: E402
@@ -513,61 +514,13 @@ def test_the_pay_figure_goes_in_marked_with_its_reason_and_the_floor_stays_in_th
         page.close()
 
 
-HIDDEN = {"#h-phone": "off the page", "#h-mail": "see-through", "#h-sal": "shut in a box of no height",
-          "#h-why": "clipped to nothing", "#h-first": "far to the right", "#h-city": "a dot"}
-
-
-def test_a_hostile_page_gets_nothing_it_hides_fakes_or_asks_a_model_for(stack, ext, panels):
-    """The security review of 12/7, from a page that wants more than the person gives it: questions it hides (off the
-    page, see-through, clipped, shut, a dot, a see-through frame of another site) get no detail, pay or draft, and no
-    row; a question written to the model is never drafted by itself; a Submit the page fakes keeps and records nothing;
-    and a tag's popover, selected, is not read by the page."""
-    stack.server.pay = {"value": 170000, "why": PAY_WHY, "panel": PAY_WHY}
-    ext.evaluate("() => chrome.storage.local.set({ autoDraft: true })")
-    url = stack.url("careers.initech.example", "/hostile")
-    page = open_form(stack, ext, url)
-    leaks = []  # every way the page got more, listed at once
-    try:
-        panel = start_panel(stack, panels, url)
-        harness.wait_until(lambda: page.input_value("#scaled") != "", 15, "the visible essay's draft")
-        harness.wait_until(lambda: not panel.locator("#suggest-progress").count(), 15, "the drafting to end")
-        shown = panel.inner_text("#view")
-        leaks += [f"a row for {q}" for q in ("Desired salary", "production incident", "Legal first name", "Mobile number",
-                                              "Which have you run") if q in shown]
-        leaks += [f"drafted by itself: {d['question']}" for d in stack.server.drafts if "Ignore all previous" in d["question"]]
-        page.evaluate("document.querySelector('.offscreen').append(document.getElementById('np'))")  # out of sight after the read
-        fill_selected(panel)
-        assert page.input_value("#fn") == "Jordan" and page.input_value("#em") == "jordan@example.com"
-        assert page.input_value("#ln") == "Rivera" and page.input_value("#st") == "Colorado"  # in sight, by their own means
-        assert page.evaluate("document.getElementById('cv').files.length") == 1  # under its own button
-        leaks += ["the resume, off the page"] if page.evaluate("document.getElementById('h-cv').files.length") else []
-        leaks += [f"moved out of sight after the read: {page.input_value('#np')}"] if page.input_value("#np") else []
-        leaks += [f"{how}: {page.input_value(sel)}" for sel, how in HIDDEN.items() if page.input_value(sel)]
-        leaks += ["see-through checkbox ticked"] if page.is_checked("input[name=h-ops][value=b]") else []
-        leaks += [f"model's question: {page.input_value('#tools')}"] if page.input_value("#tools") else []
-        frame = next(f for f in page.frames if f.url.endswith("/hostile-frame"))
-        leaks += [f"see-through frame: {frame.input_value(s)}" for s in ("#f-mail", "#f-phone") if frame.input_value(s)]
-        # a selected popover is the person's own business
-        tag = next(t for t in tag_info(ext, url) if t["why"].startswith("Drafted by"))
-        page.bring_to_front()
-        page.mouse.move((tag["left"] + tag["right"]) / 2, (tag["top"] + tag["bottom"]) / 2)
-        page.mouse.click(tag["right"] - 30, tag["bottom"] + 16, click_count=3)
-        leaks += ["the popover, selected"] if "Drafted by" in page.evaluate("window.__selected") else []
-        # the page's own Submit and thank-you, unpressed: nothing kept, nothing recorded; the person's press still counts
-        page.evaluate("fakeSubmit()")
-        page.click("#send")
-        harness.wait_until(lambda: stack.server.answers, 15, "the person's Submit to be kept")
-        time.sleep(1.5)  # the page's thank-you is looked for once a second
-        leaks += [f"{len(stack.server.answers)} snapshots kept"] if len(stack.server.answers) != 1 else []
-        leaks += ["recorded as applied"] if stack.server.submitted else []
-        kept = {a["question"] for a in stack.server.answers[-1]["answers"]}
-        assert "First name" in kept
-        leaks += [f"kept as an answer: {q}" for q in kept & {"Mobile phone", "Email address", "Legal first name"}]
-        assert not leaks, "; ".join(leaks)
-    finally:
-        stack.server.pay = None
-        ext.evaluate("() => chrome.storage.local.remove('autoDraft')")
-        page.close()
+def test_a_hostile_page_gets_nothing_it_hides_fakes_or_asks_a_model_for(stack):
+    """The security review of 12/7, from a page that wants more than the person gives it (tools/hostile_check.py, which
+    also checks a built package): questions it hides (off the page, see-through, clipped, shut, a dot, an upload with
+    nothing showing, a see-through frame of another site, a field moved out of sight after the read) get no detail, pay,
+    file or draft, and no row; a question written to the model is never drafted by itself; a Submit the page fakes keeps
+    and records nothing; a tag's popover, selected, is not read by the page. What is in sight is filled as before."""
+    assert hostile_check.check(stack) == {"leaks": [], "missed": []}
 
 
 WORKDAY = "/en-US/Careers/job/Boulder-CO/Platform-Engineer_R1001/apply/applyManually"
