@@ -35,6 +35,17 @@ def test_the_window_zoom_is_stored_as_chromes_zoom_level():
     assert real_chrome.preferences(500, 1.0)["side_panel"]["side_panel_width"] == 500
 
 
+def test_the_name_is_job_plain_and_only_watch_in_the_gradient():
+    # 12/8: the title slide drew the whole name in the gradient; the site and the panel colour only "watch"
+    sa = suggest_video.store_assets
+    icon = EXT / "icons" / "icon128.png"
+    pages = [suggest_video.slide_html(s) for s in suggest_video.SLIDES.values()]
+    pages += [sa.promo_small_html(icon), sa.promo_marquee_html(icon, icon)]
+    for page in pages:
+        assert "<b>jobwatch</b>" not in page and ">jobwatch<" not in page
+    assert sum(sa.wordmark() in page for page in pages) >= 4  # title, turn, end, both promo tiles
+
+
 def test_without_websockets_the_real_window_is_unavailable_not_broken(monkeypatch):
     # CI installs no video extra: the store-assets size test must skip there, not fail (12/8)
     monkeypatch.setattr(real_chrome.importlib.util, "find_spec", lambda name: None)

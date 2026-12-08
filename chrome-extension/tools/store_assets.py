@@ -40,6 +40,15 @@ PANEL_W = 400  # a realistic docked width for Chrome's side panel
 BODY_H = SCREEN[1] - CAPTION_H
 FORM_W = SCREEN[0] - PANEL_W
 PITCH = "Fills job applications from your own jobwatch, and leaves the Submit button to you."
+# the name's gradient on a dark ground, as site/index.html's dark theme has it (--name-grad)
+NAME_GRAD = "linear-gradient(90deg, #b9a8ff, #f08cff)"
+
+
+def wordmark() -> str:
+    """jobwatch's name as the site, the app's header and the side panel write it: "job" in the text colour and only
+    "watch" in the accent gradient (the page's own `b` rule colours it). Every picture and slide takes it from here."""
+    return '<span class="wordmark" aria-label="jobwatch">job<b>watch</b></span>'
+
 
 STAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
   html, body {{ margin: 0; width: {w}px; height: {h}px; overflow: hidden; }}
@@ -68,6 +77,7 @@ BRAND_CSS = """
   .brand img {{ background: #fff; border-radius: 50%; box-sizing: border-box;
                 box-shadow: 0 10px 24px -10px rgb(30 20 90 / 0.8); }}
   h1 {{ margin: 0; font-weight: 800; letter-spacing: -0.02em; }}
+  h1 b {{ background: {grad}; -webkit-background-clip: text; background-clip: text; color: transparent; }}
 """
 
 PROMO_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>""" + BRAND_CSS + """
@@ -78,7 +88,7 @@ PROMO_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>""" + BR
   p {{ margin: 18px 0 0; font-size: 17px; }}
   .never {{ margin-top: 14px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; opacity: 0.85; }}
 </style></head><body>
-  <div class="brand"><img src="{icon}"><h1>jobwatch</h1></div>
+  <div class="brand"><img src="{icon}"><h1>{name}</h1></div>
   <p>{pitch}</p>
   <div class="never">NEVER SUBMITS. NOTHING LEAVES YOUR COMPUTER.</div>
 </body></html>"""
@@ -97,7 +107,7 @@ MARQUEE_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>""" + 
            border-radius: 12px 12px 0 0; box-shadow: 0 12px 40px rgb(0 0 0 / 0.35); align-self: flex-start; }}
 </style></head><body>
   <div class="copy">
-    <div class="brand"><img src="{icon}"><h1>jobwatch</h1></div>
+    <div class="brand"><img src="{icon}"><h1>{name}</h1></div>
     <p>{pitch}</p>
   </div>
   <img class="shot" src="{shot}">
@@ -144,12 +154,14 @@ def compose(context, title: str, subtitle: str, shots, target: Path) -> Path:
 
 
 def promo_small_html(icon: Path) -> str:
-    return PROMO_HTML.format(w=PROMO[0], h=PROMO[1], icon=data_uri(icon), pitch=PITCH)
+    return PROMO_HTML.format(w=PROMO[0], h=PROMO[1], icon=data_uri(icon), pitch=PITCH, name=wordmark(),
+                             grad=NAME_GRAD)
 
 
 def promo_marquee_html(icon: Path, shot: Path) -> str:
     return MARQUEE_HTML.format(w=MARQUEE[0], h=MARQUEE[1], panel=PANEL_W, shot_h=MARQUEE[1] - 56,
-                               icon=data_uri(icon), shot=data_uri(shot), pitch=PITCH, wave=pip_art("waving", 140))
+                               icon=data_uri(icon), shot=data_uri(shot), pitch=PITCH, wave=pip_art("waving", 140),
+                               name=wordmark(), grad=NAME_GRAD)
 
 
 def scroll_to(page, selector: str, text: str, block: str = "start") -> None:

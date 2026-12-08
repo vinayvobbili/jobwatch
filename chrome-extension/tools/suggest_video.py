@@ -22,6 +22,7 @@ Made-up data only: the fake jobwatch's Jordan Rivera, Initech, the demo form (de
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import ctypes
 import json
@@ -44,6 +45,7 @@ sys.path.insert(0, str(REPO_DIR / "scripts"))
 import pip_gallery  # noqa: E402
 
 FPS = 30
+POSTER_AT = 2.0  # seconds: the title slide, its name and headline in place
 SIZE = real_chrome.WINDOW  # the window in points, and the video in pixels
 FORM_PATH = ("jobs.ashbyhq.com", "/initech/5d1a/application")
 OUT = REPO_DIR / "dist" / "store" / "jobwatch-on-form-suggestions.mp4"
@@ -66,18 +68,22 @@ NARRATION = {
     "turn": "The jobwatch Chrome extension answers them right on the form, and shows you what to check.",
     "open": "Open the application and click the jobwatch icon. Its side panel opens beside the form.",
     "fill": "Press Fill. Your sure answers go straight in.",
-    "suggest": ("For the rest, jobwatch suggests an answer, puts it in, and tags it on the form: check. "
-                "Even the essay."),
+    "suggest": "For the rest, jobwatch suggests an answer, puts it in, and tags it on the form: check.",
+    "essay": "Long answers are drafted from your resume and stories, for you to check and edit.",
+    "pay": "Your pay figure waits for your click. Press Put in form, and it goes in, tagged to check.",
     "hover": "Not sure about one? Hover over its tag.",
-    "why": ("The pay suggestion explains itself. The posted range is one hundred fifty to one hundred ninety "
-            "thousand dollars, so it picked the midpoint, one hundred seventy thousand, inside your target."),
+    "why": "Each tag tells you, in one short line, where its answer came from.",  # the line itself is on screen
     "keep": "Looks right keeps an answer. Undo empties the field again.",
     "summary": "The slim panel sums it up in one line: what is filled, what to check, and what needs you.",
     "submit": "The last question is yours. Then you press Submit. jobwatch never does.",
+    # what autofill.submitted does: the form's answers kept with the job, the job marked applied
+    "sent": ("Once it is sent, jobwatch keeps what you sent with the job: every answer, the pay you asked for too. "
+             "Look it up any time under What you sent."),
     "trust": "jobwatch is free, open source, and runs on your own computer.",
 }
-MIN_SECONDS = {"open": 7.0, "fill": 5.0, "suggest": 10.0, "why": 9.0, "keep": 7.0, "summary": 6.0, "submit": 8.0}
-CLIPS = ("open", "fill", "suggest", "why", "keep", "summary", "submit")
+MIN_SECONDS = {"open": 7.0, "fill": 5.0, "suggest": 10.0, "pay": 7.0, "why": 9.0, "keep": 7.0, "summary": 6.0,
+               "submit": 8.0}
+CLIPS = ("open", "fill", "suggest", "pay", "why", "keep", "summary", "submit")
 
 
 # --- Pip's slides ---------------------------------------------------------------------------------------------------
@@ -95,7 +101,7 @@ SLIDE_CSS = """
   .copy { position: relative; max-width: 900px; }
   h1 { margin: 0; font-size: 104px; line-height: 1.04; font-weight: 800; letter-spacing: -0.03em;
        animation: rise .7s .15s cubic-bezier(.2,.8,.2,1) both; }
-  h1 b, .name b { background: linear-gradient(90deg, #b9a8ff, #f08cff); -webkit-background-clip: text;
+  h1 b, .name b { background: __GRAD__; -webkit-background-clip: text;
                   color: transparent; }
   p { margin: 26px 0 0; font-size: 46px; color: #cfcbe8; animation: rise .7s .45s cubic-bezier(.2,.8,.2,1) both; }
   .chips { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 40px; }
@@ -112,6 +118,13 @@ SLIDE_CSS = """
          background: rgb(0 0 0 / 0.35); border: 1px solid rgb(255 255 255 / 0.15); border-radius: 14px;
          padding: 12px 28px;
          animation: rise .7s .7s cubic-bezier(.2,.8,.2,1) both; }
+  .shotwrap { position: relative; }
+  .shot { display: block; width: 940px; border-radius: 22px; box-shadow: 0 30px 80px rgb(0 0 0 / .55);
+          animation: rise .8s .3s cubic-bezier(.2,.8,.2,1) both; }
+  .shotwrap .pip { position: absolute; right: -120px; bottom: -150px; }
+  .shotwrap .pip .mascot { width: 300px; }
+  body:has(.shotwrap) .copy { max-width: 680px; }
+  body:has(.shotwrap) h1 { font-size: 88px; }
   @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
   @keyframes pop { from { opacity: 0; transform: scale(.6) rotate(-6deg); } to { opacity: 1; transform: none; } }
 """
@@ -127,6 +140,7 @@ class Slide:
     seconds: float = 4.0  # how long its animation plays; the last frame holds while the voice finishes
     name: bool = False  # the logo and the name above the headline
     code: str = ""
+    shot: bool = False  # a picture of jobwatch's page (assemble's sent.png) stands where Pip does
 
 
 SLIDES = {
@@ -134,9 +148,11 @@ SLIDES = {
                    seconds=3.0),
     "problem": Slide("problem", "drizzle", "Same questions.<br><b>Every form.</b>", "",
                      ("Your details", "Your pay", "Why us?"), seconds=6.0),
-    "turn": Slide("turn", "letter", "<b>jobwatch</b> fills them in.", "Right on the form, tagged for you to check.",
-                  name=True, seconds=4.5),
+    "turn": Slide("turn", "letter", f"{store_assets.wordmark()} fills them in.",
+                  "Right on the form, tagged for you to check.", seconds=4.5),  # the headline names it
     "hover": Slide("hover", "peering", "Not sure?<br><b>Hover</b> to see why.", seconds=3.0),
+    "sent": Slide("sent", "peering", "Kept under<br><b>What you sent</b>.", "Every answer, with the job.",
+                  seconds=4.0, shot=True),
     "trust": Slide("trust", "trophy", "You press <b>Submit</b>.", "jobwatch never does.",
                    ("Free", "Open source", "Runs on your computer"), seconds=5.0),
     "end": Slide("end", "floating", "Less typing.<br><b>More applying.</b>", "", (), seconds=4.0, name=True,
@@ -144,21 +160,29 @@ SLIDES = {
 }
 
 
-def slide_html(slide: Slide, size=SIZE) -> str:
-    """One of Pip's slides: Pip in a pose with a prop on the left, one idea in big type on the right."""
+def slide_html(slide: Slide, size=SIZE, shot: Path | None = None) -> str:
+    """One of Pip's slides: Pip in a pose with a prop on the left, one idea in big type on the right. With `shot` (a
+    picture of jobwatch's page) the idea is on the left and the picture on the right, Pip peering at it."""
     page = make_pip.PAGE.read_text(encoding="utf-8")
     drawing = make_pip.script(page)
     icon = store_assets.data_uri(harness.EXTENSION_DIR / "icons" / "icon128.png")
-    name = f'<div class="name"><img src="{icon}" alt=""><span><b>jobwatch</b></span></div>' if slide.name else ""
+    name = f'<div class="name"><img src="{icon}" alt="">{store_assets.wordmark()}</div>' if slide.name else ""
     chips = "".join(f"<span>{c}</span>" for c in slide.chips)
-    css = SLIDE_CSS.replace("__W__", str(size[0])).replace("__H__", str(size[1]))
+    css = (SLIDE_CSS.replace("__W__", str(size[0])).replace("__H__", str(size[1]))
+           .replace("__GRAD__", store_assets.NAME_GRAD))
+    copy = f"""<div class="copy">{name}<h1>{slide.headline}</h1>{f'<p>{slide.line}</p>' if slide.line else ''}
+{f'<div class="chips">{chips}</div>' if chips else ''}{f'<code>{slide.code}</code>' if slide.code else ''}</div>"""
+    if shot:
+        stage = (f'{copy}<div class="shotwrap"><img class="shot" src="{store_assets.data_uri(shot)}" alt="">'
+                 f'<div class="pip" id="pip"></div></div>')
+    else:
+        stage = f'<div class="pip" id="pip"></div>{copy}'
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>{pip_gallery.tokens(page)}
 {make_pip.rules(page)}{css}</style></head><body class="dark"><div class="glow"></div>
-<div class="pip" id="pip"></div>
-<div class="copy">{name}<h1>{slide.headline}</h1>{f'<p>{slide.line}</p>' if slide.line else ''}
-{f'<div class="chips">{chips}</div>' if chips else ''}{f'<code>{slide.code}</code>' if slide.code else ''}</div>
+{stage}
 <script>{drawing}
-document.getElementById("pip").append(mascot({json.dumps(slide.pose)}, 520));</script></body></html>"""
+document.getElementById("pip").append(mascot({json.dumps(slide.pose)}, {300 if shot else 520}));
+</script></body></html>"""
 
 
 # --- the pointer on the real screen ---------------------------------------------------------------------------------
@@ -356,9 +380,18 @@ def story(d: Director) -> None:
     if d.panel.locator("#suggest-always").count():  # asked once, saying what goes to which AI
         d.hold(1.2)
         d.click(d.panel, "#suggest-always")
-    wait_until(form, lambda: len(d.tags()) >= 4, timeout=40, what="the suggestions on the form")
+    wait_until(form, lambda: len(d.tags()) >= 3, timeout=40, what="the suggestions on the form")
     d.scroll_form("#sal", "start", 1.6)
     d.hold(1.0)
+    d.end()
+
+    d.beat("pay")  # Settings > Wait for my click, Pay ticked (the default): the figure waits on the panel's card
+    d.panel.locator("#waiting .put").first.scroll_into_view_if_needed()
+    d.point(d.panel, d.panel.locator("#waiting .wrow").first.bounding_box(), 0.9)
+    d.hold(1.6)
+    d.click(d.panel, "#waiting .put", after=0.4)
+    wait_until(form, lambda: form.input_value("#sal") == str(PAY), what="the pay figure, put in")
+    d.hold(1.2)
     d.end()
 
     d.beat("why")
@@ -441,16 +474,130 @@ def fill_and_suggest(win, form, panel, click) -> None:
     wait_until(form, lambda: form.input_value("#_systemfield_email") != "", what="the sure answers")
     if panel.locator("#suggest-always").count():
         click(panel, "#suggest-always")
-    wait_until(form, lambda: len(tags(win, form)) >= 4, timeout=40, what="the suggestions on the form")
+    try:
+        wait_until(form, lambda: len(tags(win, form)) >= 4, timeout=40, what="the suggestions on the form")
+    except AssertionError as exc:  # say what the panel and the form show instead
+        shown = panel.evaluate("() => document.body.innerText.replace(/\\s+/g, ' ').slice(0, 600)")
+        raise AssertionError(f"{exc}: {len(tags(win, form))} tags; the panel says: {shown}") from None
 
 
-def prepare(win) -> None:
+def prepare(win, hold_pay: bool = False) -> None:
     """The fake jobwatch's answers for this story: the pay figure and its reason, a drafted essay that reads like one,
-    suggestions written by a model on this computer, and suggestions turned on."""
+    suggestions written by a model on this computer, and suggestions turned on. hold_pay: Settings > Wait for my click
+    as it comes (Pay ticked: the figure waits on the panel's card for Put in form), for the film; the still pictures
+    untick it, so the figure goes in with Fill."""
     win.server.pay = {"value": PAY, "why": PAY_WHY, "panel": PAY_PANEL}
     win.server.draft_answer = ESSAY
     win.server.draft_delay = 0.6  # a model takes a moment: the progress line shows
-    win.worker.evaluate("() => chrome.storage.local.set({ autoDraft: true })")
+    win.worker.evaluate("(pay) => chrome.storage.local.set({ autoDraft: true, hold: { pay, selfId: false } })",
+                        hold_pay)
+
+
+def essay_stills(work: Path, playwright) -> list:
+    """The essay question close up, from the real extension in a headless window on the demo form: empty, then
+    with the answer drafted from the made-up person's resume and stories and its tag, then that tag hovered, saying
+    what the draft is. Three pictures at twice the pixels, for the essay's beat."""
+    names = ("essay-empty.png", "essay-drafted.png", "essay-why.png")
+    with real_chrome.open_window(playwright, headless=True, window=SIZE, zoom=1.0) as win:
+        prepare(win)
+        form = win.context.pages[0]
+        form.emulate_media(color_scheme="light")
+        form.goto(win.url(*FORM_PATH))
+        cdp = form.context.new_cdp_session(form)
+        panel = win.press_toolbar_button(form)
+        panel.wait_for_selector("#scan")
+
+        def shot(name, wait=700):
+            form.wait_for_timeout(wait)
+            # the question, its box, and room below for the tag's line, drawn at twice the pixels (DevTools' own
+            # capture: the layout, and so the tags, stay as they are)
+            box = form.evaluate("""() => {
+                const f = document.getElementById('why'), r = f.getBoundingClientRect();
+                const top = (f.labels[0] || f).getBoundingClientRect().top;
+                return {x: r.left - 28 + scrollX, y: top - 28 + scrollY, width: r.width + 460,
+                        height: r.bottom - top + 150, scale: 2}; }""")
+            png = cdp.send("Page.captureScreenshot", {"format": "png", "clip": box})["data"]
+            (work / name).write_bytes(base64.b64decode(png))
+            return work / name
+
+        def centre():
+            form.evaluate("() => document.getElementById('why').scrollIntoView({block: 'center'})")
+
+        centre()
+        shots = [shot(names[0])]
+        fill_and_suggest(win, form, panel, lambda page, sel: page.locator(sel).first.click())
+        form.mouse.move(5, 5)
+        centre()
+        shots.append(shot(names[1]))
+        essay = next(t for t in tags(win, form) if "Based on" not in t["why"] and "midpoint" not in t["why"])
+        form.mouse.move(essay["left"] + 40, (essay["top"] + essay["bottom"]) / 2)
+        shots.append(shot(names[2], wait=900))
+    return shots
+
+
+ESSAY_CSS = """
+  html, body { margin: 0; width: __W__px; height: __H__px; overflow: hidden; background: #0e0d1f;
+               display: grid; place-items: center; }
+  .stack { position: relative; width: 1760px; }
+  .stack img { display: block; width: 100%; border-radius: 22px; box-shadow: 0 30px 80px rgb(0 0 0 / .55); }
+  .stack img + img { position: absolute; inset: 0; opacity: 0; animation: show .5s both; }
+  .stack img:nth-child(2) { animation-delay: 1.4s; } .stack img:nth-child(3) { animation-delay: 3.2s; }
+  @keyframes show { to { opacity: 1; } }
+"""
+
+
+def essay_html(stills: list, size=SIZE) -> str:
+    """The essay's beat: the question empty, the drafted answer coming in with its tag, then the tag's line."""
+    css = ESSAY_CSS.replace("__W__", str(size[0])).replace("__H__", str(size[1]))
+    images = "".join(f'<img src="{store_assets.data_uri(p)}" alt="">' for p in stills)
+    return f'<!doctype html><html><head><meta charset="utf-8"><style>{css}</style></head><body>' \
+           f'<div class="stack">{images}</div></body></html>'
+
+
+SENT = [  # what the demo form carried when the person pressed Submit (the story's answers)
+    {"question": "Are you authorized to work in the US?", "answer": "Yes"},
+    {"question": "Desired salary", "answer": str(PAY)},
+    {"question": "Why Initech?", "answer": ESSAY},
+    {"question": "Which way of working suits you best?", "answer": "Remote"},
+    {"question": "Have you worked with Initech's flux capacitors?", "answer": "No"},
+]
+
+
+def sent_shot(work: Path, browser) -> Path:
+    """The job's "What you sent" in a jobwatch page, as the application left it: the demo's made-up watchlist
+    (scripts/demo/seed.py) on its own page, with the form's answers kept the way the extension's Submit keeps them
+    (autofill.submitted). Headless; nothing of the person's own jobwatch is read."""
+    from demo import seed
+    from screenshots import serving
+
+    from jobwatch import autofill, config
+    from jobwatch.store import Store
+
+    folder = work / "sent-demo"
+    watchlist = seed.seed(folder)
+    store = Store(folder / "state" / "state.db")
+    link = "https://jobs.ashbyhq.com/initech/5d1a"
+    store.add("Initech", "Platform Engineer", link, status="queued", location="Boulder, CO or Remote")  # saved first:
+    # submitted() would otherwise read the posting from its link
+    autofill.submitted(config.load(watchlist), store, {"url": link + "/application", "company": "Initech",
+                                                       "title": "Platform Engineer", "answers": SENT})
+    out = work / "sent.png"
+    with serving(watchlist, band=False) as url:
+        page = browser.new_page(viewport={"width": 1280, "height": 1000}, device_scale_factor=2,
+                                color_scheme="light")
+        try:
+            page.goto(f"{url}#applied")
+            page.wait_for_load_state("networkidle")
+            page.get_by_placeholder("Search companies, roles, notes").fill("Platform Engineer")
+            card = page.locator(".card", has_text="Initech").filter(has_not_text="Senior").first
+            card.get_by_role("button", name="Details").click(timeout=10000)
+            sent = page.locator(".sent", has_text="Why Initech?").first
+            sent.wait_for(timeout=10000)
+            page.wait_for_timeout(800)
+            sent.screenshot(path=str(out))
+        finally:
+            page.close()
+    return out
 
 
 def measure(tts, work: Path) -> dict:
@@ -473,7 +620,7 @@ def run_story(work: Path, *, live: bool, voice: str) -> dict:
     if stills:
         stills.mkdir(exist_ok=True)
     with sync_playwright() as p, real_chrome.open_window(p, headless=not live) as win, contextlib.ExitStack() as scope:
-        prepare(win)
+        prepare(win, hold_pay=True)
         win.pin_icon()
         form = win.context.pages[0]
         form.emulate_media(color_scheme="light")
@@ -577,6 +724,7 @@ def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     tts = make_tts(voice)
     with sync_playwright() as p:
+        essay = essay_stills(work, p)  # the take never shows the essay come in close up: a headless window does
         browser = p.chromium.launch()
         try:
             reel = slidecast.Reel(width=SIZE[0], height=SIZE[1], fps=FPS, tts=tts,
@@ -596,14 +744,22 @@ def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
                     reel.add_animated(slide_html(SLIDES["hover"]), NARRATION["hover"],
                                       seconds=SLIDES["hover"].seconds, tail_pad=0.3)
                 reel.add_clip(clips[key], NARRATION[key], tail_pad=TAIL_PAD, min_duration=MIN_SECONDS.get(key, 0))
+                if key == "suggest":  # empty, drafted, its line: held long enough to read the line
+                    reel.add_animated(essay_html(essay), NARRATION["essay"], seconds=4.0, min_duration=9.0,
+                                      tail_pad=0.6)
+            reel.add_animated(slide_html(SLIDES["sent"], shot=sent_shot(work, browser)), NARRATION["sent"],
+                              seconds=SLIDES["sent"].seconds, tail_pad=0.6)
             reel.add_animated(slide_html(SLIDES["trust"]), NARRATION["trust"], seconds=SLIDES["trust"].seconds,
                               tail_pad=0.6)
             tile = slidecast.qr.qr_tile(STORE_URL, "Get it on the Chrome Web Store")
             end = slide_html(SLIDES["end"]).replace("</body>", tile + "</body>", 1)
             reel.add_animated(end, seconds=SLIDES["end"].seconds, min_duration=SLIDES["end"].seconds)
-            out = reel.render(target, ffmpeg=ffmpeg, make_poster=True)
+            out = reel.render(target, ffmpeg=ffmpeg)
         finally:
             browser.close()
+    # the poster is the title slide once it has risen in (slidecast's own is frame 0: the bare background)
+    image = slidecast.video.poster(out, out.with_name(out.stem + "_poster.jpg"), at=POSTER_AT, ffmpeg=ffmpeg)
+    slidecast.video.embed_poster(out, image, ffmpeg=ffmpeg)
     return out
 
 
@@ -613,7 +769,9 @@ def main(argv=None) -> int:
     for name, text in (("rehearse", "headless: a still per beat and a preview video"),
                        ("record", "a real, visible window filmed from the screen (only when nobody uses the Mac)"),
                        ("assemble", "the video from a recorded (or rehearsed) work folder"),
-                       ("frames", "stills from raw.mp4 at each beat, to check the recording")):
+                       ("frames", "stills from raw.mp4 at each beat, to check the recording"),
+                       ("sent", "only the \"What you sent\" picture (sent.png), from the demo's jobwatch page"),
+                       ("essay", "only the essay's three close-ups (essay-*.png), from a headless window")):
         p = sub.add_parser(name, help=text)
         p.add_argument("--work", type=Path, default=REPO_DIR / "dist" / "suggest-video",
                        help="the work folder (raw.mp4, marks.json, stills; default dist/suggest-video)")
@@ -629,6 +787,25 @@ def main(argv=None) -> int:
         seconds = tuple(float(s) for s in args.at.split(",") if s)
         for path in frames(work, video=args.video, seconds=seconds):
             print(path)
+        return 0
+    if args.cmd == "sent":
+        from playwright.sync_api import sync_playwright
+
+        work.mkdir(parents=True, exist_ok=True)
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                print(sent_shot(work, browser))
+            finally:
+                browser.close()
+        return 0
+    if args.cmd == "essay":
+        from playwright.sync_api import sync_playwright
+
+        work.mkdir(parents=True, exist_ok=True)
+        with sync_playwright() as p:
+            for path in essay_stills(work, p):
+                print(path)
         return 0
     if args.cmd in ("rehearse", "record"):
         try:
