@@ -38,12 +38,12 @@ def _alike(a: str, b: str) -> float:
     return 2 * len(x & y) / (len(x) + len(y)) if x and y else 0.0
 
 
-def _scrub(text: str, company: str) -> str:
-    """An earlier answer without the employer it was written for: "[the employer]" where it named them."""
+def _scrub(text: str, company: str, instead: str = "[the employer]") -> str:
+    """An earlier answer without the employer it was written for: `instead` where it named them."""
     name = " ".join(str(company or "").split())
     if len(name) < 2:
         return text
-    return re.sub(rf"(?i)\b{re.escape(name)}(?:'s)?\b", "[the employer]", text)
+    return re.sub(rf"(?i)\b{re.escape(name)}(?:'s)?\b", instead, text)
 
 
 def relevant(store: Store, question: str, bank: list[stories.Story] | None = None, skip_key: str = "",
@@ -106,12 +106,12 @@ def named(fact: str, own: str, found: list[dict], many: bool = False) -> str:
 
 
 def unnamed(draft: str, found: list[dict], company: str = "") -> str:
-    """An essay draft without the name of an employer an earlier answer was written for ("[the employer]" in its
-    place), unless it is the company being applied to."""
+    """An essay draft without the name of an employer an earlier answer was written for ("a previous employer" in its
+    place, never a bracket the form would get), unless it is the company being applied to."""
     for f in found:
         other = " ".join(str(f.get("company") or "").split())
         if other and other.lower() != str(company or "").strip().lower():
-            draft = _scrub(draft, other)
+            draft = _scrub(draft, other, "a previous employer")
     return draft
 
 

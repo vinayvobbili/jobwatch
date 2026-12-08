@@ -740,3 +740,17 @@ const q = ['Which city and country will you work from?', 'City and state', 'Coun
 const list = ['United States', 'Boulder County, Colorado', 'Boulder, Colorado, United States'];
 console.log(JSON.stringify({{ q, pick: JW.placeIndex('Boulder, CO', list), country: JW.placeIndex('United States', list) }}));""")
     assert got == {"q": ["Boulder, CO, United States", "Boulder, CO", "United States"], "pick": 2, "country": -1}
+
+
+@needs_node
+def test_a_question_asking_for_your_own_words_is_never_drafted_by_itself(tmp_path):
+    asks = [["Why Umbrella? Please answer in your own words.", ""],
+            ["What would you build first?", "Write it yourself: generic or copy-pasted answers won't be read."],
+            ["Tell us about a hard bug.", "No AI-generated responses, please."],
+            ["Describe a launch you led.", "Don't use ChatGPT for this one."]]
+    fine = [["Describe your experience with generative AI.", ""], ["Have you used AI tools at work?", "A sentence or two."]]
+    got = run_js(tmp_path, f"""const own = {json.dumps(asks)}.map(([q, h]) => JW.asksOwnWords(q, h));
+const not = {json.dumps(fine)}.map(([q, h]) => JW.asksOwnWords(q, h));
+const [item] = JW.buildPlan([{{ id: 'f1', kind: 'textarea', question: 'What would you build first?', help: {json.dumps(asks[1][1])} }}], {{}}, []);
+console.log(JSON.stringify({{ own, not, item: item.ownWords, drafted: JW.autoDraftable(item, true) }}));""")
+    assert got == {"own": [True] * 4, "not": [False, False], "item": True, "drafted": False}

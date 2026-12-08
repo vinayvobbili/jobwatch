@@ -657,6 +657,7 @@
       item.why ? h('div', { class: 'meta why', textContent: item.why }) : null,
       item.fact && item.source === 'draft' ? h('div', { class: 'meta fact', textContent: `Based on: ${item.fact}` }) : null,
       item.draftError ? h('div', { class: 'meta bad', textContent: item.draftError }) : null,
+      item.ownWords ? h('div', { class: 'meta warnline own', textContent: 'Asks for your own words: never suggested by itself. A draft you ask for is only a start; write it yourself.' }) : null,
       item.legal && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,
       m && !item.why ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}.` }) : null,
       meta,
@@ -850,7 +851,7 @@
       h('h3', {}, h('span', { textContent: 'Need you' }), h('span', { class: 'n', textContent: String(list.length) })),
       h('ul', {}, list.map((it) => h('li', {}, h('button', { class: 'blank', title: `Show on the form: ${it.question || '(no label)'}`, onclick: () => reveal(it) },
         h('span', { class: 'bq', textContent: short(it.question) }),
-        h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }))))),
+        h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.ownWords ? 'asks for your own words' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }))))),
     ] : []));
   }
 

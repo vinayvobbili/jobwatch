@@ -582,13 +582,23 @@
   // same list for choices and one-line facts).
   const OFF_LIMITS = /\b(age|how old|years old|date of birth|birth|pronouns?|gender|sex|sexual|transgender|race|ethnic\w*|veteran|military|disabilit\w*|neurodiver\w*|communities|salary|compensation|pay|authori[sz]ed|authori[sz]ation to work|work authori[sz]ation|sponsor\w*|visa|citizen\w*|work permit|eligible to work|right to work|clearance|relocat\w*|consent|agree|acknowledge|certify|attest|privacy (?:policy|notice)|terms|signature|background check|drug|convicted|criminal|felony|non ?compete|referred|how did you hear|identify)\b/;
 
+  // A question that asks for the person's own writing, in its label or its help text: never drafted by itself.
+  const OWN_WORDS = new RegExp('\\b(in (your|their) own words|your own (words|writing|voice)|(write|answer|complete) (it|this|these|them|' +
+    'your answers?|the answers?) (yourself|by yourself|personally)|written (by you|yourself|personally)|ai generated|' +
+    'generated (by|with|using) (ai|chatgpt|an llm|llms?)|(no|not|without|dont|do not|never) (use )?(any )?(ai|chatgpt|llms?|gen ai|genai)\\b|' +
+    '(generic|copy pasted|copy and pasted|copied|templated|canned) (or [a-z ]{1,30} )?(answers?|responses?)|copy pasted)\\b');
+
+  function asksOwnWords(question, help) {
+    return OWN_WORDS.test(normalize(`${question || ''} ${help || ''}`));
+  }
+
   /** A question the panel may draft by itself (when the person turned that on): empty, with no answer from anywhere,
    * never a legal one, a cover letter, a self-identification one or a work entry. Essay boxes always; with `facts` (a
    * jobwatch that proposes from your resume), one-line questions and choices too. */
   function autoDraftable(item, facts) {
     const kinds = facts ? ['textarea', 'text', 'radio', 'checkboxes', 'buttons', 'select'] : ['textarea'];
     const question = normalize(item.question);
-    return kinds.includes(item.kind) && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value &&
+    return kinds.includes(item.kind) && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value && !item.ownWords &&
       !!question && !COVER.test(question) && !isVoluntary(item) && (item.kind === 'textarea' || !OFF_LIMITS.test(question));
   }
 
@@ -705,7 +715,7 @@
     return fields.map((f) => {
       const item = { id: f.id, kind: f.kind, question: f.question, options: f.options || [], required: !!f.required,
         filled: !!f.filled, current: f.current || '', key: null, source: 'none', value: '', checked: false, matched: null,
-        parts: f.parts || null, note: '', entry: null, suggested: !!f.suggested };
+        parts: f.parts || null, note: '', entry: null, suggested: !!f.suggested, ownWords: asksOwnWords(f.question, f.help) };
       if (f.kind === 'file') {
         item.resumeField = isResume(f);
         if (!item.resumeField && !String(f.question || '').trim()) item.leave = true; // an unlabeled upload (the page's own "Autofill from resume" box): left alone
@@ -1132,7 +1142,7 @@
   }
 
   const JW = { holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
-    valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
+    valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
   root.JW = JW;

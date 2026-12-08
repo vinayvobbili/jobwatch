@@ -363,6 +363,25 @@
   const hintOf = (el) => [el.name, el.id, el.getAttribute('placeholder'), el.getAttribute('data-qa'),
     el.getAttribute('aria-label')].filter(Boolean).join(' ').replace(/[_\-[\]]+/g, ' ');
 
+  const FIELDS = 'input:not([type=hidden]), textarea, select, [role=combobox], [role=radio], [role=checkbox]';
+
+  /** A question's help text ("Please write this in your own words"): what its aria-describedby names, and the text of
+   * the widest box around it that holds no other field. Read only to see what the question asks of the person. */
+  function helpOf(els) {
+    const out = [];
+    for (const id of (els[0].getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean)) {
+      const d = document.getElementById(id);
+      if (d) out.push(d.textContent);
+    }
+    let best = null;
+    for (let box = els[0].parentElement, i = 0; box && box !== document.body && i < 5; box = box.parentElement, i++) {
+      if ([...box.querySelectorAll(FIELDS)].some((c) => !els.includes(c))) break; // reached another field
+      best = box;
+    }
+    if (best) out.push(best.innerText || best.textContent || '');
+    return out.join(' ').replace(/\s+/g, ' ').trim().slice(0, 800);
+  }
+
   function comboControl(el) {
     return el.closest('[class*="control" i]') || el.closest('[class*="select" i]') || el.parentElement;
   }
@@ -602,7 +621,10 @@
       if (now) { m.id = now[0]; marks.set(now[0], m); }
       else { marks.set(old, m); unmark(old); }
     }
-    for (const f of fields) f.suggested = marks.has(f.id);
+    for (const f of fields) {
+      f.suggested = marks.has(f.id);
+      if (['text', 'textarea', 'radio', 'checkboxes', 'buttons', 'select'].includes(f.kind)) f.help = helpOf(registry.get(f.id).els);
+    }
     for (const f of fields) {
       if (f.kind !== 'combobox') continue;
       const el = registry.get(f.id).els[0];

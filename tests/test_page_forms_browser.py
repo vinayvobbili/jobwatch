@@ -265,3 +265,15 @@ def test_each_tag_sits_by_its_own_field_when_fields_are_packed_tight_and_a_sugge
     page.get_by_role("button", name="Undo").nth(2).click()
     assert page.evaluate("() => [...document.querySelectorAll('input[name=way]')].some((n) => n.checked)") is False
     assert {"type": "suggestion", "id": rows["Which way of working suits you best?"]["id"], "how": "undone"} in page.evaluate("window.__told")
+
+
+HELP_TEXT = """<form><div class="q"><label for="build">What would you build first?</label>
+<p class="help">Write this yourself. Generic or copy-pasted answers won't be read.</p><textarea id="build"></textarea></div>
+<div class="q"><label for="bug">Tell us about a hard bug.</label><textarea id="bug"></textarea></div></form>"""
+
+
+def test_a_questions_help_text_is_read_with_it_and_only_with_it(form):
+    page = form("https://jobs.ashbyhq.com/umbrella/2/application", HELP_TEXT)
+    rows = scan(page)
+    assert "Generic or copy-pasted answers" in rows["What would you build first?"]["help"]
+    assert "Generic" not in rows["Tell us about a hard bug."]["help"]

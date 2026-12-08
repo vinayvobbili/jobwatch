@@ -283,7 +283,24 @@ def test_an_essay_draft_never_carries_another_employers_name(app, monkeypatch):
     monkeypatch.setattr(chat, "reply", reply)
     _earlier(app, "Globex", EARLIER[:1])
     got = app.ext_draft({"url": FORM, "question": "Tell us about your on-call rotations."})
-    assert got["answer"] == "Like my on-call years at [the employer], I would page with care."
+    assert got["answer"] == "Like my on-call years at a previous employer, I would page with care."
+
+
+def test_a_draft_never_holds_a_placeholder_and_gets_only_the_applicants_own_links(app, monkeypatch):
+    seen = {}
+
+    def reply(backend, system, messages, model="", max_tokens=0):
+        seen["system"] = system
+        yield ("I rebuilt the deploy pipeline at Initech. See [PR link 1] [repo link] for the code. My work is at "
+               "<your GitHub URL>.\n\nTODO add a number. My profile: [Jordan](https://example.com/jordan).")
+
+    monkeypatch.setattr(chat, "check", lambda *a: None)
+    monkeypatch.setattr(chat, "reply", reply)
+    (app.path.parent / "resume.txt").write_text("Jordan Rivera. Platform engineer. Code: https://example.com/jordan-code.")
+    got = app.ext_draft({"url": FORM, "question": "Show us something you built."})
+    assert got["answer"] == "I rebuilt the deploy pipeline at Initech.\n\nMy profile: https://example.com/jordan."
+    assert "never write a placeholder" in seen["system"].lower() and "may give)\nhttps://example.com/jordan-code" in seen["system"]
+    assert autofill.no_placeholders("[your notice period]") == ""  # nothing left: the person's to write
 
 
 def test_draft_says_what_to_set_up(app, monkeypatch):
