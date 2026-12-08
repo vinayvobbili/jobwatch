@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'">
+<title>Try jobwatch in your browser</title>
+<meta name="description" content="Fill a made-up job application with jobwatch, edit the draft, send it, and watch your edit shape the next one. Runs in your tab: nothing is sent.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="ext/style.css">
+<link rel="stylesheet" href="ext/pip.css">
+<link rel="stylesheet" href="try.css">
+<script src="ext/pip.js"></script>
+<script src="data.js"></script>
+<script src="try.js" defer></script>
+</head>
+<body>
+<div class="glow g1" aria-hidden="true"></div><div class="glow g2" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="brandlink" href="../" title="jobwatch home"><span id="head-pip"></span><span class="brand">job<b>watch</b></span></a>
+  <span class="chip try">Try it</span>
+  <span class="chip safe" title="No requests, no analytics, nothing stored: the page's own security policy forbids requests.">🔒 Runs in this tab: nothing is sent or stored</span>
+  <span class="spacer"></span>
+  <div class="seg" role="radiogroup" aria-label="Theme">
+    <button role="radio" data-theme-choice="system" aria-checked="true">System</button>
+    <button role="radio" data-theme-choice="light" aria-checked="false">Light</button>
+    <button role="radio" data-theme-choice="dark" aria-checked="false">Dark</button>
+  </div>
+  <button id="replay" class="ghost" title="Start the tour again">↺ Replay</button>
+</header>
+
+<section class="hook">
+  <h1>Apply in minutes. <span class="grad">Your edits make the next one better.</span></h1>
+  <p>Fill a made-up application with jobwatch, fix the draft your way, send it, then watch the next form start from what you wrote.</p>
+</section>
+
+<section class="railrow">
+  <ol class="rail" id="rail">
+    <li data-step="1"><span class="dot">1</span><span><b>Fill</b><small>one press</small></span></li>
+    <li data-step="2"><span class="dot">2</span><span><b>Edit &amp; submit</b><small>your words win</small></span></li>
+    <li data-step="3"><span class="dot">3</span><span><b>The next one</b><small>it remembers</small></span></li>
+  </ol>
+  <div class="tiles">
+    <div class="tile"><span class="ico">⚡</span><span><b id="n-filled" class="num">0</b><small>fields filled for you</small></span></div>
+    <div class="tile alt"><span class="ico">✍️</span><span><b id="n-typed" class="num">0</b><small>fields you changed</small></span></div>
+  </div>
+</section>
+
+<section class="coach" id="coach" aria-live="polite">
+  <div id="coach-pip"></div>
+  <div class="bubble" id="coach-text"></div>
+</section>
+
+<section class="stage">
+  <div class="browser">
+    <div class="chrome">
+      <span class="lights"><i></i><i></i><i></i></span>
+      <span class="addr" id="addr">🔒 careers.initech.example/jobs/platform-engineer/apply</span>
+      <span class="ext" title="The jobwatch extension's icon"><span id="ext-pip"></span></span>
+    </div>
+    <div class="split">
+      <iframe id="form-frame" title="A made-up job application" src="initech.html"></iframe>
+      <aside class="panel" id="panel" aria-label="jobwatch side panel">
+        <div class="phead"><span id="panel-pip"></span><span class="brand">job<b>watch</b></span><span class="paired">Demo</span></div>
+        <div class="pscroll" id="pbody"></div>
+      </aside>
+    </div>
+  </div>
+  <div class="under">
+    <button id="peek-btn" class="ghost" aria-expanded="false">🔍 Peek: what can Initech's page see?</button>
+    <span class="honest">No model runs in this page: the drafts are written in advance. Everything else is the extension's own code.</span>
+  </div>
+  <div id="peek" class="peek" hidden></div>
+</section>
+
+<section id="end" class="end" hidden>
+  <div class="endcard">
+    <div id="end-pip"></div>
+    <div class="endbody">
+      <h2>That's jobwatch.</h2>
+      <p>Free and open source. It runs on your own computer; drafts come from the model you choose.</p>
+      <ol class="steps">
+        <li><span class="n">1</span><span>Install it: <code>uv tool install jobwatch</code> <small>(or <code>pipx install jobwatch</code>)</small></span></li>
+        <li><span class="n">2</span><span>Run <code>jobwatch</code>: your page opens. Add your resume and details.</span></li>
+        <li><span class="n">3</span><span>Add the Chrome extension and pair it in Settings, Browser extension.</span></li>
+      </ol>
+      <div class="links">
+        <a class="go" href="https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi" rel="noopener">🧩 Chrome Web Store</a>
+        <a class="go alt" href="https://github.com/vinayvobbili/jobwatch" rel="noopener">⭐ The code on GitHub</a>
+        <a class="ghost" href="../">jobwatch home</a>
+        <button class="ghost" id="replay-end">↺ Replay</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">Made-up companies, person and pay. This page makes no requests (its security policy blocks them), runs no analytics and stores nothing: close the tab and it's gone.</footer>
+
+<div id="narrow" class="narrow" hidden>
+  <div class="ncard"><div id="narrow-pip"></div><p><b>This tour needs a wider window.</b><br>jobwatch fills applications in desktop Chrome, so the demo shows a form and a side panel next to each other. Try it on a laptop or desktop.</p>
+  <button id="narrow-ok" class="ghost">Show it anyway</button></div>
+</div>
+<div id="confetti" aria-hidden="true"></div>
+</body>
+</html>

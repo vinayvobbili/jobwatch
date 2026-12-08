@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Senior Site Reliability Engineer - Globex</title>
+<meta property="og:site_name" content="Globex">
+<link rel="stylesheet" href="employer.css">
+<script src="ext/logic.js"></script>
+<script src="stub.js"></script>
+<script src="ext/page.js"></script>
+<script src="employer.js" defer></script>
+</head>
+<body class="globex">
+<div class="bar">
+  <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#d9622b"/><ellipse cx="16" cy="16" rx="6" ry="14" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M3 16 H29" stroke="#fff" stroke-width="2.4"/></svg>
+  <span class="name">Globex</span><span class="careers">Join us</span>
+</div>
+<div class="hero">
+  <h1>Senior Site Reliability Engineer</h1>
+  <div class="facts"><span>Remote (US)</span><span>$150,000 to $180,000</span><span>Full time</span></div>
+  <p class="about">Globex runs the scheduling engine behind a thousand small clinics. Help keep it up at 3 AM so nobody else has to be.</p>
+</div>
+<main>
+<form id="apply" autocomplete="off">
+  <h2>Your details</h2>
+  <div class="field"><label for="first">First name <span class="req">*</span></label><input id="first" name="first_name" type="text" required></div>
+  <div class="field"><label for="last">Last name <span class="req">*</span></label><input id="last" name="last_name" type="text" required></div>
+  <div class="field"><label for="email">Email <span class="req">*</span></label><input id="email" name="email" type="email" required></div>
+  <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel"></div>
+  <div class="field"><label for="cv">Resume <span class="req">*</span></label><div class="file"><input id="cv" name="resume" type="file"></div></div>
+
+  <h2>Questions</h2>
+  <fieldset><legend>Are you authorized to work in the US? <span class="req">*</span></legend>
+    <label><input type="radio" name="authorized" value="Yes"> Yes</label><label><input type="radio" name="authorized" value="No"> No</label></fieldset>
+  <div class="field"><label for="pay">What salary are you expecting?</label><input id="pay" name="salary" type="text"></div>
+  <div class="field"><label for="tz">What time zone do you prefer to work in?</label><input id="tz" name="timezone" type="text"></div>
+  <div class="field wide"><label for="proud">Describe a project you're most proud of, and your part in it.</label><textarea id="proud" name="project"></textarea></div>
+  <div class="field"><label class="check"><input id="consent" name="consent" type="checkbox" value="Yes"> I agree to Globex keeping my application on file for 12 months.</label></div>
+
+  <button class="submit" type="submit">Submit application</button>
+</form>
+<div id="thanks" hidden>
+  <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#d9622b"/><path d="M19 33 L28 42 L46 23" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h2>Thank you for applying!</h2>
+  <p>We've received your application. (This is a made-up company: nothing was sent.)</p>
+</div>
+</main>
+</body>
+</html>
