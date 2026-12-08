@@ -20,6 +20,13 @@ import store_assets  # noqa: E402
 live_check = pytest.importorskip("live_check")  # imports the harness, which needs nothing installed to import
 
 
+def test_the_dropdown_probe_asks_for_a_link_and_a_box(capsys):
+    combo_probe = pytest.importorskip("combo_probe")
+    with pytest.raises(SystemExit):
+        combo_probe.main([])
+    assert "url, box" in capsys.readouterr().err
+
+
 def test_the_store_zip_holds_only_what_the_browser_loads(tmp_path):
     target = package.build(tmp_path, expected_version=package.package_version())
     manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))["version"]

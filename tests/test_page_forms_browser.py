@@ -106,6 +106,53 @@ def test_paylocity_names_required_marks_dropdowns_and_entry_headings_are_read(fo
     assert rows["Start Date"]["sections"] == ["Work History 1"]
 
 
+PAYLOCITY_STATE = """<style>#menu { position: absolute; background: #fff; width: 200px } #rows { height: 100px; overflow: auto }
+#rows > div { position: relative } #rows .row { position: absolute; height: 20px; left: 0; right: 0 }</style>
+<label for="state"><span>State</span><div aria-haspopup="listbox" aria-owns="menu" id="wrap"><div class="input-select-input-single-value">Select a state</div>
+<input aria-autocomplete="list" id="state" type="text"></div></label>
+<script>
+// a windowed list, as Paylocity draws it: role=listitem rows, only those in view are in the page
+const CODES = ['AL', 'AK', 'AR', 'AS', 'AZ', 'CA', 'CO', 'CT', 'DC', 'DE', 'FL', 'GA', 'GU', 'HI', 'IA', 'ID', 'IL', 'IN', 'KS', 'KY', 'TX', 'UT', 'VA', 'WA'];
+const wrap = document.getElementById('wrap');
+function draw(rows) {
+  const first = Math.floor(rows.scrollTop / 20);
+  rows.firstChild.replaceChildren(...CODES.slice(first, first + 6).map((c, i) => {
+    const d = document.createElement('div'); d.className = 'row'; d.setAttribute('role', 'listitem'); d.textContent = c; d.style.top = `${(first + i) * 20}px`;
+    d.addEventListener('click', () => { wrap.firstElementChild.textContent = c; document.getElementById('menu').remove(); });
+    return d;
+  }));
+}
+wrap.addEventListener('mousedown', () => {
+  if (document.getElementById('menu')) return;
+  const menu = document.createElement('div'); menu.id = 'menu'; menu.setAttribute('role', 'list');
+  menu.innerHTML = `<div id="rows" class="menu-list"><div style="height: ${CODES.length * 20}px"></div></div>`;
+  document.body.appendChild(menu);
+  const rows = document.getElementById('rows'); rows.addEventListener('scroll', () => draw(rows)); draw(rows);
+});
+document.addEventListener('mousedown', (e) => { const m = document.getElementById('menu'); if (m && !m.contains(e.target) && !wrap.contains(e.target)) m.remove(); });
+</script>"""
+
+
+def test_paylocity_state_list_that_draws_only_the_rows_in_view_is_read_and_filled(form):
+    page = form("https://recruiting.paylocity.com/Recruiting/Jobs/Apply/2", PAYLOCITY_STATE)
+    row = scan(page)["State"]
+    assert row["options"][:2] == ["AL", "AK"] and row["options"][-1] == "WA" and len(row["options"]) == 24
+    assert fill(page, row, "Texas") == {"id": row["id"], "ok": True, "picked": "TX"}
+    assert fill(page, row, "CO") == {"id": row["id"], "ok": True, "picked": "CO"}
+
+
+# Workday's "prompt": a search box that shrinks to nothing once a choice sits beside it as a pill
+WORKDAY_PHONE_CODE = """<div data-automation-id="formField-countryPhoneCode"><label for="phoneNumber--countryPhoneCode"><span>Country Phone Code<abbr>*</abbr></span></label>
+<div data-automation-id="multiSelectContainer" style="width:300px"><div><input placeholder="Search" aria-required="true" id="phoneNumber--countryPhoneCode" style="width:0;padding:0;border:0;opacity:0">
+<div>1 item selected, United States of America (+1)</div></div><ul role="listbox" aria-label="items selected"><li><div role="option" data-automation-id="selectedItem">United States of America (+1)</div></li></ul></div></div>"""
+
+
+def test_workday_country_phone_code_with_its_choice_made_gets_a_row(form):
+    page = form("https://initech.wd5.myworkdayjobs.com/careers/job/1/apply/applyManually", WORKDAY_PHONE_CODE)
+    row = scan(page)["Country Phone Code"]
+    assert row["required"] and row["filled"] and row["current"] == "United States of America (+1)"
+
+
 def test_lever_location_is_picked_from_its_list_and_a_box_the_page_empties_is_not_called_filled(form):
     page = form("https://jobs.lever.co/initech/1/apply", LEVER_LOCATION)
     rows = scan(page)

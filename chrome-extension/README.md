@@ -249,6 +249,9 @@ questions missed, the rows that match no question (a group's options read one by
 after a Fill with the made-up applicant, what didn't land. It never attaches a file, ticks a consent box or presses a
 button. Keep the list of real links outside the repo.
 
+When one dropdown reads no choices, `python chrome-extension/tools/combo_probe.py <form link> '<css of its box>'`
+prints the markup a click on it adds and what the page script reads for each dropdown.
+
 Add a system by adding an entry to `ADAPTERS` in `page.js` (how to match its host, where its field labels sit, how to
 read the job title and company) and a fixture in `demo/`. Anything custom about filling goes in `fillOne`. Workday
 would be the next one.

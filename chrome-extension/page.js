@@ -539,11 +539,44 @@
   const menusShown = () => [...document.querySelectorAll(MENUS)].filter((m) => visible(m) && (m.getAttribute('role') === 'listbox' || m.querySelector('[role="option"], [class*="option" i]')));
   const opened = new WeakMap(); // combobox -> the menu that appeared when it was opened
 
+  /** The id of the list a dropdown says is its own: on the box typed into, or (Paylocity) on the box around it. */
+  function namedList(el) {
+    const owner = el.hasAttribute('aria-controls') || el.hasAttribute('aria-owns') ? el : el.closest('[aria-haspopup="listbox"][aria-owns]');
+    return owner ? owner.getAttribute('aria-controls') || owner.getAttribute('aria-owns') : '';
+  }
+
+  /** Paylocity's own list (role="list" of role="listitem" rows), which keeps only the rows in view on the page. */
+  function windowed(el) {
+    const box = comboListbox(el);
+    return !!box && box.id === namedList(el) && !box.querySelector('[role="option"]') && !!box.querySelector('[role="listitem"]');
+  }
+
+  /** Scrolls such a list from its top, handing `visit` the rows in view until it returns true or the list ends. */
+  async function walkList(el, visit) {
+    const box = comboListbox(el);
+    const scroller = [box, ...box.querySelectorAll('*')].find((n) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY));
+    if (scroller) scroller.scrollTop = 0;
+    for (let turn = 0; turn < 100; turn++) {
+      await wait(40); // the page draws the next rows on its scroll event
+      if (visit(comboOptions(el))) return;
+      if (!scroller || scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1) return;
+      scroller.scrollTop += Math.max(1, Math.floor(scroller.clientHeight * 0.8));
+    }
+  }
+
+  /** What every choice of an open dropdown says. */
+  async function optionTexts(el) {
+    if (!windowed(el)) return comboOptions(el).map(textOf);
+    const texts = [];
+    await walkList(el, (opts) => { texts.push(...opts.map(textOf)); });
+    return texts;
+  }
+
   /** A dropdown's own menu: the one it names (aria-controls), else the one that appeared when it was opened, else, for
    * one that says it is open, the menu nearest it. Never just the first menu on the page: a menu another dropdown left
    * open (Rippling's) would give this one its options. */
   function comboListbox(el) {
-    const id = el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
+    const id = namedList(el);
     const box = id && document.getElementById(id);
     if (box && box.isConnected) return box;
     const mine = opened.get(el);
@@ -564,7 +597,8 @@
   function comboOptions(el) {
     const box = comboListbox(el);
     if (!box) return [];
-    const o = [...box.querySelectorAll('[role="option"]')];
+    let o = [...box.querySelectorAll('[role="option"]')];
+    if (!o.length && box.id === namedList(el)) o = [...box.querySelectorAll('[role="listitem"]')];
     return o.length ? o : [...box.querySelectorAll('[class*="option" i]')];
   }
 
@@ -624,7 +658,8 @@
     el.dispatchEvent(new Event('blur'));
     el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     const mine = opened.get(el);
-    if (mine && mine.isConnected && visible(mine)) await clickAway();
+    const named = document.getElementById(namedList(el) || '');
+    if ((mine && mine.isConnected && visible(mine)) || (named && visible(named) && named.getAttribute('role') === 'list')) await clickAway();
   }
 
   /** A password, one-time code, social security or card field (JW.isSecretField), told without looking at its value:
@@ -670,7 +705,10 @@
       if (siteSearch(el)) continue;
       // Paylocity's dropdowns are a text box inside a box that opens a list, with no role of their own
       const combo = el.getAttribute('role') === 'combobox' || (el.getAttribute('aria-autocomplete') === 'list' && !!el.closest('[aria-haspopup="listbox"]'));
-      if (type === 'file' ? !fileInSight(el) : !onScreen(el) || !inSight(el)) continue;
+      // Workday's search box shrinks away once its choice sits beside it as a pill: the box around both is the field
+      const prompt = tag === 'INPUT' && el.closest('[data-automation-id="multiSelectContainer"]');
+      const pills = prompt ? [...prompt.querySelectorAll('[data-automation-id="selectedItem"]')].map(textOf).filter(Boolean) : [];
+      if (pills.length ? concealed(prompt) : type === 'file' ? !fileInSight(el) : !onScreen(el) || !inSight(el)) continue;
       if (tag === 'INPUT' && el.readOnly && !combo && !sent) continue;
       if (!combo && type !== 'file' && comboStandIn(el)) continue;
       if (type !== 'file' && secretControl(el, type)) continue;
@@ -717,6 +755,10 @@
         if (el.closest('[class*="autofill" i]') && !questionOf(el)) continue;
         add({ ...base, kind: 'file', question: fileQuestion(el) || hintOf(el), required: fileRequired(el), options: [], filled: !!(el.files && el.files.length),
           current: el.files && el.files[0] ? el.files[0].name : '' }, { els: [el] });
+        continue;
+      }
+      if (pills.length) { // chosen already: shown as it is, its list never opened
+        add({ ...base, kind: 'combobox', question: questionOf(el), options: [], filled: true, current: pills.join(', ') }, { els: [el], chosen: true });
         continue;
       }
       if (combo) {
@@ -776,11 +818,11 @@
     for (const f of fields) f.suggested = marks.has(f.id);
     const noAi = aiNotice(fields);
     for (const f of fields) {
-      if (f.kind !== 'combobox') continue;
+      if (f.kind !== 'combobox' || registry.get(f.id).chosen) continue;
       const el = registry.get(f.id).els[0];
       try {
         await openCombo(el);
-        f.options = [...new Set(comboOptions(el).map(textOf))].slice(0, 300);
+        f.options = [...new Set(await optionTexts(el))].slice(0, 300);
         await closeCombo(el);
       } catch {
         f.options = [];
@@ -957,7 +999,15 @@
     let opts = comboOptions(el);
     let i = JW.optionIndex(value, opts.map(textOf));
     let typed = ''; // what was typed into the box to search its list
-    if (i < 0 && el.tagName === 'INPUT') {
+    const long = windowed(el);
+    if (long) { // scroll to the row: it is only on the page while in view
+      await walkList(el, (shown) => {
+        opts = shown;
+        i = JW.optionIndex(value, shown.map(textOf));
+        return i >= 0;
+      });
+    }
+    if (i < 0 && !long && el.tagName === 'INPUT') {
       typeInto(el, value);
       typed = value;
       await waitFor(() => comboOptions(el).length, 700);
@@ -1273,6 +1323,7 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
   async function fillField(item) {
     const reg = registry.get(item.id);
     if (!reg) return { id: item.id, ok: false, error: 'The page changed; scan again' };
+    if (reg.chosen) return { id: item.id, ok: false, kept: true, error: 'Chosen on the page already: change it there' };
     const els = reg.els;
     const value = String(item.value == null ? '' : item.value);
     // read in sight, then moved out of it (or its frame hidden) before Fill: nothing goes where the person can't see
