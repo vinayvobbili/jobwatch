@@ -31,13 +31,32 @@ OPENS = re.compile(r"^\s*(apply|apply now|apply for this (job|position)( online)
 def open_the_form(page) -> None:
     """Press the page's "Apply" (then Workday's "Apply Manually"), when there is one outside any form."""
     for _ in range(2):
-        for el in page.locator("button, a, [role=button]").filter(has_text=OPENS).all():
-            if el.is_visible() and el.evaluate("(n) => n.tagName === 'A' || !n.closest('form')"):
+        # every frame: iCIMS draws the posting and its "Apply for this job online" inside an iframe
+        found = (el for frame in page.frames for el in
+                 frame.locator("button, a, [role=button]").filter(has_text=re.compile("apply|interested", re.I)).all())
+        for el in found:
+            # what shows, not all it holds: iCIMS keeps a second, hidden short label inside the same link
+            if (el.is_visible() and OPENS.match(" ".join(el.inner_text().split()))
+                    and el.evaluate("(n) => n.tagName === 'A' || !n.closest('form')")):
                 el.click(timeout=5000)
                 page.wait_for_timeout(3000)
                 break
         else:
             return
+
+
+def rows_text(results: list[dict]) -> str:
+    """Every row of a --json run, one a line: its group, kind, question and the answer it would put in."""
+    lines = []
+    for result in results:
+        if not result.get("items"):
+            continue
+        lines.append(result["url"])
+        lines += [f"  {tier(it):<6}{'*' if it.get('required') else ' '} {it.get('kind', ''):<10} "
+                  f"{short(it.get('question'), 60)} = {short(it.get('value'), 40) if it.get('value') else ''}"
+                  f"{' [' + it['source'] + ']' if it.get('source') not in (None, 'none') else ''}"
+                  for it in result["items"]]
+    return "\n".join(lines)
 
 
 def norm(text: str) -> str:
@@ -297,7 +316,11 @@ def main(argv: list[str] | None = None) -> int:
                         help='press the page\'s "Apply" first (never a submit button), to reach the form')
     parser.add_argument("--diff",type=Path, nargs=2, metavar=("OLD", "NEW"),
                         help="no browser: say which rows differ between two --json runs")
+    parser.add_argument("--rows", type=Path, metavar="JSON", help="no browser: print every row of a --json run")
     args = parser.parse_args(argv)
+    if args.rows:
+        print(rows_text(json.loads(args.rows.read_text(encoding="utf-8"))))
+        return 0
     if args.diff:
         print("\n".join(changes(*(json.loads(p.read_text(encoding="utf-8")) for p in args.diff))))
         return 0

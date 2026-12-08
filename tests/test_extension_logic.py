@@ -303,6 +303,29 @@ console.log(JSON.stringify(rows.map(r => [r.value, r.checked])));""")
 
 
 @needs_node
+def test_an_employers_or_schools_own_boxes_never_take_your_details(tmp_path):
+    entry = lambda section, question: {"kind": "text", "question": question, "sections": [section]}  # noqa: E731
+    fields = [entry("Work History 1", "Company Website"), entry("Work History 1", "Company Phone Number"),
+              entry("Work History 1", "Zip Code"), entry("Education History 1", "City"),
+              entry("Education History 1", "Start Date"), {"kind": "text", "question": "Phone Extension"},
+              {"kind": "text", "question": "Phone Number"}]
+    details = {"website": "https://jordan.example.com", "phone": "+1 555 0100", "postal_code": "80301",
+               "city": "Boulder", "notice_period": "2 weeks"}
+    rows = run_js(tmp_path, f"""
+const rows = JW.buildPlan({json.dumps(fields)}, {json.dumps(details)}, [], {{ workHistory: {json.dumps(HISTORY)} }});
+console.log(JSON.stringify(rows.map(r => r.value)));""")
+    assert rows == ["", "", "", "", "", "", "+1 555 0100"]
+
+
+@needs_node
+def test_an_icims_step_is_named_by_its_address(tmp_path):
+    got = run_js(tmp_path, """console.log(JSON.stringify([
+JW.icimsNames('https://careers-initech.icims.com/jobs/12/data-engineer/login?in_iframe=1'),
+JW.icimsNames('https://careers-initech.icims.com/jobs/12/data-engineer/job')]));""")
+    assert got == [{"title": "Data Engineer", "company": "Initech"}, None]
+
+
+@needs_node
 def test_a_sub_label_never_takes_a_past_answer_and_an_answer_must_fit_the_field(tmp_path):
     answers = [{"question": "Years", "answer": "04/2023-Present"}, {"question": "Year", "answer": "2019"},
                {"question": "Years of experience with Python", "answer": "7"},

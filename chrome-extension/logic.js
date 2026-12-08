@@ -98,6 +98,7 @@
     { key: 'last_name', re: /\b(last|family) name\b|\bsurname\b/ },
     { key: 'full_name', re: /^(your |full |legal |candidate )*name$/ },
     { key: 'email', re: /\be ?mail\b/ },
+    { key: null, re: /\b(phone|telephone) ext(ension)?\b|^ext(ension)?( number)?$/ }, // never the whole number
     { key: 'phone', re: /\b(phone|mobile|cell|telephone)\b/ },
     { key: 'linkedin', re: /\blinkedin\b/ },
     { key: 'github', re: /\bgithub\b/ },
@@ -469,10 +470,19 @@
     return null;
   }
 
+  /** Whether a field of a work, education or reference entry asks for something that is the entry's, never yours: an
+   * employer's phone or website, a school's city, the year you started there. */
+  function entryOwn(question, sections, hint) {
+    const entry = workEntry(sections, hint) || (sections || []).some((s) =>
+      /^(education|school|college|references?|emergency contact)( history)?( \d+)?$/.test(normalize(s)));
+    return !!entry && /\b(address|street|city|state|province|county|country|zip|postal|phone|website|url|e ?mail|name)\b|^(from|to|start|end)( date| month| year)?$/.test(normalize(question));
+  }
+
   /** Which part of a work experience entry a question asks for: 'title', 'company', 'location', 'current', 'start',
    * 'end', 'description', else null. `hint` (the field's name or id) settles a date's end when its label doesn't. */
   function workKey(question, hint) {
     const q = normalize(question);
+    if (/\b(website|url|phone|e ?mail)\b/.test(q)) return null; // the employer's: no profile holds it
     if (/\b(currently work|currently employed|current (job|role|position|employer)|i work here|still work|present (job|employer))\b/.test(q)) return 'current';
     if (/\b(description|responsibilit\w*|duties|summary|achievements?)\b/.test(q)) return 'description';
     if (/^(from|start|start date|date from|from date|started|starting|start month)\b/.test(q)) return 'start';
@@ -525,7 +535,8 @@
   function workValue(key, role, f) {
     if (key === 'title') return { value: role.title || '' };
     if (key === 'company') return { value: role.company || '' };
-    if (key === 'location') return { value: role.location || '', note: role.location ? '' : 'Your profile gives no place for this job.' };
+    // a box for the city alone takes "Golden" of "Golden, CO"
+    if (key === 'location') return { value: (/^(city|town)$/.test(normalize(f.question)) ? String(role.location || '').split(',')[0] : role.location) || '', note: role.location ? '' : 'Your profile gives no place for this job.' };
     if (key === 'current') return { value: role.current ? 'Yes' : 'No' };
     if (key === 'start' || key === 'end') {
       if (key === 'end' && role.current) return { value: '', leave: true, note: 'You work here now, so it has no end date.' };
@@ -856,7 +867,7 @@
         item.checked = !f.filled && item.source === 'work' && !(f.kind === 'checkbox' && got.value === 'No' && !f.current);
         return item;
       }
-      if (f.kind === 'date') return item; // a date outside a work entry: yours to give
+      if (f.kind === 'date' || entryOwn(f.question, f.sections, f.hint)) return item; // a date outside a work entry, or the entry's own detail: yours to give
       item.legal = isLegal(f.question);
       const { key, sure } = classifyField(f);
       if (key === 'salary') {
@@ -1320,6 +1331,16 @@
     return { title: oneLine(heading) || (/^(careers|workday|apply)?$/i.test(rest) ? '' : rest), company };
   }
 
+  /** The job and company on one of iCIMS's application steps, whose own title is the step's ("Login | ..."): both are
+   * in the address (careers-initech.icims.com/jobs/12/data-engineer/login). Null on any other page. */
+  function icimsNames(url) {
+    const u = urlOf(url);
+    const step = u && u.pathname.match(/^\/jobs\/\d+\/([^/]+)\/(login|candidate|questions|eeo|assessment)\b/);
+    if (!step) return null;
+    const words = (slug) => titleCase(decodeURIComponent(slug).replace(/-+/g, ' ').trim());
+    return { title: step[1] === 'job' ? '' : words(step[1]), company: words(u.hostname.split('.')[0].replace(/^(careers|jobs)-/, '')) };
+  }
+
   /** Which of a form's button labels moves it on, for "then press ... on the page": the step's own button first, else
    * one that submits, else ''. */
   function stepButton(labels) {
@@ -1438,7 +1459,7 @@
     return bounds;
   }
 
-  const JW = { holdChoice, waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

@@ -77,6 +77,35 @@ box.addEventListener('blur', () => setTimeout(() => { if (!document.getElementBy
 </script>"""
 
 
+ICIMS_CLOSED = """<form role="search" action="/search"><input type="text" name="q" aria-label="Search the site"></form>
+<h1>Error: The requested job could not be found.</h1>
+<form id="searchForm" name="searchForm" action="https://careers-initech.icims.com/jobs/search?in_iframe=1">
+<label for="k">Start your job search here</label><input type="text" id="k" name="searchKeyword">
+<label for="c">Category</label><select id="c" name="searchCategory"><option>(All)</option></select></form>
+<label for="iCIMS_SortSelect">Sort By</label><select id="iCIMS_SortSelect"><option>Sort By...</option></select>"""
+
+
+def test_a_job_search_page_has_no_application_questions(form):
+    assert scan(form("https://careers-initech.icims.com/jobs/search?notFound=1", ICIMS_CLOSED)) == {}
+
+
+PAYLOCITY = """<h2 id="LayoutLogoName">Globex Group</h2><span class="job-apply-title">Coordinator - Globex North</span>
+<div class="form-group form-required"><label>First Name<span><em> (required)</em></span></label><input type="text" id="info.firstName"></div>
+<label for="country"><span>Country</span><div aria-haspopup="listbox"><div class="input-select-input-single-value">United States</div>
+<input aria-autocomplete="list" id="country" type="text"></div></label>
+<div><div><div class="section-heading">Work History 1</div></div>
+<div class="form-group"><label>Start Date</label><input type="text" id="start"></div></div>"""
+
+
+def test_paylocity_names_required_marks_dropdowns_and_entry_headings_are_read(form):
+    page = form("https://recruiting.paylocity.com/Recruiting/Jobs/Apply/1", PAYLOCITY)
+    assert page.evaluate("() => { const i = JWPage.info(); return [i.company, i.title]; }") == ["Globex Group", "Coordinator - Globex North"]
+    rows = scan(page)
+    assert rows["First Name"]["required"]
+    assert rows["Country"]["kind"] == "combobox" and rows["Country"]["current"] == "United States"
+    assert rows["Start Date"]["sections"] == ["Work History 1"]
+
+
 def test_lever_location_is_picked_from_its_list_and_a_box_the_page_empties_is_not_called_filled(form):
     page = form("https://jobs.lever.co/initech/1/apply", LEVER_LOCATION)
     rows = scan(page)

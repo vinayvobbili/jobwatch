@@ -56,6 +56,11 @@
     { name: 'workday', match: (h) => /(^|\.)myworkday(jobs|site)\.com$/.test(h), names: () => JW.workdayNames(location.href,
       pick('[data-automation-id="jobPostingHeader"]'), clean(document.title),
       (document.querySelector('meta[property="og:site_name"]') || {}).content || '') },
+    // Paylocity: the page's title is "<company> - <job> Application", and the job's own dashes would split it wrong
+    { name: 'paylocity', match: (h) => h === 'recruiting.paylocity.com',
+      title: () => pick('.job-apply-title, .job-preview-title'),
+      company: () => pick('#LayoutLogoName') || (document.title.match(/^(.+?)\s+-\s+/) || [])[1] || '' },
+    { name: 'icims', match: (h) => /(^|\.)icims\.com$/.test(h), names: () => JW.icimsNames(location.href) },
   ];
   const adapter = () => ADAPTERS.find((a) => a.match(location.hostname)) || {};
 
@@ -67,7 +72,8 @@
 
   function info() {
     const a = adapter();
-    if (a.names) return { system: a.name, ...a.names() };
+    const named = a.names && a.names();
+    if (named) return { system: a.name, ...named };
     const og = (p) => (document.querySelector(`meta[property="${p}"]`) || {}).content || '';
     let title = (a.title && a.title()) || '';
     let company = (a.company && a.company()) || '';
@@ -240,6 +246,8 @@
       const p = n.parentElement;
       const control = p.closest(CONTROLS);
       if ((control && label.contains(control)) || !p.getClientRects().length || getComputedStyle(p).visibility === 'hidden') continue;
+      const drop = p.closest('[aria-haspopup="listbox"]'); // a dropdown drawn inside its own label (Paylocity): its value is no part of the question
+      if (drop && drop !== label && label.contains(drop)) continue;
       shown += n.textContent;
     }
     if (clean(shown)) return clean(shown);
@@ -408,7 +416,7 @@
 
   // --- the headings a field sits under, and split dates ----------------------------------------------
 
-  const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', '[role="heading"]'];
+  const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', '[role="heading"]', '.section-heading']; // the last is Paylocity's
   const HEADING_SEL = HEADINGS.flatMap((s) => [`:scope > ${s}`, `:scope > * > ${s}`]).join(', ');
 
   /** The heading a box names itself by (aria-labelledby, a group's aria-label, a fieldset's legend, a heading of its own
@@ -629,6 +637,16 @@
     return JW.isSecretField({ question: sectionsOf(el)[0] || '' });
   }
 
+  /** A box that searches the site or its job list, or sorts it, asks nothing of an application: iCIMS shows its search
+   * form where a closed posting was. A form that takes a file or writing is never one. */
+  function siteSearch(el) {
+    if (el.tagName === 'SELECT' && /sort/i.test(`${el.id} ${el.name}`) && /^sort( by)?\b/i.test(questionOf(el))) return true;
+    const form = el.closest('form, [role="search"]');
+    if (!form || form.querySelector('input[type="file"], textarea')) return false;
+    const path = (form.getAttribute('action') || '').split(/[?#]/)[0];
+    return form.getAttribute('role') === 'search' || /^(job)?search(form)?$/i.test(form.id || form.getAttribute('name') || '') || /\/search(\.\w+)?\/?$/i.test(path);
+  }
+
   /** Every fillable field on the page (but the secret ones), with what it says now. Sync, so a submit handler can use
    * it. `sent`: for what the person is sending, so read-only boxes (a date picker's) count too, and the rows of the
    * last scan are left as they are. */
@@ -649,13 +667,15 @@
       const tag = el.tagName;
       if (tag === 'INPUT' && ['hidden', 'submit', 'button', 'image', 'reset', 'search', 'range', 'color'].includes(type)) continue;
       if (el.disabled || /captcha|honeypot/i.test(`${el.name} ${el.id} ${el.className}`)) continue;
-      const combo = el.getAttribute('role') === 'combobox';
+      if (siteSearch(el)) continue;
+      // Paylocity's dropdowns are a text box inside a box that opens a list, with no role of their own
+      const combo = el.getAttribute('role') === 'combobox' || (el.getAttribute('aria-autocomplete') === 'list' && !!el.closest('[aria-haspopup="listbox"]'));
       if (type === 'file' ? !fileInSight(el) : !onScreen(el) || !inSight(el)) continue;
       if (tag === 'INPUT' && el.readOnly && !combo && !sent) continue;
       if (!combo && type !== 'file' && comboStandIn(el)) continue;
       if (type !== 'file' && secretControl(el, type)) continue;
       const base = { type, autocomplete: el.getAttribute('autocomplete') || '', hint: hintOf(el),
-        required: el.required || el.getAttribute('aria-required') === 'true' || (type !== 'radio' && [...(el.labels || [])].some(starred)),
+        required: el.required || el.getAttribute('aria-required') === 'true' || (type !== 'radio' && ([...(el.labels || [])].some(starred) || !!el.closest('.form-group.form-required'))),
         sections: sectionsOf(el) };
 
       // A split date (Workday's From: MM / YYYY) is one field, named by its group, never a "Month" and a "Year".
