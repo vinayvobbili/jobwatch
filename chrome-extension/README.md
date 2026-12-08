@@ -126,7 +126,7 @@ On any other company page, press **Save this posting to jobwatch**. Apart from j
 
 LinkedIn and Indeed show a job's description only to a signed-in browser, so jobwatch can't read it for a job that came from
 an alert email. Such a job's card on Queue and Today says why ("No posting text: LinkedIn blocks automatic reading; open it and
-press Read posting") and has a **Read posting** button. It opens the job in a new tab of your own browser with `#jobwatch-read`
+press Read posting") and has a **Read posting** button. It opens the job in a new tab of your own browser with `#rp-read`
 added to the address; the extension reads that page's description (only then: on any other page of those sites its script does
 nothing), gives it to jobwatch, shows a banner and closes the tab. Back in jobwatch the card fills in and the job is scored.
 On LinkedIn it also takes the pay shown above the description and the posted age ("2 weeks ago"): jobwatch keeps them
@@ -203,7 +203,7 @@ logic.js            classification, matching, option picking, the review plan; n
 page.js             content script per frame: scan, fill, read company and title, watch for the person's submit
 job-lists.js        reads LinkedIn / Indeed / Ladders / MyGreenhouse job lists, paced like a person (PACING); a copy ships in jobwatch/static
 passive.js          content script on LinkedIn and Indeed: notes the job cards seen while browsing (passive mode)
-read-posting.js     content script on LinkedIn and Indeed: reads a job's description, only on a page opened with #jobwatch-read (Read posting)
+read-posting.js     content script on LinkedIn and Indeed: reads a job's description, only on a page opened with #rp-read (Read posting)
 auto-read.js        the auto-read scheduler as pure functions: limits and ceilings, the pause, which job, when to stop, the status line
 auto-reader.js      the service worker's auto-read loop (alarms, idle, one inactive tab at a time); reads through read-posting.js
 reply.js            injected by Draft reply only: reads the one open LinkedIn conversation, types the draft into its box (never presses Send)

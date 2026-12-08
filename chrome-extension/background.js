@@ -94,7 +94,8 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 // What jobwatch's own page may ask of this extension (page-bridge.js asks with `ping`). The page works with an older
 // extension too, which doesn't know `ping` and so counts as having none of these: a new one is added here when the
 // page starts to use it.
-const CAPABILITIES = ['readInBackground', 'autoRead'];
+// neutralMarker: Read posting's address marker is #rp-read (jobwatch's page sends #jobwatch-read to an older build)
+const CAPABILITIES = ['readInBackground', 'autoRead', 'neutralMarker'];
 
 // --- Reading postings by itself (auto-reader.js): the alarms, and the events that make it look again ------------
 

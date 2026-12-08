@@ -391,7 +391,7 @@ await read(lastTab());
 console.log(JSON.stringify({ none, opened, count, afterWait, posting: posts()[0].body, removed, state: state(), query: queries()[0] }));""")
     assert got["none"] == 0 and got["count"] == 1 and got["afterWait"] == 1  # never two tabs at once
     assert got["opened"]["active"] is False and got["opened"]["windowId"] == 9
-    assert got["opened"]["url"] == "https://www.linkedin.com/jobs/view/4000000001/#jobwatch-read"
+    assert got["opened"]["url"] == "https://www.linkedin.com/jobs/view/4000000001/#rp-read"
     assert got["posting"] == {"linkedin": "4000000001", "company": "Umbrella", "title": "Job", "text": got["posting"]["text"], "closed": False,
                                "closed_text": "", "auto": True}
     assert got["removed"] == [100]  # closed right after the text was copied
@@ -556,7 +556,7 @@ const one = state(); at(181000);
 await A.tick(); const second = lastTab().url;
 console.log(JSON.stringify({ removed, noText: one.noText, stopped: one.pausedDay === one.day, tried: one.tried, second, report: reports()[0] }));""")
     assert got["removed"] == [100] and got["noText"] == 1 and got["stopped"] is False
-    assert got["tried"] == ["manual:umbrella:job-1"] and got["second"].endswith("4000000002/#jobwatch-read")
+    assert got["tried"] == ["manual:umbrella:job-1"] and got["second"].endswith("4000000002/#rp-read")
     assert got["report"] == {"outcome": "no_text", "key": "manual:umbrella:job-1", "site": "linkedin", "reason": "the page has no posting text on it"}
 
 
@@ -631,7 +631,7 @@ const closedAnswer = await recheck(lastTab(), { closed: true, closed_text: 'No l
 const after = state(); at(181000); await A.tick();
 await recheck(lastTab(), { closed: false });
 console.log(JSON.stringify({ opened, midway, closedAnswer, after, removed, posts: posts().length, reports: reports(), state: state(), status: await A.status() }));""")
-    assert got["opened"]["url"] == "https://www.linkedin.com/jobs/view/4000000001/#jobwatch-recheck" and got["opened"]["active"] is False
+    assert got["opened"]["url"] == "https://www.linkedin.com/jobs/view/4000000001/#rp-recheck" and got["opened"]["active"] is False
     assert got["midway"]["kind"] == "recheck" and got["closedAnswer"] == {"ok": True}
     assert got["after"]["current"] is None and got["after"]["noText"] == 0 and got["removed"] == [100, 101]
     assert got["posts"] == 0  # a re-check never saves a posting, whatever the page sends
@@ -654,7 +654,7 @@ for (let i = 0; i < 5; i++) {
   const before = tabs.length;
   await A.tick();
   if (tabs.length > before) {
-    const t = lastTab(); kinds.push(t.url.endsWith('#jobwatch-recheck') ? 'recheck' : 'read');
+    const t = lastTab(); kinds.push(t.url.endsWith('#rp-recheck') ? 'recheck' : 'read');
     if (kinds[kinds.length - 1] === 'recheck') await recheck(t); else await read(t);
   }
   if (i === 0) { at(60000); await A.tick(); }      // inside the pause after the first: nothing opens
@@ -799,7 +799,7 @@ const t = lastTab(), s = state(), status = await A.status();
 console.log(JSON.stringify({{ id: t.id, active: t.active, url: t.url, removed, focused, kept: session.autoReadKept, stopped: s.pausedDay === s.day, site: s.pausedSite, status: status.kept }}));""")
     assert got["stopped"] is True and got["site"] == "linkedin"
     assert got["removed"] == closed  # an earlier empty page is closed as before; the one that stopped the day is not
-    assert got["id"] not in got["removed"] and got["url"].endswith("#jobwatch-read")  # not closed, not navigated away
+    assert got["id"] not in got["removed"] and got["url"].endswith("#rp-read")  # not closed, not navigated away
     assert got["active"] is False and got["focused"] == []  # opened behind, never brought forward by itself
     assert list(got["kept"]) == ["linkedin"] and got["kept"]["linkedin"]["tabId"] == got["id"]
     assert got["status"] == {"site": "linkedin", "name": "LinkedIn", "open": True}
@@ -916,9 +916,9 @@ const pauseAgain = async (site, url) => {{
   await A.onFailed({SIGNIN}, sender(t));
   return t;
 }};
-const second = await pauseAgain('linkedin', 'https://www.linkedin.com/jobs/view/4000000009/#jobwatch-read');
+const second = await pauseAgain('linkedin', 'https://www.linkedin.com/jobs/view/4000000009/#rp-read');
 const afterSecond = {{ removed: [...removed], kept: structuredClone(session.autoReadKept) }};
-const indeed = await pauseAgain('indeed', 'https://www.indeed.com/viewjob?jk=aaaaaaaaaaaaaaaa#jobwatch-read');
+const indeed = await pauseAgain('indeed', 'https://www.indeed.com/viewjob?jk=aaaaaaaaaaaaaaaa#rp-read');
 console.log(JSON.stringify({{ first: first.id, second: second.id, indeed: indeed.id, afterSecond, kept: session.autoReadKept, removed }}));""")
     assert got["afterSecond"]["removed"] == ([] if older_moved else [got["first"]])  # the older tab closes only if it is still ours
     assert list(got["afterSecond"]["kept"]) == ["linkedin"] and got["afterSecond"]["kept"]["linkedin"]["tabId"] == got["second"]
@@ -1010,8 +1010,8 @@ console.log(JSON.stringify({{ after, removed, tabs: tabs.length }}));""")
 @needs_node
 @pytest.mark.parametrize("url", [
     "https://www.linkedin.com/jobs/view/4000000001/",                    # the marker is gone: the person may have opened it
-    "https://www.linkedin.com/jobs/view/4000000009/#jobwatch-recheck",   # another job
-    "https://www.linkedin.com/jobs/view/4000000001/#jobwatch-read",      # a read the person asked for, not the re-check
+    "https://www.linkedin.com/jobs/view/4000000009/#rp-recheck",   # another job
+    "https://www.linkedin.com/jobs/view/4000000001/#rp-read",      # a read the person asked for, not the re-check
     "https://www.linkedin.com/feed/",
     "https://example.com/",
 ])

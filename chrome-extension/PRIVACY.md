@@ -49,7 +49,7 @@ shows, only when you press it.
 
 **Read posting (LinkedIn and Indeed job pages):** a job jobwatch has from an alert email has no posting text, and those two
 sites show a posting only to a signed-in browser. When you press **Read posting** on a job's card in your own jobwatch, jobwatch
-opens that job's page in a new tab with `#jobwatch-read` added to its address. The extension reads a LinkedIn or Indeed page
+opens that job's page in a new tab with `#rp-read` (with an older extension, `#jobwatch-read`) added to its address. The extension reads a LinkedIn or Indeed page
 only when its address ends that way, which only that button adds (on every other page of those sites the script does nothing).
 On that page it reads the job's description (its text, without the rest of the page), the job's title and company as the
 page shows them, on LinkedIn the pay and how long ago the job was posted as shown above the description, and whether the site says the posting is closed (LinkedIn's "no longer accepting applications", Indeed's "expired"). It gives them, with the job's number from the

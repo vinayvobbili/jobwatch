@@ -39,7 +39,9 @@ window.addEventListener('message', (e) => {
 # What the bridge writes after asking the extension to `ping` (page-bridge.js): an extension that knows the request, and
 # an older one, which answers "unknown message ping" and so has no capabilities
 CAPS = {"new": "document.documentElement.dataset.jobwatchCaps = 'readInBackground';",
-        "old": "document.documentElement.dataset.jobwatchCaps = '';"}
+        "old": "document.documentElement.dataset.jobwatchCaps = '';",
+        # opens in front, and knows the neutral address marker
+        "marker": "document.documentElement.dataset.jobwatchCaps = 'neutralMarker';"}
 
 
 @pytest.fixture
@@ -167,6 +169,21 @@ def test_without_the_bridge_the_tab_opens_and_coming_back_keeps_the_place(browse
         assert page.errors == []
     finally:
         page.close()
+
+
+def test_an_extension_that_knows_the_neutral_marker_gets_it_and_an_older_one_the_old(browser, server, alert_jobs):
+    """LinkedIn's and Indeed's scripts can read the address: #rp-read names nothing. The Web Store build may be older,
+    so only an extension that says "neutralMarker" gets it; any other gets #jobwatch-read, which every version reads."""
+    for caps, marker in (("marker", "#rp-read"), ("old", "#jobwatch-read")):
+        page = open_today(browser, server, bridge=True, caps=caps)
+        try:
+            page.evaluate("() => { window.opened = []; window.open = (u) => { window.opened.push(u); return null; }; }")
+            card, _key, _before = scroll_to_a_lower_card(page)
+            card.locator("button", has_text="Read posting").click()
+            opened = page.evaluate("() => window.opened")
+            assert len(opened) == 1 and opened[0].endswith(marker), (caps, opened)
+        finally:
+            page.close()
 
 
 def test_with_an_extension_that_has_the_capability_it_reads_in_the_background(browser, server, alert_jobs):

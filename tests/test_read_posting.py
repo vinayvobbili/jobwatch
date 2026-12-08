@@ -119,8 +119,8 @@ console.log(JSON.stringify([
   ask('http://jobwatch.localhost:9000', 'http://127.0.0.1:8765'), ask('https://jobwatch.localhost:8765', 'http://127.0.0.1:8765'),
   ask('http://evil.example:8765', 'http://127.0.0.1:8765'), ask('http://localhost.evil.example:8765', 'http://127.0.0.1:8765'),
   ask('', 'http://127.0.0.1:8765')]));""")
-    assert got == ["https://www.linkedin.com/jobs/view/4000000001/?refId=x#jobwatch-read",
-                   "https://www.indeed.com/viewjob?jk=9cf96221e712e37e#jobwatch-read", "", "", "",
+    assert got == ["https://www.linkedin.com/jobs/view/4000000001/?refId=x#rp-read",
+                   "https://www.indeed.com/viewjob?jk=9cf96221e712e37e#rp-read", "", "", "",
                    True, True, True, False, False, False, False, False]
 
 
@@ -482,7 +482,7 @@ console.log(JSON.stringify([R.recheckPage(page({json.dumps(LINKEDIN_PAGE)}), {js
     assert real["closed"] is True and real["closed_text"] == "No longer accepting applications"
     assert indeed_closed["closed"] is True and indeed_open["closed"] is False
     assert all("text" not in r for r in got[:5])  # the posting's text is never part of the answer
-    assert url == "https://www.linkedin.com/jobs/view/4000000001/#jobwatch-recheck" and other == ""
+    assert url == "https://www.linkedin.com/jobs/view/4000000001/#rp-recheck" and other == ""
 
 
 @needs_node
@@ -552,6 +552,18 @@ def test_a_page_opened_any_other_way_is_not_re_checked(tmp_path):
     assert recheck_script_case(tmp_path, LINKEDIN_PAGE, hash_="") == []
 
 
+@needs_node
+def test_both_the_neutral_markers_and_the_older_ones_are_read(tmp_path):
+    """jobwatch's page sends #rp-read only to an extension that says "neutralMarker"; an older page or build still sends
+    #jobwatch-read, which this one keeps reading."""
+    for hash_ in ("#rp-recheck", "#jobwatch-recheck"):
+        [answer] = recheck_script_case(tmp_path, LINKEDIN_PAGE, hash_=hash_)
+        assert answer["type"] == "recheckPage" and answer["closed"] is True, hash_
+    got = run_js(tmp_path, "console.log(JSON.stringify(['#rp-read', '#jobwatch-read', '#rp-recheck', '#jobwatch-recheck', '#read', '']"
+                           ".map(R.markerKind)));")
+    assert got == ["read", "read", "recheck", "recheck", "", ""]
+
+
 # --- a page that says its posting is gone (removed, not found): an answer about the job, never a wall ------------------
 
 
@@ -581,7 +593,7 @@ console.log(JSON.stringify([R.goneOf(empty, 404), R.goneOf(empty, 410), R.goneOf
 
 
 @needs_node
-@pytest.mark.parametrize("hash_", ["#jobwatch-read", "#jobwatch-recheck"])
+@pytest.mark.parametrize("hash_", ["#rp-read", "#rp-recheck", "#jobwatch-read", "#jobwatch-recheck"])
 def test_the_page_script_reports_a_removed_posting_as_gone_once_and_leaves_the_tab(tmp_path, hash_):
     [failed] = recheck_script_case(tmp_path, REMOVED_LINKEDIN, hash_=hash_)
     assert failed["type"] == "readFailed" and failed["wall"] == ""

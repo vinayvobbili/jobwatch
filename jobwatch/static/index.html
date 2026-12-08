@@ -8589,7 +8589,7 @@ function linkedinButton(job) {
 }
 
 // A job from a LinkedIn or Indeed alert: those sites show a posting only to a signed-in browser, so jobwatch can't read it.
-// This opens it in a new tab with #jobwatch-read in the address; the jobwatch browser extension (which reads nothing
+// This opens it in a new tab with #rp-read (readMarker) in the address; the jobwatch browser extension (which reads nothing
 // there otherwise) copies the posting's text to jobwatch and closes the tab. Back here, the card fills in.
 const BROWSER_POSTING = /^https?:\/\/([\w-]+\.)?(linkedin\.com\/jobs\/view\/|indeed\.com\/(m\/)?(viewjob|rc\/clk))/i;
 // With the extension's page bridge (chrome-extension/page-bridge.js marks <html data-jobwatch-bridge>) the posting opens
@@ -8605,6 +8605,12 @@ window.addEventListener("message", e => {
 });
 const OLD_EXTENSION = /unknown message/i; // what an extension without the request answers
 const EXTENSION_HINT = "Update or reload the jobwatch extension to read in the background.";
+// The address marker the extension reads by: a neutral one (LinkedIn's and Indeed's scripts can read the address) when
+// the extension says it knows it, else the older one, which every extension version reads
+function readMarker() {
+  const caps = document.documentElement.dataset.jobwatchCaps;
+  return caps && caps.split(" ").includes("neutralMarker") ? "#rp-read" : "#jobwatch-read";
+}
 function readsInBackground() {
   const d = document.documentElement.dataset;
   if (d.jobwatchBridge !== "1") return false;
@@ -8659,7 +8665,7 @@ function readButton(job, done) {
       "The jobwatch browser extension reads its text, gives it to jobwatch and closes the tab." }, "Read posting ↗");
   // The way every extension version reads: the tab opens in front, reads itself and closes; coming back redraws in place.
   const openInFront = (hint = false) => {
-    window.open(safeUrl(job.url.split("#")[0] + "#jobwatch-read"), "_blank", "noopener");
+    window.open(safeUrl(job.url.split("#")[0] + readMarker()), "_blank", "noopener");
     toast(`Opened on ${site}. The extension reads the posting and closes the tab: come back here.` + (hint ? extensionHintOnce() : ""));
     window.addEventListener("focus", () => setTimeout(() => readCardAfterFocus(job), 1500), { once: true });
   };

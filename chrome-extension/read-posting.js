@@ -2,24 +2,35 @@
  * Read posting: the description of a LinkedIn or Indeed job page, for a job jobwatch has from an alert with nothing but
  * its title. jobwatch can't fetch those pages (they need the person's sign-in); this reads the one the person has open.
  *
- * It runs only on a page jobwatch's own Read posting button opened: the address ends in #jobwatch-read, which only that
- * button adds. On any other page of the two sites this script does nothing. It reads the job's description (not the
+ * It runs only on a page jobwatch's own Read posting button opened: the address ends in #rp-read (or the older
+ * #jobwatch-read), which only that button adds. On any other page of the two sites this script does nothing. It reads the job's description (not the
  * page's menus, "more jobs" or the rest of the page), hands it to the service worker, which gives it to the person's
  * own jobwatch, says so in a small banner, and closes the tab it was opened in.
  *
  * Two halves in one classic script, as passive.js has:
  *  - JWRead.postingFromText / readPage: the pure part, tested with node (tests/test_read_posting.py). The same markers
  *    as jobwatch/filltext.py's posting_from_page, which reads a page's text the same way.
- *  - the content script (runs only where the browser loads it, on #jobwatch-read pages).
+ *  - the content script (runs only where the browser loads it, on #rp-read pages).
  */
 (function (root) {
   'use strict';
 
-  const HASH = '#jobwatch-read';
+  // The address marker of a page jobwatch asked to be read. Neutral, so the site's own scripts (which can read the
+  // address) see nothing naming the tool. The older markers are still read: jobwatch's page sends them to an extension
+  // that doesn't say it knows the new ones (capability "neutralMarker"), as the Web Store build may be older.
+  const HASH = '#rp-read';
   // Auto-read's other errand (auto-reader.js): a job it has read already is opened again to see whether it is closed. This
   // marker tells the page's script to look only at the top card and the notice words and to send back nothing but the
   // answer (closed or not), never the posting's text.
-  const HASH_RECHECK = '#jobwatch-recheck';
+  const HASH_RECHECK = '#rp-recheck';
+  const OLD_HASH = '#jobwatch-read', OLD_HASH_RECHECK = '#jobwatch-recheck';
+
+  /** 'read', 'recheck' or '' for an address's hash: the new markers and the older ones alike. */
+  function markerKind(hash) {
+    if (hash === HASH || hash === OLD_HASH) return 'read';
+    if (hash === HASH_RECHECK || hash === OLD_HASH_RECHECK) return 'recheck';
+    return '';
+  }
   const MIN_TEXT = 200; // a description shorter than this is not a posting
   const WAIT_MS = 20000; // for the page to draw the description
   const POLL_MS = 500;
@@ -302,14 +313,14 @@
     return { error: read.error, wall: '' };
   }
 
-  const api = { topCard, cardFields, CLOSED_FRAGMENTS, GONE_FRAGMENTS, GONE_STATUS, goneNotice, goneOf, failure, closedNotice, closedNoticeIn, topCardNotice, topPay, siteOf, jobId, postingFromText, readPage, recheckPage, readUrl, recheckUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH, HASH_RECHECK };
+  const api = { topCard, cardFields, CLOSED_FRAGMENTS, GONE_FRAGMENTS, GONE_STATUS, goneNotice, goneOf, failure, closedNotice, closedNoticeIn, topCardNotice, topPay, siteOf, jobId, postingFromText, readPage, recheckPage, readUrl, recheckUrl, sameJobwatch, statusOf, BLOCKED_STATUS, HASH, HASH_RECHECK, OLD_HASH, OLD_HASH_RECHECK, markerKind };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JWRead = api;
 
   // --- the content script ---------------------------------------------------------------------------------------
 
   if (typeof document === 'undefined' || typeof location === 'undefined' || typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id) return;
-  if (location.hash !== HASH && location.hash !== HASH_RECHECK) return; // a page jobwatch didn't open: read nothing
+  if (!markerKind(location.hash)) return; // a page jobwatch didn't open: read nothing
 
   // Reloading or updating the extension leaves this copy in the page with nobody to talk to (chrome.runtime.id goes, and
   // sendMessage throws before there is a promise to catch). It then stops where it is: no more looks at the page, no
@@ -449,7 +460,7 @@
     if (alive() && (!r || !r.ok)) window.close();
   }
 
-  const rechecking = location.hash === HASH_RECHECK;
+  const rechecking = markerKind(location.hash) === 'recheck';
   (rechecking ? recheck() : run()).catch((e) => {
     if (e !== ORPHANED) throw e;
     if (!rechecking) banner(RELOADED, false); // not left saying "reading this posting…" for ever

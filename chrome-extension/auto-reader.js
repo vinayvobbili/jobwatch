@@ -338,8 +338,9 @@ export function dropOrphaned() {
 function stillAsOpened(cur, tab) {
   const url = (tab && tab.url) || '';
   const site = JWRead.siteOf(url);
-  const marker = cur.kind === 'recheck' ? JWRead.HASH_RECHECK : JWRead.HASH;
-  return site === cur.site && new URL(url).hash === marker && JWRead.jobId(site, url) === cur.id;
+  // the neutral marker, or the older one of a tab the previous version opened before an update
+  const kind = JWRead.markerKind(site ? new URL(url).hash : '');
+  return site === cur.site && kind === (cur.kind === 'recheck' ? 'recheck' : 'read') && JWRead.jobId(site, url) === cur.id;
 }
 
 /** The person closed the page being read: not a sign of trouble, but not a read either. */
