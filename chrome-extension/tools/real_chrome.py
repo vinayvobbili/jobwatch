@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import importlib.util
 import json
 import math
 import subprocess
@@ -285,6 +286,8 @@ class Window:
 def open_window(playwright, *, headless: bool, window: tuple = WINDOW, panel_width: int = PANEL_W,
                 zoom: float = ZOOM) -> Iterator[Window]:
     """The fake jobwatch, the demo site and a real Chrome window with the extension, paired."""
+    if importlib.util.find_spec("websockets") is None:  # the side panel's socket (PanelPage): the video extra
+        raise harness.BrowserUnavailable("the real side panel needs websockets: install jobwatch's video extra")
     with contextlib.ExitStack() as scope:
         api_url, server = scope.enter_context(fake_jobwatch())
         port, tls_port = scope.enter_context(harness.demo_site())

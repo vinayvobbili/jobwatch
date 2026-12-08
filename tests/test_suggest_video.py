@@ -35,6 +35,14 @@ def test_the_window_zoom_is_stored_as_chromes_zoom_level():
     assert real_chrome.preferences(500, 1.0)["side_panel"]["side_panel_width"] == 500
 
 
+def test_without_websockets_the_real_window_is_unavailable_not_broken(monkeypatch):
+    # CI installs no video extra: the store-assets size test must skip there, not fail (12/8)
+    monkeypatch.setattr(real_chrome.importlib.util, "find_spec", lambda name: None)
+    with pytest.raises(real_chrome.harness.BrowserUnavailable):
+        with real_chrome.open_window(None, headless=True):
+            pass
+
+
 def test_linux_starts_chrome_without_the_sandbox_ci_blocks(monkeypatch, tmp_path):
     # CI went red on 12/8: Chrome aborted at start (code -6) on the Ubuntu runner without --no-sandbox
     monkeypatch.setattr(real_chrome.sys, "platform", "linux")
