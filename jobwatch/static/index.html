@@ -11439,7 +11439,11 @@ function sentSection(j) {
           try {
             pkg = await api("/api/package", { key: j.key, answers: [...rows.children].map(r => r.values()), note: note.value });
             editing = false; sentChanged = true; draw(); toast("Saved what you sent");
-            if ((pkg.you_asked || null) !== (j.you_asked || null)) openDetails(j.key);  // the facts above say it
+            if ((pkg.you_asked || null) !== (j.you_asked || null)) {  // the facts and the Ask chip above say it, in place
+              j.you_asked = pkg.you_asked;
+              document.querySelector("#dialog .d-facts").replaceWith(detailsFacts(j));
+              await refreshPay(j);
+            }
           } catch (e) { toast(e.message); }
         } }, "Save"),
         h("button", { class: "btn", onclick: () => { editing = false; draw(); } }, "Cancel")));

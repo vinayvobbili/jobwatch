@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 
-from . import answers, claims, secretfields, stories, variants
+from . import answers, claims, paysuggest, secretfields, stories, variants
 from .store import Store
 
 MOST = 3          # earlier answers that go with one question
@@ -30,7 +30,8 @@ _EMPLOYER = re.compile(
 
 def _off_limits(question: str) -> bool:
     from .autofill import OFF_LIMITS, _plain  # autofill imports this module: read its list when called
-    return bool(OFF_LIMITS.search(_plain(question))) or bool(_EMPLOYER.search(_plain(question)))
+    return (bool(OFF_LIMITS.search(_plain(question))) or paysuggest.pay_wanted(question)
+            or bool(_EMPLOYER.search(_plain(question))))
 
 
 def _alike(a: str, b: str) -> float:

@@ -71,6 +71,16 @@
 
   // --- which applicant field a question is ------------------------------------------------
 
+  // A question about the pay you want, on normalized text: jobwatch/paysuggest.py's PAY_ASKED_WORDS is this list word
+  // for word (tests/test_askedpay.py compares them). "Pay frequency" or "are you able to pay" is no such question.
+  const PAY_ASKED_WORDS = [
+    '\\b(?:salary|compensation|remuneration)\\b',
+    '\\b(?:desired|expected|target|preferred|requested|ideal)(?: (?:base|annual|yearly|total|hourly))? (?:pay\\b(?! (?:frequency|date|day|schedule|period|cycle|method))|rate\\b(?! of\\b))',
+    '\\b(?:pay|rate) (?:expectations?|requirements?)\\b',
+    '\\b(?:what|how much)(?: \\w+){0,4} (?:looking|hoping|expecting|expect|want) to (?:make|earn|be paid)(?=$| (?:per|a year|an hour|annually|yearly|hourly|salary|base|for this|in this (?:role|position|job)))',
+  ];
+  const PAY_ASKED = new RegExp(PAY_ASKED_WORDS.join('|'));
+
   // First hit wins, so the narrow ones come first. A null key is a question to leave alone.
   const RULES = [
     { key: 'hispanic', re: /\b(hispanic|latino|latina|latinx)\b/ },
@@ -82,7 +92,7 @@
     { legal: true }, // work authorization and sponsorship: read by readLegal, which never guesses
     { key: 'relocate', re: /\brelocat\w*/ },
     { key: 'notice_period', re: /\bnotice\b|\bearliest\b.*\bstart\b|\bstart date\b|\bwhen (can|could) you (start|join)\b|\bavailable to start\b/ },
-    { key: 'salary', re: /\b(salary|compensation|remuneration)\b/ },
+    { key: 'salary', re: PAY_ASKED },
     { key: 'preferred_name', re: /\bpreferred (first )?name\b|\bnickname\b|\bgo by\b|\bname (you|youd|you would) prefer\b/ },
     { key: 'first_name', re: /\b(first|given) name\b|\bforename\b/ },
     { key: 'last_name', re: /\b(last|family) name\b|\bsurname\b/ },
@@ -673,7 +683,7 @@
     const kinds = facts ? ['textarea', 'text', 'radio', 'checkboxes', 'buttons', 'select'] : ['textarea'];
     const question = normalize(item.question);
     return kinds.includes(item.kind) && !item.key && !item.legal && !item.entry && !item.filled && !item.leave && !item.value && !item.aiRule && !(item.noDraft && item.kind === 'textarea') &&
-      !!question && !COVER.test(question) && !isVoluntary(item) && (item.kind === 'textarea' || !OFF_LIMITS.test(question));
+      !!question && !COVER.test(question) && !isVoluntary(item) && (item.kind === 'textarea' || !(OFF_LIMITS.test(question) || PAY_ASKED.test(question)));
   }
 
   // An upload that is for something else, whatever section it sits in.
@@ -880,7 +890,7 @@
   // --- the pay figure (jobwatch/paysuggest.py picks it; these say where it may go) ---------------------------------
 
   const PAY_HELD = /\b(current|currently|present|previous|prior|last|most recent|existing|former)\b/;
-  const PAY_RATE = /\b(hour|hourly|hr|per day|daily|day rate|week|weekly|month|monthly)\b/;
+  const PAY_RATE = /\b(hour|hourly|hr|per day|daily|day rate|week|weekly|month|monthly|(?:pay|billing|bill) rate|(?:desired|expected|target|preferred|requested|ideal) rate|rate (?:expectations?|requirements?))\b/;
   const PAY_CURRENCY = /€|£|¥|₹|\b(eur|euros?|gbp|pounds?|cad|aud|inr|rupees?|lakhs?|lpa|chf|sek|nok|dkk|pln|jpy|yen|sgd|nzd|mxn|brl|zar|ctc)\b/;
 
   /** Why a pay question takes no suggested figure, '' when it may: the pay you have or had is yours to give, and a
@@ -1372,7 +1382,7 @@
     return bounds;
   }
 
-  const JW = { holdChoice, waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { holdChoice, waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

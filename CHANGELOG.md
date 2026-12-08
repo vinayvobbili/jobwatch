@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: **"What is your desired pay?" and the like are read as pay questions** (expected or target pay, pay or rate
+  expectations, "what are you looking to make"), so they get the suggestion, the "Wait for my click" hold and the
+  "You asked" record. A rate is still never converted.
+- Fixed: saving answers under **"What you sent"** updates "You asked" in place, without jumping to the top of the
+  job's details.
 - New: **"You asked" on an application's card and details**, filled from the pay-expectation answer you sent (also
   for applications recorded before). Only a clear yearly dollar figure or range counts, and what you typed in Pay
   details is never replaced.

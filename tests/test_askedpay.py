@@ -64,8 +64,22 @@ def test_the_job_gets_it_once_sent_and_what_you_typed_stays(tmp_path):
 def test_the_pay_question_rule_is_the_extensions():
     questions = [Q, "Desired compensation", "Current salary", "Most recent remuneration", "Salary per month",
                  "Salary expectation (GBP)", "Salary expectation in USD or CAD", "Notice period"]
+    wanted = ["What is your desired pay?", "Expected base pay", "Ideal pay", "Pay expectations",
+              "What are you looking to make?", "How much are you hoping to earn in this role?"]
+    rates = ["Rate expectations", "Desired hourly rate"]  # yours to give: nothing is converted
+    others = ["What is your current pay?", "Pay frequency", "Preferred pay schedule", "Are you able to pay for travel?",
+              "What are you looking to make of this role?", "Expected rate of growth"]
+    questions += wanted + rates + others
     script = (f"const JW = require({json.dumps(str(LOGIC))});\n"
-              f"console.log(JSON.stringify({json.dumps(questions)}.map((q) => "
-              "JW.classifyField({ question: q, kind: 'text' }).key === 'salary' && !JW.payHeld(q))));")
-    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
-    assert json.loads(out) == [paysuggest.asks_pay(q) for q in questions]
+              f"const asks = {json.dumps(questions)}.map((q) => "
+              "JW.classifyField({ question: q, kind: 'text' }).key === 'salary' && !JW.payHeld(q));\n"
+              "const waits = JW.waitsForClick({ key: JW.classify('What is your desired pay?'), value: '1' }, "
+              "JW.holdChoice());\n"
+              "console.log(JSON.stringify({ asks, waits, words: JW.PAY_ASKED_WORDS }));")
+    out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+    assert out["words"] == paysuggest.PAY_ASKED_WORDS
+    assert out["asks"] == [paysuggest.asks_pay(q) for q in questions]
+    assert out["waits"]
+    assert all(paysuggest.asks_pay(q) for q in wanted)
+    assert not any(paysuggest.asks_pay(q) for q in rates + others)
+    assert all(paysuggest.pay_wanted(q) for q in rates)

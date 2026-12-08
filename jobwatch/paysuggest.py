@@ -29,11 +29,26 @@ NUMBER = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*([kK])?")
 
 # --- which question asks what pay you want: logic.js's salary rule and payHeld, regex for regex ---------------------
 
-PAY_ASKED = re.compile(r"\b(salary|compensation|remuneration)\b")
+PAY_ASKED_WORDS = [
+    r"\b(?:salary|compensation|remuneration)\b",
+    r"\b(?:desired|expected|target|preferred|requested|ideal)(?: (?:base|annual|yearly|total|hourly))? "
+    r"(?:pay\b(?! (?:frequency|date|day|schedule|period|cycle|method))|rate\b(?! of\b))",
+    r"\b(?:pay|rate) (?:expectations?|requirements?)\b",
+    r"\b(?:what|how much)(?: \w+){0,4} (?:looking|hoping|expecting|expect|want) to (?:make|earn|be paid)"
+    r"(?=$| (?:per|a year|an hour|annually|yearly|hourly|salary|base|for this|in this (?:role|position|job)))",
+]
+PAY_ASKED = re.compile("|".join(PAY_ASKED_WORDS))
 PAY_HELD = re.compile(r"\b(current|currently|present|previous|prior|last|most recent|existing|former)\b")
-PAY_RATE = re.compile(r"\b(hour|hourly|hr|per day|daily|day rate|week|weekly|month|monthly)\b")
+PAY_RATE = re.compile(r"\b(hour|hourly|hr|per day|daily|day rate|week|weekly|month|monthly|(?:pay|billing|bill) rate|"
+                      r"(?:desired|expected|target|preferred|requested|ideal) rate|"
+                      r"rate (?:expectations?|requirements?))\b")
 PAY_CURRENCY = re.compile(r"€|£|¥|₹|\b(eur|euros?|gbp|pounds?|cad|aud|inr|rupees?|lakhs?|lpa|chf|sek|nok|dkk|pln|jpy|"
                           r"yen|sgd|nzd|mxn|brl|zar|ctc)\b")
+
+
+def pay_wanted(question: str) -> bool:
+    """Whether a question is about the pay you want, in any unit: the extension's salary rule."""
+    return bool(PAY_ASKED.search(normalize(question)))
 
 
 def asks_pay(question: str) -> bool:

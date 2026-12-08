@@ -494,7 +494,7 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
             got["cues"] = cues(question, resume_text(resume_for(cfg, store, found[0] if found else None)),
                                stories.load(cfg.stories))
         return got
-    if factual and OFF_LIMITS.search(_plain(question)):
+    if factual and (OFF_LIMITS.search(_plain(question)) or paysuggest.pay_wanted(question)):
         return {"answer": "", "fact": "", "model": ""}
     words = words if isinstance(words, int) and not isinstance(words, bool) and 20 <= words <= 600 else WORDS
     c = cfg.chat
