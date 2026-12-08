@@ -56,7 +56,9 @@ def model(monkeypatch):
 
 
 @pytest.fixture
-def ext(server):
+def ext(server, watchlist):
+    (watchlist.parent / "resume.txt").write_text("Jordan Rivera. Platform engineer.")  # something to draft from
+    watchlist.write_text(watchlist.read_text() + "resume: resume.txt\n")
     token = json.loads(request(server, "GET", "/api/extension", headers={"X-Jobwatch-Token": TOKEN})[1])["token"]
     return {"X-Jobwatch-Extension": token}
 
