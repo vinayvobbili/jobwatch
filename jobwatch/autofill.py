@@ -50,6 +50,9 @@ TOKEN_FILE = "extension-token"
 # taken off to find the job by the link jobwatch keeps.
 FORM_PARTS = ("apply", "application", "applynow", "apply-now")
 WORDS = 150  # a drafted answer's length unless asked
+# what the panel says when the model on this computer isn't there (uilog and doctor know these words)
+NO_MODEL = ("No model server is running on this computer. Start one, or switch the chat to Claude in jobwatch "
+            "Settings > AI & fit scores.")
 
 DRAFT = """You write one answer for a job application form, as the applicant, in the first person.
 
@@ -501,6 +504,8 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
     if not cfg.llm.order:  # llm.order finds out step by step
         try:
             chat.check(c.backend, c.keychain, c.key_command)
+        except chat.NoLocalServer:  # the panel's words: no addresses or variable names
+            raise ValueError(NO_MODEL) from None
         except chat.ChatUnavailable as e:
             raise ValueError(str(e)) from None
     found = job_for(store, url, company, title)

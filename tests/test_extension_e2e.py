@@ -460,7 +460,8 @@ def test_a_model_on_this_mac_suggests_without_asking_and_a_failure_shows_inline(
         panel.wait_for_selector("#suggest-failed", timeout=15000)
         assert not panel.locator("#suggest-ask").count()  # nothing leaves the Mac: no question
         assert "Couldn't suggest answers: the model is not running" in panel.inner_text("#suggest-failed")
-        assert "Not suggested: the model is not running" in row(panel, "Why Initech").inner_text()
+        why = row(panel, "Why Initech").inner_text()  # the reason is said once, not on every row
+        assert "Not suggested: see the note at the top." in why and "the model is not running" not in why
         assert page.input_value("#why") == "" and len(tag_info(ext, url)) == 0
     finally:
         stack.server.drafts_at = {"label": "Claude", "local": False}

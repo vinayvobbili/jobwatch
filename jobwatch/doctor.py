@@ -247,7 +247,7 @@ def likely_cause(errors: list[dict], drafts: list[dict], model: dict | None, sco
     drafted = " ".join(f"{d['error']} {d['msg']}" for d in drafts)
     said = " ".join([*(g["cause"] for g in errors), drafted])
     gave_up = any(g["cause"] == CLIENT for g in errors) or any(d["outcome"] == "client-gone" for d in drafts)
-    if (model is not None and not model["reachable"]) or "no local model server" in said:
+    if (model is not None and not model["reachable"]) or re.search("no (local )?model server", said, re.I):
         return ("the local model server is not answering, so drafts on it fail: start it (launchctl kickstart -k "
                 "on its launchd job, shown above).")
     paused = " ".join(s["paused"] for s in scoring["steps"] if s["step"].startswith("claude") and s["paused"])

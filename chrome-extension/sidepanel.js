@@ -1191,7 +1191,8 @@
       }
       delete item.drafting;
       delete item.kept;
-      if (run.failure && !item.value) { Object.assign(item, { tier: 'need', draftError: `Not suggested: ${run.failure}` }); moved = true; }
+      // why is said once, on the card: a row only points there
+      if (run.failure && !item.value) { Object.assign(item, { tier: 'need', draftError: 'Not suggested: see the note at the top.' }); moved = true; }
       run.done += 1;
       // a box the person is typing in is not replaced under them: only its spinner goes
       if (item.value && item.source !== 'draft') document.querySelector(`[data-row="${CSS.escape(item.id)}"] .drafting`)?.remove();
@@ -1244,6 +1245,13 @@
         h('ul', { class: 'meta' }, item.cues.map((c) => h('li', { textContent: c })))] : null);
   }
 
+  /** What a row says when its draft failed: the reason in full only where the card or another row hasn't said it. */
+  function draftFailed(item, error) {
+    if (state.run && state.run.failure === error) return 'Not drafted: see the note at the top.';
+    if (state.items.some((it) => it !== item && it.draftError === `Not drafted: ${error}`)) return 'Not drafted: the same problem as above.';
+    return `Not drafted: ${error}`;
+  }
+
   /** Draft again, from the page's button: the new draft takes the place of jobwatch's own, still marked. */
   async function redraft(item) {
     if (item.noDraft) return;
@@ -1254,7 +1262,7 @@
     delete item.drafting;
     if (state !== mine) return;
     if (!r.ok || !r.answer) {
-      item.draftError = r.ok ? NOTHING : `Not drafted: ${r.error}`;
+      item.draftError = r.ok ? NOTHING : draftFailed(item, r.error);
       return redraw(item);
     }
     const wasOn = item.onPage;
@@ -1418,7 +1426,7 @@
     done(was);
     if (state !== mine) return;
     if (!r.ok || !r.answer) { // said on the row, not only in a toast that goes
-      item.draftError = r.ok ? NOTHING : `Not drafted: ${r.error}`;
+      item.draftError = r.ok ? NOTHING : draftFailed(item, r.error);
       return redraw(item);
     }
     // straight into the form, marked there for the person to check

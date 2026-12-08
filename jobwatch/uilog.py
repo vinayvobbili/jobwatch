@@ -26,7 +26,8 @@ MAX_MESSAGE = 160
 _EXT = re.compile(r"jobwatch ui: ext (?P<endpoint>/ext/\w+) backend=(?P<backend>\S*) ms=(?P<ms>\d+) "
                   r"outcome=(?P<outcome>[\w-]+)(?: error=(?P<error>\w+))?(?: msg=(?P<msg>.*))?$")
 # error messages that name nobody: what the model's server or its setup says, and a failed call's own words
-_PLAIN = re.compile(r"(no local model server|the local model server said|chat with Claude needs|set ANTHROPIC_API_KEY)")
+_PLAIN = re.compile(r"(no local model server|No model server is running|the local model server said|"
+                    r"chat with Claude needs|set ANTHROPIC_API_KEY)")
 _WRAPPED = re.compile(r"The model couldn't answer: (\w+): (.*?)\.?$", re.DOTALL)
 _NO_DRAFT = re.compile(r"No draft: (\w*(?:Error|Exception|Timeout)\w*): (.*)$", re.DOTALL)
 

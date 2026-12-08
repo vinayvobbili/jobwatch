@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed (browser extension): **Paylocity's address State dropdown is filled** ("No matching option" before), and
+  **Workday's Country Phone Code gets a row** showing the code already chosen.
+- Fixed: **with no model running, the panel says so once, in plain words**, and each row only points to that note.
 - Fixed: **ordinary questions about AI are no longer taken for AI rules.** "As an AI lab, ...", "If you're a Claude
   Code power user, ...", "Many engineers never use AI tools", "How do you avoid generic responses?" or "a blog post
   written by you" are drafted and filled as usual, and a help line like "Note: AI tools may be used to review

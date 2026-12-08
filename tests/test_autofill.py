@@ -380,6 +380,15 @@ def test_draft_says_what_to_set_up(app, monkeypatch):
         app.ext_draft({"url": FORM, "question": "Why us?"})
 
 
+def test_with_no_model_server_the_draft_says_so_in_plain_words(app, monkeypatch):
+    def unavailable(*a):
+        raise chat.NoLocalServer("no local model server at http://127.0.0.1:8010/v1 (or set LOCAL_LLM_URL)")
+    monkeypatch.setattr(chat, "check", unavailable)
+    with pytest.raises(ValueError, match="No model server is running") as e:
+        app.ext_draft({"url": FORM, "question": "Why us?"})
+    assert "LOCAL_LLM_URL" not in str(e.value)
+
+
 def test_with_no_resume_stories_or_earlier_answers_no_model_is_asked_to_write_you(app, monkeypatch):
     monkeypatch.setattr(chat, "check", lambda *a: None)
     monkeypatch.setattr(chat, "reply", lambda *a, **k: pytest.fail("the model was asked"))
