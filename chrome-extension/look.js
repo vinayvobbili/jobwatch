@@ -1,6 +1,7 @@
 /**
- * The look of the side panel and the settings page: whether Pip, the mascot, is shown, and the theme: System (the
- * default, follows the computer), Light or Dark.
+ * The look of the side panel and the settings page: whether Pip, the mascot, is shown, the text size (Default, Large,
+ * Larger: "textSize"; page.js scales the on-form tags by it too) and the theme: System (the default, follows the
+ * computer), Light or Dark.
  * The choice is kept in chrome.storage.local ("theme"), changed on the settings page, and applied here to both pages,
  * including a page that is already open when it changes. An earlier version kept it in the page's localStorage; that
  * choice is carried over once.
@@ -29,7 +30,16 @@
   const pip = (value) => root.setAttribute('data-mascot', value === false ? 'off' : 'on');
   chrome.storage.local.get('mascot').then(({ mascot }) => pip(mascot), () => {});
 
+  // Text size: the whole page scales, spacing with the type, so nothing gets cramped
+  const size = (value) => {
+    const scale = globalThis.JW.textScale(value);
+    if (scale === 1) root.style.removeProperty('zoom');
+    else root.style.zoom = String(scale);
+  };
+  chrome.storage.local.get('textSize').then(({ textSize }) => size(textSize), () => {});
+
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.textSize) size(changes.textSize.newValue);
     if (area === 'local' && changes.theme) apply(changes.theme.newValue);
     if (area === 'local' && changes.mascot) pip(changes.mascot.newValue);
   });

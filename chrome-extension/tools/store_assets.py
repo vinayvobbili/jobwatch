@@ -214,7 +214,8 @@ def _capture(pw, out_dir: Path, headless: bool) -> list:
             [shot(form, "form-2.png"), shot(panel, "panel-2.png")], out_dir / "screenshot-2-filled.png"))
 
         # 3. a free-text question drafted for this job (made-up text that reads like a real draft), in the form, marked
-        panel.evaluate("document.getElementById('details').open = true")
+        # the question sits under Need you (an earlier essay is shown to start from, never pasted)
+        panel.evaluate("document.querySelectorAll('#details, #g-need').forEach((d) => { d.open = true; })")
         stack.server.draft_answer = (
             "Initech's platform team owns the paved road every product team ships on, and that is the work I like "
             "most. At Globex I moved 40 services onto one deploy pipeline and cut release time from a day to an "

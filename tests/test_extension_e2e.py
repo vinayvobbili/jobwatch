@@ -167,11 +167,12 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     assert badge(panel, "First Name") == "Your details" and ticked(panel, "First Name") and tier(panel, "First Name") == "ready"
     assert ticked(panel, "Will you now or in the future require")
     assert "On the page now" in row(panel, "Phone").inner_text() and not ticked(panel, "Phone") and tier(panel, "Phone") == "left"
-    # a past answer to a similar question is offered, with the question it came from and why to check it, and not filled
+    # an essay written for another employer is shown to start from, never put in the box, ticked or filled by Fill
     why = row(panel, "Why do you want to work at Initech")
-    assert why.locator(".badge").inner_text() == "Past answer" and not ticked(panel, "Why do you want to work at Initech")
-    assert tier(panel, "Why do you want to work at Initech") == "check"
-    assert 'From your answer to "Why do you want to work at Globex?"' in why.inner_text() and "alike" in why.inner_text()
+    assert why.locator(".badge").inner_text() == "Not found" and not ticked(panel, "Why do you want to work at Initech")
+    assert tier(panel, "Why do you want to work at Initech") == "need" and why.locator(".val").input_value() == ""
+    assert 'From your application to Globex' in why.inner_text() and "Never pasted as it is" in why.inner_text()
+    assert not why.locator("button.use").count()
     assert badge(panel, "How did you hear") == "Not found" and not ticked(panel, "How did you hear")
     assert tier(panel, "How did you hear") == "need"
     # the resume: the general one, said plainly (this jobwatch can't tailor), with Open
@@ -223,13 +224,13 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     assert stack.server.drafts[0]["question"] == "How did you hear about this job?"
     assert stack.server.drafts[0]["url"] == url
 
-    # a row can be skipped and brought back
-    use(panel, "Why do you want to work at Initech")
+    # the person writes their own answer (typing chooses it); a row can be skipped and brought back
+    row(panel, "Why do you want to work at Initech").locator(".val").fill("I like small teams that own what they run.")
     assert ticked(panel, "Why do you want to work at Initech")
     row(panel, "Why do you want to work at Initech").get_by_text("Skip").click()
     assert row(panel, "Why do you want to work at Initech").locator(".will").inner_text() == "Skipped"
     row(panel, "Why do you want to work at Initech").get_by_text("Undo").click()
-    # the person uses the past answer, edits nothing, and fills it too; what was filled isn't filled twice
+    # Fill puts it in; what was filled isn't filled twice
     assert ticked(panel, "Why do you want to work at Initech") and panel.locator("#fill").inner_text() == "Fill 1"
     fill_selected(panel)
     assert page.input_value("#question_5") == "I like small teams that own what they run."
@@ -252,7 +253,10 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     assert "What is your notice period?" not in first  # the person emptied it
     panel.wait_for_function(
         "() => document.getElementById('toast')?.textContent.includes('Answers saved to your jobwatch application')")
-    # filled in properly, the person's submit goes through and is recorded once, with the page's company and title
+    # filled in properly (the essays in the person's own words: earlier ones are never pasted), the person's submit
+    # goes through and is recorded once, with the page's company and title
+    for box in ("#question_8", "#question_9", "#question_10"):
+        page.fill(box, "A made-up answer in my own words.")
     page.fill("#question_4", "Two weeks.")
     page.click("button[type=submit]")
     harness.wait_until(lambda: stack.server.submitted, 15, "the application to be recorded")
@@ -419,7 +423,7 @@ def test_suggestions_go_into_the_form_marked_once_turned_on(stack, ext, panels):
         # the page's own scripts see none of it: the roots are closed, and nothing in the page's DOM quotes the fact
         seen = page.evaluate(MAIN_WORLD_LOOK)
         assert seen == {"open": False, "hostAttrs": ["style"], "fact": False, "text": False}, seen
-        assert any("ran the on-call rotation" in t["title"] for t in tag_info(ext, url))  # it is there, in page.js's world
+        assert any("ran the on-call rotation" in t["why"] for t in tag_info(ext, url))  # it is there, in page.js's world
         asked =[d["question"] for d in stack.server.drafts]
         assert not [q for q in asked if "authorized" in q or "sponsorship" in q or q == "Gender"]
         # the person's own change takes the mark off; Undo on the page empties a field; Looks right keeps it
@@ -462,7 +466,8 @@ def test_a_generic_form_a_job_jobwatch_does_not_know(stack, ext, panels):
     page = open_form(stack, ext, url)
     panel = start_panel(stack, panels, url)
     assert "On the page now" in row(panel, "Your city").inner_text()
-    assert badge(panel, "Describe a time") == "Past answer" and ticked(panel, "Describe a time")
+    # an earlier essay, even to the same question, is shown to start from, not ticked
+    assert "From your application to" in row(panel, "Describe a time").inner_text() and not ticked(panel, "Describe a time")
     fill_selected(panel)
     assert page.input_value("#fn") == "Jordan" and page.input_value("input[name=ln]") == "Rivera"  # label for, wrapping label
     assert page.input_value("input[name=mail]") == "jordan@example.com"  # aria-label
@@ -473,10 +478,35 @@ def test_a_generic_form_a_job_jobwatch_does_not_know(stack, ext, panels):
     assert page.input_value("#country") == "United States of America" and page.input_value("#st") == "Colorado"
     assert page.is_checked("input[name=sp][value='0']") and page.is_checked("input[name=rl][value='1']")  # fieldset legends
     assert page.input_value("#np") == "2 weeks" and page.input_value("#sal") == ""  # pay: offered, not filled
-    assert page.input_value("#exp").startswith("A bad deploy took checkout down")
+    assert page.input_value("#exp") == ""
     assert not page.is_checked("input[name=consent]") and not page.is_checked("input[name=area][value=a]")
     assert page.evaluate("window.__submits") == 0 and stack.server.submitted == []
     page.close()
+
+
+PAY_WHY = "The posting's range is $150K to $190K, so I chose the midpoint, $170K, which is within your target."
+
+
+def test_the_pay_figure_goes_in_marked_with_its_reason_and_the_floor_stays_in_the_panel(stack, ext, panels):
+    stack.server.pay = {"value": 170000, "why": PAY_WHY, "panel": PAY_WHY + " It is at or over your floor of $140K."}
+    ext.evaluate("() => chrome.storage.local.set({ autoDraft: true })")
+    url = f"http://127.0.0.1:{stack.site_port}/generic.html"
+    page = open_form(stack, ext, url)
+    try:
+        panel = start_panel(stack, panels, url)
+        harness.wait_until(lambda: page.input_value("#sal") == "170000", 15, "the pay figure in the form")
+        harness.wait_until(lambda: "suggested to check" in panel.inner_text("#summary-line"), 15, "the summary to count it")
+        assert badge(panel, "Desired salary") == "Pay suggestion" and "floor of $140K" in row(panel, "Desired salary").inner_text()
+        assert row(panel, "Desired salary").locator(".will").inner_text() == "Suggested"
+        # the reason shows in the tag's popover, in page.js's world; the page's own scripts find neither it nor the floor
+        assert PAY_WHY in [t["why"] for t in tag_info(ext, url)]
+        assert not any("140" in t["why"] or "floor" in t["why"] for t in tag_info(ext, url))
+        html = page.evaluate("() => document.documentElement.outerHTML")
+        assert "within your target" not in html and "$140K" not in html
+    finally:
+        stack.server.pay = None
+        ext.evaluate("() => chrome.storage.local.remove('autoDraft')")
+        page.close()
 
 
 WORKDAY = "/en-US/Careers/job/Boulder-CO/Platform-Engineer_R1001/apply/applyManually"
@@ -1284,6 +1314,12 @@ def test_the_theme_chosen_in_settings_is_the_one_the_panel_wears(stack, ext, pan
         panel.wait_for_function("() => document.documentElement.getAttribute('data-theme') === 'dark'")
         options.select_option("#theme", "system")
         panel.wait_for_function("() => document.documentElement.getAttribute('data-theme') === null")
+        # the text size reaches the panel and the settings page
+        options.select_option("#text-size", "larger")
+        panel.wait_for_function("() => document.documentElement.style.zoom === '1.3'")
+        assert options.evaluate("document.documentElement.style.zoom") == "1.3"
+        options.select_option("#text-size", "default")
+        panel.wait_for_function("() => document.documentElement.style.zoom === ''")
         options.close()
     finally:
         page.close()

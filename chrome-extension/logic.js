@@ -208,8 +208,13 @@
       const other = named.filter((c) => c !== mine);
       return other.length ? `it asks about ${countryNames(other)}, and your settings answer only for ${countryNames([mine])}` : '';
     }
-    return mine && job && job !== mine ? `this job is in ${countryNames([job])}, and your settings answer only for ${countryNames([mine])}` : '';
+    if (mine && job && job !== mine) return `this job is in ${countryNames([job])}, and your settings answer only for ${countryNames([mine])}`;
+    // "the country you are applying in", "this country": the job's, and with that unknown (a region, a city jobwatch
+    // can't place, a job it doesn't track) a yes from your settings could be about the wrong country
+    if (mine && !job && RELATIVE_COUNTRY.test(normalize(question))) return `it asks about this job's country, and jobwatch doesn't know which country this job is in`;
+    return '';
   }
+  const RELATIVE_COUNTRY = /\b(the|this|that) (country|countries|location|region)\b|\bcountry (of|for|where|in which|you re applying|you are applying)\b/;
 
   function classify(text) {
     const t = normalize(text);
@@ -582,6 +587,8 @@
   // same list for choices and one-line facts).
   const OFF_LIMITS = /\b(age|how old|years old|date of birth|birth|pronouns?|gender|sex|sexual|transgender|race|ethnic\w*|veteran|military|disabilit\w*|neurodiver\w*|communities|salary|compensation|pay|authori[sz]ed|authori[sz]ation to work|work authori[sz]ation|sponsor\w*|visa|citizen\w*|work permit|eligible to work|right to work|clearance|relocat\w*|consent|agree|acknowledge|certify|attest|privacy (?:policy|notice)|terms|signature|background check|drug|convicted|criminal|felony|non ?compete|referred|how did you hear|identify)\b/;
 
+  const ESSAY_WORDS = 25; // an earlier answer longer than this is an essay: support for a draft, never pasted in
+
   // A question that asks for the person's own writing, in its label or its help text: never drafted by itself.
   const OWN_WORDS = new RegExp('\\b(in (your|their) own words|your own (words|writing|voice)|(write|answer|complete) (it|this|these|them|' +
     'your answers?|the answers?) (yourself|by yourself|personally)|written (by you|yourself|personally)|ai generated|' +
@@ -745,6 +752,20 @@
       if (f.kind === 'date') return item; // a date outside a work entry: yours to give
       item.legal = isLegal(f.question);
       const { key, sure } = classifyField(f);
+      if (key === 'salary') {
+        // the pay you have or had is yours to give; a desired figure comes from jobwatch's pay rules (opts.pay), with the
+        // reason for the page (payWhy: never the floor) and the panel's own (why)
+        item.key = key;
+        const held = payHeld(f.question);
+        const pay = opts && opts.pay;
+        if (held) item.note = held;
+        else if (pay) {
+          const value = payValue(pay.value, f);
+          if (value) Object.assign(item, { source: 'pay', value, payWhy: pay.why || '', why: pay.panel || pay.why || '' });
+          else item.note = pay.value ? 'None of the choices holds the suggested figure: yours to pick.' : (pay.panel || '');
+        }
+        if (held || pay) return item;
+      }
       // a right to work in another country than the settings' is the person's to answer: no setting, no earlier answer
       const away = readLegal(f.question) !== null ? legalElsewhere(f.question, details && details.country, opts && opts.jobCountry) : '';
       // a lone box takes only a yes or no: a box named "LinkedIn" (one choice of "How did you hear about us?") or a
@@ -757,7 +778,12 @@
         Object.assign(item, { key, source: 'details', value });
       } else if (!away && f.kind !== 'checkbox' && !(key && EEO.has(key))) {
         const m = matchPastAnswer(f.question, answers, shapeOf(f));
-        if (m && !(isChoice(f) && !pickedOptions(m.answer, f.options, f.kind === 'checkboxes').length)) {
+        const words = m ? String(m.answer).trim().split(/\s+/).length : 0;
+        if (m && !isChoice(f) && (f.kind === 'textarea' || words > ESSAY_WORDS)) {
+          // an essay written for another employer is never copied in word for word: it may name them, or hold a claim
+          // since corrected. It is shown to start from, and a draft rewrites from it (jobwatch sends it as support).
+          item.earlier = { answer: String(m.answer).trim(), question: m.question, company: m.company || '', title: m.title || '' };
+        } else if (m && !(isChoice(f) && !pickedOptions(m.answer, f.options, f.kind === 'checkboxes').length)) {
           Object.assign(item, { source: 'past', value: String(m.answer).trim(),
             matched: { question: m.question, company: m.company || '', title: m.title || '',
               applied_at: m.applied_at || '', score: m.score } });
@@ -777,6 +803,52 @@
     const label = DETAIL_FIELDS.find((d) => d[0] === key)[1];
     if (!valueFor(key, details)) return `Left to you: set "${label}" in jobwatch Settings and it fills next time.`;
     return 'Left to you: none of the choices says your stored answer plainly.';
+  }
+
+  // --- the pay figure (jobwatch/paysuggest.py picks it; these say where it may go) ---------------------------------
+
+  const PAY_HELD = /\b(current|currently|present|previous|prior|last|most recent|existing|former)\b/;
+  const PAY_RATE = /\b(hour|hourly|hr|per day|daily|day rate|week|weekly|month|monthly)\b/;
+  const PAY_CURRENCY = /€|£|¥|₹|\b(eur|euros?|gbp|pounds?|cad|aud|inr|rupees?|lakhs?|lpa|chf|sek|nok|dkk|pln|jpy|yen|sgd|nzd|mxn|brl|zar|ctc)\b/;
+
+  /** Why a pay question takes no suggested figure, '' when it may: the pay you have or had is yours to give, and a
+   * rate or another currency is never converted to. */
+  function payHeld(question) {
+    const q = normalize(question);
+    const raw = String(question || '').toLowerCase();
+    if (PAY_HELD.test(q)) return 'It asks for the pay you have or had: yours to give, never suggested.';
+    if (PAY_RATE.test(q)) return 'It asks for a rate, not a yearly salary: jobwatch never converts, so it suggests nothing.';
+    if (PAY_CURRENCY.test(raw) && !/\b(usd|us dollars?)\b|\$/.test(raw)) return 'It asks in another currency: jobwatch never converts, so it suggests nothing.';
+    return '';
+  }
+
+  /** The figures a choice names, in dollars: "$150K - $175K" -> [150000, 175000]; a bare 150 beside a K is 150000. */
+  function bandFigures(text) {
+    const t = String(text || '').toLowerCase().replace(/,/g, '');
+    const found = [...t.matchAll(/(\d+(?:\.\d+)?)\s*(k|m)?/g)];
+    const thousands = found.some((m) => m[2] === 'k');
+    return found.map((m) => Math.round(Number(m[1]) * (m[2] === 'm' ? 1e6 : m[2] === 'k' || (thousands && Number(m[1]) < 1000) ? 1000 : 1)));
+  }
+
+  /** Which choice's band holds the figure, -1 when none does. */
+  function payOption(n, options) {
+    return (options || []).findIndex((o) => {
+      const t = String(o).toLowerCase();
+      const [a, b] = bandFigures(o);
+      if (a === undefined) return false;
+      if (b !== undefined) return n >= Math.min(a, b) && n <= Math.max(a, b);
+      if (/\b(under|less than|below|up to)\b|</.test(t)) return /\bup to\b/.test(t) ? n <= a : n < a;
+      if (/\b(over|more than|above|at least|or more|plus)\b|\+|>/.test(t)) return n >= a;
+      return n === a;
+    });
+  }
+
+  /** The suggested figure as this field takes it: digits for a box, the band holding it for a choice, '' for none. */
+  function payValue(n, f) {
+    if (!n || f.kind === 'checkbox' || f.kind === 'checkboxes') return '';
+    if (!isChoice(f)) return String(Math.round(n));
+    const i = payOption(n, f.options);
+    return i < 0 ? '' : f.options[i];
   }
 
   /** Why an answer is offered but not filled until accepted, in words for the row. */
@@ -1117,6 +1189,23 @@
     return value === 'light' || value === 'dark' ? value : 'system';
   }
 
+  /** A question cut to a few words for a chip ("Why do you want…"); the full question goes on hover. */
+  function chipLabel(question, words = 4) {
+    const text = String(question || '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+      .replace(/^\s*(please|kindly|briefly|tell us|in a few (words|sentences),?)\s+/i, '')
+      .replace(/[\s*:?.!]+$/, '').replace(/\s+/g, ' ').trim();
+    if (!text) return '(no label)';
+    const all = text.split(' ');
+    const cut = all.slice(0, words).join(' ').replace(/[,;:?.!]$/, '');
+    return (cut.charAt(0).toUpperCase() + cut.slice(1)) + (all.length > words ? '…' : '');
+  }
+
+  /** Settings > Appearance > Text size: how much larger the panel, settings page and on-form tags draw (1 by default). */
+  const TEXT_SIZES = { default: 1, large: 1.15, larger: 1.3 };
+  function textScale(value) {
+    return TEXT_SIZES[value] || 1;
+  }
+
   /** How long a panel action has been running, for the live counter: '12s', then '1m 05s' from a minute on. */
   function elapsedLabel(seconds) {
     const s = Math.max(0, Math.floor(Number(seconds) || 0));
@@ -1141,7 +1230,7 @@
     return bounds;
   }
 
-  const JW = { holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

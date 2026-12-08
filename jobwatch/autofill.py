@@ -28,6 +28,7 @@ from . import (
     filltext,
     legalanswers,
     linkedin,
+    paysuggest,
     secretfields,
     sent,
     sources,
@@ -314,7 +315,7 @@ def context(cfg: Config, store: Store, url: str, company: str = "", title: str =
             if a["answer"] and not secretfields.is_secret_answer(a)]  # never offered back, masked or not
     return {"job": _job(*matched) if matched else None, "applicant": applicant(cfg), "resume": _resume(cfg, store, job),
             "answers": past, "can_tailor": bool(job) and tailor.ready(cfg.resume_kit),
-            "work_history": load_work_history(degrees.profile_file(cfg.path))}
+            "work_history": load_work_history(degrees.profile_file(cfg.path)), "pay": paysuggest.suggest(cfg, job)}
 
 
 NOT_TRACKED = "jobwatch doesn't track this job yet: save the posting to jobwatch first"

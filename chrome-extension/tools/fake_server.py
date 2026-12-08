@@ -145,6 +145,7 @@ class State:
         self.reply_status = 200  # /ext/reply: an error status, to see how the panel words it
         self.draft_answer = ""  # store_assets.py: a draft that reads like one; else it names the question
         self.drafts_at = {"label": "Claude", "local": False}  # /ext/ping's drafts: where a form draft is written
+        self.pay: dict | None = None  # /ext/context's pay (jobwatch/paysuggest.py); None: a jobwatch without it
 
     def resume(self) -> dict:
         """/ext/context's resume: the general one until the job has its own (tailored, maybe an auto draft)."""
@@ -197,7 +198,8 @@ def _handler(state: State):
                        "status": "queued", "url": page, "matched_by": "link"} if known else None
                 self._json(200, {"job": job, "applicant": APPLICANT, "answers": ANSWERS, "work_history": WORK_HISTORY,
                                  "resume": state.resume() if known else None,
-                                 "can_tailor": bool(job) and state.can_tailor})
+                                 "can_tailor": bool(job) and state.can_tailor,
+                                 **({"pay": state.pay} if state.pay else {})})
             elif url.path == "/ext/resume" and known:
                 general = parse_qs(url.query).get("general", [""])[0] == "1" or not state.tailored
                 name = "resume.pdf" if general else TAILORED

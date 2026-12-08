@@ -19,7 +19,7 @@
   // This panel's tab: the one it was opened for (background.js pins each tab's panel with ?tab=), else the active one.
   const myTab = async () => (tabId ? chrome.tabs.get(tabId) : (await chrome.tabs.query({ active: true, currentWindow: true }))[0]);
 
-  const SOURCE = { details: 'Your details', work: 'Your profile', past: 'Past answer', draft: 'Draft', resume: 'Resume', none: 'Not found' };
+  const SOURCE = { details: 'Your details', work: 'Your profile', past: 'Past answer', draft: 'Draft', resume: 'Resume', pay: 'Pay suggestion', none: 'Not found' };
   const pinned = Number(new URLSearchParams(location.search).get('tab')) || null;
   let tabId = pinned;
   let ready = false; // jobwatch is paired and answering
@@ -657,6 +657,8 @@
       item.why ? h('div', { class: 'meta why', textContent: item.why }) : null,
       item.fact && item.source === 'draft' ? h('div', { class: 'meta fact', textContent: `Based on: ${item.fact}` }) : null,
       item.draftError ? h('div', { class: 'meta bad', textContent: item.draftError }) : null,
+      item.earlier && !item.value ? h('div', { class: 'meta earlier', title: item.earlier.answer,
+        textContent: `From your application to ${item.earlier.company || 'another company'}${item.earlier.title ? ` (${item.earlier.title})` : ''}: "${item.earlier.answer}". Never pasted as it is: a draft rewrites from it, or write your own.` }) : null,
       item.ownWords ? h('div', { class: 'meta warnline own', textContent: 'Asks for your own words: never suggested by itself. A draft you ask for is only a start; write it yourself.' }) : null,
       item.legal && item.note && !item.entry ? h('div', { class: 'meta why legal', textContent: item.note }) : null,
       m && !item.why ? h('div', { class: 'meta', textContent: `From your answer to "${m.question}"${[m.company, m.title, m.applied_at].some(Boolean) ? ` (${[m.company, m.title, m.applied_at].filter(Boolean).join(', ')})` : ''}.` }) : null,
@@ -879,7 +881,7 @@
       run && run.end && !run.failure && run.unsupported ? h('div', { id: 'suggest-none', class: 'meta warnline',
         textContent: `${run.unsupported} with nothing in your resume, stories or past answers to support an answer: yours to give.` }) : null,
       marked.length ? h('div', { id: 'jump-suggested', class: 'jumps' }, h('span', { class: 'jl', textContent: 'Check:' }),
-        marked.map((it) => h('button', { class: 'jump', title: `Show on the form: ${it.question}`, textContent: short(it.question), onclick: () => reveal(it) }))) : null,
+        marked.map((it) => h('button', { class: 'jump', title: `Show on the form: ${short(it.question)}`, textContent: JW.chipLabel(it.question), onclick: () => reveal(it) }))) : null,
       h('div', { class: 'hint', textContent: 'Fill puts in every sure answer at once. jobwatch never presses Submit or Save and Continue: you do.' }),
     ].filter(Boolean)); // replaceChildren would write a null as the text "null"
   }
@@ -979,7 +981,7 @@
     busy = false;
     if (scanId !== tabId) return; // the person moved on while it was reading; idle() already said so
     if (!r.ok) return failed(r.error);
-    const { queue, ask } = await draftQueue(r.items, scanId, fresh);
+    const { queue, ask, pay } = await draftQueue(r.items, scanId, fresh);
     if (scanId !== tabId) return;
     state = r;
     state.res = { build: null };
@@ -987,6 +989,7 @@
     state.run = null;
     render();
     settleResume();
+    if (pay && pay.length) await placePay(pay);
     if (queue.length) autoDraft(queue);
   }
 
@@ -1018,15 +1021,27 @@
     writtenAt = `written:${id}:${url.split('#')[0]}`;
     written = (await chrome.storage.session.get(writtenAt))[writtenAt] || {};
     for (const it of items.filter((x) => x.suggested)) {
+      if (it.key === 'salary') { Object.assign(it, { source: 'pay', onPage: true, value: it.current, result: { ok: true } }); continue; }
       const had = written[it.question];
       Object.assign(it, { source: 'draft', tier: 'drafted', onPage: true, value: (had && had.value) || it.current, fact: (had && had.fact) || '', why: ON_PAGE, result: { ok: true } });
     }
     const can = items.filter((it) => JW.autoDraftable(it, features.includes('draft-choices')));
-    if (!can.length) return { queue: [] };
+    const pay = items.filter(payToPlace);
+    if (!can.length && !pay.length) return { queue: [] };
     const choice = (await chrome.storage.local.get('autoDraft')).autoDraft;
     const here = (await chrome.storage.session.get(askedAt()))[askedAt()];
-    if (choice === true || (choice === undefined && (here === 'yes' || (drafts && drafts.local)))) return { queue: lineUp(can, fresh) };
-    return { queue: [], ask: choice === undefined && here !== 'no' ? can : null };
+    if (choice === true || (choice === undefined && (here === 'yes' || (drafts && drafts.local)))) return { queue: lineUp(can, fresh), pay };
+    return { queue: [], ask: choice === undefined && here !== 'no' && can.length ? can : null };
+  }
+
+  // The pay figure (plain rules in jobwatch, no model) goes in with the suggestions, marked, its reason in the popover
+  const payToPlace = (it) => it.source === 'pay' && it.value && !it.filled && !it.onPage && !it.skipped && !it.accepted;
+  async function placePay(items) {
+    for (const item of items.filter(payToPlace)) {
+      await place(item);
+      redraw(item);
+    }
+    count();
   }
 
   /** Which of these to draft now. A draft kept from before goes back in with no second call to the model; what the
@@ -1050,13 +1065,14 @@
     if (!state || (state.run && !state.run.end)) return;
     const queue = lineUp(state.items.filter((it) => JW.autoDraftable(it, features.includes('draft-choices')) && !it.drafting), false);
     render();
-    autoDraft(queue);
+    placePay(state.items).then(() => autoDraft(queue));
   }
 
   /** Put a draft into the form, marked there for the person to check. Never over an answer already on the page. */
   async function place(item, replace) {
-    const r = await send({ type: 'fill', tabId, items: [{ id: item.id, kind: item.kind, value: item.value, source: 'draft',
-      suggest: { fact: item.fact || '', essay: item.kind === 'textarea', replace: !!replace } }] });
+    const pay = item.source === 'pay'; // its page reason never names the floor (jobwatch/paysuggest.py)
+    const r = await send({ type: 'fill', tabId, items: [{ id: item.id, kind: item.kind, value: item.value, source: pay ? 'pay' : 'draft',
+      suggest: pay ? { why: item.payWhy || '' } : { fact: item.fact || '', essay: item.kind === 'textarea', replace: !!replace } }] });
     const got = r.ok ? r.results[0] : { ok: false, error: r.error };
     item.result = got || null;
     item.onPage = !!(got && got.ok);

@@ -251,10 +251,13 @@ def test_each_tag_sits_by_its_own_field_when_fields_are_packed_tight_and_a_sugge
     for i, (tag, box) in enumerate(zip(tags, boxes, strict=True)):
         # level with its own field, beside it: inside that field's rows, clear of every field (and its label or choices)
         assert box["top"] <= tag["top"] and tag["bottom"] <= box["bottom"] and tag["left"] >= box["right"] and tag["style"] == "none", (i, tag, box)
-    page.set_viewport_size({"width": 430, "height": 700})  # no room beside: inside its own field's bottom-right corner
+    # no room beside: compact (its words only; buttons and the why on hover) in its own field's bottom-right corner,
+    # with room to spare for a wider font (CI's Linux fonts run about 5% wider)
+    page.set_viewport_size({"width": 430, "height": 700})
     page.wait_for_timeout(100)
     for tag, box in zip(page.evaluate(TAGS), boxes, strict=True):
         assert box["top"] <= tag["top"] and tag["bottom"] <= box["bottom"] and box["left"] <= tag["left"] and tag["right"] <= box["right"], (tag, box)
+        assert tag["compact"] and (tag["bottom"] - tag["top"]) * 1.4 < box["bottom"] - box["top"], (tag, box)
     # a field narrower than the tag's one line: the tag wraps to fit inside it
     page.evaluate("() => { document.querySelectorAll('fieldset, textarea').forEach((e) => { e.style.width = '220px'; e.style.height = '110px'; }); dispatchEvent(new Event('resize')); }")
     page.wait_for_timeout(100)

@@ -263,7 +263,7 @@ async function analyze(tabId) {
   const ctx = await api(`/ext/context?${new URLSearchParams({ url, company: info.company, title: info.title })}`, { settings });
   const details = ctx.applicant || {};
   const resume = ctx.resume;
-  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], jobCountry: (ctx.job && ctx.job.country) || '' });
+  const items = JW.buildPlan(fields, details, ctx.answers || [], { resume: resume && resume.name, resumeHeld: !!(resume && resume.auto_draft), workHistory: ctx.work_history || [], jobCountry: (ctx.job && ctx.job.country) || '', pay: ctx.pay || null });
   items.forEach((it, i) => { it.frameId = fields[i].frameId; });
   await chrome.storage.session.set({ [ctxKey(tabId)]: { job: ctx.job, resume: resume || null, url, info } });
   return {

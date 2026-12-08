@@ -132,16 +132,17 @@ def drafting_done(panel) -> bool:
 
 
 def suggestions(out_dir: Path, headless: bool = True, playwright=None, extension: Path | None = None,
-                tag: str = "after") -> list[Path]:
+                tag: str = "after", text_size: str = "default") -> list[Path]:
     """The review of a made-up form with suggested answers turned on: the panel (light and dark) and the form, full
     page. Before that, the panel's first-time question, when the extension asks one. `extension` is another copy of
-    the extension (an older checkout, for a before and after); `tag` names the files."""
+    the extension (an older checkout, for a before and after); `tag` names the files; `text_size` is Settings > Text
+    size (default, large, larger)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     if playwright is None:
         from playwright.sync_api import sync_playwright
 
         with sync_playwright() as pw:
-            return suggestions(out_dir, headless, pw, extension, tag)
+            return suggestions(out_dir, headless, pw, extension, tag, text_size)
     written: list[Path] = []
     with harness.demo_stack(playwright, headless, ext_source=extension) as stack:
         url = stack.url(*SUGGEST_FORM)
@@ -150,6 +151,7 @@ def suggestions(out_dir: Path, headless: bool = True, playwright=None, extension
         form.goto(url)
         panel = harness.side_panel(stack, url)
         panel.set_viewport_size({"width": NARROW, "height": HEIGHT})
+        panel.evaluate("(size) => chrome.storage.local.set({ textSize: size })", text_size)
         panel.click("#scan")
         panel.wait_for_selector(".row", state="attached", timeout=20000)
         panel.wait_for_timeout(700)
@@ -181,9 +183,12 @@ def main(argv=None) -> int:
     parser.add_argument("--only", choices=["suggested"], help="only this state: the review with suggested answers")
     parser.add_argument("--extension", type=Path, help="with --only: another copy of the extension (an older checkout)")
     parser.add_argument("--tag", default="after", help="with --only: the files' name prefix (before, after)")
+    parser.add_argument("--text-size", default="default", choices=["default", "large", "larger"],
+                        help="with --only: Settings > Text size")
     args = parser.parse_args(argv)
     if args.only == "suggested":
-        paths = suggestions(args.out, not args.headed, extension=args.extension, tag=args.tag)
+        paths = suggestions(args.out, not args.headed, extension=args.extension, tag=args.tag,
+                            text_size=args.text_size)
     else:
         paths = capture(args.out, headless=not args.headed)
     for path in paths:

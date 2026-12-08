@@ -183,8 +183,8 @@ console.log(JSON.stringify(rows.map(r => [r.id, r.source, r.value, r.checked])))
         ["1", "details", "Jordan", True],
         ["2", "details", "Rivera", False],                      # the page already has it: left alone
         ["3", "details", "Boulder, CO", False],                 # a guess from the field's name
-        ["4", "past", "Small teams.", False],                   # another company's question: offered, unticked
-        ["5", "past", "I rolled back.", True],                  # the same question: ticked
+        ["4", "none", "", False],                               # an earlier essay: shown to start from, never put in
+        ["5", "none", "", False],                               # even for the same question
         ["6", "details", "Decline to answer", True],
         ["7", "none", "", False],                               # no option says "No": not found, not forced
         ["8", "resume", "resume.pdf", True],
@@ -196,9 +196,8 @@ console.log(JSON.stringify(rows.map(r => [r.id, r.source, r.value, r.checked])))
     tiers = run_js(tmp_path, f"""
 const rows = JW.buildPlan({json.dumps(fields)}, {json.dumps(details)}, {json.dumps(answers)}, {{ resume: 'resume.pdf' }});
 console.log(JSON.stringify(rows.map(r => [r.tier, r.why || '', !!r.resumeField])));""")
-    assert [t[0] for t in tiers] == ["ready", "left", "check", "check", "ready", "ready", "need", "ready", "need", "need", "check"]
+    assert [t[0] for t in tiers] == ["ready", "left", "check", "need", "need", "ready", "need", "ready", "need", "need", "check"]
     assert tiers[2][1] == "A guess from the field's name: check it's the right box."
-    assert tiers[3][1].startswith('From your answer to "Why do you want to work at Globex?"') and "alike" in tiers[3][1]
     assert tiers[10][1] == "Pay: check the number before it goes in."
     assert [t[2] for t in tiers][7:9] == [True, False]  # the resume upload, not the cover letter's
 
@@ -754,3 +753,65 @@ const not = {json.dumps(fine)}.map(([q, h]) => JW.asksOwnWords(q, h));
 const [item] = JW.buildPlan([{{ id: 'f1', kind: 'textarea', question: 'What would you build first?', help: {json.dumps(asks[1][1])} }}], {{}}, []);
 console.log(JSON.stringify({{ own, not, item: item.ownWords, drafted: JW.autoDraftable(item, true) }}));""")
     assert got == {"own": [True] * 4, "not": [False, False], "item": True, "drafted": False}
+
+
+@needs_node
+def test_check_chips_say_a_few_words_and_text_size_falls_back_to_default(tmp_path):
+    got = run_js(tmp_path, """console.log(JSON.stringify([
+  JW.chipLabel('Why do you want to work at Initech?'), JW.chipLabel('Please describe a time you handled an outage.'),
+  JW.chipLabel('Pronouns (optional)'), JW.chipLabel(''),
+  JW.textScale('larger'), JW.textScale('huge'), JW.textScale(undefined)]));""")
+    assert got == ["Why do you want…", "Describe a time you…", "Pronouns", "(no label)", 1.3, 1, 1]
+
+
+@needs_node
+def test_the_pay_figure_goes_only_where_it_fits_never_for_pay_you_have_or_a_rate_or_another_currency(tmp_path):
+    pay = {"value": 170000, "why": "The posting's range is $150K to $190K, so I chose the midpoint, $170K.", "panel": "p"}
+    fields = [{"id": "1", "kind": "text", "type": "number", "question": "Desired salary"},
+              {"id": "2", "kind": "select", "question": "Expected compensation",
+               "options": ["Select...", "Under $150,000", "$150,000 - $175,000", "$175K-$195K", "$195K+"]},
+              {"id": "3", "kind": "radio", "question": "Salary expectations", "options": ["$100-140k", "$195k or more"]},
+              {"id": "4", "kind": "text", "question": "Current salary"},
+              {"id": "5", "kind": "text", "question": "Desired hourly rate (compensation)"},
+              {"id": "6", "kind": "text", "question": "Expected salary in EUR"},
+              {"id": "7", "kind": "text", "question": "Desired salary", "filled": True, "current": "165000"}]
+    got = run_js(tmp_path, f"""
+const rows = JW.buildPlan({json.dumps(fields)}, {{ salary: '999000' }}, [], {{ pay: {json.dumps(pay)} }});
+console.log(JSON.stringify(rows.map(r => [r.source, r.value, r.checked, r.tier, r.payWhy || '', r.note ? 'note' : ''])));""")
+    w = pay["why"]
+    assert got == [["pay", "170000", False, "check", w, ""],             # digits only
+                   ["pay", "$150,000 - $175,000", False, "check", w, ""],  # the band holding it
+                   ["none", "", False, "need", "", "note"],             # no band holds it: yours to pick
+                   ["none", "", False, "need", "", "note"],             # the pay you have: never
+                   ["none", "", False, "need", "", "note"],             # a rate: never converted
+                   ["none", "", False, "need", "", "note"],             # another currency: never converted
+                   ["pay", "170000", False, "left", w, ""]]             # already answered: left as it is
+
+
+@needs_node
+def test_an_earlier_essay_is_never_ticked_or_filled_but_a_short_fact_still_is(tmp_path):
+    """Live use 12/8: a long answer written for another employer was pre-ticked and Fill pasted it in."""
+    long = " ".join(["I like owning what I build and seeing it run."] * 4)
+    fields = [{"id": "a", "kind": "text", "question": "Why this team?"},
+              {"id": "b", "kind": "textarea", "question": "Notice period"},
+              {"id": "c", "kind": "text", "question": "Notice period"}]
+    past = [{"question": "Why this team?", "answer": long, "company": "Globex", "title": "Platform Engineer"},
+            {"question": "Notice period", "answer": "Two weeks", "company": "Globex"}]
+    got = run_js(tmp_path, f"""
+const rows = JW.buildPlan({json.dumps(fields)}, {{}}, {json.dumps(past)}, {{}});
+console.log(JSON.stringify(rows.map(r => [r.value, r.checked, r.tier, r.earlier ? r.earlier.company : ''])));""")
+    assert got == [["", False, "need", "Globex"],      # over 25 words: support for a draft only
+                   ["", False, "need", "Globex"],      # any box for writing: the same
+                   ["Two weeks", True, "ready", ""]]   # a short fact is reused as before
+
+
+@needs_node
+def test_eligible_to_work_in_the_country_you_apply_in_is_never_yes_from_us_details_for_a_job_abroad(tmp_path):
+    """Live use 12/8: a remote job in France showed Yes for "Are you eligible to work in the country you are
+    applying?" (optional) to someone authorized for the US only."""
+    q = "Are you eligible to work in the country you are applying?"
+    got = run_js(tmp_path, f"""const d = {{ ...{json.dumps(FORM_DETAILS)}, work_authorized: 'yes' }};
+const past = [{{ question: {json.dumps(q)}, answer: 'Yes', company: 'Initech', applied_at: '2026-11-02' }}];
+const f = [{{ id: 'f1', kind: 'radio', question: {json.dumps(q)}, options: ['Yes', 'No'] }}];
+console.log(JSON.stringify(['France', '', 'United States'].map((c) => {{ const [it] = JW.buildPlan(f, d, past, {{ jobCountry: c }}); return [it.value, it.checked]; }})));""")
+    assert got == [["", False], ["", False], ["Yes", True]]

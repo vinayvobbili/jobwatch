@@ -112,7 +112,9 @@ to related questions from its own records, never pay, work authorization, self-i
 ones, and sends that prompt to the model you set in jobwatch; if you turn on **Draft written answers
 automatically** in the extension's Settings, off by default, or answer **Yes, always** or **Just this form** when the
 panel first asks, each empty essay, one-line or choice question, with its choices, is sent this way as the form is
-read, without a press; never a self-identification, work authorization, sponsorship, pay or consent choice; when
+read, without a press; never a self-identification, work authorization, sponsorship, pay or consent choice (a
+desired-pay box instead gets a figure jobwatch works out on your computer from the posting's range and your target,
+with no model call; your floor never goes on the page); when
 jobwatch's model runs on your computer, so nothing leaves it, this happens without asking. Each answer jobwatch
 drafts is put into that empty field on the form and marked there for you to check; it is not submitted), and, when you press the form's Submit (or its
 Next or Continue, on a form in steps), every question the form has answered, with the answer as it stood (your

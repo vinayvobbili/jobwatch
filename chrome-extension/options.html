@@ -12,21 +12,21 @@
       :root[data-width="full"] main { max-width: none; }
       h1 { font-size: 22px; margin: 0 0 4px; }
       h2 { font-size: 15px; margin: 0 0 4px; }
-      .lead, .hint { color: var(--muted); font-size: 13px; }
+      .lead, .hint { color: var(--muted); font-size: 14px; }
       .card {
         background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 16px;
         box-shadow: 0 10px 28px -18px rgba(70, 60, 190, .35); animation: rise .4s both;
       }
       @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
       .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; margin-top: 12px; }
-      label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 3px; }
+      label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 3px; }
       input, select {
         width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
         color: var(--text); font: inherit;
       }
       input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
       .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
-      #result { margin-left: 4px; font-size: 13px; }
+      #result { margin-left: 4px; font-size: 14px; }
       #result.ok { color: var(--good); } #result.bad { color: var(--bad); }
       .top { display: flex; align-items: flex-start; gap: 12px; }
       .top > div { flex: none; }
@@ -77,7 +77,9 @@
         <p class="hint">
           Off, a draft is written only when you press "Draft with jobwatch". On, when the form is read, jobwatch suggests
           every answer it can, one at a time: essays, and choices or short facts your resume or stories show (with the
-          line behind each). Self-identification, work authorization, sponsorship, pay and consents are never drafted.
+          line behind each). Self-identification, work authorization, sponsorship, pay and consents are never drafted by
+          the model; a desired-pay box gets a figure from plain rules (the posting's range against your target), with the
+          reason on hover.
           Each draft sends the question, the posting, your resume, your stories and up to three of your earlier answers to
           related questions (never pay, work authorization, self-identification, consent or background ones) to jobwatch,
           which asks the model you set there (it may be a cloud model). A suggestion goes into an empty field on the form,
@@ -111,11 +113,15 @@
 
       <section class="card" id="appearance">
         <h2>Appearance</h2>
-        <p class="hint">The side panel and this page follow your computer's light or dark setting unless you pick one here.</p>
+        <p class="hint">The side panel and this page follow your computer's light or dark setting unless you pick one here. Text size applies to the side panel, this page and the tags jobwatch puts on a form.</p>
         <div class="grid">
           <div>
             <label for="theme">Theme</label>
             <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+          </div>
+          <div>
+            <label for="text-size">Text size</label>
+            <select id="text-size"><option value="default">Default</option><option value="large">Large</option><option value="larger">Larger</option></select>
           </div>
         </div>
       </section>

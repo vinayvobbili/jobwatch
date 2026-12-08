@@ -61,7 +61,8 @@ icon also shows a check mark). Each field of the form is a row:
 | Badge | Meaning |
 |---|---|
 | Your details | From the applicant details in jobwatch. Sure when the match is certain, except salary, which you check. |
-| Past answer | From an earlier application. Sure only when the old question reads almost the same. |
+| Past answer | From an earlier application. Sure only when the old question reads almost the same. An essay is shown to start from, never filled. |
+| Pay suggestion | A desired-pay figure from plain rules: the posting's range against your target, never converted, never your current pay. You check it. |
 | Draft | Written by jobwatch on your request. Always waits for you to check it. |
 | Resume | The file jobwatch has for this job. |
 | Not found | Nothing to fill. Type an answer, or press Draft. |

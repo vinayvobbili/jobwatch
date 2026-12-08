@@ -46,6 +46,10 @@ COUNTRY_CASES = [
     ("Are you eligible to work in the United States of America?", "", "United States"),
     ("Are you eligible to work in New Mexico?", "", ""),
     ("Do you need us to sponsor your visa?", "Canada", "Canada"),
+    # "the country you are applying": the job's, so unanswered for a job abroad or one whose country isn't known
+    ("Are you eligible to work in the country you are applying?", "United States", "France"),
+    ("Are you eligible to work in the country you are applying?", "United States", ""),
+    ("Are you eligible to work in the country you are applying?", "United States", "United States"),
 ]
 
 
@@ -57,8 +61,8 @@ def test_which_country_is_read_as_the_extension_does(tmp_path):
     assert table == legalanswers.COUNTRIES
     assert[[legalanswers.countries_in(q), legalanswers.elsewhere(q, own, job)] for q, own, job in COUNTRY_CASES] == js
     assert [names for names, _ in js] == [["canada"], ["united states"], ["united kingdom", "european union"], [], [],
-                                          ["united states"], ["united states"], []]
-    assert [bool(why) for _, why in js] == [True, False, True, True, False, False, True, False]
+                                          ["united states"], ["united states"], [], [], [], []]
+    assert [bool(why) for _, why in js] == [True, False, True, True, False, False, True, False, True, True, False]
 
 
 def test_an_answer_about_another_country_is_never_judged_right(tmp_path):

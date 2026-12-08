@@ -113,6 +113,12 @@ What jobwatch knows for the application on that page.
   that job's own place (the role's `location:`, else the place after the company in `org:`, else `""`); a month the
   profile doesn't give is `""`. `[]` when there is no profile. A form's split Month / Year date is filled from these,
   never from `answers`.
+- `pay` is the figure to suggest for a desired-pay question (jobwatch/paysuggest.py, plain rules, no model call):
+  `{"value": 170000, "why": "The posting's range is $150K to $190K, so I chose the midpoint, $170K, which is within
+  your target.", "panel": "..."}`. `value` is `null` when there's nothing to suggest (an hourly or monthly posting,
+  another currency, a job abroad without dollar figures, a range under the floor, no range and no target) and
+  `panel` says why. `why` goes on the form, in the suggestion's popover; `panel` only in the side panel, and only it
+  may mention the floor. A salary set in the applicant's details wins.
 
 ### `GET /ext/resume?url=<the page's address>&company=&title=`
 

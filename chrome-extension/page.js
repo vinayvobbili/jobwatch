@@ -865,24 +865,51 @@
     return box || els[0];
   }
 
-  // max-content: one line where it fits; given a max-width (a narrow field), its parts wrap inside it
-  const MARK_CSS = `:host{all:initial}.tag{position:absolute;z-index:2147483646;display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;
-width:max-content;box-sizing:border-box;font:600 11px/1.2 system-ui,-apple-system,sans-serif;color:#fff;
+  // max-content: one line where it fits. Compact (no room beside the field): only its words, in the field's corner;
+  // its buttons and the why open on hover or focus. --s is the text size chosen in Settings (1, 1.15 or 1.3).
+  const MARK_CSS = `:host{all:initial}.tag{--s:1;position:absolute;z-index:2147483646;display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;
+width:max-content;box-sizing:border-box;font:600 calc(12px*var(--s))/1.25 system-ui,-apple-system,sans-serif;color:#fff;
 background:linear-gradient(135deg,#7c5cff,#ff5ca8);padding:3px 4px 3px 8px;border-radius:12px;box-shadow:0 2px 8px rgba(60,30,120,.35);
-pointer-events:auto}button{all:unset;cursor:pointer;font:600 11px/1 system-ui,-apple-system,sans-serif;color:#3b2a7a;background:#fff;
-white-space:nowrap;border-radius:999px;padding:3px 7px}button:hover{background:#f1ecff}button:focus-visible{outline:2px solid #fff;outline-offset:1px}`;
+pointer-events:auto;outline:none}.acts{display:flex;flex-wrap:wrap;gap:4px}.tag.compact .acts{display:none}
+.tag.compact:hover .acts,.tag.compact:focus-within .acts{display:flex}
+button{all:unset;cursor:pointer;font:600 calc(12px*var(--s))/1 system-ui,-apple-system,sans-serif;color:#3b2a7a;background:#fff;
+white-space:nowrap;border-radius:999px;padding:3px 8px}button:hover{background:#f1ecff}button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.pop{display:none;position:absolute;top:calc(100% + 6px);right:0;width:max-content;max-width:min(360px,90vw);white-space:normal;
+background:#fff;color:#1f1640;font:500 calc(13.5px*var(--s))/1.45 system-ui,-apple-system,sans-serif;padding:8px 11px;border-radius:10px;
+border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag:hover .pop,.tag:focus-within .pop{display:block}`;
+
+  // Settings > Appearance > Text size, for the tags too
+  const SCALE = { default: 1, large: 1.15, larger: 1.3 };
+  let scale = 1;
+  const rescale = (size) => {
+    scale = SCALE[size] || 1;
+    for (const m of marks.values()) m.tag.style.setProperty('--s', String(scale));
+    placeAll();
+  };
+  try {
+    const storage = alive() && globalThis.chrome.storage;
+    if (storage) {
+      storage.local.get('textSize').then((s) => rescale(s.textSize), () => {});
+      storage.onChanged.addListener((c, area) => { if (area === 'local' && c.textSize) rescale(c.textSize.newValue); });
+    }
+  } catch { /* not in the extension (a test page): the default size */ }
 
   function placeTag(m) {
     const r = m.target.getBoundingClientRect();
     const tag = m.tag; // not the shadow root's first child: that is its <style>
     tag.style.display = r.width || r.height ? 'flex' : 'none';
     // Beside the field, level with its top, so it can only be read as that field's (never straddling the gap to the
-    // one above or below); with no room on the right, inside the field's own bottom-right corner, wrapped to fit it.
+    // one above or below); with no room on the right, compact in the field's own bottom-right corner.
     tag.style.maxWidth = '';
+    tag.classList.remove('compact');
     const room = document.documentElement.clientWidth - r.right - 8;
     const beside = room >= tag.offsetWidth + 4;
-    if (!beside) tag.style.maxWidth = `${Math.max(40, r.width - 8)}px`;
-    tag.style.top = `${Math.max(0, (beside ? r.top : r.bottom - tag.offsetHeight - 4) + window.scrollY)}px`;
+    if (!beside) {
+      tag.classList.add('compact');
+      tag.style.maxWidth = `${Math.max(40, r.width - 8)}px`;
+    }
+    const top = beside ? r.top : Math.max(r.top + 2, r.bottom - tag.offsetHeight - 4);
+    tag.style.top = `${Math.max(0, top + window.scrollY)}px`;
     tag.style.left = `${Math.max(0, (beside ? r.right + 8 : r.right - tag.offsetWidth - 4) + window.scrollX)}px`;
   }
 
@@ -940,16 +967,25 @@ white-space:nowrap;border-radius:999px;padding:3px 7px}button:hover{background:#
     const tag = document.createElement('div');
     tag.className = 'tag';
     tag.setAttribute('role', 'note');
+    tag.tabIndex = 0; // the keyboard opens its buttons and the why, as the pointer does
+    tag.style.setProperty('--s', String(scale));
     const words = document.createElement('span');
     words.textContent = 'jobwatch suggested: check';
-    tag.title = info && info.fact ? `Based on: ${info.fact}` : 'Drafted by jobwatch from your resume and stories: read it before you submit.';
+    // the why, in a popover inside this closed root (not a title: slow to show, and tiny)
+    const pop = document.createElement('div');
+    pop.className = 'pop';
+    pop.setAttribute('role', 'tooltip');
+    pop.textContent = (info && info.why) || (info && info.fact ? `Based on: ${info.fact}` : 'Drafted by jobwatch from your resume and stories: read it before you submit.');
     const style = document.createElement('style');
     style.textContent = MARK_CSS;
     // a drawn radio, a Yes/No pair or a dropdown can't be emptied again: change the pick on the page instead
     const undoable = ['text', 'textarea', 'checkbox', 'checkboxes', 'select'].includes(kind) || (kind === 'radio' && !reg.els.some(drawnAs));
-    tag.append(...[words, btn('Looks right', 'Keep this answer and take the mark off', () => unmark(m.id, 'confirmed')),
+    const acts = document.createElement('span');
+    acts.className = 'acts';
+    acts.append(...[btn('Looks right', 'Keep this answer and take the mark off', () => unmark(m.id, 'confirmed')),
       undoable ? btn('Undo', 'Empty the field again', () => undo(m.id, reg, kind)) : null,
       info && info.essay ? btn('Draft again', 'Ask jobwatch for another draft', () => tell({ type: 'suggestion', id: m.id, how: 'redraft' })) : null].filter(Boolean));
+    tag.append(words, acts, pop);
     root.append(style, tag);
     document.body.append(host);
     // the person's own change (not a click into the box to read it; a Yes/No button has only its click)
@@ -960,6 +996,7 @@ white-space:nowrap;border-radius:999px;padding:3px 7px}button:hover{background:#
     m.host = host;
     m.root = root;
     m.tag = tag;
+    m.pop = pop;
     m.off =() => { for (const n of on) for (const t of types) n.removeEventListener(t, edited, true); };
     target.style.outline = '2px dashed #7c5cff';
     target.style.outlineOffset = '2px';
@@ -1285,7 +1322,7 @@ white-space:nowrap;border-radius:999px;padding:3px 7px}button:hover{background:#
   // press of one of its buttons. The roots are closed, so nothing else can see inside them.
   const tags = () => [...marks.values()].map((m) => {
     const r = m.tag.getBoundingClientRect();
-    return { id: m.id, top: r.top, bottom: r.bottom, left: r.left, right: r.right, title: m.tag.title,
+    return { id: m.id, top: r.top, bottom: r.bottom, left: r.left, right: r.right, why: m.pop.textContent, compact: m.tag.classList.contains('compact'),
       buttons: [...m.tag.querySelectorAll('button')].map((b) => b.textContent), style: getComputedStyle(m.root.querySelector('style')).display };
   });
   const pressTag = (label, nth = 0) => {

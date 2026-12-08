@@ -30,6 +30,13 @@ chrome.storage.local.get('theme').then(({ theme: kept }) => {
 }, () => {});
 theme.addEventListener('change', () => chrome.storage.local.set({ theme: globalThis.JW.themeChoice(theme.value) }));
 
+// Text size, for the side panel, this page (look.js) and the tags on a form (page.js)
+const textSize = document.getElementById('text-size');
+chrome.storage.local.get('textSize').then(({ textSize: kept }) => {
+  textSize.value = kept in globalThis.JW.TEXT_SIZES ? kept : 'default';
+}, () => {});
+textSize.addEventListener('change', () => chrome.storage.local.set({ textSize: textSize.value }));
+
 // Drafting written answers by itself: off until ticked here (the side panel reads it)
 const autoDraft = document.getElementById('auto-draft');
 chrome.storage.local.get('autoDraft').then((s) => { autoDraft.checked = s.autoDraft === true; }, () => {});

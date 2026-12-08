@@ -118,7 +118,14 @@ def elsewhere(question, own, job_country="") -> str:
         return f"it asks about {_names(other)}, and your settings answer only for {_names([mine])}" if other else ""
     if mine and job and job != mine:
         return f"this job is in {_names([job])}, and your settings answer only for {_names([mine])}"
+    if mine and not job and RELATIVE_COUNTRY.search(normalize(question)):
+        return "it asks about this job's country, and jobwatch doesn't know which country this job is in"
     return ""
+
+
+# "the country you are applying in", "this country": the job's country, whichever that is
+RELATIVE_COUNTRY = re.compile(r"\b(the|this|that) (country|countries|location|region)\b|"
+                              r"\bcountry (of|for|where|in which|you re applying|you are applying)\b")
 
 
 def job_country(job) -> str:
