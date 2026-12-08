@@ -1,12 +1,16 @@
 # Chrome Web Store Listing: jobwatch: Application Filler
 
-> Last Updated: 2026-12-05
+> Last Updated: 2026-12-07
 
 Live: https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi
 (item ID `abackmpdpfflgiaccgfkababjplgolfi`; **published: 0.13.0**, the listing updated 2026-11-26)
 
-**Nothing is in review.** Every version after 0.13.0 is built but not submitted. **Prepared to submit next: 0.15.0**
-(`dist/jobwatch-extension-0.15.1.zip`, to build with `tools/package.py`: 0.14.4 plus "What's new (0.15.0)", Read posting
+**0.15.1 is in review. Prepared to submit after it: 0.15.2** (`dist/jobwatch-extension-0.15.2.zip`, from branch
+`ext-0.15.2`: 0.15.1 plus the two security fixes in "What's new (0.15.2)"; privacy policy has one sentence more, "only
+into fields you can see"). **Not submitted: the developer approves that.**
+
+History of the earlier builds: 0.15.0
+(`dist/jobwatch-extension-0.15.1.zip`, built with `tools/package.py`: 0.14.4 plus "What's new (0.15.0)", Read posting
 reading only a tab jobwatch opened; it replaces 0.14.4, 0.14.3, 0.14.2, 0.14.1 and 0.14.0, which should not be
 submitted). 0.14.4 was 0.14.3 plus "What's new (0.14.4)", Pip the mascot as the icon and in the panel. 0.14.3 was 0.14.2 plus "What's new
 (0.14.3)", Read posting keeping the pay and posted age a LinkedIn job page shows above the description.
@@ -23,7 +27,7 @@ spinner with the seconds on the panel's busy buttons, 0.13.6's removed postings 
 can't be found is an answer, not a stop for the day) and the stop's list of pages with why each had no posting, on jobwatch's
 page too, and 0.13.7's quiet end for the scripts a reload or update leaves on open pages and the pay an Indeed page shows only
 in its header: no new permission, no new host, no new content script). **Not submitted: the developer approves that.** Its
-paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.15.1" below (with "What's new (0.15.0)" and "(0.14.4)"), and
+paste blocks (the full set, which includes 0.13.0's) are in "Paste blocks for 0.15.2" below (with "What's new (0.15.0)" and "(0.14.4)"), and
 the developer's manual-test checklists in "Manual test checklist for 0.14.4", "Manual test checklist for 0.13.7", "Manual test checklist for 0.13.6", "Manual test
 checklist for 0.13.5" (MyGreenhouse) and "Manual test checklist for 0.13.4".
 
@@ -145,7 +149,10 @@ lead card with the Apply / Messages / Jobs tiles, (b) the LinkedIn conversation 
 card with Pages to read, Note jobs while I browse and the seen-while-browsing badge, (d) the dark theme. All data is made
 up (Jordan Rivera, Initech, Dana Whitfield).
 
-## Paste blocks for 0.15.1
+## Paste blocks for 0.15.2
+
+0.15.2 changes no dashboard text block or image: it is 0.15.1 plus two security fixes ("What's new (0.15.2)"), with no
+new permission, host permission, content script or data type. The privacy policy has one sentence more.
 
 0.15.0 changes no dashboard text block or image: it is 0.14.4 plus one fix ("What's new (0.15.0)"), with no new
 permission, host permission, content script or data type. It makes the existing words true: a job page is read only
@@ -252,6 +259,10 @@ Times the pause between two automatic reads of a job posting (a random 2 to 3 mi
 ### Justification: idle
 
 Tells the extension whether the user is at the computer, so automatic reading of a posting waits while the user is active on a LinkedIn or Indeed tab and only runs when they are away or on another site. It reads nothing about the user other than "active, idle or locked", and keeps nothing. Used only when the user has turned on Read postings automatically.
+
+### What's new (0.15.2)
+
+Security fix: a field you can't see on a page (off the page, see-through, clipped or shut away, a dot, an upload box with nothing of it showing, or in a frame its page hides) is never read, filled or kept as your answer, and one moved out of sight after the form was read is left empty. A Submit the page presses by itself, or its own thank-you after it, keeps and records nothing: only your own press of Submit or Enter counts. No new permission, host permission, content script or data type.
 
 ### What's new (0.15.1)
 
@@ -639,6 +650,7 @@ The extension fills job application forms from the jobwatch app, which runs on t
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 0.15.2 | 2026-12-07 (prepared) | Upload: `dist/jobwatch-extension-0.15.2.zip`, after 0.15.1. Security fix (`page.js`, `background.js`, `logic.js`): hidden fields, frames and uploads are never read, filled or kept; a Submit counts only after the user's own press or Enter. **No new permission, host permission or content script.** | Ready to submit (not submitted) |
 | 0.14.4 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.4.zip`, replacing 0.14.3. Pip, jobwatch's mascot: new toolbar and store icons (`tools/make_icons.py`), the page's own drawing copied into `pip.js` and `pip.css` (`tools/make_pip.py`) for the panel and options page, new store images. `/ext/ping`'s `mascot` (from the user's own jobwatch) hides it, kept in `chrome.storage.local`. Importing the jobs seen while browsing now shows a spinner with the seconds. **No new permission, host permission or content script.** | Ready to submit (not submitted) |
 | 0.14.3 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.3.zip`, replacing 0.14.2. `read-posting.js` reads the pay chip and posted age a LinkedIn job page shows above its description (`topCard`) and sends them as `pay` and `posted` on `/ext/posting` (`background.js`, `auto-reader.js`); an older jobwatch ignores them. **No new permission, host permission or content script.** | Ready to submit (not submitted) |
 | 0.14.2 | 2026-12-04 (prepared) | Upload: `dist/jobwatch-extension-0.14.2.zip`, replacing 0.14.1. `page.js` reads radio buttons and checkboxes drawn as `role="radio"` boxes around an input hidden from screen readers, and radio groups with no input; `readLegal` (`logic.js`) answers a work authorization or sponsorship question only on a plain wording; a submit keeps every answered field but the voluntary ones, across a form's steps, with the resume and cover letter attached (`background.js`, `page.js`); the panel lists required and legal questions left blank and shows what was recorded. Needs a jobwatch that takes `files` on `/ext/submitted` for the files (an older one records as before). **No new permission, host permission or content script.** | Ready to submit (not submitted) |

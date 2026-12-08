@@ -99,7 +99,9 @@ other button.
 **What it receives, and writes into the form:** from your own jobwatch, your applicant details (name, email, phone,
 address, links, work authorization, and the voluntary self-identification answers you have set there), your answers to
 earlier applications, and the job's resume file. It writes the ones you tick into the form you are looking at, and
-nothing else; the form's own site receives them only when you press its Submit button.
+nothing else, and only into fields you can see: never one the page hides (off the page, see-through, clipped, a dot, or
+in a hidden frame). The site's own scripts can read a field as soon as it is filled, as they can what you type; the form
+is sent only when you press its Submit button.
 
 **What it never reads:** password, passcode and one-time-code fields, security answers, social security, national ID,
 passport and driver's license numbers, and bank account and payment card numbers, told by the field's type, autocomplete or label. Their values are not read, sent,

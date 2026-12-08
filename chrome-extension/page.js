@@ -93,6 +93,115 @@
     return s.visibility !== 'hidden' && s.display !== 'none';
   }
 
+  // --- what the person can't see --------------------------------------------------------------------------------
+  // A page can ask where nobody sees (off the page, see-through, clipped or shut away, a dot, a see-through frame) and
+  // read what goes in. Such a field is never read, filled or kept as the person's answer.
+
+  const SMALLEST = 4; // px: a box narrower or shorter than this shows nothing to read or type in
+
+  /** A clip or clip-path that leaves nothing of the box: rect(0 0 0 0), inset(50%), circle(0). */
+  function clippedAway(s) {
+    const rect = /^rect\(([^)]*)\)/.exec(s.clip || '');
+    if (rect) {
+      const [top, right, bottom, left] = rect[1].split(/[\s,]+/).map((v) => (v === 'auto' ? NaN : parseFloat(v)));
+      if (right - left < SMALLEST || bottom - top < SMALLEST) return true;
+    }
+    return /^inset\(\s*(5\d|[6-9]\d|100)%|^(circle|ellipse)\(\s*0(px|%)?[\s)]/.test(s.clipPath || '');
+  }
+
+  /** Whether a box is kept from the person's eyes: too small, off the page where no scrolling reaches (above, to the
+   * left, or past the right edge), see-through, or clipped to nothing by its own clip or a box around it. */
+  function concealed(box) {
+    if (!box || !box.isConnected) return true;
+    const r = box.getBoundingClientRect();
+    if (r.width < SMALLEST || r.height < SMALLEST) return true;
+    const x = r.left + window.scrollX, y = r.top + window.scrollY;
+    if (x + r.width <= 0 || y + r.height <= 0 || x >= document.documentElement.clientWidth) return true;
+    const seen = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    for (let n = box; n && n.nodeType === 1; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (Number(s.opacity) < 0.1 || /opacity\(\s*0*(\.0\d*)?%?\s*\)/.test(s.filter || '') || clippedAway(s)) return true;
+      if (n !== box && /hidden|clip/.test(`${s.overflowX} ${s.overflowY}`)) {
+        const b = n.getBoundingClientRect();
+        Object.assign(seen, { left: Math.max(seen.left, b.left), top: Math.max(seen.top, b.top), right: Math.min(seen.right, b.right), bottom: Math.min(seen.bottom, b.bottom) });
+        if (seen.right - seen.left < SMALLEST || seen.bottom - seen.top < SMALLEST) return true;
+      }
+    }
+    return false;
+  }
+
+  const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+  /** Whether the person can see a field: the box itself; for a choice, its label or the box the page draws it as (a
+   * page hides the real input under its drawing); for a dropdown, its control; for a see-through select, the page's own
+   * box laid under it (beside it in the same parent, overlapping it). */
+  function inSight(el) {
+    if (!concealed(el)) return true;
+    const type = (el.type || '').toLowerCase();
+    if (type === 'radio' || type === 'checkbox') return [drawnAs(el), ...(el.labels || []), el.closest('label')].some((b) => b && !concealed(b));
+    if (el.getAttribute('role') === 'combobox') return !concealed(comboControl(el));
+    if (el.tagName === 'SELECT' && el.parentElement) {
+      const r = el.getBoundingClientRect();
+      return [...el.parentElement.children].some((n) => n !== el && !concealed(n) && overlaps(n.getBoundingClientRect(), r));
+    }
+    return false;
+  }
+
+  /** Whether the person can see an upload box: a file input is nearly always hidden under the page's own button or drop
+   * zone, so the box that holds it alone (a few levels up, before one that holds another field) or its label must show. */
+  function fileInSight(el) {
+    for (let box = el, i = 0; box && box !== document.body && i < 4; i++, box = box.parentElement) {
+      if (i && [...box.querySelectorAll('input, select, textarea')].some((n) => n !== el && n.type !== 'hidden')) break;
+      if (visible(box) && !concealed(box)) return true;
+    }
+    return [...(el.labels || [])].some((l) => visible(l) && !concealed(l));
+  }
+
+  // Which frame is which: a frame's document can't tell whether its parent shows it (an iframe see-through, a dot or off
+  // the page looks plain from inside), so each copy of this script tells its parent's copy a key of its own, and the
+  // parent says, by that key, whether the frame element it came from is in sight (background.js reads both: JW.unseenFrames).
+  // The message names nothing; the parent knows the frame by the window it came from, which a page can't fake.
+  const frameKey = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  const kids = new Map(); // key -> the frame element its message came from
+  const HELLO = 'fh', ASK = 'fh?';
+
+  function tellParent() {
+    if (window.parent !== window) window.parent.postMessage({ k: HELLO, n: frameKey }, '*');
+  }
+
+  function askKids() {
+    for (const f of document.querySelectorAll('iframe, frame')) {
+      try { f.contentWindow.postMessage({ k: ASK }, '*'); } catch { /* gone */ }
+    }
+  }
+
+  function onFrameMessage(e) {
+    const d = e.data;
+    if (!d || typeof d !== 'object') return;
+    if (d.k === ASK && e.source === window.parent) return tellParent();
+    if (d.k !== HELLO || typeof d.n !== 'string') return;
+    const el = [...document.querySelectorAll('iframe, frame')].find((f) => f.contentWindow === e.source);
+    if (!el) return;
+    const had = kids.get(d.n);
+    kids.set(d.n, had && had !== el ? null : el); // one key from two frames (a page replaying it): neither is trusted
+  }
+
+  /** This frame's key, and each frame in it by its key: { key, frames: [{ key, hidden }] }. A frame that hasn't told
+   * its key yet is asked again, for a moment. */
+  async function framesHere() {
+    const count = () => document.querySelectorAll('iframe, frame').length;
+    if (kids.size < count()) {
+      askKids();
+      await waitFor(() => kids.size >= count(), 300);
+    }
+    return { key: frameKey, top: window.parent === window,
+      frames: [...kids].map(([key, el]) => ({ key, hidden: !el || !el.isConnected || !visible(el) || concealed(el) })) };
+  }
+
+  window.addEventListener('message', onFrameMessage);
+  tellParent();
+  askKids();
+
   const CONTROLS = 'input, select, textarea, button, [role="listbox"], [role="combobox"]';
 
   /**
@@ -388,7 +497,7 @@
       if (tag === 'INPUT' && ['hidden', 'submit', 'button', 'image', 'reset', 'search', 'range', 'color'].includes(type)) continue;
       if (el.disabled || /captcha|honeypot/i.test(`${el.name} ${el.id} ${el.className}`)) continue;
       const combo = el.getAttribute('role') === 'combobox';
-      if (type !== 'file' && !onScreen(el)) continue;
+      if (type === 'file' ? !fileInSight(el) : !onScreen(el) || !inSight(el)) continue;
       if (tag === 'INPUT' && el.readOnly && !combo && !sent) continue;
       if (!combo && type !== 'file' && comboStandIn(el)) continue;
       if (type !== 'file' && secretControl(el, type)) continue;
@@ -412,7 +521,7 @@
       }
 
       if (type === 'radio' || type === 'checkbox') {
-        const same = el.name ? [...document.querySelectorAll(`input[type="${type}"]`)].filter((n) => n.name === el.name && onScreen(n)) : [el];
+        const same = el.name ? [...document.querySelectorAll(`input[type="${type}"]`)].filter((n) => n.name === el.name && onScreen(n) && inSight(n)) : [el];
         same.forEach((n) => seen.add(n));
         if (type === 'checkbox' && same.length === 1) {
           add({ ...base, kind: 'checkbox', question: optionLabel(el) || questionOf(el), options: [], filled: false, current: el.checked ? 'Yes' : '' }, { els: [el] });
@@ -448,7 +557,7 @@
     // a radio group drawn with no input at all (role="radio" boxes): its choices are pressed like buttons
     for (const g of document.querySelectorAll('[role="radiogroup"]')) {
       if (g.querySelector('input[type="radio"]')) continue;
-      const radios = [...g.querySelectorAll('[role="radio"]')].filter(visible);
+      const radios = [...g.querySelectorAll('[role="radio"]')].filter((n) => visible(n) && !concealed(n));
       if (radios.length < 2 || radios.some((n) => n.tagName === 'BUTTON' && n.type === 'submit' && n.form)) continue;
       radios.forEach((n) => done.add(n.parentElement));
       const on = radios.find((n) => n.getAttribute('aria-checked') === 'true');
@@ -461,7 +570,7 @@
       if (!p || done.has(p)) continue;
       const btns = [...p.children].filter((n) => n.tagName === 'BUTTON');
       const texts = btns.map((n) => JW.normalize(n.textContent));
-      if (btns.length !== 2 || !(texts.includes('yes') && texts.includes('no')) || btns.some((n) => n.type === 'submit')) continue;
+      if (btns.length !== 2 || !(texts.includes('yes') && texts.includes('no')) || btns.some((n) => n.type === 'submit') || btns.some(concealed)) continue;
       done.add(p);
       const on = btns.find((n) => n.getAttribute('aria-pressed') === 'true' || /active|selected|checked/i.test(n.className));
       add({ kind: 'buttons', type: '', autocomplete: '', hint: '', required: markedRequired(btns[0]), question: nearby(btns[0]) || groupQuestion(btns[0]),
@@ -487,7 +596,7 @@
     for (const f of fields) f.weak = !f.question;
     for (const f of fields) f.question = f.question || clean(registry.get(f.id).els[0].getAttribute('placeholder') || f.hint);
     if (fields.length) trackForm();
-    return { info: info(), fields, frame: location.href };
+    return { info: info(), fields, frame: location.href, ...(await framesHere()) };
   }
 
   // --- filling -------------------------------------------------------------------------------
@@ -624,6 +733,8 @@
     if (!reg) return { id: item.id, ok: false, error: 'The page changed; scan again' };
     const els = reg.els;
     const value = String(item.value == null ? '' : item.value);
+    // read in sight, then moved out of it (or its frame hidden) before Fill: nothing goes where the person can't see
+    if (!item.clear && !(item.kind === 'file' ? fileInSight(els[0]) : els.some(inSight))) return { id: item.id, ok: false, error: "Out of sight on the page: jobwatch fills only what you can see" };
     try {
       if (item.kind === 'file' && item.clear) {
         els[0].value = '';
@@ -653,6 +764,7 @@
         const i = JW.optionIndex(value, els.map(label));
         if (i < 0) return { id: item.id, ok: false, error: 'No matching option' };
         const el = els[i];
+        if (item.kind === 'buttons' ? concealed(el) : !inSight(el)) return { id: item.id, ok: false, error: "Out of sight on the page: jobwatch fills only what you can see" };
         if (item.kind === 'buttons') press(el);
         else if (!el.checked) el.click();
         await wait(60); // a page that redraws the choice itself may put the old one back
@@ -853,14 +965,31 @@
     return el.type === 'submit' && !/\b(next|continue|back|previous|upload|add|attach|save)\b/i.test(label);
   }
 
+  // Only the person's own press counts: a page can click its Submit from a script, or send its form (a submit event
+  // the browser fires, and so marks trusted), then show a thank-you, to have jobwatch keep answers of its choosing and
+  // record an application nobody sent. A submit counts only right after the person pressed Enter in that form, or
+  // pressed one of its buttons that isn't a choice (a Yes/No pair).
+  let pressed = { at: 0, el: null }; // the person's last Enter or button press
+
   function onClick(e) {
-    const b = e.target.closest && e.target.closest('button, input[type="submit"], [role="button"]');
+    if (!e.isTrusted) return;
+    const b = e.target.closest && e.target.closest('button, input[type="submit"], input[type="image"], [role="button"]');
     if (!b) return;
+    if (![...registry.values()].some((reg) => reg.els.includes(b))) pressed = { at: Date.now(), el: b };
     if (isSubmitControl(b)) capture();
     else if (/\b(next|continue)\b/i.test(b.value || b.textContent)) keepStep();
   }
 
-  const LISTENERS = [['submit', capture], ['click', onClick], ['change', onAttach], ['drop', onDrop]];
+  function onKey(e) {
+    if (e.isTrusted && e.key === 'Enter') pressed = { at: Date.now(), el: e.target };
+  }
+
+  function onSubmit(e) {
+    const form = e.target;
+    if (Date.now() - pressed.at < 1000 && form && form.contains && form.contains(pressed.el)) capture();
+  }
+
+  const LISTENERS = [['submit', onSubmit], ['click', onClick], ['keydown', onKey], ['change', onAttach], ['drop', onDrop]];
 
   function watch() {
     if (watching) return;
@@ -873,6 +1002,7 @@
   function standDown() {
     watching = false;
     for (const [type, on] of LISTENERS) document.removeEventListener(type, on, true);
+    window.removeEventListener('message', onFrameMessage);
     attached.clear();
     stopTracking();
   }

@@ -911,6 +911,31 @@
     return scanned > 0 && remaining * 2 < scanned;
   }
 
+  /** The frames of a tab the person can't see (a Set of their ids): one its parent hides, one inside such a frame, and
+   * one no parent owns to (its parent page kept the frames' messages from jobwatch, or a key came from two frames).
+   * `scans`: one per frame read, [{ id, top, key, frames: [{ key, hidden }] }] (page.js framesHere; `top` the tab's own
+   * page, which is always in sight). */
+  function unseenFrames(scans) {
+    const byKey = new Map(scans.filter((s) => s.key).map((s) => [s.key, s]));
+    const parentOf = new Map(), hidden = new Set();
+    for (const s of scans) {
+      for (const f of s.frames || []) {
+        if (parentOf.has(f.key) && parentOf.get(f.key) !== s.key) hidden.add(f.key);
+        parentOf.set(f.key, s.key);
+        if (f.hidden) hidden.add(f.key);
+      }
+    }
+    const out = new Set();
+    for (const s of scans) {
+      const seen = new Set();
+      for (let cur = s; !cur.top; cur = byKey.get(parentOf.get(cur.key))) {
+        if (!cur.key || seen.has(cur.key) || hidden.has(cur.key) || !byKey.has(parentOf.get(cur.key))) { out.add(s.id); break; }
+        seen.add(cur.key);
+      }
+    }
+    return out;
+  }
+
   /** Where "Draft reply" is offered: 'messaging' on LinkedIn's Messaging pages, 'linkedin' on any other LinkedIn page
    * (a conversation can be open in a bubble at the bottom of it), else ''. Only the address is looked at here. */
   function replyMode(url) {
@@ -1073,7 +1098,7 @@
   }
 
   const JW = { holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, threadName, themeChoice, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
-    valueFor, optionIndex, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
+    valueFor, optionIndex, unseenFrames, matchPastAnswer,buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
   root.JW = JW;

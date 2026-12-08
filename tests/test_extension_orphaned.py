@@ -197,8 +197,15 @@ globalThis.location = { href: 'https://careers.initech.example/openings/1', host
 globalThis.document = { title: '', body: { get innerText() { return words; } }, documentElement: { children: [] }, children: [],
   querySelector: () => null, querySelectorAll: () => [],
   addEventListener: (t, f) => on.push([t, f]), removeEventListener: (t, f) => { const i = on.findIndex((x) => x[0] === t && x[1] === f); if (i >= 0) on.splice(i, 1); } };
+globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+globalThis.window.parent = globalThis.window;
 const PAGE = """ + json.dumps(str(EXT / "page.js")) + """;
-const submit = () => { for (const [t, f] of [...on]) if (t === 'submit') f({}); };
+// the person presses Enter in the form's box, which sends it (only a press of theirs counts: page.js onSubmit)
+const box = {}, form = { contains: (n) => n === box };
+const submit = () => {
+  for (const [t, f] of [...on]) if (t === 'keydown') f({ isTrusted: true, key: 'Enter', target: box });
+  for (const [t, f] of [...on]) if (t === 'submit') f({ target: form });
+};
 """
 
 
@@ -220,7 +227,7 @@ globalThis.JWPage.watch();
 submit();
 done({ kept, afterSubmit, replaced, left, listeners: on.length, sent: sent.map((m) => m.type) });""")
     assert got == {"errors": [], "kept": True, "afterSubmit": {"listeners": 0, "sent": 0, "timers": 0}, "replaced": True,
-                   "left": 0, "listeners": 4, "sent": ["captured"]}  # submit, click, a file attached or dropped
+                   "left": 0, "listeners": 5, "sent": ["captured"]}  # submit, click, Enter, a file attached or dropped
 
 
 @needs_node

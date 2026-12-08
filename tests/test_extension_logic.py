@@ -664,6 +664,20 @@ def test_a_job_site_title_names_the_role_and_company(tmp_path):
 
 
 @needs_node
+def test_fields_in_a_frame_the_person_cannot_see_are_left_out(tmp_path):
+    """The security review of 12/7: a frame its parent hides (see-through, a dot, off the page), any frame inside it, and
+    a frame no parent owns to (its page kept jobwatch's messages from it, or replayed its key from another frame)."""
+    scans = [{"id": 0, "top": True, "key": "t", "frames": [{"key": "a", "hidden": False}, {"key": "b", "hidden": True},
+                                                            {"key": "r", "hidden": False}]},
+             {"id": 1, "key": "a", "frames": [{"key": "a1", "hidden": False}]}, {"id": 2, "key": "a1", "frames": []},
+             {"id": 3, "key": "b", "frames": [{"key": "b1", "hidden": False}]}, {"id": 4, "key": "b1", "frames": []},
+             {"id": 5, "key": "lost", "frames": []}, {"id": 6, "key": "r", "frames": []},
+             {"id": 7, "key": "x", "frames": [{"key": "r", "hidden": False}]}]
+    got = run_js(tmp_path, f"console.log(JSON.stringify([...JW.unseenFrames({json.dumps(scans)})].sort()));")
+    assert got == [3, 4, 5, 6, 7]
+
+
+@needs_node
 def test_the_theme_choice_defaults_to_the_system(tmp_path):
     got = run_js(tmp_path, "console.log(JSON.stringify(['light', 'dark', 'system', 'purple', '', null, undefined].map(JW.themeChoice)));")
     assert got == ["light", "dark", "system", "system", "system", "system", "system"]

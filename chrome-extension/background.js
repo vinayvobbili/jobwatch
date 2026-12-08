@@ -249,8 +249,9 @@ async function analyze(tabId) {
   const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => (globalThis.JWPage ? globalThis.JWPage.scan() : null) });
   const fields = [];
   let info = { company: '', title: '' };
+  const unseen = JW.unseenFrames(results.map((r) => ({ id: r.frameId, top: r.frameId === 0, key: r.result && r.result.key, frames: (r.result && r.result.frames) || [] })));
   for (const r of results) {
-    if (!r.result || !r.result.fields.length) continue;
+    if (!r.result || !r.result.fields.length || unseen.has(r.frameId)) continue; // a frame the person can't see
     for (const f of r.result.fields) fields.push({ ...f, id: `${r.frameId}:${f.id}`, frameId: r.frameId });
     info = { company: info.company || r.result.info.company, title: info.title || r.result.info.title };
   }
