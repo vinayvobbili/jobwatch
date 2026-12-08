@@ -1126,6 +1126,8 @@ def test_the_undo_toast_lasts_eight_seconds_and_a_search_finds_a_skipped_person(
     page.clock.install()
     row(page, "Cy Diaz").get_by_role("button", name="Cy Diaz: no preference. Change").press("s")
     sync_api.expect(page.locator("#toastUndo")).to_be_visible()
+    # the toast comes before the redraw: wait for it, or on a slow run it swaps the search box out while we type in it
+    sync_api.expect(page.get_by_role("button", name="Not suggested (1)")).to_be_visible()
     page.clock.run_for(7000)
     sync_api.expect(page.locator("#toastUndo")).to_be_visible()
     page.clock.run_for(1500)
