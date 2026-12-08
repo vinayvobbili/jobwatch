@@ -951,7 +951,8 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag:hover .po
     unmark(id);
     const target = markTarget(reg.els, kind);
     const m = { id, target, els: reg.els, outline: [target.style.outline, target.style.outlineOffset] }; // id: a rescan renumbers it
-    const host = document.createElement('jobwatch-suggested');
+    // a plain div: nothing the page can see (tag name, id, class, attribute, text) names the tool
+    const host = document.createElement('div');
     host.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0;';
     // closed: the page's own scripts (and a session recorder) can't read the tag, whose hover quotes the resume, a story
     // or an earlier answer. The host carries nothing but its position; only this script holds the root.

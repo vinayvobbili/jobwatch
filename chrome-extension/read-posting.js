@@ -338,19 +338,25 @@
   /** Say something to the service worker and don't wait: an answer that never comes is nothing to do anything about. */
   const tell = (message) => { send(message).catch(() => {}); };
 
+  // The banner sits in a closed shadow root on a plain div: the site's own scripts find no id, class or text that names
+  // the tool. Tests read it from this script's world (JWRead.bannerText).
+  let bannerEl = null;
   function banner(text, ok) {
-    let el = document.getElementById('jobwatch-read-banner');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'jobwatch-read-banner';
-      el.setAttribute('role', 'status');
-      el.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:520px;' +
+    if (!bannerEl) {
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;z-index:2147483647';
+      const shadow = host.attachShadow({ mode: 'closed' });
+      bannerEl = document.createElement('div');
+      bannerEl.setAttribute('role', 'status');
+      bannerEl.style.cssText = 'position:fixed;top:12px;left:50vw;transform:translateX(-50%);width:max-content;max-width:520px;' +
         'padding:10px 16px;border-radius:10px;font:600 14px/1.4 system-ui,sans-serif;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.3)';
-      document.documentElement.appendChild(el);
+      shadow.append(bannerEl);
+      document.documentElement.appendChild(host);
     }
-    el.style.background = ok ? '#1f8f5f' : '#b45309';
-    el.textContent = `jobwatch: ${text}`;
+    bannerEl.style.background = ok ? '#1f8f5f' : '#b45309';
+    bannerEl.textContent = `jobwatch: ${text}`;
   }
+  api.bannerText = () => (bannerEl ? bannerEl.textContent : null);
 
   /** A page that says its posting is gone is looked at once more, a moment later, before it is taken at its word (a page
    * still drawing is never called gone): what it says then. Any other page is as it was. */

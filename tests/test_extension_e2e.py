@@ -139,12 +139,12 @@ def tag_info(ext, url: str) -> list[dict]:
     return _in_page_world(ext, url, "tags", [])
 
 
-# What a script of the employer's page (main world) can find of the marks: an open root, the host's attributes, the
-# quoted fact anywhere in the DOM or its attributes, or the tag's words in the page's text.
-MAIN_WORLD_LOOK = """() => { const hosts = [...document.querySelectorAll('jobwatch-suggested')];
-  const attrs = [...document.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value)).join(' ');
-  return { open: hosts.some((h) => !!h.shadowRoot), hostAttrs: [...new Set(hosts.flatMap((h) => [...h.attributes].map((a) => a.name)))],
-    fact: (document.documentElement.outerHTML + attrs).includes('ran the on-call rotation'), text: document.body.innerText.includes('jobwatch suggested') }; }"""
+# What a script of the employer's page (main world) can find of the marks: an open root, the quoted fact anywhere in
+# the DOM or its attributes, or the tool's name in any tag name, attribute, id, class, inline style or text.
+MAIN_WORLD_LOOK = """() => { const all = [...document.querySelectorAll('*')];
+  const attrs = all.flatMap((e) => [...e.attributes].map((a) => `${a.name}=${a.value}`)).join(' ');
+  const seen = [document.documentElement.outerHTML, attrs, all.map((e) => e.tagName).join(' '), document.body.innerText].join(' ');
+  return { open: all.some((e) => !!e.shadowRoot), fact: seen.includes('ran the on-call rotation'), named: /jobwatch/i.test(seen) }; }"""
 
 
 def state(page) -> dict:
@@ -220,7 +220,9 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     panel.wait_for_selector(".badge.draft")
     harness.wait_until(lambda: row(panel, "How did you hear").locator(".will").inner_text() == "Suggested", 15, "the suggestion")
     assert badge(panel, "How did you hear") == "Draft" and tier(panel, "How did you hear") == "drafted"
-    assert page.locator("jobwatch-suggested").count() == 1
+    assert len(tag_info(ext, url)) == 1
+    # after Fill and a marked draft, nothing a page script can read names the tool
+    assert page.evaluate(MAIN_WORLD_LOOK)["named"] is False
     assert stack.server.drafts[0]["question"] == "How did you hear about this job?"
     assert stack.server.drafts[0]["url"] == url
 
@@ -417,12 +419,12 @@ def test_suggestions_go_into_the_form_marked_once_turned_on(stack, ext, panels):
         harness.wait_until(lambda: page.is_checked("#way0"), 15, "the radio pick in the form")
         assert page.is_checked("#ops1") and not page.is_checked("#ops0")  # a choice the resume shows, with its fact
         harness.wait_until(lambda: not panel.locator("#suggest-progress").count(), 15, "the drafting to end")
-        assert page.locator("jobwatch-suggested").count() == 3 and not ask.count()
+        assert len(tag_info(ext, url)) == 3 and not ask.count()
         assert "3 suggested to check" in panel.inner_text("#summary-line") and panel.locator("#jump-suggested .jump").count() == 3
         assert "Based on: ran the on-call rotation" in row(panel, "Which have you run").inner_text()
         # the page's own scripts see none of it: the roots are closed, and nothing in the page's DOM quotes the fact
         seen = page.evaluate(MAIN_WORLD_LOOK)
-        assert seen == {"open": False, "hostAttrs": ["style"], "fact": False, "text": False}, seen
+        assert seen == {"open": False, "fact": False, "named": False}, seen
         assert any("ran the on-call rotation" in t["why"] for t in tag_info(ext, url))  # it is there, in page.js's world
         asked =[d["question"] for d in stack.server.drafts]
         assert not [q for q in asked if "authorized" in q or "sponsorship" in q or q == "Gender"]
@@ -433,7 +435,7 @@ def test_suggestions_go_into_the_form_marked_once_turned_on(stack, ext, panels):
         harness.wait_until(lambda: not page.is_checked("#ops1"), 15, "the undo")
         harness.wait_until(lambda: tier(panel, "Which have you run") == "need", 15, "the row to need you")
         assert press_tag(ext, url, "Looks right")
-        assert page.locator("jobwatch-suggested").count() == 0 and page.is_checked("#way0")
+        assert len(tag_info(ext, url)) == 0 and page.is_checked("#way0")
         assert page.evaluate("window.__submits") == 0
         # a rescan keeps what the person wrote and the undo: nothing is drafted twice or put back
         panel.click("#rescan")
@@ -455,7 +457,7 @@ def test_a_model_on_this_mac_suggests_without_asking_and_a_failure_shows_inline(
         assert not panel.locator("#suggest-ask").count()  # nothing leaves the Mac: no question
         assert "Couldn't suggest answers: the model is not running" in panel.inner_text("#suggest-failed")
         assert "Not suggested: the model is not running" in row(panel, "Why Initech").inner_text()
-        assert page.input_value("#why") == "" and page.locator("jobwatch-suggested").count() == 0
+        assert page.input_value("#why") == "" and len(tag_info(ext, url)) == 0
     finally:
         stack.server.drafts_at = {"label": "Claude", "local": False}
         page.close()
@@ -502,6 +504,8 @@ def test_the_pay_figure_goes_in_marked_with_its_reason_and_the_floor_stays_in_th
         assert PAY_WHY in [t["why"] for t in tag_info(ext, url)]
         assert not any("140" in t["why"] or "floor" in t["why"] for t in tag_info(ext, url))
         html = page.evaluate("() => document.documentElement.outerHTML")
+        # (no check for the tool's name here: this page is on 127.0.0.1, where jobwatch's own page bridge runs by design;
+        # the Greenhouse test checks it on an employer's address)
         assert "within your target" not in html and "$140K" not in html
     finally:
         stack.server.pay = None

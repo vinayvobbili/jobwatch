@@ -183,7 +183,7 @@ def test_the_content_script_reads_nothing_unless_the_read_posting_button_opened_
         return f"""const sent = [];
 globalThis.chrome = {{ runtime: {{ id: 'x', sendMessage: async (m) => {{ sent.push(m); return {{ ok: true, said: 'saved' }}; }} }} }};
 globalThis.location = {{ href: {json.dumps(location_href)}, hash: {json.dumps(hash_)}, pathname: '/jobs/view/4000000001/', search: '' }};
-const banner = {{ style: {{}}, setAttribute() {{}} }};
+const banner = {{ style: {{}}, setAttribute() {{}}, attachShadow() {{ return {{ append() {{}} }}; }} }};
 globalThis.document = {{ body: {{ innerText: {json.dumps(LINKEDIN_PAGE)} }}, querySelector: () => null, getElementById: () => null,
   createElement: () => banner, documentElement: {{ appendChild() {{}} }} }};
 globalThis.history = {{ replaceState(a, b, url) {{ globalThis.location.href = url; }} }};
@@ -217,7 +217,7 @@ globalThis.chrome = {{ runtime: {{ id: 'x', sendMessage: async (m) => {{
   if (a === 'throw') throw new Error('Extension context invalidated');
   return a; }} }} }};
 globalThis.location = {{ href: {json.dumps(LI)}, hash: '#jobwatch-read', pathname: '/jobs/view/4000000001/', search: '' }};
-const banner = {{ style: {{}}, setAttribute() {{}} }};
+const banner = {{ style: {{}}, setAttribute() {{}}, attachShadow() {{ return {{ append() {{}} }}; }} }};
 globalThis.document = {{ body: {{ innerText: {json.dumps(page_text)} }}, querySelector: () => null, getElementById: () => null,
   createElement: () => banner, documentElement: {{ appendChild() {{}} }} }};
 globalThis.history = {{ replaceState() {{}} }};
@@ -444,7 +444,7 @@ def test_a_closed_notice_that_the_page_draws_a_moment_late_is_still_reported(tmp
     got = run_js(tmp_path, f"""const sent = [];
 globalThis.chrome = {{ runtime: {{ id: 'x', sendMessage: async (m) => {{ sent.push(m); return {{ ok: true, said: 'saved' }}; }} }} }};
 globalThis.location = {{ href: {json.dumps(LI)}, hash: '#jobwatch-read', pathname: '/jobs/view/4000000001/', search: '' }};
-const banner = {{ style: {{}}, setAttribute() {{}} }};
+const banner = {{ style: {{}}, setAttribute() {{}}, attachShadow() {{ return {{ append() {{}} }}; }} }};
 const doc = {{ body: {{ innerText: {json.dumps(late)} }}, querySelector: () => null, getElementById: () => null,
   createElement: () => banner, documentElement: {{ appendChild() {{}} }} }};
 globalThis.document = doc;
@@ -518,7 +518,7 @@ def recheck_script_case(tmp_path, page_text: str, hash_: str = "#jobwatch-rechec
 const answers = {json.dumps(answers or {})};
 globalThis.chrome = {{ runtime: {{ id: 'x', sendMessage: async (m) => {{ sent.push(m); return answers[m.type] || {{ ok: true }}; }} }} }};
 globalThis.location = {{ href: {json.dumps(RECHECK.replace("#jobwatch-recheck", hash_))}, hash: {json.dumps(hash_)}, pathname: '/jobs/view/4000000001/', search: '' }};
-const banner = {{ style: {{}}, setAttribute() {{}} }};
+const banner = {{ style: {{}}, setAttribute() {{}}, attachShadow() {{ return {{ append() {{}} }}; }} }};
 globalThis.document = {{ body: {{ innerText: {json.dumps(page_text)} }}, querySelector: () => null, getElementById: () => null,
   createElement: () => banner, documentElement: {{ appendChild() {{}} }} }};
 globalThis.history = {{ replaceState() {{}} }};

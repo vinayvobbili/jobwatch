@@ -49,7 +49,7 @@ def job_page(text: str, hash_: str) -> str:
     """The globals of a LinkedIn job page whose address ends in `hash_`; `looks` counts the reads of its text."""
     return f"""let looks = 0, words = {json.dumps(text)};
 globalThis.location = {{ href: 'https://www.linkedin.com/jobs/view/4000000001/{hash_}', hash: {json.dumps(hash_)}, pathname: '/jobs/view/4000000001/', search: '' }};
-const banner = {{ style: {{}}, setAttribute() {{}} }};
+const banner = {{ style: {{}}, setAttribute() {{}}, attachShadow() {{ return {{ append() {{}} }}; }} }};
 globalThis.document = {{ body: {{ get innerText() {{ looks += 1; return words; }} }}, querySelector: () => null, getElementById: () => null,
   createElement: () => banner, documentElement: {{ appendChild() {{}} }} }};
 globalThis.history = {{ replaceState() {{}} }};

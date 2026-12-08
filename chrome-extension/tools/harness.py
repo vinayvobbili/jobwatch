@@ -209,6 +209,23 @@ def tab_id_for(ext_page, url: str) -> int:
         "async (url) => (await chrome.tabs.query({})).find((t) => t.url && t.url.startsWith(url)).id", url)
 
 
+def shadow_text(page) -> str:
+    """All the text a page shows, closed shadow roots included (the extension's tags and banner live in those, where
+    the page's own scripts and Playwright's selectors can't reach): read through the DevTools protocol."""
+    cdp = page.context.new_cdp_session(page)
+    try:
+        root = cdp.send("DOM.getDocument", {"depth": -1, "pierce": True})["root"]
+    finally:
+        cdp.detach()
+    out, stack = [], [root]
+    while stack:
+        node = stack.pop()
+        if node.get("nodeType") == 3:
+            out.append(node.get("nodeValue", ""))
+        stack.extend(reversed([*node.get("children", []), *node.get("shadowRoots", [])]))
+    return " ".join(out)
+
+
 def open_panel(ext_page, tab_id: int) -> dict:
     """The first message the side panel's "Fill this application" button sends."""
     return ext_page.evaluate("(tabId) => chrome.runtime.sendMessage({type: 'open', tabId})", tab_id)

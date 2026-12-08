@@ -222,12 +222,12 @@ def test_a_suggestion_never_goes_over_what_the_person_typed_and_its_mark_goes_on
     kept = suggest(page, rows["Why Umbrella?"], "A drafted answer.")
     assert not kept["ok"] and kept["kept"] and page.input_value("#why") == "My own words."
     assert suggest(page, rows["Tell us about a hard problem you solved."], "A drafted story.")["ok"]
-    assert page.input_value("#story") == "A drafted story." and page.locator("jobwatch-suggested").count() == 1
+    assert page.input_value("#story") == "A drafted story." and len(page.evaluate(TAGS)) == 1
     assert page.evaluate("() => JWPage.suggested()") == [rows["Tell us about a hard problem you solved."]["id"]]
     assert page.locator("#story").evaluate("(el) => el.style.outlineStyle") == "dashed"
     page.locator("#story").press("End")
     page.keyboard.type(" Edited.")  # the person's own edit: the mark goes, the text stays theirs
-    assert page.locator("jobwatch-suggested").count() == 0 and page.locator("#story").evaluate("(el) => el.style.outlineStyle") in ("", "none")
+    assert len(page.evaluate(TAGS)) == 0 and page.locator("#story").evaluate("(el) => el.style.outlineStyle") in ("", "none")
     assert page.input_value("#story") == "A drafted story. Edited." and page.evaluate("window.__submits") == 0
     assert {"type": "suggestion", "id": rows["Tell us about a hard problem you solved."]["id"], "how": "edited"} in page.evaluate("window.__told")
 

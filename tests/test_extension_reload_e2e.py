@@ -85,10 +85,10 @@ def test_a_reload_leaves_no_error_behind_and_the_new_instance_works(stack):
     ext.close()
     recheck.goto(drawing + "#jobwatch-recheck")
     read.goto(drawing + "#jobwatch-read")
-    read.wait_for_selector("#jobwatch-read-banner")
+    harness.wait_until(lambda: "jobwatch:" in harness.shadow_text(read), 15, "the banner")
 
     reload_extension(stack)
-    read.wait_for_function("() => document.getElementById('jobwatch-read-banner').textContent.includes('was reloaded')")
+    harness.wait_until(lambda: "was reloaded" in harness.shadow_text(read), 15, "the banner to say so")
     submit_with_an_answer(form, "Two weeks.")  # heard only by the copy left behind
     form.wait_for_timeout(1500)
     assert errors == []
