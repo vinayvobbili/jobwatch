@@ -442,3 +442,23 @@ def test_a_trick_sends_nothing_and_saves_nothing(opened):
     burst(page, 8)
     page.wait_for_timeout(500)
     assert sent == [] and page.evaluate(stored) == kept
+
+
+def test_pip_takes_turns_with_a_prop_and_a_click_plays_with_it(opened):
+    page = opened(reduced_motion="no-preference")
+    pose = page.evaluate("""() => {
+      remember('pip.turn.waiting', '1');                   // the next visit's turn: the first pose with a prop
+      pipTurns.clear();
+      const b = pipButton('waiting', 120);
+      b.id = 'propped';
+      document.querySelector('main').prepend(b);
+      return [b.firstElementChild.dataset.mood, b.firstElementChild.dataset.anchor];
+    }""")
+    assert pose == ["watering", "waiting"]
+    page.eval_on_selector("#propped", "b => { pipTricks.at = -Infinity; pipTricks.last = null; b.click(); }")
+    expect(page.locator("#propped")).to_have_attribute("data-trick", "play")
+    expect(page.locator("#propped svg.mascot[data-play]")).to_have_count(1)
+    assert line(page) in page.evaluate("PIP_MOODS.watering.lines")
+    page.eval_on_selector("#propped", "b => { pipTricks.at = -Infinity; b.click(); }")  # then a trick, not the prop
+    assert act(page, "#propped") not in (None, "play")
+    expect(page.locator("#propped svg.mascot[data-play]")).to_have_count(0)
