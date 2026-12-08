@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed (browser extension): **the "jobwatch suggested: check" tag no longer covers the answer.** It sits beside the
+  field or on its border, clear of the text and of other questions, and shrinks to "check" where space is tight.
 - Changed (browser extension): **the form review says your next step**: a big "Fill N answers" button on the top card
   with a "Next:" line, which after filling names the page's own button (Save and Continue, Next, Submit).
 - Fixed (browser extension): **on Workday, a team after a dash in the job title is no longer taken for the company**.
