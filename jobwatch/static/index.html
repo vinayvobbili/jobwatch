@@ -3641,6 +3641,8 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
   transition: transform .15s ease, box-shadow .15s ease; }
 .today-acts > button.btn.brief-play { --act-ico: #a7f3d0; --act-fill: linear-gradient(120deg, #0f766e, #0369a1);
   --act-glow: rgba(3, 105, 161, .85); }
+.today-acts > button.btn.add-job { --act-ico: #fff7ed; --act-fill: linear-gradient(120deg, #c2410c, #be185d);
+  --act-glow: rgba(190, 24, 93, .8); }
 .today-acts > button.btn:hover:not(:disabled) { color: #fff; transform: translateY(-2px); box-shadow: var(--gloss-edge), var(--gloss-glow-hover); }
 .today-acts > button.btn .ico { color: var(--act-ico); fill: var(--act-ico); filter: drop-shadow(0 0 4px var(--act-ico)); }
 .today-acts > button.btn::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 1; transform: none;
@@ -9829,10 +9831,13 @@ function triageButton() {
       "step. Nothing is applied or sent." }, icon("zap", 13), "Quick triage");
 }
 // Today's two buttons, side by side at the status row's right end. Until the list is in there is nothing to triage.
-function todayActs(ready = true) {
+function todayActs(ready = true, addJob = null) {
   const triage = triageButton();
   triage.disabled = !ready;
-  return h("div", { class: "today-acts" }, briefButton(), triage);
+  const add = h("button", { class: "btn add-job", type: "button", disabled: !ready, onclick: addJob,
+    title: "Found a job somewhere else? Add it with a link, or the company and the title, and it goes on your queue." },
+    icon("plus", 13), "Add a job");
+  return h("div", { class: "today-acts" }, add, briefButton(), triage);
 }
 // What Pip says after a call: [mood, line], from how many are decided (`done`) of `total`. Lines stay short.
 function triageSay(event, done, total) {
@@ -12783,6 +12788,8 @@ const dayCount = n => `${n} day${n === 1 ? "" : "s"}`;
 // "Worth it": the Comps tab's weighted score (career, pay, fit, company health); a card's score box shows it under
 // must-haves once it has come (the list's extra part), whatever the order.
 // A card whose bottom line says skip it comes after all the others, whatever it would be worth.
+// The same for Best fit: the order stays as it was, and the skip-it cards move to the end (a stable sort).
+function skipLast(jobs) { return [...jobs.filter(j => j.verdict?.call !== "skip"), ...jobs.filter(j => j.verdict?.call === "skip")]; }
 function byWorth(a, b) { return (a.verdict?.call === "skip") - (b.verdict?.call === "skip") || (b.worth?.score ?? -1) - (a.worth?.score ?? -1); }
 // A part with nothing to go on shows "?", not its neutral 50, so an unknown doesn't read as middling.
 const partText = ([k, p]) => p.known === false ? `${k}: not found, default ${p.score} assumed (${p.input})` : `${k} ${p.score} (${p.input})`;
@@ -13016,6 +13023,7 @@ async function renderToday() {
 }
 
 function drawTodayPage(d, state) {
+  const addArea = h("div", {});  // the Add a job form, opened from the button beside Play brief
   let hidden = state.hidden, extraObj = state.extra, extraFailed = false;  // extraObj: the rest of each job's data, once it has come
   // (until it has, a card holds the places of its pay and advice: extraPending, see jobCard)
   const merge = ({ extraPending, ...j }) => extraObj ? (extraObj[j.key] ? { ...j, ...extraObj[j.key] } : j)
@@ -13169,6 +13177,7 @@ function drawTodayPage(d, state) {
     if (v.sort === "pay") jobs = [...jobs].sort((a, b) => (payTop(b) ?? -1) - (payTop(a) ?? -1));
     if (v.sort === "worth") jobs = [...jobs].sort(byWorth);
     jobs = scoredFirst(cluesFirst(focusFirst(jobs, v), v), v);
+    if (v.sort === "fit") jobs = skipLast(jobs);
     // a must-have you'd answer No to: after the rest in any sort, and never among the picks
     jobs = [...jobs.filter(j => !j.knockout?.out), ...jobs.filter(j => j.knockout?.out)];
     const leftOut = jobs.filter(j => j.knockout?.out).length;
@@ -13246,7 +13255,7 @@ function drawTodayPage(d, state) {
         ? panel("Roles", roles) : null,
       panel("Companies", companies),
       toWatchPanel(),
-    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, listSwitch(() => drawToday({ keepStaying: true })), todayActs()), briefBox(), hiddenNote, list, pager]));
+    ], [state.note, h("div", { class: "status-row" }, paceLine(h("div", { class: "pace" }), d.pace, p => { pace = p; sayPip(); }), autoReadChip(), checked, scoring, staleScores, showing, listSwitch(() => drawToday({ keepStaying: true })), todayActs(true, () => fill(addArea, addForm(null)))), addArea, briefBox(), hiddenNote, list, pager]));
   drawToday({ keepStaying: true });
   if (d.checked) watchChecked(d.checked, checked, c => {
     checks = c; arrived = c.running ? 0 : newSince(d.checked, c); sayPip();

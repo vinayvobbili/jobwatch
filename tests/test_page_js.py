@@ -46,6 +46,18 @@ console.log(JSON.stringify([job("a", 75, "skip"), job("b", 40, "queue"), job("c"
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_best_fit_puts_a_skip_verdict_last_and_keeps_the_order(tmp_path):
+    js = tmp_path / "skiplast.js"
+    js.write_text(page_function("skipLast") + """
+const job = (id, call) => ({ id, verdict: { call } });
+console.log(JSON.stringify(skipLast([job("a", "skip"), job("b", "queue"), job("c", "skip"), job("d", "stretch")]).map(j => j.id)));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == ["b", "d", "a", "c"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_today_words_a_stopped_backup(tmp_path):
     js = tmp_path / "late.js"
     js.write_text(page_function("backupLate") + """
