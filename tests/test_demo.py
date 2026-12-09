@@ -93,6 +93,23 @@ def test_seed_more_adds_the_tutorials_records_and_leaves_the_plain_demo_alone(tm
         plain.close()
 
 
+def test_the_demos_best_fit_card_never_says_skip_it(tmp_path):
+    """Initech's platform role leads Today in the videos: its bottom line must not read "Skip it"."""
+    from jobwatch import advice
+    from jobwatch.score import resume_id
+    from jobwatch.watch import Entry
+    cfg = config.load(load("seed").seed(tmp_path / "more", more=True))
+    store = Store(cfg.state)
+    try:
+        key = "ashby:initech:c1"
+        job, record = store.find(key)
+        entry = Entry(job, record, 0, [], fit=store.score(key, resume_id(cfg.resume)))
+        history = advice.History(store)
+        assert advice.verdict(entry, history, advice.advise(cfg, entry, history))["call"] != "skip"
+    finally:
+        store.close()
+
+
 def test_prep_menu_demo_has_a_menu_for_umbrella_and_a_single_sheet_for_initech(tmp_path):
     cfg = config.load(load("prep_menu").build(tmp_path / "menu"))
     assert sorted(p.name for p in cfg.prep.sheets.glob("umbrella-*.html")) == ["umbrella-first.html",

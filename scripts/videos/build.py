@@ -88,9 +88,25 @@ def record(video: Video, work: Path, dry: bool, broken: list[str] | None = None,
     return clips
 
 
+def keep_old(where: Path, name: str) -> list[Path]:
+    """The last render's files (video, poster, 1440p copy, captions) renamed to NAME.old.mp4 and the like, never over
+    an older .old: .old-2, .old-3. Returns the new names."""
+    kept = []
+    for old in (where / f"{name}{tail}" for tail in (".mp4", "_poster.jpg", "-youtube.mp4", ".vtt")):
+        if not old.is_file():
+            continue
+        n, target = 1, old.with_suffix(f".old{old.suffix}")
+        while target.exists():
+            n += 1
+            target = old.with_suffix(f".old-{n}{old.suffix}")
+        kept.append(old.rename(target))
+    return kept
+
+
 def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, youtube: bool) -> Path:
     """The reel: title card, problem, tagline, the clips with their narration, and the title card again."""
     where = work / video.name
+    keep_old(where, video.name)
     tts = MLXKokoroTTS(voice="af_heart", phonetic=PHONETIC)
     options = {}
     if music:

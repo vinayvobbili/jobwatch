@@ -253,20 +253,19 @@ GLOBEX_ROWS = [
         ("apis", "Designing APIs", "must_have", "met", ["APIs"]),
         ("customer", "Customer-facing engineering experience", "must_have", "not_met", []),
         ("deploy", "On-premise deployment for enterprise customers", "nice_to_have", "partial", ["deployment"]))]
-# Initech's platform role with a long, tiered gap list (gaptier.py): what the card's Gaps row shows folded to three
-# bullets and "+N more", hard ones first. (id, requirement, verdict, tier, what covers a soft gap)
+# Initech's platform role with a tiered gap list (gaptier.py): what the card's Gaps row shows folded to three
+# bullets and "+1 more", hard ones first. Five of nine must-haves met, so its bottom line is a stretch, never "Skip it"
+# (the best fit leads Today, and a demo card on top that says skip reads badly). (id, requirement, verdict, tier,
+# what covers a soft gap)
 TIERED_ROWS = [
     {"id": i, "requirement": text, "kind": "must_have", "verdict": verdict, "evidence": [], "evidence_verified": True,
      "reasoning": "", **({"tier": tier} if tier else {}), **({"covered_by": why} if why else {})}
     for i, text, verdict, tier, why in (
-        ("words", "Strong written communication with executives", "partial", "close", ""),
         ("lead", "Experience leading cross-functional programs", "partial", "soft",
          "fifteen years running programs across several teams"),
         ("gpu", "Hands-on GPU serving (Triton, vLLM) in production", "not_met", "hard", ""),
-        ("mentor", "Mentoring senior engineers", "partial", "soft", "years leading a platform team"),
         ("ray", "Ray or Spark at scale", "not_met", "hard", ""),
-        ("oncall", "On-call ownership of customer-facing services", "partial", "close", ""),
-        ("umbrella", "Familiarity with Umbrella data tooling", "not_met", None, ""))]
+        ("oncall", "On-call ownership of customer-facing services", "partial", "close", ""))]
 SHEET = """<!doctype html><meta charset="utf-8"><title>Initech onsite</title>
 <style>body{font:16px/1.5 -apple-system,sans-serif;max-width:640px;margin:40px auto}</style>
 <h1>Initech: panel interview</h1>
@@ -341,7 +340,7 @@ def extras(out: Path, store: Store):
     store.save_score("lever:globex:a7c2", rid, {"score": score, "must_haves_met": met, "must_haves_total": total,
                                                 "gaps": gaps, "summary": summary, "flags": [],
                                                 "requirements": GLOBEX_ROWS})
-    store.save_score("ashby:initech:c1", rid, {"score": 82, "must_haves_met": 2, "must_haves_total": 9,
+    store.save_score("ashby:initech:c1", rid, {"score": 82, "must_haves_met": 5, "must_haves_total": 9,
                                                "gaps": [r["requirement"] for r in TIERED_ROWS],
                                                "summary": "Platform and Python work match; GPU serving isn't shown.",
                                                "flags": [], "requirements": TIERED_ROWS})

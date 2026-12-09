@@ -112,6 +112,25 @@ def test_publish_puts_each_video_in_site_only(tmp_path):
     assert publish.tutorial_names(tmp_path) == ["jobwatch-01-x", "jobwatch-02-x"]
 
 
+def test_a_new_render_keeps_the_last_one_aside(tmp_path):
+    spec = importlib.util.spec_from_file_location("build", VIDEOS / "build.py")
+    build = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(VIDEOS))
+    try:
+        spec.loader.exec_module(build)
+    finally:
+        sys.path.remove(str(VIDEOS))
+    for tail in (".mp4", "_poster.jpg", "-youtube.mp4", ".vtt"):
+        (tmp_path / f"jobwatch-demo{tail}").write_text("first")
+    assert len(build.keep_old(tmp_path, "jobwatch-demo")) == 4
+    assert (tmp_path / "jobwatch-demo.old.mp4").read_text() == "first"
+    assert (tmp_path / "jobwatch-demo-youtube.old.mp4").is_file() and not (tmp_path / "jobwatch-demo.mp4").exists()
+    (tmp_path / "jobwatch-demo.mp4").write_text("second")
+    build.keep_old(tmp_path, "jobwatch-demo")
+    assert (tmp_path / "jobwatch-demo.old.mp4").read_text() == "first"
+    assert (tmp_path / "jobwatch-demo.old-2.mp4").read_text() == "second"
+
+
 def test_the_cards_hold_the_title_and_the_problem(stories):
     cards = stories["cards"]
     title = cards.title_card("Getting started")
