@@ -125,7 +125,10 @@ def queue_one(rec, demo):
 def apply_button(rec, demo):
     """The Queue tab, held on the green Apply button while the line about it is read."""
     rec.hold(0.4)
-    ring(rec, in_card(rec, "Staff Engineer, Developer Platform", "Apply"), hold=2.2)
+    label = rec.page.get_by_text("Apply", exact=True).first  # the green link out to the posting
+    button = label.locator("xpath=ancestor-or-self::*[self::a or self::button][1]")
+    button.scroll_into_view_if_needed(timeout=5000)
+    ring(rec, button, hold=2.2)
 
 
 def queue_tab(rec, demo):
