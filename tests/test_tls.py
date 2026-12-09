@@ -50,7 +50,8 @@ def test_the_boards_are_read_with_the_system_store_too(plain_ssl):
     with pytest.raises(SystemExit):
         cli.main(["--version"])
     https = next(h for h in sources._opener().handlers if isinstance(h, urllib.request.HTTPSHandler))
-    assert isinstance(https._context, truststore.SSLContext)
+    # Python 3.11's handler keeps none and makes one at each connection (after the injection, so the system's)
+    assert https._context is None or isinstance(https._context, truststore.SSLContext)
     sources._opener.cache_clear()
 
 
