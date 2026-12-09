@@ -46,6 +46,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
+from functools import cache
 from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlparse
 
 from . import __version__, otherpay, titlematch
@@ -383,12 +384,16 @@ class _PublicOnly(urllib.request.BaseHandler):
     file_request = ftp_request = data_request = _other
 
 
-_OPENER = urllib.request.build_opener(_PublicOnly)
+@cache
+def _opener() -> urllib.request.OpenerDirector:
+    """Made at the first request, never at import: an HTTPS handler makes its certificate context as it is made,
+    which must come after tls.use_system_trust."""
+    return urllib.request.build_opener(_PublicOnly)
 
 
 def _urlopen(req: urllib.request.Request, timeout: float):
-    """urllib's urlopen, through _OPENER (see _PublicOnly). The tests put a fake web in its place."""
-    return _OPENER.open(req, timeout=timeout)
+    """urllib's urlopen, through _opener (see _PublicOnly). The tests put a fake web in its place."""
+    return _opener().open(req, timeout=timeout)
 
 
 def _read(url: str, timeout: float, body: dict | None, accept: str, headers: dict | None = None,

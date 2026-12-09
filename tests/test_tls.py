@@ -9,13 +9,14 @@ import sqlite3
 import ssl
 import subprocess
 import threading
+import urllib.request
 from collections import Counter
 from pathlib import Path
 
 import pytest
 import truststore
 
-from jobwatch import cli, mcp_server, tls
+from jobwatch import cli, mcp_server, sources, tls
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "tls_audit.py"
 spec = importlib.util.spec_from_file_location("tls_audit", SCRIPT)
@@ -41,6 +42,16 @@ def test_the_command_line_and_the_mcp_server_use_the_system_store(plain_ssl, mon
     monkeypatch.setattr(mcp_server.server, "run", lambda: None)
     mcp_server.main()
     assert ssl.SSLContext is truststore.SSLContext
+
+
+def test_the_boards_are_read_with_the_system_store_too(plain_ssl):
+    """The opener keeps the context it was made with: made at import, it was Python's own."""
+    sources._opener.cache_clear()
+    with pytest.raises(SystemExit):
+        cli.main(["--version"])
+    https = next(h for h in sources._opener().handlers if isinstance(h, urllib.request.HTTPSHandler))
+    assert isinstance(https._context, truststore.SSLContext)
+    sources._opener.cache_clear()
 
 
 def _openssl(folder: Path, *args: str):

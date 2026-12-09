@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: **boards and postings are checked against your computer's own certificate store again**. They were read with
+  Python's certificate file, so a site your browser opens could fail with `CERTIFICATE_VERIFY_FAILED`.
 - Fixed (browser extension): **the job list import's "Coverage 54%" now reads "jobwatch found 54% itself"**: it
   leaves out jobs an earlier import added, which the line under it counts as already tracked.
 - Fixed: **`jobwatch find careers.initech.com` no longer offers other companies' boards named "careers"** (or

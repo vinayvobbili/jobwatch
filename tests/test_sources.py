@@ -269,7 +269,7 @@ def test_a_link_to_this_computer_its_network_or_a_file_is_never_opened(monkeypat
         def log_message(self, *a):
             pass
 
-    monkeypatch.setattr(sources, "_urlopen", lambda req, timeout: sources._OPENER.open(req, timeout=timeout))
+    monkeypatch.setattr(sources, "_urlopen", lambda req, timeout: sources._opener().open(req, timeout=timeout))
     srv = HTTPServer(("127.0.0.1", 0), Local)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     port = srv.server_address[1]
