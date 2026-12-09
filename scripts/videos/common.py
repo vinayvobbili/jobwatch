@@ -155,7 +155,7 @@ def demo_running(more: bool = False, empty: bool = False, extension: bool = Fals
             sys.path.insert(0, str(EXTENSION_TOOLS))
             import harness  # chrome-extension/tools: the demo forms, the stand-in jobwatch, Chromium with the extension
 
-            options = dict(view or VIEW, expose_panel=True)
+            options = dict(view or VIEW, expose_panel=True, fast_lists=True)  # a list is read in seconds on camera
             if record:
                 options.update(record_video_dir=str(record), record_video_size=dict(options["viewport"]))
             with harness.demo_stack(p, **options) as stack:

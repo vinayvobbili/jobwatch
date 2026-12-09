@@ -20,7 +20,7 @@ from pathlib import Path
 
 PANEL_WIDTH = 390
 FPS = 25
-WINDOW_SPARE = 200  # taller than Chromium's tab strip and toolbar, see beside()
+TAB_STRIP = 87  # Chromium's tab strip and toolbar: a window this much taller leaves a tab exactly its viewport
 PADDING = 128  # the grey Playwright puts where a page was not drawn
 # The panel's card about reading postings in the background shows whenever it is paired; no scene uses it. Nothing
 # else of the panel is changed.
@@ -134,8 +134,9 @@ def beside(demo, url: str, out: Path | None, *, view: tuple[int, int], size: tup
         panel.page.goto(f"chrome-extension://{demo.stack.extension_id}/sidepanel.html?tab={tab}")
         # The tabs share one window, which each viewport also sizes, and a tab is drawn no taller than that window left
         # under its tab strip when the tab was last in front: that cut the foot off the form or the panel. So the window
-        # is made taller than what is recorded, and each recorded tab takes a turn in front of it.
-        taller(context, helper(demo), view[0], height + WINDOW_SPARE)
+        # is made to leave exactly the recorded height (more, and a smaller recording is shrunk to fit), and each
+        # recorded tab takes a turn in front of it.
+        taller(context, helper(demo), view[0], height + TAB_STRIP)
         for page in (form.page, panel.page, helper(demo)):
             page.bring_to_front()
             page.wait_for_timeout(150)
