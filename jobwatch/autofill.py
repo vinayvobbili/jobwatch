@@ -323,7 +323,8 @@ def _resume(cfg: Config, store: Store, job: Job | None) -> dict | None:
 
 def _job(job: Job, rec: dict, how: str = "") -> dict:
     return {"key": job.key, "title": job.title, "company": job.display_company, "status": rec.get("status"),
-            "url": job.url, "matched_by": how, "country": legalanswers.job_country(job)}
+            "url": job.url, "matched_by": how, "country": legalanswers.job_country(job),
+            "countries": legalanswers.job_countries(job)}
 
 
 def context(cfg: Config, store: Store, url: str, company: str = "", title: str = "") -> dict:

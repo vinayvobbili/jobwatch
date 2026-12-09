@@ -207,8 +207,9 @@
   /** Why your settings can't answer a work authorization or sponsorship question, in words for its row, or '' when
    * they can. `own`: the country in your settings; `jobCountry`: the job's, when jobwatch knows it. A question naming a
    * country is answered only for your own, or, with no country set, for the job's; one naming none ("this country")
-   * asks about the job's, so not for a job in another country than yours. */
-  function legalElsewhere(question, own, jobCountry) {
+   * asks about the job's, so not for a job in another country than yours. `jobCountries`: every country the posting
+   * lists; with yours among them, "this location" is yours (you would work from it). */
+  function legalElsewhere(question, own, jobCountry, jobCountries) {
     const mine = countryOf(own);
     const job = countryOf(jobCountry);
     const named = countriesIn(question);
@@ -219,7 +220,10 @@
       const other = named.filter((c) => c !== mine);
       return other.length ? `it asks about ${countryNames(other)}, and your settings answer only for ${countryNames([mine])}` : '';
     }
+    const listed = (jobCountries || []).map(countryOf);
+    if (mine && listed.includes(mine)) return '';
     if (mine && job && job !== mine) return `this job is in ${countryNames([job])}, and your settings answer only for ${countryNames([mine])}`;
+    if (mine && !job && listed.length && RELATIVE_COUNTRY.test(normalize(question))) return `this job lists ${countryNames(listed)}, and your settings answer only for ${countryNames([mine])}`;
     // "the country you are applying in", "this country": the job's, and with that unknown (a region, a city jobwatch
     // can't place, a job it doesn't track) a yes from your settings could be about the wrong country
     if (mine && !job && RELATIVE_COUNTRY.test(normalize(question))) return `it asks about this job's country, and jobwatch doesn't know which country this job is in`;
@@ -885,7 +889,7 @@
         if (held || pay) return item;
       }
       // a right to work in another country than the settings' is the person's to answer: no setting, no earlier answer
-      const away = readLegal(f.question) !== null ? legalElsewhere(f.question, details && details.country, opts && opts.jobCountry) : '';
+      const away = readLegal(f.question) !== null ? legalElsewhere(f.question, details && details.country, opts && opts.jobCountry, opts && opts.jobCountries) : '';
       // a lone box takes only a yes or no: a box named "LinkedIn" (one choice of "How did you hear about us?") or a
       // phone consent never gets your profile link or number, and Fill would say done with nothing ticked
       const given = key && !away && !(f.kind === 'checkbox' && !YESNO.has(key)) ? valueFor(key, details) : '';

@@ -104,10 +104,11 @@ def _names(countries) -> str:
     return " and ".join(re.sub(r"\b[a-z]", lambda m: m.group().upper(), c) for c in countries)
 
 
-def elsewhere(question, own, job_country="") -> str:
+def elsewhere(question, own, job_country="", job_countries=()) -> str:
     """Why the settings can't answer a work authorization or sponsorship question, or "" when they can: it names a
     country other than your own (or, with no country set, other than the job's), or names none and the job is in
-    another country than yours. logic.js legalElsewhere, word for word."""
+    another country than yours (with yours among `job_countries`, the posting's, "this location" is yours).
+    logic.js legalElsewhere, word for word."""
     mine, job, named = country_of(own), country_of(job_country), countries_in(question)
     if named:
         if not mine:
@@ -116,8 +117,13 @@ def elsewhere(question, own, job_country="") -> str:
                 "(set Country in jobwatch Settings)")
         other = [c for c in named if c != mine]
         return f"it asks about {_names(other)}, and your settings answer only for {_names([mine])}" if other else ""
+    listed = [country_of(c) for c in job_countries]
+    if mine and mine in listed:
+        return ""
     if mine and job and job != mine:
         return f"this job is in {_names([job])}, and your settings answer only for {_names([mine])}"
+    if mine and not job and listed and RELATIVE_COUNTRY.search(normalize(question)):
+        return f"this job lists {_names(listed)}, and your settings answer only for {_names([mine])}"
     if mine and not job and RELATIVE_COUNTRY.search(normalize(question)):
         return "it asks about this job's country, and jobwatch doesn't know which country this job is in"
     return ""
@@ -142,6 +148,22 @@ def job_country(job) -> str:
     return found.pop() if len(found) == 1 else ""
 
 
+# "US" on its own, which countries_in leaves out ("us" is a word); in a place it is the country, beside any other
+_US_SAID = re.compile(r"\bUSA?\b|\bU\.S\.")
+
+
+def job_countries(job) -> list[str]:
+    """Every country the job's places plainly name ("Remote - US; Remote - Canada": both). A region names none, and
+    a place jobwatch can't place adds nothing."""
+    found = set()
+    for place in [*job.locations, job.country or ""]:
+        named = set(countries_in(place))
+        if _US_SAID.search(place) or (not named and in_us(place)):
+            named.add("united states")
+        found.update(named - set(REGIONS))
+    return sorted(found)
+
+
 # Visa status asked another way: citizenship or permanent residence (logic.js LEGAL_STANDING, its immigration part)
 STATUS = re.compile(r"\b(?:citizen\w*|permanent resident\w*|green card)\b")
 
@@ -156,7 +178,8 @@ def yes_no(text) -> str:
     return m.group(1) if m else ""
 
 
-def judge(question: str, answer: str, applicant: Applicant, job_country: str = "") -> dict | None:
+def judge(question: str, answer: str, applicant: Applicant, job_country: str = "",
+          job_countries: tuple | list = ()) -> dict | None:
     """One saved answer: None when its question isn't about the right to work, sponsorship or visa status, else
     {question, answer, reads (what a yes means, '' unknown), verdict: agree, wrong or unjudged, why}. `job_country`:
     the job's, when known (see elsewhere): an answer about another country than the settings' is never judged."""
@@ -167,7 +190,7 @@ def judge(question: str, answer: str, applicant: Applicant, job_country: str = "
         return {"question": question, "answer": answer, "reads": "", "verdict": "unjudged",
                 "why": "asks citizenship or residence, which the settings don't hold"}
     out = {"question": question, "answer": answer, "reads": reads}
-    if away := elsewhere(question, applicant.country, job_country):
+    if away := elsewhere(question, applicant.country, job_country, job_countries):
         return {**out, "verdict": "unjudged", "why": f"{away}: check it yourself"}
     if not reads:
         return {**out, "verdict": "unjudged", "why": "inverted, two-part or unfamiliar wording"}
@@ -198,8 +221,9 @@ def audit(store: Store, applicant: Applicant, skip: tuple[str, ...] = ()) -> dic
         if not saved:
             no_answers.append(who)
             continue
-        country = job_country(job)
-        found = [j for a in saved if (j := judge(a.get("question") or "", a.get("answer") or "", applicant, country))]
+        country, listed = job_country(job), job_countries(job)
+        found = [j for a in saved
+                 if (j := judge(a.get("question") or "", a.get("answer") or "", applicant, country, listed))]
         (apps if found else none_legal).append({**who, "answers": found} if found else who)
     return {"checked": len(apps) + len(no_answers) + len(none_legal), "apps": apps, "no_answers": no_answers,
             "none_legal": none_legal, "skipped": skipped}

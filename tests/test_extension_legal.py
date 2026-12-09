@@ -4,6 +4,9 @@ what a submitted form's capture keeps (chrome-extension/logic.js)."""
 
 import json
 
+from jobwatch import legalanswers
+from jobwatch.models import Job
+
 from .test_extension_logic import needs_node, run_js
 
 NEEDS, MAY, LEFT, OTHER = "needs_sponsorship", "work_authorized", "", None
@@ -79,6 +82,22 @@ console.log(JSON.stringify({ us: [plan('United States')[0].value, plan('United S
     assert got["us"] == ["No", True]
     assert "doesn't know which country this job is in" in got["note"]
     assert got["steps"] == [1, 1, 0, 1]
+
+
+@needs_node
+def test_a_job_listed_in_your_country_and_another_takes_your_answer_for_this_location(tmp_path):
+    """The bug: a posting in two countries had no one country, so "this location" was left, though one of them was
+    yours. Not listed, or no country told at all, stays the person's to answer."""
+    job = Job(source="ashby", company="initech", id="1", title="Engineer", url="",
+              locations=["Remote - US, United States", "Remote - Canada"])
+    listed = legalanswers.job_countries(job)
+    assert listed == ["canada", "united states"]
+    got = run_js(tmp_path, f"const listed = {json.dumps(listed)};" + """
+const fields = [{ id: 'a', kind: 'buttons', options: ['Yes', 'No'], required: true, type: '', hint: '', autocomplete: '',
+  question: 'Will you now or in the future require sponsorship for employment visa status to work in this location?' }];
+const plan = (country, jobCountries) => JW.buildPlan(fields, { needs_sponsorship: 'no', country }, [], { jobCountry: '', jobCountries })[0];
+console.log(JSON.stringify([['United States', listed], ['Germany', listed], ['United States', []]].map(([c, l]) => plan(c, l).value)));""")
+    assert got == ["No", "", ""]
 
 
 @needs_node
