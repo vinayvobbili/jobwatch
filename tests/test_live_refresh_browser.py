@@ -21,19 +21,10 @@ def test_the_open_queue_follows_a_change_made_elsewhere(watchlist, web, page):
     sync_api.expect(count).to_have_text("2")
     page.wait_for_load_state("networkidle")
 
-    page.click(".queue-add")
-    page.get_by_placeholder("Company").fill("Umbrella")
     App(watchlist).post_mark({"keys": [first.key], "status": "applied"})  # as the command line would
     page.evaluate(LOOK_AGAIN)
     sync_api.expect(count).to_have_text("1")
     sync_api.expect(page.locator(".an-layout .stat.lead .num")).to_have_text("1")  # the total says what the badge does
-    page.wait_for_load_state("networkidle")
-    assert page.get_by_placeholder("Company").input_value() == "Umbrella"  # the list waits while a form is filled in
-    assert page.get_by_text("Platform Engineer").count()
-
-    page.get_by_placeholder("Company").fill("")
-    page.evaluate("document.activeElement.blur(); document.querySelector('main textarea').parentElement.remove()")
-    page.evaluate(LOOK_AGAIN)
     sync_api.expect(page.get_by_text("Platform Engineer")).to_have_count(0)
     sync_api.expect(page.get_by_text("Data Engineer").first).to_be_visible()
     store.close()

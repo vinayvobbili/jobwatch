@@ -3625,7 +3625,6 @@ input[type=search]:focus { outline: none; border-color: var(--accent); box-shado
 .status-row > .pace, .status-row > .scoring, .status-row > .showing { margin: 0; }
 /* Today's two buttons, one group at the row's right end, over the cards: it wraps as a whole, never apart */
 .status-row > .today-acts { display: flex; flex: none; align-items: stretch; gap: 10px; margin-left: auto; }
-.status-row > .queue-add { flex: none; margin-left: auto; }  /* the Queue's Add a job: the same end of its row */
 .pace.met span { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); font-weight: 600; }
 /* the day's pace reached: a sparkle and a sheen across the pill */
 .pace.met span { position: relative; overflow: hidden; }
@@ -14644,7 +14643,6 @@ async function renderQueue() {
     fill(noteHost, queueView.sort === "next" && (!ao || ao.ranked.length) ? applyNote() : null);
   };
   const head = pipHead("queue", pagehead("Apply queue", [subText, noteHost]));
-  const addJob = h("button", { class: "btn primary queue-add", onclick: () => fill(addArea, addForm(null)) }, icon("plus", 14), "Add a job");
   // The numbers on the cards, from what is queued now (a job that left leaves a gap).
   const drawNext = () => {
     const ao = applyOrder(queueJobs);
@@ -14693,12 +14691,10 @@ async function renderQueue() {
     fill(pager, pg.nav);
   };
   const step = (n, title, text) => h("div", { class: "step" }, h("span", { class: "n" }, n), h("div", {}, h("b", {}, title), h("div", {}, text)));
-  const addArea = h("div", {});
   const wait = ctx.wait("Loading your queue", { kind: "queue", path: listPath });  // the loading panel, if it is slow
   wait?.parts(2);  // the list, then the pay and advice
   const place = ctx.shell(
     head,
-    addArea,
     wait?.node,
     classed(layout([
       heroHost, sortHost,
@@ -14708,7 +14704,7 @@ async function renderQueue() {
         step(3, "Apply on their site", "Answer honestly and press Submit yourself."),
         step(4, "Press “I applied”", "It moves to Applications, where you track what comes next.")), "an-steps"),
       classed(snoozedPanel(), "an-snoozed"),
-    ], [h("div", { class: "status-row" }, paceEl, showing, listSwitch(() => drawQueue()), addJob), extraNote, listHost]), "an-layout"));
+    ], [h("div", { class: "status-row" }, paceEl, showing, listSwitch(() => drawQueue())), extraNote, listHost]), "an-layout"));
   drawHead(null);  // before the list has come: the order's note shows at once, so the title does not jump
   // (until the second call has landed or failed, a card holds the places of its pay and advice: extraPending, see jobCard)
   const merge = () => rows.map(j => extra ? (extra[j.key] ? { ...j, ...extra[j.key] } : j) : extraFailed ? j : { ...j, extraPending: true });
@@ -18604,7 +18600,7 @@ const TAB_INFO = {
     how: "/api/apply-next/rules",
     can: [
       "Open a job's own posting to apply, then press I applied so it moves to Applications.",
-      "Add a job you found somewhere else with the Add a job button, or bring back a snoozed one with Queue now.",
+      "Add a job you found somewhere else with the Add a job button on Today, or bring back a snoozed one with Queue now.",
       "Read each card's number and its one line saying why: the cards are in the order to apply to them, first one first. Jobs left out of the order wait under Not now, with the reason.",
       "Switch the order between Apply next, oldest first and most worth it.",
       "See the people you know at a company, and any warning worth checking, before you apply.",
