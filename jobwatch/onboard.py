@@ -51,6 +51,8 @@ def ready(cfg: Config) -> str:
         return ""
     try:
         chat.check(cfg.chat.backend, cfg.chat.keychain, cfg.chat.key_command)
+    except chat.NoLocalServer:  # a first run's usual case: plain words, no address
+        return chat.NO_MODEL
     except chat.ChatUnavailable as e:
         return str(e)
     return ""

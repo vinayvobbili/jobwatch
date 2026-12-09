@@ -12,7 +12,7 @@ from . import quiet as quiet_
 from .ai import INSTALL_SCORE
 from .config import Config, Quiet
 from .dupes import Index, companies, company_key
-from .filters import office_city, office_shown, onsite_elsewhere, remote_tied
+from .filters import FX_MARGIN, office_city, office_shown, onsite_elsewhere, pay_top, remote_tied
 from .officelink import office_jobs_url, search_place
 from .score import addon_hint, brief
 from .store import STAGES, Store, closed_state
@@ -234,7 +234,11 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     company = job.display_company
     floor = cfg.pay.floor or cfg.filters_for(job).min_salary or 0
     expected = expected if expected and not (expected.get("pending") or expected.get("refused")) else {}
-    top = job.salary_max or job.salary_min
+    posted = job.salary_max or job.salary_min
+    # the posted top in your own currency (₹96L is about $115K, never $9,600K); none when its currency has no rate
+    top, rough = pay_top(job, cfg.filters_for(job)) or (0, False)
+    about = "about " if rough else ""
+    theirs = f" ({job.pay()})" if (job.currency or "USD").upper() != cfg.filters_for(job).pay_currency else ""
     skip, go, extra = [], [], []  # (code, reason): the code names the rule (REASONS)
 
     if done := applied_already(entry):  # nothing else about it matters: one reason, the one the bottom line says
@@ -248,10 +252,10 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
             and not history.talking(entry):  # an interview there now outweighs the old rejections
         skip.append(("turned_down", f"{company} has turned you down {n} times: this application does more good "
                                     "at a company that hasn't said no"))
-    if top and floor and top < floor:
-        skip.append(("under_floor", f"the posted pay tops out at {_k(top)}"
-                                    f"{' a year (' + job.pay() + ')' if job.is_rate else ''}, under your floor"))
-    elif not top and floor and expected.get("base") and expected["base"] < floor:
+    if top and floor and top * (1 + FX_MARGIN if rough else 1) < floor:
+        skip.append(("under_floor", f"the posted pay tops out at {about}{_k(top)}"
+                                    f"{' a year (' + job.pay() + ')' if job.is_rate else theirs}, under your floor"))
+    elif not posted and floor and expected.get("base") and expected["base"] < floor:
         skip.append(("under_floor", f"Levels.fyi's median base for this level is {_k(expected['base'])}, under "
                                     "your floor"))
     if knockout.flagged(entry):  # a form's question you'd answer No: the costliest kind of rejection unseen
@@ -276,8 +280,8 @@ def advise(cfg: Config, entry: Entry, history: History, expected: dict | None = 
     score = fit.get("score") if fit else None
     pay = None
     if target and top and top >= target and not job.is_rate:  # an hourly contract wage isn't a salary
-        pay = ("pay", f"the posted pay goes up to {_k(top)}, {vs(top)}")
-    elif target and not top and expected.get("ask") and expected["ask"] >= target:
+        pay = ("pay", f"the posted pay goes up to {about}{_k(top)}{theirs}, {vs(top)}")
+    elif target and not posted and expected.get("ask") and expected["ask"] >= target:
         pay = ("pay", f"Levels.fyi suggests asking ~{_k(expected['ask'])} base, {vs(expected['ask'])}")
     unscored = [pay] if pay and score is None else []
     if pay and score is not None and score >= CLOSE:

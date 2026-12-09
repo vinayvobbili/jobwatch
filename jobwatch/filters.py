@@ -534,6 +534,17 @@ def pay_below(job: Job, f: Filters) -> str | None:
     return f"pay {job.pay()}, about {about}"
 
 
+def pay_top(job: Job, f: Filters) -> tuple[int, bool] | None:
+    """(the job's top posted pay in the person's own currency, f.pay_currency; whether it was converted at a bundled
+    rate, only roughly today's: see FX_MARGIN), to set beside their target, floor and Today's pay chips. None with no
+    posted pay, or posted in a currency with no rate: ₹96L is never read as $9,600K."""
+    top = job.salary_max or job.salary_min
+    if not top:
+        return None
+    got = money.convert(top, (job.currency or "USD").upper(), f.pay_currency, f.fx_rates)
+    return (round(got[0]), not got[1]) if got else None
+
+
 def rejection(job: Job, f: Filters, fit: dict | None = None, client: bool = True,
               first_seen: str | None = None) -> tuple[str, str] | None:
     """(which filter, why) for a job that fails the filters, or None if it passes. client=False leaves out the

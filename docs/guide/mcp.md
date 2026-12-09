@@ -30,18 +30,19 @@
 
 (0.3.0 renamed them to verb_noun: `digest` is now `get_digest`, `job_details` is `get_job`, `apply_queue` is
 `list_queued_jobs`, `applications` is `list_applications`, `application_package` is `get_application_package`,
-`interview_prep` is `get_interview_prep` and `skill_gaps` is `list_skill_gaps`.) The watchlist comes from
-`JOBWATCH_CONFIG`:
+`interview_prep` is `get_interview_prep` and `skill_gaps` is `list_skill_gaps`.) It reads the same watchlist as the
+page, `~/.config/jobwatch/config.yaml`, so a search set up on the page is there in Claude too:
 
 ```
-claude mcp add jobwatch -s user -e JOBWATCH_CONFIG=~/jobwatch.yaml -- jobwatch-mcp
+claude mcp add jobwatch -s user -- jobwatch-mcp
 ```
 
+To use another watchlist file, add `-e JOBWATCH_CONFIG=/full/path/to/jobwatch.yaml` before the `--`.
 `jobwatch mcp` runs the same server. Without installing anything first,
 [uv](https://docs.astral.sh/uv/) can fetch and run it:
 
 ```
-claude mcp add jobwatch -s user -e JOBWATCH_CONFIG=~/jobwatch.yaml -- uvx --with 'mcp>=2.2' jobwatch mcp
+claude mcp add jobwatch -s user -- uvx jobwatch mcp
 ```
 
 **Notes are history.** `mark_job`'s `add_note` adds a dated line and keeps what's there: it is how news is recorded.

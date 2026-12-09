@@ -562,8 +562,14 @@ applicant:
   # salary: left out, your pay target is used
 ```
 
-A salary question is offered with that number but never ticked for you: tick it when you want the form to say it.
-Work authorization and sponsorship questions are answered only when their wording is plain; any other is left blank
+A desired-pay question gets a figure from plain rules, with no model: the posting's range against your pay target
+(a salary set here wins). With the extension's **Settings > Wait for my click > Pay** (on by default) it waits on the
+panel's own card and reaches the form only when you press **Put in form**; tick **Self-identification** there to hold
+those answers the same way. A question about the pay you have or had is never filled. The figure you send shows on the
+application's details as **You asked**.
+
+A question aimed at an AI ("Note to AI agents: ..."), one that asks for your own words, or a form that says not to use
+AI gets no draft: the panel says why, and the answer is yours. Work authorization and sponsorship questions are answered only when their wording is plain; any other is left blank
 and listed in the panel. `jobwatch applicant` shows which of these details are set, never their values.
 `jobwatch legal-answers` checks the work authorization, sponsorship and visa answers kept with applications you have
 sent against these settings (an extension before 0.14.2 could answer some of them backwards): the wrong ones, the ones

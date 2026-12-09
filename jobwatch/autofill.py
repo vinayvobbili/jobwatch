@@ -50,9 +50,8 @@ TOKEN_FILE = "extension-token"
 # taken off to find the job by the link jobwatch keeps.
 FORM_PARTS = ("apply", "application", "applynow", "apply-now")
 WORDS = 150  # a drafted answer's length unless asked
-# what the panel says when the model on this computer isn't there (uilog and doctor know these words)
-NO_MODEL = ("No model server is running on this computer. Start one, or switch the chat to Claude in jobwatch "
-            "Settings > AI & fit scores.")
+# what the panel says when the model on this computer isn't there, with no address (uilog and doctor know these words)
+NO_MODEL = chat.NO_MODEL
 
 DRAFT = """You write one answer for a job application form, as the applicant, in the first person.
 

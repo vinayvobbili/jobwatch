@@ -1,6 +1,7 @@
 """The local chat backend talks to a shared OpenAI-compatible model server: tested against a fake one."""
 
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -130,10 +131,13 @@ def test_an_error_in_the_stream_is_raised(server):
         ask()
 
 
-def test_nothing_listening_says_where_to_look(nothing_listening):
-    with pytest.raises(chat.ChatUnavailable, match=r"no local model server at http://127\.0\.0\.1:") as e:
+def test_nothing_listening_says_so_plainly_then_where_it_looked(nothing_listening):
+    """A first run with no model read "no local model server at http://... (or set LOCAL_LLM_URL)" on the page."""
+    with pytest.raises(chat.NoLocalServer) as e:
         ask()
-    assert "set LOCAL_LLM_URL" in str(e.value)
+    assert str(e.value).startswith(chat.NO_MODEL)
+    assert re.search(r"looked for an OpenAI-compatible server at http://127\.0\.0\.1:\d+/v1; LOCAL_LLM_URL",
+                     str(e.value))
 
 
 def test_the_default_address_is_the_shared_server(monkeypatch):
@@ -150,7 +154,7 @@ def test_the_precheck_passes_when_the_server_answers_and_asks_for_models_only(se
 
 
 def test_the_precheck_fails_when_nothing_answers(nothing_listening):
-    with pytest.raises(chat.ChatUnavailable, match="no local model server"):
+    with pytest.raises(chat.NoLocalServer):
         chat.check("local")
     assert ai.local_server_up() is False
 

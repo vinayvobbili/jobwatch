@@ -154,6 +154,23 @@ class Progress:
     listed: int = 0            # roles the boards read listed, matching or not
     phase: str = ""            # "nearby" while the employers near the places are looked up, then "boards"
     near: dict | None = None   # nearby.Nearby.to_dict(): the place, the employers, a note
+    # the roles counted so far, by company: two funds' boards listing one company's posting count it once
+    seen: dict[str, set[str]] = field(default_factory=dict)
+
+    def count(self, f: Found) -> None:
+        """Count a board's matching roles: each company and each of its titles once, however many boards list it."""
+        for job in f.matching:
+            name = job.display_company if f.item.feeder else f.item.name
+            titles = self.seen.setdefault(name.casefold(), set())
+            title = " ".join(job.listed_title.lower().split())
+            if title in titles:
+                continue
+            if not titles:
+                self.companies += 1
+                self.found.append({"company": name, "jobs": 0, "board": f.item.board})
+            titles.add(title)
+            self.matching += 1
+            next(r for r in reversed(self.found) if r["company"].casefold() == name.casefold())["jobs"] += 1
 
     def to_dict(self) -> dict:
         return {"total": self.total, "done": self.done, "companies": self.companies, "matching": self.matching,
@@ -245,11 +262,7 @@ def run(cfg: Config, store: Store, add: bool = False, progress: Callable[[Progre
                                 p.watching += 1
                             except Exception as e:  # one board's trouble never stops the rest
                                 f.error = f"not kept: {e}"
-                        names = f.companies
-                        p.companies += len(names)
-                        p.matching += len(f.matching)
-                        p.found += [{"company": n, "jobs": sum(j.display_company == n for j in f.matching)
-                                     if f.item.feeder else len(f.matching), "board": f.item.board} for n in names]
+                        p.count(f)
             if progress:
                 progress(p)
     if add:

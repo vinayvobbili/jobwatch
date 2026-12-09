@@ -136,7 +136,7 @@ from . import (
     writers,
 )
 from .config import ConfigError
-from .filters import KINDS, Filters
+from .filters import KINDS, Filters, pay_top
 from .homecountry import choices as country_choices
 from .package import Package
 from .rounds import ROUNDS, length_of
@@ -231,6 +231,12 @@ class ApiError(Exception):
         super().__init__(message)
         self.status = status
         self.code = code  # a name the page keys on (board_not_found_by_name), beside the words it shows
+
+
+def _pay_top(cfg, job) -> int | None:
+    """A job's top posted pay in the person's own currency (filters.pay_top), as the page sorts and filters by it."""
+    got = pay_top(job, cfg.filters_for(job))
+    return got[0] if got else None
 
 
 def _part(q) -> str:
@@ -1055,7 +1061,7 @@ class App:
             store.close()
 
     @staticmethod
-    def _entry(e) -> dict:
+    def _entry(cfg, e) -> dict:
         j = e.job
         return {"key": j.key, "title": j.title, "posted_as": j.posted_as or None, "company": j.display_company,
                 "url": j.url, "apply_url": sources.apply_url(j.url), "where": j.where,
@@ -1066,7 +1072,9 @@ class App:
                 "relevance": e.relevance, "keywords": e.keywords,
                 "focus": e.focus, "roles": rolekinds.role_kinds(j.title), "fit": e.fit, "contacts": e.contacts,
                 "same_title": len(e.same_title), "keys": e.keys,
-                "find_referral": contacts.linkedin_search(j.display_company), "salary_max": j.salary_max,
+                "find_referral": contacts.linkedin_search(j.display_company),
+                # in your own currency, for Top pay and the pay chips (None: no posted pay, or a currency with no rate)
+                "salary_max": _pay_top(cfg, j),
                 "pay_per": j.pay_per or None, "warnings": e.warnings, "link_note": j.link_note or None,
                 # the "at Initech before: ..." warning (one of `warnings`) and its open applications, to link
                 "history": {"text": e.history, "keys": e.history_keys} if e.history_keys else None,
@@ -2242,7 +2250,7 @@ class App:
             token = secrets.token_urlsafe(8)
             if part == "list":
                 self._digest_kept = (token, time.monotonic(), d)  # the extra call that follows reads the same one
-            out = {"jobs": [{**self._entry(e),
+            out = {"jobs": [{**self._entry(cfg, e),
                              # past display.age_decay.cutoff_days: Best fit lists it below every younger job
                              "aged_out": cfg.age_decay.aged_out(e.job.age_days()),
                              **(late.get(e.job.key) or self.DIGEST_LATE)}
@@ -2326,7 +2334,7 @@ class App:
         {job key: the fields the cards lack}; the two merged are what the call with no part gives."""
         resume = bool(cfg.resume and cfg.resume.is_file())
         can_tailor = tailor.ready(cfg.resume_kit)
-        quick = {e.job.key: {**self._entry(e), "can_tailor": can_tailor,
+        quick = {e.job.key: {**self._entry(cfg, e), "can_tailor": can_tailor,
                              "tailor_setup": None if can_tailor else tailor.SETUP,
                              # A job added by hand can be scored once it has the posting's text.
                              "can_score": resume and scorable(e.job) and bool(e.job.description.strip())}
@@ -2838,7 +2846,7 @@ class App:
                     "link_note": job.link_note or None, "staffing": cfg.staffing(job),
                     "agency": job.agency or None, "returnship": returnship.returnship(job),
                     **origin.fields(job, rec),
-                    "pay": job.pay(), "salary_max": job.salary_max, "pay_per": job.pay_per or None,
+                    "pay": job.pay(), "salary_max": _pay_top(cfg, job), "pay_per": job.pay_per or None,
                     "told_pay": comps.told_pay(job.pay(), store.comp(job.key)),
                     "comp": store.comp(job.key),  # what a recruiter said about pay: the Pay details form's values
                     "you_asked": askedpay.you_asked(store, job.key),

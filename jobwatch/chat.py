@@ -77,6 +77,11 @@ class NoLocalServer(ChatUnavailable):
     """Nothing answers where the model on this computer should be."""
 
 
+# what a new user with no model reads wherever a draft, title ideas or the chat can't run (the page, the extension)
+NO_MODEL = ("No model server is running on this computer. Start one, or switch the chat to Claude in jobwatch "
+            "Settings > AI & fit scores.")
+
+
 def where(backend: str, model: str = "") -> dict:
     """What the page shows about where messages go."""
     if backend == "claude":
@@ -436,8 +441,9 @@ def _local_call(path: str, body: dict | None = None, read_timeout: float = LOCAL
                          headers={"Content-Type": "application/json"})
             resp = conn.getresponse()
         except (OSError, http.client.HTTPException) as e:
-            raise NoLocalServer(f"no local model server at {base} (start an OpenAI-compatible server there, "
-                                  "or set LOCAL_LLM_URL)") from e
+            # plain words first (a first run's page shows this), then where it looked for one who runs a server
+            raise NoLocalServer(f"{NO_MODEL} (jobwatch looked for an OpenAI-compatible server at {base}; "
+                                "LOCAL_LLM_URL sets another address.)") from e
         if resp.status >= 400:
             raise ChatUnavailable(_error_message(resp))
         yield resp

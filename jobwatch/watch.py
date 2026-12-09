@@ -2247,13 +2247,17 @@ def hidden(cfg: Config, store: Store, kind: str = "", limit: int = 100, since: d
 
 
 def _group(entries: list[Entry]) -> list[Entry]:
-    """One entry per company and title: many companies post a role once per region or city."""
+    """One entry per company and title: many companies post a role once per region or city. A role on boards that list
+    many companies' jobs (two VC funds' portfolio boards both carrying one company's posting) is one entry too."""
     first: dict[tuple, Entry] = {}
     out = []
     for e in entries:
         e.same_title = []
     for e in entries:
-        k = (e.job.source, e.job.company, " ".join(e.job.listed_title.lower().split()))
+        src = sources.SOURCES.get(e.job.source)
+        where = ("many", e.job.display_company.casefold()) if src and src.many_companies \
+            else (e.job.source, e.job.company)
+        k = (*where, " ".join(e.job.listed_title.lower().split()))
         if k in first:
             first[k].same_title.append(e.job)
         else:

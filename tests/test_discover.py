@@ -2,7 +2,7 @@
 titles and places but no company finds the boards hiring for them, watches them and keeps their jobs. The boards and
 the directory here are made up; nothing reaches the network (the `web` fixture)."""
 
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -128,6 +128,29 @@ def test_a_feeders_matching_jobs_count_each_company(web, nurse, monkeypatch):
     [f] = discover.run(config.load(nurse), Store(config.load(nurse).state), add=True, items=[feeder])
     assert f.companies == ["Hooli Care", "Vandelay Clinics"]
     assert {b.entry for b in config.load(nurse).boards} == {"vc:jobs.fund.example"}
+
+
+def test_one_posting_on_two_funds_boards_is_one_company_and_one_card(web, nurse, monkeypatch):
+    """Two portfolio boards listing Hooli Care's one opening said "2 companies hiring" (Hooli Care twice) and put two
+    identical cards on Today."""
+    from jobwatch.models import Job
+    from jobwatch.watch import build_digest
+
+    def fetch(source, board, get=None, search=(), wanted=None, known=None, cap=0, **kw):
+        return [Job(source="vc", company=board, id="hooli-1", title="Registered Nurse", company_name="Hooli Care",
+                    url=f"https://{board}/hooli-1", locations=["Boulder, CO"],
+                    posted=datetime.now(UTC) - timedelta(days=1))]
+    monkeypatch.setattr(sources, "fetch", fetch)
+    funds = [Listed(f"{n} portfolio", f"vc:jobs.{n}.example", kinds=("healthcare",), feeder=True)
+             for n in ("acme", "globex")]
+    heard = []
+    discover.run(config.load(nurse), Store(config.load(nurse).state), add=True, items=funds,
+                 progress=lambda p: heard.append(p.to_dict()))
+    assert (heard[-1]["companies"], heard[-1]["matching"]) == (1, 1)
+    assert [(f["company"], f["jobs"]) for f in heard[-1]["found"]] == [("Hooli Care", 1)]
+    cfg = config.load(nurse)
+    shown = build_digest(cfg, Store(cfg.state), include_seen=True).entries
+    assert [(e.job.display_company, len(e.same_title)) for e in shown] == [("Hooli Care", 1)]
 
 
 def test_the_page_starts_a_run_answers_at_once_and_hears_how_it_goes(nurse):

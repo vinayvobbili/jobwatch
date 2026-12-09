@@ -56,6 +56,23 @@ def test_nothing_standing_out_says_nothing(watchlist):
     store.close()
 
 
+def test_pay_in_another_currency_is_converted_before_it_meets_your_target(watchlist):
+    """A rupee posting (₹64.1L–₹96.2L, about $115K) once read as "goes up to $9615K, above your target"; it is under
+    the floor. The page's Top pay and pay chips get the same converted figure."""
+    cfg = cfg_with(watchlist, PAY + "filters: {fx_rates: {INR: 0.012}}\n")
+    store = Store(cfg.state)
+    rupees = job(low=6_410_000, high=9_615_000)
+    rupees.currency = "INR"
+    said = advise(cfg, entry(rupees, fit(80)), History(store))
+    assert (said.action, said.codes) == ("skip", ["under_floor"])
+    assert said.reasons == ["the posted pay tops out at $115K (₹64.1L–₹96.2L), under your floor"]
+    assert App._entry(cfg, entry(rupees))["salary_max"] == 115380
+    rupees.currency = "XYZ"  # no rate for it: no pay reason either way, and no pay figure for the chips
+    assert advise(cfg, entry(rupees, fit(80)), History(store)).codes == ["strong_fit"]
+    assert App._entry(cfg, entry(rupees))["salary_max"] is None
+    store.close()
+
+
 def test_two_applications_there_this_week_say_skip_whatever_the_pay(watchlist):
     cfg = cfg_with(watchlist)
     store = Store(cfg.state)

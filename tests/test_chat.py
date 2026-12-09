@@ -177,7 +177,7 @@ def test_the_chat_says_when_it_cannot_answer(server, monkeypatch):
     assert got["ready"] is False and "API key" in got["problem"] and isinstance(got["resume"], bool)
 
     def no_server(backend, keychain="", key_command=""):
-        raise chat.ChatUnavailable("no local model server at http://127.0.0.1:8010/v1 (or set LOCAL_LLM_URL)")
+        raise chat.NoLocalServer("no local model server at http://127.0.0.1:8010/v1 (or set LOCAL_LLM_URL)")
     monkeypatch.setattr(chat, "check", no_server)
     got = json.loads(request(server, "GET", "/api/chat", headers={"X-Jobwatch-Token": TOKEN})[1])
     assert "LOCAL_LLM_URL" not in got["problem"] and "Settings" in got["problem"]  # the page's words, no env var

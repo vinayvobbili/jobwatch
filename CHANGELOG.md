@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Fixed: **pay posted in another currency is converted before it meets your target and floor.** A rupee posting
+  (₹64.1L–₹96.2L) said "the posted pay goes up to $9615K, above your target"; it now says about $115K, and Top pay
+  and Today's pay chips sort and filter by the converted figure. A currency with no rate gives no pay reason.
+- Fixed: **one opening listed on two investors' portfolio boards is one card on Today**, and Where to look counts
+  that company and its job once ("8 companies hiring" with one of them twice before).
+- Fixed: **with no model running, title ideas in the first-run setup and cover letters say so in plain words**
+  ("No model server is running on this computer ..."), not "no local model server at http://127.0.0.1:8010/v1 (or
+  set LOCAL_LLM_URL)"; the address it looked at follows only after the plain words.
+- Fixed: **Quick triage's Read posting and Score again bar no longer covers the verdict line** on a short window:
+  the card and its controls scroll together.
+- Docs: the MCP guide's `claude mcp add` uses the same watchlist as the page (it pointed at `~/jobwatch.yaml`, an
+  empty one for anyone set up on the page). The README says exactly what is read from LinkedIn and Indeed, and
+  what extension 0.15.1 adds to forms.
+
 - Fixed (browser extension): **Paylocity's address State dropdown is filled** ("No matching option" before), and
   **Workday's Country Phone Code gets a row** showing the code already chosen.
 - Fixed: **with no model running, the panel says so once, in plain words**, and each row only points to that note.

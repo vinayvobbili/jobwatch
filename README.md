@@ -109,8 +109,8 @@ Fit 78/100, must-haves 4/6 (scored by Qwen3.5-9B · local)
 ## Limits
 
 - It reads the boards in the table below. A company on any other system isn't watched; add its jobs through
-  job-alert emails, a link or pasted text. It doesn't scrape LinkedIn or Indeed.
-- It finds and ranks. It never applies; you answer the forms and press Submit.
+  job-alert emails, a link or pasted text.
+- The app never reads LinkedIn or Indeed; the extension does, in your browser, as you ask.
 - Fit scores are an LLM's judgment, checked against your resume's text, not against how a recruiter reads it.
 - The always-on service needs launchd, systemd or Task Scheduler; elsewhere run `jobwatch ui` when you want the page.
 
@@ -118,12 +118,12 @@ Fit 78/100, must-haves 4/6 (scored by Qwen3.5-9B · local)
 
 | | |
 |---|---|
-| **Watches company boards** | Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Oracle, SmartRecruiters, Rippling, iCIMS, Jobvite, Taleo, Comeet, Gem, Recruitee, Avature, Google, Amazon, careers sites with a job sitemap, HN's Who is hiring and VC portfolio boards (one board, hundreds of companies). Fresh roles, real pay ranges, robots.txt respected. [Why boards](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/boards.md) · [the watchlist](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/watchlist.md) |
+| **Watches company boards** | Greenhouse, Lever, Ashby, Workable, Workday, Eightfold, Oracle, SmartRecruiters, Rippling, iCIMS, Jobvite, Taleo, Comeet, Gem, Recruitee, Avature, Google, Amazon, careers sites with a job sitemap, HN's Who is hiring and VC portfolio boards (one board, hundreds of companies). [Why boards](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/boards.md) · [the watchlist](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/watchlist.md) |
 | **Scores fit** | Your resume against each posting: must-haves met, gaps, a score out of 100. On the Claude API, Antigravity, or this Mac. [Fit scores](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/fit-scores.md) |
 | **Keeps a short queue** | Today's picks, a queue to apply from, job-alert emails and status emails read for you, reposts caught. [Applying](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md) |
 | **Tailors a resume per job** | With [resume-kit](https://github.com/vinayvobbili/resume-kit) installed, Prepare on a queued job offers a resume from your confirmed facts, checks it and drafts a cover letter when you ask, and keeps them. [Tailoring](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md#tailoring-a-resume-to-a-job) |
 | **Drafts the paperwork** | An ATS keyword check, cover letters, follow-up emails (Claude, optionally agy, or a local model); nothing is sent. [ATS](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md#checking-a-resume-for-ats-keywords) · [Cover letters](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md#drafting-a-cover-letter) · [Follow-ups](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/tracking.md#follow-up-and-thank-you-drafts) |
-| **Fills forms for review** | A [Chrome extension](https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi) fills from your details and earlier answers; you press Submit. [Filling forms](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md#filling-application-forms) |
+| **Fills forms for review** | A [Chrome extension](https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi) fills from your details and earlier answers; you press Submit. Extension 0.15.1 suggests answers for you to check, holds pay for your click, leaves no-AI questions to you and records the pay you ask. [Filling forms](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/applying.md#filling-application-forms) |
 | **Tracks applications** | Every stage, the next step, follow-ups for the ones gone quiet, a calendar feed. [Tracking](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/tracking.md) |
 | **Preps interviews** | A prep sheet per interview, answers drafted from your own stories, a mock interview, a drill video, ranked likely questions. [Interview prep](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/interview-prep.md) |
 | **Compares offers** | Pay, career value and company health side by side, and an estimate where a posting lists no pay. [Comps](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/comps.md) |
@@ -159,10 +159,9 @@ has what moves an application from the pile to a recruiter's call.
 
 ## The guide
 
-Everything else, from every watchlist setting to the drill video, is in
-[the guide](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/README.md).
-[Development](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/development.md) covers running the
-tests and making a release. MIT licensed.
+Everything else is in [the guide](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/README.md).
+[Development](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/development.md) covers tests and
+releases. MIT licensed.
 
 If jobwatch helps your search, a ⭐ on GitHub is how I know: jobwatch has no usage tracking, so stars are the
 only count of who uses it. If it landed you an interview, a [$1 coffee](https://ko-fi.com/vinayvobbili) says so too.

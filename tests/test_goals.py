@@ -204,6 +204,11 @@ def test_no_titles_without_a_resume_or_a_model_and_no_call_is_made(watchlist, fa
         App(watchlist).post_onboarding_titles({})
     assert fake_model["calls"] == 0
 
+    def no_server(backend, keychain="", key_command=""):  # a first run's usual case: said with no address or env var
+        raise chat.NoLocalServer("no local model server at http://127.0.0.1:8010/v1 (or set LOCAL_LLM_URL)")
+    monkeypatch.setattr(chat, "check", no_server)
+    assert App(watchlist).get_onboarding({})["why"] == chat.NO_MODEL
+
 
 def test_a_reply_that_isnt_titles_is_said_so(with_resume, fake_model):
     fake_model["reply"] = "I would try product roles."
