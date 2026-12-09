@@ -469,4 +469,4 @@ VIDEOS: dict[str, Video] = {
         problem_cues=("You check", "You end up with forty", "Then you type")),
 }
 
-__all__ = ["APPLY_SAY", "bridge_scene", "INSTALL", "VIDEOS", "ext_apply", "ext_list", "list_url"]
+__all__ = ["APPLY_SAY", "INSTALL", "VIDEOS", "bridge_scene", "ext_apply", "ext_list", "list_url"]

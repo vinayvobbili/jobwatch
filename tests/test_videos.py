@@ -1,6 +1,7 @@
 """The videos' stories (scripts/videos): every video fits its length, shows the UI rather than a terminal, and keeps
 to invented figures. Nothing here opens a browser."""
 
+import html
 import importlib.util
 import re
 import sys
@@ -137,6 +138,17 @@ def test_the_cards_hold_the_title_and_the_problem(stories):
     assert "Getting started" in title and "job" in title and "background-clip: text" in title
     problem = cards.problem_scene(["One", "Two", "Three"], 9.0)
     assert problem.count('class="line"') == 3 and "animation-delay" in problem
+
+
+def test_every_video_opens_on_a_framing_line_before_its_first_problem_line(stories):
+    """The narration's first words are context, not a bare question; the problem card shows them as its headline."""
+    cards = stories["cards"]
+    for name, video in all_videos(stories).items():
+        assert video.problem_cues, name
+        assert video.problem_intro and not video.problem_intro.endswith("?"), name
+        times = stories["common"].cue_times(video.problem_say, video.problem_cues)
+        page = cards.problem_scene(video.problem, 9.0, times, video.problem_intro)
+        assert html.escape(video.problem_intro) in page, name
 
 
 def test_the_problem_lines_drop_in_as_the_narration_reaches_them(stories):

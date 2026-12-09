@@ -118,7 +118,8 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
     reel.title_card(cards.title_card(video.subtitle), seconds=TITLE_SECONDS)
     seconds = problem_seconds(video.problem_say, PROBLEM_SECONDS)
     delays = cue_times(video.problem_say, video.problem_cues) if video.problem_cues else None
-    reel.problem(cards.problem_scene(video.problem, seconds, delays), video.problem_say, seconds=seconds)
+    reel.problem(cards.problem_scene(video.problem, seconds, delays, video.problem_intro), video.problem_say,
+                 seconds=seconds)
     reel.add_animated(cards.turn_card(TAGLINE), TURN_SAY, seconds=3.5, tail_pad=0.4)
     for scene, clip in zip(video.scenes, clips, strict=True):
         if clip is None:

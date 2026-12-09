@@ -110,6 +110,11 @@ class Video:
     max_seconds: float = 120.0
     problem_cues: tuple[str, ...] = ()
 
+    @property
+    def problem_intro(self) -> str:
+        """The framing line said before the first problem line drops in: the narration up to the first cue."""
+        return self.problem_say[:self.problem_say.index(self.problem_cues[0])].strip() if self.problem_cues else ""
+
     def kind(self, scene: Scene) -> str:
         return scene.demo or self.demo
 

@@ -10,10 +10,10 @@ from stories import (
     INSTALL,
     add_a_job,
     ai_chain,
-    bridge_scene,
     ai_tiles,
     ai_usage,
     ai_writers,
+    bridge_scene,
     calendar_button,
     company_page,
     comps,
@@ -151,7 +151,7 @@ TUTORIALS: dict[str, Video] = {
         demo="more", problem_cues=("Did they", "When should", "What did you")),
     "jobwatch-06-interview-prep": Video(
         "jobwatch-06-interview-prep", "Interview prep: a sheet, your own stories, and practice.",
-        ["What did the posting ask for?", "Which story fits that question?", "What do I say about the gap?"],
+        ["What did the posting ask for?", "Which story answers that question?", "What do I say about the gap?"],
         "An interview is coming up, and you want to be ready. What did the posting ask for? "
         "Which story answers that question? What do you say about the gap?",
         [Scene("Open an application's Details, and press Practice. The prep sheet opens, with a story finder "
