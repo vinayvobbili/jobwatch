@@ -335,12 +335,15 @@ def context(cfg: Config, store: Store, url: str, company: str = "", title: str =
     past = [{"question": a["question"], "answer": a["answer"], "company": a["company"], "title": a["title"],
              "applied_at": a["applied"]} for a in answers.find(store, full=True)
             if a["answer"] and not secretfields.is_secret_answer(a)]  # never offered back, masked or not
+    kit = tailor.ready(cfg.resume_kit)
+    # kit_ready: resume-kit is set up, so a job saved from the page could have one tailored (can_tailor needs the job)
     return {"job": _job(*matched) if matched else None, "applicant": applicant(cfg), "resume": _resume(cfg, store, job),
-            "answers": past, "can_tailor": bool(job) and tailor.ready(cfg.resume_kit),
+            "answers": past, "can_tailor": bool(job) and kit, "kit_ready": kit,
             "work_history": load_work_history(degrees.profile_file(cfg.path)), "pay": paysuggest.suggest(cfg, job)}
 
 
 NOT_TRACKED = "jobwatch doesn't track this job yet: save the posting to jobwatch first"
+NO_POSTING_TEXT = "this page and its posting link show no job description to tailor a resume from"
 
 
 def _tracked(store: Store, url: str, company: str, title: str) -> tuple[Job, dict, str]:
@@ -863,10 +866,15 @@ def _posting(cfg: Config, store: Store, body: dict, get=None) -> dict:
             store.add_note(job.key, "Posting text sent from the page you had open, by the browser extension")
         return {**_posted(store, store.find(job.key)[0], _said(read or job), False, auto),
                 **({"gone": gone} if gone else {})}
+    if body.get("only_with_text") is True and not text and not _read(links, get)[0]:
+        # the extension saving a job to tailor a resume for: one with nothing to tailor from isn't added unasked
+        raise ValueError(NO_POSTING_TEXT)
     gone = ""
     for link in links:
         try:
-            job, _ = save_job(store, link, company, title, note=came, boards=cfg.boards)
+            # the page's text goes along: a link jobwatch can't read is kept with it (added without it, the job was
+            # then added a second time below, which failed as "already tracked")
+            job, _ = save_job(store, link, company, title, text, note=came, boards=cfg.boards)
         except sources.NotFound:
             gone = "its page says it is not found (404 or 410)"
             continue

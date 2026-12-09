@@ -59,6 +59,8 @@ def ext(stack):
         calls.clear()
     stack.server.tailored, stack.server.auto_draft, stack.server.can_tailor = False, True, False
     stack.server.tailor_delay, stack.server.tailor_error = 0.0, ""
+    stack.server.saved_pages.clear()
+    stack.server.general_for_unknown, stack.server.posting_text = False, True
     stack.server.score_calls.clear()
     stack.server.score_answers = []
     stack.server.ats_answer, stack.server.cover_answer, stack.server.cover_delay = {}, {}, 0.0
@@ -666,12 +668,40 @@ def test_a_resume_that_could_not_be_built_says_so_and_the_general_one_is_labeled
     panel = start_panel(stack, panels, url)
     panel.wait_for_selector("#resume-failed")
     assert "Couldn't build a tailored resume: resume-kit build failed: a fact check didn't pass" in panel.locator("#resume-failed").inner_text()
-    assert panel.locator("#resume-tag").inner_text() == "General"
-    assert "Your general resume, not tailored for this job: building a tailored one failed" in panel.locator("#resume-card").inner_text()
+    assert panel.locator("#resume-tag").inner_text() == "None"
     assert not panel.locator("#resume-score").count()  # a score is of the job's own resume only
-    # the press covered the resume: once the build has failed, the general one goes in with no second press
+    # the general resume never goes in just because tailoring failed: Try again, or the person's own choice of it
+    page.wait_for_timeout(500)
+    assert "resume" not in state(page) and panel.locator("#resume-retry").count() == 1
+    panel.locator("#resume-general").click()
     harness.wait_until(lambda: state(page).get("resume") == "resume.pdf", 15, "the general resume")
-    assert not panel.locator("#fill").count()
+    assert panel.locator("#resume-tag").inner_text() == "General"
+    page.close()
+
+
+def test_a_job_jobwatch_does_not_track_is_saved_and_gets_its_own_resume_on_one_press(stack, ext, panels):
+    """Fill this application on a job jobwatch doesn't track: its posting is saved (as a job to apply to), a resume is
+    built for it and goes in when ready. A page with no job description saves nothing and attaches nothing."""
+    stack.server.can_tailor, stack.server.auto_draft, stack.server.general_for_unknown = True, False, True
+    url = stack.url("jobs.lever.co", "/globex/9a8b7c/apply")
+    page = open_form(stack, ext, url)
+    start_panel(stack, panels, url)
+    harness.wait_until(lambda: state(page).get("resume") == TAILORED, 20, "the tailored resume")
+    saved = stack.server.postings[-1]
+    assert saved["page_url"] == url and saved["only_with_text"] is True
+    assert len(stack.server.tailors) == 1 and stack.server.submitted == []
+    page.close()
+
+    stack.server.tailored, stack.server.posting_text = False, False
+    url = stack.url("jobs.lever.co", "/globex/1d2e3f/apply")
+    page = open_form(stack, ext, url)
+    panel = start_panel(stack, panels, url)
+    panel.wait_for_selector("#resume-notext")
+    assert "no job description" in panel.inner_text("#resume-notext") and len(stack.server.tailors) == 1
+    page.wait_for_timeout(500)
+    assert "resume" not in state(page) and panel.locator("#resume-add-posting").count() == 1
+    panel.locator("#resume-general").click()
+    harness.wait_until(lambda: state(page).get("resume") == "resume.pdf", 15, "the general resume, chosen")
     page.close()
 
 

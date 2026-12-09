@@ -154,6 +154,7 @@ async function handle(msg, tabId, sender) {
     case 'importPassive': return importPassive();
     case 'addApplications': return addApplications(msg.applications);
     case 'tailor': return tailor(tabId);
+    case 'track': return track(tabId, msg.any === true);
     case 'resumeFile': return resumeFile(tabId, msg.general === true);
     case 'resumeScore': return resumeScore(tabId, msg.start);
     case 'clearFile': return clearFile(tabId, msg.id);
@@ -277,7 +278,30 @@ async function analyze(tabId) {
     answers: (ctx.answers || []).length,
     resume: resume ? { name: resume.name, tailored: !!resume.tailored, auto_draft: !!resume.auto_draft, review: resume.review || '', general: resume.general || null } : null,
     canTailor: !!ctx.can_tailor,
+    kitReady: ctx.kit_ready === undefined ? null : !!ctx.kit_ready, // null: an older jobwatch that doesn't say
   };
+}
+
+/**
+ * Fill this application on a job jobwatch doesn't track: the application page's job text (when it shows one) and its
+ * address go to the person's own jobwatch (POST /ext/posting), which adds the job as one to apply to (never applied)
+ * or fills in the one it has, so a resume can be tailored for it. Unless `any` (the person pressed Add the posting),
+ * a job with no description to tailor from is not added: jobwatch answers why.
+ */
+async function track(tabId, any) {
+  const settings = await pairedSettings();
+  const { url, company, title } = await where(tabId);
+  let page = null;
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['logic.js', 'page.js'] });
+    const [read] = await chrome.scripting.executeScript({ target: { tabId }, func: () => (globalThis.JWPage && globalThis.JWPage.readPosting ? globalThis.JWPage.readPosting() : null) });
+    page = read && read.result;
+  } catch { /* the page can't be read: its address alone may still lead to the posting */ }
+  const text = page && page.text.length >= 200 ? page.text : '';
+  const body = { company: company || (page && page.company) || '', title: title || (page && page.title) || '', page_url: url,
+    ...(text ? { text } : {}), ...(any ? {} : { only_with_text: true }) };
+  const r = await api('/ext/posting', { method: 'POST', body, settings });
+  return { ...r, link: `${settings.serverUrl}/#${r.where}` };
 }
 
 /** The resume to open and review before submitting: the job's own, or (`general`) the watchlist's. */

@@ -105,6 +105,9 @@ What jobwatch knows for the application on that page.
   ready to send, so the panel doesn't attach it unless the person says so. And `general`: the watchlist resume's file
   name, to swap in instead (`null` when there's none).
 - `can_tailor` is true when jobwatch knows the job and resume-kit is set up: `/ext/tailor` can make one.
+  `kit_ready` (new) is true when resume-kit is set up, whether or not the job is known: on a press of Fill this
+  application for a job jobwatch doesn't track, the extension then saves the posting (`POST /ext/posting` with
+  `only_with_text`) and builds the resume. An older jobwatch sends no `kit_ready`, and the general resume goes in.
 - `answers` are the form answers kept from earlier applications, newest first, each in full. A password, passcode,
   social security or card number is never among them, and `/ext/answers` and `/ext/submitted` keep none that is sent.
 - `work_history` is the profile's roles (profile.yaml's `roles:`, beside the watchlist or in resume-kit's content
@@ -383,6 +386,10 @@ a link added by hand), else from `text`. No job found: one is added. → `{"key"
 "title": "…", "added": false, "has_text": true, "where": "queue", "said": "Filled in from Lever; scoring now"}`;
 `where` is the tab of jobwatch's page the job is on. A page jobwatch can't read, sent with no `text`, answers `400`
 saying to use **Save this posting to jobwatch** on it.
+
+`only_with_text: true` (new; Fill this application saving a job it doesn't track, to tailor a resume for it): a job
+jobwatch would add with no posting text (no `text`, and `page_url` reads no posting) is not added, and the answer is
+`400` saying the page and its link show no job description.
 
 `pay` and `posted` (optional, from Read posting on a LinkedIn page) are what the site shows above the description, in
 its own words: `"pay": "$150K/yr"` (a figure or a range, a year or an hour) and `"posted": "Reposted 3 days ago"`. For

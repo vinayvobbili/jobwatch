@@ -80,7 +80,7 @@ def test_context_for_an_application_page(app):
     assert a["salary"] == "180000-190000" and a["veteran"] == "decline"
     assert got["resume"] == {"name": "resume.txt", "type": "text/plain", "tailored": False,  # the default one
                              "auto_draft": False, "general": None}
-    assert got["can_tailor"] is False  # no resume-kit set up in this watchlist
+    assert got["can_tailor"] is False and got["kit_ready"] is False  # no resume-kit set up in this watchlist
     assert [(x["question"], x["answer"], x["company"]) for x in got["answers"]] == [
         ("Notice period?", "Two weeks.", "Globex")]
 

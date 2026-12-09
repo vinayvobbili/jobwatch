@@ -681,7 +681,10 @@
     const r = state.resume;
     const label = JW.resumeLabel(r, item.which, res.why);
     const building = res.build === 'running';
-    const tag = building ? ['building', 'Building...'] : { tailored: ['tailored', 'Tailored'], auto: ['auto', 'Auto draft'], general: ['general', 'General'], none: ['none', 'None'] }[label.tag];
+    // a failed build, or no job description to tailor from: nothing went in, and the card's buttons say what can
+    const stuck = (res.build === 'failed' || res.build === 'notext') && !(item.result && item.result.ok);
+    const untracked = !state.job && state.kitReady && item.hold && !res.build;
+    const tag = building ? ['building', 'Building...'] : stuck ? ['none', 'None'] : { tailored: ['tailored', 'Tailored'], auto: ['auto', 'Auto draft'], general: ['general', 'General'], none: ['none', 'None'] }[label.tag];
     const fileName = item.value;
     const acts = [];
     if (fileName && !building) acts.push(h('button', { id: 'resume-open', class: 'small', textContent: 'Open', title: `Open ${fileName} to read it before you submit`, onclick: (e) => openResume(e.currentTarget) }));
@@ -690,10 +693,17 @@
         ? h('button', { id: 'resume-swap', class: 'small', textContent: `Use the ${r.auto_draft ? 'auto draft' : 'tailored one'}`, onclick: () => swapResume('kept') })
         : h('button', { id: 'resume-swap', class: 'small', textContent: 'Use general resume', onclick: () => swapResume('general') }));
     }
-    if (state.canTailor && !(r && r.tailored) && !building) acts.push(h('button', { id: 'resume-build', class: 'small', textContent: 'Tailor one now', onclick: () => buildResume() }));
+    if (stuck) {
+      acts.push(res.build === 'failed'
+        ? h('button', { id: 'resume-retry', class: 'small go', textContent: 'Try again', onclick: () => buildResume() })
+        : h('button', { id: 'resume-add-posting', class: 'small', textContent: 'Add the posting', title: 'Add this job to jobwatch, to paste its posting there', onclick: (e) => addPosting(e.currentTarget) }));
+      if (r) acts.push(h('button', { id: 'resume-general', class: 'small', textContent: 'Attach general resume', onclick: () => attachGeneral() }));
+    } else if (untracked) {
+      acts.push(h('button', { id: 'resume-build', class: 'small', textContent: 'Save the posting and tailor one', onclick: () => { state.pressed = true; trackThenBuild(); } }));
+    } else if (state.canTailor && !(r && r.tailored) && !building) acts.push(h('button', { id: 'resume-build', class: 'small', textContent: 'Tailor one now', onclick: () => buildResume() }));
     // an auto draft isn't attached until you say so: approve its headline and summary in jobwatch, or attach it anyway
     const held = label.tag === 'auto' && item.which !== 'general' && !item.checked;
-    if (item.value && !building && (item.filled || held) && !(item.result && item.result.ok)) {
+    if (stuck || untracked) { /* its buttons are above */ } else if (item.value && !building && (item.filled || held) && !(item.result && item.result.ok)) {
       const words = item.filled ? ['Attaching ours · Undo', 'Attach ours instead'] : ['Attaching it · Undo', 'Attach it anyway'];
       acts.push(h('button', { id: 'resume-use', class: `small use${item.accepted ? ' on' : ''}`, textContent: words[item.accepted ? 0 : 1],
         onclick: () => { item.accepted = !item.accepted; drawResume(); count(); } }));
@@ -712,11 +722,12 @@
         h('span', { id: 'resume-tag', class: `tag ${tag[0]}`, textContent: tag[1] })),
       building ? h('div', { id: 'resume-building', class: 'meta working', title: 'resume-kit drafts it, checks every fact, then builds the PDF: a minute or two. Fill the rest meanwhile; Fill attaches it once it is ready.' },
         h('span', { class: 'spinner', 'aria-hidden': 'true' }),
-        h('span', { textContent: 'Building a resume for this job from your confirmed facts (a minute or two) ' }),
+        h('span', { textContent: res.saving ? 'Saving the posting to jobwatch, then building a resume for this job ' : 'Building a resume for this job from your confirmed facts (a minute or two) ' }),
         h('span', { class: 'elapsed', 'data-since': String(res.started || Date.now()), textContent: JW.elapsedLabel((Date.now() - (res.started || Date.now())) / 1000) })) : null,
-      res.build === 'failed' ? h('div', { id: 'resume-failed', class: 'meta bad', textContent: `Couldn't build a tailored resume: ${res.error}` }) : null,
-      !building && fileName ? h('div', { id: 'resume-file', class: 'file', textContent: fileName }) : null,
-      !building ? h('div', { id: 'resume-label', class: `meta${label.tag === 'tailored' ? '' : ' warnline'}`, textContent: label.text }) : null,
+      res.build === 'failed' ? h('div', { id: 'resume-failed', class: 'meta bad', textContent: `Couldn't build a tailored resume: ${res.error}. Nothing is attached.` }) : null,
+      res.build === 'notext' ? h('div', { id: 'resume-notext', class: 'meta bad', textContent: `No resume attached: ${res.error || 'this page and its posting link show no job description to tailor one from'}.` }) : null,
+      !building && !stuck && fileName ? h('div', { id: 'resume-file', class: 'file', textContent: fileName }) : null,
+      !building && !stuck ? h('div', { id: 'resume-label', class: `meta${label.tag === 'tailored' ? '' : ' warnline'}`, textContent: label.text }) : null,
       res.flag ? h('div', { class: 'meta warnline', textContent: `resume-kit flagged it: ${res.flag}` }) : null,
       ats && item.which !== 'general' && !building ? h('div', { id: 'resume-ats', class: `meta${ats.error ? ' bad' : ''}`, textContent: ats.error ? `ATS check: ${ats.error}`
         : ats.score == null ? 'ATS check: the posting names no keywords.' : `Keywords: ${ats.found_n ?? ats.found.length} of ${ats.total ?? ats.found.length + ats.missing.length} in the resume${atsMissing.length ? `. Missing: ${atsMissing.join(', ')}` : ''}` }) : null,
@@ -734,8 +745,10 @@
   }
 
   /** After a scan: a tailored resume kept for the job is used (a hand-prepared one is never rebuilt); with none, one is
-   * built now when jobwatch tracks the job and resume-kit is set up; else the general resume goes in, labeled so. */
-  function settleResume() {
+   * built now when jobwatch tracks the job and resume-kit is set up. A job jobwatch doesn't track is saved to it first,
+   * on a press of Fill this application (`press`); read by itself, the resume waits for Fill. Only with resume-kit not
+   * set up (or an older jobwatch that doesn't say) does the general resume go in, labeled so. */
+  function settleResume(press) {
     const item = resumeItem();
     if (!item) return;
     const r = state.resume;
@@ -743,14 +756,45 @@
     item.which = 'kept';
     if (r && r.tailored) return resumeChecks();
     if (state.canTailor) return buildResume();
-    state.res.why = !state.job ? "jobwatch doesn't track this job, so nothing was tailored (save the posting to jobwatch first)" : "resume-kit isn't set up, so nothing was tailored";
+    if (!state.job && state.kitReady) {
+      if (press) return trackThenBuild();
+      item.hold = true; // Fill saves the posting and builds one; the general resume never goes in meanwhile
+      state.res.why = "jobwatch doesn't track this job yet: Fill saves its posting to jobwatch and builds a resume for it";
+      return drawResume();
+    }
+    state.res.why = !state.job ? "jobwatch doesn't track this job, so nothing was tailored (save the posting to jobwatch first)"
+      : "resume-kit isn't set up, so nothing was tailored. Set it up in jobwatch's Settings > Applying for a resume tailored to each job";
     drawResume();
+  }
+
+  /** Fill this application on a job jobwatch doesn't track, with resume-kit set up: its posting is saved to jobwatch
+   * (as a job to apply to), then a resume is built for it and goes in when ready. A page with no job description to
+   * tailor from saves nothing: the card says so, with Attach general resume and Add the posting. */
+  async function trackThenBuild() {
+    const item = resumeItem();
+    const mine = state;
+    Object.assign(mine.res, { build: 'running', saving: true, started: Date.now(), error: '' });
+    item.hold = true;
+    drawResume();
+    count();
+    const r = await send({ type: 'track', tabId });
+    if (state !== mine) return;
+    mine.res.saving = false;
+    if (!r.ok) {
+      item.hold = false;
+      Object.assign(item, { which: 'general', checked: false, accepted: false });
+      Object.assign(mine.res, { build: 'notext', error: r.error || '' });
+      drawResume();
+      return count();
+    }
+    Object.assign(mine, { job: { title: r.title, company: r.company }, canTailor: true });
+    return buildResume();
   }
 
   async function buildResume() {
     const item = resumeItem();
     const mine = state;
-    Object.assign(mine.res, { build: 'running', started: Date.now(), error: '', flag: '', ats: null, score: null });
+    Object.assign(mine.res, { build: 'running', started: mine.res.started && mine.res.build === 'running' ? mine.res.started : Date.now(), error: '', flag: '', ats: null, score: null, why: '' });
     item.hold = true; // not attached while it builds
     drawResume();
     count();
@@ -766,14 +810,34 @@
       attachPressed(item);
       return resumeChecks();
     }
+    // nothing goes in: the card says why, with Try again and Attach general resume
     Object.assign(state.res, { build: 'failed', error: r.error || 'resume-kit gave no file' });
-    if (state.resume) { // the general resume, said plainly
-      Object.assign(item, { which: 'general', checked: !item.filled });
-      state.res.why = 'building a tailored one failed (see above)';
-    }
+    Object.assign(item, { which: 'general', checked: false, accepted: false });
     drawResume();
     count();
+  }
+
+  /** Attach general resume, pressed on the card after a failed build or on a page with no job description. */
+  function attachGeneral() {
+    const item = resumeItem();
+    Object.assign(item, { which: 'general', checked: true, accepted: true, skipped: false, result: null });
+    state.res.why = state.res.build === 'failed' ? 'building a tailored one failed, so you chose this one' : 'no job description to tailor from, so you chose this one';
+    Object.assign(state.res, { build: null, error: '' });
+    drawResume();
+    count();
+    state.pressed = true;
     attachPressed(item);
+  }
+
+  /** Add the posting, on a page with no job description: the job goes to jobwatch with what the page shows, and
+   * jobwatch opens on it so the posting's text can be pasted there. */
+  async function addPosting(btn) {
+    const done = busyButton(btn, 'Adding...');
+    const r = await send({ type: 'track', tabId, any: true });
+    done('Add the posting');
+    if (!r.ok) return toast(r.error, false);
+    toast(`${r.said}. Paste the posting's text in jobwatch, then press Rescan here.`, true);
+    window.open(r.link, '_blank', 'noopener');
   }
 
   /** A resume that was still being built when Fill this application (or Fill) was pressed: that press covered it, so it
@@ -1034,7 +1098,7 @@
     state.ask = ask || null;
     state.run = null;
     render();
-    settleResume(); // first: a resume it starts building is held, and goes in once built
+    settleResume(press === true); // first: a resume it starts building is held, and goes in once built
     loadCues(state.items);
     if (press === true) await fill();
     if (scanId !== tabId) return;
@@ -1492,6 +1556,9 @@
     const later = state.attachAfter;
     state.attachAfter = null;
     if (later) attachPressed(later);
+    // a form read by itself, for a job jobwatch doesn't track: this press saves its posting and builds the resume
+    const res = resumeItem();
+    if (res && res.hold && !state.job && state.kitReady && state.res && !state.res.build) trackThenBuild();
   }
 
   // --- what was recorded -----------------------------------------------------------------------------

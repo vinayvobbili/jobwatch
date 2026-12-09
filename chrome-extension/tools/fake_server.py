@@ -134,6 +134,12 @@ class State:
         self.requests: list[tuple[str, str]] = []
         self.token = TOKEN
         self.know_every_page = False  # live_check.py: every page is a known job, with a resume
+        # A page not about Initech: its job becomes known once /ext/posting saved it. Until then /ext/context offers it
+        # the general resume only with general_for_unknown (as jobwatch does); posting_text False: /ext/posting with
+        # only_with_text answers that the page shows no job description, and saves nothing
+        self.saved_pages: set[str] = set()
+        self.general_for_unknown = False
+        self.posting_text = True
         # /ext/ping's features (web.EXT_FEATURES); an older jobwatch has none
         self.features = ["posting", "reply", "import-list", "ats", "cover", "list-ladders", "auto-read", "auto-recheck",
                          "list-mygreenhouse", "resume-score", "cover-pdf", "draft-choices",
@@ -192,7 +198,7 @@ def _handler(state: State):
             if not self._allowed():
                 return
             page = parse_qs(url.query).get("url", [""])[0]
-            known = state.know_every_page or "initech" in page
+            known = state.know_every_page or "initech" in page or page in state.saved_pages
             if url.path == "/ext/ping":
                 self._json(200, {"ok": True, "version": JOBWATCH_VERSION, "features": state.features,
                                  "look": {"mascot": state.mascot}, "drafts": state.drafts_at})
@@ -201,10 +207,10 @@ def _handler(state: State):
                 job = {"key": "ashby:initech/4f1c", "title": "Platform Engineer", "company": "Initech",
                        "status": "queued", "url": page, "matched_by": "link"} if known else None
                 self._json(200, {"job": job, "applicant": APPLICANT, "answers": ANSWERS, "work_history": WORK_HISTORY,
-                                 "resume": state.resume() if known else None,
-                                 "can_tailor": bool(job) and state.can_tailor,
+                                 "resume": state.resume() if known or state.general_for_unknown else None,
+                                 "can_tailor": bool(job) and state.can_tailor, "kit_ready": state.can_tailor,
                                  **({"pay": state.pay} if state.pay else {})})
-            elif url.path == "/ext/resume" and known:
+            elif url.path == "/ext/resume" and (known or state.general_for_unknown):
                 general = parse_qs(url.query).get("general", [""])[0] == "1" or not state.tailored
                 name = "resume.pdf" if general else TAILORED
                 self._send(200, RESUME if general else RESUME_TAILORED, "application/pdf",
@@ -243,7 +249,8 @@ def _handler(state: State):
                 feature = {"/ext/ats": "ats", "/ext/cover": "cover"}.get(self.path)
                 if feature and feature not in state.features:  # an older jobwatch has no such call
                     return self._json(404, {"error": "not found"})
-                if not (state.know_every_page or "initech" in str(body.get("url"))):
+                page = str(body.get("url"))
+                if not (state.know_every_page or "initech" in page or page in state.saved_pages):
                     return self._json(404, {"error": NOT_TRACKED})
                 if self.path == "/ext/tailor":
                     state.tailors.append(body)
@@ -292,6 +299,11 @@ def _handler(state: State):
                                  "drafted": True, **state.reply_answer})
             elif self.path == "/ext/posting":
                 state.postings.append(body)
+                if body.get("only_with_text") and not state.posting_text:  # autofill.NO_POSTING_TEXT
+                    return self._json(400, {"error": "this page and its posting link show no job description to "
+                                                     "tailor a resume from"})
+                if body.get("page_url"):
+                    state.saved_pages.add(body["page_url"])
                 self._json(200, {"key": "greenhouse:initech/4001", "company": body.get("company") or "Initech",
                                  "title": body.get("title") or "Platform Engineer", "added": False,
                                  "has_text": True, "where": "queue", "said": "Filled in from Greenhouse; scoring now",

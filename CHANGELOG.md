@@ -40,6 +40,14 @@
   iCIMS's sign-in step names the job.
 - Fixed (browser extension): **the "jobwatch suggested: check" tag no longer covers the answer.** It sits beside the
   field or on its border, clear of the text and of other questions, and shrinks to "check" where space is tight.
+- Changed (browser extension): **the resume Fill this application attaches is the job's own.** A tailored one kept
+  with the job goes in; with none, one is built and goes in when ready. For a job jobwatch doesn't track yet, the
+  press first saves its posting to jobwatch (as a job to apply to, never applied; new `kit_ready` in `/ext/context`
+  and `only_with_text` in `POST /ext/posting`), and a page with no job description attaches nothing, offering
+  **Attach general resume** and **Add the posting**. A failed build attaches nothing either, with **Try again** and
+  **Attach general resume**. The general resume goes in by itself only when resume-kit isn't set up.
+- Fixed: **saving a new job from a company's own page that jobwatch can't read** ("Save this posting to jobwatch")
+  failed with "already tracked": the job was added without the page's text, then again with it.
 - Changed (browser extension): **one press of Fill this application fills.** It reads the form and puts in every sure
   answer and the job's resume at once (a resume still being built goes in when ready), while suggestions keep arriving
   tagged "check"; it no longer asks for a second press of "Fill N answers" a second later. The top card's "Next:" line

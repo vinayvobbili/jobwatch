@@ -45,7 +45,9 @@ LinkedIn's Apply button (the one that opens the company's own site, never Easy A
 then gives the address of the tab that opens, with the job's number, to your own jobwatch. For that it uses the `tabs`
 permission, to see the address of that one new tab (opened within two minutes of the press) and of the active tab.
 On a company's page, **Save this posting to jobwatch** sends your jobwatch the page's address and the job text the page
-shows, only when you press it.
+shows, only when you press it. **Fill this application** does the same for a job your jobwatch doesn't track yet, when
+resume-kit is set up there, so it can tailor a resume for that job (it adds the job as one to apply to, never as
+applied); a page with no job text and a link jobwatch can't read adds nothing.
 
 **Read posting (LinkedIn and Indeed job pages):** a job jobwatch has from an alert email has no posting text, and those two
 sites show a posting only to a signed-in browser. When you press **Read posting** on a job's card in your own jobwatch, jobwatch

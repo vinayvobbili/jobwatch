@@ -92,13 +92,17 @@ filled. **Left blank: yours to answer**, at the top of the panel, lists those an
 press one to jump to its row.
 
 The **Resume/CV** card attaches the resume jobwatch tailored for this job, always preferring one you prepared. With
-none, it builds one with resume-kit (a spinner shows the seconds). One whose headline and summary weren't written for
+none, it builds one with resume-kit (a spinner shows the seconds) and attaches it when ready, with no second press. For
+a job jobwatch doesn't track yet, Fill this application first saves the posting to jobwatch (as a job to apply to);
+a page with no job description to tailor from gets nothing attached, with **Attach general resume** and **Add the
+posting**. One whose headline and summary weren't written for
 this job (jobwatch's model couldn't write ones your facts back) is labeled **Auto draft**: the card says whose they are
 and isn't attached until you approve or edit them in jobwatch's Prepare dialog, or press **Attach it anyway**. The card
 shows the file (**Open** to read it before you submit, **Swap**,
 **Remove**), its ATS keyword score, and its resume score, which runs in the background (it can take 10 minutes or more)
-and fills in when ready. If the build fails the card says why, and your general resume is attached only under a
-**General** label.
+and fills in when ready. If the build fails, nothing is attached: the card says why, with **Try again** and **Attach
+general resume**. Only without resume-kit set up does your general resume go in by itself, labeled **General**, with
+a line on setting resume-kit up for tailored ones.
 
 Works on Greenhouse (job-boards.greenhouse.io, boards.greenhouse.io and the form embedded in a company's own page),
 Lever, Ashby and Workday (step by step: scan each step, fill it, then press Save and Continue yourself), and tries its

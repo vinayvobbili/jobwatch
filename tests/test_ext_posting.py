@@ -136,6 +136,17 @@ def test_a_posting_jobwatch_doesnt_have_is_added(app):
     assert _job(app, read["key"])[0].key == "lever:globex:aaaa-1111"
 
 
+def test_a_job_saved_to_tailor_a_resume_for_is_not_added_without_a_description(app):
+    """Fill this application saves an untracked job to build its resume: with no text, nothing is added unasked."""
+    body = {"company": "Umbrella", "title": "Site Reliability Engineer", "page_url": "https://careers.umbrella.example/jobs/77",
+            "only_with_text": True}
+    with pytest.raises(ValueError, match="no job description"):
+        app.ext_posting(body)
+    assert app.ext_context(body["page_url"])["job"] is None
+    got = app.ext_posting({**body, "text": "Keep Umbrella's services up."})
+    assert got["added"] and got["has_text"] and _job(app, got["key"])[1]["status"] == "queued"
+
+
 def test_nothing_to_fill_it_with_says_what_to_do(app):
     _alert_job(app)
     with pytest.raises(ValueError, match="Save this posting to jobwatch"):
