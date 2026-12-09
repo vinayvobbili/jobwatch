@@ -6494,6 +6494,7 @@ function loadCtx() {
     // to ask for, when it says more than the path the answer is kept under.
     async swr(path, draw, url = path) {
       const hit = memo.get(path);
+      if (hit?.fresh) { hit.fresh = false; draw(hit.data); return hit.data; }  // read just now (refreshLive)
       // (a tab refreshing itself, as Activity does, stays quiet: the pill is for opening a tab on its last data)
       const counted = !!hit && !main.classList.contains("quiet");
       if (hit) draw(hit.data);
@@ -20115,20 +20116,66 @@ function renderSettings() {
 new ResizeObserver(() => document.documentElement.style.setProperty("--head", document.querySelector("header").offsetHeight + "px"))
   .observe(document.querySelector("header"));
 
-async function refreshQueueCount() {
+// listVersion: /api/counts' `version` that what's on the page goes with. keep: leave it (refreshLive, which has the
+// list still to read). Returns the version asked for.
+let listVersion = null;
+async function refreshQueueCount(keep) {
   try {
     const ready = settings && settings.exists;
     // One small call for the three numbers: reading the queue, the applications and the interviews in full after
     // every click made each tab wait behind them (the queue alone is seconds of work).
-    const { queue: n, due, interviews: iv } = ready ? await api("/api/counts") : { queue: 0, due: 0, interviews: 0 };
+    const { queue: n, due, interviews: iv, version } = ready ? await api("/api/counts") : { queue: 0, due: 0, interviews: 0 };
     const q = document.getElementById("qcount");
     q.replaceChildren(n ? h("span", { class: "count" }, n) : "");
     if (n > (refreshQueueCount.last ?? n)) bump(q.firstChild);
     refreshQueueCount.last = n;
+    // the Queue's own total says the same as the badge, also after a card leaves or while the list waits to be redrawn
+    const total = ready && tab === "queue" && main.querySelector(".an-layout .stat.lead");
+    if (total) {
+      total.querySelector(".num").textContent = n.toLocaleString();
+      total.querySelector(".lbl").textContent = n === 1 ? "job queued" : "jobs queued";
+    }
     document.getElementById("duecount").replaceChildren(due ? h("span", { class: "count", title: "follow-ups due" }, due) : "");
     document.getElementById("ivcount").replaceChildren(iv ? h("span", { class: "count", title: "interviews today" }, iv) : "");
+    if (keep !== true) listVersion = version;
+    return version;
   } catch { /* the page still works without the counts */ }
 }
+
+// -- changes from elsewhere (the command line, MCP, the extension): when the page is looked at again, and every minute
+// while it's visible, the counts are asked for; if the jobs changed, the open list is read and then drawn in place.
+const LIVE_CALLS = { queue: ["/api/queue?part=list", "/api/queue?part=extra"], applied: ["/api/applications"],
+  today: ["/api/digest?part=list", "/api/digest?part=extra", "/api/hidden"] };
+// A redraw would lose something: a dialog or pop-up is open, or something is being typed or filled in.
+const inUse = () => [...document.querySelectorAll(".dialog, .bell-pop")].some(el => el.checkVisibility({ visibilityProperty: true }))
+  || !!document.activeElement?.matches("input:not([type=checkbox]):not([type=radio]), textarea, select")
+  || [...main.querySelectorAll("textarea, [data-typed]")].some(el => el.checkVisibility() && (el.dataset.typed ? el.value : true));
+main.addEventListener("input", e => { if (e.target.type !== "search") e.target.dataset.typed = "1"; });
+let liveBusy = false;
+async function refreshLive() {
+  if (document.hidden || liveBusy || !settings?.exists) return;
+  liveBusy = true;
+  try {
+    const version = await refreshQueueCount(true), at = tab, was = listVersion, ctl = tabCtl;
+    if (!version || version === was) return;
+    const calls = LIVE_CALLS[at];
+    if (!calls) { listVersion = version; return; }
+    if (main.getAttribute("aria-busy") || inUse()) return;  // the next look tries again
+    const got = await Promise.all(calls.map(p => api(p.startsWith("/api/digest") ? p + "&peek=1" : p)));
+    // left, redrawn or acted on while it was read: what came may be older than what's shown
+    if (tab !== at || tabCtl !== ctl || listVersion !== was || inUse()) return;
+    // a card shown as New stays so until the tab is opened again, though the first look marked it
+    const fresh = new Set(at === "today" ? memo.get(calls[0])?.data.jobs.filter(j => j.status === "new").map(j => j.key) : []);
+    for (const j of at === "today" ? got[0].jobs : []) if (fresh.has(j.key) && j.status === "shown") j.status = "new";
+    calls.forEach((p, i) => memo.set(p, { data: got[i], json: JSON.stringify(got[i]), fresh: true }));
+    listVersion = version;
+    await redrawInPlace(true);
+  } catch { /* jobwatch may be restarting: the next look tries again */ }
+  finally { liveBusy = false; }
+}
+document.addEventListener("visibilitychange", refreshLive);
+window.addEventListener("focus", refreshLive);
+setInterval(refreshLive, 60000);
 
 // -- notices: what's worth a look (a new strong fit for a job Today shows, the mailbox couldn't be read, no board
 // could be read, scoring stopped; the server marks them notable: see watch.news). The page asks every minute, on any tab: one that comes in

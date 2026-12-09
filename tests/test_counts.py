@@ -43,8 +43,12 @@ def what_the_page_counted(app):
             "applications": len(apps)}
 
 
+def counts(app):
+    return {k: v for k, v in app.get_counts({}).items() if k != "version"}
+
+
 def test_counts_are_what_the_page_counted_from_the_full_lists(app):
-    got = app.get_counts({})
+    got = counts(app)
     assert got == what_the_page_counted(app) == {"queue": 2, "due": 2, "interviews": 1, "applications": 5}
 
 
@@ -53,7 +57,7 @@ def test_counts_follow_the_actions(app):
     app.post_mark({"keys": queued[:1], "status": "skipped"})
     assert app.get_counts({})["queue"] == 1 == len(app.get_queue({}))
     app.post_mark({"keys": queued[1:], "status": "applied"})
-    assert app.get_counts({}) == what_the_page_counted(app)
+    assert counts(app) == what_the_page_counted(app)
     assert app.get_counts({})["queue"] == 0 and app.get_counts({})["applications"] == 6
     app.post_track({"key": queued[1], "follow_up": (TODAY - DAY).isoformat()})
     assert app.get_counts({})["due"] == 2 == what_the_page_counted(app)["due"]  # cold: no recruiter call on record
@@ -72,8 +76,8 @@ def test_counts_do_not_read_the_queue_or_judge_the_filters(app, monkeypatch):
 
 def test_the_page_asks_for_the_counts_and_not_the_queue_after_a_tab_click(server):
     page = request(server, "GET", "/")[1].decode()
-    body = page.split("async function refreshQueueCount()")[1].split("\n}\n")[0]
+    body = page.split("async function refreshQueueCount(keep)")[1].split("\n}\n")[0]
     assert 'api("/api/counts")' in body and "/api/queue" not in body and "/api/applications" not in body
     assert request(server, "GET", "/api/counts", headers={"X-Jobwatch-Token": "wrong"})[0] == 403
     status, data = request(server, "GET", "/api/counts", headers={"X-Jobwatch-Token": TOKEN})
-    assert status == 200 and set(json.loads(data)) == {"queue", "due", "interviews", "applications"}
+    assert status == 200 and set(json.loads(data)) == {"queue", "due", "interviews", "applications", "version"}
