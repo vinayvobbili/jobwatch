@@ -633,7 +633,8 @@ def test_a_job_with_no_resume_of_its_own_gets_one_built_labeled_auto_draft_with_
 
     panel.locator("#resume-use").click()  # "Attach it anyway"
     fill_selected(panel)
-    assert state(page)["resume"] == TAILORED and page.evaluate("window.__submits") == 0
+    harness.wait_until(lambda: state(page).get("resume") == TAILORED, 15, "the auto draft, attached anyway")
+    assert page.evaluate("window.__submits") == 0
     # swap in the general resume, and Fill puts it in place of the draft
     panel.locator("#resume-swap").click()
     assert panel.locator("#resume-tag").inner_text() == "General" and "resume.pdf" in card.inner_text()
@@ -643,7 +644,7 @@ def test_a_job_with_no_resume_of_its_own_gets_one_built_labeled_auto_draft_with_
     # and take it out of the form altogether
     panel.locator("#resume-remove").click()
     harness.wait_until(lambda: page.evaluate("document.querySelector('#resume').files.length") == 0, 10, "the file to be removed")
-    assert "Not attached" in card.inner_text()
+    harness.wait_until(lambda: "Not attached" in card.inner_text(), 10, "the card to say so")
     page.close()
 
 
@@ -657,7 +658,7 @@ def test_a_hand_tailored_resume_is_always_preferred_and_its_finished_score_shown
     assert panel.locator("#resume-tag").inner_text() == "Tailored" and stack.server.tailors == []  # never rebuilt
     assert panel.locator("#resume-score").inner_text() == "Resume score 74/100, must-haves 5 of 7"
     fill_selected(panel)
-    assert state(page)["resume"] == TAILORED
+    harness.wait_until(lambda: state(page).get("resume") == TAILORED, 15, "the tailored resume")
     page.close()
 
 

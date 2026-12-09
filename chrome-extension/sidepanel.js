@@ -844,7 +844,7 @@
    * goes in now, with no second press. One labeled Auto draft still waits for Attach it anyway. */
   function attachPressed(item) {
     if (!state || !JW.willFill(item)) return;
-    if (state.filling) state.attachAfter = item; // ready while the press is still filling: it goes in right after
+    if (state.filling || busy) state.attachAfter = item; // ready while answers are still going in: it goes in right after
     else if (state.pressed) fill([item]);
   }
 
