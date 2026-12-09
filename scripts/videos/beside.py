@@ -3,11 +3,13 @@
 The side panel is not part of the page: the form's tab is narrower by its width, so jobwatch's "check" tags are laid
 out inside the form, as in Chrome. Each is its own page (the panel pinned to the form's tab, as
 chrome-extension/tools open it), recorded on its own and put side by side afterwards. One cursor crosses between them.
-A render fails when either side's foot was not drawn; `python scripts/videos/beside.py CLIP.mp4` checks one by hand.
+A render fails when either side's foot was not drawn; `python scripts/videos/beside.py CLIP.mp4` checks one by hand,
+and `--try DIR` records idle takes to see whether the browser draws both whole.
 """
 
 from __future__ import annotations
 
+import argparse
 import shutil
 import subprocess
 import sys
@@ -20,8 +22,6 @@ PANEL_WIDTH = 390
 FPS = 25
 WINDOW_SPARE = 200  # taller than Chromium's tab strip and toolbar, see beside()
 PADDING = 128  # the grey Playwright puts where a page was not drawn
-# printed in the build's log for each page, to tell why a foot was not drawn
-WINDOW = "() => `window ${outerWidth}x${outerHeight}, page ${innerWidth}x${innerHeight}, ${document.visibilityState}`"
 # The panel's card about reading postings in the background shows whenever it is paired; no scene uses it. Nothing
 # else of the panel is changed.
 CALM = "#auto-read { display: none !important; }"
@@ -132,15 +132,15 @@ def beside(demo, url: str, out: Path | None, *, view: tuple[int, int], size: tup
         tab = harness.tab_id_for(helper(demo), form.page.url)
         panel = opened("panel", panel_width)
         panel.page.goto(f"chrome-extension://{demo.stack.extension_id}/sidepanel.html?tab={tab}")
-        # A viewport also sizes its window, and the tab in front is drawn no taller than the window leaves under its tab
-        # strip, which cut the foot off the form or the panel. So every window is made taller than what is recorded.
+        # The tabs share one window, which each viewport also sizes, and a tab is drawn no taller than that window left
+        # under its tab strip when the tab was last in front: that cut the foot off the form or the panel. So the window
+        # is made taller than what is recorded, and each recorded tab takes a turn in front of it.
+        taller(context, helper(demo), view[0], height + WINDOW_SPARE)
         for page in (form.page, panel.page, helper(demo)):
-            taller(context, page, view[0], height + WINDOW_SPARE)
-        helper(demo).bring_to_front()
+            page.bring_to_front()
+            page.wait_for_timeout(150)
         panel.page.add_style_tag(content=CALM)
         panel.page.wait_for_timeout(int(settle * 1000))
-        for name, page in (("form", form.page), ("panel", panel.page), ("helper", helper(demo))):
-            print(f"    {name}: {page.evaluate(WINDOW)}", flush=True)
         for rec in recorders:
             rec.begin()
         begun = form._begun
@@ -168,16 +168,47 @@ def beside(demo, url: str, out: Path | None, *, view: tuple[int, int], size: tup
                 check_feet(out, form_width / view[0])
 
 
-def main(argv: list[str]) -> None:
-    """Check side-by-side clips already recorded."""
-    if not argv:
-        sys.exit("usage: python scripts/videos/beside.py CLIP.mp4 [...]")
+def try_takes(out: Path, takes: int) -> int:
+    """Record the demo's form and panel sitting still, after an app page as in the tutorials, `takes` times; returns
+    how many had a foot missing."""
+    from common import SIDE_VIEW, demo_running
+    from extension import form_url, prepare_suggestions
+    from slidecast.recorder import Recorder
+
+    raw = out / "raw"
+    raw.mkdir(parents=True, exist_ok=True)
+    cut = 0
+    with demo_running(more=True, extension=True, record=raw) as demo:
+        with Recorder.open(demo.browser, f"{demo.url}#queue", out / "app.mp4", pace=1.0) as rec:
+            rec.hold(1.0)
+        prepare_suggestions(demo)
+        for take in range(1, takes + 1):
+            try:
+                with beside(demo, form_url(demo), out / f"{take:02d}.mp4", view=SIDE_VIEW, size=(1920, 1080)) as both:
+                    both.hold(2.0)
+                print(f"take {take}: whole", flush=True)
+            except RuntimeError as exc:
+                cut += 1
+                print(f"take {take}: {exc}", flush=True)
+    return cut
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Check side-by-side recordings: clips already made, or fresh idle takes.")
+    ap.add_argument("clips", nargs="*", type=Path)
+    ap.add_argument("--try", dest="folder", type=Path, metavar="DIR", help="record idle takes into DIR and check them")
+    ap.add_argument("--takes", type=int, default=4)
+    args = ap.parse_args(argv)
+    if args.folder:
+        if cut := try_takes(args.folder, args.takes):
+            sys.exit(f"{cut} of {args.takes} takes were cut off")
+        return
     from common import SIDE_VIEW
 
-    for clip in map(Path, argv):
+    for clip in args.clips:
         check_feet(clip, (SIDE_VIEW[0] - PANEL_WIDTH) / SIDE_VIEW[0])
         print(f"{clip}: both sides drawn to the foot")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()
