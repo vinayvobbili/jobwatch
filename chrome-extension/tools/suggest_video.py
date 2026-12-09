@@ -3,11 +3,11 @@
     python chrome-extension/tools/suggest_video.py rehearse        # headless, now: a still per beat and a preview video
     chrome-extension/tools/record-suggestions-video                 # unattended, when nobody uses the Mac: the video
 
-The story: press Fill this application, and the sure answers and jobwatch's suggestions go into the application, each
-suggestion tagged on the form ("check"); hover a tag to see why (the pay figure explains the posted range and the
-target); Looks right and Undo; the slim panel's one-line summary; the person answers the last question and presses
-Submit, which jobwatch never does. Pip, jobwatch's mascot, carries the slides between the clips, with a prop for each
-idea.
+The story, about 90 seconds: press Fill this application, and the sure answers and jobwatch's suggestions go into the
+application, each suggestion tagged on the form ("check"); hover a tag to see why (the pay figure explains the posted
+range and the target); Looks right and Undo; the one question left, answered on the page, leaves the panel's "Need
+you"; the person presses Submit, which jobwatch never does; What you sent, and an edit feeding the next draft. Pip,
+jobwatch's mascot, carries the slides between the clips, with a prop for each idea.
 
 `record` opens a real, visible Chrome window (real_chrome.py: Playwright's Chromium with the extension loaded unpacked,
 its toolbar button pressed through Chrome's own Extensions.triggerAction) and films the window's part of the screen
@@ -31,6 +31,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -50,6 +51,7 @@ POSTER_AT = 2.0  # seconds: the title slide, its name and headline in place
 SIZE = real_chrome.WINDOW  # the window in points, and the video in pixels
 FORM_PATH = ("jobs.ashbyhq.com", "/initech/5d1a/application")
 OUT = REPO_DIR / "dist" / "store" / "jobwatch-on-form-suggestions.mp4"
+SHOTS = ("screenshot-1-on-form.png", "screenshot-2-why.png", "screenshot-3-check.png")  # the store listing's
 STORE_URL = "https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi"
 REPO_URL = "github.com/vinayvobbili/jobwatch"
 TAIL_PAD = 0.5
@@ -65,30 +67,28 @@ ESSAY = ("Initech's platform team builds the road every product team ships on, a
 
 # What the voice says, beat by beat (spoken forms: the slides write "$150K", the voice says the words).
 NARRATION = {
-    "problem": "Every application asks the same things again. Your details. Your pay. Why this company.",
-    "turn": "The jobwatch Chrome extension answers them right on the form, and shows you what to check.",
-    "open": "Open the application and click the jobwatch icon. Its side panel opens beside the form.",
-    "start": "Start with just one button: Fill this application.",
-    "fill": "With that one press, your sure answers go straight in.",
-    "suggest": "For the rest, jobwatch suggests an answer, puts it in, and tags it on the form: check.",
-    "essay": "Long answers are drafted from your resume and stories, for you to check and edit.",
-    "pay": "Your pay figure waits for your click. Press Put in form, and it goes in, tagged to check.",
-    "hover": "Not sure about one? Hover over its tag.",
-    "why": "Each tag tells you, in one short line, where its answer came from.",  # the line itself is on screen
-    "keep": "Looks right keeps an answer. Undo empties the field again.",
-    "summary": "The slim panel sums it up in one line: what is filled, what to check, and what needs you.",
-    "submit": "The last question is yours. Then you press Submit. jobwatch never does.",
+    "problem": "Every application asks the same things again.",
+    "turn": "The jobwatch Chrome extension answers them right on the form, for you to check.",
+    "open": "Open an application and click the jobwatch icon.",
+    "start": "Its side panel has one button: Fill this application.",
+    "fill": "With that one press, your sure answers go in.",
+    "suggest": "For the rest, it suggests an answer, and tags it: check.",
+    "essay": "Long answers are drafted from your resume and stories.",
+    "pay": "Your pay figure waits for your click: Put in form.",
+    "why": "Hover a tag to see where its answer came from.",  # the line itself is on screen
+    "keep": "Looks right keeps an answer. Undo empties the field.",
+    "answer": "One question needs you. Answer it on the page, and it leaves the list.",
+    "submit": "Then you press Submit. jobwatch never does.",
     # what autofill.submitted does: the form's answers kept with the job, the job marked applied
-    "sent": ("Once it is sent, jobwatch keeps what you sent with the job: every answer, the pay you asked for too. "
-             "Look it up any time under What you sent."),
+    "sent": "jobwatch keeps what you sent with the job, every answer.",
     # pastfacts: kept answers (edits included) back a later draft of a like question; never pay, legal or self-ID
     "usp": ("Change anything before you submit. jobwatch keeps your version, "
             "and uses it to draft your next application."),
-    "trust": "jobwatch is free, open source, and runs on your own computer.",
+    "end": "jobwatch is free, open source, and runs on your own computer.",
 }
-MIN_SECONDS = {"open": 7.0, "start": 6.5, "fill": 5.0, "suggest": 10.0, "pay": 7.0, "why": 9.0, "keep": 7.0,
-               "summary": 6.0, "submit": 8.0}
-CLIPS = ("open", "start", "fill", "suggest", "pay", "why", "keep", "summary", "submit")
+MIN_SECONDS = {"open": 4.5, "start": 5.5, "fill": 3.0, "suggest": 5.5, "pay": 5.5, "why": 5.0, "keep": 5.0,
+               "answer": 6.0, "submit": 4.0}
+CLIPS = ("open", "start", "fill", "suggest", "pay", "why", "keep", "answer", "submit")
 
 
 # --- Pip's slides ---------------------------------------------------------------------------------------------------
@@ -150,18 +150,15 @@ class Slide:
 
 SLIDES = {
     "title": Slide("title", "launching", "Answers on the form.", "You check them. You press Submit.", name=True,
-                   seconds=3.0),
+                   seconds=2.5),
     "problem": Slide("problem", "drizzle", "Same questions.<br><b>Every form.</b>", "",
-                     ("Your details", "Your pay", "Why us?"), seconds=6.0),
+                     ("Your details", "Your pay", "Why us?"), seconds=3.5),
     "turn": Slide("turn", "letter", f"{store_assets.wordmark()} fills them in.",
-                  "Right on the form, tagged for you to check.", seconds=4.5),  # the headline names it
-    "hover": Slide("hover", "peering", "Not sure?<br><b>Hover</b> to see why.", seconds=3.0),
+                  "Right on the form, tagged for you to check.", seconds=4.0),  # the headline names it
     "sent": Slide("sent", "peering", "Kept under<br><b>What you sent</b>.", "Every answer, with the job.",
-                  seconds=4.0, shot=True),
-    "trust": Slide("trust", "trophy", "You press <b>Submit</b>.", "jobwatch never does.",
-                   ("Free", "Open source", "Runs on your computer"), seconds=5.0),
+                  seconds=3.5, shot=True),
     "end": Slide("end", "floating", "Less typing.<br><b>More applying.</b>", "Your edits teach the next draft.", (),
-                 seconds=4.0, name=True,
+                 seconds=4.5, name=True,
                  code=REPO_URL),
 }
 
@@ -395,7 +392,7 @@ def story(d: Director) -> None:
     """The beats the clips are cut at, in order."""
     form, win = d.form, d.win
     d.beat("open")
-    d.hold(1.2)
+    d.hold(0.8)
     if d.live:  # toward the toolbar's pinned icon, at its right end; pressed before its tooltip shows
         b = win.bounds(form)
         d.pointer.glide(b["left"] + b["width"] - 148, b["top"] + 62, 0.8)
@@ -404,12 +401,12 @@ def story(d: Director) -> None:
     d.panel.emulate_media(color_scheme="light")
     d.panel.evaluate(PANEL_CALM)
     d.panel.wait_for_selector("#lead-go")
-    d.hold(1.0)
+    d.hold(0.6)
     d.end()
 
     d.beat("start")  # one button, in the spotlight, long enough to take in
     d.panel.evaluate(SPOTLIGHT, "#lead-go")
-    d.hold(4.0)
+    d.hold(3.8)
     if d.stills is not None:  # a rehearsal's look at the spotlight itself
         d.still(d.stills / "start-spot.png")
     d.panel.evaluate(SPOTLIGHT, "")
@@ -420,25 +417,25 @@ def story(d: Director) -> None:
 
     d.beat("fill")  # that one press fills: no second click
     wait_until(form, lambda: form.input_value("#_systemfield_email") != "", what="the sure answers")
-    d.hold(1.0)
+    d.hold(0.6)
     d.end()
 
     d.beat("suggest")
     if d.panel.locator("#suggest-always").count():  # asked once, saying what goes to which AI
-        d.hold(1.2)
+        d.hold(0.8)
         d.click(d.panel, "#suggest-always")
     wait_until(form, lambda: len(d.tags()) >= 3, timeout=40, what="the suggestions on the form")
-    d.scroll_form("#sal", "start", 1.6)
-    d.hold(1.0)
+    d.scroll_form("#sal", "start", 1.4)
+    d.hold(0.6)
     d.end()
 
     d.beat("pay")  # Settings > Wait for my click, Pay ticked (the default): the figure waits on the panel's card
     d.panel.locator("#waiting .put").first.scroll_into_view_if_needed()
-    d.point(d.panel, d.panel.locator("#waiting .wrow").first.bounding_box(), 0.9)
-    d.hold(1.6)
+    d.point(d.panel, d.panel.locator("#waiting .wrow").first.bounding_box(), 0.7)
+    d.hold(1.0)
     d.click(d.panel, "#waiting .put", after=0.4)
     wait_until(form, lambda: form.input_value("#sal") == str(PAY), what="the pay figure, put in")
-    d.hold(1.2)
+    d.hold(0.8)
     d.end()
 
     d.beat("why")
@@ -473,23 +470,31 @@ def story(d: Director) -> None:
         d.hold(1.4)
     d.end()
 
-    d.beat("summary")
+    d.beat("answer")  # the one question jobwatch can't answer: answered on the page, it leaves "Need you"
+    form.mouse.move(5, 5)
+    d.scroll_form("button[type=submit]", "center", 1.0)
+    d.panel.locator("#blanks").first.scroll_into_view_if_needed()
+    d.panel.evaluate(SPOTLIGHT, "#blanks")
+    d.hold(1.8)
+    if d.stills is not None:
+        d.still(d.stills / "answer-need.png")
+    d.panel.evaluate(SPOTLIGHT, "")
+    d.click(form, "._yesno_[data-name=flux] button:nth-child(2)", after=0.2)
+    wait_until(form, lambda: d.panel.evaluate("() => document.getElementById('blanks').hidden"),
+               what="the answered question leaving Need you")
     line = d.panel.locator("#summary-line")
     line.evaluate("(e) => { e.style.transition = 'box-shadow .5s'; e.style.borderRadius = '10px';"
                   " e.style.boxShadow = '0 0 0 3px #8b5cf6, 0 0 28px 6px rgb(176 92 246 / .45)'; }")
-    d.park(0.6)  # the glow points; a pointer resting on the line would be an I-beam over it
-    d.hold(1.0)
+    d.hold(1.4)
     d.end()
 
     d.beat("submit")
-    line.evaluate("(e) => { e.style.boxShadow = ''; }")
-    d.scroll_form("button[type=submit]", "center", 1.0)
-    d.click(form, "._yesno_[data-name=flux] button:nth-child(2)", after=0.8)
+    d.panel.evaluate("() => { const e = document.getElementById('summary-line'); if (e) e.style.boxShadow = ''; }")
     form.evaluate("() => { window.__thanksDelay = 1500; }")
     d.click(form, "button[type=submit]", after=0.4)
     d.park(0.6)
     wait_until(form, lambda: form.evaluate("() => window.__submits") == 1, what="the person's Submit")
-    d.hold(1.6)
+    d.hold(1.4)
     d.end()
 
 
@@ -537,6 +542,7 @@ def prepare(win, hold_pay: bool = False) -> None:
     win.server.draft_answer = ESSAY
     win.server.draft_rules = {"how many years": YEARS_DRAFT}
     win.server.draft_delay = 0.6  # a model takes a moment: the progress line shows
+    win.server.tailored, win.server.auto_draft = True, False  # the job's own resume, which the one press attaches
     win.worker.evaluate("(pay) => chrome.storage.local.set({ autoDraft: true, hold: { pay, selfId: false } })",
                         hold_pay)
 
@@ -783,6 +789,8 @@ def run_story(work: Path, *, live: bool, voice: str) -> dict:
     stills = None if live else work / "stills"
     if stills:
         stills.mkdir(exist_ok=True)
+    if live:  # off the window before it opens: no hover, tooltip or I-beam from wherever the pointer was left
+        Pointer(True).glide(SIZE[0] + 300, SIZE[1] + 150, 0.1)
     with sync_playwright() as p, real_chrome.open_window(p, headless=not live) as win, contextlib.ExitStack() as scope:
         prepare(win, hold_pay=True)
         win.pin_icon()
@@ -870,6 +878,21 @@ def frames(work: Path, at: tuple = (0.25, 0.95), video: Path | None = None, seco
     return [path for _, path in wanted]
 
 
+def keep_old(*paths: Path) -> list:
+    """Move each existing file aside as <name>.old.<ext> (.old-2 and so on, never over an earlier one) before a new
+    one is written in its place. Returns the new names."""
+    kept = []
+    for path in paths:
+        if not path.exists():
+            continue
+        old, n = path.with_name(f"{path.stem}.old{path.suffix}"), 2
+        while old.exists():
+            old, n = path.with_name(f"{path.stem}.old-{n}{path.suffix}"), n + 1
+        path.rename(old)
+        kept.append(old)
+    return kept
+
+
 def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
     """Pip's slides and the beats, narrated, into `target`."""
     import slidecast
@@ -905,21 +928,17 @@ def assemble(work: Path, target: Path, voice: str = "kokoro") -> Path:
                 reel.add_animated(slide_html(SLIDES[key]), NARRATION[key], seconds=SLIDES[key].seconds,
                                   tail_pad=0.4)
             for key in CLIPS:
-                if key == "why":
-                    reel.add_animated(slide_html(SLIDES["hover"]), NARRATION["hover"],
-                                      seconds=SLIDES["hover"].seconds, tail_pad=0.3)
                 reel.add_clip(clips[key], NARRATION[key], tail_pad=TAIL_PAD, min_duration=MIN_SECONDS.get(key, 0))
                 if key == "suggest":  # empty, drafted, its line: held long enough to read the line
-                    reel.add_animated(essay_html(essay), NARRATION["essay"], seconds=4.0, min_duration=9.0,
-                                      tail_pad=0.6)
+                    reel.add_animated(essay_html(essay), NARRATION["essay"], seconds=4.0, min_duration=6.0,
+                                      tail_pad=0.4)
             reel.add_animated(slide_html(SLIDES["sent"], shot=sent_shot(work, browser)), NARRATION["sent"],
-                              seconds=SLIDES["sent"].seconds, tail_pad=0.6)
-            reel.add_animated(usp_html(edits), NARRATION["usp"], seconds=6.0, min_duration=10.0, tail_pad=0.8)
-            reel.add_animated(slide_html(SLIDES["trust"]), NARRATION["trust"], seconds=SLIDES["trust"].seconds,
-                              tail_pad=0.6)
+                              seconds=SLIDES["sent"].seconds, min_duration=5.0, tail_pad=0.4)
+            reel.add_animated(usp_html(edits), NARRATION["usp"], seconds=6.0, min_duration=8.5, tail_pad=0.6)
             tile = slidecast.qr.qr_tile(STORE_URL, "Get it on the Chrome Web Store")
             end = slide_html(SLIDES["end"]).replace("</body>", tile + "</body>", 1)
-            reel.add_animated(end, seconds=SLIDES["end"].seconds, min_duration=SLIDES["end"].seconds)
+            reel.add_animated(end, NARRATION["end"], seconds=SLIDES["end"].seconds,
+                              min_duration=SLIDES["end"].seconds, tail_pad=0.8)
             out = reel.render(target, ffmpeg=ffmpeg)
         finally:
             browser.close()
@@ -938,13 +957,16 @@ def main(argv=None) -> int:
                        ("frames", "stills from raw.mp4 at each beat, to check the recording"),
                        ("sent", "only the \"What you sent\" picture (sent.png), from the demo's jobwatch page"),
                        ("essay", "only the essay's three close-ups (essay-*.png), from a headless window"),
-                       ("edit", "only the your-edit-feeds-the-next-draft close-ups (edit-*.png), headless")):
+                       ("edit", "only the your-edit-feeds-the-next-draft close-ups (edit-*.png), headless"),
+                       ("shots", "the three store screenshots of the suggestions, keeping the old ones; headless")):
         p = sub.add_parser(name, help=text)
         p.add_argument("--work", type=Path, default=REPO_DIR / "dist" / "suggest-video",
                        help="the work folder (raw.mp4, marks.json, stills; default dist/suggest-video)")
         p.add_argument("--voice", default="kokoro", help="'kokoro' (the house voice), a macOS voice, or 'silent'")
         p.add_argument("--out", type=Path, default=None, help=f"the video (default {OUT.relative_to(REPO_DIR)}, "
                                                               "or preview.mp4 in the work folder when rehearsing)")
+        if name == "rehearse":
+            p.add_argument("--stills-only", action="store_true", help="play the story and keep the stills; no video")
         if name == "frames":
             p.add_argument("--video", type=Path, help="stills from this video instead of raw.mp4")
             p.add_argument("--at", default="", help="with --video: seconds, comma-separated")
@@ -966,6 +988,17 @@ def main(argv=None) -> int:
             finally:
                 browser.close()
         return 0
+    if args.cmd == "shots":
+        from playwright.sync_api import sync_playwright
+
+        out = (args.out or OUT.parent).expanduser().resolve()
+        out.mkdir(parents=True, exist_ok=True)
+        for old in keep_old(*(out / name for name in SHOTS)):
+            print(f"Kept {old}")
+        with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
+            for path in store_assets.suggestion_shots(p, Path(tmp), out, headless=True)[0]:
+                print(path)
+        return 0
     if args.cmd in ("essay", "edit"):
         from playwright.sync_api import sync_playwright
 
@@ -981,9 +1014,12 @@ def main(argv=None) -> int:
             print(f"Not recorded: {exc}", file=sys.stderr)
             return 3
         print(f"{len(marks['beats'])} beats in {work / 'marks.json'}")
-    if args.cmd in ("rehearse", "assemble"):
-        target = args.out or (work / "preview.mp4" if args.cmd == "rehearse" else OUT)
-        print(f"Wrote {assemble(work, target.expanduser().resolve(), voice=args.voice)}")
+    if args.cmd == "assemble" or (args.cmd == "rehearse" and not args.stills_only):
+        target = (args.out or (work / "preview.mp4" if args.cmd == "rehearse" else OUT)).expanduser().resolve()
+        if args.cmd == "assemble":
+            for old in keep_old(target, target.with_name(target.stem + "_poster.jpg")):
+                print(f"Kept {old}")
+        print(f"Wrote {assemble(work, target, voice=args.voice)}")
     return 0
 
 

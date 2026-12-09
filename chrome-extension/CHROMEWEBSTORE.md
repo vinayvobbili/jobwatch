@@ -116,11 +116,13 @@ English
 
 YouTube promo: https://youtu.be/cILjM1IF4ZQ
 
-On-form suggestions video (new, 2026-12-07, refilmed 12-08; not uploaded): `dist/store/jobwatch-on-form-suggestions.mp4`,
-about 110 s, 1920×1200, filmed from a real Chrome window with the unpacked extension and its real side panel on the
-made-up demo form (`demo/suggest.html`: Jordan Rivera, Initech, a posted $150K to $190K), with Wait for my click as it
-comes (pay waits for Put in form), the essay drafted close up, and the job's "What you sent" afterwards (the demo's
-jobwatch page). Then "Your edits teach the next draft": a drafted short answer changed before Submit, and a later
+On-form suggestions video (new, 2026-12-07, refilmed 12-08 night for the one-press flow; not uploaded): `dist/store/jobwatch-on-form-suggestions.mp4`,
+about 90 s, 1920×1200, filmed from a real Chrome window with the unpacked extension and its real side panel on the
+made-up demo form (`demo/suggest.html`: Jordan Rivera, Initech, a posted $150K to $190K): the panel's one button, Fill
+this application, puts in the sure answers and tags the rest "check"; Wait for my click as it comes (pay waits for Put
+in form), the essay drafted close up, a tag's why, Looks right / Undo, and the one question left to the person, which
+leaves "Need you" once answered on the page; then the job's "What you sent" afterwards (the demo's
+jobwatch page). The earlier cut is kept beside it as `*.old.*`. Then "Your edits teach the next draft": a drafted short answer changed before Submit, and a later
 made-up application (`demo/suggest-next.html`, Globex) whose draft comes from that version, its tag naming the earlier
 answer (headless close-ups; the fake jobwatch's `draft_rules` stands in for the model). Screenshots 1 to 3 untick Wait for my click's Pay, so the figure shows on the form. Make it with
 `chrome-extension/tools/record-suggestions-video` when nobody is using the Mac (it opens a visible window and films the

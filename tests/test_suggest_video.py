@@ -35,6 +35,15 @@ def test_the_window_zoom_is_stored_as_chromes_zoom_level():
     assert real_chrome.preferences(500, 1.0)["side_panel"]["side_panel_width"] == 500
 
 
+def test_the_last_video_is_kept_aside_before_a_new_one(tmp_path):
+    video = tmp_path / "v.mp4"
+    for text in ("first", "second"):
+        video.write_text(text)
+        suggest_video.keep_old(video, tmp_path / "missing.jpg")
+    assert not video.exists()
+    assert (tmp_path / "v.old.mp4").read_text() == "first" and (tmp_path / "v.old-2.mp4").read_text() == "second"
+
+
 def test_the_name_is_job_plain_and_only_watch_in_the_gradient():
     # 12/8: the title slide drew the whole name in the gradient; the site and the panel colour only "watch"
     sa = suggest_video.store_assets
