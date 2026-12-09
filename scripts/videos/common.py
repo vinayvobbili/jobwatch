@@ -20,6 +20,8 @@ from demo import seed  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from screenshots import canned_chat, hide_folder, serving  # noqa: E402
 
+from jobwatch import localmodel  # noqa: E402
+
 WORDS_PER_SECOND = 2.55  # Kokoro's af_heart, a little slower than it speaks, so a clip never ends before its line
 LEAD = 0.6  # a beat before the voice has anything to look at
 SPEECH_WPS = 3.0  # what af_heart really does (the problem card's 63 words took 21.3 s): for a card that must not linger
@@ -144,6 +146,8 @@ def demo_running(more: bool = False, empty: bool = False, extension: bool = Fals
         else:
             config = seed.seed(folder, more=more)
         canned_chat((SCRIPTS / "demo" / "chat-reply.md").read_text(encoding="utf-8"))
+        # Settings shows the model the app itself suggests as running, never what this computer really serves.
+        localmodel.running_model = lambda url, timeout=1.5: "Qwen3.5-9B-MLX-4bit"
         with serving(config, band=False) as url, sync_playwright() as p:  # public recordings: no DEMO strip
             if not extension:
                 browser = p.chromium.launch()
