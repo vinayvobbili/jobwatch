@@ -1,11 +1,12 @@
-"""Copy the rendered videos into the repo's site/ folder, their one home (posters and the tour's animated preview too).
+"""Copy the rendered videos into the repo's site/ folder, their one home (posters too).
 
     python scripts/videos/publish.py [--out DIR]
 
-Overwrites site/jobwatch-demo.{mp4,jpg}, site/demo.gif and, for each tutorial, site/tutorials/NAME.mp4 and
-site/tutorials/NAME.jpg (a poster frame, 640 wide). Each video's captions (NAME.vtt, see captions.py) go beside its mp4.
-`--captions-only` copies only those. GitHub Pages serves site/; the README links the files there
-(https://vinayvobbili.github.io/jobwatch/...), so each rebuild adds one copy to git, not two.
+Overwrites site/jobwatch-demo.{mp4,jpg} and, for each tutorial, site/tutorials/NAME.mp4 and site/tutorials/NAME.jpg
+(a poster frame, 640 wide). Each video's captions (NAME.vtt, see captions.py) go beside its mp4. `--captions-only`
+copies only those. GitHub Pages serves site/; the README links the files there
+(https://vinayvobbili.github.io/jobwatch/...), so each rebuild adds one copy to git, not two. The README's animated
+demo, site/demo.gif, is its own recording: scripts/videos/gif.py.
 """
 
 from __future__ import annotations
@@ -18,7 +19,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "scripts" / "demo" / "out" / "videos"
 TOUR = "jobwatch-demo"
-GIF_FROM, GIF_SECONDS = 28.5, 14.0  # the Today tab, after the title and the problem
 
 
 def tutorial_names(out: Path) -> list[str]:
@@ -41,13 +41,6 @@ def caption_target(name: str, root: Path = ROOT) -> Path:
 def frame(video: Path, dest: Path, at: float, width: int) -> None:
     run(["ffmpeg", "-v", "error", "-y", "-ss", str(at), "-i", str(video), "-frames:v", "1",
          "-vf", f"scale={width}:-1", "-q:v", "3", str(dest)])
-
-
-def gif(video: Path, dest: Path) -> None:
-    filters = "fps=8,scale=800:-1:flags=lanczos"
-    palette = "split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=bayer:bayer_scale=5"
-    run(["ffmpeg", "-v", "error", "-y", "-ss", str(GIF_FROM), "-t", str(GIF_SECONDS), "-i", str(video), "-vf",
-         f"{filters},{palette}", str(dest)])
 
 
 def run(cmd: list[str]) -> None:
@@ -74,7 +67,6 @@ def main(argv: list[str] | None = None) -> None:
         site = ROOT / "site"
         if name == TOUR:
             frame(video, site / f"{name}.jpg", 1.5, 960)
-            gif(video, site / "demo.gif")
         else:
             frame(video, site / "tutorials" / f"{name}.jpg", 1.5, 640)
         print(f"published {name}")

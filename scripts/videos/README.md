@@ -12,7 +12,9 @@ python -m playwright install chromium
 scripts/videos/make-videos --dry     # a screenshot after each action, to check framing (cheap, no video)
 scripts/videos/make-videos           # record and render every video (Kokoro narration; needs Apple Silicon)
 scripts/videos/make-videos jobwatch-demo jobwatch-04-applying    # just those
-python scripts/videos/publish.py     # copy them into site/ (their one home), with posters and the tour's demo.gif
+python scripts/videos/publish.py     # copy them into site/ (their one home), with posters
+python scripts/videos/gif.py         # the README's animated demo, site/demo.gif (silent, captioned, under 5 MB)
+python scripts/videos/sheet.py OUT.png VIDEO.mp4    # a contact sheet to check a video or a dry run by eye
 ```
 
 Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME.mp4`, its poster, and for the tour a
@@ -23,7 +25,9 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 |---|---|
 | `stories.py` | The tour, every scene's narration and mouse actions (`Scene`), the page helpers |
 | `tutorials.py` | The seven tutorials |
-| `extension.py` | The extension's side panel docked beside a form or LinkedIn list |
+| `extension.py` | The extension's demo: its answers, its "check" tags, the panel docked beside a LinkedIn list |
+| `beside.py` | An application's form and the side panel recorded side by side, so the tags sit inside the form |
+| `gif.py` | `site/demo.gif`: Today, the extension on an application, the tracked applications |
 | `cards.py` | The title card (silent 3 s, and the closing card), the animated problem scene |
 | `common.py` | The seeded demo, `Scene` and `Video`, the narration timing |
 | `build.py` | Records the scenes, assembles the reel, renders it, writes its captions |

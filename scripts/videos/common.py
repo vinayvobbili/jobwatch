@@ -116,14 +116,15 @@ EXTENSION_TOOLS = SCRIPTS.parent / "chrome-extension" / "tools"
 
 
 @contextmanager
-def demo_running(more: bool = False, empty: bool = False, extension: bool = False, record: Path | None = None
-                 ) -> Iterator[Demo]:
+def demo_running(more: bool = False, empty: bool = False, extension: bool = False, record: Path | None = None,
+                 view: dict | None = None) -> Iterator[Demo]:
     """The demo seeded into a fresh folder and served on a free port, with Chromium ready.
 
     more: the tutorials' extra records (comps, contacts, interviews, a saved package). empty: no companies, so the
     page opens on first-run onboarding. extension: Chromium with the jobwatch extension loaded and paired to the
     extension's stand-in jobwatch (chrome-extension/tools), and the demo form and LinkedIn list pages served: the
-    stack is `demo.stack`. record: a folder for the screen recordings (omit it for a dry run).
+    stack is `demo.stack`. record: a folder for the screen recordings (omit it for a dry run). view: the extension
+    browser's viewport and scale, when not VIEW (the README's GIF records a smaller page, so its text stays big).
     The chat shows a canned reply and nothing calls a model or a board.
     """
     with tempfile.TemporaryDirectory(prefix="jobwatch-video-") as tmp:
@@ -148,8 +149,8 @@ def demo_running(more: bool = False, empty: bool = False, extension: bool = Fals
             sys.path.insert(0, str(EXTENSION_TOOLS))
             import harness  # chrome-extension/tools: the demo forms, the stand-in jobwatch, Chromium with the extension
 
-            options = dict(VIEW, expose_panel=True)
+            options = dict(view or VIEW, expose_panel=True)
             if record:
-                options.update(record_video_dir=str(record), record_video_size=RECORD_SIZE)
+                options.update(record_video_dir=str(record), record_video_size=dict(options["viewport"]))
             with harness.demo_stack(p, **options) as stack:
                 yield Demo(url=url, folder=folder, browser=stack.context, extra={"stack": stack})

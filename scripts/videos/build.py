@@ -39,8 +39,9 @@ def record_scene(demo, scene: Scene, clip: Path | None, shots: Path | None) -> N
         rec.hold_until(max(scene.min_seconds, seconds_to_say(scene.say)))
 
 
-def record(video: Video, work: Path, dry: bool) -> list[Path]:
-    """Record every scene of the video; returns the clips (empty for a dry run, which writes screenshots)."""
+def record(video: Video, work: Path, dry: bool, broken: list[str] | None = None) -> list[Path]:
+    """Record every scene of the video; returns the clips (empty for a dry run, which writes screenshots). With
+    `broken` (a dry run's --keep-going), a scene that fails is noted there and the rest still run."""
     clips: list[Path | None] = [None] * len(video.scenes)  # None: a card, not a recording
     raw = None if dry else work / video.name / "raw"  # the extension's browser records into this folder
     if raw:
@@ -54,7 +55,12 @@ def record(video: Video, work: Path, dry: bool) -> list[Path]:
                 name = f"{i:02d}-{scene.name or 'scene'}"
                 print(f"  {video.name}: scene {name}", flush=True)
                 if dry:
-                    record_scene(demo, scene, None, work / "dry" / video.name / name)
+                    try:
+                        record_scene(demo, scene, None, work / "dry" / video.name / name)
+                    except Exception as exc:
+                        if broken is None:
+                            raise
+                        broken.append(f"{video.name} {name}: {' '.join(str(exc).split())[:300]}")
                 else:
                     clips[i - 1] = work / video.name / "clips" / f"{name}.mp4"
                     record_scene(demo, scene, clips[i - 1], None)
@@ -97,6 +103,8 @@ def main() -> None:
     ap.add_argument("names", nargs="*", help=f"which videos (default all): {', '.join(VIDEOS)}")
     ap.add_argument("--out", type=Path, default=OUT / "videos", help="where to write (git ignores the default)")
     ap.add_argument("--dry", action="store_true", help="screenshot each scene instead of recording and rendering")
+    ap.add_argument("--keep-going", action="store_true",
+                    help="with --dry: run every scene and list the broken ones at the end")
     ap.add_argument("--clips-only", action="store_true", help="record the clips but don't render the videos")
     ap.add_argument("--music", type=Path, default=OUT, metavar="DIR",
                     help="the folder with music_bed.wav, intro_sting.wav, outro_sting.wav (default: the demo's out/)")
@@ -108,15 +116,18 @@ def main() -> None:
     work = args.out.expanduser().resolve()
     music = args.music if all((args.music / f).is_file() for f in ("music_bed.wav", "intro_sting.wav",
                                                                     "outro_sting.wav")) else None
+    broken: list[str] | None = [] if args.dry and args.keep_going else None
     for name in names:
         video = VIDEOS[name]
         if not args.dry:
             shutil.rmtree(work / name / "clips", ignore_errors=True)
-        clips = record(video, work, args.dry)
+        clips = record(video, work, args.dry, broken)
         if args.dry or args.clips_only:
             continue
         out = assemble(video, clips, work, music, youtube=name == "jobwatch-demo")
         print(f"Wrote {out}")
+    if broken:
+        sys.exit("broken scenes:\n" + "\n".join(broken))
 
 
 if __name__ == "__main__":
