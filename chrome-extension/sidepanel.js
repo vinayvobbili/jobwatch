@@ -618,7 +618,7 @@
       meta.textContent = listed ? '' : p === null ? 'No option on the page reads like this.'
         : p ? `Will pick: ${p}` : item.kind === 'combobox' && item.value ? `Will pick the option that reads "${item.value}"` : '';
       if ((JW.holdsValue(item) || item.onPage) && !item.skipped) { meta.className = 'meta'; meta.textContent = ''; }
-      will.textContent = item.skipped ? 'Skipped' : item.onPage ? 'Suggested' : item.seen ? 'Checked' : JW.holdsValue(item) || (item.result && item.result.ok) ? 'Filled' : JW.willFill(item) ? 'Will fill' : '';
+      will.textContent = item.skipped ? 'Skipped' : item.byHand && !JW.willFill(item) ? 'Answered on the page' :item.onPage ? 'Suggested' : item.seen ? 'Checked' : JW.holdsValue(item) || (item.result && item.result.ok) ? 'Filled' : JW.willFill(item) ? 'Will fill' : '';
     };
     edit.addEventListener('input', () => {
       item.value = listed ? [...edit.querySelectorAll('input:checked')].map((b) => b.value).join('\n') : edit.value;
@@ -930,7 +930,9 @@
       h('h3', {}, h('span', { textContent: 'Need you' }), h('span', { class: 'n', textContent: String(list.length) })),
       h('ul', {}, list.map((it) => h('li', {}, h('button', { class: 'blank', title: `Show on the form: ${it.question || '(no label)'}`, onclick: () => reveal(it) },
         h('span', { class: 'bq', textContent: short(it.question) }),
-        h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.ownWords ? 'asks for your own words' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }))))),
+        h('span', { class: 'why', textContent: [it.required ? 'required' : '', it.legal ? 'legal question' : '', it.ownWords ? 'asks for your own words' : '', it.kind === 'buttons' ? it.options.join(' / ') : ''].filter(Boolean).join(', ') }),
+        // why a legal one was left (another country, a country jobwatch doesn't know, a setting not set)
+        it.legal && it.note ? h('span', { class: 'reason', textContent: it.note }) : null)))),
     ] : []));
   }
 
@@ -1629,6 +1631,9 @@
   chrome.runtime.onMessage.addListener((msg, sender) => {
     if (msg && msg.type === 'formChanged' && sender.tab && sender.tab.id === tabId) stepChanged();
     if (msg && msg.type === 'suggestion' && sender.tab && sender.tab.id === tabId) suggestionChanged(`${sender.frameId}:${msg.id}`, msg.how);
+    if (msg && msg.type === 'answered' && state && sender.tab && sender.tab.id === tabId) {
+      for (const item of JW.answeredOnPage(state.items, sender.frameId, msg.fields)) redraw(item);
+    }
     if (msg && msg.type === 'toast' && (!tabId || msg.tabId === tabId)) {
       toast(msg.text, msg.ok);
       if (msg.recorded) recordedCard(msg.recorded);

@@ -167,7 +167,8 @@ async function handle(msg, tabId, sender) {
     case 'captured': return captured(tabId, msg, sender);
     case 'looksSubmitted': return record(tabId);
     case 'formChanged': // for the side panel, which hears these straight from the content script
-    case 'suggestion': return {};
+    case 'suggestion':
+    case 'answered': return {};
     default: throw new Error(`unknown message ${msg.type}`);
   }
 }

@@ -63,6 +63,25 @@ def test_only_a_plain_wording_is_read(tmp_path):
 
 
 @needs_node
+def test_a_job_location_question_fills_for_a_job_in_your_country_and_says_why_when_it_cannot(tmp_path):
+    """"... to work in this location?" is about the job's country: filled when that is yours, else left with the reason.
+    A row answered by hand on the page leaves "Need you", and comes back when emptied."""
+    got = run_js(tmp_path, """
+const details = { needs_sponsorship: 'no', country: 'United States' };
+const fields = [{ id: '0:f1', kind: 'buttons', options: ['Yes', 'No'], required: true, type: '', hint: '', autocomplete: '',
+  question: 'Will you now or in the future require sponsorship for employment visa status to work in this location?' }];
+const plan = (jobCountry) => JW.buildPlan(fields, details, [], { jobCountry });
+const unknown = plan('');
+const blank = () => JW.leftBlank(unknown).length;
+const steps = [blank()];
+for (const [frame, on] of [[1, true], [0, true], [0, false]]) { JW.answeredOnPage(unknown, frame, { f1: on }); steps.push(blank()); }
+console.log(JSON.stringify({ us: [plan('United States')[0].value, plan('United States')[0].checked], note: unknown[0].note, steps }));""")
+    assert got["us"] == ["No", True]
+    assert "doesn't know which country this job is in" in got["note"]
+    assert got["steps"] == [1, 1, 0, 1]
+
+
+@needs_node
 def test_the_plan_answers_the_plain_one_and_flags_the_rest(tmp_path):
     """The bug: "Will you require work authorization of any type?" read as "may you work", whose answer is the
     opposite. An inverted wording is left blank, whatever an earlier form was told, and listed as left blank; so is

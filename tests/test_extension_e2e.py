@@ -402,6 +402,11 @@ def test_ashby_fills_buttons_dropdowns_and_records(stack, ext, panels):
     assert page.input_value("#notice") == "2 weeks"
     assert state(page)["resume"] == "resume.pdf" and page.evaluate("window.__submits") == 0
 
+    # answered by hand on the page (buttons: no change event): it leaves "Need you", and with the last one the button goes
+    page.locator("._yesno_[data-name=flux] button").last.click()
+    panel.wait_for_function("() => !document.querySelector('#blanks').textContent.includes('flux capacitors')")
+    assert "need" not in panel.inner_text("#summary-line") and panel.locator("#next-act").count() == 0
+
     page.click("button[type=submit]")
     harness.wait_until(lambda: stack.server.submitted, 15, "the application to be recorded")
     sent = stack.server.submitted[0]

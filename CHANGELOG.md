@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed (browser extension): **a question you answer on the page leaves "Need you"** (Yes/No buttons too), and "Show
+  the first question" goes when nothing needs you. A legal question left to you now says why there, such as that
+  jobwatch doesn't know which country the job is in.
 - Fixed: **boards and postings are checked against your computer's own certificate store again**. They were read with
   Python's certificate file, so a site your browser opens could fail with `CERTIFICATE_VERIFY_FAILED`.
 - Fixed (browser extension): **the job list import's "Coverage 54%" now reads "jobwatch found 54% itself"**: it

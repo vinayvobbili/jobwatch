@@ -693,6 +693,7 @@
     const seen = new Set();
     const add = (f, reg) => {
       f.id = `f${++counter}`;
+      reg.kind = f.kind;
       into.set(f.id, reg);
       fields.push(f);
     };
@@ -1432,7 +1433,37 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
     tell({ type: 'formChanged' });
   }
 
+  // The person answering on the page: after their own click or typing, say which of the scanned fields hold an answer
+  // (yes or no, never the value), so the panel stops asking for it. A Yes/No button pair has no change event, and a
+  // dropdown's list may hang outside the form, so every press on the page counts.
+  const ANSWERING = ['click', 'input', 'change', 'keyup'];
+  let answerTimer = 0;
+
+  function onAnswer(e) {
+    if (!e.isTrusted) return;
+    if (!alive()) return standDown();
+    clearTimeout(answerTimer);
+    answerTimer = setTimeout(tellAnswers, 250); // once the page has drawn what was pressed
+  }
+
+  function answeredNow(reg) {
+    if (reg.kind === 'date') return reg.els.every((n) => String(n.value || '').trim());
+    if (reg.kind !== 'file') return holds(reg, reg.kind);
+    // many upload boxes empty their input once they have the file: its name still on the page counts
+    const [input] = reg.els;
+    if (input.files && input.files[0]) reg.had = input.files[0].name;
+    return !!reg.had && (!!(input.files && input.files.length) || document.body.innerText.includes(reg.had));
+  }
+
+  function tellAnswers() {
+    const fields = {};
+    for (const [id, reg] of registry) if (reg.els.every((n) => n.isConnected)) fields[id] = !!answeredNow(reg);
+    tell({ type: 'answered', fields });
+  }
+
   function stopTracking() {
+    for (const type of ANSWERING) document.removeEventListener(type, onAnswer, true);
+    clearTimeout(answerTimer);
     if (observer) observer.disconnect();
     observer = null;
     clearTimeout(checkTimer);
@@ -1441,6 +1472,7 @@ border:1px solid #d9d0ff;box-shadow:0 10px 26px rgba(40,20,90,.3)}.tag.up .pop{t
 
   function trackForm() {
     scanned = [...registry.values()].map((reg) => reg.els);
+    for (const type of ANSWERING) document.addEventListener(type, onAnswer, true); // the same one twice adds once
     if (observer) return;
     observer = new MutationObserver(() => {
       if (!alive()) return standDown();

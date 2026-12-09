@@ -1048,7 +1048,20 @@
   /** The rows the form will be sent without unless you answer them: required ones and legal questions with nothing
    * on the page and nothing Fill will put there. */
   function leftBlank(items) {
-    return (items || []).filter((it) => (it.required || it.legal) && !it.filled && !it.leave && !it.waiting && !(it.result && it.result.ok) && !willFill(it));
+    return (items || []).filter((it) => (it.required || it.legal) && !it.filled && !it.byHand && !it.leave && !it.waiting && !(it.result && it.result.ok) && !willFill(it));
+  }
+
+  /** The page says which of a frame's fields hold an answer now ({ f1: true }): a listed row the person answered
+   * there leaves "Need you", and comes back if they empty it. Returns the rows that changed. */
+  function answeredOnPage(items, frame, fields) {
+    const listed = new Set(leftBlank(items));
+    return (items || []).filter((it) => {
+      const [at, id] = String(it.id).split(':');
+      if (String(frame) !== at || !(id in fields)) return false;
+      if (!(fields[id] ? listed.has(it) : it.byHand)) return false;
+      it.byHand = !!fields[id];
+      return true;
+    });
   }
 
   /** Settings > Wait for my click: { pay, selfId }. Pay waits unless turned off; self-identification only when turned
@@ -1475,7 +1488,7 @@
     return bounds;
   }
 
-  const JW = { icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { answeredOnPage, icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
