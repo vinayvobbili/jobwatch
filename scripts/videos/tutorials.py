@@ -79,7 +79,8 @@ TUTORIALS: dict[str, Video] = {
                name="rest"),
          Scene("Then you land on Today: your matches, ranked, with fit and pay. The filters start where you set them.",
                today_chips, demo="plain", name="today")],
-        demo="empty", problem_cues=("Which boards", "Which titles", "Which companies")),
+        demo="empty", problem_cues=("Which boards", "Which titles", "Which companies"),
+        problem_mood="😵‍💫"),
     "jobwatch-02-daily-routine": Video(
         "jobwatch-02-daily-routine", "Your daily routine: ten minutes a day.",
         ["Forty tabs open", "A spreadsheet you forgot to update", "Which job was I going to apply to?"],
@@ -94,7 +95,7 @@ TUTORIALS: dict[str, Video] = {
          Scene("Every application keeps its stage, its next step, and when to follow up.", tracking,
                start="applied", name="track"),
          Scene("Before a call, open the prep sheet.", open_prep, start="applied", name="prep")],
-        demo="more", problem_cues=("Forty tabs", "A spreadsheet", "Which job")),
+        demo="more", problem_cues=("Forty tabs", "A spreadsheet", "Which job"), problem_mood="🤯"),
     "jobwatch-03-where-the-ai-runs": Video(
         "jobwatch-03-where-the-ai-runs", "Where the AI runs, and what leaves your computer.",
         ["Is my resume going to a cloud?", "Who sees the jobs I look at?", "What if the key runs out?"],
@@ -110,7 +111,7 @@ TUTORIALS: dict[str, Video] = {
                start="settings/ai", name="usage"),
          Scene("For drafts that may go to a cloud model, it lists exactly which details are sent.", ai_writers,
                start="settings/ai", name="sent")],
-        problem_cues=("Is your resume", "Who sees", "And what if")),
+        problem_cues=("Is your resume", "Who sees", "And what if"), problem_mood="😬"),
     "jobwatch-04-applying": Video(
         "jobwatch-04-applying", "Applying: the queue, the extension, and jobs from elsewhere.",
         ["The same form, typed again and again", "Notice period. Salary. Why us?", "Forty applications, twenty hours"],
@@ -130,7 +131,7 @@ TUTORIALS: dict[str, Video] = {
          Scene("And job alerts can come in from your own mailbox.", settings_alerts,
                start="settings/alerts", name="alerts")],
         demo="more", extension=True,
-        problem_cues=("The same form", "Notice period", "Forty applications")),
+        problem_cues=("The same form", "Notice period", "Forty applications"), problem_mood="😮‍💨"),
     "jobwatch-05-tracking": Video(
         "jobwatch-05-tracking", "Tracking applications: stages, follow-ups and what you sent.",
         ["Did they ever reply?", "When do I follow up?", "What did I tell them?"],
@@ -148,7 +149,8 @@ TUTORIALS: dict[str, Video] = {
                name="company"),
          Scene("Each application keeps what you sent: the resume, your answers, and the posting as it read.",
                what_you_sent, start="applied", name="sent")],
-        demo="more", problem_cues=("Did they", "When should", "What did you")),
+        demo="more", problem_cues=("Did they", "When should", "What did you"),
+        problem_mood="🤔"),
     "jobwatch-06-interview-prep": Video(
         "jobwatch-06-interview-prep", "Interview prep: a sheet, your own stories, and practice.",
         ["What did the posting ask for?", "Which story answers that question?", "What do I say about the gap?"],
@@ -160,7 +162,8 @@ TUTORIALS: dict[str, Video] = {
                "it says so plainly.", prep_asks, start="applied", name="asks"),
          Scene("A mock interview asks one question at a time, and the answers you save come back on the sheet.",
                practised, start="applied", name="practised")],
-        demo="more", problem_cues=("What did the posting", "Which story", "What do you say")),
+        demo="more", problem_cues=("What did the posting", "Which story", "What do you say"),
+        problem_mood="😰"),
     "jobwatch-07-comps-and-contacts": Video(
         "jobwatch-07-comps-and-contacts", "Comps and contacts: compare options, and ask the right person.",
         ["Which offer is really better?", "Who do I know there?", "Whom do I ask first?"],
@@ -174,5 +177,6 @@ TUTORIALS: dict[str, Video] = {
                "company. Mark whom to ask first.", referrals, start="referrals", name="referrals"),
          Scene("Your connections file goes in under Settings, People and pay. It stays on this computer.",
                settings_people, start="settings/people", name="people")],
-        demo="more", problem_cues=("Which offer", "Who do you know", "Whom do you ask")),
+        demo="more", problem_cues=("Which offer", "Who do you know", "Whom do you ask"),
+        problem_mood="🤷"),
 }

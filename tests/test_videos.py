@@ -141,14 +141,20 @@ def test_the_cards_hold_the_title_and_the_problem(stories):
 
 
 def test_every_video_opens_on_a_framing_line_before_its_first_problem_line(stories):
-    """The narration's first words are context, not a bare question; the problem card shows them as its headline."""
+    """The narration's first words are context, not a bare question; the card shows their feeling as an emoji, not
+    the sentence again, and each video has its own."""
     cards = stories["cards"]
+    moods = []
     for name, video in all_videos(stories).items():
         assert video.problem_cues, name
         assert video.problem_intro and not video.problem_intro.endswith("?"), name
+        assert video.problem_mood, name
+        moods.append(video.problem_mood)
         times = stories["common"].cue_times(video.problem_say, video.problem_cues)
-        page = cards.problem_scene(video.problem, 9.0, times, video.problem_intro)
-        assert html.escape(video.problem_intro) in page, name
+        page = cards.problem_scene(video.problem, 9.0, times, video.problem_mood)
+        assert html.escape(video.problem_mood) in page and 'class="mood"' in page, name
+        assert html.escape(video.problem_intro) not in page, name
+    assert len(set(moods)) == len(moods)
 
 
 def test_the_problem_lines_drop_in_as_the_narration_reaches_them(stories):

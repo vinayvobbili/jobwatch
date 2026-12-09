@@ -87,13 +87,14 @@ def bridge_card(text: str) -> str:
     return _page(css, f"{mascot}<p>{THEME.accent(html.escape(text))}</p>", drawing)
 
 
-def problem_scene(lines: list[str], seconds: float, delays: list[float] | None = None, intro: str = "") -> str:
+def problem_scene(lines: list[str], seconds: float, delays: list[float] | None = None, mood: str = "") -> str:
     """The pain, before the payoff: each line drops in as a card, one after another, and the pile gets heavier.
 
     `delays` are when each line drops in (seconds), to match the narration; without them the lines fall at even
     gaps over `seconds`. Animated with CSS only (slidecast steps the animations frame by frame); the last frame
-    holds for as long as the narration runs. `intro` is the framing line said first: it rises in at the top at once and
-    stays, with the lines dropping in below it."""
+    holds for as long as the narration runs. `mood` is an emoji showing the feeling of the framing line the voice says
+    first (the line itself is not written): it pops in at the top at once and sways, with the lines dropping in
+    below it."""
     gap = max(0.9, (seconds - 1.5) / max(1, len(lines)))
     delays = delays or [0.4 + i * gap for i in range(len(lines))]
     cards = "".join(
@@ -108,15 +109,17 @@ def problem_scene(lines: list[str], seconds: float, delays: list[float] | None =
       transform: translateY(-60px) rotate(var(--tilt)); animation: drop .7s cubic-bezier(.2,.9,.3,1.2) forwards;
       box-shadow: 0 24px 60px rgba(0,0,0,.35); }
     @keyframes drop { to { opacity: 1; transform: translateY(0) rotate(var(--tilt)); } }
-    .intro { position: absolute; top: 90px; left: 220px; right: 0; text-align: center; font-size: 72px;
-      font-weight: 750; letter-spacing: -.02em; line-height: 1.1; padding: 0 120px; opacity: 0;
-      animation: rise .8s .2s cubic-bezier(.2,.9,.3,1.1) forwards; }
-    .has-intro .stack { top: 300px; }
-    @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+    .mood { position: absolute; top: 40px; left: 220px; right: 0; text-align: center; font-size: 210px;
+      line-height: 1.1; opacity: 0; filter: drop-shadow(0 18px 30px rgba(0,0,0,.4));
+      animation: pop .7s .2s cubic-bezier(.2,1.4,.4,1) forwards, sway 3.2s 1s ease-in-out infinite; }
+    .has-mood .stack { top: 300px; }
+    @keyframes pop { from { opacity: 0; transform: scale(.4) rotate(-12deg); } to { opacity: 1; transform: none; } }
+    @keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-6px); } }
+    @media (prefers-reduced-motion: reduce) { .mood { animation: pop .01s forwards; } }
     """
     drawing, mascot = pip("drizzle", 320)
-    head = f'<div class="intro">{html.escape(intro)}</div>' if intro else ""
-    wrap = "has-intro" if intro else ""
+    head = f'<div class="mood" role="img">{html.escape(mood)}</div>' if mood else ""
+    wrap = "has-mood" if mood else ""
     return _page(css, f'<div class="{wrap}">{head}<div class="stack">{cards}</div></div>{mascot}', drawing)
 
 
@@ -132,7 +135,7 @@ def preview(out: Path, name: str = "jobwatch-demo") -> list[Path]:
     video = {**TOUR, **TUTORIALS}[name]
     out.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(EXTENSION_TOOLS))
-    problem = problem_scene(video.problem, 7.0, intro=video.problem_intro)
+    problem = problem_scene(video.problem, 7.0, mood=video.problem_mood)
     pages = {"title": title_card(video.subtitle), "problem": problem,
              "turn": turn_card(TAGLINE)}
     done = []

@@ -35,6 +35,7 @@ from common import (
     problem_seconds,
     seconds_to_say,
 )
+from music import check_opening, music_dir
 from playwright.sync_api import sync_playwright
 from slidecast import MLXKokoroTTS, Music, Reel, Sting
 from slidecast.recorder import Recorder
@@ -118,7 +119,7 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
     reel.title_card(cards.title_card(video.subtitle), seconds=TITLE_SECONDS)
     seconds = problem_seconds(video.problem_say, PROBLEM_SECONDS)
     delays = cue_times(video.problem_say, video.problem_cues) if video.problem_cues else None
-    reel.problem(cards.problem_scene(video.problem, seconds, delays, video.problem_intro), video.problem_say,
+    reel.problem(cards.problem_scene(video.problem, seconds, delays, video.problem_mood), video.problem_say,
                  seconds=seconds)
     reel.add_animated(cards.turn_card(TAGLINE), TURN_SAY, seconds=3.5, tail_pad=0.4)
     for scene, clip in zip(video.scenes, clips, strict=True):
@@ -155,8 +156,10 @@ def main() -> None:
     ap.add_argument("--clips-only", action="store_true", help="record the clips but don't render the videos")
     ap.add_argument("--scene", action="append", metavar="NAME",
                     help="with --dry or --clips-only: just the scenes of this name (repeatable)")
-    ap.add_argument("--music", type=Path, default=OUT, metavar="DIR",
-                    help="the folder with music_bed.wav, intro_sting.wav, outro_sting.wav (default: the demo's out/)")
+    ap.add_argument("--music", type=Path, default=None, metavar="DIR",
+                    help="the folder with music_bed.wav, intro_sting.wav, outro_sting.wav (default: the demo's out/, "
+                         "else ~/.cache/jobwatch-videos/music, composed there with `slidecast compose` if missing)")
+    ap.add_argument("--no-music", action="store_true", help="render silent, with no bed or stings")
     args = ap.parse_args()
     names = args.names or list(VIDEOS)
     unknown = [n for n in names if n not in VIDEOS]
@@ -165,8 +168,7 @@ def main() -> None:
     if args.scene and not (args.dry or args.clips_only):
         sys.exit("--scene needs --dry or --clips-only: a video is rendered from all its scenes")
     work = args.out.expanduser().resolve()
-    music = args.music if all((args.music / f).is_file() for f in ("music_bed.wav", "intro_sting.wav",
-                                                                    "outro_sting.wav")) else None
+    music = None if args.no_music or args.dry or args.clips_only else music_dir(args.music)
     broken: list[str] | None = [] if args.dry and args.keep_going else None
     for name in names:
         video = VIDEOS[name]
@@ -176,7 +178,10 @@ def main() -> None:
         if args.dry or args.clips_only:
             continue
         out = assemble(video, clips, work, music, youtube=name == "jobwatch-demo")
-        print(f"Wrote {out}")
+        if music:
+            print(f"Wrote {out} (opening {check_opening(out):g} dB)")
+        else:
+            print(f"Wrote {out} (no music)")
     if broken:
         sys.exit("broken scenes:\n" + "\n".join(broken))
 

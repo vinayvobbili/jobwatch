@@ -109,6 +109,7 @@ class Video:
     extension: bool = False
     max_seconds: float = 120.0
     problem_cues: tuple[str, ...] = ()
+    problem_mood: str = ""  # an emoji for the feeling of the framing line, shown while the voice says it
 
     @property
     def problem_intro(self) -> str:

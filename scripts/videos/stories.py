@@ -466,7 +466,7 @@ VIDEOS: dict[str, Video] = {
                start="interviews", name="interviews"),
          Scene("And compare your real options side by side.", comps, start="comps", name="comps")],
         demo="more", extension=True, max_seconds=100,
-        problem_cues=("You check", "You end up with forty", "Then you type")),
+        problem_cues=("You check", "You end up with forty", "Then you type"), problem_mood="😩"),
 }
 
 __all__ = ["APPLY_SAY", "INSTALL", "VIDEOS", "bridge_scene", "ext_apply", "ext_list", "list_url"]
