@@ -172,7 +172,7 @@ def test_the_pages_job_entry_carries_the_second_link(web, watchlist, state):
     key = linkedin_job(state, "Platform Engineer")
     boardfirst.relink(state, config.load(watchlist).boards)
     entry = next(e for e in queue(config.load(watchlist), state) if e.job.key == key)
-    out = webmod.App._entry(entry)
+    out = webmod.App._entry(config.load(watchlist), entry)
     assert out["url"] == BOARD_URL.format(7) and out["alert_url"] == LI.format(4100000001)
     assert out["company_posting"] == BOARD_URL.format(7)
 
