@@ -7,7 +7,7 @@ videos already rendered, without rendering anything: it reads the segments' leng
 lengths (sNNN.wav) that the render left in OUT/videos/NAME/work. The captions follow what the voice said then, so
 write them before editing a narration, and rebuild the video after.
 
-A reel is: a silent title card, the problem, the tagline, one segment per scene, and the title card again. Each
+A reel is: a silent title card, the opening, the turn, one segment per scene, and the closing card. Each
 segment's narration starts with the segment; its words are spread over the spoken line's length, a sentence at a time
 (a long sentence is cut at its commas, then at spaces), in proportion to the letters each cue holds.
 """
@@ -24,9 +24,9 @@ OUT = Path(__file__).resolve().parent.parent / "demo" / "out" / "videos"
 MAX_CHARS = 80  # a cue is at most this many letters: two short lines, never a paragraph
 
 
-def narrations(video, tagline: str) -> list[str]:
-    """What each segment of the reel says, in order ("" for a silent card)."""
-    return ["", video.problem_say, tagline, *(scene.say for scene in video.scenes), ""]
+def narrations(video) -> list[str]:
+    """What each segment of the reel says, in order ("" for the silent title card)."""
+    return ["", video.problem_say, video.turn, *(scene.say for scene in video.scenes), video.closing_say]
 
 
 def split_text(text: str, limit: int = MAX_CHARS) -> list[str]:
@@ -107,10 +107,10 @@ def seconds_of(path: Path) -> float:
     return float(run.stdout.strip())
 
 
-def write_for(video, tagline: str, where: Path) -> Path:
+def write_for(video, where: Path) -> Path:
     """Write `where`/NAME.vtt for a rendered video from its work folder (`where`/work); returns the path."""
     work = where / "work"
-    lines = narrations(video, tagline)
+    lines = narrations(video)
     lengths = [seconds_of(work / f"s{i:03d}.mkv") for i in range(1, len(lines) + 1)]
     speech = [seconds_of(work / f"s{i:03d}.wav") if text.strip() else 0.0
               for i, text in enumerate(lines, 1)]
@@ -121,7 +121,6 @@ def write_for(video, tagline: str, where: Path) -> Path:
 
 def main(argv: list[str] | None = None) -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from common import TURN_SAY
     from stories import VIDEOS as TOUR
     from tutorials import TUTORIALS
 
@@ -134,7 +133,7 @@ def main(argv: list[str] | None = None) -> None:
     if unknown:
         sys.exit(f"no such video: {', '.join(unknown)}")
     for name in args.names or list(videos):
-        print(f"Wrote {write_for(videos[name], TURN_SAY, args.out.expanduser().resolve() / name)}")
+        print(f"Wrote {write_for(videos[name], args.out.expanduser().resolve() / name)}")
 
 
 if __name__ == "__main__":

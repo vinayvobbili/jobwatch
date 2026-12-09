@@ -26,8 +26,6 @@ from beside import beside
 from common import (
     EXTENSION_TOOLS,
     SIDE_VIEW,
-    TAGLINE,
-    TURN_SAY,
     Scene,
     Video,
     cue_times,
@@ -89,12 +87,18 @@ def record(video: Video, work: Path, dry: bool, broken: list[str] | None = None,
     return clips
 
 
-def keep_old(where: Path, name: str) -> list[Path]:
+def keep_old(where: Path, name: str, keep_as: str = "") -> list[Path]:
     """The last render's files (video, poster, 1440p copy, captions) renamed to NAME.old.mp4 and the like, never over
-    an older .old: .old-2, .old-3. Returns the new names."""
+    an older .old: .old-2, .old-3. With `keep_as` ("1209d") they are NAME.old-1209d.mp4 instead, and a copy already
+    under that tag stays as it is (the batch's first render is the one kept). Returns the new names."""
     kept = []
     for old in (where / f"{name}{tail}" for tail in (".mp4", "_poster.jpg", "-youtube.mp4", ".vtt")):
         if not old.is_file():
+            continue
+        if keep_as:
+            target = old.with_suffix(f".old-{keep_as}{old.suffix}")
+            if not target.exists():
+                kept.append(old.rename(target))
             continue
         n, target = 1, old.with_suffix(f".old{old.suffix}")
         while target.exists():
@@ -104,10 +108,11 @@ def keep_old(where: Path, name: str) -> list[Path]:
     return kept
 
 
-def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, youtube: bool) -> Path:
-    """The reel: title card, problem, tagline, the clips with their narration, and the title card again."""
+def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, youtube: bool,
+             keep_as: str = "") -> Path:
+    """The reel: title card, the warm opening, the turn, the clips with their narration, and the closing card."""
     where = work / video.name
-    keep_old(where, video.name)
+    keep_old(where, video.name, keep_as)
     tts = MLXKokoroTTS(voice="af_heart", phonetic=PHONETIC)
     options = {}
     if music:
@@ -115,21 +120,23 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
                                   duck_db=16),
                    "intro": Sting(str(music / "intro_sting.wav"), volume=0.75),
                    "outro": Sting(str(music / "outro_sting.wav"), volume=0.7)}
-    reel = Reel(width=1920, height=1080, fps=25, tts=tts, lead_in=0, loudness=-16, theme=cards.THEME, **options)
+    reel = Reel(width=1920, height=1080, fps=25, tts=tts, lead_in=0, loudness=-16, theme=cards.THEME,
+                close_on_title=False, **options)  # the video ends on its own closing card, with the next step
     reel.title_card(cards.title_card(video.subtitle), seconds=TITLE_SECONDS)
     seconds = problem_seconds(video.problem_say, PROBLEM_SECONDS)
-    delays = cue_times(video.problem_say, video.problem_cues) if video.problem_cues else None
-    reel.problem(cards.problem_scene(video.problem, seconds, delays, video.problem_mood), video.problem_say,
+    delays = cue_times(video.problem_say, video.problem_cues)
+    reel.problem(cards.opener_scene(video.problem_art, delays, video.problem_mood), video.problem_say,
                  seconds=seconds)
-    reel.add_animated(cards.turn_card(TAGLINE), TURN_SAY, seconds=3.5, tail_pad=0.4)
+    reel.add_animated(cards.turn_card(video.tagline), video.turn, seconds=3.5, tail_pad=0.4)
     for scene, clip in zip(video.scenes, clips, strict=True):
         if clip is None:
             reel.add_animated(card_page(scene, where / "stills"), scene.say, seconds=scene.seconds, tail_pad=0.3)
         else:
             reel.add_clip(clip, scene.say, tail_pad=0.3)
+    reel.add_animated(cards.closing_card(*video.closing), video.closing_say, seconds=6.0, tail_pad=1.0)
     out = where / f"{video.name}.mp4"
     reel.render(out, make_poster=True, workdir=where / "work", youtube=youtube)
-    captions.write_for(video, TURN_SAY, where)
+    captions.write_for(video, where)
     return out
 
 
@@ -160,6 +167,8 @@ def main() -> None:
                     help="the folder with music_bed.wav, intro_sting.wav, outro_sting.wav (default: the demo's out/, "
                          "else ~/.cache/jobwatch-videos/music, composed there with `slidecast compose` if missing)")
     ap.add_argument("--no-music", action="store_true", help="render silent, with no bed or stings")
+    ap.add_argument("--keep-as", default="", metavar="TAG",
+                    help="keep the last render as NAME.old-TAG.mp4 (and its poster, captions) instead of .old-N")
     args = ap.parse_args()
     names = args.names or list(VIDEOS)
     unknown = [n for n in names if n not in VIDEOS]
@@ -177,7 +186,7 @@ def main() -> None:
         clips = record(video, work, args.dry, broken, args.scene)
         if args.dry or args.clips_only:
             continue
-        out = assemble(video, clips, work, music, youtube=name == "jobwatch-demo")
+        out = assemble(video, clips, work, music, youtube=name == "jobwatch-demo", keep_as=args.keep_as)
         if music:
             print(f"Wrote {out} (opening {check_opening(out):g} dB)")
         else:

@@ -28,11 +28,14 @@ class Scene:
 class Video:
     problem_say: str
     scenes: list
+    turn: str = "The tagline."
+    closing_say: str = "Next, watch the next one."
 
 
-def test_the_reel_says_the_problem_the_tagline_and_each_scene_between_two_silent_cards(captions):
-    video = Video("The problem.", [Scene("One."), Scene("Two.")])
-    assert captions.narrations(video, "The tagline.") == ["", "The problem.", "The tagline.", "One.", "Two.", ""]
+def test_the_reel_says_the_opening_the_turn_each_scene_and_the_closing_after_a_silent_title(captions):
+    video = Video("The opening.", [Scene("One."), Scene("Two.")])
+    assert captions.narrations(video) == [
+        "", "The opening.", "The tagline.", "One.", "Two.", "Next, watch the next one."]
 
 
 def test_a_short_sentence_is_one_cue_and_a_long_one_is_cut_at_its_commas(captions):

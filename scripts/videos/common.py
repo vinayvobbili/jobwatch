@@ -94,33 +94,44 @@ class Video:
     """A video: its title card, the problem it opens on, and the scenes of the walkthrough.
 
     name: the file stem (`jobwatch-demo`, `jobwatch-01-getting-started`). subtitle: under the title card's logo.
-    problem: lines for the animated problem scene, and `problem_say` is its narration; `problem_cues` are the phrases
-    of that narration where each line drops in (none: the lines fall at even gaps). demo: which demo to seed (see
-    demo_running), unless a scene says otherwise. extension: load the Chrome extension. max_seconds: the length
-    this video must stay under.
+    problem_art: the opening's drawn pictures with their labels, and `problem_say` is its narration (context first,
+    then the problem in one matter-of-fact beat); `problem_cues` are the phrases of that narration where each picture
+    drops in. demo: which demo to seed (see demo_running), unless a scene says otherwise. extension: load the Chrome
+    extension. max_seconds: the length this video must stay under. closing: the closing card's text (what to do now,
+    what comes next, an optional code line) and `closing_say` what the voice says over it.
     """
 
     name: str
     subtitle: str
-    problem: list[str]
+    problem_art: list[tuple[str, str]]  # (a picture in pictures.PICTURES, its label of at most two words)
     problem_say: str
     scenes: list[Scene]
     demo: str = "plain"  # "plain", "more" (comps, contacts, interviews, a package) or "empty" (first-run onboarding)
     extension: bool = False
     max_seconds: float = 120.0
     problem_cues: tuple[str, ...] = ()
-    problem_mood: str = ""  # an emoji for the feeling of the framing line, shown while the voice says it
+    problem_mood: str = ""  # a bright emoji, shown big while the voice sets the scene
+    tagline: str = "Your job hunt shouldn't be a full-time job."  # on the turn card
+    turn_say: str = ""  # what the voice says over it (default: "Meet jobwatch." and the tagline)
+    closing: tuple[str, ...] = ("", "")
+    closing_say: str = ""
 
     @property
     def problem_intro(self) -> str:
-        """The framing line said before the first problem line drops in: the narration up to the first cue."""
+        """The framing line said before the first picture drops in: the narration up to the first cue."""
         return self.problem_say[:self.problem_say.index(self.problem_cues[0])].strip() if self.problem_cues else ""
+
+    @property
+    def turn(self) -> str:
+        return self.turn_say or f"Meet jobwatch. {self.tagline}"
 
     def kind(self, scene: Scene) -> str:
         return scene.demo or self.demo
 
 
-VIEW = {"viewport": {"width": 1536, "height": 864}, "device_scale_factor": 1.25, "color_scheme": "light"}
+# A 1280 x 720 page scaled to the 1080p frame: the app's text comes out 1.5 times its size (it was too small to read
+# at 1.25), and the page still lays out as the desktop one.
+VIEW = {"viewport": {"width": 1280, "height": 720}, "device_scale_factor": 1.5, "color_scheme": "light"}
 VIDEO_SIZE = {"width": 1920, "height": 1080}  # the reel's frame; the capture is scaled up to it on saving
 # Playwright records the viewport at its CSS size and never scales it up, so the recording is made at the viewport's
 # size (a 1920x1080 record size left the 1536x864 page in a corner of a grey frame); Recorder scales it to VIDEO_SIZE.
