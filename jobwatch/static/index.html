@@ -12782,7 +12782,8 @@ function postedStart(fallback) {
 const dayCount = n => `${n} day${n === 1 ? "" : "s"}`;
 // "Worth it": the Comps tab's weighted score (career, pay, fit, company health); a card's score box shows it under
 // must-haves once it has come (the list's extra part), whatever the order.
-const byWorth = (a, b) => (b.worth?.score ?? -1) - (a.worth?.score ?? -1);
+// A card whose bottom line says skip it comes after all the others, whatever it would be worth.
+function byWorth(a, b) { return (a.verdict?.call === "skip") - (b.verdict?.call === "skip") || (b.worth?.score ?? -1) - (a.worth?.score ?? -1); }
 // A part with nothing to go on shows "?", not its neutral 50, so an unknown doesn't read as middling.
 const partText = ([k, p]) => p.known === false ? `${k}: not found, default ${p.score} assumed (${p.input})` : `${k} ${p.score} (${p.input})`;
 function worthLine(worth) {

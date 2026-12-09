@@ -33,6 +33,19 @@ def page_function(name: str) -> str:
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_worth_it_puts_a_skip_verdict_after_the_rest(tmp_path):
+    js = tmp_path / "worth.js"
+    js.write_text(page_function("byWorth") + """
+const job = (id, score, call) => ({ id, worth: { score }, verdict: { call } });
+console.log(JSON.stringify([job("a", 75, "skip"), job("b", 40, "queue"), job("c", 60, "stretch"), job("d", 80, "skip")]
+  .sort(byWorth).map(j => j.id)));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == ["c", "b", "d", "a"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_today_words_a_stopped_backup(tmp_path):
     js = tmp_path / "late.js"
     js.write_text(page_function("backupLate") + """
