@@ -20,7 +20,7 @@ def stories():
     sys.path.insert(0, str(VIDEOS))
     try:
         loaded = {}
-        for name in ("common", "cards", "stories", "tutorials"):
+        for name in ("common", "pictures", "cards", "stories", "tutorials"):
             spec = importlib.util.spec_from_file_location(name, VIDEOS / f"{name}.py")
             module = importlib.util.module_from_spec(spec)
             sys.modules[name] = module
@@ -29,7 +29,7 @@ def stories():
         yield loaded
     finally:
         sys.path.remove(str(VIDEOS))
-        for name in ("common", "cards", "stories", "tutorials", "extension"):
+        for name in ("common", "pictures", "cards", "stories", "tutorials", "extension"):
             sys.modules.pop(name, None)
 
 
@@ -38,10 +38,11 @@ def all_videos(stories):
 
 
 def estimated_length(stories, video) -> float:
-    """Title card, problem, tagline, each scene held for its voice, and the closing card."""
+    """Title card, opening, the turn, each scene held for its voice, and the closing card."""
     say = stories["common"].seconds_to_say
     scenes = sum((s.seconds if s.html else max(s.min_seconds, say(s.say))) + 0.3 for s in video.scenes)
-    return 3.0 + stories["common"].problem_seconds(video.problem_say) + say(stories["common"].TAGLINE) + scenes + 4.0
+    return (3.0 + stories["common"].problem_seconds(video.problem_say) + say(video.turn) + scenes
+            + max(6.0, say(video.closing_say)))
 
 
 def test_the_capture_has_the_frames_aspect_ratio_and_is_recorded_at_the_viewport_size(stories):
@@ -60,13 +61,14 @@ def test_the_tour_and_the_seven_tutorials_are_here(stories):
 
 def test_every_video_fits_its_length(stories):
     for name, video in all_videos(stories).items():
-        limit = 100 if name == "jobwatch-demo" else 120
+        limit = 130 if name == "jobwatch-demo" else 120
         assert estimated_length(stories, video) <= limit, name
         assert video.max_seconds <= limit
 
 
-def test_the_tour_is_about_a_minute_and_a_half(stories):
-    assert 75 <= estimated_length(stories, stories["stories"].VIDEOS["jobwatch-demo"]) <= 100
+def test_the_tour_is_about_two_minutes(stories):
+    """It grew from a minute and a half when each change of place got its bridge and the end its next step."""
+    assert 90 <= estimated_length(stories, stories["stories"].VIDEOS["jobwatch-demo"]) <= 130
 
 
 def test_the_install_card_types_uv_first_and_each_whole_command(stories):
@@ -132,38 +134,64 @@ def test_a_new_render_keeps_the_last_one_aside(tmp_path):
     assert (tmp_path / "jobwatch-demo.old-2.mp4").read_text() == "second"
 
 
-def test_the_cards_hold_the_title_and_the_problem(stories):
+def test_a_tagged_keep_leaves_the_batchs_first_copy_alone(tmp_path):
+    spec = importlib.util.spec_from_file_location("build", VIDEOS / "build.py")
+    build = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(VIDEOS))
+    try:
+        spec.loader.exec_module(build)
+    finally:
+        sys.path.remove(str(VIDEOS))
+    (tmp_path / "v.mp4").write_text("first")
+    assert [p.name for p in build.keep_old(tmp_path, "v", "1209d")] == ["v.old-1209d.mp4"]
+    (tmp_path / "v.mp4").write_text("second")
+    assert build.keep_old(tmp_path, "v", "1209d") == []
+    assert (tmp_path / "v.old-1209d.mp4").read_text() == "first"
+
+
+def test_the_cards_hold_the_title_and_the_opening(stories):
     cards = stories["cards"]
     title = cards.title_card("Getting started")
     assert "Getting started" in title and "job" in title and "background-clip: text" in title
-    problem = cards.problem_scene(["One", "Two", "Three"], 9.0)
-    assert problem.count('class="line"') == 3 and "animation-delay" in problem
+    opening = cards.opener_scene([("form", "Same form"), ("boards", "Boards")], [4.0, 6.0], "🌟")
+    assert opening.count('class="pic"') == 2 and "animation-delay:4.00s" in opening and "Same form" in opening
 
 
-def test_every_video_opens_on_a_framing_line_before_its_first_problem_line(stories):
-    """The narration's first words are context, not a bare question; the card shows their feeling as an emoji, not
-    the sentence again, and each video has its own."""
-    cards = stories["cards"]
+def test_every_video_opens_warm_with_context_then_pictures_not_pills(stories):
+    """The narration's first words are context, never a question or a grind; the card shows their feeling as one
+    bright emoji (each video has its own), then one drawn picture per part of the problem with a label of at most two
+    words; the voice carries the rest."""
+    cards, common = stories["cards"], stories["common"]
     moods = []
     for name, video in all_videos(stories).items():
-        assert video.problem_cues, name
+        assert video.problem_cues and len(video.problem_cues) == len(video.problem_art) <= 3, name
         assert video.problem_intro and not video.problem_intro.endswith("?"), name
+        assert "grind" not in video.problem_say.lower(), name
         assert video.problem_mood, name
         moods.append(video.problem_mood)
-        times = stories["common"].cue_times(video.problem_say, video.problem_cues)
-        page = cards.problem_scene(video.problem, 9.0, times, video.problem_mood)
+        for key, label in video.problem_art:
+            assert key in stories["pictures"].PICTURES and len(label.split()) <= 2, (name, label)
+        times = common.cue_times(video.problem_say, video.problem_cues)
+        assert times == sorted(times) and len(set(times)) == len(times) and times[0] > 0, name
+        assert times[-1] < common.problem_seconds(video.problem_say) - 1.0, name
+        page = cards.opener_scene(video.problem_art, times, video.problem_mood)
         assert html.escape(video.problem_mood) in page and 'class="mood"' in page, name
         assert html.escape(video.problem_intro) not in page, name
+        assert [float(d) for d in re.findall(r"animation-delay:([\d.]+)s", page)] == [round(t, 2) for t in times]
     assert len(set(moods)) == len(moods)
 
 
-def test_the_problem_lines_drop_in_as_the_narration_reaches_them(stories):
-    """Each line drops in at its cue phrase, in order, and the scene outlasts the whole narration."""
-    cards, common = stories["cards"], stories["common"]
-    video = all_videos(stories)["jobwatch-demo"]
-    assert len(video.problem_cues) == len(video.problem)
-    times = common.cue_times(video.problem_say, video.problem_cues)
-    assert times == sorted(times) and len(set(times)) == len(times)
-    assert times[0] > 0 and times[-1] < common.problem_seconds(video.problem_say) - 3
-    problem = cards.problem_scene(video.problem, common.problem_seconds(video.problem_say), times)
-    assert [float(d) for d in re.findall(r"animation-delay:([\d.]+)s", problem)] == [round(t, 2) for t in times]
+def test_every_video_ends_on_what_to_do_now_and_which_video_is_next(stories):
+    for name, video in all_videos(stories).items():
+        now, upnext, *_ = video.closing
+        assert now and upnext and video.closing_say, name
+
+
+def test_the_application_form_is_bridged_from_the_queue_in_every_video_that_shows_it(stories):
+    """Queue, then Apply held while it is read, the company's job board opening, then the toolbar icon and the panel
+    sliding in, and only then the extension's own scene."""
+    for name, video in all_videos(stories).items():
+        scenes = [s.name for s in video.scenes]
+        if "apply" in scenes:
+            at = scenes.index("apply")
+            assert scenes[at - 3:at] == ["apply-bridge", "jobboard", "toolbar"], name

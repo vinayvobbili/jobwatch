@@ -202,7 +202,7 @@ TRACK = {
 MORE_WATCHLIST = """\
 pay:
   target: 170000-230000
-  floor: 175000
+  floor: 180000
 connections: connections/Connections.csv
 stories: stories.yaml
 prep:

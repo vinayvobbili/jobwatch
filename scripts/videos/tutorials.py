@@ -1,8 +1,10 @@
 """The seven tutorials: each two minutes or less, UI first. Narration is short and plain; a scene's clip is held as
-long as its voice, so every line is said over the screen it describes."""
+long as its voice, so every line is said over the screen it describes. Each opens warm (context first, one drawn
+picture per part of the problem), bridges every change of place, and ends on what to do now and which video is next."""
 
 from __future__ import annotations
 
+import cards
 from common import Scene, Video
 from extension import form_url, list_url
 from stories import (
@@ -13,7 +15,7 @@ from stories import (
     ai_tiles,
     ai_usage,
     ai_writers,
-    bridge_scene,
+    apply_bridge,
     calendar_button,
     company_page,
     comps,
@@ -22,11 +24,13 @@ from stories import (
     ext_list,
     i_applied,
     interviews,
+    mock_interview,
     onboard_about,
     onboard_ai,
     onboard_companies,
     onboard_jobs,
     open_prep,
+    open_settings_ai,
     practised,
     prep_asks,
     queue_one,
@@ -62,13 +66,21 @@ def comps_rows(rec, demo):
     rec.hold(1.0)
 
 
+def settings_then_writers(rec, demo):
+    """From Today to the AI page, then the table of which model writes what."""
+    open_settings_ai(rec, demo)
+    ai_writers(rec, demo)
+
+
 TUTORIALS: dict[str, Video] = {
     "jobwatch-01-getting-started": Video(
         "jobwatch-01-getting-started", "Getting started: from install to your first ranked jobs.",
-        ["Which boards do I watch?", "Which titles count?", "Which companies come first?"],
-        "Starting a job search can mean a lot of choices. Which boards do you watch? Which titles count? "
-        "Which companies come first?",
-        [Scene("Install uv, then install jobwatch with it, and open it.", html=INSTALL, seconds=7, name="install"),
+        [("resume", "Resume"), ("titles", "Job titles"), ("boards", "Boards")],
+        "Job hunting has a lot of choices. Here is how jobwatch helps you make them once, then get on with it. "
+        "Setup takes about two minutes. You share your resume, pick the job titles you want, and choose where to "
+        "look.",
+        [Scene("Open Terminal, and paste these three lines. The last one opens jobwatch in your browser.",
+               html=INSTALL, seconds=9, name="install"),
          Scene("The first time, Pip asks a little about you, and for your resume. Every question is optional.",
                onboard_about, name="about"),
          Scene("Next, the jobs you want: titles, places and pay. Skip any step and come back later.",
@@ -77,32 +89,41 @@ TUTORIALS: dict[str, Video] = {
                "You can also add one by its name or a link.", onboard_companies, name="companies"),
          Scene("Last, two extras: fit scores with the chat, and your job-alert emails. Both can wait.", onboard_ai,
                name="rest"),
-         Scene("Then you land on Today: your matches, ranked, with fit and pay. The filters start where you set them.",
-               today_chips, demo="plain", name="today")],
-        demo="empty", problem_cues=("Which boards", "Which titles", "Which companies"),
-        problem_mood="😵‍💫"),
+         Scene("Then you land on Today: your matches, ranked. This number says how well a job fits your resume. "
+               "The filters start where you set them.", today_chips, demo="plain", name="today")],
+        demo="empty", problem_cues=("your resume", "the job titles", "choose where"), problem_mood="🧭",
+        tagline="Finds jobs. Ranks them. Never applies for you.",
+        turn_say="Meet jobwatch. It finds jobs, ranks them for you, and never applies for you.",
+        closing=("You are set up. Now make it a habit.", "Next: Your daily routine"),
+        closing_say="You are all set up. Next, watch Your daily routine, a ten-minute loop for each morning."),
     "jobwatch-02-daily-routine": Video(
         "jobwatch-02-daily-routine", "Your daily routine: ten minutes a day.",
-        ["Forty tabs open", "A spreadsheet you forgot to update", "Which job was I going to apply to?"],
-        "A job search can turn into a mess. Forty tabs. A spreadsheet you forgot to update. "
-        "Which job was I going to apply to?",
-        [Scene("Start on Today. The best fits come first, each with why it fits and what's missing.", today_ranked,
-               name="today"),
+        [("tabs", "Many tabs"), ("spreadsheet", "Old sheet")],
+        "A job search goes better with a daily rhythm. Here is a ten-minute routine. "
+        "Without one, jobs spread across a dozen tabs, and a spreadsheet falls behind.",
+        [Scene("Each morning, open jobwatch. Today is where it starts. The best fits come first, each with why it "
+               "fits and what's missing.", today_ranked, name="today"),
          Scene("Open Details to see why a job scored what it did.", why_score, name="why"),
-         Scene("Press Queue on the ones worth applying to.", queue_one, name="queue"),
+         Scene("Press Queue on the ones worth applying to. The Queue tab is your short list.", queue_one,
+               name="queue"),
          Scene("Or use Quick triage, one job at a time. Press Q to queue, or S to skip.", triage, name="triage"),
-         Scene("Apply on the company's own site. Then press I applied.", i_applied, start="queue", name="applied"),
+         Scene("When you are ready, press Apply. It opens the posting on the company's own job board.",
+               html=cards.jobboard_card(), seconds=5.0, name="jobboard"),
+         Scene("Apply there, and press Submit yourself. Then come back, and press I applied.", i_applied,
+               start="queue", name="applied"),
          Scene("Every application keeps its stage, its next step, and when to follow up.", tracking,
                start="applied", name="track"),
          Scene("Before a call, open the prep sheet.", open_prep, start="applied", name="prep")],
-        demo="more", problem_cues=("Forty tabs", "A spreadsheet", "Which job"), problem_mood="🤯"),
+        demo="more", problem_cues=("a dozen tabs", "a spreadsheet"), problem_mood="☀️",
+        closing=("Tomorrow morning, give it ten minutes.", "Next: Where the AI runs"),
+        closing_say="That is the daily loop. Tomorrow morning, give it ten minutes. Next, watch Where the AI runs."),
     "jobwatch-03-where-the-ai-runs": Video(
         "jobwatch-03-where-the-ai-runs", "Where the AI runs, and what leaves your computer.",
-        ["Is my resume going to a cloud?", "Who sees the jobs I look at?", "What if the key runs out?"],
-        "Fit scores and drafts need an AI model. Is your resume going to a cloud? Who sees the jobs you look at? "
-        "And what if the key runs out?",
-        [Scene("Fit scores, the chat and drafts need a model. Settings shows which model writes what, "
-               "and whether anything may leave your computer.", ai_writers, start="settings/ai", name="writers"),
+        [("laptop", "Your computer"), ("cloud", "Cloud AI")],
+        "You decide where the AI runs. Fit scores and drafts need a model. "
+        "jobwatch lets you pick one on your own computer, or one in the cloud.",
+        [Scene("Open Settings, then AI and fit scores. It shows which model writes what, "
+               "and whether anything may leave your computer.", settings_then_writers, name="writers"),
          Scene("Claude's API gives the strongest scores. Antigravity uses your own Google subscription. "
                "Or a model runs on your computer, free and private.", ai_tiles, start="settings/ai", name="choices"),
          Scene("Set a backup order. If one runs out of credit or is down, the next one scores the job.",
@@ -111,34 +132,38 @@ TUTORIALS: dict[str, Video] = {
                start="settings/ai", name="usage"),
          Scene("For drafts that may go to a cloud model, it lists exactly which details are sent.", ai_writers,
                start="settings/ai", name="sent")],
-        problem_cues=("Is your resume", "Who sees", "And what if"), problem_mood="😬"),
+        demo="more", problem_cues=("on your own computer", "in the cloud"), problem_mood="😊",
+        closing=("Not sure? Start with the computer option. It is free and private.", "Next: Applying"),
+        closing_say="Not sure? Start with the computer option. It is free and private. Next, watch Applying."),
     "jobwatch-04-applying": Video(
         "jobwatch-04-applying", "Applying: the queue, the extension, and jobs from elsewhere.",
-        ["The same form, typed again and again", "Notice period. Salary. Why us?", "Forty applications, twenty hours"],
-        "Applying can eat up the hours. The same form, typed again and again. Notice period, salary, why us? "
-        "Forty applications, twenty hours of retyping.",
+        [("form", "Same form")],
+        "Applying has a lot of steps. Here is how jobwatch takes the typing out. "
+        "Most forms ask for the same details, again and again.",
         [Scene("Found a job somewhere else? On Today, press Add a job, and give it a link, or the company and the "
                "title.", add_a_job, name="add"),
-         Scene("Queued jobs wait on the Queue tab, in the order to apply to them.", queue_tab, start="queue",
+         Scene("Queued jobs wait on the Queue tab, in the order to apply to them. "
+               "The four steps on the left are the routine for each job.", queue_tab, start="queue",
                name="queue"),
-         bridge_scene(),
+         *apply_bridge(),
          Scene(APPLY_SAY, ext_apply, start=form_url, side=True, name="apply"),
          edits_scene(),
-         Scene("On a LinkedIn list, it reads the jobs and says which ones are new to jobwatch.", ext_list,
-               start=list_url, name="list"),
+         Scene("On a job list page, the extension reads the jobs and says which ones are new to jobwatch.",
+               ext_list, start=list_url, name="list"),
          Scene("Companies whose jobs keep turning up, but whose board you don't watch, are suggested on Today.",
                to_watch, name="watch"),
-         Scene("And job alerts can come in from your own mailbox.", settings_alerts,
-               start="settings/alerts", name="alerts")],
-        demo="more", extension=True,
-        problem_cues=("The same form", "Notice period", "Forty applications"), problem_mood="😮‍💨"),
+         Scene("And job alerts can come in from your own mailbox. Setup is a one-time step, covered in the docs.",
+               settings_alerts, start="settings/alerts", name="alerts")],
+        demo="more", extension=True, problem_cues=("the same details",), problem_mood="🚀",
+        closing=("Try it now: press Add a job, and paste one link.", "Next: Tracking"),
+        closing_say="Try it now. Press Add a job, and paste one link. Next, watch Tracking."),
     "jobwatch-05-tracking": Video(
         "jobwatch-05-tracking", "Tracking applications: stages, follow-ups and what you sent.",
-        ["Did they ever reply?", "When do I follow up?", "What did I tell them?"],
-        "You've applied to a lot of places, and now you're waiting to hear back. Did they ever reply? "
-        "When should you follow up? What did you even send them?",
-        [Scene("Applications are grouped by whose move it is. Yours come first.", tracking, start="applied",
-               name="stages"),
+        [("inbox", "Replies"), ("calendar", "Follow-ups"), ("papers", "Sent files")],
+        "You have sent your applications, so now you can keep track of them calmly. "
+        "Here is how jobwatch remembers the replies, the follow-ups, and what you sent.",
+        [Scene("After you press I applied, a job moves to Applications. They are grouped by whose move it is. "
+               "Yours come first.", tracking, start="applied", name="stages"),
          Scene("One with no news for a couple of weeks goes quiet, with a check-in to send. jobwatch only suggests.",
                quiet, start="applied", name="quiet"),
          Scene("Add your follow-ups and interviews to your own calendar.", calendar_button, start="applied",
@@ -149,34 +174,43 @@ TUTORIALS: dict[str, Video] = {
                name="company"),
          Scene("Each application keeps what you sent: the resume, your answers, and the posting as it read.",
                what_you_sent, start="applied", name="sent")],
-        demo="more", problem_cues=("Did they", "When should", "What did you"),
-        problem_mood="🤔"),
+        demo="more", problem_cues=("the replies", "the follow-ups", "what you sent"), problem_mood="🌿",
+        closing=("After each application, press I applied. jobwatch keeps the rest.", "Next: Interview prep"),
+        closing_say="After each application, press I applied, and jobwatch keeps the rest. "
+                    "Next, watch Interview prep."),
     "jobwatch-06-interview-prep": Video(
         "jobwatch-06-interview-prep", "Interview prep: a sheet, your own stories, and practice.",
-        ["What did the posting ask for?", "Which story answers that question?", "What do I say about the gap?"],
-        "An interview is coming up, and you want to be ready. What did the posting ask for? "
-        "Which story answers that question? What do you say about the gap?",
+        [("desk", "Prep sheet"), ("stories", "Your stories")],
+        "An interview on the calendar is good news. Here is how jobwatch helps you get ready. "
+        "A prep sheet gathers what the posting asked for, and your own stories to answer it.",
         [Scene("Open an application's Details, and press Practice. The prep sheet opens, with a story finder "
-               "and mock interviews.", open_prep, start="applied", name="open"),
+               "and mock interviews. Stories come from your own saved answers.", open_prep, start="applied",
+               name="open"),
          Scene("Each ask in the posting sits next to the closest line on your resume. Where nothing is close, "
                "it says so plainly.", prep_asks, start="applied", name="asks"),
-         Scene("A mock interview asks one question at a time, and the answers you save come back on the sheet.",
-               practised, start="applied", name="practised")],
-        demo="more", problem_cues=("What did the posting", "Which story", "What do you say"),
-        problem_mood="😰"),
+         Scene("A mock interview asks one question at a time, and you answer as you would say it.",
+               mock_interview, start="applied", name="mock"),
+         Scene("The answers you save come back on the sheet, under Practised answers.", practised,
+               start="applied", name="practised")],
+        demo="more", problem_cues=("A prep sheet", "your own stories"), problem_mood="🎉",
+        closing=("Before your next interview, open Details and press Practice.", "Next: Comps and contacts"),
+        closing_say="Before your next interview, open Details, and press Practice. "
+                    "Next, watch Comps and contacts."),
     "jobwatch-07-comps-and-contacts": Video(
         "jobwatch-07-comps-and-contacts", "Comps and contacts: compare options, and ask the right person.",
-        ["Which offer is really better?", "Who do I know there?", "Whom do I ask first?"],
-        "The replies are coming in, and now you have choices to make. Which offer is really better? "
-        "Who do you know there? Whom do you ask first?",
-        [Scene("The Comps tab ranks the jobs you're still in the running for, and says why.", comps, start="comps",
-               name="comps"),
+        [("balance", "Offers"), ("people", "Contacts")],
+        "Good news: you have options. Here is how jobwatch helps you compare offers, and find who can help. "
+        "Comps means compensation: what each job pays.",
+        [Scene("The Comps tab compares the jobs you're still in the running for, and says why.", comps,
+               start="comps", name="comps"),
          Scene("Below, stage, next step and pay a year sit side by side. The best figure gets a star.", comps_rows,
                start="comps", name="rows"),
-         Scene("Your LinkedIn connections export, which you download from LinkedIn, shows who you know at each "
-               "company. Mark whom to ask first.", referrals, start="referrals", name="referrals"),
+         Scene("Next, who can help. A referral is when someone inside puts in a word for you. Your LinkedIn "
+               "connections export, which you download from LinkedIn, shows who you know at each company. "
+               "Mark whom to ask first.", referrals, start="referrals", name="referrals"),
          Scene("Your connections file goes in under Settings, People and pay. It stays on this computer.",
                settings_people, start="settings/people", name="people")],
-        demo="more", problem_cues=("Which offer", "Who do you know", "Whom do you ask"),
-        problem_mood="🤷"),
+        demo="more", problem_cues=("compare offers", "who can help"), problem_mood="🌈",
+        closing=("That is the tour. Open jobwatch, and press Let's start.", "Or start again: Getting started"),
+        closing_say="That is the tour. Start at the first video, or open jobwatch and press Let's start."),
 }

@@ -5,6 +5,7 @@ exception, in the getting-started video). Scenes run on the made-up demo (script
 
 from __future__ import annotations
 
+import cards
 from common import Scene, Video, cue_times
 from extension import dock, hover_essay_tag, list_url, one_press
 
@@ -45,6 +46,21 @@ def close(rec):
     rec.press("Escape", after=0.5)
 
 
+RING = """(el) => { el.style.transition = 'box-shadow .3s, outline-color .3s'; el.style.outline = '4px solid #8b5cf6';
+  el.style.outlineOffset = '4px'; el.style.borderRadius = el.style.borderRadius || '12px';
+  el.style.boxShadow = '0 0 0 12px rgba(139,92,246,.25), 0 0 30px 8px rgba(139,92,246,.55)'; }"""
+
+
+def ring(rec, target, hold: float = 0.9):
+    """Ring a control in violet, glide the cursor onto it and stay a moment: the viewer sees what is about to be
+    pressed before the screen changes."""
+    loc = rec.page.locator(target).first if isinstance(target, str) else target
+    loc.evaluate(RING)
+    rec.point_at(loc)
+    rec.hold(hold)
+    return loc
+
+
 # -- Today -----------------------------------------------------------------------------------------------------------
 
 def today_ranked(rec, demo):
@@ -59,7 +75,9 @@ def today_ranked(rec, demo):
 
 def today_chips(rec, demo):
     """Today opens on Fit 80+ and a Top pay chip; the two Show/Hide switches keep the rest in reach."""
-    rec.hold(1.4)
+    rec.hold(0.6)
+    rec.point_at(".card .ring")  # a score: how well the job fits your resume
+    rec.hold(1.8)
     rec.point_at(seg("Fit score", "80+"))
     rec.hold(0.4)
     rec.point_at(seg("Top pay", "$175K+"))
@@ -72,7 +90,8 @@ def today_chips(rec, demo):
 
 def triage(rec, demo):
     """Quick triage: one job at a time, Q queues it and S skips it."""
-    rec.hold(0.5)
+    rec.hold(0.3)
+    ring(rec, btn(rec, "Quick triage", exact=False), hold=1.0)
     rec.click(btn(rec, "Quick triage", exact=False), after=1.6)
     rec.press("q", after=1.4)
     rec.press("s", after=1.4)
@@ -88,16 +107,25 @@ def triage_then_queue(rec, demo):
 
 def why_score(rec, demo):
     """Open Details: why it scored what it did."""
-    rec.click(in_card(rec, "Senior Data Platform Engineer", "Details"), after=1.4)
+    ring(rec, in_card(rec, "Senior Data Platform Engineer", "Details"), hold=1.2)
+    rec.click(in_card(rec, "Senior Data Platform Engineer", "Details"), after=1.8)
     rec.wheel(380, at=(520, 520))
     rec.hold(0.6)
     close(rec)
 
 
 def queue_one(rec, demo):
-    rec.click(in_card(rec, "Senior Data Platform Engineer", "Queue"), after=1.2)
+    ring(rec, in_card(rec, "Senior Data Platform Engineer", "Queue"), hold=0.8)
+    rec.click(in_card(rec, "Senior Data Platform Engineer", "Queue"), after=1.6)
+    ring(rec, tab(rec, "queue"), hold=0.6)
     rec.click(tab(rec, "queue"), after=1.0)
     rec.point_at(".card:has(button:has-text('I applied'))")
+
+
+def apply_button(rec, demo):
+    """The Queue tab, held on the green Apply button while the line about it is read."""
+    rec.hold(0.4)
+    ring(rec, in_card(rec, "Staff Engineer, Developer Platform", "Apply"), hold=2.2)
 
 
 def queue_tab(rec, demo):
@@ -115,6 +143,7 @@ def i_applied(rec, demo):
 
 
 def add_a_job(rec, demo):
+    ring(rec, btn(rec, "Add a job", exact=False), hold=1.0)
     rec.click(btn(rec, "Add a job", exact=False), after=0.6)
     rec.type(rec.page.get_by_placeholder("Company", exact=True), "Umbrella")
     rec.type(rec.page.get_by_placeholder("Job title", exact=True), "Staff Engineer")
@@ -172,33 +201,55 @@ def calendar_button(rec, demo):
 # -- prep, comps, contacts ----------------------------------------------------
 
 def _prep(rec, after: float = 1.4):
-    rec.click(in_card(rec, "Initech", "Details"), after=1.0)
+    """On camera: ring Details and press it, scroll down the dialog, ring Practice and press it."""
+    ring(rec, in_card(rec, "Initech", "Details"), hold=1.0)
+    rec.click(in_card(rec, "Initech", "Details"), after=1.4)
     rec.wheel(900, at=(520, 520))  # Practice is further down the dialog, which scrolls on its own
     btn(rec, "Practice").scroll_into_view_if_needed()
+    ring(rec, btn(rec, "Practice"), hold=1.0)
     rec.click(btn(rec, "Practice"), after=after)
+
+
+def prep_open_already(rec):
+    """Off camera: the prep sheet opened, so a later scene starts on it instead of repeating the clicks."""
+    in_card(rec, "Initech", "Details").click()
+    rec.page.wait_for_timeout(800)
+    btn(rec, "Practice").scroll_into_view_if_needed()
+    btn(rec, "Practice").click()
+    rec.page.wait_for_timeout(1200)
+    rec.begin()
 
 
 def open_prep(rec, demo):
     """Open the prep sheet and point at what it gives you."""
     _prep(rec)
-    for name in ("Find a story", "Mock interview", "Voice interview"):
+    for name in ("Find a story", "Mock interview"):
         rec.point_at(btn(rec, name, exact=False))
-        rec.hold(0.5)
+        rec.hold(0.9)
 
 
 def prep_asks(rec, demo):
-    """Their asks next to your closest resume line (the dialog scrolls, the buttons stay in view above)."""
-    _prep(rec)
-    rec.wheel(380, at=(768, 520))
+    """Their asks next to your closest resume line (the sheet is already open; it scrolls, the buttons stay above)."""
+    prep_open_already(rec)
+    rec.wheel(380, at=(640, 420))
     rec.hold(0.8)
-    rec.wheel(380, at=(768, 520))
-    rec.hold(0.8)
+    rec.wheel(380, at=(640, 420))
+    rec.hold(1.2)
+
+
+def mock_interview(rec, demo):
+    """A mock interview: one question, and an answer typed as you would say it."""
+    prep_open_already(rec)
+    ring(rec, btn(rec, "Mock interview", exact=False), hold=0.8)
+    rec.click(btn(rec, "Mock interview", exact=False), after=1.4)
+    rec.type(rec.page.get_by_placeholder("Your answer, as you'd say it"),
+             "I built the serving layer for our models, in Python, over five years.", delay=0.03, after=0.6)
 
 
 def practised(rec, demo):
-    _prep(rec, after=1.2)
+    prep_open_already(rec)
     rec.page.get_by_role("heading", name="Practised answers").first.scroll_into_view_if_needed()
-    rec.hold(2.0)
+    rec.hold(2.5)
 
 
 def comps(rec, demo):
@@ -213,10 +264,21 @@ def referrals(rec, demo):
     rec.hold(1.0)
     rec.point_at(said(rec, "Maya Okafor"))
     rec.hold(0.8)
-    rec.click(rec.page.get_by_role("button", name="Priya Raman: no preference", exact=False).first, after=1.2)
+    pill = rec.page.get_by_role("button", name="Priya Raman: no preference", exact=False).first
+    ring(rec, pill, hold=1.0)
+    rec.click(pill, after=1.6)
 
 
 # -- settings and AI ---------------------------------------------------------------------------------------------------
+
+def open_settings_ai(rec, demo):
+    """From Today: ring the Settings tab, press it, then its AI & fit scores sub tab, so the page has a source."""
+    ring(rec, tab(rec, "settings"), hold=0.9)
+    rec.click(tab(rec, "settings"), after=0.8)
+    demo.hide_path(rec.page)
+    ring(rec, rec.page.locator("#set-tab-ai"), hold=0.8)
+    rec.click(rec.page.locator("#set-tab-ai"), after=0.8)
+
 
 def ai_writers(rec, demo):
     demo.hide_path(rec.page)
@@ -375,15 +437,19 @@ def edits_card(playwright, work) -> str:
     return film.usp_html(film.edit_stills(work, playwright), size=(1920, 1080))
 
 
-def bridge_card(playwright, work) -> str:
-    """A short transition, before the extension's scene: where the next scene is."""
-    import cards
+APPLY_BRIDGE = "To apply to a job, click Apply."
+BOARD_SAY = ("It opens the posting on the company's own job board. "
+             "To fill the form quickly, use the jobwatch Chrome extension.")
+ICON_SAY = "Click the jobwatch icon in your toolbar to open the panel."
 
-    return cards.bridge_card("Now, on the application page itself")
 
-
-def bridge_scene() -> Scene:
-    return Scene("Now, on the application page itself.", html=bridge_card, seconds=2.5, name="bridge")
+def apply_bridge() -> list[Scene]:
+    """Where the extension's scene comes from (the Queue to the company's form is the jump the viewer lost): the Queue
+    held on Apply while the first line is read, the company's job board opening, then the toolbar icon and the panel
+    sliding in. The next scene opens on the real panel."""
+    return [Scene(APPLY_BRIDGE, apply_button, start="queue", name="apply-bridge"),
+            Scene(BOARD_SAY, html=cards.jobboard_card(), seconds=6.0, name="jobboard"),
+            Scene(ICON_SAY, html=cards.toolbar_card(), seconds=5.0, name="toolbar")]
 
 
 def edits_scene() -> Scene:
@@ -398,8 +464,22 @@ def _passive_on(rec, demo):
     rec.page.wait_for_timeout(800)
 
 
+NEUTRAL_LIST = """() => {
+  document.title = 'Open jobs (demo)';
+  document.querySelector('header').textContent = 'Open jobs';
+  document.querySelector('h1').textContent = 'Jobs near you';
+  const s = document.createElement('style');
+  s.textContent = `body { background: #f4f1ff !important; font-family: -apple-system, 'Helvetica Neue', sans-serif !important; }
+    header { background: linear-gradient(135deg, #7c5cff, #c55cff) !important; color: #fff !important; border: 0 !important; }
+    .t { color: #5b3fd0 !important; } .card { border-color: #d9d3ff !important; border-radius: 14px !important; }`;
+  document.head.append(s);
+}"""
+
+
 def ext_list(rec, demo):
     _passive_on(rec, demo)
+    rec.page.evaluate(NEUTRAL_LIST)  # a job list in jobwatch's own colours: never a lookalike of a real site's page
+    rec.begin()
     panel = dock(rec, demo)
     panel.locator("#import-list").wait_for(state="visible", timeout=20000)
     rec.hold(0.8)
@@ -436,37 +516,52 @@ INSTALL = """<!doctype html><meta charset="utf-8"><style>
   animation: blink .8s steps(1) infinite }
 @keyframes t1 { to { width: 39ch } } @keyframes t2 { to { width: 24ch } } @keyframes t3 { to { width: 11ch } }
 @keyframes blink { 50% { opacity: 0 } }
-</style><div class="term"><div class="bar"><i></i><i></i><i></i></div>
+.ttl { margin-left: 14px; font-size: 24px; font-weight: 650; color: #cfcbe8; line-height: 16px }
+.browser { position: absolute; right: 90px; bottom: 70px; width: 780px; height: 470px; border-radius: 22px; background: #fff;
+  box-shadow: 0 40px 100px rgba(0,0,0,.6); overflow: hidden; color: #2a2150; transform: translateX(120%);
+  animation: slide 1s 6.2s cubic-bezier(.2,1,.3,1) forwards }
+.browser .top { background: #e9e6fb; padding: 18px 24px; font-size: 26px; color: #5b5380 }
+.browser .top span { background: #fff; border-radius: 22px; padding: 8px 22px; display: inline-block }
+.browser h2 { font-size: 66px; margin: 80px 0 0 60px; letter-spacing: -.02em }
+.browser p { font-size: 36px; margin: 22px 0 0 60px; color: #6a6296 }
+@keyframes slide { to { transform: none } }
+</style><div class="term"><div class="bar"><i></i><i></i><i></i><span class="ttl">Terminal</span></div>
 <div class="body"><span class="ln">$ <span class="cmd c1">curl -LsSf astral.sh/uv/install.sh | sh</span></span>
 <span class="ln">$ <span class="cmd c2">uv tool install jobwatch</span></span>
-<span class="ln">$ <span class="cmd c3">jobwatch ui</span><span class="cur"></span></span></div></div>"""
+<span class="ln">$ <span class="cmd c3">jobwatch ui</span><span class="cur"></span></span></div></div>
+<div class="browser"><div class="top"><span>jobwatch.localhost:8765</span></div><h2>Welcome to jobwatch</h2>
+<p>It opens in your browser.</p></div>"""
 
 
 # -- the videos --------------------------------------------------------------
 
-PROBLEM_TOUR = ["Twelve job boards, checked by hand", "Forty tabs and a spreadsheet you forgot to update",
-                "The same form, typed again and again"]
-
 VIDEOS: dict[str, Video] = {
     "jobwatch-demo": Video(
-        "jobwatch-demo", "New roles at the companies you watch, ranked for you.", PROBLEM_TOUR,
-        "Job hunting can be a grind. You check a dozen job boards every day. You end up with forty tabs, and a "
-        "spreadsheet you forgot to update. Then you type the same form, again and again.",
+        "jobwatch-demo", "New roles at the companies you watch, ranked for you.",
+        [("boards", "Job boards"), ("spreadsheet", "Spreadsheet"), ("form", "Same form")],
+        "Job hunting has a lot of moving parts. Here is how jobwatch keeps them in one place. "
+        "You might check a dozen job boards every day, keep a spreadsheet, and type the same form again and again.",
         [Scene("Every morning, Today ranks the new roles at the companies you watch. "
                "Each one says why it fits, and what's missing.", today_ranked, name="today"),
          Scene("Quick triage goes one job at a time: a key queues it, another skips it. "
                "The queue is your short list.", triage_then_queue, name="triage"),
+         *apply_bridge(),
          Scene(APPLY_SAY, ext_apply, start=lambda demo: demo.stack.url("jobs.ashbyhq.com",
                                                                        "/initech/5d1a/application"),
                side=True, name="apply"),
          edits_scene(),
-         Scene("Then every application is tracked, with your next move first.", tracking, start="applied",
-               name="tracking"),
+         Scene("After you press I applied, every application is tracked here, with your next move first.", tracking,
+               start="applied", name="tracking"),
          Scene("Interviews shows what's coming up, with your prep sheet one click away.", interviews,
                start="interviews", name="interviews"),
-         Scene("And compare your real options side by side.", comps, start="comps", name="comps")],
-        demo="more", extension=True, max_seconds=100,
-        problem_cues=("You check", "You end up with forty", "Then you type"), problem_mood="😩"),
+         Scene("And Comps, short for compensation, puts the pay of your real options side by side.", comps,
+               start="comps", name="comps")],
+        demo="more", extension=True, max_seconds=130,
+        problem_cues=("a dozen job boards", "keep a spreadsheet", "the same form"), problem_mood="🌟",
+        closing=("jobwatch: find, apply, track, prepare", "Next: the tour, Getting started",
+                 "uv tool install jobwatch"),
+        closing_say="That is jobwatch: find, apply, track, and prepare. To try it, install it with uv. "
+                    "Then watch the tour, starting with Getting started."),
 }
 
-__all__ = ["APPLY_SAY", "INSTALL", "VIDEOS", "bridge_scene", "ext_apply", "ext_list", "list_url"]
+__all__ = ["APPLY_SAY", "INSTALL", "VIDEOS", "apply_bridge", "ext_apply", "ext_list", "list_url"]
