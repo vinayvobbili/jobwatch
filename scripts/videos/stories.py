@@ -375,6 +375,17 @@ def edits_card(playwright, work) -> str:
     return film.usp_html(film.edit_stills(work, playwright), size=(1920, 1080))
 
 
+def bridge_card(playwright, work) -> str:
+    """A short transition, before the extension's scene: where the next scene is."""
+    import cards
+
+    return cards.bridge_card("Now, on the application page itself")
+
+
+def bridge_scene() -> Scene:
+    return Scene("Now, on the application page itself.", html=bridge_card, seconds=2.5, name="bridge")
+
+
 def edits_scene() -> Scene:
     return Scene(EDITS_SAY, html=edits_card, seconds=7.0, name="edits")
 
@@ -433,14 +444,14 @@ INSTALL = """<!doctype html><meta charset="utf-8"><style>
 
 # -- the videos --------------------------------------------------------------
 
-PROBLEM_TOUR = ["Twelve job boards, checked by hand", "Forty tabs and a spreadsheet that's always stale",
+PROBLEM_TOUR = ["Twelve job boards, checked by hand", "Forty tabs and a spreadsheet you forgot to update",
                 "The same form, typed again and again"]
 
 VIDEOS: dict[str, Video] = {
     "jobwatch-demo": Video(
         "jobwatch-demo", "New roles at the companies you watch, ranked for you.", PROBLEM_TOUR,
         "Job hunting by hand is a grind. You check a dozen job boards every day. You end up with forty tabs, and a "
-        "stale spreadsheet. Then you type the same form, again and again.",
+        "spreadsheet you forgot to update. Then you type the same form, again and again.",
         [Scene("Every morning, Today ranks the new roles at the companies you watch. "
                "Each one says why it fits, and what's missing.", today_ranked, name="today"),
          Scene("Quick triage goes one job at a time: a key queues it, another skips it. "
@@ -458,4 +469,4 @@ VIDEOS: dict[str, Video] = {
         problem_cues=("You check", "You end up with forty", "Then you type")),
 }
 
-__all__ = ["APPLY_SAY", "INSTALL", "VIDEOS", "ext_apply", "ext_list", "list_url"]
+__all__ = ["APPLY_SAY", "bridge_scene", "INSTALL", "VIDEOS", "ext_apply", "ext_list", "list_url"]

@@ -73,6 +73,20 @@ def turn_card(tagline: str) -> str:
     return _page(css, body, drawing)
 
 
+def bridge_card(text: str) -> str:
+    """A short transition between two parts of a walkthrough: Pip and one line saying where the next scene is."""
+    css = """
+    body { display: flex; align-items: center; justify-content: center; gap: 70px; }
+    p { font-size: 84px; font-weight: 700; letter-spacing: -.02em; line-height: 1.12; max-width: 1000px;
+      animation: rise .7s .2s both; }
+    .pip { animation: pop .7s cubic-bezier(.2,1.4,.4,1) both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+    @keyframes pop { from { opacity: 0; transform: scale(.6) rotate(-6deg); } to { opacity: 1; transform: none; } }
+    """
+    drawing, mascot = pip("eager", 380)
+    return _page(css, f"{mascot}<p>{THEME.accent(html.escape(text))}</p>", drawing)
+
+
 def problem_scene(lines: list[str], seconds: float, delays: list[float] | None = None) -> str:
     """The pain, before the payoff: each line drops in as a card, one after another, and the pile gets heavier.
 

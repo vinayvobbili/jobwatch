@@ -10,6 +10,7 @@ from stories import (
     INSTALL,
     add_a_job,
     ai_chain,
+    bridge_scene,
     ai_tiles,
     ai_usage,
     ai_writers,
@@ -64,8 +65,9 @@ def comps_rows(rec, demo):
 TUTORIALS: dict[str, Video] = {
     "jobwatch-01-getting-started": Video(
         "jobwatch-01-getting-started", "Getting started: from install to your first ranked jobs.",
-        ["Which boards do I watch?", "Which titles count?", "Where do I even begin?"],
-        "Where do you start? Which boards, which titles, which companies?",
+        ["Which boards do I watch?", "Which titles count?", "Which companies come first?"],
+        "Starting a job search means a lot of choices. Which boards do you watch? Which titles count? "
+        "Which companies come first?",
         [Scene("Install uv, then install jobwatch with it, and open it.", html=INSTALL, seconds=7, name="install"),
          Scene("The first time, Pip asks a little about you, and for your resume. Every question is optional.",
                onboard_about, name="about"),
@@ -77,11 +79,12 @@ TUTORIALS: dict[str, Video] = {
                name="rest"),
          Scene("Then you land on Today: your matches, ranked, with fit and pay. The filters start where you set them.",
                today_chips, demo="plain", name="today")],
-        demo="empty"),
+        demo="empty", problem_cues=("Which boards", "Which titles", "Which companies")),
     "jobwatch-02-daily-routine": Video(
         "jobwatch-02-daily-routine", "Your daily routine: ten minutes a day.",
-        ["Forty tabs open", "Which job was I going to apply to?", "A spreadsheet nobody trusts"],
-        "Forty tabs. A spreadsheet nobody trusts. Which job was I going to apply to?",
+        ["Forty tabs open", "A spreadsheet you forgot to update", "Which job was I going to apply to?"],
+        "Every job search turns into a mess. Forty tabs. A spreadsheet you forgot to update. "
+        "Which job was I going to apply to?",
         [Scene("Start on Today. The best fits come first, each with why it fits and what's missing.", today_ranked,
                name="today"),
          Scene("Open Details to see why a job scored what it did.", why_score, name="why"),
@@ -91,11 +94,12 @@ TUTORIALS: dict[str, Video] = {
          Scene("Every application keeps its stage, its next step, and when to follow up.", tracking,
                start="applied", name="track"),
          Scene("Before a call, open the prep sheet.", open_prep, start="applied", name="prep")],
-        demo="more"),
+        demo="more", problem_cues=("Forty tabs", "A spreadsheet", "Which job")),
     "jobwatch-03-where-the-ai-runs": Video(
         "jobwatch-03-where-the-ai-runs", "Where the AI runs, and what leaves your computer.",
         ["Is my resume going to a cloud?", "Who sees the jobs I look at?", "What if the key runs out?"],
-        "Your resume is private. So who gets to read it?",
+        "Fit scores and drafts need an AI model. Is your resume going to a cloud? Who sees the jobs you look at? "
+        "And what if the key runs out?",
         [Scene("Fit scores, the chat and drafts need a model. Settings shows which model writes what, "
                "and whether anything may leave your computer.", ai_writers, start="settings/ai", name="writers"),
          Scene("Claude's API gives the strongest scores. Antigravity uses your own Google subscription. "
@@ -105,15 +109,18 @@ TUTORIALS: dict[str, Video] = {
          Scene("The same page counts what each one has scored, and what it cost.", ai_usage,
                start="settings/ai", name="usage"),
          Scene("For drafts that may go to a cloud model, it lists exactly which details are sent.", ai_writers,
-               start="settings/ai", name="sent")]),
+               start="settings/ai", name="sent")],
+        problem_cues=("Is your resume", "Who sees", "And what if")),
     "jobwatch-04-applying": Video(
         "jobwatch-04-applying", "Applying: the queue, the extension, and jobs from elsewhere.",
         ["The same form, typed again and again", "Notice period. Salary. Why us?", "Forty applications, twenty hours"],
-        "Forty applications. The same questions every time. Twenty hours of retyping.",
-        [Scene("Queued jobs wait on the Queue tab, in the order to apply to them.", queue_tab, start="queue",
+        "Applying is where the hours go. The same form, typed again and again. Notice period, salary, why us? "
+        "Forty applications, twenty hours of retyping.",
+        [Scene("Found a job somewhere else? On Today, press Add a job, and give it a link, or the company and the "
+               "title.", add_a_job, name="add"),
+         Scene("Queued jobs wait on the Queue tab, in the order to apply to them.", queue_tab, start="queue",
                name="queue"),
-         Scene("Found a job somewhere else? Add it with a link, or the company and the title.", add_a_job,
-               start="queue", name="add"),
+         bridge_scene(),
          Scene(APPLY_SAY, ext_apply, start=form_url, side=True, name="apply"),
          edits_scene(),
          Scene("On a LinkedIn list, it reads the jobs and says which ones are new to jobwatch.", ext_list,
@@ -122,11 +129,13 @@ TUTORIALS: dict[str, Video] = {
                to_watch, name="watch"),
          Scene("And job alerts can come in from your own mailbox.", settings_alerts,
                start="settings/alerts", name="alerts")],
-        demo="more", extension=True),
+        demo="more", extension=True,
+        problem_cues=("The same form", "Notice period", "Forty applications")),
     "jobwatch-05-tracking": Video(
         "jobwatch-05-tracking", "Tracking applications: stages, follow-ups and what you sent.",
         ["Did they ever reply?", "When do I follow up?", "What did I tell them?"],
-        "Did they ever reply? When should you follow up? What did you even send them?",
+        "You've applied to a lot of places, and now you're waiting to hear back. Did they ever reply? "
+        "When should you follow up? What did you even send them?",
         [Scene("Applications are grouped by whose move it is. Yours come first.", tracking, start="applied",
                name="stages"),
          Scene("One with no news for a couple of weeks goes quiet, with a check-in to send. jobwatch only suggests.",
@@ -139,22 +148,24 @@ TUTORIALS: dict[str, Video] = {
                name="company"),
          Scene("Each application keeps what you sent: the resume, your answers, and the posting as it read.",
                what_you_sent, start="applied", name="sent")],
-        demo="more"),
+        demo="more", problem_cues=("Did they", "When should", "What did you")),
     "jobwatch-06-interview-prep": Video(
         "jobwatch-06-interview-prep", "Interview prep: a sheet, your own stories, and practice.",
         ["What did the posting ask for?", "Which story fits that question?", "What do I say about the gap?"],
-        "What did the posting ask for? Which story answers that question?",
+        "An interview is coming up, and you want to be ready. What did the posting ask for? "
+        "Which story answers that question? What do you say about the gap?",
         [Scene("Open an application's Details, and press Practice. The prep sheet opens, with a story finder "
                "and mock interviews.", open_prep, start="applied", name="open"),
          Scene("Each ask in the posting sits next to the closest line on your resume. Where nothing is close, "
                "it says so plainly.", prep_asks, start="applied", name="asks"),
          Scene("A mock interview asks one question at a time, and the answers you save come back on the sheet.",
                practised, start="applied", name="practised")],
-        demo="more"),
+        demo="more", problem_cues=("What did the posting", "Which story", "What do you say")),
     "jobwatch-07-comps-and-contacts": Video(
         "jobwatch-07-comps-and-contacts", "Comps and contacts: compare options, and ask the right person.",
         ["Which offer is really better?", "Who do I know there?", "Whom do I ask first?"],
-        "Which offer is really better? And who do you know there?",
+        "The replies are coming in, and now you have choices to make. Which offer is really better? "
+        "Who do you know there? Whom do you ask first?",
         [Scene("The Comps tab ranks the jobs you're still in the running for, and says why.", comps, start="comps",
                name="comps"),
          Scene("Below, stage, next step and pay a year sit side by side. The best figure gets a star.", comps_rows,
@@ -163,5 +174,5 @@ TUTORIALS: dict[str, Video] = {
                "company. Mark whom to ask first.", referrals, start="referrals", name="referrals"),
          Scene("Your connections file goes in under Settings, People and pay. It stays on this computer.",
                settings_people, start="settings/people", name="people")],
-        demo="more"),
+        demo="more", problem_cues=("Which offer", "Who do you know", "Whom do you ask")),
 }
