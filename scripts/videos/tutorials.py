@@ -66,7 +66,7 @@ TUTORIALS: dict[str, Video] = {
     "jobwatch-01-getting-started": Video(
         "jobwatch-01-getting-started", "Getting started: from install to your first ranked jobs.",
         ["Which boards do I watch?", "Which titles count?", "Which companies come first?"],
-        "Starting a job search means a lot of choices. Which boards do you watch? Which titles count? "
+        "Starting a job search can mean a lot of choices. Which boards do you watch? Which titles count? "
         "Which companies come first?",
         [Scene("Install uv, then install jobwatch with it, and open it.", html=INSTALL, seconds=7, name="install"),
          Scene("The first time, Pip asks a little about you, and for your resume. Every question is optional.",
@@ -84,7 +84,7 @@ TUTORIALS: dict[str, Video] = {
     "jobwatch-02-daily-routine": Video(
         "jobwatch-02-daily-routine", "Your daily routine: ten minutes a day.",
         ["Forty tabs open", "A spreadsheet you forgot to update", "Which job was I going to apply to?"],
-        "Every job search turns into a mess. Forty tabs. A spreadsheet you forgot to update. "
+        "A job search can turn into a mess. Forty tabs. A spreadsheet you forgot to update. "
         "Which job was I going to apply to?",
         [Scene("Start on Today. The best fits come first, each with why it fits and what's missing.", today_ranked,
                name="today"),
@@ -115,7 +115,7 @@ TUTORIALS: dict[str, Video] = {
     "jobwatch-04-applying": Video(
         "jobwatch-04-applying", "Applying: the queue, the extension, and jobs from elsewhere.",
         ["The same form, typed again and again", "Notice period. Salary. Why us?", "Forty applications, twenty hours"],
-        "Applying is where the hours go. The same form, typed again and again. Notice period, salary, why us? "
+        "Applying can eat up the hours. The same form, typed again and again. Notice period, salary, why us? "
         "Forty applications, twenty hours of retyping.",
         [Scene("Found a job somewhere else? On Today, press Add a job, and give it a link, or the company and the "
                "title.", add_a_job, name="add"),

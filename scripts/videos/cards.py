@@ -109,10 +109,10 @@ def problem_scene(lines: list[str], seconds: float, delays: list[float] | None =
       transform: translateY(-60px) rotate(var(--tilt)); animation: drop .7s cubic-bezier(.2,.9,.3,1.2) forwards;
       box-shadow: 0 24px 60px rgba(0,0,0,.35); }
     @keyframes drop { to { opacity: 1; transform: translateY(0) rotate(var(--tilt)); } }
-    .mood { position: absolute; top: 40px; left: 220px; right: 0; text-align: center; font-size: 210px;
+    .mood { position: absolute; top: 30px; left: 220px; right: 0; text-align: center; font-size: 300px;
       line-height: 1.1; opacity: 0; filter: drop-shadow(0 18px 30px rgba(0,0,0,.4));
       animation: pop .7s .2s cubic-bezier(.2,1.4,.4,1) forwards, sway 3.2s 1s ease-in-out infinite; }
-    .has-mood .stack { top: 300px; }
+    .has-mood .stack { top: 380px; }
     @keyframes pop { from { opacity: 0; transform: scale(.4) rotate(-12deg); } to { opacity: 1; transform: none; } }
     @keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-6px); } }
     @media (prefers-reduced-motion: reduce) { .mood { animation: pop .01s forwards; } }

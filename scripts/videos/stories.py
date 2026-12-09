@@ -450,7 +450,7 @@ PROBLEM_TOUR = ["Twelve job boards, checked by hand", "Forty tabs and a spreadsh
 VIDEOS: dict[str, Video] = {
     "jobwatch-demo": Video(
         "jobwatch-demo", "New roles at the companies you watch, ranked for you.", PROBLEM_TOUR,
-        "Job hunting by hand is a grind. You check a dozen job boards every day. You end up with forty tabs, and a "
+        "Job hunting can be a grind. You check a dozen job boards every day. You end up with forty tabs, and a "
         "spreadsheet you forgot to update. Then you type the same form, again and again.",
         [Scene("Every morning, Today ranks the new roles at the companies you watch. "
                "Each one says why it fits, and what's missing.", today_ranked, name="today"),
