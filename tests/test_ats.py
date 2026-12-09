@@ -358,6 +358,17 @@ def test_the_command_prints_the_check_and_json(ctx, capsys):
     assert got["key"] == key and {"found", "missing", "checks", "score"} <= set(got)
 
 
+def test_every_repeated_add_is_added(ctx, capsys, monkeypatch):
+    _, _, key, path = ctx
+    rows = [{"term": t, "add": t, "sort": "supported", "evidence": []} for t in ("Kafka", "Rust", "Go")]
+    added: list[str] = []
+    monkeypatch.setattr(ats, "check", lambda *a, **k: {"missing": [r for r in rows if r["term"] not in added]})
+    monkeypatch.setattr(ats.tailor, "add_term", lambda c, s, k, term, **kw: added.append(term) or {"line": {}})
+    cli.main(["-c", str(path), "ats", key, "--add", "kafka", "--add", "Rust", "--add", "Go", "--format", "json"])
+    assert added == ["Kafka", "Rust", "Go"]
+    assert [d["term"] for d in json.loads(capsys.readouterr().out)["done"]] == added
+
+
 def test_the_page_endpoint_returns_the_check_and_errors_plainly(ctx):
     _, _, key, path = ctx
     got = App(path).get_ats({"key": [key]})

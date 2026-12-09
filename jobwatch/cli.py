@@ -3286,7 +3286,7 @@ def cmd_ats(args, cfg, store):
     if chosen:
         if args.resume:
             raise ValueError("--resume checks another file: it can't change the job's resume")
-        r = ats.act(cfg, store, args.key, chosen[0][0], chosen[0][1], said=args.said or "")
+        r = ats.act_all(cfg, store, args.key, chosen[0][0], chosen[0][1], said=args.said or "")
     else:
         r = ats.check(cfg, store, args.key, args.resume)
     print(json.dumps(r, indent=2, ensure_ascii=False) if args.format == "json" else ats.render(r))
@@ -4895,16 +4895,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("key", nargs="?")
     p.add_argument("--resume", type=Path, metavar="FILE", help="check this file instead of the resume kept with the "
                    "job (else your general resume)")
-    p.add_argument("--add", metavar="TERM", help="a missing keyword your facts show: add it to the job's resume "
-                   "version (a skills line) and rebuild, within the page target")
-    p.add_argument("--confirm", metavar="TERM", help="a missing keyword nothing in your facts shows, which is true of "
-                   "you: give --said, your own words for where and how, then it is added as --add does")
+    p.add_argument("--add", action="append", metavar="TERM", help="a missing keyword your facts show: add it to the "
+                   "job's resume version (a skills line) and rebuild, within the page target; repeatable, as are "
+                   "--remove, --ignore, --gap and --undo")
+    p.add_argument("--confirm", action="append", metavar="TERM", help="a missing keyword nothing in your facts shows, "
+                   "which is true of you: give --said, your own words for where and how, then it is added as --add "
+                   "does")
     p.add_argument("--said", metavar="TEXT", help="with --confirm: where and how the keyword is true of you")
-    p.add_argument("--remove", metavar="TERM", help="take an added keyword off the version again and rebuild")
-    p.add_argument("--ignore", metavar="TERM", help="no real requirement of this posting: stop counting it here "
-                   "(one ignored at two jobs stops counting anywhere)")
-    p.add_argument("--gap", metavar="TERM", help="not true of you: kept as a real gap, for every job")
-    p.add_argument("--undo", metavar="TERM", help="forget an --ignore or --gap")
+    p.add_argument("--remove", action="append", metavar="TERM",
+                   help="take an added keyword off the version again and rebuild")
+    p.add_argument("--ignore", action="append", metavar="TERM", help="no real requirement of this posting: stop "
+                   "counting it here (one ignored at two jobs stops counting anywhere)")
+    p.add_argument("--gap", action="append", metavar="TERM", help="not true of you: kept as a real gap, for every job")
+    p.add_argument("--undo", action="append", metavar="TERM", help="forget an --ignore or --gap")
     p.add_argument("--ignored", action="store_true", help="list every ignored keyword and where: what the counter "
                    "got wrong")
     p.add_argument("--format", choices=["text", "json"], default="text")

@@ -444,6 +444,35 @@ def act(cfg: Config, store: Store, key: str, action: str, term: str, said: str =
     return {**check(cfg, store, job.key), "did": did}
 
 
+def act_all(cfg: Config, store: Store, key: str, action: str, terms: list[str], said: str = "") -> dict:
+    """`act` for each of `terms` (a repeated --add and the like): the last check, with `done`, each one's `did`. Adds
+    are all checked first, so one your facts don't show changes nothing."""
+    terms = list(dict.fromkeys(" ".join(t.split()) for t in terms))
+    if len(terms) > 1:
+        if action == "confirm":
+            raise ValueError("one --confirm at a time: each keyword needs its own --said")
+        if not all(terms):
+            raise ValueError("name the keyword")
+        if action == "add":
+            rows = check(cfg, store, key, plans=False)["missing"]
+            shown = {n.lower(): m["add"] for m in rows if m["sort"] == atsterms.SUPPORTED
+                     for n in (m["term"], m["add"])}
+            if unshown := [t for t in terms if t.lower() not in shown]:
+                raise ValueError(f"nothing was added: your facts don't show {', '.join(unshown)}. What is true of "
+                                 "you, confirm in your own words")
+            terms = list(dict.fromkeys(shown[t.lower()] for t in terms))
+    done: list[dict] = []
+    for term in terms:
+        try:
+            r = act(cfg, store, key, action, term, said)
+        except (ValueError, tailor.TailorError) as e:
+            if not done:
+                raise
+            raise type(e)(f"{e} (already done: {', '.join(d['term'] for d in done)})") from None
+        done.append(r["did"])
+    return {**r, "done": done}
+
+
 def render(r: dict) -> str:
     """The check as the text `jobwatch ats` prints: x of y real keywords (and where it started), the hard requirements
     a form screens on, then each missing keyword by what to do about it."""
