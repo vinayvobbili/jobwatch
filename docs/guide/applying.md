@@ -537,7 +537,9 @@ It fills only fields that are still empty, never submits for you, and talks only
 Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi).
 Clicking its icon opens a review panel in Chrome's side panel. In an installed web app's window (a PWA, such as
 LinkedIn installed as an app), which has no side panel, the same panel opens as a small popup window beside the app.
-The extension's [README](https://github.com/vinayvobbili/jobwatch/blob/main/chrome-extension/README.md) covers
+One press of **Fill this application** there reads the form and fills every sure answer and the resume; suggested
+answers follow, tagged on the form for you to check, and the panel says what is left before you press the page's own
+button. The extension's [README](https://github.com/vinayvobbili/jobwatch/blob/main/chrome-extension/README.md) covers
 the rest of what it does: reading the job lists you have open, and **Draft reply** for a recruiter's LinkedIn message.
 
 On the page, **Apply** on a job's card opens its application form in a new tab (with the extension, click its icon

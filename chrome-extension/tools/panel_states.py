@@ -76,14 +76,12 @@ def capture(out_dir: Path, headless: bool = True, playwright=None) -> list[Path]
             panel = harness.side_panel(stack, url)
             panel.emulate_media(color_scheme=theme)
             panel.set_viewport_size({"width": NARROW, "height": HEIGHT})
-            panel.click("#scan")
+            harness.press_fill_this_application(panel)
             panel.wait_for_selector("#blanks:not([hidden])", timeout=20000)
             panel.wait_for_timeout(700)
             panel.screenshot(path=str(out_dir / f"panel-review-{theme}-narrow.png"))
             written.append(out_dir / f"panel-review-{theme}-narrow.png")
             if theme == THEMES[-1]:
-                panel.click("#fill")
-                panel.wait_for_selector("#toast", timeout=20000)
                 form.locator("input[name=QA_2][value=true]").locator("xpath=..").click()  # the person's own answer
                 form.click("button[type=submit]")
                 panel.wait_for_selector("#recorded:not([hidden])", timeout=20000)
@@ -152,10 +150,9 @@ def suggestions(out_dir: Path, headless: bool = True, playwright=None, extension
         panel = harness.side_panel(stack, url)
         panel.set_viewport_size({"width": NARROW, "height": HEIGHT})
         panel.evaluate("(size) => chrome.storage.local.set({ textSize: size })", text_size)
-        panel.click("#scan")
-        panel.wait_for_selector(".row", state="attached", timeout=20000)
+        harness.press_fill_this_application(panel)
         panel.wait_for_timeout(700)
-        asked = panel.locator("#suggest-ask").count() > 0
+        asked =panel.locator("#suggest-ask").count() > 0
         if asked:
             written.append(out_dir / f"{tag}-panel-ask-light.png")
             panel.screenshot(path=str(written[-1]))
@@ -198,12 +195,11 @@ def next_step(out_dir: Path, headless: bool = True, playwright=None, extension: 
             form.evaluate("() => { document.title = 'Platform Engineer – Finance'; }")
             panel = harness.side_panel(stack, url)
             panel.set_viewport_size({"width": 400, "height": 900})
-            panel.click("#scan")
+            harness.press_fill_this_application(panel)
             panel.wait_for_selector("#summary-line", timeout=20000)
             for state in ("read", "filled"):
-                if state == "filled":
-                    panel.click("#fill")
-                    panel.wait_for_selector("#toast", timeout=20000)
+                if state == "filled":  # this extension filled on the first press; an older one fills on Fill
+                    harness.press_fill(panel)
                     panel.evaluate("() => document.getElementById('toast')?.remove()")
                 for theme in THEMES:
                     panel.emulate_media(color_scheme=theme)

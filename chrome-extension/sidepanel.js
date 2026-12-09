@@ -173,7 +173,7 @@
     const job = ctx.kind === 'form' || ctx.kind === 'posting'; // a page that is a job's application or posting
     const groups = [
       ['Apply', '', [
-        tile({ id: 'scan', label: 'Fill this application', title: 'Fill this application', onclick: scan, lit: lit('scan') }),
+        tile({ id: 'scan', label: 'Fill this application', title: 'Fill this application', onclick: () => scan(false, true), lit: lit('scan') }),
         features.includes('posting') ? tile({ id: 'posting', label: POSTING_TILE[post], title: POSTING[post], onclick: savePosting, lit: lit('posting') }) : null,
         features.includes('ats') ? tile({ id: 'ats', label: 'ATS check', title: "Check this job's resume against the posting's keywords", onclick: checkAts, lit: job }) : null,
         features.includes('cover') ? tile({ id: 'cover', label: 'Cover letter', title: 'Draft a cover letter for this job', onclick: () => draftCover(), lit: job }) : null]],
@@ -271,7 +271,7 @@
 
   // What each lead card's big button says, and does (the same functions the tiles run).
   const LEAD = {
-    scan: ['Fill this application', () => scan()],
+    scan: ['Fill this application', () => scan(false, true)],
     reply: ['Draft reply to this conversation', () => draftReply()],
     'import-list': ['Read the jobs on this list', () => importList()],
     posting: [null, () => savePosting()],
@@ -554,11 +554,12 @@
     return i < 0 ? null : item.options[i];
   };
 
-  // The review: one Fill button fills every sure answer. Answers that may not fit wait for Use (or an edit), fields with
-  // no answer sit folded under "Need you" (typing in one includes it), and any row can be skipped and brought back.
-  // Drafted answers go straight into the form, marked there for the person to check.
+  // The review: Fill this application fills every sure answer as soon as it has read the form (Fill, for any chosen
+  // after). Answers that may not fit wait for Use (or an edit), fields with no answer sit folded under "Need you" (typing
+  // in one includes it), and any row can be skipped and brought back. Drafted answers go straight into the form,
+  // marked there for the person to check.
   const TIERS = {
-    ready: ['Ready to fill', 'Filled when you press Fill.'],
+    ready: ['Ready to fill', 'Your sure answers: filled when you press Fill this application, or Fill for any added after.'],
     drafted: ['Suggested: check them on the form', 'Drafted by jobwatch and put in the form, marked "jobwatch suggested: check". Change any on the page; its Undo empties the field.'],
     check: ['Check these', 'Not filled unless you press Use or edit the answer.'],
     need: ['Need you', 'No answer in jobwatch. Type one and it is filled with the rest.'],
@@ -617,7 +618,7 @@
       meta.textContent = listed ? '' : p === null ? 'No option on the page reads like this.'
         : p ? `Will pick: ${p}` : item.kind === 'combobox' && item.value ? `Will pick the option that reads "${item.value}"` : '';
       if ((JW.holdsValue(item) || item.onPage) && !item.skipped) { meta.className = 'meta'; meta.textContent = ''; }
-      will.textContent = item.skipped ? 'Skipped' : item.onPage ? 'Suggested' : item.seen ? 'Checked' : JW.holdsValue(item) ? 'Filled' : JW.willFill(item) ? 'Will fill' : '';
+      will.textContent = item.skipped ? 'Skipped' : item.onPage ? 'Suggested' : item.seen ? 'Checked' : JW.holdsValue(item) || (item.result && item.result.ok) ? 'Filled' : JW.willFill(item) ? 'Will fill' : '';
     };
     edit.addEventListener('input', () => {
       item.value = listed ? [...edit.querySelectorAll('input:checked')].map((b) => b.value).join('\n') : edit.value;
@@ -762,6 +763,7 @@
       Object.assign(state.res, { build: 'done', flag: r.checked ? '' : ((r.problems || [])[0] || "its checks didn't pass: review it in jobwatch") });
       drawResume();
       count();
+      attachPressed(item);
       return resumeChecks();
     }
     Object.assign(state.res, { build: 'failed', error: r.error || 'resume-kit gave no file' });
@@ -771,6 +773,15 @@
     }
     drawResume();
     count();
+    attachPressed(item);
+  }
+
+  /** A resume that was still being built when Fill this application (or Fill) was pressed: that press covered it, so it
+   * goes in now, with no second press. One labeled Auto draft still waits for Attach it anyway. */
+  function attachPressed(item) {
+    if (!state || !JW.willFill(item)) return;
+    if (state.filling) state.attachAfter = item; // ready while the press is still filling: it goes in right after
+    else if (state.pressed) fill([item]);
   }
 
   /** The ATS keyword check (instant) and the resume score (started in the background; it can take 10 minutes or more). */
@@ -875,22 +886,17 @@
     const line = [filled ? `${filled} filled` : '', toFill ? `${toFill} to fill` : '', marked.length ? `${marked.length} suggested to check` : '',
       waiting ? `${waiting} waiting for you` : '', need ? `${need} need${need === 1 ? 's' : ''} you` : '']
       .filter(Boolean).join(', ');
-    const press = state.next ? `press ${state.next} on the page` : 'send it with the page\'s own button';
-    const checked = marked.length ? 'check the tagged answers' : filled ? 'check the filled answers' : '';
-    // the one thing to do now, and the card's button for it (none when the next press is the page's own)
-    let step;
-    if (toFill) step = ['fill these in, then check them.', null];
-    else if (waiting) step = ['check the answer just below, then press Put in form.', null];
-    else if (going) step = ['wait a moment while answers are suggested.', null];
-    else if (need) {
-      step = [`answer what needs you${checked ? `, ${checked}` : ''}, then ${press}.`,
-        ['Show the first question', () => reveal(JW.leftBlank(state.items)[0])]];
-    } else if (marked.length) step = [`${checked}, then ${press}.`, ['Show the first to check', () => reveal(marked[0])]];
-    else step = [`${checked || 'check the page'}, then ${press}.`, null];
-    // kept across redraws while it is busy filling, so its seconds keep counting
+    // what is left to do, and the card's button for the first of it (none when the next press is Put in form, or the page's own)
+    const step = [JW.nextStep({ toFill, filling: !!state.filling, filled, marked: marked.length, waiting, need, going, next: state.next }),
+      toFill || waiting || going ? null : need ? ['Show the first question', () => reveal(JW.leftBlank(state.items)[0])]
+        : marked.length ? ['Show the first to check', () => reveal(marked[0])] : null];
+    // kept across redraws while it is busy filling, so its seconds keep counting. After Fill this application has
+    // filled, it is back only for what that press didn't cover: an answer typed or chosen since, or one the page refused.
     let go = $('fill');
     if (!go || !go.classList.contains('busy')) {
-      go = toFill ? h('button', { id: 'fill', class: 'go big', textContent: `Fill ${toFill} answer${toFill === 1 ? '' : 's'}`, disabled: busy, onclick: fill }) : null;
+      go = toFill && !state.filling ? h('button', { id: 'fill', class: 'go big', textContent: `Fill ${toFill} answer${toFill === 1 ? '' : 's'}`, disabled: busy, onclick: () => fill() })
+        : state.filling ? h('div', { id: 'filling', class: 'meta working', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', { textContent: 'Putting your answers in...' }),
+          h('span', { class: 'elapsed', 'data-since': String(state.filling), textContent: JW.elapsedLabel((Date.now() - state.filling) / 1000) })) : null;
     }
     const act = !go && step[1] ? h('button', { id: 'next-act', class: 'go big', textContent: step[1][0], onclick: step[1][1] }) : null;
     box.replaceChildren(...[
@@ -1001,8 +1007,10 @@
 
   // --- actions -------------------------------------------------------------------------------------
 
-  /** Read the form. `fresh` (Rescan pressed): questions nothing supported last time are asked about again. */
-  async function scan(fresh) {
+  /** Read the form. `fresh` (Rescan pressed): questions nothing supported last time are asked about again. `press`
+   * (Fill this application pressed): the sure answers go in at once, as Fill would put them. A read the panel starts
+   * by itself (the form's next step) or Rescan only reads, and offers Fill. */
+  async function scan(fresh, press) {
     fresh = fresh === true; // a tile's click passes its event
     if (busy) return;
     if (!tabId) {
@@ -1026,8 +1034,10 @@
     state.ask = ask || null;
     state.run = null;
     render();
-    settleResume();
+    settleResume(); // first: a resume it starts building is held, and goes in once built
     loadCues(state.items);
+    if (press === true) await fill();
+    if (scanId !== tabId) return;
     if (pay && pay.length) await placePay(pay);
     if (queue.length) autoDraft(queue);
   }
@@ -1437,20 +1447,27 @@
     if (state === mine) render();
   }
 
-  async function fill() {
-    const chosen = state.items.filter(JW.willFill);
+  /** Put every sure or chosen answer in the form (or only these): on Fill this application, straight after reading
+   * it, or on Fill. */
+  async function fill(only) {
+    const chosen = (only || state.items).filter(JW.willFill);
     const go = $('fill');
     if (busy || !go) return;
     busy = true;
+    const mine = state;
+    // pressed: what the press covered goes in by itself when it is ready (a resume still being built)
+    Object.assign(mine, { pressed: true, filling: Date.now() }); // when it started: its seconds show on the card
     if ($('fill-foot')) $('fill-foot').disabled = true;
     const done = busyButton(go, 'Filling...');
+    $('next')?.replaceChildren(h('b', { textContent: 'Next: ' }), JW.nextStep({ filling: true }));
     // a draft the person hasn't changed goes in marked, as a suggestion to check
     const marked = (it) => it.source === 'draft' && !it.mine;
     const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact }, i) => ({ id, kind, value, source, which,
       suggest: marked(chosen[i]) ? { fact: fact || '', essay: kind === 'textarea' } : undefined })) });
     busy = false;
+    mine.filling = false;
     done('Fill');
-    if (!state) return;
+    if (state !== mine) return;
     if (!r.ok) {
       count();
       toast(r.error, false);
@@ -1468,10 +1485,13 @@
       list.prepend(pipNote('cheering', 'Filled! Nicely done.'));
       list.scrollTop = 0;
     }
-    const waiting = resumeItem() && state.res && state.res.build === 'running' ? ' The resume is still being built: press Fill again when it is ready.' : '';
+    const waiting = resumeItem() && state.res && state.res.build === 'running' ? ' The resume is still being built: it goes in when it is ready.' : '';
     const blank = JW.leftBlank(state.items).length;
     const yours = blank ? ` ${blank} left blank for you: see the top of the list.` : '';
     toast(`Filled ${ok} of ${chosen.length}. Review the form, then submit it yourself.${yours}${waiting}`, ok === chosen.length);
+    const later = state.attachAfter;
+    state.attachAfter = null;
+    if (later) attachPressed(later);
   }
 
   // --- what was recorded -----------------------------------------------------------------------------
@@ -1549,7 +1569,8 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.settings && !busy && !state) init();
     // drafting turned on in Settings with a form already read: its questions are drafted now, no Rescan needed
-    if (area === 'local' && changes.autoDraft && changes.autoDraft.newValue === true && state && !busy) { state.ask = null; suggestNow(); }
+    // (while the sure answers go in, too: the drafts fill other fields)
+    if (area === 'local' && changes.autoDraft && changes.autoDraft.newValue === true && state && (!busy || state.filling)) { state.ask = null; suggestNow(); }
     if (area === 'local' && changes.passiveSeen && !busy && !state && !replyState && !resultState && homeShown !== null) home(homeShown); // the badge
   });
 

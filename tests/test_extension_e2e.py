@@ -84,11 +84,11 @@ def panels(stack):
 
 
 def start_panel(stack, panels, url: str):
-    """The side panel for the form's tab, after pressing "Fill this application". The panel is the page."""
+    """The side panel for the form's tab, after pressing "Fill this application" (it reads the form and fills the sure
+    answers). The panel is the page."""
     panel = harness.side_panel(stack, url)
     panels.append(panel)
-    panel.click("#scan")
-    panel.wait_for_selector(".row", state="attached", timeout=20000)  # every row may sit in a collapsed group
+    harness.press_fill_this_application(panel)
     return panel
 
 
@@ -103,8 +103,8 @@ def badge(panel, text: str) -> str:
 
 
 def ticked(panel, text: str) -> bool:
-    """Whether Fill fills the row: a sure answer, or one the person chose (Use, or typed in)."""
-    return row(panel, text).locator(".will").inner_text() == "Will fill"
+    """Whether the row was filled, or Fill fills it: a sure answer, or one the person chose (Use, or typed in)."""
+    return row(panel, text).locator(".will").inner_text() in ("Will fill", "Filled")
 
 
 def tier(panel, text: str) -> str:
@@ -118,9 +118,8 @@ def use(panel, text: str):
 
 
 def fill_selected(panel):
-    panel.evaluate("() => document.getElementById('toast')?.remove()")
-    panel.locator("#fill").click()
-    panel.wait_for_selector("#toast", timeout=20000)
+    """Fill what was chosen since Fill this application (that press already put the sure answers in)."""
+    return harness.press_fill(panel)
 
 
 def _in_page_world(ext, url: str, call: str, args: list):
@@ -158,9 +157,11 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     page.fill("#phone", "+1 555 0199")  # another tool (Chrome autofill, Simplify) got there first
     panel = start_panel(stack, panels, url)
 
-    # the first line says what Fill does, and that the person submits
-    assert "Next: fill these in" in panel.inner_text("#summary")
-    assert "never presses the page's buttons" in panel.inner_text("body")
+    # one press filled (live use 12/8: it asked for a second press, "Fill 6 answers", while suggestions already went
+    # in): no Fill button is left, and Next says what is left, then the page's own button the person presses
+    assert page.input_value("#first_name") == "Jordan" and panel.locator("#fill").count() == 0
+    assert "filled" in panel.inner_text("#summary-line") and "fill these in" not in panel.inner_text("#next")
+    assert "answer what needs you" in panel.inner_text("#next") and "never presses the page's buttons" in panel.inner_text("body")
     # no checkboxes: sure answers are ready, shaky ones wait under Check these, the rest is folded away
     assert panel.locator(".row input[type=checkbox]").count() == 0
     assert panel.locator("#g-need").evaluate("(d) => d.tagName === 'DETAILS' && !d.open")
@@ -183,7 +184,6 @@ def test_greenhouse_fills_records_and_never_submits(stack, ext, panels):
     assert panel.locator("#resume-open").is_visible()
     assert not ticked(panel, "Preferred pronouns")
     assert badge(panel, "name you'd prefer") == "Your details" and ticked(panel, "name you'd prefer")
-    assert panel.locator("#fill").inner_text().startswith("Fill ")
     # react-select's hidden required input is not a second question
     assert panel.locator(".row").filter(has_text="legally authorized").count() == 1
     assert panel.locator(".row").filter(has_text="require visa sponsorship").count() == 1
@@ -607,7 +607,9 @@ def test_a_job_with_no_resume_of_its_own_gets_one_built_labeled_auto_draft_with_
     stack.server.score_answers = [{"running": True, "since": since}]
     url = stack.url("job-boards.greenhouse.io", "/initech/jobs/4001")
     page = open_form(stack, ext, url)
-    panel = start_panel(stack, panels, url)
+    panel = harness.side_panel(stack, url)  # Fill this application pressed, the build watched while the answers go in
+    panels.append(panel)
+    panel.click("#scan")
     panel.wait_for_selector("#resume-building .spinner")
     assert panel.locator("#resume-tag").inner_text() == "Building..."
     panel.wait_for_function("() => document.querySelector('#resume-building .elapsed').textContent !== '0s'")
@@ -667,8 +669,9 @@ def test_a_resume_that_could_not_be_built_says_so_and_the_general_one_is_labeled
     assert panel.locator("#resume-tag").inner_text() == "General"
     assert "Your general resume, not tailored for this job: building a tailored one failed" in panel.locator("#resume-card").inner_text()
     assert not panel.locator("#resume-score").count()  # a score is of the job's own resume only
-    fill_selected(panel)
-    assert state(page)["resume"] == "resume.pdf"
+    # the press covered the resume: once the build has failed, the general one goes in with no second press
+    harness.wait_until(lambda: state(page).get("resume") == "resume.pdf", 15, "the general resume")
+    assert not panel.locator("#fill").count()
     page.close()
 
 
@@ -1230,7 +1233,10 @@ def test_a_step_that_replaces_the_form_in_place_is_scanned_again(stack, ext, pan
     panel.wait_for_selector(".row:has-text('notice period')", state="attached", timeout=20000)  # no press of the button
     assert row(panel, "First name").count() == 0
     assert page.url == url
-    fill_selected(panel)  # and the rows fill this step, not "the page changed"
+    # a step the panel read by itself is never filled without a press: it offers Fill
+    page.wait_for_timeout(500)
+    assert page.input_value("#np") == "" and panel.locator("#fill").inner_text().startswith("Fill ")
+    assert fill_selected(panel)  # and the rows fill this step, not "the page changed"
     assert page.input_value("#np") == "2 weeks"
     assert stack.server.submitted == []
     page.close()

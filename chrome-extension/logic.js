@@ -1029,6 +1029,22 @@
     return !!(item.checked || item.accepted);
   }
 
+  /** The side panel's "Next:" line. Before a press (a form the extension read again by itself): fill. After one: what
+   * is left, in order (check what went in, press Put in form for what waits for your click, answer what needs you),
+   * then the page's own button (`next`, its words, or none known). `going`: suggestions are still coming. */
+  function nextStep({ toFill = 0, filling = false, filled = 0, marked = 0, waiting = 0, need = 0, going = false, next = '' } = {}) {
+    if (filling) return 'wait a moment while the answers go in.';
+    if (toFill) return 'fill these in, then check them.';
+    const press = next ? `press ${next} on the page` : 'send it with the page\'s own button';
+    const left = [
+      marked ? 'check the tagged answers' : filled ? 'check the filled answers' : '',
+      waiting ? `press Put in form for ${waiting === 1 ? 'the answer' : `the ${waiting} answers`} waiting for your click` : '',
+      need ? 'answer what needs you' : '',
+    ].filter(Boolean);
+    const todo = left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}` : left[0] || 'check the page';
+    return going ? `${todo}; answers are still being suggested, so wait for them before you ${press}.` : `${todo}, then ${press}.`;
+  }
+
   /** The rows the form will be sent without unless you answer them: required ones and legal questions with nothing
    * on the page and nothing Fill will put there. */
   function leftBlank(items) {
@@ -1459,7 +1475,7 @@
     return bounds;
   }
 
-  const JW = { icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
+  const JW = { icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
     linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;

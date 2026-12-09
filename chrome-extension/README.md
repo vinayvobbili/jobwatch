@@ -30,8 +30,8 @@ It fills only what is still empty. A field Simplify, Chrome or a password manage
 collapsed "Left as they are" group. The basics (name, email, phone, links, work authorization, the voluntary
 self-identification questions) come from the applicant details in jobwatch's Settings, as a fallback for what is left.
 
-It never clicks Submit, Next or any button that sends the form. You review the side panel, press **Fill**, read
-the form, and submit it yourself.
+It never clicks Submit, Next or any button that sends the form. You press **Fill this application**, which reads the
+form and fills it in one go, check what the side panel points you to, and submit it yourself.
 
 ## Set it up
 
@@ -69,8 +69,11 @@ icon also shows a check mark). Each field of the form is a row:
 
 The rows come in groups, so the usual path needs no ticking:
 
-- **Ready to fill**: the sure answers. **Fill N answers**, the big button on the top card, fills them all, and the
-  card's **Next:** line then says what to do on the page.
+- **Ready to fill**: the sure answers, and the job's resume. **Fill this application** fills them as soon as it has
+  read the form (a resume still being built goes in once it is ready), and the top card's **Next:** line then says
+  what is left: the tagged answers to check, any answer waiting for your click, what needs you, then the page's own
+  button. A **Fill N answers** button shows only for what that press didn't cover: an answer you typed or chose with
+  **Use** since, or a step of the form the panel read again by itself (it never fills one without your press).
 - **Check these**: a shaky match (a past answer that reads only somewhat alike, a guess from the field's name, pay)
   says why, and is filled only after you press **Use** (Undo takes it back).
 - **Need you** (collapsed): nothing to fill. Type an answer and it is included.

@@ -40,8 +40,12 @@
   iCIMS's sign-in step names the job.
 - Fixed (browser extension): **the "jobwatch suggested: check" tag no longer covers the answer.** It sits beside the
   field or on its border, clear of the text and of other questions, and shrinks to "check" where space is tight.
-- Changed (browser extension): **the form review says your next step**: a big "Fill N answers" button on the top card
-  with a "Next:" line, which after filling names the page's own button (Save and Continue, Next, Submit).
+- Changed (browser extension): **one press of Fill this application fills.** It reads the form and puts in every sure
+  answer and the job's resume at once (a resume still being built goes in when ready), while suggestions keep arriving
+  tagged "check"; it no longer asks for a second press of "Fill N answers" a second later. The top card's "Next:" line
+  says what is left (the tagged answers to check, answers waiting for your click, what needs you), then names the
+  page's own button (Save and Continue, Next, Submit). A Fill button shows only for what the press didn't cover: an
+  answer typed or chosen since, or a form step the panel read again by itself, which it never fills unasked.
 - Fixed (browser extension): **on Workday, a team after a dash in the job title is no longer taken for the company**.
 - Fixed: **"What is your desired pay?" and the like are read as pay questions** (expected or target pay, pay or rate
   expectations, "what are you looking to make"), so they get the suggestion, the "Wait for my click" hold and the

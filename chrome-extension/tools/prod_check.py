@@ -20,6 +20,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import harness
 from harness import Stack, browser_with_extension, tab_id_for
 
 DEFAULT_SERVER = "http://jobwatch.localhost:8765"
@@ -76,15 +77,13 @@ def run(ext_dir: Path, url: str, out: Path, server: str, show: bool, draft_wait:
             print("wordmark:", brand)
             shot(panel, out, "1-wordmark", ".brand")
             t = Timer()
-            panel.click("#scan")
-            panel.wait_for_selector(".row", state="attached", timeout=60000)
-            print(f"scan {t.lap()}s")
+            harness.press_fill_this_application(panel, timeout=90000)  # reads the form and fills in one press
+            print(f"scan and fill {t.lap()}s")
             print("after scan:", panel_text(panel)[:2500])
             shot(panel, out, "2-scanned")
             t = Timer()
-            panel.locator("#fill").click()
-            panel.wait_for_selector("#toast", timeout=90000)
-            print(f"fill {t.lap()}s; toast:", panel.inner_text("#toast"))
+            harness.press_fill(panel, timeout=90000)  # only what the press left (an older extension: everything)
+            print(f"fill {t.lap()}s; toast:", panel.inner_text("#toast") if panel.locator("#toast").count() else "")
             form.wait_for_timeout(2000)
             print("after fill:", panel_text(panel)[:2500])
             shot(panel, out, "3-filled")

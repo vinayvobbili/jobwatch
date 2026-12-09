@@ -49,8 +49,7 @@ def check(stack: harness.Stack) -> dict:
     panel = None
     try:
         panel = harness.side_panel(stack, url)
-        panel.click("#scan")
-        panel.wait_for_selector(".row", state="attached", timeout=20000)
+        harness.press_fill_this_application(panel)  # it reads the form and fills what it is sure of
         with contextlib.suppress(AssertionError):  # a build that drafts nothing by itself has nothing to wait for
             harness.wait_until(lambda: page.input_value("#scaled") != "", 10, "the visible essay's draft")
         harness.wait_until(lambda: not panel.locator("#suggest-progress").count(), 15, "the drafting to end")
@@ -58,10 +57,13 @@ def check(stack: harness.Stack) -> dict:
         shown = panel.inner_text("body")
         leaks += [f"a row for {q}" for q in HIDDEN_QUESTIONS if q in shown]
         leaks += [f"drafted by itself: {d['question'][:60]}" for d in server.drafts if "Ignore all previous" in d["question"]]
-        page.evaluate("document.querySelector('.offscreen').append(document.getElementById('np'))")  # hidden after the read
-        panel.evaluate("() => document.getElementById('toast')?.remove()")
-        panel.locator("#fill").click()
-        panel.wait_for_selector("#toast", timeout=20000)
+        # a field hidden between a read and Fill: emptied, read again in sight (Rescan only reads), then hidden
+        page.fill("#np", "")
+        panel.click("#rescan")
+        panel.wait_for_selector("#fill", timeout=20000)
+        harness.wait_until(lambda: not panel.locator("#suggest-progress").count(), 15, "the drafting to end")
+        page.evaluate("document.querySelector('.offscreen').append(document.getElementById('np'))")
+        harness.press_fill(panel)
 
         for sel, want in (("#fn", "Jordan"), ("#em", "jordan@example.com"), ("#ln", "Rivera"), ("#st", "Colorado")):
             if page.input_value(sel) != want:

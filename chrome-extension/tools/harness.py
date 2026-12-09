@@ -264,6 +264,24 @@ def side_panel(stack: Stack, form_url: str):
     return page
 
 
+def press_fill_this_application(panel, timeout: float = 20000):
+    """Press Fill this application and wait until it has read the form and put the sure answers in."""
+    panel.click("#scan")
+    panel.wait_for_selector(".row", state="attached", timeout=timeout)  # every row may sit in a collapsed group
+    panel.wait_for_function("() => !document.querySelector('#fill.busy, #filling')", timeout=timeout)
+
+
+def press_fill(panel, timeout: float = 20000) -> bool:
+    """Press Fill when the panel offers it (answers chosen after Fill this application, a form step read again by
+    itself, or an older extension that read first and filled on a second press), and wait for its toast."""
+    if not panel.locator("#fill").count():
+        return False
+    panel.evaluate("() => document.getElementById('toast')?.remove()")
+    panel.locator("#fill").click()
+    panel.wait_for_selector("#toast", timeout=timeout)
+    return True
+
+
 def wait_until(test, timeout: float = 10, what: str = "condition"):
     deadline = time.time() + timeout
     while time.time() < deadline:
