@@ -121,7 +121,7 @@ def write_for(video, tagline: str, where: Path) -> Path:
 
 def main(argv: list[str] | None = None) -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from common import TAGLINE
+    from common import TURN_SAY
     from stories import VIDEOS as TOUR
     from tutorials import TUTORIALS
 
@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> None:
     if unknown:
         sys.exit(f"no such video: {', '.join(unknown)}")
     for name in args.names or list(videos):
-        print(f"Wrote {write_for(videos[name], TAGLINE, args.out.expanduser().resolve() / name)}")
+        print(f"Wrote {write_for(videos[name], TURN_SAY, args.out.expanduser().resolve() / name)}")
 
 
 if __name__ == "__main__":

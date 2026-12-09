@@ -5,8 +5,8 @@ exception, in the getting-started video). Scenes run on the made-up demo (script
 
 from __future__ import annotations
 
-from common import Scene, Video
-from extension import dock, form_url, list_url
+from common import Scene, Video, cue_times
+from extension import dock, hover_essay_tag, list_url, press_fill
 
 ABOUT = "Senior software engineer. I want to build LLM products again, and I'd rather join a smaller company."
 
@@ -27,8 +27,13 @@ def tab(rec, name: str):
     return rec.page.locator(f"#tabs button[data-tab='{name}']")
 
 
-def card(rec, text: str):
-    return rec.page.locator(".card", has_text=text).first
+def in_card(rec, text: str, button: str):
+    """The button reading `button` on the card that says `text`."""
+    return rec.page.locator(f".card:has-text(\"{text}\") button:has-text(\"{button}\")").first
+
+
+def said(rec, text: str):
+    return rec.page.get_by_text(text).first
 
 
 def sub(rec, name: str):
@@ -36,12 +41,21 @@ def sub(rec, name: str):
     return rec.page.get_by_role("tab", name=name)
 
 
-def hold_dialog(rec, dy: float = 420):
-    """Scroll inside the open dialog, then rest."""
-    rec.wheel(dy, at=(768, 500))
+def close(rec):
+    rec.press("Escape", after=0.5)
 
 
 # -- Today -----------------------------------------------------------------------------------------------------------
+
+def today_ranked(rec, demo):
+    """The best fits first, and what each says: why it fits, and what's missing."""
+    rec.hold(1.8)
+    rec.scroll_to(".card:has-text('Senior ML Platform Engineer')", margin=16)
+    rec.point_at(said(rec, "Platform and Python work match"))
+    rec.hold(1.4)
+    rec.point_at(said(rec, "Hands-on GPU serving"))
+    rec.hold(1.2)
+
 
 def today_chips(rec, demo):
     """Today opens on Fit 80+ and a Top pay chip; the two Show/Hide switches keep the rest in reach."""
@@ -56,37 +70,47 @@ def today_chips(rec, demo):
     rec.click(seg("No pay clue", "Show"), after=0.5)
 
 
-def pay_unknown(rec, demo):
-    """Loosen both chips, then scroll to the job tagged "pay unknown"."""
-    rec.click(seg("Fit score", "Any"), after=0.4)
-    rec.click(seg("Top pay", "Any"), after=0.6)
-    rec.scroll_to(rec.page.get_by_text("pay unknown").first)
-    rec.hold(1.2)
+def triage(rec, demo):
+    """Quick triage: one job at a time, Q queues it and S skips it."""
+    rec.hold(0.5)
+    rec.click(btn(rec, "Quick triage", exact=False), after=1.6)
+    rec.press("q", after=1.4)
+    rec.press("s", after=1.4)
+    close(rec)
+
+
+def triage_then_queue(rec, demo):
+    triage(rec, demo)
+    rec.click(tab(rec, "queue"), after=0.8)
+    rec.point_at(".card:has(button:has-text('I applied'))")
+    rec.hold(0.8)
 
 
 def why_score(rec, demo):
     """Open Details: why it scored what it did."""
-    rec.click(btn(rec, "Details", ".card", exact=False), after=1.2)
-    hold_dialog(rec, 380)
+    rec.click(in_card(rec, "Senior Data Platform Engineer", "Details"), after=1.4)
+    rec.wheel(380, at=(520, 520))
     rec.hold(0.6)
-    rec.click(btn(rec, "Close", "#dialog"), after=0.5)
+    close(rec)
 
 
 def queue_one(rec, demo):
-    rec.click(btn(rec, "Queue", ".card"), after=1.2)
+    rec.click(in_card(rec, "Senior Data Platform Engineer", "Queue"), after=1.2)
     rec.click(tab(rec, "queue"), after=1.0)
-    rec.point_at(rec.page.locator(".card").first)
+    rec.point_at(".card:has(button:has-text('I applied'))")
 
 
 def queue_tab(rec, demo):
     rec.hold(1.0)
-    rec.point_at(rec.page.locator(".warns, .card").first)
+    rec.point_at(said(rec, "Ask for a referral"))
+    rec.hold(0.8)
+    rec.point_at(".card:has(button:has-text('I applied'))")
     rec.hold(0.8)
 
 
 def i_applied(rec, demo):
     rec.hold(0.8)
-    rec.click(btn(rec, "I applied", ".card", exact=False), after=1.4)
+    rec.click(btn(rec, "I applied", exact=False), after=1.4)
     rec.click(tab(rec, "applied"), after=1.0)
 
 
@@ -100,23 +124,28 @@ def add_a_job(rec, demo):
 # -- applications -----------------------------------------------------------------------------------------------------
 
 def tracking(rec, demo):
-    rec.hold(1.0)
-    rec.point_at(".pipeline")
+    rec.hold(1.2)
+    rec.point_at(said(rec, "Your move"))
     rec.hold(0.8)
-    rec.click(btn(rec, "Table"), after=1.2)
-    rec.click(btn(rec, "Cards"), after=0.8)
+    rec.point_at(".pipeline")
+    rec.hold(0.6)
+    rec.scroll(300)
+    rec.hold(1.0)
 
 
 def quiet(rec, demo):
-    rec.scroll_to(rec.page.locator(".card", has_text="Soylent").first, margin=70)
-    rec.hold(0.6)
+    rec.scroll_to("summary:has-text('Gone quiet')", margin=140)
+    rec.click("summary:has-text('Gone quiet')", after=0.8)
+    rec.scroll_to("summary:has-text('Gone quiet')", margin=24)
     rec.point_at(".quiet-bar")
-    rec.hold(1.0)
+    rec.hold(1.2)
 
 
 def interviews(rec, demo):
     rec.hold(1.2)
-    rec.point_at(rec.page.locator(".card").first)
+    rec.point_at(said(rec, "Recruiter screen"))
+    rec.hold(0.6)
+    rec.point_at(said(rec, "Initech onsite"))
     rec.hold(0.8)
 
 
@@ -129,10 +158,10 @@ def company_page(rec, demo):
 
 
 def what_you_sent(rec, demo):
-    rec.click(card(rec, "Initech").get_by_role("button", name="Details").first, after=1.2)
-    rec.scroll_to(rec.page.get_by_text("What you sent").first)
-    rec.hold(1.0)
-    rec.click(btn(rec, "Close", "#dialog"), after=0.4)
+    rec.click(in_card(rec, "Initech", "Details"), after=1.2)
+    rec.page.get_by_role("heading", name="What you sent").first.scroll_into_view_if_needed()
+    rec.hold(2.0)
+    close(rec)
 
 
 def calendar_button(rec, demo):
@@ -142,52 +171,65 @@ def calendar_button(rec, demo):
 
 # -- prep, comps, contacts ----------------------------------------------------
 
+def _prep(rec, after: float = 1.4):
+    rec.click(in_card(rec, "Initech", "Details"), after=1.0)
+    rec.wheel(900, at=(520, 520))  # Practice is further down the dialog, which scrolls on its own
+    btn(rec, "Practice").scroll_into_view_if_needed()
+    rec.click(btn(rec, "Practice"), after=after)
+
+
 def open_prep(rec, demo):
     """Open the prep sheet and point at what it gives you."""
-    rec.click(card(rec, "Initech").get_by_role("button", name="Details").first, after=1.0)
-    rec.click(btn(rec, "Practice", "#dialog"), after=1.4)
-    rec.point_at(btn(rec, "Find a story", "#dialog"))
-    rec.hold(0.5)
-    rec.point_at(btn(rec, "Mock interview", "#dialog"))
-    rec.hold(0.5)
-    rec.point_at(btn(rec, "Voice interview", "#dialog", exact=False))
-    rec.hold(0.6)
+    _prep(rec)
+    for name in ("Find a story", "Mock interview", "Voice interview"):
+        rec.point_at(btn(rec, name, exact=False))
+        rec.hold(0.5)
 
 
 def prep_asks(rec, demo):
     """Their asks next to your closest resume line (the dialog scrolls, the buttons stay in view above)."""
-    rec.click(card(rec, "Initech").get_by_role("button", name="Details").first, after=1.0)
-    rec.click(btn(rec, "Practice", "#dialog"), after=1.4)
-    rec.wheel(300, at=(768, 520))
-    rec.hold(0.6)
+    _prep(rec)
     rec.wheel(380, at=(768, 520))
-    rec.hold(0.6)
+    rec.hold(0.8)
+    rec.wheel(380, at=(768, 520))
+    rec.hold(0.8)
 
 
 def practised(rec, demo):
-    rec.click(card(rec, "Initech").get_by_role("button", name="Details").first, after=1.0)
-    rec.click(btn(rec, "Practice", "#dialog"), after=1.2)
-    rec.scroll_to(rec.page.get_by_role("heading", name="Practised answers"))
-    rec.hold(1.0)
+    _prep(rec, after=1.2)
+    rec.page.get_by_role("heading", name="Practised answers").first.scroll_into_view_if_needed()
+    rec.hold(2.0)
 
 
 def comps(rec, demo):
     rec.hold(1.2)
-    rec.point_at(rec.page.locator(".card, .panel").first)
+    rec.point_at(said(rec, "Strong career value."))
+    rec.hold(0.6)
     rec.scroll_to(rec.page.get_by_text("Include applications still at applied").first)
     rec.hold(1.0)
 
 
 def referrals(rec, demo):
     rec.hold(1.0)
-    rec.point_at(btn(rec, "Use", ".card", exact=False))
+    rec.point_at(said(rec, "Maya Okafor"))
     rec.hold(0.8)
+    rec.click(rec.page.get_by_role("button", name="Priya Raman: no preference", exact=False).first, after=1.2)
 
 
 # -- settings and AI ---------------------------------------------------------------------------------------------------
 
+def ai_writers(rec, demo):
+    demo.hide_path(rec.page)
+    rec.scroll_to("#set-writers")
+    rec.hold(1.2)
+    rec.point_at("#set-writers >> text=Stays on this computer")
+    rec.hold(1.0)
+    rec.point_at("#set-writers >> text=May leave this computer")
+    rec.hold(1.2)
+
+
 def ai_tiles(rec, demo):
-    rec.hold(0.6)
+    demo.hide_path(rec.page)
     rec.scroll_to(".ai-tiles")
     tiles = rec.page.locator(".ai-tile")
     for i in range(tiles.count()):
@@ -196,6 +238,7 @@ def ai_tiles(rec, demo):
 
 
 def ai_chain(rec, demo):
+    demo.hide_path(rec.page)
     rec.scroll_to(".ai-chain", margin=160)
     rec.hold(0.8)
     rec.point_at(".ai-chain")
@@ -203,33 +246,32 @@ def ai_chain(rec, demo):
 
 
 def ai_usage(rec, demo):
-    rec.scroll_to("#set-usage")
+    demo.hide_path(rec.page)
+    rec.scroll_to(".use-order", margin=160)
+    rec.point_at(".use-order")
     rec.hold(1.2)
 
 
-def settings_apply(rec, demo):
-    rec.click(sub(rec, "Applying"), after=0.8)
-    rec.scroll_to("#set-extension")
-    rec.hold(1.0)
-
-
 def settings_alerts(rec, demo):
-    rec.click(sub(rec, "Alerts & skills"), after=0.8)
+    demo.hide_path(rec.page)
     rec.hold(1.0)
-    rec.scroll_to("#set-incoming")
-    rec.hold(1.0)
+    rec.point_at("#set-alerts h3")
+    rec.hold(1.2)
 
 
 # -- onboarding ---------------------------------------------------------------
 
 def onboard_about(rec, demo):
-    rec.type(rec.page.get_by_placeholder("e.g. Staff engineer", exact=False), ABOUT, delay=0.025)
+    rec.hold(1.2)
+    rec.click(btn(rec, "Let's start", exact=False), after=1.0)
+    rec.type(rec.page.get_by_placeholder("e.g. Eight years", exact=False), ABOUT, delay=0.02)
     from demo.seed import RESUME
-    box = rec.page.get_by_placeholder("or paste the text of your resume", exact=False)
-    rec.click(box, after=0.2)
+
+    rec.click("summary:has-text('Paste the text instead')", after=0.5)
+    box = rec.page.get_by_placeholder("Paste the text of your resume", exact=False)
     box.fill(RESUME)
     rec.click(btn(rec, "Use this text"), after=0.8)
-    rec.click(btn(rec, "Save and continue"), after=1.0)
+    rec.click(btn(rec, "Save and continue", exact=False), after=1.0)
 
 
 def skip_to(rec, target):
@@ -244,47 +286,103 @@ def skip_to(rec, target):
 
 
 def onboard_jobs(rec, demo):
-    rec.hold(1.6)
-    rec.click(btn(rec, "Skip for now"), after=0.8)
+    title = rec.page.get_by_placeholder("e.g. Data Engineer", exact=False)
+    skip_to(rec, title)
+    rec.hold(1.0)
+    rec.point_at(title)
+    rec.hold(0.8)
+    rec.click(btn(rec, "Remote only", exact=False), after=1.2)
+    rec.scroll_to(rec.page.get_by_text("Pay you'd like").first, margin=120)
+    rec.hold(1.0)
 
 
 def onboard_companies(rec, demo):
-    skip_to(rec, rec.page.get_by_placeholder("Company name, or paste a link", exact=False))
-    rec.hold(1.2)
-    rec.point_at(rec.page.get_by_role("textbox").first)
+    box = rec.page.get_by_placeholder("Company name, or paste a link", exact=False)
+    skip_to(rec, box)
     rec.hold(1.0)
-    rec.click(btn(rec, "Skip for now"), after=0.8)
+    rec.point_at(said(rec, "Finding companies for you"))
+    rec.hold(1.4)
+    rec.click("summary:has-text('Add one yourself')", after=0.6)
+    rec.point_at(box)
+    rec.hold(1.2)
 
 
 def onboard_ai(rec, demo):
-    skip_to(rec, rec.page.locator("summary", has_text="AI: fit scores"))
-    rec.click(rec.page.locator("summary", has_text="AI: fit scores"), after=1.0)
-    rec.scroll_to(".ai-tiles")
-    tiles = rec.page.locator(".ai-tile")
-    for i in range(tiles.count()):
-        rec.point_at(tiles.nth(i))
-        rec.hold(0.7)
+    skip_to(rec, rec.page.get_by_text("Two extras"))
+    rec.hold(1.0)
+    rec.point_at(said(rec, "Fit scores and the chat"))
+    rec.hold(1.2)
+    rec.point_at(said(rec, "Job-alert emails"))
+    rec.hold(1.2)
 
 
 # -- the extension -----------------------------------------------------------
 
-def ext_fill(rec, demo):
-    panel = dock(rec, demo)
-    rec.hold(1.0)
-    rec.click(panel.locator("#scan"), after=0.4)
-    panel.locator(".row").first.wait_for(timeout=20000)
-    rec.hold(1.2)
-    rec.wheel(420, at=(1640, 560))
-    rec.hold(0.4)
-    rec.click(panel.locator("#fill"), after=0.5)
-    panel.locator("#toast").wait_for(timeout=20000)
-    rec.hold(0.8)
-    rec.wheel(-300, at=(1640, 560))
+APPLY_SAY = ("On the company's own form, the extension starts with one button: Fill this application. "
+             "Press Fill, and your sure answers go in. "
+             "The rest it suggests, writes onto the form, and tags to check. "
+             "Essays are drafted from your resume and stories. "
+             "The side panel says what to do next, and your pay figure waits for your click. "
+             "You press Submit. jobwatch never does.")
+APPLY_CUES = ("Press Fill", "The rest", "Essays", "The side panel", "your pay figure", "You press Submit")
+
+
+def ext_apply(both, demo):
+    """The application with the side panel beside it: one button in the spotlight, Fill N answers, the suggestions
+    tagged "check", the drafted essay, "Next:", the answer that waits for a click, and the person's own Submit."""
+    import suggest_video as film  # chrome-extension/tools: the spotlight on the panel's one button
+
+    at = dict(zip(APPLY_CUES, cue_times(APPLY_SAY, APPLY_CUES), strict=True))
+    panel = both.panel_side()
+    panel.page.locator("#lead-go").wait_for(timeout=20000)
+    panel.hold(0.8)
+    panel.page.evaluate(film.SPOTLIGHT, "#lead-go")
+    panel.hold(3.4)
+    panel.page.evaluate(film.SPOTLIGHT, "")
+    panel.hold(0.4)
+    panel.click("#lead-go", after=0.3)
+    panel.page.locator("#fill").wait_for(timeout=20000)
+    press_fill(demo, both, panel, at["Press Fill"])
+
+    form = both.page_side()
+    both.hold_until(at["The rest"])
+    form.scroll_to("label[for=sal]", margin=24)
+    both.hold_until(at["Essays"])
+    hover_essay_tag(demo, form)
+    both.hold_until(at["The side panel"])
+    form.page.mouse.move(2, 2)
+
+    panel = both.panel_side()
+    panel.point_at("#next")
+    both.hold_until(at["your pay figure"])
+    panel.click("#waiting .put", after=0.8)
+    both.hold_until(at["You press Submit"] - 0.8)
+
+    form = both.page_side()
+    form.scroll_to("label[for=years]", margin=60)
+    form.click("._yesno_[data-name=flux] button:nth-child(2)", after=0.5)
+    form.click("button[type=submit]", after=1.0)
+
+
+EDITS_SAY = "Change an answer before you send it, and jobwatch drafts your next one from your version."
+
+
+def edits_card(playwright, work) -> str:
+    """"Your edits teach the next draft", from close-ups of the real extension (a headless window): the on-form
+    suggestions video's own card, at this reel's size."""
+    import suggest_video as film
+
+    work.mkdir(parents=True, exist_ok=True)
+    return film.usp_html(film.edit_stills(work, playwright), size=(1920, 1080))
+
+
+def edits_scene() -> Scene:
+    return Scene(EDITS_SAY, html=edits_card, seconds=7.0, name="edits")
 
 
 def _passive_on(rec, demo):
-    helper = demo.extra["helper"] = demo.stack.extension_page("options.html")
-    helper.evaluate("() => chrome.storage.local.set({ passiveOn: true })")
+    helper = demo.extra.get("helper") or demo.stack.extension_page("options.html")
+    demo.extra["helper"] = helper
     demo.stack.server.features = ["posting", "import-list"]
     rec.page.reload()
     rec.page.wait_for_timeout(800)
@@ -293,32 +391,11 @@ def _passive_on(rec, demo):
 def ext_list(rec, demo):
     _passive_on(rec, demo)
     panel = dock(rec, demo)
-    panel.locator("#passive-import").wait_for(state="visible", timeout=20000)
+    panel.locator("#import-list").wait_for(state="visible", timeout=20000)
     rec.hold(0.8)
-    rec.click(panel.locator("#passive-import"), after=0.5)
-    panel.locator(".row .badge").first.wait_for(timeout=20000)
-    rec.hold(1.4)
-
-
-def ext_list_again(rec, demo):
-    _passive_on(rec, demo)
-    panel = dock(rec, demo)
-    panel.locator("#passive-import").wait_for(state="visible", timeout=20000)
-    rec.click(panel.locator("#passive-import"), after=0.5)
-    panel.locator(".row .meta").first.wait_for(timeout=20000)
-    rec.hold(1.6)
-
-
-def ext_list_both(rec, demo):
-    """A first import, then the same list again: the badge, then the note."""
-    ext_list(rec, demo)
-    rec.page.reload()
-    rec.page.wait_for_timeout(800)
-    panel = dock(rec, demo)
-    panel.locator("#passive-import").wait_for(state="visible", timeout=20000)
-    rec.click(panel.locator("#passive-import"), after=0.5)
-    panel.locator(".row .meta").first.wait_for(timeout=20000)
-    rec.hold(1.6)
+    rec.click(panel.locator("#import-list"), after=0.5)
+    panel.locator(".row .badge").first.wait_for(timeout=30000)
+    rec.hold(2.0)
 
 
 def to_watch(rec, demo):
@@ -363,26 +440,23 @@ PROBLEM_TOUR = ["Twelve job boards, checked by hand", "Forty tabs and a spreadsh
 VIDEOS: dict[str, Video] = {
     "jobwatch-demo": Video(
         "jobwatch-demo", "New roles at the companies you watch, ranked for you.", PROBLEM_TOUR,
-        "Hunting for a job the traditional way is a lot of work. You keep track of a dozen job boards, "
-        "and check each one by hand, every day. You end up with forty tabs open, and a spreadsheet that is "
-        "always out of date. Then you type the same application form, again and again. "
-        "jobwatch does that grind for you. Here is how.",
-        [Scene("Every morning, Today opens on your own filters: "
-               "a fit score of eighty or more, out of a hundred, and a pay floor. "
-               "Jobs with no score or no pay listed wait at the end, or you can hide them.", today_chips,
-               name="chips"),
-         Scene("A job with no pay figure says so: pay unknown. You're never guessing.", pay_unknown, name="payunknown"),
-         Scene("Queue the ones worth applying to. The queue is your short list, with the warnings to check first.",
-               queue_one, name="queue"),
-         Scene("On the company's own form, the extension fills what it can from your details and earlier answers. "
-               "You check every field, and you press Submit.", ext_fill, start=form_url, name="fill"),
-         Scene("On a LinkedIn list, it counts how many of those jobs jobwatch already found. "
-               "Read the same list again, and it tells you there's nothing new.", ext_list_both, start=list_url,
-               name="list"),
-         Scene("Then track every application: its stage, the next step, and when to follow up.",
-               tracking, start="applied", name="tracking"),
-         Scene("Before a call, open the prep sheet.", open_prep, start="applied", name="prep"),
+        "Job hunting by hand is a grind. You check a dozen job boards every day. You end up with forty tabs, and a "
+        "stale spreadsheet. Then you type the same form, again and again.",
+        [Scene("Every morning, Today ranks the new roles at the companies you watch. "
+               "Each one says why it fits, and what's missing.", today_ranked, name="today"),
+         Scene("Quick triage goes one job at a time: a key queues it, another skips it. "
+               "The queue is your short list.", triage_then_queue, name="triage"),
+         Scene(APPLY_SAY, ext_apply, start=lambda demo: demo.stack.url("jobs.ashbyhq.com",
+                                                                       "/initech/5d1a/application"),
+               side=True, name="apply"),
+         edits_scene(),
+         Scene("Then every application is tracked, with your next move first.", tracking, start="applied",
+               name="tracking"),
+         Scene("Interviews shows what's coming up, with your prep sheet one click away.", interviews,
+               start="interviews", name="interviews"),
          Scene("And compare your real options side by side.", comps, start="comps", name="comps")],
         demo="more", extension=True, max_seconds=100,
-        problem_cues=("You keep track", "You end up with forty", "Then you type")),
+        problem_cues=("You check", "You end up with forty", "Then you type")),
 }
+
+__all__ = ["APPLY_SAY", "INSTALL", "VIDEOS", "ext_apply", "ext_list", "list_url"]

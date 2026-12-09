@@ -101,10 +101,9 @@ def apply(both, demo, cap) -> None:
     panel.page.locator("#fill").wait_for(timeout=20000)
     panel.hold(0.4)
     cap("fill")
-    panel.click("#fill", after=0.8)
+    extension.press_fill(demo, both, panel)
     cap("suggest")
     form = both.page_side()
-    extension.wait_for_tags(demo, form, 4)
     form.scroll_to("label[for=sal]", margin=24)
     form.hold(1.4)
 

@@ -8,6 +8,8 @@ served under the boards' addresses; every name in them is made up.
 
 from __future__ import annotations
 
+import re
+
 PANEL_WIDTH = 440
 FORM_URL = ("jobs.ashbyhq.com", "/initech/5d1a/application")  # demo/suggest.html: sure answers and suggestions
 LIST_URL = ("www.linkedin.com", "/jobs/collections/recommended")
@@ -60,6 +62,16 @@ def wait_for_tags(demo, rec, count: int, seconds: float = 30) -> list:
             return found
         rec.page.wait_for_timeout(200)
     raise AssertionError(f"only {len(tags(demo, rec))} of {count} suggestions reached the form")
+
+
+def press_fill(demo, both, panel, at: float = 0.0) -> None:
+    """Press Fill N answers (no sooner than `at` seconds), once every suggestion is on the form and the panel has
+    stopped redrawing (a click while it redraws is lost); fails the scene when the answers did not go in."""
+    wait_for_tags(demo, both.form, 4)
+    panel.page.get_by_text("Suggesting answers").wait_for(state="hidden", timeout=20000)
+    both.hold_until(at)
+    panel.click("#fill", after=0.8)
+    panel.page.get_by_text(re.compile(r"\d+ filled")).first.wait_for(timeout=10000)
 
 
 def hover_essay_tag(demo, rec) -> None:

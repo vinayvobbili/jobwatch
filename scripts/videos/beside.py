@@ -3,12 +3,14 @@
 The side panel is not part of the page: the form's tab is narrower by its width, so jobwatch's "check" tags are laid
 out inside the form, as in Chrome. Each is its own page (the panel pinned to the form's tab, as
 chrome-extension/tools open it), recorded on its own and put side by side afterwards. One cursor crosses between them.
+A render fails when either side's foot was not drawn; `python scripts/videos/beside.py CLIP.mp4` checks one by hand.
 """
 
 from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -16,6 +18,10 @@ from pathlib import Path
 
 PANEL_WIDTH = 390
 FPS = 25
+WINDOW_SPARE = 200  # taller than Chromium's tab strip and toolbar, see beside()
+PADDING = 128  # the grey Playwright puts where a page was not drawn
+# printed in the build's log for each page, to tell why a foot was not drawn
+WINDOW = "() => `window ${outerWidth}x${outerHeight}, page ${innerWidth}x${innerHeight}, ${document.visibilityState}`"
 # The panel's card about reading postings in the background shows whenever it is paired; no scene uses it. Nothing
 # else of the panel is changed.
 CALM = "#auto-read { display: none !important; }"
@@ -69,6 +75,32 @@ def join_filter(form: int, panel: int, height: int, size: tuple[int, int]) -> st
             f"scale={size[0]}:{size[1]}:flags=lanczos,setsar=1[v]")
 
 
+def taller(context, page, width: int, height: int) -> None:
+    """Size the window `page` is in, leaving its viewport as it is (DevTools' call: no screen-size limit)."""
+    session = context.new_cdp_session(page)
+    window = session.send("Browser.getWindowForTarget")["windowId"]
+    session.send("Browser.setWindowBounds", {"windowId": window, "bounds": {"width": width, "height": height}})
+    session.detach()
+
+
+def padded(row: bytes) -> bool:
+    """Whether a row of RGB pixels is (nearly) all Playwright's padding grey: nothing was drawn there."""
+    grey = sum(all(abs(c - PADDING) <= 6 for c in row[i:i + 3]) for i in range(0, len(row), 3))
+    return grey >= 0.95 * (len(row) // 3)
+
+
+def check_feet(clip: Path, split: float, at: float = 1.0) -> None:
+    """Fail when the foot of the form (left of `split`, a fraction of the width) or of the panel was not drawn."""
+    probe = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{at}", "-i", str(clip), "-frames:v", "1", "-vf",
+                            "crop=iw:2:0:ih-12", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                           check=True, capture_output=True, timeout=60).stdout
+    row = probe[:len(probe) // 2]
+    cut = int(len(row) // 3 * split) * 3
+    for side, pixels in (("form", row[:cut]), ("side panel", row[cut:])):
+        if padded(pixels):
+            raise RuntimeError(f"{clip.name}: the {side}'s foot was not recorded (a grey band)")
+
+
 @contextmanager
 def beside(demo, url: str, out: Path | None, *, view: tuple[int, int], size: tuple[int, int],
            panel_width: int = PANEL_WIDTH, shots: Path | None = None, settle: float = 1.2) -> Iterator[Beside]:
@@ -100,11 +132,15 @@ def beside(demo, url: str, out: Path | None, *, view: tuple[int, int], size: tup
         tab = harness.tab_id_for(helper(demo), form.page.url)
         panel = opened("panel", panel_width)
         panel.page.goto(f"chrome-extension://{demo.stack.extension_id}/sidepanel.html?tab={tab}")
-        # Every tab shares one window, and the one in front is drawn no taller than the window leaves under its tab
-        # strip, which cut the panel's foot off. Behind another tab, each is drawn at its whole viewport.
+        # A viewport also sizes its window, and the tab in front is drawn no taller than the window leaves under its tab
+        # strip, which cut the foot off the form or the panel. So every window is made taller than what is recorded.
+        for page in (form.page, panel.page, helper(demo)):
+            taller(context, page, view[0], height + WINDOW_SPARE)
         helper(demo).bring_to_front()
         panel.page.add_style_tag(content=CALM)
         panel.page.wait_for_timeout(int(settle * 1000))
+        for name, page in (("form", form.page), ("panel", panel.page), ("helper", helper(demo))):
+            print(f"    {name}: {page.evaluate(WINDOW)}", flush=True)
         for rec in recorders:
             rec.begin()
         begun = form._begun
@@ -129,3 +165,19 @@ def beside(demo, url: str, out: Path | None, *, view: tuple[int, int], size: tup
                                 join_filter(form_width, panel_width, height, size), "-map", "[v]", "-c:v", "libx264",
                                 "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", str(out)],
                                check=True, timeout=600)
+                check_feet(out, form_width / view[0])
+
+
+def main(argv: list[str]) -> None:
+    """Check side-by-side clips already recorded."""
+    if not argv:
+        sys.exit("usage: python scripts/videos/beside.py CLIP.mp4 [...]")
+    from common import SIDE_VIEW
+
+    for clip in map(Path, argv):
+        check_feet(clip, (SIDE_VIEW[0] - PANEL_WIDTH) / SIDE_VIEW[0])
+        print(f"{clip}: both sides drawn to the foot")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

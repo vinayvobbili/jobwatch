@@ -21,7 +21,21 @@ from pathlib import Path
 
 import captions
 import cards
-from common import TAGLINE, Scene, Video, cue_times, demo_running, problem_seconds, seconds_to_say
+import extension
+from beside import beside
+from common import (
+    EXTENSION_TOOLS,
+    SIDE_VIEW,
+    TAGLINE,
+    TURN_SAY,
+    Scene,
+    Video,
+    cue_times,
+    demo_running,
+    problem_seconds,
+    seconds_to_say,
+)
+from playwright.sync_api import sync_playwright
 from slidecast import MLXKokoroTTS, Music, Reel, Sting
 from slidecast.recorder import Recorder
 
@@ -33,21 +47,28 @@ PROBLEM_SECONDS = 7.0
 
 def record_scene(demo, scene: Scene, clip: Path | None, shots: Path | None) -> None:
     """Record one scene to `clip` (or, with `shots`, only screenshot it). The clip lasts as long as its narration."""
-    with Recorder.open(demo.browser, scene.url(demo), clip, shots=shots, pace=1.0) as rec:
+    if scene.side:
+        extension.prepare_suggestions(demo)
+        opened = beside(demo, scene.url(demo), clip, view=SIDE_VIEW, size=(1920, 1080), shots=shots)
+    else:
+        opened = Recorder.open(demo.browser, scene.url(demo), clip, shots=shots, pace=1.0)
+    with opened as rec:
         if scene.run:
             scene.run(rec, demo)
         rec.hold_until(max(scene.min_seconds, seconds_to_say(scene.say)))
 
 
-def record(video: Video, work: Path, dry: bool, broken: list[str] | None = None) -> list[Path]:
-    """Record every scene of the video; returns the clips (empty for a dry run, which writes screenshots). With
-    `broken` (a dry run's --keep-going), a scene that fails is noted there and the rest still run."""
+def record(video: Video, work: Path, dry: bool, broken: list[str] | None = None,
+           only: list[str] | None = None) -> list[Path]:
+    """Record every scene of the video (or those named in `only`); returns the clips (empty for a dry run, which
+    writes screenshots). With `broken` (a dry run's --keep-going), a scene that fails is noted there and the rest
+    still run."""
     clips: list[Path | None] = [None] * len(video.scenes)  # None: a card, not a recording
     raw = None if dry else work / video.name / "raw"  # the extension's browser records into this folder
     if raw:
         shutil.rmtree(raw, ignore_errors=True)
         raw.mkdir(parents=True)
-    numbered = [(i, s) for i, s in enumerate(video.scenes, 1) if not s.html]
+    numbered = [(i, s) for i, s in enumerate(video.scenes, 1) if not s.html and (not only or s.name in only)]
     # Consecutive scenes on the same demo share one running copy of it.
     for kind, group in itertools.groupby(numbered, key=lambda item: video.kind(item[1])):
         with demo_running(more=kind == "more", empty=kind == "empty", extension=video.extension, record=raw) as demo:
@@ -82,16 +103,25 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
     seconds = problem_seconds(video.problem_say, PROBLEM_SECONDS)
     delays = cue_times(video.problem_say, video.problem_cues) if video.problem_cues else None
     reel.problem(cards.problem_scene(video.problem, seconds, delays), video.problem_say, seconds=seconds)
-    reel.tagline(TAGLINE)
+    reel.add_animated(cards.turn_card(TAGLINE), TURN_SAY, seconds=3.5, tail_pad=0.4)
     for scene, clip in zip(video.scenes, clips, strict=True):
         if clip is None:
-            reel.add_animated(scene.html, scene.say, seconds=scene.seconds, tail_pad=0.3)
+            reel.add_animated(card_page(scene, where / "stills"), scene.say, seconds=scene.seconds, tail_pad=0.3)
         else:
             reel.add_clip(clip, scene.say, tail_pad=0.3)
     out = where / f"{video.name}.mp4"
     reel.render(out, make_poster=True, workdir=where / "work", youtube=youtube)
-    captions.write_for(video, TAGLINE, where)
+    captions.write_for(video, TURN_SAY, where)
     return out
+
+
+def card_page(scene: Scene, work: Path) -> str:
+    """A card scene's page: as written, or made now by its function (close-ups of the extension for the card)."""
+    if not callable(scene.html):
+        return scene.html
+    sys.path.insert(0, str(EXTENSION_TOOLS))
+    with sync_playwright() as p:
+        return scene.html(p, work)
 
 
 def main() -> None:
@@ -106,6 +136,8 @@ def main() -> None:
     ap.add_argument("--keep-going", action="store_true",
                     help="with --dry: run every scene and list the broken ones at the end")
     ap.add_argument("--clips-only", action="store_true", help="record the clips but don't render the videos")
+    ap.add_argument("--scene", action="append", metavar="NAME",
+                    help="with --dry or --clips-only: just the scenes of this name (repeatable)")
     ap.add_argument("--music", type=Path, default=OUT, metavar="DIR",
                     help="the folder with music_bed.wav, intro_sting.wav, outro_sting.wav (default: the demo's out/)")
     args = ap.parse_args()
@@ -113,6 +145,8 @@ def main() -> None:
     unknown = [n for n in names if n not in VIDEOS]
     if unknown:
         sys.exit(f"no such video: {', '.join(unknown)}")
+    if args.scene and not (args.dry or args.clips_only):
+        sys.exit("--scene needs --dry or --clips-only: a video is rendered from all its scenes")
     work = args.out.expanduser().resolve()
     music = args.music if all((args.music / f).is_file() for f in ("music_bed.wav", "intro_sting.wav",
                                                                     "outro_sting.wav")) else None
@@ -121,7 +155,7 @@ def main() -> None:
         video = VIDEOS[name]
         if not args.dry:
             shutil.rmtree(work / name / "clips", ignore_errors=True)
-        clips = record(video, work, args.dry, broken)
+        clips = record(video, work, args.dry, broken, args.scene)
         if args.dry or args.clips_only:
             continue
         out = assemble(video, clips, work, music, youtube=name == "jobwatch-demo")

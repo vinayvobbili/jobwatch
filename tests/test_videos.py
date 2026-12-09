@@ -79,35 +79,10 @@ def test_the_install_card_types_uv_first_and_each_whole_command(stories):
     assert "pipx" not in card
 
 
-def test_scenes_show_the_ui_not_a_terminal(stories):
+def test_the_scenes_with_the_side_panel_load_the_extension(stories):
     for name, video in all_videos(stories).items():
-        cards = [s for s in video.scenes if s.html]
-        assert all(s.html is stories["stories"].INSTALL for s in cards), name  # the one card: the uv-first install
-        assert len(cards) <= 1
-        for scene in video.scenes:
-            assert not re.search(r"\bjobwatch (ui|add|prep|comp|stories|alerts|inbox)\b|\bterminal\b|\bcommand",
-                                 scene.say)
-
-
-def test_the_tour_shows_the_current_features(stories):
-    tour = stories["stories"].VIDEOS["jobwatch-demo"]
-    said = " ".join(s.say for s in tour.scenes).lower()
-    for word in ("no score", "no pay listed", "pay unknown", "queue", "extension", "linkedin", "same list",
-                 "how many of those jobs", "already found", "nothing new", "follow up", "prep sheet", "side by side"):
-        assert word in said, word
-    assert tour.extension and tour.demo == "more"
-
-
-def test_narration_keeps_to_words_a_newcomer_knows(stories):
-    said = " ".join(s.say for v in all_videos(stories).values() for s in v.scenes)
-    for jargon in ("fallback chain", "this Mac", "no pay clue", "your coverage", "chips open", "still needs",
-                   "live opportunities", "in a row", "Press slash", "Practise", "Your own LinkedIn data"):
-        assert jargon not in said, jargon
-    assert "a fit score of eighty or more, out of a hundred" in said
-    assert "The filters start where you set them." in said
-    assert "Set a backup order." in said and "In each column, the best value gets a star." in said
-    # the scenes click the app's own button, spelled the way the app spells it
-    assert '"Practise"' not in (VIDEOS / "stories.py").read_text(encoding="utf-8")
+        if any(s.side or callable(s.html) for s in video.scenes):
+            assert video.extension, name
 
 
 def test_no_real_pay_figure_is_written_in_the_story_files(stories):

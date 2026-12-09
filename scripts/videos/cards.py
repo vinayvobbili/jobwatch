@@ -4,10 +4,14 @@ scene. 1920 x 1080, jobwatch's violet look; accent text takes slidecast's brand 
 from __future__ import annotations
 
 import html
+import json
+import sys
+from pathlib import Path
 
 from slidecast import Theme
 
 THEME = Theme()
+SCRIPTS = Path(__file__).resolve().parent.parent
 
 BASE = """
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -15,29 +19,58 @@ body { width: 1920px; height: 1080px; overflow: hidden; color: #f4f3ff; position
   font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
   background: radial-gradient(1500px 900px at 85% -10%, #4b2bb8 0%, transparent 60%),
               radial-gradient(1200px 800px at -10% 110%, #1f3fb0 0%, transparent 55%), #0e0d1f; }
-.logo { width: 150px; height: 150px; border-radius: 40px; background: linear-gradient(135deg, #6d5cff, #b05cf6);
-  display: grid; place-items: center; box-shadow: 0 30px 80px rgba(109,92,255,.45); }
-.logo::after { content: ""; width: 62px; height: 62px; border-radius: 50%; border: 12px solid #fff;
-  box-shadow: 0 0 0 12px rgba(255,255,255,.35); }
+.pip { display: grid; place-items: center; }
+.pip .mascot { filter: drop-shadow(0 24px 40px rgb(0 0 0 / .45)); }
 """
 
 
-def _page(css: str, body: str) -> str:
-    head = f'<!doctype html><html><head><meta charset="utf-8"><style>{BASE}{css}</style></head>'
-    return f"{head}<body>{body}</body></html>"
+def pip(pose: str, size: int) -> tuple[str, str]:
+    """Pip, jobwatch's mascot, drawn as the app draws it (its page's own code): (its CSS, its place and script)."""
+    for folder in (SCRIPTS, SCRIPTS.parent / "chrome-extension" / "tools"):
+        if str(folder) not in sys.path:
+            sys.path.insert(0, str(folder))
+    import make_pip
+    import pip_gallery
+
+    page = make_pip.PAGE.read_text(encoding="utf-8")
+    script = (f'<script>{make_pip.script(page)}\ndocument.getElementById("pip").append('
+              f"mascot({json.dumps(pose)}, {size}));</script>")
+    return pip_gallery.tokens(page) + make_pip.rules(page), f'<div class="pip" id="pip"></div>{script}'
+
+
+def _page(css: str, body: str, drawing: str = "") -> str:
+    head = f'<!doctype html><html><head><meta charset="utf-8"><style>{drawing}{BASE}{css}</style></head>'
+    return f'{head}<body class="dark">{body}</body></html>'
 
 
 def title_card(subtitle: str) -> str:
     """The opening card, shown silent for about 3 s, and again at the end under the tagline."""
     css = """
-    .card { position: absolute; inset: 0 0 160px; display: flex; flex-direction: column; align-items: center;
+    .card { position: absolute; inset: 0 0 100px; display: flex; flex-direction: column; align-items: center;
       justify-content: center; text-align: center; }
-    h1 { font-size: 128px; letter-spacing: -.03em; margin-top: 44px; line-height: 1; }
+    h1 { font-size: 128px; letter-spacing: -.03em; margin-top: 20px; line-height: 1; }
     p { font-size: 44px; margin-top: 30px; color: #cfcbe8; line-height: 1.35; max-width: 1400px; }
     """
-    body = (f'<div class="card"><div class="logo"></div><h1>job{THEME.accent("watch")}</h1>'
+    drawing, mascot = pip("waving", 340)
+    body = (f'<div class="card">{mascot}<h1>job{THEME.accent("watch")}</h1>'
             f"<p>{html.escape(subtitle)}</p></div>")
-    return _page(css, body)
+    return _page(css, body, drawing)
+
+
+def turn_card(tagline: str) -> str:
+    """The turn from the problem to the product: Pip, the product by name, then its tagline."""
+    css = """
+    body { display: flex; align-items: center; justify-content: center; gap: 80px; }
+    h1 { font-size: 112px; letter-spacing: -.03em; line-height: 1.05; animation: rise .7s .1s both; }
+    p { font-size: 52px; margin-top: 30px; color: #cfcbe8; max-width: 900px; line-height: 1.3;
+      animation: rise .7s .9s both; }
+    .pip { animation: pop .7s cubic-bezier(.2,1.4,.4,1) both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+    @keyframes pop { from { opacity: 0; transform: scale(.6) rotate(-6deg); } to { opacity: 1; transform: none; } }
+    """
+    drawing, mascot = pip("launching", 520)
+    body = f'{mascot}<div><h1>Meet job{THEME.accent("watch")}</h1><p>{html.escape(tagline)}</p></div>'
+    return _page(css, body, drawing)
 
 
 def problem_scene(lines: list[str], seconds: float, delays: list[float] | None = None) -> str:
@@ -52,7 +85,8 @@ def problem_scene(lines: list[str], seconds: float, delays: list[float] | None =
         f'<div class="line" style="animation-delay:{delays[i]:.2f}s;--tilt:{(-1) ** i * (1 + i % 3) * .35:.2f}deg">'
         f"{html.escape(line)}</div>" for i, line in enumerate(lines))
     css = """
-    .stack { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    .pip { position: absolute; left: 60px; bottom: 40px; }
+    .stack { position: absolute; inset: 0 0 0 220px; display: flex; flex-direction: column; align-items: center;
       justify-content: center; gap: 26px; }
     .line { font-size: 54px; font-weight: 650; letter-spacing: -.01em; padding: 26px 56px; border-radius: 24px;
       background: rgba(255,255,255,.07); border: 1px solid rgba(185,168,255,.35); opacity: 0;
@@ -60,4 +94,43 @@ def problem_scene(lines: list[str], seconds: float, delays: list[float] | None =
       box-shadow: 0 24px 60px rgba(0,0,0,.35); }
     @keyframes drop { to { opacity: 1; transform: translateY(0) rotate(var(--tilt)); } }
     """
-    return _page(css, f'<div class="stack">{cards}</div>')
+    drawing, mascot = pip("drizzle", 320)
+    return _page(css, f'<div class="stack">{cards}</div>{mascot}', drawing)
+
+
+def preview(out: Path, name: str = "jobwatch-demo") -> list[Path]:
+    """`name`'s cards as pictures, each once its animation is done: the title, the problem, the turn, and any card
+    scene of its own (the ones made at build time too), to check them by eye without rendering the video."""
+    sys.path.insert(0, str(SCRIPTS / "videos"))
+    from common import EXTENSION_TOOLS, TAGLINE
+    from playwright.sync_api import sync_playwright
+    from stories import VIDEOS as TOUR
+    from tutorials import TUTORIALS
+
+    video = {**TOUR, **TUTORIALS}[name]
+    out.mkdir(parents=True, exist_ok=True)
+    sys.path.insert(0, str(EXTENSION_TOOLS))
+    pages = {"title": title_card(video.subtitle), "problem": problem_scene(video.problem, 7.0),
+             "turn": turn_card(TAGLINE)}
+    done = []
+    with sync_playwright() as p:
+        for scene in video.scenes:
+            if scene.html:
+                pages[scene.name] = scene.html(p, out / "stills") if callable(scene.html) else scene.html
+        browser = p.chromium.launch()
+        try:
+            for key, content in pages.items():
+                page = browser.new_page(viewport={"width": 1920, "height": 1080})  # fresh: each card has a script
+                page.set_content(content)
+                page.wait_for_timeout(8000)
+                done.append(out / f"{key}.png")
+                page.screenshot(path=str(done[-1]))
+                page.close()
+        finally:
+            browser.close()
+    return done
+
+
+if __name__ == "__main__":
+    for path in preview(Path(sys.argv[1] if len(sys.argv) > 1 else "cards"), *sys.argv[2:3]):
+        print(path)

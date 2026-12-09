@@ -17,6 +17,15 @@ python scripts/videos/gif.py         # the README's animated demo, site/demo.gif
 python scripts/videos/sheet.py OUT.png VIDEO.mp4    # a contact sheet to check a video or a dry run by eye
 ```
 
+While writing a scene:
+
+```
+python scripts/videos/probe.py OUTDIR today list shot    # steps on the demo's page, a picture, what can be clicked
+python scripts/videos/cards.py OUTDIR                    # the cards as pictures
+scripts/videos/make-videos --dry --keep-going            # every broken scene at once, not just the first
+scripts/videos/make-videos jobwatch-demo --clips-only --scene apply    # record one scene again, to look at it
+```
+
 Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME.mp4`, its poster, and for the tour a
 1440p `jobwatch-demo-youtube.mp4`. Music: `slidecast compose -o scripts/demo/out` writes the bed and stings that
 `build.py` reads by default.
@@ -28,12 +37,14 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `extension.py` | The extension's demo: its answers, its "check" tags, the panel docked beside a LinkedIn list |
 | `beside.py` | An application's form and the side panel recorded side by side, so the tags sit inside the form |
 | `gif.py` | `site/demo.gif`: Today, the extension on an application, the tracked applications |
-| `cards.py` | The title card (silent 3 s, and the closing card), the animated problem scene |
+| `cards.py` | The title card (silent 3 s, and the closing card), the animated problem scene and the turn, with Pip |
+| `probe.py` | Tries a few steps on the demo's page, for finding a scene's selectors |
+| `sheet.py` | A contact sheet of a video's frames or a dry run's pictures |
 | `common.py` | The seeded demo, `Scene` and `Video`, the narration timing |
 | `build.py` | Records the scenes, assembles the reel, renders it, writes its captions |
 | `captions.py` | `NAME.vtt` from the narration and the rendered segments' lengths; run alone it captions videos already rendered, with no re-render (`python scripts/videos/captions.py`, then `publish.py --captions-only`) |
 
-The story follows slidecast's shape: a silent title card, the problem, the tagline "Your job hunt shouldn't be a
+The story follows slidecast's shape: a silent title card, the problem, "Meet jobwatch. Your job hunt shouldn't be a
 full-time job." at the turn, the walkthrough, and the title card again. Each clip is held as long as its narration.
 slidecast's `Recorder` moves the cursor and fails a scene when a sticky or fixed element is sliced by the frame's edge;
 `slidecast check` on each finished video checks the ends. The demo is `scripts/demo/seed.py` (`--more` adds comps,

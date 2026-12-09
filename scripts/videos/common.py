@@ -45,6 +45,7 @@ class Demo:
         return self.extra["stack"]
 
     def hide_path(self, page) -> None:
+        hide_folder(page, self.folder.resolve())  # macOS: the page says /private/var/..., so that one first
         hide_folder(page, self.folder)
 
 
@@ -70,8 +71,11 @@ class Scene:
     min_seconds: float = 0.0
     name: str = ""
     demo: str | None = None  # "plain", "more" or "empty": which demo this scene runs on (default: the video's)
-    html: str = ""  # a card instead of a recording: an animated page, shown for `seconds`
+    # a card instead of a recording: an animated page, shown for `seconds`. Or a function of (playwright, work folder)
+    # that makes the page when the video is put together (a card holding close-ups taken then)
+    html: str | Callable = ""
     seconds: float = 5.0
+    side: bool = False  # an application's form with the side panel beside it (beside.py); `run` gets both recorders
 
     def url(self, demo: Demo) -> str:
         start = self.start(demo) if callable(self.start) else self.start
@@ -79,6 +83,8 @@ class Scene:
 
 
 TAGLINE = "Your job hunt shouldn't be a full-time job."
+TURN_SAY = f"Meet jobwatch. {TAGLINE}"  # the turn from the problem to the product: named, then the tagline
+SIDE_VIEW = (1280, 720)  # a form and the side panel: a smaller window than VIEW, so the form reads big
 
 
 @dataclass
