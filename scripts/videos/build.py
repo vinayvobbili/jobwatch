@@ -33,7 +33,7 @@ from common import (
     problem_seconds,
     seconds_to_say,
 )
-from music import check_opening, music_dir
+from music import check_opening, music_dir, trim_sting
 from playwright.sync_api import sync_playwright
 from slidecast import MLXKokoroTTS, Music, Reel, Sting
 from slidecast.recorder import Recorder
@@ -119,7 +119,8 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
         options = {"music": Music(str(music / "music_bed.wav"), volume=0.3, fade_in=1.0, fade_out=3.0, duck=True,
                                   duck_db=16),
                    "intro": Sting(str(music / "intro_sting.wav"), volume=0.75),
-                   "outro": Sting(str(music / "outro_sting.wav"), volume=0.7)}
+                   "outro": Sting(str(trim_sting(music / "outro_sting.wav", where / "work" / "outro_short.wav")),
+                                  volume=0.7)}
     reel = Reel(width=1920, height=1080, fps=25, tts=tts, lead_in=0, loudness=-16, theme=cards.THEME,
                 close_on_title=False, **options)  # the video ends on its own closing card, with the next step
     reel.title_card(cards.title_card(video.subtitle), seconds=TITLE_SECONDS)

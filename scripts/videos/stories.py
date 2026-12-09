@@ -156,13 +156,13 @@ def add_a_job(rec, demo):
 # -- applications -----------------------------------------------------------------------------------------------------
 
 def tracking(rec, demo):
-    rec.hold(1.2)
-    rec.point_at(said(rec, "Your move"))
-    rec.hold(0.8)
-    rec.point_at(".pipeline")
-    rec.hold(0.6)
-    rec.scroll(300)
+    """The four tiles, one at a time and nothing else: no scroll down into the cards' pay breakdowns."""
     rec.hold(1.0)
+    for text in ("Your move", "In progress", "Awaiting reply"):
+        rec.point_at(said(rec, text))
+        rec.hold(0.9)
+    rec.point_at(".pipeline")
+    rec.hold(0.8)
 
 
 def quiet(rec, demo):
@@ -269,7 +269,10 @@ def referrals(rec, demo):
     rec.hold(0.8)
     pill = rec.page.get_by_role("button", name="Priya Raman: no preference", exact=False).first
     ring(rec, pill, hold=1.0)
-    rec.click(pill, after=1.6)
+    rec.click(pill, after=1.4)
+    ask = rec.page.locator("[role=dialog]").get_by_text("Ask first", exact=True).first
+    ring(rec, ask, hold=1.0)  # the choice itself: Ask first
+    rec.click(ask, after=1.6)
 
 
 # -- settings and AI ---------------------------------------------------------------------------------------------------
@@ -312,8 +315,11 @@ def ai_chain(rec, demo):
 
 def ai_usage(rec, demo):
     demo.hide_path(rec.page)
-    rec.scroll_to(".use-order", margin=160)
-    rec.point_at(".use-order")
+    counts = rec.page.locator(".use-counts").first  # what a backend has scored: today, last 7 days, this month
+    rec.scroll_to(counts, margin=200)
+    rec.point_at(counts)
+    rec.hold(1.0)
+    rec.point_at(rec.page.locator(".use-price").first)
     rec.hold(1.2)
 
 
@@ -563,8 +569,7 @@ VIDEOS: dict[str, Video] = {
         problem_cues=("a dozen job boards", "keep a spreadsheet", "the same form"), problem_mood="🌟",
         closing=("jobwatch: find, apply, track, prepare", "Next: the tour, Getting started",
                  "uv tool install jobwatch"),
-        closing_say="That is jobwatch: find, apply, track, and prepare. To try it, install it with uv. "
-                    "Then watch the tour, starting with Getting started."),
+        closing_say="Install it with uv, then watch the tour."),
 }
 
 __all__ = ["APPLY_SAY", "INSTALL", "VIDEOS", "apply_bridge", "ext_apply", "ext_list", "list_url"]

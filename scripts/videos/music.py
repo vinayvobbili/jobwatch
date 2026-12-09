@@ -53,6 +53,15 @@ def music_dir(requested: Path | None = None, make: Callable[[Path], None] = comp
     return target
 
 
+def trim_sting(source: Path, target: Path, seconds: float = 2.5, fade: float = 1.2) -> Path:
+    """A copy of a sting cut to `seconds`, fading out over its last `fade`. The reel holds its last card for the whole
+    outro sting, so a shorter one keeps the closing card from lingering."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(source), "-t",
+                    f"{seconds}", "-af", f"afade=t=out:st={seconds - fade}:d={fade}", str(target)], check=True)
+    return target
+
+
 def opening_db(video: Path, seconds: float = 3.0) -> float:
     """The mean volume (dB) of the video's first `seconds`, by ffmpeg's volumedetect."""
     run = subprocess.run(["ffmpeg", "-hide_banner", "-t", str(seconds), "-i", str(video), "-vn", "-af", "volumedetect",

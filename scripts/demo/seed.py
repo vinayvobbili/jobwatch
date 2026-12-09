@@ -521,6 +521,22 @@ def settle_dates(store: Store, boards: dict | None = None):
         store.db.execute("UPDATE fetches SET at=?", (three_hours_ago.isoformat(),))
 
 
+def usage_demo(store: Store):
+    """Say which backend made each fit score (made-up: most on this computer, some by agy, a few by Claude's API), and
+    record a small Claude run, so Settings' usage counts and cost on each backend's card are not all zero."""
+    who = ("local:demo", "agy:demo", "local:demo", "claude:demo", "local:demo")
+    with store.db:
+        rows = store.db.execute("SELECT key, resume, result FROM scores ORDER BY key").fetchall()
+        for i, row in enumerate(rows):
+            fit = json.loads(row["result"])
+            fit["scored_by"] = who[i % len(who)]
+            store.db.execute("UPDATE scores SET result=? WHERE key=? AND resume=?",
+                             (json.dumps(fit), row["key"], row["resume"]))
+    claude = sum(1 for i in range(len(rows)) if who[i % len(who)] == "claude:demo")
+    if claude:
+        store.add_score_cost("claude", "claude-sonnet-5-5", False, claude, claude * 3200, claude * 450)
+
+
 def seed(out: Path, more: bool = False, rejected: bool = False, fresh: bool = False, insights: bool = False) -> Path:
     """Write the demo into `out`, replacing an earlier demo there; returns its watchlist. more: the tutorials'
     extra records on top (see extras). rejected: applications rejected with no interview (see rejections).
@@ -551,6 +567,7 @@ def seed(out: Path, more: bool = False, rejected: bool = False, fresh: bool = Fa
         store.track(key, next_step=next_step, follow_up=follow)
     if more:
         extras(out, store)
+        usage_demo(store)
     if rejected:
         rejections(config.load(out / "jobwatch.yaml"), store)
     if insights:

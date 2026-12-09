@@ -56,14 +56,22 @@ def settings_people(rec, demo):
     rec.hold(1.2)
 
 
+ROW_RING = """(el) => { const row = el.closest('tr, [role=row]') || el.parentElement;
+  row.style.transition = 'box-shadow .3s'; row.style.outline = '4px solid #8b5cf6'; row.style.outlineOffset = '2px';
+  row.style.boxShadow = '0 0 0 10px rgba(139,92,246,.2), 0 0 28px 6px rgba(139,92,246,.5)';
+  row.style.background = 'rgba(139,92,246,.10)'; }"""
+
+
 def comps_rows(rec, demo):
+    """The long table, one row at a time: the posted pay, then the total a year, each ringed as it is named."""
     rec.scroll_to(rec.page.get_by_text("Include applications still at applied").first)
-    rec.hold(0.8)
-    rec.scroll_to(rec.page.get_by_text("Posted pay").first, margin=220)
-    rec.point_at(rec.page.get_by_text("Posted pay").first)
-    rec.hold(1.0)
-    rec.point_at(rec.page.get_by_text("Total a year").first)
-    rec.hold(1.0)
+    rec.hold(0.6)
+    for label in ("Posted pay", "Total a year"):
+        row = rec.page.get_by_text(label).first
+        rec.scroll_to(row, margin=300)
+        row.evaluate(ROW_RING)
+        rec.point_at(row)
+        rec.hold(1.6)
 
 
 def settings_then_writers(rec, demo):
@@ -95,7 +103,7 @@ TUTORIALS: dict[str, Video] = {
         tagline="Finds jobs. Ranks them. Never applies for you.",
         turn_say="Meet jobwatch. It finds jobs, ranks them for you, and never applies for you.",
         closing=("You are set up. Now make it a habit.", "Next: Your daily routine"),
-        closing_say="You are all set up. Next, watch Your daily routine, a ten-minute loop for each morning."),
+        closing_say="You are set up. Next, watch Your daily routine."),
     "jobwatch-02-daily-routine": Video(
         "jobwatch-02-daily-routine", "Your daily routine: ten minutes a day.",
         [("tabs", "Many tabs"), ("spreadsheet", "Old sheet")],
@@ -116,7 +124,7 @@ TUTORIALS: dict[str, Video] = {
          Scene("Before a call, open the prep sheet.", open_prep, start="applied", name="prep")],
         demo="more", problem_cues=("a dozen tabs", "a spreadsheet"), problem_mood="☀️",
         closing=("Tomorrow morning, give it ten minutes.", "Next: Where the AI runs"),
-        closing_say="That is the daily loop. Tomorrow morning, give it ten minutes. Next, watch Where the AI runs."),
+        closing_say="Tomorrow, give it ten minutes. Next, watch Where the AI runs."),
     "jobwatch-03-where-the-ai-runs": Video(
         "jobwatch-03-where-the-ai-runs", "Where the AI runs, and what leaves your computer.",
         [("laptop", "Your computer"), ("cloud", "Cloud AI")],
@@ -134,7 +142,7 @@ TUTORIALS: dict[str, Video] = {
                start="settings/ai", name="sent")],
         demo="more", problem_cues=("on your own computer", "in the cloud"), problem_mood="😊",
         closing=("Not sure? Start with the computer option. It is free and private.", "Next: Applying"),
-        closing_say="Not sure? Start with the computer option. It is free and private. Next, watch Applying."),
+        closing_say="Not sure? Start with the computer option. Next, watch Applying."),
     "jobwatch-04-applying": Video(
         "jobwatch-04-applying", "Applying: the queue, the extension, and jobs from elsewhere.",
         [("form", "Same form")],
@@ -156,7 +164,7 @@ TUTORIALS: dict[str, Video] = {
                settings_alerts, start="settings/alerts", name="alerts")],
         demo="more", extension=True, problem_cues=("the same details",), problem_mood="🚀",
         closing=("Try it now: press Add a job, and paste one link.", "Next: Tracking"),
-        closing_say="Try it now. Press Add a job, and paste one link. Next, watch Tracking."),
+        closing_say="Try Add a job now. Next, watch Tracking."),
     "jobwatch-05-tracking": Video(
         "jobwatch-05-tracking", "Tracking applications: stages, follow-ups and what you sent.",
         [("inbox", "Replies"), ("calendar", "Follow-ups"), ("papers", "Sent files")],
@@ -176,8 +184,7 @@ TUTORIALS: dict[str, Video] = {
                what_you_sent, start="applied", name="sent")],
         demo="more", problem_cues=("the replies", "the follow-ups", "what you sent"), problem_mood="🌿",
         closing=("After each application, press I applied. jobwatch keeps the rest.", "Next: Interview prep"),
-        closing_say="After each application, press I applied, and jobwatch keeps the rest. "
-                    "Next, watch Interview prep."),
+        closing_say="Press I applied each time. Next, watch Interview prep."),
     "jobwatch-06-interview-prep": Video(
         "jobwatch-06-interview-prep", "Interview prep: a sheet, your own stories, and practice.",
         [("desk", "Prep sheet"), ("stories", "Your stories")],
@@ -194,8 +201,7 @@ TUTORIALS: dict[str, Video] = {
                start="applied", name="practised")],
         demo="more", problem_cues=("A prep sheet", "your own stories"), problem_mood="🎉",
         closing=("Before your next interview, open Details and press Practice.", "Next: Comps and contacts"),
-        closing_say="Before your next interview, open Details, and press Practice. "
-                    "Next, watch Comps and contacts."),
+        closing_say="Try Practice before your next interview. Next, watch Comps and contacts."),
     "jobwatch-07-comps-and-contacts": Video(
         "jobwatch-07-comps-and-contacts", "Comps and contacts: compare options, and ask the right person.",
         [("balance", "Offers"), ("people", "Contacts")],
@@ -212,5 +218,5 @@ TUTORIALS: dict[str, Video] = {
                settings_people, start="settings/people", name="people")],
         demo="more", problem_cues=("compare offers", "who can help"), problem_mood="🌈",
         closing=("That is the tour. Open jobwatch, and press Let's start.", "Or start again: Getting started"),
-        closing_say="That is the tour. Start at the first video, or open jobwatch and press Let's start."),
+        closing_say="That is the tour. Press Let's start in jobwatch."),
 }
