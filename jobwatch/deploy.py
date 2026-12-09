@@ -12,6 +12,9 @@ detached at a commit, with its own virtualenv), and only `jobwatch deploy` moves
   Then only the page's launchd job is restarted, the page is waited for, and what changed is printed ("3 changes:
   ..."). The scheduled jobs (alerts, notify-closed, backup) run the prod checkout's Python, so they pick the new code
   up on their next run.
+- Only commits that change what prod or the extension runs are updates (`used`): ones to tests, scripts, docs and the
+  like are not listed, and while there are no others nothing is offered, moved or restarted. They come along with the
+  next update.
 - `--dry-run` lists what would deploy, `--status` how far prod is behind, `--rollback` goes back to the commit deployed
   before (the last KEPT deploys are kept in a small JSON file, history_path()).
 - `--if-idle` (the daily job at DEPLOY_HOUR) skips when the page was used in the last IDLE_MINUTES: the prod page
@@ -108,6 +111,34 @@ def git(tree: Path, *args: str, check: bool = True) -> str:
     return r.stdout.strip()
 
 
+# ---- which commits are updates: those that change what prod or the extension runs
+
+# What nothing running uses. Only what is listed here is skipped: a path that isn't (a new folder too) counts.
+UNUSED_DIRS = (".claude-plugin/", ".githooks/", ".github/", "chrome-extension/tools/", "desktop/", "docs/", "evals/",
+               "examples/", "plugin/", "plugin-skill/", "scripts/", "site/", "tests/")
+UNUSED_FILES = (".gitignore", "CHANGELOG.md", "LICENSE", "README.md", "glama.json", "server.json",
+                "chrome-extension/API.md", "chrome-extension/CHROMEWEBSTORE.md", "chrome-extension/PRIVACY.md",
+                "chrome-extension/README.md")
+
+
+def used(path: str) -> bool:
+    return not (path.startswith(UNUSED_DIRS) or path in UNUSED_FILES)
+
+
+def commits(tree: Path, base: str, target: str) -> list[tuple[str, str, bool]]:
+    """(id, title, whether it is an update) of each commit `target` has that `base` hasn't, newest first. One whose
+    files can't be told counts. A move lists both its paths; a merge, what it brought to its first parent."""
+    log = git(tree, "-c", "core.quotePath=false", "log", "--format=%x01%H%x09%s", "--name-only", "--no-renames",
+              "--diff-merges=first-parent", f"{base}..{target}")
+    out = []
+    for block in log.split("\x01")[1:]:
+        first, *files = block.split("\n")
+        commit, title = first.split("\t", 1)
+        files = [f for f in files if f]
+        out.append((commit, title, not files or any(map(used, files))))
+    return out
+
+
 def short(title: str, most: int = TITLE_MAX) -> str:
     return title if len(title) <= most else title[:most - 1].rstrip() + "…"
 
@@ -168,10 +199,11 @@ class Status:
     title: str
     target: str            # what was asked for (origin/main, a tag)
     target_commit: str
-    behind: list[str] = field(default_factory=list)   # the titles prod lacks, newest first
+    behind: list[str] = field(default_factory=list)   # the titles of the updates prod lacks, newest first
     ahead: int = 0          # commits prod has that the target hasn't: deploy only fast-forwards
     dirty: list[str] = field(default_factory=list)    # files changed in the prod checkout
     fetch_error: str = ""
+    unused: int = 0         # newer commits that change nothing prod or the extension runs: not updates
 
     def line(self) -> str:
         if self.dirty:
@@ -182,7 +214,8 @@ class Status:
                     f"so it leaves prod as it is (`jobwatch deploy <commit>` with a commit after both)")
         head = f"prod is at {self.commit[:7]} ({short(self.title, 70)})"
         if not self.behind:
-            return f"{head}: up to date with {self.target}"
+            skipped = f" ({plural(self.unused, 'newer commit')}, nothing prod runs)" if self.unused else ""
+            return f"{head}: up to date with {self.target}{skipped}"
         return f"{head}, {plural(len(self.behind), 'commit')} behind {self.target}:\n" + changes_text(self.behind)
 
 
@@ -205,11 +238,12 @@ def status(tree: Path, target: str = REF, fetch: bool = True) -> Status:
     target_commit = git(tree, "rev-parse", "--verify", "--quiet", f"{target}^{{commit}}", check=False)
     if not target_commit:
         raise DeployError(f"{target} isn't a commit, tag or branch here")
-    behind = [t for t in git(tree, "log", "--format=%s", f"{commit}..{target_commit}").splitlines() if t]
+    newer = commits(tree, commit, target_commit)
+    behind = [title for _, title, update in newer if update]
     ahead = int(git(tree, "rev-list", "--count", f"{target_commit}..{commit}") or 0)
     dirty = [line[3:] for line in git(tree, "status", "--porcelain", "--untracked-files=no").splitlines() if line]
     return Status(tree, commit, git(tree, "log", "-1", "--format=%s", commit), target, target_commit, behind, ahead,
-                  dirty, fetch_error)
+                  dirty, fetch_error, len(newer) - len(behind))
 
 
 # ---- the history of deploys, for rollback
@@ -495,7 +529,7 @@ def choose(tree: Path, st: Status, untested: bool,
     if untested:
         if checks.pick and checks.pick.commit == newest:
             return newest, f"CI passed on {newest[:7]}", "", checks
-        first = next((c for c in checks.changes if c.commit == newest), None)
+        first = checks.head
         what = (f"CI status unknown: {checks.reason}" if checks.mode == "unknown" or not first
                 else f"{newest[:7]}: {first.words(usual=checks.usual)}")
         warning = f"WARNING: deploying without passed tests, as asked ({what})"
@@ -523,14 +557,14 @@ def deploy(tree: Path, target: str = REF, *, history: Path, dry_run: bool = Fals
         return Result(False, f"Nothing to deploy: {st.line()}", commit=st.commit, previous=st.commit)
     commit, said_ci, warning, checks = choose(tree, st, untested, check or ci_checks)
     if not commit:
-        newest = next((c for c in checks.changes if c.commit == st.target_commit), None)
+        newest = checks.changes[0] if checks.changes else None
         why = ("CI status can't be read" if checks.mode == "unknown" else
                "no newer version has passed its tests" if target == REF else f"{target} hasn't passed its tests")
         again = "jobwatch deploy --untested" + ("" if target == REF else f" {target}")
         return Result(False, f"Held back: {why}, so prod stays at {st.commit[:7]}. To deploy it all the same: {again}",
                       st.behind, commit=st.commit, previous=st.commit, ci=said_ci, held=True,
                       failed=bool(newest and newest.state == cichecks.FAILED))
-    changes = [t for t in git(tree, "log", "--format=%s", f"{st.commit}..{commit}").splitlines() if t]
+    changes = [title for _, title, update in commits(tree, st.commit, commit) if update]
     n = len(changes)
     if dry_run:
         return Result(False, f"Would deploy {plural(n, 'change')} to prod ({st.commit[:7]} to "

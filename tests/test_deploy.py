@@ -149,6 +149,20 @@ def test_dry_run_lists_and_changes_nothing(repos, tmp_path):
     assert deploy.deploy(prod, history=tmp_path / "d.json", steps=compile_only).line.startswith("Nothing to deploy")
 
 
+def test_commits_that_change_nothing_prod_runs_are_not_updates(repos, tmp_path):
+    main, prod, first = repos
+    land(main, "Rebuild the tour video", {"scripts/videos/build.py": "1", "tests/test_videos.py": "1"})
+    land(main, "Docs and the changelog", {"docs/guide/a.md": "1", "CHANGELOG.md": "1"})
+    restarts = []
+    r = deploy.deploy(prod, history=tmp_path / "d.json", restart=lambda: restarts.append(1))
+    assert not r.deployed and r.line.startswith("Nothing to deploy") and head(prod) == first and not restarts
+    assert deploy.status(prod).behind == []
+    land(main, "Fill with one press", {"chrome-extension/page.js": "1"})
+    new = land(main, "Film it", {"scripts/videos/build.py": "2"})
+    r = deploy.deploy(prod, history=tmp_path / "d.json", steps=compile_only, python=Path(sys.executable))
+    assert r.changes == ["Fill with one press"] and head(prod) == new  # the rest come along, unlisted
+
+
 def test_a_tag_can_be_deployed_instead_of_origin_main(repos, tmp_path):
     main, prod, _ = repos
     tagged = land(main, "Release 1.1", {"a.txt": "1"})

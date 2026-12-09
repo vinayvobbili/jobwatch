@@ -53,7 +53,7 @@ def gh(tmp_path, monkeypatch):
 def three(repos):
     """origin/main three commits ahead of prod, in a repository whose CI runs on each push."""
     main, prod, first = repos
-    a = land(main, "Add the Globex board", {".github/workflows/ci.yml": CI_YML})
+    a = land(main, "Add the Globex board", {".github/workflows/ci.yml": CI_YML, "a.txt": "1"})
     b = land(main, "Show pay on the card", {"b.txt": "2"})
     c = land(main, "Calmer spinners", {"c.txt": "3"})
     return main, prod, first, a, b, c
@@ -104,8 +104,8 @@ def test_unreadable_results_are_said_and_held_the_same_way(three, gh, tmp_path, 
                          ids=["no workflows", "tags only"])
 def test_a_checkout_with_no_ci_on_push_deploys_the_newest_without_gh(repos, tmp_path, monkeypatch, workflow):
     main, prod, _ = repos
-    new = land(main, "Add the Globex board", {".github/workflows/release.yml": workflow} if workflow
-               else {"a.txt": "1"})
+    new = land(main, "Add the Globex board", {"a.txt": "1"} | (
+        {".github/workflows/release.yml": workflow} if workflow else {}))
     monkeypatch.setattr(cichecks, "find_gh", lambda: pytest.fail("asked for gh with nothing to read"))
     r = go(prod, tmp_path)
     assert r.deployed and head(prod) == new and "only the safety gate" in r.ci and not r.untested
@@ -151,7 +151,7 @@ def test_the_repository_gh_is_asked_about_is_origins(url, repo):
 
 
 def test_the_daily_job_holds_back_quietly_and_a_person_is_told(prod_env, gh, capsys):
-    c = land(prod_env.main, "Add the Globex board", {".github/workflows/ci.yml": CI_YML})
+    c = land(prod_env.main, "Add the Globex board", {".github/workflows/ci.yml": CI_YML, "a.txt": "1"})
     gh(a_run(c, conclusion="failure"))
     run("-c", str(prod_env.watchlist), "deploy", "--if-idle")  # no error: it tries again tomorrow
     assert capsys.readouterr().out.startswith("Held back: no newer version has passed its tests")

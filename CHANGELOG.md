@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: **`jobwatch ats KEY --add A --add B` adds every term** (only the last was saved, without a word). The same
+  for `--remove`, `--ignore`, `--gap` and `--undo`; a second `--confirm` is refused, as each needs its own `--said`.
+- Fixed (prod page): **commits that change nothing you run (tests, scripts, docs, CI) are no longer offered as
+  updates**, and the daily deploy doesn't restart the page for them.
 - Changed: **a job whose location is only "Remote" and whose pay is only in another currency counts as abroad** and
   is hidden by your place filter ("pay is in INR, so it looks outside the US"). It stays when it names your country,
   states pay in your currency too, or states no pay.

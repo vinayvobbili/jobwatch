@@ -81,6 +81,10 @@ jobwatch deploy --untested   # ... or to the newest one, tested or not
 jobwatch deploy --rollback   # back to the commit deployed before
 ```
 
+Only commits that change what the page, the command or the browser extension runs count as updates. Commits to tests,
+scripts, docs, the site, CI and the like are not listed: while there is nothing else, the page offers nothing and a
+deploy (the daily one too) neither moves nor restarts prod. They come along with the next update.
+
 A deploy:
 
 1. fetches origin, and refuses (changing nothing) when prod's checkout has changes of its own or commits origin/main

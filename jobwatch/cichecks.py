@@ -89,6 +89,7 @@ class Checks:
     usual: float | None = None                           # seconds a passing test run usually takes
     covered: int = 0                                     # how many of `changes` the newest passed commit brings
     pick: Change | None = None                           # the newest commit that passed (a fast-forward from prod)
+    head: Change | None = None                           # the target's own commit, whether it is an update or not
 
     def newer(self) -> list[Change]:
         """The changes newer than the newest passed commit (all of them when none passed)."""
@@ -237,15 +238,21 @@ def usual_seconds(runs: Sequence[dict], test: str) -> float | None:
 
 def checks(tree: Path, base: str, target: str, only_target: bool = False, gh: str | None = None) -> Checks:
     """The test state of what `base` (prod's commit) lacks up to `target`, newest first, and the newest of those that
-    passed. `only_target` (a tag or commit asked for by name): only that commit may be picked. Never raises."""
-    from .deploy import DeployError, git
+    passed. `only_target` (a tag or commit asked for by name): only that commit may be picked. Never raises.
 
+    Only the updates (deploy.commits) are listed and counted. A commit that isn't one can still be the pick, when it
+    brings an update with it: GitHub tests the head of a push."""
+    from .deploy import DeployError, commits, git
+
+    changes: list[Change] = []
     try:
-        log = git(tree, "log", "--format=%H%x09%s", f"{base}..{target}")
-        changes = [Change(*line.split("\t", 1)) for line in log.splitlines() if "\t" in line]
+        found = commits(tree, base, target)
+        every = [Change(commit, title) for commit, title, _ in found]
+        updates = {commit for commit, _, update in found if update}
+        changes = [c for c in every if c.commit in updates]
         if not changes:
             return Checks("none", reason="nothing to test")
-        pushed, test = workflows(tree, changes[0].commit)
+        pushed, test = workflows(tree, every[0].commit)
         if not pushed:
             pushed, test = workflows(tree, base)  # a change that removes the workflows doesn't remove the question
         if not pushed:
@@ -253,15 +260,24 @@ def checks(tree: Path, base: str, target: str, only_target: bool = False, gh: st
         gh = gh or find_gh()
         if not gh:
             raise Unreadable("gh (the GitHub CLI) isn't installed: install it and run `gh auth login`")
-        runs = read_runs(tree, gh, changes[0].commit if only_target else "")
+        runs = read_runs(tree, gh, every[0].commit if only_target else "")
     except Unreadable as e:
         return Checks("unknown", changes, reason=str(e))
     except (DeployError, OSError) as e:
         return Checks("unknown", [], reason=str(e))
-    for change in changes:
+    carried = None  # the run of a newer non-update, pushed on top of an update that got no run of its own
+    for change in every:
         judge(change, [r for r in runs if r.get("headSha") == change.commit], test)
-    out = Checks("ci", changes, usual=usual_seconds(runs, test))
-    for change in changes[:1] if only_target else changes:
+        if change.commit not in updates:
+            if change.state != UNTESTED:
+                carried = carried or change
+            continue
+        if change.state == UNTESTED and carried and carried.state in (TESTING, FAILED):
+            change.state, change.since = carried.state, carried.since
+            change.seconds, change.workflows = carried.seconds, carried.workflows
+        carried = None
+    out = Checks("ci", changes, usual=usual_seconds(runs, test), head=every[0])
+    for change in every[:1] if only_target else every:
         if change.state != PASSED:
             continue
         try:  # a commit on a merged branch may not contain prod's: deploy only fast-forwards
@@ -271,6 +287,8 @@ def checks(tree: Path, base: str, target: str, only_target: bool = False, gh: st
             continue
         # newest first, and the covered ones last: newer() is the rest
         rest = [c for c in changes if c.commit not in brought]
+        if len(rest) == len(changes):
+            continue  # it brings no update: nothing to deploy up to it
         out.changes = rest + [c for c in changes if c.commit in brought]
         out.pick, out.covered = change, len(changes) - len(rest)
         break
