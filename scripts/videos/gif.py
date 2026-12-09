@@ -38,7 +38,7 @@ END_SECONDS = 2.5
 
 CAPTIONS = {
     "today": "New roles at the companies you watch, <b>ranked by fit</b>",
-    "open": "On the company's own form, <b>one button</b> reads it",
+    "open": "On the company's own form, <b>one press</b> fills it",
     "fill": "Your sure answers <b>go straight in</b>",
     "suggest": "Suggestions are written on the form, tagged <b>check</b>",
     "essay": "Essays drafted from <b>your resume and stories</b>",
@@ -96,12 +96,9 @@ def apply(both, demo, cap) -> None:
     panel = both.panel_side()
     panel.page.locator("#lead-go").wait_for(timeout=20000)
     cap("open")
-    panel.hold(0.6)
-    panel.click("#lead-go", after=0.2)
-    panel.page.locator("#fill").wait_for(timeout=20000)
-    panel.hold(0.4)
+    panel.hold(1.4)
     cap("fill")
-    extension.press_fill(demo, both, panel)
+    extension.one_press(demo, both, panel)
     cap("suggest")
     form = both.page_side()
     form.scroll_to("label[for=sal]", margin=24)

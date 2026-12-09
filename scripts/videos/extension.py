@@ -64,14 +64,12 @@ def wait_for_tags(demo, rec, count: int, seconds: float = 30) -> list:
     raise AssertionError(f"only {len(tags(demo, rec))} of {count} suggestions reached the form")
 
 
-def press_fill(demo, both, panel, at: float = 0.0) -> None:
-    """Press Fill N answers (no sooner than `at` seconds), once every suggestion is on the form and the panel has
-    stopped redrawing (a click while it redraws is lost); fails the scene when the answers did not go in."""
+def one_press(demo, both, panel) -> None:
+    """Press Fill this application, which reads the form and puts the sure answers in, and hold until every suggestion
+    is on the form too; fails the scene when the answers did not go in."""
+    panel.click("#lead-go", after=0.8)
+    panel.page.get_by_text(re.compile(r"\d+ filled")).first.wait_for(timeout=20000)
     wait_for_tags(demo, both.form, 4)
-    panel.page.get_by_text("Suggesting answers").wait_for(state="hidden", timeout=20000)
-    both.hold_until(at)
-    panel.click("#fill", after=0.8)
-    panel.page.get_by_text(re.compile(r"\d+ filled")).first.wait_for(timeout=10000)
 
 
 def hover_essay_tag(demo, rec) -> None:

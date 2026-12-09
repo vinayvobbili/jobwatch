@@ -6,7 +6,7 @@ exception, in the getting-started video). Scenes run on the made-up demo (script
 from __future__ import annotations
 
 from common import Scene, Video, cue_times
-from extension import dock, hover_essay_tag, list_url, press_fill
+from extension import dock, hover_essay_tag, list_url, one_press
 
 ABOUT = "Senior software engineer. I want to build LLM products again, and I'd rather join a smaller company."
 
@@ -318,18 +318,19 @@ def onboard_ai(rec, demo):
 
 # -- the extension -----------------------------------------------------------
 
-APPLY_SAY = ("On the company's own form, the extension starts with one button: Fill this application. "
-             "Press Fill, and your sure answers go in. "
+APPLY_SAY = ("On the company's own form, the extension needs one press: Fill this application. "
+             "Your sure answers go straight in. "
              "The rest it suggests, writes onto the form, and tags to check. "
              "Essays are drafted from your resume and stories. "
              "The side panel says what to do next, and your pay figure waits for your click. "
              "You press Submit. jobwatch never does.")
-APPLY_CUES = ("Press Fill", "The rest", "Essays", "The side panel", "your pay figure", "You press Submit")
+APPLY_CUES = ("The rest", "Essays", "The side panel", "your pay figure", "You press Submit")
 
 
 def ext_apply(both, demo):
-    """The application with the side panel beside it: one button in the spotlight, Fill N answers, the suggestions
-    tagged "check", the drafted essay, "Next:", the answer that waits for a click, and the person's own Submit."""
+    """The application with the side panel beside it: one button in the spotlight, one press that fills, the
+    suggestions tagged "check", the drafted essay, "Next:", the answer that waits for a click, and the person's own
+    Submit."""
     import suggest_video as film  # chrome-extension/tools: the spotlight on the panel's one button
 
     at = dict(zip(APPLY_CUES, cue_times(APPLY_SAY, APPLY_CUES), strict=True))
@@ -340,9 +341,7 @@ def ext_apply(both, demo):
     panel.hold(3.4)
     panel.page.evaluate(film.SPOTLIGHT, "")
     panel.hold(0.4)
-    panel.click("#lead-go", after=0.3)
-    panel.page.locator("#fill").wait_for(timeout=20000)
-    press_fill(demo, both, panel, at["Press Fill"])
+    one_press(demo, both, panel)
 
     form = both.page_side()
     both.hold_until(at["The rest"])
