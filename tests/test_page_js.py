@@ -50,7 +50,8 @@ def test_best_fit_puts_a_skip_verdict_last_and_keeps_the_order(tmp_path):
     js = tmp_path / "skiplast.js"
     js.write_text(page_function("skipLast") + """
 const job = (id, call) => ({ id, verdict: { call } });
-console.log(JSON.stringify(skipLast([job("a", "skip"), job("b", "queue"), job("c", "skip"), job("d", "stretch")]).map(j => j.id)));
+const jobs = [job("a", "skip"), job("b", "queue"), job("c", "skip"), job("d", "stretch")];
+console.log(JSON.stringify(skipLast(jobs).map(j => j.id)));
 """, encoding="utf-8")
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
