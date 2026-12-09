@@ -20792,9 +20792,16 @@ function deployBadge(c, t, info) {
 const changesWord = n => `${n} change${n === 1 ? "" : "s"}`;
 const newUpdates = n => `${n} new update${n === 1 ? "" : "s"}`;
 // The pill only says what is there and opens the window; the action is inside it, after the release notes.
+// How many of the updates ready to install change what the page shows (`page`): only those raise the pill. The others
+// come with the daily deploy, or with the next one that does.
+function pageUpdates(d) {
+  const t = deployState(d);
+  if (!d.page || !t.ready) return t.ready;
+  return t.mode === "ci" ? t.changes.filter(c => !c.newer && d.page.includes(c.commit)).length : d.page.length;
+}
 function drawDeployChip() {
   let chip = document.getElementById("deployChip");
-  const n = deployInfo ? deployState(deployInfo).ready : 0;
+  const n = deployInfo ? pageUpdates(deployInfo) : 0;
   if (!n) { if (chip) chip.remove(); return; }
   if (!chip) {
     const what = h("button", { class: "deploy-what", type: "button", title: "See what's new", "aria-haspopup": "dialog",

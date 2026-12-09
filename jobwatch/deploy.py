@@ -125,9 +125,20 @@ def used(path: str) -> bool:
     return not (path.startswith(UNUSED_DIRS) or path in UNUSED_FILES)
 
 
-def commits(tree: Path, base: str, target: str) -> list[tuple[str, str, bool]]:
-    """(id, title, whether it is an update) of each commit `target` has that `base` hasn't, newest first. One whose
-    files can't be told counts. A move lists both its paths; a merge, what it brought to its first parent."""
+# What of the package the page doesn't show: the command line, MCP, the boards' fetching, scheduled jobs and the
+# deploy's own plumbing. The header's pill is raised only for the rest (`on_page`); these still deploy, daily.
+OFF_PAGE_FILES = tuple(f"jobwatch/{m}.py" for m in (
+    "alerts_job", "cichecks", "cli", "deploy", "devmode", "mcp_server", "mergecheck", "service", "sources", "tls"))
+
+
+def on_page(path: str) -> bool:
+    return path.startswith("jobwatch/") and not path.startswith("jobwatch/data/") and path not in OFF_PAGE_FILES
+
+
+def commits(tree: Path, base: str, target: str, counts: Callable[[str], bool] = used) -> list[tuple[str, str, bool]]:
+    """(id, title, whether it is an update: `counts` one of its files) of each commit `target` has that `base` hasn't,
+    newest first. One whose files can't be told counts. A move lists both its paths; a merge, what it brought to its
+    first parent."""
     log = git(tree, "-c", "core.quotePath=false", "log", "--format=%x01%H%x09%s", "--name-only", "--no-renames",
               "--diff-merges=first-parent", f"{base}..{target}")
     out = []
@@ -135,7 +146,7 @@ def commits(tree: Path, base: str, target: str) -> list[tuple[str, str, bool]]:
         first, *files = block.split("\n")
         commit, title = first.split("\t", 1)
         files = [f for f in files if f]
-        out.append((commit, title, not files or any(map(used, files))))
+        out.append((commit, title, not files or any(map(counts, files))))
     return out
 
 
@@ -204,6 +215,7 @@ class Status:
     dirty: list[str] = field(default_factory=list)    # files changed in the prod checkout
     fetch_error: str = ""
     unused: int = 0         # newer commits that change nothing prod or the extension runs: not updates
+    page: list[str] | None = None  # the short ids of those that change what the page shows (None: not told apart)
 
     def line(self) -> str:
         if self.dirty:
@@ -242,8 +254,9 @@ def status(tree: Path, target: str = REF, fetch: bool = True) -> Status:
     behind = [title for _, title, update in newer if update]
     ahead = int(git(tree, "rev-list", "--count", f"{target_commit}..{commit}") or 0)
     dirty = [line[3:] for line in git(tree, "status", "--porcelain", "--untracked-files=no").splitlines() if line]
+    page = [c[:7] for c, _, shows in commits(tree, commit, target_commit, on_page) if shows]
     return Status(tree, commit, git(tree, "log", "-1", "--format=%s", commit), target, target_commit, behind, ahead,
-                  dirty, fetch_error, len(newer) - len(behind))
+                  dirty, fetch_error, len(newer) - len(behind), page)
 
 
 # ---- the history of deploys, for rollback

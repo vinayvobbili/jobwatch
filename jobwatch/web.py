@@ -3563,7 +3563,7 @@ class App:
                 st = deploy.status(tree, fetch=False)
                 seen = {"behind": 0 if st.ahead or st.dirty else len(st.behind), "changes": st.behind[:50],
                         "commit": st.commit[:7], "title": deploy.short(st.title, 80),
-                        "range": (st.commit, st.target_commit)}
+                        "page": st.page, "range": (st.commit, st.target_commit)}
             except deploy.DeployError as e:
                 seen = {"error": str(e)}
             self._deploy_seen = (now, seen)

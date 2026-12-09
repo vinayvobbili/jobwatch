@@ -163,6 +163,15 @@ def test_commits_that_change_nothing_prod_runs_are_not_updates(repos, tmp_path):
     assert r.changes == ["Fill with one press"] and head(prod) == new  # the rest come along, unlisted
 
 
+def test_only_commits_the_page_shows_are_told_apart_for_its_pill(repos):
+    main, prod, _ = repos
+    land(main, "Read another board", {"jobwatch/sources.py": "1"})
+    land(main, "A command", {"jobwatch/cli.py": "1", "tests/test_cli.py": "1"})
+    card = land(main, "Calmer cards", {"jobwatch/static/index.html": "1"})
+    st = deploy.status(prod)
+    assert len(st.behind) == 3 and st.page == [card[:7]]  # all three deploy; one raises the pill
+
+
 def test_a_tag_can_be_deployed_instead_of_origin_main(repos, tmp_path):
     main, prod, _ = repos
     tagged = land(main, "Release 1.1", {"a.txt": "1"})
