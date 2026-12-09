@@ -15,7 +15,8 @@
 - Docs: the MCP guide's `claude mcp add` uses the same watchlist as the page (it pointed at `~/jobwatch.yaml`, an
   empty one for anyone set up on the page). The README says exactly what is read from LinkedIn and Indeed, and
   what extension 0.15.1 adds to forms.
-
+- Fixed: **`jobwatch doctor` no longer blames a local model server nothing uses**: a fresh install on Claude, with
+  no errors, was told the server was down and to run `launchctl kickstart`.
 - Fixed (browser extension): **Paylocity's address State dropdown is filled** ("No matching option" before), and
   **Workday's Country Phone Code gets a row** showing the code already chosen.
 - Fixed: **with no model running, the panel says so once, in plain words**, and each row only points to that note.

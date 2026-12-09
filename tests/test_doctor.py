@@ -184,6 +184,14 @@ def test_a_server_that_is_down_comes_before_every_other_cause(cfg, store, log):
     assert "NOT reachable" in "\n".join(doctor.render(rep, NOW))
 
 
+def test_a_model_server_nothing_uses_is_no_cause():
+    """A fresh install on Claude, with no errors, was told its local model server was down and to run launchctl."""
+    scoring = {"steps": [{"step": "claude:claude-sonnet-5-5", "paused": ""}], "credit": [], "chat": "claude"}
+    down = {"reachable": False, "cold": False, "first_s": None}
+    assert doctor.likely_cause([], [], down, scoring) == ""
+    assert "not answering" in doctor.likely_cause([], [], down, {**scoring, "chat": "local"})
+
+
 def test_no_cause_without_a_match(cfg, store, tmp_path):
     quiet = tmp_path / "quiet.log"
     quiet.write_text("2026-12-02T09:10:01 jobwatch ui: ext /ext/draft backend=local ms=900 outcome=ok\n")
