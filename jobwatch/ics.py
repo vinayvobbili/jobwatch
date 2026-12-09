@@ -203,8 +203,13 @@ def _iso_meeting(text: str, label: str, round_label: str | None, length: int | N
 
 def names_meeting(next_step: str | None, round_id: str | None = None) -> bool:
     """Whether a next step is about an interview or call at all, with a time or not. An application with a
-    round (rounds.py) always is; the words are read only when it has none."""
-    return bool(rounds.kind(round_id) or _MEETING.search(next_step or ""))
+    round (rounds.py) always is; the words are read only when it has none, and a step that is a chase ("Check in
+    with Pat", "Follow up ...") isn't one, whatever it mentions in passing."""
+    step = next_step or ""
+    return bool(rounds.kind(round_id) or (not _CHASE.match(step) and _MEETING.search(step)))
+
+
+_CHASE = re.compile(r"\s*(?:check(?:ing)?[ -]in\s+with|follow(?:ing)?[ -]?up)\b", re.I)
 
 
 def meeting(next_step: str | None, today: date, round_id: str | None = None,

@@ -45,6 +45,16 @@ def test_interviews_today_first_then_the_next_two_weeks_then_the_unscheduled():
     assert unset["scheduled"] is False and unset["follow_only"] is True and d["follow_only"] is False
 
 
+def test_a_chase_that_mentions_an_interview_is_not_one_unless_a_round_says_so():
+    chase = "Check in with Pat (one more candidate was still to interview)"
+    rows = [(job("Initech", "Chase", "1"), rec(next_step=chase, follow_up="2026-10-16")),
+            (job("Globex", "Chase too", "2"), rec(next_step="Follow up on the panel", follow_up="2026-10-16")),
+            (job("Acme", "Booking", "3"), rec(next_step="Waiting for the availability request for the coding interview",
+                                              follow_up="2026-10-14")),
+            (job("Hooli", "Said", "4"), {**rec(next_step=chase, follow_up="2026-10-15"), "round": "panel"})]
+    assert [i.job.title for i in interviews.upcoming(rows, today=TODAY)] == ["Booking", "Said"]
+
+
 def test_a_next_step_with_two_meetings_is_listed_twice():
     step = "Pat sync Wed 10/14 9:30 AM ET (prep, comp and timing); final round Sun 10/25 5:00 PM ET"
     rows = [(job("Acme", "Two", "1"), rec(next_step=step, follow_up="2026-10-14")),
