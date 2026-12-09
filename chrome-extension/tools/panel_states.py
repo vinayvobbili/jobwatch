@@ -129,6 +129,28 @@ def drafting_done(panel) -> bool:
                           " && !document.querySelector('.drafting, #suggest-progress')")
 
 
+def imported(out_dir: Path, headless: bool = True) -> list[Path]:
+    """The panel after Read the jobs on this list (the demo Ladders list), in both themes."""
+    from playwright.sync_api import sync_playwright
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    with sync_playwright() as pw, harness.demo_stack(pw, headless) as stack:
+        stack.server.features = ["posting", "reply", "import-list", "list-ladders"]
+        url = stack.url("www.theladders.com", "/recommended")
+        stack.context.new_page().goto(url)
+        panel = harness.side_panel(stack, url)
+        panel.set_viewport_size({"width": NARROW, "height": HEIGHT})
+        panel.click("#lead-go")
+        panel.wait_for_selector(".row .badge", state="attached", timeout=60000)
+        for theme in THEMES:
+            panel.emulate_media(color_scheme=theme)
+            panel.wait_for_timeout(700)
+            written.append(out_dir / f"panel-imported-{theme}-narrow.png")
+            panel.screenshot(path=str(written[-1]))
+    return written
+
+
 def suggestions(out_dir: Path, headless: bool = True, playwright=None, extension: Path | None = None,
                 tag: str = "after", text_size: str = "default") -> list[Path]:
     """The review of a made-up form with suggested answers turned on: the panel (light and dark) and the form, full
@@ -226,8 +248,9 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True, help="output directory")
     parser.add_argument("--headed", action="store_true", help="show the browser while capturing")
-    parser.add_argument("--only", choices=["suggested", "next-step"],
-                        help="only this state: the review with suggested answers, or a form step's next step")
+    parser.add_argument("--only", choices=["suggested", "next-step", "imported"],
+                        help="only this state: the review with suggested answers, a form step's next step, or a job "
+                             "list just imported")
     parser.add_argument("--extension", type=Path, help="with --only: another copy of the extension (an older checkout)")
     parser.add_argument("--tag", default="after", help="with --only: the files' name prefix (before, after)")
     parser.add_argument("--text-size", default="default", choices=["default", "large", "larger"],
@@ -238,6 +261,8 @@ def main(argv=None) -> int:
                             text_size=args.text_size)
     elif args.only == "next-step":
         paths = next_step(args.out, not args.headed, extension=args.extension)
+    elif args.only == "imported":
+        paths = imported(args.out, not args.headed)
     else:
         paths = capture(args.out, headless=not args.headed)
     for path in paths:

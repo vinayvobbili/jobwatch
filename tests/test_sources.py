@@ -75,6 +75,7 @@ def test_detect(url, expected):
 def test_board_names():
     assert sources.board_names("Scale AI") == ["scaleai", "scale-ai", "scale"]
     assert sources.board_names("Stripe") == ["stripe"]
+    assert "careers" not in sources.board_names("careers.initech.com")
 
 
 def test_probe_tries_every_source_and_reports_open_roles():

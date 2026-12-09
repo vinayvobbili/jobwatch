@@ -3888,7 +3888,11 @@ def board_names(company: str) -> list[str]:
     """Likely board names for a company name: "Scale AI" -> scaleai, scale-ai, scale."""
     words = re.findall(r"[a-z0-9]+", company.lower())
     names = ["".join(words), "-".join(words), words[0] if words else ""]
-    return [n for i, n in enumerate(names) if n and n not in names[:i]]
+    # a careers site's address given as the name: "careers" and "jobs" are other companies' boards
+    return [n for i, n in enumerate(names) if n and n not in names[:i] and n not in _HOST_WORDS]
+
+
+_HOST_WORDS = ("careers", "jobs", "www")
 
 
 # "Wiz" -> wizinc, "Clay" -> claylabs, "Mistral" -> mistral.ai, "Initech" -> initechsecurity
@@ -3903,7 +3907,7 @@ def board_variants(company: str) -> list[str]:
     if not words:
         return []
     base = board_names(company)
-    stems = dict.fromkeys((words[0], "".join(words)))
+    stems = [w for w in dict.fromkeys((words[0], "".join(words))) if w not in _HOST_WORDS]
     names = [*_BRANDS.get(words[0], []), *(f"{w}{x}" for w in stems for x in _SUFFIXES)]
     return [n for i, n in enumerate(names) if n not in base and n not in names[:i]]
 

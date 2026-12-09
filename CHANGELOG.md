@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed (browser extension): **the job list import's "Coverage 54%" now reads "jobwatch found 54% itself"**: it
+  leaves out jobs an earlier import added, which the line under it counts as already tracked.
+- Fixed: **`jobwatch find careers.initech.com` no longer offers other companies' boards named "careers"** (or
+  "jobs").
 - Fixed: **`jobwatch ats KEY --add A --add B` adds every term** (only the last was saved, without a word). The same
   for `--remove`, `--ignore`, `--gap` and `--undo`; a second `--confirm` is refused, as each needs its own `--said`.
 - Fixed (prod page): **commits that change nothing you run (tests, scripts, docs, CI) are no longer offered as
