@@ -117,6 +117,22 @@ def test_remote_in_a_wanted_state():
     assert reject_reason(job(locations=["Remote - Virginia"]), f) == "location"
 
 
+def test_a_bare_remote_job_paid_only_in_another_currency_is_abroad():
+    us = Filters(locations=["remote"])
+    rupees = dict(locations=["Remote"], salary_min=3_000_000, salary_max=4_000_000, currency="INR")
+    assert rejection(job(**rupees), us) == ("place", "pay is in INR, so it looks outside the US")
+    assert reject_reason(job(**rupees), Filters(locations=["remote"], remote_country="India")) is None
+    assert reject_reason(job(**rupees), Filters(locations=["remote"], remote_country="any")) is None
+    for kept in (dict(locations=["Remote - US"]), dict(country="US"), dict(title="Engineer (US)"),
+                 dict(description="Open to people in the United States."),
+                 dict(description="India: ₹30L - ₹40L\nElsewhere: $120,000 - $150,000"),
+                 dict(salary_min=None, salary_max=None, currency="")):
+        assert reject_reason(job(**{**rupees, **kept}), us) is None, kept
+    # A plain "$" may be a Canadian's own dollar
+    dollars = job(locations=["Remote"], salary_min=120_000, currency="USD")
+    assert reject_reason(dollars, Filters(locations=["remote"], remote_country="Canada")) is None
+
+
 def test_remote_anywhere():
     f = Filters(locations=["remote"], remote_country="any")
     assert reject_reason(job(locations=["Remote - Canada"]), f) is None

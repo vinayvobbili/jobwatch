@@ -119,13 +119,14 @@ def label(country: str) -> str:
                                         "netherlands", "philippines") else name
 
 
-def _members(country: str) -> set[str]:
+def members(country: str) -> set[str]:
+    """The countries a person's remote_country stands for: itself, or a region's."""
     return _MEMBERS.get(country, {country})
 
 
 def _covers(country: str) -> list[re.Pattern]:
     """The region words that take in the country (or, for a region, any country of it)."""
-    return [r for r, covers in _REGION_RES if covers is None or covers & _members(country)]
+    return [r for r, covers in _REGION_RES if covers is None or covers & members(country)]
 
 
 @cache
@@ -136,11 +137,11 @@ def where(place: str, country: str) -> str:
     if not text:
         return "unknown"
     named = [c for c in countries_in(place) if c not in REGIONS]
-    if set(named) & _members(country) or any(r.search(text) for r in _covers(country)):
+    if set(named) & members(country) or any(r.search(text) for r in _covers(country)):
         return "here"
-    if "united states" in _members(country) and in_us(place):
+    if "united states" in members(country) and in_us(place):
         return "here"
-    if "canada" in _members(country) and (_PROVINCE_NAMES.search(text) or _PROVINCE_CODES.search(place)):
+    if "canada" in members(country) and (_PROVINCE_NAMES.search(text) or _PROVINCE_CODES.search(place)):
         return "here"
     if (code := _CODE_OF.get(country)) and re.search(rf",\s*{code}\s*$", place.strip()):
         return "here"

@@ -552,6 +552,9 @@ is checked:
 - `remote` matches a place that says remote and is in `remote_country`, or says only "Remote". It also
   matches a posting whose own remote flag is set and that lists a US location. A multi-country remote
   (`Remote - Canada: Select locations; Canada; US`) matches when the US is one of the countries listed.
+- A posting whose location is only "Remote" and whose pay is stated only in another country's currency counts as
+  abroad: "pay is in INR, so it looks outside the US". It stays when it names your country, states pay in your
+  currency too, or states no pay. With a dollar of your own (CAD, AUD), a plain "$" is not taken as US dollars.
 - With `home_state` set, a remote role open only in some states is left out unless yours is one of them,
   and one open only in your state ("Remote - Colorado") counts as remote. The states come from the
   posting's places ("Remote - Texas", or a remote posting that lists only states) and its text ("Remote
@@ -569,8 +572,8 @@ run's "How do you want to work?" card):
   `Germany`, `DE`, `India`, `IN`, `EU`. A remote place then counts when it names that country ("Remote - Canada",
   "Toronto, ON" with the board's remote flag), a region it is in ("Remote - EMEA" for Germany, "Remote - APAC" for
   India, "Remote - North America" for Canada) or the whole world ("Remote - Worldwide"). "Remote - US" doesn't. A
-  bare "Remote" takes its country from the posting's other places, and when nothing says where, the job shows:
-  jobwatch never hides a job on a guess about its country. `nearby_offices` and remote-by-arrangement wording count
+  bare "Remote" takes its country from the posting's other places, and when nothing says where, the job shows,
+  unless its pay is only in another country's currency (see [How locations match](#how-locations-match)). `nearby_offices` and remote-by-arrangement wording count
   in your country, as they do in the US for a US watchlist. `home_state` is for US states only.
 - `min_salary` is then in your country's currency (CAD for Canada, EUR for Germany, INR for India), unless you set
   `currency`. A posting paid in another currency is converted at an approximate rate before it's compared: the

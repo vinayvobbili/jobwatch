@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: **a job whose location is only "Remote" and whose pay is only in another currency counts as abroad** and
+  is hidden by your place filter ("pay is in INR, so it looks outside the US"). It stays when it names your country,
+  states pay in your currency too, or states no pay.
 - Fixed: **pay posted in another currency is converted before it meets your target and floor.** A rupee posting
   (₹64.1L–₹96.2L) said "the posted pay goes up to $9615K, above your target"; it now says about $115K, and Top pay
   and Today's pay chips sort and filter by the converted figure. A currency with no rate gives no pay reason.
