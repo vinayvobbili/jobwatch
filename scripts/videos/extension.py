@@ -33,10 +33,12 @@ def helper(demo):
 
 def prepare_suggestions(demo) -> None:
     """The stand-in jobwatch's answers for the demo application (the on-form suggestions video's: a made-up person,
-    company and round figures), with suggestions turned on. Settings > Wait for my click is left as it comes."""
+    company and round figures), with suggestions turned on and the job's own tailored resume kept with it, which the
+    one press attaches. Settings > Wait for my click is left as it comes."""
     import suggest_video as film  # chrome-extension/tools, on the path since demo_running(extension=True)
 
     server = demo.stack.server
+    server.tailored, server.auto_draft = True, False  # tailored by the person: not an auto draft
     server.pay = {"value": film.PAY, "why": film.PAY_WHY, "panel": film.PAY_PANEL}
     server.draft_answer = film.ESSAY
     server.draft_rules = {"how many years": film.YEARS_DRAFT}
