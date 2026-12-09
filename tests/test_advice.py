@@ -428,6 +428,18 @@ def req(text, verdict_="met", kind="must_have", core=False):
     return {"id": text, "requirement": text, "kind": kind, "core": core, "verdict": verdict_, "evidence": []}
 
 
+@pytest.mark.parametrize("requirement, named", [
+    ("Deep, hands-on experience with Kubernetes", ["Kubernetes"]),
+    ("Experience designing and deploying production-grade AI systems", ["production-grade AI systems"]),
+    ("Deep understanding of distributed systems", ["distributed systems"]),
+    ("A hands-on, technical leader", ["technical leader"]),
+    ("Strong", []),
+])
+def test_a_requirement_is_never_named_as_a_broken_off_piece(requirement, named):
+    """The cards read "Resume shows Deep" and "Resume shows and deploying ...": a whole phrase, or no bullet."""
+    assert brief({**fit(96), "requirements": [req(requirement)]}).get("strengths", []) == named
+
+
 def test_a_strong_fit_says_what_it_rests_on_never_the_score_again(watchlist):
     """The card: Why "A strong fit (96/100)" beside a ring that said 96 already. The line names what the score found
     met (core requirements first, each cut to its subject), else the scorer's summary, else nothing at all."""

@@ -312,22 +312,29 @@ STRENGTH_WORDS = 6  # a requirement still longer than this once cut to its subje
 # Where a requirement's subject ends ("Python services, ideally on AWS"), and the words around a subject that say
 # nothing of it ("5+ years of experience building ...", "Strong proficiency in ...", "... experience").
 _STRENGTH_END = re.compile(r"[,;:(]|\s(?:such as|including|e\.g\.|ideally|preferably|or equivalent|or similar)\b", re.I)
-_STRENGTH_LEAD = re.compile(
-    r"^(?:\d+\s*\+?\s*(?:-\s*\d+\s*)?(?:years?|yrs?)\s+(?:of\s+)?|(?:a\s+)?(?:demonstrated|proven|strong|deep|solid|"
-    r"extensive|hands-on|excellent|practical|working|professional|industry)\s+|(?:experience|expertise|proficiency|"
-    r"knowledge|familiarity|background|fluency)\s+(?:with|in|of|using|on)?\s*|"
-    r"(?:building|designing|developing|working with|shipping|owning)\s+)", re.I)
+_STRENGTH_LEAD = re.compile(  # (a list of them goes whole: "Deep, hands-on ...", "designing and deploying ...")
+    r"^(?:\d+\s*\+?\s*(?:-\s*\d+\s*)?(?:years?|yrs?)\s+(?:of\s+)?|(?:(?:an?\s+)?(?:demonstrated|proven|strong|deep|solid|"
+    r"extensive|hands-on|excellent|practical|working|professional|industry)|building|designing|developing|deploying|"
+    r"operating|architecting|working with|shipping|owning)(?![\w-])(?:\s*(?:,|&|\band\b))*\s*|"
+    r"(?:experience|expertise|proficiency|understanding|knowledge|familiarity|background|fluency)\b\s*"
+    r"(?:(?:with|in|of|using|on)\b)?\s*)", re.I)
 _STRENGTH_TAIL = re.compile(r"\s+(?:experience|expertise|skills?|knowledge|background)\.?$", re.I)
+# A cut that begins or ends mid-phrase ("a technical leader who", "and the") names nothing: better no bullet than that
+_JOINING = r"(?:and|or|an?|the|to|of|with|in|on|for)"
+_STRENGTH_BROKEN = re.compile(rf"^{_JOINING}\b|\b{_JOINING}$", re.I)
 
 
 def _subject(requirement: str) -> str:
     """A requirement cut to what it asks for: "5+ years of experience building Python services, ideally on AWS" ->
-    "Python services". "" when that is still long, or names a degree (a credential, not what the work rests on)."""
-    text = _STRENGTH_END.split(requirement, maxsplit=1)[0].strip()
+    "Python services". "" when that is still long, broken off, or names a degree (a credential, not what the work
+    rests on)."""
+    text = requirement.strip()
     while (cut := _STRENGTH_LEAD.sub("", text, count=1).strip()) != text:
         text = cut
+    text = _STRENGTH_END.split(text, maxsplit=1)[0].strip()
     text = _STRENGTH_TAIL.sub("", text).strip(" .")
-    if not text or len(text.split()) > STRENGTH_WORDS or re.search(r"\bdegree\b|\bbachelor|\bmaster'?s\b", text, re.I):
+    if (not text or len(text.split()) > STRENGTH_WORDS or _STRENGTH_BROKEN.search(text)
+            or re.search(r"\bdegree\b|\bbachelor|\bmaster'?s\b", text, re.I)):
         return ""
     return text  # (as written: "Python services" isn't "python services")
 
