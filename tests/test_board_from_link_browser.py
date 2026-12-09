@@ -123,7 +123,7 @@ def test_a_link_with_no_board_says_so_in_the_box_and_stays(jobs, page, watchlist
 
 def test_a_job_added_from_a_board_link_offers_its_board_inline_in_one_click(jobs, page, watchlist, web):
     umbrella_board(web)
-    page.goto(page.url.split("#")[0] + "#queue")
+    page.goto(page.url.split("#")[0] + "#today")
     page.reload()
     page.get_by_role("button", name="Add a job").click()
     page.get_by_placeholder("https://…").fill(UMBRELLA_JOB)
@@ -139,7 +139,7 @@ def test_a_job_added_from_a_board_link_offers_its_board_inline_in_one_click(jobs
 
 
 def test_a_job_added_from_a_company_site_link_finds_the_board_from_that_link(jobs, page, watchlist, web):
-    page.goto(page.url.split("#")[0] + "#queue")
+    page.goto(page.url.split("#")[0] + "#today")
     page.reload()
     page.get_by_role("button", name="Add a job").click()
     page.get_by_placeholder("https://…").fill(OWN_SITE_JOB)

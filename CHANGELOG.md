@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: **"Add a job" lives on Today only.** The Queue's copy on the Cards / Table row is gone: a job found
+  elsewhere is added on Today first.
+
 - Fixed (browser extension): **a question you answer on the page leaves "Need you"** (Yes/No buttons too), and "Show
   the first question" goes when nothing needs you. A legal question left to you now says why there, such as that
   jobwatch doesn't know which country the job is in.
