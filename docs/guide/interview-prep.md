@@ -168,7 +168,9 @@ left out, never filled in. The key can also be a prep sheet you wrote yourself, 
 "Question" column and an "Answer" column gives one question a row, and so does every question heading
 (`<h3 class="q">`) with a "say" block under it (`<div class="say">`), its paragraphs read as one answer. Text in
 `class="muted"` (sources, asides) isn't spoken, nor is a paragraph with a `class="fill"` blank you haven't filled
-in, nor a follow-up line like `If they push: "…"`:
+in. Coaching notes are shown with the answer (on its last slide, and on the rehearse page) and never spoken: a
+follow-up line like `If they push: "…"`, an aside such as `Then stop and let them lead.` or `Keep in mind: …`, and
+an instruction written after a quoted answer's closing quote (`"…" Do not claim X.`):
 
 ```
 jobwatch prep ~/prep/acme-sheet.html --drill ~/prep/acme-drill.mp4 --no-pause

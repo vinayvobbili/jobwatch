@@ -336,7 +336,7 @@ def combine(cards: Sequence[drill.Card], found: Sequence[Overlap | None]) -> Clu
             reworded += [(card.question, mine, theirs) for mine, theirs in over.reworded]
     images = tuple(dict.fromkeys(img for c in cards for img in getattr(c, "images", ())))
     return Clubbed(cards[0].question, said, images, tuple(also), tuple(_pair(c) for c in cards), tuple(extras),
-                   tuple(reworded))
+                   tuple(reworded), note=" ".join(dict.fromkeys(c.note for c in cards if getattr(c, "note", ""))))
 
 
 def club(cards: Sequence[drill.Card], judge: Judge | None = None) -> list[drill.Card]:

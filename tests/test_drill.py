@@ -8,7 +8,7 @@ import types
 
 import pytest
 
-from jobwatch import cli, drill
+from jobwatch import cli, drill, rehearse
 from jobwatch.prep import Sheet
 from jobwatch.stories import Story
 
@@ -79,6 +79,24 @@ def test_page_cards_come_from_question_headings_and_their_say_blocks():
     # only question headings (class="q") ask
     _, both = drill.from_page(PAGE.replace("</body>", SPOKEN.split("<body>")[1].split("</body>")[0] + "</body>"))
     assert len(both) == 4  # the tables' cards first, then the spoken ones
+
+
+def test_coaching_notes_are_shown_and_never_spoken():
+    said = "We split one queue into one per region, so a slow region waits alone."
+    rows = {"Why?": f'"{said}" Then stop and let them lead.', "How?": f"{said} If he asks about cost, give a range.",
+            "When?": f'"{said}" Do not claim the idea.'}
+    page = ("<table><tr><th>Question</th><th>Answer</th></tr>"
+            + "".join(f"<tr><td>{q}</td><td>{a}</td></tr>" for q, a in rows.items()) + "</table>"
+            f'<h3 class="q">Where?</h3><div class="say"><p>"{said}"</p><p>Keep in mind she likes it short.</p></div>')
+    cards = drill.from_page(page)[1]
+    assert [c.answer for c in cards] == [said] * 4
+    assert [c.note.split()[0] for c in cards] == ["Then", "If", "Do", "Keep"]
+    voiced = [s for s in drill.segments(cards, "Initech", pause=0) if s.voice]
+    assert not any(c.note in s.line for c in cards for s in voiced)
+    assert all(any(c.note in s.html for s in voiced) for c in cards)
+    assert rehearse.page_data(rehearse.build("Initech", cards))["cards"][0]["n"] == cards[0].note
+    plain = f'"{said} Then stop the old worker. If they are slow, we wait."'
+    assert drill.from_page(page.replace(rows["Why?"], plain))[1][0].note == ""
 
 
 def test_sheet_cards_use_practised_answers_then_drafts_with_their_stories():

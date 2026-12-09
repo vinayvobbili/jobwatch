@@ -240,6 +240,9 @@ audio { width: 100%; max-width: 440px; margin-top: 14px; }
 .points li::before { content: counter(pt); position: absolute; left: 13px; top: 11px; width: 24px; height: 24px;
   border-radius: 50%; display: grid; place-items: center; font: 800 12px/1 var(--sans); color: #fff; background: var(--grad-ok); }
 .full { font-size: 17px; line-height: 1.65; white-space: pre-wrap; margin: 0; }
+/* the sheet's coaching note: to read, never part of what you say */
+.coach { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; border-left: 4px solid var(--warn); font-size: 14px;
+  line-height: 1.55; background: color-mix(in srgb, var(--warn) 11%, var(--panel)); }
 .hint { color: var(--muted); font-size: 13px; margin-top: 16px; line-height: 1.6; }
 .hint kbd { font: 11px ui-monospace, monospace; padding: 1px 6px; border-radius: 6px; background: var(--chip);
   border: 1px solid var(--line); color: var(--text); }
@@ -882,6 +885,7 @@ function render() {
     body = soundHtml(c) + `<div class="answer"><h3>Say it in your own words${full ? "" : ": key points"}</h3>` +
       (full ? `<p class="full">${esc(c.a)}</p>`
             : `<ul class="points">${points(c.a).map((p, k) => `<li style="animation-delay:${k * 60}ms">${esc(p)}</li>`).join("")}</ul>`) +
+      (c.n ? `<p class="coach">📝 <b>Note, not to say:</b> ${esc(c.n)}</p>` : "") +
       `<div class="actions" style="margin-top:14px"><button class="btn" id="full">${full ? "Key points" : "Full answer"}</button>
       <button class="btn mic" id="again">${MIC}Say it again<kbd>M</kbd></button></div>
       ${clip ? `<audio controls src="${clip}"></audio>` : ""}

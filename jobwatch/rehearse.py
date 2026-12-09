@@ -125,7 +125,8 @@ def _json(title: str, cards: list[drill.Card]) -> str:
     """The title and cards as JSON that is safe inside a <script> tag: no "<" survives, so "</script>" and "<!--"
     can't end or hide it. The question is the spoken form when the sheet words one (data-ask), as the interviewer
     reads it out."""
-    return _data_json({"title": title, "cards": [{"q": spoken(c), "a": c.answer} for c in cards]})
+    return _data_json({"title": title, "cards": [{"q": spoken(c), "a": c.answer, **({"n": c.note} if c.note else {})}
+                                                 for c in cards]})
 
 
 def _data_json(data: dict) -> str:
@@ -247,13 +248,14 @@ def _own_interviewer(p) -> dict | None:
 
 
 def page_data(page: str) -> dict | None:
-    """What a rehearse page built here holds, read back from its HTML: {title, cards [{q, a}], clips, people}. None
+    """What a rehearse page built here holds, read back from its HTML: {title, cards [{q, a, n?}], clips, people}. None
     when it isn't one: a sheet, a page written by hand, or one whose values aren't what build writes. The personas
     come from this install again (the file only says it had them), and a sheet's own interviewer is rebuilt from its
     checked text and picture, so nothing of the file but text, clips and pictures reaches the page."""
     data, clips, people = _const(page, "DATA"), _const(page, "AUDIO"), _const(page, "PEOPLE")
     if not (isinstance(data, dict) and _texts(data, ("title",)) and isinstance(cards := data.get("cards"), list)
-            and cards and all(isinstance(c, dict) and set(c) == {"q", "a"} and _texts(c, "qa") for c in cards)):
+            and cards and all(isinstance(c, dict) and {"q", "a"} <= set(c) <= {"q", "a", "n"} and _texts(c, c)
+                              for c in cards)):
         return None
     if not (isinstance(clips, dict) and set(clips) <= set(GENDERS) and all(
             isinstance(by, dict) and all(isinstance(src, str) and _CLIP.fullmatch(src) for src in by.values())
@@ -266,7 +268,7 @@ def page_data(page: str) -> dict | None:
         people = [own]
     else:
         return None
-    return {"title": data["title"], "cards": [{"q": c["q"], "a": c["a"]} for c in cards], "clips": clips,
+    return {"title": data["title"], "cards": [dict(c) for c in cards], "clips": clips,
             "people": people}
 
 

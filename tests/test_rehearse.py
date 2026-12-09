@@ -88,7 +88,7 @@ def test_page_reads_only_the_card_fields_it_is_given(sheet):
     """The page once read c.answer from cards that carry only q and a, so showing an answer threw."""
     keys = set(_cards(rehearse.write(sheet).read_text(encoding="utf-8"))["cards"][0])
     used = set(re.findall(r"\bc\.([a-z]\w*)", rehearse.TEMPLATE.read_text(encoding="utf-8")))
-    assert used and used <= keys
+    assert used and used <= keys | {"n"}  # n: only on a card with a coaching note, and the page checks for it
 
 
 def test_unsafe_text_cannot_close_the_script_tag():

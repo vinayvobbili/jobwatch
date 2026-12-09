@@ -75,6 +75,7 @@ class Card:
     ask: str = ""            # how an interviewer would say the question out loud, when the sheet words it for study
     study: bool = False      # a prompt written for the candidate, not something an interviewer asks (class="study")
     heading: bool = False    # the question is the sheet's own question heading, not words quoted in it
+    note: str = ""           # coaching written with the answer ("Then stop."): shown with it, never spoken
 
 
 @dataclass(frozen=True)
@@ -231,14 +232,48 @@ _QUOTED = re.compile(r"[\"“](.+?)[\"”]")
 _NUMBERED = re.compile(r"^\d+[.)]\s*")
 # A paragraph that answers a follow-up ("If she anchors on your current pay: "…"") rather than the question.
 _FOLLOW_UP = re.compile(r"^[^\"“]{3,80}:\s*[\"“]")
+# Coaching notes, which are read and never said. _CUE is unmistakable wherever a sentence starts; _LOOSE could open a
+# spoken sentence too, so it counts only outside a quoted answer: after its closing quote, or as a paragraph of its own
+# in a say block whose answer is quoted.
+_CUE = (r"(?:Then stop(?=\.| and let (?:him|her|them)\b| there\b)|Keep in mind:|"
+        r"If (?:he|she|they) (?:asks?|push(?:es)?|press(?:es)?)\b)")
+_LOOSE = (r"(?:\(|If\b[^:\"“]{0,120}:\s*[\"“]|"
+          r"(?:If|Keep in mind|Do not|Don['’]t|Never|Say|No|Only|Then|Nothing|Skim|Unverified)\b)")
+_AT_CUE = re.compile(r"(?:^|(?<=[.!?…] )|(?<=[.!?…][\"”] ))" + _CUE)
+_AFTER_QUOTE = re.compile(r"[.?!…][\"”]\s+(?=" + _LOOSE + ")")
+_ANSWER_LEAST = 40   # characters: a shorter quote before a _LOOSE word is a term in a sentence, not the whole answer
+
+
+def _split_note(text: str) -> tuple[str, str]:
+    """(what to say, the coaching note after it); either may be empty."""
+    cuts = [m.start() for m in [_AT_CUE.search(text)] if m]
+    if text.startswith(('"', "“")):
+        for m in _AFTER_QUOTE.finditer(text):
+            upto = text[:m.start() + 2]
+            # an even number of quote marks so far, so a quoted term inside the answer never cuts it
+            if len(upto) >= _ANSWER_LEAST and sum(upto.count(q) for q in '"“”') % 2 == 0:
+                cuts.append(m.end())
+                break
+    at = min(cuts, default=len(text))
+    return text[:at].strip(), text[at:].strip()
 
 
 def _spoken(question: str, paras: list[str], mark: Mark = NO_MARK) -> Card | None:
     """A card from a question heading and its say block: the question as quoted in the heading (else the heading,
     unnumbered), the paragraphs that answer it with the quote marks dropped (they're for reading, not saying)."""
     q = m.group(1).strip() if (m := _QUOTED.search(question)) else _NUMBERED.sub("", question).strip()
-    answer = re.sub(r"\s+", " ", re.sub(r"[\"“”]", "", " ".join(p for p in paras if not _FOLLOW_UP.match(p)))).strip()
-    return Card(q, answer, ask=mark.ask, study=mark.study, heading=not m) if q and answer else None
+    quoted = any(p.startswith(('"', "“")) for p in paras)
+    said, notes = [], []
+    for p in paras:
+        if _FOLLOW_UP.match(p) or (quoted and re.match(_LOOSE, p)):
+            notes.append(p)
+            continue
+        say, note = _split_note(p)
+        said.append(say)
+        notes.append(note)
+    answer = re.sub(r"\s+", " ", re.sub(r"[\"“”]", "", " ".join(said))).strip()
+    return (Card(q, answer, ask=mark.ask, study=mark.study, heading=not m, note=" ".join(filter(None, notes)))
+            if q and answer else None)
 
 
 def _embed(src: str, base: Path) -> str:
@@ -273,11 +308,12 @@ def from_page(text: str, base: Path | None = None) -> tuple[str, list[Card]]:
         for row, srcs, mark in zip(rows, shots, marks, strict=True):
             if max(q, a) >= len(row):
                 continue
-            question, answer = row[q], row[a].strip().strip("\"“”").strip()
+            say, note = _split_note(row[a].strip())
+            question, answer = row[q], say.strip("\"“”").strip()
             if question and answer and question.lower() not in seen:
                 seen.add(question.lower())
                 images = tuple(img for s in srcs if (img := _embed(s, base)))
-                cards.append(Card(question, answer, images, ask=mark.ask, study=mark.study))
+                cards.append(Card(question, answer, images, ask=mark.ask, study=mark.study, note=note))
     for question, paras, mark in page.spoken:
         if (card := _spoken(question, paras, mark)) and card.question.lower() not in seen:
             seen.add(card.question.lower())
@@ -299,6 +335,8 @@ box-shadow:0 30px 60px rgba(0,0,0,.25)}
 .pill{display:inline-block;background:linear-gradient(90deg,var(--a),var(--b));color:#fff;font-weight:700;
 font-size:20px;letter-spacing:1.5px;text-transform:uppercase;padding:8px 18px;border-radius:999px;margin-bottom:18px}
 h1{font-size:44px;line-height:1.2;margin:0 0 20px;font-weight:800}.q{font-size:26px;color:#5d5d78;margin:0 0 22px}
+.note{font-size:19px;line-height:1.4;margin:14px 0 0;padding:10px 16px;border-left:5px solid #f59e0b;
+border-radius:10px;background:rgba(245,158,11,.14)}
 .big{font-size:60px;font-weight:800;margin:0 0 14px;color:var(--a);filter:brightness(.85)}
 ul{list-style:none;margin:0;padding:0}
 li{font-size:28px;line-height:1.35;margin:0 0 12px;padding-left:44px;position:relative;color:#33334d}
@@ -375,6 +413,8 @@ def segments(cards: list[Card], title: str, pause: float = PAUSE, theme: str = "
                 shots = "".join(f"<img src='{e(u)}'>" for u in c.images)
                 body = (f"<p class='q'>{e(c.question)}</p>"
                         f"<div class='cols'><ul>{text}</ul><div class='shots'>{shots}</div></div>")
+            if c.note and i == len(parts):  # on screen once the answer is through; the voice never gets it
+                body += f"<p class='note'>📝 Note: {e(c.note)}</p>"
             out.append(Segment(_page(f"{label} · answer{more}", body, n, total, wide=bool(c.images)),
                                ANSWERER, " ".join(part), tail=TAIL if i == len(parts) else BETWEEN))
     return out
