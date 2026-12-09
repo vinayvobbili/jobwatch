@@ -41,7 +41,8 @@ def test_interviews_today_first_then_the_next_two_weeks_then_the_unscheduled():
     assert found[3].meeting is None
     d = interviews.to_dict(found[0], None)
     assert (d["scheduled"], d["label"], d["start"], d["zoned"]) == (True, "Call", "2026-10-12T14:00:00", False)
-    assert interviews.to_dict(found[3], None)["scheduled"] is False
+    unset = interviews.to_dict(found[3], None)
+    assert unset["scheduled"] is False and unset["follow_only"] is True and d["follow_only"] is False
 
 
 def test_a_next_step_with_two_meetings_is_listed_twice():

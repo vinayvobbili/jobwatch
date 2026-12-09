@@ -15299,7 +15299,8 @@ function interviewCard(iv, d, i = 0) {
     style: `--sc:var(--s-${iv.status});--i:${Math.min(i, 12)}`, title: "Open everything about it" });
   card.onclick = e => { if (!e.target.closest("button, a")) openDetails(iv.key); };
   card.onkeydown = e => { if (e.key === "Enter" && e.target === card) openDetails(iv.key); };
-  const when = iv.day === d.today ? (live ? "now" : done ? "done" : "today") : `${fmtDay(iv.day, d.today)} · ${relDay(iv.day, d.today)}`;
+  const on = iv.day === d.today ? (live ? "now" : done ? "done" : "today") : `${fmtDay(iv.day, d.today)} · ${relDay(iv.day, d.today)}`;
+  const when = iv.follow_only ? `follow up ${on}` : on;  // nothing booked: never read as the interview's date
   fill(card, monogram(iv.company, true),
     h("div", {},
       h("div", { class: "app-head" },

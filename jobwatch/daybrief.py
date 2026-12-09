@@ -128,6 +128,8 @@ def facts(cfg: Config, store: Store, now: datetime | None = None) -> Facts:
     rows = store.applications()
     meetings = []
     for i in interviews.upcoming(rows, today=today, ahead=AHEAD, stored=store.rounds_for()):
+        if i.follow_only:
+            continue  # a day to follow up, not a meeting
         m = i.meeting
         start = None
         if m:

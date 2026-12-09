@@ -196,6 +196,13 @@ def test_a_new_round_never_starts_with_the_last_rounds_sheet(folder):
     assert got["sheet_hint"] is None and got["sheet_missing"] is False
 
 
+def test_a_recruiters_old_screen_sheet_is_not_for_checking_in_with_them_later(folder):
+    """ "Check in with Pat" after the later rounds: Pat's first screen sheet is not the one to start with."""
+    make(folder, "initech-pat-screen.html", "Initech screen with Pat Kim", age=OLD)
+    got, _ = pick(folder, [HM | {"who": "Lee Chan"}, rnd(None, "Pat", kind="")], which=1)
+    assert got["sheet"] is None and [c["name"] for c in got["sheet_earlier"]] == ["initech-pat-screen.html"]
+
+
 @pytest.mark.parametrize("kind, title", [
     ("executive", "Initech VP round"), ("executive", "Initech: chat with the SVP"), ("panel", "Initech onsite loop"),
     ("system_design", "Initech System Design"), ("coding_assessment", "Initech CoderPad round"),

@@ -54,6 +54,7 @@ class Interview:
     rec: dict
     meeting: ics.Meeting | None  # None: the next step names a meeting with no time that could be read
     day: date                    # the day it's on, on this computer's clock (the follow-up day when no time)
+    follow_only: bool = False    # nothing is booked: `day` is only when to follow up
 
 
 def _local_day(m: ics.Meeting) -> date:
@@ -102,7 +103,7 @@ def upcoming(rows: list[tuple[Job, dict]], today: date | None = None, ahead: int
                     (timed if m else untimed).append(Interview(job, rec, m, on))
         elif rec.get("status") != "applied" and ics.names_meeting(step, round_id) and (follow := rec.get("follow_up")):
             if today <= (on := date.fromisoformat(follow)) <= last:
-                untimed.append(Interview(job, rec, None, on))
+                untimed.append(Interview(job, rec, None, on, follow_only=True))
     timed.sort(key=lambda i: i.meeting.start.astimezone())  # a floating time is read as this computer's
     untimed.sort(key=lambda i: i.day)
     return timed + untimed
@@ -228,6 +229,7 @@ def to_dict(i: Interview, folder: Path | None, booked: dict | None = None) -> di
     return {"key": j.key, "title": j.title, "posted_as": j.posted_as or None, "company": j.display_company,
             "url": j.url, "pay": j.pay(), **origin.fields(j, rec),
             "alert_url": alert_link(rec) or None, "day": i.day.isoformat(), "scheduled": m is not None,
+            "follow_only": i.follow_only,
             "start": m.start.isoformat() if m else None, "end": m.end.isoformat() if m else None,
             "zoned": bool(m and m.zoned), "label": m.label if m else rounds.kind(kind_id) or "Interview",
             "round": rec.get("round") or None, "round_label": rounds.label(kind_id),

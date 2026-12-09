@@ -206,11 +206,13 @@ def _anothers(s: Sheet, r: dict, before: list[dict], days: list[str], step: list
     repeats = any(o.get("kind") in s.kinds for o in before)
     if s.kinds and kind and not s.fits(kind):
         return not mine or repeats
+    had = [_ended(o) for o in before if o.get("state") in ("done", "held") and o.get("day")]
     if mine:
-        return False
+        # a name alone doesn't carry an old sheet to a round with no day yet: the recruiter's screen sheet is not the
+        # prep for "check in with" the same recruiter after later rounds
+        return not day and bool(had) and s.modified < max(had) and not s.fits(kind)
     if (not kind and repeats) or any(s.with_one_of(o.get("who")) for o in before):
         return True
-    had = [_ended(o) for o in before if o.get("state") in ("done", "held") and o.get("day")]
     # not touched since an earlier round, and not saying a kind of round that only this one is
     return bool(had) and s.modified < max(had) and not (s.fits(kind) and not repeats)
 
