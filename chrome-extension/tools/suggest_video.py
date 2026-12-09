@@ -3,10 +3,11 @@
     python chrome-extension/tools/suggest_video.py rehearse        # headless, now: a still per beat and a preview video
     chrome-extension/tools/record-suggestions-video                 # unattended, when nobody uses the Mac: the video
 
-The story: press Fill, and the sure answers and jobwatch's suggestions go into the application, each suggestion tagged
-on the form ("check"); hover a tag to see why (the pay figure explains the posted range and the target); Looks right
-and Undo; the slim panel's one-line summary; the person answers the last question and presses Submit, which jobwatch
-never does. Pip, jobwatch's mascot, carries the slides between the clips, with a prop for each idea.
+The story: press Fill this application, and the sure answers and jobwatch's suggestions go into the application, each
+suggestion tagged on the form ("check"); hover a tag to see why (the pay figure explains the posted range and the
+target); Looks right and Undo; the slim panel's one-line summary; the person answers the last question and presses
+Submit, which jobwatch never does. Pip, jobwatch's mascot, carries the slides between the clips, with a prop for each
+idea.
 
 `record` opens a real, visible Chrome window (real_chrome.py: Playwright's Chromium with the extension loaded unpacked,
 its toolbar button pressed through Chrome's own Extensions.triggerAction) and films the window's part of the screen
@@ -68,7 +69,7 @@ NARRATION = {
     "turn": "The jobwatch Chrome extension answers them right on the form, and shows you what to check.",
     "open": "Open the application and click the jobwatch icon. Its side panel opens beside the form.",
     "start": "Start with just one button: Fill this application.",
-    "fill": "Press Fill. Your sure answers go straight in.",
+    "fill": "With that one press, your sure answers go straight in.",
     "suggest": "For the rest, jobwatch suggests an answer, puts it in, and tags it on the form: check.",
     "essay": "Long answers are drafted from your resume and stories, for you to check and edit.",
     "pay": "Your pay figure waits for your click. Press Put in form, and it goes in, tagged to check.",
@@ -417,8 +418,7 @@ def story(d: Director) -> None:
     d.panel.wait_for_selector(".row", state="attached", timeout=20000)
     d.end()
 
-    d.beat("fill")
-    d.click(d.panel, "#fill", after=0.2)
+    d.beat("fill")  # that one press fills: no second click
     wait_until(form, lambda: form.input_value("#_systemfield_email") != "", what="the sure answers")
     d.hold(1.0)
     d.end()
@@ -515,11 +515,9 @@ def tag(win, form, why: str) -> dict:
 
 
 def fill_and_suggest(win, form, panel, click) -> None:
-    """Fill this application, Fill, and (asked once) Yes, always: the sure answers and the suggestions go in."""
-    if not panel.locator(".row").count():  # not read yet
-        click(panel, "#scan")
-        panel.wait_for_selector(".row", state="attached", timeout=20000)
-    click(panel, "#fill")
+    """Fill this application (one press reads the form and fills it), and (asked once) Yes, always: the sure answers
+    and the suggestions go in."""
+    click(panel, "#scan")
     wait_until(form, lambda: form.input_value("#_systemfield_email") != "", what="the sure answers")
     if panel.locator("#suggest-always").count():
         click(panel, "#suggest-always")
@@ -559,8 +557,6 @@ def essay_stills(work: Path, playwright) -> list:
         panel.emulate_media(color_scheme="light")
         panel.evaluate(PANEL_CALM)
         panel.wait_for_selector("#scan")
-        panel.locator("#scan").first.click()
-        panel.wait_for_selector(".row", state="attached", timeout=20000)
 
         def shot(name, wait=700):
             pair = form_shot(name, wait)
@@ -672,8 +668,6 @@ def edit_stills(work: Path, playwright) -> list:
         form.goto(win.url(*NEXT_PATH))
         panel.wait_for_selector("#scan", timeout=20000)
         panel.locator("#scan").first.click()
-        panel.wait_for_selector(".row", state="attached", timeout=20000)
-        panel.locator("#fill").first.click()
         wait_until(form, lambda: len(tags(win, form)) >= 1, timeout=40, what="the next application's draft")
         form.evaluate("() => document.getElementById('prod').scrollIntoView({block: 'center'})")
         form.wait_for_timeout(700)
