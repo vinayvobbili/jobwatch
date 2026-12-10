@@ -119,6 +119,15 @@ def write_for(video, where: Path) -> Path:
     return out
 
 
+def embed(mp4: Path, vtt_file: Path, out: Path) -> Path:
+    """A copy of `mp4` with the captions as a soft English subtitle track, on by default, for reviewing."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(mp4), "-i",
+                    str(vtt_file), "-map", "0", "-map", "1", "-c", "copy", "-c:s", "mov_text", "-metadata:s:s:0",
+                    "language=eng", "-disposition:s:0", "default", str(out)], check=True)
+    return out
+
+
 def main(argv: list[str] | None = None) -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from stories import VIDEOS as TOUR

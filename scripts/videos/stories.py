@@ -393,9 +393,11 @@ APPLY_SAY = ("On the company's own form, the extension needs one press: Fill thi
              "Your sure answers go straight in. "
              "The rest it suggests, writes onto the form, and tags to check. "
              "Essays are drafted from your resume and stories. "
-             "The side panel says what to do next, and your pay figure waits for your click. "
-             "You press Submit. jobwatch never does.")
-APPLY_CUES = ("The rest", "Essays", "The side panel", "your pay figure", "You press Submit")
+             "The extension attaches the resume tailored for this job. "
+             "If you haven't prepared one, it builds one while it fills. "
+             "Your pay figure waits for your click. "
+             "Press Submit, and jobwatch records it for you.")
+APPLY_CUES = ("The rest", "Essays", "The extension attaches", "Your pay figure", "Press Submit")
 
 
 def ext_apply(both, demo):
@@ -419,19 +421,26 @@ def ext_apply(both, demo):
     form.scroll_to("label[for=sal]", margin=24)
     both.hold_until(at["Essays"])
     hover_essay_tag(demo, form)
-    both.hold_until(at["The side panel"])
+    both.hold_until(at["The extension attaches"])
     form.page.mouse.move(2, 2)
 
     panel = both.panel_side()
-    panel.point_at("#next")
-    both.hold_until(at["your pay figure"])
+    panel.point_at(panel.page.get_by_text("Jordan_Rivera_Resume").first)
+    both.hold_until(at["Your pay figure"])
     panel.click("#waiting .put", after=0.8)
-    both.hold_until(at["You press Submit"] - 0.8)
+    both.hold_until(at["Press Submit"] - 0.8)
 
     form = both.page_side()
     form.scroll_to("label[for=years]", margin=60)
     form.click("._yesno_[data-name=flux] button:nth-child(2)", after=0.5)
     form.click("button[type=submit]", after=1.0)
+
+    # The extension sees the confirmation and records it: show it saying so.
+    panel = both.panel_side()
+    recorded = panel.page.get_by_text("Recorded in jobwatch as applied").first
+    recorded.wait_for(timeout=15000)
+    panel.point_at(recorded)
+    panel.hold(1.5)
 
 
 EDITS_SAY = "Change an answer before you send it, and jobwatch drafts your next one from your version."
@@ -452,11 +461,42 @@ BOARD_SAY = ("It opens the posting on the company's own job board. "
 ICON_SAY = "Click the jobwatch icon in your toolbar to open the panel."
 
 
+PREPARE_SAY = ("Before you apply, press Prepare. It can build a resume tailored to this job from facts you've "
+               "confirmed, check it against the posting, and draft a cover letter for you to edit. "
+               "Tailoring needs the resume-kit add-on.")
+PREPARE_CUES = ("It can build", "check it", "draft a cover")
+
+
+def prepare_job(rec, demo):
+    """Prepare on a queued card: the dialog builds the tailored resume, checks its keywords and drafts the letter."""
+    at = dict(zip(PREPARE_CUES, cue_times(PREPARE_SAY, PREPARE_CUES), strict=True))
+    button = rec.page.locator(".prepare-go").first
+    button.scroll_into_view_if_needed(timeout=5000)
+    ring(rec, button, hold=0.8)
+    rec.click(button, after=0.6)
+    dialog = rec.page.locator(".prep-dialog")
+    for step, cue in zip(("tailor", "ats", "cover"), PREPARE_CUES, strict=True):
+        rec.hold_until(at[cue])
+        ready = dialog.locator(f"[data-run='{step}']:enabled")
+        ready.wait_for(timeout=15000)  # the buttons are off while the step before runs
+        # clear of the dialog's pinned foot, which would otherwise take the click
+        ready.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'smooth' })")
+        rec.hold(0.5)
+        rec.click(ready, after=0.6)
+    letter = dialog.locator("textarea[aria-label='Cover letter']")
+    letter.wait_for(timeout=15000)
+    letter.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'smooth' })")
+    rec.hold(0.6)
+    rec.point_at(letter)
+    rec.hold(1.5)
+
+
 def apply_bridge() -> list[Scene]:
     """Where the extension's scene comes from (the Queue to the company's form is the jump the viewer lost): the Queue
     held on Apply while the first line is read, the company's job board opening, then the toolbar icon and the panel
     sliding in. The next scene opens on the real panel."""
-    return [Scene(APPLY_BRIDGE, apply_button, start="queue", name="apply-bridge"),
+    return [Scene(PREPARE_SAY, prepare_job, start="queue", name="prepare"),
+            Scene(APPLY_BRIDGE, apply_button, start="queue", name="apply-bridge"),
             Scene(BOARD_SAY, html=cards.jobboard_card(), seconds=6.0, name="jobboard"),
             Scene(ICON_SAY, html=cards.toolbar_card(), seconds=5.0, name="toolbar")]
 
@@ -552,20 +592,19 @@ VIDEOS: dict[str, Video] = {
         "You might check a dozen job boards every day, keep a spreadsheet, and type the same form again and again.",
         [Scene("Every morning, Today ranks the new roles at the companies you watch. "
                "Each one says why it fits, and what's missing.", today_ranked, name="today"),
-         Scene("Quick triage goes one job at a time: a key queues it, another skips it. "
-               "The queue is your short list.", triage_then_queue, name="triage"),
+         Scene("Quick triage: one key queues a job, another skips it. The queue is your short list.",
+               triage_then_queue, name="triage"),
          *apply_bridge(),
          Scene(APPLY_SAY, ext_apply, start=lambda demo: demo.stack.url("jobs.ashbyhq.com",
                                                                        "/initech/5d1a/application"),
                side=True, name="apply"),
-         edits_scene(),
-         Scene("After you press I applied, every application is tracked here, with your next move first.", tracking,
-               start="applied", name="tracking"),
-         Scene("Interviews shows what's coming up, with your prep sheet one click away.", interviews,
+         Scene("Your application shows up in Applications, with your next move first. "
+               "Applied some other way? Press I applied.", tracking, start="applied", name="tracking"),
+         Scene("Interviews shows what's next, with your prep sheet.", interviews,
                start="interviews", name="interviews"),
          Scene("And Comps, short for compensation, puts the pay of your real options side by side.", comps,
                start="comps", name="comps")],
-        demo="more", extension=True, max_seconds=130,
+        demo="more", extension=True, max_seconds=135,
         problem_cues=("a dozen job boards", "keep a spreadsheet", "the same form"), problem_mood="🌟",
         closing=("jobwatch: find, apply, track, prepare", "Next: the tour, Getting started",
                  "uv tool install jobwatch"),

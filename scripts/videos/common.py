@@ -19,6 +19,7 @@ sys.path.insert(0, str(SCRIPTS))  # screenshots.py, demo/seed.py
 from demo import seed  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from screenshots import canned_chat, hide_folder, serving  # noqa: E402
+from videos import prepare_demo  # noqa: E402
 
 from jobwatch import localmodel  # noqa: E402
 
@@ -78,6 +79,7 @@ class Scene:
     html: str | Callable = ""
     seconds: float = 5.0
     side: bool = False  # an application's form with the side panel beside it (beside.py); `run` gets both recorders
+    address: str = ""  # what the browser frame's address bar says (default: the app's, or the company form's if `side`)
 
     def url(self, demo: Demo) -> str:
         start = self.start(demo) if callable(self.start) else self.start
@@ -165,6 +167,7 @@ def demo_running(more: bool = False, empty: bool = False, extension: bool = Fals
         canned_chat((SCRIPTS / "demo" / "chat-reply.md").read_text(encoding="utf-8"))
         # Settings shows the model the app itself suggests as running, never what this computer really serves.
         localmodel.running_model = lambda url, timeout=1.5: "Qwen3.5-9B-MLX-4bit"
+        prepare_demo.stub()  # the Prepare dialog's resume, keyword check and letter are made up too
         with serving(config, band=False) as url, sync_playwright() as p:  # public recordings: no DEMO strip
             if not extension:
                 browser = p.chromium.launch()

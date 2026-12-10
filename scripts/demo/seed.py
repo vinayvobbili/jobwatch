@@ -524,7 +524,8 @@ def settle_dates(store: Store, boards: dict | None = None):
 def usage_demo(store: Store):
     """Say which backend made each fit score (made-up: most on this computer, some by agy, a few by Claude's API), and
     record a small Claude run, so Settings' usage counts and cost on each backend's card are not all zero."""
-    who = ("local:demo", "agy:demo", "local:demo", "claude:demo", "local:demo")
+    local, claude_model = "local:Qwen3.5-9B", "claude:claude-sonnet-5-5"
+    who = (local, "agy:gemini-3.8-flash", local, claude_model, local)
     with store.db:
         rows = store.db.execute("SELECT key, resume, result FROM scores ORDER BY key").fetchall()
         for i, row in enumerate(rows):
@@ -532,7 +533,7 @@ def usage_demo(store: Store):
             fit["scored_by"] = who[i % len(who)]
             store.db.execute("UPDATE scores SET result=? WHERE key=? AND resume=?",
                              (json.dumps(fit), row["key"], row["resume"]))
-    claude = sum(1 for i in range(len(rows)) if who[i % len(who)] == "claude:demo")
+    claude = sum(1 for i in range(len(rows)) if who[i % len(who)] == claude_model)
     if claude:
         store.add_score_cost("claude", "claude-sonnet-5-5", False, claude, claude * 3200, claude * 450)
 

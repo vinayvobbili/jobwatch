@@ -22,6 +22,8 @@ from pathlib import Path
 import captions
 import cards
 import extension
+import frame
+import narration_check
 from beside import beside
 from common import (
     EXTENSION_TOOLS,
@@ -42,6 +44,8 @@ OUT = Path(__file__).resolve().parent.parent / "demo" / "out"
 PHONETIC = {r"\bjobwatch\b": "job watch", r"\bMCP\b": "M C P", r"\bAPI\b": "A P I", r"\bLinkedIn\b": "LinkedIn"}
 TITLE_SECONDS = 3.0
 PROBLEM_SECONDS = 7.0
+HIDE_TAGS = ("const s = document.createElement('style'); s.textContent = '.scorer { display: none !important }';"
+             " document.head.append(s);")
 
 
 def record_scene(demo, scene: Scene, clip: Path | None, shots: Path | None) -> None:
@@ -52,6 +56,9 @@ def record_scene(demo, scene: Scene, clip: Path | None, shots: Path | None) -> N
     else:
         opened = Recorder.open(demo.browser, scene.url(demo), clip, shots=shots, pace=1.0)
     with opened as rec:
+        if not scene.side:  # the tags naming who made a score are noise to a first-time viewer
+            rec.page.add_init_script(f"document.addEventListener('DOMContentLoaded', () => {{ {HIDE_TAGS} }})")
+            rec.page.evaluate(f"() => {{ {HIDE_TAGS} }}")
         if scene.run:
             scene.run(rec, demo)
         rec.hold_until(max(scene.min_seconds, seconds_to_say(scene.say)))
@@ -113,7 +120,10 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
     """The reel: title card, the warm opening, the turn, the clips with their narration, and the closing card."""
     where = work / video.name
     keep_old(where, video.name, keep_as)
-    tts = MLXKokoroTTS(voice="af_heart", phonetic=PHONETIC)
+    # Nothing is carried over from the last render: its sNNN files are what the narration check and captions read.
+    shutil.rmtree(where / "work", ignore_errors=True)
+    clips = in_browser_window(video, clips, where)
+    tts =MLXKokoroTTS(voice="af_heart", phonetic=PHONETIC)
     options = {}
     if music:
         options = {"music": Music(str(music / "music_bed.wav"), volume=0.3, fade_in=1.0, fade_out=3.0, duck=True,
@@ -136,9 +146,29 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
             reel.add_clip(clip, scene.say, tail_pad=0.3)
     reel.add_animated(cards.closing_card(*video.closing), video.closing_say, seconds=6.0, tail_pad=1.0)
     out = where / f"{video.name}.mp4"
-    reel.render(out, make_poster=True, workdir=where / "work", youtube=youtube)
-    captions.write_for(video, where)
+    reel.render(out, make_poster=True, workdir=where / "work", youtube=youtube, cache=False)
+    vtt = captions.write_for(video, where)
+    captions.embed(out, vtt, work / "review-with-subtitles" / out.name)
+    if wrong := narration_check.check(video, where):
+        sys.exit(f"{video.name}: the narration does not match its script:\n  " + "\n  ".join(wrong))
     return out
+
+
+def in_browser_window(video: Video, clips: list, where: Path) -> list:
+    """The recorded clips inside a drawn browser window; the first one, right after the turn, fades in from it."""
+    made, windows = list(clips), {}
+    with sync_playwright() as p:
+        turn = frame.still(p, cards.turn_card(video.tagline), where / "framed" / "turn.png", wait=3.0)
+        for i, (scene, clip) in enumerate(zip(video.scenes, clips, strict=True)):
+            if clip is None:
+                continue
+            address = frame.address_for(scene)
+            if address not in windows:
+                windows[address] = frame.still(p, frame.window_html(address),
+                                               where / "framed" / f"window-{len(windows)}.png")
+            made[i] = frame.framed(clip, windows[address], where / "framed" / clip.name,
+                                   fade_from=turn if i == 0 else None)
+    return made
 
 
 def card_page(scene: Scene, work: Path) -> str:

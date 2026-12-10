@@ -61,14 +61,15 @@ def test_the_tour_and_the_seven_tutorials_are_here(stories):
 
 def test_every_video_fits_its_length(stories):
     for name, video in all_videos(stories).items():
-        limit = 130 if name == "jobwatch-demo" else 120
+        # the tour: 2:00 to 2:15 with Prepare in it; 04, which walks through applying, has it too
+        limit = {"jobwatch-demo": 135, "jobwatch-04-applying": 135}.get(name, 120)
         assert estimated_length(stories, video) <= limit, name
         assert video.max_seconds <= limit
 
 
 def test_the_tour_is_about_two_minutes(stories):
     """It grew from a minute and a half when each change of place got its bridge and the end its next step."""
-    assert 90 <= estimated_length(stories, stories["stories"].VIDEOS["jobwatch-demo"]) <= 130
+    assert 90 <= estimated_length(stories, stories["stories"].VIDEOS["jobwatch-demo"]) <= 135
 
 
 def test_the_install_card_types_uv_first_and_each_whole_command(stories):

@@ -112,13 +112,13 @@ TUTORIALS: dict[str, Video] = {
         [Scene("Each morning, open jobwatch. Today is where it starts. The best fits come first, each with why it "
                "fits and what's missing.", today_ranked, name="today"),
          Scene("Open Details to see why a job scored what it did.", why_score, name="why"),
-         Scene("Press Queue on the ones worth applying to. The Queue tab is your short list.", queue_one,
-               name="queue"),
+         Scene("Press Queue on the ones worth applying to. The Queue tab is your short list, and Prepare on a card "
+               "gets your resume and cover letter ready.", queue_one, name="queue"),
          Scene("Or use Quick triage, one job at a time. Press Q to queue, or S to skip.", triage, name="triage"),
          Scene("When you are ready, press Apply. It opens the posting on the company's own job board.",
                html=cards.jobboard_card(), seconds=5.0, name="jobboard"),
-         Scene("Apply there, and press Submit yourself. Then come back, and press I applied.", i_applied,
-               start="queue", name="applied"),
+         Scene("Apply there, and press Submit yourself. With the jobwatch extension, it's recorded for you. "
+               "Applied some other way? Press I applied.", i_applied, start="queue", name="applied"),
          Scene("Every application keeps its stage, its next step, and when to follow up.", tracking,
                start="applied", name="track"),
          Scene("Before a call, open the prep sheet.", open_prep, start="applied", name="prep")],
@@ -157,7 +157,7 @@ TUTORIALS: dict[str, Video] = {
          Scene(APPLY_SAY, ext_apply, start=form_url, side=True, name="apply"),
          edits_scene(),
          Scene("On a job list page, the extension reads the jobs and says which ones are new to jobwatch.",
-               ext_list, start=list_url, name="list"),
+               ext_list, start=list_url, name="list", address="jobs.example/search"),
          Scene("Companies whose jobs keep turning up, but whose board you don't watch, are suggested on Today.",
                to_watch, name="watch"),
          Scene("And job alerts can come in from your own mailbox. Setup is a one-time step, covered in the docs.",
@@ -170,8 +170,9 @@ TUTORIALS: dict[str, Video] = {
         [("inbox", "Replies"), ("calendar", "Follow-ups"), ("papers", "Sent files")],
         "You have sent your applications, so now you can keep track of them calmly. "
         "Here is how jobwatch remembers the replies, the follow-ups, and what you sent.",
-        [Scene("After you press I applied, a job moves to Applications. They are grouped by whose move it is. "
-               "Yours come first.", tracking, start="applied", name="stages"),
+        [Scene("The extension records what you submit. Applied some other way? Press I applied. Either way, it's "
+               "in Applications, grouped by whose move it is. Yours come first.", tracking, start="applied",
+               name="stages"),
          Scene("One with no news for a couple of weeks goes quiet, with a check-in to send. jobwatch only suggests.",
                quiet, start="applied", name="quiet"),
          Scene("Add your follow-ups and interviews to your own calendar.", calendar_button, start="applied",
@@ -183,8 +184,8 @@ TUTORIALS: dict[str, Video] = {
          Scene("Each application keeps what you sent: the resume, your answers, and the posting as it read.",
                what_you_sent, start="applied", name="sent")],
         demo="more", problem_cues=("the replies", "the follow-ups", "what you sent"), problem_mood="🌿",
-        closing=("After each application, press I applied. jobwatch keeps the rest.", "Next: Interview prep"),
-        closing_say="Press I applied each time. Next, watch Interview prep."),
+        closing=("Apply, and let jobwatch keep track.", "Next: Interview prep"),
+        closing_say="Let jobwatch keep track. Next, watch Interview prep."),
     "jobwatch-06-interview-prep": Video(
         "jobwatch-06-interview-prep", "Interview prep: a sheet, your own stories, and practice.",
         [("desk", "Prep sheet"), ("stories", "Your stories")],

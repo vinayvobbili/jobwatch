@@ -43,7 +43,10 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `probe.py` | Tries a few steps on the demo's page, for finding a scene's selectors |
 | `sheet.py` | A contact sheet of a video's frames or a dry run's pictures |
 | `common.py` | The seeded demo, `Scene` and `Video`, the narration timing |
-| `build.py` | Records the scenes, assembles the reel, renders it, writes its captions |
+| `build.py` | Records the scenes, assembles the reel, renders it, writes its captions, a subtitled review copy (`OUT/review-with-subtitles/NAME.mp4`), and fails when the narration doesn't match |
+| `frame.py` | The browser window the recordings sit in, and the crossfade from the turn into the app |
+| `narration_check.py` | Does each video say what its script says (lengths, and with `media-text` the words): `python scripts/videos/narration_check.py --out DIR` |
+| `prepare_demo.py` | Made-up answers for the Prepare dialog (no resume-kit, no model) |
 | `captions.py` | `NAME.vtt` from the narration and the rendered segments' lengths; run alone it captions videos already rendered, with no re-render (`python scripts/videos/captions.py`, then `publish.py --captions-only`) |
 
 The story follows slidecast's shape, warmed: a silent title card, a warm opening (a bright emoji and a smiling Pip while
