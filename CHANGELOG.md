@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Changed: **"I applied" is off the job cards.** The browser extension records an application when you press Submit.
+  If you applied without it, open the job and press "Mark it as applied" (with an optional note, and Undo).
+- Changed: **a queued job reads Prepare, then Apply**, and the filled button is the next step: Prepare until the
+  job's resume is ready, then Apply. Apply works without preparing.
 - New (Claude Desktop extension): **say "open jobwatch" and the page opens in your browser**, with no terminal at
   any step. The new `open_page` tool starts the page if it isn't running (it stops when Claude Desktop quits or the
   extension is updated), opens a page already running over the same watchlist, and leaves one over another watchlist

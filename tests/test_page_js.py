@@ -1255,7 +1255,7 @@ console.log(JSON.stringify(out));
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
     icons = {"queue": "bookmark", "apply": "external", "skip": "x", "details": "info", "score": "gauge",
-             "prepare": "sparkle", "applied": "check", "snooze": "pause", "remove": "minus"}
+             "prepare": "sparkle", "snooze": "pause", "remove": "minus"}
     assert set(icons) == set(out) - {"apply2", "apply3", "details2", "score2", "queueNow"}
     for action, svg in icons.items():
         assert out[action]["cls"] == f"btn act act-{action}" and out[action]["svg"] == svg, action
@@ -1275,7 +1275,7 @@ console.log(JSON.stringify(out));
     # No view builds its own copy: one Apply definition, and no hand-made button or link carrying one of these labels
     assert page.count('actButton("apply"') == 1 and page.count("function applyButton") == 1
     # (a plain "Remove" is also a Settings button, so it isn't in the list)
-    labels = "Apply|Details|Queue|Queue now|I applied|Snooze|Remove from queue|Prepare|Score|Score fit"
+    labels = "Apply|Details|Queue|Queue now|Snooze|Remove from queue|Prepare|Score|Score fit"
     assert re.findall(rf'h\("(?:button|a)",\s*\{{[^{{}}]*\}},\s*(?:icon\([^)]*\),\s*)?"(?:{labels})"', page) == []
 
 

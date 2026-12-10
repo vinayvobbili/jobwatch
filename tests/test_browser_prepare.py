@@ -180,7 +180,7 @@ def test_the_card_has_one_prepare_button_and_no_documents_of_its_own(page):
     assert card.get_by_role("button", name="Prepare", exact=True).count() == 1
     for gone in ("Tailor resume", "Rebuild resume", "ATS check", "Cover letter"):
         assert card.get_by_role("button", name=gone, exact=True).count() == 0, gone
-    for kept in ("I applied", "Remove from queue", "Details"):
+    for kept in ("Remove from queue", "Details"):
         assert card.get_by_role("button", name=kept, exact=True).count() == 1, kept
     assert card.get_by_role("link", name="Apply").count() == 1
     assert dot(card) == ""  # nothing to report until something has run

@@ -325,7 +325,8 @@ def test_the_note_follows_the_order_chosen_and_the_title_line_says_which(browser
 def test_when_a_job_leaves_the_queue_the_numbers_close_the_gap(browser, server, queue):
     page = open_queue(browser, server)
     card = page.locator(f'[id="job-{GLOBEX_ML}"]')
-    card.get_by_role("button", name="I applied").click()
+    card.get_by_role("button", name="Details").click()
+    page.locator("#dialog .applied-elsewhere button").click()
     expect(page.locator(f'[id="job-{GLOBEX_ML}"]')).to_have_count(0)
     assert [c.get_attribute("id")[4:] for c in cards_of(page).all()] == [*ORDER[1:], UMBRELLA]
     assert [c.locator(".an-rank").inner_text() for c in cards_of(page).all()] == ["1", "2", "3", "4", "–"]

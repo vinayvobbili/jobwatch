@@ -82,7 +82,7 @@ def triage(rec, demo):
 def triage_then_queue(rec, demo):
     triage(rec, demo)
     rec.click(tab(rec, "queue"), after=0.8)
-    rec.point_at(".card:has(button:has-text('I applied'))")
+    rec.point_at(".card:has(.prepare-go)")
     rec.hold(0.8)
 
 
@@ -97,20 +97,21 @@ def why_score(rec, demo):
 def queue_one(rec, demo):
     rec.click(in_card(rec, "Senior Data Platform Engineer", "Queue"), after=1.2)
     rec.click(tab(rec, "queue"), after=1.0)
-    rec.point_at(".card:has(button:has-text('I applied'))")
+    rec.point_at(".card:has(.prepare-go)")
 
 
 def queue_tab(rec, demo):
     rec.hold(1.0)
     rec.point_at(said(rec, "Ask for a referral"))
     rec.hold(0.8)
-    rec.point_at(".card:has(button:has-text('I applied'))")
+    rec.point_at(".card:has(.prepare-go)")
     rec.hold(0.8)
 
 
 def i_applied(rec, demo):
     rec.hold(0.8)
-    rec.click(btn(rec, "I applied", exact=False), after=1.4)
+    rec.click(rec.page.locator(".card.job .act-details").first, after=1.0)
+    rec.click(btn(rec, "Mark it as applied", exact=False), after=1.4)
     rec.click(tab(rec, "applied"), after=1.0)
 
 

@@ -109,8 +109,9 @@ icon at the end of the address bar (or ⋮ → Cast, save and share → Install 
   **Details** on a job opens its full posting, whose **Stage** picker moves it to any stage (queued, applied,
   screening, interviewing, offer, rejected, withdrawn, closed by company, skipped or snoozed) with an Undo, so a rejection or a
   withdrawal is one pick away.
-- **Queue:** your short list. Apply on the company's site, then press **I applied**. The pace line counts
-  it: once you reach your 3 for the day it says so, and at 5 that the rest can wait until tomorrow. It's
+- **Queue:** your short list. Apply on the company's site: the browser extension records it when you press
+  Submit and moves the job to Applications. If you applied without it, open the job and press **Mark it as
+  applied**, under the Stage picker. The pace line counts each one: once you reach your 3 for the day it says so, and at 5 that the rest can wait until tomorrow. It's
   advice; nothing is ever blocked. An empty Queue meets you with **Pip** peeking over an empty tray, and one
   button, **Find jobs on Today**, where jobs are queued from. Pip cheers when you clear the last one.
 - **Pip**, the page's mascot, sits at the top right of every tab's header, in the same spot and size, with a
