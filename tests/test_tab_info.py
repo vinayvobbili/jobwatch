@@ -9,18 +9,18 @@ import re
 import shutil
 import subprocess
 import threading
-from importlib import resources
 
 import pytest
 
 from jobwatch import videos
+from jobwatch.pagesource import page_source
 from jobwatch.web import serve
 
 from .conftest import TOKEN, request
 from .test_docs import ROOT, anchors
 from .test_page_js import page_function
 
-PAGE = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
+PAGE = page_source()
 BLOCK = re.search(r"// TAB-INFO-START\n(.*?)// TAB-INFO-END", PAGE, re.S).group(1)
 INFO = BLOCK[BLOCK.index("const TAB_INFO = {"):]
 ASSET = re.compile(r"https://github\.com/user-attachments/assets/[0-9a-f-]{36}")

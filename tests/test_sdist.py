@@ -24,6 +24,7 @@ def test_sdist_has_no_media_and_stays_small(tmp_path):
     assert not media, f"videos in the sdist: {media}"
     assert sdist.stat().st_size < LIMIT, f"sdist is {sdist.stat().st_size / 1e6:.1f} MB"
     # what a source install, the plugin and the extension builds read
-    for needed in ("pyproject.toml", "README.md", "jobwatch/static/index.html", "chrome-extension/manifest.json",
+    for needed in ("pyproject.toml", "README.md", "jobwatch/static/index.html", "jobwatch/static/page/page.css",
+                   "jobwatch/static/page/core.js", "chrome-extension/manifest.json",
                    "plugin/.claude-plugin/plugin.json"):
         assert any(n.endswith("/" + needed) for n in names), needed

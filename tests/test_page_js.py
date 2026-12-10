@@ -8,12 +8,13 @@ from pathlib import Path
 import pytest
 
 from jobwatch import chat
+from jobwatch.pagesource import page_source
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_the_page_script_parses(tmp_path):
     """A syntax error in the page's script leaves a blank page with no test failing elsewhere: node reads it."""
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
+    page = page_source()
     scripts = re.findall(r"<script>(.*?)</script>", page, re.S)
     assert scripts
     js = tmp_path / "page.js"
@@ -25,7 +26,7 @@ def test_the_page_script_parses(tmp_path):
 def page_function(name: str) -> str:
     """One top-level function's source from the page's script: a one-liner, or up to the first closing brace in
     column 0."""
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
+    page = page_source()
     m = (re.search(rf"^(?:async )?function {name}\(.*\}}$", page, re.M)
          or re.search(rf"^(?:async )?function {name}\(.*?^}}$", page, re.S | re.M))
     assert m, f"no function {name} in the page"
@@ -576,7 +577,7 @@ console.log(JSON.stringify([
 def page_const(name: str) -> str:
     """One top-level const's source from the page's script (to the first line ending in ';' at its depth, a trailing
     comment allowed)."""
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
+    page = page_source()
     m = re.search(rf"^const {name} = .*?;(?:[ \t]+//[^\n]*)?$", page, re.S | re.M)
     assert m, f"no const {name} in the page"
     return m.group(0)
@@ -1015,7 +1016,7 @@ console.log(JSON.stringify(["score", "pay", "mail", "boards", "something-else"].
     r = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == ["score,pay,logos", "score,pay,logos", "mail", "boards", "boards"]
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
+    page = page_source()
     assert "notices.list = unseen.length ? actListFor(unseen[0].kind) : null;" in page
     assert "if (notices.list) { activityView.kind = notices.list; notices.list = null; }" in page
 
@@ -1149,7 +1150,7 @@ console.log(JSON.stringify({
 
 
 def test_the_prep_buttons_are_spelled_the_american_way():
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
+    page = page_source()
     assert '"Practice")' in page and "Practice the likely questions" in page and " Practice these again" in page
     assert not re.search(r'"Practise\b|" Practise\b|Practise the', page)
 
@@ -1269,7 +1270,7 @@ console.log(JSON.stringify(out));
     # Remove reads as one word to save room; its name for a screen reader (and its tooltip) says what it removes from
     assert out["remove"]["text"] == "Remove" and out["remove"]["name"] == "Remove from queue"
     assert [a for a in icons if a != "remove" and out[a].get("name")] == []
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
+    page = page_source()
     for kind in icons:
         assert f".btn.act-{kind}" in page or f".btn.act.act-{kind}" in page, kind
     # No view builds its own copy: one Apply definition, and no hand-made button or link carrying one of these labels
@@ -1400,7 +1401,7 @@ console.log(JSON.stringify({ box: say(noFitBox(scoring)), cornerIgnored: say(noF
     assert out["note"] is None  # no small print under the buttons
     assert out["waitingNote"] == ["In line to score · 1st of 3"]  # a job only waiting in line keeps its note
     assert out["waiting"]["cls"] == "fitbox" and "score-spin-wrap" not in out["waiting"]["kids"]
-    page = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
+    page = page_source()
     assert ".score-spin" in page and ".score-spin { animation: none !important; }" in page  # reduced motion: still ring
 
 

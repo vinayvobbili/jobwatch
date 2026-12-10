@@ -2,19 +2,30 @@
 
     python chrome-extension/tools/make_pip.py     # writes chrome-extension/pip.js and pip.css
 
-Pip is drawn in jobwatch/static/index.html (SVG strings and the .mascot rules). The extension is packaged on its own,
-so it ships a copy: rerun this after changing the drawing; the two files it writes are committed. Pure standard library.
+Pip is drawn in jobwatch's page (SVG strings and the .mascot rules, in jobwatch/static/page/). The extension is packaged
+on its own, so it ships a copy: rerun this after changing the drawing; the two files it writes are committed. Pure
+standard library.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import re
 from pathlib import Path
 
 EXTENSION_DIR = Path(__file__).resolve().parents[1]
 PAGE = EXTENSION_DIR.parent / "jobwatch" / "static" / "index.html"
 FIRST, DRAWER = "const PIP_TRAY", "function mascot("
+
+
+def page_text(page: Path = PAGE) -> str:
+    """The page's whole source: index.html with the stylesheet and script parts it links (jobwatch/pagesource.py,
+    loaded by its path so this tool needs nothing installed)."""
+    spec = importlib.util.spec_from_file_location("pagesource", EXTENSION_DIR.parent / "jobwatch" / "pagesource.py")
+    pagesource = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pagesource)
+    return pagesource.page_file(page)
 
 JS_HEAD = """/**
  * Pip, jobwatch's mascot: the page's own drawing (jobwatch/static/index.html), copied by tools/make_pip.py. Don't edit
@@ -68,7 +79,7 @@ def rules(page: str) -> str:
 
 def build(page: Path = PAGE) -> dict[str, str]:
     """The two files' names and contents."""
-    text = page.read_text(encoding="utf-8")
+    text = page_text(page)
     return {"pip.js": JS_HEAD + script(text) + JS_TAIL, "pip.css": CSS_HEAD + rules(text) + CSS_TAIL}
 
 

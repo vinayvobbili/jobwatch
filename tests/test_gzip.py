@@ -20,15 +20,16 @@ def test_accepts_gzip_reads_the_header(header, expected):
     assert accepts_gzip(header) is expected
 
 
-def test_the_page_is_gzipped_for_a_browser_and_plain_for_a_client_that_does_not_ask(server):
-    status, plain, headers = request(server, "GET", "/", with_headers=True)
-    assert status == 200 and "Content-Encoding" not in headers and len(plain) > 100_000
-    status, packed, headers = request(server, "GET", "/", headers={"Accept-Encoding": "gzip, deflate, br"},
+@pytest.mark.parametrize("path, ctype", [("/page/page.css", "text/css"), ("/page/cards.js", "text/javascript")])
+def test_the_pages_parts_are_gzipped_for_a_browser_and_plain_for_a_client_that_does_not_ask(server, path, ctype):
+    status, plain, headers = request(server, "GET", path, with_headers=True)
+    assert status == 200 and "Content-Encoding" not in headers and len(plain) > 5_000
+    status, packed, headers = request(server, "GET", path, headers={"Accept-Encoding": "gzip, deflate, br"},
                                       with_headers=True)
     assert status == 200 and headers["Content-Encoding"] == "gzip" and headers["Vary"] == "Accept-Encoding"
     assert int(headers["Content-Length"]) == len(packed) < len(plain) / 3
     assert gzip.decompress(packed) == plain
-    assert headers["Content-Type"] == "text/html; charset=utf-8"
+    assert headers["Content-Type"] == f"{ctype}; charset=utf-8"
 
 
 def test_json_is_gzipped_when_it_is_big_enough_and_asked_for(server):

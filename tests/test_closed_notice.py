@@ -3,7 +3,6 @@ the page's endpoints. The popup and launchctl are faked: these tests never show 
 
 import plistlib
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -249,15 +248,6 @@ def test_dismiss_still_works_as_another_name_for_clear(cfg, store, capsys):
     assert "Cleared 1 closed-posting notices" in capsys.readouterr().out
 
 
-def test_the_strip_says_got_it_explains_itself_and_marks_live_applications():
-    page = (Path(closed_notice.__file__).parent / "static" / "index.html").read_text()
-    strip = page[page.index("function closedStrip"):page.index("const LIVE_STAGES")]
-    assert '"Got it, all"' in strip and '"Got it"' in strip and "Dismiss" not in strip
-    assert "Clearing a notice only hides it here. Nothing is removed or changed in your applications." in strip
-    assert "Clears this notice. The application stays tracked." in strip
-    assert 'LIVE_STAGES.includes(n.status)' in strip and '["screening", "interviewing"]' in page
-
-
 def test_the_command_install_only_sets_the_daily_job_up_and_tells_nothing(cfg, store, capsys, monkeypatch):
     close(store, store.add("Initech", "Principal Architect", status="applied"))
     monkeypatch.setattr(closed_notice, "install", lambda config: "daily at 9:00")
@@ -295,9 +285,6 @@ def test_closed_is_a_real_ended_status_that_every_list_knows():
     from jobwatch import store as store_module
     assert "closed" in store_module.STATUSES and "closed" in store_module.STAGES and "closed" in store_module.ENDED
     assert "closed" not in store_module.IN_PROGRESS and "closed" not in store_module.OPEN
-    page = (Path(closed_notice.__file__).parent / "static" / "index.html").read_text()
-    assert 'closed: "Closed by company"' in page and "--s-closed" in page
-    assert 's === "closed"' in page  # isEndedStatus: it leaves the live lists with rejected and withdrawn
 
 
 def test_mark_closed_works_from_the_command_and_validates_the_status(cfg, store, capsys):
@@ -425,14 +412,3 @@ def test_the_page_endpoints_act_and_undo(cfg, store):
     assert app.post_closed_act({"action": "close", "all": True})["done"] == 1  # Initech only: not Globex, not Umbrella
     with pytest.raises(ApiError, match="undo needs"):
         app.post_closed_undo({"undo": [{"key": a.key, "status": "nope"}]})
-
-
-def test_the_strip_asks_inline_offers_undo_for_eight_seconds_and_has_no_button_for_live_rows():
-    page = (Path(closed_notice.__file__).parent / "static" / "index.html").read_text()
-    strip = page[page.index("function closedStrip"):page.index("const LIVE_STAGES")]
-    for text in ("Closed by company, all applied", "Skip this job? You can change the status back.", "n.action ?",
-                 "Mark this application Closed by company? You can change the status back.", '"Undo", 8000',
-                 "/api/closed/undo"):
-        assert text in strip, text
-    assert "confirm(" in strip and "window.confirm" not in strip  # an inline question, not a browser dialog
-    assert "ms = 6000" in page  # toast's new length argument

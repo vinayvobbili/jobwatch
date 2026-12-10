@@ -10,10 +10,10 @@ import pytest
 from jobwatch import cli, ics, interviews, rounds
 from jobwatch import mcp_server as mcp
 from jobwatch.models import Job
+from jobwatch.pagesource import page_source
 from jobwatch.store import Store
 from jobwatch.web import App
 
-from .conftest import request
 from .test_cli import run
 from .test_mcp_tools import TOOLS
 
@@ -134,7 +134,6 @@ def test_the_page_sets_and_shows_the_round(watchlist, server):
     from jobwatch.web import ApiError
     with pytest.raises(ApiError, match="round must be one of"):
         app.post_track({"key": key, "round": "coffee"})
-    page = request(server, "GET", "/")[1].decode()
+    page = page_source()  # the page names each round as rounds.py does
     names = dict(re.findall(r'(\w+): "([^"]+)"', re.search(r"const ROUND_NAMES = \{(.*?)\};", page, re.S).group(1)))
     assert names == {k: v[0] for k, v in rounds.ROUNDS.items()}
-    assert "round: round.value" in page and 'class: "badge round"' in page

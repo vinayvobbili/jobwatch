@@ -13,8 +13,7 @@ def _read(name: str) -> str:
 
 @pytest.fixture(scope="module")
 def css() -> str:
-    page = _read("index.html")
-    return re.search(r"<style>(.*?)</style>", page, re.S).group(1)
+    return _read("page/page.css")
 
 
 def _rule(css: str, selector: str, after: str = "") -> str:

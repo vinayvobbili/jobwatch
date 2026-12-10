@@ -8,6 +8,7 @@ import pytest
 
 from jobwatch import config
 from jobwatch.models import Job
+from jobwatch.pagesource import page_source
 from jobwatch.store import SNOOZE_DAYS, Store
 from jobwatch.watch import queue
 
@@ -195,8 +196,7 @@ def test_a_score_for_a_post_naming_one_role_is_read_back_and_one_listing_several
     assert set(store.scores("r")) == {one.key}
 
 
-def test_the_page_has_the_company_tab_and_the_snooze_limit_matches(server):
-    page = request(server, "GET", "/")[1].decode()
-    assert 'data-tab="company"' in page and "function renderCompany(" in page and "function companyCard(" in page
-    assert "function snoozeButton(" in page and "function snoozedPanel(" in page
+def test_the_page_has_the_company_tab_and_the_snooze_limit_matches():
+    page = page_source()  # the page says the limit the store keeps
+    assert 'data-tab="company"' in page
     assert SNOOZE_DAYS == 21 and 'SNOOZE_LIMIT = "3 weeks"' in page

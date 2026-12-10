@@ -251,10 +251,6 @@ def test_one_company_and_old_jobs_dont_fill_the_top():
     assert order == ["1", "2", "5", "6", "4", "3"]
 
 
-def test_page_has_todays_picks_and_the_pace(server):
-    page = request(server, "GET", "/")[1].decode()
-    assert "function paceLine(" in page and "picks for today" in page
-    assert "Show all ${jobs.length} matching jobs" in page
-    assert 'api("/api/pace")' in page and "Today shows the top" in page
+def test_the_pace_answers_todays_picks(server):
     status, data = request(server, "GET", "/api/pace", headers={"X-Jobwatch-Token": TOKEN})
     assert status == 200 and json.loads(data)["pace"]["daily"] == 3

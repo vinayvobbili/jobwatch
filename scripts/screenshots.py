@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import base64
 import os
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -192,12 +193,14 @@ SETTINGS_OPEN = "for (const d of document.querySelectorAll('main details')) d.op
 
 
 def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES), full_page: bool = True,
-          reply: str = CANNED, tabs=TABS, pages: bool = False):
+          reply: str = CANNED, tabs=TABS, pages: bool = False) -> int:
     """Each of `tabs` in each theme and size, with the dialogs, forms and chats that open on those tabs.
-    pages: each tab a screen at a time as well (see screens)."""
+    pages: each tab a screen at a time as well (see screens). Returns how many script errors and console errors
+    (a failed request among them) the page had, each printed."""
     out.mkdir(parents=True, exist_ok=True)
     folder = config.expanduser().resolve().parent
     canned_chat(reply)
+    found = 0
     with serving(config) as url, sync_playwright() as p:
         browser = p.chromium.launch()
         for theme in themes:
@@ -207,6 +210,8 @@ def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES),
                                         device_scale_factor=2 if size == "phone" else 1)
                 errors = []
                 page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+                page.on("console", lambda m, errors=errors: errors.append(f"console: {m.text} ({m.location['url']})")
+                        if m.type == "error" else None)
                 for tab in tabs:
                     page.goto(f"{url}#{tab}")
                     page.wait_for_load_state("networkidle")
@@ -253,9 +258,11 @@ def shoot(config: Path, out: Path, themes=("light", "dark"), sizes=tuple(SIZES),
                     page.screenshot(path=out / f"{name}-{theme}-{size}.png")
                 for e in errors:
                     print(f"{theme}/{size}: page error: {e}")
+                found += len(errors)
                 page.close()
         browser.close()
     print(f"Wrote screenshots to {out}")
+    return found
 
 
 def demo(config: Path, out: Path, reply: str = CANNED):
@@ -801,6 +808,8 @@ def main():
     ap.add_argument("--chat", action="store_true", help="the floating chat panel: greeting, thinking, replied, "
                     "moved, expanded, mono, Wide, a short window and a job's details "
                     "(chat-panel-SCENE-THEME-SIZE.png; sizes: desktop unless given)")
+    ap.add_argument("--strict", action="store_true", help="exit 1 if the page had a script error or a console error "
+                    "(a failed request among them) on any tab, dialog or chat it took")
     args = ap.parse_args()
     if args.logo:
         return logo(args.out, args.logo)
@@ -830,9 +839,13 @@ def main():
     if args.demo:
         return demo(args.config, args.out, reply)
     sizes = tuple(args.size or ("wide", "desktop"))  # ultrawide and phone only when asked for
-    shoot(args.config, args.out, tuple(args.theme or ("light", "dark")), sizes, full_page=not args.viewport,
-          reply=reply, tabs=tuple(args.tab or TABS), pages=args.pages)
+    errors = shoot(args.config, args.out, tuple(args.theme or ("light", "dark")), sizes, full_page=not args.viewport,
+                   reply=reply, tabs=tuple(args.tab or TABS), pages=args.pages)
+    if args.strict and errors:
+        print(f"{errors} page or console errors")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

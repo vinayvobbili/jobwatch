@@ -166,7 +166,7 @@ SLIDES = {
 def slide_html(slide: Slide, size=SIZE, shot: Path | None = None) -> str:
     """One of Pip's slides: Pip in a pose with a prop on the left, one idea in big type on the right. With `shot` (a
     picture of jobwatch's page) the idea is on the left and the picture on the right, Pip peering at it."""
-    page = make_pip.PAGE.read_text(encoding="utf-8")
+    page = make_pip.page_text()
     drawing = make_pip.script(page)
     icon = store_assets.data_uri(harness.EXTENSION_DIR / "icons" / "icon128.png")
     name = f'<div class="name"><img src="{icon}" alt="">{store_assets.wordmark()}</div>' if slide.name else ""

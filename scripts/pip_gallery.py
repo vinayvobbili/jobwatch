@@ -114,7 +114,7 @@ document.getElementById("rest").append(...rest.map(m => card(m, false)));
 
 def build(page: Path = PAGE, only: tuple[str, ...] = ()) -> str:
     """The gallery page; with `only`, just those poses with a prop."""
-    text = page.read_text(encoding="utf-8")
+    text = make_pip.page_text(page)
     drawing = make_pip.script(text)
     if "</script" in drawing:
         raise make_pip.PageChanged("the drawing holds a closing script tag")

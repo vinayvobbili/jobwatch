@@ -9,16 +9,17 @@ import json
 import re
 import shutil
 import subprocess
-from importlib import resources
 
 import pytest
+
+from jobwatch.pagesource import page_source
 
 from .test_browser import browser, page, sync_api, watchlist  # noqa: F401 (fixtures)
 from .test_page_js import page_const, page_function
 
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 
-PAGE = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
+PAGE = page_source()
 
 
 def clock_block() -> str:

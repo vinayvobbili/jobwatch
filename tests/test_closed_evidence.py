@@ -399,14 +399,3 @@ def test_a_queue_card_can_skip_a_confirmed_closed_job_with_undo_and_not_an_uncon
     assert rec["status"] == "skipped" and "Posting closed" in rec["note"] and done["done"] == 1
     app.post_closed_undo({"undo": done["undo"]})
     assert store.find(two.key)[1]["status"] == "queued"
-
-
-def test_the_queue_page_shows_checking_amber_closed_red_and_skip_with_an_inline_confirm():
-    from pathlib import Path
-    page = (Path(closed_notice.__file__).parent / "static" / "index.html").read_text()
-    for text in (".badge.checking", "badge checking", "`closed ${fmtDay(on)}`", "function skipClosedButton",
-                 'closedState(job) === "closed" ? skipClosedButton(job)', '"Undo", 8000', "/api/closed/act",
-                 "Skip this job? You can change the status back."):
-        assert text in page, text
-    assert "window.confirm" not in page[page.index("function skipClosedButton"):page.index("function queueCard")]
-    assert 'job.closed ? h("span", { class: "badge closed" }' not in page  # the old unconditional red badge

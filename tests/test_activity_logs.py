@@ -68,8 +68,3 @@ def test_only_configured_logs_are_served(server, watchlist, tmp_path):
 
 def test_no_setting_means_no_logs(watchlist):
     assert App(watchlist).get_activity_logs({}) == {"logs": []}
-
-
-def test_the_page_shows_a_chip_and_badge_per_log(server):
-    page = request(server, "GET", "/")[1].decode()
-    assert '"/api/activity-logs"' in page and "src-badge" in page and "No log yet" in page

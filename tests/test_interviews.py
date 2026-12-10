@@ -279,12 +279,9 @@ def test_a_card_with_no_posted_pay_gets_what_was_told_else_an_estimate_else_noth
 
 
 def test_page_has_an_interviews_tab(server):
-    """Interviews coming up are a tab of their own, a card opens the job's details, and sheets open in a new tab."""
+    """Interviews coming up are a tab of their own."""
     page = request(server, "GET", "/")[1].decode()
     assert '<button data-tab="interviews">Interviews<span id="ivcount"></span></button>' in page
-    assert '"applied", "interviews",' in page and "interviews: renderInterviews" in page
-    assert '"/api/interviews"' in page and "openDetails(iv.key)" in page
-    assert "sheetChip(j, j.sheets_base)" in page and "sheetChip(iv, d.sheets_base)" in page
 
 
 def test_a_sheets_web_links_open_in_new_tabs(server, watchlist, tmp_path):

@@ -23,6 +23,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from jobwatch import briefvoice, daybrief
+from jobwatch.pagesource import page_file
 
 PAGE = Path(__file__).resolve().parent.parent / "jobwatch" / "static" / "index.html"
 ORIGIN = "http://jobwatch.invalid/"  # never resolved: every request is answered here
@@ -62,7 +63,7 @@ def quiet(seconds: float, rate: int) -> bytes:
 
 def render_sounds() -> list[tuple[str, bytes]]:
     from playwright.sync_api import sync_playwright
-    html = PAGE.read_text(encoding="utf-8")
+    html = page_file(PAGE)  # the parts it links put in: every other request here is refused
     with sync_playwright() as p:
         browser = p.chromium.launch()
         try:

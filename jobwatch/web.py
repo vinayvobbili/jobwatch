@@ -211,7 +211,7 @@ PREP_SAVE_MAX = 2 * 1024 * 1024  # the edits to one prep sheet
 BRIEFS_KEPT = 4  # the morning briefs whose words are still held, for the audio asked for after them
 EVENT_PING = 15  # seconds between keep-alive comments on /events
 GZIP_MIN = 1024  # a smaller reply isn't worth compressing
-GZIP_TYPES = ("text/html", "application/json", "text/calendar")  # what compresses well; images and video don't
+GZIP_TYPES = ("text/html", "application/json", "text/calendar", "text/javascript", "text/css")  # what compresses well
 IN_LINE = ("queued", "new", "shown")  # the statuses of the jobs the background scorer works through
 NO_ADVICE = {"advice": None, "verdict": None, "why_points": None}  # a card with no advice yet, or past it
 UPLOADS = {"resume": (".pdf", ".docx", ".txt", ".md"), "connections": (".csv", ".zip")}
@@ -4092,6 +4092,12 @@ APP_FILES = {
     # the chat window, shared with other apps (copied in from chatdock: static/chatdock/chatdock.json says which)
     "chatdock/chatdock.js": "text/javascript; charset=utf-8", "chatdock/chatdock.css": "text/css; charset=utf-8",
 }
+# The page's stylesheet and script, in parts (static/page), which index.html links in order at /page/<name>.
+PAGE_PARTS = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+PART_NAME = re.compile(r"[a-z0-9-]+\.(?:js|css)")
+# Where index.html links a part: each link gets the part's version (?v=), so a browser that kept an older part never
+# runs it with a newer page (see page and page_part).
+PART_LINK = re.compile(r'(?<=")/page/([a-z0-9-]+\.(?:js|css))(?=")')
 # The names a request may give as its Host (see _host_ok): this machine's, the page's own, and the dev page's.
 HOSTS = ("127.0.0.1", "localhost", APP_HOST, DEV_HOST)
 # The page holds its token: another site may not show it in a frame of its own and steer your clicks there.
@@ -4123,12 +4129,28 @@ def accepts_gzip(header: str) -> bool:
     return False
 
 
+def page_part(name: str) -> tuple[bytes, str, str] | None:
+    """A part of the page (static/page/<name>, a .js or .css file): its bytes, its version (the start of its sha256)
+    and its content type; None for any other name, so nothing else in the package can be asked for this way."""
+    if not PART_NAME.fullmatch(name):
+        return None
+    part = resources.files("jobwatch").joinpath("static", "page", name)
+    if not part.is_file():
+        return None
+    body = part.read_bytes()
+    return body, hashlib.sha256(body).hexdigest()[:16], PAGE_PARTS[Path(name).suffix]
+
+
 def page(token: str, role: str = "", strip: tuple[str, str] | None = None) -> bytes:
     """The page, with its token and role. With `strip` (name, words: see App.strip) it is dressed so it is never taken
     for the live one: "jobwatch (dev)" in the tab, say, an amber icon, and a strip across the top with the name and
     the words (where its data is from, its port)."""
     html = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
     html = html.replace("__JOBWATCH_TOKEN__", token).replace("__JOBWATCH_ROLE__", role)
+    # Each part's link names its version: an updated server's page links new addresses, which no browser has
+    # cached, so it never runs with a part kept from before (see the /page/ route).
+    html = PART_LINK.sub(lambda m: f"{m.group(0)}?v={part[1]}" if (part := page_part(m.group(1))) else m.group(0),
+                         html)
     if strip:
         name, words = strip
         html = (html.replace("<title>jobwatch</title>", f"<title>jobwatch ({name.lower()})</title>", 1)
@@ -4152,16 +4174,18 @@ def make_handler(app: App, token: str, port_ref: list[int]):
         _call: uilog.Call | None = None  # the draft request being logged (see _extension)
         _gone = False  # the caller hung up before the answer was written
 
-        def _send(self, status: int, body: bytes, ctype: str, filename: str | None = None, policy: str = ""):
+        def _send(self, status: int, body: bytes, ctype: str, filename: str | None = None, policy: str = "",
+                  cache: str = "no-store"):
             try:
-                self._send_now(status, body, ctype, filename, policy)
+                self._send_now(status, body, ctype, filename, policy, cache)
             except uilog.CLIENT_GONE:  # the caller gave up waiting (the extension does after DRAFT_TIMEOUT_MS)
                 self.close_connection = True
                 self._gone = True
                 if self._call is None:  # a logged draft request says so in its own line
                     uilog.say(f"jobwatch ui: client gone after {time.monotonic() - self._started:.1f} s")
 
-        def _send_now(self, status: int, body: bytes, ctype: str, filename: str | None = None, policy: str = ""):
+        def _send_now(self, status: int, body: bytes, ctype: str, filename: str | None = None, policy: str = "",
+                      cache: str = "no-store"):
             self.send_response(status)
             self.send_header("Content-Type", ctype)
             if policy:  # a page of this server's own (see PAGE_POLICY): never inside another site's frame
@@ -4180,7 +4204,7 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 self.send_header("Content-Encoding", "gzip")
                 self.send_header("Vary", "Accept-Encoding")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", cache)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
             self._cors_headers()
@@ -4480,6 +4504,17 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 return self._send_file(*found)
             if method == "POST" and url.path.startswith("/prep/"):
                 return self._prep_save(url)
+            if method == "GET" and url.path.startswith("/page/"):
+                # The page's stylesheet and script parts: no token (a <script src> can't send it; nothing personal in
+                # them), under the page's own policy. Kept a year at the version the page asked for, which changes
+                # with the file; any other address (no version, or a page from before an update) is never kept.
+                part = page_part(url.path[len("/page/"):])
+                if part is None:
+                    return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+                body, version, ctype = part
+                kept = (parse_qs(url.query).get("v") or [""])[0] == version
+                return self._send(HTTPStatus.OK, body, ctype, policy=PAGE_POLICY,
+                                  cache="private, max-age=31536000, immutable" if kept else "no-store")
             if method == "GET" and (ctype := APP_FILES.get(url.path.lstrip("/"))):
                 # The page's own icons and manifest, for the tab and for installing it as an app: no token (the
                 # browser fetches them on its own), nothing personal in them.

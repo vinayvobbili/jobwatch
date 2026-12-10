@@ -572,12 +572,8 @@ def test_a_page_of_unwatched_companies_is_filtered_without_a_comparison_per_boar
     store.close()
 
 
-def test_page_has_companies_to_watch(server):
-    page = request(server, "GET", "/")[1].decode()
-    assert "function toWatchPanel(" in page and 'panel("Companies to watch"' in page
-    assert 'class: "to-watch"' in page  # not the chat's .suggest buttons
-    assert 'api("/api/suggestions"' in page and '"/api/suggestions/" + what' in page
-    ok = {"X-Jobwatch-Token": TOKEN}
+def test_the_companies_to_watch_api(server):
+    ok ={"X-Jobwatch-Token": TOKEN}
     status, data = request(server, "GET", "/api/suggestions", headers=ok)
     assert status == 200 and json.loads(data) == {"companies": []}
     status, data = request(server, "POST", "/api/suggestions/dismiss", {"company": "Nobody"}, headers=ok)

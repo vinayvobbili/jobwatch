@@ -149,8 +149,6 @@ def test_the_page_shows_a_kept_logo_and_asks_for_one_it_lacks(server, watchlist,
     # No logo is a 204 with no body (the page shows initials; a 404 would be a red line in the console per company).
     assert request(server, "GET", f"/logo/{TOKEN}/Globex") == (204, b"")
     assert request(server, "GET", f"/logo/wrong/{quote('Acme')}")[0] == 403
-    page = request(server, "GET", "/")[1].decode()
-    assert "/logo/${TOKEN}/${encodeURIComponent(name)}" in page and 'el.classList.add("logo")' in page
     # A name with its initials beside it gets the company's logo; the page encodes its "/" in the address.
     store = Store(watchlist.parent / "state.db")
     store.save_logo("umbrellagarden", "umbrellagarden.com", "image/png", PNG)

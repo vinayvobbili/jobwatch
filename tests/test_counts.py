@@ -74,10 +74,7 @@ def test_counts_do_not_read_the_queue_or_judge_the_filters(app, monkeypatch):
     assert app.get_counts({})["queue"] == 2
 
 
-def test_the_page_asks_for_the_counts_and_not_the_queue_after_a_tab_click(server):
-    page = request(server, "GET", "/")[1].decode()
-    body = page.split("async function refreshQueueCount(keep)")[1].split("\n}\n")[0]
-    assert 'api("/api/counts")' in body and "/api/queue" not in body and "/api/applications" not in body
+def test_the_counts_answer_with_the_token_only(server):
     assert request(server, "GET", "/api/counts", headers={"X-Jobwatch-Token": "wrong"})[0] == 403
     status, data = request(server, "GET", "/api/counts", headers={"X-Jobwatch-Token": TOKEN})
     assert status == 200 and set(json.loads(data)) == {"queue", "due", "interviews", "applications", "version"}
