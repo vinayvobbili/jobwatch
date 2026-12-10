@@ -30,7 +30,7 @@ import re
 from datetime import date
 
 from . import appstatus, payyear
-from .comps import amount
+from .comps import base_amount
 from .contacts import link_of, person_search
 from .store import ENDED
 
@@ -151,7 +151,7 @@ def pay_lines(comp: dict | None, posted: tuple | None, listing: str | None = Non
         lines.append(_line("published", "Published", posted[2], "The pay range in the posting"))
     named = (("told", "Told", "base"), ("asked", "You asked", "asked"), ("offered", "Offered", "offered"))
     for key, label, field in named:
-        if got := amount(comp.get(field)):
+        if got := base_amount(comp.get(field)):
             lines.append(_line(key, label, payyear.span(*got), " ".join(comp[field].split())))
     year = payyear.breakdown(comp, posted, listing) if comp else None
     shown = {name: year[name] for name in ("bonus", "equity", "signon")

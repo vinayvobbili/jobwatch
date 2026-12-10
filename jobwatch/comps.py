@@ -24,6 +24,7 @@ import shlex
 from datetime import date
 
 from . import estimate, lca, origin, paysources, payyear, timeline
+from .basepay import base_words
 from .config import COMP_WEIGHTS, Config, Goals
 from .contacts import company_key
 from .filters import STAFFING_VIA, STAFFING_WHY, staffing_warning
@@ -80,6 +81,17 @@ def hourly(text: str | None) -> tuple[float, float] | None:
     return (low, high) if low > 0 else None
 
 
+def _scaled(number: str, k: str) -> float:
+    """A written figure in dollars. A K lent by the other end of a range doesn't count on a whole figure."""
+    value = float(number.replace(",", ""))
+    return value if k == "k" and value >= 10_000 else value * _SCALE[k]
+
+
+def base_amount(text: str | None) -> tuple[int, int] | None:
+    """amount() of what can be a base: never a sign-on, bonus, equity or make-whole figure (basepay.py)."""
+    return amount(base_words(text))
+
+
 def amount(text: str | None) -> tuple[int, int] | None:
     """The yearly amount or range a person wrote, as (low, high) dollars: "140-165K", "$150K - $196K", "165,000",
     "180K most likely their max". A K or M on one end of a range applies to both ("140-165K"). Percentages and
@@ -90,7 +102,7 @@ def amount(text: str | None) -> tuple[int, int] | None:
     for m in _RANGE.finditer(text):
         (low, lk), (high, hk) = (m.group(1), m.group(2)), (m.group(3), m.group(4))
         lk, hk = (lk or hk or "").lower(), (hk or lk or "").lower()
-        low, high = sorted((float(low.replace(",", "")) * _SCALE[lk], float(high.replace(",", "")) * _SCALE[hk]))
+        low, high = sorted(_scaled(n, k) for n, k in ((low, lk), (high, hk)))
         if low >= 1000:
             return round(low), round(high)
     for m in _ONE.finditer(text):
@@ -104,7 +116,7 @@ def told_pay(pay: str, comp: dict | None) -> str:
     """The base a recruiter told, as a pay label ("$180K", "$165K–$195K"), when the job has no posted pay: "" when
     the posting lists one (a posted pay always wins and is never overwritten), or no base was kept or it holds no
     figure. The page shows it in the pay's place, marked as told, so it never reads as a posted range."""
-    found = None if pay or not comp else amount(comp.get("base"))
+    found = None if pay or not comp else base_amount(comp.get("base"))
     return pay_label(*found) if found else ""
 
 
@@ -465,7 +477,7 @@ def worth(cfg: Config, store: Store, jobs: list[tuple]) -> dict[str, dict]:
         if company not in aged_by:
             aged_by[company] = aged(healths.get(company))
         comp = kept.get(job.key) or {}
-        read = {k: amount(comp.get(k)) for k in ("base", "offered")}
+        read = {k: base_amount(comp.get(k)) for k in ("base", "offered")}
         posted = [p for p in (job.salary_min, job.salary_max) if p]
         rows.append({"key": job.key, "status": "", "health": aged_by[company], "comp": comp, "pay": job.pay(),
                      "fit": {"score": fit["score"], "met": fit.get("must_haves_met"),
@@ -589,7 +601,7 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
     rows = []
     for job, rec in found:
         fit, comp = fits.get(job.key), kept.get(job.key) or {}
-        read = {k: amount(comp.get(k)) for k in ("base", "asked", "offered")}
+        read = {k: base_amount(comp.get(k)) for k in ("base", "asked", "offered")}
         posted = [p for p in (job.salary_min, job.salary_max) if p]
         ranges = {**{f"{k}_max": r[1] if r else None for k, r in read.items()},
                   **{f"{k}_mid": (r[0] + r[1]) / 2 if r else None for k, r in read.items()},

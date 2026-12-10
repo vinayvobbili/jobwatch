@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fixed: **a sign-on, bonus or make-whole figure is never read as a base**, in a recruiter's note or beside a base.
+  An estimate that came from one goes away by itself.
+- Fixed: **a posted range's upper figure is no longer read as thousands twice**, from "$150K - $196000" or a line
+  starting with K after the figure. Ranges already kept that way read right. A range the posting gives as one
+  state's now says so for a job elsewhere ("California range").
+- Fixed: **`jobwatch ats --add` adds a keyword by the name you confirmed it under** when the posting abbreviates it.
+- Added: **`jobwatch attach KEY --remove NAME`** takes a file out of a package (moved to `.removed`, not deleted),
+  and attaching a new resume build says which older ones are still kept.
 - New: **a careers site whose sitemap lists no jobs is read from its job search page**, when the page lists roles at
   `/job-search/` and links each to `/jobdetail/?jobId=…`. Watch it as a `sitemap:` board. Every place a role is
   listed in is kept, and a link to a closed job that now shows another one reads as closed.

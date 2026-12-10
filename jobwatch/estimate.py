@@ -60,10 +60,10 @@ def _range(low: float, high: float) -> tuple[int, int, int]:
 
 def similar_bases(store: Store, job: Job, comps: dict[str, dict] | None = None) -> list[tuple[int, int]]:
     """The base ranges (low, high) recruiters gave for other jobs of the same kind of work as this one."""
-    from .comps import amount  # here, not at the top: comps reads watch, and watch reads this module
+    from .comps import base_amount  # here, not at the top: comps reads watch, and watch reads this module
     mine = lca.title_words(job.title)
     given = {key: base for key, comp in (store.comps() if comps is None else comps).items()
-             if (base := amount(comp.get("base")))}
+             if (base := base_amount(comp.get("base")))}
     titles = store.titles(given)  # one indexed read of every comp's title, kept for the next job
     return [base for key, base in given.items()
             if key != job.key and key in titles and lca.same_work(mine, _words(titles[key]))]
@@ -79,12 +79,12 @@ def estimate(job: Job, *, comp: dict | None = None, similar: list[tuple[int, int
              filings: lca.Estimate | None = None, result=None) -> PayEstimate | None:
     """The job's estimated base from what's passed in (see the module docstring for the order), or None when the
     posting lists pay or no source has a figure. `result` is levels.py's answer for the job."""
-    from .comps import amount  # see similar_bases
+    from .comps import base_amount  # see similar_bases
     if job.salary_min or job.salary_max:
         return None
     comp = comp or {}
     for field in (*BASES, "note"):
-        if got := amount(comp.get(field)):
+        if got := base_amount(comp.get(field)):
             what = {"base": "base", "offered": "offer", "note": "note"}[field]
             return PayEstimate(*_range(*got), "recruiter",
                                f"A recruiter's {what} for this job ({_k(got[0])}–{_k(got[1])}), kept with `jobwatch "

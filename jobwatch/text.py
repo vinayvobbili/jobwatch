@@ -79,14 +79,16 @@ def html_to_text(markup: str) -> str:
 
 
 _NUMBER = r"(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+(?:\.\d+)?)"  # 180,000 or 180,000.00 or 180 (with K)
-_AMOUNT = r"\$\s?" + _NUMBER + r"\s*([kK])?"
+# a K right after the number, never the first letter of the next line or word ("$196,000\nKnowledge of ...")
+_K = r"(?:[ \t]*([kK])(?!(?!USD)[A-Za-z]))?"
+_AMOUNT = r"\$\s?" + _NUMBER + _K
 # "USD $120,000.00 - USD $180,000.00" as well as "$180K - $220K", and another dollar's mark on the second figure
 # ("CA$120,000 - CA$150,000", "A$140k – A$170k": see _which_dollar)
 _SECOND = r"(?:USD\s*|(?:US|CA|C|AU|A|NZ|SG|S|HK|MX)(?=\$))?"
 # "$90,000/year - $140,000/year": the first figure may say it is a year's too
 _A_YEAR = r"(?:\s*(?:/|per\s+|a\s+)\s*(?:year|yr|annum)\b\.?|\s+annually\b)?"
 _RANGE = re.compile(_AMOUNT + r"\s*(?:USD)?" + _A_YEAR + r"\s*(?:-|–|—|to)\s*" + _SECOND + r"\$?\s?" + _NUMBER
-                    + r"\s*([kK])?")
+                    + _K)
 _NOT_ANNUAL = re.compile(r"\s*(?:USD\s*)?(?:/|per\s+|an?\s+)(hour|hr|month|mo|week|wk|day)\b", re.I)
 # "$75 an hour", "$70/hr": one amount, an hourly wage
 _HOURLY = re.compile(_AMOUNT + r"(?=\s*(?:USD\s*)?(?:/|per\s+|an?\s+)(?:hour|hr)\b)", re.I)
@@ -151,9 +153,24 @@ _LOWEST = 20_000  # less a year than any salary: a bonus, a stipend or a typo
 LOWEST = _LOWEST
 
 
+_MOST_K = 10_000  # no yearly pay is written as this many thousands
+_K_DOLLARS = {"", "USD", "CAD", "AUD", "NZD", "SGD"}
+
+
 def _dollars(number: str, k: str | None) -> int:
+    """A figure in dollars. A K counts thousands only on a small number: "$150K - $196000" lends its K to the second
+    figure, which is whole already."""
     value = float(number.replace(",", ""))
-    return int(value * 1000) if k else int(value)
+    return int(value * 1000) if k and value < _MOST_K else int(value)
+
+
+def repaired_top(low: int | None, high: int, currency: str = "") -> int:
+    """The top of a kept range as it should have been read: one a thousand times too big (a whole figure once read
+    as thousands) is divided back. Only in dollars: other currencies have pay in the millions."""
+    if (low and low >= _LOWEST and currency in _K_DOLLARS and high > _MOST and high % 1000 == 0
+            and low <= high // 1000 <= _MOST):
+        return high // 1000
+    return high
 
 
 def sane_pay(low: float | None, high: float | None) -> tuple[int, int] | None:

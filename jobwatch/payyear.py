@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import re
 
+from .basepay import base_words
+
 VEST_YEARS = 4  # when no vesting is said (no cliff reasoning)
 NOT_GIVEN, NOT_VALUED, VALUED = "not given", "not valued", "valued"
 
@@ -274,7 +276,7 @@ def signon(said: str | None) -> dict:
 def _base(comp: dict, posted: tuple | None) -> dict:
     """The base the year is built on: the offer if one was made, else the base told, else the posted range."""
     for key in ("offered", "base"):
-        if got := _amount(comp.get(key)):
+        if got := _amount(base_words(comp.get(key))):
             return _part("base", VALUED, comp.get(key), span(*got), low=got[0], high=got[1], **{"from": key})
     typed = comp.get("offered") or comp.get("base")
     if posted and (posted[0] or posted[1]):
