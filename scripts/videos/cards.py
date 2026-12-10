@@ -41,7 +41,7 @@ def pip(pose: str, size: int) -> tuple[str, str]:
     import make_pip
     import pip_gallery
 
-    page = make_pip.PAGE.read_text(encoding="utf-8")
+    page = make_pip.page_text()  # index.html with the parts it links: the drawing lives in static/page/
     script = (f'<script>{make_pip.script(page)}\ndocument.getElementById("pip").append('
               f"mascot({json.dumps(pose)}, {size}));</script>")
     return pip_gallery.tokens(page) + make_pip.rules(page), f'<div class="pip" id="pip"></div>{script}'
