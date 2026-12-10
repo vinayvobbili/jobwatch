@@ -1094,7 +1094,7 @@
 width:max-content;box-sizing:border-box;white-space:nowrap;cursor:pointer;font:700 calc(12px*var(--s))/1.25 system-ui,-apple-system,sans-serif;color:#fff;
 background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),linear-gradient(135deg,var(--c1),var(--c2));padding:3px 9px;border-radius:999px;
 box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 8px rgba(20,30,60,.3);pointer-events:auto;outline:none}
-.tag.amber{--c1:#8a5300;--c2:#b7791f}.tag:focus-visible{box-shadow:0 0 0 3px rgba(9,105,218,.55)}
+.tag.amber{--c1:#8a5300;--c2:#b7791f}.tag:hover,.tag:focus-within{z-index:2147483647}.tag:focus-visible{box-shadow:0 0 0 3px rgba(9,105,218,.55)}
 .pop{display:none;position:absolute;top:100%;right:0;padding-top:6px;cursor:default;white-space:normal;text-align:left}
 .card{width:max-content;max-width:min(340px,calc(100vw - 16px));box-sizing:border-box;background:#fff;color:#1b2030;
 font:500 calc(13.5px*var(--s))/1.45 system-ui,-apple-system,sans-serif;padding:9px 11px;border-radius:12px;border:2px solid var(--c2);box-shadow:0 14px 34px rgba(15,25,60,.32)}

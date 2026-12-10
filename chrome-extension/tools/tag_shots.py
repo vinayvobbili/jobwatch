@@ -93,6 +93,13 @@ def capture(out_dir: Path, dark: bool = False) -> list[Path]:
         green = next(t for t in reversed(ext.evaluate(TAGS, tab)) if t["tone"] == "green")
         form.mouse.move((green["left"] + green["right"]) / 2, (green["top"] + green["bottom"]) / 2)
         shoot("hover-green")
+        # the salary's tag opened: its popover goes over the tags below it
+        form.mouse.move(2, 2)
+        form.locator("#why").evaluate("(e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 300)")
+        form.wait_for_timeout(300)
+        above = min((t for t in ext.evaluate(TAGS, tab) if t["top"] > 0), key=lambda t: t["top"])
+        form.mouse.move((above["left"] + above["right"]) / 2, (above["top"] + above["bottom"]) / 2)
+        shoot("hover-over-next")
     return written
 
 

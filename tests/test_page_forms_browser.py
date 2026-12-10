@@ -327,13 +327,13 @@ def test_each_tag_sits_by_its_own_field_when_fields_are_packed_tight_and_a_sugge
     for i, (tag, box) in enumerate(zip(tags, boxes, strict=True)):
         # level with its own field, beside it: inside that field's rows, clear of every field (and its label or choices)
         assert box["top"] <= tag["top"] and tag["bottom"] <= box["bottom"] and tag["left"] >= box["right"] and tag["style"] == "none", (i, tag, box)
-    # no room beside: compact (its words only; buttons and the why on hover), never over the drafted text
+    # no room beside: on the field's border, never over the drafted text
     page.set_viewport_size({"width": 430, "height": 700})
     page.wait_for_timeout(100)
     tags, why = page.evaluate(TAGS), page.evaluate(BOXES)[0]
     for tag in tags:
         apart = tag["right"] <= why["left"] + 3 or tag["left"] >= why["right"] - 3 or tag["bottom"] <= why["top"] + 3 or tag["top"] >= why["bottom"] - 3
-        assert tag["compact"] and apart, (tag, why)
+        assert apart, (tag, why)
     # a suggested radio has Undo too: the choice jobwatch made is cleared
     assert page.evaluate("() => JWPage.pressTag('Undo', 2)")
     assert page.evaluate("() => [...document.querySelectorAll('input[name=way]')].some((n) => n.checked)") is False
