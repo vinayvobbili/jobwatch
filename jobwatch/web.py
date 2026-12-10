@@ -1177,6 +1177,8 @@ class App:
             pay_currency = "USD"
         return {"path": str(self.path), "exists": self.path.is_file(), "version": __version__,
                 "install_score": ai.INSTALL_SCORE,  # the command that adds the scoring add-on to this install
+                # a PDF or Word resume can be read (the add-on reads them; the Claude Desktop extension brings it)
+                "reads_documents": ai._installed("shortlist_ai"),
                 # the countries remote_country can name, and the currency the pay filter is in (homecountry.py)
                 "countries": country_choices(), "pay_currency": pay_currency,
                 "file_version": self._file_version(),

@@ -13562,7 +13562,9 @@ function resumeDrop(current) {
   } }, "Use this text");
   return h("div", { class: "ob-resume" }, zone,
     h("details", { class: "ob-paste" }, h("summary", {}, icon("clip", 13), "Paste the text instead"), pasted, h("div", { class: "row" }, use)),
-    h("p", { class: "ob-note" }, `PDF and Word files need: ${settings.install_score || "pip install 'jobwatch[score]'"}. Text always works.`));
+    // only where they can't be read: the Claude Desktop extension (opened from the chat, no terminal) reads them
+    settings.reads_documents ? null
+      : h("p", { class: "ob-note" }, `PDF and Word files need: ${settings.install_score || "pip install 'jobwatch[score]'"}. Text always works.`));
 }
 
 // The step's opening lines, over its cards
@@ -17192,7 +17194,9 @@ function extensionCard() {
     h("div", { class: "fields" },
       field("Token", h("div", { class: "row" }, token, copy, renew),
         "Paste it into the extension's options, once.", "span3"),
-      field("Server", textInput(where, ""), "The extension's options already have this address.")));
+      // the extension starts on 8765; a page on another port (opened from Claude beside another jobwatch) says so
+      field("Server", textInput(where, ""), location.port === "8765" ? "The extension's options already have this address."
+        : "Put this address in the extension's options too: it starts with port 8765.")));
   el.classList.add("full");
   return el;
 }

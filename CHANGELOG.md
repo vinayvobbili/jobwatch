@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New (Claude Desktop extension): **say "open jobwatch" and the page opens in your browser**, with no terminal at
+  any step. The new `open_page` tool starts the page if it isn't running (it stops when Claude Desktop quits or the
+  extension is updated), opens a page already running over the same watchlist, and leaves one over another watchlist
+  alone. The extension now brings the add-on that reads a PDF or Word resume, so the page's first-run setup takes
+  one.
 - Fixed (browser extension): **reading a long job list no longer ends in "jobwatch took too long to answer"** while
   jobwatch was still taking it in. jobwatch now answers at once and the panel follows it, with the seconds and how
   far it is; opened again, it follows the same run, and pressing again starts no second one. Update both jobwatch

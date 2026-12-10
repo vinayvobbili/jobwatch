@@ -39,6 +39,7 @@ from . import (
     origin,
     outreach,
     package,
+    pagelaunch,
     paysources,
     prep,
     profile,
@@ -103,7 +104,7 @@ server = MCPServer(
         "- After applying: read_status_emails, list_applications, get_rounds and set_round, get_interview_prep (then "
         "save_story for its story_gaps), draft_followup, set_comp, set_company_health and get_comps.\n"
         "- Also: get_company (everything at one company), mark_company_jobs, set_company_staffing, add_contact, "
-        "rate_contact, remove_contact, read_profile, list_skill_gaps."
+        "rate_contact, remove_contact, read_profile, list_skill_gaps; open_page for \"open jobwatch\" (its page)."
     ),
     version=__version__,
     website_url="https://github.com/vinayvobbili/jobwatch",
@@ -1658,6 +1659,25 @@ def list_skill_gaps(
         return learn.to_dict(learn.gather(cfg, store, timeline))
     finally:
         store.close()
+
+
+_pages = pagelaunch.Launcher()
+
+
+@server.tool(annotations=_hints(idempotent=True))
+def open_page() -> dict:
+    """Open jobwatch's page in the person's default browser, when they ask to open jobwatch, its page, app or
+    dashboard. Starts the page if it isn't running (it then runs while this app is open), and opens the one
+    already running otherwise; never one over another watchlist. It shows the same watchlist and records as these
+    tools: Today's jobs, the queue, applications, Settings. With no watchlist yet it opens on its first-run setup
+    (resume, job titles, places, pay, companies), which needs no terminal. It is on this computer only
+    (http://jobwatch.localhost:<port>/). Returns url, started, and opened: when opened is false, or the person
+    doesn't see it, give them the url to open themselves."""
+    result = _pages.open(config.locate(os.environ.get("JOBWATCH_CONFIG")))
+    if "error" in result:
+        raise ToolError(f"couldn't open the page: {result['error']}"
+                        + (f" (log: {result['log']})" if result.get("log") else ""))
+    return result
 
 
 def main() -> None:

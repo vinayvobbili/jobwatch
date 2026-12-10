@@ -55,7 +55,7 @@ Fill job applications from your own details and earlier answers in one press, an
 
 jobwatch for Chrome is the browser half of jobwatch, a free, open-source job search tracker that runs on your own computer. Open an application, click the jobwatch icon and press Fill this application: it fills what it is sure of, and Chrome's side panel shows each field marked with where the value came from, and what is left for you.
 
-It needs the jobwatch app: install it (https://github.com/vinayvobbili/jobwatch) and run `jobwatch` on the same computer. Without it the extension does nothing.
+It needs the jobwatch app on the same computer: install it (https://github.com/vinayvobbili/jobwatch) and run `jobwatch`, or install its Claude Desktop extension and say "open jobwatch" in Claude. Without it the extension does nothing.
 
 How it works
 • Click the jobwatch icon on an application page, then Fill this application.

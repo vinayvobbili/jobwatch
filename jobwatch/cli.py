@@ -3479,12 +3479,27 @@ def cmd_ui(args):
         return
     server = serve(config.locate(args.config), port=args.port, open_browser=not args.no_browser,
                    role="prod" if getattr(args, "prod", False) else "", band=not getattr(args, "no_band", False))
+    lifeline = getattr(args, "lifeline", False)
+    if lifeline:  # started by the MCP server's open_page (pagelaunch.py): stop when the program that started it ends
+        threading.Thread(target=_on_lifeline_end, args=(server,), name="jobwatch-lifeline", daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         server.server_close()
+    if lifeline:  # the background work's threads must not keep a page nobody can reach alive
+        os._exit(0)
+
+
+def _on_lifeline_end(server):
+    """Wait for stdin, a pipe from the program that started the page, to close (it ends, however it ends), then stop."""
+    try:
+        sys.stdin.buffer.read()
+    except (OSError, ValueError):
+        pass
+    print("jobwatch ui: the program that started it has ended: stopping", file=sys.stderr, flush=True)
+    server.shutdown()
 
 
 def cmd_timing(args):
@@ -5096,6 +5111,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--no-browser", action="store_true", help="don't open a browser tab")
     p.add_argument("--log", type=Path, help=argparse.SUPPRESS)
+    p.add_argument("--lifeline", action="store_true", help=argparse.SUPPRESS)  # stop when stdin closes (pagelaunch)
     p.add_argument("--copy", action="store_true", help="try the page on a temporary copy of your store, with no "
                    "background work (no scoring, no board checks, nothing written to your data): for looking at a "
                    "change to the page")

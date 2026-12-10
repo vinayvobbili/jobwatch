@@ -10,6 +10,9 @@
   resume text you're looking with, from plain words, so nobody has to edit the watchlist)
 - **New jobs:** `fetch_jobs`, `import_job_alerts`, `import_job_list`, `list_unplaced_jobs` (the list jobs not found on
   their company's board, with why), `get_digest`, `get_job`, `list_jobs`, `list_skill_gaps`
+- **The page:** `open_page` opens jobwatch's page in the browser ("open jobwatch"), starting it if it isn't running.
+  A page it starts runs while the MCP server does, on this computer only; a page already running over the same
+  watchlist is opened instead, and one over another watchlist is left alone.
 - **Applying:** `mark_job`, `mark_company_jobs` (a status for every job at one company), `list_queued_jobs`, `check_postings`, `add_application`, `list_applications`,
   `get_rounds` and `set_round` (an application's interview rounds as a timeline: add, edit, finish or delete one; `kind` is
   one of recruiter_screen, coding_assessment (a take-home or timed online coding test), hiring_manager, technical,
