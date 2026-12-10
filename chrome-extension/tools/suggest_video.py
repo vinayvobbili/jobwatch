@@ -771,7 +771,7 @@ SENT = [  # what the demo form carried when the person pressed Submit (the story
     {"question": "Desired salary", "answer": str(PAY)},
     {"question": "Why Initech?", "answer": ESSAY},
     {"question": "Which way of working suits you best?", "answer": "Remote"},
-    {"question": YEARS_Q, "answer": EDITED},
+    {"question": YEARS_Q, "answer": "5 years"},  # as the filmed form was sent; EDITED is the next slide's story
     {"question": "Have you worked with Initech's flux capacitors?", "answer": "No"},
 ]
 
