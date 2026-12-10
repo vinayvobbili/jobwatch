@@ -138,8 +138,8 @@ SLIDE_CSS = """
   .shotwrap { position: relative; }
   .shot { display: block; width: 940px; border-radius: 22px; box-shadow: 0 30px 80px rgb(0 0 0 / .55);
           animation: rise .8s .3s cubic-bezier(.2,.8,.2,1) both; }
-  .shotwrap .pip { position: absolute; right: -120px; bottom: -150px; }
-  .shotwrap .pip .mascot { width: 300px; }
+  .shotwrap .pip { position: absolute; right: -60px; top: calc(100% + 16px); }  /* under the picture, never on it */
+  .shotwrap .pip .mascot { width: 220px; }
   body:has(.shotwrap) .copy { max-width: 680px; }
   body:has(.shotwrap) h1 { font-size: 88px; }
   @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
@@ -198,6 +198,28 @@ def slide_html(slide: Slide, size=SIZE, shot: Path | None = None) -> str:
 <script>{drawing}
 document.getElementById("pip").append(mascot({json.dumps(slide.pose)}, {300 if shot else 520}));
 </script></body></html>"""
+
+
+def slide_stills(work: Path) -> list[Path]:
+    """Each slide once its animation is done, to check by eye (the "What you sent" one only with sent.png there)."""
+    from playwright.sync_api import sync_playwright
+
+    done = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        try:
+            for key, slide in SLIDES.items():
+                if slide.shot and not (work / "sent.png").is_file():
+                    continue
+                page = browser.new_page(viewport={"width": SIZE[0], "height": SIZE[1]})
+                page.set_content(slide_html(slide, shot=work / "sent.png" if slide.shot else None))
+                page.wait_for_timeout(int((slide.seconds + 1) * 1000))
+                done.append(work / f"slide-{key}.png")
+                page.screenshot(path=str(done[-1]))
+                page.close()
+        finally:
+            browser.close()
+    return done
 
 
 # --- the pointer on the real screen ---------------------------------------------------------------------------------
@@ -1022,7 +1044,8 @@ def main(argv=None) -> int:
                        ("sent", "only the \"What you sent\" picture (sent.png), from the demo's jobwatch page"),
                        ("essay", "only the essay's three close-ups (essay-*.png), from a headless window"),
                        ("edit", "only the your-edit-feeds-the-next-draft close-ups (edit-*.png), headless"),
-                       ("shots", "the three store screenshots of the suggestions, keeping the old ones; headless")):
+                       ("shots", "the three store screenshots of the suggestions, keeping the old ones; headless"),
+                       ("slides", "a still of each of Pip's slides (slide-*.png), headless")):
         p = sub.add_parser(name, help=text)
         p.add_argument("--work", type=Path, default=REPO_DIR / "dist" / "suggest-video",
                        help="the work folder (raw.mp4, marks.json, stills; default dist/suggest-video)")
@@ -1051,6 +1074,11 @@ def main(argv=None) -> int:
                 print(sent_shot(work, browser))
             finally:
                 browser.close()
+        return 0
+    if args.cmd == "slides":
+        work.mkdir(parents=True, exist_ok=True)
+        for path in slide_stills(work):
+            print(path)
         return 0
     if args.cmd == "shots":
         from playwright.sync_api import sync_playwright
