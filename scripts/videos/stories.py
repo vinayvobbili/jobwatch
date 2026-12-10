@@ -145,12 +145,11 @@ def recorded(rec, demo):
     rec.click(tab(rec, "applied"), after=1.0)
 
 
-def add_a_job(rec, demo):
-    ring(rec, btn(rec, "Add a job", exact=False), hold=1.0)
-    rec.click(btn(rec, "Add a job", exact=False), after=0.6)
-    rec.type(rec.page.get_by_placeholder("Company", exact=True), "Umbrella")
-    rec.type(rec.page.get_by_placeholder("Job title", exact=True), "Staff Engineer")
-    rec.hold(0.8)
+def open_queue(rec, demo):
+    """From Today: the Queue tab ringed and pressed, then what is on it."""
+    ring(rec, tab(rec, "queue"), hold=0.9)
+    rec.click(tab(rec, "queue"), after=0.8)
+    queue_tab(rec, demo)
 
 
 # -- applications -----------------------------------------------------------------------------------------------------
@@ -182,7 +181,11 @@ def interviews(rec, demo):
 
 
 def company_page(rec, demo):
-    rec.press("/", after=1.0)
+    """The Company tab shown and pressed first, then its search box."""
+    ring(rec, tab(rec, "company"), hold=1.0)
+    rec.click(tab(rec, "company"), after=1.0)
+    ring(rec, rec.page.locator("#jump"), hold=0.6)
+    rec.click("#jump", after=0.3)
     rec.type("#jump", "initech", delay=0.06, after=0.8)
     rec.press("ArrowDown", after=0.3)
     rec.press("Enter", after=1.4)

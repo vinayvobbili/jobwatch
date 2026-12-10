@@ -10,7 +10,6 @@ from extension import form_url, list_url
 from stories import (
     APPLY_SAY,
     INSTALL,
-    add_a_job,
     ai_chain,
     ai_tiles,
     ai_usage,
@@ -29,11 +28,11 @@ from stories import (
     onboard_companies,
     onboard_jobs,
     open_prep,
+    open_queue,
     open_settings_ai,
     practised,
     prep_asks,
     queue_one,
-    queue_tab,
     quiet,
     recorded,
     referrals,
@@ -90,13 +89,13 @@ TUTORIALS: dict[str, Video] = {
         [Scene("Getting it takes three steps. Download the jobwatch file. In the Claude desktop app, drag it onto the "
                "Extensions page, and press Install. Then say, open jobwatch, and it opens in your browser.",
                html=INSTALL, seconds=13, name="install"),
-         Scene("The first time, Pip asks a little about you, and for your resume. Every question is optional.",
-               onboard_about, name="about"),
+         Scene("The first time, Pip, jobwatch's mascot, asks a little about you, and for your resume. "
+               "Every question is optional.", onboard_about, name="about"),
          Scene("Next, the jobs you want: titles, places and pay. Skip any step and come back later.",
                onboard_jobs, name="jobs"),
          Scene("Then where to look. jobwatch finds companies hiring for your titles. "
                "You can also add one by its name or a link.", onboard_companies, name="companies"),
-         Scene("Last, two extras: fit scores with the chat, and your job-alert emails. Both can wait.", onboard_ai,
+         Scene("Last, two extras: help from an AI model, and your job-alert emails. Both can wait.", onboard_ai,
                name="rest"),
          Scene("Then you land on Today: your matches, ranked. This number says how well a job fits your resume. "
                "The filters start where you set them.", today_chips, demo="plain", name="today")],
@@ -149,11 +148,8 @@ TUTORIALS: dict[str, Video] = {
         [("form", "Same form")],
         "Applying has a lot of steps. Here is how jobwatch takes the typing out. "
         "Most forms ask for the same details, again and again.",
-        [Scene("Found a job somewhere else? On Today, press Add a job, and give it a link, or the company and the "
-               "title.", add_a_job, name="add"),
-         Scene("Queued jobs wait on the Queue tab, in the order to apply to them. "
-               "The steps on the left are the routine for each job.", queue_tab, start="queue",
-               name="queue"),
+        [Scene("Jobs you queue on Today wait on the Queue tab, in the order to apply to them. "
+               "The steps on the left are the routine for each job.", open_queue, name="queue"),
          *apply_bridge(),
          Scene(APPLY_SAY, ext_apply, start=form_url, side=True, name="apply"),
          edits_scene(),
@@ -164,8 +160,8 @@ TUTORIALS: dict[str, Video] = {
          Scene("And job alerts can come in from your own mailbox. Setup is a one-time step, covered in the docs.",
                settings_alerts, start="settings/alerts", name="alerts")],
         demo="more", extension=True, problem_cues=("the same details",),
-        closing=("Try it now: press Add a job, and paste one link.", "Next: Tracking"),
-        closing_say="Try Add a job now. Next, watch Tracking."),
+        closing=("Try it now: open your Queue, and press Prepare on one job.", "Next: Tracking"),
+        closing_say="Try Prepare on one queued job. Next, watch Tracking."),
     "jobwatch-05-tracking": Video(
         "jobwatch-05-tracking", "Tracking applications: stages, follow-ups and what you sent.",
         [("inbox", "Replies"), ("calendar", "Follow-ups"), ("papers", "Sent files")],
@@ -179,8 +175,8 @@ TUTORIALS: dict[str, Video] = {
                name="calendar"),
          Scene("The Interviews tab lists what's coming up, with each round's prep sheet.", interviews,
                start="interviews", name="interviews"),
-         Scene("Press the slash key, type a name, and see everything about that company.", company_page,
-               name="company"),
+         Scene("The Company tab puts everything about one company in one place. Open it, and type a name.",
+               company_page, start="applied", name="company"),
          Scene("Each application keeps what you sent: the resume, your answers, and the posting as it read.",
                what_you_sent, start="applied", name="sent")],
         demo="more", problem_cues=("the replies", "the follow-ups", "what you sent"),
