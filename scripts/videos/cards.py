@@ -106,10 +106,12 @@ def turn_card(tagline: str) -> str:
     body { display: flex; align-items: center; justify-content: center; gap: 70px; }
     h1 { font-size: 112px; letter-spacing: -.03em; line-height: 1.05; animation: rise .7s .1s both; }
     p { font-size: 52px; margin-top: 30px; color: #cfcbe8; line-height: 1.3; animation: rise .7s .9s both; }
+    .meet { font-weight: 300; color: #a9a4cc; margin-right: .06em; }
     .pip { animation: pop .7s cubic-bezier(.2,1.4,.4,1) both; }
     """
     drawing, mascot = pip("launching", 440)
-    body = f'{mascot}<div><h1>Meet job{THEME.accent("watch")}</h1><p>{lines(tagline, TAGLINE_MOST)}</p></div>'
+    name = f'<span class="meet">Meet</span> job{THEME.accent("watch")}'  # muted, so the name reads as one word
+    body = f'{mascot}<div><h1>{name}</h1><p>{lines(tagline, TAGLINE_MOST)}</p></div>'
     return _page(css, body, drawing)
 
 
