@@ -51,6 +51,9 @@ def test_the_plugin_folder_has_what_the_directory_requires():
     assert not [p.name for p in files if p.suffix not in (".json", ".md", ".png", ".yaml", ".toml", ".lock", "") or
                 (p.suffix != ".png" and p.stat().st_size > 256 * 1024)]
     assert not (PLUGIN / "bin").exists()  # a top-level bin/ stops claude.ai and Cowork installing it
+    # the directory looks for the listing icon at .claude-plugin/icon.png (v0.15.1 got a note for ./icon.png)
+    manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
+    assert manifest["icon"] == "./.claude-plugin/icon.png" and (PLUGIN / manifest["icon"]).is_file()
 
 
 def _skill_plugin():
@@ -68,8 +71,8 @@ def test_the_skills_only_plugin_has_only_what_the_directory_takes_from_anyone(tm
     (full_plugin / "uv.lock").write_text("version = 1\n")  # on the directory branch it's there too
     out = skill_plugin.build(full_plugin, ROOT / "plugin-skill" / "README.md", tmp_path / "plugin")
     files = sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file())
-    assert files == [".claude-plugin/plugin.json", "LICENSE", "README.md", "icon.png", "skills/jobwatch/LICENSE",
-                     "skills/jobwatch/SKILL.md"]
+    assert files == [".claude-plugin/icon.png", ".claude-plugin/plugin.json", "LICENSE", "README.md",
+                     "skills/jobwatch/LICENSE", "skills/jobwatch/SKILL.md"]
     assert skill_plugin.refused(out) == []
     full = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
     full.pop("userConfig")
@@ -156,6 +159,9 @@ def test_the_desktop_extension_runs_the_released_server_with_uv():
     # [score]: a PDF or Word resume on the page's first run, with no terminal (pagelaunch.py opens the page)
     assert f'version = "{VERSION}"' in env and f'"jobwatch[score]=={VERSION}"' in env
     assert not (DESKTOP / "server" / "lib").exists()  # the uv type installs dependencies; none are bundled
+    # MCPB asks for privacy_policies when a server sends user data out (fit scores send a resume): the plugin's one
+    plugin = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
+    assert manifest["privacy_policies"] == [plugin["privacyPolicyUrl"]]
 
 
 def test_the_desktop_bundle_retries_past_a_cached_index_page():

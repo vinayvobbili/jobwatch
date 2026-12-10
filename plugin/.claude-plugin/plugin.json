@@ -11,7 +11,7 @@
   "repository": "https://github.com/vinayvobbili/jobwatch",
   "license": "MIT",
   "keywords": ["jobs", "job-search", "job-tracker", "applications", "interview-prep", "greenhouse", "lever", "workday"],
-  "icon": "./icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://github.com/vinayvobbili/jobwatch/tree/main/docs/guide",
   "supportUrl": "https://github.com/vinayvobbili/jobwatch/issues",
   "privacyPolicyUrl": "https://github.com/vinayvobbili/jobwatch/blob/main/plugin/README.md#your-data",
