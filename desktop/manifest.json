@@ -17,6 +17,7 @@
   "documentation": "https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/claude-desktop.md",
   "support": "https://github.com/vinayvobbili/jobwatch/issues",
   "icon": "icon.png",
+  "privacy_policies": ["https://github.com/vinayvobbili/jobwatch/blob/main/plugin/README.md#your-data"],
   "server": {
     "type": "uv",
     "entry_point": "server.py",

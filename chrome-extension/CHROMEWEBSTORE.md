@@ -147,7 +147,7 @@ check them at 16px with `tools/icon_sheet.py`.
 ### Screenshot Notes
 
 1. After Fill: the sure answers in the form, and jobwatch's suggestions (pay, an essay, two choices) in it too, each
-   outlined and tagged "jobwatch suggested: check" beside its field; the slim panel's one line ("N filled, N suggested
+   outlined and tagged "Check" (green or orange) beside its field; the slim panel's one line ("N filled, N suggested
    to check, N need you") on the right.
 2. Hovering the pay figure's tag: "The posting's range is $150K to $190K, so I chose the midpoint, $170K, which is
    within your target." (made-up figures).
@@ -293,6 +293,8 @@ New, off by default: Settings > Written answers > "Draft written answers automat
 ### What's new (0.15.3)
 
 Fixed: reading a long job list no longer says jobwatch took too long while it is still working. The panel shows how far your jobwatch is, with the seconds, follows the same run if opened again, and then shows the result. No new permission, host permission, content script or data type.
+
+Changed: the tag on a suggested answer is now just "Check", green when something of yours backs the answer and orange when nothing quoted does (an essay, the pay figure); hover it for why, Looks right and Undo. The side panel uses the same colours.
 
 ### What's new (0.15.1)
 

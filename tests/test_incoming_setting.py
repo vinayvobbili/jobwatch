@@ -51,9 +51,3 @@ def test_settings_saves_and_clears_the_section(server, watchlist):
     assert got["defaults"]["incoming"]["sources"] == dict.fromkeys(config.INCOMING_SOURCES, True)
     assert request(server, "POST", "/api/settings", {"incoming": None}, headers=headers)[0] == 200
     assert config.load(watchlist).incoming.sources == config.INCOMING_SOURCES
-
-
-def test_the_settings_page_has_the_card_and_no_password_field(server):
-    page = request(server, "GET", "/")[1].decode()
-    assert 'setCard("incoming"' in page
-    assert "jw-incoming --set-password" in page

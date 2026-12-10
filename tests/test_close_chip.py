@@ -3,11 +3,12 @@ against its own surface and its edge and X 3:1, computed from the page's CSS var
 theme's --panel-solid, which is what a dialog and its header are painted with)."""
 
 import re
-from importlib import resources
 
 import pytest
 
-PAGE = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
+from jobwatch.pagesource import page_source
+
+PAGE = page_source()
 
 
 def tokens(selector: str) -> dict[str, str]:

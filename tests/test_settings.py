@@ -11,8 +11,6 @@ from jobwatch import chat, config
 from jobwatch.config import Chat, ConfigError
 from jobwatch.web import App
 
-from .conftest import request
-
 PROMPT = "You help Dana Acme look for robotics jobs. Today is {today}.\n\n{context}\n\nKeep it to three lines."
 
 
@@ -199,15 +197,6 @@ def test_the_chat_uses_its_settings(watchlist, web, fake_model):
     assert [m["content"] for m in fake_model["messages"]] == ["message 4", "message 5", "message 6"]
     assert info["model"] == "local model" and info["local"] is True  # a leftover chat.local_model isn't shown
     assert {k: v for k, v in app.get_chat({}).items() if k in chat.where("local")} == chat.where("local")
-
-
-def test_the_page_has_a_card_for_each_section(server):
-    page = request(server, "GET", "/")[1].decode()
-    for section in ("companies", "filters", "keywords", "today", "resume", "people", "prompts", "chat", "pay",
-                    "alerts", "suggestions", "skills"):
-        assert f'setCard("{section}"' in page
-    assert 'id: "set-display"' in page and 'class: "snav"' in page  # the bar with a link to each, and Save
-    assert "function promptFold(" in page and "s.chat_prompt" in page  # the chat prompt edits like the fit ones
 
 
 def test_chat_where_names_the_model():

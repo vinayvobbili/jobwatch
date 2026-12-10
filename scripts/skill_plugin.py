@@ -50,9 +50,9 @@ def build(src: Path, readme: Path, dest: Path) -> Path:
         replaced += n
     if not replaced:
         raise SystemExit(f"no '## Setup' section in {src / 'skills'} to replace with {readme.parent / 'setup.md'}")
-    for name in ("LICENSE", "icon.png"):
-        shutil.copy2(src / name, dest / name)
     manifest = json.loads((src / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    for name in ("LICENSE", manifest["icon"]):  # the directory looks for the icon at .claude-plugin/icon.png
+        shutil.copy2(src / name, dest / name)
     for key in SERVER_ONLY:
         manifest.pop(key, None)
     (dest / ".claude-plugin" / "plugin.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",

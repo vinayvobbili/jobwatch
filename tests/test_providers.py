@@ -264,15 +264,6 @@ def test_the_provider_that_scores_first_cannot_be_removed(server, mac, watchlist
     assert call(server, "/api/ai/providers/remove", {"name": "ghost"})[0] == 400
 
 
-def test_the_page_has_the_card_and_says_the_key_stays_in_the_keychain(server):
-    status, html = request(server, "GET", "/")
-    page = html.decode()
-    assert status == 200 and 'setCard("providers", "Cloud providers"' in page
-    assert "Its key stays in your keychain" in page
-    for path in ("add", "key", "models", "test", "remove"):
-        assert f'"/api/ai/providers/{path}"' in page
-
-
 # -- sorting the model list for fit scoring
 
 @pytest.mark.parametrize("model_id,billions", [

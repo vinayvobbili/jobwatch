@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed (browser extension): **a suggested answer's tag on the form is just "Check"**, green when a line of your
+  resume, stories, earlier answers or details backs it, orange (with a dashed outline) when nothing quoted does, such
+  as an essay or the pay figure. Hover it for why, Looks right and Undo. The side panel uses the same colours.
 - Changed: **"I applied" is off the job cards.** The browser extension records an application when you press Submit.
   If you applied without it, open the job and press "Mark it as applied" (with an optional note, and Undo).
 - Changed: **a queued job reads Prepare, then Apply**, and the filled button is the next step: Prepare until the

@@ -16,7 +16,7 @@ def test_slides_write_figures_and_the_voice_says_them():
     for key, text in suggest_video.NARRATION.items():
         assert not re.search(r"[$\d]", text), key  # spoken forms only: "one hundred fifty thousand dollars"
     assert "$150K to $190K" in suggest_video.PAY_WHY
-    page = suggest_video.make_pip.PAGE.read_text(encoding="utf-8")
+    page = suggest_video.make_pip.page_text()
     for slide in suggest_video.SLIDES.values():
         assert f"\n  {slide.pose}: {{" in page, slide.pose  # a pose Pip has
         assert "thousand" not in slide.headline + slide.line

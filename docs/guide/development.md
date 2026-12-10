@@ -47,12 +47,23 @@ never waits behind a long run.
 - while building, to check your own work as you go.
 
 Don't write one for wording, CSS, colours or pixel positions; item counts or the source's layout (a regex over
-`index.html` where a behaviour test can run the page); a copy per theme, unless the feature is about colour; a fake's
+the page's source where a behaviour test can run the page); a copy per theme, unless the feature is about colour; a fake's
 own behaviour; or a timing threshold. At most one browser test per feature: when the page's logic is already tested in
 node, the browser test covers what only a browser shows. A test that fails twice without a real bug behind it (a flake)
 is fixed within a day or deleted. A change that adds more test lines than code lines says why in its commit message.
 
 jobwatch is a desktop web app; no phone-width tests.
+
+**The page's files.** `jobwatch/static/index.html` is the markup; its styles are `static/page/page.css` and its script
+is `static/page/*.js`, plain files with no build step, linked from `index.html` and loaded in order: `core.js` (the
+helpers, Pip, sounds, the morning brief), `layout.js`, `cards.js`, `rounds.js`, `tabs.js`, `firstrun.js`,
+`applications.js`, `settings.js`, `referrals.js`, `comps.js`, `insights.js`, then `shell.js`, which starts the page. They
+are classic scripts sharing one global scope (inline `onclick` handlers and calls between files work as before), but a
+file's top-level code runs before the later files exist: code that runs while a file loads may only use what that file
+or an earlier one declares. Only what the server fills in for each request (the token and role) and what must run
+before the first paint (the theme) stays inline in `index.html`'s head. The server serves `/page/<name>` from that
+folder alone, each link carrying the file's hash (`?v=`) so a browser never runs an old part with a new page; tests and
+scripts that look something up in the page's code read the whole of it through `jobwatch.pagesource.page_source()`.
 
 To try a change in the page without restarting the one you use, run it on the dev page: `jobwatch dev --tree <your
 worktree>` serves it at `jobwatch-dev.localhost:8888` on a copy of your data, with nothing going out; the page you use
@@ -120,7 +131,7 @@ store's indexes saves.
 Loading is progressive (see [the page](the-page.md#in-your-browser)): a tab draws its shell and fills each part as
 its call lands. Today and the Queue ask for `?part=list` (the jobs, quick) and `?part=extra` (pay, advice, worth it,
 why a job has no score, what it waits on: seconds, by job key) together, and the page merges the second into the cards;
-the call with no `part` is both, as before. A renderer in `static/index.html` takes a `loadCtx()`: `ctx.get` is cancelled
+the call with no `part` is both, as before. A renderer in `static/page/*.js` takes a `loadCtx()`: `ctx.get` is cancelled
 when the user leaves the tab (a late answer draws nothing), `ctx.shell` draws the placeholders, and `ctx.swr` draws the
 last answer from memory at once, then the fresh one if it differs (a POST clears that memory). `ctx.wait(title, {kind,
 path})` is the tab's loading panel (one `waitScreen` function builds every panel, with its tips in `WAIT_LINES`, one object a line, `kind: "hunt"` or `"usage"`: a new tip is one new line, the small label above it comes from its kind through `KIND_LABEL` (a new kind needs a label there), and

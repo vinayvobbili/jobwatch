@@ -408,17 +408,6 @@ def test_the_company_groups_are_kept_until_a_write(store):
     assert len([s for s in seen if "GROUP BY source" in s]) == 2
 
 
-def test_page_has_the_company_search(server):
-    """A search box at the top of the Company tab, reached by `/` from any tab, and a hint where a tab's own search
-    finds nothing."""
-    page = request(server, "GET", "/")[1].decode()
-    assert 'id: "jump"' in page and 'e.key !== "/"' in page and "function openCompany(" in page
-    assert 'class="jump"' not in page.split("<script")[0]  # not in the header
-    assert 'pagehead("Company", sub, jumpBox)' in page
-    assert 'api("/api/companies?q="' in page and '"/api/company?q="' in page
-    assert "elsewhere(v.q)" in page and "elsewhere(appView.q)" in page
-
-
 # -- the posting text search
 
 def test_a_term_is_a_whole_word_and_capitals_match_in_capitals_only():

@@ -2,7 +2,7 @@
 
 The store writes every stamp in UTC (store._now), so cutting one to its first 10 characters gives the UTC day: after
 7 PM Eastern that is tomorrow, and a posting found closed this evening read "closed Nov 26" on Nov 25. Show a stamp's
-day through local_day instead. The page has the same helper (localDay in static/index.html)."""
+day through local_day instead. The page has the same helper (localDay in static/page/layout.js)."""
 
 from datetime import date, datetime
 

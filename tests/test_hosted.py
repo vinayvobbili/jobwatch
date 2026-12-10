@@ -177,8 +177,6 @@ def test_the_note_shows_wherever_the_job_does(watchlist, pages, capsys, monkeypa
     monkeypatch.setenv("JOBWATCH_CONFIG", str(watchlist))
     assert mcp.get_job(KEY)["link_note"].startswith("Initech's Ashby")
     assert "warning ashby:initech" in mcp.fetch_jobs()
-    page = (Path(sources.__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
-    assert "linkNote(job)" in page and "linkNote(j)" in page  # the card and the details
 
 
 def test_check_keeps_a_listed_job_open_with_the_note(watchlist, pages, capsys):

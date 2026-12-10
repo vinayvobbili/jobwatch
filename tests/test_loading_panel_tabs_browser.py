@@ -9,7 +9,6 @@ is held by keeping its route. The data is made up. Skipped where Playwright or i
 
 import itertools
 import re
-from pathlib import Path
 
 import pytest
 
@@ -243,14 +242,6 @@ def test_a_new_panel_never_opens_on_the_tip_the_last_one_showed(slow):
       return out;
     }""")
     assert all(a != b for a, b in itertools.pairwise(firsts)), firsts
-
-
-def test_every_loading_panel_is_made_by_the_one_function():
-    """Tabs and dialogs ask waitScreen for their panel; none builds one of its own."""
-    source = (Path(__file__).parent.parent / "jobwatch" / "static" / "index.html").read_text()
-    assert source.count("function waitScreen(") == 1
-    assert source.count('class: "wait-screen"') == 1 and source.count("WAIT_LINES = [") == 1
-    assert source.count("loadingNote()") <= 2  # (the small notes of the quick lookups: no slow load builds its own)
 
 
 @pytest.mark.parametrize("tab", ["queue", "applied", "comps"])

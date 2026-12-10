@@ -6,13 +6,14 @@ terminal) and true for the code: each control label a tip quotes is on the page 
 from __future__ import annotations
 
 import re
-from importlib import resources
 
 import pytest
 
+from jobwatch.pagesource import page_source
+
 from .test_docs import ROOT
 
-PAGE = resources.files("jobwatch").joinpath("static/index.html").read_text(encoding="utf-8")
+PAGE = page_source()
 BLOCK = re.search(r"// WAIT-LINES-START\n(.*?)// WAIT-LINES-END", PAGE, re.S).group(1)
 FIELD = re.compile(r'(\w+): "((?:[^"\\]|\\.)*)"')
 KINDS = {"hunt": 100, "usage": 110}  # each kind's longest text

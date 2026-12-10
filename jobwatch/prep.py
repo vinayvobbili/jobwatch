@@ -462,7 +462,7 @@ def markdown(s: Sheet) -> str:
     return "\n".join(out) + "\n"
 
 
-# The page's look is the app's (static/index.html): its palette, glows, gradient tiles and rise-in cards. Theme and
+# The page's look is the app's (static/page/page.css): its palette, glows, gradient tiles and rise-in cards. Theme and
 # width are CSS-only switches (radio buttons read with :has), since the page runs no scripts.
 _DARK = ("--bg:#0a0d16;--glow-1:rgba(99,102,241,.2);--glow-2:rgba(192,80,240,.1);--panel:rgba(21,25,38,.86);"
          "--panel-solid:#151926;--text:#e9ebf5;--muted:#8f97b2;--line:#252a3b;--accent:#8d8fff;--accent-2:#c77dff;"

@@ -6,9 +6,10 @@ import json
 import re
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
+
+from jobwatch.pagesource import page_source
 
 from .test_page_js import page_const, page_function
 
@@ -549,7 +550,7 @@ console.log(JSON.stringify({
     assert "Not part of the order or the score" in out["note"]
 
 
-PAGE = Path(__file__).resolve().parent.parent.joinpath("jobwatch/static/index.html").read_text(encoding="utf-8")
+PAGE = page_source()
 
 
 def rule(selector: str) -> str:

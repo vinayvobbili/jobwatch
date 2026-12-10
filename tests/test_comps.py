@@ -817,8 +817,6 @@ def test_the_page_lists_carry_a_worth_score(tracked):
     initech = next(j for j in jobs if j["key"] == "manual:initech:ml-engineer")
     assert initech["worth"]["parts"]["career"]["score"] == 95 and 0 <= initech["worth"]["score"] <= 100
     assert set(initech["worth"]["parts"]) == {"career", "pay", "fit", "health"}
-    page = (__import__("pathlib").Path(config.__file__).parent / "static" / "index.html").read_text()
-    assert '["worth", "Worth it"]' in page and 'remember("today.sort"' in page and 'remember("queue.sort"' in page
 
 
 def test_a_suffix_counts_only_right_after_the_number():

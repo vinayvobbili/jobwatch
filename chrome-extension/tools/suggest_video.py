@@ -166,7 +166,7 @@ SLIDES = {
 def slide_html(slide: Slide, size=SIZE, shot: Path | None = None) -> str:
     """One of Pip's slides: Pip in a pose with a prop on the left, one idea in big type on the right. With `shot` (a
     picture of jobwatch's page) the idea is on the left and the picture on the right, Pip peering at it."""
-    page = make_pip.PAGE.read_text(encoding="utf-8")
+    page = make_pip.page_text()
     drawing = make_pip.script(page)
     icon = store_assets.data_uri(harness.EXTENSION_DIR / "icons" / "icon128.png")
     name = f'<div class="name"><img src="{icon}" alt="">{store_assets.wordmark()}</div>' if slide.name else ""
@@ -456,7 +456,7 @@ def story(d: Director) -> None:
 
     for label, says in (("Looks right", None), ("Undo", "on-call")):
         tag = pick(says)
-        # over the tag first: a compact one shows its buttons only on hover
+        # over the tag first: its buttons show only on hover
         x, y = d.point(form, {"x": tag["left"], "y": tag["top"], "width": tag["right"] - tag["left"],
                               "height": tag["bottom"] - tag["top"]}, 0.7)
         form.mouse.move(x, y)

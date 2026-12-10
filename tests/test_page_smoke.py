@@ -4,6 +4,7 @@ deploy, so it stays quick (a second or two) and needs nothing but the code: a ma
 from __future__ import annotations
 
 import json
+import re
 import threading
 
 from jobwatch.web import serve
@@ -20,6 +21,10 @@ def test_the_page_and_its_first_calls_answer(tmp_path):
         port = srv.server_address[1]
         status, body = request(port, "GET", "/")
         assert status == 200 and f'const TOKEN = "{TOKEN}"' in body.decode()
+        parts = re.findall(r'"(/page/[a-z0-9-]+\.(?:js|css)\?v=\w+)"', body.decode())
+        assert len(parts) > 2  # the stylesheet and the script's parts: one missing from the package is a blank page
+        for part in parts:
+            assert request(port, "GET", part)[0] == 200, part
         status, body = request(port, "GET", "/api/settings", headers={"X-Jobwatch-Token": TOKEN})
         assert status == 200 and json.loads(body)["companies"]
         status, body = request(port, "GET", "/api/digest?part=list", headers={"X-Jobwatch-Token": TOKEN})

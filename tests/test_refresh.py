@@ -245,8 +245,6 @@ def test_the_page_checks_when_it_starts(server, watchlist):
         assert status == 200 and time.monotonic() < deadline
         time.sleep(0.05)
     assert c["every_hours"] == 6 and c["new"] == 5
-    page = request(server, "GET", "/")[1].decode()
-    assert "Boards checked" in page and "checking now…" in page and "/api/checked" in page
 
 
 def test_settings_save_fetch_every(watchlist, web):

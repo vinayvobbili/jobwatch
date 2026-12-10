@@ -304,14 +304,6 @@ def test_cli_and_web_carry_the_new_sections(setup, fake_model, capsys):
     assert "Company brief" in got["html"] and "private" in got["html"]
 
 
-def test_the_page_shows_them():
-    from pathlib import Path
-
-    page = (Path(prep.__file__).parent / "static" / "index.html").read_text()
-    assert '"Company brief"' in page and '"Your floor (private): "' in page
-    assert "Write questions for this role" in page and "&questions=1" in page
-
-
 # --- a target range ----------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("pay, want", [

@@ -106,6 +106,15 @@ console.log(JSON.stringify(['full_name', 'location', 'work_authorized', 'needs_s
 
 
 @needs_node
+def test_a_suggestion_nothing_quoted_backs_is_marked_to_check_closely(tmp_path):
+    got = run_js(tmp_path, """
+console.log(JSON.stringify([{ source: 'draft', fact: 'ran the on-call rotation' }, { source: 'draft', fact: '' },
+  { source: 'draft', fact: 'Nothing in your resume or stories shows any of the others.' }, { source: 'pay' },
+  { source: 'details' }].map(JW.markTone)));""")
+    assert got == ["green", "amber", "amber", "amber", "green"]
+
+
+@needs_node
 def test_an_unlabeled_upload_is_left_alone_not_listed_as_needing_you(tmp_path):
     fields = [{"id": "1", "kind": "file", "question": "", "hint": "", "type": "file", "autocomplete": ""},
               {"id": "2", "kind": "file", "question": "Portfolio", "hint": "", "type": "file", "autocomplete": ""}]

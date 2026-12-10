@@ -53,6 +53,10 @@ What it fetches over the network:
 Emails reach jobwatch only when you ask Claude to read them with a mail connector you added; jobwatch never
 asks for your mail password.
 
+The files stay until you delete them: removing the plugin or the Claude Desktop extension leaves them in place,
+and deleting the three folders above removes everything jobwatch kept. Questions about your data go to the
+project's [issue tracker](https://github.com/vinayvobbili/jobwatch/issues).
+
 ## Learn more
 
 The [guide](https://github.com/vinayvobbili/jobwatch/tree/main/docs/guide) covers the watchlist, the daily
