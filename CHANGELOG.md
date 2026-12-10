@@ -10,7 +10,7 @@
 - Fixed (browser extension): **reading a long job list no longer ends in "jobwatch took too long to answer"** while
   jobwatch was still taking it in. jobwatch now answers at once and the panel follows it, with the seconds and how
   far it is; opened again, it follows the same run, and pressing again starts no second one. Update both jobwatch
-  and the extension (0.15.2).
+  and the extension (0.15.3).
 - Changed: **"Add a job" lives on Today only.** The Queue's copy on the Cards / Table row is gone: a job found
   elsewhere is added on Today first.
 
