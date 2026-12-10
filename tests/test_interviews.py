@@ -249,6 +249,7 @@ def test_an_application_with_no_meeting_listed_is_waiting_to_hear_back(watchlist
     assert [i["company"] for i in d["interviews"]] == ["Initech"]
     assert [(a["key"], a["status"]) for a in d["waiting"]] == [(asked, "interviewing"), (quiet, "screening")]
     assert (d["waiting"][0]["next_step"], d["waiting"][0]["follow_up"]) == ("Wait for the verdict", day.isoformat())
+    assert {"pay", "told_pay", "est_pay"} <= d["waiting"][0].keys()  # what the card's pay is read from
 
 
 def test_the_badge_falls_back_to_the_kind_of_the_round_booked(watchlist, web):

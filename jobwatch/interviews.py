@@ -115,7 +115,7 @@ def waiting(rows: list[tuple[Job, dict]], listed: set[str]) -> list[dict]:
     one), as its quiet "Waiting to hear back" group takes them: soonest follow-up first, those with none last."""
     found = [(j, rec) for j, rec in rows if rec.get("status") in ("screening", "interviewing") and j.key not in listed]
     found.sort(key=lambda r: (r[1].get("follow_up") or "9999", r[0].display_company.lower()))
-    return [{"key": j.key, "title": j.title, "company": j.display_company,
+    return [{"key": j.key, "title": j.title, "company": j.display_company, "pay": j.pay(),
              **{k: rec.get(k) for k in ("status", "next_step", "follow_up")}} for j, rec in found]
 
 

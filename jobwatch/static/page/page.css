@@ -2077,10 +2077,46 @@ input[type=url]:focus { outline: none; border-color: var(--accent); box-shadow: 
 .iv-when b { font-size: 17px; }
 .iv-when span { font-size: 12.5px; color: var(--muted); }
 .iv-when.now b { color: var(--accent); }
-.card.app.waiting { --stripe: transparent; align-content: start; cursor: pointer; }
+/* waiting to hear back: a wash and edge in its status's colour (--sc), a top-edge gloss and a sheen on hover */
+.card.app.waiting { cursor: pointer; border-color: color-mix(in srgb, var(--sc) 28%, var(--line));
+  background: radial-gradient(420px 190px at 100% 0%, color-mix(in srgb, var(--sc) 20%, transparent), transparent 72%),
+    linear-gradient(135deg, color-mix(in srgb, var(--sc) 10%, transparent), transparent 55%), var(--panel);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), var(--shadow); }
+.card.app.waiting:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 22px 44px -22px color-mix(in srgb, var(--sc) 70%, transparent); }
+:root[data-theme="dark"] .card.app.waiting, :root[data-theme="dark"] .card.app.waiting:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09), 0 18px 36px -24px color-mix(in srgb, var(--sc) 75%, transparent); }
+.card.app.waiting::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, .35) 50%, transparent 62%) no-repeat -160% 0 / 60% 100%;
+  transition: background-position .7s ease; }
+.card.app.waiting:hover::after { background-position: 260% 0; }
+:root[data-theme="dark"] .card.app.waiting::after { opacity: .22; }
 .card.app.waiting:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card.app.waiting .title { font-weight: 700; font-size: 15px; }
-.card.app.waiting .follow { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.card.app.waiting .wait-body { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.card.app.waiting .stagebadge { display: inline-flex; align-items: center; gap: 6px; }
+.card.app.waiting .stagebadge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sc); }
+.card.app.waiting .next { flex-wrap: nowrap; align-items: flex-start; margin: 0 0 10px; }
+.card.app.waiting .step-ico { flex: none; width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center;
+  color: color-mix(in srgb, var(--sc) 75%, var(--text)); background: color-mix(in srgb, var(--sc) 18%, transparent); }
+/* the follow-up chip warms as its day nears: later, soon, today, overdue */
+.card.app.waiting .follow { --fc: var(--muted); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 7px;
+  margin-top: auto; padding: 4px 12px 4px 10px; border-radius: 999px; font-size: 12.5px; font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--fc) 70%, var(--text));
+  background: linear-gradient(180deg, rgba(255, 255, 255, .3), transparent 60%), color-mix(in srgb, var(--fc) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fc) 32%, transparent); }
+:root[data-theme="dark"] .card.app.waiting .follow { background: color-mix(in srgb, var(--fc) 16%, transparent); }
+.card.app.waiting .follow.soon { --fc: var(--warn); }
+.card.app.waiting .follow.now { --fc: var(--warn); border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 26%, transparent); box-shadow: 0 6px 16px -10px var(--warn); }
+.card.app.waiting .follow.over, :root[data-theme="dark"] .card.app.waiting .follow.over { color: #fff; border-color: transparent;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .22), transparent 55%), #c8264a;
+  box-shadow: 0 8px 18px -10px var(--bad); }
+.card.app.waiting .follow.over svg { animation: wait-nudge 2.4s ease-in-out infinite; }
+@keyframes wait-nudge { 0%, 70%, 100% { transform: none; } 76% { transform: rotate(-14deg); } 84% { transform: rotate(12deg); }
+  92% { transform: rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .card.app.waiting::after { display: none; }
+  .card.app.waiting .follow.over svg { animation: none; } }
 .sheets { gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
 /* the one prep sheet a card links: a gradient-edged chip, "start here", in both themes (colors are the page's tokens) */
 .sheet-chip { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 14px 8px 10px; border-radius: 14px;

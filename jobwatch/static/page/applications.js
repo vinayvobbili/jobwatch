@@ -501,19 +501,34 @@ function interviewCard(iv, d, i = 0) {
   return card;
 }
 
+// How near a follow-up day is, for its chip's colour and icon: overdue, today, soon (within three days) or later.
+function followHeat(day, today) {
+  const n = dayDiff(day, today);
+  return n < 0 ? ["over", "alert"] : n === 0 ? ["now", "bell"] : n <= 3 ? ["soon", "clock"] : ["later", "calendar"];
+}
+
+function followChip(day, today) {
+  const [heat, mark] = followHeat(day, today);
+  return h("div", { class: "follow " + heat }, icon(mark, 14),
+    h("b", {}, heat === "over" ? "Follow up overdue" : "Follow up"),
+    h("span", {}, `${fmtDay(day, today)} · ${relDay(day, today)}`));
+}
+
 // An application in screening or interviewing with no meeting listed: nothing to turn up to, so no time, no round
-// badge and no accent edge.
+// badge and no prep sheet. Its accent is its status's colour.
 function waitingCard(a, today, i = 0) {
-  const card = h("div", { class: "card app waiting", tabindex: "0", role: "button", style: `--i:${Math.min(i, 12)}`,
-    title: "Open everything about it", onclick: () => openDetails(a.key),
-    onkeydown: e => { if (e.key === "Enter") openDetails(a.key); } },
+  const card = h("div", { class: "card app waiting", tabindex: "0", role: "button",
+    style: `--sc:var(--s-${a.status});--i:${Math.min(i, 12)}`, title: "Open everything about it",
+    onclick: () => openDetails(a.key), onkeydown: e => { if (e.key === "Enter" && e.target === card) openDetails(a.key); } },
     monogram(a.company, true),
-    h("div", {},
+    h("div", { class: "wait-body" },
       h("div", { class: "title" }, a.title),
-      h("div", { class: "meta" }, h("b", {}, a.company), h("span", { class: "sep" }, "·"), STAGE_NAMES[a.status] || a.status),
-      a.next_step ? h("div", { class: "next" }, h("span", { class: "what" }, a.next_step)) : null,
-      a.follow_up ? h("div", { class: "follow" }, icon("calendar", 13),
-        `Follow up ${fmtDay(a.follow_up, today)} · ${relDay(a.follow_up, today)}`) : null));
+      h("div", { class: "meta" }, h("b", {}, a.company), h("span", { class: "sep" }, "·"),
+        h("span", { class: "stagebadge" }, h("span", { class: "dot" }), STAGE_NAMES[a.status] || a.status),
+        h("span", { class: "sep" }, "·"), cardPay(a)),
+      a.next_step ? h("div", { class: "next" }, h("span", { class: "step-ico" }, icon("arrow", 13)),
+        h("span", { class: "what" }, a.next_step)) : null,
+      a.follow_up ? followChip(a.follow_up, today) : null));
   return card;
 }
 

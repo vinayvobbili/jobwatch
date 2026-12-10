@@ -2581,9 +2581,10 @@ class App:
 
             rows = store.applications()
             coming = interviews.upcoming(rows, stored=stored)
+            quiet = interviews.waiting(rows, {i.job.key for i in coming})
             return {"today": date.today().isoformat(), "sheets_folder": str(folder) if folder else None,
                     "sheets_base": self._sheets_base(store),
-                    "waiting": interviews.waiting(rows, {i.job.key for i in coming}),
+                    "waiting": comps.with_card_pay(cfg, store, quiet, {j.key: j for j, _ in rows}),
                     "interviews": comps.with_card_pay(cfg, store, [shown(i) for i in coming],
                                                       {i.job.key: i.job for i in coming})}
         return self._with_store(run)

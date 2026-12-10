@@ -3,7 +3,8 @@
 ## Unreleased
 
 - Added: **the Interviews tab shows who you are still waiting on.** Under the meetings, **Waiting to hear back** lists
-  every application in screening or interviewing with no meeting there, with its next step and follow-up date.
+  every application in screening or interviewing with no meeting there, with its pay, next step and follow-up date,
+  coloured by stage; the follow-up chip warms as the day nears and turns red once it has passed.
 - Changed: **cash first for a private company's pay.** Its equity can't be sold yet, so an application card shows
   **Cash a year** (base + bonus) in bold, the equity under it as paper, and a quieter **With paper equity**. Comps,
   `jobwatch comps`, get_comps and the best-of-row mark compare on the cash, with the paper figure beside it. A public
