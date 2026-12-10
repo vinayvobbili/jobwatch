@@ -44,6 +44,7 @@ Output goes to `scripts/demo/out/videos/NAME/` (git ignores it): `clips/`, `NAME
 | `sheet.py` | A contact sheet of a video's frames or a dry run's pictures |
 | `common.py` | The seeded demo, `Scene` and `Video`, the narration timing |
 | `build.py` | Records the scenes, assembles the reel, renders it, writes its captions, a subtitled review copy (`OUT/review-with-subtitles/NAME.mp4`), and fails when the narration doesn't match |
+| `band.py` | Finds the flat grey strip a recording sometimes has along its bottom; build.py records the video again when it does (`python scripts/videos/band.py CLIP.mp4`) |
 | `frame.py` | The browser window the recordings sit in, and the crossfade from the turn into the app |
 | `narration_check.py` | Does each video say what its script says (lengths, and with `media-text` the words): `python scripts/videos/narration_check.py --out DIR` |
 | `prepare_demo.py` | Made-up answers for the Prepare dialog (no resume-kit, no model) |

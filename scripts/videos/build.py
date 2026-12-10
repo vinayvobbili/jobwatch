@@ -19,6 +19,7 @@ import shutil
 import sys
 from pathlib import Path
 
+import band
 import captions
 import cards
 import extension
@@ -66,6 +67,19 @@ def record_scene(demo, scene: Scene, clip: Path | None, shots: Path | None) -> N
 
 def record(video: Video, work: Path, dry: bool, broken: list[str] | None = None,
            only: list[str] | None = None) -> list[Path]:
+    """record_once, again when a clip came out with the grey strip at the bottom (band.py): a fresh demo each time,
+    since a scene changes what the next one sees."""
+    for attempt in range(1, 4):
+        clips = record_once(video, work, dry, broken, only)
+        bad = [clip.name for clip in clips if clip and band.has_band(clip)]
+        if not bad:
+            return clips
+        print(f"  {video.name}: grey strip in {', '.join(bad)} (take {attempt} of 3)", flush=True)
+    raise SystemExit(f"{video.name}: still a grey strip in {', '.join(bad)} after 3 takes")
+
+
+def record_once(video: Video, work: Path, dry: bool, broken: list[str] | None = None,
+                only: list[str] | None = None) -> list[Path]:
     """Record every scene of the video (or those named in `only`); returns the clips (empty for a dry run, which
     writes screenshots). With `broken` (a dry run's --keep-going), a scene that fails is noted there and the rest
     still run."""
