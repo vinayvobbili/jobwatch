@@ -336,8 +336,11 @@ the page is reloaded. The ATS check's figure also shows as a badge beside the re
 ATS check and cover letter are in the Chrome extension's side panel too, on the job's own application page (see
 [Filling application forms](#filling-application-forms)).
 
-The card's foot keeps **Apply**, **I applied** and **Prepare** (or **Review**) first, and **Snooze**, **Remove from
-queue** and **Details** as icons at the right (hover one for its name).
+The card's foot keeps **Prepare** (or **Review**) and then **Apply** first, and **Snooze**, **Remove from queue** and
+**Details** as icons at the right (hover one for its name). With resume-kit set up, **Prepare** is the filled button
+until the job's resume is ready, then **Apply** is; Apply works either way. The browser extension records the
+application when you press Submit. If you applied without it, open the job and press **Mark it as applied**, with a
+note if you like; it has an Undo.
 
 ## Tailoring a resume to a job
 

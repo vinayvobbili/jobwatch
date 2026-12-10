@@ -50,7 +50,8 @@ def build(out: Path) -> Path:
     if (out / "state.db").exists() and not mark.exists():
         raise SystemExit(f"{out} holds a state.db and isn't this script's folder: nothing changed")
     mark.touch()
-    watchlist.write_text(WATCHLIST, encoding="utf-8")
+    # any command that exists counts as resume-kit set up (nothing here runs it), so Prepare can be the next step
+    watchlist.write_text(WATCHLIST + f"resume_kit: {sys.executable}\n", encoding="utf-8")
     (out / "resume.txt").write_text("Jordan Rivera\nPython, Kubernetes, Terraform\n", encoding="utf-8")
     for old in out.glob("state.db*"):
         old.unlink()
@@ -117,6 +118,21 @@ def shoot(watchlist: Path, shots: Path) -> list[Path]:
                 print(theme, width, "card width and foot height:", page.evaluate(
                     "[...document.querySelectorAll('.card.job')].map(c => "
                     "[c.offsetWidth, c.querySelector('.jc-foot').offsetHeight])"))
+                if width == "standard":  # the job's page, with "Mark it as applied", and the Queue as a table
+                    page.locator(".card.job", has_text="Umbrella").locator(".act-details").click()
+                    page.locator(".applied-elsewhere").wait_for()
+                    page.wait_for_timeout(900)
+                    made.append(shots / f"details-{theme}.png")
+                    page.screenshot(path=made[-1])
+                    page.keyboard.press("Escape")
+                    page.evaluate("() => { settings.display = { ...settings.display, list: 'table' }; render(); }")
+                    page.locator("tr.jrow").first.wait_for()
+                    page.wait_for_timeout(900)
+                    made.append(shots / f"table-{theme}.png")
+                    page.screenshot(path=made[-1])
+                    page.evaluate("() => { settings.display = { ...settings.display, list: 'cards' }; render(); }")
+                    page.locator(".card.job").first.wait_for()
+                    page.wait_for_timeout(900)
                 if width != "full":  # the Prepare dialog on the job with everything kept, and on the one with nothing
                     for company in ("Initech", "Umbrella", "Acme"):
                         page.locator(".card.job", has_text=company).locator(".prepare-go").click()

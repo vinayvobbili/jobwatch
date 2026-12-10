@@ -4,7 +4,7 @@ second call, and the second call fills the cards in behind it, in a real browser
 Today, Queue and Activity each make two calls. The panel goes as soon as the cards (the list; Activity's events) are
 drawn, each card holding the places of its pay, advice and bottom line (a quiet placeholder of the height of what
 comes), and when the second call lands the cards are drawn again in place: nothing rises in a second time, nothing
-moves, the values fade in, what was typed in a card stays, and no card is drawn twice. A second call that fails leaves
+moves, the values fade in, and no card is drawn twice. A second call that fails leaves
 the cards and says so inline with Retry. The one case that keeps the panel for the second call is an order or filter
 that needs it (Today's Top pay and Worth it, a pay chip; Queue's Worth it): until it lands the list is placeholders,
 not a wrong order. Read in the light and dark themes. The page's clock is Playwright's fake one; a call is held by
@@ -98,11 +98,7 @@ def test_queue_the_second_call_fills_the_cards_in_place_with_no_jump_no_rise_in_
     expect(page.locator("main .card.job")).to_have_count(2, timeout=10000)
     page.extra.seen(page)
     page.wait_for_timeout(700)                                           # the cards' rise-in is over
-    first = page.locator("main .card.job").first
     before = page.evaluate(LAYOUT)
-    note = first.locator(".jc-note input")
-    note.fill("asked Dana for a referral")                               # typed while the pay is still coming
-    note.focus()
     page.extra.release()
     expect(page.locator("main .card.job .late-skel")).to_have_count(0, timeout=10000)
     page.wait_for_timeout(300)
@@ -116,8 +112,6 @@ def test_queue_the_second_call_fills_the_cards_in_place_with_no_jump_no_rise_in_
         assert a["verdict"] == 0, before                                 # (these jobs have no score: no place held)
     for c in page.locator("main .card.job").all():                       # drawn again with no rise-in
         assert c.evaluate("e => getComputedStyle(e).animationName") == "none"
-    assert note.input_value() == "asked Dana for a referral"             # what was typed stays
-    assert page.evaluate("document.activeElement === document.querySelector('main .card.job .jc-note input')")
     assert page.locator("main .card.job .krow[data-row='pay'] .kv").first.inner_text().strip() != ""
     assert page.errors == []
 

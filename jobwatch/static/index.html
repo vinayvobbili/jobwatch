@@ -431,8 +431,8 @@ button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-
 @media (prefers-reduced-motion: reduce) { button.btn.btn-close, button.btn.btn-close .ico { transition: none; }
   button.btn.btn-close:hover .ico { transform: none; } }
 /* The action buttons (actButton), one icon and one color each, the same on every view and card state: Queue purple
-   and Apply green are filled; Skip rose, Snooze amber, I applied blue, Prepare magenta, Score cyan are tinted;
-   Details slate and Remove from queue grey. Nothing else restyles them. */
+   and Apply green are filled; Skip rose, Snooze amber, Prepare magenta, Score cyan are tinted; Details slate and
+   Remove from queue grey. Where Prepare and Apply sit together, the fill is on the next step (below). */
 .btn.act { --t: var(--chip-text); padding: 6px 12px; color: var(--t);
   background: color-mix(in srgb, var(--t) 10%, var(--panel-solid)); border-color: color-mix(in srgb, var(--t) 38%, var(--line)); }
 .btn.act:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--t);
@@ -440,10 +440,8 @@ button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-
 .btn.act:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn.act-skip { --t: var(--bad); }
 .btn.act-snooze { --t: var(--warn); }
-.btn.act-applied { --t: #2563eb; }
 .btn.act-prepare { --t: #c026d3; font-weight: 650; }
 .btn.act-score { --t: #0e7490; }
-:root[data-theme="dark"] .btn.act-applied { --t: #7aa2ff; }
 :root[data-theme="dark"] .btn.act-prepare { --t: #e879f9; }
 :root[data-theme="dark"] .btn.act-score { --t: #67e8f9; }
 .btn.act-details { background: var(--chip); border-color: transparent; }
@@ -458,6 +456,20 @@ button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-
 .btn.act.act-queue:hover:not(:disabled) { background: var(--grad); }
 .btn.act.act-apply:hover:not(:disabled) { background: linear-gradient(135deg, #0c9468, #14b8a6); }
 :root[data-theme="dark"] .btn.act.act-apply:hover:not(:disabled) { background: linear-gradient(135deg, #3ddc97, #5eead4); }
+/* Prepare, then Apply: while a job that can be prepared has no ready resume (data-prepared="no", set by prepareButton),
+   Prepare is the filled one and Apply beside it is tinted; after that Apply is filled, as everywhere else. */
+.btn.act.prepare-go[data-prepared="no"] { color: #fff; border-color: transparent;
+  background: var(--gloss-fill, none), linear-gradient(135deg, #a21caf, #c026d3); box-shadow: 0 6px 16px -8px rgba(192, 38, 211, .8); }
+.btn.act.prepare-go[data-prepared="no"]:hover:not(:disabled) { border-color: transparent; filter: brightness(1.08);
+  background: var(--gloss-fill, none), linear-gradient(135deg, #a21caf, #c026d3); }
+:root[data-theme="dark"] .btn.act.prepare-go[data-prepared="no"], :root[data-theme="dark"] .btn.act.prepare-go[data-prepared="no"]:hover:not(:disabled) {
+  color: #2b0431; background: linear-gradient(135deg, #e879f9, #f0abfc); }
+:is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply { --t: #047857; color: var(--t);
+  background: color-mix(in srgb, var(--t) 10%, var(--panel-solid)); border-color: color-mix(in srgb, var(--t) 38%, var(--line));
+  box-shadow: none; }
+:is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply:hover:not(:disabled) { border-color: var(--t);
+  background: color-mix(in srgb, var(--t) 18%, var(--panel-solid)); }
+:root[data-theme="dark"] :is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply { --t: #3ddc97; }
 .btn.act-score:disabled { animation: score-pulse 1.3s ease-in-out infinite; opacity: .8; transform: none; }
 @keyframes score-pulse { 50% { opacity: .5; } }
 /* Scoring now: a ring in the score's place, in the accent colors, turning (a pulsing dot when motion is reduced) */
@@ -1737,7 +1749,7 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 .who .who-count.over { color: var(--bad); font-weight: 700; }
 .who .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
 .who .problems { flex-basis: 100%; color: var(--warn); white-space: pre-wrap; margin-top: 6px; }
-/* A queued job's foot (preparedFoot): the actions that move it on (Apply, I applied, Prepare or Review), the rest as
+/* A queued job's foot (preparedFoot): the actions that move it on (Prepare or Review, then Apply), the rest as
    icons at the right. One row where the card is wide, two on a card of the usual width. */
 .jc-foot .f-main, .jc-foot .f-side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .jc-foot .f-side { margin-left: auto; justify-content: flex-end; }
@@ -2266,6 +2278,9 @@ label.rf > span { font-size: 11.5px; font-weight: 750; letter-spacing: .05em; te
   margin: 8px 0; display: grid; gap: 4px; }
 /* the job details' top strip: the stage (pick another right there) and the days that matter, as small tiles */
 .d-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0 10px; }
+.applied-elsewhere { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 10px; font-size: 13px;
+  color: var(--muted); }
+.applied-elsewhere input { flex: 1; min-width: 200px; max-width: 360px; margin-left: auto; font-size: 13px; padding: 5px 10px; }
 .d-fact { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--panel);
   animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; transition: transform .15s, box-shadow .15s; }
 .d-fact:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
@@ -8376,7 +8391,7 @@ function jobCard(job, actions, i = 0, above = null, stage = null, opts = {}) {
       job.keywords.map(k => h("span", { class: "chip hit" }, k))) : null,
     people: opts.people === false ? null : peopleRow(job),
     note: [dupeNote(job.duplicate_of),
-      job.note && job.status !== "queued" ? h("div", { class: "note clamp", title: job.note }, job.note) : null],
+      job.note ? h("div", { class: "note clamp", title: job.note }, job.note) : null],
   };
   const stay = stayingCut(job.key);  // kept on Today after a score under the fit filter, until the next refresh
   const docs = jobDocs(job);
@@ -8594,13 +8609,13 @@ async function mark(job, status, note, label, undoStatus) {
   }
 }
 
-// The recurring actions (Queue, Apply, Skip, Details, Score, Prepare, I applied, Snooze, Remove) each keep one
+// The recurring actions (Queue, Apply, Skip, Details, Score, Prepare, Snooze, Remove) each keep one
 // icon and one color on every view, so a hand finds them without reading. Every one is built here: icon + label, the
 // classes `act act-<kind>` (the page's CSS gives each kind its look); its name for a screen reader is its label (the icon
 // is aria-hidden), or the `aria-label` a caller gives. An `href` makes it a link. A third word is the name (and
 // tooltip) of a button whose label is shorter than what it does.
 const ACT = { queue: ["bookmark", "Queue"], apply: ["external", "Apply"], skip: ["x", "Skip"], details: ["info", "Details"],
-  score: ["gauge", "Score"], prepare: ["sparkle", "Prepare"], applied: ["check", "I applied"], snooze: ["pause", "Snooze"],
+  score: ["gauge", "Score"], prepare: ["sparkle", "Prepare"], snooze: ["pause", "Snooze"],
   remove: ["minus", "Remove", "Remove from queue"] };
 const actLabel = (kind, label = ACT[kind][1]) => [icon(ACT[kind][0], 14), h("span", { class: "label" }, label)];
 // An action as its icon alone (its look kept): the words stay as its name, and lead its tooltip.
@@ -8612,8 +8627,8 @@ function iconOnly(b) {
   if (!b.title.startsWith(name)) b.title = b.title ? `${name}. ${b.title}` : name;
   return b;
 }
-// The foot of a queued job's card, one row where the card has the room: the actions that move it on (Apply, I applied,
-// and prepareButton's Prepare or Review), and the rest as icons at the right.
+// The foot of a queued job's card, one row where the card has the room: the actions that move it on (prepareButton's
+// Prepare or Review, then Apply), and the rest as icons at the right.
 function preparedFoot(main, side) {
   return [h("div", { class: "f-main" }, main), h("div", { class: "f-side" }, side.filter(Boolean).map(iconOnly))];
 }
@@ -9432,6 +9447,11 @@ function prepareButton(job) {
         ? h("span", { class: "prep-dot", "data-state": tone, "aria-hidden": "true" }, tone === "ok" ? "✓" : tone === "bad" ? "!" : asks)
         : h("span", { class: "prep-i", "aria-hidden": "true" }, icon("info", 12)));
       b.dataset.tone = tone;
+      // "no": preparing is the next step, so this button takes Apply's fill. Left unset when that can't be told (the
+      // company page's cards, the second call not in yet) or there's nothing to build (no resume-kit, posting closed).
+      if (job.can_tailor && !job.extraPending && closedState(job) !== "closed") {
+        b.dataset.prepared = word === "Review" && !job.prepare?.resume?.auto_draft ? "yes" : "no";
+      }
       b.title = [...lines, (word === "Review" ? "Opens what is prepared for this job: " : "Lists what can be prepared for this job: ") +
         "the tailored resume, the ATS keyword check, the resume score and the cover letter, each with where it stands. " +
         "Nothing starts until you press a button there."].join("\n");
@@ -10600,6 +10620,7 @@ async function openDetails(key) {
         j.posted_as ? h("div", { class: "meta" }, postedAs(j)) : null,
         h("div", { class: "staff-row" }, staffingBadge(j), staffingToggle(j, () => openDetails(j.key)), returnshipBadge(j)),
         detailsFacts(j),
+        appliedElsewhere(j),
         j.meeting ? h("div", { class: "iv-banner" },
           h("b", {}, `${j.meeting.round_label || j.meeting.label} · ${fmtDay(j.meeting.day)} · ${meetingTime(j.meeting)} · ${relDay(j.meeting.day, todayIso())}`),
           j.next_step) : j.next_step || j.follow_up ? nextLine(j, todayIso()) : null,
@@ -10676,6 +10697,22 @@ function detailsFacts(j) {
       j.sources.map(s => h("div", { class: "val" }, sourceChips({ sources: [s] }), " ",
         h("span", { class: "muted small" }, exactTime(s.at) || "time not kept"),
         s.url && s.url !== j.url ? [" ", link(s.url, "link ↗")] : null))) : null);
+}
+// A queued job applied to without jobwatch (the extension records the others on Submit). Quiet on purpose: a link in a
+// sentence, not a button beside Apply, with an optional note. Marked as from the Queue's card: the same Undo.
+function appliedElsewhere(j) {
+  if (j.status !== "queued" || appliedAlready(j)) return null;
+  const note = h("input", { type: "text", "aria-label": "Note (optional)", placeholder: "Note (optional): referred by…, applied with…" });
+  note.value = j.note || "";
+  const markIt = async () => {
+    const listed = [...queueJobs, ...todayJobs].find(x => x.key === j.key);  // (its keys: one opening, several postings)
+    closeDetails();
+    await mark(listed || j, "applied", note.value || null, `Marked applied: ${j.title}`, "queued");
+    if (tab !== "queue" && tab !== "today") render();
+  };
+  note.onkeydown = e => { if (e.key === "Enter") markIt(); };
+  return h("div", { class: "applied-elsewhere" }, h("span", {}, "Applied without jobwatch?"),
+    h("button", { class: "inlink", type: "button", onclick: markIt }, "Mark it as applied"), note);
 }
 function detailsScore(j) {
   if (j.fit && !j.fit.stale) return null;
@@ -14704,7 +14741,8 @@ async function renderQueue() {
         step(1, "Ask for a referral", "Anyone you know there? A referral gets read first."),
         step(2, "Tailor your resume", "Match it to the posting, from things you've really done."),
         step(3, "Apply on their site", "Answer honestly and press Submit yourself."),
-        step(4, "Press “I applied”", "It moves to Applications, where you track what comes next.")), "an-steps"),
+        step(4, "It’s recorded for you", "The jobwatch extension moves it to Applications when you press Submit. " +
+          "Applied without it? Open the job and mark it as applied.")), "an-steps"),
       classed(snoozedPanel(), "an-snoozed"),
     ], [h("div", { class: "status-row" }, paceEl, showing, listSwitch(() => drawQueue())), extraNote, listHost]), "an-layout"));
   drawHead(null);  // before the list has come: the order's note shows at once, so the title does not jump
@@ -14802,21 +14840,16 @@ function skipClosedButton(job) {
 const queueRemove = job => actButton("remove", { onclick: () => mark(job, "shown", null, `Removed from the queue: ${job.title}`, "queued") });
 function queueCard(job, i) {
   if (jobsView() === "table") return queueRow(job);
-  const note = h("input", { type: "text", placeholder: "Note (optional): referred by…, applied with…" });
-  note.value = job.note || "";
   const remove = () => queueRemove(job);
-  if (appliedAlready(job)) return jobCard(job, [remove(), detailsButton(job)], i, note);
+  if (appliedAlready(job)) return jobCard(job, [remove(), detailsButton(job)], i);
   return jobCard(job, [
-    ...preparedFoot([applyButton(job),
-      actButton("applied", { onclick: () => mark(job, "applied", note.value || null,
-        `Marked applied: ${job.title}`, "queued") }),
-      prepareButton(job)],
+    ...preparedFoot([prepareButton(job), applyButton(job)],
     [snoozeButton(job, (status, label) => mark(job, status, null, label, "queued")),
       closedState(job) === "closed" ? skipClosedButton(job) : null,
       remove(),
       detailsButton(job)]),
     scoreButton(job, job.can_score, j => queueCard({ apply_next: job.apply_next, ...j }, 0)),
-  ], i, note);
+  ], i);
 }
 
 // -- applications: everything applied to, how it's going, and what to do next
@@ -15065,8 +15098,7 @@ function sheetTitle(j) {
 function sheetActions(j, lists) {
   const buttons = lists === "queue"
     ? appliedAlready(j) ? [queueRemove(j)]
-      : [applyButton(j), actButton("applied", { onclick: () => mark(j, "applied", j.note || null, `Marked applied: ${j.title}`, "queued") }),
-        prepareButton(j), snoozeButton(j, (status, label) => mark(j, status, null, label, "queued")),
+      : [prepareButton(j), applyButton(j), snoozeButton(j, (status, label) => mark(j, status, null, label, "queued")),
         closedState(j) === "closed" ? skipClosedButton(j) : null, queueRemove(j)]
     : appliedAlready(j) ? [] : todayDecisions(j);
   return h("div", { class: "sh-btns" }, buttons.filter(Boolean).map(iconOnly));
@@ -15518,8 +15550,8 @@ function drawApplied(d) {
       h("span", { class: "spacer" }), all.length ? [orderSel,  // (nothing to order or switch with no applications)
         segmented(LIST_VIEWS, appView.view || jobsView(), v => { appView.view = v; remember("apps.view", v); draw(); })] : null);
     const sheet = table && apps.length ? appSheet(ordered, draw) : null;
-    fill(body, all.length ? null : livelyEmpty("waiting", "No applications yet", "Mark a queued job “I applied”, or add " +
-        "one you applied to somewhere else. The first one is the hardest.", findJobsButton()),
+    fill(body, all.length ? null : livelyEmpty("waiting", "No applications yet", "Apply to a queued job and the " +
+        "jobwatch extension records it here, or add one you applied to somewhere else. The first one is the hardest.", findJobsButton()),
       all.length && !apps.length ? emptyState("No applications match.", appView.q.trim() ? elsewhere(appView.q) : null) : null,
       !apps.length || !interviewed ? null
         : appView.sub === "none" ? h("p", { class: "small muted reached-note" }, "Nothing is recorded for these: no interview " +
@@ -18603,7 +18635,8 @@ const TAB_INFO = {
     about: "The Queue is your short list: the jobs you picked to apply to. Apply next puts them in the order to apply, and every place comes with its reasons. The rules it follows are written out below.",
     how: "/api/apply-next/rules",
     can: [
-      "Open a job's own posting to apply, then press I applied so it moves to Applications.",
+      "Press Apply and submit on the company's site: the jobwatch extension moves the job to Applications. " +
+        "Applied without it? Open the job and mark it as applied.",
       "Add a job you found somewhere else with the Add a job button on Today, or bring back a snoozed one with Queue now.",
       "Read each card's number and its one line saying why: the cards are in the order to apply to them, first one first. Jobs left out of the order wait under Not now, with the reason.",
       "Switch the order between Apply next, oldest first and most worth it.",
@@ -20325,11 +20358,10 @@ function companyCard(j, i, c) {
     return r;
   };
   const act = async (status, label) => {
-    const was = j.status, origin = document.activeElement;
+    const was = j.status;
     const done = pending(document.getElementById("job-" + j.key));
     try {
       const r = await slowGuard(move(status));
-      if (status === "applied") { confetti(origin); return render(); }  // other jobs here can be snoozed now
       redraw(); drawCompanyTiles();
       toast(r.warning ? `${label}. ${r.warning}` : label, async () => { await move(was); redraw(); drawCompanyTiles(); }, TONES[status]);
     } catch (e) { done(); toast(e.message); }
@@ -20345,8 +20377,7 @@ function companyCard(j, i, c) {
   const actions = APPLIED.includes(j.status) ? [details(), posting(),
       j.has_package ? h("span", { class: "sent-chip", title: "What you sent is saved with this job" }, icon("clip", 13), "package saved") : null]
     : appliedAlready(j) ? [details(), posting()]
-    : j.status === "queued" ? [preparedFoot([applyButton(j), actButton("applied", { onclick: () => act("applied") }),
-      prepareButton(j)], [snoozeButton(j, act), skipIt(), detailsButton(j), whoButton]), score()]
+    : j.status === "queued" ? [preparedFoot([prepareButton(j), applyButton(j)], [snoozeButton(j, act), skipIt(), detailsButton(j), whoButton]), score()]
     : j.status === "snoozed" ? [queueIt("Queue now"), applyButton(j), skipIt(), details(), score()]
     // skipped: Queue is the way back, no Apply beside it; a closed posting: nothing to apply to
     : j.status === "skipped" ? [queueIt(), details(), score()]

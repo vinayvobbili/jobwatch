@@ -44,8 +44,8 @@ OUT = Path(__file__).resolve().parent.parent / "demo" / "out"
 PHONETIC = {r"\bjobwatch\b": "job watch", r"\bMCP\b": "M C P", r"\bAPI\b": "A P I", r"\bLinkedIn\b": "LinkedIn"}
 TITLE_SECONDS = 3.0
 PROBLEM_SECONDS = 7.0
-HIDE_TAGS = ("const s = document.createElement('style'); s.textContent = '.scorer, .an-steps .step:last-child "
-             "{ display: none !important }'; document.head.append(s);")  # and the Queue's "press I applied" step
+HIDE_TAGS = ("const s = document.createElement('style'); s.textContent = '.scorer { display: none !important }'; "
+             "document.head.append(s);")
 
 
 def record_scene(demo, scene: Scene, clip: Path | None, shots: Path | None) -> None:
