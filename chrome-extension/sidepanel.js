@@ -34,6 +34,8 @@
   let homeToken = 0; // the newest home() call; an older one still reading the page gives up
   const DEFAULT_IDLE = 'Open a job application in this tab, then press Fill this application.';
   let importing = null; // the tab whose job list is being imported: its progress shows
+  let watching = null; // the list import jobwatch is on, while it is on screen: another view ends the asking
+  const IMPORT_ASK_MS = 1000;
 
   // The theme (System, Light or Dark) is applied by look.js, from the choice made in Settings.
 
@@ -65,6 +67,7 @@
   function view(...body) {
     stopWorking(); // any new view ends the elapsed counter of the one it replaces
     homeShown = null; // home() sets it again after drawing itself
+    watching = null;
     $('view').replaceChildren(...body);
   }
 
@@ -75,14 +78,18 @@
     workingTimer = null;
   }
   function showWorking(message, ...more) {
+    showWorkingSince(Date.now(), message, ...more);
+  }
+  /** The same for work that began at `started` (a list import followed again): the counter goes on from there. */
+  function showWorkingSince(started, message, ...more) {
+    const secs = () => JW.elapsedLabel((Date.now() - started) / 1000);
     view(h('div', { class: 'empty' }, pip('reading', 118),
       h('div', { class: 'msg working' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', { textContent: message }),
-        h('span', { id: 'elapsed', class: 'elapsed', textContent: JW.elapsedLabel(0) })),
+        h('span', { id: 'elapsed', class: 'elapsed', textContent: secs() })),
       ...more));
-    const started = Date.now();
     workingTimer = setInterval(() => {
       const el = $('elapsed');
-      if (el) el.textContent = JW.elapsedLabel((Date.now() - started) / 1000);
+      if (el) el.textContent = secs();
       else stopWorking();
     }, 1000);
   }
@@ -310,11 +317,14 @@
     const mine = ++homeToken;
     const tab = await myTab().catch(() => null);
     const ctx = JW.pageContext(tab && tab.url, tab && tab.title);
-    const importing = ctx.kind === 'list' && features.includes('import-list') && tab
-      ? JW.importOnTab((await send({ type: 'importState' })).running, tab.id) : false;
+    const imports = ctx.kind === 'list' && features.includes('import-list') && tab ? await send({ type: 'importState' }) : null;
+    const importing = imports ? JW.importOnTab(imports.running, tab.id) : false;
     const s = await chrome.storage.local.get('passiveSeen');
     const seen = Object.keys(s.passiveSeen || {}).length;
     if (busy || mine !== homeToken) return; // the person pressed something, or the page changed again, while this was reading the page
+    // jobwatch is still on this tab's list (or on the jobs seen while browsing), or ended while nobody looked
+    const run = ((imports && imports.runs) || []).find((r) => r.tabId === tab.id || r.passive);
+    if (run) return follow(run);
     const cards = [leadCard(ctx, tab, importing), ...tileGroups(ctx, tab, seen, importing),
       features.includes('auto-read') ? autoReadCard() : null];
     const said = !message ? null : message === wentWrong
@@ -1478,9 +1488,41 @@
     const r = await send({ type: 'importList', tabId: readId });
     busy = false;
     importing = null;
-    if (readId !== tabId) return;
     if (!r.ok) return failed(r.error);
+    if (readId !== tabId) return idle(DEFAULT_IDLE); // followed once the list's tab is in front again
+    if (r.run) return follow(r);
     imported(r);
+  }
+
+  /**
+   * jobwatch has the list and is taking it in ({ run, started }): asks how far it is until it ends, then shows what it
+   * did. Not reaching jobwatch is not a failure (it may well be working): it is said, and asked again. Leaving the
+   * view stops the asking; home() takes it up again.
+   */
+  async function follow({ run, started }) {
+    showWorkingSince(started, 'jobwatch is taking in the list...',
+      h('div', { id: 'progress', class: 'msg small', textContent: JW.importStageText() }),
+      h('div', { class: 'importbar', 'aria-hidden': 'true' }, h('span', { id: 'import-bar' })),
+      h('div', { class: 'msg small', textContent: "Each new job is looked for on its company's own board, so a long list takes many minutes. It carries on if you close this panel." }));
+    const mine = {};
+    watching = mine;
+    for (;;) {
+      const r = await send({ type: 'importStatus', run });
+      if (watching !== mine) return;
+      if (!r.ok) {
+        $('progress').textContent = `${r.error} Still asking.`;
+      } else if (r.state === 'running') {
+        $('progress').textContent = JW.importStageText(r);
+        $('import-bar').style.width = `${r.total ? Math.round((100 * r.done) / r.total) : 0}%`;
+      } else {
+        await send({ type: 'importClose', run });
+        if (watching !== mine) return;
+        if (r.state === 'error') return failed(`jobwatch couldn't finish reading the list: ${r.error}`);
+        return imported(r.result);
+      }
+      await new Promise((resolve) => setTimeout(resolve, IMPORT_ASK_MS));
+      if (watching !== mine) return;
+    }
   }
 
   /** Import the jobs passive mode noted while browsing (nothing is read from any page now). */
@@ -1492,6 +1534,7 @@
     const r = await send({ type: 'importPassive' });
     busy = false;
     if (!r.ok) return failed(r.error);
+    if (r.run) return follow(r);
     imported(r);
   }
 
@@ -1639,6 +1682,7 @@
       if (msg.recorded) recordedCard(msg.recorded);
     }
     if (msg && JW.progressIsMine(msg, importing) && $('progress')) $('progress').textContent = msg.text;
+    if (msg && msg.type === 'listRead' && msg.tabId === tabId && !busy && homeShown !== null) home(homeShown);
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.settings && !busy && !state) init();

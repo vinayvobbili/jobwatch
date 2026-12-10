@@ -131,6 +131,8 @@ class State:
         self.postings: list[dict] = []
         self.imports: list[dict] = []  # /ext/import-list: a snapshot per import
         self.imported: set[tuple[str, str]] = set()  # (site, id) of the jobs an earlier import added
+        self.import_runs: dict[str, dict] = {}  # a background import's result, for /ext/import-status
+        self.import_hold = False  # /ext/import-status: still running, to see the panel follow it
         self.requests: list[tuple[str, str]] = []
         self.token = TOKEN
         self.know_every_page = False  # live_check.py: every page is a known job, with a resume
@@ -199,7 +201,12 @@ def _handler(state: State):
                 return
             page = parse_qs(url.query).get("url", [""])[0]
             known = state.know_every_page or "initech" in page or page in state.saved_pages
-            if url.path == "/ext/ping":
+            if url.path == "/ext/import-status":
+                run = parse_qs(url.query).get("run", [""])[0]
+                if state.import_hold:  # as jobwatch says it while it is still looking for the companies' boards
+                    return self._json(200, {"run": run, "state": "running", "stage": "boards", "done": 3, "total": 12})
+                self._json(200, {"run": run, "state": "done", "result": state.import_runs[run]})
+            elif url.path == "/ext/ping":
                 self._json(200, {"ok": True, "version": JOBWATCH_VERSION, "features": state.features,
                                  "look": {"mascot": state.mascot}, "drafts": state.drafts_at})
             elif url.path == "/ext/context":
@@ -340,8 +347,13 @@ def _handler(state: State):
                                             "missing": len(by("missing")), "added": 0, "repeated": 0},
                                  "missing": by("missing"), "other": by("other"), "added": [], "rows": rows}
                                 if apps else None)
-                self._json(200, {"by_source": by_source, "added": added, "unplaced": [], "unwatched": [],
-                                 "applications": applications, "link": "http://127.0.0.1:8765/#today"})
+                result = {"by_source": by_source, "added": added, "unplaced": [], "unwatched": [],
+                          "applications": applications}
+                if not body.get("background"):
+                    return self._json(200, result)
+                run = f"run{len(state.imports)}"
+                state.import_runs[run] = result
+                self._json(200, {"run": run, "state": "running", "stage": "waiting", "done": 0, "total": 0})
             elif self.path == "/ext/add-applications":
                 state.added_applications.extend(body.get("applications", []))
                 self._json(200, {"added": [{"key": f"manual:{a['company'].lower()}", "company": a["company"],

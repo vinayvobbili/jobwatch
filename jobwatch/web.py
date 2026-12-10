@@ -81,6 +81,7 @@ from . import (
     followup,
     hardreqs,
     ics,
+    importruns,
     insights,
     interviews,
     joblist,
@@ -943,6 +944,7 @@ class App:
         self.looking = threading.Lock()  # one look for suggested companies' boards at a time
         self.events = Events()
         self.lookups: list[threading.Thread] = []  # looks for a job on its company's own board (ext_posting)
+        self.imports = importruns.Runs()  # the extension's list imports (ext_import_list)
         self.rescoring: set[str] = set()  # jobs being scored when asked (post_rescore, a posting just read), one each
         self.rescore_runs: dict[str, dict] = {}  # a Score again running: {key: {backend, model, since}}, for its dialog
         self.rescore_failed: dict[str, str] = {}  # why a job's last Score again got no score, until the next one
@@ -1748,9 +1750,33 @@ class App:
 
     def ext_import_list(self, body) -> dict:
         """The jobs on a LinkedIn or Indeed list page the extension read (see joblist.py): counts and coverage per
-        site, the jobs added and the ones it couldn't place."""
+        site, the jobs added and the ones it couldn't place. A long list takes many minutes, so with `background` the
+        answer is the run at once ({run, state, stage, done, total}), asked after with ext_import_status; without it
+        (an older extension) the answer waits for the run. The same list sent again while it runs joins that run."""
         recs = joblist.records(body.get("records"))
-        r = self._with_store(lambda cfg, store: joblist.take(cfg, store, recs))
+
+        def failed(e: Exception) -> str:
+            if isinstance(e, (ConfigError, sources.SourceError, ValueError)):
+                return str(e)
+            uilog.say(f"jobwatch ui: extension: list import: {type(e).__name__}: {e}")
+            return f"{type(e).__name__}: {e}"
+        run, thread = self.imports.start(recs, lambda run: self._import_list(recs, run.progress), failed)
+        if thread:
+            self.lookups = [x for x in self.lookups if x.is_alive()] + [thread]  # kept so a test can wait for it
+        if body.get("background"):
+            return run.to_dict()
+        run.finished.wait()
+        if run.exception:
+            raise run.exception
+        return run.result
+
+    def ext_import_status(self, run_id: str) -> dict:
+        """How far a list import is: {run, state: running|done|error, stage, done, total}, with `result` (what
+        ext_import_list answers) once done, or `error` in words."""
+        return self.imports.status(run_id)
+
+    def _import_list(self, recs, progress) -> dict:
+        r = self._with_store(lambda cfg, store: joblist.take(cfg, store, recs, progress=progress))
         if any(s.outcome in ("added", "unplaced") for s in r.seen):
             self.score_in_background()
         d = r.to_dict()
@@ -4587,6 +4613,8 @@ def make_handler(app: App, token: str, port_ref: list[int]):
                 elif method == "GET" and url.path == "/ext/resume":
                     return self._send(HTTPStatus.OK, *app.ext_resume(page, company, title,
                                                                      (query.get("general") or [""])[0] == "1"))
+                elif method == "GET" and url.path == "/ext/import-status":
+                    data = app.ext_import_status((query.get("run") or [""])[0])
                 elif method == "GET" and url.path == "/ext/read-queue":
                     data = app.ext_read_queue(query)
                 elif method == "POST" and url.path in ("/ext/draft", "/ext/submitted", "/ext/answers", "/ext/posting",

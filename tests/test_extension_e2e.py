@@ -1360,6 +1360,31 @@ def test_a_ladders_list_is_read_page_by_page_and_sent_with_its_pages_as_referenc
         page.close()
 
 
+def test_a_list_jobwatch_is_still_taking_in_is_followed_even_by_a_panel_opened_again(stack, ext, panels):
+    """The panel follows jobwatch's run with its progress and seconds, however long it takes; opened again meanwhile it
+    follows the same run (nothing is sent twice), and shows what it did once it ends."""
+    url = stack.url("www.theladders.com", LADDERS_LIST)
+    page = open_form(stack, ext, url)
+    stack.server.import_hold = True
+    try:
+        panel = harness.side_panel(stack, url)
+        panels.append(panel)
+        panel.wait_for_selector("#lead.list")
+        panel.click("#lead-go")
+        panel.wait_for_selector("#progress:has-text('3 of 12')", timeout=60000)
+        assert panel.locator(".working .spinner").count() == 1 and panel.inner_text("#elapsed").endswith("s")
+        panel.reload()
+        panel.wait_for_selector("#progress:has-text('3 of 12')", timeout=30000)
+        stack.server.import_hold = False
+        panel.wait_for_selector(".row .badge", state="attached", timeout=30000)
+        assert "Ladders: 5 jobs" in panel.inner_text("body") and len(stack.server.imports) == 1
+    finally:
+        stack.server.import_hold = False
+        stack.server.imports.clear()
+        stack.server.imported.clear()
+        page.close()
+
+
 def test_the_mygreenhouse_applications_page_is_read_as_it_scrolls_and_the_missing_are_added_on_a_click(stack, ext, panels):
     """On my.greenhouse.io's Applications page the panel leads with Applications, reads every card (the list loads more
     as it scrolls), sends each application with its status and how long ago, shows what jobwatch is missing and has

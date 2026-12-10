@@ -398,6 +398,60 @@ def test_a_slow_import_doesnt_block_a_save_or_a_check(server, web, monkeypatch):
     assert done and done[0][0] == 200
 
 
+def test_a_long_list_is_answered_at_once_and_followed_and_never_taken_in_twice(server, web, monkeypatch):
+    """Looking for each job's board outlasted the extension's wait, which then said the import had failed: the answer
+    is now the run, asked after until it is done. The same list sent again meanwhile joins that run."""
+    import threading
+
+    from jobwatch import alerts
+    token = json.loads(request(server, "GET", "/api/extension", headers={"X-Jobwatch-Token": TOKEN})[1])["token"]
+    ok = {"X-Jobwatch-Extension": token}
+    release = threading.Event()
+    real = alerts._Resolver.company_boards
+
+    def stuck(self, company):
+        release.wait(30)
+        return real(self, company)
+    monkeypatch.setattr(alerts._Resolver, "company_boards", stuck)
+
+    def send(records):
+        status, data = request(server, "POST", "/ext/import-list", {"records": records, "background": True}, headers=ok)
+        assert status == 200
+        return json.loads(data)
+
+    def ask(run):
+        return json.loads(request(server, "GET", f"/ext/import-status?run={run}", headers=ok)[1])
+    try:
+        first = send(LIST)  # answered while every lookup is stuck
+        assert first["state"] == "running"
+        assert send(LIST)["run"] == first["run"] and send(LIST[2:])["run"] == first["run"]
+        assert ask(first["run"])["state"] == "running"
+    finally:
+        release.set()
+    waited = json.loads(request(server, "POST", "/ext/import-list", {"records": LIST}, headers=ok)[1])
+    assert waited["seen"] == 4  # an older extension's call still waits for the result itself
+    done = ask(first["run"])
+    assert done["state"] == "done" and done["result"]["seen"] == 4 and done["result"]["added"]
+    assert "jobwatch restarted" in ask("gone")["error"]
+    assert request(server, "GET", f"/ext/import-status?run={first['run']}")[0] == 403
+
+
+def test_a_list_import_that_fails_says_why(server, web, monkeypatch):
+    import threading
+    token = json.loads(request(server, "GET", "/api/extension", headers={"X-Jobwatch-Token": TOKEN})[1])["token"]
+    ok = {"X-Jobwatch-Extension": token}
+
+    def broken(*a, **kw):
+        raise OSError("the disk is full")
+    monkeypatch.setattr(joblist, "take", broken)
+    run = json.loads(request(server, "POST", "/ext/import-list", {"records": LIST, "background": True}, headers=ok)[1])
+    for t in threading.enumerate():
+        if t.name == "jobwatch-list-import":
+            t.join(10)
+    got = json.loads(request(server, "GET", f"/ext/import-status?run={run['run']}", headers=ok)[1])
+    assert got["state"] == "error" and "the disk is full" in got["error"]
+
+
 def mygreenhouse(title, company, board, id, **kw):
     return rec(title, company, "Remote; Boulder, CO", id=id, source="mygreenhouse", board=board,
                posted="2 weeks ago", **kw)
