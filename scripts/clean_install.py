@@ -4,12 +4,14 @@
     scripts/clean_install.py                      # the newest dist/*.mcpb (scripts/build-mcpb makes it)
     scripts/clean_install.py --platforms          # also: every dependency has a ready-built wheel on each system
     scripts/clean_install.py --walk               # also: a search, find and add a public board, fetch, a digest
+    scripts/clean_install.py --page               # keep the page open_page started running, to look at it
 
 Claude Desktop brings its own uv for an extension of type "uv": it unpacks the bundle, runs `uv sync`, then
 `uv run server.py`. This does the same with an empty home folder, an empty cache, a PATH holding uv alone (no
 Python, git or compiler), a Python that uv downloads itself, no building from source and, where the bundle has a
 uv.lock, exactly the versions in it. It then makes a first run's calls over stdio: the server lists its tools, says
-there's no watchlist yet, and (where the release has it) saves a made-up nurse's search. Everything is in a
+there's no watchlist yet, and (where the release has it) saves a made-up nurse's search, then open_page starts the
+page (on a free port, no browser opened) and it must stop once the server ends. Everything is in a
 temporary folder that is removed; your own watchlist is never read. scripts/build-mcpb runs this on what it builds
 (its --from-checkout tries unreleased code). Needs uv and the network (PyPI, and the Python uv downloads).
 Standard library only.
@@ -22,6 +24,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -57,10 +60,11 @@ def clean_env(home: Path, bin_dir: Path, base: dict[str, str] | None = None) -> 
             "JOBWATCH_CONFIG": str(home / ".config" / "jobwatch" / "config.yaml")}
 
 
-def session(cmd: list[str], env: dict[str, str], calls: list[tuple[str, dict]], timeout: float = 120) -> list[dict]:
+def session(cmd: list[str], env: dict[str, str], calls: list[tuple[str, dict]], timeout: float = 120,
+            hold=None) -> list[dict]:
     """Start an MCP server over stdio, initialize, list its tools and make `calls` one after another: the replies,
     in order (initialize's, tools/list's, then each call's). A call to a tool the server doesn't list is skipped
-    (its reply is {})."""
+    (its reply is {}). hold(replies), when given, runs before the server is closed (--page: look at the page)."""
     err = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
     proc = subprocess.Popen(cmd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True,
                             encoding="utf-8")  # MCP is UTF-8, whatever this system's own encoding is
@@ -92,6 +96,9 @@ def session(cmd: list[str], env: dict[str, str], calls: list[tuple[str, dict]], 
         tools = {t["name"] for t in replies[1].get("tools", [])}
         for i, (name, arguments) in enumerate(calls, 3):
             replies.append(ask(i, "tools/call", {"name": name, "arguments": arguments}) if name in tools else {})
+        watchdog.cancel()
+        if hold:
+            hold(replies)
         return replies
     except (RuntimeError, OSError) as e:
         proc.kill()
@@ -171,7 +178,58 @@ def python_of(ext: Path) -> str:
     return f"{found.group(1)} " if found else ""
 
 
-def install(bundle: Path, work: Path, uv: str, walk: bool = False) -> list[str]:
+def free_port() -> int:
+    """A port nothing listens on: the trial's page goes there, never near a page of your own (8765 and up)."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def answers(port: int) -> bool:
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+        return True
+    except OSError:
+        return False
+
+
+def page_opened(reply: dict, live: bool = True) -> dict:
+    """open_page's reply ({} when the release has no open_page); raises SystemExit when it didn't open the page
+    (live: and the page must still answer, as it does while the server runs)."""
+    if not reply:
+        return {}
+    if reply.get("isError"):
+        raise SystemExit(f"clean_install: open_page failed: {text_of(reply)[:300]}")
+    found = reply.get("structuredContent") or json.loads(text_of(reply) or "{}")
+    found = found.get("result", found)
+    if not found.get("url") or (live and not answers(found.get("port", 0))):
+        raise SystemExit(f"clean_install: open_page gave no page that answers: {found}")
+    return found
+
+
+def page_lines(found: dict, stopped: bool) -> list[str]:
+    if not found:
+        return ["open_page: not in this release"]
+    if not stopped:
+        raise SystemExit(f"clean_install: the page on port {found['port']} still answers after the server ended")
+    return [f"open_page: the page started at {found['url']} and answered",
+            "the page stopped when the server ended (its lifeline)"]
+
+
+def hold_page(replies: list[dict]):
+    """--page: say where the page is and keep the server (so the page) running until Ctrl+C."""
+    found = page_opened(replies[5]) if len(replies) > 5 else {}
+    if not found:
+        return
+    print(f"The page is at {found['url']} (127.0.0.1:{found['port']}). Ctrl+C ends the server, and so the page.",
+          flush=True)
+    try:
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        pass
+
+
+def install(bundle: Path, work: Path, uv: str, walk: bool = False, hold=None) -> list[str]:
     ext, home, bin_dir = work / "extension", work / "home", work / "bin"
     for d in (ext, home, bin_dir):
         d.mkdir()
@@ -182,18 +240,25 @@ def install(bundle: Path, work: Path, uv: str, walk: bool = False) -> list[str]:
         command.symlink_to(uv)
     except OSError:  # Windows without the right to make links
         shutil.copy2(uv, command)
-    env = clean_env(home, bin_dir)
+    # open_page's page: on a free port, with no browser opened
+    env = clean_env(home, bin_dir) | {"JOBWATCH_PAGE_PORT": str(free_port()), "JOBWATCH_NO_BROWSER": "1"}
     command = str(command)
     began = time.monotonic()
     run([command, *sync_args(ext)], env)
     synced = time.monotonic() - began
     began = time.monotonic()
     replies = session([command, "run", "--directory", str(ext), "server.py"], env,
-                      [("list_boards", {}), ("set_search", SEARCH), ("list_boards", {}), *(WALK if walk else [])])
+                      [("list_boards", {}), ("set_search", SEARCH), ("list_boards", {}), ("open_page", {}),
+                       *(WALK if walk else [])], hold=hold)
+    answered = time.monotonic() - began
+    found = page_opened(replies[5], live=hold is None)  # held: hold_page checked it while the server ran
+    until = time.monotonic() + 15
+    while found and answers(found["port"]) and time.monotonic() < until:
+        time.sleep(0.2)
     return [f"installed with an empty home, cache and PATH in {synced:.0f}s "
             f"(Python {python_of(ext)}downloaded by uv)",
-            *first_run(replies[:5]), *(walk_lines(replies[5:]) if walk else []),
-            f"started and answered in {time.monotonic() - began:.1f}s"]
+            *first_run(replies[:5]), *page_lines(found, not (found and answers(found["port"]))),
+            *(walk_lines(replies[6:]) if walk else []), f"started and answered in {answered:.1f}s"]
 
 
 def check_platforms(bundle: Path, work: Path, uv: str, platforms: tuple[str, ...] = PLATFORMS) -> list[str]:
@@ -208,7 +273,7 @@ def check_platforms(bundle: Path, work: Path, uv: str, platforms: tuple[str, ...
         pythons = [re.search(r'requires-python\s*=\s*">=(\d+\.\d+)"', pyproject).group(1), "3.13", "3.14"]
     locked = []
     if (ext / "uv.lock").is_file():  # check the versions the bundle installs, not whatever is newest
-        name = re.search(r'dependencies\s*=\s*\["([\w-]+)==', pyproject).group(1)
+        name = re.search(r'dependencies\s*=\s*\["([\w-]+)(?:\[[\w,-]+\])?==', pyproject).group(1)  # extras: [score]
         run([uv, "export", "--quiet", "--frozen", "--no-hashes", "--no-emit-project", "--no-emit-package", name,
              "--directory", str(ext), "-o", str(work / "locked.txt")])
         locked = ["--constraints", str(work / "locked.txt")]
@@ -237,6 +302,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="then a first conversation's next calls: a search, find and add a public board, fetch, digest")
     ap.add_argument("--platforms", action="store_true",
                     help="also check that every dependency has a wheel for Windows, macOS and Linux")
+    ap.add_argument("--page", action="store_true",
+                    help="keep the page open_page started (in the empty home) running to look at, until Ctrl+C")
     args = ap.parse_args(argv)
     uv = shutil.which("uv")
     if not uv:
@@ -244,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     bundle = (args.bundle or newest_bundle(ROOT / "dist")).resolve()
     print(f"bundle: {bundle.name} ({bundle.stat().st_size // 1024} kB)")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        for line in install(bundle, Path(tmp), uv, args.walk):
+        for line in install(bundle, Path(tmp), uv, args.walk, hold_page if args.page else None):
             print(line)
         missing = []
         if args.platforms:

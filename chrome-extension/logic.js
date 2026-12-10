@@ -1178,6 +1178,14 @@
     return (running || []).some((r) => r.tabId === tabId);
   }
 
+  /** What jobwatch is doing with a list it was sent, from a run's { stage, done, total } (/ext/import-status). */
+  function importStageText(run) {
+    const { stage, done, total } = run || {};
+    if (stage === 'boards') return `Looking for companies' boards: ${done} of ${total}.`;
+    if (stage === 'jobs') return `Checking the jobs: ${done} of ${total}.`;
+    return 'jobwatch has the list. Waiting to start: another list may be going in first.';
+  }
+
   /** Whether a message is list progress for the panel's own tab (`mine`: the tab it is importing, else null). */
   function progressIsMine(msg, mine) {
     return !!msg && msg.type === 'listProgress' && mine != null && msg.tabId === mine;
@@ -1494,7 +1502,7 @@
 
   const JW = { answeredOnPage, icimsNames,holdChoice,waitsForClick, holdsValue, isSecretField, readLegal, isLegal, COUNTRIES, countriesIn, legalElsewhere, isVoluntary, sentKind, sameForm, mergeSent, nextStep, leftBlank, recordedLines, tierOf, willFill, resumeLabel, scoreLine, datePart, parseDate, shapeOf, fitsShape, workEntry, workKey, entryRoles, GENERIC, panelHome, panelBounds, elapsedLabel, coverField, pageContext, titleJob, pageNames, workdayNames, stepButton, threadName, themeChoice, textScale, TEXT_SIZES, chipLabel, payHeld, PAY_ASKED_WORDS, payOption, payValue, replyMode, pickRead, pickFill, formatThread, fingerprint, formReplaced, DETAIL_FIELDS, KEYS, YESNO, EEO, IDENTITY, ASK_FIRST, SHOW_MIN, HIGH, normalize, tokens, similarity, classify, classifyField,
     valueFor, optionIndex, pickedOptions, placeIndex, autoDraftable, asksOwnWords, speaksToModel, aiRule, formNoAi, unseenFrames, matchPastAnswer, buildPlan, isResume, looksSubmitted, isSubmitLabel, oneLine,
-    linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
+    linkedinJobId, postingMode, listMode, listSupported, LIST_SITES, importOnTab, progressIsMine, importStageText, IMPORT_RUNNING, IMPORT_HIDDEN, isOffsiteApply, isEasyApply, sameCompany, tidyText };
   if (typeof module !== 'undefined' && module.exports) module.exports = JW;
   root.JW = JW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

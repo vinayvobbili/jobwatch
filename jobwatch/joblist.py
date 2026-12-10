@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -275,12 +276,15 @@ def _via(store: Store, key: str) -> str | None:
 
 
 def take(cfg, store: Store, recs: list[Record], dry_run: bool = False, page=None, follow: bool = True,
-         now: datetime | None = None, budget: float = LOOKUP_BUDGET, add_applications: bool = False) -> Result:
+         now: datetime | None = None, budget: float = LOOKUP_BUDGET, add_applications: bool = False,
+         progress: Callable[[str, int, int], None] | None = None) -> Result:
     """Take in a list's jobs (see the module's docstring). dry_run: nothing is recorded (not even the history);
     the result says what would be. follow=False looks for no boards: each new job is tracked as listed. The boards
     are looked for `budget` seconds at most; a company not done by then is tracked as listed (Result.cut).
     MyGreenhouse's applications (records of kind application) are not jobs to track: they are set against what's
-    tracked (Result.applications), and only with add_applications are the missing ones added, as applied."""
+    tracked (Result.applications), and only with add_applications are the missing ones added, as applied.
+    progress(stage, done, total) is told how far it is: "boards" (companies looked for), then "jobs" taken in."""
+    tell = progress or (lambda stage, done, total: None)
     apps = [r for r in recs if r.kind == "application"]
     recs = [r for r in recs if r.kind != "application"]
     result = Result(dry_run=dry_run, at=(now or datetime.now(UTC)).isoformat(timespec="seconds"))
@@ -298,15 +302,25 @@ def take(cfg, store: Store, recs: list[Record], dry_run: bool = False, page=None
         pool = ThreadPoolExecutor(max_workers=LOOKUP_WORKERS)
         try:
             lookups = {pool.submit(_quietly(taker.resolver.company_boards), c): c for c in missing}
+            looking = True
+            tell("boards", 0, len(lookups))
+
+            def looked(_):
+                if looking:  # one that ends after the budget says nothing: the jobs are being taken in by then
+                    tell("boards", sum(f.done() for f in lookups), len(lookups))
+            for f in lookups:
+                f.add_done_callback(looked)
             _, late = wait(lookups, timeout=budget)
         finally:  # a lookup still running is left to end by itself: nothing waits for it
+            looking = False
             pool.shutdown(wait=False, cancel_futures=True)
         for f in late:
             key = linkedin._bare(lookups[f])
             cut.add(key)
             taker.resolver.found_boards.setdefault(key, [])  # not looked for again, one by one, below
         result.cut = len(cut)
-    for r in recs:
+    for n, r in enumerate(recs):
+        tell("jobs", n, len(recs))  # a job on a watched board is read there: slow too
         f = taker.take(_alert(r, now or datetime.now(UTC)))
         if f is None:
             continue

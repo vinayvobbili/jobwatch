@@ -66,7 +66,7 @@ def test_overlapping_tools_point_to_each_other(tool, sibling):
     assert sibling in TOOLS[tool].description
 
 
-VERBS = {"add", "check", "dismiss", "draft", "fetch", "find", "get", "import", "list", "mark", "rate", "read",
+VERBS = {"add", "check", "dismiss", "draft", "fetch", "find", "get", "import", "list", "mark", "open", "rate", "read",
          "remove", "save", "set", "tailor"}
 
 

@@ -13,6 +13,9 @@ https://github.com/user-attachments/assets/8653c4ca-a79d-4135-9be1-51ba3c9fccf6
 
 ## In your browser
 
+No terminal? Install the [Claude Desktop extension](claude-desktop.md) and say "open jobwatch": the same page opens,
+and runs while Claude Desktop is open. Otherwise:
+
 ```
 curl -LsSf https://astral.sh/uv/install.sh | sh      # installs uv (other systems: brew install uv, or the docs below)
 uv tool install jobwatch

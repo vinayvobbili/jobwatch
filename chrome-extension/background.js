@@ -149,7 +149,9 @@ async function handle(msg, tabId, sender) {
     case 'readFailed': return (await autoReader.owns(sender)) ? autoReader.onFailed(msg, sender) : readFailed(msg, sender);
     case 'closeReadTab': return closeReadTab(sender);
     case 'importList': return importList(tabId);
-    case 'importState': return { running: [...listImports].map(([tabId, source]) => ({ tabId, source })) };
+    case 'importState': return { running: [...listImports].map(([tabId, source]) => ({ tabId, source })), runs: await listRuns() };
+    case 'importStatus': return importStatus(msg.run);
+    case 'importClose': return importClose(msg.run);
     case 'passiveSeen': return sender.tab ? passiveSeen(msg.records) : {};
     case 'importPassive': return importPassive();
     case 'addApplications': return addApplications(msg.applications);
@@ -778,10 +780,11 @@ async function readTabEnded(tabId, error, result = null, keepTab = false) {
 const LIST_PAGES_KEY = 'listPages'; // chrome.storage.local: how many pages "Read the jobs on this list" reads (the panel sets it)
 const LIST_PAGES_DEFAULT = 4; // lists are sorted by relevance: later pages matter less
 const LIST_PAGES_MAX = 10;
-const LIST_IMPORT_TIMEOUT_MS = 10 * 60 * 1000; // jobwatch looks for each new job's company board: minutes for a long list
+const LIST_IMPORT_TIMEOUT_MS = 10 * 60 * 1000; // an older jobwatch answers only once the whole list is in: minutes for a long one
+const LIST_RUN_KEY = 'listRun:'; // chrome.storage.session, then the run's id: a list jobwatch is taking in, until the panel has shown how it ended
 const LIST_IMPORT_SLOW = "It may still be working: open jobwatch's Today to see what it added, then read the list again (jobs it already has are skipped).";
 const PAGE_LOAD_MS = 30 * 1000;
-const listImports = new Map(); // tabId -> source: the list imports running, one per tab, any number of tabs at once
+const listImports = new Map(); // tabId -> source: the lists being read from their pages, one per tab, any number of tabs at once
 const HIDDEN_CHECK_MS = 2000;
 
 function listProgress(tabId, text) {
@@ -819,11 +822,14 @@ async function importList(tabId) {
   const asked = await status(); // an older jobwatch is told before the pages are read, not after
   if (asked.reachable && !JW.listSupported(source, asked.features)) throw new Expected(JOB_OLD(`${JW.LIST_SITES[source]} lists`));
   if (listImports.has(tabId)) throw new Expected(JW.IMPORT_RUNNING);
+  const going = await goingRun((run) => run.tabId === tabId);
+  if (going) return going; // pressed again while jobwatch is still taking this tab's list in: that one is followed
   listImports.set(tabId, source);
   try {
     return await readAndImport(tabId, source, settings, maxPages);
   } finally {
     listImports.delete(tabId);
+    chrome.runtime.sendMessage({ type: 'listRead', tabId }).catch(() => {}); // a panel reopened mid-read looks again
   }
 }
 
@@ -850,6 +856,7 @@ async function whileVisible(tabId, task) {
 }
 
 async function readAndImport(tabId, source, settings, maxPages) {
+  const started = Date.now();
   const byId = new Map();
   const run = async (func) => {
     await chrome.scripting.executeScript({ target: { tabId }, files: ['job-lists.js'] });
@@ -890,8 +897,51 @@ async function readAndImport(tabId, source, settings, maxPages) {
   const applications = [...byId.values()].every((r) => r.kind === 'application');
   listProgress(tabId, applications ? `Comparing the ${byId.size} applications with jobwatch.`
     : `Looking for the ${byId.size} jobs on their companies' own boards. This can take a few minutes.`);
-  const r = await api('/ext/import-list', { method: 'POST', body: { records: [...byId.values()] }, settings, timeout: LIST_IMPORT_TIMEOUT_MS, slow: LIST_IMPORT_SLOW });
-  return { ...r, stopped, link: `${settings.serverUrl}/#today` };
+  return sendList([...byId.values()], settings, { tabId, source, started, stopped, passive: null });
+}
+
+// jobwatch looks for each new job on its company's board, which for a long list is many minutes: it answers at once
+// with a run, and the panel asks how far that is until it ends. The run is kept in session storage, so a panel opened
+// again (or a worker Chrome restarted) follows it rather than starting another.
+
+/** Send the records. Resolves with the run to follow, or, from a jobwatch too old to have runs, with the result. */
+async function sendList(records, settings, about) {
+  const r = await api('/ext/import-list', { method: 'POST', body: { records, background: true }, settings, timeout: LIST_IMPORT_TIMEOUT_MS, slow: LIST_IMPORT_SLOW });
+  if (!r.state) {
+    if (about.passive) await forgetSeen(about.passive);
+    return { ...r, stopped: about.stopped, link: `${settings.serverUrl}/#today` };
+  }
+  await chrome.storage.session.set({ [LIST_RUN_KEY + r.run]: { ...about, run: r.run } });
+  return { run: r.run, state: r.state, started: about.started };
+}
+
+async function listRuns() {
+  return Object.entries(await chrome.storage.session.get(null)).filter(([k]) => k.startsWith(LIST_RUN_KEY)).map(([, v]) => v);
+}
+
+/** The run `mine` picks, if jobwatch is still on it: { run, state, started }, else null (one that ended is let go). */
+async function goingRun(mine) {
+  const kept = (await listRuns()).find(mine);
+  if (!kept) return null;
+  if ((await importStatus(kept.run)).state === 'running') return { run: kept.run, state: 'running', started: kept.started };
+  await importClose(kept.run);
+  return null;
+}
+
+/** How far a run is, as jobwatch says: its result (once done) with what the panel shows beside it. */
+async function importStatus(run) {
+  const settings = await pairedSettings();
+  const kept = (await chrome.storage.session.get(LIST_RUN_KEY + run))[LIST_RUN_KEY + run] || {};
+  const r = await api(`/ext/import-status?run=${encodeURIComponent(run)}`, { settings });
+  if (r.state !== 'done') return r;
+  if (kept.passive) await forgetSeen(kept.passive);
+  return { ...r, result: { ...r.result, stopped: kept.stopped || '', link: `${settings.serverUrl}/#today` } };
+}
+
+/** The panel has shown how a run ended. */
+async function importClose(run) {
+  await chrome.storage.session.remove(LIST_RUN_KEY + run);
+  return {};
 }
 
 /**
@@ -925,21 +975,25 @@ function passiveSeen(records) {
 }
 
 /** "Read the N jobs seen while browsing": sends the kept cards through the same call as Read the jobs on this list, then
- * forgets exactly the ones sent (cards seen meanwhile stay). Kept if jobwatch can't take them. */
+ * forgets exactly the ones sent, once jobwatch has taken them in (cards seen meanwhile stay). Kept if it can't. */
 async function importPassive() {
   const settings = await pairedSettings();
+  const going = await goingRun((run) => run.passive);
+  if (going) return going;
   const kept = (await chrome.storage.local.get(JWPassive.KEY))[JWPassive.KEY] || {};
   const sent = JWPassive.records(kept);
   if (!sent.length) throw new Expected('No jobs seen while browsing yet.');
-  const r = await api('/ext/import-list', { method: 'POST', body: { records: sent }, settings, timeout: LIST_IMPORT_TIMEOUT_MS, slow: LIST_IMPORT_SLOW });
+  return sendList(sent, settings, { tabId: null, source: '', started: Date.now(), stopped: '', passive: sent.map(JWPassive.keyOf) });
+}
+
+function forgetSeen(keys) {
   const work = passiveQueue.then(async () => {
     const now = (await chrome.storage.local.get(JWPassive.KEY))[JWPassive.KEY] || {};
-    for (const rec of sent) delete now[JWPassive.keyOf(rec)];
+    for (const key of keys) delete now[key];
     await chrome.storage.local.set({ [JWPassive.KEY]: now });
   });
   passiveQueue = work.catch(() => {});
-  await work;
-  return { ...r, stopped: '', link: `${settings.serverUrl}/#today` };
+  return work;
 }
 
 // --- recording the application ---------------------------------------------------------------------

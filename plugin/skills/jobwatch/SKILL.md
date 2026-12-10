@@ -153,6 +153,8 @@ exactly what was sent.
   `jobwatch client KEY "Client name"` (`--clear` undoes it), which makes the client the company, keeps the firm as
   "via" in the title and the Staffing firm tag, and keeps the key and everything on the job.
 - `list_skill_gaps`: what the matching jobs ask for that the resume doesn't show, with courses to close it.
+- `open_page`: when the user says "open jobwatch" (its page, app or dashboard), it opens the page in their browser,
+  starting it if needed. Give them the url it returns when it says it couldn't open a browser.
 - `list_boards`, `remove_board`, `dismiss_suggested_board`: manage the watchlist. `set_search` changes the titles,
   places, pay, keywords or resume when the user says the digest shows the wrong jobs; `list_boards` says what they are.
 

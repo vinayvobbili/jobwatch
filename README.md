@@ -17,7 +17,11 @@ https://github.com/user-attachments/assets/71b048d0-d372-42fd-a247-c4a59c3ffd71
 
 ## Get started
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings Python with it, then jobwatch:
+**No terminal:** install the
+[Claude Desktop extension](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/claude-desktop.md), then
+say "open jobwatch": the page opens in your browser.
+
+**With a terminal:** install [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings Python with it, then jobwatch:
 
 ```
 curl -LsSf https://astral.sh/uv/install.sh | sh      # Mac or Linux (or: brew install uv)
@@ -34,8 +38,7 @@ Fit scores need [shortlist-ai](https://github.com/vinayvobbili/shortlist-ai#read
 
 A page opens on your computer and walks you through four short steps: about you and your resume, the jobs you
 want, the companies to watch, and (optionally) fit scores and job-alert emails. Then press **Check for new
-jobs**. Install the page as an app from Chrome's address bar to keep it in its own window, or run
-`jobwatch service install` to have it always running, on macOS, Linux or Windows.
+jobs**. `jobwatch service install` keeps it always running (macOS, Linux or Windows).
 
 **Or run it from Claude:**
 

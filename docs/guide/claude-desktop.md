@@ -5,7 +5,7 @@
 For anyone who is looking for work and doesn't write software. No terminal, no code: you install one file and
 then talk to Claude. The example below is a nurse; teachers, electricians and accountants use the same steps.
 
-![Three steps: download one file, drag it onto Claude Desktop's Extensions page, install and say what job you want](images/claude-desktop-install.svg)
+![Four steps: download one file, drag it onto Claude Desktop's Extensions page, install and say what job you want, then say "open jobwatch" for its page in your browser](images/claude-desktop-install.svg)
 
 ## What you need
 
@@ -25,7 +25,8 @@ then talk to Claude. The example below is a nurse; teachers, electricians and ac
 3. Drag the downloaded file onto that page. Claude shows what it is; choose **Install**, and confirm.
    Double-clicking the file usually opens the same window.
 4. Leave the one setting, **Watchlist file**, as it is.
-5. Start a new chat and say what job you're looking for.
+5. Start a new chat and say what job you're looking for. Or say "open jobwatch" and set up on
+   [its page in your browser](#the-page-in-your-browser) instead.
 
 Claude shows a [warning before you install](#the-warning-when-you-install), explained below. The first start can
 take a minute. If the first chat doesn't offer jobwatch's tools, quit Claude Desktop, open it again and try once
@@ -74,7 +75,9 @@ a Mac, it also adds your follow-ups to Apple Reminders.
 - It doesn't open LinkedIn or Indeed pages. The exception is the tracking links in Indeed's alert emails, which it
   follows to learn a job's real address. (Version 0.14.0 and older could still open such a page in a few cases where
   you gave it the link.)
-- It works only when Claude uses one of its tools, and Claude asks you first unless you've chosen to always allow it.
+- It works only when Claude uses one of its tools (Claude asks you first unless you've chosen to always allow it),
+  or while [its page](#the-page-in-your-browser) is open, which you start by asking for it. The page is reachable
+  from this computer only, and stops when Claude Desktop quits.
 
 You can [switch it off or remove it](#updating-turning-off-and-removing) at any time.
 
@@ -96,6 +99,24 @@ pay and your resume from the chat needs a version newer than 0.14.0.) Then ask, 
 - "I have an interview on Tuesday. Help me get ready."
 - "The list has too many manager jobs. Leave those out."
 
+## The page in your browser
+
+Say "open jobwatch" in the chat. jobwatch's page opens in your web browser, with buttons instead of chat: Today's
+jobs, the ones you saved to apply to, your applications and Settings. It shows the same search and the same jobs
+as the chat, because both read the same files.
+
+- **The first time**, the page walks you through four short steps: about you and your resume (a PDF, Word or text
+  file), the jobs you want, the companies to watch, and two optional extras. Skip any of them; the chat can fill
+  them in too.
+- **It runs while Claude Desktop is open.** When you quit Claude Desktop the page stops; say "open jobwatch" again
+  next time. Saying it while the page is running just opens it again.
+- **It is on your computer only**, at an address like `jobwatch.localhost:8765`. Nothing on the internet can reach
+  it, and other websites can't read it.
+- **If you also run jobwatch yourself** (`jobwatch ui`) on the same files, Claude opens that one. One over other
+  files is left alone, and this page takes the next free address.
+- **The jobwatch extension for Chrome**, if you use it: on the page, open Settings → Applying → Browser extension,
+  copy the token (and the server address, if it says to), and paste them into the Chrome extension's options.
+
 ## If an employer isn't found
 
 Not every careers site can be watched. Open one of the employer's job postings in your browser, copy its address
@@ -106,8 +127,9 @@ reads.
 ## What the extension doesn't do
 
 It ranks jobs by your titles, places, pay and keywords, without the numbered fit scores jobwatch can add with more
-setup. Ask Claude to read a posting beside your resume instead. It doesn't fill in application forms, and it
-checks the boards when you ask, not on a timer.
+setup (an AI you set up in the page's Settings: on a Mac, a Claude API key pasted there). Ask Claude to read a
+posting beside your resume instead. It doesn't fill in application forms, and it checks the boards when you ask, or
+on the page's schedule while the page is open.
 
 ## Pay
 
@@ -127,5 +149,5 @@ hourly rate times 2,080 for full time). Jobs that list no pay are still shown.
 
 ## More
 
-jobwatch also has a page in your browser with buttons instead of chat. It takes a short setup in a terminal: see
-[Get started](../../README.md#get-started).
+To have the page running even when Claude Desktop is closed, jobwatch can also be installed on its own, which
+takes a short setup in a terminal: see [Get started](../../README.md#get-started).

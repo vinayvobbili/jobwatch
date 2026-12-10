@@ -153,7 +153,8 @@ def test_the_desktop_extension_runs_the_released_server_with_uv():
     assert server["mcp_config"]["args"][-1] == server["entry_point"]
     assert server["mcp_config"]["env"]["JOBWATCH_CONFIG"] == "${user_config.watchlist}"
     env = (DESKTOP / "pyproject.toml").read_text()
-    assert f'version = "{VERSION}"' in env and f'"jobwatch=={VERSION}"' in env
+    # [score]: a PDF or Word resume on the page's first run, with no terminal (pagelaunch.py opens the page)
+    assert f'version = "{VERSION}"' in env and f'"jobwatch[score]=={VERSION}"' in env
     assert not (DESKTOP / "server" / "lib").exists()  # the uv type installs dependencies; none are bundled
 
 

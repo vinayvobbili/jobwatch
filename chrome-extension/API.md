@@ -348,10 +348,21 @@ the day worked out from the page's words, and `approximate`), `other` (tracked u
 `jobwatch_status`), `added` and every `rows`. Nothing is recorded by the read itself.
 
 jobwatch counts the jobs it already tracks and looks for each new one on the company's own board (see
-`jobwatch import-list`); that can take a few minutes for a long list. → the counts overall and per site
+`jobwatch import-list`); that can take many minutes for a long list, longer than a browser waits. So the extension adds
+`"background": true` and the answer is the run, at once: `{"run": "...", "state": "running", "stage": "waiting", "done": 0,
+"total": 0}`, then asked after with `GET /ext/import-status?run=...` (below). The same records (or a part of them) sent
+while their run is going join it. A jobwatch without runs ignores `background` and answers with the result itself, as
+this one does without it. The result → the counts overall and per site
 (`seen`, `tracked`, `earlier`, `added`, `unplaced`, `coverage` from 0 to 1: tracked over seen, `note`: "Same list as before: nothing new" when most was imported earlier, `by_source`), `summary` (the text
 `jobwatch import-list` prints), and `added` and `unplaced`: the jobs, each with `company`, `title`, `location`, `key`
 and, for unplaced ones, `why`. No records: `400`.
+
+### `GET /ext/import-status?run=...`
+
+How far a list import is: `{"run", "state": "running" | "done" | "error", "stage": "waiting" | "boards" | "jobs", "done",
+"total"}` (`boards`: companies looked for; `jobs`: jobs taken in), with `result` (what `POST /ext/import-list` answers)
+once `done`, and `error` in words for `error`. A run this jobwatch doesn't know (it restarted) is an `error` that says to
+read the list again.
 
 ### `POST /ext/add-applications`
 
