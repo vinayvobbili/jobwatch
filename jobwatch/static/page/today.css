@@ -1,0 +1,393 @@
+/* stats */
+.hero { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0 0 22px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px;
+  box-shadow: var(--shadow); animation: rise .5s cubic-bezier(.2, .7, .2, 1) both; }
+.stat .num { font-size: 28px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+  line-height: 1.1; }
+.stat .lbl { color: var(--muted); font-size: 13px; margin-top: 2px; }
+/* big-number tiles: a soft gradient wash, a gradient-filled number, a mono caption, a hover lift */
+.stat:not(.lead) { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, var(--panel)),
+  color-mix(in srgb, var(--accent-2) 5%, var(--panel)) 75%); transition: transform .2s ease, box-shadow .2s ease; }
+.stat:not(.lead):hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); }
+.stat:not(.lead):not(.warn):not(.good) .num { background: var(--grad); -webkit-background-clip: text; background-clip: text;
+  color: transparent; }
+.stat .num { font-size: 34px; }
+.mono-cap, .stat .lbl, .section h3, .layout > aside .hint { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  text-transform: uppercase; letter-spacing: .08em; font-size: 11.5px; }
+.stat .lbl { margin-top: 4px; }
+/* hero headline: an eyebrow caption, then the title with its key phrase filled with the gradient */
+.eyebrow { display: block; color: var(--accent); margin-bottom: 6px; }
+h1 .grad-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+h1.hero-title { font-size: 40px; letter-spacing: -.035em; }
+/* fit chip: a rounded pill by score band, same colors as the ring */
+.fitchip { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+  white-space: nowrap; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+.fitchip.hi { --c: var(--good); } .fitchip.mid { --c: var(--warn); } .fitchip.lo { --c: var(--bad); }
+/* a card kept on Today after its score fell under the fit filter: this chip is in the fit pill's place, calm and a
+   few words wide so the card keeps its shape, and the card (drawn in place, never faded) leaves at the next refresh */
+.fitchip.stay { --c: var(--warn); margin-top: 0; max-width: 12.5em; white-space: normal; line-height: 1.25; text-align: left;
+  font-size: 11px; font-weight: 650; padding: 3px 9px; border-radius: 12px; cursor: help; }
+.fitchip.stay svg { vertical-align: -2px; margin-right: 4px; }
+.card.job[data-stay] { animation: none; }
+.stat.lead { color: #fff; border-color: transparent; background: var(--grad); }
+.stat.lead .lbl { color: rgba(255, 255, 255, .82); }
+.stat.warn .num { color: var(--warn); }
+.stat.good .num { color: var(--good); }
+.stat:nth-child(2) { animation-delay: 50ms; } .stat:nth-child(3) { animation-delay: 100ms; }
+.stat:nth-child(4) { animation-delay: 150ms; }
+.filtered { color: var(--muted); font-size: 13px; margin: -10px 0 14px; }
+
+/* the filter bar on Today: the filters in force, each edited in place, and what they hide */
+.fbar { position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 10px;
+  box-shadow: var(--shadow); margin: 0 0 18px; font-size: 14px; }
+.fbar > .ico { color: var(--accent); margin: 0 4px 0 4px; }
+.fpart { display: inline-flex; align-items: baseline; gap: 6px; border: 1px solid transparent; background: none;
+  font: inherit; color: var(--text); padding: 4px 9px; border-radius: 9px; cursor: pointer; max-width: 100%;
+  text-align: left; transition: background .15s, border-color .15s; }
+.fpart:hover { background: var(--chip); }
+.fpart.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.fpart .k { color: var(--muted); }
+.fpart .v { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 360px; }
+.fpart.off .v { color: var(--muted); font-weight: 500; }
+.fbar .sep { color: var(--muted); opacity: .45; }
+.fbar .edit { margin-left: auto; }
+.fline { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--muted);
+  font-size: 13px; border-top: 1px dashed var(--line); margin-top: 3px; padding: 7px 6px 1px; }
+.fline b { color: var(--text); font-weight: 650; }
+.fline.bad, .fline.bad b { color: var(--bad); }
+.fline a { color: inherit; }
+.hchip { border: 0; font: inherit; font-size: 12.5px; font-weight: 550; background: var(--chip); color: var(--chip-text);
+  border-radius: 999px; padding: 1px 10px; cursor: pointer; transition: background .15s, color .15s; }
+.hchip:hover { background: var(--accent-soft); color: var(--accent); }
+.hchip .n { font-variant-numeric: tabular-nums; font-weight: 750; margin-right: 4px; }
+/* by default one slim line: the Filters button, then what the filters hide */
+.fbar.slim { padding: 4px 8px; margin-bottom: 12px; gap: 4px 10px; flex-wrap: wrap; }
+.fbar.slim .fline:not(.bad) { flex: 1 1 320px; border-top: 0; margin: 0; padding: 0 2px; }
+.fbtn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 13.5px; }
+.fbtn .fcount { min-width: 20px; padding: 0 6px; border-radius: 999px; text-align: center; font-size: 12px; font-weight: 750;
+  font-variant-numeric: tabular-nums; color: #fff; background: var(--grad); }
+/* the Filters dialog: the parts as cards in plain words, Edit opens that part's editors in place */
+.dialog.rank-dialog.filters-dialog { height: auto; display: flex; flex-direction: column; overflow: hidden; }
+.filters-dialog .rk-head { position: static; flex: none; }
+.fs-av { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #fff; background: var(--grad); flex: none; }
+.fs-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+  gap: 14px; padding: 16px 22px; align-content: start; }
+.fs-card { min-width: 0; padding: 12px 16px 14px; }
+.fs-card.editing { border-color: color-mix(in srgb, var(--accent) 55%, transparent); grid-column: 1 / -1; }
+.fs-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--accent); }
+.fs-head h3 { margin: 0; flex: 1; font-size: 15px; color: var(--text); }
+.fs-edit { padding: 2px 10px; font-size: 13px; }
+.fs-row + .fs-row { margin-top: 10px; }
+.fs-k { font-size: 12px; font-weight: 650; color: var(--muted); margin-bottom: 3px; }
+.fs-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; }
+.chip.pw { font-size: 12.5px; padding: 0 9px; }
+.fs-card .rl.ro { max-height: 15em; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+/* the titles' three lists read side by side across the dialog, so the cards beside them aren't stretched tall */
+.fs-card[data-part=titles] { grid-column: 1 / -1; }
+.fs-card[data-part=titles]:not(.editing) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 0 18px; align-content: start; }
+.fs-card[data-part=titles]:not(.editing) > .fs-head { grid-column: 1 / -1; }
+.fs-card[data-part=titles]:not(.editing) > .fs-row + .fs-row { margin-top: 0; }
+.fs-form textarea { min-height: 88px; }
+/* the title and text filters in words (ruleList): chips, cards for rules with conditions or a name, and the add box */
+.rl { display: grid; gap: 8px; min-width: 0; }
+.rl-chips { display: flex; flex-wrap: wrap; gap: 5px 6px; align-items: center; }
+.rchip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 2px 4px 2px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 550; color: var(--chip-text); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--accent) 7%, var(--panel-solid)); transition: box-shadow .2s, transform .2s; }
+.rl.ro .rchip { padding-right: 10px; }
+.rchip .rc-t { overflow-wrap: anywhere; }
+.rchip:hover { transform: translateY(-1px); box-shadow: 0 4px 10px -6px color-mix(in srgb, var(--accent) 60%, transparent); }
+.rc-x, .rc-act, .rc-plus { display: inline-grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer;
+  width: 20px; height: 20px; padding: 0; border-radius: 999px; flex: none; }
+.rc-x:hover, .rc-act:hover, .rc-plus:hover { color: var(--accent); background: var(--accent-soft); }
+.rc-act[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.rc-plus { border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--line)); width: 24px; height: 24px; }
+.rc-plus-in { width: 140px; padding: 2px 8px; font-size: 13px; border-radius: 999px; }
+.rs-more, .rs-gap { color: var(--accent); font-weight: 750; cursor: help; }
+.rs-gap.s { font-weight: 600; font-size: 11.5px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); }
+.rs-or { color: var(--accent-2, var(--accent)); cursor: help; }
+.rs-opt { color: var(--muted); font-style: italic; font-weight: 500; cursor: help; }
+.rs-sep { text-decoration: underline dotted color-mix(in srgb, var(--accent) 60%, transparent); text-underline-offset: 3px; cursor: help; }
+.rl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px; }
+.rl-cards:empty { display: none; }
+.rcard { min-width: 0; padding: 8px 10px 9px; border-radius: 12px; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  background: var(--gloss-sheen-panel, none), var(--panel-solid); display: grid; gap: 6px; align-content: start; }
+.rcard.advanced { border-left-color: var(--warn); }
+.rcard.bad { border-left-color: var(--bad); }
+.rc-head { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.rcard.advanced .rc-head { color: var(--warn); }
+.rc-head .rc-name { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 650; color: var(--text); }
+.rc-head input.rc-name { padding: 3px 8px; font-weight: 600; background: transparent; border-color: transparent; }
+.rc-head input.rc-name:hover, .rc-head input.rc-name:focus { border-color: var(--line); background: var(--panel-solid); }
+.rc-part { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; }
+.rc-role { font-size: 12px; font-weight: 650; color: var(--muted); min-width: 4.6em; }
+.rc-part.not .rchip { border-color: color-mix(in srgb, var(--warn) 35%, var(--line));
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--warn) 9%, var(--panel-solid)); }
+.rc-adv p { margin: 0; line-height: 1.45; }
+.rc-about { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+.rc-ex { display: grid; gap: 6px; border-top: 1px dashed var(--line); padding-top: 6px; }
+.rx-h { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; color: var(--good); }
+.rx.out .rx-h { color: var(--warn); }
+.rx ul { margin: 3px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.4; }
+.rx li b { font-weight: 550; }
+.rl-add { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.rl-add input { flex: 1; min-width: 0; }
+.rl-add .btn { flex: none; }
+.rl-adv { color: var(--muted); }
+.rl-msg:empty { display: none; }
+@keyframes rflash { 0%, 60% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.rchip.flash, .rcard.flash { animation: rflash 1.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .rchip.flash, .rcard.flash { animation: none; outline: 2px solid var(--accent); } .rchip:hover { transform: none; } }
+.rtry { display: grid; gap: 4px; }
+.rt-in { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.rt-in input { flex: 1; min-width: 0; }
+.rt-out { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-height: 1.5em; }
+.rt-v { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 999px; font-weight: 700; font-size: 12px; color: #fff; }
+.rt-v.yes { background: var(--gloss-sheen-chip), var(--good); } .rt-v.no { background: var(--gloss-sheen-chip), var(--warn); }
+.rcode-rows { display: grid; gap: 10px; margin: 12px 0; }
+.rcode-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: start; }
+.rcode-row .rcode-said { grid-column: 1 / -1; }
+.rcode-p { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; min-height: 0; resize: vertical;
+  field-sizing: content; }
+.rcode-foot { gap: 8px; }
+.fs-form .foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.fs-form .foot .msg { flex: 1; font-size: 13px; }
+.fs-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px;
+  padding: 10px 22px 14px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.fs-foot a { color: var(--accent); }
+.fs-opt { margin: 0; font-weight: 500; font-size: 13.5px; cursor: pointer; }
+.fs-opt input { width: auto; margin: 0; }
+@media (max-width: 900px) { .fs-body { padding: 12px 14px; } .fs-foot { padding: 10px 14px 12px; } }
+.hidden-list .list-item { align-items: flex-start; }
+.hidden-list a.title { color: var(--text); font-weight: 650; text-decoration: none; }
+.hidden-list a.title:hover { color: var(--accent); text-decoration: underline; }
+.hidden-list .meta { margin: 1px 0 0; }
+.chip.why { background: color-mix(in srgb, var(--warn) 13%, transparent); color: var(--warn); white-space: nowrap; }
+.company.bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+.company.bad .x { opacity: 1; }
+.company .who .err { color: var(--bad); white-space: normal; font-weight: 550; }
+
+/* pipeline */
+.pipeline { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 16px 18px; box-shadow: var(--shadow); margin: -8px 0 22px; }
+.pipeline .bar-track { display: flex; gap: 4px; height: 12px; }
+.pipeline .seg { background: var(--sc); border-radius: 6px; min-width: 12px; transform-origin: left;
+  animation: grow .7s cubic-bezier(.2, .7, .2, 1) both; }
+.pipeline .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+.pipeline .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; background: var(--sc);
+  margin-right: 6px; }
+.pipeline .legend b { color: var(--text); margin-left: 3px; }
+
+/* buttons */
+button.btn, a.btn { font: inherit; font-size: 14px; font-weight: 550; border: 1px solid var(--line);
+  background: var(--panel-solid); color: var(--text); border-radius: 10px; padding: 6px 14px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; transition: transform .12s, box-shadow .15s, border-color .15s; }
+a.btn { text-decoration: none; } /* a link that opens a page, drawn as a button (Apply ↗, prep sheets) */
+button.btn:hover, a.btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+button.btn:active, a.btn:active { transform: translateY(1px); }
+button.primary, a.btn.primary { color: #fff; border-color: transparent; background: var(--grad);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
+button.primary:hover, a.btn.primary:hover { border-color: transparent; filter: brightness(1.07);
+  box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--accent) 90%, transparent); }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 5px 10px; }
+button.ghost:hover { color: var(--text); background: var(--chip); border-color: transparent; }
+button.btn:disabled { opacity: .55; cursor: default; }
+/* A dialog's Close (closeButton): a quiet secondary button, a translucent chip with a hairline border, an X and the word
+   (a round X alone in the small dialogs). Hover lifts it and lights it in the accent; Esc closes the dialog too. */
+button.btn.btn-close { min-height: 36px; font-size: 14px; gap: 7px; color: var(--close-fg); padding: 6px 15px 6px 11px; font-weight: 650;
+  border-radius: 999px; background: var(--close-bg); border: 1px solid var(--close-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 1px 2px rgba(20, 26, 46, .12);
+  transition: transform .15s, box-shadow .15s, border-color .15s, background .15s, color .15s; }
+button.btn.btn-close .ico { width: 15px; height: 15px; stroke-width: 2.4; color: var(--close-x); transition: transform .2s; }
+button.btn.btn-close:hover { color: var(--close-fg); transform: translateY(-1px); border-color: var(--close-x);
+  background: color-mix(in srgb, var(--close-x) 22%, var(--close-bg));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--close-x) 32%, transparent), 0 8px 18px -10px color-mix(in srgb, var(--close-x) 85%, transparent); }
+button.btn.btn-close:hover .ico { transform: rotate(90deg); }
+button.btn.btn-close:active { transform: translateY(0); box-shadow: 0 0 0 2px color-mix(in srgb, var(--close-x) 32%, transparent); }
+button.btn.btn-close:focus-visible { outline: 2px solid var(--close-x); outline-offset: 2px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--close-x) 30%, transparent); }
+button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { button.btn.btn-close, button.btn.btn-close .ico { transition: none; }
+  button.btn.btn-close:hover .ico { transform: none; } }
+/* The action buttons (actButton), one icon and one color each, the same on every view and card state: Queue purple is
+   filled; Prepare and Apply are a pair in one magenta, the same shape, height and weight (below); Skip rose, Snooze
+   amber, Score cyan are tinted; Details slate and Remove from queue grey. */
+.btn.act { --t: var(--chip-text); padding: 6px 12px; color: var(--t);
+  background: color-mix(in srgb, var(--t) 10%, var(--panel-solid)); border-color: color-mix(in srgb, var(--t) 38%, var(--line)); }
+.btn.act:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--t);
+  background: color-mix(in srgb, var(--t) 18%, var(--panel-solid)); }
+.btn.act:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.act-skip { --t: var(--bad); }
+.btn.act-snooze { --t: var(--warn); }
+.btn.act-score { --t: #0e7490; }
+:root[data-theme="dark"] .btn.act-score { --t: #67e8f9; }
+.btn.act-details { background: var(--chip); border-color: transparent; }
+.btn.act-details:hover:not(:disabled) { border-color: var(--line); background: var(--chip); color: var(--text); }
+.btn.act-remove { --t: var(--muted); background: transparent; border-style: dashed; }
+.btn.act.act-queue { color: #fff; border-color: transparent; background: var(--grad);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
+.btn.act.act-queue:hover:not(:disabled) { border-color: transparent; filter: brightness(1.07); background: var(--grad); }
+/* Prepare and Apply, the pair. Apply is filled, except while a job that can be prepared has no ready resume
+   (data-prepared="no", set by prepareButton): then Prepare is the filled one and Apply beside it is tinted. */
+:root { --apply: #c026d3; --apply-fill: linear-gradient(135deg, #a21caf, #c026d3); --apply-ink: #fff; }
+:root[data-theme="dark"] { --apply: #e879f9; --apply-fill: linear-gradient(135deg, #e879f9, #f0abfc); --apply-ink: #2b0431; }
+.btn.act-prepare, .btn.act-apply { --t: var(--apply); font-weight: 650; min-height: 34px; }
+.btn.act.act-apply, .btn.act.prepare-go[data-prepared="no"] { color: var(--apply-ink); border-color: transparent;
+  background: var(--gloss-fill, none), var(--apply-fill);
+  box-shadow: var(--gloss-edge, 0 0 transparent), 0 6px 16px -8px color-mix(in srgb, var(--apply) 80%, transparent); }
+.btn.act.act-apply:hover:not(:disabled), .btn.act.prepare-go[data-prepared="no"]:hover:not(:disabled) {
+  border-color: transparent; filter: brightness(1.08); background: var(--gloss-fill, none), var(--apply-fill); }
+:is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply, .btn.act.act-apply.later {
+  color: var(--t); background: var(--gloss-sheen-chip, none), color-mix(in srgb, var(--t) 10%, var(--panel-solid));
+  border-color: color-mix(in srgb, var(--t) 38%, var(--line)); box-shadow: var(--gloss-edge-panel, 0 0 transparent); }
+:is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply:hover:not(:disabled),
+.btn.act.act-apply.later:hover:not(:disabled) { border-color: var(--t); filter: none;
+  background: color-mix(in srgb, var(--t) 18%, var(--panel-solid)); }
+.btn.act-score:disabled { animation: score-pulse 1.3s ease-in-out infinite; opacity: .8; transform: none; }
+@keyframes score-pulse { 50% { opacity: .5; } }
+/* Scoring now: a ring in the score's place, in the accent colors, turning (a pulsing dot when motion is reduced) */
+.score-spin { width: 52px; height: 52px; margin: 7px auto; border-radius: 50%; animation: spin .9s linear infinite;
+  background: conic-gradient(from 0deg, transparent 0 10%, var(--accent-2), var(--accent));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
+/* The seconds sit inside the ring (the spinner clock, see spinnerClock in the script); a ring that has run past a
+   minute gets smaller digits. With reduced motion the ring holds still and the number keeps ticking. */
+.score-spin-wrap { position: relative; width: 52px; height: 52px; margin: 7px auto; }
+.score-spin-wrap .score-spin { position: absolute; inset: 0; width: auto; height: auto; margin: 0; }
+.score-spin-wrap .spin-clock { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12.5px;
+  font-weight: 700; color: var(--accent); }
+.score-spin-wrap .spin-clock.long { font-size: 10px; }
+.score-spin-wrap .spin-clock.slow { color: var(--muted); }
+.spin-note { color: var(--muted); }
+.fitbox .spin-note { white-space: normal; line-height: 1.25; }
+.spin-note:empty { display: none; }
+.card.job > .fitbox .score-spin-wrap { width: 48px; height: 48px; margin: 0; }  /* the score ring's own size */
+
+/* Quick triage (openTriage): one job at a time, large, in a dialog that takes the window. The head counts and fills a
+   bar, the card is the title and company where every card has them, the ring top right, then a tile for each thing
+   that decides a quick call; Pip and the keys are on the right; the calls are at the foot, Queue and Skip in the
+   middle. Wide and Full give the card the room. Desktop only. */
+.overlay.tri-shade { padding: 24px; align-items: center; }
+/* one height for every job, so the calls at the foot never move under the hand */
+.dialog.tri-dialog { max-width: 1180px; height: min(calc(100vh - 48px), 880px); display: flex; flex-direction: column; padding: 18px 22px; }
+:root[data-width="wide"] .dialog.tri-dialog { max-width: 1560px; } :root[data-width="full"] .dialog.tri-dialog { max-width: none; }
+.tri-head { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.tri-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 20px; }
+.tri-head h2 .ico { color: var(--accent); }
+.tri-count { font-variant-numeric: tabular-nums; min-width: 10ch; color: var(--muted); font-weight: 650; }
+.tri-bar { flex: 1; height: 10px; border-radius: 999px; background: var(--chip); overflow: hidden; }
+.tri-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--grad);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); transition: width .35s cubic-bezier(.2, .7, .2, 1); }
+.tri-tally { display: flex; gap: 10px; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tri-tally span { display: inline-flex; align-items: center; gap: 4px; min-width: 4ch; padding: 3px 9px; border-radius: 999px;
+  background: color-mix(in srgb, var(--tc) 12%, var(--panel-solid)); color: var(--tc); border: 1px solid color-mix(in srgb, var(--tc) 30%, var(--line)); }
+.tri-tally .q { --tc: var(--accent); } .tri-tally .s { --tc: var(--bad); }
+.tri-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 22px; padding-top: 16px; }
+/* the card and its controls scroll together: on a short window the controls follow the verdict line, never cover it */
+.tri-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; }
+.tri-stage { flex: none; padding: 2px 8px 8px 2px; }
+/* Read posting and Score for the job in view, under its card: the card's own controls (scoreButton) */
+.tri-acts { flex: none; margin: 4px 8px 8px 2px; padding: 11px 14px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line)); background: var(--panel-solid); background-image: var(--gloss-sheen-panel); }
+.tri-act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tri-acts[hidden], .tri-act[hidden], .tri-keys div[hidden] { display: none; }
+.tri-card { animation: rise .25s both; }
+.tri-card.from-right { animation-name: tri-from-right; } .tri-card.from-left { animation-name: tri-from-left; }
+@keyframes tri-from-right { from { opacity: 0; transform: translateX(26px); } }
+@keyframes tri-from-left { from { opacity: 0; transform: translateX(-26px); } }
+.tri-id { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.tri-id .mono { width: 60px; height: 60px; font-size: 20px; border-radius: 16px; }
+.tri-title { margin: 0; font-size: 32px; line-height: 1.2; letter-spacing: -.01em; }
+.tri-title a { color: inherit; text-decoration: none; }
+.tri-title a:hover { text-decoration: underline; text-decoration-color: var(--accent); }
+.tri-names .meta { margin-top: 6px; font-size: 15.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.tri-names .meta .co { font-size: 17px; }
+.tri-ring .ring { width: 84px; height: 84px; } .tri-ring .ring span { width: 66px; height: 66px; font-size: 24px; }
+.tri-stamp { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 9px 14px; border-radius: 12px; --tc: var(--accent);
+  background: color-mix(in srgb, var(--tc) 10%, var(--panel-solid)); border: 1px solid color-mix(in srgb, var(--tc) 35%, var(--line)); color: var(--tc); }
+.tri-stamp.skipped { --tc: var(--bad); }
+.tri-stamp .btn { margin-left: auto; }
+.tri-error { margin-top: 12px; padding: 9px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--line)); }
+/* three across: pay, place, fit; then people and the must-haves, which get the wider room */
+.tri-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 20px 0 14px; }
+.tri-tile.t-must { grid-column: span 2; }
+.tri-tile { --tc: var(--accent); padding: 13px 15px; border-radius: 14px; background: var(--panel-solid); border: 1px solid var(--line);
+  border-top: 3px solid color-mix(in srgb, var(--tc) 70%, transparent); background-image: var(--gloss-sheen-panel); min-width: 0; }
+.tri-tile h4 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 12.5px; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--muted); }
+.tri-tile h4 .ico { color: var(--tc); }
+.tri-tile.t-pay { --tc: var(--good); } .tri-tile.t-where { --tc: #0ea5e9; } .tri-tile.t-fit { --tc: var(--accent); }
+.tri-tile.t-people { --tc: var(--accent-2); } .tri-tile.t-must { --tc: var(--warn); }
+.tri-val { font-size: 16px; display: grid; gap: 6px; }
+.tri-ways { font-weight: 700; }
+.tri-fitword b { font-size: 17px; }
+.tri-must { display: flex; align-items: baseline; gap: 8px; line-height: 1.4; }
+.tri-must .ats-pill { position: relative; top: -1px; }
+.tri-end { text-align: center; padding: 60px 20px; }
+.tri-end h3 { font-size: 28px; margin: 0 0 8px; } .tri-end .row { justify-content: center; margin-top: 18px; }
+.tri-side { display: flex; flex-direction: column; gap: 18px; min-height: 0; }
+.tri-pip { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+:root[data-mascot="off"] .tri-pip .pip-btn { display: none; }
+.tri-say { position: relative; width: 100%; padding: 10px 13px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 55%), var(--panel-solid); font-weight: 650; text-align: center; min-height: 3.4em;
+  display: grid; place-items: center; }
+:root[data-theme="dark"] .tri-say { background: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 55%), var(--panel-solid); }
+.tri-say::after { content: ""; position: absolute; left: calc(50% - 6px); bottom: -7px; width: 12px; height: 12px; transform: rotate(45deg);
+  background: var(--panel-solid); border-right: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.tri-say.bump { animation: tri-pop .35s cubic-bezier(.2, .7, .2, 1); }
+@keyframes tri-pop { 40% { transform: scale(1.05); } }
+.tri-keys { display: grid; gap: 7px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-solid);
+  font-size: 13.5px; color: var(--muted); }
+.tri-keys div { display: flex; align-items: center; gap: 9px; }
+kbd.tri-kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; font: inherit;
+  font-size: 11.5px; font-weight: 750; color: var(--text); background: var(--chip); border: 1px solid var(--line);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--text) 18%, transparent); }
+.tri-keys kbd.tri-kbd { min-width: 34px; }
+.btn kbd.tri-kbd { height: 19px; min-width: 19px; margin-left: 3px; font-size: 11px; color: inherit; background: color-mix(in srgb, currentColor 12%, transparent);
+  border-color: color-mix(in srgb, currentColor 30%, transparent); box-shadow: none; }
+.tri-foot { display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.tri-calls { display: flex; gap: 12px; margin: 0 auto; }
+.tri-calls .btn { font-size: 16px; padding: 10px 22px; border-radius: 12px; }
+.tri-more { display: flex; gap: 8px; }
+.tri-step .ico { flex: none; } .tri-step:not(.next) .ico { transform: rotate(180deg); }
+a.btn.tri-posting[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tri-card, .tri-card.from-right, .tri-card.from-left, .tri-say.bump { animation: none; }
+  .tri-bar i { transition: none; }
+}
+.spin-clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A counting line's numbers (steadyNumbers in the script): each run of digits in a slot the width of its hidden ghost
+   of zeros, so a countdown or a clock going 9 to 10 never pushes what sits beside it */
+.steady { font-variant-numeric: tabular-nums; }
+.steady-n { display: inline-block; min-width: calc(var(--n, 2) * (1ch + .08em)); text-align: right; }
+.steady-u { display: inline-block; min-width: .95em; }
+.spin-clock.slow { font-style: italic; }
+.busy-note .spin-clock { color: var(--muted); }
+.btn .spin-clock { opacity: .85; }
+nav button .tab-clock { font-size: 11px; font-weight: 600; opacity: .8; }
+@media (prefers-reduced-motion: reduce) {
+  .score-spin { animation: none !important; }
+}
+.spin .ico { animation: spin 1s linear infinite; }
+/* A button was pressed and the server hasn't answered (pending() in the script): the card dims and lifts a little under
+   a soft glow with a sheen running along its foot, its buttons are off, and the pressed one holds a spinner. */
+.card.pending { box-shadow: 0 16px 34px -18px color-mix(in srgb, var(--accent) 75%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.card.pending > :not(.jc-foot) { opacity: .62; transition: opacity .2s; }
+.card.pending::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent) 0 0 / 40% 100% no-repeat;
+  animation: pending-sheen 1.1s ease-in-out infinite; }
+@keyframes pending-sheen { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+.card.pending a.btn { pointer-events: none; }
+.card.pending .btn:not(.busy) { opacity: .5; cursor: default; }
+.btn.busy:disabled { opacity: 1; cursor: progress; animation: score-pulse 1.1s ease-in-out infinite; }
+.btn.busy .ico { display: none; }
+.busy-spin { width: 12px; height: 12px; border-radius: 50%; flex: none;
+  border: 2px solid color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor;
+  animation: spin .8s linear infinite; }
+

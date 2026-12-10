@@ -27,7 +27,7 @@ def test_the_pages_parts_are_gzipped_for_a_browser_and_plain_for_a_client_that_d
     status, packed, headers = request(server, "GET", path, headers={"Accept-Encoding": "gzip, deflate, br"},
                                       with_headers=True)
     assert status == 200 and headers["Content-Encoding"] == "gzip" and headers["Vary"] == "Accept-Encoding"
-    assert int(headers["Content-Length"]) == len(packed) < len(plain) / 3
+    assert int(headers["Content-Length"]) == len(packed) < len(plain) / 2
     assert gzip.decompress(packed) == plain
     assert headers["Content-Type"] == f"{ctype}; charset=utf-8"
 

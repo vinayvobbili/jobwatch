@@ -6,6 +6,8 @@ from importlib import resources
 
 import pytest
 
+from jobwatch.pagesource import page_source
+
 
 def _read(name: str) -> str:
     return resources.files("jobwatch").joinpath(f"static/{name}").read_text(encoding="utf-8")
@@ -13,7 +15,8 @@ def _read(name: str) -> str:
 
 @pytest.fixture(scope="module")
 def css() -> str:
-    return _read("page/page.css")
+    """Every stylesheet part, in the order the page links them."""
+    return "".join(re.findall(r"<style>\n(.*?)</style>", page_source(), re.S))
 
 
 def _rule(css: str, selector: str, after: str = "") -> str:

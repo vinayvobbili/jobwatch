@@ -1,0 +1,293 @@
+/* GLOSS. One layer over the page's own look, last so it wins: a top-edge highlight and a soft diagonal sheen on the
+   chrome and containers (buttons, chips, badges, tiles, cards, panels, rings, the open tab, Close, dialogs), a sheen
+   that sweeps across buttons and tiles once per hover, layered shadows with an indigo glow, and a coloured shiny
+   scrollbar. Table cells stay flat. Text on a filled surface keeps 4.5:1: the white lift is held to --gloss-lift where
+   the text sits and --gloss-shade deepens the fill (tests/test_page_gloss.py computes it). Motion off: static gloss only. */
+:root {
+  --gloss-edge: inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -1px 0 rgba(10, 10, 60, .16);  /* on a filled surface */
+  --gloss-edge-panel: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 1px rgba(255, 255, 255, .35);  /* on a light one */
+  --gloss-lift: .06; --gloss-shade: rgba(14, 10, 66, .16);
+  --gloss-sheen: linear-gradient(180deg, rgba(255, 255, 255, .22) 0, rgba(255, 255, 255, var(--gloss-lift)) 30%,
+    rgba(255, 255, 255, 0) 46%, rgba(255, 255, 255, 0) 54%, rgba(10, 10, 60, .12) 100%);
+  --gloss-fill: var(--gloss-sheen), linear-gradient(var(--gloss-shade), var(--gloss-shade));
+  --gloss-sheen-panel: linear-gradient(135deg, rgba(255, 255, 255, .7) 0, rgba(255, 255, 255, 0) 240px),
+    linear-gradient(315deg, rgba(99, 102, 241, .07) 0, rgba(168, 85, 247, 0) 220px);
+  --gloss-sheen-chip: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 90%);
+  --gloss-sweep: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, .34) 50%, transparent 68%);
+  --gloss-ms: 700ms;
+  --gloss-glow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+  --gloss-glow-hover: 0 10px 24px -10px color-mix(in srgb, var(--accent) 95%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+  --shadow: var(--gloss-edge-panel), 0 1px 2px rgba(20, 26, 46, .05), 0 10px 28px -16px rgba(20, 26, 46, .2),
+    0 20px 44px -34px rgba(84, 87, 240, .4);
+  --shadow-hover: var(--gloss-edge-panel), 0 2px 4px rgba(20, 26, 46, .06), 0 22px 44px -20px rgba(70, 60, 190, .38),
+    0 0 0 1px rgba(84, 87, 240, .1);
+  /* scrollbar: track tint, thumb indigo > violet > teal, brighter on hover (Firefox gets the solid pair) */
+  --sb-track: linear-gradient(90deg, rgba(99, 102, 241, .06), rgba(168, 85, 247, .13) 50%, rgba(99, 102, 241, .06));
+  --sb-track-h: linear-gradient(180deg, rgba(99, 102, 241, .06), rgba(168, 85, 247, .13) 50%, rgba(99, 102, 241, .06));
+  --sb-thumb: linear-gradient(180deg, #6366f1 0%, #a855f7 52%, #14b8a6 100%);
+  --sb-thumb-h: linear-gradient(90deg, #6366f1 0%, #a855f7 52%, #14b8a6 100%);
+  --sb-thumb-hover: linear-gradient(180deg, #7c7ff8 0%, #c084fc 52%, #2dd4bf 100%);
+  --sb-thumb-hover-h: linear-gradient(90deg, #7c7ff8 0%, #c084fc 52%, #2dd4bf 100%);
+  --sb-sheen: linear-gradient(90deg, rgba(255, 255, 255, .42) 0, rgba(255, 255, 255, .1) 38%, rgba(255, 255, 255, 0) 56%);
+  --sb-sheen-h: linear-gradient(180deg, rgba(255, 255, 255, .42) 0, rgba(255, 255, 255, .1) 38%, rgba(255, 255, 255, 0) 56%);
+  --sb-edge: inset 0 0 0 1px rgba(255, 255, 255, .38), inset 0 1px 0 rgba(255, 255, 255, .55);
+  --sb-glow: inset 0 0 8px 1px rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(255, 255, 255, .6);
+  --sb-solid-thumb: #8b5cf6; --sb-solid-track: rgba(99, 102, 241, .1);
+}
+:root[data-theme="dark"] {
+  --gloss-edge-panel: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px rgba(255, 255, 255, .03);
+  --gloss-sheen-panel: linear-gradient(135deg, rgba(255, 255, 255, .07) 0, rgba(255, 255, 255, 0) 240px),
+    linear-gradient(315deg, rgba(141, 143, 255, .09) 0, rgba(199, 125, 255, 0) 220px);
+  --gloss-sheen-chip: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, 0) 90%);
+  --shadow: var(--gloss-edge-panel), 0 12px 32px -20px rgba(0, 0, 0, .9), 0 20px 48px -36px rgba(110, 100, 255, .55);
+  --shadow-hover: var(--gloss-edge-panel), 0 22px 48px -20px rgba(110, 100, 255, .55), 0 0 0 1px rgba(141, 143, 255, .16);
+  --sb-track: linear-gradient(90deg, rgba(141, 143, 255, .07), rgba(199, 125, 255, .12) 50%, rgba(141, 143, 255, .07));
+  --sb-track-h: linear-gradient(180deg, rgba(141, 143, 255, .07), rgba(199, 125, 255, .12) 50%, rgba(141, 143, 255, .07));
+  --sb-thumb: linear-gradient(180deg, #7478ff 0%, #b66cff 52%, #1fc9b5 100%);
+  --sb-thumb-h: linear-gradient(90deg, #7478ff 0%, #b66cff 52%, #1fc9b5 100%);
+  --sb-thumb-hover: linear-gradient(180deg, #9094ff 0%, #cc8bff 52%, #4de6d2 100%);
+  --sb-thumb-hover-h: linear-gradient(90deg, #9094ff 0%, #cc8bff 52%, #4de6d2 100%);
+  --sb-edge: inset 0 0 0 1px rgba(255, 255, 255, .26), inset 0 1px 0 rgba(255, 255, 255, .42);
+  --sb-solid-thumb: #9a7bff; --sb-solid-track: rgba(141, 143, 255, .12);
+}
+@media screen {
+  /* containers: the top-edge highlight comes with --shadow; the sheen is a layer over their own background */
+  .card, .fbar, .pipeline, .panel, .table-wrap, .dialog { background-image: var(--gloss-sheen-panel); }
+  .card.welcome { background-image: var(--gloss-sheen-panel), var(--grad); }  /* its white words need the gradient */
+  .stat:not(.lead) { background-image: var(--gloss-sheen-panel), linear-gradient(160deg,
+    color-mix(in srgb, var(--accent) 10%, var(--panel)), color-mix(in srgb, var(--accent-2) 5%, var(--panel)) 75%); }
+  .dialog { box-shadow: var(--gloss-edge-panel), 0 30px 80px -20px rgba(0, 0, 0, .5), 0 0 70px -28px var(--accent); }
+  header { box-shadow: var(--gloss-edge-panel), 0 12px 30px -26px var(--accent); }
+  nav { box-shadow: inset 0 1px 3px rgba(20, 26, 46, .1); }
+  nav button.on { background-image: var(--gloss-sheen-chip);
+    box-shadow: var(--gloss-edge-panel), 0 1px 3px rgba(20, 26, 46, .14), 0 4px 12px -6px var(--accent); }
+  /* chips, pills and small badges */
+  .chip:not(.gap), .hchip, .fitchip, .section .n, .reached .sp, .seg-ctl button.on { background-image: var(--gloss-sheen-chip);
+    box-shadow: var(--gloss-edge-panel); }
+  .fitchip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+  .badge.new, .badge.round, .badge.snooze, .section.live .n, .stat.lead {
+    background-image: var(--gloss-fill), var(--grad); }
+  #qcount .count { background-image: var(--gloss-fill), var(--pill-grad); }
+  .badge.snooze { background-image: var(--gloss-fill), linear-gradient(135deg, #0ea5e9, #6366f1); }
+  .badge.new, .badge.round, .badge.snooze, #qcount .count, .section.live .n { box-shadow: var(--gloss-edge); }
+  .badge.new { box-shadow: var(--gloss-edge), 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); }
+  #ivcount .count, #duecount .count { background-image: var(--gloss-sheen-chip); box-shadow: var(--gloss-edge-panel); }
+  .stat.lead { box-shadow: var(--gloss-edge), 0 16px 34px -18px color-mix(in srgb, var(--accent) 80%, transparent); }
+  /* score rings: a glow in the band's colour, a lit disc */
+  .ring { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 4px 14px -5px color-mix(in srgb, var(--rc, var(--accent)) 70%, transparent); }
+  .ring span { background-image: var(--gloss-sheen-panel); box-shadow: inset 0 1px 2px rgba(20, 26, 46, .1), var(--gloss-edge-panel); }
+  /* buttons: plain ones get the edge and a faint sheen, filled ones the full gloss and the accent glow */
+  button.btn, a.btn { box-shadow: var(--gloss-edge-panel), 0 1px 2px rgba(20, 26, 46, .06); background-image: var(--gloss-sheen-chip); }
+  button.btn.btn-close { background-image: var(--gloss-sheen-chip);
+    box-shadow: var(--gloss-edge-panel), 0 4px 10px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
+  button.btn.btn-close:hover { box-shadow: var(--gloss-edge-panel), 0 8px 18px -10px color-mix(in srgb, var(--accent) 85%, transparent); }
+  button.btn.btn-close:active { box-shadow: var(--gloss-edge-panel); }
+  button.btn.ghost, button.btn.act-remove, button.btn.act-details { background-image: none; box-shadow: none; }
+  .btn.act { background-image: var(--gloss-sheen-chip); box-shadow: var(--gloss-edge-panel); }
+  button.primary, a.btn.primary, .btn.act.act-queue { background-image: var(--gloss-fill), var(--grad); box-shadow: var(--gloss-edge), var(--gloss-glow); }
+  button.primary:hover, a.btn.primary:hover { box-shadow: var(--gloss-edge), var(--gloss-glow-hover); }
+  .btn.act.act-queue:hover:not(:disabled) { background: var(--grad); background-image: var(--gloss-fill), var(--grad);
+    box-shadow: var(--gloss-edge), var(--gloss-glow-hover); }
+  /* the sweep: a bright band slides across on hover, once (it snaps back when the pointer leaves) */
+  :is(button.btn, a.btn, button.primary, .stat:not(.lead)) { position: relative; overflow: hidden; }
+  :is(button.btn, a.btn, button.primary, .stat:not(.lead))::after { content: ""; position: absolute; inset: 0; z-index: 1;
+    pointer-events: none; background: var(--gloss-sweep); transform: translateX(-130%); }
+  :is(button.btn:not(:disabled), a.btn, button.primary:not(:disabled), .stat:not(.lead)):hover::after {
+    transform: translateX(130%); transition: transform var(--gloss-ms) cubic-bezier(.3, .6, .3, 1); }
+  .card.pending a.btn::after, .btn.busy::after { display: none; }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  :is(button.btn, a.btn, button.primary, .stat:not(.lead))::after { display: none; transition: none; }
+}
+
+/* scrollbars: the page and every pane, dialog and table that scrolls (Chrome, Safari, Edge); Firefox gets the pair below */
+@media screen {
+  /* thick: 18px, with a 3px clear border so the thumb floats (12px of colour); 14px inside dialogs, tables and the sidebar
+     so they keep their content (10px of colour). Hover and active brighten and glow, they never widen it. */
+  html { scrollbar-gutter: stable; }  /* the page doesn't jump when a tab is long enough to scroll */
+  ::-webkit-scrollbar { width: 18px; height: 18px; }
+  .overlay::-webkit-scrollbar, .dialog *::-webkit-scrollbar, .table-wrap::-webkit-scrollbar,
+  .layout > aside::-webkit-scrollbar { width: 14px; height: 14px; }
+  ::-webkit-scrollbar-track { background: var(--sb-track); border-radius: 999px; }
+  ::-webkit-scrollbar-track:horizontal { background: var(--sb-track-h); }
+  ::-webkit-scrollbar-thumb { background: var(--sb-sheen), var(--sb-thumb); background-clip: padding-box;
+    border: 3px solid transparent; border-radius: 999px; box-shadow: var(--sb-edge); min-height: 40px; min-width: 40px; }
+  .overlay::-webkit-scrollbar-thumb, .dialog *::-webkit-scrollbar-thumb, .table-wrap::-webkit-scrollbar-thumb,
+  .layout > aside::-webkit-scrollbar-thumb { border-width: 2px; }
+  ::-webkit-scrollbar-thumb:horizontal { background: var(--sb-sheen-h), var(--sb-thumb-h); background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--sb-sheen), var(--sb-thumb-hover); background-clip: padding-box;
+    box-shadow: var(--sb-glow); }
+  ::-webkit-scrollbar-thumb:horizontal:hover { background: var(--sb-sheen-h), var(--sb-thumb-hover-h); background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:active { background: var(--sb-sheen), var(--sb-thumb-hover); background-clip: padding-box;
+    box-shadow: var(--sb-glow), 0 0 0 1px var(--accent); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; }
+  .layout > aside { scrollbar-width: auto; overflow-x: hidden; }  /* thin would switch the rules above off */
+  @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: auto; scrollbar-color: var(--sb-solid-thumb) var(--sb-solid-track); } }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* Settings → UI → Style (data-style on <html>): vivid is the page as drawn above, with no rules of its own. Calm and
+   mono are one layer over it, never per-component copies: a filter on the root mutes or greys every colour, those
+   written by hand and those of anything added later (on the root it moves nothing fixed or sticky), and the theme
+   tokens below flatten the gradients and glows. The page's own scrollbar is outside the filter, hence its tokens. Mono
+   also gives what colour alone said a shape or a mark, and hides the art instead of greying it (applyDisplay turns
+   data-mascot off for it). The switches saved stay as set. */
+:root[data-style="calm"] { filter: saturate(.58); }
+:root[data-style="mono"] { filter: grayscale(1); }
+:root[data-style="calm"], :root[data-style="mono"] {
+  --glow-2: transparent;
+  --gloss-glow: 0 2px 6px -4px rgba(0, 0, 0, .35); --gloss-glow-hover: 0 4px 12px -6px rgba(0, 0, 0, .4);
+  --shadow: var(--gloss-edge-panel), 0 1px 2px rgba(0, 0, 0, .05), 0 8px 22px -18px rgba(0, 0, 0, .25);
+  --shadow-hover: var(--gloss-edge-panel), 0 2px 4px rgba(0, 0, 0, .07), 0 14px 30px -20px rgba(0, 0, 0, .35);
+}
+:root[data-style="calm"] {
+  --glow-1: rgba(99, 102, 241, .07);
+  --accent: #4d50b4; --accent-2: #6355a8; --accent-soft: rgba(77, 80, 180, .08);
+  --grad: linear-gradient(135deg, #50539e, #5d5598); --pill-grad: linear-gradient(135deg, #484b94, #55498c);
+  --pill-edge: #8486bd;
+  --sb-track: linear-gradient(rgba(99, 102, 160, .08), rgba(99, 102, 160, .08)); --sb-track-h: var(--sb-track);
+  --sb-thumb: linear-gradient(#8b8db4, #8b8db4); --sb-thumb-h: var(--sb-thumb);
+  --sb-thumb-hover: linear-gradient(#7476a6, #7476a6); --sb-thumb-hover-h: var(--sb-thumb-hover);
+  --sb-solid-thumb: #8b8db4; --sb-solid-track: rgba(99, 102, 160, .1);
+}
+:root[data-style="calm"][data-theme="dark"] {
+  --glow-1: rgba(120, 122, 220, .08);
+  --accent: #a0a2dc; --accent-2: #b2a5d6; --accent-soft: rgba(160, 162, 220, .13); --pill-edge: #8486bd;
+  --sb-track: linear-gradient(rgba(160, 162, 200, .09), rgba(160, 162, 200, .09));
+  --sb-thumb: linear-gradient(#6d6f98, #6d6f98); --sb-thumb-hover: linear-gradient(#8789b4, #8789b4);
+  --sb-solid-thumb: #6d6f98; --sb-solid-track: rgba(160, 162, 200, .1);
+}
+:root[data-style="mono"] {
+  --bg: #f4f4f5; --glow-1: transparent; --panel: rgba(255, 255, 255, .94); --text: #141416; --muted: #5a5a61; --line: #d8d8dd;
+  --accent: #232328; --accent-2: #4a4a52; --accent-soft: rgba(20, 20, 24, .07);
+  --good: #36363d; --warn: #55555d; --warn-text: #3c3c43; --bad: #111113; --chip: #ececee; --chip-text: #36363d;
+  --grad: linear-gradient(135deg, #26262b, #44444b); --pill-grad: linear-gradient(135deg, #202025, #3a3a41);
+  --close-bg: #eeeef0; --close-fg: #141416; --close-edge: #5a5a61; --close-x: #232328;
+  --pill-fg: #141416; --pill-bg: #e5e5e8; --pill-edge: #6e6e76; --due-fg: #141416; --due-bg: #fff; --due-edge: #141416;
+  --s-applied: #8b8b93; --s-screening: #66666e; --s-interviewing: #3f3f46; --s-offer: #141416; --s-rejected: #c4c4ca;
+  --s-withdrawn: #b0b0b7; --s-closed: #77777f; --s-queued: #55555d; --s-skipped: #b0b0b7; --s-snoozed: #9d9da5;
+  --s-new: #26262b; --s-shown: #26262b;
+  --tip-indigo: #232328; --tip-violet: #232328; --tip-green: #232328; --tip-orange: #232328; --tip-rose: #232328;
+  --tip-sky: #232328; --tip-teal: #232328;
+  --ins-reached: #1b1b1f; --ins-unseen: #4c4c54; --ins-open: #85858d; --ins-other: #d2d2d7;
+  --sb-track: linear-gradient(rgba(0, 0, 0, .07), rgba(0, 0, 0, .07)); --sb-track-h: var(--sb-track);
+  --sb-thumb: linear-gradient(#77777f, #77777f); --sb-thumb-h: var(--sb-thumb);
+  --sb-thumb-hover: linear-gradient(#515158, #515158); --sb-thumb-hover-h: var(--sb-thumb-hover);
+  --sb-solid-thumb: #77777f; --sb-solid-track: rgba(0, 0, 0, .08);
+}
+:root[data-style="mono"][data-theme="dark"] {
+  --bg: #0c0c0e; --panel: rgba(25, 25, 28, .94); --panel-solid: #19191c; --text: #ededf0; --muted: #9c9ca5; --line: #2e2e33;
+  --accent: #e2e2e7; --accent-2: #b6b6be; --accent-text: #0c0c0e; --accent-soft: rgba(255, 255, 255, .1);
+  --good: #d6d6db; --warn: #c3c3ca; --warn-text: #cfcfd5; --bad: #fafafa; --chip: #242428; --chip-text: #cfcfd5;
+  --grad: linear-gradient(135deg, #53535b, #66666f); --pill-grad: linear-gradient(135deg, #56565e, #6a6a73);
+  --close-bg: rgba(255, 255, 255, .1); --close-fg: #f4f4f6; --close-edge: #8c8c95; --close-x: #e2e2e7;
+  --pill-fg: #ededf0; --pill-bg: #323238; --pill-edge: #9c9ca5; --due-fg: #fafafa; --due-bg: #19191c; --due-edge: #fafafa;
+  --s-applied: #8b8b93; --s-screening: #a9a9b1; --s-interviewing: #cfcfd5; --s-offer: #fafafa; --s-rejected: #4a4a51;
+  --s-withdrawn: #5b5b63; --s-closed: #74747c; --s-queued: #bcbcc3; --s-skipped: #5b5b63; --s-snoozed: #7f7f88;
+  --s-new: #e2e2e7; --s-shown: #e2e2e7;
+  --tip-indigo: #ededf0; --tip-violet: #ededf0; --tip-green: #ededf0; --tip-orange: #ededf0; --tip-rose: #ededf0;
+  --tip-sky: #ededf0; --tip-teal: #ededf0;
+  --ins-reached: #f4f4f6; --ins-unseen: #bcbcc3; --ins-open: #86868f; --ins-other: #47474e;
+  --sb-track: linear-gradient(rgba(255, 255, 255, .07), rgba(255, 255, 255, .07));
+  --sb-thumb: linear-gradient(#6c6c75, #6c6c75); --sb-thumb-hover: linear-gradient(#92929b, #92929b);
+  --sb-solid-thumb: #6c6c75; --sb-solid-track: rgba(255, 255, 255, .08);
+}
+/* calm and mono: fewer gradients and glows */
+:root:is([data-style="calm"], [data-style="mono"]) .stat:not(.lead) { background-color: var(--panel); background-image: var(--gloss-sheen-panel); }
+:root:is([data-style="calm"], [data-style="mono"]) .dialog { box-shadow: var(--gloss-edge-panel), 0 30px 80px -20px rgba(0, 0, 0, .5); }
+:root:is([data-style="calm"], [data-style="mono"]) header { box-shadow: var(--gloss-edge-panel); }
+:root:is([data-style="calm"], [data-style="mono"]) .ring { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+/* gradient words in the style's accent, not the vivid ramp, which turns dim muted or greyed */
+:root:is([data-style="calm"], [data-style="mono"]) :is(h1 .grad-text, .stat:not(.lead):not(.warn):not(.good) .num) {
+  background-image: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+/* and the colours written by hand that did the same */
+:root[data-style="calm"][data-theme="dark"] .gaps-more { --rc: var(--text); }
+:root[data-style="mono"] .gaps-more { --rc: var(--text); }
+:root[data-style="mono"] .verdict:is(.hold, .stretch, .score, .applied) { --vc: var(--warn); }
+:root:is([data-style="calm"], [data-style="mono"]) .today-acts > button.btn { --act-glow: transparent; }
+:root:is([data-style="calm"], [data-style="mono"]) .today-acts > button.btn .ico { filter: none; }
+:root[data-style="mono"] .today-acts > button.btn.brief-play { --act-fill: var(--grad); }
+/* mono's art, hidden (Pip goes with data-mascot): the first run's pictures, an empty state's big mark, the pace's */
+:root[data-style="mono"] :is(.how-scene, .welcome-sky, .ob-drop-art, .empty.done .big) { display: none; }
+:root[data-style="mono"] .how-card:not(:last-child)::after { top: 15px; }
+:root[data-style="mono"] .ob-drop { grid-template-columns: minmax(0, 1fr); }
+:root[data-style="mono"] .pace.met span::before { content: none; }
+/* mono, fit and resume score bands: strong is filled, fair is plain, weak is dashed */
+:root[data-style="mono"] .ring.hi span { background: var(--text); color: var(--panel-solid); }
+:root[data-style="mono"] .ring.lo span { border: 2px dashed var(--muted); }
+:root[data-style="mono"] :is(.fitchip.hi, .rscore.hi, .fitpill.tone-hi, .ats-pill.good) { background: var(--text); color: var(--panel-solid); border-color: var(--text); }
+:root[data-style="mono"] .rscore.hi small { color: inherit; }
+:root[data-style="mono"] .ats-pill { border: 1px solid transparent; line-height: 16px; }
+:root[data-style="mono"] .ats-pill.warn { border-color: var(--text); }
+:root[data-style="mono"] :is(.fitchip.lo, .rscore.lo, .fitpill.tone-lo, .ats-pill.bad) { border: 1px dashed var(--text); background: transparent; }
+:root[data-style="mono"] table.apps .tn.hi { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+:root[data-style="mono"] table.apps .tn.lo { color: var(--muted); font-style: italic; font-weight: 500; }
+/* mono, errors and warnings: a mark and weight where there was only red or amber; a heavier or dashed edge on tags */
+:root[data-style="mono"] :is(.error, .msg.err, .vb.err, .post-msg, .brief-note.error, .unsaved, .warns, .fline.bad, .company .who .err,
+  .health-row .hl-note, .board-watch .bw-err, .wording .wd-err, .tailor .problems, .who .problems, .lm-suggest .lm-warn):not(:empty)::before {
+  content: "\26A0\FE0E\00A0"; font-weight: 700; }
+:root[data-style="mono"] :is(.error, .fl-val.late, .rs-v.not_met, .whyfit .v.not_met) { font-weight: 700; }
+:root[data-style="mono"] :is(.badge.checking, .badge.closed-new, .chip.why, .chip.pw.no, .hidden-chip, .company.bad) { border: 1.5px dashed var(--text); }
+:root[data-style="mono"] :is(.next.late .when-chip, .ev-rel.soon, #duecount .count) { border: 2px solid var(--text); }
+:root[data-style="mono"] :is(.part-error, .closed-strip) { border: 2px dashed var(--text); }
+:root[data-style="mono"] input[aria-invalid="true"] { border-width: 2px; border-style: dashed; }
+/* mono, white text on a fill that is light in the dark theme: the page's own background colour reads on both */
+:root[data-style="mono"] :is(.badge.closed, .badge.dupe:not(.maybe), .tailor .badge.warn, .badge.health:not(.paused), .health-panel > h4 .n,
+  .ref-delete:hover, .settings-grid .qm:hover, .settings-grid .qm.on, .settings-grid input[type=file]::file-selector-button:hover,
+  .verdict .vic, .rtw-mark, .rbig, .pa-ico, .ev:not(.plain) .ev-ico) { color: var(--bg); }
+:root[data-style="mono"] .chip.toggle.sw.on .sw-knob { background: var(--bg); }
+:root[data-style="mono"] .chip.toggle.sw.on .sw-knob::after { border-color: var(--text); }
+/* mono, Insights' four outcomes: solid, striped, dotted and outlined, in the bars and their key */
+:root[data-style="mono"] :is(.ins-stack span, .ins-key i)[style*="--ins-unseen"] { background: repeating-linear-gradient(45deg, var(--c) 0 2px, var(--panel-solid) 2px 4px); }
+:root[data-style="mono"] :is(.ins-stack span, .ins-key i)[style*="--ins-open"] { background: radial-gradient(var(--panel-solid) 1.4px, transparent 1.8px) 0 0 / 5px 5px var(--c); }
+:root[data-style="mono"] :is(.ins-stack span, .ins-key i)[style*="--ins-other"] { background: var(--c); box-shadow: inset 0 0 0 1px var(--text); }
+
+/* Settings → UI: the look each user picks (applyDisplay sets data-gloss, data-animations and data-tips on <html>;
+   data-mascot is with Pip's rules). Gloss off: the highlights, sheens and sweep go, the shadows and the fills' shade (their
+   text contrast) stay. Animations off: as still as reduced motion. Tips off: the loading panel keeps its bar and seconds. */
+:root[data-gloss="off"] {
+  --gloss-edge: 0 0 transparent; --gloss-edge-panel: 0 0 transparent; --gloss-sheen: none; --gloss-sheen-panel: none;
+  --gloss-sheen-chip: none; --gloss-fill: linear-gradient(var(--gloss-shade), var(--gloss-shade)); --gloss-sweep: none;
+  --sb-sheen: none; --sb-sheen-h: none;
+}
+:root[data-gloss="off"] .pip-say { --pip-gloss: none; }
+:root[data-gloss="off"] :is(button.btn, a.btn, button.primary, .stat:not(.lead))::after { display: none; }
+:root[data-animations="off"] *, :root[data-animations="off"] *::before, :root[data-animations="off"] *::after { animation: none !important; transition: none !important; }
+:root[data-animations="off"] { scroll-behavior: auto; }
+:root[data-animations="off"] .skel::after { display: none; }
+:root[data-animations="off"] .wait-screen.indet .wait-fill { width: 100%; opacity: .5; }
+:root[data-tips="off"] .wait-tip { display: none; }
+:root[data-tips="off"] .wait-bar { margin-top: 0; }
+@media (max-width: 760px) {
+  .bar { flex-wrap: wrap; padding: 10px 16px; } main { padding: 20px 16px 60px; }
+  .hero { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr; }
+  .card.app { grid-template-columns: 1fr; } .mono { display: none; }
+  .card.job { grid-template-columns: minmax(0, 1fr) 108px; }
+  .card.job > .jc-id { grid-area: 1 / 1; } .card.job > .fitbox, .card.job > .fitbox.scored > .fitring { grid-area: 1 / 2 / 3 / 3; margin-top: 0; }
+  .card.job > .fitbox.scored > .fitstats { grid-area: 2 / 1; }
+  /* the column is narrow: the meta wraps, so its dots (which would end or start a line) give way to the gap */
+  .jc-meta .sep { display: none; } .meta.jc-meta { column-gap: 12px; }
+  /* and the title takes two lines before it is cut */
+  .jc-title a.title, .jc-title span.title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+  .cd-fab { right: 16px; bottom: 16px; } .cd-pop { right: 16px; bottom: 16px; height: calc(100vh - 90px); }
+  .fitbox { text-align: left; margin-top: 8px; } .ring { margin: 0; }
+  .fitchip.stay { max-width: 9.5em; }
+  .fpart .v { max-width: 62vw; } .fbar .sep { display: none; }
+  /* the tabs get a row of their own, scrolling sideways if they must, so the page never does */
+  .jump { flex: 1 0 100%; width: auto; } .jump-list { width: 100%; }
+  nav#tabs { order: 3; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; gap: 0; }
+  nav#tabs button { flex: 1 0 auto; justify-content: center; padding: 6px 5px; gap: 4px; font-size: 13.5px; }
+  .snav .links { mask-image: linear-gradient(90deg, #000 80%, transparent); }
+  .company.editing { grid-column: auto; }
+  /* numbers two to a row; text, lists, choices and switches get the width */
+  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; grid-auto-flow: row dense; }
+  .field:has(textarea, select, input[type=text], .seg-ctl, .fitrange, .stack, code.path) { grid-column: 1 / -1; }
+  .settings-grid > .card { padding: 14px 14px 14px 16px; }
+  .snav { padding: 6px 6px 6px 8px; gap: 8px; }
+  .snav { flex-wrap: wrap; }
+  .snav > span { order: 3; flex-basis: 100%; max-width: none; padding: 0 4px; }
+  .snav > span:empty { display: none; }
+  .snav .btn { padding: 6px 10px; }
+}

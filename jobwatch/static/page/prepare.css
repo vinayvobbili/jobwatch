@@ -1,0 +1,241 @@
+/* An application's note grows a dated entry at every step: three lines on the card, the whole note in Details. */
+.app .note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.warns { font-size: 13.5px; color: var(--warn); margin: 2px 0 4px; }
+.warns b { font-weight: 600; }
+/* a job's tailored resume: what's kept, and what a build just said (review it before applying) */
+.tailor { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13.5px;
+  padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); color: var(--muted);
+  background: linear-gradient(135deg, var(--accent-soft), transparent 70%); animation: rise .35s both; }
+.tailor[hidden] { display: none; }
+.tailor[data-tone="ok"] { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+.tailor[data-tone="warn"] { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.tailor .open { background: none; border: 0; padding: 0; font: inherit; font-weight: 650; color: var(--accent);
+  cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.tailor .open:hover { text-decoration: underline; }
+.tailor .badge { background: var(--grad); color: #fff; text-transform: none; letter-spacing: 0;
+  white-space: normal; }  /* a whole sentence: it may wrap */
+.tailor .badge.warn { background: var(--warn); }
+.tailor .problems { flex-basis: 100%; color: var(--warn); white-space: pre-wrap; }
+.tailor .review { flex-basis: 100%; }
+/* the resume's headline and summary, whose they are, and (until they fit) approve or edit */
+.wording { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid color-mix(in srgb, var(--wc, var(--good)) 45%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--wc, var(--good)) 9%, var(--panel-solid)), var(--panel-solid) 75%);
+  color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
+.wording[data-ready="no"] { --wc: var(--warn); }
+.wording .wd-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wording .wd-tag { padding: 1px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--wc, var(--good));
+  border: 1px solid color-mix(in srgb, var(--wc, var(--good)) 40%, var(--line));
+  background: color-mix(in srgb, var(--wc, var(--good)) 12%, transparent); }
+.wording .wd-why { color: var(--muted); font-size: 13px; }
+.wording .wd-head { font-weight: 700; font-size: 14px; }
+.wording .wd-sum { font-size: 13.5px; line-height: 1.5; max-height: 9.5em; overflow-y: auto; }
+.wording .wd-tried { color: var(--muted); font-size: 12.5px; }
+.wording .wd-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.wording input, .wording textarea { width: 100%; font: inherit; }
+.wording textarea { min-height: 150px; line-height: 1.5; }
+.wording .wd-err { color: var(--bad); font-size: 13px; white-space: pre-wrap; }
+.followup, .cover { display: block; margin-top: 8px; }
+.cover textarea { width: 100%; margin-bottom: 6px; }
+.cover .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.cover-compare { margin-top: 10px; }
+.cc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; font-size: 13px; margin-top: 4px; }
+.cc { padding: 2px 8px; border-radius: 8px; line-height: 1.4; }
+.cc.changed { background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.cc.added { background: color-mix(in srgb, var(--good) 16%, transparent); }
+.cc.removed { background: color-mix(in srgb, var(--bad) 14%, transparent); text-decoration: line-through; }
+.cc.empty { background: transparent; }
+@media (max-width: 640px) { .cc-grid { grid-template-columns: 1fr; } }
+.followup .fu-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 6px; }
+.followup .fu-head select { width: auto; }
+.followup input[type="text"], .followup textarea { width: 100%; margin-bottom: 6px; }
+.followup .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+/* Who to contact: the people a posting and your notes name, searches to open, and a note to one of them */
+.who { display: block; margin-top: 8px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line);
+  background: radial-gradient(120% 140% at 0% 0%, var(--accent-soft), transparent 60%), var(--card);
+  animation: rise .35s cubic-bezier(.2, .7, .2, 1) both; }
+.who[hidden] { display: none; }
+.who .who-person { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-top: 1px dashed var(--line); }
+.who .who-person:first-of-type { border-top: 0; }
+.who .who-name { font-weight: 650; }
+.who .who-role { font-size: 11.5px; font-weight: 700; padding: 1px 9px; border-radius: 999px; color: #fff; background: var(--grad); }
+.who .who-role.connection { background: linear-gradient(135deg, #12a37f, #3b9ae8); }
+.who .who-why { color: var(--muted); font-size: 12.5px; flex: 1 1 200px; }
+.who .who-person .btn { margin-left: auto; transition: transform .15s, box-shadow .2s; }
+.who .who-person .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px var(--accent-soft); }
+.who .who-search { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 8px 0 4px; }
+.who .who-search a { font-size: 12.5px; padding: 3px 11px; border-radius: 999px; border: 1px solid var(--line); color: var(--accent);
+  background: var(--chip); text-decoration: none; transition: transform .15s, background .2s; }
+.who .who-search a:hover { transform: translateY(-1px); background: var(--accent-soft); }
+.who .who-existing { color: var(--warn); font-size: 13px; margin-bottom: 4px; }
+.who .who-note { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.who input[type="text"], .who textarea { width: 100%; margin-bottom: 6px; }
+.who .who-count { font-size: 12px; color: var(--muted); text-align: right; margin: -2px 0 6px; }
+.who .who-count.over { color: var(--bad); font-weight: 700; }
+.who .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
+.who .problems { flex-basis: 100%; color: var(--warn); white-space: pre-wrap; margin-top: 6px; }
+/* A queued job's foot (preparedFoot): the actions that move it on (Prepare or Review, then Apply), the rest as
+   icons at the right. One row where the card is wide, two on a card of the usual width. */
+.jc-foot .f-main, .jc-foot .f-side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.jc-foot .f-side { margin-left: auto; justify-content: flex-end; }
+.btn.act.icon-only { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 34px; min-height: 32px; padding: 6px 9px; }
+.btn.act.icon-only:not(.busy) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0; }
+/* Prepare (Review, once a resume is built) opens a dialog and starts nothing. Once there is something to report it
+   carries a dot: ready, how many need a decision, or failed. Its tooltip says which. */
+.prepare-go.busy .prep-dot { display: none; }
+.prep-dot { --dc: var(--good); display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 6px;
+  padding: 0 4px; box-sizing: border-box; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1; color: #fff;
+  font-variant-numeric: tabular-nums; background: linear-gradient(180deg, color-mix(in srgb, var(--dc) 72%, #fff), var(--dc));
+  box-shadow: 0 0 0 2px var(--panel-solid), inset 0 1px 0 rgba(255, 255, 255, .45); }
+.prep-dot[data-state="warn"] { --dc: var(--warn); } .prep-dot[data-state="bad"] { --dc: var(--bad); }
+:root[data-theme="dark"] .prep-dot { color: #10121a; }
+/* The dialog's heading is the job: logo, title, company under it, then pay and the fit ring; it stays while the rest scrolls */
+.story-dialog .sd-head.job-head { z-index: 5; gap: 14px; align-items: center;
+  background: linear-gradient(120deg, var(--accent-soft), transparent 55%), color-mix(in srgb, var(--panel-solid) 94%, transparent);
+  box-shadow: 0 10px 22px -20px color-mix(in srgb, var(--accent) 90%, transparent); }
+.job-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--grad); }
+.job-head .jh-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.story-dialog .job-head h2 { flex: none; margin: 0; font-size: 23px; line-height: 1.25; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.job-head .jh-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; color: var(--muted); }
+.job-head .jh-meta b { color: var(--text); }
+.job-head .jh-meta a { color: var(--accent); font-weight: 650; text-decoration: none; }
+.job-head .jh-meta a:hover { text-decoration: underline; }
+.job-head .jh-label { flex: none; padding: 2px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: .08em;
+  text-transform: uppercase; color: #fff; background: var(--gloss-sheen-chip), var(--grad); }
+.job-head .jh-fit { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 11px; color: var(--muted); }
+.job-head .jh-fit .ring { width: 52px; height: 52px; }
+.job-head .jh-fit .ring span { width: 40px; height: 40px; font-size: 15px; }
+/* a step's own result, inside its row of the dialog; a letter takes the full width to be read and edited */
+.prep-act .tailor { flex: none; animation: none; overflow-wrap: anywhere; }
+.prep-act:has(textarea) { grid-column: 1 / -1; }
+.prep-act .cover textarea { min-height: 240px; line-height: 1.55; }
+.prep-all { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; margin: 0 0 14px;
+  border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: linear-gradient(135deg, var(--accent-soft), transparent 80%); }
+.prep-all .btn { display: inline-flex; align-items: center; gap: 7px; }
+.prep-all span { flex: 1; min-width: 220px; }
+.prep-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* the next step, at the dialog's foot while the rest scrolls: Apply, quiet ("later") until the package is ready */
+.prep-next { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 16px; margin: 16px -24px -24px;
+  padding: 14px 24px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--panel-solid) 95%, transparent); }
+.prep-next[data-ready="yes"] { border-top-color: color-mix(in srgb, var(--apply) 55%, var(--line));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--apply) 14%, transparent), transparent 60%), var(--panel-solid); }
+.prep-next .pn-say { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.45; }
+.prep-next .btn.act { flex: none; display: inline-flex; align-items: center; gap: 7px; }
+.prep-next[data-ready="yes"] .btn.act { padding: 10px 28px; font-size: 15.5px; font-weight: 700; }
+.prep-dialog { scroll-padding-bottom: 90px; }
+@media (max-width: 900px) { .prep-acts { grid-template-columns: minmax(0, 1fr); } }
+.prep-act { --pc: var(--muted); display: flex; gap: 14px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ph) 8%, var(--panel-solid)), var(--panel-solid) 60%);
+  box-shadow: 0 10px 24px -18px color-mix(in srgb, var(--accent) 70%, transparent); }
+.prep-act[data-act="tailor"] { --ph: #6366f1; } .prep-act[data-act="ats"] { --ph: #0d9488; }
+.prep-act[data-act="score"] { --ph: #d97706; } .prep-act[data-act="cover"] { --ph: #db2777; }
+.prep-act[data-tone="ok"] { --pc: var(--good); } .prep-act[data-tone="old"], .prep-act[data-tone="low"] { --pc: var(--warn); }
+.prep-act[data-tone="review"] { --pc: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+.prep-act[data-tone="bad"] { --pc: var(--bad); } .prep-act[data-tone="run"] { --pc: var(--accent); border-color: var(--accent); }
+.prep-act .pa-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ph) 75%, #fff), var(--ph)); }
+.prep-act .pa-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.prep-act h3 { margin: 0; font-size: 16px; }
+.prep-act p { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.prep-act .pa-what { font-size: 14px; }
+.prep-act .pa-pill { display: inline-block; padding: 2px 11px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--pc);
+  border: 1px solid color-mix(in srgb, var(--pc) 40%, var(--line)); background: color-mix(in srgb, var(--pc) 12%, transparent); }
+.prep-act .pa-why { color: var(--bad); font-size: 13.5px; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+.prep-act .pa-controls { flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 2px; }
+.prep-act .pa-controls select { width: auto; }
+.prep-act .pa-controls input { flex: 1; width: auto; min-width: 180px; }
+.ats-miss { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 9px; border-radius: 999px; font-size: 12.5px;
+  font-weight: 600; color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); }
+/* The keyword pass in its dialog: the figure, the hard requirements, then one row per missing keyword to decide on. */
+.tailor.ats-full { display: block; border: 0; padding: 0; background: none; }
+.ats-groups { display: flex; flex-direction: column; gap: 14px; }
+.ats-fig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 14.5px; }
+.ats-num { font-size: 26px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ats-num b { font-size: 34px; font-weight: 800; background: var(--grad); -webkit-background-clip: text; background-clip: text;
+  color: transparent; }
+.ats-must { padding: 1px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--good);
+  background: color-mix(in srgb, var(--good) 12%, transparent); }
+.ats-must.short { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.ats-group h5 { margin: 0 0 6px; font-size: 13px; letter-spacing: .02em; }
+.ats-hrow { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; font-size: 13.5px; }
+.ats-pill { flex: none; min-width: 46px; text-align: center; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: .05em; line-height: 18px; color: var(--pc);
+  background: color-mix(in srgb, var(--pc) 13%, transparent); }
+.ats-pill.good { --pc: var(--good); } .ats-pill.bad { --pc: var(--bad); } .ats-pill.warn { --pc: var(--warn); }
+.ats-row { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px;
+  background: var(--panel-solid); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+.ats-term { display: flex; align-items: baseline; gap: 8px; }
+.ats-ev { padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--good) 45%, var(--line)); line-height: 1.45; }
+.ats-how { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 750;
+  color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); cursor: help; }
+.ats-plan { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+.ats-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ats-acts input { flex: 1 1 320px; min-width: 220px; margin: 0; }
+.ats-err:empty { display: none; }
+.ats-quiet .ats-chip { display: inline-flex; align-items: baseline; gap: 4px; margin: 0 12px 4px 0; font-size: 13px; }
+.ats-undo { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--accent); cursor: pointer; }
+.ats-undo:hover { text-decoration: underline; }
+.gaps { font-size: 13.5px; color: var(--muted); margin: 2px 0 4px; }
+.gaps b { color: var(--text); font-weight: 600; }
+/* A fit's gaps, one per bullet in the Gaps row's rose (--rc; the same rose in Details and Comps); a long list on a card
+   folds to its first few and a "+N more" button that opens Details. */
+.gaplist { list-style: none; margin: 0; padding: 0; }
+.gaplist li { position: relative; padding-left: 13px; line-height: 1.4; }
+.gaplist li + li { margin-top: 2px; }
+.gaplist li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--rc, #e11d48); }
+.gaps.full .gaps-head { display: block; margin-bottom: 2px; }
+/* The Why row's bullets (whyBullets): the Gaps list, a green dot for what speaks for the job, a muted one for the
+   score's own words, and a mark in its colour for what speaks against it or asks first. A long point keeps two lines. */
+.whybox { font-size: 13.5px; color: var(--muted); }
+.gaplist.whylist li { --wc: var(--good); }
+.gaplist.whylist li::before { background: var(--wc); }
+.gaplist.whylist li.why-note { --wc: var(--muted); }
+.gaplist.whylist li.why-skip { --wc: var(--bad); } .gaplist.whylist li:is(.why-ask, .why-score) { --wc: var(--warn); }
+.gaplist.whylist li:is(.why-skip, .why-ask, .why-score)::before { display: none; }
+.whylist li > .ico { position: absolute; left: -1px; top: .25em; color: var(--wc); stroke-width: 3; }
+.whylist .wtext { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* A tiered gap (gaptier.py): its bullet and tag take the tier's color, hard red, soft amber, close green. */
+.gaplist li.gap-hard { --gc: var(--bad); } .gaplist li.gap-soft { --gc: var(--warn); } .gaplist li.gap-close { --gc: var(--good); }
+.gaplist li[class*="gap-"]::before { background: var(--gc); }
+.gtier { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 800;
+  letter-spacing: .06em; text-transform: uppercase; line-height: 16px; vertical-align: 1px; cursor: help; color: var(--gc);
+  border: 1px solid color-mix(in srgb, var(--gc) 40%, transparent);
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--gc) 12%, transparent); }
+.gwhy { color: var(--muted); font-size: 12.5px; font-style: italic; }
+.gaps-more { margin: 3px 0 0 13px; padding: 1px 9px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600;
+  cursor: pointer; color: var(--rc, #e11d48); border: 1px solid color-mix(in srgb, var(--rc, #e11d48) 38%, transparent);
+  background: var(--gloss-sheen-chip), color-mix(in srgb, var(--rc, #e11d48) 10%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); transition: transform .12s, box-shadow .15s; }
+.gaps-more:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4),
+  0 6px 14px -8px color-mix(in srgb, var(--rc, #e11d48) 80%, transparent); }
+.gaps-more:focus-visible { outline: 2px solid var(--rc, #e11d48); outline-offset: 2px; }
+.whyfit { font-size: 13.5px; margin: 2px 0 6px; } .whyfit summary { cursor: pointer; color: var(--muted); }
+.whyfit ul { list-style: none; padding: 0; margin: 6px 0 0; } .whyfit li { margin: 4px 0; }
+.whyfit .v { display: inline-block; min-width: 62px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; }
+.whyfit .v.met { color: var(--good); } .whyfit .v.partial { color: var(--warn); }
+.whyfit .v.not_met { color: var(--bad); }
+/* the H-1B example filings: one per line, the case number in mono with a small copy button; a link to a site that is not the DOL is dashed */
+.whyfit .lcacases { list-style: none; margin: 4px 0 0; padding: 0; }
+.whyfit .lcacases li { margin: 3px 0; padding-left: 8px; border-left: 2px solid var(--accent-soft); }
+.whyfit .lcacases code { font-size: 12px; color: var(--accent); }
+.whyfit .casecopy { padding: 0 5px; min-height: 0; vertical-align: baseline; line-height: 1.4; }
+.whyfit a.third { text-decoration: underline dashed; text-underline-offset: 3px; }
+.whyfit q { display: block; color: var(--muted); margin-left: 66px; font-style: italic; }
+.fitrange { display: flex; align-items: center; gap: 10px; } .fitrange input { flex: 1; }
+.fitrange output { min-width: 34px; font-weight: 600; text-align: right; }
+.empty { text-align: center; color: var(--muted); padding: 56px 16px; border: 1.5px dashed var(--line);
+  border-radius: var(--radius); background: color-mix(in srgb, var(--panel) 50%, transparent); }
+.empty .ico { display: block; margin: 0 auto 10px; color: var(--accent); opacity: .7; }
+/* an empty page still feels alive: a soft glow, and its icon drifts */
+.empty { background: radial-gradient(circle at 50% 0%, var(--accent-soft), transparent 70%),
+  color-mix(in srgb, var(--panel) 50%, transparent); }
+.empty .ico { color: var(--accent-2); opacity: .85; animation: float 4s ease-in-out infinite; }
+
