@@ -417,9 +417,9 @@ button.btn.btn-close:focus-visible { outline: 2px solid var(--close-x); outline-
 button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-content: center; }
 @media (prefers-reduced-motion: reduce) { button.btn.btn-close, button.btn.btn-close .ico { transition: none; }
   button.btn.btn-close:hover .ico { transform: none; } }
-/* The action buttons (actButton), one icon and one color each, the same on every view and card state: Queue purple
-   and Apply green are filled; Skip rose, Snooze amber, Prepare magenta, Score cyan are tinted; Details slate and
-   Remove from queue grey. Where Prepare and Apply sit together, the fill is on the next step (below). */
+/* The action buttons (actButton), one icon and one color each, the same on every view and card state: Queue purple is
+   filled; Prepare and Apply are a pair in one magenta, the same shape, height and weight (below); Skip rose, Snooze
+   amber, Score cyan are tinted; Details slate and Remove from queue grey. */
 .btn.act { --t: var(--chip-text); padding: 6px 12px; color: var(--t);
   background: color-mix(in srgb, var(--t) 10%, var(--panel-solid)); border-color: color-mix(in srgb, var(--t) 38%, var(--line)); }
 .btn.act:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--t);
@@ -427,36 +427,30 @@ button.btn.btn-close.icon-only { width: 36px; height: 36px; padding: 0; justify-
 .btn.act:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn.act-skip { --t: var(--bad); }
 .btn.act-snooze { --t: var(--warn); }
-.btn.act-prepare { --t: #c026d3; font-weight: 650; }
 .btn.act-score { --t: #0e7490; }
-:root[data-theme="dark"] .btn.act-prepare { --t: #e879f9; }
 :root[data-theme="dark"] .btn.act-score { --t: #67e8f9; }
 .btn.act-details { background: var(--chip); border-color: transparent; }
 .btn.act-details:hover:not(:disabled) { border-color: var(--line); background: var(--chip); color: var(--text); }
 .btn.act-remove { --t: var(--muted); background: transparent; border-style: dashed; }
-.btn.act.act-queue, .btn.act.act-apply { color: #fff; border-color: transparent;
+.btn.act.act-queue { color: #fff; border-color: transparent; background: var(--grad);
   box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
-.btn.act.act-queue { background: var(--grad); }
-.btn.act.act-apply { background: linear-gradient(135deg, #0c9468, #14b8a6); box-shadow: 0 6px 16px -8px rgba(12, 148, 104, .8); }
-:root[data-theme="dark"] .btn.act.act-apply { color: #04281c; background: linear-gradient(135deg, #3ddc97, #5eead4); }
-.btn.act.act-queue:hover:not(:disabled), .btn.act.act-apply:hover:not(:disabled) { border-color: transparent; filter: brightness(1.07); }
-.btn.act.act-queue:hover:not(:disabled) { background: var(--grad); }
-.btn.act.act-apply:hover:not(:disabled) { background: linear-gradient(135deg, #0c9468, #14b8a6); }
-:root[data-theme="dark"] .btn.act.act-apply:hover:not(:disabled) { background: linear-gradient(135deg, #3ddc97, #5eead4); }
-/* Prepare, then Apply: while a job that can be prepared has no ready resume (data-prepared="no", set by prepareButton),
-   Prepare is the filled one and Apply beside it is tinted; after that Apply is filled, as everywhere else. */
-.btn.act.prepare-go[data-prepared="no"] { color: #fff; border-color: transparent;
-  background: var(--gloss-fill, none), linear-gradient(135deg, #a21caf, #c026d3); box-shadow: 0 6px 16px -8px rgba(192, 38, 211, .8); }
-.btn.act.prepare-go[data-prepared="no"]:hover:not(:disabled) { border-color: transparent; filter: brightness(1.08);
-  background: var(--gloss-fill, none), linear-gradient(135deg, #a21caf, #c026d3); }
-:root[data-theme="dark"] .btn.act.prepare-go[data-prepared="no"], :root[data-theme="dark"] .btn.act.prepare-go[data-prepared="no"]:hover:not(:disabled) {
-  color: #2b0431; background: linear-gradient(135deg, #e879f9, #f0abfc); }
-:is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply { --t: #047857; color: var(--t);
-  background: color-mix(in srgb, var(--t) 10%, var(--panel-solid)); border-color: color-mix(in srgb, var(--t) 38%, var(--line));
-  box-shadow: none; }
-:is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply:hover:not(:disabled) { border-color: var(--t);
+.btn.act.act-queue:hover:not(:disabled) { border-color: transparent; filter: brightness(1.07); background: var(--grad); }
+/* Prepare and Apply, the pair. Apply is filled, except while a job that can be prepared has no ready resume
+   (data-prepared="no", set by prepareButton): then Prepare is the filled one and Apply beside it is tinted. */
+:root { --apply: #c026d3; --apply-fill: linear-gradient(135deg, #a21caf, #c026d3); --apply-ink: #fff; }
+:root[data-theme="dark"] { --apply: #e879f9; --apply-fill: linear-gradient(135deg, #e879f9, #f0abfc); --apply-ink: #2b0431; }
+.btn.act-prepare, .btn.act-apply { --t: var(--apply); font-weight: 650; min-height: 34px; }
+.btn.act.act-apply, .btn.act.prepare-go[data-prepared="no"] { color: var(--apply-ink); border-color: transparent;
+  background: var(--gloss-fill, none), var(--apply-fill);
+  box-shadow: var(--gloss-edge, 0 0 transparent), 0 6px 16px -8px color-mix(in srgb, var(--apply) 80%, transparent); }
+.btn.act.act-apply:hover:not(:disabled), .btn.act.prepare-go[data-prepared="no"]:hover:not(:disabled) {
+  border-color: transparent; filter: brightness(1.08); background: var(--gloss-fill, none), var(--apply-fill); }
+:is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply, .btn.act.act-apply.later {
+  color: var(--t); background: var(--gloss-sheen-chip, none), color-mix(in srgb, var(--t) 10%, var(--panel-solid));
+  border-color: color-mix(in srgb, var(--t) 38%, var(--line)); box-shadow: var(--gloss-edge-panel, 0 0 transparent); }
+:is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply:hover:not(:disabled),
+.btn.act.act-apply.later:hover:not(:disabled) { border-color: var(--t); filter: none;
   background: color-mix(in srgb, var(--t) 18%, var(--panel-solid)); }
-:root[data-theme="dark"] :is(.f-main, .sh-btns):has(.prepare-go[data-prepared="no"]) .btn.act.act-apply { --t: #3ddc97; }
 .btn.act-score:disabled { animation: score-pulse 1.3s ease-in-out infinite; opacity: .8; transform: none; }
 @keyframes score-pulse { 50% { opacity: .5; } }
 /* Scoring now: a ring in the score's place, in the accent colors, turning (a pulsing dot when motion is reduced) */
@@ -1746,10 +1740,9 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
   white-space: nowrap; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0);
   white-space: nowrap; border: 0; }
-/* Prepare (Review, once a resume is built) opens a dialog and starts nothing: a small circled i says so until there is
-   something to report, then a dot: ready, how many need a decision, or failed. Its tooltip says which. */
-.prepare-go .prep-i { display: inline-flex; margin-left: 5px; opacity: .85; }
-.prepare-go.busy .prep-i, .prepare-go.busy .prep-dot { display: none; }
+/* Prepare (Review, once a resume is built) opens a dialog and starts nothing. Once there is something to report it
+   carries a dot: ready, how many need a decision, or failed. Its tooltip says which. */
+.prepare-go.busy .prep-dot { display: none; }
 .prep-dot { --dc: var(--good); display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 6px;
   padding: 0 4px; box-sizing: border-box; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1; color: #fff;
   font-variant-numeric: tabular-nums; background: linear-gradient(180deg, color-mix(in srgb, var(--dc) 72%, #fff), var(--dc));
@@ -1785,13 +1778,11 @@ table.comps tbody tr:hover th.lbl { background: color-mix(in srgb, var(--gc) 9%,
 /* the next step, at the dialog's foot while the rest scrolls: Apply, quiet ("later") until the package is ready */
 .prep-next { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 16px; margin: 16px -24px -24px;
   padding: 14px 24px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--panel-solid) 95%, transparent); }
-.prep-next[data-ready="yes"] { border-top-color: color-mix(in srgb, #0c9468 55%, var(--line));
-  background: linear-gradient(120deg, color-mix(in srgb, #14b8a6 16%, transparent), transparent 60%), var(--panel-solid); }
+.prep-next[data-ready="yes"] { border-top-color: color-mix(in srgb, var(--apply) 55%, var(--line));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--apply) 14%, transparent), transparent 60%), var(--panel-solid); }
 .prep-next .pn-say { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.45; }
 .prep-next .btn.act { flex: none; display: inline-flex; align-items: center; gap: 7px; }
 .prep-next[data-ready="yes"] .btn.act { padding: 10px 28px; font-size: 15.5px; font-weight: 700; }
-:root .prep-dialog .prep-next .btn.act.act-apply.later { color: var(--text); background: var(--panel-solid);
-  border-color: color-mix(in srgb, #0c9468 55%, var(--line)); box-shadow: none; }
 .prep-dialog { scroll-padding-bottom: 90px; }
 @media (max-width: 900px) { .prep-acts { grid-template-columns: minmax(0, 1fr); } }
 .prep-act { --pc: var(--muted); display: flex; gap: 14px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line);
@@ -4394,9 +4385,6 @@ button.btn.datebar-csv:hover { color: #fff; border-color: transparent; transform
   button.primary:hover, a.btn.primary:hover { box-shadow: var(--gloss-edge), var(--gloss-glow-hover); }
   .btn.act.act-queue:hover:not(:disabled) { background: var(--grad); background-image: var(--gloss-fill), var(--grad);
     box-shadow: var(--gloss-edge), var(--gloss-glow-hover); }
-  .btn.act.act-apply { background-image: linear-gradient(180deg, rgba(10, 10, 60, 0) 50%, rgba(10, 10, 60, .14)), linear-gradient(135deg, #0c9468, #14b8a6);
-    box-shadow: var(--gloss-edge), 0 6px 16px -8px rgba(12, 148, 104, .8); }
-  :root[data-theme="dark"] .btn.act.act-apply { background-image: linear-gradient(180deg, rgba(255, 255, 255, .0) 50%, rgba(4, 40, 28, .12)), linear-gradient(135deg, #3ddc97, #5eead4); }
   /* the sweep: a bright band slides across on hover, once (it snaps back when the pointer leaves) */
   :is(button.btn, a.btn, button.primary, .stat:not(.lead)) { position: relative; overflow: hidden; }
   :is(button.btn, a.btn, button.primary, .stat:not(.lead))::after { content: ""; position: absolute; inset: 0; z-index: 1;

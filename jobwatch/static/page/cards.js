@@ -2046,9 +2046,9 @@ function prepareButton(job) {
     mark: () => {
       if (ctl.busy) return;
       const word = ctl.word(), { tone, asks, lines } = prepState(job, ctl.ran);
-      b.replaceChildren(...actLabel("prepare", word), tone
-        ? h("span", { class: "prep-dot", "data-state": tone, "aria-hidden": "true" }, tone === "ok" ? "✓" : tone === "bad" ? "!" : asks)
-        : h("span", { class: "prep-i", "aria-hidden": "true" }, icon("info", 12)));
+      b.replaceChildren(...actLabel("prepare", word), ...(tone
+        ? [h("span", { class: "prep-dot", "data-state": tone, "aria-hidden": "true" }, tone === "ok" ? "✓" : tone === "bad" ? "!" : asks)]
+        : []));
       b.dataset.tone = tone;
       // "no": preparing is the next step, so this button takes Apply's fill. Left unset when that can't be told (the
       // company page's cards, the second call not in yet) or there's nothing to build (no resume-kit, posting closed).
