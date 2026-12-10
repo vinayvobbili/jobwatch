@@ -164,20 +164,23 @@ def opener_scene(pictures: list[tuple[str, str]], delays: list[float], hero: str
     return _page(css, f'<div class="corner">{mascot}</div>{big}<div class="row">{cells}</div>', drawing)
 
 
-def closing_card(now: str, upnext: str, extra: str = "") -> str:
+def closing_card(now: str, upnext: str, ways: tuple[str, ...] = ()) -> str:
     """The last card: what to do now, and which video comes next (or the one line that says where to get jobwatch).
-    Pip cheers; `extra` is an optional smaller line under the headline (how to install it)."""
+    Pip cheers; `ways` are the ways to install it, numbered smaller lines under the headline."""
     css = """
     body { display: flex; align-items: center; justify-content: center; gap: 60px; }
     h1 { font-size: 72px; line-height: 1.16; letter-spacing: -.02em; animation: rise .7s .3s both; }
     .how { margin-top: 34px; font-size: 40px; line-height: 1.45; color: #7ee2a8; animation: rise .7s 1s both; }
+    .how b { display: block; color: #cfcbe8; }
+    .how p { display: flex; gap: 18px; margin-top: 14px; } .how i { font-style: normal; font-weight: 750; }
     .next { display: inline-block; margin-top: 44px; font-size: 56px; font-weight: 750; padding: 16px 44px;
       white-space: nowrap; border-radius: 50px; background: linear-gradient(135deg, #7c5cff, #c55cff);
       animation: rise .7s 1.5s both; }
     .pip { animation: pop .7s cubic-bezier(.2,1.4,.4,1) both; }
     """
     drawing, mascot = pip("cheering", 340)
-    more = f'<p class="how">{lines(extra, HOW_MOST)}</p>' if extra else ""
+    items = "".join(f"<p><i>{n}.</i><span>{lines(way, HOW_MOST)}</span></p>" for n, way in enumerate(ways, 1))
+    more = f'<div class="how"><b>Two ways to install</b>{items}</div>' if ways else ""
     body = (f'{mascot}<div class="words"><h1>{lines(now, CLOSING_MOST, accent=True)}</h1>{more}'
             f'<span class="next">{html.escape(upnext)}</span></div>')
     return _page(css, body, drawing)
@@ -279,16 +282,19 @@ def preview(out: Path, name: str = "jobwatch-demo") -> list[Path]:
              "opener": opener_scene(video.problem_art, delays, video.problem_hero),
              "turn": turn_card(video.tagline), "closing": closing_card(*video.closing)}
     done = []
+    held = {}  # a card scene is pictured at its end: its pieces drop in as the narration names them
     with sync_playwright() as p:
         for scene in video.scenes:
             if scene.html:
+                held[scene.name] = scene.seconds
                 pages[scene.name] = scene.html(p, out / "stills") if callable(scene.html) else scene.html
         browser = p.chromium.launch()
         try:
             for key, content in pages.items():
                 page = browser.new_page(viewport={"width": 1920, "height": 1080})  # fresh: each card has a script
                 page.set_content(content)
-                page.wait_for_timeout(int((delays[-1] + 1.5) * 1000) if key == "opener" else 8000)
+                seconds = delays[-1] + 1.5 if key == "opener" else max(8, held.get(key, 0))
+                page.wait_for_timeout(int(seconds * 1000))
                 done.append(out / f"{key}.png")
                 page.screenshot(path=str(done[-1]))
                 page.close()

@@ -72,13 +72,14 @@ def test_the_tour_is_about_two_minutes(stories):
     assert 90 <= estimated_length(stories, stories["stories"].VIDEOS["jobwatch-demo"]) <= 135
 
 
-def test_installing_needs_no_terminal_in_any_video(stories):
+def test_installing_names_both_ways_and_shows_no_command(stories):
     for name, video in all_videos(stories).items():
-        said = " ".join([video.problem_say, video.closing_say, *video.closing, *(s.say for s in video.scenes)])
+        closing = [*video.closing[:2], *(way for ways in video.closing[2:] for way in ways)]
+        said = " ".join([video.problem_say, video.closing_say, *closing, *(s.say for s in video.scenes)])
         cards_shown = " ".join(s.html for s in video.scenes if isinstance(s.html, str))
-        for word in ("Terminal", "uv tool", "uv", "I applied"):
-            assert not re.search(rf"\b{word}\b", said + cards_shown), (name, word)
-    assert "jobwatch.mcpb" in stories["stories"].INSTALL
+        for command in ("uv tool", "curl -", "jobwatch ui", "I applied"):
+            assert command not in said + cards_shown, (name, command)
+    assert "jobwatch.mcpb" in stories["stories"].INSTALL and "terminal" in stories["stories"].INSTALL
 
 
 def test_the_scenes_with_the_side_panel_load_the_extension(stories):
