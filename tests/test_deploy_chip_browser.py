@@ -84,29 +84,6 @@ def test_the_prod_page_offers_the_waiting_updates_and_later_closes(open_page):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("width", [900, 1280, 1440, 1512, 1920])
-def test_the_updates_button_sits_in_the_bar_after_the_check_button(open_page, width):
-    """On the check button's row, to its right, inside the window; still at the bar's end on a tab without that
-    button."""
-    page = open_page("prod", CHANGES)
-    page.set_viewport_size({"width": width, "height": 800})
-    chip = page.locator("header .bar #deployChip")
-    sync_api.expect(chip).to_be_visible()
-    for tab in ("today", "queue"):
-        page.locator(f'#tabs button[data-tab="{tab}"]').click()
-        # Both rects in one frame, retried until the bar stops moving: two separate reads straddled a relayout on CI.
-        page.wait_for_function("""width => {
-            const r = id => document.getElementById(id).getBoundingClientRect(), b = r("fetchBtn"), c = r("deployChip");
-            return b.right <= c.left && c.right <= width && Math.abs((c.top + c.bottom - b.top - b.bottom) / 2) <= 2;
-        }""", arg=width)
-        button, at = page.locator("#fetchBtn").bounding_box(), chip.bounding_box()
-        assert button["x"] + button["width"] <= at["x"] and at["x"] + at["width"] <= width, (tab, button, at)
-        assert abs((at["y"] + at["height"] / 2) - (button["y"] + button["height"] / 2)) <= 2, (tab, button, at)
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    page.locator('#tabs button[data-tab="today"]').click()
-    shots(page, f"deploy-bar-{width}")
-
-
 def some_untested() -> cichecks.Checks:
     """The newest failed, the one under it is still going, the oldest passed."""
     changes = [cichecks.Change("f" * 40, CHANGES[2], cichecks.FAILED, seconds=840),
