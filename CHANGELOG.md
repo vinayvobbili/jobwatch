@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: **a careers site whose sitemap lists no jobs is read from its job search page**, when the page lists roles at
+  `/job-search/` and links each to `/jobdetail/?jobId=…`. Watch it as a `sitemap:` board. Every place a role is
+  listed in is kept, and a link to a closed job that now shows another one reads as closed.
+- Fixed: **a posting whose text has line breaks inside its page markup is read**, and a title ending in a word like
+  "R&D" is no longer lost.
 - Added: **the Interviews tab shows who you are still waiting on.** Under the meetings, **Waiting to hear back** lists
   every application in screening or interviewing with no meeting there, with its pay, next step and follow-up date,
   coloured by stage; the follow-up chip warms as the day nears and turns red once it has passed.

@@ -13,7 +13,8 @@ list every open role on one page, and Taleo career sections (<company>.taleo.net
 page makes in JSON; and a careers site on its own domain that links every posting in its sitemap,
 with schema.org JobPosting markup (JSON-LD, or microdata as SAP SuccessFactors sites write it) on each job page,
 is a `sitemap:` board; a lookup by name tries `jobs.<name>.com` and `careers.<name>.com` for one when nothing else
-turns up. HTTPS is verified against your operating system's trust store, as your browser does, and `SSL_CERT_FILE`
+turns up. A site whose sitemap links no job pages is read from its search page instead, when that page lists the
+roles at `/job-search/` and links each to `/jobdetail/?jobId=…`. HTTPS is verified against your operating system's trust store, as your browser does, and `SSL_CERT_FILE`
 adds certificates of your own. Hundreds of startups post once a month
 in Hacker News' "Ask HN: Who is hiring?" thread, which HN's search API serves whole.
 jobwatch reads those feeds for the companies on your watchlist:

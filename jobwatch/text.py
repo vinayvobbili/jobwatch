@@ -72,6 +72,7 @@ def html_to_text(markup: str) -> str:
         markup = html.unescape(markup)
     parser = _Text()
     parser.feed(markup)
+    parser.close()  # else text ending in a bare "&" word ("R&D") stays held back, and is lost
     lines = (" ".join(line.split()) for line in "".join(parser.parts).splitlines())
     text = "\n".join(line for line in lines if line and line != "-")
     return re.sub(r"\n{3,}", "\n\n", text).strip()
