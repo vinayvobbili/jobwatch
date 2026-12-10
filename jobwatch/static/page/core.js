@@ -278,6 +278,7 @@ const ICONS = {
   filter: "M22 3H2l8 9.46V19l4 2v-8.54z",
   pencil: "M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z",
   check: "M20 6 9 17l-5-5",
+  circle: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",  // an empty box to tick: an action not done yet
   question: "M9.1 8.5a3 3 0 0 1 5.8 1c0 2-2.9 2.6-2.9 4.5M12 19h.01",
   arrow: "M5 12h14M13 5l7 7-7 7",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",

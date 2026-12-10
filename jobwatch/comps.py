@@ -261,7 +261,9 @@ def _total_clause(row: dict, total_target: tuple[float, str] | None) -> str:
         return ""
     total = year["total"]
     # the range itself, never its middle alone: "$170K" for $160K-$180K reads as a figure someone gave
-    clause = f"total a year {total['label']} ({' + '.join(total['includes'])})"
+    clause = f"{total['name']} {total['label']} ({' + '.join(total['includes'])})"
+    if paper := year.get("with_paper"):
+        clause += f", {paper['label']} with paper equity"
     if total_target:
         ratio = total["mid"] / total_target[0]
         gap = abs(ratio - 1)
@@ -468,7 +470,8 @@ def worth(cfg: Config, store: Store, jobs: list[tuple]) -> dict[str, dict]:
         rows.append({"key": job.key, "status": "", "health": aged_by[company], "comp": comp, "pay": job.pay(),
                      "fit": {"score": fit["score"], "met": fit.get("must_haves_met"),
                              "total": fit.get("must_haves_total")} if fit else None,
-                     "pay_year": payyear.breakdown(comp, (job.salary_min, job.salary_max)) if comp else None,
+                     "pay_year": payyear.breakdown(comp, (job.salary_min, job.salary_max),
+                                                   (aged_by[company] or {}).get("listing")) if comp else None,
                      **{f"{k}_mid": (r[0] + r[1]) / 2 if r else None for k, r in read.items()},
                      "pay_mid": sum(posted) / len(posted) if posted else None})
     top = _top(rows)
@@ -594,6 +597,7 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
         filed = lca.for_job(filings, job, cfg.filters_for(job).home_state, unposted_only=True)
         guess = estimate.for_job(cfg, store, job, comps=kept, filings=filed)
         day, source = next_date(rec, stored.get(job.key, []), today)
+        health = aged(healths.get(company_key(job.display_company)))
         rows.append({
             "key": job.key, "kind": "job", "company": job.display_company, "title": job.title, "url": job.url,
             "posted_as": job.posted_as or None,  # the posting's title, when yours is shown
@@ -611,11 +615,12 @@ def view(cfg: Config, store: Store, stages: tuple[str, ...] = LIVE, keys: list[s
             "contacts": [{k: p.get(k) for k in ("name", "position", "why")}
                          for p in (known.at(job.display_company, job.company) if known else [])[:MOST_CONTACTS]],
             "comp": {k: comp.get(k) for k in COMP_FIELDS},
-            "pay_year": payyear.breakdown(comp, (job.salary_min, job.salary_max, job.pay())),
+            "pay_year": payyear.breakdown(comp, (job.salary_min, job.salary_max, job.pay()),
+                                          (health or {}).get("listing")),
             # where a typed-in Glassdoor figure can be checked: a search link (see paysources.py)
             "glassdoor_url": (paysources.glassdoor_url(job.display_company, job.title)
                               if comp.get("glassdoor") else None),
-            "health": aged(healths.get(company_key(job.display_company))),
+            "health": health,
             **ranges})
     if filings:
         filings.close()
@@ -663,16 +668,25 @@ def _pay_said(r: dict) -> dict | None:
     base, equity = y["base"], y["equity"]
     unknown = [n for n, k in (("bonus", "bonus"), ("equity", "equity"), ("sign-on", "signon"))
                if y[k]["state"] == payyear.NOT_GIVEN]
+    paper = y.get("with_paper")
     out = {"base": said(base) + BASE_FROM.get(base.get("from"), ""),
            "bonus": said(y["bonus"]),
-           "equity": said(equity) + (f" ({equity['detail']})" if equity["state"] == payyear.VALUED else ""),
+           "equity": said(equity) + (f" ({equity['detail']})" if equity["state"] == payyear.VALUED else "")
+                     + (f"; paper: {payyear.PAPER_WHY}, so it is not in the cash a year" if paper else ""),
            "signon": said(y["signon"]) + (", once" if y["signon"]["state"] == payyear.VALUED else ""),
-           "total_a_year": f"{y['total']['label']} ({y['total']['note']}"
-                           + (f"; {', '.join(unknown)} not recorded" if unknown else "")
-                           # an unknown bonus or equity is left out of the sum: a ceiling it is not
-                           + ("; so the whole total is not known, and may be higher" if
-                              {"bonus", "equity"} & set(unknown) else "") + ")"
-           if y["total"] else "unknown: no base recorded"}
+           # a private company's equity is paper: its yearly figure is the cash, compared as such
+           "cash_a_year" if paper else "total_a_year":
+               f"{y['total']['label']} ({y['total']['note']}"
+               + (f"; {', '.join(unknown)} not recorded" if unknown else "")
+               # an unknown bonus or equity is left out of the sum: a ceiling it is not
+               + ("; so the whole total is not known, and may be higher" if
+                  {"bonus", "equity"} & set(unknown) else "") + ")"
+               if y["total"] else "unknown: no base recorded"}
+    if paper:
+        out["with_paper_equity"] = f"{paper['label']} ({paper['note']}; not cash: {payyear.PAPER_WHY})"
+    if y.get("ask_listing"):
+        out["equity"] += ("; not recorded whether the company is public or private, so this equity is counted in the "
+                          "total as if it could be sold")
     if y["first_year"] and y["signon"]["state"] == payyear.VALUED:
         out["first_year"] = f"{y['first_year']['label']} ({y['first_year']['note']})"
     return out
@@ -712,9 +726,14 @@ def _versus(r: dict, offer: dict) -> str | None:
     if partial:
         unknown[-1] += ", so the real gap is not known"
     # said first when a part is missing: a bare "pays $35K less" was quoted as "at least $35K below"
+    cash = mine["name"] == "cash a year" or theirs["name"] == "cash a year"
     said = (f"{'On recorded pay alone, ' if partial else ''}{r['company']} pays {gap} a year than the "
-            f"{offer['company']} offer (total a year {mine['label']} against {theirs['label']})")
-    return said + "".join(f"; {c}" for c in (*unknown, _signons(r, offer)) if c)
+            f"{offer['company']} offer ({'cash' if cash else 'total'} a year {mine['label']} against "
+            f"{theirs['label']})")
+    # paper equity is beside the cash, never in the gap
+    papers = [f"at {x['company']} {p['label']} with paper equity ({payyear.PAPER_WHY}), not in this gap"
+              for x in (r, offer) if (p := x["pay_year"].get("with_paper"))]
+    return said + "".join(f"; {c}" for c in (*unknown, *papers, _signons(r, offer)) if c)
 
 
 def _gap_unknowns(r: dict) -> list[str]:
@@ -940,13 +959,19 @@ def pay_lines(r: dict, star) -> list[tuple[str, str]]:
     sign_on = said(y["signon"]) + ("" if y["signon"]["state"] == payyear.NOT_GIVEN else " (not in the yearly total)")
     rows = [("base (per year)", star(r, "base", base_said) if base["from"] == "base" else base_said),
             ("bonus (per year)", said(y["bonus"])), ("equity (per year)", equity_said), ("one-time sign-on", sign_on)]
+    if y.get("ask_listing"):
+        # never guessed: `jobwatch health COMPANY --listing private` (or public) sets it once for the company
+        rows[2] = (rows[2][0], equity_said + " (public or private? not kept: counted as cash)")
     if t := y["total"]:
-        rows.append(("total a year", star(r, "total", f"{t['label']} ({t['note']})")))
+        rows.append((t["name"], star(r, "total", f"{t['label']} ({t['note']})")))
+        if p := y.get("with_paper"):
+            rows.append(("with paper equity", f"{p['label']} ({p['note']}; not cash)"))
     else:
         rows.append(("total a year", "not given (no base)"))
     if f := y["first_year"]:
         if y["signon"]["state"] != payyear.NOT_GIVEN:
-            rows.append(("first year", f"{f['label']} (total a year + sign-on)"))
+            rows.append(("first year", f"{f['label']} ({y['total']['name'] if y['total'] else 'total a year'} + "
+                                       "sign-on)"))
     return rows
 
 
@@ -970,7 +995,8 @@ def suggestion_text(s: dict) -> str:
     out = [f"Suggestion (pay vs {'your ' + s['target'] + ' base target' if s['target'] else 'the best of these'}; "
            f"weights: {weights})",
            "  pay scores the base (the offer, else the base they gave, else the posted range). Where a bonus or equity "
-           "could be valued, the total a year (base + bonus + equity) is shown beside it, never scored."]
+           "could be valued, the total a year (base + bonus + equity) is shown beside it, never scored; for a private "
+           "company it is the cash a year (base + bonus), its equity paper and shown apart."]
     for n, r in enumerate(s["ranking"], 1):
         parts = ", ".join(part_text(k, p) for k, p in r["parts"].items())
         assumed = f"  ({len(r['assumed'])} assumed)" if r["assumed"] else ""

@@ -2484,6 +2484,7 @@ class App:
             tls = timeline.timelines(store, rows)
             on_rounds = timeline.summaries(store, rows, tls)
             kept = store.comps()
+            healths = store.healths()  # each company's public or private: a private one's equity is paper on its card
             links = store.profile_links()  # the interviewers' profiles, saved on their own
             today_on = date.today()
             interviewed = reached.find(store, [r for r in rows if r[1]["status"] in ENDED])  # how far the ended got
@@ -2519,7 +2520,8 @@ class App:
                                               cfg.prep.sheets, j, rec, tls[j.key]),
                                           askedpay.shown(store, j, rec, kept.get(j.key)),
                                           (j.salary_min, j.salary_max, j.pay()), (j.display_company, j.company), known,
-                                          links),
+                                          links, (healths.get(comps.company_key(j.display_company)) or {}).get(
+                                              "listing")),
                  "note_entries": notelog.entries(rec.get("note")), "note_count": notelog.count(rec.get("note")),
                  "reached": interviewed.get(j.key) and {k: interviewed[j.key][k]
                                                         for k in ("stage", "rounds", "evidence")},

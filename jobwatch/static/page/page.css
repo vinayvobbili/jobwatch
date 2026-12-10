@@ -1408,6 +1408,10 @@ table.comps tbody tr.sect th.lbl { color: var(--text); font-weight: 700; }
   text-transform: capitalize; background: var(--chip); color: var(--chip-text); }
 .srcnote { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 11.5px; color: var(--muted); }
 .srcnote.mine { color: var(--accent); font-weight: 600; }
+.srcnote.ask { color: var(--warn); }
+/* Comps: a private company's total is cash; the sum with its paper equity sits under it, quieter */
+.cash-tag { font-size: 11px; font-weight: 700; color: var(--good); }
+.paper-sum { margin-top: 4px; padding-top: 3px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); }
 .odds .seg-ctl { width: 100%; max-width: 230px; }
 .odds .seg-ctl button { font-size: 12.5px; padding: 5px 4px; }
 .odds .seg-ctl button.on { background: var(--accent); color: var(--accent-text); box-shadow: none; }
@@ -2339,9 +2343,10 @@ select.stage option { color: var(--text); background: var(--panel-solid); }
 .fl-val { font-size: 14px; overflow-wrap: anywhere; }
 .fl-val.late { color: var(--bad); font-weight: 650; } .fl-val.now { color: var(--warn); font-weight: 650; }
 .follow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.btn.follow-done { display: inline-flex; align-items: center; gap: 5px; color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, transparent);
-  background: color-mix(in srgb, var(--good) 12%, transparent); font-weight: 700; }
-.btn.follow-done:hover { background: color-mix(in srgb, var(--good) 22%, transparent); }
+/* Mark done is an action, not a status: a neutral outline and an empty circle; the green tick shows only once it is done */
+.btn.follow-done { display: inline-flex; align-items: center; gap: 5px; font-weight: 650; }
+.btn.follow-done svg { color: var(--muted); }
+.btn.follow-done:hover svg { color: var(--accent); }
 .follow-noted { display: flex; align-items: center; gap: 6px; color: var(--good); font-weight: 650; }
 .follow-next { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .follow-next input[type="date"] { width: auto; padding: 3px 8px; font-size: 13px; }
@@ -2371,6 +2376,13 @@ select.stage option { color: var(--text); background: var(--panel-solid); }
 .cpay-line.first-year > * { margin-top: 5px; }
 .cpay-line.total .cpay-val { font-weight: 800; }
 .cpay-line.total .cpay-chip { color: var(--fc); background: color-mix(in srgb, var(--fc) 16%, transparent); }
+/* A private company's equity is paper: under the cash, quieter, with a short why; its total with paper quieter still */
+.cpay-line.paper .cpay-val, .cpay-line.quiet .cpay-val { color: var(--muted); }
+.cpay-line.quiet .cpay-chip { font-weight: 600; background: none; box-shadow: none; border: 1px dashed var(--line); }
+.cpay-why { font-size: 11.5px; font-style: italic; margin-left: 6px; }
+/* Public or private? asked once per company where its equity is counted and nobody said */
+.cpay-ask { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.cpay-ask .btn { padding: 1px 10px; font-size: 12px; }
 .fl-menu { font: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
 .card.app:has(.sheet-pick.open) { overflow: visible; z-index: 3; }  /* the open menu hangs below the field, past the card's clipped edge */
 .card.app .sheet-menu { width: min(360px, calc(100vw - 110px)); }  /* the field starts ~74px in: on a phone the menu ends inside the page, not under its scrollbar */

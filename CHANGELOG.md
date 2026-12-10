@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Changed: **cash first for a private company's pay.** Its equity can't be sold yet, so an application card shows
+  **Cash a year** (base + bonus) in bold, the equity under it as paper, and a quieter **With paper equity**. Comps,
+  `jobwatch comps`, get_comps and the best-of-row mark compare on the cash, with the paper figure beside it. A public
+  company's equity stays in the **Total a year**. Where nobody said whether the company is public or private, the
+  equity counts as before and the card asks once: **Public or private?** (with Undo).
+- Changed: **a follow-up that is due reads "Mark done"**, with an empty circle and a plain outline, so it reads as
+  something to do rather than something done. The green tick shows once it is done.
 - Changed: **Prepare and Apply look like a pair**: the same colour, shape, height and weight, wherever they appear. The
   next step is the filled one and the other is tinted. Prepare no longer carries the small (i); its tooltip is unchanged.
 - Changed (browser extension): **a suggested answer's tag on the form says "From you" or "Check"**: a green "✓ From

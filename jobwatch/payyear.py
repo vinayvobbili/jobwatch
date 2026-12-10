@@ -10,7 +10,12 @@ never writes anything back.
 - the sign-on is one-time: it is shown apart, and only the first year adds it;
 - a part that cannot be turned into a number says so plainly ("not valued", with the reason) and is left out of the
   total, never guessed; a part not given is "not given", never 0;
-- total a year = base + bonus + equity per year; first year = total a year + sign-on.
+- total a year = base + bonus + equity per year; first year = total a year + sign-on;
+- cash first: a private company's equity is paper (its shares can't be sold yet), so for a company kept as private
+  the total is the cash a year (base + bonus), and the equity is added only in a second, quieter sum ("with paper
+  equity") shown beside it. Every comparison and ranking reads the total, so a private company's paper is never
+  weighed as cash. A public company's equity stays in the total. When whether the company is public or private isn't
+  kept, the equity stays in the total as before and ask_listing says to ask (never guessed).
 
 Dollar amounts are read with comps.amount, the same reader the base and offer use."""
 
@@ -281,41 +286,63 @@ def _base(comp: dict, posted: tuple | None) -> dict:
     return _part("base", NOT_GIVEN, None, NOT_GIVEN, low=None, high=None, **{"from": None})
 
 
-def _sum(low: float, high: float, includes: list[str], left_out: list[dict], **more) -> dict:
+def _sum(low: float, high: float, includes: list[str], left_out: list[dict], name: str = "total a year",
+         **more) -> dict:
     note = " + ".join(includes) + "".join(f"; {x['part']} not valued ({x['reason']})" for x in left_out)
     return {"low": round(low), "high": round(high), "mid": (low + high) / 2, "label": span(low, high),
-            "includes": includes, "left_out": left_out, "note": note, **more}
+            "includes": includes, "left_out": left_out, "note": note, "name": name, **more}
 
 
-def breakdown(comp: dict | None, posted: tuple | None = None) -> dict:
-    """{base, bonus, equity, signon (each a part, see equity), total, first_year, adds}.
+LISTINGS = ("public", "private")
+PAPER_WHY = "a private company's shares can't be sold yet"
+
+
+def breakdown(comp: dict | None, posted: tuple | None = None, listing: str | None = None) -> dict:
+    """{base, bonus, equity, signon (each a part, see equity), total, first_year, with_paper, listing, ask_listing,
+    adds}.
 
     posted is the job's posted range, (low, high, label), used as the base only when no base or offer was kept.
+    listing is the company's, from its health (public, private, or None when not kept).
     total is base + bonus + equity per year (None with no base; a part not valued is left out of it and named in
-    left_out); first_year adds the one-time sign-on (None when the sign-on cannot be read). adds says a bonus or
-    equity could be valued and adds to the base: the suggestion then shows the total beside the base it scores
-    (comps._pay), never scoring on it."""
+    left_out); its name says what it is: "total a year", or "cash a year" for a private company with equity valued,
+    whose equity (marked paper) is then left out of it and added only in with_paper ("with paper equity"; None
+    otherwise). first_year adds the one-time sign-on to the total (None when the sign-on cannot be read).
+    ask_listing: equity is valued and nobody kept whether the company is public or private, so it is counted in the
+    total as before and the page asks. adds says a bonus or equity could be valued and adds to the base: the
+    suggestion then shows the total beside the base it scores (comps._pay), never scoring on it."""
     comp = comp or {}
+    listing = listing if listing in LISTINGS else None
     base = _base(comp, posted)
     got = (base["low"], base["high"]) if base["state"] == VALUED else None
     parts = {"base": base, "bonus": bonus(comp.get("bonus"), got), "equity": equity(comp.get("equity")),
              "signon": signon(comp.get("signon"))}
-    total = first = None
+    eq = parts["equity"]
+    paper = listing == "private" and eq["state"] == VALUED and bool(eq["high"])
+    if paper:
+        parts["equity"] = {**eq, "paper": True}
+    total = first = with_paper = None
     if got:
         low, high, includes = got[0], got[1], ["base"]
         left_out = []
         for name in ("bonus", "equity"):
             p = parts[name]
-            if p["state"] == VALUED:
+            if p["state"] == VALUED and not (name == "equity" and paper):
                 low, high = low + (p["low"] or 0), high + (p["high"] or 0)
                 includes.append(name)
             elif p["state"] == NOT_VALUED:
                 left_out.append({"part": name, "reason": p["reason"]})
-        total = _sum(low, high, includes, left_out, **{"from_base": base["from"]})
+        total = _sum(low, high, includes, left_out, "cash a year" if paper else "total a year",
+                     **{"from_base": base["from"]})
+        if paper:
+            total["note"] += f"; equity left out: paper ({PAPER_WHY})"
+            with_paper = _sum(low + eq["low"], high + eq["high"], [*includes, "paper equity"], left_out,
+                              "with paper equity")
         sign = parts["signon"]
         if sign["state"] != NOT_VALUED:
             plus = sign["low"] or 0
             with_sign_on = [*includes, "sign-on"] if sign["state"] == VALUED and plus else includes
-            first = _sum(low + plus, high + plus, with_sign_on, left_out)
+            first = _sum(low + plus, high + plus, with_sign_on, left_out, "first year")
     adds = any((parts[n]["high"] or 0) > 0 for n in ("bonus", "equity") if parts[n]["state"] == VALUED)
-    return {**parts, "total": total, "first_year": first, "adds": bool(total and adds)}
+    return {**parts, "total": total, "first_year": first, "with_paper": with_paper, "listing": listing,
+            "ask_listing": listing is None and eq["state"] == VALUED and bool(eq["high"]),
+            "adds": bool(total and adds)}

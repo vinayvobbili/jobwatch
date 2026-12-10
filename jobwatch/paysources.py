@@ -165,14 +165,15 @@ def _file_url(url: str | None) -> str | None:
     return None if not url or url.rstrip("/") == lca.PAGE else url
 
 
-def _recruiter(comp: dict | None) -> dict:
+def _recruiter(comp: dict | None, listing: str | None = None) -> dict:
     said = [(k, label, comp[k]) for k, label in RECRUITER if comp and comp.get(k)]
     if not said:
         return _src("recruiter", reason="no recruiter figures kept (jobwatch comp KEY --base 165-195K)")
-    year = payyear.breakdown(comp)
+    year = payyear.breakdown(comp, listing=listing)
     value = ", ".join(f"{label} {v}{_by_year(year, k)}" for k, label, v in said)
-    total = year["total"]
-    extra = f"; total a year {total['label']} ({total['note']})" if total and year["adds"] else ""
+    total, paper = year["total"], year["with_paper"]
+    extra = f"; {total['name']} {total['label']} ({total['note']})" if total and year["adds"] else ""
+    extra += f"; {paper['label']} with paper equity" if paper else ""
     return _src("recruiter", value, tip=f"From your notes: {value}{extra}")
 
 
@@ -217,7 +218,8 @@ def _ask(comp: dict | None, result, on: bool) -> dict:
 
 
 def sources(job: Job, *, comp: dict | None = None, result=None, levels_on: bool = False,
-            est: lca.Estimate | None = None, lca_cached: bool = False, lca_page: str | None = None) -> list[dict]:
+            est: lca.Estimate | None = None, lca_cached: bool = False, lca_page: str | None = None,
+            listing: str | None = None) -> list[dict]:
     """The six sources for a job, in order, or for a job whose posting lists its pay just Posted, Recruiter and Ask:
     Levels, LCA and Glassdoor are estimates, so they show (as a chip or a dashed placeholder) only when there is no
     posted pay. `result` is levels.py's answer (an Estimate, PENDING, REFUSED, LATER or None), `est` lca.py's, `comp`
@@ -231,17 +233,19 @@ def sources(job: Job, *, comp: dict | None = None, result=None, levels_on: bool 
               if job.is_rate else _src("posted", job.pay(), reason="the posting lists no pay", amount=top, href=href,
                                        tip=own))
     if posted["value"]:  # posted pay hides the estimates (Levels, LCA, Glassdoor); a recruiter's figure and Ask stay
-        return [posted, _recruiter(comp), _ask(comp, result, levels_on)]
+        return [posted, _recruiter(comp, listing), _ask(comp, result, levels_on)]
     return [posted,
-            _levels(job, result, levels_on), _lca(est, lca_cached, lca_page), _recruiter(comp), _glassdoor(comp, job),
+            _levels(job, result, levels_on), _lca(est, lca_cached, lca_page), _recruiter(comp, listing),
+            _glassdoor(comp, job),
             _ask(comp, result, levels_on)]
 
 
 def gather(cfg, store, job: Job, result, est: lca.Estimate | None) -> list[dict]:
-    """sources() with the watchlist's settings, the job's kept comp and its company's kept LCA page."""
+    """sources() with the watchlist's settings, the job's kept comp and its company's kept LCA page and listing."""
+    health = store.health(job.display_company) or {}
     return sources(job, comp=store.comp(job.key), result=result, levels_on=cfg.pay.levels, est=est,
-                   lca_cached=lca.cache_path(cfg).is_file(),
-                   lca_page=(store.health(job.display_company) or {}).get("lca_page"))
+                   lca_cached=lca.cache_path(cfg).is_file(), lca_page=health.get("lca_page"),
+                   listing=health.get("listing"))
 
 
 def as_dict(items: list[dict]) -> dict:

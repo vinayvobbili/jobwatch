@@ -1207,13 +1207,32 @@ function personLine(p) {
 }
 // The pay on a card, one fact a line (cardfields.pay_lines): a small icon and label chip, then the figure. Only the lines that have
 // a figure come from the server; the by-the-year lines end in the bold total a year. What was typed stays in Comps.
+// Cash first: at a private company the bold line is Cash a year, the equity under it is paper (it can't be sold yet) and
+// With paper equity is quieter still. Where nobody said whether the company is public or private, its equity line asks once.
 const PAY_ICONS = { published: "building", told: "chat", asked: "target", offered: "badge", base: "banknote", bonus: "award",
-  equity: "pie", signon: "gift", total: "trendup" };
-function payLines(lines) {
+  equity: "pie", signon: "gift", total: "trendup", paper: "layers" };
+function payLines(lines, a) {
   const yearly = lines.findIndex(l => ["base", "bonus", "equity", "signon", "total"].includes(l.key));
-  return h("div", { class: "cpay fl-val" }, lines.map((l, i) => h("div", { class: "cpay-line" + (l.bold ? " total" : "") + (i === yearly && i > 0 ? " first-year" : ""),
+  return h("div", { class: "cpay fl-val" }, lines.flatMap((l, i) => [h("div", { class: "cpay-line" + (l.bold ? " total" : "") +
+    (l.paper ? " paper" : "") + (l.quiet ? " quiet" : "") + (i === yearly && i > 0 ? " first-year" : ""),
     "data-line": l.key }, h("span", { class: "cpay-chip", title: l.tip || l.label }, icon(PAY_ICONS[l.key] || "dollar", 12), l.label),
-    h("span", { class: "cpay-val", title: l.tip || "" }, l.text))));
+    h("span", { class: "cpay-val", title: l.tip || "" }, l.text, l.paper ? h("span", { class: "cpay-why" }, "paper: can't sell yet") : null)),
+    l.ask && a ? listingAsk(a) : null]));
+}
+// Public or private? Set once for the company (its health), so its equity is counted as cash or kept apart as paper.
+function listingAsk(a) {
+  const set = listing => async () => {
+    await api("/api/health", { company: a.company, listing });
+    toast(`${a.company}: kept as ${listing}.`, async () => {
+      try { await api("/api/health", { company: a.company, listing: "" }); render(); } catch (e) { toast(e.message); }
+    }, "win", "Undo", 8000);
+    render();
+  };
+  return h("div", { class: "cpay-ask", "data-ask": "listing",
+    title: "A private company's equity is paper: its shares can't be sold yet, so it stays out of the cash a year. Set once per company." },
+    icon("info", 12), "Public or private?",
+    onceButton({ class: "btn small", title: `${a.company} is a public company: its equity counts in the total` }, "Public", set("public")),
+    onceButton({ class: "btn small", title: `${a.company} is a private company: its equity is shown apart, as paper` }, "Private", set("private")));
 }
 // One labelled field: a tinted icon chip, a small label over the value. The pay spans the card's whole width.
 const fieldBox = (id, ico, label, ...value) => h("div", { class: "fld" + (id === "pay" ? " wide" : ""), "data-field": id },
@@ -1221,8 +1240,9 @@ const fieldBox = (id, ico, label, ...value) => h("div", { class: "fld" + (id ===
 // A follow-up that is due, finished in a click: a dated line in the notes, then, in the field itself, when to check in
 // next (in a week, a day you pick, or not at all). Undo (there and in the toast) takes the whole thing back.
 function followDone(a) {
-  const button = onceButton({ class: "btn small follow-done", title: "Done: notes that you followed up today, then asks when to check in again" },
-    [icon("check", 12), "Done"], async () => {
+  // an action, not a status: an empty circle and a neutral outline until it is done; the green tick comes after
+  const button = onceButton({ class: "btn small follow-done", title: "Mark done: notes that you followed up today, then asks when to check in again" },
+    [icon("circle", 12), "Mark done"], async () => {
       const done = await api("/api/followup/done", { key: a.key });
       const undo = async () => {
         try { await api("/api/followup/undo", { key: a.key, ...done }); render(); } catch (e) { toast(e.message); }
@@ -1286,7 +1306,7 @@ function fieldGrid(a, d, { finish = false } = {}) {
         followWhen({ ...a, follow_up: c.follow.day, place: { follow: c.follow.kind } }, d.today)),
       finish && n <= 0 ? followDone(a) : null)));
   }
-  if (c.pay?.length) boxes.push(fieldBox("pay", "dollar", "Pay", payLines(c.pay)));
+  if (c.pay?.length) boxes.push(fieldBox("pay", "dollar", "Pay", payLines(c.pay, a)));
   if (a.rounds?.chip) boxes.push(h("div", { class: "fld wide", "data-field": "progress" }, h("span", { class: "fl-ico" }, icon("layers", 14)),
     h("div", { class: "fl-body" }, h("div", { class: "fl-label" }, "Progress"),
       // the bubble says "2 done · next: round 3": what and when it is are the Next event block's

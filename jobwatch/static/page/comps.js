@@ -35,7 +35,21 @@ function payPartCell(p, starred) {
 function payTotalCell(t, starred, year) {
   if (!year) return null;
   if (!t) return h("span", { class: "none" }, year.total ? "not valued (the sign-on has no figure)" : "not given");
-  return h("div", {}, h("span", { class: starred ? "best" : "", title: starred ? "Highest of these" : "" }, t.label), srcNote(t.note));
+  // cash first: a private company's total is its cash a year, compared as such; the paper beside it is never weighed
+  const cash = t.name === "cash a year", paper = cash && year.with_paper;
+  return h("div", {}, h("span", { class: starred ? "best" : "", title: (starred ? "Highest of these" : "") + (cash ? (starred ? ", on cash" : "Cash: base + bonus") : "") },
+    t.label, cash ? h("small", { class: "cash-tag" }, " cash") : null), srcNote(t.note),
+    paper ? h("div", { class: "paper-sum", title: "Base + bonus + the equity's paper value: not cash, a private company's shares can't be sold yet" },
+      `${paper.label} with paper equity`) : null);
+}
+// The equity a year: as payPartCell, plus "paper" at a private company, or a nudge where nobody said public or private.
+function equityCell(year) {
+  const p = year && year.equity, cell = payPartCell(p);
+  if (!cell || !year) return cell;
+  if (p.paper) cell.append(srcNote("Paper: can't be sold yet"));
+  else if (year.ask_listing) cell.append(h("div", { class: "srcnote ask" }, icon("info", 11),
+    "Public or private? Not set, so it counts as cash: set it in Company health"));
+  return cell;
 }
 // Your own read of how likely an offer is. Set by hand and never computed: a tap sets it, a tap on the set one clears it. It
 // saves at once; a job has one control in the table and one on its phone card, which are kept in step.
@@ -82,7 +96,7 @@ const COMP_ROWS = [  // [label, the value (text or an element; null for none), t
   // part with no figure "not given" or "not valued" (never 0), the sign-on apart as one-time and out of the yearly total.
   ["Base (per year)", (o, d) => payPartCell(o.pay_year && o.pay_year.base, (d.best.base || []).includes(o.key))],
   ["Bonus (per year)", o => payPartCell(o.pay_year && o.pay_year.bonus)],
-  ["Equity (per year)", o => payPartCell(o.pay_year && o.pay_year.equity)],
+  ["Equity (per year)", o => equityCell(o.pay_year)],
   ["Sign-on (one-time)", o => payPartCell(o.pay_year && o.pay_year.signon)],
   ["Total a year", (o, d) => payTotalCell(o.pay_year && o.pay_year.total, (d.best.total || []).includes(o.key), o.pay_year)],
   ["First year", o => payTotalCell(o.pay_year && o.pay_year.first_year, false, o.pay_year)],
