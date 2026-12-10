@@ -1,7 +1,7 @@
 """The videos' stories: each scene's narration and what the mouse does while it is said.
 
-Short, plain sentences. Show the page and the side panel, never a command (the uv install is the one
-exception, in the getting-started video). Scenes run on the made-up demo (scripts/demo/seed.py)."""
+Short, plain sentences. Show the page and the side panel, never a command: installing is one file and one
+press. Scenes run on the made-up demo (scripts/demo/seed.py)."""
 
 from __future__ import annotations
 
@@ -139,9 +139,9 @@ def queue_tab(rec, demo):
     rec.hold(0.8)
 
 
-def i_applied(rec, demo):
-    rec.hold(0.8)
-    rec.click(btn(rec, "I applied", exact=False), after=1.4)
+def recorded(rec, demo):
+    """From the Queue to Applications, where a submitted application lands."""
+    rec.hold(2.5)
     rec.click(tab(rec, "applied"), after=1.0)
 
 
@@ -542,44 +542,35 @@ def to_watch(rec, demo):
     rec.hold(1.2)
 
 
-# -- the terminal card (the one command) ----------------------------------------------------------------------------
+# -- the install card (no terminal: one file, one press) -------------------------------------------------------------
 
+STEPS = (("Download", "jobwatch.mcpb", 2.0), ("Press Install", "in Claude Desktop", 4.6),
+         ("Say", "“open jobwatch”", 9.4))  # (the step, what with, when it pops in: in step with the narration)
 INSTALL = """<!doctype html><meta charset="utf-8"><style>
-* { margin: 0; box-sizing: border-box } body { width: 1920px; height: 1080px; background: #0e0d1f; display: grid;
-  place-items: center; font-family: -apple-system, sans-serif; color: #f4f3ff;
+* { margin: 0; box-sizing: border-box } body { width: 1920px; height: 1080px; overflow: hidden; position: relative;
+  font-family: -apple-system, sans-serif; color: #f4f3ff;
   background: radial-gradient(1500px 900px at 85% -10%, #4b2bb8 0%, transparent 60%), #0e0d1f }
-.term { width: 1200px; border-radius: 22px; overflow: hidden; box-shadow: 0 40px 100px rgba(0,0,0,.55);
-  border: 1px solid rgba(255,255,255,.14) }
-.bar { background: #24223a; padding: 16px 22px; display: flex; gap: 10px }
-.bar i { width: 16px; height: 16px; border-radius: 50%; background: #ff5f57 }
-.bar i:nth-child(2) { background: #febc2e }
-.bar i:nth-child(3) { background: #28c840 }
-.body { background: #14131f; padding: 48px 60px; font: 40px/1.5 "SF Mono", Menlo, monospace; color: #7ee2a8;
-  height: 330px }
-.ln { display: block; white-space: nowrap }
-.cmd { display: inline-block; overflow: hidden; white-space: nowrap; width: 0; vertical-align: bottom;
-  color: #e6e4f5 }
-.c1 { animation: t1 1.6s steps(39) .5s forwards } .c2 { animation: t2 1.2s steps(24) 2.6s forwards }
-.c3 { animation: t3 .8s steps(11) 4.4s forwards }
-.cur { display: inline-block; width: 20px; height: 40px; background: #b9a8ff; vertical-align: bottom;
-  animation: blink .8s steps(1) infinite }
-@keyframes t1 { to { width: 39ch } } @keyframes t2 { to { width: 24ch } } @keyframes t3 { to { width: 11ch } }
-@keyframes blink { 50% { opacity: 0 } }
-.ttl { margin-left: 14px; font-size: 24px; font-weight: 650; color: #cfcbe8; line-height: 16px }
-.browser { position: absolute; right: 90px; bottom: 70px; width: 780px; height: 470px; border-radius: 22px; background: #fff;
-  box-shadow: 0 40px 100px rgba(0,0,0,.6); overflow: hidden; color: #2a2150; transform: translateX(120%);
-  animation: slide 1s 6.2s cubic-bezier(.2,1,.3,1) forwards }
-.browser .top { background: #e9e6fb; padding: 18px 24px; font-size: 26px; color: #5b5380 }
-.browser .top span { background: #fff; border-radius: 22px; padding: 8px 22px; display: inline-block }
-.browser h2 { font-size: 66px; margin: 80px 0 0 60px; letter-spacing: -.02em }
-.browser p { font-size: 36px; margin: 22px 0 0 60px; color: #6a6296 }
-@keyframes slide { to { transform: none } }
-</style><div class="term"><div class="bar"><i></i><i></i><i></i><span class="ttl">Terminal</span></div>
-<div class="body"><span class="ln">$ <span class="cmd c1">curl -LsSf astral.sh/uv/install.sh | sh</span></span>
-<span class="ln">$ <span class="cmd c2">uv tool install jobwatch</span></span>
-<span class="ln">$ <span class="cmd c3">jobwatch ui</span><span class="cur"></span></span></div></div>
+.steps { position: absolute; left: 90px; right: 90px; top: 90px; display: flex; gap: 40px }
+.step { flex: 1; text-align: center; padding: 44px 20px; border-radius: 34px; background: rgba(255,255,255,.09);
+  border: 2px solid rgba(255,255,255,.16); opacity: 0; animation: pop .6s cubic-bezier(.2,1.4,.4,1) forwards }
+.step b { display: grid; place-items: center; width: 96px; height: 96px; margin: 0 auto 28px; border-radius: 50%;
+  font-size: 52px; background: linear-gradient(135deg, #7c5cff, #c55cff) }
+.step span { display: block; white-space: nowrap; font-size: 56px; font-weight: 750; line-height: 1.3 }
+.step span + span { font-size: 44px; font-weight: 600; color: #cfcbe8 }
+.browser { position: absolute; left: 460px; top: 520px; width: 1000px; height: 430px; border-radius: 22px;
+  background: #fff; box-shadow: 0 30px 70px rgba(0,0,0,.45); overflow: hidden; color: #2a2150; opacity: 0;
+  animation: pop .7s 11.4s cubic-bezier(.2,1,.3,1) forwards }
+.top { background: #e9e6fb; padding: 18px 24px; font-size: 28px; color: #5b5380 }
+.top span { background: #fff; border-radius: 22px; padding: 8px 22px; display: inline-block }
+h2 { font-size: 70px; margin-top: 84px; text-align: center; letter-spacing: -.02em }
+p { font-size: 36px; margin-top: 22px; text-align: center; color: #6a6296 }
+.dev { position: absolute; left: 0; right: 0; bottom: 40px; font-size: 32px; color: #b9b3dc }
+@keyframes pop { from { opacity: 0; transform: translateY(50px) scale(.9) } to { opacity: 1; transform: none } }
+</style><div class="steps">""" + "".join(
+    f'<div class="step" style="animation-delay:{at}s"><b>{n}</b><span>{what}</span><span>{with_}</span></div>'
+    for n, (what, with_, at) in enumerate(STEPS, 1)) + """</div>
 <div class="browser"><div class="top"><span>jobwatch.localhost:8765</span></div><h2>Welcome to jobwatch</h2>
-<p>It opens in your browser.</p></div>"""
+<p>It opens in your browser.</p></div><p class="dev">Developers: see the install guide.</p>"""
 
 
 # -- the videos --------------------------------------------------------------
@@ -598,15 +589,15 @@ VIDEOS: dict[str, Video] = {
          Scene(APPLY_SAY, ext_apply, start=lambda demo: demo.stack.url("jobs.ashbyhq.com",
                                                                        "/initech/5d1a/application"),
                side=True, name="apply"),
-         Scene("Your application shows up in Applications, with your next move first. "
-               "Applied some other way? Press I applied.", tracking, start="applied", name="tracking"),
+         Scene("Your application shows up in Applications, with your next move first.", tracking, start="applied",
+               name="tracking"),
          Scene("Interviews shows what's next, with your prep sheet.", interviews,
                start="interviews", name="interviews")],
         demo="more", extension=True, max_seconds=135,
-        problem_cues=("a dozen job boards", "keep a spreadsheet", "the same form"), problem_mood="🌟",
+        problem_cues=("a dozen job boards", "keep a spreadsheet", "the same form"), problem_hero="gears",
         closing=("jobwatch: find, apply, track, prepare", "Next: the tour, Getting started",
-                 "uv tool install jobwatch"),
-        closing_say="Install it with uv, then watch the tour."),
+                 "Download jobwatch.mcpb, press Install in Claude Desktop, say “open jobwatch”."),
+        closing_say="To get it, download one file and press Install in Claude Desktop. Then watch the tour."),
 }
 
 __all__ = ["APPLY_SAY", "INSTALL", "VIDEOS", "apply_bridge", "ext_apply", "ext_list", "list_url"]

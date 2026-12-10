@@ -112,7 +112,7 @@ class Video:
     extension: bool = False
     max_seconds: float = 120.0
     problem_cues: tuple[str, ...] = ()
-    problem_mood: str = ""  # a bright emoji, shown big while the voice sets the scene
+    problem_hero: str = ""  # a drawing for the first line (pictures.gears); else the first picture is there at once
     tagline: str = "Your job hunt shouldn't be a full-time job."  # on the turn card
     turn_say: str = ""  # what the voice says over it (default: "Meet jobwatch." and the tagline)
     closing: tuple[str, ...] = ("", "")

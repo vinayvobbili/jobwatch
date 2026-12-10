@@ -44,8 +44,8 @@ OUT = Path(__file__).resolve().parent.parent / "demo" / "out"
 PHONETIC = {r"\bjobwatch\b": "job watch", r"\bMCP\b": "M C P", r"\bAPI\b": "A P I", r"\bLinkedIn\b": "LinkedIn"}
 TITLE_SECONDS = 3.0
 PROBLEM_SECONDS = 7.0
-HIDE_TAGS = ("const s = document.createElement('style'); s.textContent = '.scorer { display: none !important }';"
-             " document.head.append(s);")
+HIDE_TAGS = ("const s = document.createElement('style'); s.textContent = '.scorer, .an-steps .step:last-child "
+             "{ display: none !important }'; document.head.append(s);")  # and the Queue's "press I applied" step
 
 
 def record_scene(demo, scene: Scene, clip: Path | None, shots: Path | None) -> None:
@@ -136,7 +136,7 @@ def assemble(video: Video, clips: list[Path], work: Path, music: Path | None, yo
     reel.title_card(cards.title_card(video.subtitle), seconds=TITLE_SECONDS)
     seconds = problem_seconds(video.problem_say, PROBLEM_SECONDS)
     delays = cue_times(video.problem_say, video.problem_cues)
-    reel.problem(cards.opener_scene(video.problem_art, delays, video.problem_mood), video.problem_say,
+    reel.problem(cards.opener_scene(video.problem_art, delays, video.problem_hero), video.problem_say,
                  seconds=seconds)
     reel.add_animated(cards.turn_card(video.tagline), video.turn, seconds=3.5, tail_pad=0.4)
     for scene, clip in zip(video.scenes, clips, strict=True):

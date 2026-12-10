@@ -10,6 +10,8 @@ import html
 import subprocess
 from pathlib import Path
 
+import cards
+
 APP_ADDRESS = "jobwatch.localhost:8765"
 FORM_ADDRESS = "careers.initech.example/jobs/platform-engineer/apply"
 WIDTH, HEIGHT, FPS = 1920, 1080, 25
@@ -23,10 +25,14 @@ def address_for(scene) -> str:
 
 def window_html(address: str) -> str:
     x, y, w, h = BOX
+    # on someone else's page the extension's icon sits in the toolbar, so the side panel is no surprise
+    tool = "" if address == APP_ADDRESS else (f'<img src="{cards.icon_uri()}" alt="" style="position:absolute;'
+                                              'left:1762px;top:23px;width:46px;height:46px;border-radius:12px">')
     return f"""<!doctype html><meta charset="utf-8"><style>
 * {{ margin: 0; box-sizing: border-box }}
 body {{ width: {WIDTH}px; height: {HEIGHT}px; overflow: hidden; position: relative;
-  font-family: -apple-system, sans-serif; background: radial-gradient(1500px 900px at 85% -10%, #4b2bb8 0%, transparent 60%), #0e0d1f }}
+  font-family: -apple-system, sans-serif;
+  background: radial-gradient(1500px 900px at 85% -10%, #4b2bb8 0%, transparent 60%), #0e0d1f }}
 .win {{ position: absolute; left: {x - 2}px; top: 12px; width: {w + 4}px; height: {y + h + 2 - 12}px;
   border-radius: 20px; background: #e9e6fb; box-shadow: 0 30px 80px rgba(0,0,0,.55) }}
 .dot {{ position: absolute; top: 37px; width: 18px; height: 18px; border-radius: 50% }}
@@ -34,7 +40,7 @@ body {{ width: {WIDTH}px; height: {HEIGHT}px; overflow: hidden; position: relati
   color: #2a2150; font-size: 28px; line-height: 48px; padding: 0 28px; white-space: nowrap }}
 </style><div class="win"></div>
 <i class="dot" style="left:108px;background:#ff5f57"></i><i class="dot" style="left:138px;background:#febc2e"></i>
-<i class="dot" style="left:168px;background:#28c840"></i><div class="bar">{html.escape(address)}</div>"""
+<i class="dot" style="left:168px;background:#28c840"></i><div class="bar">{html.escape(address)}</div>{tool}"""
 
 
 def still(playwright, page_html: str, out: Path, wait: float = 0.3) -> Path:

@@ -9,6 +9,8 @@ The opening shows at most three, each with a two-word label from the video's sto
 
 from __future__ import annotations
 
+import math
+
 INK, PAPER, VIOLET, PINK, AMBER, GREEN, BLUE, MIST = "#2a2150", "#f7f5ff", "#7c5cff", "#ff6b9d", "#ffb547", "#34d399", \
     "#4f8cff", "#d9d3ff"
 FONT = 'font-family="-apple-system, Helvetica, Arial, sans-serif"'
@@ -216,3 +218,67 @@ PICTURES = {fn.__name__: fn for fn in (spreadsheet, boards, form, tabs, laptop, 
 def art(key: str) -> str:
     """The SVG of picture `key` (a name in PICTURES)."""
     return PICTURES[key]()
+
+
+# -- "a lot of moving parts": four meshing gears, each carrying one part of a job hunt ---------------------------------
+
+MODULE = 14  # pitch radius = MODULE * teeth / 2, the same for all, so any two mesh
+GEARS = ((18, VIOLET), (14, PINK), (16, BLUE), (13, AMBER))  # teeth, colour
+TURNS = (-25, 35, -32)  # the direction (degrees) from each gear to the next
+SECONDS_PER_TOOTH = 0.45
+
+
+def gear_path(cx: float, cy: float, teeth: int, phase: float) -> str:
+    """A gear's outline: `teeth` teeth, the first centred at `phase` degrees."""
+    pitch = MODULE * teeth / 2
+    outer, inner, step = pitch + MODULE * 0.85, pitch - MODULE * 1.05, 360 / teeth
+    points = []
+    for k in range(teeth):
+        at = phase + k * step
+        for off, r in ((-0.34, inner), (-0.17, outer), (0.17, outer), (0.34, inner)):
+            a = math.radians(at + off * step)
+            points.append(f"{cx + r * math.cos(a):.1f},{cy + r * math.sin(a):.1f}")
+    return "M" + " L".join(points) + " Z"
+
+
+def gear_train() -> list[tuple[float, float, int, float, str]]:
+    """(cx, cy, teeth, phase, colour) of each gear: each touches the one before, its teeth in that one's gaps."""
+    teeth, colour = GEARS[0]
+    train = [(210.0, 260.0, teeth, 0.0, colour)]
+    for (teeth, colour), way in zip(GEARS[1:], TURNS, strict=True):
+        cx, cy, before, phase, _ = train[-1]
+        far = MODULE * (before + teeth) / 2
+        met = ((way - phase) / (360 / before)) % 1  # where the gear before has its teeth, seen along the contact line
+        train.append((cx + far * math.cos(math.radians(way)), cy + far * math.sin(math.radians(way)), teeth,
+                      way + 180 + (met - 0.5) * 360 / teeth, colour))
+    return train
+
+
+def _hub(kind: int) -> str:
+    """The little picture on a gear's hub: a job board, a spreadsheet, a form, a calendar."""
+    if kind == 0:
+        return paper(-34, -28, 68, 56, r=8) + bar(-24, -16, 40, VIOLET, 9) + bar(-24, -2, 48, h=7) + \
+            bar(-24, 12, 26, GREEN, 10)
+    if kind == 1:
+        return paper(-34, -28, 68, 56, r=6) + "".join(
+            f'<path d="M-34 {y} H34" stroke="{VIOLET}" stroke-width="3"/>' for y in (-9, 9)) + \
+            f'<path d="M-10 -28 V28 M14 -28 V28" stroke="{VIOLET}" stroke-width="3"/>'
+    if kind == 2:
+        return paper(-28, -34, 56, 68, r=8) + "".join(paper(-18, y, 36, 11, r=3) for y in (-22, -4, 14))
+    return paper(-32, -28, 64, 58, r=8) + f'<rect x="-32" y="-28" width="64" height="17" rx="7" fill="{PINK}"/>' + \
+        "".join(f'<circle cx="{x}" cy="{y}" r="5" fill="{VIOLET}"/>' for x in (-16, 0, 16) for y in (2, 17))
+
+
+def gears() -> str:
+    """Four meshing gears turning, each with one part of the hunt on its hub."""
+    wheels = []
+    for n, (cx, cy, teeth, phase, colour) in enumerate(gear_train()):
+        way = "normal" if n % 2 == 0 else "reverse"
+        wheels.append(
+            f'<g style="transform-origin: {cx:.1f}px {cy:.1f}px; animation: spin {teeth * SECONDS_PER_TOOTH:.2f}s '
+            f'linear infinite {way}"><path d="{gear_path(cx, cy, teeth, phase)}" fill="{colour}" stroke="#fff" '
+            f'stroke-opacity=".35" stroke-width="3"/></g>'
+            f'<g transform="translate({cx:.1f} {cy:.1f})"><circle r="{MODULE * teeth / 2 - 38:.0f}" fill="{INK}" '
+            f'fill-opacity=".85"/>{_hub(n)}</g>')
+    return ('<svg class="gears" viewBox="0 0 920 460" xmlns="http://www.w3.org/2000/svg" role="img">'
+            f'<style>@keyframes spin {{ to {{ transform: rotate(360deg); }} }}</style>{"".join(wheels)}</svg>')

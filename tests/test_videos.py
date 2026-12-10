@@ -72,15 +72,13 @@ def test_the_tour_is_about_two_minutes(stories):
     assert 90 <= estimated_length(stories, stories["stories"].VIDEOS["jobwatch-demo"]) <= 135
 
 
-def test_the_install_card_types_uv_first_and_each_whole_command(stories):
-    card = stories["stories"].INSTALL
-    typed = re.findall(r'<span class="cmd c(\d)">([^<]+)</span>', card)
-    assert [text for _, text in typed] == ["curl -LsSf astral.sh/uv/install.sh | sh", "uv tool install jobwatch",
-                                           "jobwatch ui"]
-    for n, text in typed:  # the reveal's width, in characters, must be the whole command (not "jobwatc")
-        assert f"@keyframes t{n} {{ to {{ width: {len(text)}ch }} }}" in card
-        assert re.search(rf"\.c{n} \{{ animation: t{n} [\d.]+s steps\({len(text)}\)", card)
-    assert "pipx" not in card
+def test_installing_needs_no_terminal_in_any_video(stories):
+    for name, video in all_videos(stories).items():
+        said = " ".join([video.problem_say, video.closing_say, *video.closing, *(s.say for s in video.scenes)])
+        cards_shown = " ".join(s.html for s in video.scenes if isinstance(s.html, str))
+        for word in ("Terminal", "uv tool", "uv", "I applied"):
+            assert not re.search(rf"\b{word}\b", said + cards_shown), (name, word)
+    assert "jobwatch.mcpb" in stories["stories"].INSTALL
 
 
 def test_the_scenes_with_the_side_panel_load_the_extension(stories):
@@ -154,32 +152,41 @@ def test_the_cards_hold_the_title_and_the_opening(stories):
     cards = stories["cards"]
     title = cards.title_card("Getting started")
     assert "Getting started" in title and "job" in title and "background-clip: text" in title
-    opening = cards.opener_scene([("form", "Same form"), ("boards", "Boards")], [4.0, 6.0], "🌟")
+    opening = cards.opener_scene([("form", "Same form"), ("boards", "Boards")], [4.0, 6.0], "gears")
     assert opening.count('class="pic"') == 2 and "animation-delay:4.00s" in opening and "Same form" in opening
+    assert 'class="gears"' in opening and 'class="corner"' in opening
+
+
+def test_a_title_breaks_at_a_sentence_or_a_comma_and_only_when_it_must(stories):
+    fit = stories["cards"].fit_lines
+    assert fit("Your job hunt shouldn't be a full-time job.", 46) == ["Your job hunt shouldn't be a full-time job."]
+    assert fit("No evidence? I won't guess.", 20) == ["No evidence?", "I won't guess."]
+    assert fit("Customer security questionnaires, answered from your own evidence.", 40) == [
+        "Customer security questionnaires,", "answered from your own evidence."]
+    assert fit("Your job hunt shouldn't be a full-time job", 25) == ["Your job hunt shouldn't", "be a full-time job"]
 
 
 def test_every_video_opens_warm_with_context_then_pictures_not_pills(stories):
-    """The narration's first words are context, never a question or a grind; the card shows their feeling as one
-    bright emoji (each video has its own), then one drawn picture per part of the problem with a label of at most two
-    words; the voice carries the rest."""
+    """The narration's first words are context, never a question or a grind; the card has Pip small in a corner and
+    one drawn picture per part of the problem with a label of at most two words; the voice carries the rest."""
     cards, common = stories["cards"], stories["common"]
-    moods = []
     for name, video in all_videos(stories).items():
         assert video.problem_cues and len(video.problem_cues) == len(video.problem_art) <= 3, name
         assert video.problem_intro and not video.problem_intro.endswith("?"), name
         assert "grind" not in video.problem_say.lower(), name
-        assert video.problem_mood, name
-        moods.append(video.problem_mood)
         for key, label in video.problem_art:
             assert key in stories["pictures"].PICTURES and len(label.split()) <= 2, (name, label)
         times = common.cue_times(video.problem_say, video.problem_cues)
         assert times == sorted(times) and len(set(times)) == len(times) and times[0] > 0, name
         assert times[-1] < common.problem_seconds(video.problem_say) - 1.0, name
-        page = cards.opener_scene(video.problem_art, times, video.problem_mood)
-        assert html.escape(video.problem_mood) in page and 'class="mood"' in page, name
+        page = cards.opener_scene(video.problem_art, times, video.problem_hero)
         assert html.escape(video.problem_intro) not in page, name
-        assert [float(d) for d in re.findall(r"animation-delay:([\d.]+)s", page)] == [round(t, 2) for t in times]
-    assert len(set(moods)) == len(moods)
+        shown = cards.opening_delays(times, video.problem_hero)
+        assert [float(d) for d in re.findall(r"animation-delay:([\d.]+)s", page)] == [round(t, 2) for t in shown]
+        for text, most in ((video.subtitle, cards.SUBTITLE_MOST), (video.tagline, cards.TAGLINE_MOST),
+                           (video.closing[0], cards.CLOSING_MOST)):
+            assert all(len(line) <= most for line in cards.fit_lines(text, most)), (name, text)
+        assert len(cards.fit_lines(video.tagline, cards.TAGLINE_MOST)) == 1 or video.turn_say, name
 
 
 def test_every_video_ends_on_what_to_do_now_and_which_video_is_next(stories):

@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import html
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -27,6 +28,7 @@ body { width: 1920px; height: 1080px; overflow: hidden; color: #f4f3ff; position
 .pip .mascot { filter: drop-shadow(0 24px 40px rgb(0 0 0 / .45)); }
 @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: scale(.6) rotate(-6deg); } to { opacity: 1; transform: none; } }
+.ln { display: block; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; animation-delay: 0s !important; } }
 """
 
@@ -50,31 +52,64 @@ def _page(css: str, body: str, drawing: str = "") -> str:
     return f'{head}<body class="dark">{body}</body></html>'
 
 
+def _balanced(left_right: list[tuple[str, str]]) -> tuple[str, str]:
+    return min(left_right, key=lambda pair: max(len(pair[0]), len(pair[1])))
+
+
+def fit_lines(text: str, most: int) -> list[str]:
+    """Where a title, subtitle or bubble breaks: nowhere if it fits in `most` letters; else each sentence gets its own
+    line, and a sentence too long for one breaks after a comma or colon, or, with neither, between two words leaving
+    at least three on each side. Never inside a word."""
+    text = text.strip()
+    if len(text) <= most:
+        return [text]
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    if len(sentences) > 1:
+        return [line for sentence in sentences for line in fit_lines(sentence, most)]
+    cuts = [(text[:m.start()], text[m.end():]) for m in re.finditer(r"(?<=[,:;])\s+", text)]
+    if not cuts:
+        words = text.split()
+        edge = 3 if len(words) >= 6 else 1
+        cuts = [(" ".join(words[:i]), " ".join(words[i:])) for i in range(edge, len(words) - edge + 1)]
+    if not cuts:
+        return [text]
+    return [line for part in _balanced(cuts) for line in fit_lines(part, most)]
+
+
+def lines(text: str, most: int, accent: bool = False) -> str:
+    """`text` as unbreakable lines (fit_lines), so the browser never picks a break of its own."""
+    shown = [html.escape(line) for line in fit_lines(text, most)]
+    return "".join(f'<span class="ln">{THEME.accent(line) if accent else line}</span>' for line in shown)
+
+
+# how many letters a line holds on each card, for its type size and width
+SUBTITLE_MOST, TAGLINE_MOST, CLOSING_MOST, HOW_MOST, BRIDGE_MOST = 62, 46, 38, 68, 24
+
+
 def title_card(subtitle: str) -> str:
     """The opening card, shown silent for about 3 s."""
     css = """
     .card { position: absolute; inset: 0 0 100px; display: flex; flex-direction: column; align-items: center;
       justify-content: center; text-align: center; }
     h1 { font-size: 128px; letter-spacing: -.03em; margin-top: 20px; line-height: 1; }
-    p { font-size: 44px; margin-top: 30px; color: #cfcbe8; line-height: 1.35; max-width: 1400px; }
+    p { font-size: 44px; margin-top: 30px; color: #cfcbe8; line-height: 1.35; }
     """
     drawing, mascot = pip("waving", 340)
     body = (f'<div class="card">{mascot}<h1>job{THEME.accent("watch")}</h1>'
-            f"<p>{html.escape(subtitle)}</p></div>")
+            f"<p>{lines(subtitle, SUBTITLE_MOST)}</p></div>")
     return _page(css, body, drawing)
 
 
 def turn_card(tagline: str) -> str:
     """The turn from the opening to the product: Pip, the product by name, then its tagline."""
     css = """
-    body { display: flex; align-items: center; justify-content: center; gap: 80px; }
+    body { display: flex; align-items: center; justify-content: center; gap: 70px; }
     h1 { font-size: 112px; letter-spacing: -.03em; line-height: 1.05; animation: rise .7s .1s both; }
-    p { font-size: 52px; margin-top: 30px; color: #cfcbe8; max-width: 900px; line-height: 1.3;
-      animation: rise .7s .9s both; }
+    p { font-size: 52px; margin-top: 30px; color: #cfcbe8; line-height: 1.3; animation: rise .7s .9s both; }
     .pip { animation: pop .7s cubic-bezier(.2,1.4,.4,1) both; }
     """
-    drawing, mascot = pip("launching", 520)
-    body = f'{mascot}<div><h1>Meet job{THEME.accent("watch")}</h1><p>{html.escape(tagline)}</p></div>'
+    drawing, mascot = pip("launching", 440)
+    body = f'{mascot}<div><h1>Meet job{THEME.accent("watch")}</h1><p>{lines(tagline, TAGLINE_MOST)}</p></div>'
     return _page(css, body, drawing)
 
 
@@ -87,59 +122,61 @@ def bridge_card(text: str) -> str:
     .pip { animation: pop .7s cubic-bezier(.2,1.4,.4,1) both; }
     """
     drawing, mascot = pip("eager", 380)
-    return _page(css, f"{mascot}<p>{THEME.accent(html.escape(text))}</p>", drawing)
+    return _page(css, f"{mascot}<p>{lines(text, BRIDGE_MOST, accent=True)}</p>", drawing)
 
 
-def opener_scene(pictures: list[tuple[str, str]], delays: list[float], mood: str = "") -> str:
-    """The warm opening: a bright emoji and a smiling Pip while the voice sets the scene, then, as the narration
-    reaches each part, one drawn picture drops in with a label of at most two words.
+def opening_delays(delays: list[float], hero: str = "") -> list[float]:
+    """When each picture drops in: at its words; with nothing else on screen meanwhile, the first at once."""
+    return list(delays) if hero else [0.4, *delays[1:]]
+
+
+def opener_scene(pictures: list[tuple[str, str]], delays: list[float], hero: str = "") -> str:
+    """The warm opening: the problem in the middle, drawn as the voice says it, and a small Pip in a corner.
 
     `pictures` are (name in pictures.PICTURES, label); `delays` are when each drops in (seconds, in step with the
-    narration). Animated with CSS only (slidecast steps the animations frame by frame); the last frame holds for as
-    long as the narration runs. Emoji and Pip tuck into the top-left corner as the first picture arrives."""
+    narration). `hero` ("gears": the moving parts) is drawn big for the first line and leaves as the first picture
+    arrives; without one the first picture is there from the start. Animated with CSS only (slidecast steps the
+    animations frame by frame); the last frame holds for as long as the narration runs."""
     import pictures as art
 
+    delays = opening_delays(delays, hero)
     cells = "".join(
         f'<figure class="pic" style="animation-delay:{delays[i]:.2f}s">{art.art(key)}'
         f'<figcaption>{html.escape(label)}</figcaption></figure>' for i, (key, label) in enumerate(pictures))
-    tuck = max(1.5, delays[0] - 0.9)
     width = {1: 820, 2: 700, 3: 560}[len(pictures)]
+    big = f'<div class="hero">{getattr(art, hero)()}</div>' if hero else ""
     css = f"""
-    .hero {{ position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 70px;
-      animation: tuck .9s {tuck:.2f}s cubic-bezier(.5,0,.2,1) forwards; }}
-    .mood {{ font-size: 320px; line-height: 1; filter: drop-shadow(0 18px 30px rgba(0,0,0,.4)); opacity: 0;
-      animation: pop .7s .2s cubic-bezier(.2,1.4,.4,1) forwards, sway 3.2s 1s ease-in-out infinite; }}
-    .hero .pip {{ animation: pop .7s .5s cubic-bezier(.2,1.4,.4,1) both; }}
-    @keyframes sway {{ 0%, 100% {{ transform: rotate(-4deg); }} 50% {{ transform: rotate(4deg) translateY(-6px); }} }}
-    @keyframes tuck {{ to {{ transform: translate(-690px, -400px) scale(.36); }} }}
+    .corner {{ position: absolute; left: 50px; top: 40px; animation: pop .7s .2s cubic-bezier(.2,1.4,.4,1) both; }}
+    .hero {{ position: absolute; inset: 120px 0 40px; display: flex; align-items: center; justify-content: center;
+      animation: leave .6s {max(1.0, delays[0] - 0.6):.2f}s forwards; }}
+    .hero svg {{ width: 1500px; height: auto; filter: drop-shadow(0 24px 40px rgba(0,0,0,.4)); }}
+    @keyframes leave {{ to {{ opacity: 0; transform: scale(.7); }} }}
     .row {{ position: absolute; left: 60px; right: 60px; top: 230px; bottom: 40px; display: flex;
       justify-content: center; align-items: center; gap: 40px; }}
     .pic {{ width: {width}px; opacity: 0; text-align: center; animation: rise .8s cubic-bezier(.2,.9,.3,1.1) forwards; }}
     .pic svg {{ width: 100%; height: auto; display: block; filter: drop-shadow(0 20px 36px rgba(0,0,0,.4)); }}
     figcaption {{ display: inline-block; margin-top: 6px; font-size: 56px; font-weight: 750; padding: 8px 40px;
-      border-radius: 40px; background: linear-gradient(135deg, #7c5cff, #c55cff); }}
+      border-radius: 40px; background: linear-gradient(135deg, #7c5cff, #c55cff); white-space: nowrap; }}
     """
-    drawing, mascot = pip("waving", 380)
-    head = f'<div class="hero"><div class="mood" role="img">{html.escape(mood)}</div>{mascot}</div>'
-    return _page(css, f'{head}<div class="row">{cells}</div>', drawing)
+    drawing, mascot = pip("waving", 150)
+    return _page(css, f'<div class="corner">{mascot}</div>{big}<div class="row">{cells}</div>', drawing)
 
 
 def closing_card(now: str, upnext: str, extra: str = "") -> str:
     """The last card: what to do now, and which video comes next (or the one line that says where to get jobwatch).
-    Pip cheers; `extra` is an optional line of code under the headline (the install command)."""
+    Pip cheers; `extra` is an optional smaller line under the headline (how to install it)."""
     css = """
-    body { display: flex; align-items: center; justify-content: center; gap: 90px; }
-    .words { max-width: 1050px; }
-    h1 { font-size: 78px; line-height: 1.12; letter-spacing: -.02em; animation: rise .7s .3s both; }
-    code { display: inline-block; margin-top: 30px; font: 600 44px "SF Mono", Menlo, monospace; color: #7ee2a8;
-      background: rgba(255,255,255,.08); padding: 14px 28px; border-radius: 16px; animation: rise .7s 1s both; }
+    body { display: flex; align-items: center; justify-content: center; gap: 60px; }
+    h1 { font-size: 72px; line-height: 1.16; letter-spacing: -.02em; animation: rise .7s .3s both; }
+    .how { margin-top: 34px; font-size: 40px; line-height: 1.45; color: #7ee2a8; animation: rise .7s 1s both; }
     .next { display: inline-block; margin-top: 44px; font-size: 56px; font-weight: 750; padding: 16px 44px;
-      border-radius: 50px; background: linear-gradient(135deg, #7c5cff, #c55cff); animation: rise .7s 1.5s both; }
+      white-space: nowrap; border-radius: 50px; background: linear-gradient(135deg, #7c5cff, #c55cff);
+      animation: rise .7s 1.5s both; }
     .pip { animation: pop .7s cubic-bezier(.2,1.4,.4,1) both; }
     """
-    drawing, mascot = pip("cheering", 460)
-    more = f"<br><code>{html.escape(extra)}</code>" if extra else ""
-    body = (f'{mascot}<div class="words"><h1>{THEME.accent(html.escape(now))}</h1>{more}<br>'
+    drawing, mascot = pip("cheering", 340)
+    more = f'<p class="how">{lines(extra, HOW_MOST)}</p>' if extra else ""
+    body = (f'{mascot}<div class="words"><h1>{lines(now, CLOSING_MOST, accent=True)}</h1>{more}'
             f'<span class="next">{html.escape(upnext)}</span></div>')
     return _page(css, body, drawing)
 
@@ -159,10 +196,16 @@ WINDOW = """
 """
 
 
+def icon_uri() -> str:
+    """The extension's toolbar icon, to put in a page."""
+    return "data:image/png;base64," + base64.b64encode(ICON.read_bytes()).decode()
+
+
 def jobboard_card() -> str:
     """A company's own job board opening in a new browser tab: an invented company and a neutral page of our own
     style (no real board's layout or brand), with the Apply button the application starts from."""
-    css = WINDOW + """
+    css = WINDOW + f"""
+    .jwi {{ width: 52px; height: 52px; border-radius: 14px; background: url({icon_uri()}) center/cover; }}""" + """
     .win { animation: grow .9s .2s cubic-bezier(.2,1,.3,1) both; transform-origin: 14% 96%; }
     @keyframes grow { from { opacity: 0; transform: scale(.25); } to { opacity: 1; transform: none; } }
     h2 { font-size: 40px; color: #7c5cff; letter-spacing: -.01em; }
@@ -173,7 +216,8 @@ def jobboard_card() -> str:
       border-radius: 18px; background: linear-gradient(135deg, #7c5cff, #c55cff); }
     """
     body = ('<div class="win"><div class="chrome"><div class="dots"><i></i><i></i><i></i></div>'
-            '<div class="url">careers.initech.example/jobs/platform-engineer</div></div>'
+            '<div class="url">careers.initech.example/jobs/platform-engineer</div>'
+            '<div class="tools"><div class="tool"></div><div class="tool"></div><div class="jwi"></div></div></div>'
             '<div class="page"><h2>Initech Careers</h2><h1>Platform Engineer</h1>'
             '<div class="meta"><span>Remote</span><span>Full time</span></div>'
             '<div class="bar" style="width:70%"></div><div class="bar" style="width:62%"></div>'
@@ -185,7 +229,7 @@ def jobboard_card() -> str:
 def toolbar_card() -> str:
     """Where the side panel comes from: the browser's toolbar with the jobwatch icon ringed, a click, and the panel
     sliding in from the right edge. The real panel (and its glowing Fill button) takes over in the next scene."""
-    icon = "data:image/png;base64," + base64.b64encode(ICON.read_bytes()).decode()
+    icon = icon_uri()
     css = WINDOW + """
     .jw { position: relative; width: 52px; height: 52px; border-radius: 14px; background: url(ICON) center/cover;
       animation: ring 1.2s 1.4s 2 ease-out; box-shadow: 0 0 0 0 rgba(124,92,255,0); }
@@ -230,7 +274,7 @@ def preview(out: Path, name: str = "jobwatch-demo") -> list[Path]:
     sys.path.insert(0, str(EXTENSION_TOOLS))
     delays = cue_times(video.problem_say, video.problem_cues)
     pages = {"title": title_card(video.subtitle),
-             "opener": opener_scene(video.problem_art, delays, video.problem_mood),
+             "opener": opener_scene(video.problem_art, delays, video.problem_hero),
              "turn": turn_card(video.tagline), "closing": closing_card(*video.closing)}
     done = []
     with sync_playwright() as p:
