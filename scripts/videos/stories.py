@@ -280,8 +280,8 @@ def referrals(rec, demo):
 def open_settings_ai(rec, demo):
     """From Today: ring the Settings tab, press it, then its AI & fit scores sub tab, so the page has a source."""
     ring(rec, tab(rec, "settings"), hold=0.9)
+    demo.hide_path(rec.page)  # before the click: the Settings header shows the path as soon as it is drawn
     rec.click(tab(rec, "settings"), after=0.8)
-    demo.hide_path(rec.page)
     ring(rec, rec.page.locator("#set-tab-ai"), hold=0.8)
     rec.click(rec.page.locator("#set-tab-ai"), after=0.8)
 

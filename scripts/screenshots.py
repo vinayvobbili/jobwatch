@@ -143,10 +143,15 @@ def ask_first_suggestion(page, open_with: str | None):
 
 
 def hide_folder(page, folder: Path):
-    """Show paths in the watchlist's folder as ~/..., not wherever it happens to live."""
-    page.evaluate("""p => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        while (w.nextNode()) if (w.currentNode.nodeValue.includes(p))
-          w.currentNode.nodeValue = w.currentNode.nodeValue.replaceAll(p, '~/'); }""", str(folder) + os.sep)
+    """Show paths in the watchlist's folder as ~/..., not wherever it happens to live; also in what the page draws
+    later, until it loads another document."""
+    page.evaluate("""p => { const hide = () => {
+          const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          while (w.nextNode()) if (w.currentNode.nodeValue.includes(p))
+            w.currentNode.nodeValue = w.currentNode.nodeValue.replaceAll(p, '~/'); };
+        hide();
+        new MutationObserver(hide).observe(document.body, {subtree: true, childList: true, characterData: true}); }""",
+                  str(folder) + os.sep)
 
 
 def screens(page, out: Path, name: str, most: int = 12):
