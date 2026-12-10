@@ -3,7 +3,9 @@
 **What it reads:** apart from passive mode below, only the tab where you click the jobwatch icon, and only after you press **Fill this application**
 in the side panel that opens. The side panel itself shows only what the extension read from that tab.
 It reads the form's questions, their answer options and the values already in the fields, the page's address, and the
-company and job title shown on the page.
+company and job title shown on the page. After that it also notices your own clicks and typing on that form, only to
+see which questions now hold an answer, so the panel can stop listing them as needing you; what you click or type is not
+kept or sent because of this.
 
 **LinkedIn and Indeed job lists:** only when you press **Read the jobs on this list** on a LinkedIn or Indeed list of jobs (a
 search, "Jobs based on your preferences", "Jobs for you"), it reads each job card on that list: the job's number on the
@@ -100,7 +102,7 @@ other button.
 
 **What it receives, and writes into the form:** from your own jobwatch, your applicant details (name, email, phone,
 address, links, work authorization, and the voluntary self-identification answers you have set there), your answers to
-earlier applications, and the job's resume file. It writes the sure ones, and the ones you choose, into the form you
+earlier applications, the job's resume file and, when you press **Attach as a PDF**, your cover letter as a PDF. It writes the sure ones, and the ones you choose, into the form you
 are looking at when you press Fill this application (or Fill, for an answer you add after), and
 nothing else, and only into fields you can see: never one the page hides (off the page, see-through, clipped, a dot, or
 in a hidden frame). The site's own scripts can read a field as soon as it is filled, as they can what you type, so a
@@ -134,7 +136,8 @@ model it asks, is set in jobwatch, not in the extension. The extension's authors
 
 **What it stores:**
 - **In Chrome, on this computer:** the server address and token you enter in the options page; the number of pages
-  and the passive-mode choice you set in the panel; the automatic-drafting choice; the essay answers drafted or typed in
+  and the passive-mode choice you set in the panel; the automatic-drafting, theme, text size and **Wait for my click**
+  choices; the essay answers drafted or typed in
   the panel (until the browser closes, so a rescan keeps them); and the job cards passive mode noted, until you import them.
 - **In the browser's session memory, until you close the tab or the browser:** the answers captured when you press
   Submit, and the copies of the resume and cover letter attached on the form, until the application is recorded; and

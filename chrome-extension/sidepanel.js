@@ -954,6 +954,15 @@
   function drawSummary() {
     const box = $('summary');
     if (!box || !state) return;
+    // sent: nothing is left to fill or press, whatever is drawn again later (the recorded card says what was kept)
+    if (state.sent) {
+      box.replaceChildren(h('div', { id: 'summary-line', class: 'sline', textContent: 'This form has been sent. Nothing left to do on it.' }));
+      $('waiting')?.remove();
+      $('suggest-ask')?.remove();
+      if ($('blanks')) $('blanks').hidden = true;
+      followFill();
+      return;
+    }
     const items = state.items;
     const filled = items.filter((it) => it.result && it.result.ok && !it.onPage).length;
     const toFill = items.filter(JW.willFill).length;
@@ -1680,6 +1689,11 @@
     if (msg && msg.type === 'suggestion' && sender.tab && sender.tab.id === tabId) suggestionChanged(`${sender.frameId}:${msg.id}`, msg.how);
     if (msg && msg.type === 'answered' && state && sender.tab && sender.tab.id === tabId) {
       for (const item of JW.answeredOnPage(state.items, sender.frameId, msg.fields)) redraw(item);
+    }
+    // the page confirmed the application: stop saying what to press, before jobwatch has finished recording it
+    if (msg && msg.type === 'sent' && state && msg.tabId === tabId) {
+      state.sent = true;
+      drawSummary();
     }
     if (msg && msg.type === 'toast' && (!tabId || msg.tabId === tabId)) {
       toast(msg.text, msg.ok);

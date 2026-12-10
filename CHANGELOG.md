@@ -9,6 +9,7 @@
   equity counts as before and the card asks once: **Public or private?** (with Undo).
 - Changed: **a follow-up that is due reads "Mark done"**, with an empty circle and a plain outline, so it reads as
   something to do rather than something done. The green tick shows once it is done.
+- Fixed (browser extension): **the side panel stops saying "press Submit" once the application has been sent**.
 - Changed: **Prepare and Apply look like a pair**: the same colour, shape, height and weight, wherever they appear. The
   next step is the filled one and the other is tinted. Prepare no longer carries the small (i); its tooltip is unchanged.
 - Changed (browser extension): **a suggested answer's tag on the form says "From you" or "Check"**: a green "✓ From

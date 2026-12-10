@@ -1071,6 +1071,7 @@ async function recordNow(tabId) {
   const pending = stored[pendingKey(tabId)];
   if (!pending || !pending.submitted || Date.now() - pending.at > PENDING_MAX_MS) return;
   await chrome.storage.session.remove(pendingKey(tabId));
+  chrome.runtime.sendMessage({ type: 'sent', tabId }).catch(() => {}); // no panel open
   const job = (stored[ctxKey(tabId)] || {}).job || {};
   const body = { url: pending.url, answers: pending.pairs, files: pending.files || [] };
   const company = pending.info.company || job.company;
