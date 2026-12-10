@@ -7,7 +7,7 @@ the suggestions demo form (demo/suggest.html). The rest run the demo stack (see 
 made-up details, the demo forms served under the boards' addresses, and Chromium with the extension loaded. It
 captures what a person sees and composes the images the store asks for:
 
-    screenshot-1-on-form.png   1280x800   sure answers and suggestions in the form, tagged to check; the slim panel
+    screenshot-1-on-form.png   1280x800   sure answers and tagged suggestions in the form; the slim panel
     screenshot-2-why.png       1280x800   a tag's why on hover: the pay figure against the posted range and the target
     screenshot-3-check.png     1280x800   Looks right / Undo on the form, the reasons under the panel's Details
     screenshot-4-pairing.png   1280x800   the options page, where the extension is paired
@@ -223,7 +223,7 @@ def suggestion_shots(pw, tmp: Path, out_dir: Path, headless: bool) -> tuple[list
         top = shot(panel, "panel-top.png")
         written.append(compose(
             win.context, "Answers go right into the application",
-            "Sure answers are filled. Suggestions go in too, each tagged on the form for you to check.",
+            "Sure answers are filled. Suggestions go in too, each tagged “From you” or “Check”.",
             [shot(form, "form-1.png"), top], out_dir / "screenshot-1-on-form.png"))
 
         # 2. the pay figure's reason, on hover over its tag
