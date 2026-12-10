@@ -479,6 +479,7 @@ const TAB_INFO = {
       "Open a card for the time, the whole note, what you sent, the people you know there and the posting.",
       "Open a prep sheet for the interview from the Start here chip on its card.",
       "Spot an interview that has no time yet: it says it is not scheduled.",
+      "See who you are still waiting on: screening and interviewing applications with no meeting are listed last.",
     ],
     tips: [
       "Write the time in a job's next step (for example, Interview with Sam Tue 3/10 2:00 PM) and it shows up here by itself.",

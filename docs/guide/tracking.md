@@ -545,7 +545,8 @@ The **Interviews** tab in `jobwatch ui` lists the interviews and calls coming up
 how many), then the next two weeks, soonest first. It reads them from next steps the same way the calendar feed
 does, so `Interview with Sam Tue 3/10 2:00 PM ET` is on it. A next step that names a meeting with no time it can
 read ("onsite loop, recruiter to schedule") is listed as not scheduled yet while its follow-up day is ahead, once
-the application is past applied. Clicking a card opens everything about that application: the interview's time,
+the application is past applied. Under these, **Waiting to hear back** lists every other application in screening or
+interviewing, with its next step and follow-up date. Clicking a card opens everything about that application: the interview's time,
 the whole note, what you sent, the people you know there, the posting, and your prep sheets.
 
 A card's badge says the kind of round: the next step's, else that of the round booked for the day. Its pay is the

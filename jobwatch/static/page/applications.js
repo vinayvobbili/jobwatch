@@ -468,6 +468,8 @@ function drawInterviews(d) {
       h("button", { class: "btn primary", type: "button", onclick: () => go("applied") }, icon("briefcase", 14), "Open Applications")),
     group("Today", today), group("Coming up", later),
     group("Not scheduled yet", unset, "muted"),
+    d.waiting?.length ? [section("Waiting to hear back", d.waiting.length, "muted"),
+      h("div", { class: "grid-cards" }, d.waiting.map(a => waitingCard(a, d.today, n++)))] : null,
     d.sheets_folder ? null : h("p", { class: "small muted", style: "margin-top:16px" },
       "jobwatch can build a prep sheet from a job's posting. To link sheets you write yourself too, see ",
       sheetsGuide(), "."));
@@ -496,6 +498,22 @@ function interviewCard(iv, d, i = 0) {
         h("div", { class: "iv-when" + (live ? " now" : "") }, h("b", {}, meetingTime(iv)), h("span", {}, iv.follow_only ? when : `${iv.label} · ${when}`))),
       h("div", { class: "next" }, h("span", { class: "what" }, iv.next_step)),
       sheetChip(iv, d.sheets_base)));
+  return card;
+}
+
+// An application in screening or interviewing with no meeting listed: nothing to turn up to, so no time, no round
+// badge and no accent edge.
+function waitingCard(a, today, i = 0) {
+  const card = h("div", { class: "card app waiting", tabindex: "0", role: "button", style: `--i:${Math.min(i, 12)}`,
+    title: "Open everything about it", onclick: () => openDetails(a.key),
+    onkeydown: e => { if (e.key === "Enter") openDetails(a.key); } },
+    monogram(a.company, true),
+    h("div", {},
+      h("div", { class: "title" }, a.title),
+      h("div", { class: "meta" }, h("b", {}, a.company), h("span", { class: "sep" }, "·"), STAGE_NAMES[a.status] || a.status),
+      a.next_step ? h("div", { class: "next" }, h("span", { class: "what" }, a.next_step)) : null,
+      a.follow_up ? h("div", { class: "follow" }, icon("calendar", 13),
+        `Follow up ${fmtDay(a.follow_up, today)} · ${relDay(a.follow_up, today)}`) : null));
   return card;
 }
 
