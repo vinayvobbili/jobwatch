@@ -601,9 +601,7 @@ VIDEOS: dict[str, Video] = {
          Scene("Your application shows up in Applications, with your next move first. "
                "Applied some other way? Press I applied.", tracking, start="applied", name="tracking"),
          Scene("Interviews shows what's next, with your prep sheet.", interviews,
-               start="interviews", name="interviews"),
-         Scene("And Comps, short for compensation, puts the pay of your real options side by side.", comps,
-               start="comps", name="comps")],
+               start="interviews", name="interviews")],
         demo="more", extension=True, max_seconds=135,
         problem_cues=("a dozen job boards", "keep a spreadsheet", "the same form"), problem_mood="🌟",
         closing=("jobwatch: find, apply, track, prepare", "Next: the tour, Getting started",
