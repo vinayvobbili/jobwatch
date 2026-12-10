@@ -4,9 +4,13 @@
 
 - Changed: **Prepare and Apply look like a pair**: the same colour, shape, height and weight, wherever they appear. The
   next step is the filled one and the other is tinted. Prepare no longer carries the small (i); its tooltip is unchanged.
-- Changed (browser extension): **a suggested answer's tag on the form is just "Check"**, green when a line of your
-  resume, stories, earlier answers or details backs it, orange (with a dashed outline) when nothing quoted does, such
-  as an essay or the pay figure. Hover it for why, Looks right and Undo. The side panel uses the same colours.
+- Changed (browser extension): **a suggested answer's tag on the form says "From you" or "Check"**: a green "✓ From
+  you" when a line of your resume, stories, earlier answers or details backs it, an orange "! Check" (with a dashed
+  outline) when nothing quoted does, such as an essay or the pay figure. Hover it for why, Looks right and Undo. The
+  side panel uses the same words and colours.
+- New (browser extension): **a green tag links back to what it quotes**. Its popover has "Your resume", "Your story",
+  "Your earlier answer" or "Your details", which opens that item on your jobwatch page with the quoted words marked.
+  The employer's page gets no new words, ids or addresses. Update both jobwatch and the extension.
 - Changed: **"I applied" is off the job cards.** The browser extension records an application when you press Submit.
   If you applied without it, open the job and press "Mark it as applied" (with an optional note, and Undo).
 - Changed: **a queued job reads Prepare, then Apply**, and the filled button is the next step: Prepare until the

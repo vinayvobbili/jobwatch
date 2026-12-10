@@ -552,6 +552,39 @@ async function openStory(r) {
   } catch (e) { fill(body, why, h("p", { class: "error" }, e.message)); }
 }
 
+// "#cite/<kind>/<id>/<quote>/<question>", opened by the extension from a "From you" tag on a form: that story, resume
+// or earlier answer in a reading dialog, the quoted words marked. The hash is dropped, so a reload doesn't reopen it.
+async function openCite(hash) {
+  if (!hash.startsWith("#cite/")) return;
+  const [kind, id, quote, at] = hash.split("/").slice(1).map(decodeURIComponent);
+  history.replaceState(null, "", location.pathname + location.search);
+  const shade = h("div", { class: "overlay story-shade", style: "display:flex", onclick: e => { if (e.target === shade) close(); } });
+  const box = h("div", { class: "dialog story-dialog", role: "dialog", "aria-modal": "true", "aria-label": "What the answer cites", tabindex: "-1" });
+  const close = () => { shade.remove(); document.removeEventListener("keydown", keys, true); };
+  const keys = e => { if (e.key === "Escape") { e.stopImmediatePropagation(); close(); } else if (e.key === "Tab") trapTab(box, e); };
+  document.addEventListener("keydown", keys, true);
+  const title = h("h2", {}, "What the answer cites");
+  const body = h("div", { class: "sd-body" }, h("p", { class: "muted" }, busyNote("Loading…")));
+  box.append(h("div", { class: "sd-head" }, icon("award", 18), title, closeButton(close)), body);
+  shade.append(box);
+  document.body.append(shade);
+  box.focus();
+  // the quote's words, whatever punctuation or line breaks sit between them in the source
+  const words = (quote || "").match(/[\p{L}\p{N}_]+/gu);
+  const find = words && new RegExp(words.join("[^\\p{L}\\p{N}_]+"), "iu");
+  const marked = text => {
+    const m = find && find.exec(text);
+    return m ? [text.slice(0, m.index), h("mark", {}, m[0]), text.slice(m.index + m[0].length)] : text;
+  };
+  try {
+    const got = await api("/api/cite?" + new URLSearchParams({ kind, id: id || "", at: at || "" }));
+    title.textContent = got.title;
+    fill(body, got.parts.map(([head, text]) => h("div", { class: "sd-part" }, h("h3", {}, head),
+      h("div", { style: "white-space:pre-wrap" }, marked(text)))));
+    body.querySelector("mark")?.scrollIntoView({ block: "center" });
+  } catch (e) { fill(body, h("p", { class: "error" }, e.message)); }
+}
+
 // What a score's scorer read about you (fit.context, scoring.context when it was made): a score made before the
 // setting read the resume alone.
 function contextRead(fit) {

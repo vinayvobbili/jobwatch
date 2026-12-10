@@ -34,7 +34,8 @@ MARK = """async ([tab, answers]) => {
       // an essay quotes no fact
       const draft = { source: 'draft', fact: f.kind === 'textarea' ? '' : 'ran the on-call rotation' };
       return { id: f.id, kind: f.kind, value: a[f.question],
-        suggest: { fact: draft.fact, tone: JW.markTone(draft), essay: f.kind === 'textarea' } };
+        suggest: { fact: draft.fact, tone: JW.markTone(draft), essay: f.kind === 'textarea',
+          cites: draft.fact ? [{ kind: 'resume' }, { kind: 'story', id: 'on-call' }] : [] } };
     }));
   } });
   return res.result;

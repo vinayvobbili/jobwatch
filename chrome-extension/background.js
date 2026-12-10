@@ -140,6 +140,7 @@ async function handle(msg, tabId, sender) {
     case 'fill': return fill(tabId, msg.items);
     case 'draft': return draft(tabId, msg.question, msg.words, msg.others, msg.facts);
     case 'draftReply': return draftReply(tabId, msg.followup);
+    case 'openSource': return openSource(msg.cite); // a tag's "Your story" and the like (page.js)
     case 'fillReply': return fillReply(tabId, msg.text, msg.fingerprint, msg.replace);
     case 'posting': return posting(tabId);
     // a page read by itself (auto-reader.js) answers to the auto-reader; one jobwatch's Read posting button opened, as before
@@ -385,7 +386,7 @@ async function fetchResume(url, tabId, general) {
 
 async function draft(tabId, question, words, others, facts) {
   const r = await api('/ext/draft', { method: 'POST', body: { ...(await where(tabId)), question, words: words || 150, others: others || [], ...(facts || {}) } });
-  return { answer: r.answer, fact: r.fact || '', model: r.model, note: r.note || '', blocked: r.blocked || '', cues: r.cues || [] };
+  return { answer: r.answer, fact: r.fact || '', cites: r.cites || [], model: r.model, note: r.note || '', blocked: r.blocked || '', cues: r.cues || [] };
 }
 
 // --- the job on this page: ATS check and cover letter --------------------------------------------------
@@ -579,6 +580,15 @@ const LINKEDIN_MAX_MS = 30 * 60 * 1000; // a company page opened this soon after
 const AWAITING_KEY = 'awaitingCompanyTab';
 const AWAIT_MAX_MS = 2 * 60 * 1000; // how long after Apply is pressed a tab it opens is taken to be the company's
 const EASY = "This job applies on LinkedIn (Easy Apply), so there's no company page to read. Use Add the posting on Today to paste it.";
+
+/** What a tag cites, opened on the paired jobwatch's page. The address is built here, from its parts alone. */
+async function openSource(cite) {
+  const settings = await pairedSettings();
+  const hash = JW.citeHash(cite);
+  if (!hash) throw new Expected('There is nothing to open for this one.');
+  await chrome.tabs.create({ url: `${settings.serverUrl}/${hash}` });
+  return {};
+}
 
 async function pairedSettings() {
   const settings = await getSettings();

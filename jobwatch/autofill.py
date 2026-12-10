@@ -175,6 +175,29 @@ def _supported(text: str, facts: str, options: list[str], many: bool) -> tuple[s
     return "\n".join(chosen), "\n".join(f"{o}: {kept[o]}" if many else kept[o] for o in chosen)
 
 
+def _cites(fact: str, many: bool, job_key: str, resume: str, bank: list[stories.Story], past: list[dict]) -> list[dict]:
+    """Where each quoted line of a draft's `fact` (before pastfacts.named) is found, for the link back to it on the
+    form's tag: [{kind: 'resume'|'story'|'answer', id, quote, at}], the resume first, then a story, then an earlier
+    answer (`id` its job, `at` its question). A line found nowhere gets none."""
+    out = []
+    for line in str(fact or "").split("\n"):
+        quote = line.split(": ", 1)[1] if many and ": " in line else line
+        q = f" {_plain(quote)} "
+        if not q.strip():
+            continue
+        if q in f" {_plain(resume)} ":
+            cite = {"kind": "resume", "id": job_key, "at": ""}
+        elif story := next((s for s in bank if q in f" {_plain(s.text())} "), None):
+            cite = {"kind": "story", "id": story.id, "at": ""}
+        elif said := next((f for f in past if f["key"] and q in f" {_plain(f['answer'])} "), None):
+            cite = {"kind": "answer", "id": said["key"], "at": said["question"]}
+        else:
+            continue
+        if not any(all(c[k] == cite[k] for k in cite) for c in out):
+            out.append({**cite, "quote": quote})
+    return out[:3]
+
+
 def token_path(cfg_state: Path) -> Path:
     return cfg_state.parent / TOKEN_FILE
 
@@ -567,9 +590,11 @@ def draft(cfg: Config, store: Store, url: str, question: str, words: int = WORDS
         answer, fact = _supported(text, "\n".join([resume or "", *bank, pastfacts.text(past)]), options, many)
         if stories.said(f"{answer}\n{fact}", loaded):
             return {"answer": "", "fact": "", "model": model, **told}
+        cites = _cites(fact, many, job.key if job else "", resume or "", loaded, past)
         # a fact found only in an earlier answer is named as that answer, so the person sees where it came from
         fact = pastfacts.named(fact, "\n".join([resume or "", *bank]), past, many)
-        return {"answer": no_placeholders(answer) if not options else answer, "fact": fact, "model": model, **told}
+        return {"answer": no_placeholders(answer) if not options else answer, "fact": fact, "model": model,
+                **({"cites": cites} if cites else {}), **told}
     # a sentence with "[repo link]" or "TODO" is cut; with nothing left, it is the person's to write
     answer = no_placeholders(pastfacts.unnamed(text.strip(), past, job.display_company if job else company))
     return {"answer": _without(answer, lambda s: stories.said(s, loaded)), "model": model, **told}

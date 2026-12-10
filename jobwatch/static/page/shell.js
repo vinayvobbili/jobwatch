@@ -546,6 +546,7 @@ for (const b of document.querySelectorAll("#tabs button")) {
 listenForEvents();
 const TABS = ["today", "queue", "applied", "interviews", "referrals", "company", "comps", "skills", "insights", "activity", "settings"];
 window.addEventListener("hashchange", () => {
+  openCite(location.hash);
   const to = pageOfHash(location.hash, TABS);
   if (!to || !settings) return;
   if (to.tab === "company" && to.sub && to.sub !== companyView.q) return openCompany(to.sub);
@@ -958,6 +959,7 @@ async function deployWait(stop, failed, done) {
   tab = start?.tab || "today";
   if (tab === "company" && start.sub) companyView.q = start.sub;
   render();
+  openCite(location.hash);
   watchNotices();
   checkDeploy();
 })();

@@ -179,6 +179,10 @@ With `/ext/ping`'s `draft-choices` feature, the extension (when drafting by itse
 line), `""` when nothing does. Self-identification, work authorization, sponsorship, pay and consent questions are
 never sent to a model.
 
+A `fact` found in your own material also comes with `"cites": [{"kind": "resume"|"story"|"answer", "id": "…",
+"quote": "…", "at": "…"}]` (at most three), which the tag turns into links to `/#cite/<kind>/<id>/<quote>/<at>` on
+your jobwatch page.
+
 Every draft also gets up to three answers from earlier applications whose questions read like this one (`pastfacts.py`):
 each cut short, with the employer it was written for taken out, marked as weaker than the resume and stories. Never
 one about pay, the right to work, sponsorship, self-identification, a consent or a background check, a "why us"

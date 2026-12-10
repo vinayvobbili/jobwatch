@@ -529,8 +529,10 @@ then the extension fills the rest from what `jobwatch ui` knows:
   posting and up to three of your earlier answers to related questions (never pay, work authorization,
   self-identification, consent or background ones). Earlier answers count for less than your resume and stories,
   another company's name in one never carries into the draft, and a choice or short fact that rests on one quotes it.
-  A draft goes into its empty field, marked on the form with a **Check** tag until you change it: green when a line of
-  your resume, stories or earlier answers backs it, orange when nothing quoted does (an essay, the pay figure). Hover
+  A draft goes into its empty field, marked on the form with a tag until you change it: a green **✓ From you** when a
+  line of your resume, stories or earlier answers backs it, an orange **! Check** when nothing quoted does (an essay,
+  the pay figure). A green one's popover also opens what it quotes (your resume, story, earlier answer or details)
+  on your jobwatch page. Hover
   the tag for the fact behind it, Looks right, Undo and, for an essay, Draft again. It never goes over what you typed
   or picked.
 - **The resume.** The one kept with that job's application, else the one in Settings.

@@ -3898,6 +3898,31 @@ class App:
                            "last story check.", HTTPStatus.NOT_FOUND)
         return {"story": found.to_dict()}
 
+    def get_cite(self, q) -> dict:
+        """What a "From you" tag on a form cites (autofill.draft's `cites`), to read: {title, parts: [[heading,
+        text]]}. `kind` 'story' (`id` the story's), 'resume' (`id` the job drafted for, or ''), 'answer' (`id` the
+        job it was given to, `at` the question)."""
+        kind, ident, at = ((q.get(k) or [""])[0] for k in ("kind", "id", "at"))
+        if kind == "story":
+            s = self.get_story({"id": [ident]})["story"]
+            parts = (("What you did", s.get("did")), ("The hard part", s.get("hard")),
+                     ("What came of it", s.get("result")))
+            return {"title": f"Your story: {s['title']}", "parts": [list(p) for p in parts if p[1]]}
+
+        def run(cfg, store):
+            if kind == "resume":
+                path = autofill.resume_for(cfg, store, store.find(ident)[0] if ident else None)
+                if path:
+                    return {"title": "Your resume", "parts": [[path.name, autofill.resume_text(path)]]}
+            if kind == "answer" and ident:
+                job, _ = store.find(ident)
+                for a in Package(store.packages, job.key).data()["answers"]:
+                    if " ".join(a["question"].split()) == at:
+                        return {"title": f"Your earlier answer to {job.display_company}",
+                                "parts": [[a["question"], a["answer"]]]}
+            raise ApiError("That source is no longer there.", HTTPStatus.NOT_FOUND)
+        return self._with_store(run)
+
     def post_story(self, body) -> dict:
         """Add a story you've checked (`story`: id, title, did, hard, result, optional skills and avoid) to your
         story file; returns it as saved, the file and how many stories it now has."""
@@ -4068,6 +4093,7 @@ ROUTES = {
     ("GET", "/api/storyfind"): App.get_storyfind,
     ("POST", "/api/stories/add"): App.post_story,
     ("GET", "/api/story"): App.get_story,
+    ("GET", "/api/cite"): App.get_cite,
     ("POST", "/api/tailor"): App.post_tailor,
     ("POST", "/api/tailor/wording"): App.post_tailor_wording,
     ("GET", "/api/ats"): App.get_ats,

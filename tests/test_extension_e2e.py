@@ -437,6 +437,10 @@ def test_suggestions_go_into_the_form_marked_once_turned_on(stack, ext, panels):
         seen = page.evaluate(MAIN_WORLD_LOOK)
         assert seen == {"open": False, "fact": False, "named": False}, seen
         assert any("ran the on-call rotation" in t["why"] for t in tag_info(ext, url))  # it is there, in page.js's world
+        with stack.context.expect_page() as opened:  # the green tag's source, opened by the background on jobwatch's page
+            assert press_tag(ext, url, "Your story ↗")
+        opened.value.wait_for_url("**/#cite/story/on-call/ran%20the%20on-call%20rotation/")
+        opened.value.close()
         asked =[d["question"] for d in stack.server.drafts]
         assert not [q for q in asked if "authorized" in q or "sponsorship" in q or q == "Gender"]
         # the person's own change takes the mark off; Undo on the page empties a field; Looks right keeps it

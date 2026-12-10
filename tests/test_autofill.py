@@ -251,6 +251,7 @@ def test_a_choice_is_proposed_only_when_a_quoted_fact_supports_it(app, monkeypat
     asked = {"url": FORM, "question": "Which have you run?", "options": ["Clusters", "Payroll"], "many": True}
     got = app.ext_draft(asked)
     assert (got["answer"], got["fact"]) == ("Clusters", "Clusters: Kubernetes")  # the made-up quote ticks nothing
+    assert [(c["kind"], c["quote"]) for c in got["cites"]] == [("resume", "Kubernetes")]  # what the tag links back to
     # self-identification, work authorization and the like never reach a model
     for question in ("What is your current age?", "Are you authorized to work here?", "Do you consent to this?"):
         assert app.ext_draft({**asked, "question": question})["answer"] == ""
@@ -301,6 +302,7 @@ def test_earlier_answers_support_a_draft_but_never_pay_legal_self_id_consent_bac
     # the fact it stands on is named as that earlier answer
     assert got["answer"] == "Six years"
     assert got["fact"] == 'Your earlier answer to "How many years have you run on-call rotations?": "Six years of on-call at [the employer]"'
+    assert (got["cites"][0]["kind"], got["cites"][0]["at"]) == ("answer", "How many years have you run on-call rotations?")
 
 
 def test_an_essay_draft_never_carries_another_employers_name(app, monkeypatch):
