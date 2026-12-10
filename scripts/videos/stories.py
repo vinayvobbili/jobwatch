@@ -563,21 +563,21 @@ INSTALL = """<!doctype html><meta charset="utf-8"><style>
   font-size: 52px; background: linear-gradient(135deg, #7c5cff, #c55cff) }
 .step span { display: block; white-space: nowrap; font-size: 56px; font-weight: 750; line-height: 1.3 }
 .step span + span { font-size: 44px; font-weight: 600; color: #cfcbe8 }
-.browser { position: absolute; left: 460px; top: 565px; width: 1000px; height: 380px; border-radius: 22px;
+.browser { position: absolute; left: 460px; top: 550px; width: 1000px; height: 345px; border-radius: 22px;
   background: #fff; box-shadow: 0 30px 70px rgba(0,0,0,.45); overflow: hidden; color: #2a2150; opacity: 0;
   animation: pop .7s 13s cubic-bezier(.2,1,.3,1) forwards }
 .top { background: #e9e6fb; padding: 18px 24px; font-size: 28px; color: #5b5380 }
 .top span { background: #fff; border-radius: 22px; padding: 8px 22px; display: inline-block }
 h2 { font-size: 70px; margin-top: 84px; text-align: center; letter-spacing: -.02em }
 p { font-size: 36px; margin-top: 22px; text-align: center; color: #6a6296 }
-.way { bottom: 40px; font-size: 40px; color: #7ee2a8; opacity: 0; animation: pop .6s 14.5s forwards }
+.way { bottom: 96px; font-size: 40px; color: #7ee2a8; opacity: 0; animation: pop .6s 14.5s forwards }
 @keyframes pop { from { opacity: 0; transform: translateY(50px) scale(.9) } to { opacity: 1; transform: none } }
-</style><div class="lead">Two ways to install<span>1. With Claude Desktop</span></div><div class="steps">""" + "".join(
+</style><div class="lead">Two ways to install<span>Option A: with Claude Desktop</span></div><div class="steps">""" + "".join(
     f'<div class="step" style="animation-delay:{at}s"><b>{n}</b><span>{what}</span><span>{with_}</span></div>'
     for n, (what, with_, at) in enumerate(STEPS, 1)) + """</div>
 <div class="browser"><div class="top"><span>jobwatch.localhost:8765</span></div><h2>Welcome to jobwatch</h2>
 <p>It opens in your browser.</p></div>
-<p class="way">2. In a terminal: install uv (with curl on Mac or Linux), then jobwatch.</p>"""
+<p class="way">Option B: in a terminal, install uv (with curl on Mac or Linux), then jobwatch.</p>"""
 
 
 # -- the videos --------------------------------------------------------------
