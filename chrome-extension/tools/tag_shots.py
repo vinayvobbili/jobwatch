@@ -1,6 +1,6 @@
-"""Screenshots of the "jobwatch suggested: check" tags on a demo form, to look at where they sit.
+"""Screenshots of the green and orange "Check" tags on a demo form, to look at where they sit.
 
-    python chrome-extension/tools/tag_shots.py --out DIR
+    python chrome-extension/tools/tag_shots.py --out DIR [--dark]
 
 Chromium with the extension in a throwaway profile (see harness.py) opens demo/suggest.html, and page.js marks a long
 essay, a one-line answer, a radio group, checkboxes and a select (added here: the demo form has none) as suggested, at
@@ -30,8 +30,12 @@ MARK = """async ([tab, answers]) => {
   await chrome.scripting.executeScript({ target: { tabId: tab }, files: ['logic.js', 'page.js'] });
   const [res] = await chrome.scripting.executeScript({ target: { tabId: tab }, args: [answers], func: async (a) => {
     const fields = (await JWPage.scan()).fields.filter((f) => f.question in a);
-    return JWPage.fill(fields.map((f) => ({ id: f.id, kind: f.kind, value: a[f.question],
-      suggest: { fact: 'ran the on-call rotation', essay: f.kind === 'textarea' } })));
+    return JWPage.fill(fields.map((f) => {
+      // an essay quotes no fact
+      const draft = { source: 'draft', fact: f.kind === 'textarea' ? '' : 'ran the on-call rotation' };
+      return { id: f.id, kind: f.kind, value: a[f.question],
+        suggest: { fact: draft.fact, tone: JW.markTone(draft), essay: f.kind === 'textarea' } };
+    }));
   } });
   return res.result;
 }"""
@@ -39,7 +43,12 @@ TAGS = ("async (tab) => (await chrome.scripting.executeScript("
         "{ target: { tabId: tab }, func: () => JWPage.tags() }))[0].result")
 
 
-def capture(out_dir: Path) -> list[Path]:
+# the demo form has no dark theme: an employer's dark page, to see the tags and outlines on one
+DARK = """:root{color-scheme:dark}body,.top,form,input,textarea,select,._yesno_ button,.drop-zone{
+  background:#12151c!important;color:#e6edf3!important;border-color:#3d4656!important}"""
+
+
+def capture(out_dir: Path, dark: bool = False) -> list[Path]:
     from playwright.sync_api import sync_playwright
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -48,8 +57,12 @@ def capture(out_dir: Path) -> list[Path]:
         url = stack.url("jobs.ashbyhq.com", "/initech/5d1a/application")
         form = stack.context.new_page()
         form.set_viewport_size({"width": WIDTHS[0], "height": 900})
+        if dark:
+            form.emulate_media(color_scheme="dark")
         form.goto(url)
         form.evaluate(ADD_SELECT)
+        if dark:
+            form.add_style_tag(content=DARK)
         ext = stack.extension_page()
         tab = harness.tab_id_for(ext, url)
         print(ext.evaluate(MARK, [tab, ANSWERS]))
@@ -64,7 +77,7 @@ def capture(out_dir: Path) -> list[Path]:
             form.set_viewport_size({"width": width, "height": 900})
             shoot(f"full-{width}")
             for tag in ext.evaluate(TAGS, tab):
-                print(width, {k: round(tag[k]) for k in ("left", "top", "right", "bottom")}, tag["compact"])
+                print(width, {k: round(tag[k]) for k in ("left", "top", "right", "bottom")}, tag["tone"])
         # the essay scrolled inside its box and the page scrolled, then a tag opened by the pointer
         form.locator("#why").evaluate("(e) => { e.scrollTop = e.scrollHeight; e.scrollIntoView({ block: 'center' }); }")
         shoot("scrolled-390")
@@ -72,13 +85,23 @@ def capture(out_dir: Path) -> list[Path]:
         near = min(ext.evaluate(TAGS, tab), key=lambda t: abs(t["top"] - why["y"]))
         form.mouse.move(near["right"] - 8, (near["top"] + near["bottom"]) / 2)
         shoot("hover-390")
+        # and a green one (it quotes its fact) at the wide size
+        form.mouse.move(2, 2)
+        form.set_viewport_size({"width": WIDTHS[0], "height": 900})
+        form.locator("#notice").evaluate("(e) => e.scrollIntoView({ block: 'center' })")
+        form.wait_for_timeout(300)
+        green = next(t for t in reversed(ext.evaluate(TAGS, tab)) if t["tone"] == "green")
+        form.mouse.move((green["left"] + green["right"]) / 2, (green["top"] + green["bottom"]) / 2)
+        shoot("hover-green")
     return written
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True)
-    for path in capture(parser.parse_args().out):
+    parser.add_argument("--dark", action="store_true", help="on a dark page")
+    args = parser.parse_args()
+    for path in capture(args.out, args.dark):
         print(path)
 
 

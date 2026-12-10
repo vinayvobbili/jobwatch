@@ -456,7 +456,7 @@ def story(d: Director) -> None:
 
     for label, says in (("Looks right", None), ("Undo", "on-call")):
         tag = pick(says)
-        # over the tag first: a compact one shows its buttons only on hover
+        # over the tag first: its buttons show only on hover
         x, y = d.point(form, {"x": tag["left"], "y": tag["top"], "width": tag["right"] - tag["left"],
                               "height": tag["bottom"] - tag["top"]}, 0.7)
         form.mouse.move(x, y)

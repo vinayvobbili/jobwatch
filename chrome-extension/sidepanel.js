@@ -570,15 +570,17 @@
   // marked there for the person to check.
   const TIERS = {
     ready: ['Ready to fill', 'Your sure answers: filled when you press Fill this application, or Fill for any added after.'],
-    drafted: ['Suggested: check them on the form', 'Drafted by jobwatch and put in the form, marked "jobwatch suggested: check". Change any on the page; its Undo empties the field.'],
+    drafted: ['Suggested: check them on the form', 'Drafted by jobwatch and put in the form, each marked Check: green where a line of yours backs it, orange where none does. Change any on the page; its Undo empties the field.'],
     check: ['Check these', 'Not filled unless you press Use or edit the answer.'],
     need: ['Need you', 'No answer in jobwatch. Type one and it is filled with the rest.'],
     left: ['Left as they are', 'The page has these already, or they stay empty. Nothing here is changed unless you press Use ours.'],
   };
 
+  const CHECK = { green: '✓ Check', amber: '! Check' }; // the words on the form's tags (page.js TONES)
+
   function resultLine(item) {
     if (!item.result || (!item.result.ok && JW.holdsValue(item))) return null;
-    const done = item.onPage ? 'In the form, marked "jobwatch suggested: check"' : item.seen ? 'In the form: you checked it' : 'Filled';
+    const done = item.onPage ? `In the form, marked "${CHECK[JW.markTone(item)]}"` : item.seen ? 'In the form: you checked it' : 'Filled';
     return h('div', { class: `meta ${item.result.ok ? 'good' : 'bad'}`, textContent: item.result.ok ? `${done}${item.result.picked ? `: ${item.result.picked}` : ''}` : item.result.error });
   }
 
@@ -657,7 +659,8 @@
       if (t !== 'left' && item.kind !== 'file') actions.push(h('button', { class: 'link skip', textContent: 'Skip', title: "Don't fill this one", onclick: () => { item.skipped = true; redraw(item); } }));
     }
     const m = item.matched;
-    return h('div', { class: `row t-${t}${item.skipped ? ' skipped' : ''}`, 'data-row': item.id, style: `animation-delay:${Math.min(i, 12) * 25}ms` },
+    const tone = item.onPage || t === 'drafted' ? ` tone-${JW.markTone(item)}` : '';
+    return h('div', { class: `row t-${t}${tone}${item.skipped ? ' skipped' : ''}`, 'data-row': item.id, style: `animation-delay:${Math.min(i, 12) * 25}ms` },
       h('div', { class: 'top' }, h('div', { class: 'q', textContent: (item.question || '(no label)') + (item.required ? ' *' : '') }), will),
       h('span', { class: `badge ${item.source}`, textContent: SOURCE[item.source] }),
       item.filled ? h('div', { class: 'meta', textContent: `On the page now${item.current ? `: ${item.current.slice(0, 60)}` : ''}` }) : null,
@@ -988,7 +991,7 @@
       run && run.end && !run.failure && run.unsupported ? h('div', { id: 'suggest-none', class: 'meta warnline',
         textContent: `${run.unsupported} with nothing in your resume, stories or past answers to support an answer: yours to give.` }) : null,
       marked.length ? h('div', { id: 'jump-suggested', class: 'jumps' }, h('span', { class: 'jl', textContent: 'Check:' }),
-        marked.map((it) => h('button', { class: 'jump', title: `Show on the form: ${short(it.question)}`, textContent: JW.chipLabel(it.question), onclick: () => reveal(it) }))) : null,
+        marked.map((it) => h('button', { class: `jump tone-${JW.markTone(it)}`, title: `Show on the form: ${short(it.question)}`, textContent: `${CHECK[JW.markTone(it)].split(' ')[0]} ${JW.chipLabel(it.question)}`, onclick: () => reveal(it) }))) : null,
       h('div', { class: 'hint', textContent: 'jobwatch never presses the page\'s buttons: you do.' }),
     ].filter(Boolean)); // replaceChildren would write a null as the text "null"
     // one primary button at a time: Put in form leads only when there is nothing to fill
@@ -1196,7 +1199,7 @@
   async function putWaiting(item) {
     if (!String(item.value || '').trim()) return toast('Nothing to put in: type or pick an answer first.', false);
     const r = await send({ type: 'fill', tabId, items: [{ id: item.id, kind: item.kind, value: item.value, source: 'held',
-      suggest: { why: item.key === 'salary' ? (item.payWhy || 'Your pay figure, put in when you pressed Put in form.') : 'From your jobwatch details, put in when you pressed Put in form.' } }] });
+      suggest: { tone: JW.markTone(item), why: item.key === 'salary' ? (item.payWhy || 'Your pay figure, put in when you pressed Put in form.') : 'From your jobwatch details, put in when you pressed Put in form.' } }] });
     const got = r.ok ? r.results[0] : { ok: false, error: r.error };
     item.result = got || null;
     if (got && got.ok) Object.assign(item, { waiting: false, onPage: true });
@@ -1240,7 +1243,7 @@
   async function place(item, replace) {
     const pay = item.source === 'pay'; // its page reason never names the floor (jobwatch/paysuggest.py)
     const r = await send({ type: 'fill', tabId, items: [{ id: item.id, kind: item.kind, value: item.value, source: pay ? 'pay' : 'draft',
-      suggest: pay ? { why: item.payWhy || '' } : { fact: item.fact || '', essay: item.kind === 'textarea', replace: !!replace } }] });
+      suggest: { tone: JW.markTone(item), ...(pay ? { why: item.payWhy || '' } : { fact: item.fact || '', essay: item.kind === 'textarea', replace: !!replace }) } }] });
     const got = r.ok ? r.results[0] : { ok: false, error: r.error };
     item.result = got || null;
     item.onPage = !!(got && got.ok);
@@ -1574,7 +1577,7 @@
     // a draft the person hasn't changed goes in marked, as a suggestion to check
     const marked = (it) => it.source === 'draft' && !it.mine;
     const r = await send({ type: 'fill', tabId, items: chosen.map(({ id, kind, value, source, which, fact }, i) => ({ id, kind, value, source, which,
-      suggest: marked(chosen[i]) ? { fact: fact || '', essay: kind === 'textarea' } : undefined })) });
+      suggest: marked(chosen[i]) ? { tone: JW.markTone(chosen[i]), fact: fact || '', essay: kind === 'textarea' } : undefined })) });
     busy = false;
     mine.filling = false;
     done('Fill');

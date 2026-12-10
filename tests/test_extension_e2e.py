@@ -133,7 +133,7 @@ def _in_page_world(ext, url: str, call: str, args: list):
 
 
 def press_tag(ext, url: str, label: str, nth: int = 0) -> bool:
-    """Press a button on a "jobwatch suggested: check" tag (its shadow root is closed to the page and to Playwright)."""
+    """Press a button on a suggestion's "Check" tag (its shadow root is closed to the page and to Playwright)."""
     return _in_page_world(ext, url, "pressTag", [label, nth])
 
 
