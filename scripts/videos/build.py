@@ -42,7 +42,7 @@ from slidecast import MLXKokoroTTS, Music, Reel, Sting
 from slidecast.recorder import Recorder
 
 OUT = Path(__file__).resolve().parent.parent / "demo" / "out"
-PHONETIC = {r"\bjobwatch\b": "job watch", r"\bMCP\b": "M C P", r"\bAPI\b": "A P I", r"\bLinkedIn\b": "LinkedIn"}
+PHONETIC = {r"\bjobwatch\b": "job watch", r"\bMCP\b": "M C P", r"\bLinkedIn\b": "LinkedIn"}  # "A P I" read "AP, I"
 TITLE_SECONDS = 3.0
 PROBLEM_SECONDS = 7.0
 HIDE_TAGS = ("const s = document.createElement('style'); s.textContent = '.scorer { display: none !important }'; "
