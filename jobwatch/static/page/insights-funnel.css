@@ -1,5 +1,5 @@
-/* Insights' Funnel card (insights-funnel.js): centred narrowing stages that fill the height beside "What this
-   suggests"; name left, count and percent right, so a narrow stage never clips them. */
+/* Insights' Funnel card (insights-funnel.js): centred narrowing stages, to scale, that fill the height beside "What
+   this suggests"; name left, count and percent right, so a thin stage still reads. */
 .ins-row.ins-top { align-items: stretch; }
 .ins-top > .ins-fpanel { display: flex; flex-direction: column; }
 .ins-ffunnel { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; min-height: 280px; }
@@ -19,7 +19,10 @@
   filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--fc) 45%, transparent)) brightness(1.06); }
 .ins-fstage:hover .ins-fshape::after { transform: translateX(120%); }
 .ins-fstage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ins-fscale { margin-top: 6px; }
+/* an empty step: a thin dashed stub in the middle of its lane, not a shape */
+.ins-fstub { position: absolute; top: 18%; bottom: 18%; left: calc(50% - 4px); width: 8px; border-radius: 3px;
+  border: 1.5px dashed color-mix(in srgb, var(--fc) 70%, var(--muted)); background: color-mix(in srgb, var(--fc) 10%, transparent); }
+.ins-fstage.zero .ins-fn { color: var(--muted); }
 @keyframes ins-frise { from { opacity: 0; transform: translateY(8px) scaleX(.9); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .ins-fstage { animation: none; } .ins-flane, .ins-fshape::after { transition: none; }

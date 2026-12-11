@@ -11,7 +11,8 @@
 - Fixed: **a card's Why bullets no longer read "Resume shows Has designed"**: a requirement cut to a verb or a lone
   word gives no bullet, and "Has designed, built ..." is cut to what was built.
 - Changed: **Insights' Funnel is a funnel**: centred stages that narrow, as tall as the card beside it, with each
-  step's name, count and percent beside its stage.
+  step's name, count and percent beside its stage. Widths are to scale (only a hairline minimum, so a step with
+  anyone in it never vanishes); an empty step is a dashed stub.
 - New: **every prompt jobwatch sends a model can be edited, with its history.** Settings > AI & fit scores > Prompts
   lists all 33 (fit scores, chat, prep, stories, mock interviews, drills, cover letters, follow-ups, outreach,
   replies, ATS keywords, forms, onboarding); each opens in a large editor. `jobwatch prompts` does the same from the terminal
