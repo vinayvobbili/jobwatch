@@ -129,7 +129,8 @@ def toolbar_html(alone: str, form: str, panel: str) -> str:
 .view {{ position: absolute; left: {x}px; top: {y}px; width: {w}px; height: {h}px; overflow: hidden; }}
 .view img {{ position: absolute; top: 0; height: {h}px; display: block; }}
 .alone {{ left: 0; width: {w}px; }}
-.narrow {{ left: 0; width: {form_width}px; opacity: 0; animation: show .5s 2.05s forwards; }}
+/* the page reflows at once, as in Chrome: a fade would show the form twice */
+.narrow {{ left: 0; width: {form_width}px; opacity: 0; animation: show .01s 2.05s forwards; }}
 .panel {{ left: {form_width}px; width: {panel_width}px; border-left: 2px solid #c9cbe0; transform: translateX(105%);
   animation: slide .7s 2.05s cubic-bezier(.2,.9,.3,1) forwards; box-shadow: -10px 0 30px rgba(30,20,80,.2); }}
 .ring {{ position: absolute; left: {icon_x - 34}px; top: {icon_y - 34}px; width: 68px; height: 68px;
