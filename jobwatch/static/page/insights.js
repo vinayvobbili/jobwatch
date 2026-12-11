@@ -144,9 +144,9 @@ function drawInsights(d) {
     "Mark a job applied, or add one you applied to elsewhere, and this tab counts the replies, the trends and what the ones " +
     "that reach a person have in common. All of it worked out on this computer.",
     h("button", { class: "btn primary", type: "button", onclick: () => go("applied") }, icon("plus", 14), "Go to Applications")));
-  if (!t.applications) return put(head, bar, emptyState("No applications in these dates.",
-    h("button", { class: "btn primary", type: "button", style: "margin-top:10px", onclick: () => insightsPick("all") },
-      icon("calendar", 14), "Show all time")));
+  if (!t.applications) return put(head, bar, livelyEmpty("curious", "Nothing applied in these dates",
+    "Pick a wider range, or look at all of it: every application you've sent is counted there.",
+    h("button", { class: "btn primary", type: "button", onclick: () => insightsPick("all") }, icon("calendar", 14), "Show all time")));
   const open = (title, list, opts) => openInsRows(title, list, opts);
   const timed = rows.filter(r => r.side === "unseen" && r.days !== null && r.days >= 0 && !r.batch);
   const testOf = (field, value) => d.tests.find(x => x.field === field && (value === undefined || x.value === value));
@@ -187,13 +187,11 @@ function drawInsights(d) {
         behind ? h("button", { class: "link", type: "button", onclick: () => open(s.value !== undefined ? `${s.value}` : s.text.split(":")[0], behind,
           s.value === undefined ? { sort: (x, y) => (y[s.field] ?? -1) - (x[s.field] ?? -1), note: "highest first" } : undefined) }, "Show them") : null));
   }));
-  const funnel = insFunnel(d.funnel, INS_STEP_COLORS, open, rows);  // insights-funnel.js
   const top = h("div", { class: "ins-row ins-top" },
     h("div", { class: "panel" }, h("h4", {}, "What this suggests"), says,
       h("p", { class: "ins-note" }, "From fixed rules on your own numbers. A difference is called out only when it holds after allowing for every " +
         "comparison made; hover a line for the figures.")),
-    h("div", { class: "panel ins-fpanel" }, h("h4", {}, "Funnel"), funnel,
-      h("p", { class: "ins-note" }, "Each step counts the ones that got at least that far; the percent is of the step before.")));
+    insFlowPanel(d.flow, INS_STEP_COLORS, open, rows));  // insights-flow.js
 
   // trends
   const monthRows = m => rows.filter(r => r.month === m);

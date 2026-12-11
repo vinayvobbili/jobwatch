@@ -9,7 +9,7 @@ from datetime import date
 
 import pytest
 
-from jobwatch import cli, config, insights, rejections
+from jobwatch import cli, config, insights, insightsflow, rejections
 from jobwatch.package import _safe
 from jobwatch.rejections import SEEN, TALKING, UNSEEN, WAITING
 from jobwatch.store import Store
@@ -54,6 +54,32 @@ def test_the_funnel_counts_each_application_at_the_furthest_step_it_reached():
     assert [r["step"] for r in rows] == [0, 0, 1, 2, 3, 4]
     assert [(s["id"], s["n"], s["of_previous"]) for s in insights.funnel(rows)] == [
         ("applied", 6, None), ("screen", 4, 67), ("interview", 3, 75), ("final", 2, 67), ("offer", 1, 50)]
+
+
+def test_the_flow_splits_applied_by_outcome_and_each_step_by_how_the_ones_that_stopped_there_ended():
+    rows = insights.mark([
+        row("unseen1"), row("unseen2"), row("waiting", group=WAITING),
+        row("screened", group=SEEN, reached=True, went_through=["screening"]),
+        row("dropped", group=TALKING, reached=True, status="withdrawn", went_through=["screening"]),
+        row("tech", group=SEEN, reached=True, stage="technical"),
+        row("talking", group=TALKING, reached=True, status="interviewing", stage="technical"),
+        row("offer", group=TALKING, reached=True, status="offer", went_through=["interviewing", "offer"])])
+    assert [r["path"][-1] for r in rows] == ["unseen", "unseen", "open", "screen-rejected", "screen-withdrawn",
+                                             "interview-rejected", "interview-waiting", "offer"]
+    f = insightsflow.flow(rows)
+    nodes = {n["id"]: (n["col"], n["n"]) for n in f["nodes"]}
+    assert nodes == {"applied": (0, 8), "screen": (1, 5), "unseen": (1, 2), "open": (1, 1),  # none withdrawn unseen
+                     "interview": (2, 3), "screen-rejected": (2, 1), "screen-withdrawn": (2, 1),
+                     "final": (3, 1), "interview-rejected": (3, 1), "interview-waiting": (3, 1), "offer": (4, 1)}
+    # one way into each step, and a step's count is the sum of the branches out of it
+    assert len(f["links"]) == len(f["nodes"]) - 1
+    for n in f["nodes"]:
+        out = [x["n"] for x in f["links"] if x["source"] == n["id"]]
+        assert not out or sum(out) == n["n"], n["id"]
+    # nobody yet: the spine and the first split are still there, at zero
+    empty = insightsflow.flow([])
+    assert [(n["id"], n["n"]) for n in empty["nodes"]] == [
+        ("applied", 0), ("screen", 0), ("unseen", 0), ("open", 0), ("interview", 0), ("final", 0), ("offer", 0)]
 
 
 def test_holm_s_adjustment_keeps_the_order_given_and_never_drops_below_a_smaller_p():

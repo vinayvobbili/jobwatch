@@ -1,0 +1,54 @@
+/* Insights' "Where they went" card (insights-flow.js): a Sankey diagram beside "What this suggests", wider than it,
+   since the flow needs the room. A header with a glossy icon tile and a line under it, Pip in the corner; ribbons in
+   the colours of where they go with a soft top sheen, glossy node bars, an icon and a name on a halo for each, and
+   glowing dots running along the ribbons. Hover lifts a step, lights its path and dims the rest. Everything rises in
+   by column; reduced motion keeps it still. */
+.ins-row.ins-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: stretch; }
+@media (max-width: 1100px) { .ins-row.ins-top { grid-template-columns: 1fr; } }
+.ins-top > .ins-fpanel { display: flex; flex-direction: column; }
+.sk-head { display: flex; align-items: center; gap: 11px; margin-bottom: 4px; }
+.sk-head h4 { margin: 0; }
+.sk-badge { display: grid; place-items: center; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 11px; color: #fff;
+  background: var(--gloss-sheen), var(--grad); box-shadow: var(--gloss-edge), var(--gloss-glow); }
+.sk-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.sk-pip { margin-left: auto; display: flex; flex-direction: column; align-items: center; gap: 0; margin-top: -8px; }
+.sk-pip > span { font-size: 11.5px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.ins-flow { position: relative; flex: 1 1 auto; width: 100%; min-height: 320px; max-height: 600px; }
+.ins-flow-svg { position: absolute; inset: 0 auto auto 0; display: block; overflow: visible; }
+.sk-link { cursor: pointer; animation: sk-in .7s ease both; animation-delay: calc(var(--c) * 110ms); transition: opacity .2s ease; }
+.sk-ribbon { fill-opacity: .36; transition: fill-opacity .2s ease, filter .2s ease; }
+.sk-sheen { pointer-events: none; }
+.sk-link:hover .sk-ribbon, .sk-link.hot .sk-ribbon { fill-opacity: .66;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--fc) 55%, transparent)); }
+.sk-link.zero .sk-ribbon { fill-opacity: .1; stroke: var(--muted); stroke-opacity: .6; stroke-width: 1; stroke-dasharray: 3 3; }
+.sk-dots { pointer-events: none; filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--accent) 45%, transparent)); }
+:root[data-theme="dark"] .sk-dots { filter: drop-shadow(0 0 3px rgba(255, 255, 255, .45)); }
+.sk-node { cursor: pointer; outline: none; animation: sk-in .55s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--c) * 110ms);
+  transition: translate .18s ease, opacity .2s ease; }
+.sk-bar { fill: var(--fc); filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--fc) 45%, transparent)); transition: filter .18s ease; }
+.sk-gloss { pointer-events: none; }
+.sk-hit { fill: transparent; }
+.sk-node.zero .sk-bar { fill: color-mix(in srgb, var(--fc) 18%, var(--panel-solid)); stroke: var(--fc); stroke-width: 1; stroke-dasharray: 2 2; }
+.sk-node:hover, .sk-node:focus-visible { translate: 0 -2px; }  /* (translate, not transform: the rise-in holds that) */
+.sk-node:hover .sk-bar, .sk-node:focus-visible .sk-bar, .sk-node.hot .sk-bar {
+  filter: drop-shadow(0 3px 9px color-mix(in srgb, var(--fc) 75%, transparent)) brightness(1.08); }
+.sk-node:focus-visible .sk-bar { stroke: var(--accent); stroke-width: 2.5; }
+/* one path lit, the rest stepped back */
+.ins-flow-svg.focus .sk-link:not(.hot) { opacity: .28; }
+.ins-flow-svg.focus .sk-node:not(.hot), .ins-flow-svg.focus .sk-label:not(.hot) { opacity: .4; }
+.ins-flow-svg.focus .sk-dots { opacity: .55; }
+.sk-label { animation: sk-in .6s ease both; animation-delay: calc(var(--c) * 110ms + 120ms); transition: opacity .2s ease; }
+.sk-label text { paint-order: stroke; stroke: var(--panel-solid); stroke-width: 4px; stroke-linejoin: round; }
+.sk-name { font-size: 12.5px; font-weight: 700; fill: var(--text); }
+.sk-n { font-size: 12px; font-weight: 600; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.ins-flow-tip { position: absolute; z-index: 3; pointer-events: none; max-width: 320px; padding: 7px 11px; border-radius: 10px;
+  font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--text); background: var(--panel-solid);
+  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: var(--gloss-edge-panel), 0 10px 24px -12px color-mix(in srgb, var(--accent) 60%, rgba(0, 0, 0, .4)); }
+.ins-flow.still .sk-link, .ins-flow.still .sk-node, .ins-flow.still .sk-label { animation: none; }
+@keyframes sk-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sk-link, .sk-node, .sk-label { animation: none; }
+  .sk-ribbon, .sk-bar, .sk-node, .sk-link, .sk-label { transition: none; }
+  .sk-node:hover, .sk-node:focus-visible { translate: none; }
+}

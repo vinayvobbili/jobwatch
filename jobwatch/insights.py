@@ -7,6 +7,8 @@ What it gives (view):
                rejection with no screen
   funnel       applied, reached a person, interview, final round, offer (each step counts the ones that got at
                least that far)
+  flow         the same steps as a tree the page draws as a Sankey diagram, with the exits at each step: rejected,
+               withdrawn or closed, still in progress (insightsflow.py)
   weeks/months applications per week; per month applied: how many reached a person of the ones decided either way,
                with a month still mostly open marked young (its rate will move), and the median days to a rejection
   measures     keyword coverage, fit score, resume score (one scorer's) and the posting's age, side by side for the
@@ -31,7 +33,7 @@ from collections import Counter
 from datetime import date, timedelta
 from statistics import median
 
-from . import rejections
+from . import insightsflow, rejections
 from .config import Config
 from .insightsrace import race
 from .rejections import MIN_DECIDED, UNSEEN, WAITING, in_group, kind_table, permutation_p, spread, value
@@ -63,7 +65,7 @@ MEASURES = (("ats", "Keyword coverage", "%"), ("fit", "Fit score", ""), ("resume
 SIDES = ("reached", "unseen", "open", "other")
 ROW_KEYS = ("key", "company", "title", "status", "applied", "rejected", "rejected_basis", "batch", "days", "channel",
             "system", "level", "domain", "pay", "cover", "closed", "said_no", "said_no_to", "month", "fit",
-            "resume_score", "resume_score_by", "posting_age", "interview", "side", "step", *BANDED)
+            "resume_score", "resume_score_by", "posting_age", "interview", "side", "step", "path", *BANDED)
 
 
 def rows(cfg: Config, store: Store, today: date | None = None, skip: tuple[str, ...] = (),
@@ -117,6 +119,7 @@ def mark(rows_: list[dict]) -> list[dict]:
     for r in rows_:
         r["batch"] = r["rejected_basis"] == "marked" and r["rejected"] in days
         r["side"], r["step"] = side(r), step(r)
+        r["path"] = insightsflow.path(r)
     return rows_
 
 
@@ -387,7 +390,8 @@ def view(all_rows: list[dict], today: date | None = None, start: str = "", end: 
     applied = sorted(r["applied"] for r in all_rows if r["applied"])
     return {"today": today.isoformat(), "range": {"from": start, "to": end, "first": applied[0] if applied else "",
                                                   "last": applied[-1] if applied else ""},
-            "all": len(all_rows), "tiles": t, "funnel": funnel(picked), "weeks": weeks(picked), "months": month_rows,
+            "all": len(all_rows), "tiles": t, "funnel": funnel(picked), "flow": insightsflow.flow(picked),
+            "weeks": weeks(picked), "months": month_rows,
             "timing": {"buckets": [{"label": label, "low": low, "high": high, "n": timing["buckets"][label]}
                                    for label, low, high in rejections.DAY_BUCKETS],
                        "n": timing["n"], "batch_days": batch_days(all_rows), "batch_min": BATCH,

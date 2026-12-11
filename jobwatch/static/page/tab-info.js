@@ -126,7 +126,7 @@ const TAB_INFO = {
       "answers take, and what the ones that got through have in common.",
     can: [
       "Click any number, bar or dot to see the applications behind it, and open one from there.",
-      "Follow the funnel from applied to offer, and applications and replies by week and month.",
+      "Follow where your applications went, from applied to offer and where each one stopped, and applications and replies by week and month.",
       "Compare the ones that reached a person with the ones rejected unseen: keyword coverage, fit, resume score, posting age.",
       "See each kind side by side: how you applied, the application system, level, pay against your target and more.",
       "Pick a quick range or your own dates under the header, and download those applications as a CSV file for a spreadsheet.",

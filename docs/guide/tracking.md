@@ -297,7 +297,9 @@ skipped, in one row for the whole batch, rather than shown as a failure.
 ## Insights
 
 The Insights tab turns the same rows into a page: applications sent, heard back, reached a person, rejected unseen, still
-open and the median days to a rejection; a funnel from applied to offer; applications per week, the share that reached
+open and the median days to a rejection; where they went, a flow from applied to offer with a branch for each way out
+(rejected unseen, still open, rejected after a screen or interviews, withdrew, still in progress), its dots moving
+along the branches; applications per week, the share that reached
 a person and the days to a rejection by month applied; the ones that reached a person and the ones rejected unseen side
 by side (keyword coverage, fit, resume score, posting age); and one card per kind. Click any number, bar or dot for the
 applications behind it. The date bar under the header counts the applications sent this week, in the last 30 or 90
