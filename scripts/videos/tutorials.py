@@ -90,8 +90,9 @@ TUTORIALS: dict[str, Video] = {
                "opens in your browser. The second, without Claude, is a terminal: install uv, then jobwatch. "
                "No AI is needed to find, rank and track jobs.",
                html=INSTALL, seconds=23, name="install"),
-         Scene("The first time, Pip, jobwatch's mascot, asks a little about you, and for your resume. "
-               "Every question is optional.", onboard_about, name="about"),
+         Scene("Setup takes about two minutes. You share your resume, pick the job titles you want, and choose "
+               "where to look. Pip, jobwatch's mascot, asks a little about you first. Every question is optional.",
+               onboard_about, name="about"),
          Scene("Next, the jobs you want: titles, places and pay. Skip any step and come back later.",
                onboard_jobs, name="jobs"),
          Scene("Then where to look. jobwatch finds companies hiring for your titles. "
@@ -102,9 +103,7 @@ TUTORIALS: dict[str, Video] = {
                "The filters start where you set them.", today_chips, demo="plain", name="today")],
         demo="empty", problem_cues=("Which version", "which job titles", "which of many"),
         tagline="Finds jobs. Ranks them. Never applies for you.",
-        turn_say="Meet jobwatch. It finds jobs, ranks them for you, and never applies for you. "
-                 "Setup takes about two minutes. You share your resume, pick the job titles you want, "
-                 "and choose where to look.",
+        turn_say="Meet jobwatch. It finds jobs, ranks them for you, and never applies for you.",
         closing=("You are set up. Now make it a habit.", "Next: Your daily routine"),
         closing_say="You are set up. Next, watch Your daily routine."),
     "jobwatch-02-daily-routine": Video(
