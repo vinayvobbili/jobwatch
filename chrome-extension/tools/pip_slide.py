@@ -1,7 +1,7 @@
 """Pip's slides, and the closing card the videos share: Pip in a pose with a prop on one side, one idea in big type
 on the other. The on-form suggestions video (suggest_video.py) is built from them, and the jobwatch tour
-(scripts/videos) ends on the same closing card: the logo, "Less typing. More applying.", the repo link and a QR code
-to the extension's page on the Chrome Web Store.
+(scripts/videos) ends on the same closing slide: the logo, "Less typing. More applying." and the repo link. Only the
+suggestions video adds the QR code to the extension's page on the Chrome Web Store (end_card).
 """
 
 from __future__ import annotations

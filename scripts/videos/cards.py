@@ -166,18 +166,19 @@ def opener_scene(pictures: list[tuple[str, str]], delays: list[float], hero: str
 
 
 def finale_card(line: str) -> str:
-    """The very last card, the one the on-form suggestions video ends on: logo, headline, `line`, the repo link, the
-    QR code to the extension's Web Store page, and Pip with a balloon."""
+    """The very last card, the on-form suggestions video's closing slide: logo, headline, `line`, the repo link and Pip
+    with a balloon. No QR code to the Web Store here: the tour is about a desktop app and has not introduced the
+    extension."""
     if str(EXTENSION_TOOLS) not in sys.path:
         sys.path.insert(0, str(EXTENSION_TOOLS))
     import pip_slide
 
-    return pip_slide.end_card(pip_slide.end_slide(html.escape(line)), (1920, 1080))
+    return pip_slide.slide_html(pip_slide.end_slide(html.escape(line)), (1920, 1080))
 
 
-def closing_card(now: str, upnext: str, ways: tuple[tuple[str, str], ...] = (), note: str = "") -> str:
+def closing_card(now: str, upnext: str, ways: tuple[tuple[str, str], ...] = ()) -> str:
     """The closing card: what to do now, and which video comes next. Pip cheers; `ways` are the ways to install it,
-    (name, what to do) lettered A and B under the headline, and `note` a line under them."""
+    (name, what to do) lettered A and B under the headline."""
     css = """
     body { display: flex; align-items: center; justify-content: center; gap: 60px; }
     h1 { font-size: 72px; line-height: 1.16; letter-spacing: -.02em; animation: rise .7s .3s both; }
@@ -185,7 +186,6 @@ def closing_card(now: str, upnext: str, ways: tuple[tuple[str, str], ...] = (), 
     .how b { display: block; color: #cfcbe8; }
     .how p { display: flex; gap: 22px; margin-top: 18px; } .how i { font-style: normal; font-weight: 750; }
     .how em { font-style: normal; display: block; font-weight: 750; color: #f4f3ff; }
-    .note { margin-top: 30px; font-size: 40px; font-weight: 750; animation: rise .7s 1.2s both; }
     .next { display: inline-block; margin-top: 44px; font-size: 56px; font-weight: 750; padding: 16px 44px;
       white-space: nowrap; border-radius: 50px; background: linear-gradient(135deg, #7c5cff, #c55cff);
       animation: rise .7s 1.5s both; }
@@ -195,7 +195,6 @@ def closing_card(now: str, upnext: str, ways: tuple[tuple[str, str], ...] = (), 
     items = "".join(f"<p><i>{letter}</i><span><em>{html.escape(name)}</em>{lines(do, HOW_MOST)}</span></p>"
                     for letter, (name, do) in zip("AB", ways, strict=False))
     more = f'<div class="how"><b>Two ways to install</b>{items}</div>' if ways else ""
-    more += f'<p class="note">{html.escape(note)}</p>' if note else ""
     body = (f'{mascot}<div class="words"><h1>{lines(now, CLOSING_MOST, accent=True)}</h1>{more}'
             f'<span class="next">{html.escape(upnext)}</span></div>')
     return _page(css, body, drawing)

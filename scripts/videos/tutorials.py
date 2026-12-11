@@ -87,8 +87,7 @@ TUTORIALS: dict[str, Video] = {
         "and which of many job boards to check.",
         [Scene("There are two ways to get it. The first takes three steps. Download the jobwatch file. In the Claude "
                "desktop app, drag it onto the Extensions page, and press Install. Then say, open jobwatch, and it "
-               "opens in your browser. The second, without Claude, is a terminal: install uv, then jobwatch. "
-               "No AI is needed to find, rank and track jobs.",
+               "opens in your browser. The second, without Claude, is a terminal: install uv, then jobwatch.",
                html=INSTALL, seconds=23, name="install"),
          Scene("Setup takes about two minutes. You share your resume, pick the job titles you want, and choose "
                "where to look. Pip, jobwatch's mascot, asks a little about you first. Every question is optional.",

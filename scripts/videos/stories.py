@@ -8,7 +8,7 @@ from __future__ import annotations
 import cards
 from common import Scene, Video, cue_times
 from extension import dock, hover_essay_tag, list_url, one_press
-from install_card import INSTALL, NO_AI, WAYS
+from install_card import INSTALL, WAYS
 
 ABOUT = "Senior software engineer. I want to build LLM products again, and I'd rather join a smaller company."
 
@@ -570,10 +570,10 @@ VIDEOS: dict[str, Video] = {
                start="interviews", name="interviews")],
         demo="more", extension=True, max_seconds=135,
         problem_cues=("a dozen job boards", "keep a spreadsheet", "the same form"), problem_hero="gears",
-        closing=("jobwatch: find, apply, track, prepare", "Next: Getting started", WAYS, NO_AI),
+        closing=("jobwatch: find, apply, track, prepare", "Next: Getting started", WAYS),
         closing_say="There are two ways to get it. With Claude Desktop, download the jobwatch file, press Install, "
                     "and say, open jobwatch. Without Claude, in a terminal, install uv, then jobwatch. "
-                    "No AI is needed to find, rank and track jobs. Next, watch Getting started.",
+                    "Next, watch Getting started.",
         finale="It never applies for you.",
         finale_say="Less typing, more applying. And jobwatch never applies for you."),
 }
