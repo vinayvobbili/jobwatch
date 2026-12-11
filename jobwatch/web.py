@@ -67,6 +67,7 @@ from . import (
     cichecks,
     closed_notice,
     cloudcredits,
+    coachweb,
     company,
     comps,
     config,
@@ -208,7 +209,8 @@ RESCORE_RETRIES = 1
 STARTUP_WAIT = 20.0
 STARTUP_DATA_WAIT = 60.0
 TAB_CALLS = ("/api/digest", "/api/queue", "/api/applications", "/api/interviews", "/api/company", "/api/comps",
-             "/api/referrals", "/api/skills", "/api/activity", "/api/insights")
+             "/api/referrals", "/api/skills", "/api/activity", "/api/insights", "/api/coaching/resume",
+             "/api/coaching/profile")
 PREP_SAVE_MAX = 2 * 1024 * 1024  # the edits to one prep sheet
 BRIEFS_KEPT = 4  # the morning briefs whose words are still held, for the audio asked for after them
 EVENT_PING = 15  # seconds between keep-alive comments on /events
@@ -4114,6 +4116,7 @@ ROUTES = {
     ("POST", "/api/package"): App.post_package,
     ("POST", "/api/package/remove"): App.post_package_remove,
     **promptweb.ROUTES,  # Settings > Prompts
+    **coachweb.ROUTES,  # the Coaching tab's Resume and Profile sections
 }
 
 

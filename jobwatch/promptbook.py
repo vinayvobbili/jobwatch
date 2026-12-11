@@ -105,6 +105,7 @@ def _own() -> tuple[Entry, ...]:
         autofill,
         chat,
         claims,
+        coaching,
         cover,
         drafts,
         drillclub,
@@ -182,6 +183,10 @@ def _own() -> tuple[Entry, ...]:
         Entry("ats_terms", "Writing", "ATS keywords", "The keywords a recruiter would search for, read from a "
               "posting for the ATS check.", atsai.SYSTEM, (), ((GUARD, atsai.GUARD), (FORMAT, atsai.FORMAT)),
               optional=("most",), request="The posting, in <posting>."),
+        Entry("resume_coach", "Writing", "Resume coach", "The Coaching tab's reading of your resume: which bullets "
+              "show impact, one rewrite tip for each that doesn't, and whether your newest role comes first.",
+              coaching.SYSTEM, (), ((GUARD, coaching.GUARD), (FORMAT, coaching.FORMAT)),
+              request="The resume, in <resume>, and its numbered bullets, in <bullets>."),
         Entry("form_answer", "Application forms", "Form answer", "A drafted answer to an open question on an "
               "application form.", autofill.DRAFT, ("words", "context"),
               ((FORMAT, autofill.DRAFT_FORMAT), (GUARD, autofill.PAGE)), request=form_request),

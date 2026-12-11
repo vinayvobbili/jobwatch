@@ -10,8 +10,9 @@ checks:
   - id: length
     title: Two pages at most
     icon: file
-    # {pages}: how many pages; {about}: "about " when it is an estimate (a Word or text file)
-    pass: "{about}{pages} page(s): easy to read in one sitting."
+    # {pages}: how many pages; {page_word}: "page" or "pages"; {about}: "about " when it is an estimate (a Word or
+    # text file)
+    pass: "{about}{pages} {page_word}: easy to read in one sitting."
     fix: "{about}{pages} pages. Cut the oldest roles to a title and one line each, and drop bullets that repeat a skill you already show."
     why: |
       A recruiter spends well under a minute on a first read. Two pages is the most most of them will read, and one page
